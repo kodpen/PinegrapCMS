@@ -733,6 +733,8 @@ function ws_side_read_told($summary, $failed, $count, $limit = false, $aside = a
         }
     }
 
+    $read .= ws_side_read_texts_left($lists);
+
     $unnoted = $found ? (array) ($aside['unnoted'] ?? array()) : array();
     $read .= $unnoted ? ' ' . count($unnoted) . ' have no note: they were looked at, and the reader had nothing to say of them.' : '';
 

@@ -119,10 +119,12 @@ function api_send($status_code, $body, $error_code = '') {
 
 	}
 
-	// A call of the Site keeper's run is counted, with what it was told
+	// A call of the Site keeper's run is given no more of a customer than its
+	// work needs, and is counted, with what it was told
 	// (includes/workspace/site_keeper_outside.php).
 	if (function_exists('ws_keeper_outside_heard')) {
 
+		$body = ws_keeper_outside_least($status_code, $body);
 		ws_keeper_outside_heard($status_code, $body);
 
 	}

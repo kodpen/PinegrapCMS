@@ -702,7 +702,7 @@
         if (event.target.closest && event.target.closest('input, textarea, select, [contenteditable]')) {
             return;
         }
-        if (document.querySelector('.dialog[open], .drawer[open]')) {
+        if (document.querySelector('dialog[open], .drawer[open]')) {
             return;
         }
 

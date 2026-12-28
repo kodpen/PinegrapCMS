@@ -760,9 +760,11 @@ function ws_ai_posts_refusal($done, $what)
  * The homes the person who asked may write in, the blog form first.
  *
  * @param array $caller ws_ai_posts_caller()
+ * @param int   $max
+ * @param int   $only   a form's page id to read that one alone, 0 for all
  * @return array[] ws_ai_posts_home_present(), with the fields kept as read
  */
-function ws_ai_posts_homes($caller)
+function ws_ai_posts_homes($caller, $max = WS_AI_POSTS_HOMES_MAX, $only = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
@@ -778,7 +780,7 @@ function ws_ai_posts_homes($caller)
             (SELECT COUNT(*) FROM forms WHERE forms.page_id = page.page_id AND forms.complete = '1') AS posts
         FROM page
         LEFT JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id
-        WHERE " . pg_form_page_sql('page') . $binned . (($reach !== '') ? ' AND ' . $reach : '') . "
+        WHERE " . pg_form_page_sql('page') . $binned . (($reach !== '') ? ' AND ' . $reach : '') . (($only > 0) ? " AND page.page_id = '" . (int) $only . "'" : '') . "
         ORDER BY (page.page_id = '" . $blog . "') DESC, page.page_id ASC");
 
     $homes = array();
@@ -802,7 +804,7 @@ function ws_ai_posts_homes($caller)
         $home['__fields'] = $fields;
         $homes[$id] = $home;
 
-        if (count($homes) >= WS_AI_POSTS_HOMES_MAX) {
+        if (count($homes) >= (int) $max) {
             break;
         }
     }
@@ -813,21 +815,26 @@ function ws_ai_posts_homes($caller)
 /**
  * Every home the person who asked may read (or, with $write, write) posts
  * in: the forms through Pinegrap AI's forms scope, then the folders of
- * article pages through its pages scope, up to WS_AI_POSTS_HOMES_MAX.
+ * article pages through its pages scope, up to $max. A list longer than
+ * WS_AI_POSTS_HOMES_MAX keeps room for every folder read, however many forms
+ * stand before them.
  *
  * @param array $asker ws_viewer()
  * @param bool  $write
+ * @param int   $max
+ * @param int   $only  a home's id to read that one alone, 0 for all
  * @return array homes (id => home), caller (the forms', or null), error ('' when one kind was reachable),
  *               lacks (who lacks the forms permission: app, person or '')
  */
-function ws_ai_posts_all_homes($asker, $write)
+function ws_ai_posts_all_homes($asker, $write, $max = WS_AI_POSTS_HOMES_MAX, $only = 0)
 {
     $caller = ws_ai_posts_caller($asker, $write ? 'forms:write' : 'forms:read');
     $pages = ws_ai_posts_caller($asker, $write ? 'pages:write' : 'pages:read');
-    $homes = empty($caller['error']) ? ws_ai_posts_homes($caller) : array();
+    $homes = (empty($caller['error']) && ($only >= 0)) ? ws_ai_posts_homes($caller, $max, $only) : array();
+    $room = max($max - count($homes), ($max > WS_AI_POSTS_HOMES_MAX) ? WS_AI_POST_PAGES_FOLDERS_MAX : 0);
 
-    if (empty($pages['error']) && (count($homes) < WS_AI_POSTS_HOMES_MAX)) {
-        $homes += ws_ai_post_pages_homes($asker, WS_AI_POSTS_HOMES_MAX - count($homes));
+    if (empty($pages['error']) && ($room > 0) && ($only <= 0)) {
+        $homes += ws_ai_post_pages_homes($asker, $room, -$only);
     }
 
     return array(
@@ -1290,21 +1297,22 @@ function ws_ai_posts_document_values($fields, $title, $text)
  * offers. A write reads its own, as the rights may have changed since.
  *
  * @param array $viewer ws_viewer()
+ * @param int   $max
  * @return array ws_ai_posts_all_homes()
  */
-function ws_ai_posts_writable($viewer)
+function ws_ai_posts_writable($viewer, $max = WS_AI_POSTS_HOMES_MAX)
 {
     static $read = array();
 
     $user = (int) ($viewer['id'] ?? 0);
 
-    if (!isset($read[$user])) {
-        $read[$user] = (($user > 0) && function_exists('ws_ai_app') && ws_ai_app())
-            ? ws_ai_posts_all_homes($viewer, true)
+    if (!isset($read[$user][$max])) {
+        $read[$user][$max] = (($user > 0) && function_exists('ws_ai_app') && ws_ai_app())
+            ? ws_ai_posts_all_homes($viewer, true, $max)
             : array('homes' => array(), 'caller' => null, 'error' => '', 'lacks' => ($user > 0) ? 'app' : 'person');
     }
 
-    return $read[$user];
+    return $read[$user][$max];
 }
 
 /**

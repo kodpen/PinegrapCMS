@@ -9,7 +9,7 @@ description: Bug hunt of the Site keeper from its set-up to its removal, without
 - A duty that only watches got `read_record` with an empty list of kinds, and a prompt that named kinds it may not read (`site-keeper-reads.md`).
 - A run's record said the same words for each thing a watch duty looked at (`workspace-flows-assist-reading.md`).
 - The mails led to the settings pane, not to the keeper's screen (`site-keeper-report.md`).
-- A run cut at its ceiling read "Not verified" in place of the figures, and "It wanted something its permission does not hold" (`site-keeper-checks.md`, `keeper-runs-screen.md`).
+- A run cut at its ceiling read "Not verified" in place of the figures, and "It wanted something its permission does not hold" (`site-keeper-ceilings.md`, `keeper-runs-screen.md`).
 - A run paused half-way said that the asker had left the workspace (`site-keeper-allowance.md`).
 - With an assistant whose test holds no more the screen said "On" with a next wake (`keeper-running-screen.md`).
 

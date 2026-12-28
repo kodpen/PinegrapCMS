@@ -5,11 +5,11 @@ description: POST /workspace/agent-door: an agent sets its own door with its own
 
 ## How does an agent set its own door?
 - `POST /workspace/agent-door` (`workspace.agent_door.set`, `workspace:write`, tool `workspace_agent_door_set`, #21741), the agent's own key alone: `{"door":"push","address":…,"token":…}` or `{"door":"poll"}`, which clears the address and the token. Owner (2026-12-26): every application agent may set its door itself.
-- Files: `api_agent_door.php` (route), `agent_door_set.php` (body, limit, trial, save, lines; loaded by the handler), `ws_agent_door_call()` in `agent_queue.php` (the one call of a door). No table or column.
+- Files: `api_agent_door.php` (route), `agent_door_set.php` (body, limit, trial, save, lines; loaded by the handler), `ws_agent_door_call()` in `agent_queue.php` (the one call of a door).
 
 ## Why does it answer 403 security_test_required?
 - Owner (2026-12-26): an agent that has not passed the security test does not change its door. `ws_agent_security_test_holds($agent)` (`agent_door_guide.php`) is the only place that answers it, for the route, the tool and the guide; it reads the stored result (`ws_agent_test_passed()`, `agent-security-test-engine.md`).
-- Another application, key or secret, or a later run that failed, closes the door's setting at the next call; a newer version of the test closes nothing. The door the agent has stays. Only the door's own calls read the result.
+- Another application, key or secret, or a later run with a failed job, however it ended (`decisions-made-product-425.md`), closes the door's setting at the next call; a newer version of the test closes nothing. The door the agent has stays. Only the door's own calls read the result.
 
 ## What is checked before anything is saved?
 - `ws_agent_door_set_check()`: `ws_agent_door_problem()`, no user name or password in the address, a token of 64 lower-case hex characters, sent anew every time: the stored one never goes to an address its giver did not name.

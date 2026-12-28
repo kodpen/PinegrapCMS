@@ -636,7 +636,8 @@ function ws_keeper_stops_after($stops, $key, $failed, $now)
  *
  * @param int $keeper_id another keeper's marks count as none
  * @return array text, stops (failed: key => runs, paused: key => since,
- *               by: key => who paused it, none for its failures)
+ *               by: key => who paused it, undone: key => the publication
+ *               taken back that did, neither for its failures)
  */
 function ws_keeper_stops($keeper_id)
 {
@@ -645,7 +646,7 @@ function ws_keeper_stops($keeper_id)
     $mine = is_array($kept) && ((int) ($kept['keeper'] ?? 0) === (int) $keeper_id);
     $stops = array();
 
-    foreach (array('failed', 'paused', 'by') as $name) {
+    foreach (array('failed', 'paused', 'by', 'undone') as $name) {
         $stops[$name] = ($mine && is_array($kept[$name] ?? null)) ? array_map('intval', $kept[$name]) : array();
     }
 
@@ -725,7 +726,8 @@ function ws_keeper_run_ended($run, $state, $now)
     $keeper = ws_site_keeper();
     $key = ws_site_keeper_duty_of(ws_flow_run_graph($run));
     $job_id = (int) db_value("SELECT id FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' ORDER BY id DESC LIMIT 1");
-    $failed = ws_keeper_run_failed($state, (string) (ws_keeper_job_cut($job_id)['why'] ?? ''), $job_id, ws_keeper_agent_is(ws_assist_job($job_id)['assistant'] ?? ''));
+    $why = (string) (ws_keeper_job_cut($job_id)['why'] ?? '');
+    $failed = ws_keeper_run_failed($state, $why, $job_id, ws_keeper_agent_is(ws_assist_job($job_id)['assistant'] ?? ''));
 
     // Refused by the site again and again: as good as failed.
     if ($failed === false) {
@@ -743,6 +745,12 @@ function ws_keeper_run_ended($run, $state, $now)
     });
 
     if (!$marks || isset($marks['before']['paused'][$key]) || !isset($marks['after']['paused'][$key])) {
+        // The third one in a row is told with the pause below.
+        if ($failed && $marks && !isset($marks['after']['paused'][$key])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+            ws_keeper_failure_told($key, $job_id, $why === 'ceiling', $now);
+        }
+
         return;
     }
 
@@ -754,6 +762,34 @@ function ws_keeper_run_ended($run, $state, $now)
     }
 
     ws_keeper_stop_tell($keeper, 'duty_paused', $key, $key, $now);
+}
+
+/**
+ * What paused a duty. Pure.
+ *
+ * @param array  $stops ws_keeper_stops()['stops']
+ * @param string $key
+ * @return string '' | person | undone | failed
+ */
+function ws_keeper_paused_by($stops, $key)
+{
+    if (!isset($stops['paused'][$key])) {
+        return '';
+    }
+
+    return isset($stops['by'][$key]) ? 'person' : (isset($stops['undone'][$key]) ? 'undone' : 'failed');
+}
+
+/** What paused a duty, in words. Pure but for lang(). */
+function ws_keeper_paused_said($by)
+{
+    $said = array(
+        ''       => '',
+        'person' => lang('A person paused this duty.'),
+        'undone' => lang('What this duty published was taken back, so it is paused until you let it go on.'),
+    );
+
+    return $said[(string) $by] ?? lang('This duty failed several times in a row and is paused.');
 }
 
 /**
@@ -810,7 +846,7 @@ function ws_keeper_duty_resume($viewer, $key, $now)
 
     $keeper = ws_site_keeper();
     $marks = $keeper ? ws_keeper_stops_change($keeper['id'], function ($stops) use ($key) {
-        unset($stops['paused'][$key], $stops['failed'][$key], $stops['by'][$key]);
+        unset($stops['paused'][$key], $stops['failed'][$key], $stops['by'][$key], $stops['undone'][$key]);
 
         return $stops;
     }) : null;
