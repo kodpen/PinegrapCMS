@@ -11,7 +11,7 @@ description: Which published posts of the site are no reading from outside for t
 - `ws_keeper_site_text_holds()` (pure), its facts read anew by `ws_keeper_site_texts($ids)`. What cannot be proved is outside.
 - Author, last editor and form editor are staff (role below 3) or the keeper; none of the columns a form sent from the site fills (IP address, contact, order, referrer, tracking code); no audit line that it was given to an account; no revision by the API or by a member.
 - Each change of it in the journal is this keeper's, from a run that read nothing from outside. Its proposal applied by a person counts too. Any other assistant's change makes it outside.
-- An application writes in its owner's name and leaves no mark of its own. So a post is outside when an application or a device was there between its making and its last save: `api_apps`, `api_devices`, and those deleted since, from the audit trail. The in-product application is not used over the network and does not count.
+- An application writes in its owner's name and leaves no mark of its own. So a post is outside when an application or a device was there between its making and its last save: every `api_apps` row from its creation on, `api_devices` while in use, and those deleted since, from the audit trail. Whether a call was noted is not asked of an application: Pinegrap AI writes a post (`draft_post`) through one inside the site, with no call, no journal entry and a person's name.
 - A post that still holds what the keeper stored last (`wrote.rows`) needs no look at the applications.
 
 ## What does the run see of the content list?
@@ -22,10 +22,10 @@ description: Which published posts of the site are no reading from outside for t
 ## What does it not see?
 - A text staff brought in with an import or pasted counts as staff's.
 - An application deleted longer ago than the audit trail is kept, or while the trail was off.
-- A site with an application in daily use: staff's posts saved since it was set up are outside, the keeper's own are not.
+- A site with an application, Pinegrap AI's own too: staff's posts saved since it was set up are outside, the keeper's own are not.
 
 ## Tried?
-- On a sandbox (confirmed 1, 2026-12-28): an untouched staff post got its link by itself; with any of ten other hands in it, or a comment or a web page read beside it, the change waited.
+- On a sandbox (confirmed 1, 2026-12-28): an untouched staff post got its link by itself; with any of eleven other hands in it, a post from a chat with Pinegrap AI too, or a comment or a web page read beside it, the change waited.
 
 Tests: `tests/site_keeper_site_text_test.php`, `tests/site_content_test.php`.
 
