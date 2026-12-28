@@ -450,7 +450,7 @@ function api_app_agent_script($data, $back_id, $typed = null, $said = null) {
 		state.hidden = !agent;
 		if (agent) { state.className = "pg-pill " + agent.tone; state.textContent = agent.words; }
 		setField("da_handle", agent ? agent.handle : "");
-		setField("da_name", agent ? agent.name : app.name);
+		setField("da_name", agent ? agent.name : app.name.slice(0, 100));
 		setField("da_role", agent ? agent.role : "");
 		setField("da_door_url", agent ? agent.door_url : "");
 		document.getElementById("da_asked").checked = !agent || agent.asked;
@@ -474,7 +474,7 @@ function api_app_agent_script($data, $back_id, $typed = null, $said = null) {
 				sheet.hidden = !on;
 				sheet.disabled = !on;
 				var name = document.getElementById("na_name");
-				if (on && name && name.value === "") { name.value = document.getElementById("n_name").value; }
+				if (on && name && name.value === "") { name.value = document.getElementById("n_name").value.slice(0, 100); }
 			}
 		}
 	});

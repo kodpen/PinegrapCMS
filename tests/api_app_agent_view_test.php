@@ -152,3 +152,13 @@ function test_api_app_agent_view_the_sheet_asks_for_handle_and_name()
 	pg_assert_same(1, preg_match('/id="na_name"[^>]* required>/', $sheet), 'the name');
 	pg_assert_false(strpos($pane, ' required') !== false, 'none on the tab');
 }
+
+// An application's name takes 190 characters, an agent's 100: a longer one
+// was put into Agent name whole and the save refused it.
+function test_api_app_agent_view_the_agent_name_offered_fits()
+{
+	$script = api_app_agent_script(array(), 0);
+
+	pg_assert_contains('agent ? agent.name : app.name.slice(0, 100)', $script, 'on the tab');
+	pg_assert_contains('name.value = document.getElementById("n_name").value.slice(0, 100)', $script, 'in the sheet');
+}
