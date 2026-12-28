@@ -1476,6 +1476,7 @@
 - page-link-list-rows.md: A page link (__page_link) drawn in a list row sends values of the row: row params, props._pgRowLinks, the pgpl placeholder, stage 2 fill, settle, the panel's row group (W15, #1734)
 - page-link-record-address.md: A record's address (form_item_view) sent by a link to another page is the whole address with the site's origin, so it can be pasted into a browser (#4878); the path when longer than 100 characters.
 - page-list-feeds.md: A designed page with several public lists announces one feed per list; the first at ?rss=true, the others at ?list=<widget id>&rss=true, answered by get_page.php
+- page-messages-redraw-step.md: Data step 11.0.455 that draws the pages with a Messages element on the page itself again: which pages, why, the place in config_text, what the operator reads, the command line's path [decision: decisions-made-product-420.md]
 - page-messages-shown-once.md: "A Messages element on the page itself shows a message once; a classic form region does not repeat it; a page showing messages is never kept by the page cache (#22508)" [decision: decisions-made-product-420.md]
 - page-record-values.md: W17: a value of the page's record printed by an element outside the widget (stored placeholders filled and escaped per request); the form record's public post fields.
 - page-region-into-page-tree.md: A page's own regions (pregion) moved into its designer tree: one _editable block per page region node, the Nth node takes the Nth row, refused inside shared components, rows kept unread [decision: here]
