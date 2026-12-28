@@ -66,6 +66,7 @@ function erp_order_items_with_events($order, $items, $read = null)
                 $events[$key] = is_array($event) ? array(
                     'event_name' => trim((string) $event['name']),
                     'event_date' => trim(html_entity_decode(strip_tags((string) $event['date_and_time_range']), ENT_QUOTES, 'UTF-8')),
+                    'event_place' => trim((string) ($event['location'] ?? '')),
                 ) : array();
             }
 
@@ -78,14 +79,16 @@ function erp_order_items_with_events($order, $items, $read = null)
 
 /**
  * The description of an order's line on a document: the product's name, and
- * behind it the event and the date it reserved, "Night - Dog hotel: Monday,
- * January 4, 2027". At most as long as erp_invoice_items.description and a
+ * behind it the event, the date it reserved and its place in the order page's
+ * words (pg_order_view_told_event_words()), "Night - Dog hotel: Monday,
+ * January 4, 2027, Room 1". At most as long as erp_invoice_items.description and a
  * line at an e-document provider, with room left for the product's code
- * Paraşüt gets behind it (erp_edoc_parasut_line_text()). In a longer one the
- * product's name is cut, then the event's; never the date. Pure.
+ * Paraşüt gets behind it (erp_edoc_parasut_line_text()). A longer one leaves
+ * the place out; then the product's name is cut, then the event's; never the
+ * date. Pure.
  *
- * @param array $item short_description, product_name, and event_name and
- *                    event_date from erp_order_items_with_events()
+ * @param array $item short_description, product_name, and event_name,
+ *                    event_date and event_place from erp_order_items_with_events()
  * @return string  Plain text
  */
 function erp_order_line_description($item)
@@ -104,6 +107,12 @@ function erp_order_line_description($item)
     $code = trim((string) ($item['product_name'] ?? ''));
     $room = 255 - (($code !== '') ? mb_strlen($code) + 3 : 0) - mb_strlen(' - : ' . $date);
     $event = (string) ($item['event_name'] ?? '');
+    $place = (string) ($item['event_place'] ?? '');
+
+    if (($place !== '') && (mb_strlen($title . $event . ', ' . $place) <= $room)) {
+        $date .= ', ' . $place;
+        $room -= mb_strlen(', ' . $place);
+    }
 
     // A name that has to give way keeps its first words.
     $title = $cut($title, max($room - mb_strlen($event), min(40, intdiv(max(0, $room), 2))));

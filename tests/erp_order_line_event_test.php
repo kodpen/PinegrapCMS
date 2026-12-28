@@ -44,7 +44,11 @@ function test_erp_order_line_event_four_nights_are_four_different_lines()
 	$built = erp_order_lines(array('discount' => 0, 'tax' => 0), $items);
 	$names = array_column($built['lines'], 'description');
 
-	pg_assert_same('Night for a dog - Dog hotel: Monday, January 4, 2027 2:00 PM', $names[0]);
+	pg_assert_same('Night for a dog - Dog hotel: Monday, January 4, 2027 2:00 PM, Room 1', $names[0]);
+
+	// The order page's own words.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_told.php');
+	pg_assert_same('Night for a dog - ' . pg_order_view_told_event_words(erp_order_line_event_test_read(5, 0)), $names[0]);
 	pg_assert_same(4, count(array_unique($names)));
 }
 
@@ -119,6 +123,10 @@ function test_erp_order_line_event_long_title_gives_way()
 	// Nothing is cut that fits.
 	$item['short_description'] = 'Night';
 	pg_assert_same('Night - Dog hotel: ' . $date, erp_order_line_description($item));
+
+	// A place that does not fit is left out before anything is cut.
+	pg_assert_same('Night - Dog hotel: ' . $date . ', Room 1', erp_order_line_description($item + array('event_place' => 'Room 1')));
+	pg_assert_same('Night - Dog hotel: ' . $date, erp_order_line_description($item + array('event_place' => str_repeat('r', 200))));
 
 	// The longest name, title and code the columns hold.
 	$item = array('short_description' => str_repeat('a', 255), 'product_name' => str_repeat('K', 100), 'event_name' => str_repeat('b', 100), 'event_date' => $date);

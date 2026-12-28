@@ -4,7 +4,7 @@ description: The invoice made from an order names the event and its date in the 
 ---
 
 ## What does an invoice line of an event's date say?
-- "<product> - <event>: <date and time>", so that four nights of one stay are four lines a reader can tell apart. A line that reserved no event is the product's title as before.
+- "<product> - <event>: <date and time>, <place>", the order page's words (`pg_order_view_told_event_words()`), so that four nights of one stay are four lines a reader can tell apart. A line that reserved no event is the product's title as before.
 - The text is stored in `erp_invoice_items.description`, so the invoice screen, the PDF, the e-document and a return (it copies the line's description) all say the same.
 - Architect (2026-12-28): the date goes into the description when the invoice is made, in the order page's words and the invoice's own language, inside the e-document's length; a long product title gives way, never the date; invoices already made stay as they are.
 
@@ -20,7 +20,7 @@ description: The invoice made from an order names the event and its date in the 
 - A series whose dates share their places names its first and last date (commerce/order-event-names-day.md).
 
 ## What gives way when the text is too long?
-- The column and Paraşüt hold 255 characters, and Paraşüt adds " (SKU)" by cutting the end of the text, where the date is. So the whole is kept to 255 less the code and its brackets: the title is cut first with "…", then the event's name, never the date.
+- The column and Paraşüt hold 255 characters, and Paraşüt adds " (SKU)" by cutting the end of the text, where the date is. So the whole is kept to 255 less the code and its brackets: a place that does not fit is left out, then the title is cut with "…", then the event's name, never the date.
 - Xero and QuickBooks take 4000 characters.
 
 ## What does İşbaşı receive?
