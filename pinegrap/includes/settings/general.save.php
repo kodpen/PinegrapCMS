@@ -28,6 +28,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
     // The host and its port alone: the scheme is kept in url_scheme, and a
     // pasted URL's path must not end up in the column.
     $hostname = pg_general_hostname_posted(post_value('hostname'));
+    $hostname_refusal = pg_general_hostname_refusal($hostname, (string) HOSTNAME_SETTING);
+
+    if ($hostname_refusal !== '') {
+        $liveform->mark_error('hostname', $hostname_refusal);
+    }
 
     // The Support E-mail Address is the From of system mail: a broken one
     // refuses the whole save before anything is written. Blank is allowed.

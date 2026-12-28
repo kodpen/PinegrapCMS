@@ -45,3 +45,17 @@ function test_settings_figures_page_revisions_and_proxies_are_checked_before_a_w
 	pg_assert_contains("mark_error('waf_trusted_proxies'", $firewall, 'a mistyped proxy address is refused');
 	pg_assert_true(strpos($firewall, "mark_error('waf_trusted_proxies'") < strpos($firewall, 'UPDATE config'), 'before the settings are written');
 }
+
+function test_settings_figures_a_hostname_no_link_opens_with_is_refused()
+{
+	foreach (array('', 'example.com', 'www.example.com:8080', '127.0.0.1:8000', '[::1]:8080', 'my_site-1.local', 'müzik.com', 'example.com.') as $fine) {
+		pg_assert_same('', pg_general_hostname_refusal($fine, 'old.example.com'), $fine);
+	}
+
+	foreach (array('ex ample.com', 'x@y', 'example.com, www.example.com', 'example.com:80a', 'a"b.com') as $wrong) {
+		pg_assert_true(pg_general_hostname_refusal($wrong, 'old.example.com') !== '', $wrong);
+	}
+
+	pg_assert_same('', pg_general_hostname_refusal('ex ample.com', 'ex ample.com'), 'one stored earlier stops no save of another field');
+	pg_assert_contains("mark_error('hostname'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/general.save.php'));
+}
