@@ -29,6 +29,11 @@
         }
         drawer.classList.toggle('drawer-end', !phone.matches);
         drawer.classList.toggle('drawer-bottom', phone.matches);
+        // Its button empties or fills it anew, so a press beside it or
+        // Escape asks before what was typed goes.
+        if (window.pgFormKeeper && (drawer.hasAttribute('data-pg-queue-empty') || drawer.hasAttribute('data-pg-queue-desk-drawer'))) {
+            window.pgFormKeeper.guardWindow(drawer, { ui: window.pgUI.drawer });
+        }
         window.pgUI.drawer.show(drawer);
     }
 

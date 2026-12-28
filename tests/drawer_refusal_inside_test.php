@@ -112,3 +112,21 @@ function test_drawer_refusal_inside_keeps_what_was_typed()
 	pg_assert_contains('in_array((string) $value, $ap_reviewer_ticked, true) ? \' checked\' : \'\'', $program);
 	pg_assert_contains('$ap_juror_typed ? \' required\' : \' required disabled\'', $program);
 }
+
+// A drawer its button empties or fills anew loses what was typed when it is
+// closed by a press beside it or Escape, so its closing asks first, with the
+// form keeper's question (pgFormKeeper.guardWindow()).
+function test_drawer_emptied_on_opening_asks_before_it_closes()
+{
+	$queue = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/queue_place.js');
+	pg_assert_same(1, preg_match('/^    function openDrawer\(drawer\) \{.*?^    \}$/ms', $queue, $found), 'openDrawer() is found');
+	$open = isset($found[0]) ? $found[0] : '';
+	pg_assert_contains("drawer.hasAttribute('data-pg-queue-empty') || drawer.hasAttribute('data-pg-queue-desk-drawer')", $open);
+	pg_assert_contains('window.pgFormKeeper.guardWindow(drawer, { ui: window.pgUI.drawer });', $open);
+
+	$program = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/application_program.js');
+	$empties = strpos($program, "drawer.querySelector('textarea').value = '';");
+	$guards = strpos($program, 'window.pgFormKeeper.guardWindow(drawer, { ui: pgUI.drawer });');
+	pg_assert_true($empties !== false, 'the note drawer opens with an empty note');
+	pg_assert_true($guards !== false && $guards > $empties, 'and asks before a typed note is dropped');
+}
