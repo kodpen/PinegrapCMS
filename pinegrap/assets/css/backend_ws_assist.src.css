@@ -701,6 +701,7 @@
   /* A field's name is not cut inside a word beside a long value. */
   .ws-fn-table td:first-child {
     min-width: 5.5rem;
+    overflow-wrap: break-word;
     padding-inline-end: 8px;
   }
   .ws-fn-choices {
