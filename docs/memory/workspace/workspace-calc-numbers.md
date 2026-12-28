@@ -9,13 +9,12 @@ description: Figures inside a workspace sum (ws_calc_tokens(), ws_calc_inline(),
 ## Which sites read a decimal comma?
 - Every one whose panel writes figures with a decimal comma: `ws_calc_decimal_comma()` asks `pg_number_separators()` (`ws_calc_separators_comma()`), so German (1.234,5) reads `1,5` as one and a half, as Turkish does. Below, "Turkish" stands for every such site.
 - Only a Turkish site (`ws_calc_turkish()`) writes a share `%20` and puts TOPLA, EĞER… into a formula (`ws_calc_local_name()`); German writes `20%`, `12,5%` and SUM.
-- Until #12773 the comma was Turkish only: a German sheet read `1,5` the English way.
 - Turkish: `15.000` is fifteen thousand, `1.250,50` has decimals, `1.5` (dot not before three digits) is one and a half. One comma per figure, so `SUM(1,2,3)` is `SUM(1,2; 3)`.
 - A mark groups thousands only after a first group of one to three digits without a leading nought: Turkish `0.250` is a quarter and `1234.567` keeps its decimals, English `0,250` is a quarter (a syntax error inside a formula). Until #13602 they read 250, 1234567 and 250.
 - English: a dot is the decimal. A comma groups thousands outside every bracket and inside a plain bracket (`(1,250.50 + 100) * 2` 2701, `SUM((1,000), 2)` 1002); directly inside a function's bracket it separates arguments: `MAX(10,20)` 20, `SUM(1,2,3)` 6, `IF(1>0,5,6)` 5, `SUM(1,000)` 1. `1,5` outside a function is a syntax error.
-- Until #12501 a plain bracket counted as a function's: `(1,250.50 + 100) * 2` was a syntax error on an English site.
 - `;` separates arguments in both languages; `, ` (comma and space) too, also in Turkish.
 - The same reader works formula columns of workflow tables (`ws_wtable_formula_values()`), hesap blocks and Markdown table `=` cells.
+- A stored formula is read by the panel's mark on every page (`ws_calc_panel_marks()`, #23035): a table on the English page of a Turkish site showed an empty cell for `Area * 0,385`, and a German page of an English site read `2.137` as 2137.
 
 ## What is a leading %?
 - A `%` where a value is due (start, after an operator, `(` or `;`) followed by a figure is part of it: `%20` is 0.2, as `ws_calc_format_percent()` writes Turkish shares. After a value `%` stays that value's percent sign (`20%`).
