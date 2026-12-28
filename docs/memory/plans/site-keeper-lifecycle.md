@@ -24,7 +24,7 @@ description: Site keeper, its life: the first day and the site's profile, langua
 - "History" under "Permission": every change with who, when and the difference, kept as long as the keeper. The keeper's own acts are never in it, since it cannot change its permission.
 
 ## What happens when the keeper is removed?
-- "Remove the keeper" stops every run at once and removes the waiting wakes. The duties' texts, the notebook and the log stay for 30 days ("Removed keeper", readable, "Download"), then they are deleted. Changes already made stay, with their Undo while it lasts.
+- "Remove the keeper" stops every run at once and removes the waiting wakes. The duties' texts, the notebook and the log stay for 30 days ("Removed keeper", readable, "Download"), then their words are deleted; the runs' rows stay, emptied, with number, times, state and figures, as an Undo reads them, and leave with the run log's own days. Changes already made stay, with their Undo while it lasts.
 - A new keeper starts with an empty notebook unless a person chooses "Keep the notebook".
 
 ## What leaves the site?
