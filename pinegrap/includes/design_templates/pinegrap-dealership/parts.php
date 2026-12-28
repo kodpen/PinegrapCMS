@@ -277,7 +277,7 @@ $figures = array(
     array('value' => '28', 'label' => lang('Years on the coast road')),
     array('value' => '120', 'label' => lang('Cars in stock')),
     array('value' => '120', 'label' => lang('Points checked on every used car')),
-    array('value' => '4.8', 'label' => lang('Average customer rating')),
+    array('value' => lang('4.8'), 'label' => lang('Average customer rating')),
 );
 
 // What customers say, each about one of the sample vehicles.
