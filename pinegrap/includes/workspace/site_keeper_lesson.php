@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - what the Site keeper learns from an Undo and a "Dismiss": a
- * person who undoes a change of its run, or turns one down, leaves a line on the duty's page of the notebook
- * (site_keeper_notebook.php), written by the site and never taken out by the
- * keeper or the upkeep. The same kind of change undone in two runs is paused
+ * person who undoes a change of its run, or turns one down, leaves a line on
+ * the duty's page of the notebook (site_keeper_notebook.php), written by the
+ * site and never taken out by the keeper or the upkeep. The same kind of change undone in two runs is paused
  * in that duty until an administrator deletes one of the two lines.
  *
  * @author      Erdal Güral (Kodpen)
