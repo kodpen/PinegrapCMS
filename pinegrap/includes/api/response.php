@@ -119,6 +119,16 @@ function api_send($status_code, $body, $error_code = '') {
 
 	}
 
+	// A call of the Site keeper's run is given no more of a customer than its
+	// work needs, and is counted, with what it was told
+	// (includes/workspace/site_keeper_outside.php).
+	if (function_exists('ws_keeper_outside_heard')) {
+
+		$body = ws_keeper_outside_least($status_code, $body);
+		ws_keeper_outside_heard($status_code, $body);
+
+	}
+
 	// A write of Claude's that went to a wider place leaves its line
 	// (includes/workspace/api_claude_wider.php).
 	if (($status_code >= 200) && ($status_code < 300) && function_exists('ws_api_claude_wider_line')) {
@@ -1088,6 +1098,12 @@ function api_cursor_decode($cursor) {
 // and returned lira on one endpoint, kurus on another; one of those had to be
 // wrong in any given client.
 function api_money($minor_units) {
+
+	// The Site keeper's agent writes the amount as a visitor sees it
+	// (includes/workspace/site_keeper_outside.php).
+	if (function_exists('ws_keeper_outside_money')) {
+		ws_keeper_outside_money(false, (int)$minor_units);
+	}
 
 	return (int)$minor_units;
 

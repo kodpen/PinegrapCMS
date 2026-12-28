@@ -244,6 +244,7 @@ function site_keeper_actor_test_outside_gate()
 		'hand_over'           => 'makes a task for a person of the team and changes no record of the site; it refuses by its own checks',
 		'keeper_note'         => 'writes the keeper\'s own notebook, no record of the site, and refuses by its own checks',
 		'load_tools'          => 'names tools the job was given already',
+		'name_stuck_cause'    => 'writes a line of its own run and of the keeper\'s notebook, and takes only what read_stuck_pages gave past the gate',
 		'note_for_next_time'  => 'writes the box\'s own notes, no record of the site',
 		'read_memory'         => 'reads the memory its actor may read; the keeper has none of its own',
 		'read_outside_source' => 'reads the addresses and servers the box names, held to that list',

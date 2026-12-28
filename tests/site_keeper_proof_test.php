@@ -251,6 +251,10 @@ $out[] = ws_keeper_matter_read(ws_assist_job(1), $state, array('duty' => 'a', 's
 $out[] = count($log);
 $out[] = ws_keeper_refused_many(1);
 $out[] = ws_keeper_words_said(array('assist_job_id' => 1, 'ai_state' => null), 'Order 7 is late.');
+foreach (range(1, 4) as $n) { ws_keeper_unread_log(ws_assist_job(1), array('about' => 'amount', 'what' => '9 TL'), 'product'); }
+$out[] = ws_keeper_refused_many(1);
+ws_keeper_unread_log(ws_assist_job(1), array('about' => 'record', 'what' => 'product:9'), 'product');
+$out[] = ws_keeper_refused_many(1);
 PHP
 	);
 
@@ -259,11 +263,13 @@ PHP
 	}
 
 	pg_assert_same("Order 100234 waits. Not verified. All else is well.\nNot verified.", preg_replace('/ +/', ' ', $out[0] ?? json_encode($out)));
-	pg_assert_same(array(array('refused', 'unread', 'record'), array('refused', 'unread', 'amount'), array('refused', 'unread', 'link')), $out[1]);
+	pg_assert_same(array(array('refused', 'unsaid', 'record'), array('refused', 'unsaid', 'amount'), array('refused', 'unsaid', 'link')), $out[1]);
 	pg_assert_same(false, $out[2]);
 	pg_assert_same(array(array('code' => 'order_late', 'type' => 'order', 'id' => 7), array('code' => 'stock_low', 'count' => 12), array('code' => 'stock_low', 'count' => 1)), array_values($out[3]['saw']));
 	pg_assert_same(2, $out[4]);
-	pg_assert_same(true, $out[5], 'five refusals make a run a failed one');
+	pg_assert_same(false, $out[5], 'what a report or a mail may not say is taken out and makes no run a failed one');
+	pg_assert_same(false, $out[7], 'four refused changes');
+	pg_assert_same(true, $out[8], 'five refused changes make a run a failed one');
 	pg_assert_same('Not verified.', $out[6], 'an answer written before anything was read');
 }
 
@@ -339,6 +345,7 @@ function test_site_keeper_proof_no_tool_writes_words_unjudged()
 		'mark_checks'   => 'ticks the box\'s own checklist, read by the team',
 		'load_tools'    => 'brings tools', 'ask_question' => 'asks a person',
 		'note_for_next_time' => 'the box\'s notes, not given to a keeper',
+		'name_stuck_cause' => 'writes the run\'s own record and the notebook, which no visitor meets',
 		'keeper_note'   => 'writes the keeper\'s own notebook, which no visitor meets, and refuses by its own checks',
 		'hand_over'     => 'judged by ws_keeper_unread_refused() as the task it makes',
 	);

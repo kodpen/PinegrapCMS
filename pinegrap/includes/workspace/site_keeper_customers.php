@@ -95,11 +95,24 @@ function ws_keeper_names_of_people()
         'withdrawals'        => array('/name'),
         'comments'           => array('/name'),
         'bookings'           => array('/name'),
+        'customers'          => array('/name'),
         'submission_replies' => array('/name'),
         'accounts'           => array('/title'),
         'invoices'           => array('/title'),
         'waybills'           => array('/title'),
     );
+}
+
+/**
+ * The kinds of read_site and read_module that stand for a record about a
+ * person, as an API route answers it too. Pure.
+ *
+ * @return array record type => kind
+ */
+function ws_keeper_customer_readings()
+{
+    return array('order' => 'orders', 'cart_quote' => 'cart_quotes', 'contact' => 'customers', 'booking' => 'bookings', 'form' => 'form_submissions',
+        'erp_account' => 'accounts', 'invoice' => 'invoices', 'erp_invoice' => 'invoices', 'waybill' => 'waybills', 'receipt' => 'receipts', 'erp_quote' => 'quotes');
 }
 
 /**

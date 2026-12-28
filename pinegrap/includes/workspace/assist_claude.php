@@ -285,8 +285,12 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
             return $fail(lang('Site Settings do not let this record be sent to an outside assistant.'));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
+        $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type']), $fields);
+        $told = pg_user_id_is_keeper($job['actor_id'] ?? 0) ? array('title' => (string) ($fields['name'] ?? '')) : array();
+
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
-        $record = ws_assist_record_brief($item, ws_ai_record_text((string) $item['record_type'], $fields))
+        $record = ws_assist_record_brief($told + $item, ws_ai_record_text((string) $item['record_type'], $fields))
             . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array());
     }
 
@@ -295,6 +299,28 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
     $told = ws_content_rules_brief((string) ($config['instruction'] ?? ''), $rules, $token !== '', 'job');
     $brief .= $told ? "\n\n" . trim(implode("\n", $told)) : '';
     $areas = ws_assist_site_outside_areas($settings['areas'], $site, $assistant);
+    $kinds = ws_assist_claude_kinds((array) $readable, $settings['areas'], $site, $assistant);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+
+    // The Site keeper's duty: the kinds its permission names, what waits
+    // from earlier runs, and that nobody is there to ask.
+    if (ws_keeper_outside_is($job)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+        $kinds = ws_keeper_outside_kinds($kinds, ws_keeper_job_duty($job));
+        $woke = '';
+        ws_keeper_outside_told((int) $row['id'], function ($told) use ($job, &$woke) {
+            $woke = ws_keeper_wake_brief($job, $told);
+
+            return $told;
+        });
+        $brief .= ws_keeper_outside_words($woke);
+        $brief .= ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
+        $handover = $as['handover'] ?? 'ws_assist_claude_handover_text';
+        $as['handover'] = function ($parts) use ($handover) {
+            return ws_keeper_outside_handover(call_user_func($handover, $parts));
+        };
+    }
 
     return array('ok' => true, 'error' => '', 'text' => call_user_func($as['handover'] ?? 'ws_assist_claude_handover_text', array(
         'brief'       => $brief,
@@ -302,7 +328,7 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
         'job_id'      => (int) $job['id'],
         'request_id'  => (int) $row['id'],
         'token'       => $token,
-        'kinds'       => ws_assist_claude_kinds((array) $readable, $settings['areas'], $site, $assistant),
+        'kinds'       => $kinds,
         'changes'     => ws_assist_proposable($areas, (string) $site['ceiling'], !empty($site['tier3'])),
         'changes_max' => $left,
         'requests'    => $as['requests'] ?? '/workspace/claude/requests',

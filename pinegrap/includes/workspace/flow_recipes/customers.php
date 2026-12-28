@@ -57,9 +57,17 @@ function ws_flow_recipes_customers($make)
             $make->task(lang('Look at the affiliate application of {{record_title}}'), 2),
             $make->tell(lang('{{record}} applied to the affiliate program.')),
         ), lang('The applicant already gets the site\'s own e-mail that the application was received.')),
+        // An empty box where consent is asked is kept as a refusal too
+        // (pg_consent_log_change()), and the event does not say whether there
+        // was a yes before it: those places are left out.
         $make->recipe('consent_withdrawn', lang('Check the lists after a refused consent'), 'bi-shield-x', array('event:customer.consent_changed'), array(
             $make->task(lang('{{record_title}} no longer wants our messages: check the lists'), 1),
-        ), lang('For lists kept outside the site. The site\'s own campaigns leave the person out by themselves.'),
-            array('only_when' => array(array('field' => 'trigger.consent_status', 'op' => 'eq', 'value' => 'refused')))),
+        ), lang('For lists kept outside the site. The site\'s own campaigns leave the person out by themselves. A box left empty at a sign-up, a checkout or a form does not start it.'),
+            array('only_when' => array(
+                array('field' => 'trigger.consent_status', 'op' => 'eq', 'value' => 'refused'),
+                array('field' => 'trigger.consent_source', 'op' => 'neq', 'value' => 'signup'),
+                array('field' => 'trigger.consent_source', 'op' => 'neq', 'value' => 'checkout'),
+                array('field' => 'trigger.consent_source', 'op' => 'neq', 'value' => 'form'),
+            ))),
     );
 }

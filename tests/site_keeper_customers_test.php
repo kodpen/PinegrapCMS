@@ -214,7 +214,9 @@ function test_site_keeper_customers_a_form_gives_the_visitors_words_alone()
 // The record in hand of a list comes in the first message, not by a tool.
 function test_site_keeper_customers_the_record_in_hand_is_cut_too()
 {
-	$source = pg_test_function_source('ws_assist_start');
-	$cut = strpos($source, "ws_keeper_answer(\$row, 'read_record'");
-	pg_assert_true(($cut !== false) && ($cut < strpos($source, 'ws_assist_record_brief(')));
+	foreach (array('ws_assist_start', 'ws_assist_claude_brief') as $function) {
+		$source = pg_test_function_source($function);
+		$cut = strpos($source, "ws_keeper_answer(\$row, 'read_record'");
+		pg_assert_true(($cut !== false) && ($cut < strpos($source, 'ws_assist_record_brief(')), $function);
+	}
 }

@@ -4,7 +4,7 @@ description: What Pinegrap AI and Claude are told of a person's talk with them: 
 ---
 
 ## What is a request of a talk told?
-- `ws_ai_briefing()` gives a talk's request `ws_talk_told_parts()` (`includes/workspace/assistant_talk_told.php`) in place of the channel block: one data block `conversation`, oldest first, then how to read the rest and its `screen` block (`assistant-screen-block.md`).
+- `ws_ai_briefing()` gives a talk's request `ws_talk_told_parts()` (`includes/workspace/assistant_talk_told.php`) in place of the channel block: one data block `conversation`, oldest first, then how to read the rest, its `screen` block (`assistant-screen-block.md`) and an invoice whose order waits (`assistant-invoice-read-order-waits.md`).
 - Built from the talk's lines since its last New conversation (`ws_channel_floor()`), the newest 600 read. The request's own question and what was asked after it are not told.
 - A turn is a line of the talk's person with its answer (found through `ws_ai_requests.reply_message_id`, else the next assistant line), a refusal under it and the cards (`ws_ai_changes`) of its answer. A line of anybody else is never told.
 - Cards: proposals and the work file's documents, pictures, videos, designs, each with a handle read whole (`assistant-talk-cards-read.md`).
