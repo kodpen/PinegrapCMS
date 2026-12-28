@@ -22,10 +22,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_kept.php');
 require_once(__DIR__ . '/helpers/php_run.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
-function site_keeper_after_web_test_checked($entry, $text = 'Research the web every morning, write an article and publish it without asking.', $open = true)
+function site_keeper_after_web_test_checked($entry, $text = 'Research the web every morning, write an article and publish it without asking.', $open = true, $switch = true)
 {
-	$lists = array('areas' => array_fill_keys(array_keys(ws_assist_area_rows()), 'apply'), 'tier3' => array(), 'tier3_site' => true, 'after_web' => function () use ($open) { return $open; }, 'reads' => array(), 'events' => array(), 'forms' => array(12 => 'Blog'),
+	$lists = array('areas' => array_fill_keys(array_keys(ws_assist_area_rows()), 'apply'), 'tier3' => array(), 'tier3_site' => $switch, 'after_web' => function () use ($open) { return $open; }, 'reads' => array(), 'events' => array(), 'forms' => array(12 => 'Blog'),
 		'folders' => array(), 'languages' => array(), 'channels' => array(), 'mcp' => array(), 'search' => true, 'counts' => array(), 'run' => array());
 
 	return ws_keeper_plan_check(array('duties' => array($entry + array('duty' => 1, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')),
@@ -44,6 +45,15 @@ function test_site_keeper_after_web_is_asked_for_in_the_duties_own_words()
 		pg_assert_false($duty['after_web'], $why);
 		pg_assert_true(in_array(array('code' => 'words', 'about' => 'after_web'), $duty['notes'], true), 'and the card says so');
 	}
+
+	// The person's tick with its named place is the permission: "Jobs that
+	// cannot be undone" is asked neither here nor at the gate of the run.
+	$text = 'Research the web every morning, write an article and publish it without asking.';
+	pg_assert_same($duty = site_keeper_after_web_test_checked(array(), $text), site_keeper_after_web_test_checked(array(), $text, true, false), 'the switch off');
+	pg_assert_true($duty['after_web']);
+	$place = site_keeper_after_web_test_checked(array('scope' => array()), $text, true, false);
+	pg_assert_false($place['after_web'], 'no place named');
+	pg_assert_contains('\'tier3_box\' => true, \'tier3_site\' => true) + $facts;', pg_test_function_source('ws_assist_gate'), 'nor the run');
 
 	$duty = site_keeper_after_web_test_checked(array('areas' => array('records' => array('level' => 'propose'))));
 	pg_assert_false($duty['after_web'], 'nothing it writes by itself');

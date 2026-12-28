@@ -884,14 +884,14 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         }
     }
 
-    // It weighs as much as what cannot be undone, so the site's own switch
-    // for that holds it too.
+    // The person's tick with its named place is the permission, as for the
+    // plain right to publish: "Jobs that cannot be undone" is not asked.
     $apart = !empty($lists['after_web']) && call_user_func($lists['after_web'], array('ready' => (string) $ready));
 
-    if ($puts['after_web'] && (empty($lists['tier3_site']) || !$apart)) {
+    if ($puts['after_web'] && !$apart) {
         $puts['after_web'] = false;
         unset($because['after_web']);
-        $note($apart ? 'site' : 'later', 'after_web');
+        $note('later', 'after_web');
     }
 
     if (!empty($entry['outside_texts'])) {
