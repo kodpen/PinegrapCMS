@@ -1,6 +1,6 @@
 ---
 name: last-step-of-the-version
-description: The last migration step of 2026.11.0 (11.0.454): notes of features that landed after their columns, one new search index and page cache; no step stands behind it; where a note is read
+description: The last migration step of 2026.11.0 (11.0.456): notes of features that landed after their columns, one new search index and page cache; no step stands behind it; where a note is read
 ---
 
 ## What does the last step of 2026.11.0 do?
@@ -14,7 +14,7 @@ description: The last migration step of 2026.11.0 (11.0.454): notes of features 
 - Before the version is cut, the job that makes the feature usable adds its line to `upgrade_2026_11_0_version_end()`, through `lang()` with its Turkish, and takes it out of here. That is no step of its own. After the cut never there: the sentence belongs to a note of the version open then.
 
 ## What happens to schema whose feature is not in at the cut?
-- Architect (2026-12-28): the tables of likes, of makes and a product's content ship as they are, as their plans go on (`columns-ahead-of-their-readers.md`). No menu, filter, designer source, API entry or export column offers them before their job lands.
+- Architect (2026-12-28): the tables of makes and a product's content ship as they are, as their plans go on (`columns-ahead-of-their-readers.md`). No menu, filter, designer source, API entry or export column offers them before their job lands.
 - A job dropped before the cut: its schema leaves where it was added. After the cut it is a released version's schema and stays; taking it out is a question to the owner, by a step of the version open then.
 
 ## Why does it stand behind every other step?

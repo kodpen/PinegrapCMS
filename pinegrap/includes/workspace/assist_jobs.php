@@ -169,6 +169,15 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         return 'off';
     }
 
+    // Another person's application runs the job's tools (assist_tools_api.php).
+    if (!empty(ws_ai_tool_caller()['apart'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
+
+        if (ws_assist_tools_api_shut($type, $area)) {
+            return 'off';
+        }
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
 
     $facts = array(
@@ -308,7 +317,9 @@ function ws_assist_job_tools($row, $types)
 
     // The second pair of eyes reads only (assist_second.php).
     if (ws_assist_second_is($row)) {
-        return ws_assist_second_tools($tools);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+
+        return ws_keeper_job_is($job) ? ws_keeper_second_tools(ws_assist_second_tools($tools)) : ws_assist_second_tools($tools);
     }
 
     // What an assistant window reads besides records (assist_reading.php).
@@ -339,11 +350,13 @@ function ws_assist_job_tools($row, $types)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_hand_over.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
     $wake = ws_site_keeper_wakes_ready() ? array(ws_site_keeper_wake_tool(ws_site_keeper_wake_limits(pg_config_text(WS_SITE_KEEPER_WAKES_ROW)))) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
 
-    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake);
+    return array_merge(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job)), ws_keeper_tools_given($more), array(ws_keeper_note_tool(), ws_keeper_hand_over_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake);
 }
 
 /**
@@ -1963,7 +1976,7 @@ function ws_assist_item_present($asker, $type, $id)
  * @param array $asker the run's actor
  * @return array ok, error, state
  */
-function ws_assist_start($row, $asker)
+function ws_assist_start($row, $asker, $logs = true)
 {
     // A review of the second pair of eyes has its own (assist_second.php).
     if (ws_assist_second_is($row)) {
@@ -2034,7 +2047,7 @@ function ws_assist_start($row, $asker)
     }
 
     // Memory is read once a job, by its first request.
-    $first = ($follow === null) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")));
+    $first = $logs && ($follow === null) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")));
 
     if ($first && ($memory['ids'] || $memory['left'])) {
         ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut'], 'left' => $memory['left']));
@@ -2060,11 +2073,20 @@ function ws_assist_start($row, $asker)
             return array('ok' => false, 'error' => lang('Site Settings do not let this record be sent to an outside assistant.'), 'state' => null);
         }
 
+        if ($keeper) {
+            // No more of a customer than its own read_record gives.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
+            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type']), $fields);
+        }
+
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
-        $brief .= "\n\n" . ws_assist_record_brief($item, ws_ai_record_text((string) $item['record_type'], $fields))
+        $brief .= "\n\n" . ws_assist_record_brief($keeper ? array('title' => (string) ($fields['name'] ?? '')) + $item : $item, ws_ai_record_text((string) $item['record_type'], $fields))
             . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array());
         $changes_max = max(0, $changes_max - $proposed);
-        ws_assist_log((int) $job['id'], 'record_read', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'title' => (string) $item['title']), (int) $item['id']);
+
+        if ($logs) {
+            ws_assist_log((int) $job['id'], 'record_read', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'title' => (string) $item['title']), (int) $item['id']);
+        }
     }
 
     // The site's own rules for what visitors read; apart from $brief, whose
@@ -2181,7 +2203,14 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
     if (ws_outside_words_tool($name, (array) $args)) {
-        ws_outside_words_mark($job);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
+
+        // What the Site keeper itself wrote, or only staff did, is not from outside.
+        if (!ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
+            ws_outside_words_mark($job);
+        }
     }
 
     // A turn of a list works on its record in hand; another is only read.
@@ -2462,6 +2491,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return empty($job['trial']) ? ws_keeper_note_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
 
+        case 'hand_over':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_hand_over.php');
+
+            return empty($job['trial']) ? ws_keeper_hand_over_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
+
         case 'name_stuck_cause':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
@@ -2496,8 +2531,21 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'read_stuck_pages': case 'find_post_homes': case 'read_posts':
         case 'read_flow': case 'read_flow_runs': case 'list_mail': case 'read_mail_conversation': case 'search_messages':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
 
-            return ws_assist_reading_run($row, $state, $job, $name, $args);
+            try {
+                $read = ws_assist_reading_run($row, $state, $job, $name, $args);
+            } finally {
+                // Set for this one reading (ws_keeper_site_read()).
+                $narrowed = (pg_site_content_narrow() !== null);
+
+                if ($narrowed) {
+                    pg_site_content_narrow(null);
+                }
+            }
+
+            return ($narrowed && empty($read['error'])) ? array('listed' => WS_KEEPER_SITE_LISTED) + (array) $read : $read;
     }
 
     return array('error' => 'There is no tool named ' . $name . ' in this job.');
@@ -2568,10 +2616,10 @@ function ws_assist_answer_words($text, $changes, $applied, $claims)
  *
  * @param array  $row    the request
  * @param string $text
- * @param bool   $logged its changes were logged as they were written (the
- *                       job's route, api_assist_jobs.php)
+ * @param int    $logged its changes up to this one were logged as they were
+ *                       written (the job's route, api_assist_jobs.php)
  */
-function ws_assist_answered($row, $text, $logged = false)
+function ws_assist_answered($row, $text, $logged = 0)
 {
     $job = ws_assist_job((int) $row['assist_job_id']);
 
@@ -2592,7 +2640,7 @@ function ws_assist_answered($row, $text, $logged = false)
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
 
-    foreach ($logged ? array() : (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' ORDER BY id") as $change) {
+    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' AND id > '" . (int) $logged . "' ORDER BY id") as $change) {
         // A translation is an item of its page or record.
         $item_type = ws_assist_item_type((string) $change['record_type']);
         $ref = $actor ? ws_assist_record_ref($actor, $item_type, (int) $change['record_id']) : null;
@@ -2618,6 +2666,12 @@ function ws_assist_answered($row, $text, $logged = false)
 
     if ($second) {
         ws_assist_second_ask(ws_assist_job((int) $job['id']), $row);
+    }
+
+    // What the Site keeper may not write before the second check read it.
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+        ws_keeper_second_ask(ws_assist_job((int) $job['id']), $row);
     }
 
     if (ws_assist_followup_answered($row, $job, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text))) {

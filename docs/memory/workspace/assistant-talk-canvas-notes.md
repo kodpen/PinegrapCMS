@@ -16,21 +16,22 @@ description: The notes pinned on the Artifact Canvas that a talk line carries in
 - Without a number of its own: "At most 20 notes can go with one message. …", "Two notes have the number N. …", "The notes on the canvas could not be read. …".
 
 ## How are the assistants told?
-- `ws_talk_canvas_parts()`, the same for both: the places as lines of the `canvas` block (data); last, the words in a `canvas notes` block, said to be the person's request. A `<<<` in them is made harmless by `pg_ai_data_block()`.
+- `ws_talk_canvas_parts()`, the same for both: the places as lines of the `canvas` block (data); last, the words in a `canvas notes` block, as the person's request. A `<<<` in them is made harmless by `pg_ai_data_block()`.
 - `ws_talk_canvas_notes_beside()`: the answer's language and the tool groups are chosen by the words too.
 - Later turns, `read_talk`, Claude's `/talk` and a reply to the line carry "Note N on the canvas: …" under the line's words.
-- 20 full notes are about 2,500 tokens, told whole.
+- A line written while the assistant works: `ws_talk_canvas_line_parts()`, places and words alike (#22595; before, the places alone).
+- 20 full notes: about 2,500 tokens.
 
 ## A line with notes and no message?
-- Stored with the words "3 notes on the canvas" (`ws_talk_canvas_notes_body()`, the sender's language), so search, unread, edit and copy meet no empty line. Search and copy do not find the notes' own words. An edit to nothing is refused as for any line.
+- Stored with the words "3 notes on the canvas" (`ws_talk_canvas_notes_body()`). Search and copy do not find the notes' own words. An edit to nothing is refused as for any line.
 
 ## Where are they kept?
 - `data/assistant_talk/notes-<message>.json`, written by `ws_talk_canvas_keep()` even when nobody was asked (an assistant off, too many waiting), gone when the message is deleted. No table.
 - On the sent line (`ws_talk_view_lines()`) as `notes`, with `name`, the layer's name when sent (the first of several), and `notes_file`, the canvas's file (0: not saved then).
-- `canvas-<message>.json`, the outline for 48 hours: an edited line whose run starts over (`ws_edit_hold_release()` empties `ai_state`) is told the canvas again; before, it lost it (`ws_talk_canvas_told_of()`).
+- `canvas-<message>.json`, the outline for 48 hours: an edited line whose run starts over (`ws_edit_hold_release()` empties `ai_state`) is told the canvas again (`ws_talk_canvas_told_of()`).
 
 ## What does the editor do?
-- It says the same refusals before sending; the bar, the marks, the chips: `ui/image-editor-assistant-notes.md`. "Go on" carries no notes.
+- It says the same refusals before sending; the bar, the marks, the chips: `ui/image-editor-assistant-notes.md`.
 - `origin` [x, y] of the outline (left out at 0, 0): the canvas's top left among the layers' places. A cropped photo's layers keep the whole picture's places, so without it a note on the crop read as outside the canvas. Both assistants are told it as a line of the block.
 
 ## Tests?

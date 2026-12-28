@@ -821,7 +821,8 @@ function pg_gsc_link($account, $budget = 40)
 
     $notices[] = pg_gsc_sync_notice($sync);
 
-    pg_gsc_job_switch_on();
+    // Linked again, it was on already: a job switched off stays off.
+    pg_gsc_job_switch_on($before['property'] !== '');
 
     if (function_exists('log_activity')) {
         log_activity(lang(array('string' => 'linked the site to the Google Search Console property {var:1}', 'vars' => $pick['property'])), $_SESSION['sessionusername'] ?? '');
@@ -903,23 +904,9 @@ function pg_gsc_unlink()
  *
  * @return bool true when the job is (now) in the list
  */
-function pg_gsc_job_switch_on()
+function pg_gsc_job_switch_on($was_on)
 {
-    if (!defined('JOB_DISPATCH_ENABLED') || !JOB_DISPATCH_ENABLED) {
-        return false;
-    }
-
-    $list = pg_cron_dispatch_list();
-
-    if (in_array('seo_search_job', $list, true)) {
-        return true;
-    }
-
-    $list[] = 'seo_search_job';
-
-    db("UPDATE config SET job_dispatch = '" . e(implode(',', $list)) . "'");
-
-    return true;
+    return pg_cron_job_join('seo_search_job', $was_on);
 }
 
 

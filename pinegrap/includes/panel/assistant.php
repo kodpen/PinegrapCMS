@@ -190,18 +190,37 @@ function pg_panel_assistant_screen($request, $action)
     respond(ws_ai_outside_act(ws_viewer($user), $request));
 }
 
+/**
+ * A line into the talk, written once: sent again under the same send_key
+ * after its answer was lost, it is given that answer (sent_once.php).
+ *
+ * @param array    $user    pg_panel_assistant_gate()
+ * @param string   $action  assistant_talk_send or assistant_talk_attach
+ * @param array    $request
+ * @param callable $write   pg_assistant_talk_send() or _attach()
+ * @return array the answer
+ */
+function pg_panel_assistant_line_once($user, $action, $request, $write)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/panel/sent_once.php');
+
+    return pg_panel_sent_once($action, $request, (int) $user['id'], function () use ($write, $user, $request) {
+        return pg_panel_assistant_line_fields($write($user, $request), $request);
+    });
+}
+
 function pg_panel_assistant_talk_send($request, $action)
 {
     pg_panel_assistant_session();
     validate_token();
-    respond(pg_panel_assistant_line_fields(pg_assistant_talk_send(pg_panel_assistant_gate(), $request), $request));
+    respond(pg_panel_assistant_line_once(pg_panel_assistant_gate(), $action, $request, 'pg_assistant_talk_send'));
 }
 
 function pg_panel_assistant_talk_attach($request, $action)
 {
     pg_panel_assistant_session();
     validate_token();
-    respond(pg_panel_assistant_line_fields(pg_assistant_talk_attach(pg_panel_assistant_gate(), $request), $request));
+    respond(pg_panel_assistant_line_once(pg_panel_assistant_gate(), $action, $request, 'pg_assistant_talk_attach'));
 }
 
 function pg_panel_assistant_talk_sync($request, $action)

@@ -84,6 +84,8 @@ function pg_audit($action, $type, $id, $before, $after, $label = '')
 
 function mysqli_affected_rows($con) { return db::$changed; }
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
+function pg_cron_job_ran($job) { return false; }
+function pg_cron_job_join($job, $was_on) { return false; }
 function pg_schema_has($table, $column = '') { return ($table !== 'order_withdrawals') && ($column !== 'fit_quantity'); }
 function pg_audit_ready() { return true; }
 function pg_order_charged_ready() { return false; }

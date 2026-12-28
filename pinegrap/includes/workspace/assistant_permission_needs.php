@@ -320,8 +320,9 @@ function ws_ai_request_tools($row)
    ------------------------------------------------------------------------ */
 
 /**
- * Runs a tool the model called (ws_ai_step()), asked first for the
- * permission it needs; a stop is kept for the card under the answer.
+ * Runs a tool the model called (ws_ai_step()) with its permissions asked
+ * (ws_ai_permission_tool_asked()); a job of the Site keeper is told no more of
+ * a customer than it may be (site_keeper_customers.php).
  *
  * @param array  $row
  * @param array  $state by reference
@@ -332,6 +333,23 @@ function ws_ai_request_tools($row)
 function ws_ai_permission_tool_run($row, &$state, $name, $args)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
+
+    return ws_keeper_answer($row, $name, (array) $args, ws_ai_permission_tool_asked($row, $state, $name, $args));
+}
+
+/**
+ * Runs a tool the model called, asked first for the permission it needs; a
+ * stop is kept for the card under the answer.
+ *
+ * @param array  $row
+ * @param array  $state by reference
+ * @param string $name
+ * @param array  $args
+ * @return array what the model is told
+ */
+function ws_ai_permission_tool_asked($row, &$state, $name, $args)
+{
     $asker = (ws_ai_permission_origin($row) !== '') ? ws_ai_viewer((int) $row['requested_by']) : null;
     $app = $asker ? ws_ai_app() : null;
 

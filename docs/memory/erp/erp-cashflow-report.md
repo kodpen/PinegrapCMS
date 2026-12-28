@@ -10,6 +10,7 @@ Files `includes/erp/cashflow.php`, `erp_cashflow.php` (gate `'cash'`); entry fro
 - By till hides a passive till only when it neither moved in the period nor holds anything (`erp_cashflow_till_listed()`): one holding money is in the opening, so the closings add up.
 - Opening = `opening_balance` of the home-currency tills + the sum of `amount_base` before the period, transfers included; a foreign-currency till's opening column is NOT added (the `erp_aging_cash_total()` rule). The `balance` cache is not used.
 - Slice keys must be identical on both sides: day `doc_date` ↔ `Y-m-d`; week `YEARWEEK(doc_date, 3)` ↔ `date('oW')` (ISO, Monday); month `DATE_FORMAT '%Y-%m'` ↔ `date('Y-m')`. PHP walks the period day by day so empty slices exist too. Week start via `strtotime('YYYYWwwD')`.
+- The Period select shows the quick range that was picked: in the first month of the fiscal year "This month" and "This year" are the same days, and the last match won, so a picked "This month" read "This year" (`erp_cashflow_quick_range_shown()`, #22555). Dates alone take the first match.
 - Payment method labels are the same five members as in `erp_receipt.php` (cheque included, 4.54); if the `erp_cash_payment_methods()` list changes, change both.
 
 ## What UI and translation traps exist on this screen?

@@ -6,6 +6,7 @@ module: calendar_event_days
 
 ## How does the assistant learn that a calendar event has more than one date?
 - From one ready English sentence, `repeats`, beside the fields: "Repeats daily: 3 dates in all, 2026-12-28, 2026-12-29, 2026-12-30. The start and the end given are those of the first date; a change of them applies to every date." An event of one date has no `repeats`.
+- For the site's own assistant each date has its day, `2026-12-28 (Monday)` (`assistant-weekdays-told.md`); an application reads the bare dates.
 - It stands in `search_records` (first results with details, and the filtered search), `read_record` and `read_module`, and in the Site API's record answer. It is no field of the change: `fields` holds what a proposal may set, and a repeat rule is not one.
 - `recurrence.summary` of the calendar events resource (Site API, MCP) is the same sentence. `times` there counts the repeats after the first date, so "3 dates" is `times` 2.
 
@@ -17,6 +18,7 @@ module: calendar_event_days
 ## What does the change card say?
 - When the start or the end changes: "This event repeats daily: 3 dates in all, the last now on 12/30/2026. The change applies to all of them." (`ws_event_repeats_move_said()`, `includes/workspace/event_repeats.php`, through `ws_change_calendar_event_dates_warning()`). "Now", because the last date moves with the first. As with every card that has a warning, Apply asks once more with the same sentence.
 - The line about cancelled dates that take place again (`workspace-change-event-moved.md`) follows it. A change of the name or the text has no line.
+- The assistant that proposes the move is told both lines (`workspace-change-card-warning-told.md`).
 
 ## What is left as it was?
 - A change applied at once, without a card, keeps its decision message: it names cleared dates only.

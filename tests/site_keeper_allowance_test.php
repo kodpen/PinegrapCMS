@@ -42,6 +42,7 @@ function site_keeper_allowance_test_run($script)
 	}
 
 	$ran = pg_test_php_run('define("PG_TEST_RUNNER", 1); define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php"; require $pg_dir . "/../tests/helpers/function_text.php";' . "\n" . <<<'PHP'
+define('WS_ASSIST_SECOND_MARK', '[second pair of eyes]');
 foreach (array('URL_SCHEME' => 'https://', 'HOSTNAME_SETTING' => 'shop.example', 'PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap', 'EMAIL_ADDRESS' => 'site@shop.example',
 	'ORGANIZATION_NAME' => 'Shop', 'TIMEZONE' => 'Europe/Berlin') as $name => $value) { define($name, $value); }
 date_default_timezone_set('Europe/Berlin');
@@ -51,7 +52,7 @@ $state_file = tempnam(sys_get_temp_dir(), 'pgkeep');
 register_shutdown_function(function () use ($state_file) { @unlink($state_file); });
 $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER DEFAULT 0, flow_id INTEGER DEFAULT 1, node_id TEXT, actor_id INTEGER, assistant TEXT, mode TEXT, status TEXT, config TEXT, log TEXT, trial INTEGER, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, finished_at INTEGER)");
-$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, agent TEXT, status TEXT, requested_by INTEGER, message_id INTEGER, mcp_task_note TEXT, tokens_in INTEGER, tokens_out INTEGER, created_at INTEGER)");
+$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, agent TEXT, status TEXT, requested_by INTEGER, note_text TEXT DEFAULT '', message_id INTEGER, mcp_task_note TEXT, tokens_in INTEGER, tokens_out INTEGER, created_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_assist_items (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER, record_type TEXT, record_id INTEGER, title TEXT, position INTEGER)");
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER)");
 $pdo->exec("CREATE TABLE ws_site_keepers (id INTEGER, living INTEGER, state TEXT, assistant TEXT, permission TEXT, share INTEGER, report TEXT, allowed_by INTEGER, allowed_at INTEGER, created_by INTEGER, created_at INTEGER, updated_by INTEGER, updated_at INTEGER, ended_at INTEGER)");
@@ -171,6 +172,8 @@ function test_site_keeper_allowance_ceiling_is_tied_to_the_duty()
 	pg_assert_same(100000, ws_keeper_run_ceiling(50000, 100000), 'at most the setting');
 	pg_assert_same(150000, ws_keeper_run_ceiling(150000, 100000), 'never below the estimate');
 	pg_assert_same(100000, ws_keeper_run_ceiling(0, 100000), 'no estimate');
+	pg_assert_same(60000, ws_keeper_run_ceiling(2000, 100000), 'a duty allowed with a low figure gets through as well');
+	pg_assert_same(30000, ws_keeper_run_ceiling(2000, 30000), 'and keeps to the setting');
 	pg_assert_same(array('day_tokens' => 1000000, 'run_tokens' => 100000), ws_keeper_allowance_settings(null));
 	pg_assert_same(array('day_tokens' => 10000, 'run_tokens' => 10000000), ws_keeper_allowance_settings(array('day_tokens' => 1, 'run_tokens' => '99999999999')));
 }
@@ -236,13 +239,15 @@ function test_site_keeper_allowance_counts_an_agents_runs_by_the_estimate()
 		job($noon, 1, $as + array("config" => json_encode(array("token_budget" => 7000)))); job($noon, 1, $as); job($night - 1, 1, $as); job($noon, 1, $as + array("trial" => 1)); job($noon, 9, array("assistant" => "agent:5"));
 		keeper($as); $day = ws_keeper_allowance(ws_site_keeper(), $noon);
 		$out["day"] = array($day["from"], $day["day"], $day["used"]); $out["said"] = ws_keeper_day_said($day, "agent:4");
+		job($noon, 500, array("trial" => 1) + $as, array("agent" => "ai", "note_text" => WS_ASSIST_SECOND_MARK . " 9")); $out["checked"] = ws_keeper_spent("agent:4", $night) - $day["used"];
 		keeper(array("assistant" => "agent:9")); $out["gone"] = ws_keeper_allowance(ws_site_keeper(), $noon)["from"];');
 
 	if ($out === null) {
 		return;
 	}
 
-	pg_assert_same(array('setting', 300000, 27000), $out['day']);
+	pg_assert_same(500, $out['checked'], 'the second check of its changes runs on the site\'s own assistant and is counted');
+		pg_assert_same(array('setting', 300000, 27000), $out['day']);
 	pg_assert_contains('cannot count what the agent uses', $out['said']);
 	pg_assert_same('unread', $out['gone'], 'an agent that is gone starts nothing');
 }
@@ -329,6 +334,32 @@ function test_site_keeper_allowance_only_its_own_ceiling_is_a_failure()
 	}
 }
 
+// A duty that tells at once tells of its failed run too, once a day a kind;
+// the third in a row goes as the pause alone, and another duty is silent.
+function test_site_keeper_allowance_tells_a_failed_run_at_once()
+{
+	$out = site_keeper_allowance_test_run('
+		require $pg_dir . "/../tests/helpers/keeper_plan_run.php";
+		$duty = function ($key, $report) { return array("key" => $key, "name" => "Duty " . $key, "text" => "x", "can" => true, "report" => $report); };
+		keeper(array("permission" => json_encode(array("v" => 1, "allowed" => array("v" => 1, "report_to" => array("out@else.example"), "duties" => array($duty("a", "at_once"), $duty("b", "summary")))))));
+		$run = function ($key, $state, $kind, $log = "") use ($noon) { static $id = 0; $id++; $GLOBALS["mails"] = array();
+			job($noon, 10, array("run_id" => $id, "config" => json_encode(array("failed_by" => $kind)), "log" => $log));
+			ws_keeper_run_ended(array("id" => $id, "flow_id" => 1, "key" => $key), $state, $noon); return $GLOBALS["mails"]; };
+		$out = array($run("a", "failed", "right"), $run("a", "failed", "right"), $run("a", "failed", "right"), $run("b", "failed", "right"));
+		ws_keeper_stops_change(3, function () { return array("failed" => array(), "paused" => array(), "by" => array()); });
+		$cut = json_encode(array("kind" => "stopped", "values" => array("why" => "ceiling", "looked" => 0))) . "\n";
+		$out[] = $run("a", "done", "", $cut); $out[] = $run("a", "done", "", $cut);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 0, 1, 0, 0, 1), array_map('count', $out), json_encode($out));
+	pg_assert_contains('The duty could not finish: A record or a permission the job needs is not open to it.', $out[0][0]);
+	pg_assert_contains('A duty failed three times in a row', $out[2][0]);
+	pg_assert_contains('The job reached a limit.', $out[5][0], 'cut twice and no further than before');
+}
+
 // The third failure in a row pauses that duty alone, told once; one that
 // went well begins the count anew, and a wait changes nothing.
 function test_site_keeper_allowance_pauses_a_failing_duty()
@@ -353,7 +384,7 @@ function test_site_keeper_allowance_pauses_a_failing_duty()
 	pg_assert_same(1, count($out['mails']));
 	pg_assert_same(1, $out['marks']['failed']['b']);
 	pg_assert_same(array('a'), array_keys($out['marks']['paused']));
-	pg_assert_same(array('failed' => array(), 'paused' => array(), 'by' => array()), $out['other']);
+	pg_assert_same(array('failed' => array(), 'paused' => array(), 'by' => array(), 'undone' => array()), $out['other']);
 	pg_assert_same(array(), $out['marks']['by'], 'no person paused it');
 }
 
@@ -380,10 +411,10 @@ function test_site_keeper_allowance_a_person_pauses_one_duty()
 		return;
 	}
 
-	$none = array('failed' => array(), 'paused' => array(), 'by' => array());
+	$none = array('failed' => array(), 'paused' => array(), 'by' => array(), 'undone' => array());
 	pg_assert_same('', $out['before']);
 	pg_assert_same(array(false, false, array()), $out['refused'], 'an administrator alone, and a duty that is allowed');
-	pg_assert_same(array(array('ok' => true, 'error' => ''), false, array('failed' => array(), 'paused' => array('a' => 50), 'by' => array('a' => 7))), $out['pause']);
+	pg_assert_same(array(array('ok' => true, 'error' => ''), false, array('failed' => array(), 'paused' => array('a' => 50), 'by' => array('a' => 7), 'undone' => array())), $out['pause']);
 	pg_assert_same(array('duty_held', '', null, 'A person paused this duty.'), $out['run']);
 	pg_assert_same(array(true, $none, ''), $out['on']);
 }
@@ -466,6 +497,7 @@ function test_site_keeper_allowance_keeps_a_paused_duty_paused()
 		function ws_flow_bin_write($flow) { $GLOBALS["binned"][] = $flow["id"]; }
 		$pdo->exec("CREATE TABLE ws_flows (id INTEGER, owner_id INTEGER, status TEXT, node TEXT)");
 		$pdo->exec("CREATE TABLE ws_scheduled_actions (id INTEGER, flow_id INTEGER, rules TEXT, status TEXT)");
+		$pdo->exec("CREATE TABLE IF NOT EXISTS config_text (name TEXT, value TEXT)");
 		foreach (array("d_a", "d_b", "d_c") as $n => $node) { db_q("INSERT INTO ws_flows VALUES (?, ?, ?, ?)", array($n + 1, PG_SITE_KEEPER_ID, "live", $node)); }
 		require $pg_dir . "/includes/workspace/site_keeper_duties.php";
 		function ws_keeper_plan($plan) { return $plan; }

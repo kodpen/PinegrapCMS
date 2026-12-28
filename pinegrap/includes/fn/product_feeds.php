@@ -1413,8 +1413,11 @@ function pg_product_feed_products($options = array(), $each = null)
         $gallery = pg_product_more_images(array_column($products, 'id'));
 
         // A deleted picture leaves its name on the product, and a shopping
-        // service turns a product down whose picture address does not open.
-        $open_pictures = pg_product_pictures_open(array_merge(
+        // service turns a product down whose picture address does not open. A
+        // placeholder is no picture either.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
+        $open_pictures = pg_product_pictures_given(array_merge(
             array_column($products, 'image_name'),
             $gallery ? call_user_func_array('array_merge', array_values($gallery)) : array()));
 
@@ -2230,21 +2233,7 @@ function pg_product_feed_formats_to_build($settings, $only = null)
 // its own schedule. True when the job is (now) in the list.
 function pg_product_feed_job_switch_on()
 {
-    if (!defined('JOB_DISPATCH_ENABLED') || !JOB_DISPATCH_ENABLED) {
-        return false;
-    }
-
-    $list = pg_cron_dispatch_list();
-
-    if (in_array('product_feed_job', $list, true)) {
-        return true;
-    }
-
-    $list[] = 'product_feed_job';
-
-    db("UPDATE config SET job_dispatch = '" . e(implode(',', $list)) . "'");
-
-    return true;
+    return pg_cron_job_join('product_feed_job', false);
 }
 
 // ---------------------------------------------------------------------------
@@ -2611,7 +2600,9 @@ function pg_product_feed_save_from_screen($input)
         $any_on = $any_on || $entry['enabled'];
     }
 
-    if ($any_on) {
+    // Only for a feed switched on by this save: a job its own switch turned
+    // off stays off.
+    if ($switched_on) {
         pg_product_feed_job_switch_on();
     }
 

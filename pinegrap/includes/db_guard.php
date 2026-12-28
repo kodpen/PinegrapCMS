@@ -1444,6 +1444,21 @@ if (!defined('PG_DB_GUARD_LOADED')) {
     }
 
     /**
+     * What the shield tells a banned address: the wording waf_deny_texts()
+     * gives a ban, in English.
+     *
+     * @param int $expires the ban's end as a Unix time, 0 for none
+     * @return string
+     */
+    function pg_ban_shield_sentence($expires)
+    {
+        return (((int) $expires > 0)
+            ? 'Your address has been blocked by the site firewall until ' . date('Y-m-d H:i T', (int) $expires) . '.'
+            : 'Your address has been blocked by the site firewall.')
+            . ' If you believe this is a mistake, please contact the site owner and quote the reference below.';
+    }
+
+    /**
      * The page the shield answers a banned address with: a twin of the one
      * waf_deny() draws, so a reader turned away before the database sees the
      * same firewall page as one turned away after it, with the ban's end and
@@ -1457,12 +1472,7 @@ if (!defined('PG_DB_GUARD_LOADED')) {
      */
     function pg_ban_shield_page($reference, $expires)
     {
-        // The same wording as waf_deny_texts() gives a ban, in English.
-        $body = ((int) $expires > 0)
-            ? 'Your address has been blocked by the site firewall until ' . date('Y-m-d H:i T', (int) $expires) . '.'
-            : 'Your address has been blocked by the site firewall.';
-
-        $body .= ' If you believe this is a mistake, please contact the site owner and quote the reference below.';
+        $body = pg_ban_shield_sentence($expires);
 
         return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -1481,6 +1491,41 @@ if (!defined('PG_DB_GUARD_LOADED')) {
             . '<span class="l">Reference</span> <code>'
             . htmlspecialchars((string) $reference, ENT_QUOTES, 'UTF-8')
             . '</code></p></div></body></html>';
+    }
+
+    /**
+     * A firewall refusal for a caller that reads JSON: the Site API's error
+     * envelope ('api'), or the shape the panel's own calls read ('json').
+     * Shared by waf_deny() and the ban shield. A client that got the page
+     * instead failed on parsing it and could name neither the reason nor the
+     * reference.
+     *
+     * @param string $kind       pg_db_guard_answer_kind(), 'api' or 'json'
+     * @param int    $status     403 or 429
+     * @param string $message    the page's sentence with the reference
+     * @param string $reference
+     * @param string $request_id pg_db_guard_request_id(), for 'api'
+     * @return string
+     */
+    function pg_firewall_refusal_json($kind, $status, $message, $reference, $request_id = '')
+    {
+        $code = ((int) $status === 429) ? 'rate_limited' : 'firewall_refused';
+
+        if ($kind === 'api') {
+            return (string) json_encode(array('error' => array(
+                'code'       => $code,
+                'message'    => (string) $message,
+                'request_id' => (string) $request_id,
+                'reference'  => (string) $reference,
+            )));
+        }
+
+        return (string) json_encode(array(
+            'status'    => 'error',
+            'error'     => $code,
+            'message'   => (string) $message,
+            'reference' => (string) $reference,
+        ));
     }
 
     /**
@@ -1633,7 +1678,8 @@ if (!defined('PG_DB_GUARD_LOADED')) {
     /**
      * Refuse the request when this address is on the mirrored block list.
      *
-     * Answers 403 with the firewall's block page (pg_ban_shield_page()): the
+     * Answers 403 with the firewall's block page (pg_ban_shield_page()), or
+     * with JSON to a caller that reads it (pg_firewall_refusal_json()): the
      * ban's end and a reference. The reference reaches the firewall log
      * through the pending line waf_shield_drain() writes to the database, so
      * the operator can look up the code a banned reader quotes. A bare
@@ -1679,11 +1725,20 @@ if (!defined('PG_DB_GUARD_LOADED')) {
                     pg_ban_shield_text_log($ip, $reference);
                 }
 
+                $kind = pg_db_guard_answer_kind(PHP_SAPI, $_SERVER);
+                $json = in_array($kind, array('api', 'json'), true);
+                $request_id = ($kind === 'api') ? pg_db_guard_request_id() : '';
+
                 if (!headers_sent()) {
                     header('HTTP/1.1 403 Forbidden');
                     header('Status: 403 Forbidden');
                     header('Cache-Control: no-store, max-age=0');
-                    header('Content-Type: text/html; charset=utf-8');
+                    header('Content-Type: ' . ($json ? 'application/json' : 'text/html') . '; charset=utf-8');
+
+                    if ($kind === 'api') {
+                        header('X-Request-Id: ' . $request_id);
+                    }
+
                     header('X-Content-Type-Options: nosniff');
 
                     if ($block['expires'] > 0) {
@@ -1691,7 +1746,9 @@ if (!defined('PG_DB_GUARD_LOADED')) {
                     }
                 }
 
-                echo pg_ban_shield_page($reference, $block['expires']);
+                echo $json
+                    ? pg_firewall_refusal_json($kind, 403, pg_ban_shield_sentence($block['expires']) . ' Reference: ' . $reference, $reference, $request_id)
+                    : pg_ban_shield_page($reference, $block['expires']);
                 exit();
             }
         }

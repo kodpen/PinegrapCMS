@@ -114,14 +114,14 @@ $ws_rules = null;
 
 if ($ws_admin && isset($_POST['ws_content_rules']) && pg_schema_has('config_text')) {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-    $ws_rules = ws_content_rules_check($_POST['ws_content_rules']);
+    $ws_rules = ws_content_rules_posted($_POST['ws_content_rules'], post_value('ws_content_rules_was'), ws_content_rules());
 
     if (!$ws_rules['ok']) {
         $liveform->mark_error('ws_content_rules', h($ws_rules['error']));
         return;
     }
 
-    $ws_rules = ($ws_rules['text'] === ws_content_rules()) ? null : $ws_rules['text'];
+    $ws_rules = $ws_rules['text'];
 }
 
 // An agent's drawer asked for this save: its own fields, by its id, checked

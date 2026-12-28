@@ -163,8 +163,10 @@ function ws_talk_work_append($lines, $line)
 
 /**
  * The row a tool call leaves on the list of a talk's request, or null for
- * a call that is no step of the work (the answer, a refusal to go on) or
- * whose lines are the look's own (check_design).
+ * a call that is no step of the work (the answer, a refusal to go on),
+ * whose lines are the look's own (check_design) or that has proposed nothing
+ * yet: it was answered with the rules of a kind, or its draft is made in the
+ * next step (ws_scheduled_draft_ai_step()).
  * Pure.
  *
  * @param string $name   the tool
@@ -178,6 +180,11 @@ function ws_talk_work_line($name, $args, $result, $now)
     $name = (string) $name;
 
     if (($name === '') || in_array($name, array('answer', 'fail', 'load_tools', 'check_design'), true)) {
+        return null;
+    }
+
+    if ((strpos($name, 'propose_') === 0) && is_array($result) && !isset($result['error'])
+        && (isset($result['rules']) || ($name === 'propose_scheduled_action'))) {
         return null;
     }
 
@@ -279,9 +286,10 @@ function ws_talk_work_tool($row, $name, $args, $result)
  *
  * @param string $tool
  * @param string $of   the page a call read as a visitor
+ * @param bool   $ok   false for a call that was refused or failed
  * @return string
  */
-function ws_talk_work_label($tool, $of = '')
+function ws_talk_work_label($tool, $of = '', $ok = true)
 {
     if ($tool === 'read_page_as_visitor') {
         return ($of !== '') ? lang(array('string' => 'Read the page {var:1} as a visitor', 'vars' => $of)) : lang('Read a page as a visitor');
@@ -294,7 +302,6 @@ function ws_talk_work_label($tool, $of = '')
     }
 
     $read = array('read_channel', 'read_task', 'read_record', 'read_flow', 'read_page', 'read_canvas', 'read_live_page', 'read_mail_conversation', 'read_flow_runs', 'read_talk', 'read_site', 'read_module');
-    $propose = array('propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow');
 
     if ($tool === 'read_report') {
         return lang('Read a report');
@@ -337,8 +344,8 @@ function ws_talk_work_label($tool, $of = '')
         return lang('Looked up a record');
     }
 
-    if (in_array($tool, $propose, true)) {
-        return lang('Prepared a proposal');
+    if (strpos((string) $tool, 'propose_') === 0) {
+        return $ok ? lang('Prepared a proposal') : lang('Proposal not made');
     }
 
     if ($tool === 'draw_picture') {
@@ -461,7 +468,7 @@ function ws_talk_work_rows($lines)
             continue;
         }
 
-        $out[] = array('text' => ws_talk_work_label((string) ($line['tool'] ?? ''), (string) ($line['of'] ?? '')), 'ok' => !empty($line['ok']));
+        $out[] = array('text' => ws_talk_work_label((string) ($line['tool'] ?? ''), (string) ($line['of'] ?? ''), !empty($line['ok'])), 'ok' => !empty($line['ok']));
     }
 
     return $out;

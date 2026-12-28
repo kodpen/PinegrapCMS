@@ -553,19 +553,5 @@ function pg_shipment_tracking_run($seconds = PG_SHIPMENT_TRACKING_SECONDS, $limi
  */
 function pg_shipment_tracking_job_switch_on()
 {
-    if (!defined('JOB_DISPATCH_ENABLED') || !JOB_DISPATCH_ENABLED) {
-        return false;
-    }
-
-    $list = pg_cron_dispatch_list();
-
-    if (in_array('shipment_tracking_job', $list, true)) {
-        return true;
-    }
-
-    $list[] = 'shipment_tracking_job';
-
-    db("UPDATE config SET job_dispatch = '" . e(implode(',', $list)) . "'");
-
-    return true;
+    return pg_cron_job_join('shipment_tracking_job', false);
 }

@@ -47,7 +47,7 @@ $pdo->exec("CREATE TABLE countries (id INTEGER, code TEXT, name TEXT, default_se
 $pdo->exec("CREATE TABLE states (country_id INTEGER, code TEXT, name TEXT)");
 $pdo->exec("CREATE TABLE tax_zones (tax_rate TEXT)");
 $pdo->exec("CREATE TABLE orders (id INTEGER, user_id INTEGER, status TEXT, type TEXT, order_date INTEGER, tax_exempt INTEGER, vat_id TEXT, billing_country TEXT, billing_state TEXT,
-	prices_include_tax INTEGER, transaction_id TEXT, payment_method TEXT, order_number TEXT)");
+	prices_include_tax INTEGER, transaction_id TEXT, payment_method TEXT, order_number TEXT, follows_order_id INTEGER)");
 $pdo->exec("CREATE TABLE ship_tos (id INTEGER, order_id INTEGER, country TEXT, state TEXT)");
 $pdo->exec("CREATE TABLE products (id INTEGER, taxable INTEGER, tax_rate TEXT, tax_class TEXT, selection_type TEXT, recurring INTEGER, start INTEGER)");
 $pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, ship_to_id INTEGER, product_id INTEGER, price INTEGER, quantity INTEGER, tax_total INTEGER, recurring_start_date TEXT, saved_for_later INTEGER)");
@@ -56,7 +56,7 @@ $pdo->exec("INSERT INTO user VALUES (3, 7)");
 $pdo->exec("INSERT INTO countries VALUES (1, 'US', 'United States', " . (($case['country'] === 'US') ? 1 : 0) . "), (2, 'DE', 'Germany', " . (($case['country'] === 'DE') ? 1 : 0) . "), (3, 'JP', 'Japan', " . (($case['country'] === 'JP') ? 1 : 0) . "), (4, 'FR', 'France', 0)");
 $pdo->exec("INSERT INTO states VALUES (1, 'TX', 'Texas'), (1, 'CA', 'California')");
 $pdo->exec("INSERT INTO tax_zones VALUES ('10.000')");
-$pdo->exec("INSERT INTO orders VALUES (50, 3, 'incomplete', 'online', 0, " . (int) ($case['flag'] ?? 0) . ", '', '" . ($case['billing'][0] ?? '') . "', '" . ($case['billing'][1] ?? '') . "', " . (int) $case['include'] . ", '', '', '')");
+$pdo->exec("INSERT INTO orders VALUES (50, 3, 'incomplete', 'online', 0, " . (int) ($case['flag'] ?? 0) . ", '', '" . ($case['billing'][0] ?? '') . "', '" . ($case['billing'][1] ?? '') . "', " . (int) $case['include'] . ", '', '', '', 0)");
 foreach (array('billing_address_1', 'billing_city', 'billing_zip_code') as $column) { $pdo->exec("ALTER TABLE orders ADD COLUMN " . $column . " TEXT DEFAULT ''"); }
 $pdo->exec("INSERT INTO products VALUES (1, 1, NULL, 'standard', 'checkbox', 0, 0)");
 
@@ -190,6 +190,10 @@ foreach ($case['steps'] as $step) {
 		case 'post':
 			$answer = pg_checkout_exempt_posted($step[1], 50);
 			db_q('UPDATE orders SET tax_exempt = ? WHERE id = 50', array($answer));
+			break;
+
+		case 'goes':
+			db_q('UPDATE ship_tos SET country = ?, state = ? WHERE id = ?', array($step[2], $step[3], $step[1]));
 			break;
 
 		case 'settle':

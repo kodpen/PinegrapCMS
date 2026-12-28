@@ -52,6 +52,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_threads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_templates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_commands.php');
 
+// The files a route names for its handler (api_route_load()).
+foreach (array_filter(array_column(ws_api_routes(), 'file')) as $workspace_api_test_file) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/' . $workspace_api_test_file);
+}
+
 function test_ws_api_routes_reach_a_handler()
 {
 	$ids = array();

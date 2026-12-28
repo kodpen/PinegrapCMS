@@ -31,7 +31,8 @@
  * here, for every screen (focusShown()); an open dialog whose body scrolls
  * carries pg-dialog-scrolls (watchScrolls()). A file input's cancel event
  * never reaches the <dialog> around it (foreignCancel()). A menu placed
- * against the window stays inside it (keepInside()).
+ * against the window stays inside it (keepInside()). The stylesheet is told
+ * of a phone's keyboard (tellKeyboard()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -1023,6 +1024,84 @@
             proto._getFloatingMiddleware = menuInsideWindow(proto._getFloatingMiddleware);
         }
     });
+
+    // A phone's keyboard hides the foot of the window where the browser
+    // shortens the visual viewport alone (iOS, Chrome on Android): the
+    // Save and Cancel of an open drawer or dialog lay under it. The two
+    // functions below measure it as workspace.js does, word for word, and
+    // tellKeyboard() gives the stylesheet the same names, so on a Workspace
+    // page both write the same values. Pure, both.
+    function toastHidden(view, whole) {
+        if (!view || (view.scale > 1.01)) {
+            return 0;
+        }
+
+        return Math.max(0, Math.round(whole - view.offsetTop - view.height));
+    }
+
+    function keyboardRoom(view, whole, tablet, touch) {
+        var under = toastHidden(view, whole);
+
+        if (tablet && (under < 120)) {
+            under = 0;
+        }
+
+        var over = under ? Math.max(0, Math.round(view.offsetTop)) : 0;
+
+        return { under: under, over: over, low: !!touch && ((whole - under - over) < 240) };
+    }
+
+    // The field being written in, brought into the sight of the drawer or
+    // dialog that has just become shorter; in a formatted box the line with
+    // the caret counts, as the box is taller than its words.
+    function seeField() {
+        var field = document.activeElement;
+        if (!field || !field.closest('.drawer, .dialog') || !(field.isContentEditable || field.matches('input, textarea, select'))) {
+            return;
+        }
+        if (field.isContentEditable) {
+            var caret = window.getSelection().focusNode;
+            caret = (caret && caret.nodeType === 3) ? caret.parentNode : caret;
+            field = (caret && field.contains(caret)) ? caret : field;
+        }
+        field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    (function () {
+        var root = document.documentElement, view = window.visualViewport, seen = 0;
+        if (!window.matchMedia || !window.addEventListener || !root.style) {
+            return;
+        }
+        var tablet = window.matchMedia('(min-width: 768px) and (min-height: 501px)');
+        var finger = window.matchMedia('(pointer: coarse)');
+
+        function tellKeyboard() {
+            var whole = root.clientHeight, height = view ? view.height : whole;
+            var room = keyboardRoom(view, whole, tablet.matches, finger.matches);
+            if (room.under) {
+                root.style.setProperty('--ws-kb', room.under + 'px');
+                root.style.setProperty('--ws-kb-top', room.over + 'px');
+            } else {
+                root.style.removeProperty('--ws-kb');
+                root.style.removeProperty('--ws-kb-top');
+            }
+            root.classList.toggle('ws-kb-up', room.under > 0);
+            root.classList.toggle('ws-kb-low', room.low);
+            // Only a shorter window hides the field: a finger moving the
+            // page keeps what it moved to.
+            if (finger.matches && height < seen) {
+                seeField();
+            }
+            seen = height;
+        }
+
+        window.addEventListener('resize', tellKeyboard);
+        if (view) {
+            view.addEventListener('resize', tellKeyboard);
+            view.addEventListener('scroll', tellKeyboard);
+        }
+        tellKeyboard();
+    }());
 
     var pgUI = {
         version: version,

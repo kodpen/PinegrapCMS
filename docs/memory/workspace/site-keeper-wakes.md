@@ -30,4 +30,4 @@ module: site_keeper_number, ops_alerts
 - `job.php`, part `site_keeper`: `ws_site_keeper_look()`, every ten minutes at most, claimed in the row `ws_site_keeper_look` of `config_text`. A site with no keeper at work pays one small read (`pg_site_keeper_works()`).
 
 Tests: `tests/site_keeper_wakes_test.php`.
-Related: docs/memory/workspace/site-keeper-duties.md, docs/memory/workspace/site-keeper-actor.md, docs/memory/workspace/workspace-flows-anchors.md, docs/memory/platform/ops-alerts.md
+Related: docs/memory/workspace/site-keeper-news.md (a wake with no news), docs/memory/workspace/site-keeper-duties.md, docs/memory/workspace/site-keeper-actor.md, docs/memory/workspace/workspace-flows-anchors.md, docs/memory/platform/ops-alerts.md

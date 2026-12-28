@@ -440,7 +440,9 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_site_keeper_wakes();   // 11.0.451
 	upgrade_2026_11_0_erp_makes();              // 11.0.452
 	upgrade_2026_11_0_product_content();        // 11.0.453
-	upgrade_2026_11_0_version_end();            // 11.0.454
+	upgrade_2026_11_0_subscription_line();      // 11.0.454
+	upgrade_2026_11_0_page_messages_redraw();   // 11.0.455
+	upgrade_2026_11_0_version_end();            // 11.0.456
 
 }
 
@@ -1617,7 +1619,7 @@ function upgrade_2026_11_0_conversion_pack() {
 
 	}
 
-	install_note(lang('Only a customer who bought a product can now write a review of it. Comments written before stay, but do not count towards the stars.'));
+	install_note(lang('Only a customer who bought a product can now write a review of it. Reviews written before stay in Comment Moderation, but are no longer shown on the product page and do not count towards the stars.'));
 
 }
 
@@ -4226,6 +4228,8 @@ function upgrade_2026_11_0_subscriptions() {
 		cancelled_at    INT UNSIGNED NOT NULL DEFAULT 0,
 		ended_at        INT UNSIGNED NOT NULL DEFAULT 0,
 		address_book_id INT UNSIGNED NULL DEFAULT NULL,
+		quantity        INT UNSIGNED NULL DEFAULT NULL,
+		line_answers    MEDIUMTEXT NULL DEFAULT NULL,
 		PRIMARY KEY (id),
 		KEY idx_user (user_id),
 		KEY idx_status_next_charge (status, next_charge_at),
@@ -16358,7 +16362,33 @@ function upgrade_2026_11_0_product_content() {
 
 }
 
-// 11.0.454 - The end of the version: every other step stands before this one.
+// 11.0.454 - The line of its own a subscription is renewed by once it is
+// changed: subscriptions.quantity, and subscriptions.line_answers, the
+// product form's answers as JSON. NULL is no change: the first order's line
+// holds, as for every row before this step. The product is
+// subscriptions.product_id. No row is filled.
+function upgrade_2026_11_0_subscription_line() {
+
+	install_add_column('subscriptions', 'quantity', "INT UNSIGNED NULL DEFAULT NULL");
+	install_add_column('subscriptions', 'line_answers', "MEDIUMTEXT NULL DEFAULT NULL");
+
+}
+
+// 11.0.455 - The pages with a Messages element on the page itself are drawn
+// again from their stored tree. Their bodies held the messages the editor's
+// session had waiting at the save, for every visitor to read; drawn again they
+// hold the placeholder each request fills (includes/fn/page_messages_redraw.php).
+// Data only. The place is kept in config_text, so it pauses on a big site and a
+// second run draws nothing.
+function upgrade_2026_11_0_page_messages_redraw() {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_messages_redraw.php');
+
+	pg_page_messages_redraw_run();
+
+}
+
+// 11.0.456 - The end of the version: every other step stands before this one.
 // The steps 11.0.394 to 11.0.441 that brought the tables and columns of a
 // feature before the feature itself told nothing; its notes are here. Then the
 // search index is asked for anew and the kept pages are made old, once, after
@@ -16411,6 +16441,7 @@ function upgrade_2026_11_0_version_end() {
 	install_note(lang('Accounting: an invoice made from an order now names each of its taxes. The invoices you already have stay as they are.'));
 	install_note(lang('Accounting: while a deposit is held, the reconciliation letter asks for the debt and for each deposit by itself. A letter template you saved tells both in its sentence but keeps its one reply row; reset it to get a reply for each.'));
 	install_note(lang('Accounting: cancelling a return to a supplier brings the average cost back to where it stood before the return. For returns made before this update it is worked out as before.'));
+	install_note(lang('Likes of a record: with the Likes setting of a Form Item View on, signed-in members can like the record on its page, and the page shows how many do. It is off until you switch it on.'));
 
 	if (function_exists('pg_search_index_rebuild_soon')) {
 

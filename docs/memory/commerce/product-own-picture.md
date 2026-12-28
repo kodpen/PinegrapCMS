@@ -13,7 +13,7 @@ module: product_own_picture
 ## Which function answers?
 - `pg_product_no_picture_sql()` (`includes/fn/product_own_picture.php`) is the one condition on `products`. The list's view reads it with `enabled = '1'`; `pg_products_picture_missing($ids)` reads it for some products (the SEO check too) and says `none` or `gone`.
 - `pg_product_pictures_missing($names)` answers the same for pictures a product is about to get. The test holds both to one table of cases.
-- The tiles are a subquery too, `pg_product_placeholder_names_sql()`.
+- The tiles are a subquery too, `pg_product_placeholder_names_sql()`; pictures sent out of the shop leave them out by `pg_product_pictures_given()`.
 
 ## What does it cost?
 - The subqueries name nothing of the outer row, so each table is read once and hashed; a correlated EXISTS would read the gallery again for every product. Do not rewrite it as one.

@@ -29,20 +29,85 @@
 
     var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, t = X.t, el = X.el, section = X.section, swatches = X.swatches;
 
-    // Elements that become editable layers; definitions kept for the file;
-    // presentation attributes a root passes down to its children.
+    // Elements that become editable layers; definitions kept for the file.
     var EDITABLE = ['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'g', 'image'];
     var PAINTED = ['path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'text', 'g'];
     var DEFS = ['defs', 'style', 'linearGradient', 'radialGradient', 'pattern', 'clipPath', 'mask', 'marker', 'filter', 'symbol'];
     var SKIP = ['title', 'desc', 'metadata'];
-    var INHERITED = ['fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap', 'stroke-linejoin',
-        'stroke-miterlimit', 'stroke-dasharray', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'color'];
 
     // Parsed markup by its text: one parse per change, not per redraw.
     var parsed = {};
 
     function serialize(node) {
         return new XMLSerializer().serializeToString(node);
+    }
+
+    function attributesOf(node) {
+        var out = {};
+
+        Array.prototype.forEach.call(node.attributes, function (a) { out[a.name] = a.value; });
+
+        return out;
+    }
+
+    // The text of the style sheets in a parsed drawing or definitions.
+    function sheetsOf(node) {
+        return node ? Array.prototype.map.call(node.querySelectorAll('style'), function (n) { return n.textContent; }).join('\n') : '';
+    }
+
+    // The look a parsed drawing's root gives it (M.svgRootLook()).
+    function rootLook(root) {
+        return M.svgRootLook(attributesOf(root), sheetsOf(root));
+    }
+
+    // Which attribute says that an element's own lengths, or its content's,
+    // are shares of what it is used on.
+    var OWN_UNITS = { linearGradient: 'gradientUnits', radialGradient: 'gradientUnits', pattern: 'patternUnits', mask: 'maskUnits', filter: 'filterUnits' };
+    var CONTENT_UNITS = { clipPath: 'clipPathUnits', mask: 'maskContentUnits', pattern: 'patternContentUnits', filter: 'primitiveUnits' };
+
+    // The lengths below a drawing's node as plain numbers of its space (view:
+    // the width and height percentages are of, null inside what is measured
+    // by a box of its own): moved into a layer, a percentage would be of
+    // another size than the file's. ws_canvas_svg_resolve() on the server.
+    function resolveUnits(node, view) {
+        var whole = view ? [view[0], view[1], Math.sqrt((view[0] * view[0] + view[1] * view[1]) / 2)] : [null, null, null];
+
+        Array.prototype.forEach.call(node.children, function (child) {
+            var name = child.localName, inner = view;
+            var shares = !!OWN_UNITS[name] && (child.getAttribute(OWN_UNITS[name]) !== 'userSpaceOnUse');
+
+            Object.keys(M.SVG_LENGTHS).concat('font-size').forEach(function (a) {
+                if (child.hasAttribute(a)) {
+                    child.setAttribute(a, M.svgPlain(child.getAttribute(a), (shares || (a === 'font-size')) ? null : whole[M.SVG_LENGTHS[a]]));
+                }
+            });
+
+            if (child.hasAttribute('style')) {
+                child.setAttribute('style', child.getAttribute('style').replace(/((?:^|;)\s*(font-size|stroke-width|stroke-dashoffset)\s*:\s*)([^;!]*[^;!\s])/gi, function (all, before, a, value) {
+                    var size = M.svgPlain(value, (a.toLowerCase() === 'font-size') ? null : whole[2]);
+
+                    return before + size + ((size !== value) ? 'px' : '');
+                }));
+            }
+
+            if (['svg', 'symbol', 'marker', 'pattern'].indexOf(name) >= 0) {
+                var vb = M.svgNumbers(child.getAttribute('viewBox'));
+
+                if ((vb.length === 4) && (vb[2] > 0) && (vb[3] > 0)) {
+                    inner = [vb[2], vb[3]];
+                } else if (name === 'svg') {
+                    inner = view && [M.svgLength(child.getAttribute('width')) || view[0], M.svgLength(child.getAttribute('height')) || view[1]];
+                } else if (name !== 'pattern') {
+                    inner = null;
+                }
+            }
+
+            if (CONTENT_UNITS[name] && (child.getAttribute(CONTENT_UNITS[name]) === 'objectBoundingBox')) {
+                inner = null;
+            }
+
+            resolveUnits(child, inner);
+        });
     }
 
     // A layer's markup as an element of this page, ready to be placed.
@@ -94,7 +159,11 @@
             return null;
         }
 
-        var size = M.svgRoot(root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('viewBox'));
+        var size = M.svgRoot(root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('viewBox'), root.getAttribute('preserveAspectRatio'));
+
+        resolveUnits(root, size.view);
+
+        var look = rootLook(root), opacity = M.svgOpacity(look.opacity);
         var probe = document.createElementNS(SVGNS, 'svg'), defs = [], items = [], layers = [], out = { w: size.w, h: size.h, id: root.getAttribute('id') || '', defs: '', layers: layers };
 
         // Measured in the page (getBBox), out of sight, under the root's id
@@ -137,13 +206,23 @@
 
             var node = document.importNode(child, true), own = M.svgTransform(node.getAttribute('transform'));
 
-            INHERITED.forEach(function (a) {
-                if (root.hasAttribute(a) && !node.hasAttribute(a)) {
-                    node.setAttribute(a, root.getAttribute(a));
+            M.SVG_INHERITED.forEach(function (a) {
+                if ((look[a] !== undefined) && !node.hasAttribute(a)) {
+                    node.setAttribute(a, look[a]);
                 }
             });
 
             node.removeAttribute('transform');
+
+            // A drawing inside the drawing gives its box without its own
+            // place and view box: a group around it is measured as drawn.
+            if (name === 'svg') {
+                var around = document.createElementNS(SVGNS, 'g');
+
+                around.appendChild(node);
+                node = around;
+            }
+
             items.push({ name: name, node: node, own: own, editable: EDITABLE.indexOf(name) >= 0 });
         });
 
@@ -188,6 +267,10 @@
 
             if (blend) {
                 l.blend = blend;
+            }
+
+            if (opacity < 1) {
+                l.opacity = opacity;
             }
 
             if (!item.editable) {
@@ -263,7 +346,7 @@
     function renameIds(node, map) {
         [node].concat(Array.prototype.slice.call(node.querySelectorAll('*'))).forEach(function (n) {
             Array.prototype.slice.call(n.attributes).forEach(function (a) {
-                var v = (a.name === 'id') ? (Object.prototype.hasOwnProperty.call(map, a.value) ? map[a.value] : a.value) : M.svgRenameValue(a.value, map);
+                var v = (a.name === 'id') ? (Object.prototype.hasOwnProperty.call(map, a.value) ? map[a.value] : a.value) : M.svgRenameValue(a.value, map, a.localName === 'href');
 
                 if (v !== a.value) {
                     if (a.namespaceURI) {
@@ -300,16 +383,17 @@
 
         renameIds(root, M.svgIdMap([root.getAttribute('id')].concat(ids), takenIds(this.doc)));
 
-        var size = M.svgRoot(root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('viewBox'));
+        var size = M.svgRoot(root.getAttribute('width'), root.getAttribute('height'), root.getAttribute('viewBox'), root.getAttribute('preserveAspectRatio'));
+
+        resolveUnits(root, size.view);
+
         var top = document.createElementNS(SVGNS, 'g'), inner = document.createElementNS(SVGNS, 'g');
 
         top.setAttribute('id', root.getAttribute('id'));
         inner.setAttribute('transform', M.svgMatrixText(size.m));
-        INHERITED.forEach(function (a) {
-            if (root.hasAttribute(a)) {
-                inner.setAttribute(a, root.getAttribute(a));
-            }
-        });
+        var look = rootLook(root);
+
+        Object.keys(look).forEach(function (a) { inner.setAttribute(a, look[a]); });
         Array.prototype.slice.call(root.children).forEach(function (child) {
             if (SKIP.indexOf(child.localName) < 0) {
                 inner.appendChild(document.importNode(child, true));
@@ -361,7 +445,7 @@
             svg.setAttribute('id', top.getAttribute('id'));
         }
 
-        INHERITED.forEach(function (a) {
+        M.SVG_INHERITED.concat(M.SVG_WHOLE).forEach(function (a) {
             if (inner.hasAttribute(a)) {
                 svg.setAttribute(a, inner.getAttribute(a));
             }
@@ -392,7 +476,7 @@
         var place = M.svgMatrix(l), opacity = (l.opacity === undefined) ? 1 : l.opacity;
         var parts = got.layers.map(function (s) {
             var own = M.svgMatrix(s), box = M.svgPlace(s.vb, M.mul(place, own)), blend = s.blend || l.pieceBlend;
-            var out = { type: 'svg', kind: s.kind, markup: s.markup, vb: s.vb, opacity: opacity };
+            var out = { type: 'svg', kind: s.kind, markup: s.markup, vb: s.vb, opacity: opacity * ((s.opacity === undefined) ? 1 : s.opacity) };
 
             if (blend) {
                 out.blend = blend;
@@ -415,7 +499,7 @@
                 out.locked = true;
             }
 
-            return Object.assign(out, box);
+            return drawingState(l, Object.assign(out, box));
         });
 
         return { scope: svg.getAttribute('id') || '', defs: got.defs, parts: parts };
@@ -512,7 +596,7 @@
 
         this.askWords(l, standAlone(l), function (r, now) {
             // Its parts get the fields a broken drawing's parts have.
-            var bare = { type: 'svg', kind: 'g', imported: true, vb: now.vb, x: now.x, y: now.y, w: now.w, h: now.h, rot: now.rot, mirror: now.mirror, opacity: now.opacity };
+            var bare = drawingState(now, { type: 'svg', kind: 'g', imported: true, vb: now.vb, x: now.x, y: now.y, w: now.w, h: now.h, rot: now.rot, mirror: now.mirror, opacity: now.opacity });
 
             apart(self.wordsLaid(bare, r.layers, M.svgMatrix(now)).map(function (p) {
                 if (p.blend) {
@@ -551,6 +635,19 @@
         return (l.mirror || (Math.abs(kx - ky) > 0.005 * Math.max(kx, ky))) ? 'slant' : '';
     }
 
+    // Where the drawing l stands as a layer, given to a layer made of a piece
+    // of it (to): hidden, in its groups, with its motion. A shadow or a blend
+    // is of the drawing as a whole: on every piece it would fall on the others.
+    function drawingState(l, to) {
+        ['grp', 'gfx', 'hidden', 'anim', 'att'].forEach(function (f) {
+            if (l[f] !== undefined) {
+                to[f] = M.clone(l[f]);
+            }
+        });
+
+        return to;
+    }
+
     // The layers the server answered for the drawing l, m bringing their
     // space to the document: a text turned, sized and faded with l and in
     // its groups, with its motion; a drawing l itself with less in it, the
@@ -585,13 +682,8 @@
                 rot: round((((s.rot || 0) + turn + 540) % 360) - 180),
                 opacity: round(((s.opacity === undefined) ? 1 : s.opacity) * ((l.opacity === undefined) ? 1 : l.opacity))
             });
-            ['grp', 'gfx', 'hidden', 'anim', 'att'].forEach(function (f) {
-                if (l[f] !== undefined) {
-                    out[f] = M.clone(l[f]);
-                }
-            });
 
-            return out;
+            return drawingState(l, out);
         });
     }
 
@@ -614,7 +706,7 @@
         return Object.assign(l, { x: Math.round((cx - lay.w / 2) * 1e6) / 1e6, y: Math.round((cy - lay.h / 2) * 1e6) / 1e6, w: lay.w, h: lay.h });
     }
 
-    Editor.svgWords = { place: wordsPlace, fit: wordsFit, held: wordsHeld, notice: wordsNotice, taken: takenIds };
+    Editor.svgWords = { place: wordsPlace, fit: wordsFit, state: drawingState, held: wordsHeld, notice: wordsNotice, taken: takenIds };
 
     // The server's layers in the document's space (wordsPlace()), the texts
     // as the stage sets them.
@@ -1107,12 +1199,26 @@
         return g;
     }
 
-    // An attribute of a layer's top element, read or written through its
-    // markup (one undo step per change).
-    function topAttribute(l, name) {
+    // The style sheets of a document.
+    function docSheets(doc) {
+        return doc.svgDefs ? sheetsOf(markupNode(doc.svgDefs)) : '';
+    }
+
+    // The paint of a layer's top element as it is drawn: a rule or its style
+    // over its attribute.
+    function topPaint(l, name, css) {
         var n = markupNode(l.markup);
 
-        return n ? (n.getAttribute(name) || '') : '';
+        return n ? M.svgSwatch(M.svgRootLook(attributesOf(n), css)[name]) : '';
+    }
+
+    // A paint given to an element where nothing goes over it.
+    function setPaint(n, name, value, css) {
+        n.setAttribute(name, value);
+
+        if (M.svgStyled(n.getAttribute('style'), css, name)) {
+            n.style.setProperty(name, value);
+        }
     }
 
     function withTop(l, fn) {
@@ -1189,15 +1295,30 @@
 
         var ids = painted.map(function (l) { return l.id; });
         var paint = function (attr, c, live) {
+            var value = (c === 'transparent') ? 'none' : c;
+
             self.change(function (doc) {
+                var sheets = docSheets(doc), ruled = M.svgStyled('', sheets, attr);
+
                 doc.layers.forEach(function (l) {
                     if (ids.indexOf(l.id) >= 0) {
                         withTop(l, function (n) {
-                            n.setAttribute(attr, (c === 'transparent') ? 'none' : c);
+                            setPaint(n, attr, value, sheets);
 
-                            // A painted group's children take its colour.
+                            // A painted group's children take its colour; one
+                            // that a rule may paint has it by itself.
                             if (l.kind === 'g') {
-                                Array.prototype.forEach.call(n.querySelectorAll('*'), function (k) { k.removeAttribute(attr); });
+                                Array.prototype.forEach.call(n.querySelectorAll('*'), function (k) {
+                                    k.removeAttribute(attr);
+
+                                    if (k.hasAttribute('style')) {
+                                        k.style.removeProperty(attr);
+                                    }
+
+                                    if (ruled && ((PAINTED.indexOf(k.localName) >= 0) || (k.localName === 'tspan') || (k.localName === 'use'))) {
+                                        k.style.setProperty(attr, value);
+                                    }
+                                });
                             }
                         });
                     }
@@ -1209,8 +1330,10 @@
             }
         };
 
-        body.appendChild(swatches(t('svgFill'), topAttribute(painted[0], 'fill'), function (c, live) { paint('fill', c, live); }, { transparent: true }));
-        body.appendChild(swatches(t('svgStroke'), topAttribute(painted[0], 'stroke'), function (c, live) { paint('stroke', c, live); }, { transparent: true }));
+        var css = docSheets(this.doc);
+
+        body.appendChild(swatches(t('svgFill'), topPaint(painted[0], 'fill', css), function (c, live) { paint('fill', c, live); }, { transparent: true }));
+        body.appendChild(swatches(t('svgStroke'), topPaint(painted[0], 'stroke', css), function (c, live) { paint('stroke', c, live); }, { transparent: true }));
 
         var text = (painted.length === 1) ? plainText(painted[0]) : null;
 
@@ -1323,8 +1446,9 @@
     // ---- saving ----
 
     // An SVG layer as written to the file: its element with the layer's
-    // matrix as its own transform, so it opens again as the same kind.
-    function svgSaveNode(l) {
+    // matrix as its own transform, so it opens again as the same kind. css:
+    // the document's style sheets.
+    function svgSaveNode(l, css) {
         var n = markupNode(l.markup);
 
         if (!n) {
@@ -1357,9 +1481,13 @@
         });
 
         if ((l.opacity !== undefined) && (l.opacity < 1)) {
-            var own = n.hasAttribute('opacity') ? Number(n.getAttribute('opacity')) : 1;
+            var fade = M.svgFade(attributesOf(n), css, l.opacity);
 
-            n.setAttribute('opacity', String(Math.round(l.opacity * (isNaN(own) ? 1 : own) * 1000) / 1000));
+            if (fade.style) {
+                n.style.setProperty('opacity', String(fade.value));
+            } else {
+                n.setAttribute('opacity', String(fade.value));
+            }
         }
 
         return n;
@@ -1396,7 +1524,7 @@
     // which the style the server writes from this.svgMotion (M.svgMotion())
     // animates.
     Editor.prototype.svgText = function () {
-        var self = this, a = this.doc.artboard, nodes = [], saved = [], apart = {}, masks = {};
+        var self = this, a = this.doc.artboard, nodes = [], saved = [], apart = {}, masks = {}, css = docSheets(this.doc);
 
         // A text layer then keeps its own weight in the file (textNode()).
         this.svgWriting = true;
@@ -1414,7 +1542,7 @@
             // layer does (M.clipApart()) the masks go around the layer's
             // moving group below.
             var own = !l.hidden && !!self.clipNode && M.clipApart(self.doc, l);
-            var n = l.hidden ? null : ((l.type === 'svg') ? svgSaveNode(M.groupLook(l)) : self.layerNode(M.groupLook(l), own ? [] : undefined));
+            var n = l.hidden ? null : ((l.type === 'svg') ? svgSaveNode(M.groupLook(l), css) : self.layerNode(M.groupLook(l), own ? [] : undefined));
 
             apart[l.id] = own;
 

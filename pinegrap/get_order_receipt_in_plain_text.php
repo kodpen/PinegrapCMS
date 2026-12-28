@@ -1102,6 +1102,14 @@ function get_order_receipt_in_plain_text_content($order_id)
             (($payment_confirming_note !== '') ? "\n" . $payment_confirming_note : '');
     }
 
+    // What an exchange left to pay.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+    $output_exchange_due = implode("\n", pg_order_exchange_mail_lines($order_id));
+
+    if ($output_exchange_due !== '') {
+        $output_exchange_due .= "\n\n";
+    }
+
     // Where the money of a bank transfer still awaited goes.
     $output_transfer = pg_transfer_order_text($order_id);
 
@@ -1137,6 +1145,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         lang('Total') . ': ' . prepare_price_for_output($grand_total * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . $output_unconverted_total . "\n" .
         "\n" .
         $output_multicurrency_disclaimer .
+        $output_exchange_due .
         $output_recurring_charges .
         $output_applied_offers .
         lang('Billing Information') . ':' . "\n" .

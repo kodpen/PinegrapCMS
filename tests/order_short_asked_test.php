@@ -78,7 +78,7 @@ $out = array();
 PHP
 	. pg_test_function_source('pg_order_item_active_sql') . pg_test_function_source('pg_order_line_refunded_sql') . pg_test_function_source('pg_order_line_returned_sql')
 	. pg_test_function_source('pg_order_line_given_back_sql') . pg_test_function_source('pg_order_gift_card_short_waits') . pg_test_function_source('pg_order_gift_card_short_waits_sql')
-	. pg_test_function_source('pg_order_cod_remainder') . pg_test_function_source('erp_overdue_unpaid_documents')
+	. pg_test_function_source('pg_order_cod_remainder') . pg_test_function_source('erp_overdue_unpaid_documents') . pg_test_function_source('erp_overdue_document_at_most')
 	. 'require $pg_dir . "/includes/fn/order_return_paid.php";' . "\n" . $steps . "\necho json_encode(\$out);");
 }
 
@@ -127,6 +127,22 @@ function test_order_short_asked_is_not_collected_or_reminded()
 		$row = db_item("SELECT * FROM orders WHERE id = " . $id);
 		$out[] = array(pg_order_cod_remainder($row), pg_order_cod_remainder(array("paid_at" => 0) + $row), count(erp_overdue_unpaid_documents(array(array("order_id" => $id)), array($row))));
 	}', array(array(1200, 14400, 1), array(0, 13200, 0)), 'the rest, the whole order unpaid, and the customer\'s reminder');
+}
+
+// The invoice of an exchange stays open by the return's part until the return
+// invoice is issued; the customer owes the difference alone.
+function test_order_short_asked_reminds_of_an_exchange_by_its_difference()
+{
+	order_short_asked_test_check('$bill = array("open" => 13200, "open_base" => 26400, "money_left" => 13000);
+		foreach (array(11, 13, 1) as $id) {
+			$out[] = erp_overdue_unpaid_documents(array($bill + array("order_id" => $id)), array(db_item("SELECT * FROM orders WHERE id = " . $id)));
+		}
+		$out[] = erp_overdue_unpaid_documents(array(array("open" => 700, "open_base" => 1400, "order_id" => 11)), array(db_item("SELECT * FROM orders WHERE id = 11")));', array(
+		array(array('open' => 1200, 'open_base' => 2400, 'money_left' => 1200, 'order_id' => 11)),
+		array(),
+		array(array('open' => 13200, 'open_base' => 26400, 'money_left' => 13000, 'order_id' => 1)),
+		array(array('open' => 700, 'open_base' => 1400, 'order_id' => 11)),
+	), 'the difference in both currencies, none once the goods are back, a gift card\'s order as before, and an invoice open by less');
 }
 
 function test_order_short_asked_where_nothing_records_what_came_back()

@@ -162,6 +162,12 @@ function ws_flow_templates_assist($fill, $days)
         return array_diff($keys, $ready) === array();
     };
 
+    // A picture goes on where the box may make things (assist_making.php).
+    $pictures = in_array('makes', $ready, true) ? array('makes') : array();
+    $with = function ($instruction, $sentence) use ($pictures) {
+        return $pictures ? $instruction . ' ' . $sentence : $instruction;
+    };
+
     $start = function ($date, $time, $repeat, $days = array()) {
         return array('kind' => 'schedule', 'config' => array('date' => $date, 'time' => $time, 'repeat' => $repeat, 'every' => 1, 'days' => $days, 'until' => ''),
             'setting' => array('time', 'time'));
@@ -186,7 +192,7 @@ function ws_flow_templates_assist($fill, $days)
             'help' => lang('Updates the posts whose review date has come and sends a summary.'),
             'boxes' => array(
                 'start' => $start($days['tomorrow'], '09:00', 'workdays'),
-                'job'   => $box($text['post'], array('records'), $blog, array(array('kind' => 'review_due'))),
+                'job'   => $box($with($text['post'], lang('Where the post has no picture, choose a free photo that fits it and put it on the post.')), array_merge(array('records'), $pictures), $blog, array(array('kind' => 'review_due'))),
                 'sum'   => $summary(lang('Daily blog upkeep')),
             ),
             'edges' => array(array('start', 'job', 'next'), array('job', 'sum', 'changed')));
@@ -269,8 +275,8 @@ function ws_flow_templates_assist($fill, $days)
             'help' => lang('Prepares a form and a draft page from the information given.'),
             'boxes' => array(
                 'start' => array('kind' => 'manual', 'config' => array('subject' => '')),
-                'job'   => $box(lang('The event: write its name, date, place and programme here before you start the flow. Propose a registration form for it with the fields it needs, and a new page from the template page with the event\'s words in its text places. Where the event\'s form is made already, the page shows it.'),
-                    array('form_new', 'page_new')),
+                'job'   => $box($with(lang('The event: write its name, date, place and programme here before you start the flow. Propose a registration form for it with the fields it needs, and a new page from the template page with the event\'s words in its text places. Where the event\'s form is made already, the page shows it.'),
+                    lang('Where the template page has a picture, choose a free photo that fits the event and put it there.')), array_merge(array('form_new', 'page_new'), $pictures)),
             ),
             'edges' => array(array('start', 'job', 'next')));
     }

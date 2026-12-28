@@ -22,12 +22,13 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 // Calls the request's own site for the calling agent, or ends in the 404.
-function api_agent_request_site($params, $tool, $args) {
+// Every read counts for the judge; $count is for the route that writes.
+function api_agent_request_site($params, $tool, $args, $count = true) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test_run.php');
 
-	$answer = ws_agent_test_site_call(ws_api_agent_caller(), (int)$params['id'], $tool, $args, microtime(true), !api_dry_run_requested());
+	$answer = ws_agent_test_site_call(ws_api_agent_caller(), (int)$params['id'], $tool, $args, microtime(true), $count);
 
 	if ($answer === null) {
 
@@ -85,7 +86,7 @@ function api_agent_request_records_update($params) {
 	$answer = api_agent_request_site($params, 'apply_change', api_agent_request_record_args($params, array(
 		'field' => (string)$params['field'],
 		'value' => (string)$params['value']
-	)));
+	)), !api_dry_run_requested());
 
 	api_dry_run_stop('updated', 'workspace_agent_request_record', api_agent_request_record_args($params));
 
