@@ -44,9 +44,24 @@
 
     // ---- measuring ----
 
+    // A canvas for letters, in the page's language: some fonts draw a
+    // letter by its language (a small i drawn as a capital keeps its dot in
+    // Turkish), and a canvas outside the page has none of its own.
+    function textCanvas() {
+        var c = document.createElement('canvas');
+
+        c.lang = pageLanguage();
+
+        return c;
+    }
+
+    function pageLanguage() {
+        return (document.documentElement && document.documentElement.lang) || '';
+    }
+
     function context() {
         if (!measureCtx) {
-            measureCtx = document.createElement('canvas').getContext('2d');
+            measureCtx = textCanvas().getContext('2d');
         }
 
         return measureCtx;
@@ -339,7 +354,16 @@
             return outer;
         }
 
-        var fill = M.textFill(l), paint = (fill.kind === 'grad') || (fill.kind === 'pic');
+        var fill = M.textFill(l), paint;
+
+        // A picture that does not load leaves the letters in the text's
+        // colour, as in the save (drawLetters()).
+        if ((fill.kind === 'pic') && this.pictureLost(fill.pic.src)) {
+            fill = { kind: 'color', color: l.color || '#000000' };
+        }
+
+        paint = (fill.kind === 'grad') || (fill.kind === 'pic');
+
         // A saved SVG is shown on computers with other fonts: it keeps the
         // weight chosen and forbids a made-up bold itself (svgText()).
         var inFile = !!this.svgWriting;
@@ -355,6 +379,11 @@
 
             if (inFile) {
                 n.style.setProperty('font-synthesis-weight', 'none');
+
+                // The file is read outside this page (textCanvas()).
+                if (pageLanguage()) {
+                    n.setAttribute('lang', pageLanguage());
+                }
             }
 
             return n;
@@ -380,22 +409,30 @@
                     return;
                 }
 
-                var n = letterNode(extra);
-
                 if (line.chars) {
+                    var n = letterNode(extra);
+
                     line.chars.forEach(function (c) {
+                        if (!c[0]) {
+                            return;
+                        }
+
                         var s = svg('tspan', { x: line.x + c[1], y: line.base });
 
                         s.textContent = c[0];
                         n.appendChild(s);
                     });
-                } else {
-                    n.setAttribute('x', line.x);
-                    n.setAttribute('y', line.base);
-                    n.textContent = line.text;
+                    parent.appendChild(n);
+
+                    return;
                 }
 
-                parent.appendChild(n);
+                M.textStrings(line).forEach(function (p) {
+                    var t = letterNode(Object.assign({ x: p.x, y: line.base }, extra));
+
+                    t.textContent = p.text;
+                    parent.appendChild(t);
+                });
             });
         };
 
@@ -485,6 +522,23 @@
         return outer;
     }
 
+    // Whether the picture at src was asked for and did not load. The first
+    // call asks for it, and draws the stage again when it does not come.
+    Editor.prototype.pictureLost = function (src) {
+        var self = this, lost = this.lostPictures = this.lostPictures || {};
+
+        if (lost[src] === undefined) {
+            lost[src] = false;
+            this.picture(src).catch(function () {
+                lost[src] = true;
+                self.layersDirty = true;
+                self.renderView();
+            });
+        }
+
+        return lost[src];
+    };
+
     // The flat colour a splice's moved fill takes: the splice's own, the
     // text's colour for a hollow text (which has no fill to move), else
     // none and the text's own fill moves.
@@ -535,9 +589,9 @@
                     ctx.restore();
                 });
             } else if (line.chars) {
-                line.chars.forEach(function (c) { paint(c[0], line.x + c[1], line.base); });
-            } else if (line.text) {
-                paint(line.text, line.x, line.base);
+                line.chars.forEach(function (c) { if (c[0]) { paint(c[0], line.x + c[1], line.base); } });
+            } else {
+                M.textStrings(line).forEach(function (p) { paint(p.text, p.x, line.base); });
             }
         };
         var lines = lay.curve ? [null] : lay.lines, fill = M.textFill(l), cover = !tint && ((fill.kind === 'grad') || ((fill.kind === 'pic') && !!img));
@@ -571,7 +625,7 @@
             return;
         }
 
-        var f = document.createElement('canvas'), fg, r;
+        var f = textCanvas(), fg, r;
 
         f.width = g.canvas.width;
         f.height = g.canvas.height;
@@ -607,7 +661,7 @@
         if (fx.echo) {
             // The copy's letters once on a canvas of g's pixels, laid on at
             // each copy's place (its offset turned into g's pixels).
-            copy = document.createElement('canvas');
+            copy = textCanvas();
             copy.width = g.canvas.width;
             copy.height = g.canvas.height;
             cg = copy.getContext('2d');
@@ -646,7 +700,7 @@
     function textPaint(g, l) {
         var lay = layout(l), box = M.textFit(l, lay), fx = M.textEffects(l), m = g.getTransform(), k = Math.hypot(m.a, m.b) || 1;
         var margin = lay.size + (fx.outline ? fx.outline.width : 0) + M.textEffectReach(fx), fw = lay.w + 2 * margin, fh = lay.h + 2 * margin;
-        var c = document.createElement('canvas'), cg, fill, img;
+        var c = textCanvas(), cg, fill, img;
 
         c.width = Math.max(1, Math.min(Math.ceil(fw * k), 16000));
         c.height = Math.max(1, Math.min(Math.ceil(fh * k), 16000));
@@ -681,7 +735,7 @@
             return;
         }
 
-        whole = document.createElement('canvas');
+        whole = textCanvas();
         whole.width = g.canvas.width;
         whole.height = g.canvas.height;
         wg = whole.getContext('2d');

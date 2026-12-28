@@ -18,7 +18,7 @@ description: The single changes a Site keeper's duty makes by itself after words
 
 ## Which records does it reach?
 - Architect (2026-12-27): a run that a record's event woke reaches that record and those it points to, no other one it opened. `ws_keeper_points_to()` is the closed list, read from the site: an order points to the products of its own lines. An event that names no record reaches nothing, nor does a start whose key is not `at:` or `manual:`.
-- Known: a wake by the clock is about no record, so there a planted order can have any record the run opened set to an allowed value. The card's sentence says so. A page's comment has no event, so such a duty wakes by the clock; a review's event names its product.
+- Known: a wake by the clock is about no record, so there a planted order can have any record the run opened set to an allowed value. The card's sentence says so. A page's comment has no event, so such a duty wakes by the clock, as the ready one says (PR 22711: its text waited for the event, so its plan never woke); a review's event names its product.
 - No area changes an order; whether one ever does is the owner's to decide.
 
 ## How is it shown?

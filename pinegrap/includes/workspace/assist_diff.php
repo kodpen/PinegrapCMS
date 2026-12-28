@@ -751,6 +751,7 @@ function ws_assist_diff_data($viewer, $change_id)
         $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND record_type <> 'flow' ORDER BY id"));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
     $last = ws_assist_diff_last_edit($record);
     $title = $known ? (string) $ref['label'] : (((string) ($entry['record_label'] ?? '') !== '') ? (string) $entry['record_label'] : lang('A record'));
     $approvals = function_exists('ws_assist_approvals_of') ? count(ws_assist_approvals_of($lines, (int) $change['id'])) : 0;
@@ -778,7 +779,7 @@ function ws_assist_diff_data($viewer, $change_id)
         'looked'    => $hidden ? array() : ws_assist_diff_looked(ws_assist_lines_as_read($viewer, $lines), $item, $memory),
         'rule'      => $hidden ? '' : ws_assist_diff_rule($lines, $type, $tag, (int) $change['record_id']),
         'status'    => (string) $change['status'],
-        'warning'   => trim((((string) $change['status'] === 'pending') && !$hidden && ((string) ($change['error'] ?? '') !== '') ? lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . ' ' : '') . implode(' ', array_merge(array(!empty($entry['record_gone']) ? (string) $entry['blocked'] : (string) ($entry['warning'] ?? '')), $hidden ? array() : ws_cp_told($entry)))),
+        'warning'   => trim((((string) $change['status'] === 'pending') && !$hidden && ((string) ($change['error'] ?? '') !== '') ? lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . ' ' : '') . implode(' ', array_merge(array(!empty($entry['record_gone']) ? (string) $entry['blocked'] : (string) ($entry['warning'] ?? ''), (string) ($entry['binned'] ?? '')), $hidden ? array() : ws_cp_told($entry)))),
         'fields'    => (string) $change['fields'],
         'pictures'  => $pictures,
         'choices_html' => (string) ($entry['choices_html'] ?? ''),
@@ -790,6 +791,8 @@ function ws_assist_diff_data($viewer, $change_id)
         'may_edit'  => !$hidden && !empty($entry['can_apply']) && ((string) $change['status'] === 'pending') && ($approvals === 0),
         // A decider's reply under the card corrects it (assist_answers.php).
         'may_correct' => !$hidden && ((string) $change['status'] === 'pending') && ((string) $job['status'] === 'waiting') && ws_assist_reply_may($viewer, $job),
+        // What the yes asks first, as the change's own card does.
+        'asks'      => ws_change_press_asks((array) $entry),
     );
 }
 
@@ -925,7 +928,8 @@ function ws_assist_diff_html($data)
     $foot = '';
 
     if ($data['may_apply']) {
-        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h((string) ($data['words']['apply'] ?? lang('Approve and apply'))) . '</button>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"' . ws_change_asks_attribute($data['asks'] ?? '') . '><i class="bi bi-check2" aria-hidden="true"></i>' . h((string) ($data['words']['apply'] ?? lang('Approve and apply'))) . '</button>';
     }
 
     if ($data['may_edit'] && !empty(array_filter(array_column($data['tabs'], 'editable')))) {

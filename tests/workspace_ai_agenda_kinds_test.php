@@ -89,16 +89,21 @@ function test_ws_ai_agenda_form_answers_refusal()
 	$fields = array(
 		array('name' => 'full_name', 'label' => 'Full name', 'type' => 'text box', 'required' => 1),
 		array('name' => 'email', 'label' => 'E-mail', 'type' => 'email address', 'required' => 0),
-		array('name' => 'topic', 'label' => 'Topic', 'type' => 'pick list', 'required' => 0),
+		array('name' => 'topic', 'label' => 'Topic', 'type' => 'pick list', 'multiple' => 1, 'required' => 0),
+		array('name' => 'reason', 'label' => 'Reason', 'type' => 'pick list', 'multiple' => 0, 'required' => 0),
 		array('name' => 'agree', 'label' => 'I agree', 'type' => 'check box', 'required' => 1),
 	);
 
-	pg_assert_same('', ws_ai_agenda_form_answers_refusal(array_slice($fields, 0, 3), array('full_name' => 'Ada', 'email' => 'ada@example.com'), true), 'filled');
+	pg_assert_same('', ws_ai_agenda_form_answers_refusal(array_slice($fields, 0, 4), array('full_name' => 'Ada', 'email' => 'ada@example.com'), true), 'filled');
 	pg_assert_contains('nickname', ws_ai_agenda_form_answers_refusal($fields, array('nickname' => 'A'), false), 'an unknown field');
-	pg_assert_contains('topic', ws_ai_agenda_form_answers_refusal($fields, array('topic' => 'A'), false), 'a field of choices');
+	pg_assert_contains('topic', ws_ai_agenda_form_answers_refusal($fields, array('topic' => 'A'), false), 'a choice of several');
+	pg_assert_same('', ws_ai_agenda_form_answers_refusal($fields, array('reason' => 'A'), false), 'a choice of one answer is filled');
 	pg_assert_contains('email', ws_ai_agenda_form_answers_refusal($fields, array('email' => 'no address'), false), 'a bad address');
 	pg_assert_contains('Full name', ws_ai_agenda_form_answers_refusal($fields, array('email' => ''), true), 'a required text left empty');
 	pg_assert_contains('I agree', ws_ai_agenda_form_answers_refusal($fields, array('full_name' => 'Ada'), true), 'a required choice stops it');
+	pg_assert_contains('complete: false', ws_ai_agenda_form_answers_refusal($fields, array('full_name' => 'Ada'), true), 'with the way on');
+	pg_assert_same(false, strpos(ws_ai_agenda_form_answers_refusal($fields, array('email' => ''), true), 'complete: false'), 'which a text does not need');
+	pg_assert_contains('files: {"cv": {"id": FILE_ID}}', ws_ai_agenda_form_answers_refusal(array(array('name' => 'cv', 'label' => 'CV', 'type' => 'file upload', 'required' => 1)), array(), true), 'a file is given in files');
 	pg_assert_same('', ws_ai_agenda_form_answers_refusal($fields, array('full_name' => 'Ada'), false), 'saved for later');
 }
 

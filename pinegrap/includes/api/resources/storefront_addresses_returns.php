@@ -335,11 +335,13 @@ function api_storefront_returns_present($view, $rows, $titles, $reasons, $site) 
 
 	if ($view['enabled']) {
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exempt.php');
+
 		$options = array('open' => (bool)$view['can_request'], 'reasons' => array(), 'shipments' => array());
 
 		foreach ($reasons as $code => $label) {
 
-			$options['reasons'][] = array('code' => (string)$code, 'label' => (string)$label, 'note_required' => ($code === 'other'));
+			$options['reasons'][] = array('code' => (string)$code, 'label' => (string)$label, 'note_required' => ($code === 'other'), 'shop_fault' => pg_return_reason_is_fault($code));
 
 		}
 
@@ -371,6 +373,8 @@ function api_storefront_returns_present($view, $rows, $titles, $reasons, $site) 
 					'quantity'      => (int)$line['quantity'],
 					'exchanges'     => $exchanges,
 					'returnable'    => (int)$line['returnable'],
+					'withdrawal_exempt'       => ((string)($line['exempt'] ?? '') !== '') ? (string)$line['exempt'] : null,
+					'withdrawal_exempt_label' => ((string)($line['exempt'] ?? '') !== '') ? pg_withdrawal_line_reason($line['exempt']) : null,
 					'sent'          => isset($line['sent']) ? (int)$line['sent'] : null,
 					'pieces'        => $pieces
 				);
@@ -655,7 +659,8 @@ function api_storefront_return_options_schema() {
 		'reasons' => array(array(
 			'code'          => 'string',
 			'label'         => 'string',
-			'note_required' => 'boolean'
+			'note_required' => 'boolean',
+			'shop_fault'    => 'boolean'
 		)),
 		'shipments' => array(array(
 			'shipment_id' => 'integer',
@@ -667,6 +672,8 @@ function api_storefront_return_options_schema() {
 				'quantity'      => 'integer',
 				'exchanges'     => array(array('product_id' => 'integer', 'label' => 'string', 'price_difference' => 'integer?')),
 				'returnable'    => 'integer',
+				'withdrawal_exempt'       => 'string?',
+				'withdrawal_exempt_label' => 'string?',
 				'sent'          => 'integer?',
 				'pieces'        => array(array('number' => 'integer', 'label' => 'string'))
 			))
