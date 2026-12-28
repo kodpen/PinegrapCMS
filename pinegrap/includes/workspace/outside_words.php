@@ -78,11 +78,11 @@ function ws_outside_words_tool($name, $args)
  * Whether a job begins with words from outside: by what started its run, the
  * values its instruction is filled with and the records its list goes
  * through. An event is inside when its name begins with an inside kind of
- * record (product.updated). Pure.
+ * record (product.updated); of the flow's variables, a number alone is. Pure.
  *
  * @param array  $run         ws_flow_runs: subject_type
  * @param array  $context     ws_flow_run_context(): trigger, event
- * @param array  $graph       the run's graph
+ * @param array  $graph       the run's graph, its variables declared in it
  * @param string $instruction as the box holds it, its values not filled
  * @param string $list        the kind of record of its list, '' for none
  * @return bool
@@ -104,6 +104,14 @@ function ws_outside_words_start($run, $context, $graph, $instruction, $list)
 
     foreach (array_filter($values[1], 'strlen') as $id) {
         if (!in_array((string) ($boxes[$id] ?? ''), $inside['boxes'], true)) {
+            return true;
+        }
+    }
+
+    // A variable of the flow is not placed inside, whoever wrote it last; a
+    // number alone carries no words.
+    foreach (ws_flow_variable_names_read((string) $instruction) as $name) {
+        if (ws_flow_variable_kind_in($graph, $name) !== 'number') {
             return true;
         }
     }
