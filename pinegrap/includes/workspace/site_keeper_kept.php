@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_readers.php');
 
 /** Changes of the permission the screen shows, the newest first. */
 define('WS_KEEPER_HISTORY_SHOWN', 20);
