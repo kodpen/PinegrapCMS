@@ -34,7 +34,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - The mail at once: `site-keeper-report.md`; the summary: `site-keeper-summary.md`.
 - The duty "Daily digest": `keeper-digest-duty.md`; "Watch security": `keeper-security-duty.md`.
 - What a run reads: `site-keeper-reads.md`; its ceilings, a cut run: `site-keeper-ceilings.md`.
-- What a run may claim, and what not: `site-keeper-checks.md`; how it writes: `site-keeper-articles.md`, `site-keeper-posts.md`; whose words a post is: `site-keeper-site-text.md`.
+- What a run may claim, and what not: `site-keeper-checks.md`; how it writes: `site-keeper-articles.md`, `site-keeper-posts.md`, `site-keeper-languages.md`; whose words a post is: `site-keeper-site-text.md`.
 - Wakes a run sets: `site-keeper-single-wakes.md`; tried with nobody signed in: `site-keeper-proofs.md`.
 
 ## How is a new part added?

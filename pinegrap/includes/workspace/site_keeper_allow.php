@@ -299,8 +299,9 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
 }
 
 /**
- * The notes that say why a right to publish was not given: the duty then
- * does not do what its words ask, so they stand open on its card. Pure.
+ * The notes that say why a right to publish was not given, or what cannot be
+ * translated: the duty then does not do what its words ask, so they stand
+ * open on its card. Pure.
  *
  * @param array[] $notes code, about
  * @return array[]
@@ -308,7 +309,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
 function ws_keeper_allow_held($notes)
 {
     return array_values(array_filter($notes, function ($note) {
-        return in_array($note['about'] ?? '', array('publish', 'after_web'), true) && (($note['code'] ?? '') !== 'words');
+        return in_array($note['code'] ?? '', array('unread', 'untranslated'), true) || (in_array($note['about'] ?? '', array('publish', 'after_web'), true) && (($note['code'] ?? '') !== 'words'));
     }));
 }
 
@@ -325,6 +326,7 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
     $id = 'ws-keeper-allow-' . $duty['key'];
     $name = ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80);
     $changes = ws_keeper_allow_changes_html($duty);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
     $held = ws_keeper_allow_held($duty['notes']);
     $notes = array_filter(array_merge($duty['cannot'], array_map('ws_keeper_note_text', array_udiff($duty['notes'], $held, function ($a, $b) {
         return strcmp(serialize($a), serialize($b));
@@ -339,7 +341,9 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
         . ws_keeper_allow_alone_html($duty)
         . ws_keeper_allow_touch_html($duty)
         . ws_keeper_allow_publishing_html($duty)
-        . ($held ? '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-held>' . implode('<br>', array_map('h', array_map('ws_keeper_note_text', $held))) . '</div>' : '')
+        . ($held ? '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-held>' . implode('<br>', array_map(function ($note) use ($viewer) {
+            return h(ws_keeper_note_text($note)) . (($note['code'] === 'untranslated') ? ws_keeper_translated_link($viewer, preg_match('/^form:(\d+) /', (string) $note['about'], $form) ? (int) $form[1] : 0) : '');
+        }, $held)) . '</div>' : '')
         . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
             return '<li>' . h($note) . '</li>';
         }, $notes)) . '</ul>') : '')

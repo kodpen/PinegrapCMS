@@ -678,6 +678,15 @@ function ws_keeper_duty_settle($duty, $names)
         $duty['notes'][] = array('code' => 'idle', 'about' => 'outside_texts');
     }
 
+    // A page's or a record's translation is written once the run has opened it.
+    foreach (in_array('translations', $changes, true) ? array('page_info', 'records') : array() as $area) {
+        $line = array('code' => 'unread', 'about' => $area);
+
+        if ((($duty['areas'][$area] ?? 'off') === 'off') && !in_array($line, $duty['notes'], true)) {
+            $duty['notes'][] = $line;
+        }
+    }
+
     $duty['scope'] = array_intersect_key($duty['scope'], array_flip($changes));
     $duty['because'] = array_intersect_key($duty['because'], array_flip(array_merge(array_keys($duty['areas'], 'apply', true), $duty['tier3'], array_filter(array('publish', 'after_web', 'at_night'), function ($key) use ($duty) {
         return $duty[$key];
@@ -940,6 +949,28 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
             $reads[] = $type;
         } elseif (ws_assist_area_of($type, 'read') === '') {
             $note('unknown', $type);
+        }
+    }
+
+    // A translation is written from the texts of the page it opens, so without
+    // that reading each would be refused.
+    if (in_array($areas['translations'] ?? 'off', array('propose', 'apply'), true) && (($areas['page_info'] ?? 'off') === 'off') && (($lists['areas']['page_info'] ?? 'off') !== 'off')) {
+        $areas['page_info'] = 'read';
+        $note('needs', 'page_info');
+    }
+
+    // Records no widget includes in the translation have no texts to write: said
+    // of each collection the duty is narrowed to, else where none is included.
+    if (in_array($areas['translations'] ?? 'off', array('propose', 'apply'), true) && (($areas['records'] ?? 'off') !== 'off') && isset($lists['translated'])) {
+        $narrowed = (array) ($scope['records']['forms'] ?? array());
+
+        foreach (array_diff($narrowed, $lists['translated']) as $form) {
+            // Its number too, for the link of the card.
+            $note('untranslated', 'form:' . (int) $form . ' ' . ($lists['forms'][$form] ?? ''));
+        }
+
+        if (!$narrowed && !array_intersect(array_keys($lists['forms']), $lists['translated'])) {
+            $note('untranslated');
         }
     }
 
