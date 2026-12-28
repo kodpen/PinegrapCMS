@@ -358,7 +358,7 @@ $ran(3, array('order:3', 'order:4', 'order:5'), array('order:5'));
 $ran(4, array('order:90'), array(), array('status' => 'failed', 'outcome' => 'failed', 'log' => '{"kind":"failed"}'));
 $ran(5, array('order:91'), array(), array('node_id' => 'd_b'));
 $ran(6, array('order:92'), array(), array('trial' => 1));
-$ran(7, array('order:93'), array()); $pdo->exec("INSERT INTO ws_flow_runs VALUES (7, 'event:9')");
+$ran(7, array('order:93'), array()); $pdo->exec("INSERT INTO ws_flow_runs (id, start_key) VALUES (7, 'event:9')");
 $ran(8, array('order:5', 'order:6', 'order:7'), array('order:6', 'order:7'), array('status' => 'waiting', 'finished_at' => 0));
 $out['goes on'] = ws_keeper_pass($now(9), true);
 $out['one matter'] = array(ws_keeper_pass($now(9, 'event:12'), true)['runs'], ws_keeper_pass($now(9, 'wake:12'), true)['runs']);
