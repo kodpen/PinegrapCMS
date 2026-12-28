@@ -10423,8 +10423,9 @@ function ws_change_calendar_event_clears_dates($record, $values)
 
 /**
  * What the card of a waiting change says of a repeating event's other dates
- * when the start or the end changes: that the change applies to all of them
- * (event_repeats.php), and which cancelled ones it clears.
+ * when the start or the end changes: that the change applies to all of them,
+ * which dates the event has afterwards (event_repeats.php), and which
+ * cancelled ones it clears.
  *
  * @param int   $event_id
  * @param array $values field => new value
@@ -10444,9 +10445,15 @@ function ws_change_calendar_event_dates_warning($event_id, $values)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
     $cancelled = (array) ws_change_calendar_event_dates_cancelled($event_id);
+    $start = ws_change_calendar_event_move($record, $values)[0];
+    $clears = ws_change_calendar_event_clears_dates($record, $values);
 
-    return trim(ws_event_repeats_move_said($record, $cancelled)
-        . ' ' . (ws_change_calendar_event_clears_dates($record, $values) ? ws_change_calendar_event_dates_words(count($cancelled)) : ''));
+    return implode(' ', array_filter(array(
+        ws_event_repeats_move_said($record, $cancelled),
+        ws_event_repeats_move_result($record, $start, $cancelled, $clears),
+        $clears ? ws_change_calendar_event_dates_words(count($cancelled)) : '',
+        $clears ? ws_event_repeats_back_said($record, $start, $cancelled) : '',
+    ), 'strlen'));
 }
 
 /**
