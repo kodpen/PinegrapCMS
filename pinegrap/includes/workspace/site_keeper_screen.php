@@ -38,10 +38,17 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_setup.php');
  */
 function ws_keeper_screen_view($facts, $keeper, $step)
 {
-    foreach (array('ready' => 'update', 'open' => 'closed', 'offered' => 'offer') as $fact => $view) {
+    foreach (array('ready' => 'update', 'open' => 'closed') as $fact => $view) {
         if (empty($facts[$fact])) {
             return $view;
         }
+    }
+
+    $permission = ws_keeper_permission(($keeper && $keeper['living']) ? $keeper : null);
+
+    // What is allowed can be looked at, paused and taken away anywhere.
+    if (empty($facts['offered'])) {
+        return $permission['allowed'] ? 'allowed' : 'offer';
     }
 
     if (!$keeper || !$keeper['living']) {
@@ -52,7 +59,9 @@ function ws_keeper_screen_view($facts, $keeper, $step)
         return $step;
     }
 
-    $permission = ws_keeper_permission($keeper);
+    if ($permission['allowed'] && ($step !== '3')) {
+        return 'allowed';
+    }
 
     return $permission['proposed'] ? '3' : ($permission['allowed'] ? 'allowed' : '2');
 }
@@ -85,12 +94,9 @@ function ws_keeper_screen_html($viewer, $step)
                 '<a class="pg-button pg-button-fill" href="site_keeper.php?step=1">' . h(lang('Set up the site keeper')) . '</a>');
 
         case 'allowed':
-            $permission = ws_keeper_permission($keeper);
-            $count = count(array_filter(array_column($permission['allowed']['duties'], 'can')));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
 
-            return ws_keeper_screen_note_html('bi-house-check', h(lang(array('string' => 'It is set up and has {var:1} dut{suffix:1}.', 'vars' => $count, 'suffix' => ($count === 1) ? 'y' : 'ies')))
-                . (($permission['trial_until'] > time()) ? ' ' . h(lang(array('string' => 'Trying: nothing is changed until {var:1}.', 'vars' => pg_date_day_month($permission['trial_until'])))) : ''),
-                '<a class="pg-button pg-button-quiet" href="site_keeper.php?step=2">' . h(lang('Change')) . '</a>');
+            return ws_keeper_running_html($viewer, $keeper, time());
     }
 
     return pg_fields_script() . ws_keeper_setup_html($viewer, $keeper, (int) $view);
@@ -118,7 +124,8 @@ function ws_keeper_screen_note_html($icon, $text, $action = '')
  */
 function ws_keeper_screen_actions()
 {
-    return array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow');
+    return array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow',
+        'ws_site_keeper_state', 'ws_site_keeper_trial_end', 'ws_site_keeper_share', 'ws_site_keeper_duty_pause', 'ws_site_keeper_duty_resume', 'ws_site_keeper_duty_remove');
 }
 
 /**
@@ -141,6 +148,14 @@ function ws_keeper_screen_action($action, $request)
 
     if (!ws_site_keeper_may($viewer)) {
         return ws_action_error(lang('Only an administrator sets up or changes the Site keeper.'));
+    }
+
+    // Those of the running keeper ask what they need themselves: a pause and
+    // a right taken away ask nothing of the offer.
+    if (ws_site_keeper_ready() && !in_array($action, array('ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
+
+        return ws_keeper_running_action($action, $viewer, is_array($request) ? $request : array(), time());
     }
 
     if (!ws_site_keeper_ready() || !ws_site_keeper_offered()) {

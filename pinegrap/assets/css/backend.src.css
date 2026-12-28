@@ -49073,6 +49073,57 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   display: grid;
   gap: 16px;
 }
+/* Once it runs: the band and the duties, one under the other. */
+.ws-keeper-running {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+/* The line acts speak in is always there for a screen reader; empty it takes
+   no room. */
+.ws-keeper-running > [data-ws-keeper-says]:empty {
+  position: absolute;
+}
+@media (max-width: 575.98px) {
+  .ws-keeper-duty-row > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+.ws-keeper-duty-row .pg-list-row-title {
+  flex-shrink: 1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ws-keeper-may-head > h2,
+.ws-keeper-band-name {
+  flex: 1;
+  min-width: 0;
+}
+.ws-keeper-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ws-keeper-use {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+  font-size: var(--pg-text-2);
+}
+.ws-keeper-share-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.ws-keeper-share-row > .pg-input {
+  width: 6rem;
+}
 .ws-keeper-foot {
   display: flex;
   justify-content: space-between;

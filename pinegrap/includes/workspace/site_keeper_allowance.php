@@ -401,6 +401,8 @@ function ws_keeper_job_stop($job, $changes, $now)
 
     if (!ws_site_keeper_acts($keeper)) {
         $values = array('why' => 'paused');
+    } elseif (isset(ws_keeper_stops($keeper['id'])['stops']['paused'][preg_replace('/^d_/', '', (string) ($job['node_id'] ?? ''))])) {
+        $values = array('why' => 'duty_held');
     } else {
         $allowance = ws_keeper_allowance($keeper, $now);
         $ceiling = ws_keeper_run_ceiling((int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0), $allowance['run_tokens']);
@@ -536,7 +538,8 @@ function ws_keeper_stops_after($stops, $key, $failed, $now)
  * The marks of a keeper's duties, read anew, with the text they stand in.
  *
  * @param int $keeper_id another keeper's marks count as none
- * @return array text, stops (failed, paused)
+ * @return array text, stops (failed: key => runs, paused: key => since,
+ *               by: key => who paused it, none for its failures)
  */
 function ws_keeper_stops($keeper_id)
 {
@@ -545,7 +548,7 @@ function ws_keeper_stops($keeper_id)
     $mine = is_array($kept) && ((int) ($kept['keeper'] ?? 0) === (int) $keeper_id);
     $stops = array();
 
-    foreach (array('failed', 'paused') as $name) {
+    foreach (array('failed', 'paused', 'by') as $name) {
         $stops[$name] = ($mine && is_array($kept[$name] ?? null)) ? array_map('intval', $kept[$name]) : array();
     }
 
@@ -587,7 +590,7 @@ function ws_keeper_stops_change($keeper_id, $change)
  */
 function ws_keeper_run_failed($state, $why, $job_id)
 {
-    if (in_array((string) $why, array('share', 'tokens', 'paused', 'person'), true) || (((int) $job_id <= 0) && ((string) $state !== 'failed'))) {
+    if (in_array((string) $why, array('share', 'tokens', 'paused', 'duty_held', 'person'), true) || (((int) $job_id <= 0) && ((string) $state !== 'failed'))) {
         return null;
     }
 
@@ -646,7 +649,45 @@ function ws_keeper_run_ended($run, $state, $now)
 }
 
 /**
- * Lets a duty that was paused for its failures go on.
+ * A person pauses one duty: it starts no more, and a run at work stops before
+ * its next step (ws_keeper_job_stop()). The others go on.
+ *
+ * @param array|null $viewer
+ * @param string     $key
+ * @param int        $now
+ * @return array ok, error
+ */
+function ws_keeper_duty_pause($viewer, $key, $now)
+{
+    if (!ws_site_keeper_may($viewer)) {
+        return array('ok' => false, 'error' => lang('Only an administrator sets up or changes the Site keeper.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    $keeper = ws_site_keeper();
+    $marks = ($keeper && $keeper['living'] && ws_keeper_plan_duty(ws_keeper_permission($keeper)['allowed'], (string) $key))
+        ? ws_keeper_stops_change($keeper['id'], function ($stops) use ($key, $viewer, $now) {
+            if (!isset($stops['paused'][$key])) {
+                $stops['paused'][$key] = (int) $now;
+                $stops['by'][$key] = (int) $viewer['id'];
+            }
+
+            return $stops;
+        }) : null;
+
+    if (!$marks || isset($marks['before']['paused'][$key])) {
+        return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
+    ws_site_keeper_duties_sync($now);
+
+    return array('ok' => true, 'error' => '');
+}
+
+/**
+ * Lets a duty that a person paused, or that was paused for its failures, go on.
  *
  * @param array|null $viewer
  * @param string     $key
@@ -661,7 +702,7 @@ function ws_keeper_duty_resume($viewer, $key, $now)
 
     $keeper = ws_site_keeper();
     $marks = $keeper ? ws_keeper_stops_change($keeper['id'], function ($stops) use ($key) {
-        unset($stops['paused'][$key], $stops['failed'][$key]);
+        unset($stops['paused'][$key], $stops['failed'][$key], $stops['by'][$key]);
 
         return $stops;
     }) : null;

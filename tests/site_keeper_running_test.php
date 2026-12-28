@@ -1,0 +1,135 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The Site keeper's screen once something is allowed (includes/workspace/
+ * site_keeper_running.php): when it is shown, what the band and a duty's row
+ * say in each state, and that its acts reach the keeper's own functions.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+
+function site_keeper_running_test_band($more = array(), $use = array())
+{
+	return ws_keeper_band_html($more + array('on' => true, 'name' => '<b>Writer</b>', 'trial' => '', 'waits' => false, 'offered' => true, 'stop' => '', 'day' => 'Up to 300 tokens a day.', 'people' => null,
+		'allowance' => $use + array('from' => 'setting', 'day' => 300, 'used' => 60, 'share' => 30)));
+}
+
+function site_keeper_running_test_duty($more = array())
+{
+	return ws_keeper_duty($more + array('key' => 'a1', 'text' => 'Look', 'name' => '<i>Watch</i>', 'can' => true, 'wakes' => array(array('type' => 'at', 'repeat' => 'hourly', 'every' => 1))));
+}
+
+// Where a keeper is no longer offered, what is allowed is still seen, so that
+// it can be paused and taken away.
+function test_site_keeper_running_is_seen_wherever_something_is_allowed()
+{
+	$plan = ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => 'ai', 'duties' => array(array('key' => 'a1', 'text' => 'Look', 'can' => true))));
+	$keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'assistant' => 'ai', 'share' => 30, 'permission' => array());
+	$keeper['permission'] = array('v' => WS_KEEPER_PERMISSION_VERSION, 'rev' => 1) + ws_keeper_permission_propose($keeper, $plan, 1, 1000);
+	$both = $keeper;
+	$both['permission']['allowed'] = $plan;
+	$view = function ($keeper, $step, $offered = true, $open = true) {
+		return ws_keeper_screen_view(array('ready' => true, 'open' => $open, 'offered' => $offered), $keeper, $step);
+	};
+
+	pg_assert_same(array('allowed', 'allowed', '3', '2'), array($view($both, ''), $view($both, 'x'), $view($both, '3'), $view($both, '2')), 'a changed plan that waits does not hide the keeper');
+	pg_assert_same(array('allowed', 'allowed', 'offer', 'offer'), array($view($both, '', false), $view($both, '2', false), $view($keeper, '', false), $view(null, '', false)));
+	pg_assert_same('offer', $view(array('living' => false) + $both, '', false), 'a removed keeper is none');
+	pg_assert_same('closed', $view($both, '', false, false));
+}
+
+function test_site_keeper_running_band_says_its_state()
+{
+	$on = site_keeper_running_test_band();
+	pg_assert_contains('&lt;b&gt;Writer&lt;/b&gt;', $on);
+	pg_assert_contains('aria-valuenow="20"', $on);
+	pg_assert_contains('data-ws-keeper-do="ws_site_keeper_state" checked', $on);
+	pg_assert_same(0, substr_count($on, 'alert'));
+
+	$paused = site_keeper_running_test_band(array('on' => false, 'trial' => '3 January', 'waits' => true, 'stop' => 'It is used up.'), array('used' => 900));
+	pg_assert_same(4, substr_count($paused, 'class="alert'));
+	pg_assert_same(false, strpos($paused, '" checked'));
+	pg_assert_contains('aria-valuenow="100"', $paused, 'a run that finished its turn over the day does not break the bar');
+	pg_assert_contains('is-high', $paused);
+	pg_assert_contains('href="site_keeper.php?step=3"', $paused);
+	pg_assert_same(false, strpos(site_keeper_running_test_band(array('waits' => true, 'offered' => false)), 'step=3'));
+
+	// Not read is no day used up.
+	pg_assert_same(false, strpos(site_keeper_running_test_band(array(), array('from' => 'unread', 'day' => 0)), 'progressbar'));
+	pg_assert_contains('aria-valuenow="0"', site_keeper_running_test_band(array(), array('day' => 0, 'used' => 0)));
+}
+
+function test_site_keeper_running_row_says_what_paused_a_duty()
+{
+	$row = function ($paused, $last = null, $week = null, $duty = array()) {
+		return ws_keeper_duty_row_html(array('id' => 1), site_keeper_running_test_duty($duty), $last, $week, $paused, 10000);
+	};
+	$new = $row('');
+
+	pg_assert_contains('&lt;i&gt;Watch&lt;/i&gt;', $new);
+	pg_assert_contains(h(lang('Not run yet')), $new);
+	pg_assert_same(array(1, 0, 1), array(substr_count($new, 'ws_site_keeper_duty_pause'), substr_count($new, 'ws_site_keeper_duty_resume'), substr_count($new, 'ws_site_keeper_duty_remove')));
+
+	foreach (array('person' => 'A person paused this duty.', 'failed' => 'This duty failed several times in a row and is paused.') as $who => $said) {
+		$html = $row($who);
+		pg_assert_contains(h(lang($said)), $html);
+		pg_assert_same(array(0, 1), array(substr_count($html, 'ws_site_keeper_duty_pause'), substr_count($html, 'ws_site_keeper_duty_resume')));
+	}
+
+	$ran = $row('', array('status' => 'done', 'outcome' => 'changed', 'applied' => 2, 'at' => 9400), array('runs' => 5, 'changes' => 2, 'waits' => 1));
+	pg_assert_contains('pg-tone-teal', $ran);
+	pg_assert_contains(h(lang(array('string' => 'Last run: {var:1}', 'vars' => ws_seen_ago_words(9400, 10000)))), $ran);
+	pg_assert_contains(h(lang('Failed')), $row('', array('status' => 'failed', 'outcome' => 'failed', 'applied' => 0, 'at' => 9400)));
+
+	$cannot = $row('', null, null, array('can' => false, 'cannot' => array('No list of it')));
+	pg_assert_contains('No list of it', $cannot);
+	pg_assert_same(array(0, 1), array(substr_count($cannot, 'ws_site_keeper_duty_pause'), substr_count($cannot, 'ws_site_keeper_duty_remove')));
+}
+
+function test_site_keeper_running_acts_reach_the_keepers_own_functions()
+{
+	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); $calls = array();' . "\n" . <<<'PHP'
+function lang($text) { return $text; }
+function ws_action_ok($data) { return 'ok'; }
+function ws_action_error($message) { return $message; }
+function said($call) { $GLOBALS['calls'][] = $call; return $GLOBALS['answer']; }
+function ws_site_keeper_move($viewer, $to, $now) { return said(array('move', $to)); }
+function ws_keeper_trial_end($viewer, $now) { return said(array('trial')); }
+function ws_keeper_allowance_save($viewer, $input, $now) { return said(array('share', $input)); }
+function ws_keeper_duty_pause($viewer, $key, $now) { return said(array('pause', $key)); }
+function ws_keeper_duty_resume($viewer, $key, $now) { return said(array('resume', $key)); }
+function ws_keeper_narrow($viewer, $off, $now) { return said(array('narrow', $off)); }
+PHP
+	. "\n" . preg_replace('/^<\?php|^\s*require_once\([^;]*\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php')) . "\n" . <<<'PHP'
+$answer = array('ok' => true, 'error' => '');
+$out = array();
+foreach (array(array('state', array('on' => true)), array('state', array('on' => false)), array('trial_end', array()), array('share', array('value' => '40')), array('duty_pause', array('key' => 'a')),
+	array('duty_resume', array('key' => 'a')), array('duty_remove', array('key' => 'a')), array('duty_remove', array('key' => array('a'))), array('else', array())) as $one) {
+	$out[] = ws_keeper_running_action('ws_site_keeper_' . $one[0], array(), $one[1], 5);
+}
+$answer = array('ok' => false, 'error' => 'no'); $out[] = ws_keeper_running_action('ws_site_keeper_trial_end', array(), array(), 5);
+echo json_encode(array($out, $calls));
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	pg_assert_same(array('ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'Invalid action.', 'no'), $ran[0] ?? $ran);
+	pg_assert_same(array(array('move', 'set_up'), array('move', 'paused'), array('trial'), array('share', array('share' => '40')), array('pause', 'a'), array('resume', 'a'),
+		array('narrow', array('duties' => array('a' => true))), array('narrow', array('duties' => array('' => true))), array('trial')), $ran[1] ?? null);
+}
