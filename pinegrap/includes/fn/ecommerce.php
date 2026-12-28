@@ -17068,6 +17068,8 @@ function pg_gift_card_expiration_before_cancel($notes, $order_number, $templates
  * row every restore writes), or the next run would cancel it again at once.
  * The deposit of a booking that still stands is paid on arrival, so its
  * order is left out until the booking is cancelled or missed.
+ * An order a ticket of which was used at the door is left out as a shipped
+ * one is: what it sold was given.
  * An order with nothing to pay (total 0) expects no transfer either.
  * An order placed before the store's limit (pg_transfer_cancel_limit()) is
  * left out: its paid_at 0 means not known, not unpaid. Pure.
@@ -17079,6 +17081,9 @@ function pg_gift_card_expiration_before_cancel($notes, $order_number, $templates
  * @param array $facts        'restores' => the audit trail can be read;
  *                            'bookings' => bookings point at their deposit
  *                            order (pg_booking_deposit_ready());
+ *                            'tickets' => event_tickets exists;
+ *                            'checkins' => event_ticket_checkins exists, the
+ *                            entries of a series ticket;
  *                            'order_id' => ask about this order alone;
  *                            'outside' => orders.erp_invoiced_outside
  *                            exists: an order invoiced outside Pinegrap is
@@ -17105,6 +17110,8 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
             AND NOT EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id) AND (order_items.shipped_quantity > 0))
             " . (!empty($facts['restores']) ? "AND NOT EXISTS (SELECT 1 FROM audit_log WHERE (audit_log.entity_type = 'order') AND (audit_log.entity_id = orders.id) AND (audit_log.action = 'restore') AND (audit_log.created_at >= '" . (int) $cancel_before . "'))" : '') . "
             " . (!empty($facts['bookings']) ? "AND NOT EXISTS (SELECT 1 FROM bookings WHERE (bookings.order_id = orders.id) AND (bookings.status NOT IN ('cancelled', 'no_show')))" : '') . "
+            " . (!empty($facts['tickets']) ? "AND NOT EXISTS (SELECT 1 FROM event_tickets WHERE (event_tickets.order_id = orders.id) AND ((event_tickets.state = 'used') OR (event_tickets.used_at > 0)"
+                . (!empty($facts['checkins']) ? ' OR EXISTS (SELECT 1 FROM event_ticket_checkins WHERE event_ticket_checkins.ticket_id = event_tickets.id)' : '') . '))' : '') . "
             " . (!empty($facts['order_id']) ? "AND (orders.id = '" . (int) $facts['order_id'] . "')" : '') . "
             " . (isset($facts['limit']) ? (((int) $facts['limit'] > 0) ? "AND (orders.order_date >= '" . (int) $facts['limit'] . "')" : 'AND (1 = 0)') : '') . "
         ORDER BY orders.order_date ASC, orders.id ASC
