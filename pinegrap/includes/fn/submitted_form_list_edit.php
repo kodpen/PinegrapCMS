@@ -317,7 +317,9 @@ function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $g
  * @param string $source  the revision's source (edit, designer, workspace)
  * @param array  $with    given: field id => value; write: a callable that
  *                        stores them; leave: a callable that takes the
- *                        sender off the record, after the revision
+ *                        sender off the record, after the revision;
+ *                        silent: true to send nothing, neither an e-mail nor
+ *                        a campaign, and announce nothing that could
  * @return string '' when completed (or complete already), else why not
  */
 function pg_submitted_form_complete(array $form, $user_id, $source = 'edit', array $with = array())
@@ -371,7 +373,10 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit', arr
 
     if ($taken) {
         pg_form_status_keep($id, (string) ($form['reference_code'] ?? db_value("SELECT reference_code FROM forms WHERE id = '" . $id . "'")), 0, 1);
-        pg_submitted_form_completed_actions((int) $form['page_id'], $id, $contact_id);
+
+        if (empty($with['silent'])) {
+            pg_submitted_form_completed_actions((int) $form['page_id'], $id, $contact_id);
+        }
     }
 
     return '';

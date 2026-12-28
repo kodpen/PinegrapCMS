@@ -45,6 +45,16 @@ function test_site_keeper_publish_what_is_a_publication()
 	pg_assert_same(false, ws_keeper_change_publishes(array('fields' => null) + $change));
 }
 
+function test_site_keeper_publish_what_goes_out_silently()
+{
+	$mark = json_encode(array('keeper' => array('duty' => 'd_blog', 'job' => 7)));
+	eval('namespace PgKeeperSilentTest; ' . pg_test_function_source('ws_keeper_publishes_silently') . '
+		function ws_keeper_own_entries($id) { return ($id === 5) ? array(array("status" => "applied", "requested_by" => PG_SITE_KEEPER_ID, "decided_at" => 1000, "snapshot" => \'' . $mark . '\')) : array(); }');
+	pg_assert_same(true, \PgKeeperSilentTest\ws_keeper_publishes_silently(PG_SITE_KEEPER_ID, 5), 'the keeper, a record it made');
+	pg_assert_same(false, \PgKeeperSilentTest\ws_keeper_publishes_silently(PG_SITE_KEEPER_ID, 6), 'a visitor\'s');
+	pg_assert_same(false, \PgKeeperSilentTest\ws_keeper_publishes_silently(12, 5), 'a person');
+}
+
 function test_site_keeper_publish_the_day_and_the_quiet_hours()
 {
 	$duty = ws_keeper_duty(array('key' => 'blog'));

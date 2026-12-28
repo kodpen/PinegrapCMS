@@ -165,6 +165,32 @@ function ws_keeper_gate_allows($duty, $type, $action, $fields, $area = null, $ty
 }
 
 /**
+ * Is a change the publication of a record that the job's duty made itself, in
+ * a collection its permission names? The person's own yes stands for the
+ * site's "Jobs that cannot be undone" then, for this one change and no other:
+ * the status alone, of a draft that is as its run left it.
+ *
+ * @param array      $job    ws_assist_jobs row
+ * @param array|null $duty   ws_keeper_job_duty()
+ * @param string     $type
+ * @param string     $action
+ * @param int        $id
+ * @param string[]   $fields
+ * @return bool
+ */
+function ws_keeper_publishes_own($job, $duty, $type, $action, $id, $fields)
+{
+    if (((string) $type . '.' . $action !== 'form.update') || (array_values((array) $fields) !== array('complete')) || ((int) $id <= 0)
+        || !ws_keeper_job_is($job) || !ws_keeper_publish_placed($duty)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+
+    return ws_keeper_own_draft((int) $id, (string) ($job['node_id'] ?? ''));
+}
+
+/**
  * Why something was not done, by names alone: outside the permission with
  * what it lacks, or the site's settings. Pure but for the catalogue.
  *

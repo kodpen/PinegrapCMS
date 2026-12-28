@@ -68,6 +68,7 @@ function pg_record_revision_before($id) { return array('id' => $id); }
 function pg_record_revision_after($id, $before, $source, $user_id) { said('revision ' . $source); }
 function pg_form_status_keep($id, $code, $before, $after) { said('status ' . (int) $before . ' ' . (int) $after); }
 function pg_submitted_form_completed_actions($page_id, $id, $contact_id) { said('sent ' . $contact_id); }
+function ws_keeper_publishes_silently($user_id, $id) { return !empty($GLOBALS['site']['keeper']); }
 function pg_tr_records_saved($page_id, $user_id) { said('translated'); }
 function pg_record_sender($id) { return array('user_id' => 9); }
 function pg_record_sender_leave($id) { $GLOBALS['site']['contact'] = 88; said('sender left'); return array(); }
@@ -207,6 +208,22 @@ function test_change_form_complete_sends_once()
 	pg_assert_same(array(), array_values(array_filter($already['log'], function ($line) {
 		return (strpos($line, 'sent') === 0) || ($line === 'taken');
 	})), 'a record complete already sends nothing');
+}
+
+// The Site keeper puts a record it made on the site: the same status, revision
+// and languages, and nothing that writes to people.
+function test_change_form_complete_sends_nothing_for_the_keepers_own_record()
+{
+	$got = workspace_change_form_complete_test_run('
+		$site["keeper"] = true;
+		$out["written"] = write(array("complete" => true, "answers" => array("City" => "Ankara")));');
+
+	if ($got === null) {
+		return pg_assert_true(true, 'no second PHP here');
+	}
+
+	pg_assert_true($got['written']['ok'] ?? $got, 'completed');
+	pg_assert_same(array('taken', 'answer', 'address name', 'forms complete 1', 'revision workspace', 'status 0 1', 'translated', 'log'), $got['log'], 'no e-mail, no campaign');
 }
 
 function test_change_form_complete_sends_to_the_account_that_stays()

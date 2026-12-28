@@ -179,6 +179,8 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+    $keeper = ws_keeper_job_is($job);
+    $duty = $keeper ? ws_keeper_job_duty($job) : null;
 
     $facts = array(
         'may_read'     => ($id <= 0) || ($tag === '') || (ws_assist_record_ref($actor, $tag, $id) !== null),
@@ -191,7 +193,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'action'       => $change ? $action : 'read',
         'tier'         => $change ? ws_assist_change_tier($type, $action, array_map('strval', (array) $fields), $types) : WS_TIER_READ,
         'tier3_box'    => !empty($config['tier3']),
-        'tier3_site'   => !empty($site['tier3']),
+        'tier3_site'   => !empty($site['tier3']) || ($keeper && $change && ws_keeper_publishes_own($job, $duty, $type, $action, $id, array_map('strval', (array) $fields))),
         'hours_open'   => !$change || ws_step_assist_hours_open($config['hours'], time()),
         // Line seven: publishing and "May publish", which reaches the drafts
         // the job made itself (assist_page_new.php).
@@ -211,8 +213,6 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     // The Site keeper's job: no more than its permission names. What is asked
     // of a person every time is done at once where it is named there.
-    $keeper = ws_keeper_job_is($job);
-    $duty = $keeper ? ws_keeper_job_duty($job) : null;
     $allowed = $keeper ? ws_keeper_gate_allows($duty, $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
 
     // Undone by people in two runs of the duty (site_keeper_lesson.php).

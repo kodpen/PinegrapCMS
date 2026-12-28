@@ -114,11 +114,23 @@ function ws_keeper_allow_changes_html($duty)
 
     if ($duty['publish']) {
         $rows .= ws_keeper_allow_switch_html($id . 'publish', 'amber', 'bi-globe', ws_keeper_named('publish'),
-            $quoted('publish', lang('I publish without asking you, and visitors see it at once. Off: it stays a draft.')), true, ' data-off="publish"', true);
+            $quoted('publish', lang('I publish the page I made without asking you, and visitors see it at once, whatever “Jobs that cannot be undone” says in Site Settings. Off: it stays a draft.')), true, ' data-off="publish"', true);
     }
 
     foreach ($duty['tier3'] as $at => $name) {
         $delete = (explode('.', $name)[1] ?? '') === 'delete';
+
+        // The person's own yes to a publication, which that switch does not hold.
+        if (($name === WS_KEEPER_PUBLISH_NAME) && ws_keeper_publish_placed($duty)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_page_new.php');
+            $places = array_map(function ($form) {
+                return ws_assist_pn_form_name($form);
+            }, $duty['scope'][ws_assist_area_of('form', 'update')]['forms']);
+            $rows .= ws_keeper_allow_switch_html($id . 't' . $at, 'amber', 'bi-globe', ws_keeper_named('publish') . ': ' . implode(', ', array_filter($places, 'strlen')),
+                $quoted($name, lang('I publish what I wrote myself without asking you, and visitors see it at once, whatever “Jobs that cannot be undone” says in Site Settings. While that is on, I may do it with other records there too. Off: it stays a draft.')), true, ' data-off="tier3" data-name="' . h($name) . '"', true);
+            continue;
+        }
+
         $rows .= ws_keeper_allow_switch_html($id . 't' . $at, 'amber', $delete ? 'bi-trash' : 'bi-exclamation-triangle', ws_keeper_named($name),
             $quoted($name, $delete ? lang('I delete without asking you; what I delete goes to the Recycle Bin.') : lang('I make this change without asking you. It weighs more than others.')), true, ' data-off="tier3" data-name="' . h($name) . '"', true);
     }

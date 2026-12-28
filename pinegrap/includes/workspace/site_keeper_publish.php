@@ -54,6 +54,28 @@ function ws_keeper_change_publishes($change)
 }
 
 /**
+ * Does completing a record send nothing? A record the keeper made and puts on
+ * the site itself is its publication and nobody's submission: none of the
+ * form's own e-mails and no automatic campaign.
+ *
+ * @param int $user_id who completes it
+ * @param int $id      forms.id
+ * @return bool
+ */
+function ws_keeper_publishes_silently($user_id, $id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+    if (!pg_user_id_is_keeper($user_id)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+
+    return ws_keeper_own_mark(ws_keeper_own_entries($id)) !== null;
+}
+
+/**
  * How many a duty has put on the site by itself since the site's day began;
  * one taken back since still counts.
  *

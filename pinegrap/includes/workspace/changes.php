@@ -9802,9 +9802,11 @@ function ws_change_write_form($viewer, $action, $record, $values)
     if (ws_change_form_completes($record, $values)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+
         // As the submission screen's button and the list complete it.
         $refusal = pg_submitted_form_complete($record, (int) $viewer['id'], 'workspace',
-            array('given' => ws_change_form_given($record, $values), 'write' => $write, 'leave' => $leave));
+            array('given' => ws_change_form_given($record, $values), 'write' => $write, 'leave' => $leave, 'silent' => ws_keeper_publishes_silently((int) $viewer['id'], $id)));
 
         if ($refusal !== '') {
             return array('ok' => false, 'error' => $refusal);
