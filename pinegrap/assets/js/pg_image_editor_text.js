@@ -44,9 +44,24 @@
 
     // ---- measuring ----
 
+    // A canvas for letters, in the page's language: some fonts draw a
+    // letter by its language (a small i drawn as a capital keeps its dot in
+    // Turkish), and a canvas outside the page has none of its own.
+    function textCanvas() {
+        var c = document.createElement('canvas');
+
+        c.lang = pageLanguage();
+
+        return c;
+    }
+
+    function pageLanguage() {
+        return (document.documentElement && document.documentElement.lang) || '';
+    }
+
     function context() {
         if (!measureCtx) {
-            measureCtx = document.createElement('canvas').getContext('2d');
+            measureCtx = textCanvas().getContext('2d');
         }
 
         return measureCtx;
@@ -355,6 +370,11 @@
 
             if (inFile) {
                 n.style.setProperty('font-synthesis-weight', 'none');
+
+                // The file is read outside this page (textCanvas()).
+                if (pageLanguage()) {
+                    n.setAttribute('lang', pageLanguage());
+                }
             }
 
             return n;
@@ -579,7 +599,7 @@
             return;
         }
 
-        var f = document.createElement('canvas'), fg, r;
+        var f = textCanvas(), fg, r;
 
         f.width = g.canvas.width;
         f.height = g.canvas.height;
@@ -615,7 +635,7 @@
         if (fx.echo) {
             // The copy's letters once on a canvas of g's pixels, laid on at
             // each copy's place (its offset turned into g's pixels).
-            copy = document.createElement('canvas');
+            copy = textCanvas();
             copy.width = g.canvas.width;
             copy.height = g.canvas.height;
             cg = copy.getContext('2d');
@@ -654,7 +674,7 @@
     function textPaint(g, l) {
         var lay = layout(l), box = M.textFit(l, lay), fx = M.textEffects(l), m = g.getTransform(), k = Math.hypot(m.a, m.b) || 1;
         var margin = lay.size + (fx.outline ? fx.outline.width : 0) + M.textEffectReach(fx), fw = lay.w + 2 * margin, fh = lay.h + 2 * margin;
-        var c = document.createElement('canvas'), cg, fill, img;
+        var c = textCanvas(), cg, fill, img;
 
         c.width = Math.max(1, Math.min(Math.ceil(fw * k), 16000));
         c.height = Math.max(1, Math.min(Math.ceil(fh * k), 16000));
@@ -689,7 +709,7 @@
             return;
         }
 
-        whole = document.createElement('canvas');
+        whole = textCanvas();
         whole.width = g.canvas.width;
         whole.height = g.canvas.height;
         wg = whole.getContext('2d');

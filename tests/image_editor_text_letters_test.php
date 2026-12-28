@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/image_editor_text_test.php');
+require_once(__DIR__ . '/image_editor_looks_hunt_test.php');
 
 // Runs $script as image_editor_text_node() does, with every letter as a
 // person sees it 10 px wide (measure) and the signs that only steer the
@@ -118,4 +119,37 @@ function test_image_editor_text_letters_right_to_left()
 	pg_assert_same(60, $result['cutBack'], 'with its background');
 	pg_assert_same(array(array(20, 10)), $result['marks'], 'a mark lies under the typed letters alone');
 	pg_assert_same(array(array('ab', 0)), $result['latin'], 'a Latin text types as before');
+}
+
+// The letters some fonts draw differently by language (the small i of a
+// face drawn in capitals) are the stage's in the save: every canvas a text
+// is drawn on and a saved SVG's text carry the page's language.
+function test_image_editor_text_letters_page_language()
+{
+	$result = image_editor_looks_hunt_node('
+		Object.defineProperty(Object.prototype, "setProperty", { value: function () {}, writable: true, configurable: true });
+		var made = [], tag = document.createElement;
+		document.documentElement = { lang: "tr" };
+		document.createElement = function (t) { var n = tag(t); if (t === "canvas") { made.push(n); n.getContext = function () { var c = this; return new Proxy({}, { get: function (o, k) { return (k in o) ? o[k] : ((k === "canvas") ? c : function (s) { return (k === "measureText") ? { width: String(s).length * 10 } : { a: 1, b: 0, c: 0, d: 1 }; }); } }); }; } return n; };
+		var l = Object.assign(M.textDefaults(), { type: "text", text: "Fikir", x: 0, y: 0, rot: 0, opacity: 0.5, echo: { count: 2, dx: 0.1, dy: 0.1 }, grad: { kind: "linear", angle: 0, stops: [{ at: 0, color: "#ff0000" }, { at: 1, color: "#0000ff" }] } });
+		var e = fake([l]), g = tag("canvas"), type = Editor.layerTypes.text;
+		window.PgImageEditor.parts.gradPaint = function () { return "#000000"; };
+		window.PgImageEditor.parts.gradNode = function () { var n = new Node("linearGradient"); n.setAttribute("id", "g"); return n; };
+		e.loadTextFont = function () {};
+		type.paint.call(e, document.createElement("canvas").getContext("2d"), l);
+		var langs = made.map(function (c) { return c.lang; });
+		var stage = find(type.node.call(e, l), "text").getAttribute("lang");
+		e.svgWriting = true;
+		console.log(JSON.stringify({ langs: langs, stage: stage, file: find(type.node.call(e, l), "text").getAttribute("lang") }));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the painter runs: ' . (isset($result['error']) ? $result['error'] : ''));
+	pg_assert_true(count($result['langs']) >= 5, 'the text, its echo and its gradient have canvases of their own');
+	// The first canvas is the save's own, which this part does not make.
+	pg_assert_same(array('tr'), array_values(array_unique(array_slice($result['langs'], 1))), 'each in the page\'s language');
+	pg_assert_same(null, $result['stage'], 'the stage has it from the page');
+	pg_assert_same('tr', $result['file'], 'a saved SVG says it');
 }
