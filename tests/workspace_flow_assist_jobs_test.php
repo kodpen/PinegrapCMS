@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A function's source without its comment lines.
@@ -180,6 +181,44 @@ function test_workspace_flow_assist_jobs_question_input()
 	pg_assert_same(array('A', 'B', 'C', 'D'), $question['choices'], 'four choices at most, no repeats');
 	pg_assert_same(array('Yes', 'No'), ws_assist_question_input('?', "Yes\nNo")['choices']);
 	pg_assert_same('', ws_assist_question_input(array('x'), null)['text']);
+}
+
+// propose_record writes a new record field by field: its later calls are the
+// same change, also when it is the last one the limit takes. One more record
+// is still one too many.
+function test_workspace_flow_assist_jobs_new_record_is_one_change()
+{
+	$begun = array('record_new:create:new' => array());
+	pg_assert_same('', ws_assist_change_refusal($begun, 'record_new:create:0', 1), 'its next field');
+	pg_assert_contains('limit of 1 changes', ws_assist_change_refusal($begun, 'page:update:3', 1));
+	pg_assert_contains('limit of 1 changes', ws_assist_change_refusal($begun, 'record:create:0', 1), 'another kind');
+	pg_assert_same('', ws_assist_change_refusal(array('task:create:a' => array()), 'task:update:0', 1), 'a new task, named by its later call');
+	pg_assert_contains('limit of 0 changes', ws_assist_change_refusal(array(), 'record_new:create:0', 0));
+
+	// A second one, the first moved aside, is refused where the change is made.
+	$state = array('changes_max' => 1, 'proposals' => array('changes' => ws_assist_rn_aside($begun)));
+	pg_assert_same('', ws_assist_change_refusal($state['proposals']['changes'], 'record_new:create:0', 1));
+	$propose = function () use (&$state) {
+		if (ws_ai_changes_count($state['proposals']['changes']) >= $state['changes_max']) {
+			$state['changes_over'] = $state['changes_max'];
+
+			return array('error' => 'An answer takes at most ' . $state['changes_max'] . ' changes.');
+		}
+
+		return array('ok' => true);
+	};
+	pg_assert_same(array('error' => 'This job has reached its limit of 1 changes. Propose nothing more; call answer.', 'over' => true), ws_assist_change_over($state, 0, $propose));
+
+	$state['changes_max'] = 2;
+	pg_assert_same(array('ok' => true), ws_assist_change_over($state, 0, $propose), 'one more fits');
+	pg_assert_contains('limit of 2 changes', ws_assist_change_over($state, 1, $propose)['error'] ?? '', 'a page design counts too');
+	pg_assert_same(2, $state['changes_max'], 'the limit stands as it was');
+	pg_assert_true(!isset($state['changes_over']));
+	pg_assert_same(array('error' => 'No such field.'), ws_assist_change_over($state, 0, function () { return array('error' => 'No such field.'); }), 'another refusal keeps its words');
+
+	foreach (array('ws_assist_tool_run', 'ws_assist_trial_propose') as $door) {
+		pg_assert_contains('ws_assist_change_over($state, ', workspace_flow_assist_jobs_test_source($door), $door);
+	}
 }
 
 // The job's limit counts new records' changes; one more field of a record

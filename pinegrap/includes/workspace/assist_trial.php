@@ -510,28 +510,30 @@ function ws_assist_trial_propose($row, &$state, $job, $args)
     $action = strtolower(trim((string) ($args['action'] ?? 'update')));
     $trial = (array) ($state['trial_changes'] ?? array());
     $args = ws_assist_trial_args($trial, $args);
-    $over =ws_assist_change_refusal($trial, $type . ':' . $action . ':' . (int) ($args['id'] ?? 0), (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
-
-    if ($over !== '') {
-        if (empty($state['limit_logged'])) {
-            $state['limit_logged'] = 1;
-            ws_assist_log((int) $job['id'], 'stopped', array('why' => 'changes'));
-        }
-
-        return array('error' => $over);
-    }
+    $over = ws_assist_change_refusal($trial, $type . ':' . $action . ':' . (int) ($args['id'] ?? 0), (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
 
     // The trial's list stands in for the answer's while it is checked.
     $real = (array) ($state['proposals']['changes'] ?? array());
     $state['proposals']['changes'] = $trial;
     // The pictures the job made may be named in it (assist_picture.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
-    $proposed = ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
-        return ws_ai_propose_change($row, $state, $args);
+    $proposed = ($over !== '') ? array('error' => $over, 'over' => true) : ws_assist_change_over($state, 0, function () use ($row, &$state, $job, $args) {
+        return ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
+            return ws_ai_propose_change($row, $state, $args);
+        });
     });
     $after = (array) $state['proposals']['changes'];
     $state['proposals']['changes'] = $real;
     $state['trial_changes'] = $after;
+
+    if (!empty($proposed['over'])) {
+        if (empty($state['limit_logged'])) {
+            $state['limit_logged'] = 1;
+            ws_assist_log((int) $job['id'], 'stopped', array('why' => 'changes'));
+        }
+
+        return array('error' => $proposed['error']);
+    }
 
     if (empty($proposed['ok'])) {
         return $proposed;

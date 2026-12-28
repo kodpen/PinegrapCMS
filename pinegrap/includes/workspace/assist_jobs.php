@@ -764,7 +764,10 @@ function ws_assist_question_input($question, $choices)
 
 /**
  * Why a proposal would pass the job's change limit, '' while it fits: a
- * change to a record already proposed adds a field, not a change. Pure.
+ * change to a record already proposed adds a field, not a change. A new
+ * record has no id to know it by, so while one of its kind is proposed the
+ * call goes on and ws_ai_propose_change(), which knows whether it is that
+ * record or one more, holds the limit (ws_assist_change_over()). Pure.
  *
  * @param array  $changes the conversation's proposed changes, by key
  * @param string $key     type:action:id of the change
@@ -777,7 +780,50 @@ function ws_assist_change_refusal($changes, $key, $max)
         return '';
     }
 
+    list($type, , $id) = array_pad(explode(':', (string) $key, 3), 3, '');
+
+    foreach ((($id === '0') ? array_keys((array) $changes) : array()) as $held) {
+        if (strpos((string) $held, $type . ':create:') === 0) {
+            return '';
+        }
+    }
+
+    return ws_assist_change_limit_said($max);
+}
+
+/**
+ * What a job is told when a change would pass its limit. Pure.
+ *
+ * @param int $max
+ * @return string
+ */
+function ws_assist_change_limit_said($max)
+{
     return 'This job has reached its limit of ' . (int) $max . ' changes. Propose nothing more; call answer.';
+}
+
+/**
+ * ws_ai_propose_change() for a job, held to the job's limit: one more new
+ * record than it takes is refused in the job's own words.
+ *
+ * @param array    $state   the conversation, by reference
+ * @param int      $others  what counts for the limit beside the answer's
+ *                          changes: designs, live pages, drafts
+ * @param callable $propose makes the proposal
+ * @return array what the model is told; over (bool) while the limit refused it
+ */
+function ws_assist_change_over(&$state, $others, $propose)
+{
+    $before = array_intersect_key($state, array('changes_max' => 1, 'changes_over' => 1));
+    $max = (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT);
+    $state['changes_max'] = $max - (int) $others;
+    unset($state['changes_over']);
+    $proposed = $propose();
+    $over = !empty($proposed['error']) && isset($state['changes_over']);
+    unset($state['changes_max'], $state['changes_over']);
+    $state += $before;
+
+    return $over ? array('error' => ws_assist_change_limit_said($max), 'over' => true) : $proposed;
 }
 
 /**
@@ -2578,20 +2624,24 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return ws_assist_trial_propose($row, $state, $job, $args);
             }
 
-            $over = ws_assist_change_refusal(ws_assist_design_counted($state), $type . ':' . $action . ':' . $id, (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
+            $counted = ws_assist_design_counted($state);
+            $over = ws_assist_change_refusal($counted, $type . ':' . $action . ':' . $id, (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
+            $others = ws_ai_changes_count($counted) - ws_ai_changes_count($state['proposals']['changes'] ?? array());
+            $proposed = ($over !== '') ? array('error' => $over, 'over' => true) : ws_assist_change_over($state, $others, function () use ($row, &$state, $job, $args) {
+                return ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
+                    return ws_ai_propose_change($row, $state, $args);
+                });
+            });
 
-            if ($over !== '') {
+            if (!empty($proposed['over'])) {
                 if (empty($state['limit_logged'])) {
                     $state['limit_logged'] = 1;
                     ws_assist_log((int) $job['id'], 'stopped', array('why' => 'changes'));
                 }
 
-                return array('error' => $over);
+                return array('error' => $proposed['error']);
             }
 
-            $proposed = ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
-                return ws_ai_propose_change($row, $state, $args);
-            });
             $rule = trim(mb_substr((string) ($args['rule'] ?? ''), 0, WS_ASSIST_RULE_MAX));
 
             // The rule it followed is shown in the proposal's drawer (assist_diff.php).
