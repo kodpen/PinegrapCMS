@@ -11202,6 +11202,7 @@
     "The table has a header row but no rows under it.": "Tablonun başlık satırı var ama altında satır yok.",
     "The table has no column for “{var:1}”: add one of the type {var:2}, or choose another table.": "Tabloda “{var:1}” için sütun yok: {var:2} türünde bir sütun ekleyin ya da başka bir tablo seçin.",
     "The table has no column {var:1}.": "Tabloda {var:1} sütunu yok.",
+    "The table has no column {var:1}. Its columns are: {var:2}.": "Tabloda {var:1} sütunu yok. Sütunları: {var:2}.",
     "The table has no key column.": "Tablonun anahtar sütunu yok.",
     "The table in the corner of the workshop has no screws and no nails. Its legs are joined to the top with wooden pegs, and it can be taken apart and put back together without a single tool.": "Atölyenin köşesindeki masada ne vida var ne çivi. Ayakları tablaya ahşap kavelalarla bağlanmış; tek bir alet kullanmadan sökülüp yeniden kurulabiliyor.",
     "The table is being moved to InnoDB, which gives the room back to the disk as well.": "Tablo InnoDB'ye taşınıyor; taşıma da boşalan yeri diske geri verir.",

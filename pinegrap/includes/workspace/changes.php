@@ -4557,6 +4557,29 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $foreign = $sent['named'];
         }
 
+        // A table row's cells, by its table's own columns (ai_ws_kinds.php).
+        if ($type === 'table_row') {
+            $sent = ws_ai_wk_cells_taken($asker, $record, $fields);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
+        // A new plan item and the person's status, as they will be written
+        // (ai_plan_kinds.php).
+        if (($type === 'plan_item') || ($type === 'own_status')) {
+            $sent = ws_ai_pk_sent($asker, $type, $action, $fields);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
         // Reference tags an assistant wrote where a field holds plain words.
         if (!$typed && ($action !== 'delete')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
@@ -6141,6 +6164,17 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 continue;
             }
 
+            // A table row's cells, a row each under its column.
+            if ($field[3] === '__cells') {
+                $items = array_merge($items, ws_ai_wk_cell_rows($action, $item, (int) ($values['table_id'] ?? 0), (int) $row['record_id'], $viewer, ($uncut > 0) ? 0 : 300));
+                continue;
+            }
+
+            if (ws_ai_wk_is_table($type, $name)) {
+                $items[] = array('name' => $name, 'label' => $field[2], 'from' => '', 'to' => ws_ai_wk_table_words($viewer, (int) ($item['to'] ?? 0)), 'html' => '');
+                continue;
+            }
+
             // The records a text names, by their names.
             if (ws_plain_field_draws_tags($type, $name, $field)) {
                 $item['from'] = ws_plain_field_named($item['from'] ?? null, $refs);
@@ -7534,6 +7568,14 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
 
         if ($says === 'label') {
             $lines[] = ws_change_decision_label_line($field, $item['to'], $record);
+            continue;
+        }
+
+        if ($field[3] === '__cells') {
+            foreach (ws_ai_wk_cell_rows($action, $item, (int) ($record['table_id'] ?? ($values['table_id'] ?? 0)), $record_id, null, 120) as $cell) {
+                $lines[] = $cell['label'] . ': ' . (($action === 'update') ? '“' . $cell['from'] . '” → ' : '') . '“' . $cell['to'] . '”';
+            }
+
             continue;
         }
 

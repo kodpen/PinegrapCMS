@@ -844,6 +844,7 @@ function ws_api_my_day_present($day)
 {
     return array(
         'date'             => (string) $day['date'],
+        'tasks_date'       => (string) $day['tasks_date'],
         'left_out'         => array_values($day['left_out']),
         'tasks_open'       => (int) $day['tasks_open'],
         'tasks_overdue'    => (int) $day['tasks_overdue'],
@@ -867,6 +868,7 @@ function ws_api_my_day_schema()
 {
     return array(
         'date'             => 'date',
+        'tasks_date'       => 'date',
         'left_out'         => array('string'),
         'tasks_open'       => 'integer',
         'tasks_overdue'    => 'integer',
@@ -942,10 +944,15 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
 {
     $me = (int) $viewer['id'];
     $today = date('Y-m-d');
+    // The tasks read the person's own day, as My Tasks does; the plan keeps
+    // the site's calendar. The person's stored zone, as a key or a request
+    // answered later has nobody signed in.
+    $tasks_day = ws_task_day_in_zone(time(), ws_mail_away_timezone($me));
     $tasks_read = api_has_scope(api_current_scopes(), 'tasks:read');
 
     $day = array(
         'date'             => $today,
+        'tasks_date'       => $tasks_day,
         'left_out'         => $tasks_read ? array() : array('tasks:read'),
         'tasks_open'       => 0,
         'tasks_overdue'    => 0,
@@ -967,8 +974,8 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
 
     if ($tasks_read) {
         $counts = db_item("SELECT COUNT(*) AS open_count,
-                SUM(t.due_date > '0000-00-00' AND t.due_date < '" . e($today) . "') AS overdue_count,
-                SUM(t.due_date = '" . e($today) . "') AS today_count
+                SUM(t.due_date > '0000-00-00' AND t.due_date < '" . e($tasks_day) . "') AS overdue_count,
+                SUM(t.due_date = '" . e($tasks_day) . "') AS today_count
             FROM ws_tasks t
             INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'
             WHERE t.status IN ('todo', 'doing', 'waiting') AND " . ws_task_live_sql('t'));
@@ -985,7 +992,7 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
         // Due today or before, the earliest first.
         $ids = array();
 
-        foreach (ws_tasks_list($viewer, ws_api_my_day_due_filters($today)) as $brief) {
+        foreach (ws_tasks_list($viewer, ws_api_my_day_due_filters($tasks_day)) as $brief) {
             // A task of a channel the assistant is kept out of is not told.
             if (($brief['due_date'] !== null) && (($passes === null) || ((int) $brief['channel_id'] <= 0)
                 || call_user_func($passes, ws_channel((int) $brief['channel_id'])))) {

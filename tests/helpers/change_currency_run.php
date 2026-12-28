@@ -115,7 +115,7 @@ function change_currency_run_drafts()
 	function ws_scheduled_record_types() { return ws_change_types(); }
 	function ws_flow_record_get_fields() { return array('order' => array('fields' => array('total' => array('money', 'total', 'Total'), 'email' => array('text', 'email', 'E-mail'))), 'erp_invoice' => array('fields' => array('total' => array('money', 'grand_total', 'Total')))); }
 
-	change_currency_run_load('ai_ws_kinds.php', array('ws_ai_wk_cells_by_id'));
+	change_currency_run_load('ai_ws_kinds.php', array('ws_ai_wk_cell_sent', 'ws_ai_wk_cells_by_id'));
 	function ws_wtable_columns($table_id) { return array(5 => array('name' => 'Price', 'type' => 'money', 'options' => array('currency' => 'EUR')), 6 => array('name' => 'Code', 'type' => 'number', 'options' => array())); }
 
 	function ws_ai_request_channel_id($row, $asker) { return 3; }
