@@ -63,6 +63,7 @@ function db_kept_raw_writes_unkept()
 		'pg_order_complete_from_payment' => 'pg_order_under_payment()',
 		'pg_stock_hold_release' => 'each cart and express order page as it starts',
 		'pg_credit_checkout_sync' => 'the express order pages',
+		'pg_order_gift_cards_refresh' => 'the storefront API\'s checkout, which draws no page',
 		'pg_cart_link_reset_billing' => 'pg_cart_link_open() < retrieve_order(), _eo_restore_cart_from_reference_code()',
 		'pg_cart_take_ended_gift_cards' => 'pg_cart_ended_look() < check_quantity()',
 		'pg_base_move_order_cards_rate' => 'pg_order_card_rate_for()',
