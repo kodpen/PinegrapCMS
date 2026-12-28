@@ -15,7 +15,9 @@ module: image_editor
 - Group, Ungroup, the clipping mask and Duplicate take the whole selection, as before.
 
 ## Where is the lock asked for?
-- `assets/js/pg_image_editor_lock.js`, last in the bundle: it wraps the finished panels (`guard()`), so a control added to one of them needs no check of its own. A new panel method that takes `(body, layers)` is added to its list.
+- `assets/js/pg_image_editor_lock.js`, bundled after every part that draws in the panel (only the menu follows): it goes round the finished panels (`drawn()`, `turnOff()`), so a control added to one of them needs no check of its own. A new panel method that takes `(body, layers)` is added to its list.
+- `lockPick(layers)` in the layers part is the one question: the unlocked ones, or all when every one is locked; it has the panel show the line (`lockShown`).
+- Test: `tests/image_editor_locked_panel_test.php` (Node).
 
 ## What does a locked layer still take?
 - What it took before from the keys, the menu and the list: duplicate, copy, group, Order in the menu, hide, unlock. Paste style, Delete, the arrows and Enter pass it over, as before.
