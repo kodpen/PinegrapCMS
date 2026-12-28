@@ -85,10 +85,13 @@
     var LOAD_LIMIT = 15000;
     // A locked phone ends the camera a moment before it says it is hidden.
     var ENDED_WAIT = 500;
-    // The longest side PgQrRead reads without reducing it. A larger picture
-    // is cut into squares of this side, each lying this far over the next,
-    // so that a small code is whole in one of them.
-    var CUT = 1400;
+    // A picture is read with this much white around it: one cut out along the
+    // edge of its code has no margin of its own, and the reader needs one.
+    var MARGIN = 8;
+    // With its margin, the longest side PgQrRead reads without reducing it. A
+    // larger picture is cut into squares of this side, each lying this far
+    // over the next, so that a small code is whole in one of them.
+    var CUT = 1400 - (2 * MARGIN);
     var OVER = 450;
 
     var REASONS = {
@@ -603,26 +606,30 @@
         return out;
     }
 
-    // Reads one part of the picture, drawn on the canvas at this size.
+    // Reads one part of the picture, drawn on the canvas at this size with the
+    // margin around it.
     function readPart(canvas, shown, part, width, height) {
-        canvas.width = width;
-        canvas.height = height;
+        var wide = width + (2 * MARGIN);
+        var high = height + (2 * MARGIN);
+
+        canvas.width = wide;
+        canvas.height = high;
 
         var context = canvas.getContext('2d', { willReadFrequently: true });
 
         context.fillStyle = '#ffffff';
-        context.fillRect(0, 0, width, height);
+        context.fillRect(0, 0, wide, high);
         context.imageSmoothingQuality = 'high';
         // The whole picture, moved so that the part lies on the canvas: browsers
         // do not agree in which pixels a cut of a srcset image is measured.
-        context.drawImage(shown.from, -part.x * width / part.width, -part.y * height / part.height,
+        context.drawImage(shown.from, MARGIN - (part.x * width / part.width), MARGIN - (part.y * height / part.height),
             shown.width * width / part.width, shown.height * height / part.height);
 
-        var found = window.PgQrRead.read(context.getImageData(0, 0, width, height).data, width, height);
+        var found = window.PgQrRead.read(context.getImageData(0, 0, wide, high).data, wide, high);
 
         if (found) {
             found.corners = found.corners.map(function (corner) {
-                return { x: part.x + (corner.x * part.width / width), y: part.y + (corner.y * part.height / height) };
+                return { x: part.x + ((corner.x - MARGIN) * part.width / width), y: part.y + ((corner.y - MARGIN) * part.height / height) };
             });
         }
 
