@@ -302,6 +302,13 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => ($values['why'] === 'unsaid') ? lang('Taken out of its report: not read in this run') : lang('Refused: not read in this run'), 'detail' => array_values(array_filter(array($about[(string) ($values['about'] ?? '')] ?? ''), 'strlen')));
             }
 
+            // A new page the Site keeper may not make (ws_keeper_page_why()).
+            if ((string) ($values['why'] ?? '') === 'keeper_page') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
+
+                return array('text' => lang('No new page was made'), 'detail' => array_values(array_filter(array(ws_keeper_page_said((string) ($values['about'] ?? ''))), 'strlen')));
+            }
+
             // A making tool names no record (assist_making.php).
             if (in_array((string) ($values['tool'] ?? ''), array('made_folder', 'find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'edit_live_page', 'read_live_page'), true)) {
                 return array('text' => lang('Outside its permission'), 'detail' => array(

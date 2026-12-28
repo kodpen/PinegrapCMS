@@ -171,6 +171,15 @@
         return { x: Math.round(Math.max(edge, Math.min(x, room.w - size.w - edge))), y: Math.round(Math.max(edge, Math.min(y, room.h - size.h - edge))) };
     }
 
+    // Where the bar stands over what covers the stage's bottom: 10 px above
+    // it, or low, its labels alone, where the free part of the stage is not
+    // as tall as the bar (52 px): a phone's talk with the scenes unfolded.
+    function barPlace(height, covered) {
+        var low = height - covered < 66;
+
+        return { low: low, bottom: covered + (low ? 2 : 10) };
+    }
+
     // A place [x, y] or [x, y, w, h] of the canvas in the pixels of its
     // picture: box is the part of the canvas drawn (M.saveBox()), size the
     // picture's (M.assistPictureSize()).
@@ -346,7 +355,7 @@
     }
 
     X.notes = { MOST: MOST, TEXT_MAX: TEXT_MAX, text: text, length: length, said: said, board: board, point: point, area: area, moved: moved, sized: sized, next: next,
-        refusal: refusal, boxPlace: boxPlace, pictured: pictured, placed: placed, kept: kept };
+        refusal: refusal, boxPlace: boxPlace, barPlace: barPlace, pictured: pictured, placed: placed, kept: kept };
 
     // ---- the words on the screen ----
 
@@ -1032,7 +1041,7 @@
 
     // Drawn with every drawing of the stage.
     proto.renderNotes = function () {
-        var ui, s, p, n, on, bottom;
+        var ui, s, p, n, on, bottom, at;
 
         if (!this.ready || this.lv || this.finished || !this.assistOffered()) {
             if (this.noteUi) {
@@ -1099,9 +1108,11 @@
                 bottom += this.actBar.offsetHeight + 6;
             }
 
-            ui.wrap.style.bottom = (bottom + 10) + 'px';
+            at = barPlace(this.stage.clientHeight, bottom);
+            ui.wrap.classList.toggle('pgie-notelow', at.low);
+            ui.wrap.style.bottom = at.bottom + 'px';
             ui.wrap.style.right = (this.panelCover() + 8) + 'px';
-            bottom += ui.bar.offsetHeight + 10;
+            bottom = at.bottom + ui.bar.offsetHeight;
         }
 
         // A fitted canvas stays clear of the bar.

@@ -65,6 +65,7 @@ function pg_booking_agenda_status_badges() { return array(); }
 function pg_order_made_states($ids) { return array(); }
 function pg_order_made_state_text($state) { return ''; }
 function pg_short_time_text($time, $type) { return 'time'; }
+function ws_day_label($date, $with_year) { return 'day'; }
 function erp_quote_statuses() { return array(); }
 function ws_erp_quotes_readable() { return true; }
 function ws_erp_account_copy_select($table, $a, $b) { return ''; }

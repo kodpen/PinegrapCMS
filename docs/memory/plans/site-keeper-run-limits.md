@@ -10,7 +10,7 @@ description: Site keeper, figures and rules ruled on 2026-12-27 for SK5 to SK8: 
 - Beside the flows' share (`ai_share`, 50 %): the keeper and the flows take 80 % at the most, 20 % at the least stays for people; one quiet line tells what is left.
 
 ## What is a run's ceiling?
-- Three times the duty's figure (20,000 where it has none), at most the setting (100,000) or the figure where that is higher, never more than what is left of the keeper's day.
+- Three times the duty's figure (20,000 where it has none or a lower one), at most the setting (100,000) or the figure where that is higher, never more than what is left of the keeper's day.
 - No start while what is left is under the duty's figure: a wait, not a failure. "Fits the day" is checked with the figure.
 - The estimate for a duty over a long list is the measured cost a record.
 - Defaults a run: 50 records opened, 16 KB a notebook page, 60 tool calls if a full run of 50 records with its writes stays under it, else 80.

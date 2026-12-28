@@ -2101,7 +2101,9 @@ function ws_refs_page_status($viewer, $row, $waiting)
  * @return array "type:id" => label, url, meta, status, known (the reader may see it), icon;
  *               a kind with a total, a time or a status also end and tone
  *               (ws_ref_status_tone()); a channel also badge (ws_channel_icon_badge()); a message
- *               also plain and, when known, message (ws_message_ref()); a tag whose
+ *               also plain and, when known, message (ws_message_ref()); an event, a
+ *               booking and a plan item also about, the meta with the day of the week
+ *               for the assistant (ws_ai_ref_about()); a tag whose
  *               record is gone (or whose module is off) also gone (true)
  */
 function ws_refs_resolve($viewer, $tokens)
@@ -2143,6 +2145,12 @@ function ws_refs_resolve($viewer, $tokens)
         if ($changed !== null) {
             $out[$type . ':' . (int) $id]['__changed_at'] = (int) $changed;
         }
+    };
+
+    // The meta as the assistant reads it, the date with its day of the week
+    // (ws_ai_ref_about()).
+    $about = function ($type, $id, $text) use (&$out) {
+        $out[$type . ':' . (int) $id]['about'] = trim((string) $text, ' ·');
     };
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
@@ -2656,6 +2664,7 @@ function ws_refs_resolve($viewer, $tokens)
 
                 $put('calendar_event', $row['id'], $row['name'], $base . 'edit_calendar_event.php?id=' . (int) $row['id'],
                     trim($when . ' · ' . (string) $row['location'], ' ·'), ((int) $row['published'] === 1) ? '' : lang('Unpublished'), true, 'bi-calendar-event');
+                $about('calendar_event', $row['id'], (($time > 0) ? ws_day_label(date('Y-m-d', $time), true) . (((int) $row['all_day'] === 1) ? '' : ' ' . pg_short_time_text($time, 'time')) : '') . ' · ' . (string) $row['location']);
             } else {
                 $put('calendar_event', $row['id'], lang('Calendar Event'), '', '', '', false, 'bi-calendar-event');
             }
@@ -2686,6 +2695,7 @@ function ws_refs_resolve($viewer, $tokens)
                 $put('booking', $row['id'], implode(' · ', array_filter(array((string) $row['service_name'], (string) $row['name']), 'strlen')), ws_record_address('booking', $row['id'], $base),
                     pg_booking_agenda_time((int) $row['start_at'], true) . (isset($row['resources']) ? ' · ' . $row['resources'] : ''), (string) ($statuses[$row['status']][0] ?? $row['status']), true, 'bi-calendar-check');
                 $finish('booking', $row['id'], pg_booking_agenda_time((int) $row['start_at'], true), $row['status']);
+                $about('booking', $row['id'], ws_day_label(date('Y-m-d', (int) $row['start_at']), true) . ' ' . pg_booking_agenda_time((int) $row['start_at']) . (isset($row['resources']) ? ' · ' . $row['resources'] : ''));
             } else {
                 $put('booking', $row['id'], lang('Booking'), '', '', '', false, 'bi-calendar-check');
             }
@@ -2719,6 +2729,8 @@ function ws_refs_resolve($viewer, $tokens)
 
                 $put('plan', $row['id'], $row['title'], $base . 'workspace_board.php?from=' . date('Y-m-d', (int) $row['starts_at']),
                     trim(($kinds[$row['kind']] ?? '') . ' · ' . $from . (($to !== $from) ? ' – ' . $to : ''), ' ·'), '', true, 'bi-calendar-week');
+                $about('plan', $row['id'], ($kinds[$row['kind']] ?? '') . ' · ' . ws_day_label(date('Y-m-d', (int) $row['starts_at']), true)
+                    . (($to !== $from) ? ' – ' . ws_day_label(date('Y-m-d', (int) $row['ends_at']), true) : ''));
             } else {
                 $put('plan', $row['id'], lang('Plan item'), '', '', '', false, 'bi-calendar-week');
             }
@@ -3138,6 +3150,11 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
 
             foreach (ws_ref_search($viewer, $key, $query, 2) as $item) {
                 $item['meta'] = trim($info['label'] . ' · ' . $item['meta'], ' ·');
+
+                if (isset($item['about'])) {
+                    $item['about'] = trim($info['label'] . ' · ' . $item['about'], ' ·');
+                }
+
                 $out[] = $item;
             }
 
@@ -3340,7 +3357,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
             'meta'  => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'),
             'icon'  => $ref['icon'],
             'badge' => (string) ($ref['badge'] ?? ''),
-        ) + ws_ref_search_row($ref);
+        ) + (isset($ref['about']) ? array('about' => trim($ref['about'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·')) : array()) + ws_ref_search_row($ref);
 
         if (count($out) >= $limit) {
             $cut = $cut || (count($tokens) > $limit);

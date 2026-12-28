@@ -25,7 +25,7 @@ description: The Site keeper's duties as flows: how the stored permission makes 
 
 ## Who reaches a duty's flow?
 - `ws_flow_access()` answers nothing for it to anybody but the keeper, whatever their role: the lists, the canvas, the API, copies, shares and runs ask there. A new reader of `ws_flows` that does not is named with its reason in `tests/site_keeper_flows_test.php`, or that test fails.
-- Nobody but the keeper opens a run of a duty either (`ws_flow_run_access()`): the step that brings the keeper's screen (SK14) says who reads its runs, and what a card tells the others of a failed run and its summary.
+- Nobody but the keeper opens a run of a duty in the flows' run view either (`ws_flow_run_access()`). Who reads its runs and its words: `keeper-run-words.md`.
 - Its start box is a hidden row of `ws_scheduled_actions`, which no list shows and no lookup by id finds. Webhooks of flows carry its id and no name, as it has no channel.
 
 Related: docs/memory/workspace/site-keeper-actor.md, docs/memory/workspace/workspace-flows-assist-overview.md

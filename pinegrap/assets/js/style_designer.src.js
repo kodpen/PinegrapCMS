@@ -8777,11 +8777,18 @@ const StyleDesigner = (function () {
                 return d;
             },
             toHTML: function (p, pad) {
-                // get_page_content.php fills the placeholder per request; a
-                // look or the dismiss button rides on it (pg_messages_marker_settings()).
-                var look = CONTENT.messages.look(p);
-                if (look === '' && !p.dismissButton) return pad + '<!--pg-messages-placeholder-->\n';
-                return pad + '<!--pg-messages-placeholder:' + look + ':' + (p.dismissButton ? '1' : '0') + '-->\n';
+                // get_page_content.php fills the placeholder per request; the
+                // look, the dismiss button, the class and the style ride on
+                // it. Twin of pg_messages_marker(), byte for byte.
+                var look = CONTENT.messages.look(p), n = { type: 'content', props: p };
+                var extra = getNodeExtraClasses(n), style = _sdNodeStyle(p, '', getNodeExtraStyle(n));
+                var cls = extra ? _sdUniqueClasses((p.cssClass || '') + ' ' + extra) : String(p.cssClass || '');
+                var own = {}, set = '';
+                if (cls) own.class = cls;
+                if (style) own.style = style;
+                if (look !== '' || p.dismissButton || cls || style) set = ':' + look + ':' + (p.dismissButton ? '1' : '0');
+                if (cls || style) set += ':' + btoa(unescape(encodeURIComponent(JSON.stringify(own))));
+                return pad + '<!--pg-messages-placeholder' + set + '-->\n';
             }
         },
         breadcrumb: {

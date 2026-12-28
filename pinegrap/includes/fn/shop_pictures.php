@@ -257,6 +257,46 @@ function pg_shop_rows_pictures($rows, $id_key = 'id', $name_key = 'image_name')
 }
 
 /**
+ * pg_shop_rows_pictures() for a picture that leaves the site: a feed,
+ * MailChimp, the picture a shared page carries. A placeholder is no picture
+ * there: the first of the gallery that is the product's own stands in, or ''.
+ *
+ * @param array  $rows     as pg_shop_rows_pictures()
+ * @param string $id_key
+ * @param string $name_key
+ * @return array the rows
+ */
+function pg_shop_rows_pictures_given($rows, $id_key = 'id', $name_key = 'image_name')
+{
+    $shown = pg_shop_rows_pictures($rows, $id_key, $name_key);
+    $names = array_filter(array_map('strval', array_column($shown, $name_key)), 'strlen');
+    $tiles = $names ? pg_product_pictures_read($names)['tiles'] : array();
+
+    if (!$tiles) {
+        return $shown;
+    }
+
+    $ids = array();
+
+    foreach ($shown as $index => $row) {
+        if (isset($tiles[pg_product_picture_key($row[$name_key] ?? '')])) {
+            $shown[$index][$name_key] = '';
+            $ids[$index] = (($id_key !== '') && (($row['type'] ?? 'product') === 'product')) ? (int) ($row[$id_key] ?? 0) : 0;
+        }
+    }
+
+    $wanted = array_unique(array_filter($ids));
+    $galleries = $wanted ? pg_product_more_images($wanted) : array();
+    $own = $galleries ? pg_product_pictures_read(call_user_func_array('array_merge', array_values($galleries)))['own'] : array();
+
+    foreach ($ids as $index => $id) {
+        $shown[$index][$name_key] = (string) (pg_product_pictures_keep_open($galleries[$id] ?? array(), $own)[0] ?? '');
+    }
+
+    return $shown;
+}
+
+/**
  * The names of an item's further pictures, in the order the shop saved.
  *
  * @param int  $id
@@ -312,6 +352,21 @@ function pg_shop_picture($image_name, $product_id = 0)
 }
 
 /**
+ * The picture of one product or product group where it leaves the site
+ * (pg_shop_rows_pictures_given()).
+ *
+ * @param mixed $image_name
+ * @param int   $product_id 0 for a product group
+ * @return string '' for none
+ */
+function pg_shop_picture_given($image_name, $product_id = 0)
+{
+    $rows = pg_shop_rows_pictures_given(array(array('id' => (int) $product_id, 'image_name' => (string) $image_name)));
+
+    return (string) $rows[0]['image_name'];
+}
+
+/**
  * The picture an Order Form page shares: its product group's, none while the
  * shop is switched off or the group is, as the form lists nothing then.
  *
@@ -330,11 +385,12 @@ function pg_order_form_share_picture($page_id, $group_id = null)
     $group = ($group_id !== null) ? (string) (int) $group_id
         : '(SELECT product_group_id FROM order_form_pages WHERE page_id = ' . (int) $page_id . ' LIMIT 1)';
 
-    return pg_shop_picture(db_value("SELECT image_name FROM product_groups WHERE (id = $group) AND (enabled = 1)"));
+    return pg_shop_picture_given(db_value("SELECT image_name FROM product_groups WHERE (id = $group) AND (enabled = 1)"));
 }
 
 /**
- * The pictures of some products by their ids, read once for all of them.
+ * The pictures of some products by their ids for the catalog's feed, read
+ * once for all of them (pg_shop_rows_pictures_given()).
  *
  * @param array $product_ids
  * @return array product id => name, '' or no entry for none
@@ -343,7 +399,7 @@ function pg_shop_product_pictures($product_ids)
 {
     $ids = array_unique(array_filter(array_map('intval', (array) $product_ids)));
 
-    return $ids ? array_column(pg_shop_rows_pictures(db_items(
+    return $ids ? array_column(pg_shop_rows_pictures_given(db_items(
         "SELECT id, image_name FROM products WHERE (id IN (" . implode(',', $ids) . ")) AND (image_name != '')")), 'image_name', 'id') : array();
 }
 

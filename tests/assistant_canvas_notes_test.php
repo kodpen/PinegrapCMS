@@ -373,3 +373,36 @@ function test_assistant_canvas_notes_marked_picture()
 	pg_assert_contains('$vision ? ws_talk_canvas_notes_marked($kept, $outline) : array()', pg_test_function_source('ws_talk_canvas_parts'));
 	pg_assert_contains('$vision = $claude || ', pg_test_function_source('ws_talk_canvas_parts'));
 }
+
+// A line written while the assistant works, with its own notes: their words
+// are told with their places, and the numbers of the picture shown with it.
+function test_assistant_canvas_notes_on_an_added_line()
+{
+	$id = 990000000 + (getmypid() % 100000);
+	$scenes = array('scenes' => array('Front', 'Back'), 'scene' => 'Front');
+	$checked = ws_talk_canvas_check(assistant_canvas_notes_test_outline(array(
+		array('n' => 1, 'text' => 'Make the title larger', 'scene' => 'Front', 'layers' => array('l2')),
+		array('n' => 2, 'text' => 'Arkası koyu olsun', 'scene' => 'Back', 'at' => array(5, 6)),
+	), $scenes));
+
+	pg_assert_same('', $checked['error']);
+	pg_assert_same(array(), ws_talk_canvas_line_parts($id), 'a line with no canvas is told nothing');
+
+	try {
+		ws_talk_canvas_outline_write($id, $checked['outline']);
+		$message = array('id' => $id, 'channel_id' => 0, 'body' => 'And these', 'attachment_file_id' => 0);
+		$told = implode("\n", ws_talk_added_line_parts(array('id' => 1), array('id' => 1, 'kind' => 'channel'), $message, array(), true));
+
+		pg_assert_contains('note 1', $told);
+		pg_assert_contains('1. Make the title larger', $told, 'the words, not the place alone');
+		pg_assert_contains('2. Arkası koyu olsun', $told);
+		pg_assert_same(false, strpos($told, 'in magenta'), 'no picture is shown to Claude with the line');
+
+		$shown = implode("\n", ws_talk_canvas_line_parts($id, true));
+		pg_assert_contains('in magenta', $shown);
+		pg_assert_contains('Not marked in the picture: note 2.', $shown);
+	} finally {
+		ws_talk_canvas_notes_forget($id);
+		@unlink(ws_talk_canvas_line_path('canvas', $id));
+	}
+}

@@ -146,6 +146,13 @@ if ($watcher_thread['accept']) {
         output_error(lang('Sorry, we could not add you as a watcher, because you do not have access to view that submitted form. <a href="javascript:history.go(-1);">Go back</a>.'));
     }
 
+    // A record a legacy form item view page keeps from this visitor: the
+    // answer of a record that is not there.
+    if ($watcher_thread['refusal'] === 'missing') {
+        log_activity(pg_log_lang(array('string' => 'access denied to add watcher to page ({var:1}) because the submitted form could not be found', 'vars' => $page_name)), $_SESSION['sessionusername'] ?? '');
+        output_error(lang('Sorry, we could not add you as a watcher, because the submitted form could not be found. <a href="javascript:history.go(-1);">Go back</a>.'));
+    }
+
     log_activity(pg_log_lang(array('string' => 'access denied to add watcher to page ({var:1}) because the item type was not valid for the page type', 'vars' => $page_name)), $_SESSION['sessionusername'] ?? '');
     output_error(lang('Sorry, we could not add you as a watcher, because the item type was not valid for the page type. <a href="javascript:history.go(-1);">Go back</a>.'));
 }

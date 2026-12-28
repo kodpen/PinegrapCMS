@@ -2197,7 +2197,7 @@ function pg_legal_withdrawal_deadline(array $windows)
  *
  * Only recipients with goods to ship count (an order of downloads or services
  * alone has no delivery to start the period). A cancelled order has none, nor
- * has one whose goods carry no right of withdrawal by today's marks
+ * has one whose goods carry no right of withdrawal today
  * (pg_withdrawal_line_exempt()).
  * Each delivery's window is the returns flow's (pg_return_delivery_state()),
  * so the arrival dates of its parcels count: a known delivery once every
