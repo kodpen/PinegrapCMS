@@ -603,6 +603,18 @@ function ws_ai_wk_cell_rows($action, $item, $table_id, $row_id, $viewer, $limit)
 }
 
 /**
+ * Whether a field of a change is the table a new row goes into. Pure.
+ *
+ * @param string $type
+ * @param string $name
+ * @return bool
+ */
+function ws_ai_wk_is_table($type, $name)
+{
+    return ($type === 'table_row') && ($name === 'table_id');
+}
+
+/**
  * The table a new row goes into as its card says it: by its name to who may
  * open it, by its number to anybody else.
  *

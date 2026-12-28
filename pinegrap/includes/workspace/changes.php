@@ -6091,7 +6091,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 continue;
             }
 
-            if (($type === 'table_row') && ($name === 'table_id')) {
+            if (ws_ai_wk_is_table($type, $name)) {
                 $items[] = array('name' => $name, 'label' => $field[2], 'from' => '', 'to' => ws_ai_wk_table_words($viewer, (int) ($item['to'] ?? 0)), 'html' => '');
                 continue;
             }
