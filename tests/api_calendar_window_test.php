@@ -98,7 +98,7 @@ function test_api_calendar_window_finds_a_repeating_event_on_its_day()
 
 	pg_assert_same(1, $told['count']);
 	pg_assert_same(array(array('number' => 9, 'start' => date('c', strtotime('2027-01-04 14:00:00')), 'end' => date('c', strtotime('2027-01-04 15:00:00')))), $told['dates']);
-	pg_assert_contains('it takes place on 2027-01-04.', $told['summary']);
+	pg_assert_contains('it takes place on 2027-01-04 (Monday).', $told['summary']);
 	pg_assert_same(array(), api_calendar_window_placed(array($row), array(7 => array(9)), $window), 'that date was removed');
 }
 

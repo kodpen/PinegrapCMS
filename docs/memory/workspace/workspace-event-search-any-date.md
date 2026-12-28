@@ -7,7 +7,7 @@ module: calendar_event_days
 ## When does search_records find a repeating calendar event by from and to?
 - When any date it takes place on touches the range. A removed date (`calendar_event_exceptions`) does not count. An event of several days counts for each day it covers, on each of its dates; one that ends at midnight is over the day before, as in the Workspace calendar.
 - An event of one date is found as before: it ends on or after the range's start and starts before its end.
-- The hit has `on_range` beside `repeats`: "On the days asked for it takes place on 2027-01-04, 2027-01-11. ..." Over 12 dates it gives the number, the first and the last. An event of one date has none.
+- The hit has `on_range` beside `repeats`: "On the days asked for it takes place on 2027-01-04 (Monday), 2027-01-11 (Monday). ..."; the day stands there because a model given the date alone named it wrong (#22518). Over 12 dates it gives the number, the first and the last. An event of one date has none.
 - The order is by the first date on the range, not by the event's first date.
 
 ## How is it worked out?

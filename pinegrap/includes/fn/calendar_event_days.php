@@ -187,6 +187,19 @@ function pg_calendar_event_days_between(array $event, array $removed, $start, $e
 }
 
 /**
+ * A date with its day of the week, "2027-01-04 (Monday)": a model that is
+ * given the date alone works the day out itself, and not always right.
+ * English, as the sentences it stands in. Pure.
+ *
+ * @param string $date Y-m-d
+ * @return string
+ */
+function pg_calendar_event_day_named($date)
+{
+    return $date . ' (' . gmdate('l', (int) strtotime($date . ' 12:00:00 UTC')) . ')';
+}
+
+/**
  * The sentence a model reads of the dates on the days it asked for, beside
  * pg_calendar_event_days_told(). English. Pure.
  *
@@ -202,7 +215,7 @@ function pg_calendar_event_days_between_told(array $days, $walked = true)
     }
 
     $dates = array_values(array_map(function ($day) {
-        return ($day[0] === $day[1]) ? $day[0] : $day[0] . ' to ' . $day[1];
+        return pg_calendar_event_day_named($day[0]) . (($day[0] === $day[1]) ? '' : ' to ' . pg_calendar_event_day_named($day[1]));
     }, $days));
 
     return 'On the days asked for it takes place on '
