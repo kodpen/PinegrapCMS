@@ -774,6 +774,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $content = pg_fx_inject($content);
         }
 
+        // ── Responsive offcanvas ────────────────────────────────────────────────────
+        // One that is a drawer below a width only: the page brings the rules that
+        // show it from that width up. Not in an e-mail.
+        if (!$email && strpos($content, 'offcanvas-') !== false && function_exists('pg_offcanvas_responsive_inject')) {
+            $content = pg_offcanvas_responsive_inject($content);
+        }
+
         // ── Sliders that play by themselves ─────────────────────────────────────────
         // Bootstrap turns such a carousel whatever the visitor asked for: the page
         // brings the script that keeps it still under reduced motion and holds it

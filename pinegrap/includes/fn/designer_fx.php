@@ -406,6 +406,43 @@ function pg_fx_inject($content, $src = null)
 }
 
 /**
+ * The rules of a responsive offcanvas ("Below LG" in the editor's Offcanvas
+ * Options). The element carries `offcanvas` beside `offcanvas-lg`, and
+ * Bootstrap's `offcanvas` rule holds at every width: off the screen until
+ * opened. From the breakpoint up it stands in the page's flow. The doubled
+ * class wins over `.offcanvas.offcanvas-start` wherever the framework's
+ * stylesheet is linked. Twin: _SD_OFFCANVAS_RESP in style_designer.src.js.
+ *
+ * @return string CSS
+ */
+function pg_offcanvas_responsive_css()
+{
+    $css = '';
+    foreach (array('sm' => 576, 'md' => 768, 'lg' => 992, 'xl' => 1200, 'xxl' => 1400) as $bp => $from) {
+        $css .= '@media (min-width:' . $from . 'px){.offcanvas.offcanvas-' . $bp . '.offcanvas-' . $bp . '{'
+            . 'position:static;width:auto;height:auto;max-width:none;max-height:none;color:inherit;visibility:visible;transform:none;transition:none}}';
+    }
+    return $css;
+}
+
+/**
+ * pg_offcanvas_responsive_css() at the end of the head of a page that holds
+ * such an element; any other page is left as it is.
+ *
+ * @param string $content page HTML
+ * @return string
+ */
+function pg_offcanvas_responsive_inject($content)
+{
+    if (!preg_match('/\sclass="(?=[^"]*\boffcanvas-(?:sm|md|lg|xl|xxl)(?![\w-]))(?:[^"]*\s)?offcanvas(?=[\s"])/', $content)) return $content;
+    if (strpos($content, 'id="pg-offcanvas-css"') !== false) return $content;
+
+    $style = '<style id="pg-offcanvas-css">' . pg_offcanvas_responsive_css() . '</style>' . "\n";
+    $head = stripos($content, '</head>');
+    return ($head !== false) ? substr_replace($content, $style, $head, 0) : $style . $content;
+}
+
+/**
  * The script that keeps a Bootstrap carousel playing by itself still for a
  * visitor who asks for less motion, and holds it while the keyboard's focus
  * is inside it (assets/js/pg_carousel_calm.js), before the last </body> of a

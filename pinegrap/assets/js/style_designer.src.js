@@ -1126,7 +1126,7 @@ const StyleDesigner = (function () {
         (roots || []).forEach(function walk(n) {
             if (!n || typeof n !== 'object') return;
             var c = ' ' + String((n.props && n.props.cssClass) || '') + ' ';
-            var kind = c.indexOf(' modal ') !== -1 ? 'modal' : (c.indexOf(' offcanvas ') !== -1 ? 'offcanvas' : '');
+            var kind = c.indexOf(' modal ') !== -1 ? 'modal' : (/ offcanvas(-(sm|md|lg|xl|xxl))? /.test(c) ? 'offcanvas' : '');
             var id = kind ? _sdNodeElementId(n) : '';
             if (id && !seen[id]) {
                 seen[id] = true;
@@ -9064,6 +9064,19 @@ const StyleDesigner = (function () {
         });
         return sel.join(', ') + ' { ' + decl + ' }';
     }
+    // A responsive offcanvas ("Below LG" in Offcanvas Options) carries
+    // `offcanvas` beside `offcanvas-lg`, and Bootstrap's `offcanvas` rule
+    // keeps it off the screen at every width: from the breakpoint up it
+    // stands in the page's flow. The page's twins:
+    // pg_offcanvas_responsive_css(), pg_offcanvas_responsive_inject().
+    /* @pg-site-output */
+    var _SD_OFFCANVAS_RESP = {
+        pattern: /\sclass="(?=[^"]*\boffcanvas-(?:sm|md|lg|xl|xxl)(?![\w-]))(?:[^"]*\s)?offcanvas(?=[\s"])/,
+        css: [['sm', 576], ['md', 768], ['lg', 992], ['xl', 1200], ['xxl', 1400]].map(function (b) {
+            return '@media (min-width:' + b[1] + 'px){.offcanvas.offcanvas-' + b[0] + '.offcanvas-' + b[0] + '{' +
+                'position:static;width:auto;height:auto;max-width:none;max-height:none;color:inherit;visibility:visible;transform:none;transition:none}}';
+        }).join('')
+    };
     /* @pg-site-output */
     var IFRAME_CSS = [
         '*, *::before, *::after { box-sizing: border-box; }',
@@ -9750,6 +9763,7 @@ const StyleDesigner = (function () {
         _SD_BX + '.tab-content > .sd-wrap:has(> .tab-pane:not(.active)) { display: none !important; }',
         // Offcanvas: ensure .show state is visible in canvas (no JS transition needed)
         '.offcanvas.show { visibility:visible !important; transform:none !important; }',
+        _SD_OFFCANVAS_RESP.css,
         // Outline Grid mode — frames every element with a box-shadow, so layout is unaffected
         'body.sd-outline-grid .sd-wrap:not([data-sd-type="root"]) { box-shadow: inset 0 0 0 1px rgba(0,120,255,.35) !important; }',
         // Dark canvas theme
@@ -91165,6 +91179,9 @@ const StyleDesigner = (function () {
             html = html.replace('</head>', function () {
                 return '    <link rel="stylesheet" href="' + esc(_siteHost + _pvThemeFile.url) + '">\n</head>';
             });
+        }
+        if (_SD_OFFCANVAS_RESP.pattern.test(html)) {
+            html = html.replace('</head>', function () { return '    <style id="pg-offcanvas-css">' + _SD_OFFCANVAS_RESP.css + '</style>\n</head>'; });
         }
         // Custom JS
         var _pvExtJs = '';
