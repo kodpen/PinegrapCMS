@@ -120,6 +120,7 @@ function test_widget_parts_apply_leaves_other_trees()
 		_parts_node('semantic', array('tag' => 'a', '_bindings' => array('href' => '__legal_contract_url'))),
 		_parts_node('semantic', array('tag' => 'a', '_bindings' => array('href' => '__legal_kvkk_url'))),
 		_parts_node('semantic', array('tag' => 'a', '_bindings' => array('href' => '__withdrawal_online_url'))),
+		_parts_node('loop_area', array('source' => 'order.withdrawals'), array()),
 	)));
 	pg_assert_same($tree, pg_sw_default_parts_apply($tree, 'order_view'), 'no old token, the cards placed: as it is');
 	$timeline = json_encode(_parts_tree(array(_parts_node('semantic', array('tag' => 'div', '_bindings' => array('text' => '__timeline'))))));
@@ -216,9 +217,9 @@ function test_widget_parts_editor_twin()
 		. $cut("\n    var SW_DEFAULT_PARTS = {", "\n    };\n")
 		. $cut("\n    var SD_OV_STATUS_STAGES = ", ";\n")
 		. $cut("\n    var SW_DEFAULT_TAILS = {", "\n    };\n")
-		. $cut("\n    var SD_RETURN_BADGE_CLASSES = {", "\n    };\n");
+		. $cut("\n    var SD_RETURN_BADGE_CLASSES = {", "\n    };\n") . $cut("\n    var SD_WITHDRAWAL_BADGE_CLASSES = {", "\n    };\n");
 	foreach (array('_sdDefaultParts', '_sdPartTokenOf', '_sdPartHost', '_sdPartEl', '_sdPartWhen', '_sdPartOrderTimeline', '_sdPartOrderStatusBadge',
-		'_sdPartPlaced', '_sdPartValue', '_sdDefaultTails', '_sdPartOrderCard', '_sdPartOrderReturns', '_sdPartOrderReturnMoves', '_sdPartOrderReturnMoveSubmit', '_sdPartOrderReturnForm', '_sdPartSentence', '_sdPartOrderReturnQtyCell', '_sdPartOrderReturnReason', '_sdPartOrderReturnSubmit', '_sdPartOrderCancelForm', '_sdPartOrderCancelSubmit', '_sdPartOrderReturnsList', '_sdPartOrderLegalLink', '_sdPartOrderLegal', '_sdPartOrderWithdrawal', '_sdPartOrderLegalKvkk') as $fn) {
+		'_sdPartPlaced', '_sdPartValue', '_sdDefaultTails', '_sdPartOrderCard', '_sdPartOrderReturns', '_sdPartOrderReturnMoves', '_sdPartOrderReturnMoveSubmit', '_sdPartOrderReturnForm', '_sdPartSentence', '_sdPartOrderReturnQtyCell', '_sdPartOrderReturnReason', '_sdPartOrderReturnSubmit', '_sdPartOrderCancelForm', '_sdPartOrderCancelSubmit', '_sdPartOrderReturnsList', '_sdPartOrderLegalLink', '_sdPartOrderLegal', '_sdPartOrderWithdrawals', '_sdPartOrderWithdrawal', '_sdPartOrderLegalKvkk') as $fn) {
 		$src .= $cut("\n    function " . $fn . '(', "\n    }\n");
 	}
 	$tree = _parts_tree(array(
@@ -377,14 +378,14 @@ function test_widget_parts_order_tail_cards_placed_beats_pushed()
 {
 	$own_day = _parts_tree(array(_parts_node('semantic', array('tag' => 'span', '_bindings' => array('text' => '__withdrawal_deadline')))));
 	$tree = json_decode(pg_sw_default_parts_apply(json_encode($own_day), 'order_view'), true);
-	pg_assert_same(4, count($tree['children']), 'the layout, then both cards with the link to withdraw between them');
+	pg_assert_same(5, count($tree['children']), 'the layout, then both cards with the withdrawals and the link to withdraw between them');
 	pg_assert_false(strpos(json_encode($tree), '__withdrawal_text') !== false, 'no second withdrawal line');
 
 	$own_link = _parts_tree(array(_parts_node('semantic', array('tag' => 'a', 'text' => 'Contract', '_bindings' => array('href' => '__legal_contract_url')))));
 	$tree = json_decode(pg_sw_default_parts_apply(json_encode($own_link), 'order_view'), true);
-	pg_assert_same(4, count($tree['children']), 'the layout, the returns card, the link to withdraw and the KVKK card');
+	pg_assert_same(5, count($tree['children']), 'the layout, the returns card, the withdrawals, the link to withdraw and the KVKK card');
 	pg_assert_contains('pg-ov-returns-block', json_encode($tree), 'the returns card');
-	pg_assert_contains('pg-ov-legal-kvkk', $tree['children'][3]['props']['cssClass'], 'the KVKK copy in a card of its own');
+	pg_assert_contains('pg-ov-legal-kvkk', $tree['children'][4]['props']['cssClass'], 'the KVKK copy in a card of its own');
 
 	$again = pg_sw_default_parts_apply(json_encode($tree), 'order_view');
 	pg_assert_same(json_encode($tree), $again, 'a tree with its cards is left as it is');
@@ -405,7 +406,7 @@ function test_widget_parts_order_legal_kvkk_line()
 
 	$layout = _parts_tree(array(_parts_node('semantic', array('tag' => 'p', 'cssClass' => 'lead', 'text' => 'Thanks'))));
 	$tree = json_decode(pg_sw_default_parts_apply(json_encode($layout), 'order_view'), true);
-	pg_assert_same(4, count($tree['children']), 'the layout, returns, the link to withdraw and legal documents: no second KVKK card');
+	pg_assert_same(5, count($tree['children']), 'the layout, returns, the withdrawals, the link to withdraw and legal documents: no second KVKK card');
 	pg_assert_false(strpos(json_encode($tree), 'pg-ov-legal-kvkk') !== false, 'no KVKK card');
 	$html = _parts_render($layout, $static, array(), false, $flags);
 	pg_assert_same(array(array('/c', '_blank', 'noopener'), array(h($url), '_blank', 'noopener')), _parts_links($html), 'the contract, then the KVKK copy');
@@ -423,5 +424,5 @@ function test_widget_parts_order_legal_kvkk_line()
 		_parts_node('semantic', array('tag' => 'a', 'href' => '#', '_bindings' => array('href' => '__legal_kvkk_url'))),
 	));
 	$tree = json_decode(pg_sw_default_parts_apply(json_encode($own_kvkk), 'order_view'), true);
-	pg_assert_same(4, count($tree['children']), 'the layout\'s two links, the returns card and the link to withdraw');
+	pg_assert_same(5, count($tree['children']), 'the layout\'s two links, the returns card, the withdrawals and the link to withdraw');
 }

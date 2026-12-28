@@ -131,6 +131,7 @@ function pg_sw_default_tail_parts()
     return array(
         'order_view' => array(
             array(array('__return_form', '__returns', 'order.returns', 'order.return_deliveries'), 'pg_sw_part_order_returns'),
+            array(array('order.withdrawals'), 'pg_sw_part_order_withdrawals'),
             array(array('__withdrawal_online_url'), 'pg_sw_part_order_withdrawal'),
             array(array('__legal_preinfo_url', '__legal_contract_url', '__legal_kvkk_url'), 'pg_sw_part_order_legal_documents'),
             array(array('__legal_kvkk_url'), 'pg_sw_part_order_legal_kvkk'),
@@ -1123,6 +1124,55 @@ function pg_sw_part_order_proofs()
                     )),
                     pg_sw_part_el('a', 'btn btn-sm btn-primary mt-2', 'Proof page', array('text' => 'Look at the proof and answer', 'href' => '#') + $button),
                 )),
+            )),
+        )),
+    )));
+}
+
+// The classes of a withdrawal's status badge, by status in the order the part
+// lists them.
+function pg_sw_withdrawal_badge_classes()
+{
+    return array(
+        'received' => 'badge text-bg-warning',
+        'handled'  => 'badge text-bg-success',
+        'refused'  => 'badge text-bg-danger',
+    );
+}
+
+// The withdrawals card: a box per withdrawal the customer stated online
+// (order.withdrawals), the newest first, with its day, a status badge per
+// status, its products (order.withdrawal_lines), why it was not accepted and
+// the day it was answered. Shown when the order has one (has_withdrawals).
+function pg_sw_part_order_withdrawals($cfg = array(), $tree = array())
+{
+    $badges = array();
+    foreach (pg_sw_withdrawal_badge_classes() as $status => $class) {
+        $badges[] = pg_sw_part_el('span', $class, 'Status: ' . $status, array(
+            'text' => 'Waits for an answer',
+            '_bindings' => array('text' => '__withdrawal_status_label', 'show_if' => '__withdrawal_status'),
+            '_bindParams' => array('show_if' => array('op' => 'eq', 'value' => $status)),
+        ));
+    }
+    return array(pg_sw_part_order_card('pg-ov-withdrawals-block', 'Withdrawals', 'has_withdrawals', lang('Withdrawals'), array(
+        array('type' => 'loop_area', 'props' => array('source' => 'order.withdrawals'), 'children' => array(
+            pg_sw_part_el('div', 'pg-ov-withdrawn border rounded p-3 mb-3', 'Withdrawal', array(), array(
+                pg_sw_part_el('div', 'd-flex flex-wrap justify-content-between align-items-start gap-2 mb-2', 'Heading', array(), array_merge(array(
+                    pg_sw_part_el('div', '', 'Heading', array(), array(
+                        pg_sw_part_el('div', 'fw-semibold', 'Heading', pg_sw_part_value('__withdrawal_title', 'Only some items')),
+                        pg_sw_part_el('div', 'small text-muted', 'Date stated', pg_sw_part_value('__withdrawal_stated', '20.10.2026')),
+                    )),
+                ), $badges)),
+                pg_sw_part_el('ul', 'small mb-2 ps-3', 'Products', pg_sw_part_when('__withdrawal_has_lines', 'not_empty'), array(
+                    array('type' => 'loop_area', 'props' => array('source' => 'order.withdrawal_lines'), 'children' => array(
+                        pg_sw_part_el('li', '', 'Product', array('text' => '^^__withdrawal_line_name^^ × ^^__withdrawal_line_qty^^')),
+                    )),
+                )),
+                pg_sw_part_el('div', 'small mb-1', 'Reason', pg_sw_part_when('__withdrawal_reason', 'not_empty'), array(
+                    pg_sw_part_el('span', 'text-muted', 'Label', array('text' => lang('Reason') . ':')),
+                    pg_sw_part_el('span', '', 'Reason', pg_sw_part_value('__withdrawal_reason_html', '')),
+                )),
+                pg_sw_part_el('div', 'small text-muted', 'Date answered', pg_sw_part_value('__withdrawal_answered', '20.10.2026', 'not_empty')),
             )),
         )),
     )));

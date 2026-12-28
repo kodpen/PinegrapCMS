@@ -4670,6 +4670,7 @@
     "The customer sent the form “{var:1}”.": "Der Kunde hat das Formular „{var:1}“ gesendet.",
     "The customer signs below, on this screen or a tablet showing it. The quote is then accepted, and the signature is printed on it.": "Der Kunde unterschreibt unten, auf diesem Bildschirm oder einem Tablet, das ihn zeigt. Das Angebot ist dann angenommen, und die Unterschrift wird darauf gedruckt.",
     "The customer spends store credit at checkout when signed in. Every issue and void is kept in the audit trail.": "Der Kunde verwendet Guthaben an der Kasse, wenn er angemeldet ist. Jede Ausgabe und Annullierung wird im Prüfprotokoll festgehalten.",
+    "The customer stated a withdrawal from the order online": "Der Kunde hat online einen Widerruf der Bestellung erklärt",
     "The customer still has to confirm this payment at their bank. Nothing was charged.": "Der Kunde muss diese Zahlung noch bei seiner Bank bestätigen. Es wurde nichts abgebucht.",
     "The customer still pays": "Der Kunde zahlt noch",
     "The customer token has expired. Renew it with the refresh token.": "Das Kunden-Token ist abgelaufen. Erneuern Sie es mit dem Refresh-Token.",

@@ -8833,6 +8833,7 @@
     "Answered by e-mail": "Per E-Mail beantwortet",
     "Answered for {var:1}": "Beantwortet für {var:1}",
     "Answered on": "Beantwortet am",
+    "Answered on {var:1}": "Beantwortet am {var:1}",
     "Answered through {var:1}, for {var:2}": "Beantwortet über {var:1}, für {var:2}",
     "Answered today": "Heute beantwortet",
     "Answered {var:1}": "Beantwortet am {var:1}",
