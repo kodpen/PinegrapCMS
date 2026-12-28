@@ -39,6 +39,9 @@ function ws_watch_kinds()
         'backup_state'    => array('scope' => 'system:read', 'opens' => false, 'about' => 'the last whole backup, its age and the site\'s verdict (no period)'),
         'missing_pages'   => array('scope' => 'seo:read', 'opens' => true, 'about' => 'addresses that answered "not found", as counts and ids; id opens one address'),
         'scheduled_jobs'  => array('scope' => 'system:read', 'opens' => true, 'about' => 'the jobs that run, stopped or never ran (no period); id is a job\'s key and opens where the general job stopped'),
+        'sign_in_counts'  => array('scope' => 'site_log:read', 'opens' => false, 'about' => 'sign-ins that succeeded and that were refused, by reason, and the locks after failed attempts; it names nobody'),
+        'file_integrity'  => array('scope' => 'system:read', 'opens' => true, 'about' => 'the last result of the file integrity check, how many files changed or are missing (no period); id opens their names; it checks nothing itself'),
+        'update_state'    => array('scope' => 'system:read', 'opens' => false, 'about' => 'whether a software update waits and when the site last asked (no period); it asks nothing itself'),
     );
 }
 
@@ -55,6 +58,9 @@ function ws_watch_labels()
         'backup_state'    => lang('Last Backup'),
         'missing_pages'   => lang('Missing pages'),
         'scheduled_jobs'  => lang('Scheduled Tasks'),
+        'sign_in_counts'  => lang('Sign-ins and refused sign-ins, as counts'),
+        'file_integrity'  => lang('Directory File Integrity'),
+        'update_state'    => lang('Software Update'),
     );
 }
 
@@ -99,10 +105,10 @@ function ws_watch_assistant($assistant)
 }
 
 /**
- * Whether the five screens open to a person: the Alerts, Last Backup and
- * Scheduled Tasks of System Status, the Firewall Log and the 404 log all ask
- * for a manager and above (validate_area_access(), which ends the request, so
- * its rule stands here). The backups' files and names, open to fewer people,
+ * Whether the screens behind the kinds open to a person: System Status, the
+ * Firewall Log, the 404 log, the Site Log and Software Update all ask for a
+ * manager and above (validate_area_access(), which ends the request, so its
+ * rule stands here). The backups' files and names, open to fewer people,
  * are not told by any kind. Pure.
  *
  * @param mixed $person a user or viewer with its role
@@ -201,6 +207,18 @@ function ws_watch_read($asker, $keys, $args)
 
         case 'missing_pages':
             $read = $open ? ws_watch_missing((int) $id, $now) : ws_watch_missing_list($days, $now);
+            break;
+
+        case 'sign_in_counts':
+            $read = ws_watch_sign_ins($days, $now);
+            break;
+
+        case 'file_integrity':
+            $read = $open ? ws_watch_integrity_files((int) $id) : ws_watch_integrity();
+            break;
+
+        case 'update_state':
+            $read = ws_watch_update($now);
             break;
 
         default:

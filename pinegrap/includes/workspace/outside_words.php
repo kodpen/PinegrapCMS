@@ -41,7 +41,7 @@ function ws_outside_words_inside()
             'read_site'   => array('pages', 'folders', 'menus', 'short_links', 'files', 'artifacts', 'products', 'products_picture_no_text', 'product_groups', 'product_attributes', 'inventory', 'offers'),
             'read_report' => array('top_content', 'vitals', 'seo_issues'),
             // Counts and ids; an opened record is outside (below).
-            'read_watch'  => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs'),
+            'read_watch'  => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state'),
         ),
     );
 }
