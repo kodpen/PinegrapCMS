@@ -5,6 +5,7 @@ description: The Site keeper's ready duty "Watch security": the read_watch kinds
 
 ## What does the duty look at?
 - Five kinds of `read_watch` (`watch-reads.md`): the security alerts, the firewall's counts, `sign_in_counts`, `file_integrity`, `update_state`. Its text (`site_keeper_ready.php`) names them and ends with "Change nothing."
+- Architect (2026-12-28): the watch ships every six hours, 180,000 of the shipped 300,000 tokens a day; every hour (1,080,000) is the person's choice, and the step "Permission" says it will not run every time.
 - It tells and never loosens. The changes that tighten security (an emergency step where it was allowed) are not there; the duty has no such right.
 - A keeper allowed before keeps the kinds it had; the new ones come only with a new allowance.
 

@@ -35,6 +35,7 @@ function ws_keeper_ready_tokens()
         'comments'       => WS_KEEPER_DUTY_TOKENS,
         'forms'          => WS_KEEPER_DUTY_TOKENS,
         'blog'           => WS_KEEPER_DUTY_TOKENS,
+        'mend_pages'     => WS_KEEPER_DUTY_TOKENS,
         'news'           => WS_KEEPER_DUTY_TOKENS,
         'catalogue'      => WS_KEEPER_DUTY_TOKENS,
     );
