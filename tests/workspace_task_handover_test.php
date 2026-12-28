@@ -197,7 +197,7 @@ $running = array("id" => 9, "status" => "active", "last_task_id" => 7, "frequenc
 $daily = array("frequency" => "daily", "interval" => 1);
 ';
 
-	foreach (array('pg_repeat_date', 'ws_task_window', 'ws_task_occurrence_date', 'ws_recurrence_base_date', 'ws_recurrence_is_moved', 'ws_recurrence_frequencies', 'ws_recurrence_days_mask', 'ws_recurrence_mask_days',
+	foreach (array('pg_repeat_date', 'ws_task_window', 'ws_task_occurrence_date', 'ws_recurrence_base_date', 'ws_recurrence_kept_anchor', 'ws_recurrence_is_moved', 'ws_recurrence_frequencies', 'ws_recurrence_days_mask', 'ws_recurrence_mask_days',
 		'ws_recurrence_lead', 'ws_recurrence_nth', 'ws_recurrence_next', 'ws_recurrence_validate', 'ws_recurrence_stands', 'ws_recurrence_task_after', 'ws_recurrence_moved_rule',
 		'ws_recurrence_save_check', 'ws_recurrence_save', 'ws_recurrence_moved') as $name) {
 		$source .= pg_test_function_source($name) . "\n";
