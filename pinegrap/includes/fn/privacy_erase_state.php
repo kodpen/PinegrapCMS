@@ -1333,6 +1333,9 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_texts.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_vat_ids.php');
     $scope = pg_privacy_vat_scope($scope);
+    // What the books still hold open with them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_open_books.php');
+    $scope = pg_privacy_open_books_scope($scope);
     $scope['line_watcher_ids'] = pg_privacy_line_watcher_ids(array_merge(pg_email_spellings($scope['plain_emails']), $scope['usernames']));
 
     // So is what the flows hold of them.
