@@ -117,6 +117,26 @@ function ws_keeper_figures($actor, $from, $to)
 }
 
 /**
+ * When the keeper was first allowed something. A changed plan moves the
+ * row's own date, and what ran before the change is still to be told. Pure.
+ *
+ * @param array $keeper ws_site_keeper()
+ * @return int unix time, 0 while nothing was allowed
+ */
+function ws_keeper_allowed_since($keeper)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    $since = (int) $keeper['allowed_at'];
+
+    foreach (ws_keeper_permission($keeper)['history'] as $entry) {
+        $since = (($entry['code'] === 'allowed') && ($entry['at'] > 0)) ? min($since, $entry['at']) : $since;
+    }
+
+    return $since;
+}
+
+/**
  * What the month cost so far against the plan's estimate, in tokens.
  *
  * @param array  $keeper ws_site_keeper()
@@ -130,7 +150,7 @@ function ws_keeper_month($keeper, $actor, $zone, $now)
     $first = new DateTime('@' . (int) $now);
     $first->setTimezone(pg_timezone_object($zone));
     $first->modify('first day of this month')->setTime(0, 0);
-    $from = max($first->getTimestamp(), (int) $keeper['allowed_at']);
+    $from = max($first->getTimestamp(), ws_keeper_allowed_since($keeper));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
     $plan = ws_keeper_permission($keeper)['allowed'];
@@ -331,7 +351,7 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
 
     $report = ws_keeper_report($keeper['report']);
     $was = ws_keeper_told($keeper['id']);
-    $from = max($was['told']['summary'], $keeper['allowed_at']);
+    $from = max($was['told']['summary'], ws_keeper_allowed_since($keeper));
 
     if ((ws_keeper_summary_slot($report, ws_keeper_zone(), $now) <= $from) || ($was['told']['retry'] > (int) $now)) {
         return $wait;
@@ -457,7 +477,7 @@ function ws_keeper_trial_mail($keeper, $actor, $trial_until, $now)
         return array('sent' => false, 'why' => 'not_due');
     }
 
-    $figures = ws_keeper_figures($actor, $keeper['allowed_at'], $now);
+    $figures = ws_keeper_figures($actor, ws_keeper_allowed_since($keeper), $now);
     $names = ws_keeper_report_names($keeper, $figures);
     $month = ws_keeper_month($keeper, $actor, ws_keeper_zone(), $now);
     $guesses = ws_keeper_report_guesses($keeper);

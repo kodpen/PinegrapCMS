@@ -536,3 +536,55 @@ function test_site_keeper_allowance_is_saved_by_an_administrator()
 		pg_assert_same(array(false, false, true, array(50, 1000000, 200000, 500000), true, 1, false), $out);
 	}
 }
+
+// Paused in the middle of a turn, the keeper is no asker any more: the run
+// says that it was paused, not that somebody left the workspace.
+function test_site_keeper_allowance_a_pause_in_a_turn_is_the_reason()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+	$script = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+$stop = 'paused'; $sql = array(); $log = array(); $settled = 0; $spent = false;
+function e($text) { return $text; }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function db($sql) { $GLOBALS['sql'][] = $sql; }
+function ws_assist_job($id) { return array('id' => $id, 'status' => 'running', 'mode' => 'single', 'actor_id' => 900, 'log' => ''); }
+function ws_assist_followup_failed($row, $job, $reason) { return false; }
+function ws_assist_second_failed($row, $reason) { return false; }
+function ws_fail_short($reason, $most = 300) { return $reason; }
+function ws_assist_request_tokens($row) {}
+function ws_assist_log($id, $kind, $values = array(), $item = 0) { $GLOBALS['log'][] = $kind; }
+function ws_assist_tokens_spent($refusal, $quota) { return $GLOBALS['spent']; }
+function pg_user_id_is_keeper($id) { return true; }
+function ws_ai_loop_sentence($code) { return $code; }
+function ws_ai_premium_sentence() { return ''; }
+function ws_assist_told_kind($reason) { return 'x'; }
+function ws_assist_log_lines($text) { return array(); }
+function ws_assist_config_change($id, $change) {}
+function ws_keeper_job_stop($job, $changes, $now) { if ($GLOBALS['stop'] !== '') { $GLOBALS['log'][] = 'stopped'; } return $GLOBALS['stop']; }
+function ws_keeper_job_cut($id) { return array('why' => 'paused', 'looked' => 0); }
+function ws_keeper_cut_said($cut) { return 'The Site keeper was paused.'; }
+function ws_assist_job_settle($id) { $GLOBALS['settled']++; }
+PHP;
+	$script .= "\n" . preg_replace('/^\s*require_once\([^;]*\);$/m', '', pg_test_function_source('ws_assist_request_failed')) . "\n" . <<<'PHP'
+$row = array('assist_job_id' => 7, 'agent' => 'ai');
+ws_assist_request_failed($row, 'The person who asked is no longer a member of the workspace.');
+$out = array('paused' => array(implode($sql), $log, $settled));
+$stop = ''; $sql = array(); $log = array();
+ws_assist_request_failed($row, 'No answer.');
+$out['failed'] = array(implode($sql), $log, $settled);
+$spent = true; $stop = 'share'; $sql = array(); $log = array();
+ws_assist_request_failed($row, 'No tokens.');
+$out['spent'] = array(implode($sql), $log, $settled);
+echo json_encode($out);
+PHP;
+	$out = pg_test_php_run($script);
+
+	pg_assert_same(false, isset($out['error']), substr((string) ($out['error'] ?? ''), 0, 600));
+	pg_assert_contains('The Site keeper was paused.', $out['paused'][0]);
+	pg_assert_same(array(array('stopped'), 1), array_slice($out['paused'], 1), 'one line says why, and the job ends');
+	pg_assert_contains('No answer.', $out['failed'][0]);
+	pg_assert_same(array(array('failed'), 2), array_slice($out['failed'], 1));
+	pg_assert_contains('No tokens.', $out['spent'][0]);
+	pg_assert_same(array(array('failed', 'stopped'), 3), array_slice($out['spent'], 1), 'a refusal for the tokens is told as before');
+}
