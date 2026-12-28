@@ -71,8 +71,8 @@ function test_workspace_ai_kind_finders_leave_no_kind_in_a_circle()
 
 	preg_match_all("/\\\$add\('(\w+)'/", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/refs.php'), $tags);
 	$read = array_merge($tags[1], array_keys(ws_record_site_kind_info()), array_keys(ws_record_ai_kind_labels()),
-		// Read where their tables are there; the memory has tools of its own, the settings are one record.
-		array('glossary_term', 'bundle_publish', 'page_restore', 'memory_record', 'setting'));
+		// Read where their tables are there; the memory has tools of its own, the settings and the maintenance page are one record each.
+		array('glossary_term', 'bundle_publish', 'page_restore', 'memory_record', 'setting', 'maintenance_page'));
 	$left = array();
 
 	foreach ($kinds as $kind => $type) {
