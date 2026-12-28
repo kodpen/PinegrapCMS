@@ -5800,7 +5800,8 @@ function format_tax_rate($rate)
 
 
 /**
- * The rate the site's own country resolves to.
+ * The rate of the tax zone the shop stands in, its state included
+ * (pg_shop_zone_rate()).
  *
  * Used where there is no buyer yet - the cart summary before checkout, the
  * placeholder on the product screen, the figure the external API reports so an
@@ -5808,34 +5809,16 @@ function format_tax_rate($rate)
  * at. The order calculation never uses this: it resolves the rate from the
  * address, which is the entire point of the zone table.
  *
- * Answers false when the site's country is in no zone, which is the same
+ * Answers false when the shop's address is in no zone, which is the same
  * "no tax here" that get_tax_rate_for_address() returns.
  *
  * @return float|false
  */
 function get_default_tax_rate()
 {
-    static $default_rate = null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_shop_rate.php');
 
-    if ($default_rate !== null) {
-        return $default_rate;
-    }
-
-    $default_rate = false;
-
-    if (!defined('DB_CONNECTED') || !function_exists('get_tax_rate_for_address')) {
-        return $default_rate;
-    }
-
-    $country = (string) db_value(
-        "SELECT code FROM countries WHERE default_selected = 1 ORDER BY id ASC LIMIT 1"
-    );
-
-    if ($country !== '') {
-        $default_rate = get_tax_rate_for_address($country, '');
-    }
-
-    return $default_rate;
+    return pg_shop_zone_rate();
 }
 
 /**
@@ -16589,6 +16572,11 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     // An address that waits for a part of its goods again is not delivered.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
     pg_delivery_told_restored($order_id);
+
+    // The buyer's statements of withdrawal the cancellation answered wait
+    // for an answer again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
+    pg_withdrawals_order_restored($order_id, $cancelled_order['cancelled_at'] ?? 0);
 
     // The automatic e-mails the cancellation withdrew start again, and the
     // customer it wrote to hears that the order stands.

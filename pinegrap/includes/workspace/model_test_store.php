@@ -6,7 +6,7 @@
  * way (ws_model_test_run_<id>) and the kept results (ws_model_tests). One
  * place for a model assistant's ability test (model_test_run.php) and an
  * application agent's security test (agent_security_test_run.php): both are
- * kept by the agent's id.
+ * kept by the agent's id, Pinegrap AI's by 0.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -76,7 +76,7 @@ function ws_model_test_run_write($id, &$run)
  * Keeps a result among all agents', dropping those of agents that are gone.
  * Another agent's result written meanwhile is kept.
  *
- * @param int   $id     ws_agents.id
+ * @param int   $id     ws_agents.id, 0 for Pinegrap AI
  * @param array $result ws_model_test_results()'s entry
  * @return bool
  */
@@ -89,7 +89,7 @@ function ws_model_test_result_keep($id, $result)
         unset($kept['ws_model_tests']);
         $before = pg_config_text('ws_model_tests');
 
-        $all = array_intersect_key(ws_model_test_results($before), array_flip($there));
+        $all = array_intersect_key(ws_model_test_results($before), array_flip(array_merge(array(0), $there)));
         $all[(int) $id] = $result;
 
         $text = (string) json_encode((object) $all, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

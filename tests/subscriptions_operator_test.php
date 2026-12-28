@@ -293,9 +293,18 @@ function test_subscription_operator_next_charge_shown_on_the_row_page()
 
 	foreach (array('paused', 'cancelled') as $status) {
 		$row = array('status' => $status, 'next_charge_at' => $april, 'retry_count' => 0);
-		pg_assert_same($april, pg_subscription_operator_next_charge($row, mktime(20, 0, 0, 4, 10, 2027)), $status . ': the day itself');
+		pg_assert_same($april, pg_subscription_operator_next_charge($row, mktime(14, 0, 0, 4, 10, 2027)), $status . ': the day itself, its hour ahead');
 		pg_assert_same(0, pg_subscription_operator_next_charge($row, $may), $status . ': a day gone by is no next charge');
 	}
+
+	// Resumed in the evening of that day the row is charged a period later
+	// (pg_subscription_transition_fields()), so no "Next charge if resumed:
+	// today" stands there; a line that started later is due at midnight.
+	$evening = mktime(20, 0, 0, 4, 10, 2027);
+	$paused = array('status' => 'paused', 'next_charge_at' => $april, 'retry_count' => 0, 'period' => 'monthly', 'created_at' => mktime(15, 0, 0, 3, 10, 2027));
+	pg_assert_same(mktime(15, 0, 0, 5, 10, 2027), pg_subscription_transition_fields($paused, 'active', $evening)['next_charge_at'], 'what a resume does');
+	pg_assert_same(0, pg_subscription_operator_next_charge($paused, $evening), 'paused: its hour has passed');
+	pg_assert_same($april, pg_subscription_operator_next_charge(array('status' => 'cancelled') + $paused, $evening), 'cancelled: ran until today');
 
 	pg_assert_same($april, pg_subscription_operator_next_charge(array('status' => 'active', 'next_charge_at' => $april, 'retry_count' => 0), $may), 'an active row waits for the job: still due');
 

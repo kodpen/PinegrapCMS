@@ -573,6 +573,65 @@ function pg_withdrawals_order_cancelled($order_id, $user_id)
     return $answered;
 }
 
+/**
+ * An order taken back from cancelled: the statements that cancellation
+ * answered wait again, with the day the buyer stated them. They are known by
+ * the note pg_withdrawals_order_cancelled() left, in whatever language the
+ * log had then, and by an answer not older than the cancellation, so what a
+ * person answered stays. No event is announced: the buyer stated nothing new.
+ *
+ * @param int $order_id
+ * @param int $cancelled_at when the order was cancelled, read before the
+ *                          restore clears it
+ * @return int how many wait again
+ */
+function pg_withdrawals_order_restored($order_id, $cancelled_at)
+{
+    $again = 0;
+
+    if ((int) $cancelled_at <= 0) {
+        return 0;
+    }
+
+    $notes = array('The order was cancelled.');
+
+    foreach (array_keys(pg_software_language_catalog()) as $code) {
+        $notes[] = (string) lang(array('string' => 'The order was cancelled.', 'language' => $code));
+    }
+
+    foreach (pg_withdrawals_of_order($order_id) as $id => $statement) {
+        if (((string) $statement['status'] !== 'handled') || ((int) $statement['handled_at'] < (int) $cancelled_at)
+            || !in_array((string) $statement['staff_note'], $notes, true)
+            || !pg_withdrawal_wait_again($id, $statement['staff_note'], time())) {
+            continue;
+        }
+
+        $again++;
+        $after = pg_withdrawal_load($id);
+        $vars = array((int) $id, (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'"));
+        $kept = array('status' => 1, 'staff_note' => 1);
+
+        pg_audit('update', 'order_withdrawal', (int) $id, array_intersect_key($statement, $kept), array_intersect_key($after, $kept),
+            pg_log_lang(array('string' => 'Withdrawal {var:1} from order {var:2}', 'vars' => $vars)));
+        log_activity(pg_log_lang(array('string' => 'Withdrawal {var:1} from order {var:2} waits for an answer again: the order was restored.', 'vars' => $vars)));
+    }
+
+    return $again;
+}
+
+/**
+ * What a restore tells the staff when the buyer's withdrawal waits again.
+ *
+ * @param int $order_id
+ * @return string plain text, '' when none waits
+ */
+function pg_withdrawal_restored_text($order_id)
+{
+    return in_array('received', array_column(pg_withdrawals_of_order($order_id), 'status'), true)
+        ? lang('The buyer withdrew from this order before it was cancelled. That withdrawal waits for an answer again: open it under Withdrawals.')
+        : '';
+}
+
 /* ---------------------------------------------------------------------------
    The general job
    --------------------------------------------------------------------------- */

@@ -20,6 +20,7 @@ module: product_choices_classic
 
 ## What happens with a site's own layout file?
 - The script draws only over a `select` inside `.attribute_<id>`. A row without one is left alone; if the script cannot load, the selects stay.
+- The script draws labels and options from the page's own data, so on a translated page that data is translated as it goes out (`core/content-translation-product-answers.md`). Its texts are JSON strings in double quotes; one in single quotes is not read and upsets the pairs after it.
 - The chosen option's name is added to the row's `label` or `strong`, with a colon only where the title has none.
 
 ## Where does a quality's dot come from?

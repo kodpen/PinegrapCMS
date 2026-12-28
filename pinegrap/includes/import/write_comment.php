@@ -79,7 +79,7 @@ function pg_import_comment_place($item, $import)
     $post_kind = (string) ($data['post_kind'] ?? '');
     $post_key = (string) ($data['post'] ?? '');
     $place = array('reason' => '', 'page_id' => 0, 'item_type' => '', 'item_id' => 0, 'message' => '');
-    $in_file = isset($import['check']['posts'][pg_import_check_post($post_kind, $post_key)]);
+    $in_file = in_array($post_kind, array('record', 'page'), true) && pg_import_check_made($import, $post_kind, $post_key);
     $target_id = (!$in_file && in_array($post_kind, array('record', 'page'), true)) ? pg_import_item_id(pg_import_related_ids($import), $post_kind, $post_key) : 0;
     $problem = pg_import_comment_target_problem($data, $in_file ? 1 : $target_id);
 
@@ -99,7 +99,11 @@ function pg_import_comment_place($item, $import)
         $place['item_type'] = 'submitted_form';
         $place['item_id'] = $target_id;
 
-        if ($in_file ? empty($import['check']['item_page']) : ($place['page_id'] <= 0)) {
+        if ($in_file && ($import['check']->item_page === null)) {
+            $import['check']->item_page = pg_import_item_page_any();
+        }
+
+        if ($in_file ? !$import['check']->item_page : ($place['page_id'] <= 0)) {
             return array('reason' => lang('The form has no page that shows its records, so its comments have nowhere to go.')) + $place;
         }
     } else {

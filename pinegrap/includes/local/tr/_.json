@@ -4225,6 +4225,8 @@
     "{{trigger.name}} was asked back after {{trigger.days_since}} days without an order.": "{{trigger.name}}, {{trigger.days_since}} gün sipariş vermedikten sonra geri çağrıldı.",
     "{{trigger.program_name}}: the reviews gave a mean of {{trigger.score_raw}}.": "{{trigger.program_name}}: değerlendirmelerin ortalaması {{trigger.score_raw}}.",
     "{{trigger.quantity}} places reserved at {{record}}, {{trigger.start_text}}.": "{{record}} için {{trigger.quantity}} yer ayrıldı, {{trigger.start_text}}.",
+    "{{trigger.start_at}}, {{trigger.place|no place set yet}}. Places still free: {{trigger.needed}}.": "{{trigger.start_at}}, {{trigger.place|yer henüz belli değil}}. Hâlâ boş yer: {{trigger.needed}}.",
+    "{{trigger.start_at}}, {{trigger.place|no place set yet}}. Places still free: {{trigger.needed}}. Approve this once somebody has taken it.": "{{trigger.start_at}}, {{trigger.place|yer henüz belli değil}}. Hâlâ boş yer: {{trigger.needed}}. Biri aldığında bunu onaylayın.",
     "{{trigger.start_at}}, {{trigger.place}}. Places still free: {{trigger.needed}}.": "{{trigger.start_at}}, {{trigger.place}}. Hâlâ boş yer: {{trigger.needed}}.",
     "{{trigger.start_at}}, {{trigger.place}}. Places still free: {{trigger.needed}}. Approve this once somebody has taken it.": "{{trigger.start_at}}, {{trigger.place}}. Hâlâ boş yer: {{trigger.needed}}. Biri aldığında bunu onaylayın.",
     "| All Reports": "| Tüm Şikâyetler",

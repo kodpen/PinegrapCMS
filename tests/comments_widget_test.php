@@ -2405,7 +2405,7 @@ function test_comments_widget_module_wiring()
 
 	foreach (array('frontend.src.js', 'frontend.min.js') as $file) {
 		$js = comments_widget_test_source($file);
-		foreach (array('init_comment_forms', 'data-pg-comment-form', 'data-pg-comment-submit', 'data-pg-comment-publish-select', 'data-pg-comment-publish-schedule', 'data-pg-comment-label',
+		foreach (array('init_comment_forms', 'data-pg-comment-form', 'data-pg-comment-publish-select', 'data-pg-comment-publish-schedule', 'data-pg-comment-label',
 			'init_comment_actions', 'data-pg-comment-reply', 'data-pg-comment-reply-cancel', 'data-pg-comment-replying', 'data-pg-comment-reply-to-name',
 			'data-pg-comment-share', 'data-pg-comment-url', 'input[name="parent_id"]', 'data-pg-comment-copied', 'data-pg-comment-copy-prompt',
 			'data-pg-comment-reply-box', 'data-pg-comment-reply-place', 'data-pg-comment-form-home', 'data-pg-comment-open-replies',

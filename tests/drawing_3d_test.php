@@ -567,6 +567,37 @@ function test_drawing_3d_example_picture()
 	pg_assert_same(array(1, 0), array(count($calls), $calls[0]['options']['follow']));
 }
 
+// A drawing that was ordered before is told as it is, also once the day's
+// number is used up; an order that is held takes nothing from what is kept.
+function test_drawing_3d_ordered_before_the_number_ran_out()
+{
+	if (!function_exists('imagewebp')) {
+		return;
+	}
+
+	$context = drawing_3d_test_stand_in(drawing_3d_test_context(array(array()), $calls), array('slow' => 0));
+	$scene = '{"items":[{"id":"a","object":"sneaker","at":{}}]}';
+	$done = pg_drawing_3d_order('final', $scene, array(), 0, $context);
+	pg_assert_same('done', $done['result']);
+	$kept = pg_drawing_3d_kept($done['id'], $context);
+	pg_drawing_3d_state_set(array('used_until' => array('final' => DRAWING_3D_TEST_NOW + 3600)), $context);
+
+	pg_assert_same('done', pg_drawing_3d_order('final', $scene, array(), 0, $context)['result'], 'drawn before the number ran out');
+	pg_assert_same('used', pg_drawing_3d_order('final', '{"items":[{"id":"b","object":"sneaker"}]}', array(), 0, $context)['result'], 'a new one is held');
+
+	// The address has let it go: a new drawing, held as any other.
+	$fresh = drawing_3d_test_stand_in($context, array('slow' => 0));
+	pg_assert_same('used', pg_drawing_3d_order('final', $scene, array(), 0, $fresh)['result']);
+	pg_assert_same(json_encode($kept), json_encode(pg_drawing_3d_kept($done['id'], $context)), 'its answer stays');
+
+	// The address away: the same.
+	$away = array('transport' => function () {
+		return array();
+	}) + $context;
+	pg_assert_same('away', pg_drawing_3d_order('final', $scene, array(), 0, $away)['result']);
+	pg_assert_same(json_encode($kept), json_encode(pg_drawing_3d_kept($done['id'], $context)));
+}
+
 function test_drawing_3d_with_the_stand_in()
 {
 	if (!function_exists('imagewebp')) {

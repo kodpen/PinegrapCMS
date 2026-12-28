@@ -414,14 +414,16 @@ function pg_import_skipped_product($item, $import)
 }
 
 /**
- * One short link from $name to $destination, by the short link rules.
+ * Why no redirect from $name to $destination is made, '' when one is: the
+ * short link rules, a name in use here and the loops. The run asks it for
+ * each redirect it adds, the check for the redirects a file lists itself.
  *
- * @param array  $import
- * @param string $name        pg_import_redirect_name()
- * @param array  $destination pg_import_redirect_destination()
- * @return array{result:string,id:int,reason:string}
+ * @param string      $name        pg_import_redirect_name()
+ * @param array       $destination pg_import_redirect_destination()
+ * @param object|null $check       pg_import_check_new(), null in the run
+ * @return string
  */
-function pg_import_redirect_add($import, $name, $destination)
+function pg_import_redirect_problem($name, $destination, $check = null)
 {
     $problem = pg_short_link_name_problem($name);
 
@@ -434,18 +436,137 @@ function pg_import_redirect_add($import, $name, $destination)
     }
 
     if ($problem !== '') {
+        return $problem;
+    }
+
+    if (pg_import_redirect_taken($name, $check)) {
+        return lang(array('string' => 'The old address /{var:1} is in use on this site already, so no redirect was added.', 'vars' => array($name)));
+    }
+
+    $checked = pg_short_link_redirect_columns(array('id' => 0, 'name' => $name, 'url' => '') + $destination, 301, 0, ($check === null) ? null : pg_import_redirect_check_links($check));
+
+    return ($checked['problem'] !== null) ? (string) $checked['problem']['message'] : '';
+}
+
+/**
+ * Whether an old address is in use on this site, or in the check by a
+ * redirect the file listed before. A name the check asked ahead and found in
+ * no table is only looked for where no table is read.
+ *
+ * @param string      $name
+ * @param object|null $check
+ * @return bool
+ */
+function pg_import_redirect_taken($name, $check = null)
+{
+    if (($check !== null) && isset(pg_import_redirect_check_links($check)['index']['exact'][pg_short_link_key($name)])) {
+        return true;
+    }
+
+    if (($check === null) || !isset($check->asked[$name])) {
+        return (check_name_availability(array('name' => $name)) == false) || pg_import_redirect_address_live($name);
+    }
+
+    if (isset($check->taken[pg_short_link_key($name)]) || (check_name_availability(array('name' => $name, 'not_in_tables' => true)) == false)) {
+        return true;
+    }
+
+    $slash = mb_strpos($name, '/');
+
+    return $slash && isset($check->taken[pg_short_link_key(mb_substr($name, 0, $slash))]) && pg_import_redirect_address_live($name);
+}
+
+/**
+ * The site's short links and the file's redirects so far, prepared for the
+ * loop check.
+ *
+ * @param object $check
+ * @return array
+ */
+function pg_import_redirect_check_links($check)
+{
+    if ($check->links === null) {
+        $check->links = pg_short_link_prepare(pg_short_link_redirect_links());
+    }
+
+    return $check->links;
+}
+
+/**
+ * Keeps a redirect the check counts as new, for the lines after it. Its id
+ * stands for the one the run will have given it.
+ *
+ * @param object $check
+ * @param array  $data the item's data
+ */
+function pg_import_redirect_check_keep($check, $data)
+{
+    pg_import_redirect_check_links($check);
+    pg_short_link_prepared_put($check->links, array(
+        'id' => PHP_INT_MAX - count($check->links['by_id']),
+        'name' => pg_import_redirect_name((string) ($data['from'] ?? '')),
+        'destination_type' => 'url',
+        'url' => trim((string) ($data['to'] ?? '')),
+    ));
+}
+
+/**
+ * Asks the site for the names of some redirect lines at once: which of them,
+ * and which first parts of them ("blog" of blog/x), a page, a file or a short
+ * link has (taken).
+ *
+ * @param object  $check
+ * @param array[] $items
+ */
+function pg_import_redirect_check_ahead($check, $items)
+{
+    $names = array();
+    $check->asked = array();
+    $check->taken = array();
+
+    foreach ($items as $item) {
+        $name = (($item['kind'] ?? '') === 'redirect') ? pg_import_redirect_name((string) ($item['data']['from'] ?? '')) : '';
+
+        if ($name !== '') {
+            $check->asked[$name] = true;
+            $names[$name] = "'" . e($name) . "'";
+            $slash = mb_strpos($name, '/');
+
+            if ($slash) {
+                $names[mb_substr($name, 0, $slash)] = "'" . e(mb_substr($name, 0, $slash)) . "'";
+            }
+        }
+    }
+
+    if (!$names) {
+        return;
+    }
+
+    $in = implode(', ', $names);
+    $found = array_merge(
+        (array) db_values("SELECT page_name FROM page WHERE page_name IN (" . $in . ")"),
+        (array) db_values("SELECT name FROM files WHERE name IN (" . $in . ")"),
+        (array) db_values("SELECT name FROM short_links WHERE name IN (" . $in . ")")
+    );
+    // The keys of all names, read together for the lines to come.
+    pg_short_link_keys(array_keys($names));
+    $check->taken = array_fill_keys(array_values(pg_short_link_keys($found)), true);
+}
+
+/**
+ * One short link from $name to $destination, by the short link rules.
+ *
+ * @param array  $import
+ * @param string $name        pg_import_redirect_name()
+ * @param array  $destination pg_import_redirect_destination()
+ * @return array{result:string,id:int,reason:string}
+ */
+function pg_import_redirect_add($import, $name, $destination)
+{
+    $problem = pg_import_redirect_problem($name, $destination);
+
+    if ($problem !== '') {
         return array('result' => 'skipped', 'id' => 0, 'reason' => $problem);
-    }
-
-    if ((check_name_availability(array('name' => $name)) == false) || pg_import_redirect_address_live($name)) {
-        return array('result' => 'skipped', 'id' => 0, 'reason' => lang(array('string' => 'The old address /{var:1} is in use on this site already, so no redirect was added.', 'vars' => array($name))));
-    }
-
-    $link = array('id' => 0, 'name' => $name, 'url' => '') + $destination;
-    $checked = pg_short_link_redirect_columns($link, 301, 0, null);
-
-    if ($checked['problem'] !== null) {
-        return array('result' => 'skipped', 'id' => 0, 'reason' => (string) $checked['problem']['message']);
     }
 
     $user_id = (int) ($import['user_id'] ?? 0);
@@ -465,9 +586,8 @@ function pg_import_redirect_add($import, $name, $destination)
         $columns[] = "link_mode = 'permanent'";
     }
 
-    foreach ($checked['columns'] as $column => $value) {
-        $columns[] = $column . " = '" . (int) $value . "'";
-    }
+    $columns[] = "redirect_code = '" . (int) pg_short_link_answer_for(301, $name) . "'";
+    $columns[] = "is_pattern = '0'";
 
     db("INSERT INTO short_links SET " . implode(', ', $columns));
     $id = (int) mysqli_insert_id(db::$con);
@@ -481,15 +601,28 @@ function pg_import_redirect_add($import, $name, $destination)
 
 /**
  * Why a reader's own redirect item is skipped, '' when it is written: the
- * reason the reader gave (data.error), such as a wildcard line. The dry run
- * asks it. Pure.
+ * reason the reader gave (data.error), such as a wildcard line. The check
+ * asks the short link rules here too; the run asks them as it adds the link
+ * (pg_import_redirect_add()).
  *
  * @param array $item
+ * @param array $import
  * @return string
  */
-function pg_import_precheck_redirect($item)
+function pg_import_precheck_redirect($item, $import = array())
 {
-    return trim((string) ($item['data']['error'] ?? ''));
+    $data = (array) ($item['data'] ?? array());
+    $error = trim((string) ($data['error'] ?? ''));
+
+    if (($error !== '') || !isset($import['check'])) {
+        return $error;
+    }
+
+    if (!function_exists('pg_short_link_redirects_ready') || !pg_short_link_redirects_ready()) {
+        return lang('The database is not up to date.');
+    }
+
+    return pg_import_redirect_problem(pg_import_redirect_name((string) ($data['from'] ?? '')), array('destination_type' => 'url', 'url' => trim((string) ($data['to'] ?? ''))), $import['check']);
 }
 
 /**

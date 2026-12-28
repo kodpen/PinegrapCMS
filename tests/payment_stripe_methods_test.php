@@ -379,7 +379,7 @@ function test_payment_stripe_methods_renewal_and_card_update_keep_cards()
 
 	pg_payment_stripe_update_card_with($subscription, $settings, payment_stripe_methods_test_http(array(
 		'POST /v1/checkout/sessions' => array(200, array('id' => 'cs_test_1', 'object' => 'checkout.session', 'url' => 'https://checkout.stripe.com/c/pay/cs_test_1')),
-	)), 1793000000);
+	)));
 	pg_assert_same(array('card'), payment_stripe_methods_test_params('/v1/checkout/sessions')['payment_method_types'], 'a new card only');
 }
 
