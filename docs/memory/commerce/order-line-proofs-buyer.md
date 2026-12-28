@@ -5,7 +5,7 @@ module: order_proofs_buyer, order_proofs_mail
 ---
 
 ## Where does the buyer answer a proof?
-- On `proof.php`: by the signed link of the mail, or without it signed in as the order's account. Nobody signed in and no link: the sign-in screen, then back. A wrong, cut or foreign link and a line that is not there read the same (404); a right link of a cancelled order says so (410), while its owner still reads the page. `pg_order_proof_opened_by()` decides.
+- On `proof.php`: by the signed link of the mail, or without it signed in as the order's account. Nobody signed in and no link: the sign-in screen, then back. A wrong, cut or foreign link and a line that is not there read the same (404); a right link of a cancelled order says so (410), while its owner still reads the page, which then promises nothing more. `pg_order_proof_opened_by()` decides.
 - It shows the line's newest version whatever mail was opened; the link's `version` (unsigned) only makes it say that there is a newer one.
 - While a version waits: the file, the shop's note, the name, the words, "Approve" and "Ask for changes". Once answered it is read-only, with the earlier versions under it.
 - The form's first button is unseen and has no answer, so the Enter key in the name box approves nothing. It works without JavaScript.
