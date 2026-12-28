@@ -184,14 +184,14 @@ function test_calendar_event_days_between_is_told()
 {
 	$end = ' Name these as the dates asked for; the start given is that of its first date.';
 
-	pg_assert_same('On the days asked for it takes place on 2027-01-04, 2027-01-11.' . $end,
+	pg_assert_same('On the days asked for it takes place on 2027-01-04 (Monday), 2027-01-11 (Monday).' . $end,
 		pg_calendar_event_days_between_told(array(9 => array('2027-01-04', '2027-01-04'), 10 => array('2027-01-11', '2027-01-11'))));
-	pg_assert_same('On the days asked for it takes place on 2026-12-30 to 2027-01-01.' . $end,
+	pg_assert_same('On the days asked for it takes place on 2026-12-30 (Wednesday) to 2027-01-01 (Friday).' . $end,
 		pg_calendar_event_days_between_told(array(2 => array('2026-12-30', '2027-01-01'))));
 
 	$days = calendar_event_days_test_between(array('recurrence_number' => '30'), array(), '2027-01-01', '2027-01-31');
 
-	pg_assert_same('On the days asked for it takes place on 27 dates, the first on 2027-01-01, the last on 2027-01-27.' . $end, pg_calendar_event_days_between_told($days));
+	pg_assert_same('On the days asked for it takes place on 27 dates, the first on 2027-01-01 (Friday), the last on 2027-01-27 (Wednesday).' . $end, pg_calendar_event_days_between_told($days));
 	pg_assert_contains('which others are on these days is not known.', pg_calendar_event_days_between_told(array(array('2026-12-28', '2026-12-28')), false), 'a count that is not walked');
 	pg_assert_contains('pg_calendar_event_dates(', pg_test_function_source('pg_calendar_event_days_between'), 'the calendar\'s own walk');
 }

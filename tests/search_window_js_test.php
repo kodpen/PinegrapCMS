@@ -280,6 +280,43 @@ function test_search_window_reads_more_of_a_group()
 	pg_assert_true($got['open']);
 }
 
+// Groups that come after the answer (data.later) still join it when "Show
+// more" was pressed before they came, and are dropped once the words change.
+function test_search_window_late_group_joins_after_more()
+{
+	$got = search_window_js_test_run('
+		var page = opened({});
+		var titles = function () { return page.list.children.map(function (node) { return node.textContent; }); };
+		var late = function () { var one = {}; one.promise = new Promise(function (resolve) { one.come = resolve; }); return one; };
+		var screens = [{ title: "S", count: false, items: [{ title: "screen" }] }];
+		var answer = function (later, more) { return { query: "ab", later: later.promise, groups: [{ title: "G", count: false, items: [{ title: "one" }], more: { label: "More", load: function () { return more.promise; } } }] }; };
+		var out = {};
+		var before = late(), beforeMore = late();
+		page.type("ab");
+		await page.answer(answer(before, beforeMore));
+		page.key("ArrowDown"); page.key("Enter");
+		before.come(screens); await page.pause(0);
+		out.joined = titles();
+		beforeMore.come({ items: [{ title: "two" }], more: null }); await page.pause(0);
+		out.read = titles();
+		var old = late();
+		page.type("abc");
+		await page.answer(answer(old, late()));
+		page.type("abcd");
+		await page.answer({ query: "abcd", groups: [{ title: "G", count: false, items: [{ title: "new" }] }] });
+		old.come(screens); await page.pause(0);
+		out.dropped = titles();
+		return out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('G', 'one', 'More', 'S', 'screen'), $got['joined'], 'joins while more is read');
+	pg_assert_same(array('G', 'one', 'two', 'S', 'screen'), $got['read'], 'and stays when more has come');
+	pg_assert_same(array('G', 'new'), $got['dropped'], 'the groups of the words before are dropped');
+}
+
 // The window is a panel part: no word, action or address of the Workspace
 // stands in it, and both search boxes are drawn with it. It is on every panel
 // screen, the Workspace's too, so it sits in the panel's bundle alone.

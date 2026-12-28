@@ -16,7 +16,7 @@ description: Price and VAT rate sent to Trendyol and n11 - the checkout's tax-in
 - `mp_pricing_product_price()`: an own price, else the robot's, else the rule's on this price, never under the floor. No rule: this price (`marketplace-repricer.md`).
 
 ## Which zone, and why not the till's?
-- `get_tax_inclusive_price()` is the no-buyer twin of `local_sale_line_rate()`. With the ERP on the till takes `erp_store_zone_rate()` (state included); the marketplace takes the country's own rate (`mp_shop_tax_state()`), the source of the declared rate too, so they agree. On an ERP shop with zones drawn by state the two can differ; that is deliberate.
+- `get_tax_inclusive_price()` is the no-buyer twin of `local_sale_line_rate()`. Both take the zone the shop stands in, its state included (`shop-own-tax-rate.md`); the marketplace takes the EU list's rate where there is no zone, the till does not.
 
 ## What VAT rate is declared?
 - The rate inside the price sent. Both rows carry `vat_rate` = `mp_product_vat_rate($product)`, built by the pure `mp_applied_vat_rate($taxable, $product_rate, $zone_rate, $tax_enabled)` from the same inputs as the price (`mp_shop_tax_state()`): `null` when `ECOMMERCE_TAX` is off, `0` when not taxable or the shop has no rate, else `get_effective_tax_rate()`. Tests: `tests/marketplace_vat_rate_test.php`.

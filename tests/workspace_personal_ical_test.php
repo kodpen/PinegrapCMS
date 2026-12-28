@@ -471,6 +471,54 @@ function test_workspace_personal_ical_old_rule_in_window()
 	date_default_timezone_set($previous);
 }
 
+// A daily rule on named weekdays, as the site's own event file writes a class
+// on Mondays, Wednesdays and Fridays: every date, not only the first.
+function test_workspace_personal_ical_daily_on_weekdays()
+{
+	$read = function ($rule, $more = array()) {
+		return ws_personal_ical_test_read(array_merge(array(
+			'BEGIN:VEVENT', 'UID:d', 'SUMMARY:Class',
+			'DTSTART:20261113T100000',
+			'DTEND:20261113T110000',
+			'RRULE:' . $rule,
+		), $more, array('END:VEVENT')));
+	};
+	$at = function ($days) {
+		return array_map(function ($day) {
+			return '2026-11-' . $day . ' 10:00 -> 11:00 Class';
+		}, $days);
+	};
+
+	pg_assert_same($at(array('13', '16', '18', '20')), $read('FREQ=DAILY;BYDAY=MO,WE,FR;COUNT=4'), 'counted over the named days');
+	pg_assert_same($at(array('13', '16', '18', '23')), $read('FREQ=DAILY;BYDAY=MO,WE,FR;COUNT=5', array('EXDATE:20261120T100000')), 'COUNT before EXDATE');
+	pg_assert_same($at(array('13')), $read('FREQ=DAILY;INTERVAL=2;BYDAY=MO,WE,FR;COUNT=4'), 'every second day on named days is not followed');
+}
+
+// A rule that ends on a day (UNTIL=20261120) keeps the meeting of that day,
+// and an UNTIL without a zone is in the zone of the event's start.
+function test_workspace_personal_ical_until_a_day()
+{
+	$read = function ($start, $until) {
+		return array_map(function ($row) {
+			return substr($row, 0, 16);
+		}, ws_personal_ical_test_read(array(
+			'BEGIN:VEVENT', 'UID:u', 'SUMMARY:Standup',
+			'DTSTART' . $start,
+			'DURATION:PT30M',
+			'RRULE:FREQ=DAILY;UNTIL=' . $until,
+			'END:VEVENT',
+		)));
+	};
+
+	pg_assert_same(array('2026-11-19 10:00', '2026-11-20 10:00'), $read(';TZID=Europe/Istanbul:20261119T100000', '20261120'), 'the last day itself');
+	pg_assert_same(array('2026-11-19 10:00', '2026-11-20 10:00'), $read(':20261119T070000Z', '20261120'), 'a start in UTC');
+	// 20:00 in New York is 04:00 of the next day in Istanbul.
+	pg_assert_same(array('2026-11-20 04:00', '2026-11-21 04:00'), $read(';TZID=America/New_York:20261119T200000', '20261120'), 'the day in the start\'s zone');
+	pg_assert_same(array('2026-11-20 04:00', '2026-11-21 04:00'), $read(';TZID=America/New_York:20261119T200000', '20261120T200000'), 'a time in the start\'s zone');
+	pg_assert_same(array('2026-11-19 10:00'), $read(';TZID=Europe/Istanbul:20261119T100000', '20261120T065959Z'), 'a time in UTC');
+	pg_assert_same(array('2026-11-19 00:00', '2026-11-20 00:00'), $read(';VALUE=DATE:20261119', '20261120'), 'an all-day event');
+}
+
 // Outlook's Windows zone names and display labels keep the sender's time.
 function test_workspace_personal_ical_windows_zone()
 {

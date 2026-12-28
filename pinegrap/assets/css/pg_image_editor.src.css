@@ -1627,6 +1627,17 @@
   color: var(--pgie-muted);
 }
 
+.pgie-part-head[hidden] {
+  display: none;
+}
+
+.pgie-mlayer > .pgie-part-head > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .pgie-part-head .pgie-val {
   font-weight: 500;
 }
@@ -6906,6 +6917,41 @@ button.pgie-sndfile:hover {
 }
 
 /* -- Icons and emoji (pg_image_editor_glyph.js) -- */
+
+/* A locked layer: the line with Unlock at the panel's top, and its controls
+   off, dimmed once whatever each control's own disabled look is. */
+.pgie-locknote {
+  flex-direction: row;
+  align-items: center;
+}
+
+.pgie-locknote > .pgie-ic {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--pgie-muted);
+}
+
+.pgie-locknote .pgie-note {
+  flex: 1;
+  margin: 0;
+  color: var(--pgie-tx);
+}
+
+.pgie-locknote .pgie-btn {
+  flex: none;
+}
+
+.pgie-lockoff {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.pgie .pgie-lockoff .pgie-lockoff,
+.pgie .pgie-lockoff .pgie-off,
+.pgie .pgie-pb .pgie-lockoff :disabled {
+  opacity: 1;
+}
 
 /* Change on a placed sticker, icon or emoji: the note over the Sticker panel. */
 .pgie-swapnote {

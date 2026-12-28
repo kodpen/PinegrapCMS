@@ -170,19 +170,22 @@
     // answer) stand above the tiles for a new search and below them for a
     // next page.
     Editor.prototype.drawOpenverse = function () {
-        var self = this, st = this.openverse, grid = st.grid, note;
+        var self = this, st = this.openverse, grid = st.grid, had = document.activeElement, inGrid, tiles = {}, held = '', last = null, note;
 
         if (!grid) {
             return;
         }
 
+        // The tile with the keyboard focus gives it to its new copy.
+        inGrid = grid.contains(had);
+        held = inGrid ? (had.getAttribute('data-photo') || '') : '';
         grid.textContent = '';
         grid.setAttribute('aria-busy', (st.status === 'searching') ? 'true' : 'false');
 
         st.photos.slice(0, st.limit).forEach(function (p) {
             var name = p.creator || t('openverseUnknown'), busy = (st.busy === p.id), tile;
 
-            tile = el('button', { type: 'button', class: 'pgie-stkfile pgie-ovtile' + (busy ? ' pgie-busy' : ''), title: p.title || name,
+            tile = el('button', { type: 'button', class: 'pgie-stkfile pgie-ovtile' + (busy ? ' pgie-busy' : ''), title: p.title || name, 'data-photo': p.id,
                 'aria-label': (p.title ? p.title + ', ' : '') + name, 'aria-busy': busy ? 'true' : 'false', onclick: function () {
                     self.pickOpenverse(p);
                 } }, [
@@ -190,6 +193,7 @@
                 p.creditRequired ? null : el('span', { class: 'pgie-ovname', text: name })
             ].filter(Boolean));
 
+            tiles[p.id] = last = tile;
             // Its links cannot stand inside the button.
             grid.appendChild(p.creditRequired ? el('div', { class: 'pgie-ovcell' }, [tile, el('p', { class: 'pgie-note pgie-credit' }, credited(p))]) : tile);
         });
@@ -201,6 +205,16 @@
 
         st.moreBtn.hidden = !M.openverseMoreOffered(st);
         st.madeBy.hidden = !M.openverseNamed(st);
+
+        // More photos hides while the next page is asked: the last tile, just
+        // before the new ones, takes its focus.
+        if ((inGrid && held) || ((had === st.moreBtn) && st.moreBtn.hidden)) {
+            last = tiles[held] || last;
+
+            if (last) {
+                last.focus({ preventScroll: true });
+            }
+        }
     };
 
     // A tile pressed: the photo placed and selected, the mode kept; the
@@ -224,8 +238,10 @@
 
     // The Photos mode: the part Free photos, then Your pictures.
     Editor.panels.photos = function (body) {
-        var self = this, st = this.openverse, timer = null, topics;
-        var find = el('input', { type: 'search', class: 'pgie-input pgie-stkfind pgie-ovfind', value: st.search, placeholder: t('openverseFind'), 'aria-label': t('openverseFind') });
+        var self = this, st = this.openverse, topics;
+        // Words typed and not asked yet stand in the state, as a photo that
+        // lands draws the panel again under them.
+        var find = el('input', { type: 'search', class: 'pgie-input pgie-stkfind pgie-ovfind', value: (st.typed === null) ? st.search : st.typed, placeholder: t('openverseFind'), 'aria-label': t('openverseFind') });
         var rows = [];
 
         // Pressing a topic again keeps it; a typed search lifts it, an
@@ -240,18 +256,29 @@
         };
 
         topics = this.wordRow(t('openverseTopics'), M.OPENVERSE_TOPICS.map(function (w) { return [w, t('openverseTopic' + w)]; }), st.topic, function (w) {
-            clearTimeout(timer);
+            clearTimeout(st.timer);
+            st.typed = null;
             find.value = '';
             self.stepOpenverse({ kind: 'topic', word: w });
         });
         find.addEventListener('input', function () {
-            clearTimeout(timer);
-            timer = setTimeout(function () {
-                self.stepOpenverse({ kind: 'search', text: find.value });
+            clearTimeout(st.timer);
+            st.typed = find.value;
+            st.timer = setTimeout(function () {
+                var text = st.typed;
+
+                st.typed = null;
+                self.stepOpenverse({ kind: 'search', text: text });
             }, 500);
         });
-        // The editor's letters stay out of the field.
-        find.addEventListener('keydown', function (e) { e.stopPropagation(); });
+        // Escape empties a filled field, as the browser does; every other key
+        // reaches the editor, which keeps its letters out of a field itself
+        // and saves on Ctrl+S.
+        find.addEventListener('keydown', function (e) {
+            if ((e.key === 'Escape') && find.value) {
+                e.stopPropagation();
+            }
+        });
 
         st.grid = el('div', { class: 'pgie-stkfiles pgie-ovgrid', 'aria-live': 'polite' });
         st.moreBtn = el('button', { type: 'button', class: 'pgie-rowbtn pgie-ovmore', hidden: 'hidden', onclick: function () { self.moreOpenverse(); } }, [
@@ -352,7 +379,7 @@
     });
 
     Editor.inits.push(function () {
-        this.openverse = { search: '', topic: '', page: 1, wanted: 1, serial: 0, photos: [], limit: 0, more: false, status: '', message: '', busy: '', started: false, before: '', memory: {},
+        this.openverse = { search: '', typed: null, timer: null, topic: '', page: 1, wanted: 1, serial: 0, photos: [], limit: 0, more: false, status: '', message: '', busy: '', started: false, before: '', memory: {},
             grid: null, moreBtn: null, madeBy: null, find: null, mark: null };
     });
 

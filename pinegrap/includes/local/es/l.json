@@ -2040,6 +2040,7 @@
     "Looks each day for planted files, foreign scripts in stored content, new staff accounts and keys, and risky server settings. It only reads: a file moves only when you choose Quarantine.": "Busca cada día archivos plantados, scripts ajenos en el contenido guardado, nuevas cuentas del personal y claves, y configuraciones de riesgo en el servidor. Solo lee: un archivo se mueve únicamente cuando usted elige Cuarentena.",
     "Looks in the name, the text, the class and the id · “ikon” also finds “İkon” · ↑ ↓ to move, Enter to select": "Busca en el nombre, el texto, la clase y el id · “ikon” también encuentra “İkon” · ↑ ↓ para moverse, Intro para seleccionar",
     "Looks into errors, issues and releases in Sentry.": "Investiga errores, incidencias y versiones en Sentry.",
+    "Looks like a link and is none": "Parece un enlace y no lo es",
     "Looks on Mondays at the pages whose search title or description is missing or too long.": "Mira los lunes las páginas cuyo título de búsqueda o descripción falta o es demasiado largo.",
     "Looks on Tuesdays for products without a description.": "Busca los martes productos sin descripción.",
     "Looks right on every screen": "Se ve bien en todas las pantallas",

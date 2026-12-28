@@ -654,6 +654,7 @@
     "On {var:1} pages": "En {var:1} páginas",
     "On {var:1} press {var:2}, name it {var:3} and paste this text into {var:4} as it is.": "En {var:1} pulse {var:2}, póngale el nombre {var:3} y pegue este texto tal cual en {var:4}.",
     "On {var:1} prices were sent again, now with the VAT the checkout adds ({var:2}% for a standard product). Listings changed: {var:3}.": "El {var:1} se enviaron los precios de nuevo, ahora con el IVA que añade la finalización de compra ({var:2}% para un producto estándar). Anuncios cambiados: {var:3}.",
+    "On {var:1} prices were sent again, now with the tax rate of the shop's own state ({var:2}%). Listings changed: {var:3}.": "El {var:1} se enviaron de nuevo los precios, ahora con la tasa de impuesto del estado de la propia tienda ({var:2}%). Anuncios cambiados: {var:3}.",
     "On {var:1} tasks": "En {var:1} tareas",
     "On {var:1} we sent you the proof of {var:2} from order #{var:3}.": "El {var:1} le enviamos la prueba de {var:2} del pedido n.º {var:3}.",
     "On {var:1}'s proposal": "A propuesta de {var:1}",

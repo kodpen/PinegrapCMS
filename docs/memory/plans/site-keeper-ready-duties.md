@@ -12,7 +12,8 @@ description: Site keeper, the ready duties a person picks at set-up: what each d
 - "Daily digest" (daily): `site-keeper-digest.md`.
 
 ## Which write and tidy?
-- "Write a blog post" (weekly, applies in posts): from "Planned articles", in each of the site's languages, with its picture, links to related articles and the second check, by the site's Content rules (`site-content-rules.md`); shared to a connected account only where that is allowed.
+- "Write a blog post" (weekly; publishes by itself where the permission names it, `site-keeper-publishes-alone.md`): from "Planned articles", in each of the site's languages, with its picture, links to related articles and the second check, by the site's Content rules (`site-content-rules.md`); shared to a connected account only where that is allowed.
+- "Follow the news" (the person's wake; publishes as an article or a page from listed sources): `site-keeper-publishes-alone.md`.
 - "Keep the site tidy" (weekly, applies low-risk fixes, proposes the rest): `site-keeper-research.md`.
 - "Mend the pages" (weekly, applies in page design): `site-keeper-page-mending.md`.
 - "Keep the catalogue right" (weekly, proposes): products with no picture, price, description or stock figure, a price far from its own history, a category with nothing in it. Prices and stock are never changed by it.

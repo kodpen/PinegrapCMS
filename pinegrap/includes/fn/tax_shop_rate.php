@@ -65,7 +65,7 @@ function pg_shop_own_tax_state()
 
     $states[$date] = ($country === '')
         ? pg_shop_own_tax_state_for(false, '', false, $date)
-        : pg_shop_own_tax_state_for(get_tax_rate_for_address($country, ''), $country, pg_tax_by_country_on(), $date);
+        : pg_shop_own_tax_state_for(pg_shop_zone_rate(), $country, pg_tax_by_country_on(), $date);
 
     return $states[$date];
 }
@@ -154,6 +154,88 @@ function pg_shop_tax_class_sql($prefix = '')
 function pg_shop_tax_zone_missing($shop_on, $tax_on, $state, $listed)
 {
     return $shop_on && $tax_on && !$listed && ((string) $state['country'] !== '') && ($state['zone_rate'] === false);
+}
+
+/**
+ * The rate of the tax zone the shop stands in: what the checkout charges at
+ * its own address, false for no tax there. The one reader behind the shop's
+ * own rate, get_default_tax_rate() and the counter sale. A state that is not
+ * set, or that the country does not have, is read as none
+ * (pg_zone_address_zones()).
+ *
+ * @return mixed the zone's rate, or false
+ */
+function pg_shop_zone_rate()
+{
+    static $rate = null;
+
+    if ($rate === null) {
+        $rate = false;
+        $country = pg_erp_store_country();
+
+        if (defined('DB_CONNECTED') && ($country !== '')) {
+            $rate = get_tax_rate_for_address($country, pg_shop_state());
+        }
+    }
+
+    return $rate;
+}
+
+/**
+ * The code of the state the shop stands in: the organization's address (Site
+ * Settings) names it by its code or its name.
+ *
+ * @return string '' when none is set or the shop's country does not have it
+ */
+function pg_shop_state()
+{
+    static $code = null;
+
+    if ($code === null) {
+        $code = '';
+        $typed = defined('ORGANIZATION_STATE') ? trim((string) ORGANIZATION_STATE) : '';
+        $rows = ($typed === '') ? array() : (array) db_items("SELECT states.code, states.name FROM states
+            INNER JOIN countries ON countries.id = states.country_id
+            WHERE countries.code = '" . e(pg_erp_store_country()) . "' ORDER BY states.id");
+
+        foreach ($rows as $row) {
+            if (pg_state_is($row, $typed)) {
+                $code = (string) $row['code'];
+                break;
+            }
+        }
+    }
+
+    return $code;
+}
+
+/**
+ * Whether a shop whose tax zones are drawn by state has to say which state it
+ * stands in: until then the oldest zone's rate stands for its own. Pure.
+ *
+ * @param bool   $shop_on the commerce module's switch
+ * @param bool   $tax_on  pg_tax_switched_on()
+ * @param string $state   the shop's state as its country's list knows it, '' for none
+ * @param int    $links   how many states of the country tax zones name
+ * @return bool
+ */
+function pg_shop_state_missing($shop_on, $tax_on, $state, $links)
+{
+    return $shop_on && $tax_on && ((string) $state === '') && ((int) $links > 0);
+}
+
+/**
+ * pg_shop_state_missing() of this shop.
+ *
+ * @param string $country ISO country code of the shop
+ * @return bool
+ */
+function pg_shop_state_wanted($country)
+{
+    return pg_shop_state_missing(true, true, pg_shop_state(), (int) db_value("SELECT COUNT(*) FROM tax_zones_states_xref
+        INNER JOIN states ON states.id = tax_zones_states_xref.state_id
+        INNER JOIN countries ON countries.id = states.country_id
+        WHERE countries.code = '" . e((string) $country) . "'"));
 }
 
 /**

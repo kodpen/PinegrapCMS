@@ -831,7 +831,9 @@
     Editor.prototype.pickedActs = function (picked) {
         var self = this, free = picked.filter(function (l) { return !l.locked; });
         var arrange = function (how) {
-            self.change(function (doc) { doc.layers = M.reorder(doc.layers, self.sel, how); });
+            var ids = self.lockPick(self.selected()).map(function (l) { return l.id; });
+
+            self.change(function (doc) { doc.layers = M.reorder(doc.layers, ids, how); });
         };
         var acts = X.iconRow(t('arrange'), [
             { icon: 'duplicate', label: t('duplicate'), onClick: function () { self.addLayers(self.selected(), 10); } },
