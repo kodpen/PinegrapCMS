@@ -1096,10 +1096,113 @@ function erp_bank_heading($rows, $mapping, $column)
 }
 
 /**
+ * What a file's headings are known by when the next file comes: a mark for
+ * each, not its text, since a row taken for the headings may hold a name.
+ *
+ * @param array $rows
+ * @param array $mapping  with 'header'
+ * @return string[]  column => mark, '' for an empty heading; none for a file without headings
+ */
+function erp_bank_heading_marks($rows, $mapping)
+{
+    $rows = array_values((array) $rows);
+
+    if (empty($mapping['header']) || !isset($rows[0])) {
+        return array();
+    }
+
+    return array_map(function ($heading) {
+        $heading = trim(erp_bank_heading_fold((string) $heading));
+
+        return ($heading === '') ? '' : substr(md5($heading), 0, 12);
+    }, array_values((array) $rows[0]));
+}
+
+/**
+ * Whether a heading allows what its column is remembered as. Pure.
+ *
+ * @param string $name     date | description | amount | debit | credit | direction | balance | currency
+ * @param string $heading
+ * @return bool|null  null for a heading that says nothing of it
+ */
+function erp_bank_heading_allows($name, $heading)
+{
+    $money = erp_bank_heading_kind($heading, 'money');
+    $date = erp_bank_heading_kind($heading, 'date');
+    $text = erp_bank_heading_kind($heading, 'text');
+    $currency = erp_bank_heading_currency($heading);
+    $allowed = array(
+        'date' => $date !== null,
+        'description' => ($text !== null) && ($text > 0),
+        'direction' => erp_bank_heading_is_direction($heading),
+        'currency' => ($currency === 'yes') || ($currency === 'may'),
+    );
+
+    if ($allowed[$name] ?? ($money === $name)) {
+        return true;
+    }
+
+    // "Type", "Reference": a column of texts that a person may have taken.
+    if (($text === 0) && ($currency === '') && in_array($name, array('description', 'direction'), true)) {
+        return null;
+    }
+
+    return (($money === null) && ($date === null) && ($text === null) && ($currency === '') && !$allowed['direction']) ? null : false;
+}
+
+/**
+ * Whether a file's headings name the remembered columns otherwise: "Balance"
+ * over what was Money in. The columns are then read anew, all of them.
+ *
+ * A heading that is the last file's own stands for what the person chose
+ * under it, whatever it says; a file without headings, or with ones no list
+ * knows, says nothing against it.
+ *
+ * @param array $stored  the last statement's mapping, 'headings' where it has them
+ * @param array $rows
+ * @param array $guess   erp_bank_guess()'s for this file
+ * @return bool
+ */
+function erp_bank_headings_against($stored, $rows, $guess)
+{
+    $marks = erp_bank_heading_marks($rows, $guess);
+    $last = (array) ($stored['headings'] ?? array());
+
+    if (!array_filter($marks) || ($marks === $last)) {
+        return false;
+    }
+
+    foreach (array('date', 'description', 'amount', 'debit', 'credit', 'direction', 'balance', 'currency') as $name) {
+        $column = (int) ($stored[$name] ?? -1);
+
+        if (($column < 0) || (($marks[$column] ?? '') === '') || ($marks[$column] === ($last[$column] ?? ''))) {
+            continue;
+        }
+
+        $allowed = erp_bank_heading_allows($name, erp_bank_heading($rows, $guess, $column));
+
+        if ($allowed === false) {
+            return true;
+        }
+
+        // A new word here, while the last file's own stands elsewhere.
+        if (($last[$column] ?? '') !== '' && in_array($last[$column], $marks, true)) {
+            return true;
+        }
+    }
+
+    // Letters beside the amounts that the last file had no column for.
+    return ((int) ($stored['amount'] ?? -1) >= 0) && ((int) ($stored['direction'] ?? -1) < 0) && ($guess['direction'] >= 0)
+        && erp_bank_heading_is_direction(erp_bank_heading($rows, $guess, $guess['direction']))
+        && (($marks[$guess['direction']] ?? '') !== ($last[$guess['direction']] ?? ''));
+}
+
+/**
  * The choices the column screen opens with.
  *
  * The columns the bank account's last statement was taken in with come
- * first, as long as they read a line of this file; otherwise they are
+ * first, as long as they read a line of this file and its headings do not
+ * name them otherwise (erp_bank_headings_against()); otherwise they are
  * guessed. How this file writes its dates and decimals is read from the file
  * wherever it says so, whatever is remembered.
  *
@@ -1113,7 +1216,8 @@ function erp_bank_heading($rows, $mapping, $column)
  * @param string $currency the bank account's, '' when it is not known
  * @return array  the mapping, with 'why', 'date_open', 'decimal_open',
  *                'remembered' (bool), 'refit' (bool: remembered, but it did not
- *                follow the balance), 'guessed' (names of the columns and
+ *                follow the balance), 'reread' (bool: something was remembered, but
+ *                the headings name the columns otherwise), 'guessed' (names of the columns and
  *                formats that were guessed), 'directions_guessed' and
  *                'letters_guessed' (keys), and 'sign_asked' (bool: a person
  *                said what a plus means, no balance did)
@@ -1143,8 +1247,11 @@ function erp_bank_screen_mapping($stored, $rows, $card = false, $currency = '')
         $remembered = $reads;
     }
 
+    $reread = $remembered && erp_bank_headings_against($stored, $rows, $guess);
+    $remembered = $remembered && !$reread;
+
     $fresh = array('separator' => erp_bank_csv_separator_key($stored['separator'] ?? 'auto')) + $guess
-        + array('minus' => '', 'remembered' => false, 'refit' => false, 'sign_asked' => false, 'guessed' => array(), 'directions_guessed' => array_map('strval', array_keys($guess['directions'])),
+        + array('minus' => '', 'remembered' => false, 'reread' => $reread, 'refit' => false, 'sign_asked' => false, 'guessed' => array(), 'directions_guessed' => array_map('strval', array_keys($guess['directions'])),
             'letters_guessed' => array_map('strval', array_keys($guess['letters'])));
 
     foreach (array('date', 'description', 'amount', 'debit', 'credit', 'direction', 'balance', 'currency') as $name) {

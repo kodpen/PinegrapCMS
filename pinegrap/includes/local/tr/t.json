@@ -6445,6 +6445,7 @@
     "The heading says {var:2}, but the words read as {var:1}.": "Başlık {var:2} diyor, ancak metin {var:1} olarak okunuyor.",
     "The heading text of the quick add block.": "Hızlı ekle bloğunun başlık metni.",
     "The headings may also be in Turkish, German, French or Spanish.": "Başlıklar Türkçe, Almanca, Fransızca veya İspanyolca da olabilir.",
+    "The headings of this file name the columns otherwise than the last statement of this bank account, so they were read anew. Look at the choices before you take the lines in.": "Bu dosyanın başlıkları sütunları bu banka hesabının son ekstresinden farklı adlandırıyor; bu yüzden sütunlar yeniden okundu. Satırları almadan önce seçimlere bakın.",
     "The headings start at H{var}": "Başlıklar H{var} ile başlıyor",
     "The headings, lists, questions and figures of a text become the sections of a page.": "Bir metnin başlıkları, listeleri, soruları ve rakamları bir sayfanın bölümleri olur.",
     "The health checks' pharmacist, who turns figures into plain words and a plan you can keep.": "Sağlık ölçümlerinin eczacısı; değerleri sade sözcüklere ve uygulayabileceğiniz bir plana çevirir.",
