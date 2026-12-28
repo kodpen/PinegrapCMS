@@ -94,7 +94,7 @@ function ws_assist_making_closed_line($job, $words)
     $closed = ws_assist_making_closed();
 
     return ($closed === '') ? '' : $closed . ' You have no tool for one. Say so with this reason in one plain sentence, in the language of the request, and do the rest of the job. '
-        . 'Offer no other font, size or kind of drawing, as none can be made; free photos (find_photos) can still be used.';
+        . 'Offer no other font, size or kind of drawing, as none can be made; free photos (find_photos) and documents (write_document) are still at hand.';
 }
 
 /**
@@ -113,8 +113,8 @@ function ws_assist_making_offer_text($can = null)
     }
 
     return ($cause === 'paused')
-        ? lang('This server has paused making pictures and designs and tries again by itself within a day. Until then the assistant can only use free photos.')
-        : lang('This server cannot make pictures or designs. The assistant can only use free photos.');
+        ? lang('This server has paused making pictures and designs and tries again by itself within a day. Until then the assistant can only use free photos and write documents.')
+        : lang('This server cannot make pictures or designs. The assistant can only use free photos and write documents.');
 }
 
 /* ---------------------------------------------------------------------------
