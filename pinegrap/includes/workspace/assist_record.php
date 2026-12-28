@@ -291,6 +291,10 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: the site\'s settings'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'site_fields') {
+                return array('text' => lang('Left out: these fields of an article are the site\'s to set'), 'detail' => array_map('strval', array_values((array) ($values['names'] ?? array()))));
+            }
+
             if ((string) ($values['why'] ?? '') === 'waits') {
                 return array('text' => lang('Not done: the same proposal waits for a person already'), 'detail' => array());
             }
