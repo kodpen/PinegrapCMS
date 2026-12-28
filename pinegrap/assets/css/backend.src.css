@@ -38912,7 +38912,7 @@ html.ws-flow-layer-on body {
   gap: 8px;
   align-items: center;
 }
-.wsf-quick-when-row .wsf-quick-when-value.d-none + .pg-icon-button {
+.wsf-quick-when-row > .d-none + .pg-icon-button {
   grid-column: 4;
 }
 /* The second stage: the steps chosen in a row, the recipes and the kinds

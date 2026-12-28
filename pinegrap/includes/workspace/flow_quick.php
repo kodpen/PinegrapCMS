@@ -160,8 +160,8 @@ function ws_flow_quick_read($kind, $record)
  * "when" sentence or the start box's label), name (the event's short
  * label), record (the event's record kind, '' for none), read
  * (ws_flow_quick_read()) and the values "Only when" may look at, each key
- * trigger.<key> or record.<key>, type, label. A row or web start's values
- * come from the table or the fields set on it, so it offers none here.
+ * trigger.<key> or record.<key>, type, label, an amount in the shop's own
+ * currency marked money. A row or web start's values come from the table or the fields set on it, so it offers none here.
  * Pure.
  *
  * @param string $key    event:<event> or a start box's kind
@@ -192,7 +192,8 @@ function ws_flow_quick_start($key, $events, $kinds)
     }
 
     foreach (($read && function_exists('ws_flow_record_get_outputs')) ? ws_flow_record_get_outputs($read['record']) : array() as $output) {
-        $fields[] = array('key' => 'record.' . $output['key'], 'type' => $output['type'], 'label' => $output['label']);
+        $fields[] = array('key' => 'record.' . $output['key'], 'type' => $output['type'], 'label' => $output['label'])
+            + (empty($output['money']) ? array() : array('money' => true));
     }
 
     return array(
@@ -592,10 +593,12 @@ function ws_flow_quick_overlaps($recipes, $flows, $graphs)
  *                    person_kinds (the same without what the site lacks;
  *                    kinds when not given), site (what the site has:
  *                    ws_flow_quick_site_fill(); all of it when not given),
- *                    today, site_language (ws_flow_quick_recipes())
+ *                    today, site_language (ws_flow_quick_recipes()),
+ *                    currency (the code of the shop's own, '' without one)
  * @return array areas, starts, groups, recipes (each also start, usable,
  *               unusable_code, unusable_reason), first (the recipes listed
- *               first), recipe_areas (key, label), limits
+ *               first), recipe_areas (key, label), currency (shown beside
+ *               a value marked money), limits
  */
 function ws_flow_quick_catalogue($fill)
 {
@@ -673,6 +676,7 @@ function ws_flow_quick_catalogue($fill)
         'recipes' => $recipes,
         'first'   => ws_flow_quick_recipes_first(),
         'recipe_areas' => $listed,
+        'currency' => (string) ($fill['currency'] ?? ''),
         'limits'  => array('boxes' => WS_FLOW_QUICK_BOXES_MAX, 'only_when' => WS_FLOW_QUICK_ONLY_WHEN_MAX, 'depth' => WS_FLOW_QUICK_DEPTH_MAX),
     );
 }
@@ -1121,6 +1125,7 @@ function ws_flow_quick_fill($viewer, $scheduled = null, $lists = null)
 
     return array(
         'me'     => (int) $viewer['id'],
+        'currency' => pg_shop_currency_code(),
         'events' => $events,
         'starts' => $starts,
         'kinds'  => $kinds,
