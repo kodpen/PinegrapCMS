@@ -149,3 +149,17 @@ function test_workspace_assist_bulk_replaced_by_reply()
 	pg_assert_same(array(), ws_assist_replaced_ids($pending, array(array('id' => 12, 'record_type' => 'product', 'record_id' => 0, 'action' => 'create', 'fields' => '[]'))), 'nor does a new record');
 	pg_assert_same(2, substr_count(pg_test_function_source('ws_assist_replace_older'), 'record_id, action,'), 'both reads tell a bulk change apart');
 }
+
+// Approved after its records went, it wrote nothing: the job's box does not
+// leave by "Made changes" for it.
+function test_workspace_assist_bulk_wrote_nothing()
+{
+	$none = array('done' => 0, 'skipped' => 2, 'failed' => 0);
+
+	pg_assert_same('stale', ws_bulk_ended_as($none, true));
+	pg_assert_same('applied', ws_bulk_ended_as($none, false), 'a window says that nothing was changed');
+	pg_assert_same('failed', ws_bulk_ended_as(array('failed' => 1) + $none, true));
+	pg_assert_same('applied', ws_bulk_ended_as(array('done' => 1) + $none, true));
+	pg_assert_same('rejected', ws_assist_outcome(array('proposed' => 1, 'applied' => 0, 'questions' => 0)));
+	pg_assert_contains("ws_bulk_ended_as(\$state, (int) (\$change['assist_job_id'] ?? 0) > 0)", pg_test_function_source('ws_bulk_finish'));
+}
