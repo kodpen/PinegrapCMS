@@ -49683,6 +49683,9 @@ button.pg-var-chip:focus-visible {
   gap: 0;
   padding: 0;
 }
+.connections-drawer-said {
+  margin: 16px 20px;
+}
 .connections-drawer > .drawer-footer {
   display: flex;
   flex-wrap: wrap;
