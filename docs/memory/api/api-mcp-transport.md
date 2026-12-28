@@ -17,4 +17,7 @@ description: How the MCP server reads a request body (pg_mcp_read_message(): par
 ## Which CORS headers?
 - `pg_mcp_cors_headers()`: `Allow-Origin: *`, POST and OPTIONS, the MCP request headers, Max-Age 86400. The exposed list is `WWW-Authenticate`, `Mcp-Session-Id` plus `api_exposed_headers()` (`Retry-After`, `X-RateLimit-*`, `X-Request-Id`, …), because a list the answer names replaces the API's (`api-http-manners.md`).
 
+## Which protocol version stands first?
+- 2026-07-28, pinned by `tests/site_keeper_outside_test.php`: the current one by https://modelcontextprotocol.io/specification/versioning, read 2026-12-27. A newer one is read there before it stands first.
+
 Related: docs/memory/api/api-mcp-server.md, docs/memory/api/api-http-manners.md

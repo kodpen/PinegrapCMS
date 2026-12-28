@@ -2406,10 +2406,14 @@ function ws_ai_step($row)
         $held = $held || ws_ai_holds_answer($name, $result);
         $unseen = $unseen || !empty($result['card']);
 
-        if (isset($result['error']) && in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
+        if (isset($result['error']) && (strpos($name, 'propose_') === 0)) {
             $state['propose_refused'] = 1;
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
-            $result['error'] .= ws_change_twins_refused_told($row, $state, (array) $call['args']);
+
+            // A flow takes no card's place.
+            if (in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+                $result['error'] .= ws_change_twins_refused_told($row, $state, (array) $call['args']);
+            }
         }
 
         // A request asked in a person's talk shows each call on its work
@@ -2472,9 +2476,11 @@ function ws_ai_turn_order($calls)
 
 /**
  * Does a tool's result hold back the answer of the same turn? Yes for a
- * page, live page, canvas or 3D drawing tool that answered with an error, or whose
- * arguments were not valid JSON (it never ran): the answer was written
- * before the model saw the result and would describe what is not there.
+ * tool that proposes or drafts, and for a page, live page, canvas or 3D
+ * drawing tool, that answered with an error or whose arguments were not valid
+ * JSON (it never ran): the answer was written before the model saw the result
+ * and would describe what is not there. A proposing tool is known by its
+ * name's beginning, one of the Studio by its ability, so a new one is held too.
  * A page tool's warning holds it back too, and a canvas or a page that is
  * to be looked at or mended first (canvas_look.php, design_look.php).
  *
@@ -2490,7 +2496,12 @@ function ws_ai_holds_answer($name, $result)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
 
-    if (!$page && !in_array($name, array_merge(array('propose_task', 'propose_change', 'propose_bulk_change', 'draw_3d', 'change_canvas', 'check_design'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+
+    $makes = preg_match('/^(?:propose|draft)_/', $name)
+        || (in_array($name, ws_assistant_abilities()['design'], true) && !preg_match('/^(?:read|find)_/', $name));
+
+    if (!$page && !$makes && !in_array($name, array_merge(array('ask_page_design', 'write_translation', 'mark_checks', 'draw_3d', 'change_canvas', 'check_design'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
         return false;
     }
 

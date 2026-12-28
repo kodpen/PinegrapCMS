@@ -10,7 +10,7 @@ module: install_first_day
 
 ## What was left?
 - Issue #15291: the region files carried the 2021 exchange rates (tr: 1 TRY = 0.15475 USD). Fixed by #15352: a new site starts with its base currency only (`workflow/decisions-made-product-223.md`).
-- The KVKK switch (`config_text` `ecommerce_kvkk_enabled`) is written '0' by step 11.0.271 before the owed legal documents step switches the documents on for a Turkish site, on every path; outside this area (`commerce/kvkk-notice-switch.md`).
+- The KVKK switch (`config_text` `ecommerce_kvkk_enabled`) is written '0' by step 11.0.271 before the owed legal documents step switches the documents on for a site in Türkiye, on every path; outside this area (`commerce/kvkk-notice-switch.md`).
 
 ## What read clean?
 - `includes/fn/install_region.php`: problems check, statement order, the zone and method session variables, `LAST_INSERT_ID()` after the xref inserts (no xref table has AUTO_INCREMENT), the refusal of a second run.

@@ -758,7 +758,7 @@
 - order-history-reorder.md: Reorder of the order history (order_history_reorder.php): what comes back into the new cart, the answers and files of product forms, what is left out and named, two presses (#17589) [decision: here]
 - order-hundred-lines-hunt.md: Bug hunt (2026-12-23, PR #18421): an order of 100 lines with long names and SKUs, from the cart to prints, PDFs, return and API; PHP max_input_vars
 - order-invoice-print.md: The buyer's printed order summary (order_invoice_print.php): who may print it, one answer for a guessed id, totals rows, lines charged later apart, address lines, browser print
-- order-legal-documents-install.md: Which new sites start with the checkout legal documents on: the language chosen at the installation, on every path (template, "later", classic sample site, command line); backup and upgrade off [decision: decisions-made-product-419.md]
+- order-legal-documents-install.md: Which new sites start with the checkout legal documents on: those in Türkiye, on every install path; no country named, the language's home country; backup and upgrade off [decision: decisions-made-product-419.md]
 - order-legal-documents-language.md: The language an order's legal document copies are kept in: the checkout's pg_lang in orders.legal_acceptance, held around the store by a payment message's completion (#15973) [decision: here]
 - order-legal-documents-writers.md: Which orders keep legal document copies (checkout, payment message) and which none (form fee, deposit, renewal, API, counter, marketplace); what every door writes into legal_acceptance
 - order-legal-documents.md: Legal documents (pre-information form, distance sales contract): settings, templates, order_documents, kept copy for customer and staff, receipt attachments, panel card [decision: decisions-made-product-83.md]
@@ -788,6 +788,7 @@
 - order-mails-follow-its-state.md: A cancelled order's waiting automatic e-mails stop and start again on Restore Order with their own times; a restore tells the customer the order stands; an order paid at the door is asked for a review
 - order-mails-language.md: The language of a cancelled order's e-mail and of the four return e-mails, the customer's own request, orders that keep no language, and a figure's marks per language (#18827)
 - order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status() [decision: here]
+- order-no-certificate-on-file.md: "No certificate on file": the mark of an order sold tax-exempt by the box with no certificate behind it, on View Orders, View Order, the order export and the API's order (certificate_on_file)
 - order-nothing-to-pay-hunt.md: Bug hunt of an order whose total is 0 (free product, whole discount, gift cards): paid_at stays 0, how it is told from an unpaid order, what was fixed, what read clean
 - order-oversold-warning.md: Oversold warning (#10682): a sale line short of stock with back orders off raises one oversold bell line per order; the order screen notes "Taken from stock: a of b" [decision: decisions-made-product-181.md]
 - order-own-tax-number-papers.md: Which papers, exports, API answers and webhooks of an order name the order's own tax number, which number a renewal's VAT check asks about, and what still reads the contact card
@@ -826,6 +827,7 @@
 - order-report-ready-reports.md: Ready reports: the registry in includes/fn/ready_reports.php, view_order_report.php?ready=<key> opening one as a new unsaved report, sales by region counted as the Sales map card counts (#8691) [decision: decisions-made-panel-5.md]
 - order-report-ready-strip.md: The order report's ready reports strip and entries (region, over time, payment method, source, offer), the &days= period, the Ecommerce summary card's See all (#8724)
 - order-report-screen.md: view_order_report.php: default filters (no carts, no cancelled orders), one group row per name, cart figures and shipping, form state after a save error, order date filter parsing.
+- order-rest-goods-back.md: An order whose every line was given back asks for its unpaid rest (gift_card_short) no more: the one rule in PHP and SQL, who asks it, who reads the raw column, the revenue, and what is left [decision: decisions-made-product-416.md]
 - order-restore.md: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076) [decision: here]
 - order-return-exchange-wish.md: The buyer's wish on a return line, "Money back" or "Another size or colour" (order_return_items.exchange_product_id): which variants are offered, who may ask, where it is read
 - order-return-on-account.md: A return of an unpaid order put on the customer's account: no refund, enter 0, the return invoice is the credit; what staff and the customer read [decision: decisions-made-product-351.md]

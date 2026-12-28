@@ -316,6 +316,7 @@
 - install-command-line-country.md: PG_INSTALL_DESIGN=later with PG_INSTALL_COUNTRY and PG_INSTALL_TIMEZONE: the command line and Docker install a new site in its country's region; why no template key is taken
 - install-command-line.md: php install/index.php install (PR #621): a site from PG_INSTALL_* variables without the screen; what it refuses, output and exit status, how the screen's code runs
 - install-country-field.md: The installer's first step asks the country (IC2): the Country select, the line that says what the site starts with, the hidden time zone, the refusal, the Summary's Country, Currency and Time zone
+- install-country-hunt.md: Bug hunt of the installer's country question (2026-12-28): what a new site really has in twelve countries against what the first step promised, what was fixed, what read clean, what is left [decision: decisions-made-product-419.md]
 - install-cut-before-ready.md: A new installation cut between its tables being put in place and the versions (phase swapped): the window that started it goes on, everybody else reads how to start again (#21051)
 - install-database-fault.md: The installer when the database data/config.php names cannot be reached: 503, what happened by the connection's error, never "empty config.php" as the way on, the command line's error line and exit 1
 - install-design-later.md: Design chosen later at installation: a "being set up" page (maintenance mode) until the first design, then open by itself; the set-up card's "Choose your design" [decision: decisions-made-product-151.md]

@@ -684,6 +684,11 @@ function ws_api_office_file_read($params)
         fclose($handle);
     }
 
+    // An agent read its request's file (api_agent_requests.php).
+    if (function_exists('ws_agent_files_read_mark')) {
+        ws_agent_files_read_mark($message);
+    }
+
     // The presentation reader alone: the preview's Slides tab reads the
     // slides' design as well, which no list here uses. A document is read
     // with its paragraph positions (pg_office_docx_read() with edit).

@@ -438,9 +438,9 @@ function ws_ai_file_parts_flush(&$state)
 
 /**
  * Why an answer to a request is sent back because it never read the
- * request's files, '' when it passes: as an application agent's first
- * answer is refused (ws_agent_files_refusal()), once a request, naming the
- * tool that reads each. Pure.
+ * request's files, '' when it passes: once a request, naming the tool that
+ * reads each. An application agent's answer is refused every time
+ * (ws_agent_files_refusal()). Pure.
  *
  * @param array[] $files ws_file_group_readable() of the request's files
  * @param array   $state the request's conversation (files_read, files_warned)

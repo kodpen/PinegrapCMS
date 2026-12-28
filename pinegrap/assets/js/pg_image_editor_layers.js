@@ -65,6 +65,20 @@
         return this.doc.layers.filter(function (l) { return self.sel.indexOf(l.id) >= 0; });
     };
 
+    // The one place that asks for the lock: of layers the unlocked ones, whose
+    // look the panel may change; all of them when every one is locked (their
+    // controls are drawn off: the lock part). A locked one among them has
+    // the panel say so (lockShown).
+    Editor.prototype.lockPick = function (layers) {
+        var free = layers.filter(function (l) { return !l.locked; });
+
+        if (free.length < layers.length) {
+            this.lockShown = true;
+        }
+
+        return free.length ? free : layers;
+    };
+
     Editor.prototype.select = function (ids) {
         this.sel = ids;
         this.render();
@@ -1329,23 +1343,26 @@
         }
 
         if (picked.length) {
-            var arrange = function (how) { self.arrangeLayers(how); };
+            // What changes a layer is for the unlocked ones, as if they alone
+            // were selected; a group with a locked member is no group here.
+            var take = this.lockPick(picked), ids = take.map(function (l) { return l.id; });
+            var arrange = function (how) { self.arrangeLayers(how, ids); };
             var align = function (how) { self.alignLayers(how); };
             var spread = function (axis) { self.spreadLayers(axis); };
             // A picked group's opacity is its own (setOpacity()).
-            var gid = M.groupPicked(this.doc.layers, this.sel), label = gid ? t('groupOpacity') : t('opacity');
-            var opacity = Math.round(100 * (gid ? M.groupFx(this.doc.layers, gid).opacity : ((picked[0].opacity === undefined) ? 1 : picked[0].opacity)));
-            var own = kind(picked[0]), can = this.groupState(), clip = this.clipMaskState();
+            var gid = M.groupPicked(this.doc.layers, ids), label = gid ? t('groupOpacity') : t('opacity');
+            var opacity = Math.round(100 * (gid ? M.groupFx(this.doc.layers, gid).opacity : ((take[0].opacity === undefined) ? 1 : take[0].opacity)));
+            var own = kind(take[0]), can = this.groupState(), clip = this.clipMaskState();
 
             body.classList.add('pgie-parts');
 
             // Layers of one type get that type's own controls first (a
             // shape's stroke and fill, a text's font). Controls not yet
             // built of parts keep the padded column they were drawn for.
-            if (own.panel && picked.every(function (l) { return l.type === picked[0].type; })) {
+            if (own.panel && take.every(function (l) { return l.type === take[0].type; })) {
                 var box = el('div', { class: 'pgie-ownpanel' });
 
-                own.panel.call(self, box, picked);
+                own.panel.call(self, box, take);
                 ownPanelInto(body, box);
             }
 
@@ -1373,12 +1390,12 @@
                 ['disty', t('distributeY'), function () { spread('y'); }, free.length < 3]
             ])]));
             body.appendChild(X.part(null, [X.slideRow({ label: label, min: 0, max: 100, step: 1, value: opacity, unit: '%',
-                input: function (n) { self.setOpacity(picked, n / 100); },
+                input: function (n) { self.setOpacity(take, n / 100); },
                 // Letting go ends the undo step: the next drag is one of its own.
-                change: function () { self.history.key = null; } })].concat(this.blendHere() ? [this.blendRow(picked, gid)] : [])));
+                change: function () { self.history.key = null; } })].concat(this.blendHere() ? [this.blendRow(take, gid)] : [])));
 
             if (this.layersTexturePart && this.textureHere()) {
-                body.appendChild(this.layersTexturePart(picked));
+                body.appendChild(this.layersTexturePart(take));
             }
             body.appendChild(X.part(null, [row(t('duplicate') + ', ' + t('delete'), [
                 ['duplicate', t('duplicate'), function () { self.addLayers(self.selected(), 10); }],
@@ -1412,9 +1429,9 @@
 
     // The selected layers moved in the stack: 'top', 'up', 'down', 'bottom'
     // (the panel's Arrange, the context menu's Order). A group moves whole,
-    // a layer in a group inside it (M.groupReorder()).
-    Editor.prototype.arrangeLayers = function (how) {
-        var ids = this.sel;
+    // a layer in a group inside it (M.groupReorder()). ids: only these.
+    Editor.prototype.arrangeLayers = function (how, ids) {
+        ids = ids || this.sel;
 
         this.change(function (doc) { doc.layers = M.groupReorder(doc.layers, ids, how); });
     };

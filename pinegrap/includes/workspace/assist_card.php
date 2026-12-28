@@ -1217,7 +1217,7 @@ function ws_assist_records_open($reader, $rows)
 function ws_assist_card_closed($viewer, $job, $items)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
-    $closed = ws_assist_records_closed($viewer, $items);
+    $closed = ws_assist_drafts_closed($viewer, $job, $items, ws_assist_records_closed($viewer, $items));
 
     if (((int) $job['actor_id'] === (int) $viewer['id']) || ((int) ($viewer['role'] ?? 9) < 3)) {
         return $closed;
@@ -1231,7 +1231,7 @@ function ws_assist_card_closed($viewer, $job, $items)
     }
 
     foreach ($ids as $type => $of_type) {
-        $closed[$type] = array_values(array_unique(array_merge($closed[$type] ?? array(), ws_change_closed($viewer, $type, $of_type))));
+        $closed[$type] = array_values(array_unique(array_merge($closed[$type] ?? array(), ws_change_closed($viewer, ($type === 'page_design') ? 'page' : $type, $of_type))));
     }
 
     return $closed;

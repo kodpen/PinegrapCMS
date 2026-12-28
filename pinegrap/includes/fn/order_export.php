@@ -35,6 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/zip_stream.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_order.php');
 
 /**
  * Ends the request with an export of the filtered orders.
@@ -281,7 +282,8 @@ function pg_order_export_ids(array $filter, $order)
  *               prices hold their tax, so the file says which), key_code
  *               (whether an order names its key code), staff_note (whether
  *               an order has one), tax_number (whether one goes by a tax
- *               number or a tax office), refunded
+ *               number or a tax office), certificate (whether an order
+ *               was sold tax-exempt by the box), refunded
  *               (whether units were refunded before they were sent), portions
  */
 function pg_order_export_look(array $filter, array $ids)
@@ -294,6 +296,7 @@ function pg_order_export_look(array $filter, array $ids)
     $key_code = false;
     $staff_note = false;
     $tax_number = false;
+    $certificate = false;
     $refunded = false;
     $currency = pg_order_page_list_export_currency_on(array(), BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true);
 
@@ -329,6 +332,10 @@ function pg_order_export_look(array $filter, array $ids)
             $include_tax = (bool) array_filter(array_column(db_items("SELECT id, prices_include_tax FROM orders WHERE id" . $in), 'prices_include_tax'));
         }
 
+        if (!$certificate && pg_tax_exemptions_ready()) {
+            $certificate = (bool) db_items('SELECT orders.id FROM orders WHERE orders.id' . $in . ' AND ' . pg_order_exempt_by_box_sql() . ' LIMIT 1');
+        }
+
         if (!$key_code && pg_schema_has('orders', 'key_code')) {
             $key_code = (bool) array_filter(array_column(db_items("SELECT id, key_code FROM orders WHERE id" . $in . " AND key_code <> '' LIMIT 1"), 'key_code'), 'strlen');
         }
@@ -357,6 +364,7 @@ function pg_order_export_look(array $filter, array $ids)
         'key_code' => $key_code,
         'staff_note' => $staff_note,
         'tax_number' => $tax_number,
+        'certificate' => $certificate,
         'refunded' => $refunded,
         'portions' => pg_order_export_portions($ids, $lines, $limits),
     );
@@ -491,7 +499,7 @@ function pg_order_export_orders(array $filter, array $ids)
     $orders = array_fill_keys($ids, null);
 
     foreach (db_items(pg_order_export_sql($filter, 'orders',
-        'orders.' . implode(', orders.', $columns) . pg_payment_provider_select() . ', INET_NTOA(orders.ip_address) AS ip_address, contacts.member_id', 'orders.id', $ids)) as $order) {
+        'orders.' . implode(', orders.', $columns) . pg_order_no_certificate_column() . pg_payment_provider_select() . ', INET_NTOA(orders.ip_address) AS ip_address, contacts.member_id', 'orders.id', $ids)) as $order) {
         $orders[$order['id']] = $order;
     }
 
@@ -777,7 +785,8 @@ function pg_order_export_order_headings(array $look)
         !empty($look['include_tax']) ? array('prices_include_tax') : array(),
         !empty($look['key_code']) ? array('key_code') : array(),
         !empty($look['staff_note']) ? array('staff_note') : array(),
-        !empty($look['tax_number']) ? array('tax_number', 'tax_office') : array());
+        !empty($look['tax_number']) ? array('tax_number', 'tax_office') : array(),
+        !empty($look['certificate']) ? array('certificate_on_file') : array());
 }
 
 /**
@@ -856,7 +865,8 @@ function pg_order_export_order_cells(array $order, array $answers, array $look, 
         !empty($look['include_tax']) ? array($order['prices_include_tax'] ? 'yes' : 'no') : array(),
         !empty($look['key_code']) ? array(csv_cell($order['key_code'])) : array(),
         !empty($look['staff_note']) ? array(csv_cell($order['staff_note'])) : array(),
-        !empty($look['tax_number']) ? array_map('csv_cell', array_values(pg_order_tax_joined($order))) : array());
+        !empty($look['tax_number']) ? array_map('csv_cell', array_values(pg_order_tax_joined($order))) : array(),
+        !empty($look['certificate']) ? array(pg_order_certificate_word($order)) : array());
 }
 
 /**
