@@ -27,6 +27,5 @@ description: Bug hunt (2026-12-28, #23060) of the changes that landed from 26 De
 
 ## What was left?
 - #23080: a product's JSON-LD, its breadcrumb and `ItemList` keep the site's own language on a translated page (waits for #22966).
-- #23081: a page's own comment form on a designed page has the sign-in fault fixed in the widget (`get_page_content.php` was held by #22901); read, not tried.
 
 Related: docs/memory/release/update-from-older-hunt.md, docs/memory/core/load-by-entry-point-hunt.md

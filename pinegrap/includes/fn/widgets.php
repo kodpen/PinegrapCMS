@@ -6318,12 +6318,7 @@ function _render_system_widget_forgot_password($tree_json, $widget_id, $cfg = ar
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
     if ($send_to === '') $send_to = defined('PATH') ? PATH : '/';
 
-    $back_url = '';
-    if (!empty($cfg['login_page_id'])) $back_url = _pg_member_page_url($cfg['login_page_id']);
-    if ($back_url === '' && function_exists('get_page_type_url')) {
-        $legacy = get_page_type_url('login');
-        if ($legacy !== false && $legacy !== '') $back_url = (string)$legacy;
-    }
+    $back_url = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
     $back_url = pg_url_with_send_to($back_url, pg_visitor_return_url());
     if ($back_url === '') $back_url = $send_to;
 
@@ -9378,12 +9373,7 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
     if ($refused_return !== '') $send_to = $refused_return;
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
 
-    $login_url = '';
-    if (!empty($cfg['login_page_id'])) $login_url = _pg_member_page_url($cfg['login_page_id']);
-    if ($login_url === '' && function_exists('get_page_type_url')) {
-        $legacy = get_page_type_url('login');
-        if ($legacy !== false && $legacy !== '') $login_url = (string)$legacy;
-    }
+    $login_url = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
     if ($login_url === '') $login_url = $software . '/';
     $login_url = pg_url_with_send_to($login_url, pg_visitor_return_url());
 
@@ -11261,12 +11251,7 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
     if ($refused_return !== '') $send_to = $refused_return;
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
 
-    $login_url = '';
-    if (!empty($cfg['login_page_id'])) $login_url = _pg_member_page_url($cfg['login_page_id']);
-    if ($login_url === '' && function_exists('get_page_type_url')) {
-        $legacy = get_page_type_url('login');
-        if ($legacy !== false && $legacy !== '') $login_url = (string)$legacy;
-    }
+    $login_url = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
     if ($login_url === '') $login_url = $software . '/';
     $login_url = pg_url_with_send_to($login_url, pg_visitor_return_url());
 

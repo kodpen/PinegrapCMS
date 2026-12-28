@@ -121,7 +121,7 @@ function test_social_signup_needs_an_entrance_page_outside_the_bin()
 function test_comment_sign_in_links_skip_the_bin()
 {
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
-	pg_assert_true(strpos($page, "pg_page_type_live_row('registration entrance')") !== false, 'the comment form of a page');
+	pg_assert_true(strpos($page, 'pg_comments_widget_login_url(') !== false, 'the comment form of a page asks the address the Comments widget asks');
 	pg_assert_false(strpos($page, "WHERE page_type = 'registration entrance'") !== false, 'the comment form of a page, raw lookup gone');
 
 	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments.php');

@@ -25,6 +25,11 @@ module: widgets_account, membership
 ## What about the classic photo gallery page?
 - `get_photo_gallery.php` (both layouts): an album in a private, registration or membership folder sends its visitor the same way, and the classic screen keeps the page's language (`pg_tr_script_url()`). The guest case stays on `registration_entrance.php?allow_guest=true`, which offers going on as a guest.
 
-Tests: `tests/membership_designed_sign_in_test.php`, `tests/sign_in_page_of_own_design_test.php`.
+## Which other places of a designed page ask the design's sign-in page first?
+- A form view directory whose lists are all closed to the visitor (`get_form_view_directory_screen_content.php`), and a page's own comment form ([[sign-in-page-recycle-bin]]) (#23081).
+- The "Log in" link of the Registration, Membership and Forgot password widgets with no sign-in page chosen: `_pg_acct_page_url($login_page_id, 'login')`, so the page with the Login widget, then the classic page. Before, the sample site's `/user-login` came first.
+- A link with `allow_guest=true` stays on `registration_entrance.php`: a designed sign-in page has no "go on as a guest".
+
+Tests: `tests/designed_page_guest_sign_in_test.php`, `tests/membership_designed_sign_in_test.php`, `tests/sign_in_page_of_own_design_test.php`.
 
 Related: docs/memory/designer/member-widgets-handlers-and-forms.md, docs/memory/core/translation-sign-in-redirects.md

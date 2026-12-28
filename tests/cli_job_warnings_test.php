@@ -120,7 +120,7 @@ function test_cli_job_warnings_form_view_directory_private_list()
 	$source = cli_job_warnings_test_source('get_form_view_directory_screen_content.php');
 
 	$skip = strpos($source, "if ((USER_LOGGED_IN == false) && defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true)) {\n                    unset(\$form_list_views[\$key]);\n                    continue;\n                }");
-	$redirect = strpos($source, "go(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to='");
+	$redirect = strpos($source, 'go(pg_sw_sign_in_url(');
 
 	pg_assert_true($skip !== false, 'index run leaves the list out');
 	pg_assert_true(($redirect !== false) && ($skip < $redirect), 'before the redirect');
