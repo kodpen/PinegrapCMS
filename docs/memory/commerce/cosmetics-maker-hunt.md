@@ -22,6 +22,6 @@ description: Bug hunt of a small cosmetics maker's three months: shades as varia
 - No feature: a set whose shades the buyer chooses, samples of the buyer's choice, a batch with a best-before date, another shade from the next renewal on (#20546, #22575). A shop uses fixed sets, an offer's gift and a new subscription.
 - Google Analytics' purchase event joins two lines of one product under one price, a paid shade and its free twin too: the code names the limit.
 - "Bought a product" in an audience counts a free gift as bought.
-- Not walked: Create Order with offers, the counter sale of a set's last part, a quote with a pre-order, a one-day sale on a pre-order, the salon's price screen by screen (`dealer-season-hunt.md` did).
+- Walked later: a set's last part at the counter, a quote and a one-day sale on a pre-order, Create Order beside offers (`shop-walks-left-untried-hunt.md`); the salon's price screen by screen (`dealer-season-hunt.md`).
 
 Related: docs/memory/commerce/product-bundle-life-hunt.md, docs/memory/commerce/offer-gift-lines.md
