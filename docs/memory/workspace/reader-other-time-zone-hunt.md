@@ -7,7 +7,7 @@ description: Which day is the site's and which the reader's in the Workspace, an
 - The site's: a due day, a plan item, a booking, an order's day, a shift. Stored as chosen; no zone moves it.
 - The reader's: "Today", "overdue", "tomorrow" of a task said to one person (`ws_task_reader_today()`), and the day they type or pick for one.
 - The site's: every moment the site acts at or a clock time is typed for: a reminder at 09:00, the overdue notice, `/remind`, `/schedule`, `/plan`, `/away`, an agent's wake; message times and the "Today" between messages.
-- The site's: My calendar whole (its today, now-line and events stand on one clock), the team plan, the timeline.
+- The site's: My calendar whole (its today, now-line and events stand on one clock), the team plan, the timeline. Today's calendar card too: it names its date when the reader is on another day (`calendar_date`).
 - The site's: API answers, guests, cron, the words an assistant gets about today.
 - The person's: quiet hours, a status's end, mail "remind me" and "send later".
 

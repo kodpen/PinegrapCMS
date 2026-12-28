@@ -114,6 +114,8 @@ function ws_home($viewer, $table_ids = array())
         'due'           => $due,
         'tasks_due'     => $counts['due'],
         'calendar'      => ws_home_calendar($viewer, $today),
+        // The calendar's day when it is not the reader's, for the card to name.
+        'calendar_date' => ($today !== $tasks_day) ? ws_home_date_label($today) : '',
         'digest'        => ws_home_digest($viewer, $channels, 5),
         'tasks'         => $tasks,
         'tasks_hot'     => max($hot_count, count($hot)),
@@ -851,6 +853,8 @@ function ws_home_js_strings()
         'home_calendar'       => lang('Calendar · today'),
         'home_calendar_more'  => lang('Work Calendar'),
         'home_calendar_empty' => lang('Nothing is planned for you today.'),
+        'home_calendar_day'   => lang(array('string' => 'Calendar · {var:1}', 'vars' => '{date}')),
+        'home_calendar_day_empty' => lang('Nothing is planned for you on this day.'),
         'home_all_day'        => lang('All day'),
         'home_now'            => lang('Now'),
         'home_digest'         => lang('What happened in the channels'),

@@ -233,6 +233,8 @@ PHP
 	pg_assert_contains('ws_home_date_label($tasks_day)', $home, 'the date on Today');
 	pg_assert_contains('ws_home_greeting(ws_task_reader_hour())', $home, 'its greeting');
 	pg_assert_contains('ws_home_calendar($viewer, $today)', $home, 'the calendar keeps the site\'s day');
+	pg_assert_contains("'calendar_date' => (\$today !== \$tasks_day) ? ws_home_date_label(\$today) : '',", $home, 'and names it when the reader is on another');
+	pg_assert_contains("data.calendar_date ? t('home_calendar_day').replace('{date}', data.calendar_date) : t('home_calendar')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'in the card\'s title');
 	pg_assert_contains('$hour = ws_task_reader_hour();', pg_test_function_source('ws_channel_briefing'), 'the greeting above Messages');
 }
 

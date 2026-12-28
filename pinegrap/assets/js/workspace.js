@@ -17446,13 +17446,15 @@
         // events (home.php) as the new dashboard's list rows: a time box
         // (the start hour, or "all day") in front of the title and its
         // span; the one going on now framed in the accent with its badge and
-        // a meeting's call to join, the ones over dimmed.
+        // a meeting's call to join, the ones over dimmed. The day is the site's;
+        // a reader on another one is told its date instead of "today".
         homeCalendar: function (data) {
-            var card = todayCard('calendar', t('home_calendar'), 'bi-calendar-event', 'S', 'team', CFG.urls.calendar || '', t('home_calendar_more'));
+            var title = data.calendar_date ? t('home_calendar_day').replace('{date}', data.calendar_date) : t('home_calendar');
+            var card = todayCard('calendar', title, 'bi-calendar-event', 'S', 'team', CFG.urls.calendar || '', t('home_calendar_more'));
             var items = data.calendar || [];
 
             if (!items.length) {
-                card.body.appendChild(el('p', 'pg-dash-item-none', t('home_calendar_empty')));
+                card.body.appendChild(el('p', 'pg-dash-item-none', t(data.calendar_date ? 'home_calendar_day_empty' : 'home_calendar_empty')));
                 return card.node;
             }
 
