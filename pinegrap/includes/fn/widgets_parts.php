@@ -317,6 +317,9 @@ function pg_sw_default_parts_apply($tree_json, $kind, $cfg = array(), $email = f
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return $tree_json;
     $cfg = is_array($cfg) ? $cfg : array();
+    // The parts these two kinds name in the lists above that stand in a file
+    // of their own.
+    if ($kind === 'order_view' || $kind === 'shopping_cart') pg_widget_load('part_forms');
     $changed = $found ? pg_sw_default_parts_tree($tree, $parts, $cfg) : false;
     if (!pg_sw_tree_is_placeholder($tree)) {
         $changed = pg_sw_default_loop_tails($tree, $kind, $cfg) || $changed;
@@ -978,6 +981,7 @@ function pg_sw_part_order_card($class, $name, $flag, $heading, $body)
 // something and the setting is on (show_returns_card).
 function pg_sw_part_order_returns($cfg = array(), $tree = array())
 {
+    pg_widget_load('part_forms');
     return array(pg_sw_part_order_card('pg-ov-returns-block', 'Returns', 'show_returns_card', lang('Returns'), array(
         pg_sw_part_el('div', '', 'Return requests', array(), pg_sw_part_order_returns_list($cfg)),
         pg_sw_part_el('div', '', 'Return request form', array(), pg_sw_part_order_return_form($cfg)),
@@ -1004,6 +1008,7 @@ function pg_sw_return_badge_classes()
 // returns (has_returns).
 function pg_sw_part_order_returns_list($cfg = array())
 {
+    pg_widget_load('part_forms');
     $detail = function ($label, $token, $sample, $test = '') {
         return pg_sw_part_el('div', 'small mb-1', $label, pg_sw_part_when($test !== '' ? $test : $token, 'not_empty'), array(
             pg_sw_part_el('span', 'text-muted', 'Label', array('text' => $label . ':')),
