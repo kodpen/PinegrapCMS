@@ -96,6 +96,18 @@ function test_site_keeper_running_names_the_next_wake_of_what_can_wake()
 	pg_assert_same(false, strpos(site_keeper_running_test_band(), 'ws-keeper-next'));
 }
 
+// With an assistant whose test does not hold no duty starts, for days: the
+// band says so and promises no wake.
+function test_site_keeper_running_says_that_its_assistant_does_not_pass()
+{
+	pg_assert_same(lang('Its assistant has not passed its test, or its model changed since, so no duty starts') . '.', ws_keeper_running_stop('assistant_unfit', array('from' => 'licence')));
+
+	$screen = pg_test_function_source('ws_keeper_running_html');
+	pg_assert_contains("ws_site_keeper_assistant_refusal((string) \$keeper['assistant']) !== ''", $screen);
+	pg_assert_contains("\$unfit ? 'assistant_unfit' : ws_keeper_start_code(", $screen);
+	pg_assert_contains('($on && !$unfit) ? ws_keeper_wakes_ahead(', $screen, 'no wake is ahead that would start nothing');
+}
+
 function test_site_keeper_running_an_old_figure_is_no_failed_reading()
 {
 	pg_assert_same('', ws_keeper_running_stop('', array('from' => 'licence')));
