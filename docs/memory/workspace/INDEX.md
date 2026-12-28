@@ -941,7 +941,7 @@
 - polls-support-hunt.md: Bug hunt of polls in messages and support requests (2026-12-17): the guest page's poll box, taking a poll back in a race; what read clean
 - post-cover-every-road.md: A post asked for with a cover ends with its draft and one card whichever tool the assistant takes - draft_post given a drawn picture, a drawn picture's file id in files, what each tool's answer says
 - post-cover-from-canvas.md: A canvas set as a post's cover in one card ("canvas:<message id>" in files): when it becomes a file and where, who presses it, texts inside a drawing told, the rules' 3D told when shut
-- product-change-all-fields.md: A product change by Pinegrap AI or Claude takes barcode, HS code, country of origin, pre-order date, gives tickets, bundle, stock by location and shelf, and the shipping, quantity and tax class fields
+- product-change-all-fields.md: A product change by Pinegrap AI or Claude takes barcode, content, HS code, origin, pre-order date, gives tickets, bundle, stock by location, shelf, shipping, quantity and tax class fields
 - product-pictures-card.md: One card gives many products their pictures (AP5): bulk operation "pictures", add or replace, a row left out, match_product_pictures pairs a folder's files with products by SKU, what is refused
 - product-pictures-hunt.md: Bug hunt (2026-12-28) of the pictures an assistant gives to products and of products without one: placeholder tiles sent to feeds and marketplaces, letters' case, a tile left on, what read clean
 - product-placeholder-picture.md: A product's placeholder picture (AP3): placeholder: true in a bulk row, the tile with the product's name drawn by the server, the public folder "Product placeholders", what is refused

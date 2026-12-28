@@ -1089,6 +1089,8 @@
 - product-bundles.md: Product bundles (includes/fn/bundles.php): schema 11.0.54, contents, the cached stock and price and what refreshes them, the product screen card, the delete refusal
 - product-code-unique.md: Product screen and Catalog Manager rename refuse a product code (products.name) another product holds, with a live field check; variant sets, Recycle Bin, what still renames; typed barcodes
 - product-compare-at-price.md: products.compare_at_price (2026.11.0, 11.0.2, PR #658), the merchant's "was" price: NULL/0 rules, product screen switch, list column, import/export, API field, copy paths, what does not read it yet
+- product-content-doors.md: A product's content (250 g, 0.75 l) in Import and Export Products, the products API and MCP, the storefront cart API and on an assistant's change card: what each door takes, empties and refuses [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
+- product-content-screen.md: The Content switch of the product screen (Content amount, Unit and the live unit price line): where it stands, when it is offered, how a typed amount is read, what a save writes and refuses [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
 - product-content-unit-price.md: A product's content (content_amount, content_unit) and the price per kilo, litre, metre or piece worked out from it: the module, when there is none, the rounding, what copies the content
 - product-created-panel.md: Which panel screens announce product.created (Create Product, Duplicate, Duplicate Products) through pg_product_announce_created(), and why
 - product-customs-fields.md: products.hs_code and origin_country (2026.11.0, 11.0.130, #3408): customs data per product, empty is the shop default; product screen, copy, import/export, products API [decision: decisions-made-product-7.md]
@@ -1320,6 +1322,7 @@
 - shop-screens-keyboard-hunt.md: Bug hunt of the shop's panel screens by keyboard alone (2026-12-22, #17890): orders, returns, products, offers, gift cards, contacts; what was fixed, what is clean, what was left
 - shop-search-name-first.md: The order of the shop's own search (Catalog widget, classic catalog page): the typed text in the name comes before the text elsewhere; which name is read, what wins over it
 - shop-search-translated-page.md: Catalog widget search on a page served in another language: it finds the words the page shows, beside the source's words and codes; which texts, out of date translations, cost
+- shop-walks-left-untried-hunt.md: Hunt (2026-12-28, #22889) of the lines the shop walks of 25 to 28 December left untried or only read: which line of which file was run, how it came out, what was fixed, what is still untried
 - short-link-binned-destination.md: A short link whose page or file is in the Recycle Bin (list, CSV, redirect), and a name held by a short link in the bin (the form's message)
 - short-link-designed-product-page.md: Which pages a short link to a product or product group may open (old catalog types, designed pages with the Catalog or Catalog Detail widget), the save check, the note when none fits
 - short-link-list-paging.md: The Short Links list is read by the server 100 rows at a time (list_table_rows): its source, what the search finds in SQL, how each column sorts, what still covers every link

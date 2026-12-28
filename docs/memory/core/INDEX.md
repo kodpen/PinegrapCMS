@@ -400,6 +400,7 @@
 - no-spaces-letters-hunt.md: Bug hunt of a site in Japanese, Chinese, Korean or Thai (2026-12-24): texts without spaces or Latin letters in search, mail, exports, Enter while composing; fixed, clean, left
 - office-files-load.md: How the 15 files of the office editor and reader (Word, Excel, PowerPoint) are loaded since functions.php no longer names them: the one loader, who calls it, what it saved
 - old-address-told.md: When an account's address changes, its old address is told, and its other sessions end: which doors, whose sessions, what the mail says
+- one-pays-another-comes-hunt.md: Bug hunt of one person who books and pays while another one comes (#22902): booking, ticket, order, invoice, form, file; whose name, mail and data each thing takes
 - opt-in-follows-confirmation.md: The upgrade step that brings the stored contacts to the double opt-in rule: which records it needs to act, what it writes, how it runs [decision: here]
 - opt-in-not-asked.md: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 with the mark opt_in_unasked (pg_contact_opt_in_columns()) [decision: decisions-made-product-281.md, decisions-made-product-321.md]
 - output-escaping.md: Escaping output: h() for every value in HTML, liveform values raw, lang() in handlers via json_encode(), raw & in query strings, lang() {var:N} values, form labels as text, _sdT(), PHP tags [decision: decisions-made-product-39.md]
