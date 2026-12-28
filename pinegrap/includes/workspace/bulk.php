@@ -959,7 +959,7 @@ function ws_bulk_new_value($spec, $field, $record)
             }
 
             if (in_array($field[0], array('money', 'int'), true)) {
-                $to = ws_change_value($field, (int) max(0, $number));
+                $to = ws_change_value($field, (int) round(max(0, $number)));
             } else {
                 $to = ws_change_value($field, ws_change_decimal_text(max(0, $number), (int) $field[1][2]));
             }
