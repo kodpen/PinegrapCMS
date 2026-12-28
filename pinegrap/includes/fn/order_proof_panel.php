@@ -146,7 +146,9 @@ function pg_order_proof_version_html(array $proof, array $data)
 
     if ((int) $proof['answered_at'] > 0) {
         $by_staff = ((int) $proof['answered_by'] > 0);
-        $name = (string) $proof['answer_name'];
+        // Erasing the person empties the name; the answer stays.
+        $name = ((string) $proof['answer_name'] !== '') ? (string) $proof['answer_name']
+            : ($by_staff ? ($data['people'][(int) $proof['answered_by']] ?? lang('Staff')) : lang('Buyer'));
         $changes = ((string) $proof['answer_note'] !== '') && !$by_staff;
         $answer = '<div class="pg-text-2 mt-2">' . h($by_staff
                 ? lang(array('string' => '{var:1} approved it for the buyer, {var:2}', 'vars' => array($name, pg_return_time_text($proof['answered_at']))))

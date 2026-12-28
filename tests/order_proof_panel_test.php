@@ -111,3 +111,14 @@ function test_order_proof_panel_cancelled_order_waits_for_nothing()
 	pg_assert_false(strpos($html, lang('Waiting for proof approval')) !== false);
 	pg_assert_contains(lang('Closed'), $html);
 }
+
+function test_order_proof_panel_answer_of_an_erased_person()
+{
+	$proof = array('version' => '1', 'file_id' => '5', 'status' => 'approved', 'note' => '', 'sent_by' => '7', 'sent_at' => '1800000000', 'answered_by' => '0', 'answered_at' => '1800000100', 'answer_name' => '', 'answer_note' => '');
+	$data = array('files' => array(), 'people' => array(7 => 'Deniz'), 'open' => true);
+	$said = function ($string, $name) { return explode('{var:2}', str_replace('{var:1}', $name, lang($string)))[0]; };
+
+	pg_assert_contains($said('{var:1} answered, {var:2}', lang('Buyer')), pg_order_proof_version_html($proof, $data));
+	pg_assert_contains($said('{var:1} approved it for the buyer, {var:2}', 'Deniz'), pg_order_proof_version_html(array('answered_by' => '7') + $proof, $data));
+	pg_assert_contains($said('{var:1} approved it for the buyer, {var:2}', lang('Staff')), pg_order_proof_version_html(array('answered_by' => '8') + $proof, $data));
+}
