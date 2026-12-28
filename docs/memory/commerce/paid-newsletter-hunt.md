@@ -8,7 +8,7 @@ module: privacy_export
 - One writer's newsletter on a sandbox with a stand-in payment driver and a moved clock: free on Mondays, for paying readers on Thursdays, the archive in a private folder. A monthly product (31 days of access), a yearly one (366) and a one-off year (365), each joining the group of paying readers.
 
 ## What was fixed?
-- The export of one person's data left out the private folders their account opens and the last day of that access: the section "Private Content Access" (`private_access`) names them ([[personal-data-export]]).
+- The export of one person's data left out the private folders their account opens and the last day of that access: the section "Private Content Access" (`private_access`) names them ([[personal-data-hunt]]).
 
 ## What read clean?
 - Renewals, a card that fails (retries after 1, 3 and 7 days, then ended), the access end after them, cancelling at the period's end, a renewal or a first order cancelled, the order again of a reader whose subscription ended.
