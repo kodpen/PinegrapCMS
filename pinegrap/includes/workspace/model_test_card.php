@@ -161,7 +161,7 @@ function ws_model_test_house_spent($now)
  */
 function ws_model_test_house_cost()
 {
-    return lang(array('string' => 'It spends roughly {var:1} tokens of this site\'s Pinegrap AI allowance.', 'vars' => number_format(WS_MODEL_TEST_TOKENS)));
+    return lang(array('string' => 'The test spends roughly {var:1} tokens of this site\'s Pinegrap AI allowance.', 'vars' => number_format(WS_MODEL_TEST_TOKENS)));
 }
 
 /**

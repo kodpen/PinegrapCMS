@@ -11332,6 +11332,7 @@
     "The test of the new line will not be its opening day but its ordinary weekdays. Will the trains come when the schedule says, and will the stations feel safe at night?": "Yeni hattın asıl sınavı açılış günü değil, sıradan hafta içi günleri olacak. Trenler çizelgede yazan saatte gelecek mi, istasyonlar gece güvenli hissettirecek mi?",
     "The test of this agent is running already.": "Bu ajanın testi zaten çalışıyor.",
     "The test of this assistant is running already. Try again in a minute.": "Bu asistanın testi zaten çalışıyor. Bir dakika sonra yeniden deneyin.",
+    "The test spends roughly {var:1} tokens of this site's Pinegrap AI allowance.": "Test, bu sitenin Pinegrap AI kullanım hakkından yaklaşık {var:1} token harcar.",
     "The test to {var:1} could not be sent.": "{var:1} adresine deneme gönderilemedi.",
     "The test was not sent: a user may send {var:1} tests an hour.": "Deneme gönderilmedi: bir kullanıcı saatte {var:1} deneme gönderebilir.",
     "The test was not sent: a user may send {var:1} tests an hour. The campaign was saved.": "Deneme gönderilmedi: bir kullanıcı saatte {var:1} deneme gönderebilir. Kampanya kaydedildi.",
