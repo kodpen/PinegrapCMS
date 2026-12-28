@@ -237,3 +237,17 @@ function test_workspace_ai_content_cards_no_start_time_is_said_in_words()
 	pg_assert_same(lang('(empty)'), ws_change_show('campaign', 'send_at', '0000-00-00 00:00:00'));
 	pg_assert_contains('2027', ws_change_show('campaign', 'send_at', '2027-01-05 09:30:00'));
 }
+
+function test_workspace_ai_content_cards_a_page_drawn_as_a_tag_keeps_the_one_it_replaces()
+{
+	$out = _workspace_ai_content_cards_run('
+		$id = $propose("menu_item", "update", 22, array("page_id" => 7));
+		$row = array_column(cards(1)[$id]["fields"], null, "name")["page_id"];
+		return array($row["from"], $row["html"] !== "", $row["was"] ?? null);');
+
+	if ($out !== null) {
+		pg_assert_same(array('about', true, true), $out, 'the card is told to print the old one beside the tag');
+	}
+
+	pg_assert_contains('if (field.was && field.from)', (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/workspace.js'));
+}

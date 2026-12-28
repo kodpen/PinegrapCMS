@@ -6123,11 +6123,16 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 $entry = array_merge($entry, $shown);
             }
 
-            // What it pointed at before, by its name too.
+            // What it pointed at before, by its name too. The script draws it
+            // beside the tag of the new one where the entry says so.
             $held = (($point !== '') && ($entry['from'] !== '')) ? ws_change_point_show($viewer, $point, (int) ($item['from'] ?? 0), $refs) : null;
 
             if ($held !== null) {
                 $entry['from'] = $held['to'];
+            }
+
+            if (($point !== '') && ($action !== 'delete') && ($entry['from'] !== '')) {
+                $entry['was'] = true;
             }
 
             if (($type === 'calendar_event') && ws_change_reader_field($type, $name)) {
