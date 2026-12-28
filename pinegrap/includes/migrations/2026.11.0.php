@@ -434,6 +434,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_report_card_numbers();    // 11.0.445
 	upgrade_2026_11_0_ws_claude_key_before();   // 11.0.446
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
+	upgrade_2026_11_0_page_trouble_kinds();     // 11.0.448
 
 }
 
@@ -7996,8 +7997,9 @@ function upgrade_2026_11_0_auto_dialog_daily() {
 // Clicks and scroll depth (11.0.224, includes/fn/page_clicks.php): per page,
 // site day and device a views row, a row per deepest tenth reached, a row
 // per element clicked (its part of the page, link or button, the folded
-// address and label) and, past 200 elements a page and day, one "other"
-// row; each raised by one INSERT ... ON DUPLICATE KEY UPDATE on the sha1 of
+// address and label), past 200 elements a page and day one "other" row, and
+// per element a rage click, a dead click or a form left was counted at a row
+// (includes/fn/page_trouble.php); each raised by one INSERT ... ON DUPLICATE KEY UPDATE on the sha1 of
 // its parts. The parts compare byte by byte (ascii_bin, utf8mb4_bin), the
 // same identity as the key, so two labels differing in case or accent never
 // sum into one. idx_kind_day_page serves the period's page list, which reads
@@ -8010,7 +8012,7 @@ function upgrade_2026_11_0_page_click_daily() {
 		day      DATE NOT NULL,
 		page_id  INT UNSIGNED NOT NULL DEFAULT 0,
 		device   ENUM('desktop','mobile','tablet') NOT NULL DEFAULT 'desktop',
-		kind     ENUM('view','depth','element','other') NOT NULL DEFAULT 'view',
+		kind     ENUM('view','depth','element','other','rage','dead','left') NOT NULL DEFAULT 'view',
 		depth    TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		area     VARCHAR(8) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
 		role     VARCHAR(6) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
@@ -16149,5 +16151,31 @@ function upgrade_2026_11_0_ws_profile_past() {
 	}
 
 	install_note(lang('Workspace: an assistant can look in a person\'s earlier conversations when that person asks about something said before. Each person can turn it off in the Assistant column\'s menu.'));
+
+}
+
+// 11.0.448 - page_click_daily.kind takes the three counts of where visitors
+// get stuck (includes/fn/page_trouble.php): rage, dead and left. The table's
+// own step (11.0.224) creates it so; this one is for a database that ran the
+// earlier shape. The values come after the old ones, so no row is rewritten.
+function upgrade_2026_11_0_page_trouble_kinds() {
+
+	$kind = install_column_info('page_click_daily', 'kind');
+
+	if (!is_array($kind)) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'page_click_daily.kind')));
+
+	} elseif (strpos((string) $kind['Type'], "'left'") !== false) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'page_click_daily.kind left')));
+
+	} else {
+
+		install_modify_column('page_click_daily', 'kind', "ENUM('view','depth','element','other','rage','dead','left') NOT NULL DEFAULT 'view'");
+
+	}
+
+	install_note(lang('Clicks and scrolling: where it is switched on, the site now also counts rage clicks, dead clicks and forms left after a field was filled. The privacy text in Features says so; a copy of it on your site has to be renewed.'));
 
 }

@@ -269,3 +269,20 @@ function test_queue_add_place_says_what_a_service_is()
 		}
 	}
 }
+
+// Spaces pass the browser's own check, so the add is refused on the server.
+function test_queue_refused_add_keeps_what_was_typed()
+{
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_queue_place.php');
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_queue_places.php');
+
+	$refused = substr($save, (int) strpos($save, 'if ($qp_new_id === 0) {'));
+	$refused = substr($refused, 0, (int) strpos($refused, "go(\$qp_list . '?add=1');"));
+
+	foreach (array('name' => '$qp_new_name', 'service' => '$qp_new_service') as $field => $value) {
+		pg_assert_contains("\$qp_list_form->assign_field_value('" . $field . "', " . $value . ');', $refused);
+		pg_assert_same(1, preg_match('~id="queue_add_' . $field . '" name="' . $field . '" value="\' \. h\(\$places_add\[\'' . $field . '\'\]\) \. \'"~', $list), 'drawn escaped: ' . $field);
+	}
+
+	pg_assert_contains("\$places_add[\$field] = isset(\$_GET['add']) ? (string) \$liveform->get_field_value(\$field) : '';", $list, 'only on the screen the refused add opens');
+}

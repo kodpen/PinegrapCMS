@@ -265,6 +265,53 @@ function test_workspace_change_erp_payment_is_not_recorded_on_an_order_paid_sinc
 	pg_assert_same(array(), $ran['did']);
 }
 
+// "Invoice ABC7 is paid", its order waiting for the transfer: the model reads
+// the invoice first, so the read says whose payment it is before a till is
+// asked for.
+function test_workspace_change_erp_payment_read_says_the_order_waits()
+{
+	$scene = '$GLOBALS["order"] = array("payment_method" => "Offline Payment", "type" => "online") + $GLOBALS["order"];
+		$GLOBALS["orders"] = array(array("id" => 13, "paid_at" => 1796000500) + $GLOBALS["order"], array("id" => 14, "type" => "local", "payment_method" => "") + $GLOBALS["order"], array("id" => 15) + $GLOBALS["order"]);
+		$row = function ($id, $order_id, $more = array()) { return $more + array("id" => $id, "direction" => "sales", "doc_type" => "invoice", "status" => "issued", "order_id" => $order_id); }; ';
+
+	$ran = workspace_change_erp_payment_run($scene . 'return ws_erp_payment_orders_told($row(4, 12), true);');
+	$note = (string) ($ran['out']['order_waiting_note'] ?? '');
+	pg_assert_same('<#order:12>', $ran['out']['order_waiting'] ?? null);
+	pg_assert_same(4, $ran['out']['id'], 'the invoice as it was');
+	pg_assert_contains('type order', $note);
+	pg_assert_contains('action paid', $note);
+	pg_assert_contains('do not ask which till', $note);
+
+	// A list: the rows that wait, one note, one query.
+	$ran = workspace_change_erp_payment_run($scene . 'return ws_erp_payment_orders_told(array("data" => array($row(4, 12), $row(5, 13), $row(6, 14), $row(7, 0), $row(8, 15, array("status" => "partially_paid")),
+		$row(9, 12, array("doc_type" => "return")), $row(10, 12, array("status" => "cancelled")), $row(11, 12, array("status" => "paid")), $row(16, 12, array("direction" => "purchase"))), "page" => array("limit" => 20)), true);');
+	pg_assert_same(array(4 => '<#order:12>', 8 => '<#order:15>'), array_column(array_filter($ran['out']['data'], function ($row) { return isset($row['order_waiting']); }), 'order_waiting', 'id'),
+		'not one paid, a counter sale, one of no order, a return, a cancelled, a paid or a purchase invoice');
+	pg_assert_same($note, $ran['out']['order_waiting_note']);
+	pg_assert_same(array('limit' => 20), $ran['out']['page']);
+	pg_assert_same(array('orders 12,13,14,15'), $ran['did']);
+
+	// The one record under data, as a route may answer it.
+	pg_assert_same('<#order:12>', workspace_change_erp_payment_run($scene . 'return ws_erp_payment_orders_told(array("data" => $row(4, 12)), true);')['out']['data']['order_waiting']);
+
+	// Without the right to orders nothing is proposed, and no order is named.
+	$out = workspace_change_erp_payment_run($scene . 'return ws_erp_payment_orders_told($row(4, 12), false);')['out'];
+	pg_assert_same(true, $out['order_waiting']);
+	pg_assert_contains('do not ask which till', $out['order_waiting_note']);
+	pg_assert_false(strpos($out['order_waiting_note'], 'propose_change') !== false);
+
+	// Nothing waits: the answer as it was, and no query without an order.
+	pg_assert_same(array(array('data' => array()), array()), array_values(workspace_change_erp_payment_run('return ws_erp_payment_orders_told(array("data" => array()), true);')));
+	pg_assert_false(isset(workspace_change_erp_payment_run($scene . 'return ws_erp_payment_orders_told($row(5, 13), true);')['out']['order_waiting_note']));
+
+	// Said by read_module before the answer is measured and fitted.
+	$read = pg_test_function_source('ws_ai_module_reads_read');
+	$told = strpos($read, 'ws_erp_payment_orders_told($done[\'body\'], $orders)');
+	pg_assert_true($told !== false);
+	pg_assert_true($told < strpos($read, 'ws_ai_reads_run_fit('));
+	pg_assert_contains("\$orders = isset(\$readable['order']) && ws_change_allowed(\$asker, 'order');", $read);
+}
+
 // The order's screen and the card ask one question and name one button.
 function test_workspace_change_erp_payment_asks_what_the_order_screen_asks()
 {

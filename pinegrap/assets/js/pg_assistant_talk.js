@@ -202,6 +202,9 @@
         return img;
     }
 
+    // This page among the browser's tabs, in what a talk tells the others.
+    var PAGE = String(Math.random());
+
     // The words and file a writing box held when its picker chose the other
     // assistant, by the holder's id, until that talk's box takes them.
     var drafts = {};
@@ -412,6 +415,8 @@
         // a new one began elsewhere while this talk was out of sight.
         var floor = Number(data.floor) || 0;
         var stale = false;
+        // Was this tab out of sight since it last looked at the talk?
+        var away = document.hidden;
         var conversations = null;
         // The conversation this one goes on from: {key, label}.
         var continued = data.continued || null;
@@ -2627,9 +2632,9 @@
             return true;
         }
 
-        // The tabs of one browser tell each other of a decision and of a New
-        // conversation; a tab entered again looks for itself (another
-        // browser, a phone).
+        // The tabs of one browser tell each other of a decision, of a New
+        // conversation and of a line sent; a tab entered again looks for
+        // itself (another browser, a phone).
         var tabs = (!opts.send && window.BroadcastChannel) ? new window.BroadcastChannel("pg_assistant_talk") : null;
 
         function tellTabs() {
@@ -2646,6 +2651,12 @@
                     return;
                 }
                 if (event.data === assistant.key) {
+                    refresh();
+                }
+                // Out of sight or shut it is read when shown. A window of
+                // this page tells its column itself (leave()).
+                if (event.data && (event.data.wrote === assistant.key) && (event.data.page !== PAGE) && live && !document.hidden) {
+                    written++;
                     refresh();
                 }
                 if (event.data && (event.data.began === assistant.key)) {
@@ -2665,11 +2676,19 @@
                 return;
             }
             if (document.hidden) {
+                away = true;
                 return;
+            }
+            // Entered after it was out of sight, it is behind until it has
+            // read once: another tab may have written into the talk.
+            var entered = away;
+            away = false;
+            if (entered) {
+                written++;
             }
             if (stale && live) {
                 reopen();
-            } else {
+            } else if (entered || !refreshing) {
                 refresh();
             }
         }
@@ -2849,9 +2868,10 @@
                     replyTo = null;
                     drawReply();
                 }
-                // The job went on: a tab that still offers it reads it.
-                if (continues) {
-                    tellTabs();
+                // The other tabs show it; a job that went on is offered no
+                // more in this page's other window either.
+                if (tabs) {
+                    tabs.postMessage({wrote: assistant.key, page: continues ? "" : PAGE});
                 }
                 if (sent.claude) {
                     send({action: "ws_claude_kick"});
@@ -3017,6 +3037,10 @@
                 refresh();
             },
             resume: function () {
+                // Opened again: another tab may have written meanwhile.
+                if (!live) {
+                    written++;
+                }
                 live = true;
                 // Drawn while the column was shut, the about line measured
                 // nothing.

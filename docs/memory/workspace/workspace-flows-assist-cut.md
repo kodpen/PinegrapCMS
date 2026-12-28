@@ -13,7 +13,7 @@ description: An assistant job cut by its token budget or its turns says so every
 - The record's `stopped` line, the card, the step's sentence in the run view and the box's `summary`, which the next box reads (`ws_assist_stopped_said()`). The outcome stays "Made changes" when something was applied, "Left unfinished" when nothing was.
 
 ## What does a job's summary say of its changes?
-- `ws_assist_answer_words()`, once the changes were applied: "Applied 2 changes." before the assistant's words; the count alone while others wait; the sentence for a proposal only when nothing was applied and the words claim it was.
+- `ws_assist_answer_words()`, once the changes were applied: "Applied 2 changes." before the assistant's words; the count alone while others wait; the sentence for a proposal only when nothing was applied and the words claim it was. It is made again when a change is decided or a question answered: `workspace-flows-assist-words.md`.
 - Symptom: a job that had applied its change said "Nothing is changed until you press Apply", because `ws_ai_proposed_words()` rewrote the answer before the applying. It is no longer asked for a job.
 
 ## How does a list of comments run?

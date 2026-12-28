@@ -224,3 +224,12 @@ function test_workspace_flow_assist_perm_js_narrow_closed_outside_edit()
 
 	pg_assert_same(array(1, 0), $out);
 }
+
+// A server that draws no picture is said beside "Pictures and designs" alone.
+function test_workspace_flow_assist_perm_js_makes_closed()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_perm.js');
+
+	pg_assert_contains("(area.key === 'makes') && h.offer.makes_closed", $source);
+	pg_assert_contains("'makes_closed' => ws_assist_making_offer_text()", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_areas.php'));
+}

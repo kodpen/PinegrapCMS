@@ -6,15 +6,16 @@ module: assistant_panel
 
 ## What is it?
 - Owner (2026-12-21, `workflow/decisions-made-product-271.md`): the assistant sees the screen by the person's own switch. This is its text part (PP10).
-- Head of the panel's Assistant column: an eye icon button "Watch my screen" (`pg_assistant_panel_column()`, `data-pg-assistant-watch`, `aria-pressed`).
-- Off at first (`assistant-screen-view-switch.md`).
-- While on, the Context row shows the pill "Watching this screen" (look A's `.pg-pill.pg-tone-teal`) with a quiet "Stop" (`.pg-assistant-watching`, drawn by `pg_assistant_watch_switch.js`).
-- Off, only the screen block is told (`assistant-screen-block.md`).
+- Off at first (`assistant-screen-view-switch.md`). In the column's head: an eye button "Watch my screen" (`pg_assistant_panel_column()`, `data-pg-assistant-watch`, `aria-pressed`).
+- While on, the Context row shows the pill "Watching this screen" (look A's `.pg-pill.pg-tone-teal`) with a quiet "Stop" (`pg_assistant_watch_switch.js`).
+- Off: only the screen block (`assistant-screen-block.md`).
 
 ## What does the text hold?
 - Built in the browser by `assets/js/pg_assistant_watch.js` (`pgAssistantWatch.read()`), read as each line is sent, one value a line:
-- `Screen:` (the page title), the open dialog or drawer first ("Open dialog:", then "Behind it:"), then the screen in drawn order: `Heading:`, `Table:` with `Columns:` and at most 50 visible `Row:` lines (every body and the foot), `Field: Label = value` (as typed, unsaved too; a select's chosen text, a box on/off, chips, a rich text field's words) and under it `Help:`, its help line (`ui/product-screen-help-lines.md`), `Button:`, `Link:`, `Notice:`, last `Focused:`.
+- `Screen:` (page title), the open dialog or drawer first ("Open dialog:", then "Behind it:"), then the screen in drawn order: `Heading:` (a card's title too), `Folded section:`, `Table:` with `Columns:` and at most 50 visible `Row:` lines (every body and the foot), `Field: Label = value` (as typed, unsaved too) and under it `Help:`, its help line (`ui/product-screen-help-lines.md`), `Button:`, `Link:`, `Notice:`, last `Focused:`.
+- Folded sections, card titles: `assistant-screen-folded.md`.
 - A window the column lives in (`ui/assistant-panel-over-window.md`) is read as the open dialog, without the column.
+- A select says its chosen text, a box on/off, a rich text field its words.
 - The fields that may be filled go beside it as their own list (`assistant-screen-fill.md`).
 - The focused element is the last one outside the column: typing in the column does not hide it. Below 768 px the screen behind the covering column is inert by the column's own mark (`data-pg-assistant-inert`) and is still read.
 
@@ -26,10 +27,10 @@ module: assistant_panel
 
 ## How does it reach the assistant?
 - `assistant_talk_send` / `_attach` carry `screen_view` (the column's `extra`). The server takes it only from the panel or the Workspace (`ws_talk_screen_place()`) while the switch is on (`ws_talk_screen_view_of_request()`), cleans it (`ws_talk_screen_view_clean()`: one value a line, 400 characters a line, at most 12,000 characters with "N more" counting the lines cut) and keeps it in the line's queued requests' work file (`screen_view`, `ws_talk_screen_view_keep()`).
-- `ws_talk_told_parts()` puts it after the screen block as the `screen_view` data block with a sentence saying it is data (`ws_talk_screen_view_parts()`), for Pinegrap AI and Claude alike.
+- `ws_talk_told_parts()` puts it after the screen block as the `screen_view` data block with a sentence saying it is data (`ws_talk_screen_view_parts()`), for both assistants alike.
 - The Context figure's "This screen" adds its length, four characters a token (`watch_chars` of `_open`, `_sync`, `_command`; `ws_talk_screen_view_tokens()`).
 
 ## Tests?
 - `tests/assistant_screen_view_test.php`, `tests/assistant_screen_reader_test.php`.
 
-Related: assistant-screen-workspace.md, assistant-screen-watch-hunt.md, assistant-screen-look.md, assistant-screen-picture.md, assistant-screen-block.md, ui/assistant-panel.md, ui/assistant-panel-context.md
+Related: assistant-screen-workspace.md, assistant-screen-watch-hunt.md, assistant-screen-look.md, assistant-screen-picture.md, ui/assistant-panel-context.md

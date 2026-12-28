@@ -66,21 +66,24 @@ function pg_form_payment_left_out()
     return array(
         'Credit/Debit Card'       => 'offered only through a driver that takes the card in its own fields: the step has no card inputs',
         'PayPal Express Checkout' => 'its return is finished by the checkout pages themselves, not by a payment driver',
-        'PayTR'                   => 'requires the buyer\'s address and phone, which the step does not ask for (pg_form_payment_needs())',
     );
 }
 
 /**
- * The payment choices of a form on this site, method => label.
+ * The payment choices of a form on this site, method => label. The step's
+ * order is its own: the currency of the cart the visitor may have open says
+ * nothing about it.
  *
  * @param mixed $form_offline the form (or its order) allows offline payment
+ * @param array $order        the step's orders row; empty before it is
+ *                            written, which is in the base currency
  * @return array
  */
-function pg_form_payment_methods($form_offline)
+function pg_form_payment_methods($form_offline, $order = array())
 {
     $card_on = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && (ECOMMERCE_CREDIT_DEBIT_CARD == true);
     $offline_on = defined('ECOMMERCE_OFFLINE_PAYMENT') && (ECOMMERCE_OFFLINE_PAYMENT == true);
-    $redirects = array_diff(pg_payment_checkout_methods(), array_keys(pg_form_payment_left_out()));
+    $redirects = array_diff(pg_payment_checkout_methods(array('order' => $order)), array_keys(pg_form_payment_left_out()));
     $labels = array();
 
     foreach (pg_form_payment_methods_decide($card_on && (pg_payment_hosted_card_driver() !== ''),
@@ -633,6 +636,7 @@ function pg_form_payment_render($page_id, $liveform)
         pg_form_payment_pending_forget($page_id);
 
         if (is_array($order)) {
+            pg_form_payment_paid_note($page_id, $pending);
             $message = db_value("SELECT confirmation_message FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "' LIMIT 1");
 
             return array('kind' => 'replace', 'html' => '<div class="confirmation_message alert alert-success">' . pg_cf_confirmation_message_or_default((string) $message) . '</div>');
@@ -704,7 +708,7 @@ function pg_form_payment_retry_html($page_id, array $pending, array $order)
     $settled = pg_form_payment_settle($page_id, $pending, $order, false);
     $pending = $settled['pending'];
     $order = $settled['order'];
-    $methods = pg_form_payment_methods($order['offline_payment_allowed'] ?? 0);
+    $methods = pg_form_payment_methods($order['offline_payment_allowed'] ?? 0, $order);
     $error = ((string) ($pending['error'] ?? '') !== '') ? (string) $pending['error'] : $settled['error'];
 
     if ((string) ($pending['error'] ?? '') !== '') {
@@ -962,7 +966,7 @@ function pg_form_payment_charge($page_id, $method, $token)
         return array('outcome' => 'complete', 'status' => 'paid');
     }
 
-    if (!isset(pg_form_payment_methods($order['offline_payment_allowed'])[(string) $method])) {
+    if (!isset(pg_form_payment_methods($order['offline_payment_allowed'], $order)[(string) $method])) {
         return array('outcome' => 'failed', 'error' => lang('Please choose a payment method.'));
     }
 
@@ -991,7 +995,7 @@ function pg_form_payment_charge($page_id, $method, $token)
         return $asked;
     }
 
-    $return_mode = pg_payment_return_mode($key);
+    $back_mode = pg_form_payment_back_mode($key);
     $result = db_q(pg_order_lines_sql(), array((string) $order['id'])) or output_error('Query failed.');
     $lines = array();
 
@@ -1003,7 +1007,7 @@ function pg_form_payment_charge($page_id, $method, $token)
     // page) sends a cross-site POST, which a Lax session cookie does not
     // follow: the return would find no open payment, and the new session's
     // cookie would replace the visitor's. As the checkout does.
-    if ($return_mode !== '') {
+    if (pg_payment_return_mode($key) !== '') {
         pg_session_cookie_allow_cross_site();
     }
 
@@ -1019,9 +1023,7 @@ function pg_form_payment_charge($page_id, $method, $token)
         'customer_id'   => (int) $order['user_id'],
         'ip'            => pg_auth_request_address(),
         'basket_id'     => (string) (int) $page_id,
-        'return_url'    => ($return_mode !== '')
-            ? URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/custom_form.php?mode=' . $return_mode . '&page_id=' . (int) $page_id)
-            : '',
+        'return_url'    => URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/custom_form.php?mode=' . $back_mode . '&page_id=' . (int) $page_id),
     )));
 
     $pending['driver'] = $key;
@@ -1029,6 +1031,22 @@ function pg_form_payment_charge($page_id, $method, $token)
     pg_form_payment_pending_set($page_id, $pending);
 
     return pg_form_payment_answered($order, $method, $answer, $key, false);
+}
+
+/**
+ * The mode of the address a fee's or a deposit's payment leads the visitor
+ * back to: the driver's return mode, or payment_back for a service whose own
+ * message completes the order (PayTR), where the return only shows what
+ * became of the payment. Pure but for the drivers.
+ *
+ * @param string $key the driver, '' for an offline payment
+ * @return string
+ */
+function pg_form_payment_back_mode($key)
+{
+    $mode = pg_payment_return_mode($key);
+
+    return (($mode === '') && ((string) $key !== '')) ? 'payment_back' : $mode;
 }
 
 /**
@@ -1102,7 +1120,7 @@ function pg_form_payment_return($page_id)
 
     $order = ($pending !== null) ? db_item("SELECT * FROM orders WHERE id = '" . (int) $pending['order_id'] . "'") : null;
 
-    if (!is_array($order) || ($key === '') || (($_GET['mode'] ?? '') !== pg_payment_return_mode($key))) {
+    if (!is_array($order) || ($key === '') || (($_GET['mode'] ?? '') !== pg_form_payment_back_mode($key))) {
         output_error(lang('The payment could not be found.'));
     }
 
@@ -1112,6 +1130,12 @@ function pg_form_payment_return($page_id)
 
     if (pg_form_payment_record_gone($pending)) {
         pg_form_payment_respond($page_id, array('outcome' => 'failed', 'error' => pg_form_payment_gone_return($order, $pending)), true);
+    }
+
+    // Its message has not arrived yet, or the payment was given up: the
+    // payment is shown again and says both.
+    if (!pg_payment_can($key, 'complete')) {
+        pg_form_payment_respond($page_id, array('outcome' => 'failed', 'error' => ''), true);
     }
 
     $answer = pg_payment_call($key, 'complete', array($order, (int) $order['total'], $_POST, $pending['state']));
@@ -1237,13 +1261,7 @@ function pg_form_payment_respond($page_id, $outcome, $confirm)
             return;
         }
 
-        $url = pg_form_payment_confirmation_url($page_id, $send_to, ($pending !== null) ? $pending['reference_code'] : '');
-        $key = ($pending !== null) ? (string) ($pending['driver'] ?? '') : '';
-        $_SESSION['software']['form_payment_paid'][(int) $page_id] = array(
-            'mode' => ($key !== '') ? pg_payment_return_mode($key) : '',
-            'url'  => $url);
-
-        header('Location: ' . $url);
+        header('Location: ' . pg_form_payment_paid_note($page_id, $pending));
         exit();
     }
 
@@ -1264,6 +1282,23 @@ function pg_form_payment_respond($page_id, $outcome, $confirm)
 
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to, PATH . get_page_name($page_id)));
     exit();
+}
+
+/**
+ * Keeps where the return address of a payment that is finished leads
+ * (pg_form_payment_paid_url()).
+ *
+ * @param int        $page_id
+ * @param array|null $pending the open payment that was finished
+ * @return string the form's confirmation
+ */
+function pg_form_payment_paid_note($page_id, $pending)
+{
+    $pending = (array) $pending;
+    $url = pg_form_payment_confirmation_url($page_id, $pending['send_to'] ?? '', $pending['reference_code'] ?? '');
+    $_SESSION['software']['form_payment_paid'][(int) $page_id] = array('mode' => pg_form_payment_back_mode((string) ($pending['driver'] ?? '')), 'url' => $url);
+
+    return $url;
 }
 
 /**

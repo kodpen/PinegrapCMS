@@ -436,6 +436,8 @@
 - decisions-made-product-410.md: Decisions made, product part 410 (2026-12-27): where the Site keeper is offered, an outside keeper and deletions, whose allowance asked work spends, the digest as a duty, a site's Content rules
 - decisions-made-product-411.md: Decisions made, product part 411 (2026-12-27): card numbers kept in saved Order Reports, "Remember" in a channel a guest reads, the key of the application chosen for Claude
 - decisions-made-product-412.md: Decisions made, product part 412 (2026-12-27): the AI Chat is removed from the panel and the Workspace; the release does not wait for iyzico on a booking's deposit and a form's fee
+- decisions-made-product-413.md: Decisions made, product part 413 (2026-12-27): the site does not follow the model behind Pinegrap AI; its security test is run once, at set-up
+- decisions-made-product-414.md: Decisions made, product part 414 (2026-12-27): the Site keeper changes no order by itself; "Follow the orders" watches, tells and hands over
 - decisions-made-product-42.md: Decisions list, product part 42 (2026-11-10 on): one modern picker for a file or a page (no "Choose from File Manager" button), its screens, archived pages; the image editor's clip timeline and length
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
 - decisions-made-product-44.md: Decisions list, product part 44 (2026-11-11 on): a muted, looping hero video may play by itself, with a pause button; a colour mode (light, dark, follow the system) for a whole design
@@ -538,6 +540,8 @@
 - decisions-made-schema-131.md: Decisions made, schema part 131 (2026-12-26, architect): ws_task_notes.via_client_id, so a note written through a connection names that connection
 - decisions-made-schema-132.md: Decisions made, schema part 132 (2026-12-27, owner's poll 605): ws_profiles.assistant_past, the switch "Look in my past conversations"
 - decisions-made-schema-133.md: Decisions made, schema part 133 (2026-12-27): the Site keeper's tables, ws_site_keepers and ws_site_keeper_wakes, and what gets no table or column
+- decisions-made-schema-134.md: Decisions made, schema part 134 (2026-12-27): the Site keeper's three click counts are three new values of page_click_daily.kind, no table of their own
+- decisions-made-schema-135.md: Decisions made, schema part 135 (2026-12-28): a booking service gets an optional place, booking_services.place; a booking names it, else the organization address
 - decisions-made-schema-14.md: Decisions list, schema part 14 (2026-11-09 on): a bundle's own back order choice (bundle_backorder); the workflow table bin and row numbers; the team replies right; agent token counts and limit
 - decisions-made-schema-15.md: Decisions list, schema part 15 (2026-11-10 on): ws_messages.via_client_id, ws_ai_requests.claimed_device_id, the Workspace mail screen's columns and ws_mail_reads, the image editor's largest upload
 - decisions-made-schema-16.md: Decisions list, schema part 16 (2026-11-11 on): ws_mail_items.body_html, kind mailbox on ws_channels, ws_agents.seen_at, ws_checks.app_id, ws_ai_requests.held_until for the edit hold
@@ -730,6 +734,7 @@
 - decisions-made-workspace-92.md: Decisions made, Workspace part 92 (2026-12-24), architect: an archived department gives its lead no rights over people; its own tasks stay with the lead
 - decisions-made-workspace-93.md: Decisions made, workspace part 93 (2026-12-24): the agent questions that wait for a person as a stack of cards above a channel's message box; an answer drops into the conversation as a line
 - decisions-made-workspace-94.md: Decisions made, workspace part 94 (2026-12-24): a channel's rows under its head become one bar of tabs and chips with one panel and a news pill; one plan with the question stack, priority 8
+- decisions-made-workspace-95.md: Decisions made, workspace part 95 (2026-12-28): on the Board tab's Timeline the rows follow the Board's hand order, and a row moved up or down changes that order or the column
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.
 - design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest [decision: here]
@@ -757,15 +762,16 @@
 - github-limit-shared.md: GitHub's hourly API limit is one for the shared account: no session asks for checks in a loop, a holder's hunks are read through git, the open PR list once before a claim; what 2026-12-23 cost
 - github-rest-without-gh.md: GitHub from the owner's machine, where gh is not installed: the token from git credential fill, a REST helper, GraphQL for draft and ready, the ready label, reading CI, mergeable_state unstable
 - held-file-allowed-2.md: Held files, what the architect allowed from 2026-11-20 on: auth.php, image_editor.php and custom_form.php beside their holders; one call line in a root script's top-level code [decision: here]
+- held-file-allowed-3.md: Held files from 2026-12-28 on: a registry row or a function no holder is in needs no word of the architect; how a holder's hunks are read; the one hunk allowed inside a holder's function
 - held-file-bundled-sources.md: A script or stylesheet under assets/ (backend.src.js, backend.src.css, style_designer.src.js, style_designer.css) is held by the functions and rule blocks a PR changes, not as a whole file [decision: here]
-- held-file-hunt-fixes.md: Several bug fixes of one hunt may be open at once in one PHP file beside a draft holder, each in the functions the architect named for it (includes/fn/content_proposals.php, #10188) [decision: here]
+- held-file-hunt-fixes.md: Several bug fixes of one hunt may be open at once in one PHP file beside a draft holder, each in functions of its own (includes/fn/content_proposals.php, #10188) [decision: here]
 - held-file-parked-draft.md: A draft that waits for an area's new shape holds nothing in that area: its lines leave the functions the redraw rewrites, so the redraw can start (#10188 PA3 beside DP18 on _pgTabsRender()) [decision: here]
-- held-file-registry-rows.md: What a PR may change in a file a draft PR holds: its own registry rows, or a function the holder does not touch; the terms; the architect allows each holder (#3824, #10025, #10077) [decision: here]
+- held-file-registry-rows.md: What a PR may change in a file another PR holds: its own registry rows or a function no holder is in, on its own reading; what is asked of the architect (#3824, #10025, #10077) [decision: here]
 - held-file-schema-text-rows.md: A bug hunt's fix may change the text of its own route's row in includes/api/schema.php beside other open PRs without the architect's word; what still asks; what was allowed on 2026-12-22 [decision: here]
 - human-tester-data-tables.md: Data tables worked out with the human tester before live sites (owner, 2026-12-17): where it runs, the odd Site access part, the schema still open, where her Data test stands, her calls findings [decision: here]
 - human-tester-task-cover.md: The human tester's sitting tasks wear a simple drawn cover picture of their area (owner, 2026-12-21): the style, how it is put on a task through the Site API, why it is not left in the channel [decision: here]
 - human-tester-task-item.md: How the human tester's task description and its items are written (owner, 2026-12-21): what the area is, steps and the expected result, the 8,000-character limit, wording [decision: here]
-- human-tester-task-list.md: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated task an area, two a day, how a task is made, who adds an item, what stays out [decision: here]
+- human-tester-task-list.md: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated task an area, at most two an evening, how a task is made, who adds an item, what stays out [decision: here]
 - human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices and hours, a list that needs two accounts [decision: here]
 - install-check-filter.md: When install-check.yml runs its six-database matrix (#1985): the changes job, the paths it reads, always on merge trains and pushes, why plain git, a skipped job blocks nothing
 - issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18 [decision: here]

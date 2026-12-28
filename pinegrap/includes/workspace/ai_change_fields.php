@@ -130,6 +130,63 @@ function ws_ai_fields_refused($errors, $sent)
 }
 
 /**
+ * The fields kept from earlier calls that a call proposing the record again
+ * leaves out, and that keep it from standing: once the kept change was
+ * refused, they leave it, and every other kept field stays. Pure but for
+ * $check.
+ *
+ * @param bool     $refused the kept change was refused as it stands
+ * @param array    $change  the change with this call's fields laid over the kept ones
+ * @param string[] $given   the fields of this call
+ * @param callable $check   change => ws_changes_input()
+ * @return string[] none when leaving them out does not mend it
+ */
+function ws_ai_fields_let_go($refused, $change, $given, $check)
+{
+    $earlier = $refused ? array_values(array_diff(array_keys($change['fields']), $given)) : array();
+    $stands = function ($without) use ($change, $check) {
+        $fields = array_diff_key($change['fields'], array_flip($without));
+
+        return $fields && $check(array('fields' => $fields) + $change)['ok'];
+    };
+
+    foreach ($earlier as $name) {
+        if ($stands(array($name))) {
+            return array($name);
+        }
+    }
+
+    // More than one: those that cannot be laid back over this call's own.
+    if ((count($earlier) < 2) || !$stands($earlier)) {
+        return array();
+    }
+
+    $out = $earlier;
+
+    foreach ($earlier as $name) {
+        $fewer = array_values(array_diff($out, array($name)));
+        $out = $stands($fewer) ? $fewer : $out;
+    }
+
+    return $out;
+}
+
+/**
+ * What the model is told of fields that left the kept change. Pure.
+ *
+ * @param string   $type
+ * @param string[] $names ws_ai_fields_let_go()
+ * @param string   $why   the refusal they caused
+ * @return string '' for none
+ */
+function ws_ai_fields_let_go_told($type, $names, $why)
+{
+    return $names ? 'Taken out of it, since an earlier call gave it and it was refused: ' . implode(', ', array_map(function ($name) use ($type) {
+        return ws_change_field_called($type, $name);
+    }, $names)) . ' (' . rtrim(preg_replace('/^changes\[0\]: /', '', (string) $why), '. ') . '). If the person asked for that, say in your answer that it is not part of the proposal. ' : '';
+}
+
+/**
  * The fields a new record still needs, all of them; "a or b" where one of
  * several does. ws_change_create_check() names the first alone. Pure.
  *

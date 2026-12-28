@@ -274,7 +274,7 @@ function test_workspace_assist_reading_pick()
 	pg_assert_same(workspace_assist_reading_names($own), workspace_assist_reading_names(ws_assist_reading_pick($own, array('request' => 'x'))), 'nothing left to load, no load_tools');
 
 	$grouped = array_merge(...array_values(array_column(ws_assist_reading_groups(), 'tools')));
-	$all = array_merge(array_keys(ws_assist_reading_rows()), ws_assist_making_names(), array_keys(ws_assist_design_tool_kinds()));
+	$all = array_merge(array_keys(ws_assist_reading_rows()), ws_assist_making_names(), array_keys(ws_assist_design_tool_kinds()), ws_assist_live_names());
 	sort($grouped);
 	sort($all);
 	pg_assert_same($all, $grouped, 'every reading, making and page tool is in one group');
@@ -282,6 +282,10 @@ function test_workspace_assist_reading_pick()
 	$page = function ($name) {
 		return array('type' => 'function', 'function' => array('name' => $name));
 	};
+	// A server that draws nothing leaves the free photos alone in their group.
+	$photos = ws_assist_reading_pick(array($page('find_photos')), array('request' => 'x'))[0]['function']['description'];
+	pg_assert_contains('Not loaded: find_photos (', $photos);
+	pg_assert_false(strpos($photos, 'draw_') !== false, 'no tool is named that the job is not given');
 	$pages = array_map($page, array_keys(ws_assist_design_tool_kinds()));
 	$left = ws_assist_reading_pick($pages, array('request' => 'x'));
 	pg_assert_contains('Not loaded: read_page (', $left[0]['function']['description'], 'one name stands for the page tools');

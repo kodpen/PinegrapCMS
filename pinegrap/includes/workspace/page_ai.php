@@ -352,6 +352,8 @@ function ws_page_ai_tool_run($row, &$state, $name, $args, $asker, $app = null, $
     // On a task the person who asked writes, by their own right there.
     $channel = $task ? $place['channel'] : ws_ai_request_channel($row, $asker);
     $writer = $task ? $asker : ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
+    // Claude reads over the Site API: its times stay in UTC.
+    $local = ($by === null);
     $by = ws_canvas_ai_by(ws_model_running(), $by);
     $known = implode(', ', array_keys(ws_page_libraries()));
 
@@ -424,8 +426,7 @@ function ws_page_ai_tool_run($row, &$state, $name, $args, $asker, $app = null, $
     }
 
     if ($name === 'read_live_page') {
-        // Claude reads it over the Site API: its times stay in UTC.
-        return ws_page_ai_present($target['html'], $target['rows'], (int) $target['message']['id'], (int) ($args['from'] ?? 0), $by === null);
+        return ws_page_ai_present($target['html'], $target['rows'], (int) $target['message']['id'], (int) ($args['from'] ?? 0), $local);
     }
 
     $last = end($target['rows']);

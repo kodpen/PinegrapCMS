@@ -24,8 +24,9 @@
  *   actions; the decided line has "Undo" where the change can be undone, or
  *   the link of the flow or the task it was opened as. A card of pictures
  *   for many products holds every row, folded past the first six ("Show all
- *   12"), each with a button that takes its product out. A bulk change's
- *   Apply asks first, naming how many records it reaches; once applied its
+ *   12"), each with a button that takes its product out. The Apply of a
+ *   card with a warning asks once more with that sentence, a bulk change's
+ *   naming how many records it reaches; once applied a bulk change's
  *   card asks for the next slice while it is drawn ("Being applied… 40 of
  *   120 done"). An MCP call's card names the account it runs with, or what
  *   is missing before it can run. On the Flows screen an opened flow is
@@ -752,12 +753,13 @@
                     return box.getAttribute("data-ws-choice") + (box.type === "email" ? "=" + encodeURIComponent(box.value) : "");
                 });
                 var apply = word + (set.length ? ":" + set.join(",") : "");
-                // A bulk change asks first, naming how many records.
+                // A card with a warning asks once more with that sentence and
+                // what was chosen under it, a bulk change with its number.
                 if (!data.confirm) {
                     act(apply, deciding());
                     return;
                 }
-                askQuestion(data.confirm, words, data.yes).then(function (yes) {
+                askQuestion([data.confirm].concat(chosenWords(choices)).join(" "), words, data.yes, data.confirm === data.warning).then(function (yes) {
                     if (yes) {
                         act(apply, deciding());
                     }
@@ -1682,15 +1684,28 @@
         return askQuestion(String(words.apply_ask || "").replace("{n}", bulk.apply) + gone + (set ? " " + set.getAttribute("data-alone") : ""), words);
     }
 
+    // What the choices beside "Apply" come to, a sentence each: the address
+    // typed into a box, else the line that says what the tick does.
+    function chosenWords(choices) {
+        return Array.prototype.map.call(choices ? choices.querySelectorAll(".ws-change-choice") : [], function (row) {
+            var typed = row.querySelector("[data-ws-choice][type=email]");
+
+            return typed ? row.querySelector("label").textContent + ": " + typed.value + "." : row.querySelector(".ws-change-warning").textContent;
+        });
+    }
+
     // yes: the word on the button of the card that asks, "Apply" without one.
-    function askQuestion(question, words, yes) {
+    // warns: the question is a card's warning. It can be several sentences,
+    // so it stands under that word and not in the title, and its button is
+    // the danger one, as in a channel.
+    function askQuestion(question, words, yes, warns) {
         if (window.pgConfirm) {
             return window.pgConfirm({
-                title: question,
-                message: "",
+                title: warns ? (yes || words.apply) : question,
+                message: warns ? question : "",
                 confirmText: yes || words.apply,
                 cancelText: words.cancel,
-                variant: "primary",
+                variant: warns ? "danger" : "primary",
                 look: "a"
             });
         }

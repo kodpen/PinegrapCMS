@@ -8230,6 +8230,7 @@ function ws_api_changes_apply($params)
     $viewer = ws_api_viewer();
     $change = ws_api_change_or_404($viewer, $params['id']);
 
+    ws_api_change_unread_gate($change);
     // Applying is the person's own decision, as on the card.
     ws_api_person_only();
     ws_api_proposal_decision_gate($change);

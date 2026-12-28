@@ -131,6 +131,10 @@ function ws_booking_move_choice($record, $values)
 function ws_booking_move_fields_refusal($values)
 {
     if (!ws_booking_move_asked($values)) {
+        if ((string) (((array) $values)['status'] ?? '') === 'cancelled') {
+            return lang('The customer is always told of a cancellation, so “Tell the customer” (notify) is not chosen for it. Leave it out.');
+        }
+
         return lang('Whether the customer is told is chosen for a move only.');
     }
 

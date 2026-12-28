@@ -1095,7 +1095,7 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
         $own = ((int) ($viewer['role'] ?? 9) < 3) ? array() : get_folders_that_user_has_access_to((int) $viewer['id']);
         $rows = (array) db_items("SELECT folder_id AS id, folder_name AS name, folder_parent AS parent_id, folder_access_control_type AS access" . ws_ai_changed_sql('folder', '', 'folder_id') . "
             FROM folder WHERE " . $where . (empty($system) ? '' : " AND folder_id NOT IN (" . implode(',', $system) . ")")
-            . ws_ai_content_folder_reach_sql($viewer, $own) . pg_folders_hidden_sql('folder_id', array('id' => (int) $viewer['id'])) . " ORDER BY folder_id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
+            . ws_ai_content_folder_reach_sql($viewer, $own) . pg_folders_hidden_sql('folder_id', $viewer) . " ORDER BY folder_id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
     }
 
     $out = array();
@@ -1151,7 +1151,15 @@ function ws_ai_content_search($viewer, &$state, $kind, $tries)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_search_counts.php');
 
-    return array('results' => $found) + ws_search_count_told(count($found), count($found) < WS_AI_CONTENT_MAX) + array('matched' => $matched,
+    $told = array();
+
+    // A menu no page draws, and where the links visitors see come from.
+    if ($kind === 'menu_item') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
+        $told = ws_ai_menu_use_told($viewer, $told, $found, 'menu_id', 'menu', $tries);
+    }
+
+    return $told + array('results' => $found) + ws_search_count_told(count($found), count($found) < WS_AI_CONTENT_MAX) + array('matched' => $matched,
         'note' => empty($found) ? 'Nothing matched. Try one shorter word, a number, or an empty query for the newest.'
             : 'At most ' . WS_AI_CONTENT_MAX . ', the newest first.' . (($kind === 'design') ? '' : ' Change one with propose_change (type ' . $kind . ').'));
 }
@@ -1168,6 +1176,13 @@ function ws_ai_content_search($viewer, &$state, $kind, $tries)
 function ws_ai_content_read($viewer, &$state, $kind, $id)
 {
     $found = ((int) $id > 0) ? ws_ai_content_rows($viewer, $state, $kind, '', (int) $id) : array();
+
+    if ($found && ($kind === 'menu_item')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
+        $told = ws_ai_menu_use_told($viewer, array(), $found, 'menu_id', 'menu', array((string) $found[0]['name']));
+
+        return $found[0] + $told;
+    }
 
     return empty($found) ? array('error' => 'There is no such record, or the person who asked may not change it.') : $found[0];
 }

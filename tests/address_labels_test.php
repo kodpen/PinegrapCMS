@@ -145,6 +145,9 @@ function test_address_labels_script()
 	pg_assert_contains('data-pg-addr-label', $js);
 	pg_assert_contains('data-pg-addr-tr', $js);
 	pg_assert_contains('data-pg-addr-other', $js);
+	// The words take the place of the text alone: the space before the
+	// required mark stays.
+	pg_assert_contains('n.nodeValue=t+(/\s$/.test(n.nodeValue)?" ":"")', $js);
 }
 
 // Every designer widget that asks for an address stamps its labels and

@@ -61,7 +61,7 @@ function test_agent_guide_designer_assistant_prompt_stays_word_for_word()
 		array(array('node_id' => ''), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'custom'), 'd995b0b58b5e63081e26fd045fdcd1bd08fd5c1cc629df6e21e6d1b77ed62488'),
 		// A request for the whole site, standing on a page (its own lines,
 		// changed on purpose when they change).
-		array(array('node_id' => PG_DESIGN_AI_SITE, 'page_id' => 9, 'message_id' => 0, 'note_id' => 0), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'bootstrap5'), '9a49bde79a063ceb7c4d42edd14cfd429154811c5778e6284061a69b6e3eace0')
+		array(array('node_id' => PG_DESIGN_AI_SITE, 'page_id' => 9, 'message_id' => 0, 'note_id' => 0), array('page_name' => 'about', 'page_id' => 9, 'framework' => 'bootstrap5'), '12ae4fd01ce198ad9ac41bd270f2fc6fccdbd5de8ca012f082e17c2bcc576cd2')
 	);
 
 	foreach ($cases as $case) {

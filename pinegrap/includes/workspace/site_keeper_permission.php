@@ -515,11 +515,14 @@ function ws_keeper_propose($viewer, $plan, $now)
  * Brings the duties' flows into line with the permission just written.
  *
  * @param int $now
+ * @return array duty key => why it does not start, for those that do not
  */
 function ws_keeper_duties_follow($now)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
-    ws_site_keeper_duties_sync((int) $now);
+    $synced = ws_site_keeper_duties_sync((int) $now);
+
+    return array_filter((array) ($synced['duties'] ?? array()), 'strlen');
 }
 
 /**
@@ -532,7 +535,7 @@ function ws_keeper_duties_follow($now)
  * @param int        $now
  * @param bool       $trial "Try for a week first", asked at the first permission alone
  * @param mixed      $on    the duties whose ws_keeper_person_switch() the person turned on
- * @return array ok, error
+ * @return array ok, error, stopped (allowed, but it does not start: duty key => why)
  */
 function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on = array())
 {
@@ -546,6 +549,21 @@ function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on 
     }
 
     $keeper = $open['keeper'];
+    $proposed = ws_keeper_proposal($keeper, $mark, $now);
+
+    // Who runs and where it reports are asked again as it is allowed: a test
+    // may have ended and a guest come in since the plan was made.
+    if ($proposed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
+
+        foreach (array(ws_site_keeper_assistant_refusal($proposed['plan']['assistant']), ws_site_keeper_channel_refusal($viewer, $proposed['plan']['report_channel']),
+            ws_site_keeper_channel_assistant_refusal($proposed['plan']['assistant'], $proposed['plan']['report_channel'])) as $refused) {
+            if ($refused !== '') {
+                return array('ok' => false, 'error' => $refused);
+            }
+        }
+    }
+
     $permission = ws_keeper_permission_allow($keeper, $mark, $off, ws_keeper_holder($viewer, $lists), (int) $viewer['id'], $now, $on);
 
     if (!$permission) {
@@ -568,9 +586,8 @@ function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on 
     }
 
     log_activity(lang('the Site keeper\'s permission was given'));
-    ws_keeper_duties_follow($now);
 
-    return array('ok' => true, 'error' => '');
+    return array('ok' => true, 'error' => '', 'stopped' => ws_keeper_duties_follow($now));
 }
 
 /**
