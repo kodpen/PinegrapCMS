@@ -67,9 +67,10 @@ function ws_keeper_report($report)
 }
 
 /**
- * The addresses a report may go to: those of the keeper's row that the
- * person who allowed it saw as well. One that stands in one of the two only
- * gets nothing. Pure.
+ * The addresses a report may go to now, asked at each sending: those of the
+ * keeper's row that the person who allowed it saw as well, and of them those
+ * that may still get it (site_keeper_readers.php). One that stands in one of
+ * the two only gets nothing.
  *
  * @param array|null $keeper ws_site_keeper()
  * @return string[]
@@ -78,6 +79,20 @@ function ws_keeper_report_to($keeper)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_readers.php');
+
+    return ws_keeper_readers_open(ws_keeper_report_named($keeper), $keeper['report']['whose'] ?? null);
+}
+
+/**
+ * The addresses named for the report, those that may not get it now too.
+ * Pure.
+ *
+ * @param array|null $keeper ws_site_keeper()
+ * @return string[]
+ */
+function ws_keeper_report_named($keeper)
+{
     $allowed = ws_keeper_permission($keeper)['allowed'];
 
     return $allowed ? array_values(array_intersect(ws_keeper_report($keeper['report'] ?? null)['to'], $allowed['report_to'])) : array();
@@ -92,7 +107,7 @@ function ws_keeper_report_to($keeper)
 function ws_keeper_report_problem($keeper)
 {
     return (!empty($keeper['living']) && ($keeper['allowed_at'] > 0) && !ws_keeper_report_to($keeper))
-        ? lang('The Site keeper has no report address, so nobody gets its mails.')
+        ? (ws_keeper_report_named($keeper) ? lang('None of these addresses may get the Site keeper\'s mails, so nobody gets them.') : lang('The Site keeper has no report address, so nobody gets its mails.'))
         : '';
 }
 

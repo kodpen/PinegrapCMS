@@ -1991,6 +1991,7 @@
     "{var:1} is moved to quarantine out of the software's own folder; the site stops working if the software needs it": "{var:1} yazılımın kendi klasöründen karantinaya taşınır; yazılım bu dosyaya ihtiyaç duyuyorsa site çalışmaz",
     "{var:1} is muted": "{var:1}: mikrofon kapalı",
     "{var:1} is new": "{var:1} yeni",
+    "{var:1} is no account of this site any more. It gets the duties' names and figures by e-mail from now on.": "{var:1} artık bu sitede bir hesaba ait değil. Bundan sonra görevlerin adlarını ve sayılarını e-postayla alır.",
     "{var:1} is no field of a layer. A layer takes: {var:2}.": "{var:1} bir katmanın alanı değil. Bir katmanın aldığı alanlar: {var:2}.",
     "{var:1} is no field of this form that is filled here. Fill it on the submitted form's screen.": "{var:1} bu formun burada doldurulan bir alanı değil. Gönderilen formun ekranında doldurun.",
     "{var:1} is no longer allowed to send e-mail by itself": "{var:1} uygulamasının artık kendi başına e-posta gönderme izni yok",
