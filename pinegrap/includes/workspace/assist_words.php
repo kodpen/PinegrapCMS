@@ -214,6 +214,14 @@ function ws_assist_words_renew($job_id)
     }
 
     $now = ws_assist_words_now($said, ws_assist_words_counts($job, (int) $said['request']));
+    // First, as the assistant's own words may say that the picture is there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
+    $left = ws_assist_rn_left_said(json_decode((string) $job['config'], true)['pictures_left'] ?? array());
+
+    if ($left !== '') {
+        $now = array('text' => trim($left . "\n\n" . $now['text']), 'short' => ($now['short'] !== '') ? $left . ' ' . $now['short'] : '');
+    }
+
     $text = mb_substr($now['text'], 0, WS_ASSIST_ANSWER_MAX);
 
     if ($now['short'] !== (string) $said['short']) {

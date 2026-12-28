@@ -757,6 +757,32 @@ function ws_assist_made_answer($one, $note)
    --------------------------------------------------------------------------- */
 
 /**
+ * Whether a file a job made is closed to who the flow runs for. The Site
+ * keeper reads no channel, the one it reports to included, and what its job
+ * makes lies in that channel's folder: a file it made itself stays open to it
+ * there, and there alone. Asked only of the files in the job's own list.
+ *
+ * @param int   $file_id
+ * @param array $person id
+ * @return bool
+ */
+function ws_assist_made_closed($file_id, $person)
+{
+    if (!pg_file_refused((int) $file_id, $person)) {
+        return false;
+    }
+
+    if (!pg_user_id_is_keeper($person['id'] ?? 0)) {
+        return true;
+    }
+
+    $channel_id = (int) (ws_ai_viewer((int) $person['id'])['report_channel'] ?? 0);
+
+    return ($channel_id <= 0) || !db_value("SELECT f.id FROM files f INNER JOIN ws_channels c ON c.folder_id = f.folder
+        WHERE f.id = '" . (int) $file_id . "' AND f.user = '" . (int) $person['id'] . "' AND c.id = '" . $channel_id . "' AND c.folder_id > 0");
+}
+
+/**
  * The files a job's drawings may take: what it made itself, and where the
  * box's Files area is not off the pictures of Files its person may open and
  * those the report channel's messages carry.
@@ -772,7 +798,7 @@ function ws_assist_making_files($job, $config, $actor)
     $made = array();
 
     foreach (ws_assist_made_done($config) as $one) {
-        if (!pg_file_refused((int) $one['file_id'], $actor)) {
+        if (!ws_assist_made_closed((int) $one['file_id'], $actor)) {
             $made[(string) $one['id']] = (int) $one['file_id'];
         }
     }
@@ -1085,7 +1111,7 @@ function ws_assist_made_discard($file_id)
 function ws_assist_making_target($config, $actor, $id)
 {
     foreach (ws_assist_made_done($config) as $one) {
-        if (!is_scalar($id) || ((string) $one['id'] !== trim((string) $id)) || pg_file_refused((int) $one['file_id'], $actor)) {
+        if (!is_scalar($id) || ((string) $one['id'] !== trim((string) $id)) || ws_assist_made_closed((int) $one['file_id'], $actor)) {
             continue;
         }
 
