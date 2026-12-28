@@ -147,6 +147,38 @@ function test_site_keeper_week_names_every_wake_by_its_row()
 	pg_assert_same(2, count($week(array())), 'without a live flow the plan says when');
 }
 
+// A rehearsal publishes nothing: it runs as the person who started it, so the
+// road of the keeper's own writes is not taken, and its changes are kept as a
+// trial's, which no road applies, however much the gate would allow.
+function test_site_keeper_week_a_rehearsal_publishes_nothing()
+{
+	eval('namespace PgKeeperRehearsal; class S { public static $did = array(); } ' . str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');", '', str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');", '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_apply_at_once'))) . '
+		function ws_assist_pn_held_why() { return ""; }
+		function ws_keeper_job_stop() { return ""; }
+		function ws_assist_second_did_job() { return false; }
+		function ws_agent_undo_ready() { return true; }
+		function ws_change_deletes_upload() { return false; }
+		function ws_change_takes_canvas() { return false; }
+		function ws_assist_change_fields() { return array(); }
+		function ws_assist_applying() {}
+		function ws_assist_log() {}
+		function ws_assist_gate() { return "apply"; }
+		function pg_user_id_is_keeper($id) { return $id === 900; }
+		function ws_keeper_older_aside() {}
+		function ws_keeper_apply() { S::$did[] = "keeper"; return true; }
+		function ws_change_apply() { S::$did[] = "written"; return array("ok" => true); }');
+	$try = function ($actor, $status) {
+		\PgKeeperRehearsal\S::$did = array();
+		$job = array('id' => 9, 'actor_id' => $actor, 'trial' => 1, 'node_id' => '~k9', 'config' => json_encode(array('rehearses' => site_keeper_week_test_plan()['duties'][0])));
+
+		return array(\PgKeeperRehearsal\ws_assist_apply_at_once($job, array('id' => $actor), array('id' => 1, 'status' => $status, 'record_type' => 'page_publish', 'record_id' => 5, 'action' => 'update'), 0), \PgKeeperRehearsal\S::$did);
+	};
+
+	pg_assert_same(array(false, array()), $try(7, 'stale'), 'nothing is written or published');
+	pg_assert_same(array(true, array('keeper')), $try(900, 'pending'), 'the road is there for a run of the keeper itself');
+	pg_assert_contains("'stale'", pg_test_function_text('includes/workspace/assist_trial.php', 'ws_assist_trial_keep'));
+}
+
 /** Runs $script with the skips, the use and the look over tables in SQLite. */
 function site_keeper_week_test_run($script)
 {

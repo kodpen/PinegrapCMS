@@ -57,6 +57,9 @@ define('WS_KEEPER_RECORD_TOKENS', 2500);
 define('WS_KEEPER_EVENTS_DAY_GUESS', 10);
 define('WS_KEEPER_EVENTS_DAY_MAX', 1000);
 
+/** The most a duty puts on the site by itself in a day, whoever sets it. */
+define('WS_KEEPER_PUBLISH_DAY_MAX', 20);
+
 /**
  * May a keeper delete records of a kind, once the permission names it? Only
  * the site's own keeper (Pinegrap AI, a model assistant), never an outside
@@ -309,6 +312,8 @@ function ws_keeper_duty($duty)
         'areas'   => array(),
         'scope'   => ws_assist_scope_normalize($duty['scope'] ?? null),
         'publish' => (($duty['publish'] ?? null) === true),
+        // How many it publishes by itself in a day.
+        'publish_day' => max(1, min(WS_KEEPER_PUBLISH_DAY_MAX, ws_scheduled_draft_int($duty['publish_day'] ?? 0) ?: 1)),
         // Turned on by a person alone (ws_keeper_plan_switched()).
         'outside_texts' => (($duty['outside_texts'] ?? null) === true),
         'tier3'   => $list('tier3', 100, 120),
@@ -688,6 +693,13 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
         $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists, (string) ($duty['ready'] ?? ''));
         $checked = array('key' => $duty['key'] ?? '', 'text' => $duty['text'] ?? '', 'ready' => $duty['ready'] ?? '') + $checked;
         $checked = $follows ? ws_keeper_news_duty($checked, $duty['sources'] ?? array(), $duty['pictures'] ?? array()) : $checked;
+        // Each address read costs a call more than the assistant reckoned with.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+
+        if (!empty($checked['web']) && ws_keeper_duty_reads_apart($checked)) {
+            $checked['tokens_run'] = (int) $checked['tokens_run'] + count($checked['web']) * WS_KEEPER_SOURCE_TOKENS;
+        }
+
         $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);
     }
 

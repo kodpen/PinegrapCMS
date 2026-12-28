@@ -32,7 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_assist_made_thing($thing)
 {
-    $things = array('design' => lang('Design'), 'page' => lang('Live page'), 'document' => lang('Document'), 'post' => lang('Draft post'), 'schedule' => lang('Scheduled action'), 'bulk' => lang('Records'));
+    $things = array('design' => lang('Design'), 'page' => lang('Live page'), 'document' => lang('Document'), 'post' => lang('Draft post'), 'schedule' => lang('Scheduled action'), 'bulk' => lang('Records'), 'task' => lang('Task'));
 
     return $things[(string) $thing] ?? lang('Picture');
 }
@@ -76,6 +76,8 @@ function ws_assist_record_tile($kind, $values)
         'ended'       => array('bi-flag', ''),
         'source_read' => array('bi-link-45deg', ''),
         'note'        => array('bi-journal-bookmark', ''),
+        'handed'      => array('bi-person-check', 'violet'),
+        'restore'     => array('bi-shield-check', ''),
         'wake_set'    => array('bi-alarm', ''),
         'rule_offered' => array('bi-lightbulb', 'amber'),
         'rule_added'  => array('bi-bookmark-plus', 'teal'),
@@ -291,6 +293,7 @@ function ws_assist_record_sentence($line, $context)
                 $about = array(
                     'record' => $title($values['record_type'] ?? '', $values['record_id'] ?? 0),
                     'link'   => (string) ($values['what'] ?? ''),
+                    'embed'  => lang('a script, a form or an embedded page'),
                     'number' => lang('a figure that stands in nothing it read'),
                     'unlisted' => lang('a link to no content a visitor finds') . ': ' . (string) ($values['what'] ?? ''),
                     'language' => lang('a link to content in another language') . ': ' . (string) ($values['what'] ?? ''),
@@ -477,6 +480,18 @@ function ws_assist_record_sentence($line, $context)
             return array('text' => lang('Job ended'), 'detail' => $detail);
 
         case 'source_read': return ws_assist_record_source_read($values);
+
+        // A large change of the Site keeper (site_keeper_restore.php).
+        case 'restore':
+            return array('text' => lang(array('string' => '{var:1} records changed: from here on only what "Undo this run" can put back', 'vars' => (int) ($values['records'] ?? 0))), 'detail' => array());
+
+        // The Site keeper gave a matter to a person (site_keeper_hand_over.php).
+        case 'handed':
+            $task = ws_task_number((int) ($values['task'] ?? 0));
+
+            return array('text' => !empty($values['again'])
+                ? lang(array('string' => 'A note was added to task {var:1}', 'vars' => $task))
+                : lang(array('string' => 'Handed over to a person as task {var:1}', 'vars' => $task)), 'detail' => array());
 
         case 'wake_set':
             return array('text' => lang('Set a single wake'), 'detail' => array_values(array_filter(array(pg_short_time_text((int) ($values['at'] ?? 0)), ((string) ($values['note'] ?? '') !== '') ? '"' . (string) $values['note'] . '"' : ''))));
