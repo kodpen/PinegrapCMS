@@ -6547,6 +6547,9 @@ else {
 
 		}, $install_encryption_key);
 
+		// A restore over the site's own file keeps its other settings.
+		$config_data = pg_install_config_content($install_new_site_language, (string) @file_get_contents(CONFIG_FILE_PATH), $config_data, get_defined_constants(true)['user']);
+
 		// A host whose own certificate store cannot verify HTTPS gets the
 		// bundled root list (data/cacert.pem) as the CURL_CA_BUNDLE override,
 		// so updates, Pinegrap AI and payment calls work from the first
@@ -6554,7 +6557,7 @@ else {
 		// has run. One HEAD request with a five-second limit; a probe that
 		// reaches nothing at all says nothing about the store and leaves
 		// the setting out: the site then chooses on its own.
-		if (function_exists('curl_init') && is_file(dirname(CONFIG_FILE_PATH) . '/cacert.pem')) {
+		if (function_exists('curl_init') && (strpos($config_data, 'CURL_CA_BUNDLE') === false) && is_file(dirname(CONFIG_FILE_PATH) . '/cacert.pem')) {
 			$ca_probe = curl_init('https://curl.se/ca/cacert.pem');
 			curl_setopt_array($ca_probe, array(
 				CURLOPT_NOBODY         => true,
@@ -7040,6 +7043,12 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			lang(array('string' => '{var:1} files', 'vars' => count(array_diff((array) @scandir(FILE_DIRECTORY_PATH), array('.', '..')))));
 
 		$install_result_email = lang('No mail server was entered, so no confirmation e-mail was sent. Features that rely on e-mail (password resets, form notifications and user invitations) work once you set up e-mail under the settings.');
+
+		if ((pg_install_writes_new_site_state($install_new_site_language) == false) && defined('SYSTEM_SMTP_HOSTNAME') && (SYSTEM_SMTP_HOSTNAME != '')) {
+
+			$install_result_email = lang('The site goes on sending e-mail with the mail server it had. No confirmation e-mail was sent.');
+
+		}
 
 		if ($install_email_sent == true) {
 

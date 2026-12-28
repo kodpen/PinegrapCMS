@@ -94,6 +94,48 @@ function pg_install_encryption_key($new_site_language, $existing, $generated, $s
     return (string) $generated;
 }
 
+// The text of data/config.php a restore writes over the site's own file
+// ($existing). A backup carries no config.php, so what the file holds besides
+// the database and the key (the mail server, the campaign job and its limits,
+// a mail domain's signature) is kept: only the lines $fresh
+// (pg_config_install_content()) has for the form's fields go over it. The
+// key and the switches a new file starts with stay the site's own. $fresh is
+// returned as it is for a new site, on a server without a key of its own, and
+// when the file names the database in a way that cannot be rewritten and is
+// not the one of the form ($defined: the constants it defines). Pure.
+function pg_install_config_content($new_site_language, $existing, $fresh, array $defined, $shipped = PG_ENCRYPTION_KEY_SHIPPED)
+{
+    $existing = (string) $existing;
+    $key = isset($defined['ENCRYPTION_KEY']) ? $defined['ENCRYPTION_KEY'] : '';
+
+    if (pg_install_writes_new_site_state($new_site_language) || !pg_encryption_key_is_own($key, $shipped) || (strpos(ltrim($existing), '<?php') !== 0) || (strpos($existing, 'ENCRYPTION_KEY') === false)) {
+        return $fresh;
+    }
+
+    $value = '(' . pg_config_define_value_pattern() . '|true|false)';
+    preg_match_all("/^define\\('([A-Z_]+)', " . $value . '\\);/m', $fresh, $lines, PREG_SET_ORDER);
+
+    foreach ($lines as $line) {
+        list($define, $name, $literal) = $line;
+
+        if (in_array($name, array('ENCRYPTION_KEY', 'DYNAMIC_REGIONS', 'PHP_REGIONS'), true)) {
+            continue;
+        }
+
+        $own = "/^([ \t]*)define\s*\(\s*'" . $name . "'\s*,\s*" . $value . '\s*\)\s*;/mi';
+
+        if (preg_match($own, $existing)) {
+            $existing = preg_replace($own, '${1}' . addcslashes($define, '\\$'), $existing);
+        } elseif (!preg_match('/^[^\/#*\r\n]*define\s*\(\s*[\'"]' . $name . '[\'"]/mi', $existing)) {
+            $existing = pg_config_insert_line($existing, $define);
+        } elseif ((strpos($name, 'DB_') === 0) && (!isset($defined[$name]) || (pg_config_php_string($defined[$name]) !== $literal))) {
+            return $fresh;
+        }
+    }
+
+    return $existing;
+}
+
 // The scheme the site's addresses start with (config.url_scheme), written
 // beside the host name: what the loaded site stores when it is one of the
 // two, else "http://", as the classic sample site ships. The baseline leaves

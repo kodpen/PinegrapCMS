@@ -10617,6 +10617,7 @@
     "The site fills this part when the page is drawn — nothing is typed into it here.": "Bu parçayı site, sayfa çizilirken doldurur — buraya yazı yazılmaz.",
     "The site goes live on your address; you get an hour of training and a month of free changes.": "Site kendi adresinizde yayına girer; bir saatlik eğitim ve bir ay ücretsiz değişiklik alırsınız.",
     "The site goes live only once the design is approved in writing and the tests are done.": "Site ancak tasarım yazılı olarak onaylanıp testler bittikten sonra yayına girer.",
+    "The site goes on sending e-mail with the mail server it had. No confirmation e-mail was sent.": "Site, daha önceki posta sunucusuyla e-posta göndermeye devam ediyor. Onay e-postası gönderilmedi.",
     "The site has a folder “{var:1}” open to other people; it was not changed. Give the new folder another name.": "Sitede başka kişilere açık bir “{var:1}” klasörü var; o değiştirilmedi. Yeni klasöre başka bir ad verin.",
     "The site has a privacy notice page": "Sitede bir gizlilik bildirimi sayfası var",
     "The site has a ready list of states for:": "Sitede şu ülkelerin hazır eyalet ve il listesi var:",
