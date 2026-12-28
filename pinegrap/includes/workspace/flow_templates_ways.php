@@ -387,13 +387,14 @@ function ws_flow_templates_ways($fill, $days)
             'tell'  => $post('{{node.short.answer}}'),
             'send'  => $task(lang('Publish the post and send the campaign for {{node.which.answer}}'), lang('The launch was approved. Note: {{node.ask.answer}}') . "\n" . '{{node.write.link}}', 1, 'high'),
             'redo'  => $task(lang('Work on the launch of {{node.which.answer}}'), lang('It was not approved. Reason: {{node.ask.answer|none was written}}') . "\n" . '{{node.write.link}}', 2),
+            'late'  => $task(lang('Work on the launch of {{node.which.answer}}'), lang('Nobody decided on the launch in time. The draft of the post waits here:') . "\n" . '{{node.write.link}}', 2),
             'stuck' => $task(lang('Write the launch of {{node.which.answer}} by hand'), lang('Pinegrap AI could not finish the post or the announcement. The run says why.'), 2),
             'gone'  => $end,
         ),
         'edges' => array_merge(array(array('start', 'which', 'next')),
             $products ? array(array('which', 'find', 'approved'), array('find', 'write', 'done'), array('find', 'write', 'failed')) : array(array('which', 'write', 'approved')),
             array(array('write', 'short', 'done'), array('write', 'stuck', 'failed'), array('short', 'ask', 'done'), array('short', 'stuck', 'failed'),
-                array('ask', 'tell', 'approved'), array('ask', 'send', 'approved'), array('ask', 'redo', 'rejected'), array('ask', 'redo', 'expired'), array('ask', 'redo', 'withdrawn'),
+                array('ask', 'tell', 'approved'), array('ask', 'send', 'approved'), array('ask', 'redo', 'rejected'), array('ask', 'late', 'expired'), array('ask', 'redo', 'withdrawn'),
                 array('which', 'gone', 'expired'), array('which', 'gone', 'withdrawn'))));
 
     // The channel is chosen, so that a colleague joining a second one does

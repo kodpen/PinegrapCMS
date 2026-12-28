@@ -104,3 +104,14 @@ function test_flow_ready_second_a_product_is_found_by_its_title()
 	pg_assert_same(array('name', 'short_description'), array_column(json_decode($find['where'], true), 'column'));
 	pg_assert_same('', ws_step_where_refusal(ws_step_records_find_columns('product'), $find, false, true));
 }
+
+// "It was not approved" was said of a launch nobody had decided on.
+function test_flow_ready_second_a_launch_nobody_decided_on()
+{
+	$launch = flow_ways_test_marked()['product_launch'];
+	$late = flow_ways_test_next($launch, 'ask', 'expired');
+
+	pg_assert_same(array('late'), $late);
+	pg_assert_contains('Nobody decided', flow_ways_test_boxes($launch)['late']['config']['description']);
+	pg_assert_same(array('redo'), flow_ways_test_next($launch, 'ask', 'rejected'));
+}
