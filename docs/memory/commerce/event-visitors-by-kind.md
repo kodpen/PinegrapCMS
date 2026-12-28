@@ -5,7 +5,7 @@ module: event_visitors
 ---
 
 ## What does Visitors by kind show?
-- `event_visitors.php` (Calendars menu, while Tickets is on): a month, all events or one, a row a kind with "Pieces sold", "Refunded", "People checked in". "Export" gives the same by event and kind as CSV. Before, the door's list gave one date at a time and no kind.
+- `event_visitors.php` (Calendars menu, while Tickets is on): a month, all events or one, a row a kind with "Pieces sold", "Refunded", "People checked in". "Export" gives the same by event and kind as CSV. The door's list gives one date at a time.
 - The API and MCP: `GET /calendars/visitors` (`month`, `event_id`; scope `orders:read`, as an event's tickets). One function reads both: `pg_event_visitors_read()`.
 
 ## Which month does a piece count in?

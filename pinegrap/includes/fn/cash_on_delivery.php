@@ -376,13 +376,14 @@ function pg_order_erp_received($order_id)
  * left out. The invoice asks for that much less
  * (erp_invoice_returned_total()). Pure.
  *
+ * @param string $table the orders table's name or alias
  * @return string a scalar subquery
  */
-function pg_order_erp_returned_amount_sql()
+function pg_order_erp_returned_amount_sql($table = 'orders')
 {
     return "(SELECT COALESCE(SUM(erp_invoices.grand_total), 0)
         FROM erp_invoices
-        WHERE (erp_invoices.parent_invoice_id = orders.erp_invoice_id) AND (orders.erp_invoice_id > 0)
+        WHERE (erp_invoices.parent_invoice_id = " . $table . ".erp_invoice_id) AND (" . $table . ".erp_invoice_id > 0)
             AND (erp_invoices.doc_type = 'return') AND (erp_invoices.status <> 'cancelled'))";
 }
 

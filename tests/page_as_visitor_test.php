@@ -113,10 +113,36 @@ function test_page_as_visitor_forms_and_windows()
 		. '<input type="password" value="kept"><button><svg></svg>Send</button><input type="submit" value="Go"></form>'
 		. '<div class="modal fade"><p>Join us</p></div><iframe title="Map" src="https://maps.example/x"></iframe></main>');
 
-	pg_assert_same("[Form]\nName [Field: text, \"Your name\", required] [Field: checkbox, chosen] News [Field: choice, 2 to choose from: Red; Blue] [Field: long text, \"Note\"] [Field: password] [Button: Send] [Button: Go]\n[End of form]\n\n"
+	pg_assert_same("[Form]\nName [Field: text, \"Your name\", required] [Field: checkbox, chosen] News [Field: choice, 2 to choose from: Red; Blue] [Field: long text, \"Note\"] [Field: password, holds a value, not read] [Button: Send] [Button: Go]\n[End of form]\n\n"
 		. "[A window that opens on a press]\n\nJoin us\n\n[End of the window]\n\n[Embedded page \"Map\": https://maps.example/x]", $read['text']);
 	pg_assert_false(strpos(json_encode($read), 's3cret') !== false, 'no form token');
 	pg_assert_false(strpos(json_encode($read), 'kept') !== false, 'no value of a field');
+}
+
+// What a field holds is told, a secret never, and never taken for empty.
+function test_page_as_visitor_what_a_field_holds()
+{
+	$told = function ($html) {
+		return trim(page_as_visitor_text('<main>' . $html . '</main>')['text']);
+	};
+
+	pg_assert_same('[Field: text, "Search the blog…", holds: "winter boots"]', $told('<input type="text" name="query" value="winter boots" placeholder="Search the blog…">'));
+	pg_assert_same('[Field: search, holds: "a"]', $told('<input type="search" value="a">'));
+	pg_assert_same('[Field: text, holds: "0"]', $told('<input name="n" value="0">'));
+	pg_assert_same('[Field: text]', $told('<input name="query" value=" ">'), 'an empty one as before');
+	pg_assert_same('[Field: long text, holds: "Two lines"]', $told("<textarea name=\"note\">Two\nlines</textarea>"));
+	pg_assert_same('[Field: choice, 2 to choose from: Newest; Oldest, chosen: "Oldest"]', $told('<select name="sort"><option>Newest</option><option selected>Oldest</option></select>'));
+	pg_assert_same('[Field: checkbox]', $told('<input type="checkbox" value="1">'), 'a box to tick holds nothing');
+
+	foreach (array('<input type="email" value="KEPT@x.example">', '<input type="tel" value="KEPT">', '<input type="number" value="77KEPT">', '<input type="password" value="KEPT">',
+		'<input name="card_number" value="KEPT">', '<input name="n" autocomplete="one-time-code" value="KEPT">', '<textarea name="api_key">KEPT</textarea>',
+		'<div data-pg-secret><input name="n" value="KEPT"></div>', '<select name="token"><option value="1" selected>x</option></select>') as $html) {
+		pg_assert_contains('holds a value, not read', $told($html), $html);
+		pg_assert_false(strpos($told($html), 'KEPT') !== false, $html);
+	}
+
+	pg_assert_same('', $told('<input type="hidden" name="n" value="KEPT">'));
+	pg_assert_contains('var SECRET_NAME = ' . PG_VISITOR_FIELD_SECRET . ';', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_watch.js'), 'one rule with the watched screen');
 }
 
 function test_page_as_visitor_empty_input()

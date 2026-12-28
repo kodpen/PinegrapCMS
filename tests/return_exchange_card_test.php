@@ -127,8 +127,42 @@ function test_return_exchange_card_says_why_no_order_can_be_made()
 	pg_assert_contains('has not arrived', $say(array(), array('payment_waiting' => true)));
 	pg_assert_contains('went back already', $say(array(), array('credit_remaining' => 0)));
 	pg_assert_same('', $say(array(), array('estimate' => 0, 'credit_remaining' => 0)));
+
+	// 800.00 came for 2,000.00 of goods and 1,500.00 of them are kept.
+	$part = array('received' => 80000, 'kept' => 150000, 'open' => 120000);
+	$order = array('status' => 'complete', 'charged_currency' => '');
+	$short = $say(array(), array('credit_remaining' => 0, 'part' => $part, 'order' => $order));
+	pg_assert_same(false, strpos($short, 'went back already'), 'no money went back');
+	pg_assert_contains(pg_return_money_text(80000, $order), $short);
+	pg_assert_contains(pg_return_money_text(150000, $order), $short);
+	pg_assert_contains('record its receipt first', $short);
+	pg_assert_same(false, strpos($say(array(), array('credit_remaining' => 0, 'part' => array('open' => 0) + $part, 'order' => $order)), 'record its receipt'), 'no more is asked for');
+	pg_assert_contains('went back already', $say(array(), array('credit_remaining' => 0, 'part' => array('received' => 170000) + $part, 'order' => $order)), 'more came than is kept: it went back');
 	pg_assert_contains('another size or colour', $say(array(), array(), false, array(12 => $lines[12])));
 	pg_assert_contains('kept every part', $say(array(), array('kept' => array('whole' => array(12 => 3190))), false, array()));
+}
+
+// Of three shirts with a name each the third is sent back: the new one is
+// printed with the third name, not with the first.
+function test_return_exchange_press_keeps_the_answers_of_the_piece_that_came_back()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_press.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow.php');
+
+	$pieces = function ($quantity, array $said) {
+		$line = array('quantity' => $quantity, 'pieces' => $said, 'exchanges' => array(12 => array('name' => 'SHIRT-L')));
+		$lines = pg_return_exchange_press_lines(array('lines' => array(7 => $line, 8 => $line)), array(7 => 12, 8 => 0), array(7 => array('quantity' => $quantity, 'price' => 2000)));
+		pg_assert_same(1, count($lines), 'a line without a choice is not exchanged');
+		pg_assert_same(array(7, 12, 'SHIRT-L', 2000), array($lines[0]['item'], $lines[0]['product_id'], $lines[0]['product_name'], $lines[0]['price']));
+
+		return pg_order_follow_pieces($lines[0]['pieces'], $quantity);
+	};
+
+	pg_assert_same(array(3 => 1), $pieces(1, array(3)));
+	pg_assert_same(array(2 => 1, 3 => 2), $pieces(2, array(2, 3)));
+	pg_assert_same(array(1 => 1, 2 => 2), $pieces(2, array()), 'not said: the first ones, as before');
+	pg_assert_same(array(3 => 1, 1 => 2), $pieces(2, array(3)), 'one of two said: that one is among them');
+	pg_assert_contains("'pieces'     => (array) (\$item['pieces'] ?? array())", pg_test_function_source('pg_return_exchange_order_read'));
 }
 
 // The press keeps why the goods came back in the new order's staff note.

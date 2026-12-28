@@ -1078,11 +1078,14 @@ function _pg_customer_rhythm_orders_read($where, $params)
 {
     $columns = array('id', 'order_date', 'total', 'currency_code', 'status', 'billing_email_address', 'contact_id');
 
-    foreach (array('follows_kind', 'return_paid', 'refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
+    foreach (array('follows_kind', 'return_paid', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
         if (pg_schema_has('orders', $column)) {
             $columns[] = $column;
         }
     }
+
+    // With what return invoices credit, as the walk over the orders reads it.
+    $columns[] = pg_customer_value_order_back_sql('orders', pg_schema_has('orders', 'refunded_amount')) . ' AS refunded_amount';
 
     $orders = array();
 
@@ -1239,7 +1242,7 @@ function pg_customer_rhythm_contact_due($row, $summary, $settings, $now)
 
     $rows = array();
 
-    foreach ((array) db_items("SELECT order_id, id, product_id, quantity FROM order_items WHERE order_id IN (" . implode(',', array_keys($times)) . ") AND (product_id > 0)" . pg_order_item_active_sql('order_items')) as $item) {
+    foreach ((array) db_items(pg_customer_rhythm_lines_sql(array_keys($times), pg_order_item_active_sql('order_items'))) as $item) {
         $rows[] = array((int) $item['order_id'], (int) $item['id'], (int) $item['product_id'], (int) $item['quantity']);
     }
 

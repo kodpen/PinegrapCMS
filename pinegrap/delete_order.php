@@ -87,6 +87,9 @@ function delete_order_locked($order_id, $put_stock_back) {
         }
     }
 
+    // The same for a booking whose deposit the order was.
+    pg_booking_deposit_end_keep($order['id']);
+
     db("DELETE FROM orders WHERE id = '" . e($order['id']) . "'");
 
     pg_audit_record('delete', 'orders', (int) $order['id'], $audit_before);

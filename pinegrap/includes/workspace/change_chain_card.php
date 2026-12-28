@@ -43,7 +43,15 @@ function ws_change_chain_made($row)
         return array('type' => (string) $made['type'], 'id' => (int) $made['id']);
     }
 
-    // The write ended and the request died before it was kept.
+    // The write ended and the request died before it was kept. A step that
+    // makes a record of another kind (a quote its invoice) holds its own
+    // record's number, which names some other record of that kind.
+    if ((string) (ws_change_types()[(string) $row['record_type']]['makes'][(string) $row['action']] ?? '') !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_apply.php');
+
+        return ws_change_chain_already($row);
+    }
+
     return ((int) $row['record_id'] > 0) ? array('type' => (string) $row['record_type'], 'id' => (int) $row['record_id']) : null;
 }
 
@@ -345,13 +353,12 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
 
         $position = (int) $row['chain_position'];
         $meta = ws_change_chain_meta($row);
-        $pending = ($row['status'] === 'pending');
         $token = $made[$position] ?? '';
         $choices = array();
 
         // What the person sets at the press, with its facts: how many are
         // told, how much goes to whom.
-        if ($asker && ($pending || ($row['status'] === 'failed')) && !$entry['hidden']) {
+        if ($asker && in_array($row['status'], array('pending', 'failed', 'stale'), true) && !$entry['hidden']) {
             $declared = ws_change_choices_load($types[$entry['type']] ?? array());
 
             foreach ($declared ? ws_change_choices_of_change($declared, $row) : array() as $name => $choice) {
@@ -387,7 +394,8 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
                 ? h(ws_change_new_of_step($entry['type_label'], (int) $meta['on'])) : $entry['record_html'],
             'record_label' => $entry['record_label'],
             'fields'       => $entry['fields'],
-            'reason'       => $entry['reason'],
+            // Said of the record as it was: a figure in it may not hold now.
+            'reason'       => empty($meta['moved']) ? $entry['reason'] : '',
             'warning'      => isset($gone[(int) $row['id']]) ? lang('The record is gone.') : $entry['warning'],
             'hidden'       => !empty($entry['hidden']),
             // To who may not see the record, only that it is for good.
@@ -456,10 +464,12 @@ function ws_change_chain_result_text($viewer, $steps, $channel)
         $label = (string) ($types[$type]['label'] ?? $type);
         $record = ws_change_chain_made($step) ?: (((int) $step['record_id'] > 0) ? array('type' => $type, 'id' => (int) $step['record_id']) : null);
         $tag = $record ? (isset($types[$record['type']]) ? (string) $types[$record['type']]['tag'] : $record['type']) : '';
-        $gone = ((string) $step['action'] === 'delete') && ((string) $step['status'] === 'applied');
+        $gone = in_array((string) $step['action'] . ' ' . (string) $step['status'], array('delete applied', 'create undone'), true);
         $name = (($tag !== '') && !$gone) ? '<#' . $tag . ':' . $record['id'] . '>' : $label;
 
-        if (($step['status'] === 'applied') || ($step['status'] === 'undone')) {
+        if ($step['status'] === 'undone') {
+            $end = lang('undone');
+        } elseif ($step['status'] === 'applied') {
             $end = !empty(ws_change_chain_meta($step)['already']) ? lang('it was already there') : ws_change_chain_does($step);
         } elseif (trim((string) $step['error']) === '') {
             $end = lang('not applied');

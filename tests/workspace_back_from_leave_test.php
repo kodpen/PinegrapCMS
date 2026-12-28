@@ -189,7 +189,8 @@ function db_values($sql) { return array(); }
 function ws_person_name($id) { return ""; }
 function ws_task($id) { global $task; return $task; }
 function ws_task_number($id) { return "T-" . $id; }
-function ws_task_due_label($task) { return $task["due_date"]; }
+function ws_task_due_label($task, $today = "") { return $task["due_date"]; }
+function ws_task_today_of($user_id) { return date("Y-m-d"); }
 function ws_task_is_open($status) { return in_array($status, array("todo", "doing", "waiting"), true); }
 require $pg_dir . "/includes/workspace/notify.php";
 require $pg_dir . "/includes/workspace/reminders.php";

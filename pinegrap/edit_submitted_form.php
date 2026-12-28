@@ -1162,8 +1162,13 @@ if (!$_POST) {
         // was posted for it.
         $not_written = array();
 
+        // The signature its sender still owes a form saved for later.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+        $to_sign = pg_form_finish_to_sign($id, $fields, $complete, $user['id'], $submitter_id);
+
         foreach ($fields as $field) {
-            if ((($field['office_use_only'] != 0) && !$office_use_only_access) || !pg_submitted_form_edit_writes_field($field)) {
+            if ((($field['office_use_only'] != 0) && !$office_use_only_access)
+                || (!pg_submitted_form_edit_writes_field($field) && !in_array((int) $field['id'], $to_sign, true))) {
                 $not_written[] = $field['id'];
             }
         }
@@ -1264,6 +1269,13 @@ if (!$_POST) {
 
             if (in_array($field['id'], $untouched_answers, true)) {
                 continue;
+            }
+
+            if (in_array((int) $field['id'], $to_sign, true)
+                && !$liveform->check_field_error($field['id'])
+                && ($liveform->get_field_value($field['id']) != '')
+                && (pg_signature_png_from_data_url($liveform->get_field_value($field['id'])) === false)) {
+                $liveform->mark_error($field['id'], pg_signature_refusal_message($liveform->get_field_value($field['id'])));
             }
 
             pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls, (string) $id);
@@ -1537,6 +1549,9 @@ if (!$_POST) {
             // The rows of its rows fields, before the record's revision is
             // taken, so its History holds the list as saved.
             $rows_failed = array_merge($uploads_failed, pg_coll_rows_screen_write($liveform, $page_id, $id, ($new_complete == 1), $user['id'], $office_use_only_access, !$submitted_forms_manager));
+
+            // Once every answer is stored: the signature covers them.
+            pg_form_finish_sign($liveform, $id, $page_id, $fields, $to_sign);
 
             pg_record_revision_after($id, $revision_before, $restore_revision ? 'restore' : 'edit', $user['id']);
 

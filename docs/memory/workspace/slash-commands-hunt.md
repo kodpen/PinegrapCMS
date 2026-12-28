@@ -15,6 +15,6 @@ description: Bug hunt of the Workspace slash commands (commands.php, command_reg
 - /help and /help <name> (escaped with `h()`), /task, /assign, /done, /postpone, /status, /schedule, /away, /meeting, /topic, /search, the status and day suggestions all parse back. A double Enter is held by the composer's `busy` flag in `send()`.
 
 ## What was left?
-- The day is the site's (`TIMEZONE`), not the member's: there is no per-member time zone to read.
+- The day of /task and /postpone is the member's own; /plan, /remind, /schedule and /away read the site's (`reader-other-time-zone-hunt.md`).
 - A time with no day in /task stays today's even once gone by (the task shows as overdue); only /remind and /schedule roll it.
 - `14.00` (a time written with a dot) is neither a time nor a date and stays in the title.
