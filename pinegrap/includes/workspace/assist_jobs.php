@@ -2599,7 +2599,7 @@ function ws_assist_answered($row, $text, $logged = false)
 
     // The job's sentence says what became of its changes (assist_words.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
-    ws_assist_words_kept($row, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text));
+    ws_assist_words_kept($row, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), (bool) $logged);
 
     if ($second) {
         ws_assist_second_ask(ws_assist_job((int) $job['id']), $row);

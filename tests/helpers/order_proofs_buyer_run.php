@@ -39,6 +39,8 @@ define('ENCRYPTION_KEY', 'a key of the test');
 class db
 {
 	public static $told = array();
+	public static $bell = array();
+	public static $back = '0';
 	public static $con = null;
 	public static $changed = 0;
 	public static $language = 'site';
@@ -88,7 +90,8 @@ function pg_order_mail_lang(array $order, callable $build) { return in_language(
 // What is sent, refunded and returned: order_proofs_run.php reads it for real.
 function pg_shipment_rows_ready() { return false; }
 function pg_shipment_left_shop_sql($alias, $ready = null) { return "(TRIM(" . $alias . ".number) <> '')"; }
-function pg_order_line_refunded_sql($line) { return ''; }
+function pg_order_line_refunded_sql($line) { return '(CASE WHEN ' . $line . '.id IN (' . db::$back . ') THEN ' . $line . '.quantity ELSE 0 END)'; }
+function create_notification($row) { db::$bell[] = $row['title'] . ' ' . $row['order_total']; return count(db::$bell); }
 function pg_returns_ready() { return false; }
 function pg_announce($event, $data) { db::$told[] = array($event, $data); }
 function pg_order_touch_sql() { return 'last_modified_timestamp = 1'; }
@@ -235,6 +238,7 @@ $result['file gone'] = array($page(101), $answer(101, $first, 'approved', 'Ada')
 db::$gone = array();
 
 $result['changes'] = array($answer(101, $first, 'changes', 'Ada', 'Another typeface'), $mails(), $answer(101, $first, 'changes', 'Ada', 'Another typeface'), $answer(101, $first, 'approved', 'Eve'), count(db::$mails));
+$result['bell'] = db::$bell;
 $result['page changes'] = $page(101);
 
 $second = pg_order_proof_send(101, 2, '', 7, $now)['proof']['id'];
@@ -398,6 +402,32 @@ $mails();
 
 db::$con->exec("UPDATE orders SET status = 'cancelled' WHERE id = 10");
 $result['cancelled'] = array($state(101, $token(101), 0, 0), pg_order_proof_mail_sent($third), $answer(101, $third, 'approved', 'Ada'));
+
+// A cancelled order: a version that waited, one that came back, one that is
+// approved and a line nothing was sent for.
+db::$con->exec("INSERT INTO orders (id, status, order_number, reference_code, user_id, billing_email_address, legal_acceptance) VALUES (14, 'complete', 1014, 'R14', 9, 'ada@example.test', '')");
+db::$con->exec("INSERT INTO order_items (id, order_id, product_id, product_name, proof_required) VALUES (141, 14, 1, 'RNG-1', 1), (142, 14, 1, 'RNG-1', 1), (143, 14, 1, 'RNG-1', 1), (144, 14, 1, 'RNG-1', 1)");
+foreach (array(141, 142, 143) as $line_id) {
+	$last = pg_order_proof_send($line_id, 1, '', 7, $now)['proof']['id'];
+	if ($line_id > 141) {
+		pg_order_proof_answer($last, ($line_id === 142) ? 'changes' : 'approved', 'Ada', 'Words', 0, $now);
+	}
+}
+db::$con->exec("UPDATE orders SET status = 'cancelled' WHERE id = 14");
+$closed = pg_order_proof_buyer_rows(14, true);
+$result['closed'] = array('labels' => array_column($closed, 'label'), 'states' => array_column($closed, 'state'), 'classic' => pg_order_proofs_classic_block($closed), 'pages' => array_map($page, array(141, 142, 143, 144)));
+
+// The same order open again, its lines but the last refunded in full.
+db::$con->exec("UPDATE orders SET status = 'complete' WHERE id = 14");
+db::$back = '141, 142, 143';
+db::$told = array();
+$mails();
+$back = pg_order_proof_buyer_rows(14, true);
+$waiting = (int) db_value("SELECT id FROM order_item_proofs WHERE order_item_id = 141");
+$result['given back'] = array('labels' => array_column($back, 'label'), 'pages' => array_map($page, array(141, 142, 143)), 'link' => $state(141, $token(141), 0, 0), 'refused' => array($answer(141, $waiting, 'approved', 'Ada'), pg_order_proof_answer($waiting, 'approved', 'Shop', 'By phone', 7)['code'], pg_order_proof_send(141, 1, '', 7)['code']),
+	'told' => array(db::$told, $mails()), 'can answer' => array(api_storefront_proof_present($back[0], true, '')['can_answer']));
+db::$back = '0';
+$result['given back']['can answer'][] = api_storefront_proof_present(pg_order_proof_buyer_rows(14, true)[0], true, '')['can_answer'];
 
 // Who opens the file: the link in the session ends with the order.
 $held = pg_order_proof_file_rows(array(1, 2, 0), function ($sql) { return db_items($sql); });

@@ -621,6 +621,7 @@
 - region-asks-the-pages-right.md: A classic System region that draws another page asks that page's right to view; who may not see it gets nothing there; e-mails, page cache, the Site Health tile "Regions of Closed Pages" [decision: here]
 - release-signature-slh-dsa-verifier.md: pg_slh_dsa_verify() and twin da_slh_dsa_verify(): SLH-DSA-SHA2-192s (FIPS 205) in plain PHP, raw or PEM key, NIST vectors; verifies line 2 of every release signature file
 - renamed-records-hunt.md: Bug hunt (2026-12-23) of a page, product, category, file, form, offer code or contact group renamed: what was fixed, read clean, left [decision: here]
+- request-memory-ceilings.md: The ceilings of the five measured loads: never raised for new code, where a new file is loaded, how a cut is proved, the Site API's 136 until 2026.11.0 is cut, a train red on a ceiling [decision: decisions-made-product-370.md]
 - request-memory-limit.md: What an ordinary request takes under the default memory_limit of 128 MB without OPcache, the one function that raises it, the words read from an index, the tests that warn early [decision: decisions-made-product-370.md]
 - restore-closing-line-and-floor.md: A new dump ends with a counted closing line, eleven tables are the floor of any restore, and a restore cut before its files is named on both screens (#21028, #21029)
 - restore-cut-off-backup.md: The install-screen restore refuses a cut-off sql.sql before the site is touched, asks before a dump of unknown end drops tables, and opens without the user table (#21028, PR #21036)

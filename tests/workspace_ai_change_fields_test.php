@@ -71,7 +71,7 @@ function _ai_change_fields_load()
 
 	// The kinds are written out: the real list reads the database.
 	eval('namespace pg_test_change_fields;
-		class S { public static $refuse = array(); public static $asked = array(); public static $checks = 0; public static $gate = array(); public static $open = false; }
+		class S { public static $refuse = array(); public static $asked = array(); public static $checks = 0; public static $gate = array(); public static $open = false; public static $level = "propose"; }
 		function ws_change_types() { return array(
 			"product" => array("label" => "Product", "tag" => "product", "actions" => array("update", "create"), "required" => array("name"), "fields" => array(
 				"name" => array("text", 100, "SKU", "name"), "short_description" => array("long", 100, "Product Name", "short_description"),
@@ -111,8 +111,9 @@ function _ai_change_fields_load()
 		function ws_assist_held() { return array(); }
 		function ws_assist_log() {}
 		function ws_assist_told_keep() {}
-		function ws_assist_gate($job, $type, $action, $id, $fields) { S::$gate[] = $fields; return (in_array("price", $fields, true) && !S::$open) ? "off" : "propose"; }
-		' . _ai_change_fields_source('ai.php', 'ws_ai_propose_change') . _ai_change_fields_source('assist_jobs.php', 'ws_assist_tool_run'));
+		function ws_assist_gate($job, $type, $action, $id, $fields) { S::$gate[] = $fields; return (in_array("price", $fields, true) && !S::$open) ? "off" : S::$level; }
+		' . _ai_change_fields_source('ai.php', 'ws_ai_propose_change') . _ai_change_fields_source('assist_jobs.php', 'ws_assist_tool_run')
+		. _ai_change_fields_source('assist_words.php', 'ws_assist_words_note'));
 }
 
 function _ai_change_fields_call($args, &$state)
@@ -132,6 +133,33 @@ function test_ai_change_fields_new_product_in_one_call()
 	pg_assert_same(1, count($state['proposals']['changes']));
 	pg_assert_same(array('name' => 'MUG-1', 'short_description' => 'Red mug', 'price' => 1250, 'full_description' => '<p>Red</p>', 'brand' => 'K', 'minimum_quantity' => '2'), reset($state['proposals']['changes'])['fields']);
 	pg_assert_same(array('name', 'short_description', 'price', 'full_description', 'brand', 'minimum_quantity'), \pg_test_change_fields\S::$asked, 'each field passes the check of rights');
+}
+
+// Where the job applies the change by itself its note names no person; where
+// it only proposes, and in a talk, a person applies it.
+function test_ai_change_fields_note_by_the_jobs_level()
+{
+	_ai_change_fields_load();
+	$told = array();
+
+	foreach (array('talk' => array(0, 'apply'), 'proposes' => array(1, 'propose'), 'applies' => array(1, 'apply')) as $name => $case) {
+		$state = array();
+		\pg_test_change_fields\S::$level = $case[1];
+		$told[$name] = \pg_test_change_fields\ws_ai_propose_change(array('requested_by' => 1, 'channel_id' => 0, 'assist_job_id' => $case[0]), $state,
+			array('type' => 'product', 'action' => 'update', 'id' => 5, 'fields' => '{"brand":"K"}'))['note'];
+	}
+
+	\pg_test_change_fields\S::$level = 'propose';
+	\pg_test_change_fields\S::$gate = array();
+
+	foreach (array('talk', 'proposes') as $name) {
+		pg_assert_contains('Proposed, not done: it is shown under your answer and the person who asked applies it.', $told[$name], $name);
+		pg_assert_contains('Then call answer, saying that you propose it.', $told[$name], $name);
+	}
+
+	pg_assert_same(false, strpos($told['applies'], 'the person who asked'));
+	pg_assert_contains('the site writes beside your answer what becomes of it', $told['applies']);
+	pg_assert_contains('neither that it is done nor that it waits', $told['applies']);
 }
 
 function test_ai_change_fields_one_field_a_call_goes_on()

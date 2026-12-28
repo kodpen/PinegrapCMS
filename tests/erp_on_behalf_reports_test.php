@@ -146,6 +146,43 @@ function test_erp_on_behalf_reports_paid_on_with_its_tax()
 	pg_assert_same(0, $figures['vat']['totals']['expense_not_deductible'], 'nor is it a tax the firm bears');
 }
 
+// The expense list of a month: rent 960.00 with 160.00 tax taken back and a
+// notary's 120.00 passed on. 1,080.00 was spent, but it cost the firm 800.00,
+// as Profit and loss says; the list tells the 120.00 apart.
+function test_erp_on_behalf_reports_the_expense_list_counts_no_cost()
+{
+	$expense = array('count' => 1, 'net' => 80000, 'tax' => 16000, 'deductible_tax' => 16000, 'total' => 96000, 'cost' => 80000, 'unpaid' => 0);
+	$passed = array('count' => 1, 'net' => 10000, 'tax' => 2000, 'deductible_tax' => 0, 'total' => 12000, 'cost' => 12000, 'unpaid' => 0);
+	$totals = array(
+		'categories' => array(array('category_id' => 1) + $expense, array('category_id' => 2) + $passed),
+		'total' => array('count' => 2, 'net' => 90000, 'tax' => 18000, 'deductible_tax' => 16000, 'total' => 108000, 'cost' => 92000, 'unpaid' => 0),
+	);
+
+	$figures = erp_profit_on_behalf_expense_list($totals, array('count' => 1, 'paid' => 12000, 'months' => array('2026-03' => 12000), 'categories' => array(2 => $passed)));
+	pg_assert_same(80000, $figures['cost']);
+	pg_assert_contains(erp_money_out(12000), $figures['note']);
+
+	$figures = erp_profit_on_behalf_expense_list($totals, array('count' => 0, 'paid' => 0, 'months' => array(), 'categories' => array()));
+	pg_assert_same(array('cost' => 92000, 'note' => ''), $figures, 'without a marked expense the list is as it was');
+
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_expenses.php');
+	pg_assert_contains("\$money(\$own['cost'])", $screen, 'the card Cost to the business');
+	pg_assert_contains("\$own['note']", $screen, 'the card Spent in the period');
+}
+
+// Why an expense's tax is not taken back, the same words in the list's
+// workbook and the accountant's.
+function test_erp_on_behalf_reports_the_workbook_says_why_no_tax_is_taken_back()
+{
+	pg_assert_same(lang('Yes'), erp_on_behalf_tax_back_words(array('tax_deductible' => '1', 'on_behalf' => '0')));
+	pg_assert_same(lang('No'), erp_on_behalf_tax_back_words(array('tax_deductible' => '0')));
+	pg_assert_same(lang('No, paid on the customer\'s behalf'), erp_on_behalf_tax_back_words(array('tax_deductible' => '0', 'on_behalf' => '1')));
+
+	foreach (array('/erp_expenses.php', '/includes/erp/accountant.php') as $file) {
+		pg_assert_contains('erp_on_behalf_tax_back_words($expense)', pg_test_read_source(PG_FUNCTIONS_DIR . $file), $file);
+	}
+}
+
 // 1,200.00 was passed on and 400.00 of it given back, with half of a fee of
 // 5,000.00; the authority gave 400.00 of its 1,200.00 back too.
 function test_erp_on_behalf_reports_returns()
