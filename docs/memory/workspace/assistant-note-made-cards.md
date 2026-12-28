@@ -20,6 +20,7 @@ description: What an assistant draws when asked in a note (picture, canvas, vide
 
 ## What may be read and changed from a note?
 - Only a canvas or a live page made from that note for the same person (`ws_ai_note_drawn()`; the brief lists them with file and message_id). Others read the note's answer, so nothing else of the private talk is opened.
+- The brief gives the newest two documents too (`ws_ai_earlier_documents()`): "make it shorter" had no text to work from.
 
 ## Who draws what the server cannot?
 - The asker's open tab, once the talk is open there: the notes screen itself draws nothing. It waits a day (`assistant-background-pieces.md`).

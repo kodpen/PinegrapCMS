@@ -134,7 +134,7 @@ function ws_change_refusal_key($viewer, $type, $action, $record, $values)
         if (((string) $action === 'payment') && is_array($read['invoice'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
 
-            return ws_erp_payment_check($read, $values)['key'];
+            return ws_erp_payment_check(array('invoice' => $read['invoice'] + array('chain_paid' => $record['chain_paid'] ?? 0)) + $read, $values)['key'];
         }
 
         return $read['key'];
@@ -537,7 +537,7 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
             // A payment is laid on the invoice as the earlier step will write it.
             if (($type === 'erp_invoice') && ($action === 'payment')) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
-                $laid = ws_erp_payment_later($asker, $later['row'], $rows[$on - 1]);
+                $laid = ws_erp_payment_later($asker, $later['row'], $rows[$on - 1], $moves['step:' . $on]['left'] ?? array());
 
                 if ($laid['error'] !== '') {
                     return $refuse($at . $laid['error']);

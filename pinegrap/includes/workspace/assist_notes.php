@@ -233,35 +233,45 @@ function ws_assist_notes_write($job, $note, $viewer, $kind, $id)
         return array('ok' => false, 'error' => lang('The report channel keeps no memory.'), 'count' => 0);
     }
 
-    $current = ws_assist_notes_entry($job);
-    $config = json_decode((string) $job['config'], true);
-    $text = ws_assist_notes_add($current ? (string) $current['text'] : '', $note, WS_MEMORY_TEXT_MAX);
-    $input = array('text' => $text);
+    // Two jobs of one box write one after the other, or the later would lose
+    // the earlier one's note. GET_LOCK names belong to the whole database
+    // server, hence the database.
+    $lock = "CONCAT('pg_ws_notes_', MD5(CONCAT(DATABASE(), ':', '" . e(ws_assist_notes_key((int) $job['flow_id'], (string) $job['node_id'])) . "')))";
+    db_value("SELECT GET_LOCK(" . $lock . ", 10)");
 
-    if (!$current) {
-        $input += array(
-            'title' => ws_assist_notes_title((string) ($config['box_title'] ?? '')),
-            'tags'  => array(WS_ASSIST_NOTES_TAG, ws_assist_notes_key((int) $job['flow_id'], (string) $job['node_id'])),
-        );
+    try {
+        $current = ws_assist_notes_entry($job);
+        $config = json_decode((string) $job['config'], true);
+        $text = ws_assist_notes_add($current ? (string) $current['text'] : '', $note, WS_MEMORY_TEXT_MAX);
+        $input = array('text' => $text);
+
+        if (!$current) {
+            $input += array(
+                'title' => ws_assist_notes_title((string) ($config['box_title'] ?? '')),
+                'tags'  => array(WS_ASSIST_NOTES_TAG, ws_assist_notes_key((int) $job['flow_id'], (string) $job['node_id'])),
+            );
+        }
+
+        $checked = ws_memory_check($viewer, $channel, $input, $current);
+
+        if (!$checked['ok']) {
+            return array('ok' => false, 'error' => $checked['error'], 'count' => 0);
+        }
+
+        // What the channel is not told is not written where all of it reads.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+        $now = ws_assist_job((int) $job['id']) ?: $job;
+
+        if (!ws_assist_told_channel($now)) {
+            return array('ok' => true, 'error' => '', 'count' => ws_assist_notes_keep($now, $note));
+        }
+
+        ws_memory_save((int) $channel['id'], $checked['values'], $kind, (int) $id, $current);
+
+        return array('ok' => true, 'error' => '', 'count' => count(ws_assist_notes_lines($text)));
+    } finally {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
     }
-
-    $checked = ws_memory_check($viewer, $channel, $input, $current);
-
-    if (!$checked['ok']) {
-        return array('ok' => false, 'error' => $checked['error'], 'count' => 0);
-    }
-
-    // What the channel is not told is not written where all of it reads.
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
-    $now = ws_assist_job((int) $job['id']) ?: $job;
-
-    if (!ws_assist_told_channel($now)) {
-        return array('ok' => true, 'error' => '', 'count' => ws_assist_notes_keep($now, $note));
-    }
-
-    ws_memory_save((int) $channel['id'], $checked['values'], $kind, (int) $id, $current);
-
-    return array('ok' => true, 'error' => '', 'count' => count(ws_assist_notes_lines($text)));
 }
 
 /**

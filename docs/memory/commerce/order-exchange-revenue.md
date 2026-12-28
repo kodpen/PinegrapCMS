@@ -9,7 +9,7 @@ module: order_return_paid, order_exchange_lines
 - The first order's day keeps its figure; the exchange's day shows only the difference, 10.83.
 
 ## How does a sum of orders' money read it?
-- `pg_order_revenue($order)` in PHP, `pg_order_revenue_sql()` / `pg_order_revenue_base_sql()` in SQL: `total - return_paid` of an exchange order (the return never pays more than the total); the plain total before the column is there. The caller's row must hold `return_paid`.
+- `pg_order_revenue($order)` in PHP, `pg_order_revenue_sql()` / `pg_order_revenue_base_sql()` in SQL: `total - return_paid` of an exchange order (the return never pays more than the total); the plain total before the column is there. A difference never paid leaves it once the goods are all back (`order-rest-goods-back.md`). The caller's row must hold `id` and `return_paid`.
 - `tests/order_revenue_test.php` pins the twins and scans the code: a new sum of `orders.total` fails it until it asks the function or joins the test's list with its reason.
 - New goods that cost less: `return_paid` is only what paid the new order and the refund row only what went back, so neither money is taken off twice.
 
@@ -22,6 +22,7 @@ module: order_return_paid, order_exchange_lines
 
 ## What do the Order Report and the sales API show?
 - Order Report: column and card "Paid by a return" between shipping and Total, only when a row has one, with a note under the table; subtotal, discount, tax, shipping and it still add up to Total. Net sales leaves out the goods taken back.
+- A piece taken back leaves Net sales by what it brought: price less its tax, times what the order discount left. Under prices with tax the whole gross discount came off the net price, so 100.00 net less 10 % left 88.00, not 90.00, and 2.00 stayed as sales (#22446).
 - `GET /reports/sales`: `return_paid`, `returned_goods`; `total` and `net_sales` are after them.
 
 ## What stays apart?

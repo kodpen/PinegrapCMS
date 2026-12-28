@@ -133,6 +133,13 @@ function ws_assist_claude_handover_text($parts)
         $lines[] = 'Work only on the record above: the other records of the list come in requests of their own.';
     }
 
+    $tools_line = null;
+
+    if (!empty($parts['tools'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
+        $tools_line = ws_assist_tools_api_line($job, $parts['tools']);
+    }
+
     $lines = array_merge($lines, array(
         '',
         'How to work on this job:',
@@ -144,7 +151,7 @@ function ws_assist_claude_handover_text($parts)
             ? '- No change may be written in this job.'
             : '- Write changes only with POST /workspace/assist-jobs/' . $job . '/changes and {"changes": [...]}, each change as the propose route takes it ({"type", "action", "id", "fields", "reason"}). These kinds and actions may be written: ' . implode(', ', $changes) . '. At most ' . (int) $parts['changes_max'] . ' changes in this job. Each is applied at once or waits for a person, as the job\'s permission says; the answer says which.',
         '- Send request=' . $request . ' with every call under /workspace too, reads and writes: it reaches what the readers of your answer may read.',
-        empty($parts['tools']) ? null : ws_assist_tools_api_line($job, $parts['tools']),
+        $tools_line,
         '- A call may answer 403 "Outside its permission": leave that record or change and go on with the rest. Never look for another endpoint to do it.',
         '- When you are done, POST ' . $requests . '/' . $request . '/answer with {"text": "..."} alone: two sentences on what you looked at and what you changed or proposed. It ends the job; it takes no tasks and no changes.',
         '- When the job cannot be done at all, POST ' . $requests . '/' . $request . '/fail with {"reason": "..."}.',
@@ -312,6 +319,29 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
     $told = ws_content_rules_brief((string) ($config['instruction'] ?? ''), $rules, $token !== '', 'job');
     $brief .= $told ? "\n\n" . trim(implode("\n", $told)) : '';
     $areas = ws_assist_site_outside_areas($settings['areas'], $site, $assistant);
+    $kinds = ws_assist_claude_kinds((array) $readable, $settings['areas'], $site, $assistant);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+
+    // The Site keeper's duty: the kinds its permission names, what waits
+    // from earlier runs, and that nobody is there to ask.
+    if (ws_keeper_outside_is($job)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+        $kinds = ws_keeper_outside_kinds($kinds, ws_keeper_job_duty($job));
+        $woke = '';
+        ws_keeper_outside_told((int) $row['id'], function ($told) use ($job, &$woke) {
+            $woke = ws_keeper_wake_brief($job, $told);
+
+            return $told;
+        });
+        $brief .= ws_keeper_outside_words($woke);
+        $brief .= ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
+        $handover = $as['handover'] ?? 'ws_assist_claude_handover_text';
+        $as['handover'] = function ($parts) use ($handover) {
+            return ws_keeper_outside_handover(call_user_func($handover, $parts));
+        };
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
     pg_api_panel_require('owner');
     pg_api_panel_require('scopes');
@@ -328,7 +358,7 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
         'job_id'      => (int) $job['id'],
         'request_id'  => (int) $row['id'],
         'token'       => $token,
-        'kinds'       => ws_assist_claude_kinds((array) $readable, $settings['areas'], $site, $assistant),
+        'kinds'       => $kinds,
         'changes'     => ws_assist_proposable($areas, (string) $site['ceiling'], !empty($site['tier3'])),
         'changes_max' => $left,
         'tools'       => ($token !== '') ? $tools : array(),

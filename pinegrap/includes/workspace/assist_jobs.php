@@ -317,7 +317,9 @@ function ws_assist_job_tools($row, $types)
 
     // The second pair of eyes reads only (assist_second.php).
     if (ws_assist_second_is($row)) {
-        return ws_assist_second_tools($tools);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+
+        return ws_keeper_job_is($job) ? ws_keeper_second_tools(ws_assist_second_tools($tools)) : ws_assist_second_tools($tools);
     }
 
     // What an assistant window reads besides records (assist_reading.php).
@@ -348,7 +350,11 @@ function ws_assist_job_tools($row, $types)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_notebook.php');
 
-    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool()));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    $wake = ws_site_keeper_wakes_ready() ? array(ws_site_keeper_wake_tool(ws_site_keeper_wake_limits(pg_config_text(WS_SITE_KEEPER_WAKES_ROW)))) : array();
+
+    return array_merge($tools, ws_keeper_tools_given($more), array(ws_keeper_note_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake);
 }
 
 /**
@@ -1522,10 +1528,13 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     $config['read'] = ws_assist_told_start($run, (string) ($node['config']['instruction'] ?? ''), (array) $config['memory'], (array) json_decode((string) $before['config'], true));
 
     // Words from outside in what started it, fills it or was read by the try
-    // before (outside_words.php).
+    // before (outside_words.php), or by the run that wrote the note of the
+    // single wake (site_keeper_single_wakes.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    $woken = (strpos((string) ($run['start_key'] ?? ''), 'wake:') === 0) && ws_site_keeper_wake_marks((int) $run['id']);
     $graph = ws_flow_run_graph($run);
-    $config += array_filter(array('outside_words' => (!empty(json_decode((string) $before['config'], true)['outside_words'])
+    $config += array_filter(array('outside_words' => (!empty(json_decode((string) $before['config'], true)['outside_words']) || $woken
         || ws_outside_words_start($run, ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $list ? (string) (ws_assist_sources($actor)[$config['source']]['type'] ?? 'none') : '')) ? 1 : 0));
 
     // The Site keeper's run: its duty, the permission it began under, its wake.
@@ -2077,6 +2086,13 @@ function ws_assist_start($row, $asker, $logs = true)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $rules = ws_content_rules_start($instruction, 'job');
 
+    // The Site keeper's duty that writes for visitors or customers reads them
+    // whatever its words say (site_keeper_articles.php).
+    if ($keeper && !$rules) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');
+        $rules = ws_keeper_voice_lines(ws_keeper_job_duty($job), ws_keeper_voice());
+    }
+
     $state = array(
         'messages'    => array(
             array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_ai_readable_types($asker), (bool) $item)),
@@ -2460,6 +2476,18 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return empty($job['trial']) ? ws_keeper_note_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
 
+        case 'name_stuck_cause':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
+
+            return empty($job['trial']) ? ws_mend_cause_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
+
+        case 'set_wake':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+
+            return empty($job['trial']) ? ws_site_keeper_wake_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
+
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 
         case 'propose_record': case 'mark_checks': return ws_assist_rn_tool_run($row, $state, $name, $args);
@@ -2479,7 +2507,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return $read;
 
-        case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'find_post_homes': case 'read_posts':
+        case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'read_stuck_pages': case 'find_post_homes': case 'read_posts':
         case 'read_flow': case 'read_flow_runs': case 'list_mail': case 'read_mail_conversation': case 'search_messages':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 
@@ -2607,6 +2635,12 @@ function ws_assist_answered($row, $text, $logged = 0)
 
     if ($second) {
         ws_assist_second_ask(ws_assist_job((int) $job['id']), $row);
+    }
+
+    // What the Site keeper may not write before the second check read it.
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+        ws_keeper_second_ask(ws_assist_job((int) $job['id']), $row);
     }
 
     if (ws_assist_followup_answered($row, $job, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text))) {
@@ -3189,7 +3223,9 @@ function ws_assist_recheck($step)
             ws_assist_log((int) $job['id'], 'stopped', array('why' => 'time'));
         }
 
-        ws_ai_finish_fail($request, lang(array('string' => 'The assistant did not finish the job within {var:1} minutes.', 'vars' => (int) (($config['time'] ?? WS_ASSIST_TIME) / 60))));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+        ws_ai_finish_fail($request, ws_keeper_outside_is($job) ? ws_keeper_outside_late_said($request)
+            : lang(array('string' => 'The assistant did not finish the job within {var:1} minutes.', 'vars' => (int) (($config['time'] ?? WS_ASSIST_TIME) / 60))));
     } elseif ($verdict === 'close') {
         // "When the time ends": Close, or Apply what may be written
         // (assist_deciders.php).

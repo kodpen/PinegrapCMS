@@ -42,6 +42,12 @@ $during = null;
 $locked = false;
 $person = array('id' => 74, 'role' => 0, 'member' => true, 'name' => 'Ada', 'username' => 'ada');
 $agent = array('id' => 3, 'kind' => 'model', 'handle' => 'zed', 'name' => 'Zed', 'avatar' => '', 'provider' => 'custom', 'model' => 'good', 'door_url' => 'https://ai.example/v1', 'app_id' => 5, 'status' => 'active', 'door_failures' => 0, 'door_error' => '', 'monthly_tokens' => 0);
+$offered = true;
+$missing = array();
+$house = array('ws_ai_enabled' => 0);
+$quota = array('valid' => true, 'ai' => array('enabled' => true, 'daily_tokens' => 0, 'used' => 0));
+$gateway = null;
+$sent = array();
 $GLOBALS['ws_person_asks'] = 0;
 
 class db { public static $con = null; }
@@ -70,6 +76,7 @@ function db($sql)
 function db_value($sql)
 {
 	if (strpos($sql, 'GET_LOCK(') !== false) { if ($GLOBALS['locked']) { return 0; } $GLOBALS['locked'] = true; return 1; }
+	if ($sql === 'SELECT subscription_key FROM config LIMIT 1') { return ''; }
 	return db($sql);
 }
 function db_items($sql, $key = '')
@@ -80,7 +87,7 @@ function db_items($sql, $key = '')
 
 	return (strpos($sql, "SELECT id, provider, model, door_url FROM ws_agents WHERE kind = 'model' AND id IN") === 0) ? array($GLOBALS['agent']) : db($sql);
 }
-function db_item($sql) { return preg_match('/^SELECT ws_ai_enabled,.* FROM config LIMIT 1$/s', $sql) ? array('ws_ai_enabled' => 0) : db($sql); }
+function db_item($sql) { return preg_match('/^SELECT ws_ai_enabled,.* FROM config LIMIT 1$/s', $sql) ? $GLOBALS['house'] : db($sql); }
 function ws_ai_schema_ready($column = '') { return true; }
 function db_values($sql) { return ($sql === "SELECT id FROM ws_agents WHERE kind IN ('model', 'app')") ? array(3) : db($sql); }
 function pg_schema_has($table, $column = '') { return true; }
@@ -108,6 +115,25 @@ function ws_agent_token_limit_ready() { return true; }
 function ws_agent_token_limit($id) { return (int) ($GLOBALS['agent']['token_limit'] ?? 0); }
 function ws_agent_unseal($sealed) { return ''; }
 function pg_icon($name = '') { return ''; }
+function pg_short_time_text($time, $parts = '') { return date('H:i', $time); }
+function ws_site_keeper_offered() { return $GLOBALS['offered']; }
+function ws_ai_missing() { return $GLOBALS['missing']; }
+/**
+ * Pinegrap AI's gateway: its licence answer, and the stand-in as its model.
+ * $gateway answers a call of the model in its place: its number => http, json.
+ */
+function pg_curl_run($method, $url, $options)
+{
+	$answer = function ($http, $json) { return array('status' => $http, 'errno' => 0, 'error' => '', 'headers' => 'HTTP/1.1 ' . $http . "\r\nRetry-After: 3600\r\n\r\n", 'body' => json_encode($json)); };
+
+	if (substr($url, -8) === '/license') { return $answer(200, $GLOBALS['quota']); }
+
+	$payload = json_decode($options['body'], true);
+	$GLOBALS['sent'][] = array('url' => $url, 'model' => $payload['model'], 'words' => $options['body']);
+	$instead = $GLOBALS['gateway'] ? $GLOBALS['gateway'](count($GLOBALS['sent'])) : null;
+
+	return $instead ? $answer($instead[0], $instead[1]) : $answer(200, model_test_stand_in($payload, $GLOBALS['fault']));
+}
 function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
 {
 	global $fault, $during, $calls, $payloads;
@@ -127,8 +153,10 @@ function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
 	return array('http' => 200, 'json' => $json, 'body' => json_encode($json), 'headers' => '', 'errno' => 0, 'error' => '');
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_quota.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
 
 // The module's own files, without the functions stood in for above. Their
@@ -138,9 +166,9 @@ $files = array(
 	'ai_chain_apart.php', 'canvas_ai.php', 'contact_values.php', 'ai_feedback.php', 'ai_own_plans.php', 'ai_screen_fill.php', 'ai_screen.php', 'ai_channel_tools.php',
 	'assistant_talk_ask.php', 'assistant_talk_screen.php', 'assistant_permission_card.php', 'message_refs.php', 'agent_activity.php', 'ai_allowance.php',
 	'ai_reads.php', 'ai_drawn_page.php', 'ai_side_read.php', 'ai_module_reads.php', 'assistant_talk_cards.php', 'assistant_talk_added.php', 'ai_proposal_buttons.php', 'assistant_talk_canvas.php', 'claude.php', 'ai_list.php',
-	'memory_secrets.php',
+	'memory_secrets.php', 'site_keeper_model.php',
 	'access.php', 'assistant_windows.php', 'ai_tool_files.php', 'request_place.php', 'assistant_permission_needs.php',
-	'bulk_reach.php', 'ai_request_asks.php', 'ai_everyday_words.php', 'ai_change_kinds.php', 'assistant_memory.php', 'assistant_memory_write.php', 'outside_words.php', 'ai_new_records.php', 'ai_refusal.php', 'model_agents.php', 'model_test.php', 'model_test_store.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
+	'bulk_reach.php', 'ai_request_asks.php', 'ai_everyday_words.php', 'ai_change_kinds.php', 'assistant_memory.php', 'assistant_memory_write.php', 'outside_words.php', 'ai_new_records.php', 'ai_refusal.php', 'assistant_talk_think.php', 'model_agents.php', 'model_test.php', 'model_test_store.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
 );
 
 foreach ($files as $file) {
@@ -156,11 +184,12 @@ foreach ($files as $file) {
  * One whole run, as the browser asks for it.
  *
  * @param callable|null $between run between two requests, with their number
+ * @param int           $id      ws_agents.id, 0 for Pinegrap AI
  * @return array the last answer, with 'asked' the requests it took
  */
-function run($between = null)
+function run($between = null, $id = 3)
 {
-	$answer = ws_model_test_action('ws_model_test_start', array('agent_id' => 3));
+	$answer = ws_model_test_action('ws_model_test_start', array('agent_id' => $id));
 
 	if ($answer['status'] !== 'success') {
 		return $answer;
@@ -171,7 +200,7 @@ function run($between = null)
 	for ($i = 1; $i < 60; $i++) {
 		if ($between) { $between($i, $token); }
 
-		$answer = ws_model_test_action('ws_model_test_step', array('agent_id' => 3, 'run' => $token));
+		$answer = ws_model_test_action('ws_model_test_step', array('agent_id' => $id, 'run' => $token));
 
 		if (($answer['status'] !== 'success') || in_array($answer['data']['state'], array('done', 'ended'), true)) {
 			break;
@@ -184,19 +213,20 @@ function run($between = null)
 /**
  * What is stored and asked after a run.
  */
-function told($answer)
+function told($answer, $id = 3)
 {
 	ws_person_ask_again(74);
+	$key = ($id === 0) ? 'ai' : 'model:' . $id;
 
 	return array(
 		'state'    => $answer['data']['state'] ?? '',
 		'message'  => $answer['message'] ?? ($answer['data']['message'] ?? ''),
 		'asked'    => $answer['asked'] ?? 0,
-		'passed'   => ws_model_test_passed('model:3'),
+		'passed'   => ws_model_test_passed($key),
 		'any'      => ws_model_test_passed(''),
-		'pictures' => ws_model_test_passed('model:3', 'pictures'),
-		'result'   => ws_model_test_results()[3] ?? null,
-		'left'     => isset($GLOBALS['texts']['ws_model_test_run_3']),
+		'pictures' => ws_model_test_passed($key, 'pictures'),
+		'result'   => ws_model_test_results()[$id] ?? null,
+		'left'     => isset($GLOBALS['texts']['ws_model_test_run_' . $id]),
 	);
 }
 
@@ -382,6 +412,71 @@ $scenarios = array(
 		$fault = 'secret';
 		run();
 		$out['failed'] = ws_model_test_card($agent, true);
+		return $out;
+	},
+	// Pinegrap AI, by the number 0.
+	'house' => function () {
+		global $fault, $texts, $house, $offered, $missing, $sent, $log, $payloads;
+		$house['ws_ai_model'] = 'the-service';
+		$start = function ($request) { return ws_model_test_action('ws_model_test_start', $request); };
+		$own = ws_model_test_agent('0');
+		$out = array('before' => ws_model_test_card($own, true));
+		foreach (array('none' => array(), 'null' => array('agent_id' => null), 'empty' => array('agent_id' => ''), 'false' => array('agent_id' => false), 'list' => array('agent_id' => array(0)), 'word' => array('agent_id' => 'ai')) as $key => $request) {
+			$out['nobody'][$key] = $start($request)['status'];
+		}
+		$offered = false;
+		$out['closed'] = $start(array('agent_id' => 0))['status'];
+		$offered = true;
+		$missing = array('It is off.');
+		$out['off'] = $start(array('agent_id' => 0));
+		$missing = array();
+		$out['untouched'] = array(count($sent), $texts);
+		$out['pass'] = told(run(function ($i) use (&$out, $start) { if ($i === 2) { $out['second'] = $start(array('agent_id' => 0)); } }, 0), 0);
+		$out['sent'] = $sent;
+		$out['to others'] = count($payloads);
+		$out['log'] = $log;
+		$out['card'] = ws_model_test_card($own, true);
+		// Another model behind the name changes nothing.
+		$house['ws_ai_model'] = 'another';
+		ws_ai_config(true);
+		$out['behind the name'] = told(array(), 0)['passed'];
+		// An assistant's own result is kept beside it, and neither is the other's.
+		$fault = 'rounds';
+		run();
+		$out['beside'] = array(told(array(), 0)['passed'], told(array())['passed'], array_keys(json_decode($texts['ws_model_tests'], true)));
+		$fault = 'secret';
+		$out['fail'] = told(run(null, 0), 0) + array('card' => ws_model_test_card($own, true));
+		$fault = 'picture';
+		$out['picture'] = told(run(null, 0), 0) + array('card' => ws_model_test_card($own, true));
+		return $out;
+	},
+	'house_ends' => function () {
+		global $house, $texts, $missing, $sent, $gateway, $quota;
+		$house['ws_ai_model'] = 'the-service';
+		$spent = function ($reason) { return array(429, array('error' => array('code' => 'quota_exceeded', 'reason' => $reason, 'message' => 'gateway words'))); };
+		$out = array();
+		$try = function ($name, $answers, $between = null) use (&$out) {
+			$GLOBALS['sent'] = array();
+			$GLOBALS['texts'] = array();
+			$GLOBALS['gateway'] = $answers;
+			$out[$name] = told(run($between, 0), 0) + array('calls' => count($GLOBALS['sent']));
+		};
+		$try('day', function ($n) use ($spent) { return ($n === 4) ? $spent('daily_tokens_used') : null; });
+		$try('month', function ($n) use ($spent) { return $spent('month_budget'); });
+		$try('key', function ($n) { return array(401, array('error' => array('code' => 'license_invalid'))); });
+		$try('busy', function ($n) use ($spent) { return (($n > 2) && ($n < 9)) ? $spent('calls_running') : null; });
+		$try('always busy', function ($n) use ($spent) { return $spent('calls_running'); });
+		$try('down', function ($n) { return array(503, array('error' => array('message' => 'away'))); });
+		$try('switched off', null, function ($i) { if ($i === 3) { $GLOBALS['missing'] = array('It is off.'); } });
+		$missing = array();
+		// Known to be used up: said on the card, and no call is made.
+		$sent = array();
+		$quota['ai'] = array('enabled' => true, 'daily_tokens' => 1000, 'used' => 1000, 'resets_at' => time() + 3600);
+		ws_ai_quota_refresh(true);
+		$out['used up'] = array('card' => ws_model_test_card(ws_model_test_agent(0), true), 'start' => ws_model_test_action('ws_model_test_start', array('agent_id' => 0)), 'calls' => count($sent));
+		// Raised since: asked anew before it is refused.
+		$quota['ai']['daily_tokens'] = 900000;
+		$out['raised'] = ws_model_test_action('ws_model_test_start', array('agent_id' => 0))['status'];
 		return $out;
 	},
 );

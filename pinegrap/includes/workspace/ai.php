@@ -673,6 +673,8 @@ function ws_ai_quota_keep($response, $now)
 
     if ($licence_answer) {
         pg_ai_quota_save(pg_ai_quota_from($json, $now));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_model.php');
+        ws_keeper_models_keep($json);
 
         // Whether the model reads pictures (ai_images.php).
         if (function_exists('ws_ai_vision_keep')) {
@@ -1801,8 +1803,8 @@ function ws_ai_loop_sentence($which)
 }
 
 /**
- * Does this request run on the made-up site of a model assistant's test
- * (model_test_run.php)? The loop then takes its tools, its people's answers
+ * Does this request run on the made-up site of a test, a model assistant's or
+ * Pinegrap AI's (model_test_run.php)? The loop then takes its tools, its people's answers
  * and its ending from there. Only a request with no row (id 0) can: a real
  * one is never taken for it, and one with no row outside a test ends at its
  * first step (ws_request_step_ends()).
@@ -2002,6 +2004,8 @@ function ws_ai_step($row)
         'stream'      => false,
     ), ws_ai_call_timeout());
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_model.php');
+    ws_keeper_model_answered($row, $response['json'] ?? null, time());
     $problem = ws_ai_response_problem($response);
 
     if (!empty($state['looked']) && ($problem === '')) {
@@ -2412,10 +2416,14 @@ function ws_ai_step($row)
         $held = $held || ws_ai_holds_answer($name, $result);
         $unseen = $unseen || !empty($result['card']);
 
-        if (isset($result['error']) && in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
+        if (isset($result['error']) && (strpos($name, 'propose_') === 0)) {
             $state['propose_refused'] = 1;
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
-            $result['error'] .= ws_change_twins_refused_told($row, $state, (array) $call['args']);
+
+            // A flow takes no card's place.
+            if (in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+                $result['error'] .= ws_change_twins_refused_told($row, $state, (array) $call['args']);
+            }
         }
 
         // A request asked in a person's talk shows each call on its work
@@ -2478,9 +2486,11 @@ function ws_ai_turn_order($calls)
 
 /**
  * Does a tool's result hold back the answer of the same turn? Yes for a
- * page, live page, canvas or 3D drawing tool that answered with an error, or whose
- * arguments were not valid JSON (it never ran): the answer was written
- * before the model saw the result and would describe what is not there.
+ * tool that proposes or drafts, and for a page, live page, canvas or 3D
+ * drawing tool, that answered with an error or whose arguments were not valid
+ * JSON (it never ran): the answer was written before the model saw the result
+ * and would describe what is not there. A proposing tool is known by its
+ * name's beginning, one of the Studio by its ability, so a new one is held too.
  * A page tool's warning holds it back too, and a canvas or a page that is
  * to be looked at or mended first (canvas_look.php, design_look.php).
  *
@@ -2496,7 +2506,12 @@ function ws_ai_holds_answer($name, $result)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
 
-    if (!$page && !in_array($name, array_merge(array('propose_task', 'propose_change', 'propose_bulk_change', 'draw_3d', 'change_canvas', 'check_design'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+
+    $makes = preg_match('/^(?:propose|draft)_/', $name)
+        || (in_array($name, ws_assistant_abilities()['design'], true) && !preg_match('/^(?:read|find)_/', $name));
+
+    if (!$page && !$makes && !in_array($name, array_merge(array('ask_page_design', 'write_translation', 'mark_checks', 'draw_3d', 'change_canvas', 'check_design'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
         return false;
     }
 
@@ -2522,8 +2537,12 @@ function ws_ai_response_problem($response)
     // Pinegrap AI's hold.
     $running = function_exists('ws_model_running') ? ws_model_running() : null;
 
+    if (ws_ai_test_site()) {
+        return ws_model_test_problem($running, $response);
+    }
+
     if ($running) {
-        return ws_ai_test_site() ? ws_model_test_problem($running, $response) : ws_model_response_problem($running, $response);
+        return ws_model_response_problem($running, $response);
     }
 
     $verdict = ws_ai_license_verdict($response);
@@ -2565,12 +2584,7 @@ function ws_ai_response_problem($response)
         return 'format';
     }
 
-    // A model that is no longer served: the next call looks the list up
-    // again.
-    if (in_array($response['http'], array(400, 404), true) && (strpos($body, 'model') !== false)) {
-        db("UPDATE config SET ws_ai_model = ''");
-        ws_ai_config(true);
-    }
+    ws_ai_model_gone($response);
 
     // The licence's allowance refused the call: the gateway names why and
     // until when (ws_ai_quota_refusal()).
@@ -2588,6 +2602,20 @@ function ws_ai_response_problem($response)
     ws_ai_hold((($response['http'] === 0) || ($response['http'] >= 500) || ($response['http'] === 429)) ? 60 : 15, ws_ai_http_error($response));
 
     return 'error';
+}
+
+/**
+ * After a failed call of Pinegrap AI: a model that is no longer served is
+ * forgotten, and the next call looks the list up again.
+ *
+ * @param array $response ws_ai_http()
+ */
+function ws_ai_model_gone($response)
+{
+    if (in_array($response['http'], array(400, 404), true) && (strpos(strtolower((string) $response['body']), 'model') !== false)) {
+        db("UPDATE config SET ws_ai_model = ''");
+        ws_ai_config(true);
+    }
 }
 
 /**
@@ -5250,7 +5278,15 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         $tokens = array_merge($tokens, ws_tokens($row['body']));
     }
 
-    $refs = ws_refs_resolve($viewer, $tokens);
+    // What an assistant's answer among them made stands on its cards alone.
+    $made = array();
+
+    if (in_array('app', array_column($rows, 'sender_kind'), true)) {
+        ws_ai_cards_load();
+        $made = ws_ai_answers_made_told($viewer, $rows, $per, $rest !== null);
+    }
+
+    $refs = ws_refs_resolve($viewer, array_merge($tokens, ws_tokens(implode("\n", $made))));
 
     // A voice message is read with its transcript once written out.
     $heard = function_exists('ws_voice_transcripts') ? ws_voice_transcripts($rows) : array();
@@ -5309,7 +5345,8 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
 
         $text = ws_ai_text($viewer, (string) $row['body'], $refs, $per);
         $text = isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text;
-        $lines[(int) $row['id']] = $line . ' ' . ws_forward_told_beside($text, $forwarded[(int) $row['id']] ?? array(), $per);
+        $lines[(int) $row['id']] = $line . ' ' . ws_forward_told_beside($text, $forwarded[(int) $row['id']] ?? array(), $per)
+            . (isset($made[(int) $row['id']]) ? "\n" . ws_ai_text($viewer, $made[(int) $row['id']], $refs) : '');
     }
 
     // Within the budget: the newest messages that fit, the rest left to
@@ -6164,7 +6201,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
 
         $tries = (int) ($row['ai_attempts'] ?? 0);
         ws_ai_cards_load();
-        $present = ws_ai_task_present($asker, $task) + array_filter(array('files' => ws_ai_task_files_told($asker, $task)));
+        $present = ws_ai_task_present($asker, $task) + array_filter(array('files' => ws_ai_task_files_told($asker, $task), 'documents' => ws_ai_earlier_documents($row)));
 
         $parts[] = $context['delegated']
             ? 'The task, handed to you. The people on it stay responsible for it:'

@@ -210,6 +210,7 @@
     "Last day of the right of withdrawal:": "Letzter Tag des Widerrufsrechts:",
     "Last day of the right of withdrawal: {var:1}": "Letzter Tag des Widerrufsrechts: {var:1}",
     "Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).": "Letzter Tag des Widerrufsrechts: {var:1} (geschätzt; die 14 Tage laufen ab der Lieferung).",
+    "Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).": "Letzter Tag des Widerrufsrechts: {var:1} (geschätzt; die Frist läuft ab der Lieferung).",
     "Last day: {var:1}": "Letzter Tag: {var:1}",
     "Last delivered": "Zuletzt zugestellt",
     "Last delivery": "Letzte Zustellung",

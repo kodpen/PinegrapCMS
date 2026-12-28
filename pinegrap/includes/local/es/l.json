@@ -210,6 +210,7 @@
     "Last day of the right of withdrawal:": "Último día del derecho de desistimiento:",
     "Last day of the right of withdrawal: {var:1}": "Último día del derecho de desistimiento: {var:1}",
     "Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).": "Último día del derecho de desistimiento: {var:1} (estimado; los 14 días cuentan desde la entrega).",
+    "Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).": "Último día del derecho de desistimiento: {var:1} (estimado; el plazo corre desde la entrega).",
     "Last day: {var:1}": "Último día: {var:1}",
     "Last delivered": "Última entrega",
     "Last delivery": "Última entrega",

@@ -21,7 +21,7 @@ module: subscriptions
 - `authentication_required`: the refused intent is confirmed again with `return_url` (`$row['return_url']` or the site root; key `pg-renew-confirm-`) and answered as redirect to Stripe's confirmation page (`raw.code` authentication_required); the renewal writer moves the row to `past_due` and mails the link (#3183). No page given → refused with that code; a confirmation without an answer → unclear.
 
 ## Card update and cancel?
-- `update_card($row)`: Checkout Session `mode=setup` for the Customer (card, Link when on), `success_url` = `cancel_url` = the return address, metadata `subscription_id`; key `pg-setup-` + id, customer, address, UTC day. Answers redirect; never unclear. Locale: `stripe-driver-hunt.md`. The Billing Portal would need a configuration in the Dashboard.
+- `update_card($row)`: Checkout Session `mode=setup` for the Customer (card, Link when on), `success_url` = `cancel_url` = the return address, metadata `subscription_id`. No idempotency key: a day's key reopened a used, dead page (PR #22469). Answers redirect; never unclear. Locale: `stripe-driver-hunt.md`. The Billing Portal needs Dashboard configuration.
 - `subscription_cancel($row)`: detaches every card of the Customer (the stored one when the list cannot be read). Lines of one order share the Customer: the cancel slice calls it only when no other live subscription of that order uses it.
 
 ## Who takes the confirmation page's payment?

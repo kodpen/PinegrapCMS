@@ -112,7 +112,8 @@ function ws_keeper_setup_card_html($title, $help, $body, $foot)
  *
  * @param array $viewer
  * @return array[] key, name, avatar, line, passed, refused, test (a model
- *                 assistant's raw row whose test can be run, or null),
+ *                 assistant's raw row, or ws_model_test_house(), whose test can
+ *                 be run, or null), cost (what that test spends),
  *                 settings (the address where what it lacks is set), notes
  *                 (sentences under its card), cannot (ready duties)
  */
@@ -144,17 +145,21 @@ function ws_keeper_setup_assistants($viewer)
         $model = $models[$key] ?? null;
         $lacks = $model && (ws_model_agent_lack($model, $read) !== '');
         $agent = (strpos((string) $key, 'agent:') === 0);
+        $house = ((string) $key === 'ai');
+        $house_lacks = $house ? (string) (ws_ai_missing()[0] ?? '') : '';
         $one = array(
             'key'     => (string) $key,
             'name'    => (string) $assistant['name'],
             'avatar'  => (string) ($assistant['avatar'] ?? ''),
-            'line'    => $model ? implode(' · ', array_filter(array(ws_model_provider_name((string) $model['provider']), (string) $model['model']), 'strlen')) : (((string) $key === 'ai') ? lang('The site\'s own assistant') : ($agent ? lang('Application agent') : '')),
-            'passed'  => $model && ws_model_test_passed((string) $key),
-            'refused' => $lacks ? ws_model_agent_missing($model) : ws_site_keeper_assistant_refusal($key),
-            'test'    => ($model && !$lacks) ? $model : null,
+            'line'    => $model ? implode(' · ', array_filter(array(ws_model_provider_name((string) $model['provider']), (string) $model['model']), 'strlen')) : ($house ? lang('The site\'s own assistant') : ($agent ? lang('Application agent') : '')),
+            'passed'  => ($model || $house) && ws_model_test_passed((string) $key),
+            'refused' => $lacks ? ws_model_agent_missing($model) : (($house_lacks !== '') ? $house_lacks : ws_site_keeper_assistant_refusal($key)),
+            'test'    => ($model && !$lacks) ? $model : (($house && ($house_lacks === '')) ? ws_model_test_house() : null),
+            'cost'    => $house ? ws_model_test_house_cost() : '',
             // What it lacks is set there, among the agents.
             'settings' => $lacks ? pg_settings_return_url('workspace_assistants', 'pgset-ws-agents') : '',
         );
+        $one['settings'] = ($house_lacks !== '') ? pg_settings_return_url('workspace_assistants', 'pgset-ws-ai') : $one['settings'];
         // An agent's mark and its test are set there too.
         $one['settings'] = ($agent && ($one['refused'] !== '')) ? pg_settings_return_url('workspace_assistants', 'pgset-ws-agents') : $one['settings'];
 
@@ -165,7 +170,8 @@ function ws_keeper_setup_assistants($viewer)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
             // Only one whose test holds is not refused.
             $one['passed'] = true;
-            $one['notes'] = ws_keeper_outside_notes();
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
+            $one['notes'] = ws_keeper_outside_notes(ws_keeper_second_assistant((string) $key, time()) !== '');
             $one['cannot'] = ws_keeper_outside_ready_not(array_keys(ws_keeper_outside_readable((string) $key, $viewer)));
         }
 
@@ -188,7 +194,7 @@ function ws_keeper_setup_assistants($viewer)
  */
 function ws_keeper_setup_assistant_html($assistants, $chosen)
 {
-    return ws_keeper_setup_card_html(lang('Which assistant does the work?'), lang('It works while nobody is signed in, so a model assistant has to pass its test first.'),
+    return ws_keeper_setup_card_html(lang('Which assistant does the work?'), lang('It works while nobody is signed in, so it has to pass its test first.'),
         '<div data-ws-keeper-assistants>' . ws_keeper_setup_assistants_html($assistants, $chosen) . '</div>',
         '<a class="pg-button pg-button-ghost" href="site_keeper.php">' . h(lang('Cancel')) . '</a><button type="button" class="pg-button pg-button-fill" data-ws-keeper-go="2" data-none="' . h(lang('Choose an assistant of this site.')) . '">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></button>');
 }
@@ -229,12 +235,12 @@ function ws_keeper_setup_assistants_html($assistants, $chosen)
             continue;
         }
 
-        $id = $one['test'] ? (int) $one['test']['id'] : 0;
+        $id = $one['test'] ? (int) $one['test']['id'] : -1;
         $rows .= '<div class="ws-agset-row">' . $face($one) . '<div class="ws-agset-main"><div class="ws-agset-name"><strong class="pg-list-row-title">' . h($one['name']) . '</strong></div>'
-            . '<div class="pg-text-meta">' . h($one['refused']) . '</div></div>'
-            . (($id > 0) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm ws-agset-edit" data-ws-keeper-test="' . $id . '" aria-expanded="false" aria-controls="ws-keeper-test-' . $id . '" aria-label="' . h($one['name'] . ': ' . lang('Run the test')) . '">' . h(lang('Run the test')) . '</button>' : '')
+            . '<div class="pg-text-meta">' . h($one['refused'] . (($one['test'] && !empty($one['cost'])) ? ' ' . $one['cost'] : '')) . '</div></div>'
+            . (($id >= 0) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm ws-agset-edit" data-ws-keeper-test="' . $id . '" aria-expanded="false" aria-controls="ws-keeper-test-' . $id . '" aria-label="' . h($one['name'] . ': ' . lang('Run the test')) . '">' . h(lang('Run the test')) . '</button>' : '')
             . (($one['settings'] !== '') ? '<a class="pg-button pg-button-quiet pg-button-sm ws-agset-edit" href="' . h($one['settings']) . '" aria-label="' . h($one['name'] . ': ' . lang('Settings')) . '">' . h(lang('Settings')) . '</a>' : '')
-            . '</div>' . (($id > 0) ? '<div class="ws-keeper-test" id="ws-keeper-test-' . $id . '" data-settings="' . h(pg_settings_return_url('workspace_assistants', 'pgset-ws-agents')) . '" hidden>' . ws_model_test_card($one['test'], true) . '</div>' : '');
+            . '</div>' . (($id >= 0) ? '<div class="ws-keeper-test" id="ws-keeper-test-' . $id . '" data-settings="' . h(pg_settings_return_url('workspace_assistants', 'pgset-ws-agents')) . '" hidden>' . ws_model_test_card($one['test'], true) . '</div>' : '');
     }
 
     return (($cards !== '') ? '<fieldset><legend class="visually-hidden">' . h(lang('Which assistant does the work?')) . '</legend><div class="pg-start pg-start-choice">' . $cards . '</div></fieldset>'

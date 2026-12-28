@@ -25,10 +25,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param string $number as typed
  * @param string $email  as typed
+ * @param string $many   what a page says after too many failed lookups with an
+ *                       address, where the parcel page's way on is not its own
  * @return array order_id (0 for none), error (plain text, '' when found),
  *               retry_after (seconds, when the lookup was refused by a limit)
  */
-function pg_guest_order_lookup($number, $email)
+function pg_guest_order_lookup($number, $email, $many = '')
 {
     if (pg_shipment_lookup_throttled()) {
         return array(
@@ -46,7 +48,7 @@ function pg_guest_order_lookup($number, $email)
     if ($retry_after > 0) {
         return array(
             'order_id'    => 0,
-            'error'       => lang('Too many unsuccessful lookups with this e-mail address. Please use the tracking link in your shipping e-mail, or sign in and open your order page.'),
+            'error'       => ($many !== '') ? $many : lang('Too many unsuccessful lookups with this e-mail address. Please use the tracking link in your shipping e-mail, or sign in and open your order page.'),
             'retry_after' => $retry_after,
         );
     }

@@ -10,8 +10,9 @@
  * under the message it is about (when the reader is in it), a poll or an
  * approval request as one line with its outcome, a task posted to the
  * channel as one line with its number, title and status, a file as its name
- * and link. Deleted messages and the ones the reader hid stay out
- * (ws_message_payloads()). It opens with the channel's name, the range, who
+ * and link, and what an assistant's answer made
+ * (assistant_channel_cards.php). Deleted messages and the ones the reader
+ * hid stay out (ws_message_payloads()). It opens with the channel's name, the range, who
  * exported and when, then the channel's decisions, and ends with its files.
  * Of a channel whose conversation was cleared it holds the current
  * conversation only, in all three parts, and the range says so.
@@ -347,8 +348,9 @@ function ws_channel_export_task_fields($task, $people)
 
 /**
  * One message's words as Markdown: the text with its tags written out, or
- * the line of its poll or approval request, its task's line, and its file
- * as a link.
+ * the line of its poll or approval request, its task's line, its file as a
+ * link, and what an assistant's answer made: its pictures and videos as
+ * links, its documents quoted.
  *
  * @param array  $message payload with body (the stored text)
  * @param array  $refs    ws_refs_resolve() output for the export's tokens
@@ -381,7 +383,38 @@ function ws_channel_export_text($message, $refs, $base)
         $text = ($text === '') ? $line : $text . "\n\n" . $line;
     }
 
+    foreach (ws_channel_export_made_files($message, $base) as $file) {
+        $line = ($file['url'] === '') ? $file['name'] : '[' . str_replace(array('[', ']'), array('(', ')'), $file['name']) . '](' . str_replace(' ', '%20', $file['url']) . ')';
+        $text = ($text === '') ? $line : $text . "\n\n" . $line;
+    }
+
+    // Quoted: its headings are its own, not the export's.
+    foreach ((array) ($message['made']['documents'] ?? array()) as $document) {
+        $words = '**' . str_replace('*', '\\*', (string) $document['title']) . "**\n\n" . ws_note_export_tokens(str_replace("\r\n", "\n", rtrim((string) $document['text'])), $refs, $base);
+        $quoted = implode("\n", array_map(function ($line) {
+            return rtrim('> ' . $line);
+        }, explode("\n", $words)));
+        $text = ($text === '') ? $quoted : $text . "\n\n" . $quoted;
+    }
+
     return $text;
+}
+
+/**
+ * The pictures and videos an assistant's answer made, by name and address;
+ * one that was never drawn has no address and says so after its name. Pure.
+ *
+ * @param array  $message payload, made (ws_ai_made_of())
+ * @param string $base
+ * @return array[] name, url
+ */
+function ws_channel_export_made_files($message, $base)
+{
+    return array_map(function ($card) use ($base) {
+        return empty($card['failed'])
+            ? array('name' => (string) $card['name'], 'url' => ws_channel_export_url($card['url'], $base))
+            : array('name' => $card['name'] . ' · ' . $card['size'], 'url' => '');
+    }, array_merge((array) ($message['made']['pictures'] ?? array()), (array) ($message['made']['videos'] ?? array())));
 }
 
 /**
@@ -883,6 +916,8 @@ function ws_channel_export_collect($viewer, $channel, &$range)
     $bodies = ws_rows_as_read($viewer, ws_channel_export_bodies(array_map(function ($decision) { return (int) $decision['id']; }, $decisions)));
 
     foreach ($decisions as $index => $decision) {
+        // What it made stands under the message itself.
+        unset($decisions[$index]['made']);
         $decisions[$index]['body'] = isset($bodies[(int) $decision['id']]) ? ws_channel_export_row_body($bodies[(int) $decision['id']], $decision) : '';
     }
 
@@ -895,10 +930,9 @@ function ws_channel_export_collect($viewer, $channel, &$range)
     $texts = array();
 
     foreach ($messages as $message) {
-        $texts[] = $message['body'];
-
-        foreach ($message['discussion']['messages'] ?? array() as $reply) {
-            $texts[] = $reply['body'];
+        foreach (array_merge(array($message), $message['discussion']['messages'] ?? array()) as $one) {
+            $texts[] = $one['body'];
+            $texts = array_merge($texts, array_column((array) ($one['made']['documents'] ?? array()), 'text'));
         }
     }
 
@@ -951,6 +985,14 @@ function ws_channel_export_print_message($message, $time_format)
         $html .= '<div class="file"><a href="' . h((string) $message['file']['url']) . '">' . h((string) $message['file']['name']) . '</a></div>';
     } elseif (!empty($message['file_gone']['name'])) {
         $html .= '<div class="file">' . h((string) $message['file_gone']['name']) . ' — ' . h(lang('This file was deleted.')) . '</div>';
+    }
+
+    foreach (ws_channel_export_made_files($message, '') as $file) {
+        $html .= '<div class="file">' . (($file['url'] === '') ? h($file['name']) : '<a href="' . h($file['url']) . '">' . h($file['name']) . '</a>') . '</div>';
+    }
+
+    foreach ((array) ($message['made']['documents'] ?? array()) as $document) {
+        $html .= '<div class="thread"><div class="thread-title">' . h((string) $document['title']) . '</div><div class="body ws-body">' . (string) $document['html'] . '</div></div>';
     }
 
     if (!empty($message['task_html'])) {

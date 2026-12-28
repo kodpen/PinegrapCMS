@@ -33,6 +33,10 @@ define('WS_KEEPER_REPORT_NAMES_MAX', 10);
 /** A mail that could not be handed over is tried again after this long. */
 define('WS_KEEPER_REPORT_RETRY', 3600);
 
+/** When the last test mail went, and how long the next one waits, in seconds. */
+define('WS_KEEPER_TEST_ROW', 'ws_site_keeper_test');
+define('WS_KEEPER_TEST_WAIT', 300);
+
 // ----------------------------------------------------------------------------
 // Who gets a report, and when
 // ----------------------------------------------------------------------------
@@ -340,6 +344,53 @@ function ws_keeper_report_send($keeper, $build, $only = '')
     return array('sent' => $sent, 'why' => $sent ? '' : 'failed');
 }
 
+/**
+ * "Send a test mail": one mail to the addresses a report goes to, marked as
+ * a test. It tells no matter, so it leaves no stamp of one; between two of
+ * them the site waits, whoever presses.
+ *
+ * @param array|null $viewer ws_viewer()
+ * @param array|null $keeper ws_site_keeper()
+ * @param int        $now
+ * @return array ok, error
+ */
+function ws_keeper_report_test($viewer, $keeper, $now)
+{
+    if (!ws_site_keeper_may($viewer)) {
+        return array('ok' => false, 'error' => lang('Only an administrator sets up or changes the Site keeper.'));
+    }
+
+    if (empty($keeper['living'])) {
+        return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
+    }
+
+    if (!ws_keeper_report_to($keeper)) {
+        return array('ok' => false, 'error' => lang('The Site keeper has no report address, so nobody gets its mails.'));
+    }
+
+    $last = pg_config_text(WS_KEEPER_TEST_ROW);
+
+    // A time ahead of the clock, which was set back since, holds nothing up.
+    if ((((int) $last <= (int) $now) && ((int) $last > (int) $now - WS_KEEPER_TEST_WAIT)) || !pg_config_text_claim(WS_KEEPER_TEST_ROW, $last, (string) (int) $now)) {
+        return array('ok' => false, 'error' => lang('A test mail has just been sent. Wait five minutes before the next.'));
+    }
+
+    $done = ws_keeper_report_send($keeper, function () {
+        $title = lang('Test mail of the Site keeper');
+
+        return array(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $title))),
+            ws_keeper_report_html($title, array(array('title' => '', 'lines' => array(lang('This is a test. The Site keeper\'s mails reach this address.')))), false));
+    });
+
+    if (!$done['sent']) {
+        pg_config_text_claim(WS_KEEPER_TEST_ROW, (string) (int) $now, '0');
+
+        return array('ok' => false, 'error' => lang('Test email could not be sent.'));
+    }
+
+    return array('ok' => true, 'error' => '');
+}
+
 // ----------------------------------------------------------------------------
 // At once
 // ----------------------------------------------------------------------------
@@ -367,6 +418,7 @@ function ws_keeper_report_codes()
             'allowance_spent' => lang('The assistant\'s allowance is used up, so no duty starts until it renews'),
             'assistant_unfit' => lang('Its assistant has not passed its test, or its model changed since, so no duty starts'),
             'licence_ended'   => lang('The subscription is not valid now, so no duty starts'),
+            'model_stopped'   => lang('The version of its assistant must not work unattended for now, so no duty starts'),
             'duty_paused'     => lang('A duty failed three times in a row and is paused; the other duties go on'),
         ),
         'did' => array(
@@ -417,7 +469,7 @@ function ws_keeper_report_lines($matter)
                 'id'    => $id,
                 'count' => max(1, ws_scheduled_draft_int($line['count'] ?? 1)),
                 // Of its own stops it tells one matter from another: the day, or the duty.
-                'about' => in_array($code, array('site_alert', 'share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'duty_paused'), true) ? $about : '',
+                'about' => in_array($code, array('site_alert', 'share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'model_stopped', 'duty_paused'), true) ? $about : '',
             );
         }
     }

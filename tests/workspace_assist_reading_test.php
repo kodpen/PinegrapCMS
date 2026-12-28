@@ -26,6 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
@@ -48,6 +49,7 @@ function workspace_assist_reading_load()
 		'ws_ai_viewer'            => '$GLOBALS["wart"]["asked"][] = (int) func_get_arg(0); return $GLOBALS["wart"]["person"];',
 		'ws_ai_readable_types'    => 'return array("order" => "x");',
 		'ws_assist_job_settings'  => 'return array("areas" => $GLOBALS["wart"]["areas"], "never" => array(), "scope" => array(), "hours" => array(), "reads" => $GLOBALS["wart"]["reads"]);',
+		'ws_mend_job_duty'        => 'return array("ready" => "mend_pages");',
 		'ws_watch_offered'        => 'return ws_watch_named(func_get_arg(1));',
 		'ws_assist_site_settings' => 'return array("never" => array(), "ceiling" => "apply", "outside" => $GLOBALS["wart"]["outside"], "outside_areas" => array("files"), "tier3" => false);',
 		'ws_assist_site_outside_allows' => 'return $GLOBALS["wart"]["outside"] === "all" || (func_get_arg(1) === "ai") || in_array(func_get_arg(2), array("files"), true);',
@@ -68,7 +70,7 @@ function workspace_assist_reading_load()
 		'ws_ai_pk_seen'           => 'return func_get_arg(1);',
 	);
 
-	foreach (array('ws_ai_file_tool_run', 'ws_ai_view_image_run', 'ws_ai_module_reads_read', 'ws_report_ai_read', 'ws_ai_reads_read', 'ws_watch_read', 'ws_content_look_tool_run',
+	foreach (array('ws_ai_file_tool_run', 'ws_ai_view_image_run', 'ws_ai_module_reads_read', 'ws_report_ai_read', 'ws_ai_reads_read', 'ws_watch_read', 'ws_mend_tool_read', 'ws_content_look_tool_run',
 		'ws_mail_ai_list', 'ws_mail_ai_read', 'ws_search_ai_messages', 'ws_runs_ai_read_flow_runs', 'ws_flow_ai_read') as $name) {
 		$answers[$name] = '$GLOBALS["wart"]["readers"][] = "' . $name . '"; ' . $reader;
 	}
@@ -297,8 +299,9 @@ function test_workspace_assist_reading_pick()
 // instructions brings a tool it does not need.
 function test_workspace_assist_reading_first_step_small()
 {
-	// read_watch is offered to a job whose box names watchers, no other.
-	$groups = array_diff_key(ws_assist_reading_groups(), array('watch' => 0));
+	// read_watch is offered to a job whose box names watchers, read_stuck_pages
+	// to the duty "Mend the pages", no other.
+	$groups = array_diff_key(ws_assist_reading_groups(), array('watch' => 0, 'stuck' => 0));
 	$size = function ($given) use ($groups) {
 		return strlen(json_encode(ws_ai_load_tools_tool(array_map(function ($group) {
 			return $group['named'] ?? $group['tools'];

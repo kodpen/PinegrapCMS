@@ -27,6 +27,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+/** The most characters read_channel gives of the newest document. */
+if (!defined('WS_AI_MADE_TOLD_MAX')) {
+    define('WS_AI_MADE_TOLD_MAX', 8000);
+}
+
 /**
  * Where a request may draw a picture, make a video or write a document: a
  * person's talk, a channel, a discussion or a direct message, or a task. A
@@ -67,6 +72,23 @@ function ws_ai_made_window($row, $channel = null)
     }
 
     return 'channel';
+}
+
+/**
+ * Whether something made for this request may be drawn from a file: only
+ * from one the request's answer may tell of (ws_files_opened()).
+ *
+ * @param array $asker   ws_ai_viewer() of the person who asked
+ * @param array $row     ws_ai_requests
+ * @param int   $file_id
+ * @return bool
+ */
+function ws_ai_made_from_open($asker, $row, $file_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+
+    return in_array((int) $file_id, ws_file_ids_opened(ws_ai_asker($row, $asker), array((int) $file_id)), true);
 }
 
 /**
@@ -260,6 +282,65 @@ function ws_ai_made_map($viewer, $message_ids)
 }
 
 /**
+ * What the answers among a channel's messages made, as an assistant that
+ * reads the channel is told it: a picture and a video by name and file id,
+ * a document by its title and words.
+ *
+ * @param array   $viewer
+ * @param array[] $rows   ws_messages, the oldest first
+ * @param int     $per    the most characters of a document
+ * @param bool    $whole  the newest document up to WS_AI_MADE_TOLD_MAX
+ * @return string[] message id => text
+ */
+function ws_ai_answers_made_told($viewer, $rows, $per, $whole)
+{
+    $answers = array_filter((array) $rows, function ($row) {
+        return ((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0);
+    });
+
+    return $answers ? ws_ai_answers_made_lines(ws_ai_made_map($viewer, array_column($answers, 'id')), $per, $whole) : array();
+}
+
+/**
+ * The lines of ws_ai_answers_made_told(). Pure.
+ *
+ * @param array $map   ws_ai_made_map()
+ * @param int   $per
+ * @param bool  $whole
+ * @return string[] message id => text
+ */
+function ws_ai_answers_made_lines($map, $per, $whole)
+{
+    $out = array();
+    krsort($map);
+
+    foreach ($map as $id => $made) {
+        $lines = array();
+
+        foreach (array('pictures' => 'picture', 'videos' => 'video') as $list => $kind) {
+            foreach ((array) ($made[$list] ?? array()) as $card) {
+                $lines[] = '(it made the ' . $kind . ' ' . $card['name'] . ', file ' . (int) $card['file_id'] . (!empty($card['failed']) ? ', never drawn' : (!empty($card['pending']) ? ', still being drawn' : '')) . ')';
+            }
+        }
+
+        foreach (array_reverse((array) ($made['documents'] ?? array())) as $card) {
+            $most = $whole ? WS_AI_MADE_TOLD_MAX : (int) $per;
+            $text = (string) $card['text'];
+            $cut = mb_strlen($text) > $most;
+            $lines[] = '(it wrote the document "' . $card['title'] . '":' . "\n" . ($cut ? rtrim(mb_substr($text, 0, $most)) . '…' : $text) . "\n"
+                . '(end of the document' . (!$cut ? '' : ($whole ? ', cut here' : ', cut here: read_channel reads more of the newest one')) . '))';
+            $whole = false;
+        }
+
+        if ($lines) {
+            $out[(int) $id] = implode("\n", $lines);
+        }
+    }
+
+    return $out;
+}
+
+/**
  * One answer's cards as a reader sees them; on a task, a run's
  * (ws_task_delegation_detail()), for whoever may see the task.
  *
@@ -331,7 +412,8 @@ function ws_ai_made_of($viewer, $row)
         $card = isset($files[$id]) ? ws_talk_picture_card($picture, $files[$id]['name'], $base, PATH) : null;
 
         if ($card) {
-            $card['size'] = !empty($picture['failed']) ? ws_talk_work_label((string) $picture['failed'])
+            $card['failed'] = !empty($picture['failed']);
+            $card['size'] = $card['failed'] ? ws_talk_work_label((string) $picture['failed'])
                 : $card['width'] . ' × ' . $card['height'] . $lies($id);
             $card['said'] = $said[$id] ?? '';
             $pictures[] = ws_ai_made_card_for($card, $files[$id]['edits'], $member);
@@ -547,6 +629,13 @@ function ws_ai_made_guest_map($message_ids, $endpoint)
         $one = array('files' => array(), 'documents' => array(), 'lines' => $made['lines']);
 
         foreach (array_merge($made['pictures'], $made['videos']) as $card) {
+            // A picture nobody drew is a blank: the guest reads that.
+            if (!empty($card['failed'])) {
+                $one['lines'][] = $card['name'] . ' · ' . $card['size'];
+
+                continue;
+            }
+
             $one['files'][] = array(
                 'name'    => (string) $card['name'],
                 'url'     => $endpoint . '?file=' . (int) $id . '&made=' . (int) $card['file_id'] . (empty($card['pending']) ? '&v=1' : ''),
@@ -581,7 +670,7 @@ function ws_ai_made_guest_file($message_id, $file_id)
     $made = ws_ai_made_map(array('id' => 0, 'role' => 3, 'member' => false), array($message_id))[(int) $message_id] ?? null;
 
     foreach ($made ? array_merge($made['pictures'], $made['videos']) : array() as $card) {
-        if (((int) $card['file_id'] === (int) $file_id) && empty($card['pending'])) {
+        if (((int) $card['file_id'] === (int) $file_id) && empty($card['pending']) && empty($card['failed'])) {
             return (string) $card['name'];
         }
     }

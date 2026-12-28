@@ -15,7 +15,7 @@ description: Working notes of the assistant job box: the report channel's entry,
 ## How is a note written?
 - Tool `note_for_next_time` {note}, the last of `ws_assist_tools()`; its case is the last of `ws_assist_tool_run()`. Refused when `notes` is off, or after 5 notes of one job (`WS_ASSIST_NOTES_PER_JOB`).
 - A note is one line of 500 characters at most (`WS_ASSIST_NOTE_MAX`); `ws_assist_notes_add()` keeps 20 (`WS_ASSIST_NOTES_MAX`), the oldest dropped, also while the text is over the entry's 4,000; the same note again moves to the end.
-- Written through `ws_memory_check()` and `ws_memory_save()` with the flow's person's rights, as the assistant's application (`ws_assist_card_writer()`), else as that person. Log kind `note` {note}: "Working note written".
+- Written through `ws_memory_check()` and `ws_memory_save()` with the flow's person's rights, as the assistant's application (`ws_assist_card_writer()`), else as that person. Read and saved under the lock `pg_ws_notes_…` of the box, so two jobs at one moment keep both notes. Log kind `note` {note}: "Working note written".
 
 ## How do jobs read it?
 - `ws_assist_notes_with()` adds the entry last to what `ws_assist_memory_given()` hands over, while `notes` is on and the person may read it; another box's notes are not handed over. The record's "Memory read" names it "Working notes (N)" (`ws_assist_notes_read_title()`).

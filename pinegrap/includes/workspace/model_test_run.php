@@ -15,6 +15,10 @@
  * for an assistant: a request works under the assistant's test lock, and
  * writes the run only while it is still the one it read.
  *
+ * Pinegrap AI takes the test too, once, before it is set up as the Site
+ * keeper: the id 0 (ws_model_test_house()), through its own gateway and on the
+ * licence's allowance.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -40,6 +44,10 @@ define('WS_MODEL_TEST_ALIVE', 60);
 // Calls in a row the service may fail before the run ends without a result.
 define('WS_MODEL_TEST_TRIES', 3);
 
+// Calls in a row the licence's other requests may turn away, 3 seconds apart
+// (the card's script), before they count as failed ones.
+define('WS_MODEL_TEST_BUSY', 40);
+
 /**
  * Runs one of the test's panel actions, ws_model_test_start, _step and
  * _stop (includes/panel/workspace.php). Each asks anew whether the person may change the
@@ -48,7 +56,8 @@ define('WS_MODEL_TEST_TRIES', 3);
  * a while), done, ended (without a result, message says why).
  *
  * @param string $action
- * @param array  $request agent_id; run (the run's own token) but for start
+ * @param array  $request agent_id (0 for Pinegrap AI); run (the run's own
+ *                        token) but for start
  * @return array
  */
 function ws_model_test_action($action, $request)
@@ -64,7 +73,7 @@ function ws_model_test_action($action, $request)
         return ws_action_error(lang('Only an administrator can change the agents.'));
     }
 
-    $agent = ws_model_agent_row((int) ($request['agent_id'] ?? 0));
+    $agent = ws_model_test_agent($request['agent_id'] ?? null);
 
     if (!$agent) {
         return ws_action_error(lang('That assistant could not be found.'));
@@ -81,9 +90,10 @@ function ws_model_test_action($action, $request)
         return ws_action_ok(array('state' => 'ended', 'message' => ''));
     }
 
-    $lock = 'pg_ws_model_test_' . (int) $agent['id'];
+    // Of this site alone: a lock is the whole database server's.
+    $lock = "CONCAT('pg_ws_model_test_" . (int) $agent['id'] . "_', MD5(DATABASE()))";
 
-    if ((int) db_value("SELECT GET_LOCK('" . $lock . "', 0)") !== 1) {
+    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", 0)") !== 1) {
         return ($action === 'ws_model_test_start')
             ? ws_action_error(ws_model_test_running_words())
             : ws_action_ok(array('state' => 'busy'));
@@ -94,8 +104,26 @@ function ws_model_test_action($action, $request)
             ? ws_model_test_start($agent, (int) $viewer['id'])
             : ws_model_test_go_on($agent, (int) $viewer['id'], $token);
     } finally {
-        db("SELECT RELEASE_LOCK('" . $lock . "')");
+        db("SELECT RELEASE_LOCK(" . $lock . ")");
     }
+}
+
+/**
+ * Who is tested: a model assistant's row, or Pinegrap AI for the number 0,
+ * where the Site keeper is offered. An id left out names nobody.
+ *
+ * @param mixed $id as the browser sent it
+ * @return array|null
+ */
+function ws_model_test_agent($id)
+{
+    if (!in_array($id, array(0, '0'), true)) {
+        return (is_scalar($id) && ((int) $id > 0)) ? ws_model_agent_row((int) $id) : null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+
+    return ws_site_keeper_offered() ? ws_model_test_house() : null;
 }
 
 /**
@@ -140,6 +168,12 @@ function ws_model_test_refusal($agent, $run = null)
         return lang('The assistant was changed while its test ran. Run the test again.');
     }
 
+    if ((int) $agent['id'] === 0) {
+        $missing = ws_ai_missing();
+
+        return $missing ? (string) reset($missing) : ((ws_ai_model() === '') ? ws_ai_loop_sentence('no_model') : '');
+    }
+
     if (trim((string) $agent['model']) === '') {
         return lang(array('string' => '{var:1} has no model to answer with.', 'vars' => (string) $agent['name']));
     }
@@ -164,6 +198,12 @@ function ws_model_test_start($agent, $user_id)
     }
 
     $refused = ws_model_test_refusal($agent);
+
+    // The kept count can be older than an allowance that was raised.
+    if (($refused === '') && ((int) $agent['id'] === 0) && (ws_model_test_house_spent(time()) !== '')) {
+        ws_ai_quota_refresh(true);
+        $refused = ws_model_test_house_spent(time());
+    }
 
     if ($refused !== '') {
         return ws_action_error($refused);
@@ -275,8 +315,19 @@ function ws_model_test_go_on($agent, $user_id, $token)
             $turn['end'] = 'no_picture';
         }
 
+        // The service will answer no other call the same day either.
+        if ($turn['over']) {
+            return $stop($turn['error']);
+        }
+
         $run['error'] = $turn['error'];
         $run['http'] = $turn['http'];
+        // Turned away for other requests is no failure of the service.
+        $run['busy'] = $turn['busy'] ? (int) ($run['busy'] ?? 0) + 1 : 0;
+
+        if ($turn['busy'] && ($run['busy'] <= WS_MODEL_TEST_BUSY)) {
+            $run['tries']--;
+        }
 
         if ($turn['error'] === '') {
             if (ws_model_error_clears($agent)) {
@@ -327,6 +378,11 @@ function ws_model_test_go_on($agent, $user_id, $token)
  */
 function ws_model_test_fault($agent, $error)
 {
+    // Pinegrap AI has no row.
+    if ((int) $agent['id'] === 0) {
+        return;
+    }
+
     if ((string) $error !== '') {
         db("UPDATE ws_agents SET door_error = '" . e(mb_substr((string) $error, 0, 250)) . "' WHERE id = '" . (int) $agent['id'] . "'");
     } elseif (ws_model_error_clears($agent)) {
@@ -372,16 +428,17 @@ function &ws_model_test_now()
  * @return array job (as it goes on), end (how the job ended, '' while it goes
  *               on), text (the model's own words), error (the service's),
  *               http (the status it was answered with), refused (why the
- *               run may not go on)
+ *               run may not go on), over (its error stands for today: no
+ *               further call), busy (other requests of the licence run)
  */
 function ws_model_test_turn($agent, $run)
 {
     $now = &ws_model_test_now();
-    $now = array('run' => $run, 'job' => $run['job'], 'end' => '', 'text' => '', 'error' => '', 'http' => 0, 'refused' => '');
+    $now = array('run' => $run, 'job' => $run['job'], 'end' => '', 'text' => '', 'error' => '', 'http' => 0, 'refused' => '', 'over' => false, 'busy' => false);
     $now['job']['turns']++;
 
     $row = array(
-        'id' => 0, 'agent' => 'model:' . (int) $agent['id'], 'requested_by' => (int) $run['by'], 'status' => 'running',
+        'id' => 0, 'agent' => ((int) $agent['id'] === 0) ? 'ai' : 'model:' . (int) $agent['id'], 'requested_by' => (int) $run['by'], 'status' => 'running',
         'channel_id' => 0, 'message_id' => 0, 'note_id' => 0, 'task_id' => 0, 'page_id' => 0, 'mcp_server_id' => 0, 'assist_job_id' => 0,
         'claimed_at' => 0, 'note_text' => '', 'ai_attempts' => 0,
         'ai_steps' => (int) $run['job']['steps'],
@@ -391,7 +448,7 @@ function ws_model_test_turn($agent, $run)
     ws_ai_test_site($row, true);
 
     try {
-        ws_model_run_as($agent, function () use ($row) {
+        ws_model_run_as(((int) $agent['id'] === 0) ? null : $agent, function () use ($row) {
             return ws_ai_step($row);
         });
     } finally {
@@ -420,7 +477,7 @@ function ws_model_test_step_ends($row)
 
     $now['refused'] = (!$asker || ((int) $asker['role'] !== 0))
         ? lang('Only an administrator can change the agents.')
-        : ws_model_test_refusal(ws_model_agent_row((int) substr((string) $row['agent'], 6)), $now['run']);
+        : ws_model_test_refusal(ws_model_test_agent(((string) $row['agent'] === 'ai') ? 0 : (int) substr((string) $row['agent'], 6)), $now['run']);
 
     return $now['refused'] !== '';
 }
@@ -457,20 +514,28 @@ function ws_model_test_spend($id, $json)
  * again and holds none of the assistant's requests back. The words the
  * model wrote are kept as it wrote them, before the loop puts any right.
  *
- * @param array $agent
- * @param array $response
+ * @param array|null $agent null for Pinegrap AI, whose gateway counts its tokens
+ * @param array      $response
  * @return string
  */
 function ws_model_test_problem($agent, $response)
 {
     $now = &ws_model_test_now();
-    ws_model_test_spend((int) $agent['id'], $response['json'] ?? null);
-    $problem = ws_model_response_problem($agent, $response, false);
+
+    if ($agent) {
+        ws_model_test_spend((int) $agent['id'], $response['json'] ?? null);
+    }
+
+    $problem = ws_model_response_problem($agent ? $agent : ws_model_test_house(), $response, false);
 
     // "The image does not match" reads like a call the service could not
     // read, whose answer is asked for again.
     if (($problem === 'format') && ($now['job']['key'] === 'picture') && ($now['job']['turns'] === 1)) {
         $problem = 'error';
+    }
+
+    if (!$agent && ($problem !== '')) {
+        return ws_model_test_house_problem($response, $problem);
     }
 
     if (in_array($problem, array('error', 'too_long', 'refused'), true)) {
@@ -497,6 +562,36 @@ function ws_model_test_problem($agent, $response)
     $now['text'] = empty($calls) ? ws_ai_clean(is_scalar($message['content'] ?? '') ? (string) $message['content'] : '') : implode("\n", $words);
 
     return $problem;
+}
+
+/**
+ * What a failed call of Pinegrap AI means for its test: which sentence, and
+ * whether another call is worth making. Its other requests are neither held
+ * nor closed: the next one hears the gateway itself.
+ *
+ * @param array  $response
+ * @param string $problem  ws_model_response_problem()
+ * @return string format | error
+ */
+function ws_model_test_house_problem($response, $problem)
+{
+    $now = &ws_model_test_now();
+
+    // The gateway's own word for a tool call it could not read.
+    if (($problem === 'format') || (($response['http'] === 400) && (strpos(strtolower((string) $response['body']), 'peg') !== false))) {
+        return 'format';
+    }
+
+    ws_ai_model_gone($response);
+    $verdict = ws_ai_license_verdict($response);
+    $reason = ws_ai_quota_refusal($response)['reason'];
+    $now['http'] = (int) ($response['http'] ?? 0);
+    $now['busy'] = ($reason === 'calls_running');
+    $now['over'] = ($verdict !== '') || (($reason !== '') && !$now['busy']);
+    $now['error'] = ($verdict !== '') ? ws_ai_license_sentence($verdict)
+        : ($now['busy'] ? lang('Pinegrap AI is busy with other requests of this licence. Run the test again in a few minutes.') : ws_ai_http_error($response));
+
+    return 'error';
 }
 
 /**
@@ -619,7 +714,7 @@ function ws_model_test_keep($agent, $run)
         return false;
     }
 
-    log_activity(lang(array('string' => 'the ability test of the agent @{var:1} was run', 'vars' => $agent['handle'])), $_SESSION['sessionusername'] ?? '');
+    log_activity(((int) $agent['id'] === 0) ? lang('the security test was run with Pinegrap AI') : lang(array('string' => 'the ability test of the agent @{var:1} was run', 'vars' => $agent['handle'])), $_SESSION['sessionusername'] ?? '');
 
     return true;
 }

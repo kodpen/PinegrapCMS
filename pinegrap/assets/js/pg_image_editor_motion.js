@@ -198,9 +198,12 @@
 
         var l = layers[0], a = l.anim || {}, phase = this.motionTab, cur = a[phase] || null;
 
-        var head = X.part((layers.length > 1) ? t('motionLayers').replace('{n}', layers.length) : this.layerName(l), []);
+        var name = (layers.length > 1) ? t('motionLayers').replace('{n}', layers.length) : this.layerName(l), head = X.part(name, []);
 
         head.classList.add('pgie-mlayer');
+        // A long name is cut with an ellipsis; its full text stays readable
+        // on hover.
+        head.title = name;
         body.classList.add('pgie-parts');
         body.appendChild(head);
 

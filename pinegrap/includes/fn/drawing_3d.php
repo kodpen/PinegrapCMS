@@ -841,8 +841,23 @@ function pg_drawing_3d_send($kind, $body, $wait, $again, array $context)
         return pg_drawing_3d_call('POST', '/3d/drawings/' . $id . '?wait=' . $wait, array('body' => $body, 'group' => $group, 'draws' => true, 'timeout' => $wait + 8), $context);
     };
     $wait = ($group === 'long') ? 0 : max(0, min(10, (int) $wait));
+    $kept = pg_drawing_3d_kept($id, $context);
+    $now = (int) ($context['now'] ?? time());
 
-    pg_drawing_3d_keep($id . '.json', (string) json_encode(array('kind' => $kind, 'again' => $again, 'sent' => $body)), $context);
+    // The day's number is used up, and this one was taken before: it takes
+    // nothing of that number, so it is asked for instead of held.
+    if (($kept !== null) && empty($kept->held) && !$again && ((pg_drawing_3d_state($context)['used_until'][$group] ?? 0) > $now)) {
+        $read = pg_drawing_3d_call('GET', '/3d/drawings/' . $id . '?wait=' . $wait, array('named' => true, 'draws' => true, 'timeout' => $wait + 8), $context);
+
+        if ($read['result'] !== 'missing') {
+            return pg_drawing_3d_settled($id, $read, $wait, $context);
+        }
+    }
+
+    // An order that is held or refused takes nothing from what is kept of
+    // the drawing.
+    $order = array('kind' => $kind, 'again' => $again, 'sent' => $body) + (isset($kept->answer) ? array('answer' => $kept->answer) : array());
+    pg_drawing_3d_keep($id . '.json', (string) json_encode($order, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $context);
     $read = $post($wait);
 
     if ($read['cut']) {
@@ -857,6 +872,11 @@ function pg_drawing_3d_send($kind, $body, $wait, $again, array $context)
     if (($read['result'] === 'busy') && ($read['wait'] <= PG_DRAWING_3D_SOON) && ($group !== 'long')) {
         call_user_func($context['sleep'] ?? 'sleep', $read['wait']);
         $read = $post($wait);
+    }
+
+    // The address never took it: there is nothing to ask for.
+    if (($read['result'] === 'used') && !isset($order['answer'])) {
+        pg_drawing_3d_keep($id . '.json', (string) json_encode($order + array('held' => true), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $context);
     }
 
     return pg_drawing_3d_settled($id, $read, $wait, $context);
@@ -892,6 +912,12 @@ function pg_drawing_3d_settled($id, array $read, $wait, array $context)
 
     if (($kept !== null) && in_array($read['result'], array('done', 'refused'), true)) {
         $kept->answer = $read['body'];
+        pg_drawing_3d_keep($id . '.json', (string) json_encode($kept, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $context);
+    }
+
+    // Drawn anew: the files of its earlier answer are gone.
+    if (($kept !== null) && isset($kept->answer) && ($read['result'] === 'running')) {
+        unset($kept->answer);
         pg_drawing_3d_keep($id . '.json', (string) json_encode($kept, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $context);
     }
 
@@ -937,7 +963,8 @@ function pg_drawing_3d_read($id, $wait = 0, array $context = array())
  * @param string $id
  * @param array  $context
  * @return stdClass|null kind, sent (the order's body), again (it was drawn a
- *                       second time) and, once it ended, answer
+ *                       second time), held (the day's number was used up when
+ *                       it was ordered) and, once it ended, answer
  */
 function pg_drawing_3d_kept($id, array $context = array())
 {

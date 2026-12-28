@@ -23,7 +23,7 @@ module: order_ship_mark, order_opened_earlier, order_view
 
 ## What was left?
 - #20741 a pack closed short and "Mark as shipped"; #20742 more pieces asked back than were sent; #20743 a line in m² moves a stock counted in boxes (a decision); #20744 Pack does not say what has not come in.
-- Not there, so not faults: a price per m² beside the price, a calculator from m² to boxes, an upper weight for a shipping method, photos on a return, a phone number on the delivery note, sales in m² in the reports.
+- Not there, so not faults: a price per m² beside the price (planned since: `product-content-unit-price.md`), a calculator from m² to boxes, an upper weight for a shipping method, photos on a return, a phone number on the delivery note, sales in m² in the reports.
 - The Profit card keeps the cost of returned goods by rule (`erp/erp-order-profit-record.md`), so it says less than Profit and loss after a return.
 
 ## What was not walked?
