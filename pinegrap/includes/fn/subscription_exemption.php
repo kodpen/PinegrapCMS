@@ -148,7 +148,7 @@ function pg_subscription_exemption_due_sql()
         FROM subscriptions AS s
         WHERE s.status IN ('active', 'past_due') AND (s.next_charge_at > 0) AND (s.next_charge_at <= ?)
             AND ((SELECT e.detail FROM subscription_events AS e
-                WHERE (e.subscription_id = s.id) AND (e.kind = 'price_notice')
+                WHERE (e.subscription_id = s.id) AND " . pg_subscription_price_told_sql('e.') . "
                 ORDER BY e.id DESC LIMIT 1) LIKE '% exemption\\_ended%')
         ORDER BY s.id ASC";
 }

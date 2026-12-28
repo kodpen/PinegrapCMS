@@ -268,7 +268,7 @@ function test_customer_order_cancel_bought_label()
 function test_customer_order_cancel_words()
 {
 	$seen = array();
-	foreach (array('booking', 'form_fee', 'used', 'begun', 'delivered', 'label_ready', 'handed_over', 'shipped') as $reason) {
+	foreach (array('booking', 'form_fee', 'used', 'begun', 'delivered', 'label_ready', 'handed_over', 'shipped', 'proof_approved') as $reason) {
 		$text = pg_customer_order_cancel_text(array('can' => false, 'reason' => $reason, 'line' => 'A <b> & C', 'url' => ''));
 		pg_assert_true($text !== '' && !isset($seen[$text]), $reason . ' has its own sentence');
 		$seen[$text] = true;
@@ -500,4 +500,24 @@ function test_customer_order_cancel_who_asks()
 	pg_assert_same(1, $named, 'one caller is the exception');
 	pg_assert_contains("'fee_record_deleted' => true", pg_test_function_source('pg_form_fee_delete_cancel'), 'the delete of a form record');
 	pg_assert_contains("case 'closed':", (string) file_get_contents(PG_FUNCTIONS_DIR . '/cancel_order.php'), 'the refusal comes back to the order page');
+}
+
+// The buyer approved the drawing of a piece made for them: it is being made.
+function test_customer_order_cancel_proof_approved()
+{
+	pg_assert_same('', _coc_reason(array(array()), array('approved' => null)), 'no proof, or one that still waits');
+
+	$answer = _coc_answer(array(array(), array('name' => 'Mug')), array('approved' => 'Shirt', 'paid' => false));
+	pg_assert_same(array(false, 'proof_approved', 'Shirt'), array($answer['can'], $answer['reason'], $answer['line']), 'one line of several, paid or not');
+
+	pg_assert_same('', _coc_reason(array(array()), array('approved' => 'Shirt', 'goods_close' => false)), 'the constant lifts it');
+	pg_assert_same('shipped', _coc_reason(array(array()), array('approved' => 'Shirt', 'parcel' => true)), 'a parcel says more');
+	pg_assert_same('used', _coc_reason(array(array('used' => true)), array('approved' => 'Shirt')));
+
+	$body = pg_test_function_source('pg_customer_order_cancel_approved');
+	pg_assert_contains("proof_approved.status = 'approved'", $body);
+	pg_assert_contains('pg_order_proofs_ready()', $body);
+	pg_assert_contains('pg_order_proof_line_given_back_sql(', $body);
+	pg_assert_contains('pg_order_item_active_sql(', $body);
+	pg_assert_contains('pg_customer_order_cancel_approved(', pg_test_function_source('pg_customer_order_cancel_answer'));
 }

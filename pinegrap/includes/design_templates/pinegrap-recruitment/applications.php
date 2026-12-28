@@ -370,7 +370,7 @@ $application_row = function ($staff) use ($rc_record_row, $app_sample, $app_samp
 // candidate's contact and covering letter.
 $mail_application = function ($staff) use ($mail_box, $mail_line, $span, $bind, $person_name, $app_sample, $app_sample_sector, $app_sample_city, $app_sample_notice, $app_sample_letter) {
     $lines = array(
-        $mail_line(lang('Job'), array($span($app_sample['title'], '', lang('Job'), $bind('job')))),
+        $mail_line(lang('Position applied for'), array($span($app_sample['title'], '', lang('Job'), $bind('job')))),
         $mail_line(lang('Sector'), array($span($app_sample_sector, '', lang('Sector'), $bind('sector')))),
         $mail_line(lang('City'), array($span($app_sample_city, '', lang('City'), $bind('city')))),
         $mail_line(lang('Notice Period'), array($span($app_sample_notice, '', lang('Notice Period'), $bind('notice_period')))),
@@ -542,7 +542,7 @@ $application_widgets = array(
         'config' => array('regionType' => 'custom_form', 'form_source' => 'page'),
         'tree'   => $widget_root(array(
             $form_step(1, lang('The job you want')),
-            $field('rc-app-job', lang('Job'), $select('rc-app-job', 'job', '', $application_job_choices, true, $app_open, array('url_param' => 'job')), 'mb-3',
+            $field('rc-app-job', lang('Position applied for'), $select('rc-app-job', 'job', '', $application_job_choices, true, $app_open, array('url_param' => 'job')), 'mb-3',
                 lang('Choose Open application to let your consultant find the job for you.')),
             $row(array(
                 $col(array($field('rc-app-sector', lang('Sector'), $select('rc-app-sector', 'sector', lang('Choose a sector…'), $application_sector_choices))), '6'),

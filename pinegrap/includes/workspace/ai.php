@@ -3105,6 +3105,13 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         // that is known (ws_assist_answer_words()).
         $words = ((int) ($row['assist_job_id'] ?? 0) > 0) ? $text : ws_ai_proposed_words($text, array_merge((array) $state, array('proposals' => $settled['proposals'])));
         $agreed = ws_ai_new_agreed($row, $state, $words, $said, $settled);
+
+        // Whether a run of the Site keeper found anything: its job ends in there.
+        if (((int) ($row['assist_job_id'] ?? 0) > 0) && pg_user_id_is_keeper($row['requested_by'] ?? 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+            ws_keeper_found_keep($row, (array) ($state['answer_args'] ?? array()));
+        }
+
         $result = ws_ai_deliver($row, $agreed['text'], $agreed['proposals']);
     }
 
@@ -3946,6 +3953,8 @@ function ws_ai_deliver($row, $text, $proposals)
     // A link to a screen the asker may not open, or a made-up panel
     // address, stays text (assistant_talk_screens.php).
     $text = ws_talk_screen_links_keep((int) $row['requested_by'], $text);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asked.php');
+    $text = ws_keeper_asked_answer($row, $text);
     $tasks = (isset($proposals['tasks']) && is_array($proposals['tasks'])) ? array_values($proposals['tasks']) : array();
     $changes = array();
 
@@ -5595,6 +5604,8 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, 
                 return ' (the last part of its page\'s address, such as red-mug; no other product or product group may have it)';
             case 'zones':
                 return ' (a JSON list of shipping zone ids: the whole list, [] ships nowhere)';
+            case 'content':
+                return ' (an amount and its unit, such as 250 g, 0.75 l or 6 piece; "" for none)';
             case 'country':
                 return ' (2-letter country code, or "" for none)';
             case 'stock_places':
@@ -6552,7 +6563,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
     // Pinegrap AI's are put in by ws_ai_start().
     if ($claude) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-        $parts = array_merge($parts, array(''), ws_content_rules_brief($request_text, $rules));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asked.php');
+        $parts = array_merge($parts, array(''), ws_content_rules_brief($request_text, $rules), ws_keeper_asked_told($request_text, $asker, false));
     }
 
     $text = array_merge(ws_ai_briefing_head($asker, $agent, '', !$moment_told), array(''), $parts);
@@ -6704,6 +6716,9 @@ function ws_ai_start($row)
     $rules = ws_content_rules_start($request_text);
     $named = implode("\n", $parts);
     $parts = array_merge($parts, $rules);
+    // Asked for a Site keeper (site_keeper_asked.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asked.php');
+    $parts = array_merge($parts, ws_keeper_asked_told($request_text, $asker, true));
     $parts[] = 'Answer in ' . $language . '.';
 
     $state = array(
@@ -7269,8 +7284,8 @@ function ws_ai_tool_groups()
         'module' => ws_ai_module_reads_group(),
         'report' => array(
             'tools' => array('read_report'),
-            'about' => 'read the figures of the site\'s reports (sales, visitors, sources, addresses not found...)',
-            'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'gelir', 'kazan', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
+            'about' => 'read the figures of the site\'s reports (sales, profit and loss, visitors, sources, addresses not found...)',
+            'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'turnover', 'gelir', 'income', 'kazan', 'earn', 'kâr', 'profit', 'zarar', 'a loss', 'net kar', 'brüt kar', 'kar zarar', 'kar et', 'ın karı ', 'in karı ', 'un karı ', 'karımız', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
         ),
         'site' => ws_ai_reads_group(),
         'visitor_page' => ws_ai_drawn_page_group(),

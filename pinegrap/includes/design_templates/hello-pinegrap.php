@@ -879,7 +879,7 @@ $pages[] = array(
                     $stat('12+', lang('years of experience'), '', true),
                     $stat('350+', lang('finished projects'), '', true),
                     $stat(lang(array('string' => '{var:1}%', 'vars' => array('98'))), lang('happy customers'), '', true),
-                    $stat('24/7', lang('support')),
+                    $stat(lang('24/7'), lang('support')),
                 ), '4'),
             )),
         )),

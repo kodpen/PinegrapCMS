@@ -1,6 +1,6 @@
 ---
 name: erasure-sent-copies
-description: A personal data erasure takes the person's phone number out of the notes of key codes, and their address off the reconciliation letters sent; what stays [decision]
+description: A personal data erasure takes the person's phone out of key codes' notes, their address off sent reconciliation letters, and the mails about them sent to others; what stays [decision]
 module: privacy_sent_copies
 ---
 
@@ -17,5 +17,9 @@ module: privacy_sent_copies
 
 ## What happens to an outside approver's note?
 - Architect (2026-12-25): `ws_approval_guests.note` is emptied as `prototype_verdicts.note` is; the decision and its day stay.
+
+## What happens to a mail about the person that went to somebody else?
+- The notice of a form's submission or an order, sent to the staff, holds the person's name, address, phone and answers. The erasure deletes it from the Sends list with the person's own mails: found by the record it names (`pg_mail_about_ids()`, `mail_queue.php`, scope list `mail_ids`), counted under "E-mail messages". Before (#22890) it stayed 7 days sent, 30 days failed, and could be sent again.
+- An order's mail not sent yet is left to go: it can be somebody else's ticket or key. What arrived in a mailbox is out of reach.
 
 Related: docs/memory/core/erasure-order-texts.md, docs/memory/core/privacy-copied-texts.md, docs/memory/core/erased-person-shown.md

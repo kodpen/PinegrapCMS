@@ -319,7 +319,7 @@ $first_visit = array(
 $figures = array(
     array('value' => '4', 'label' => lang('Vets on the team')),
     array('value' => '3', 'label' => lang('Consulting rooms')),
-    array('value' => '24/7', 'label' => lang('Emergency line')),
+    array('value' => lang('24/7'), 'label' => lang('Emergency line')),
     array('value' => '1', 'label' => lang('In-house laboratory')),
 );
 

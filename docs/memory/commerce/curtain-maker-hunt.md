@@ -32,7 +32,7 @@ description: Bug hunt of a firm that measures, sews and hangs curtains and blind
 - Price from the width and height typed; the cost of a sample taken off a later order by itself (an offer code is given by hand); profit by job across several documents.
 
 ## What was not walked?
-- Photos taken with a phone, the booking widget and its mails, a booking moved on the agenda screen, a real card, carrier or mail, right-to-left languages.
+- Photos taken with a phone, a real card, carrier or mail, right-to-left languages. The booking widget, its mails and a moved booking have their own hunts: `booking-visitor-hunt.md`, `booking-messages-links-hunt.md`, `booking-move-hunt.md`.
 
 Tests: none new.
 
