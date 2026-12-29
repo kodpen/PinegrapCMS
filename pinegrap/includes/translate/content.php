@@ -1974,7 +1974,7 @@ function pg_tr_extract_campaign_profiles($profile_id = 0)
 
 /**
  * The texts of the custom forms, or of the one on page $page_id: the title,
- * the confirmation message, the subject of the e-mail sent to the sender and
+ * the button's label, the confirmation message, the subject of the e-mail sent to the sender and
  * its body when it goes as plain text (an HTML one is a page of its own),
  * and every field's label, help text and options.
  *
@@ -1987,11 +1987,12 @@ function pg_tr_form_owner_segments($page_id = 0)
     $only = ($page_id > 0) ? " WHERE page_id = '$page_id'" : '';
     $by_owner = array();
 
-    foreach ((array) db_items("SELECT page_id, form_name, confirmation_message, submitter_email, submitter_email_subject, submitter_email_format, submitter_email_body FROM custom_form_pages" . $only . " ORDER BY page_id") as $row) {
+    foreach ((array) db_items("SELECT page_id, form_name, submit_button_label, confirmation_message, submitter_email, submitter_email_subject, submitter_email_format, submitter_email_body FROM custom_form_pages" . $only . " ORDER BY page_id") as $row) {
         $position = 0;
         $pid = (int) $row['page_id'];
         $by_owner[$pid] = array_merge(
             pg_tr_field_segments('form_name', (string) $row['form_name'], $position),
+            pg_tr_field_segments('submit_button_label', (string) $row['submit_button_label'], $position),
             pg_tr_field_segments('confirmation_message', (string) $row['confirmation_message'], $position),
             // Read whole by pg_cf_form_mails_send() in the form's e-mails;
             // its ^^field^^ tokens are kept by pg_tr_result_check().
