@@ -7573,6 +7573,32 @@ function perf_monitor_shutdown()
 }
 
 /**
+ * A text without its tags. A "<" that opens no tag (followed by no letter,
+ * "/", "!" or "?") is text and stays, as it does in HTML: strip_tags() alone
+ * takes "<3 you" or "<12" and everything after it. Pure.
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_text_without_tags($text)
+{
+    $text = str_replace("\x01", '', (string) $text);
+
+    // Again until nothing changes: taking "<b>" out of "<<b>i>" leaves "<i>".
+    for ($pass = 0; $pass < 10; $pass++) {
+        $kept = str_replace("\x01", '<', strip_tags((string) preg_replace('/<(?![a-zA-Z\/!?])/', "\x01", $text)));
+
+        if ($kept === $text) {
+            return $text;
+        }
+
+        $text = $kept;
+    }
+
+    return strip_tags($text);
+}
+
+/**
  * Plain text for a <title> or a meta description made from a catalog field:
  * tags and entities gone, white space folded, and when $max is given cut at
  * a word before $max characters with an ellipsis.

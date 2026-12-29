@@ -330,6 +330,10 @@ function test_booking_widget_details_clean()
 	pg_assert_same(1000, mb_strlen($long['values']['notes']), 'notes bounded');
 	pg_assert_true(isset($long['errors']['consent']), 'only a true consent counts');
 
+	$less = pg_booking_widget_details_clean(array('name' => 'Bob <3 Li', 'email' => 'a@b.co', 'notes' => "Children <12 come too,\r\n<b>we</b> are 3 <<i>i>people"));
+	pg_assert_same('Bob <3 Li', $less['values']['name'], 'a "<" that opens no tag is text');
+	pg_assert_same("Children <12 come too,\nwe are 3 people", $less['values']['notes'], 'nothing after it is lost, tags still go');
+
 	$arrays = pg_booking_widget_details_clean(array('name' => array('x'), 'email' => array('a@b.co')));
 	pg_assert_same(array('name', 'email'), array_keys($arrays['errors']), 'a list is no value');
 }
