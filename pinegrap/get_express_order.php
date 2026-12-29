@@ -3312,7 +3312,7 @@ function get_express_order_content($properties) {
                             $offline_payment_offered
                         ) {
                             // Output surcharge percentage with unnecessary zeros removed.
-                            $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => h(floatval(ECOMMERCE_SURCHARGE_PERCENTAGE)))) . '</div>';
+                            $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => h(str_replace('.', pg_number_separators()['decimal'], (string) floatval(ECOMMERCE_SURCHARGE_PERCENTAGE))))) . '</div>';
                         }
                     }
                     

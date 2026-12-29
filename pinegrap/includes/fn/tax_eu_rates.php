@@ -346,7 +346,7 @@ function pg_eu_vat_rate_notice_parse($title)
 function pg_eu_vat_rate_change_text($change)
 {
     $rate = function ($value) {
-        return ($value === false) ? lang('none') : lang(array('string' => '{var:1}%', 'vars' => array(format_tax_rate($value))));
+        return ($value === false) ? lang('none') : lang(array('string' => '{var:1}%', 'vars' => array(str_replace('.', pg_number_separators()['decimal'], format_tax_rate($value)))));
     };
 
     $vars = array($change['country'], $rate($change['old']), $rate($change['new']), $change['from']);

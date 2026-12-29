@@ -9019,7 +9019,7 @@ function ws_ai_settings_test($liveform, $refuse = null)
 
     $liveform->add_notice(lang(array(
         'string' => 'Pinegrap AI answered in {var:1} seconds with the model {var:2}.',
-        'vars'   => array(number_format(microtime(true) - $started, 1), $models['models'][0]),
+        'vars'   => array(pg_format_number(microtime(true) - $started, 1), $models['models'][0]),
     )));
 }
 
