@@ -1076,7 +1076,7 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
                                 : (pg_return_without_money($return, $order ? $order : array())
                                 ? (((int) ($order['erp_on_account'] ?? 0) === 1)
                                     ? lang('No money was given back: the order stands on the customer\'s account, and the return invoice takes the goods off it.')
-                                    : lang('No money was given back: the payment of this order had not arrived.'))
+                                    : lang('No money was given back: the payment of this order had not arrived in full.'))
                                 : ($all_kept
                                     ? lang('No money was given back: the buyer kept every part of the returned sets.')
                                     : lang('Marked as refunded: the money went back from the order screen.')))) . '</p>
