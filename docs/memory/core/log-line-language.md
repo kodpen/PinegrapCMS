@@ -18,7 +18,7 @@ module: lang, forms
 - Notes on a gift card (reward taken back) and an ERP ledger line ("… cancelled", "… - Gift Card").
 - Bare English lines of bookings, form fees, surveys over WhatsApp and volunteers are translated now.
 
-## Which amounts and dates were in the customer's language until PR #PRNO (#23388)?
+## Which amounts and dates were in the customer's language until PR #23412 (#23388)?
 - Symptom: a shop with an English panel read "75,78 $" for an order placed on its German page, in the Site Log and the bell.
 - Also: gift card shortfall (log and store e-mail), a cancelled order's "REFUND ACTION REQUIRED" lines, an unclear refund, referral and points taken back, live shipping rates and `ship_tos.packages`, a membership's new end, stock put back or given to waiting orders, a customer's maximum on the order's history, and the ERP's lines about receipts.
 
