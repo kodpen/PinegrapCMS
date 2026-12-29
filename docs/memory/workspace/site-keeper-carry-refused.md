@@ -19,6 +19,11 @@ description: When the site does not go on with a Site keeper's run a ceiling cut
 - They begin it anew at the duty's own next time: `ws_keeper_pass()` ends at a run told other words, so nothing done under the old ones counts as done.
 - The runs before are no measure for the first one either: it moved on when it opened any record (`ws_keeper_moved_on()`), and is not "cut at the same place" (`ws_keeper_cut_twice()`). Else it opened the same first records as the old one and was not gone on with (sandbox, 2026-12-29).
 
+## What does "Undo this run" do to the list?
+- The same as other words: `ws_keeper_pass()` ends at the undone run (`ws_keeper_run_of_list()`), so the next run at the duty's own time opens its records again, and is not measured by it.
+- A later run that had carried the undone one on keeps its own wake and its own records: undoing one run stops no other, "Stop all" does. The run after it opens the undone one's records again.
+- Symptom before: the records whose changes a person took back were passed over until the list had gone round.
+
 ## Is a record done that was opened with no change left?
 - No. `config.keeper.shut` holds what was first opened while the run could propose nothing, until it is opened again with a change left. `ws_keeper_run_done()` leaves it open for the next run, and `ws_keeper_moved_on()` does not hold it against that run.
 - Symptom before: ten runs in a row on a used-up day marked 22 of 33 records done without a change.

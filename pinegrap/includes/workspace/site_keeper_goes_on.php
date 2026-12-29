@@ -119,6 +119,19 @@ function ws_keeper_same_words($job, $mark)
 }
 
 /**
+ * Whether a run belongs to the list the duty goes through now: it was told
+ * the words the duty has, and no person undid it. Pure.
+ *
+ * @param array  $run  ws_assist_jobs: config
+ * @param string $mark ws_keeper_words_mark()
+ * @return bool
+ */
+function ws_keeper_run_of_list($run, $mark)
+{
+    return ws_keeper_same_words($run, $mark) && empty(json_decode((string) ($run['config'] ?? ''), true)['keeper']['undone']);
+}
+
+/**
  * The records a run is done with: those it opened, without the ones of its
  * last turn, which it was cut before it could act on. Where one turn opened
  * all of them only the last counts as not done, or the list would never move
@@ -203,9 +216,10 @@ function ws_keeper_wake_in_list($run, $node_id, $words = '')
  * to its end: a run that failed is passed over. One that ended by itself
  * closes the list, unless it asked for a wake (config.keeper.more): then it
  * ended early, and all it opened is done. A run told other words of the duty
- * closes it too. A run for one matter (ws_keeper_goes_through()) neither goes
- * on nor counts, and a person's order (site_keeper_person.php) has nothing to
- * do with the list.
+ * closes it too, and so does one a person undid: its records are to be done
+ * again. A run for one matter (ws_keeper_goes_through()) neither goes on nor
+ * counts, and a person's order (site_keeper_person.php) has nothing to do with
+ * the list.
  *
  * @param array $job   ws_assist_jobs row of this run
  * @param bool  $timed the duty has a wake by the clock
@@ -237,7 +251,7 @@ function ws_keeper_pass($job, $timed)
         $cut = in_array('stopped', array_column(ws_assist_log_lines((string) $run['log']), 'kind'), true);
         $kept = (array) (json_decode((string) $run['config'], true)['keeper'] ?? array());
 
-        if (!ws_keeper_same_words($run, $words)) {
+        if (!ws_keeper_run_of_list($run, $words)) {
             break;
         }
 
@@ -447,8 +461,9 @@ function ws_keeper_cut_twice($actor, $now)
         $config = (array) json_decode((string) $row['config'], true);
         $opened = (array) ($config['keeper']['opened'] ?? array());
         // A pause or the day's end is no place its work got stuck at, nor is
-        // a record it could only look at.
-        $own = in_array((string) ($cut['why'] ?? ''), array('ceiling', 'steps', 'time'), true) && !in_array(end($opened), (array) ($config['keeper']['shut'] ?? array()), true);
+        // a record it could only look at; one a person undid is begun anew.
+        $own = in_array((string) ($cut['why'] ?? ''), array('ceiling', 'steps', 'time'), true) && !in_array(end($opened), (array) ($config['keeper']['shut'] ?? array()), true)
+            && empty($config['keeper']['undone']);
         $seen[$key][] = array('at' => $own ? 'at ' . (string) end($opened) : '', 'words' => (string) ($config['keeper_run']['words'] ?? ''), 'cut' => $cut);
 
         if ((count($seen[$key]) === 2) && ($seen[$key][0]['at'] !== '') && ($seen[$key][0]['at'] === $seen[$key][1]['at']) && ($seen[$key][0]['words'] === $seen[$key][1]['words'])) {

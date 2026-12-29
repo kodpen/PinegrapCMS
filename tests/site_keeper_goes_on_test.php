@@ -142,6 +142,7 @@ $ran('order', $turns, array()); $ran('order', $turns, array(), array('run_id' =>
 $ran('person', $turns, array(), array('actor_id' => 7)); $ran('person', $turns, array(), array('actor_id' => 7));
 $told = function ($words, $shut = array()) { return array('config' => json_encode(array('keeper_run' => array('words' => $words), 'keeper' => array('opened' => array('order:2'), 'shut' => $shut)))); };
 $ran('words', $turns, array(), $told('one')); $ran('words', $turns, array(), $told('two'));
+$ran('undone', $turns, array(), array('config' => json_encode(array('keeper' => array('opened' => array('order:2'), 'undone' => 1))))); $ran('undone', $turns, array('order:2'));
 $ran('looked', $turns, array(), $told('one', array('order:2'))); $ran('looked', $turns, array(), $told('one'));
 $ran('told', $turns, array(), $told('one')); $ran('told', $turns, array(), $told('one'));
 echo json_encode(ws_keeper_cut_twice(900, 6000));

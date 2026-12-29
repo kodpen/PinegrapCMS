@@ -372,6 +372,32 @@ PHP
 	pg_assert_same(array(false, false), array($out['meanwhile'], $out['its own wake']));
 }
 
+// What a person took back is to be done again: the list ends at that run.
+function test_site_keeper_carry_on_an_undone_run_ends_the_list()
+{
+	$out = site_keeper_carry_on_test_run(<<<'PHP'
+$undo = function ($id) { $config = json_decode(db_value("SELECT config FROM ws_assist_jobs WHERE id = $id"), true); $config['keeper']['undone'] = 1; db_q('UPDATE ws_assist_jobs SET config = ? WHERE id = ?', array(json_encode($config), $id)); ws_site_keeper_carries_remove($id, 5, $GLOBALS['now']); };
+$last = function () { return (int) db_value('SELECT MAX(id) FROM ws_assist_jobs'); };
+works('at:1:5', 25, 'cut'); $undo($last()); $now += 400;
+$out['the wake'] = array(ws_site_keeper_wakes_run($actor, $now), rows());
+$out['next'] = works('at:1:6', 25, 'cut')[0]; $first = $last(); $now += 400;
+$out['then on'] = array(ws_site_keeper_wakes_run($actor, $now), works('wake:' . db_value("SELECT MAX(id) FROM ws_site_keeper_wakes"), 25, 'cut')[0]);
+// The first is undone after the second carried it on and was cut too.
+$undo($first); $now += 400;
+$out['the second waits'] = array(ws_site_keeper_wakes_run($actor, $now), works('wake:' . db_value("SELECT MAX(id) FROM ws_site_keeper_wakes"), 25, 'cut')[0]);
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, array('removed')), $out['the wake']);
+	pg_assert_same('order:1', $out['next'], 'what the undone run opened is not done');
+	pg_assert_same(array(1, 'order:11'), $out['then on'], 'a run after an undone one moved on with the same records');
+	pg_assert_same(array(1, 'order:1'), $out['the second waits'], 'the second run counts, the undone one before it does not');
+}
+
 function test_site_keeper_carry_on_a_turn_is_told_what_is_left()
 {
 	pg_assert_same('30 turns and 60 tool calls are left in this run.', ws_keeper_left_said(30, 60));
