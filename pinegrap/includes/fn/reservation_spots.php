@@ -240,16 +240,23 @@ function pg_reservation_spots_taken($had, $asked)
  * before what its kind takes today, so a kind changed or taken off the event
  * after the sale moves no sold place: a line that got its places holds a
  * whole number a piece. Only a line that got fewer than it asked, or recorded
- * none, is read by its kind. Pure.
+ * none, is read by its kind. A size kept on the line at the sale counts before
+ * all of this: it tells a line that got too few places. Pure.
  *
  * @param mixed $taken  the line's places_taken, null for not recorded
  * @param int   $asked  the line's quantity
  * @param int   $places the places a piece of its kind takes now
  *                      (pg_event_ticket_piece_places())
+ * @param mixed $sold   the places a piece took when it was sold, null for not
+ *                      recorded
  * @return int
  */
-function pg_reservation_piece_places($taken, $asked, $places = 1)
+function pg_reservation_piece_places($taken, $asked, $places = 1, $sold = null)
 {
+    if ((int) $sold > 0) {
+        return (int) $sold;
+    }
+
     $taken = max(0, (int) $taken);
     $asked = max(0, (int) $asked);
     $places = max(0, (int) $places);
@@ -273,14 +280,16 @@ function pg_reservation_piece_places($taken, $asked, $places = 1)
  * @param int   $before units refunded before
  * @param int   $units  units given back now
  * @param int   $places the places a piece of its kind takes
+ * @param mixed $sold   the places a piece took when it was sold, null for not
+ *                      recorded
  * @return int
  */
-function pg_reservation_places_to_open($taken, $asked, $before, $units, $places = 1)
+function pg_reservation_places_to_open($taken, $asked, $before, $units, $places = 1, $sold = null)
 {
     $asked = max(0, (int) $asked);
     $before = min($asked, max(0, (int) $before));
     $after = min($asked, $before + max(0, (int) $units));
-    $piece = pg_reservation_piece_places($taken, $asked, $places);
+    $piece = pg_reservation_piece_places($taken, $asked, $places, $sold);
     $taken = (($taken === null) || ($taken === '')) ? ($asked * $piece) : max(0, (int) $taken);
 
     return min($after * $piece, $taken) - min($before * $piece, $taken);
