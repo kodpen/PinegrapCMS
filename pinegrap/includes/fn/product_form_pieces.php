@@ -538,7 +538,7 @@ function pg_product_form_missing_told($order_id)
     $told = array();
 
     foreach (pg_product_form_cart_missing($order_id) as $missing) {
-        $told += array((isset($missing['product']) ? $missing['product'] . ': ' : '') . $missing['label'] => $missing['name']);
+        $told += array((isset($missing['product']) ? pg_tr_data_text($missing['product']) . ': ' : '') . pg_tr_label($missing['label']) => $missing['name']);
     }
 
     $errors = array();

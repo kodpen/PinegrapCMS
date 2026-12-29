@@ -37,6 +37,7 @@ function second_language_visitor_run(array $functions, $script)
 	$code = 'function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, "UTF-8"); }
 function lang($text) { return is_array($text) ? preg_replace_callback("/\\{var:(\\d+)\\}/", function ($m) use ($text) { $vars = (array) $text["vars"]; return $vars[$m[1] - 1]; }, $text["string"]) : $text; }
 function pg_tr_data_text($text) { return (((string) $text === "") || (strpos($text, "de:") === 0)) ? $text : "de:" . $text; }
+function pg_tr_label($text) { return pg_tr_data_text($text); }
 function pg_format_number($number) { return (string) $number; }
 ';
 
@@ -167,4 +168,23 @@ function test_second_language_visitor_a_pick_list_offers_the_product_in_the_lang
 		pg_assert_same($count, preg_match_all("~(?:label|\\['description'\\]|text) = (?:\\(string\\) ?)?(?:h\\()?(?:pg_product_pair_name\\([^,]+, )?pg_tr_data_text\\([^\n]*short_description~", $source), $file . ': the name');
 		pg_assert_same($count, preg_match_all('~= \(string\) ?pg_tr_data_text\((?:trim\(convert_html_to_text|\$oos\))~', $source), $file . ': the out-of-stock words');
 	}
+}
+
+function test_second_language_visitor_a_missed_answer_names_its_field_in_the_language()
+{
+	foreach (array('shopping_cart.php' => 6, 'express_order.php' => 6) as $file => $count) {
+		$lines = second_language_visitor_lines($file, "h(pg_tr_label(\$form_field['label']))");
+
+		pg_assert_same($count, count($lines), $file);
+		pg_assert_same(array(), second_language_visitor_lines($file, "h(\$form_field['label'])"), $file . ': none is left');
+	}
+
+	pg_assert_contains("h(pg_tr_label(\$field['label']))", implode('', second_language_visitor_lines('includes/fn/product_form_uploads.php', '{var:1} is required.')), 'a file');
+
+	$run = second_language_visitor_run(array('pg_product_form_missing_told'), '
+function pg_product_form_cart_missing() { return array(array("product" => "Mug", "label" => "Engraving", "name" => "a"), array("label" => "Color", "name" => "b")); }
+function pg_sw_cart_url() { return ""; }
+$out = pg_product_form_missing_told(5);');
+
+	pg_assert_same(array('a' => 'de:Mug: de:Engraving is required.', 'b' => 'de:Color is required.'), $run, 'told where the order is placed');
 }

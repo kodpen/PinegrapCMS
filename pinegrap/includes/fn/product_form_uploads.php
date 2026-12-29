@@ -1849,7 +1849,7 @@ function pg_pfu_cart_save_file($liveform, $html_field_name, $field, $order_id, $
         $liveform->mark_error($html_field_name, h($refusal));
     } elseif ($check_required && !empty($field['required']) && !pg_pfu_holds_file($action, (bool) $stored)) {
         $liveform->mark_error($html_field_name, ((string) ($field['label'] ?? '') !== '')
-            ? lang(array('string' => '{var:1} is required.', 'vars' => h($field['label'])))
+            ? lang(array('string' => '{var:1} is required.', 'vars' => h(pg_tr_label($field['label']))))
             : lang('Please choose a file.'));
     }
 
