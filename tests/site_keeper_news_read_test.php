@@ -80,7 +80,8 @@ function test_site_keeper_news_read_what_was_not_given_is_left()
 	pg_assert_same(array(10, array_slice($marks, 0, 10), 2), array(count($source['parts']), $source['given'], $source['left']));
 	pg_assert_contains('Entry 12', $source['parts'][1]['text'], 'in the order they waited, not the feed\'s');
 	pg_assert_same(array(array(), 2), array_values(array_intersect_key(site_keeper_news_read_test_source($feed), array('given' => 1, 'left' => 1))), 'a run a person started marks nothing, and knows how many it was not given');
-	pg_assert_same(array(array('x'), 0), array_values(array_intersect_key(site_keeper_news_read_test_source("A line of the page\nAnother", array('x')), array('given' => 1, 'left' => 1))), 'a page is given whole');
+	$line = ws_keeper_news_mark(ws_keeper_news_line('A line of the page'));
+	pg_assert_same(array(array($line), 0), array_values(array_intersect_key(site_keeper_news_read_test_source("A line of the page\nAnother", array('x', $line)), array('given' => 1, 'left' => 1))), 'of a page the lines that stand there, not what waits of a feed that was at its address');
 }
 
 // Ten long matters fit in one answer: each keeps facts, the longest loses its last ones.
@@ -148,13 +149,55 @@ function test_site_keeper_news_read_a_run_is_named_what_it_can_read()
 {
 	$kept = array();
 
-	foreach (array('a' => 2, 'b' => 0, 'c' => 9, 'd' => 5, 'e' => 5, 'f' => 7, 'g' => 1, 'gone' => 50) as $url => $waits) {
-		$kept[$url] = array('wait' => $waits ? range(1, $waits) : array());
+	foreach (array('a' => 20, 'b' => 0, 'c' => 90, 'd' => 50, 'e' => 50, 'f' => 70, 'g' => 10, 'h' => 5, 'gone' => 1) as $url => $turn) {
+		$kept[$url] = array('wait' => $turn ? array('x') : array(), 'turn' => $turn, 'bad' => ($url === 'h') ? 'failed' : '');
 	}
 
-	pg_assert_same(array(array('c', 'f', 'd', 'e', 'a'), 1), ws_keeper_sources_new($kept, array('a', 'b', 'c', 'd', 'e', 'f', 'g')), 'the longest list first, so that each has its turn');
+	pg_assert_same(array(array('g', 'a', 'd', 'e', 'f'), 2), ws_keeper_sources_new($kept, array('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h')), 'the one not given for the longest time first, one that cannot be read last');
 	pg_assert_same(array(array('a'), 0), ws_keeper_sources_new($kept, array('a', 'b')));
 	pg_assert_same(array(array(), 0), ws_keeper_sources_new($kept, array('b')));
+}
+
+// Ten matters are all the reader may give: what none of them comes from was not reached, and waits.
+function test_site_keeper_news_read_a_full_answer_leaves_the_rest()
+{
+	$item = function ($part, $quote) {
+		return array('part' => $part, 'title' => '', 'facts' => array(array('fact' => 'It is so.', 'quote' => $quote)));
+	};
+	$lines = array_map(function ($n) {
+		return 'The pier of the letter ' . str_repeat(chr(96 + $n), 4) . ' opens tonight, says the council';
+	}, range(1, 14));
+	$marks = array_map(function ($line) {
+		return ws_keeper_news_mark(ws_keeper_news_line($line));
+	}, $lines);
+	$given = function ($source, $raw) {
+		$all = ws_keeper_source_checked($raw, $source)['items'];
+		$source = ws_keeper_source_reached($source, $raw, $all);
+
+		return array(ws_keeper_source_given($source, $all, $all), $source['left']);
+	};
+	$page = site_keeper_news_read_test_source(implode("\n", $lines), $marks);
+	$raw = array_map(function ($line) use ($item) {
+		return $item(1, $line);
+	}, $lines);
+	pg_assert_same(array_slice($marks, 0, 10), $given($page, array_slice($raw, 0, 10))[0], 'lines 11 to 14 wait');
+	pg_assert_same($marks, $given($page, array_slice($raw, 0, 9))[0], 'one that had room for more left out what is no matter');
+	pg_assert_same($marks, $given($page, array_fill(0, 10, $item(1, 'words the page does not have')))[0], 'where nothing is proved nothing would ever move on');
+
+	$feed = site_keeper_news_test_feed_of($lines);
+	$marks = array_map('ws_keeper_news_entry_mark', ws_keeper_feed_entries($feed));
+	$raw = array_merge(array_fill(0, 3, $item(1, $lines[0])), array_map(function ($n) use ($item, $lines) {
+		return $item($n, $lines[$n - 1]);
+	}, range(2, 8)));
+	pg_assert_same(array(array_slice($marks, 0, 8), 6), $given(site_keeper_news_read_test_source($feed, $marks), $raw), 'one entry gave three matters: the ninth and the tenth were not reached');
+	pg_assert_same(array(array(), 6), $given(site_keeper_news_read_test_source($feed), $raw), 'and a person is told of them');
+}
+
+function site_keeper_news_test_feed_of($titles)
+{
+	return '<rss><channel>' . implode('', array_map(function ($n, $title) {
+		return '<item><guid>' . $n . '</guid><title>' . $title . '</title></item>';
+	}, array_keys($titles), $titles)) . '</channel></rss>';
 }
 
 function test_site_keeper_news_read_the_run_sees_fields_alone()
@@ -200,7 +243,7 @@ $stored = json_encode(array('sources' => array($read['url'] => $source + array('
 $told = $run($items(array(array('fact' => 'Prices are 1.', 'quote' => 'all prices are now one'))));
 $out['none proved'] = array($config['news_given'][$read['url']] === array_slice($marks, 0, 10), strpos($told['note'], 'could be proved') !== false, strpos($told['note'], 'the next run is given it') !== false, strpos($told['note'], 'too many: 3.') !== false);
 $run($items(array())); $out['fell'] = array($config['news_fell'], $logged);
-$config = array(); $run(array('ok' => false, 'error' => 'busy')); $out['not read'] = isset($config['news_given']);
+$config = array(); $run(array('ok' => false, 'error' => 'busy')); $out['not read'] = $config['news_given'] ?? null;
 // The row as this request read it before the look is not what the reading goes by.
 $kept_before = &pg_config_texts_kept(); $kept_before['ws_site_keeper_news_a'] = '{}'; $config = array(); $run($items(array())); $out['row now'] = count($config['news_given'][$read['url']] ?? array()); $kept_before = array();
 // Ten entries with addresses of 480 letters, each fact as long as may be.
@@ -244,7 +287,7 @@ PHP
 	pg_assert_true(isset($ran['no answer']['error'], $ran['no json']['error']));
 	pg_assert_same(array(true, true, true, true), $ran['none proved'], 'the ten it read, no other');
 	pg_assert_same(array(array('https://paper.example/feed' => 3), array(array('source_read', array('source' => 'web', 'name' => 'paper.example/feed', 'fell' => 3)))), $ran['fell'], 'the run\'s record says it once');
-	pg_assert_same(false, $ran['not read']);
+	pg_assert_same(array('https://paper.example/feed' => array()), $ran['not read'], 'it had its turn, and nothing of it counts as given');
 	pg_assert_true($ran['counted'], 'what the run was given is counted');
 	pg_assert_same(10, $ran['row now'], 'a look and its run in one request');
 	pg_assert_same(array(true, true, true, true, true, true, true), $ran['long'], 'nothing is cut after the reading, and what did not fit is not noted');

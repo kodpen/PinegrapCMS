@@ -66,22 +66,25 @@ function ws_keeper_duty_reads_apart($duty)
  * @param string   $url
  * @param string[] $wait  the source's marks that wait for this run (ws_keeper_news_kept())
  * @return array parts (number => text, url, at), lines (the new lines of a page), new (bool),
- *               given (those of $wait the parts stand for), left (how many entries stand beyond those)
+ *               given (those of $wait the parts stand for), left (how many entries stand beyond those);
+ *               ws_keeper_source_reached() adds unread
  */
 function ws_keeper_source_parts($text, $url, $wait)
 {
     $entries = ws_keeper_feed_entries($text);
     $lines = array();
+    $given = array();
     $parts = array();
 
     if ($entries === null) {
         foreach ($wait ? explode("\n", (string) $text) : array() as $line) {
             if ((ws_keeper_news_line($line) !== '') && in_array(ws_keeper_news_mark(ws_keeper_news_line($line)), $wait, true)) {
                 $lines[] = trim($line);
+                $given[] = ws_keeper_news_mark(ws_keeper_news_line($line));
             }
         }
 
-        return array('parts' => (trim((string) $text) === '') ? array() : array(1 => array('text' => (string) $text, 'url' => (string) $url, 'at' => 0)), 'lines' => $lines, 'new' => !empty($lines), 'given' => array_values($wait), 'left' => 0);
+        return array('parts' => (trim((string) $text) === '') ? array() : array(1 => array('text' => (string) $text, 'url' => (string) $url, 'at' => 0)), 'lines' => $lines, 'new' => !empty($lines), 'given' => array_values(array_unique($given)), 'left' => 0);
     }
 
     $marks = array_map('ws_keeper_news_entry_mark', $entries);
@@ -284,11 +287,78 @@ function ws_keeper_source_fitted($items, $fits)
 }
 
 /**
- * What of a source's news the run was given: all of it but what stands in
- * the matters that did not fit. An entry that proves nothing was read too.
- * Pure.
+ * The marks of the lines the matters quote. Pure.
+ *
+ * @param string[] $lines ws_keeper_source_parts()['lines']
+ * @param array[]  $items ws_keeper_source_checked()['items']
+ * @return string[] marks
+ */
+function ws_keeper_source_quoted($lines, $items)
+{
+    $quotes = $items ? array_map('ws_keeper_source_plain', array_column(array_merge(...array_column($items, 'facts')), 'quote')) : array();
+    $marks = array();
+
+    foreach ($lines as $line) {
+        $plain = ws_keeper_source_plain($line);
+
+        foreach ($quotes as $quote) {
+            if ((strpos($plain, $quote) !== false) || (strpos($quote, $plain) !== false)) {
+                $marks[] = ws_keeper_news_mark(ws_keeper_news_line($line));
+                break;
+            }
+        }
+    }
+
+    return $marks;
+}
+
+/**
+ * A source with what the reader did not come to: it may give so many matters
+ * and no more, so with that many back an entry it names in none, and a new
+ * line of a page that none quotes, are unread. Where nothing was proved all
+ * counts as read, or the same would come again without an end. Pure.
  *
  * @param array   $source ws_keeper_source_parts()
+ * @param array   $raw    the reader's matters as it gave them
+ * @param array[] $all    ws_keeper_source_checked()['items'] of them
+ * @return array the source, with unread (marks) and more left
+ */
+function ws_keeper_source_reached($source, $raw, $all)
+{
+    $source['unread'] = array();
+
+    if (!$all || (count($raw) < WS_KEEPER_SOURCE_ITEMS)) {
+        return $source;
+    }
+
+    if ($source['lines']) {
+        $source['unread'] = array_values(array_diff($source['given'], ws_keeper_source_quoted($source['lines'], $all)));
+
+        return $source;
+    }
+
+    $named = array_map(function ($item) {
+        return (is_array($item) && is_scalar($item['part'] ?? null)) ? (int) $item['part'] : 0;
+    }, array_slice($raw, 0, WS_KEEPER_SOURCE_ITEMS));
+
+    foreach (array_diff(array_keys($source['parts']), $named) as $number) {
+        $source['left']++;
+
+        if (isset($source['given'][$number - 1])) {
+            $source['unread'][] = $source['given'][$number - 1];
+        }
+    }
+
+    return $source;
+}
+
+/**
+ * What of a source's news the run was given: all of it but what the reader
+ * did not come to and what stands in the matters that did not fit. An entry
+ * that proves nothing was read too.
+ * Pure.
+ *
+ * @param array   $source ws_keeper_source_reached()
  * @param array[] $all    ws_keeper_source_checked()['items']
  * @param array[] $told   those of them that fit
  * @return string[] marks
@@ -306,27 +376,10 @@ function ws_keeper_source_given($source, $all, $told)
 
     // A page is one part: of it the lines wait that only a matter left out quotes.
     if ($source['lines']) {
-        $quoted = function ($items) use ($source) {
-            $marks = array();
-
-            foreach ($source['lines'] as $line) {
-                foreach ($items ? array_column(array_merge(...array_column($items, 'facts')), 'quote') : array() as $quote) {
-                    $quote = ws_keeper_source_plain($quote);
-                    $plain = ws_keeper_source_plain($line);
-
-                    if ((strpos($plain, $quote) !== false) || (strpos($quote, $plain) !== false)) {
-                        $marks[] = ws_keeper_news_mark(ws_keeper_news_line($line));
-                        break;
-                    }
-                }
-            }
-
-            return $marks;
-        };
-        $held = array_diff($quoted(array_slice($all, count($told))), $quoted($told));
+        $held = array_diff(ws_keeper_source_quoted($source['lines'], array_slice($all, count($told))), ws_keeper_source_quoted($source['lines'], $told));
     }
 
-    return array_values(array_diff($source['given'], $held));
+    return array_values(array_diff($source['given'], $held, $source['unread'] ?? array()));
 }
 
 /**
@@ -411,8 +464,13 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null)
 
     $room = 0;
 
-    ws_assist_config_change((int) $job['id'], function ($config) use ($duty, $kept, $listed, &$room) {
+    ws_assist_config_change((int) $job['id'], function ($config) use ($duty, $kept, $listed, $wait, &$room) {
         $room = ws_keeper_source_room($config, $duty, $kept, $listed);
+
+        // It has its turn now, also where the reader then fails.
+        if ($wait && ($room > 0)) {
+            $config['news_given'][$listed] = (array) ($config['news_given'][$listed] ?? array());
+        }
 
         return array('read_apart' => 1) + $config;
     });
@@ -439,7 +497,9 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null)
         return array('error' => 'This source could not be read now; the next run reads it again. Write nothing about it and go on with the others.');
     }
 
-    $all = ws_keeper_source_checked($all, $source)['items'];
+    $raw = $all;
+    $all = ws_keeper_source_checked($raw, $source)['items'];
+    $source = ws_keeper_source_reached($source, $raw, $all);
     $beside = ($all && $beside) ? $beside() : array();
     $answer = function ($items) use ($duty, $read, $source, $all, $wait, $fell, $beside) {
         $given = ws_keeper_source_given($source, $all, $items);
@@ -574,13 +634,13 @@ function ws_keeper_source_list($job, $duty, $answer)
     list($new, $later) = ws_keeper_sources_new(ws_keeper_news_kept(ws_keeper_text_now(WS_KEEPER_NEWS_ROW . $duty['key']))['sources'], $duty['web']);
 
     return $new ? array('new' => $new, 'note' => 'Something new stands at the addresses under new: read each of them. '
-        . ($later ? 'Of the others ' . $later . ' have something new too, which the next run reads: read none of them now.' : 'The others have nothing new.')) + $answer : $answer;
+        . ($later ? 'Of the others ' . $later . ' have something new too, which the next run reads: read none of them now, and say so with this number in your closing words.' : 'The others have nothing new.')) + $answer : $answer;
 }
 
 /**
  * The sources with something new a run is named: as many as it can be given,
- * those with the most waiting first, so that one left out has its turn at the
- * next run. Pure.
+ * the one no run read for the longest time first, so that each has its turn,
+ * and those that could not be read just now last. Pure.
  *
  * @param array    $kept ws_keeper_news_kept()['sources']
  * @param string[] $web  the duty's addresses
@@ -589,16 +649,19 @@ function ws_keeper_source_list($job, $duty, $answer)
 function ws_keeper_sources_new($kept, $web)
 {
     $waits = array();
+    $bad = array();
 
     foreach ($kept as $url => $one) {
         if ($one['wait'] && in_array($url, $web, true)) {
-            $waits[$url] = count($one['wait']);
+            $waits[$url] = $one['turn'];
+            $bad[] = ($one['bad'] === '') ? 0 : 1;
         }
     }
 
     $urls = array_keys($waits);
     $order = array_keys($urls);
-    array_multisort(array_values($waits), SORT_DESC, SORT_NUMERIC, $order, SORT_ASC, SORT_NUMERIC, $urls);
+    $waits = array_values($waits);
+    array_multisort($bad, SORT_ASC, SORT_NUMERIC, $waits, SORT_ASC, SORT_NUMERIC, $order, SORT_ASC, SORT_NUMERIC, $urls);
     $most = intdiv(WS_KEEPER_SOURCE_RUN, WS_KEEPER_SOURCE_LEAST);
 
     return array(array_slice($urls, 0, $most), max(0, count($urls) - $most));
