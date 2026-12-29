@@ -29,8 +29,11 @@ description: Bug hunt of a firm that looks after sixty lifts (2026-12-29, #23222
 - A flow cannot write to an address that stands in a table's cell; no urgent kind of notice goes through quiet hours.
 - A task has no signature; a custom form's field has one.
 
-## What did a second walk look at?
-- A photo's upload on the visit at 390 px, the time from call to arrival, the inspector's report, the end of a block's contract.
+## What did the second walk find? (2026-12-29, no fault)
+- Photo and the inspector's PDF on a visit at 390 px: "Add", "File", names with accents kept. A task takes a file only when it is in a channel; without one "File" is not offered.
+- End of a contract: a repeating invoice with "Until" wrote its last invoice once, stopped and rang the bell; nothing tells some days before.
+- Not built: the time from call to arrival. A task keeps when it was made and done, not when it went to "In progress".
+- In a container without a UTF-8 locale the browser drops a chosen file with an accented name: set `LC_ALL=C.UTF-8` before calling it a fault.
 
 ## What was not walked?
 - The guarantee on a part, the red label.
