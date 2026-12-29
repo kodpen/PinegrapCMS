@@ -199,7 +199,7 @@ function pg_feedback_whatsapp_card_html(array $choice, array $offered, $ready, $
     $notes = '';
 
     if (!$ready) {
-        $notes .= '<p class="pg-text-2 mb-0">' . h(lang('WhatsApp is not set up: the surveys wait until the WhatsApp account is saved and switched on in the Communication settings.')) . '</p>';
+        $notes .= '<p class="pg-text-2 mb-0">' . h(lang('WhatsApp is not set up: the surveys wait until the WhatsApp account is saved and switched on on its page of Connections.')) . '</p>';
     }
 
     if (!$offered) {

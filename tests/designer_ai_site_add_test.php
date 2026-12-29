@@ -68,7 +68,7 @@ function test_designer_ai_site_add_shop_only_with_the_shop_on()
 {
 	$off = pg_design_ai_site_check(array('op' => 'add_site_part', 'parts' => array('shop')), false);
 	pg_assert_false($off['ok'], 'the shop is refused while it is off');
-	pg_assert_true(strpos($off['error'], 'Commerce') !== false, 'and the refusal says where it is switched on');
+	pg_assert_true(strpos($off['error'], 'Site Settings › Ecommerce') !== false, 'and the refusal says where it is switched on');
 
 	$on = pg_design_ai_site_check(array('op' => 'add_site_part', 'parts' => array('shop')), true);
 	pg_assert_same(array('account', 'shop'), $on['add']['parts']);

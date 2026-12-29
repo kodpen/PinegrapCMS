@@ -60,7 +60,6 @@
     "SMS consent label (site setting)": "Bezeichnung der SMS-Einwilligung (Website-Einstellung)",
     "SMS is not set up on this site.": "SMS ist auf dieser Website nicht eingerichtet.",
     "SMS is not set up.": "SMS ist nicht eingerichtet.",
-    "SMS is not set up: a campaign is kept, but every number is refused until a provider is set up under Settings, Communication.": "SMS ist nicht eingerichtet: Eine Kampagne wird gespeichert, aber jede Nummer wird abgelehnt, bis unter Einstellungen, Kommunikation ein Anbieter eingerichtet ist.",
     "SMS is not set up: no message is sent until an SMS account is saved and switched on.": "SMS ist nicht eingerichtet: Keine Nachricht wird gesendet, bis ein SMS-Konto gespeichert und eingeschaltet ist.",
     "SMS is switched on but cannot send until the account is complete.": "SMS ist eingeschaltet, kann aber nicht senden, bis das Konto vollständig ist.",
     "SMS is switched on but cannot send: the provider is not connected. Connect it in Connections.": "SMS ist eingeschaltet, kann aber nicht senden: Der Anbieter ist nicht verbunden. Verbinden Sie ihn unter Verbindungen.",

@@ -1991,7 +1991,6 @@
     "It is scheduled to be published on {var:1}.": "Publication planifiée le {var:1}.",
     "It is sent to the assistants' providers: do not write a password or anything secret here.": "Ceci est envoyé aux fournisseurs des assistants : n’écrivez ici ni mot de passe ni rien de secret.",
     "It is set back to incomplete. Nothing is sent.": "Il redevient incomplet. Rien n’est envoyé.",
-    "It is set up in Workspace Settings, Pinegrap AI.": "Se configure dans Paramètres de l’Espace de travail, Pinegrap AI.",
     "It is set up with an address the site gives. What you write goes to that address.": "Il est configuré avec une adresse indiquée par le site. Ce que vous écrivez va à cette adresse.",
     "It is set up with an application of the site's own. What you write goes to ai.pinegrap.com.": "Il est configuré avec une application propre au site. Ce que vous écrivez va à ai.pinegrap.com.",
     "It is set up with the site's own Claude routine. What you write goes to Anthropic.": "Il est configuré avec la routine Claude propre au site. Ce que vous écrivez va à Anthropic.",
