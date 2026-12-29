@@ -60,6 +60,18 @@ function test_mailchimp_sync_hunt_row_refusal_is_told_apart()
 	pg_assert_same(3, substr_count($body, 'pg_mailchimp_row_refused($response)'), 'a group, a product and a variant refused are passed over');
 }
 
+// A line's product deleted since, or refused by the products' own sync, is
+// posted again with the order: its refusal ended every run at that order.
+function test_mailchimp_sync_hunt_refused_product_of_an_order_marks_the_order()
+{
+	$body = mailchimp_sync_hunt_test_source('mailchimp.php', 'function mailchimp_sync_orders()', 'function mailchimp_request(');
+	$refused = strpos($body, 'if (pg_mailchimp_row_refused($response)) {');
+	$stops = strpos($body, "if (\$response['status'] == 'error') {\n                        return \$response;");
+
+	pg_assert_true(($refused !== false) && ($stops !== false) && ($refused < $stops), 'a refusal is looked at before the run is stopped');
+	pg_assert_same(2, preg_match_all('/mailchimp_sync_error = \'1\' WHERE id = [^;]*;\s*continue 2;/', $body), 'the order is marked and the next one taken, also when the product was refused earlier in the run');
+}
+
 function test_mailchimp_sync_hunt_answers_read_without_unchecked_keys()
 {
 	pg_assert_same(array('get', null), pg_mailchimp_request_method_data(array('path' => '/ping')));
