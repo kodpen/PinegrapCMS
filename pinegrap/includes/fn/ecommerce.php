@@ -19411,21 +19411,32 @@ function pg_order_event_places_lines($order_id)
 }
 
 /**
+ * Whether a cancel or a restore moves event places now: tickets and the
+ * calendars are on.
+ *
+ * @return bool
+ */
+function pg_order_event_places_on()
+{
+    return function_exists('pg_event_tickets_on') && pg_event_tickets_on() && defined('CALENDARS') && CALENDARS;
+}
+
+/**
  * Moves the places of an order's reservation lines (pg_order_event_places()).
  *
  * @param int        $order_id
  * @param string     $direction    give or take
- * @param array|null $tickets_back order item id => units whose ticket a
- *                                 restore brought back; each line moves no
- *                                 more than that (null: no limit)
+ * @param array|null $tickets_back order item id => units a restore takes
+ *                                 places for; each line moves no more than
+ *                                 that (null: no limit)
  * @return array the dates moved, as array(calendar_event_id, recurrence_number)
  */
 function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
 {
     $order_id = (int) $order_id;
-    $on = function_exists('pg_event_tickets_on') && pg_event_tickets_on();
+    $on = pg_order_event_places_on();
 
-    if (($order_id <= 0) || !$on || !defined('CALENDARS') || !CALENDARS) {
+    if (($order_id <= 0) || !$on) {
         return array();
     }
 
@@ -19486,6 +19497,9 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
  */
 function pg_order_event_places_cancelled($order_id)
 {
+    // Noted either way: the restore takes only what this cancel gave back.
+    pg_order_event_places_back_note($order_id, pg_order_event_places_on());
+
     $freed = pg_order_event_places_move($order_id, 'give');
 
     if ($freed && function_exists('pg_stock_notify_event_freed')) {
@@ -19498,23 +19512,40 @@ function pg_order_event_places_cancelled($order_id)
 /**
  * A restored order takes its event places again, with tickets on, never
  * below 0: a place taken meanwhile by someone on the waiting list stays
- * theirs. Only the units whose ticket the restore brought back from void:
- * a cancel gives places back only with tickets on, and it voids the tickets
- * then, so an order cancelled with tickets off (its places kept) takes none
- * when tickets were switched on before the restore.
+ * theirs. Only the units whose places the cancel gave back, which the cancel
+ * noted (pg_order_event_places_back_note()): an order cancelled with tickets
+ * off kept its places and takes none when tickets were switched on before
+ * the restore, and one sold with tickets off has no ticket to tell it by.
+ * Without a note the tickets brought back say it, else the date's own count
+ * (pg_order_event_places_over_units()). With tickets off nothing is taken.
  *
  * @param int   $order_id
- * @param array $tickets_back order item id => units
+ * @param array $tickets_back order item id => units whose ticket came back
  *                            (pg_order_event_tickets_restored_units())
  * @return int the dates taken from
  */
 function pg_order_event_places_restored($order_id, array $tickets_back = array())
 {
-    if (!$tickets_back) {
+    $units = pg_order_event_places_back_read($order_id);
+    $noted = ($units !== null);
+
+    if ($noted) {
+        pg_order_event_places_back_forget($order_id);
+    }
+
+    if (!pg_order_event_places_on()) {
+        if ($units) {
+            pg_order_event_places_none_held($order_id, $units);
+        }
+
         return 0;
     }
 
-    return count(pg_order_event_places_move($order_id, 'take', $tickets_back));
+    if (!$noted) {
+        $units = $tickets_back ? $tickets_back : pg_order_event_places_over_units(pg_order_event_places_lines($order_id), pg_event_tickets_refunded_units($order_id), 'pg_reservation_spots_over');
+    }
+
+    return $units ? count(pg_order_event_places_move($order_id, 'take', $units)) : 0;
 }
 
 /**
@@ -19566,8 +19597,8 @@ function pg_order_event_tickets_restored_units(array $before, array $after)
 }
 
 /**
- * An order's reservation lines limited to the units whose ticket a restore
- * brought back: each quantity is no more than those units, 0 for a line
+ * An order's reservation lines limited to the units a restore takes places
+ * for: each quantity is no more than those units, 0 for a line
  * with none. Pure.
  *
  * @param array $lines        rows with order_item_id and quantity

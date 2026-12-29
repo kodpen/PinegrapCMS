@@ -140,7 +140,8 @@ function test_event_waiting_list_places_back_only_with_tickets_on()
 	pg_assert_same(array(), pg_reservation_spots_plan(12, 4, array(1), 'give', 0, 10, null)['sql'], 'no quantity');
 	pg_assert_same(array(), pg_reservation_spots_plan(12, 4, array(1), 'drop', 3, 10, null)['sql'], 'anything else');
 
-	pg_assert_contains('pg_event_tickets_on()', pg_test_function_source('pg_order_event_places_move'), 'the switch is asked');
+	pg_assert_contains('pg_event_tickets_on()', pg_test_function_source('pg_order_event_places_on'), 'the switch is asked');
+	pg_assert_contains('$on = pg_order_event_places_on();', pg_test_function_source('pg_order_event_places_move'), 'before places move');
 }
 
 // The cancel, the restore, the event screen and the reserve page are wired.

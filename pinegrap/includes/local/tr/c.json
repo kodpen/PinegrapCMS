@@ -189,6 +189,7 @@
     "Calendar event ({var:1}) was created through the API by the application {var:2} (key {var:3}).": "Takvim etkinliği ({var:1}), {var:2} uygulaması tarafından (anahtar {var:3}) API üzerinden oluşturuldu.",
     "Calendar event ({var:1}) was deleted in the Workspace, on Claude's proposal.": "Takvim etkinliği ({var:1}) Çalışma Alanında, Claude'un önerisiyle silindi.",
     "Calendar event ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).": "Takvim etkinliği ({var:1}), {var:2} uygulaması tarafından (anahtar {var:3}) API üzerinden silindi.",
+    "Calendar event {var:1}, date {var:2}: {var:3} places came back from order #{var:4} while {var:5} of the event's {var:6} places were already free, so the count stops there. Compare the remaining spots of this date with its orders.": "Takvim etkinliği {var:1}, tarih {var:2}: #{var:4} numaralı siparişten {var:3} yer geri geldi, ama etkinliğin {var:6} yerinden {var:5} tanesi zaten boştu; sayı bu yüzden orada durdu. Bu tarihin kalan yerlerini siparişleriyle karşılaştırın.",
     "Calendar navigation": "Takvim gezinmesi",
     "Calendar subscription": "Takvim aboneliği",
     "Calendar sync": "Takvim eşitleme",
