@@ -14,6 +14,10 @@
  * the comments this session sent to the same thread
  * (pg_comment_sent_already()).
  *
+ * A form that sends or adds and ends on its own screen (an e-mailed invoice,
+ * a scan of a stock count) answers a second sending as it answered the first
+ * (pg_form_saved_once_answer()).
+ *
  * Loaded by the screens that use it (require_once), not by functions.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -188,6 +192,37 @@ function pg_form_saved_once_remember($screen, $url, $form)
 {
     $_SESSION['software']['forms_saved_once'] = pg_form_saved_once_keep(
         $_SESSION['software']['forms_saved_once'] ?? null, $screen, $GLOBALS['pg_form_saved_once_post'] ?? array(), $url, $form, $GLOBALS['pg_form_saved_once_files'] ?? array());
+}
+
+/**
+ * The answer of a form that ends on its own screen: $run()'s, or the first
+ * one's when this very form succeeded before and its answer never reached the
+ * browser. One that was refused runs again. Called after the form token's
+ * check.
+ *
+ * @param string   $screen the form's own name
+ * @param callable $run    does the work; returns an array with 'success'
+ * @return array
+ */
+function pg_form_saved_once_answer($screen, $run)
+{
+    $post = $_POST;
+    $save = pg_form_saved_once_find($_SESSION['software']['forms_saved_once'] ?? null, $screen, $post);
+
+    if (($save !== null) && is_array($save['answer'] ?? null)) {
+        return $save['answer'];
+    }
+
+    $answer = $run();
+    $key = pg_form_saved_once_key($post);
+
+    if (($key !== '') && !empty($answer['success'])) {
+        $kept = pg_form_saved_once_keep($_SESSION['software']['forms_saved_once'] ?? null, $screen, $post, '', '');
+        $kept[$screen . ':' . $key]['answer'] = $answer;
+        $_SESSION['software']['forms_saved_once'] = $kept;
+    }
+
+    return $answer;
 }
 
 /**

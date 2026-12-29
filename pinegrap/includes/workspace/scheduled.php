@@ -560,7 +560,7 @@ function ws_scheduled_webhook_formats()
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'variant_set', 'setting', 'maintenance_page', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
+    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'erp_make', 'variant_set', 'setting', 'maintenance_page', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
         'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
         'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer');
 }
@@ -598,6 +598,9 @@ function ws_scheduled_record_types()
 
         $out[$type] = array('label' => $info['label'], 'tag' => $info['tag'], 'fields' => $fields);
     }
+
+    // A make is entered once and at most undone: nothing to wait on.
+    unset($out['erp_make']);
 
     $out['task'] = array(
         'label'  => lang('Task'),

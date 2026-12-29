@@ -72,11 +72,13 @@
  * On a site that has a home page or a page of a name the template brings,
  * the server's answer also asks (`replace`): "Make this the site's design"
  * or "Install beside it", and Publish waits for the choice. The first is
- * run with the set-up: the server moves those pages to the Recycle Bin and
- * answers the tabs' names, home tab and old => new addresses, which the
- * editor applies (bridge.template.apply()) before the save. The bridge's
- * template.tabs() and template.rows() are the never-saved tabs and the
- * template's rows the server is told of.
+ * done by the save, once nothing can refuse it any more: the server moves
+ * those pages to the Recycle Bin and answers the tabs' names, home tab and
+ * old => new addresses. bridge.template.before(replace, done) sends the
+ * changed shared components ahead of the set-up, so a question about one is
+ * asked while nothing has been done yet, and takes the choice for the save;
+ * done(false) when it stopped. bridge.said(answer) is told of the set-up.
+ * The bridge's template.tabs() are the never-saved tabs.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -1006,10 +1008,6 @@ var PgDesignerPublish = (function () {
         // The open tabs go with the preview too: a page of the same name
         // whose template tab was closed is not asked about.
         if (!body.kit && bridge && bridge.template) body.tabs = bridge.template.tabs();
-        if (!body.kit && run && setup.choice === 'replace' && bridge && bridge.template) {
-            body.replace = 1;
-            body.rows = bridge.template.rows();
-        }
         return window.pgTokenFetch(body)
             .then(function (a) { return (a && a.status === 'success' && Array.isArray(a.items)) ? a : null; }, function () { return null; });
     }
@@ -1171,25 +1169,38 @@ var PgDesignerPublish = (function () {
         if (b) list.parentNode.insertBefore(b, list);
     }
 
-    // Publish: the set-up first, then the save, whatever it
-    // answered (a failed set-up must not keep the pages off the site).
-    function setupThen(fn) {
+    // Publish: the changed shared components first, then the set-up, then the
+    // save (fn), whatever the set-up answered (a failed one must not keep the
+    // pages off the site). A stop at a question about a component comes
+    // before the set-up: stopped() gives the pick back as it was.
+    function setupThen(fn, stopped) {
+        var before = (bridge.template && setup && setup.tpl.indexOf('kit:') !== 0) ? bridge.template.before : null;
+        if (typeof before !== 'function') { setupRun(fn); return; }
+        before(setup.choice === 'replace', function (ok) {
+            if (ok) setupRun(fn);
+            else stopped();
+        });
+    }
+
+    function setupRun(fn) {
         if (!setup || setup.ran) { fn(); return; }
         setup.ran = true;
         drawSetup();
         setupPost(true).then(function (ans) {
             setup.done = ans;
             if (setup.tpl.indexOf('kit:') === 0 && typeof bridge.kitDone === 'function') bridge.kitDone();
-            // "Make this the site's design": the tabs take the names and the
-            // home page the server answered before they are saved.
-            var rp = ans && ans.replace;
-            if (rp && bridge && bridge.template && typeof bridge.template.apply === 'function') {
-                try { bridge.template.apply(rp); } catch (e) { if (window.console) console.error('[pg-publish]', e); }
-                // The result lists the pages under the names they are saved with.
-                current = bridge.rows() || current;
-            }
+            if (ans && typeof bridge.said === 'function') bridge.said(ans);
             fn();
         });
+    }
+
+    // The save did not run: how the design goes on the site is asked again,
+    // the choice as it was. What the set-up did is not listed again.
+    function setupBack() {
+        if (!setup || !setup.ran || !setup.choice || !setup.preview) return;
+        setup.ran = false;
+        setup.preview.items = [];
+        drawSetup();
     }
 
     // The pick view: "Going on the site" with its count, a card a page
@@ -1536,15 +1547,13 @@ var PgDesignerPublish = (function () {
                         return !!(root && root.open);
                     }
                     busy(false);
-                    if (!reply) return false;
-                    // The rows as read after the set-up: "Make this the
-                    // site's design" may have renamed the tabs.
+                    if (!reply) { setupBack(); sync(); return false; }
                     drawResult(outcome(current, reply.pages, p.hold));
                     view(true);
                     return !!(root && root.open);
                 };
                 busy(true);
-                setupThen(function () { bridge.publish(p.publish, p.hold, report, p.reasons, p.checks); });
+                setupThen(function () { bridge.publish(p.publish, p.hold, report, p.reasons, p.checks); }, function () { report(null); });
             } else if (act === 'back') {
                 // The pick view, its ticks as they were.
                 var was = openKey;

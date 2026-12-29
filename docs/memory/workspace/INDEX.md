@@ -1207,6 +1207,7 @@
 - workflow-tables-numbers.md: How workflow tables read and show amounts and numbers (#3391, PR #3507, import PR #3524): ws_calc_number() for typed figures, site separators in file import and on display, machine form stored
 - workflow-tables-overview.md: Map of the Data tables (workflow tables) files: what a table is, the decisions that bind it, what every view and change keeps, which file holds each part, what is left out [decision: decisions-made-schema-71.md]
 - workflow-tables-pickers.md: A Data table's person and record link cells chosen from a search dropdown in the grid and the row drawer (#15613): the kinds, the ?wt_pick= answer, typed kind:id, keys, styles
+- workflow-tables-printed.md: A Data table on paper (Ctrl+P): every row and column of the grid, the heading on each sheet, "List every row", what the paper says while rows are missing
 - workflow-tables-query.md: The table screen's query bar, sort and totals line, and the rows API's where/join/sort/dir (wtable_query.php, PR #8453)
 - workflow-tables-relational.md: Workflow tables that behave like SQL tables: the owner's aim, the note of each part (keys, links, lookups, rollups, lists, type changes and more), the rules every new part keeps [decision: decisions-made-product-40.md]
 - workflow-tables-rollup.md: Rollup columns of workflow tables (type rollup, wtable_rollup.php, PR #8584): count, sum, average, smallest or largest over the rows of another table that link to the row, worked out on read [decision: here]

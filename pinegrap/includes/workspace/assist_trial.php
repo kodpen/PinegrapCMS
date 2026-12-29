@@ -328,6 +328,11 @@ function ws_assist_trial_refused($lines)
  */
 function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = null)
 {
+    // A new record's item is of no record (ws_assist_item() with id 0): its
+    // proposal says it below.
+    $items = array_values(array_filter((array) $items, function ($item) {
+        return (int) $item['record_id'] > 0;
+    }));
     $by_record = array();
     $asked = array();
     $makes = array();

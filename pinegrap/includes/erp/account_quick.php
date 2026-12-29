@@ -218,6 +218,7 @@ function erp_account_quick_modal()
             : '') . '>
             <form class="d-contents disable_shortcut" id="erp_account_quick_form" data-pg-no-curtain novalidate>
                 <input type="hidden" name="kind" value="customer" />
+                <input type="hidden" name="saved_once_key" value="" />
                 <div class="dialog-header">
                     <h5 class="dialog-title" id="erp_account_quick_title">' . lang('New account') . '</h5>
                     <button type="button" class="btn-close no-submit" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>

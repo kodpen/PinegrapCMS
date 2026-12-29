@@ -84,6 +84,7 @@ function ws_ai_module_reads_catalogue()
         'stock_levels'          => $kind('erp', 'erp.stock.levels', '', 'erp:read', array('search' => 'search'), 'stock on hand and its value'),
         'stock_moves'           => $kind('erp', 'erp.stock.moves', '', 'erp:read', $dated('product_id', 'from', 'to'), 'the stock ledger (of_id: a product)'),
         'stock_plan'            => $kind('erp', 'erp.stock_plan.list', '', 'erp:read', array('of' => 'product_id', 'status' => 'state'), 'what to reorder (of_id: a product)'),
+        'makes'                 => $kind('erp', 'erp.makes.list', 'erp.makes.get', 'erp:read', $dated('product_id', 'from', 'to', array('status' => 'status')), 'makes: goods used up and goods made from them (of_id: a product)'),
         'stock_counts'          => $kind('erp', 'erp.stock_counts.list', 'erp.stock_counts.get', 'erp:read', array('status' => 'status'), 'stock counts'),
         'order_profit'          => $kind('erp', '', 'erp.orders.profit', 'erp:read', array(), 'one order\'s profit (id: the order)'),
         'quote_templates'       => $kind('erp', 'erp.quote_templates.list', 'erp.quote_templates.get', 'erp:read', array(), 'the quote templates of the person who asked'),

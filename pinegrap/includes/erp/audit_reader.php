@@ -213,6 +213,8 @@ function erp_audit_open_sentence_keys()
         'ERP return {var:1} was raised against invoice {var:2} through the API.' => array(),
         'erp make ({var:1}) was saved' => array(),
         'erp make ({var:1}) was undone' => array(),
+        'ERP make #{var:1} was saved through the API.' => array(),
+        'ERP make #{var:1} was undone through the API.' => array(),
         'ERP stock count #{var:1} was started through the API.' => array(),
         'erp stock count (#{var:1}) was started' => array(),
         'erp stock count ({var:1}) was applied: {var:2} of {var:3} product(s) changed' => array(),

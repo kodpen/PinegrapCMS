@@ -639,6 +639,8 @@ function ws_report_ai_plain_routes()
         'erp.stock.levels',
         'erp.stock.moves',
         'erp.stock_plan.list',
+        'erp.makes.list',
+        'erp.makes.get',
         'erp.stock_counts.list',
         'erp.stock_counts.get',
         'erp.orders.profit',

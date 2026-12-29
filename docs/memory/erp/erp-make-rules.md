@@ -7,7 +7,7 @@ description: The rules of a make (goods used, goods made) in includes/erp/makes.
 - `erp_make_check($input)`: `error` (`''` when it can be saved), `field` (`make_date`, `share_by`, `currency`, `out`, `in`, `''`), `product_id`, `make` (`share_by` as it will be, `cost_total`, `uncosted` names, `out` and `in` with `product_name`, `quantity`, `cost_total`, `tracked`). Writes nothing: the preview.
 - `erp_make_save($input, $user_id)`: `success`, `error`, `field`, `product_id`, `id`, `short` (rows of `erp_stock_shortage_rows()`, for `erp_stock_shortage_texts()`).
 - `erp_make_undo($id, $reason, $user_id)`: `success`, `error`, `short` (made goods sold). `erp_make_undo_refusal($make)` without a reason says whether to offer it.
-- `erp_make($id)`: the row with `number` ("Make 12"), `currency`, `cost_total`, `out`, `in` (each with `unit_cost`, an exact price); null when there is none. `erp_makes_of_items($ids)`: item id to make id, for stock moves.
+- `erp_make($id)`: the row with `number` ("Make 12"), `currency`, `cost_total`, `out`, `in` (each with `unit_cost`, exact); null when none; `erp_makes_filled($rows)` for a list. `erp_makes_of_items($ids)`: make by item id, for moves.
 - `$input`: `make_date` (Y-m-d, today when empty), `share_by`, `note` (cut at 255), `currency` (only the base one passes), `out` and `in`: lists of `product_id`, `quantity` (typed text or a number). Rows left empty are dropped. The caller checks the ERP right and `erp_make_ready()`.
 
 ## What is refused?
@@ -33,7 +33,7 @@ description: The rules of a make (goods used, goods made) in includes/erp/makes.
 - An opening cost saved while a make commits overwrote the made average (3.00 became 9.99): `erp_openings_costs_save()` now locks every cost row before its first plain read.
 
 ## What is announced?
-- `erp_event_make($id, $event)` inside the transaction: `erp.make.created`, `erp.make.cancelled`, with `used` and `made`. Both are in the audit log (kind "Make entries", linked to the make). They reach no webhook until `erp_webhook_events()` lists them.
+- `erp_event_make($id, $event)` inside the transaction: `erp.make.created`, `erp.make.cancelled`, with `used` and `made`. Both are in the audit log (kind "Make entries", linked to the make). Applications subscribe to them (`erp-make-api.md`).
 - The bare texts "Make" and "Makes" are the vehicle brand in Turkish; a make's screens use "Make entries" and "Make {var:1}".
 
 Tests: `tests/erp_makes_test.php`. Related: docs/memory/erp/erp-make-ledger.md, docs/memory/erp/erp-make-screens.md

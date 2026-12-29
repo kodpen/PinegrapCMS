@@ -212,7 +212,7 @@ function ws_keeper_facts_ways()
                 'cheques', 'order_profit', 'profitability', 'event_reservations', 'bookings', 'volunteer_hours', 'campaign_recipients'),
             'none'   => array('languages', 'translation_progress', 'glossary', 'forms', 'form_fields', 'form_record_view', 'application_programmes', 'calendars', 'calendar_locations', 'time_entries', 'departments',
                 'commands', 'meeting_link', 'expense_categories', 'stock_levels',
-                'stock_moves', 'stock_plan', 'stock_counts', 'quote_templates', 'cash_accounts', 'booking_times',
+                'stock_moves', 'stock_plan', 'makes', 'stock_counts', 'quote_templates', 'cash_accounts', 'booking_times',
                 'booking_rooms', 'booking_room_day', 'booking_services', 'volunteer_programmes', 'volunteer_shifts', 'campaign_profiles'),
         )),
         'read_site'   => $of(array(
