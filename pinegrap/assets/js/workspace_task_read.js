@@ -1865,6 +1865,51 @@
         return true;
     }
 
+    // The files an assistant made on the task whose picture is still blank,
+    // drawn by a tab later. Pure.
+    function blankFiles(delegation) {
+        return ((delegation && delegation.runs) || []).reduce(function (ids, run) {
+            var made = run.made || {};
+
+            return ids.concat((made.designs || []).concat(made.pictures || []).filter(function (item) {
+                return item.pending && item.file_id;
+            }).map(function (item) { return Number(item.file_id); }));
+        }, []);
+    }
+
+    // Whether a file blank before is not blank any more. Pure.
+    function drawnSince(before, now) {
+        return before.some(function (id) { return now.indexOf(id) === -1; });
+    }
+
+    // The assistant's part reads its runs again by itself while a picture is
+    // blank and changes its cards when it is drawn: the cover and "Files"
+    // then take the picture's new address with it, nothing asked before.
+    function watchDrawn(ctx, node) {
+        var blank = blankFiles(ctx.task.delegation);
+
+        if (!window.MutationObserver) {
+            return;
+        }
+
+        var watch = new MutationObserver(function () {
+            if (ctx.drawer.page !== ctx) {
+                watch.disconnect();
+                return;
+            }
+
+            var before = blank;
+
+            blank = blankFiles(ctx.task.delegation);
+
+            if (drawnSince(before, blank)) {
+                again(ctx.drawer, ctx.task.id, '');
+            }
+        });
+
+        watch.observe(node, { childList: true, subtree: true });
+    }
+
     // "Change the cover" and the tile "Cover" open the Board card's cover
     // box (workspace_task_cover.js) by the button pressed.
     function openCover(ctx, anchor) {
@@ -2885,6 +2930,7 @@
 
         if (drawer.delegatePart) {
             box.appendChild(section(ctx, 'assistant', t('tr_assistant'), '', drawer.delegatePart.node, drawer.delegatePart.underHeading()));
+            watchDrawn(ctx, drawer.delegatePart.node);
         }
 
         if (time) {
