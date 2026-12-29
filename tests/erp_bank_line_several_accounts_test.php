@@ -38,6 +38,7 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 define('PG_ERP_ENTRY', true);
 function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
 function erp_fx_enabled() { return true; }
+function pg_schema_has($table, $column = '') { return false; }
 function erp_base_currency() { return 'EUR'; }
 function pg_list_search_fold($text) { return mb_strtolower((string) $text); }
 function pg_transliterate_to_ascii($text) { return (string) $text; }

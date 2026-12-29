@@ -108,10 +108,12 @@ function api_order_payment_awaited($row) {
 
 	$part = pg_order_record_payment_plan($row);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
 	return array(
 		'part'   => $part,
 		'amount' => ($part === 'gift_card_short')
-			? (int)$row['gift_card_short']
+			? pg_order_short_asked($row)
 			: pg_order_cod_remainder(array('gift_card_short' => 0) + $row)
 	);
 

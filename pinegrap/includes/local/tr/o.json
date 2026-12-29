@@ -2895,6 +2895,7 @@
     "Order (#{var:1}) waits for its payment again: Payment Received was taken back.": "Sipariş (#{var:1}) yeniden ödemesini bekliyor: Ödeme Alındı işareti geri alındı.",
     "Order (#{var:1}) waits for its payment again: its invoice is no longer paid.": "Sipariş (#{var:1}) yeniden ödemesini bekliyor: faturası artık ödenmiş değil.",
     "Order (#{var:1}) waits for its payment: the money was not taken at the counter.": "Sipariş (#{var:1}) ödemesini bekliyor: kasada para alınmadı.",
+    "Order (#{var:1}) waits for the {var:2} the exchange left to pay again: the receipts on its invoice no longer cover it.": "Sipariş (#{var:1}) değişimden kalan {var:2} ödemeyi yeniden bekliyor: faturasındaki tahsilatlar artık bunu karşılamıyor.",
     "Order (#{var:1}) was invoiced automatically once it was paid: {var:2}.": "Sipariş (#{var:1}) ödenince kendiliğinden faturalandı: {var:2}.",
     "Order (#{var:1}) was invoiced automatically once it was shipped: {var:2}.": "Sipariş (#{var:1}) kargoya verilince kendiliğinden faturalandı: {var:2}.",
     "Order (#{var:1}) was marked paid automatically.": "Sipariş (#{var:1}) kendiliğinden ödendi olarak işaretlendi.",

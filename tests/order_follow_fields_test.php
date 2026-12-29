@@ -51,7 +51,8 @@ $ready = true;
 function db_items($sql) { $GLOBALS['reads']++; return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
-function pg_schema_has($table, $column = '') { return $GLOBALS['ready']; }
+// A site without the ERP's tables.
+function pg_schema_has($table, $column = '') { return $GLOBALS['ready'] && (strpos($table, 'erp_') !== 0); }
 function lang($text) { return $text; }
 function rows(array $ids) { return $GLOBALS['pdo']->query("SELECT id, follows_order_id, follows_kind FROM orders WHERE id IN (" . implode(',', $ids) . ")")->fetchAll(PDO::FETCH_ASSOC); }
 require $pg_dir . '/includes/api/scopes.php';
