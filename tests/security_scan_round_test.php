@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/cpu_weight.php');
+
 // A new empty folder under the system temp folder.
 function _test_scan_round_folder($name)
 {
@@ -579,32 +581,6 @@ function test_security_scan_round_a_file_finding_carries_the_file_digest()
 	_test_scan_round_remove($site);
 }
 
-// The process's own CPU time so far in seconds, user plus system, or null
-// where getrusage() is missing or gives no times. Windows has the function
-// since PHP 7 with fewer fields, so each one is read only when it is there.
-function _test_scan_round_cpu_seconds()
-{
-	$usage = function_exists('getrusage') ? @getrusage() : false;
-
-	if (!is_array($usage) || !isset($usage['ru_utime.tv_sec'])) {
-		return null;
-	}
-
-	$seconds = 0.0;
-
-	foreach (array('ru_utime', 'ru_stime') as $kind) {
-		if (isset($usage[$kind . '.tv_sec'])) {
-			$seconds += (float) $usage[$kind . '.tv_sec'];
-		}
-
-		if (isset($usage[$kind . '.tv_usec'])) {
-			$seconds += (float) $usage[$kind . '.tv_usec'] / 1000000;
-		}
-	}
-
-	return $seconds;
-}
-
 function test_security_scan_round_fifty_thousand_files_inside_the_budget()
 {
 	// 10,000 files are walked and the time is scaled to 50,000: the walk is
@@ -635,13 +611,13 @@ function test_security_scan_round_fifty_thousand_files_inside_the_budget()
 	// ends the tries: a burst of other work on the machine only ever adds
 	// time, so the fastest walk is the nearest to the walk's own cost.
 	for ($try = 0; $try < 3; $try++) {
-		$cpu_start = _test_scan_round_cpu_seconds();
+		$cpu_start = pg_test_cpu_seconds();
 		$wall_start = microtime(true);
 		$walk = pg_security_files_advance(pg_security_files_state(array('baseline' => array())), array('data/files' => $site . '/files'), null, function () {
 			return false;
 		}, function () {
 		});
-		$cpu_end = _test_scan_round_cpu_seconds();
+		$cpu_end = pg_test_cpu_seconds();
 		$cpu = ($cpu_start !== null) && ($cpu_end !== null);
 		$seconds = ($cpu ? $cpu_end - $cpu_start : microtime(true) - $wall_start) * 50000 / $count;
 		$fifty_thousand = ($fifty_thousand === null) ? $seconds : min($fifty_thousand, $seconds);

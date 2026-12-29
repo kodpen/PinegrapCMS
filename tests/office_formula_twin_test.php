@@ -18,10 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/js_work.php');
+
 // Runs a Node script after the twin's source with the cases as `CASES`, the
-// Turkish names given to it as the editor gives them; its JSON output, or
-// null when Node cannot run.
-function office_formula_twin_test_node($cases, $script)
+// Turkish names given to it as the editor gives them; $before stands
+// ahead of the source. Its JSON output, or null when Node cannot run.
+function office_formula_twin_test_node($cases, $script, $before = '')
 {
 	if (!function_exists('exec')) {
 		return null;
@@ -41,7 +43,7 @@ function office_formula_twin_test_node($cases, $script)
 		return null;
 	}
 
-	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_formula.js')
+	file_put_contents($file, $before . "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_formula.js')
 		. "\nvar F = window.pgOfficeFormula;\nF.define(" . json_encode(pg_office_formula_view_functions('tr')) . ", 'tr');\nvar CASES = " . json_encode($cases) . ";\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
@@ -383,11 +385,11 @@ for (var row = 1; row <= 5000; row++) {
     formulas['D' + row] = [row, 3, F.parse(row === 1 ? '=B1' : '=D' + (row - 1) + '+B' + row, 'en')];
     formulas['E' + row] = [row, 4, F.parse('=SUM(B' + row + ':C' + row + ')+D' + row, 'en')];
 }
-var started = Date.now();
-var out = F.results(formulas, values, {});
-console.log(JSON.stringify([Date.now() - started, out.D5000, out.E5000, out.D2]));
+var out = null;
+var work = pgWork(function () { out = F.results(formulas, values, {}); });
+console.log(JSON.stringify([work.blocks, out.D5000, out.E5000, out.D2]));
 JS
-	);
+		, pg_test_work_js());
 
 	if ($result === null) {
 		return;
@@ -396,5 +398,8 @@ JS
 	pg_assert_same(12502500.0, (float) $result[1], 'the running total of 1 to 5000');
 	pg_assert_same(12507501.0, (float) $result[2], 'the row sum and the running total');
 	pg_assert_same(3.0, (float) $result[3], 'the running total of the second row');
-	pg_assert_true($result[0] < 1000, 'worked out in ' . $result[0] . ' ms');
+	// 730,000 blocks when this was written; 188 million when each formula
+	// visits every row of the sheet.
+	pg_assert_true($result[0] > 100000, 'the work is counted: ' . $result[0] . ' blocks');
+	pg_assert_true($result[0] < 1500000, 'worked out in ' . $result[0] . ' blocks');
 }

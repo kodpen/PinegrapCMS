@@ -26,4 +26,4 @@ module: office_edit
 - Past 5000 simple formulas (`PG_OFFICE_EDIT_MAX_FORMULAS`) or 200000 value cells (`PG_OFFICE_EDIT_MAX_FORMULA_CELLS`) a sheet is only stripped.
 
 ## What was checked?
-- `tests/office_edit_formula_test.php`: results by area (row sums, running total, large area, unknown cells, 5000 formulas under 0.3 s), typed formulas (Turkish names, text cell, not simple), the scan's locks, a formula cell changed, a chain of three, a circle, a mixed sheet (shared strings, text, logical, error, not-simple dependency, linked, shared formula), a save read back by `pg_office_read()`. Not opened in Excel or LibreOffice in this step.
+- `tests/office_edit_formula_test.php`: results by area (row sums, running total, large area, unknown cells, 5000 formulas under ten times a fixed work), typed formulas (Turkish names, text cell, not simple), the scan's locks, a formula cell changed, a chain of three, a circle, a mixed sheet (shared strings, text, logical, error, not-simple dependency, linked, shared formula), a save read back by `pg_office_read()`. Not opened in Excel or LibreOffice in this step.
