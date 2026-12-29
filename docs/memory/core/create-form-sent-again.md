@@ -16,8 +16,8 @@ module: form_saved_once, booking_resource_settings
 - The add drawer posts the place after the last service (`booking_service[new][order]`). A new service equal in every value and in its place to a stored one is that one: `pg_booking_settings_service_added()`. A pane drawn after the save has the next place, so the same service wanted twice is added.
 - The settings dialog reads the pane anew before it posts and took the new place from it. The fields of a filled-in add form now go together (`pgSettingsKeepOthers()`, `ui/site-settings-after-tidy-hunt.md`).
 
-## What is left?
-- Settings > Bookings > Rooms and equipment, several added at once ("How many" above 1): sent again, the next free numbers are taken, so 3 rooms become 6. One room alone is refused by its name. #23400.
+## What about rooms and equipment?
+- Several added at once took the next free numbers when sent again: 3 rooms became 6 (#23400). The add drawer posts its place too (`booking_resource[new][order]`), and `pg_booking_resources_added()` compares the names and values that stand from there. One alone, refused before as a name in use, is saved as well.
 
 ## Where is it tested?
-- `tests/form_saved_once_records_test.php`, `tests/settings_left_open_test.php`.
+- `tests/form_saved_once_records_test.php`, `tests/settings_left_open_test.php`, `tests/booking_resource_settings_test.php`.

@@ -174,6 +174,7 @@ $booking_resource_fields = function ($key, $resource) use ($booking_switch, $boo
                                     <label for="' . $id . '_count" class="form-label">' . lang('How many') . '</label>
                                     <input type="number" name="' . $name . '[count]"' . $booking_joins . ' id="' . $id . '_count" class="form-control" value="1" min="1" max="' . PG_BOOKING_RESOURCES_AT_ONCE . '" step="1" inputmode="numeric" autocomplete="off" aria-describedby="' . $id . '_count_help"/>
                                     <div class="form-text" id="' . $id . '_count_help">' . lang('Several of a kind are numbered: Desk becomes Desk 1, Desk 2 and on. A number that is in use is passed over.') . '</div>
+                                    <input type="hidden" name="' . $name . '[order]"' . $booking_joins . ' value="' . (int) $resource['order'] . '"/>
                                 </div>' : '') . $booking_switch($name . '[enabled]', $id . '_enabled', lang('Can be booked'), !empty($resource['enabled']), lang('One that is no longer used is switched off rather than deleted, so its bookings keep it.'), $booking_form)
         . $booking_switch($name . '[customer_sees]', $id . '_customer_sees', lang('Name it to the customer'), !empty($resource['customer_sees']), lang('Its name stands in the booking messages and on the customer\'s booking page.'), $booking_form)
         . $booking_exceptions_part($name, $rows, lang('Days out of use'), ($key === 'new') ? lang('Days out of use') : lang(array('string' => 'Days out of use of {var:1}', 'vars' => $resource['name'])),
@@ -206,7 +207,7 @@ foreach ($booking_resources as $position => $resource) {
 $booking_resource_add = pg_booking_resource_drawer('new');
 
 $pg_settings_modals[] = pg_settings_drawer($booking_resource_add, h(lang('Add a room or device')),
-    $booking_resource_fields('new', array('name' => '', 'enabled' => 1, 'customer_sees' => 1, 'exceptions' => null)), $booking_in_dialog, $booking_drawer_foot_named('booking_resource_add_save'));
+    $booking_resource_fields('new', array('name' => '', 'enabled' => 1, 'customer_sees' => 1, 'exceptions' => null, 'order' => $booking_resources ? max(array_map('intval', array_column($booking_resources, 'sort_order'))) + 1 : 0)), $booking_in_dialog, $booking_drawer_foot_named('booking_resource_add_save'));
 
 $booking_add_resource = '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . $booking_resource_add . '" aria-controls="' . $booking_resource_add . '"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Add a room or device')) . '</span></button>';
 
