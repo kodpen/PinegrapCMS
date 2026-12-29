@@ -268,35 +268,35 @@ $diets = array(
 );
 $badges = array(lang('New'), lang('Seasonal'), lang('Chef\'s pick'), lang('Sold out today'));
 
-// The dishes the menu opens with: category, name, description, price, diet
-// tags, badge, shown on the home page, photo. Each is a record of the Menu
+// The dishes the menu opens with: category, name, description, price a
+// currency, diet tags, badge, shown on the home page, photo. Each is a record of the Menu
 // form, edited or deleted like any other.
 $V = lang('Vegetarian'); $VG = lang('Vegan'); $GF = lang('Gluten free'); $NUT = lang('Contains nuts'); $HOT = lang('Spicy');
 $menu_items = array(
-    array('coffee', lang('Espresso'), lang('A double shot of our house blend.'), lang('$2.80'), array(), '', false, 'espresso'),
-    array('coffee', lang('Flat White'), lang('Espresso with a thin layer of silky milk.'), lang('$3.80'), array(), '', true, 'flat-white'),
-    array('coffee', lang('Cappuccino'), lang('Equal parts espresso, milk and foam.'), lang('$3.90'), array(), '', false, 'cappuccino'),
-    array('coffee', lang('Caffè Latte'), lang('Oat, almond or whole milk.'), lang('$4.10'), array(), '', false, 'latte'),
-    array('coffee', lang('Filter Coffee'), lang('A single origin that changes every week.'), lang('$3.20'), array($VG), '', false, 'filter'),
-    array('coffee', lang('Pumpkin Spice Latte'), lang('Espresso, roasted pumpkin, cinnamon and nutmeg, for the autumn only.'), lang('$4.80'), array($V), lang('Seasonal'), true, 'pumpkin-latte'),
-    array('drinks', lang('Chai Latte'), lang('Black tea, warm spices and milk.'), lang('$4.20'), array($V), '', false, 'chai'),
-    array('drinks', lang('Cold Brew'), lang('Steeped for eighteen hours, served over ice.'), lang('$4.20'), array($VG), '', false, 'cold-brew'),
-    array('drinks', lang('Fresh Lemonade'), lang('Lemon, mint and a little sugar.'), lang('$3.60'), array($VG, $GF), '', false, 'lemonade'),
-    array('drinks', lang('Berry Smoothie'), lang('Berries, banana and oat milk.'), lang('$5.40'), array($VG, $GF), '', false, 'smoothie'),
-    array('breakfast', lang('Avocado Toast'), lang('Sourdough, lime, chilli flakes and seeds.'), lang('$9.50'), array($VG), '', true, 'avocado-toast'),
-    array('breakfast', lang('Eggs Benedict'), lang('Poached eggs, ham and hollandaise on a muffin.'), lang('$11.00'), array(), lang('Chef\'s pick'), false, 'eggs-benedict'),
-    array('breakfast', lang('Shakshuka'), lang('Eggs baked in a spiced tomato sauce, with bread.'), lang('$10.50'), array($V, $HOT), '', false, 'shakshuka'),
-    array('breakfast', lang('Granola Bowl'), lang('Yoghurt, honey, berries and house granola.'), lang('$7.50'), array($V, $NUT), '', false, 'granola'),
-    array('breakfast', lang('Pancake Stack'), lang('Three pancakes, maple syrup and butter.'), lang('$8.90'), array($V), '', false, 'pancakes'),
-    array('lunch', lang('Roasted Pumpkin Soup'), lang('Slow-roasted pumpkin, ginger and coconut milk, with warm sourdough.'), lang('$8.50'), array($VG), lang('Seasonal'), false, 'pumpkin-soup'),
-    array('lunch', lang('Chicken Pesto Sandwich'), lang('Grilled chicken, basil pesto, tomato and rocket on ciabatta.'), lang('$10.90'), array($NUT), '', false, 'pesto-sandwich'),
-    array('lunch', lang('Halloumi Grain Bowl'), lang('Grilled halloumi, bulgur, roasted vegetables and a lemon dressing.'), lang('$12.50'), array($V), lang('New'), false, 'halloumi-bowl'),
-    array('lunch', lang('Falafel Wrap'), lang('Falafel, hummus, pickles and tahini in a warm flatbread.'), lang('$9.90'), array($VG, $HOT), '', false, 'falafel-wrap'),
-    array('bakery', lang('Butter Croissant'), lang('Baked here every morning.'), lang('$3.20'), array($V), '', false, 'croissant'),
-    array('bakery', lang('Pistachio Croissant'), lang('Flaky, buttery and filled to the edges.'), lang('$4.20'), array($V, $NUT), lang('New'), true, 'pistachio-croissant'),
-    array('bakery', lang('Baked Cheesecake'), lang('With a berry compote.'), lang('$5.90'), array($V), '', false, 'cheesecake'),
-    array('bakery', lang('Chocolate Brownie'), lang('Dark chocolate and sea salt.'), lang('$4.50'), array($V, $GF), '', false, 'brownie'),
-    array('bakery', lang('Carrot Cake'), lang('Walnuts, cinnamon and cream cheese icing.'), lang('$5.20'), array($V, $NUT), '', false, 'carrot-cake'),
+    array('coffee', lang('Espresso'), lang('A double shot of our house blend.'), array('USD' => 2.80, 'EUR' => 2.60, 'GBP' => 2.30, 'TRY' => 95), array(), '', false, 'espresso'),
+    array('coffee', lang('Flat White'), lang('Espresso with a thin layer of silky milk.'), array('USD' => 3.80, 'EUR' => 3.50, 'GBP' => 3.10, 'TRY' => 130), array(), '', true, 'flat-white'),
+    array('coffee', lang('Cappuccino'), lang('Equal parts espresso, milk and foam.'), array('USD' => 3.90, 'EUR' => 3.60, 'GBP' => 3.20, 'TRY' => 135), array(), '', false, 'cappuccino'),
+    array('coffee', lang('Caffè Latte'), lang('Oat, almond or whole milk.'), array('USD' => 4.10, 'EUR' => 3.80, 'GBP' => 3.30, 'TRY' => 145), array(), '', false, 'latte'),
+    array('coffee', lang('Filter Coffee'), lang('A single origin that changes every week.'), array('USD' => 3.20, 'EUR' => 3.00, 'GBP' => 2.60, 'TRY' => 110), array($VG), '', false, 'filter'),
+    array('coffee', lang('Pumpkin Spice Latte'), lang('Espresso, roasted pumpkin, cinnamon and nutmeg, for the autumn only.'), array('USD' => 4.80, 'EUR' => 4.50, 'GBP' => 3.90, 'TRY' => 170), array($V), lang('Seasonal'), true, 'pumpkin-latte'),
+    array('drinks', lang('Chai Latte'), lang('Black tea, warm spices and milk.'), array('USD' => 4.20, 'EUR' => 3.90, 'GBP' => 3.40, 'TRY' => 150), array($V), '', false, 'chai'),
+    array('drinks', lang('Cold Brew'), lang('Steeped for eighteen hours, served over ice.'), array('USD' => 4.20, 'EUR' => 3.90, 'GBP' => 3.40, 'TRY' => 150), array($VG), '', false, 'cold-brew'),
+    array('drinks', lang('Fresh Lemonade'), lang('Lemon, mint and a little sugar.'), array('USD' => 3.60, 'EUR' => 3.30, 'GBP' => 2.90, 'TRY' => 120), array($VG, $GF), '', false, 'lemonade'),
+    array('drinks', lang('Berry Smoothie'), lang('Berries, banana and oat milk.'), array('USD' => 5.40, 'EUR' => 5.00, 'GBP' => 4.40, 'TRY' => 205), array($VG, $GF), '', false, 'smoothie'),
+    array('breakfast', lang('Avocado Toast'), lang('Sourdough, lime, chilli flakes and seeds.'), array('USD' => 9.50, 'EUR' => 8.80, 'GBP' => 7.70, 'TRY' => 360), array($VG), '', true, 'avocado-toast'),
+    array('breakfast', lang('Eggs Benedict'), lang('Poached eggs, ham and hollandaise on a muffin.'), array('USD' => 11.00, 'EUR' => 10.20, 'GBP' => 8.90, 'TRY' => 420), array(), lang('Chef\'s pick'), false, 'eggs-benedict'),
+    array('breakfast', lang('Shakshuka'), lang('Eggs baked in a spiced tomato sauce, with bread.'), array('USD' => 10.50, 'EUR' => 9.80, 'GBP' => 8.50, 'TRY' => 395), array($V, $HOT), '', false, 'shakshuka'),
+    array('breakfast', lang('Granola Bowl'), lang('Yoghurt, honey, berries and house granola.'), array('USD' => 7.50, 'EUR' => 7.00, 'GBP' => 6.00, 'TRY' => 285), array($V, $NUT), '', false, 'granola'),
+    array('breakfast', lang('Pancake Stack'), lang('Three pancakes, maple syrup and butter.'), array('USD' => 8.90, 'EUR' => 8.30, 'GBP' => 7.20, 'TRY' => 340), array($V), '', false, 'pancakes'),
+    array('lunch', lang('Roasted Pumpkin Soup'), lang('Slow-roasted pumpkin, ginger and coconut milk, with warm sourdough.'), array('USD' => 8.50, 'EUR' => 7.90, 'GBP' => 6.90, 'TRY' => 320), array($VG), lang('Seasonal'), false, 'pumpkin-soup'),
+    array('lunch', lang('Chicken Pesto Sandwich'), lang('Grilled chicken, basil pesto, tomato and rocket on ciabatta.'), array('USD' => 10.90, 'EUR' => 10.10, 'GBP' => 8.80, 'TRY' => 410), array($NUT), '', false, 'pesto-sandwich'),
+    array('lunch', lang('Halloumi Grain Bowl'), lang('Grilled halloumi, bulgur, roasted vegetables and a lemon dressing.'), array('USD' => 12.50, 'EUR' => 11.60, 'GBP' => 10.00, 'TRY' => 465), array($V), lang('New'), false, 'halloumi-bowl'),
+    array('lunch', lang('Falafel Wrap'), lang('Falafel, hummus, pickles and tahini in a warm flatbread.'), array('USD' => 9.90, 'EUR' => 9.20, 'GBP' => 8.00, 'TRY' => 375), array($VG, $HOT), '', false, 'falafel-wrap'),
+    array('bakery', lang('Butter Croissant'), lang('Baked here every morning.'), array('USD' => 3.20, 'EUR' => 3.00, 'GBP' => 2.60, 'TRY' => 110), array($V), '', false, 'croissant'),
+    array('bakery', lang('Pistachio Croissant'), lang('Flaky, buttery and filled to the edges.'), array('USD' => 4.20, 'EUR' => 3.90, 'GBP' => 3.40, 'TRY' => 150), array($V, $NUT), lang('New'), true, 'pistachio-croissant'),
+    array('bakery', lang('Baked Cheesecake'), lang('With a berry compote.'), array('USD' => 5.90, 'EUR' => 5.50, 'GBP' => 4.80, 'TRY' => 225), array($V), '', false, 'cheesecake'),
+    array('bakery', lang('Chocolate Brownie'), lang('Dark chocolate and sea salt.'), array('USD' => 4.50, 'EUR' => 4.20, 'GBP' => 3.60, 'TRY' => 165), array($V, $GF), '', false, 'brownie'),
+    array('bakery', lang('Carrot Cake'), lang('Walnuts, cinnamon and cream cheese icing.'), array('USD' => 5.20, 'EUR' => 4.80, 'GBP' => 4.20, 'TRY' => 195), array($V, $NUT), '', false, 'carrot-cake'),
 );
 $menu_records = array();
 foreach ($menu_items as $m) {
@@ -304,7 +304,7 @@ foreach ($menu_items as $m) {
         'category'    => $menu_categories[$m[0]]['title'],
         'name'        => $m[1],
         'description' => $m[2],
-        'price'       => $m[3],
+        'price'       => pg_design_template_price_text($m[3]),
         'diet'        => $m[4],
         'badge'       => $m[5],
         'featured'    => $m[6] ? lang('Yes') : lang('No'),
@@ -329,13 +329,13 @@ $origins = array(
 // The catering packages, priced per person: the middle one is the one most
 // companies order.
 $packages = array(
-    array('icon' => 'bi-cup-hot', 'title' => lang('Coffee Break'), 'price' => lang('$9'), 'min' => lang('From 10 people'), 'featured' => false,
+    array('icon' => 'bi-cup-hot', 'title' => lang('Coffee Break'), 'price' => pg_design_template_price_text(array('USD' => 9, 'EUR' => 8, 'GBP' => 7, 'TRY' => 290)), 'min' => lang('From 10 people'), 'featured' => false,
           'text'  => lang('Coffee, tea and something sweet for a meeting that runs long.'),
           'items' => array(lang('Two hot drinks per person'), lang('Pastries and cookies'), lang('Cups, milk and sugar'))),
-    array('icon' => 'bi-egg-fried', 'title' => lang('Office Breakfast'), 'price' => lang('$16'), 'min' => lang('From 10 people'), 'featured' => true,
+    array('icon' => 'bi-egg-fried', 'title' => lang('Office Breakfast'), 'price' => pg_design_template_price_text(array('USD' => 16, 'EUR' => 15, 'GBP' => 13, 'TRY' => 520)), 'min' => lang('From 10 people'), 'featured' => true,
           'text'  => lang('A breakfast spread that starts the day before the first call.'),
           'items' => array(lang('Coffee and fresh juice'), lang('Sandwiches, croissants and fruit'), lang('Vegan and gluten-free choices'))),
-    array('icon' => 'bi-basket', 'title' => lang('Lunch Boxes'), 'price' => lang('$22'), 'min' => lang('From 15 people'), 'featured' => false,
+    array('icon' => 'bi-basket', 'title' => lang('Lunch Boxes'), 'price' => pg_design_template_price_text(array('USD' => 22, 'EUR' => 20, 'GBP' => 18, 'TRY' => 720)), 'min' => lang('From 15 people'), 'featured' => false,
           'text'  => lang('A sandwich or bowl, a salad, a drink and a dessert for each guest.'),
           'items' => array(lang('Named box for every guest'), lang('Choice of three mains'), lang('Delivered at the time you set'))),
 );
@@ -966,7 +966,7 @@ $optional_image = function ($token, $alt_token, $class, $frame, $sample, $alt, $
 // A dish of the menu: its photo, the name with a rule that leads the eye to
 // the price, the description and its tags. A tag the dish has not got
 // leaves with its badge.
-$dish_line = function () use ($el, $span, $para, $icon, $col, $optional_image, $bind, $attr) {
+$dish_line = function () use ($menu_records, $el, $span, $para, $icon, $col, $optional_image, $bind, $attr) {
     return $col(array(
         $el('article', 'd-flex gap-3 h-100 py-3 border-bottom', lang('Dish'), array(
             $optional_image('photo', 'name', 'rounded-3 object-fit-cover', 'flex-shrink-0',
@@ -976,7 +976,7 @@ $dish_line = function () use ($el, $span, $para, $icon, $col, $optional_image, $
                 $el('div', 'd-flex align-items-baseline gap-2', lang('Dish Head'), array(
                     $el('h3', 'h6 fw-semibold mb-0', lang('Dish Name'), array(), array_merge(array('text' => lang('Flat White')), $bind('name'))),
                     $el('div', 'flex-grow-1 border-bottom', lang('Leader')),
-                    $span(lang('$3.80'), 'fw-semibold text-primary text-nowrap', lang('Price'), $bind('price')),
+                    $span($menu_records[1]['price'], 'fw-semibold text-primary text-nowrap', lang('Price'), $bind('price')),
                 )),
                 $para(lang('Espresso with a thin layer of silky milk.'), 'small text-body-secondary mt-1 mb-2', $bind('description')),
                 $el('div', 'd-flex flex-wrap gap-1', lang('Tags'), array(
@@ -993,7 +993,7 @@ $dish_line = function () use ($el, $span, $para, $icon, $col, $optional_image, $
 
 // A favourite of the home page: a square photo with its badge, the name,
 // the price and the description.
-$dish_card = function () use ($el, $span, $para, $col, $image, $bind, $attr) {
+$dish_card = function () use ($menu_records, $el, $span, $para, $col, $image, $bind, $attr) {
     return $col(array(
         $el('article', 'card h-100 border-0 shadow-sm overflow-hidden', lang('Dish Card'), array(
             $el('div', 'position-relative', lang('Picture Area'), array(
@@ -1006,7 +1006,7 @@ $dish_card = function () use ($el, $span, $para, $col, $image, $bind, $attr) {
             $el('div', 'card-body', lang('Card Body'), array(
                 $el('div', 'd-flex justify-content-between align-items-baseline gap-2 mb-1', lang('Dish Head'), array(
                     $el('h3', 'h6 fw-semibold mb-0', lang('Dish Name'), array(), array_merge(array('text' => lang('Flat White')), $bind('name'))),
-                    $span(lang('$3.80'), 'fw-semibold text-primary text-nowrap', lang('Price'), $bind('price')),
+                    $span($menu_records[1]['price'], 'fw-semibold text-primary text-nowrap', lang('Price'), $bind('price')),
                 )),
                 $para(lang('Espresso with a thin layer of silky milk.'), 'small text-body-secondary mb-0', $bind('description')),
             )),
@@ -1441,9 +1441,12 @@ $counter_hero = function () use ($el, $heading, $para, $link, $span, $image, $ic
             $heading('h2', lang('Today at the counter'), 'h6 fw-bold mb-0'),
         )),
         $el('ul', 'list-unstyled mb-3', lang('Today\'s Choices'), array(
-            $today('bi-cup-straw', lang('Filter of the day'), lang('Ethiopia Guji, washed'), lang('$4.20')),
-            $today('bi-egg-fried', lang('Soup of the day'), lang('Roasted tomato and basil'), lang('$7.50')),
-            $today('bi-cake2', lang('Cake of the day'), lang('Carrot cake with walnuts'), lang('$5.80')),
+            $today('bi-cup-straw', lang('Filter of the day'), lang('Ethiopia Guji, washed'),
+                pg_design_template_price_text(array('USD' => 4.20, 'EUR' => 3.90, 'GBP' => 3.40, 'TRY' => 150))),
+            $today('bi-egg-fried', lang('Soup of the day'), lang('Roasted tomato and basil'),
+                pg_design_template_price_text(array('USD' => 7.50, 'EUR' => 7.00, 'GBP' => 6.00, 'TRY' => 285))),
+            $today('bi-cake2', lang('Cake of the day'), lang('Carrot cake with walnuts'),
+                pg_design_template_price_text(array('USD' => 5.80, 'EUR' => 5.40, 'GBP' => 4.70, 'TRY' => 210))),
         )),
         $el('div', 'd-flex align-items-center gap-2 small', lang('Hours'), array(
             $icon('bi-clock'),
@@ -1604,9 +1607,9 @@ $pages[] = array(
                                 $heading('h2', lang('Coffee breaks, breakfasts and lunch boxes for your team'), 'h3 fw-bold mb-3'),
                                 $para(lang('From a coffee break for ten to lunch for two hundred: our kitchen cooks it the same morning and our team brings it at the time you set.'), 'text-body-secondary mb-4'),
                                 $check_list(array(
-                                    lang('Coffee Break from $9 a person'),
-                                    lang('Office Breakfast from $16 a person'),
-                                    lang('Lunch Boxes from $22 a person'),
+                                    sprintf(lang('Coffee Break from %s a person'), $packages[0]['price']),
+                                    sprintf(lang('Office Breakfast from %s a person'), $packages[1]['price']),
+                                    sprintf(lang('Lunch Boxes from %s a person'), $packages[2]['price']),
                                 ), 'list-unstyled mb-4'),
                                 $el('div', 'd-flex flex-wrap gap-2 mt-auto', lang('Buttons'), array(
                                     $link(lang('Catering Packages'), '{{page:corporate}}', 'btn btn-primary px-4'),
@@ -2915,15 +2918,15 @@ $sample_events = array(
     array('title' => lang('Acoustic Friday'), 'event_date' => $event_on(5), 'event_time' => '20:00', 'cafe' => $cafes['riverside']['name'], 'kind' => lang('Live music'),
           'summary' => lang('Two guitars, one voice and the autumn menu until late.'), 'price' => lang('Free entry'), 'image' => $photo('event-music', 800, 450)),
     array('title' => lang('Coffee Tasting: Ethiopia'), 'event_date' => $event_on(4), 'event_time' => '18:30', 'cafe' => $cafes['old_town']['name'], 'kind' => lang('Tasting'),
-          'summary' => lang('Taste this season\'s Yirgacheffe brewed three ways, with our head roaster at the roaster.'), 'price' => lang('$15, coffee included'), 'image' => $photo('event-tasting', 800, 450)),
+          'summary' => lang('Taste this season\'s Yirgacheffe brewed three ways, with our head roaster at the roaster.'), 'price' => sprintf(lang('%s, coffee included'), pg_design_template_price_text(array('USD' => 15, 'EUR' => 14, 'GBP' => 12, 'TRY' => 490))), 'image' => $photo('event-tasting', 800, 450)),
     array('title' => lang('Latte Art for Beginners'), 'event_date' => $event_on(6, 1), 'event_time' => '10:00', 'cafe' => $cafes['old_town']['name'], 'kind' => lang('Workshop'),
-          'summary' => lang('Steam milk and pour your first heart: two hours, and all the coffee you make.'), 'price' => lang('$35'), 'image' => $photo('event-latte-art', 800, 450)),
+          'summary' => lang('Steam milk and pour your first heart: two hours, and all the coffee you make.'), 'price' => pg_design_template_price_text(array('USD' => 35, 'EUR' => 32, 'GBP' => 28, 'TRY' => 1100)), 'image' => $photo('event-latte-art', 800, 450)),
     array('title' => lang('Little Bakers'), 'event_date' => $event_on(7, 1), 'event_time' => '11:00', 'cafe' => $cafes['riverside']['name'], 'kind' => lang('For children'),
-          'summary' => lang('Children from six bake and decorate their own cookies; their grown-ups get a coffee.'), 'price' => lang('$12 a child'), 'image' => $photo('event-bakers', 800, 450)),
+          'summary' => lang('Children from six bake and decorate their own cookies; their grown-ups get a coffee.'), 'price' => sprintf(lang('%s a child'), pg_design_template_price_text(array('USD' => 12, 'EUR' => 11, 'GBP' => 10, 'TRY' => 390))), 'image' => $photo('event-bakers', 800, 450)),
     array('title' => lang('Brunch & Book Club'), 'event_date' => $event_on(7, 2), 'event_time' => '10:30', 'cafe' => $cafes['old_town']['name'], 'kind' => lang('Talk'),
-          'summary' => lang('This month\'s book, a long brunch and good company. New readers welcome.'), 'price' => lang('$18 with brunch'), 'image' => $photo('event-book-club', 800, 450)),
+          'summary' => lang('This month\'s book, a long brunch and good company. New readers welcome.'), 'price' => sprintf(lang('%s with brunch'), pg_design_template_price_text(array('USD' => 18, 'EUR' => 17, 'GBP' => 15, 'TRY' => 590))), 'image' => $photo('event-book-club', 800, 450)),
     array('title' => lang('Better Coffee at Home'), 'event_date' => $event_on(3, 2), 'event_time' => '18:00', 'cafe' => $cafes['business']['name'], 'kind' => lang('Workshop'),
-          'summary' => lang('Filter, French press and AeroPress: café coffee in your own kitchen, and a bag of beans to take home.'), 'price' => lang('$30'), 'image' => $photo('event-brewing', 800, 450)),
+          'summary' => lang('Filter, French press and AeroPress: café coffee in your own kitchen, and a bag of beans to take home.'), 'price' => pg_design_template_price_text(array('USD' => 30, 'EUR' => 28, 'GBP' => 24, 'TRY' => 950)), 'image' => $photo('event-brewing', 800, 450)),
 );
 
 // The staff's forms: the menu, the events, the blog and the staff
@@ -5019,7 +5022,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.5.12',
+    'version'     => '1.5.13',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, the contact page's map and
     // the calendars the calendar page shows.

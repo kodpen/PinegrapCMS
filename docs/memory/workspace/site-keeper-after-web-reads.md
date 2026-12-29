@@ -4,7 +4,7 @@ description: Which reads leave the Site keeper's right "Publishes after reading 
 ---
 
 ## What is the rule?
-- Architect (2026-12-28): the writer that holds the right sees no words a stranger wrote, except as the reader apart gives them. Who wrote the words counts, not which tool brought them; an order of calls is no guard.
+- Architect (2026-12-28): the writer that holds the right sees no words a stranger wrote, except as the reader apart gives them. An order of calls is no guard.
 - Each read that leaves the right open is named (`ws_keeper_after_web_named()` and the function it names for each tool). Anything not named closes it, a new tool too.
 
 ## Which reads leave it open?
@@ -23,15 +23,16 @@ description: Which reads leave the Site keeper's right "Publishes after reading 
 ## Whose titles are told?
 - Those of published records that only staff or the keeper wrote, by the proof of `site-keeper-site-text.md`, and the keeper's own drafts by its journal (`ws_keeper_site_texts($ids, true)`).
 - Being live proves nothing: a visitor's record of a public form is complete as it is sent. A record of any other hand comes in the listing as its number alone.
-- Architect (2026-12-28): words that are not told cannot steer. Nothing typed into it stands in the listing, not its name or address either.
+- Architect (2026-12-28): words that are not told cannot steer. Nothing typed into it stands in the listing, no name or address.
 
 ## What of the articles of another hand?
 - Architect (2026-12-28): an article that cannot be proved the team's reaches the writer through the reader apart, title and text as facts with quotes (`site_keeper_articles_read.php`).
 - The 10 newest published ones, the keeper's own from the web and a visitor's too, once a run, in one call without tools. Read are the home's title (its own mark, or a field named title or subject) and the longest of its text areas, each only where its public page shows it; never another answer of the form.
-- Its facts do not close the right. Without an answer the run goes on with the numbers.
+- Its facts do not close the right.
 
 ## What closes it?
 - An article's text (the team's too), a comment, a form entry, an order, a mail, a picture, a file, a search of all kinds, another form's posts, web search, an MCP server. They set `outside_else` of the job's config.
+- A ticked service closes it for the whole duty, called or not (`site-keeper-services.md`).
 - The list and the articles set `outside_words` with `outside_own`: only this right still acts.
 
 Tests: `tests/site_keeper_after_web_test.php` (each closing read), `tests/site_keeper_article_facts_test.php`, `tests/site_keeper_site_text_test.php`.

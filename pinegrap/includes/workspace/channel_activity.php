@@ -576,6 +576,7 @@ function ws_channel_activity_agent_row($agent, $member, $request, $now)
         'name'         => (string) ($agent['name'] ?? ''),
         'kind'         => (string) ($agent['kind'] ?? ''),
         'avatar'       => ws_agent_card_avatar($agent['avatar'] ?? ''),
+        'face'         => ws_agent_face($agent),
         'role'         => (string) ($member['role'] ?? ''),
         'role_key'     => (string) ($member['role_key'] ?? ''),
         'state'        => (string) ($member['state'] ?? 'idle'),

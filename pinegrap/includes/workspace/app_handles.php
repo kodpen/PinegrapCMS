@@ -59,8 +59,8 @@ function ws_app_handle($name, $app_id, $taken = array())
  * @param int        $claude_app_id the application linked as Claude (0 for none)
  * @param int        $ai_app_id     Pinegrap AI's application (0 for none)
  * @param string[]   $taken         handles held already (MCP servers' aliases)
- * @param array      $agents        registry agents by their application: handle, name (ws_agent_tags())
- * @return array label, meta, icon, known, gone
+ * @param array      $agents        registry agents by their application: handle, name, face (ws_agent_tags())
+ * @return array label, meta, icon, face (ws_agent_face(); null for an application that is no agent), known, gone
  */
 function ws_app_tag($app_id, $app, $claude_app_id, $ai_app_id, $taken = array(), $agents = array())
 {
@@ -69,22 +69,22 @@ function ws_app_tag($app_id, $app, $claude_app_id, $ai_app_id, $taken = array(),
     // The linked assistants keep their names while the link points at them,
     // also when the link is switched off or its application was deleted.
     if (($app_id > 0) && ($app_id === (int) $ai_app_id)) {
-        return array('label' => '@ai', 'meta' => lang('Pinegrap AI'), 'icon' => 'bi-cpu', 'known' => true, 'gone' => false);
+        return array('label' => '@ai', 'meta' => lang('Pinegrap AI'), 'icon' => 'bi-cpu', 'face' => ws_agent_face(array('kind' => 'ai')), 'known' => true, 'gone' => false);
     }
 
     if (($app_id > 0) && ($app_id === (int) $claude_app_id)) {
-        return array('label' => '@Claude', 'meta' => lang('AI assistant'), 'icon' => 'bi-stars', 'known' => true, 'gone' => false);
+        return array('label' => '@Claude', 'meta' => lang('AI assistant'), 'icon' => 'bi-stars', 'face' => ws_agent_face(array('kind' => 'claude')), 'known' => true, 'gone' => false);
     }
 
     // A registry agent's application reads as the agent (agent_shown.php).
     if (isset($agents[$app_id]) && ((string) ($agents[$app_id]['handle'] ?? '') !== '')) {
         $name = trim((string) ($agents[$app_id]['name'] ?? ''));
 
-        return array('label' => '@' . $agents[$app_id]['handle'], 'meta' => ($name !== '') ? $name : lang('The agent'), 'icon' => 'bi-robot', 'known' => true, 'gone' => false);
+        return array('label' => '@' . $agents[$app_id]['handle'], 'meta' => ($name !== '') ? $name : lang('The agent'), 'icon' => 'bi-robot', 'face' => (array) ($agents[$app_id]['face'] ?? ws_agent_face(array())), 'known' => true, 'gone' => false);
     }
 
     if (!is_array($app)) {
-        return array('label' => '@app-' . $app_id, 'meta' => lang('Deleted record'), 'icon' => 'bi-x-circle', 'known' => false, 'gone' => true);
+        return array('label' => '@app-' . $app_id, 'meta' => lang('Deleted record'), 'icon' => 'bi-x-circle', 'face' => null, 'known' => false, 'gone' => true);
     }
 
     $name = trim((string) ($app['name'] ?? ''));
@@ -93,6 +93,7 @@ function ws_app_tag($app_id, $app, $claude_app_id, $ai_app_id, $taken = array(),
         'label' => '@' . ws_app_handle($name, $app_id, $taken),
         'meta'  => ($name !== '') ? $name : lang('Application'),
         'icon'  => 'bi-plug',
+        'face'  => null,
         'known' => true,
         'gone'  => false,
     );
@@ -109,8 +110,8 @@ function ws_app_tag($app_id, $app, $claude_app_id, $ai_app_id, $taken = array(),
  * @param int      $claude_app_id the application linked as Claude (0 for none)
  * @param int      $ai_app_id     Pinegrap AI's application (0 for none)
  * @param string[] $taken         handles held already (MCP servers' aliases)
- * @param array    $agents        registry agents by their application: handle, name (ws_agent_tags())
- * @return array[] label, meta, icon, token, shown; by label
+ * @param array    $agents        registry agents by their application: handle, name, face (ws_agent_tags())
+ * @return array[] label, meta, icon, face, token, shown; by label
  */
 function ws_app_picker_entries($apps, $claude_app_id, $ai_app_id, $taken, $agents = array())
 {
@@ -129,6 +130,7 @@ function ws_app_picker_entries($apps, $claude_app_id, $ai_app_id, $taken, $agent
             'label' => $tag['label'],
             'meta'  => $tag['meta'],
             'icon'  => $tag['icon'],
+            'face'  => $tag['face'],
             'token' => '<@app:' . $app_id . '>',
             'shown' => $tag['label'],
         );

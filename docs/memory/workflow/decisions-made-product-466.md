@@ -21,7 +21,7 @@ description: Decisions made, product part 466 (2026-12-29, owner): 2026.11.0's s
 ## Are the orders' sums widened? (#23482)
 - Owner (2026-12-29, poll 652): "Şimdi, 2026.11.0'a". `orders.subtotal`, `total` and `refunded_amount` go from int to bigint; an order's total stopped at 21,474,836.47.
 - The architect had advised the version after: the update writes the whole orders table anew, which takes time and free disk of the table's size. So the step's time and disk are measured on a large orders table, and the update notes' "at least 350 MB free" line is measured again with it.
-- Another column that takes an order's total (payments, refunds, ERP documents) stays as it is; widening one is a new question for the owner.
+- The other columns that take a part of an order's total follow in the same version: `decisions-made-product-470.md`. The totals of the ERP's documents were bigint already.
 
 ## Does an order's line keep the places one unit takes? (#23114)
 - Owner (2026-12-29, poll 653): "Evet, 2026.11.0'a". `order_items.piece_places` int(10) unsigned DEFAULT NULL, written at the sale together with `places_taken`. NULL is a line sold before the column and is read as before; old rows are not filled.

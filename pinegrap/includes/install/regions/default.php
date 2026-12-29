@@ -61,6 +61,7 @@ return array(
         'TF' => 0, 'GU' => 0, 'HM' => 0, 'KP' => 0, 'MH' => 0, 'YT' => 0, 'FM' => 0, 'NU' => 0,
         'NF' => 0, 'MP' => 0, 'PW' => 0, 'PS' => 0, 'PR' => 0, 'WS' => 0, 'SM' => 0, 'GS' => 0,
         'SJ' => 0, 'TL' => 0, 'TK' => 0, 'UM' => 0, 'VI' => 0, 'WF' => 0, 'RS' => 0, 'ME' => 0,
+        'JE' => 0, 'GG' => 0, 'IM' => 0,
     ),
     'states' => array(
         array('country' => 'US', 'code' => 'AL', 'name' => 'Alabama'),
@@ -193,7 +194,7 @@ return array(
                 'KN', 'SD', 'SR', 'SZ', 'SE', 'CH', 'SY', 'TW', 'TJ', 'TZ', 'TH', 'TG',
                 'TO', 'TT', 'TN', 'TR', 'TM', 'TC', 'TV', 'UG', 'UA', 'AE', 'GB', 'UY',
                 'UZ', 'VU', 'VA', 'VE', 'VN', 'VG', 'EH', 'YE', 'CD', 'ZM', 'ZW', 'RS',
-                'ME',
+                'ME', 'JE', 'GG', 'IM',
             ),
             'states' => array(),
         ),

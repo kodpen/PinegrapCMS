@@ -1180,7 +1180,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-432.md: Who ticks a required box that is a person's statement? (architect, 2026-12-28)
 - decisions-made-product-432.md: Which publish date has an article the keeper publishes? (architect, 2026-12-28)
 - decisions-made-product-432.md: Does a removed date of an event close a customer's own cancel? (architect, 2026-12-28, #22721)
-- decisions-made-product-433.md: How does a site's copyright line get the current year? (architect, 2026-12-28, #22734)
+- decisions-made-product-433.md: How does a site's copyright line get the current year? (architect, 2026-12-29, #22734)
 - decisions-made-product-433.md: Does the update renew the year on pages already saved?
 - decisions-made-product-433.md: Do a kept page and an exported page follow the year?
 - decisions-made-product-433.md: What does a person's Dismiss of a Site keeper's change hold? (architect, 2026-12-28, #22743)
@@ -1243,7 +1243,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-451.md: Which posts may the keeper read as the site's own? (architect, 2026-12-28)
 - decisions-made-product-451.md: How does a published article get its translations? (architect, 2026-12-28)
 - decisions-made-product-451.md: Does a cover carry its words in each language? (architect, 2026-12-28)
-- decisions-made-product-451.md: Is a person told when the keeper changes a page by itself? (architect, 2026-12-28)
+- decisions-made-product-451.md: Is a person told when the keeper changes something by itself? (architect, 2026-12-29)
+- decisions-made-product-451.md: Does the keeper open the text of an article it wrote from the web? (architect, 2026-12-29)
 - decisions-made-product-451.md: What does the orders watch read and write? (architect, 2026-12-28)
 - decisions-made-product-452.md: How is Site Settings › Assistants and agents arranged? (owner, 2026-12-28)
 - decisions-made-product-452.md: How are an assistant's permissions given? (owner, 2026-12-28)
@@ -1295,6 +1296,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-47.md: Are WhatsApp templates designed in the panel, and can a message carry an offer code? (owner, 2026-11-12, #8950)
 - decisions-made-product-47.md: Is the campaigns area made anew as one messages area? (owner, 2026-11-12, #8961)
 - decisions-made-product-47.md: What happens to the e-mail campaign profiles? (owner, 2026-11-12, #8961)
+- decisions-made-product-470.md: Which amount columns go from int to bigint?
+- decisions-made-product-470.md: Which text columns are widened with them?
+- decisions-made-product-470.md: How is the step written? (architect, 2026-12-29)
+- decisions-made-product-470.md: What becomes of the limit of 21,474,836.47 on an order? (architect, 2026-12-29)
+- decisions-made-product-471.md: How much free space does an update ask for?
+- decisions-made-product-471.md: Does the Update screen refuse when the space is short?
+- decisions-made-product-471.md: How is a table left on MyISAM told after the update?
+- decisions-made-product-471.md: What else did the trial meet?
 - decisions-made-product-48.md: What does the Legacy to Bootstrap helper do on a design that is not Bootstrap 3? (owner, 2026-11-12, #8967)
 - decisions-made-product-48.md: What does the picker open on? (owner, 2026-11-12, #9070)
 - decisions-made-product-48.md: What does the designer canvas draw for a bound value, and what of closed blocks? (owner, 2026-11-13, #9076)
@@ -1597,6 +1606,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-139.md: How is a product's content stored? (owner, 2026-12-28, agent channel poll 614, message 11502, #19491)
 - decisions-made-schema-140.md: May an account's opening balance be stored as several lines? (owner, 2026-12-28, agent channel poll, message 12076)
 - decisions-made-schema-141.md: Does an order keep the return period it was sold under? (owner, 2026-12-28, agent channel poll 631, message 12521)
+- decisions-made-schema-142.md: Which columns that open issues wait for go into 2026.11.0?
+- decisions-made-schema-142.md: Which columns become wider? (#23482)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2123,7 +2134,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-storefront-confirm.md: POST /storefront/checkout/confirm: places an order paid offline or with nothing due; what it asks in which order, what refuses it, what differs from the website's page, two calls at once
 - api/api-storefront-coupon-limit.md: How often codes that open nothing may be tried at a storefront API cart's coupon: by application and address, and a ceiling of the application alone; what counts, how the ceiling was measured
 - api/api-storefront-idempotency-key.md: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; how a retried confirm is answered
-- api/api-storefront-payment-services.md: Paying at Stripe or PayTR over the storefront API, not built yet: when a service may be turned on, what the two drivers give, what is missing, what a round in test mode has to show
+- api/api-storefront-payment-services.md: Paying at Stripe (built, not offered) or PayTR (not built) over the storefront API: when a service may be turned on, what the drivers give, what a round in test mode has to show
 - api/api-storefront-return-hosts.md: Return addresses after a payment on Application Access: the hosts an application may send a shopper back to, where the list is kept, how an address is compared, what a test key may do
 - api/api-submission-for-the-customer.md: contact_id of POST /forms/{id}/submissions and of an assistant's new submission: the customer it is made for, as the box "For the customer"; refusals, scope, what follows, a merged contact
 - api/api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows
@@ -2174,6 +2185,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/back-in-stock-mail-language.md: The language of back-in-stock notices and waiting list mails: always the site's source language, whatever request sends them (#17069, PR #17065)
 - commerce/back-in-stock-sms.md: Back-in-stock notice by SMS (PR #1864): kind stock (transactional, owner decision), the stock_back event, the optional number field, text instead of mail, the one-message promise
 - commerce/back-in-stock-withdraw.md: Taking a back-in-stock or waiting list request back (#10713): withdraw=1 on stock_notify.php, which row goes, one answer with or without a row, the "Stop waiting" button
+- commerce/back-order-no-estimate.md: An address with goods on back order shows no estimated ship or delivery day and says "On back order, ships when it comes in"; what is stored, who reads the empty dates, the requested day
 - commerce/base-currency-move-catalogue.md: Which catalogue amounts a base currency move converts (BC5a; owner poll 369, architect 2026-12-23): prices, shipping, offers, listings; supplier feeds, open carts, the price history
 - commerce/base-currency-move-copy.md: The copy a part of the base currency move takes of amounts staff may save while the job runs: config_text rows, compared as text, how a part names its tables, when it is taken and deleted
 - commerce/base-currency-move-orders.md: What the base currency move writes on orders (old code and rate, third currencies rebased, new base 1), carts with a payment under way, refunds and readers while the job runs, what BC3 to BC5 find
@@ -2223,6 +2235,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/course-screen.md: The Courses screen (view_courses.php, edit_course.php): switch and menu link, who opens it, lessons and their save, problems named (Z17), learners, CSV, Reset progress
 - commerce/course-student-hunt-2.md: Second bug hunt of the courses' student side (2026-12-19): a stale token after "Remember me" fixed, refusal words, right-to-left names on the certificate; what read clean; the enrolment day question
 - commerce/course-student-hunt.md: Bug hunt of the courses' student side (architect, 2026-11-20): files read, the lesson outside its folder (#10601), the parent-folder enrolment day (#10603), what read clean
+- commerce/crown-dependencies-tax-shipping.md: Jersey, Guernsey and the Isle of Man (JE, GG, IM) in a new site's country list; the Isle of Man alone is taxed as the United Kingdom; a running site adds them by hand
 - commerce/currency-form-rules.md: What the currency create/edit screens refuse (the base, a market's currency, codes), how a new base rebases the rates, how the currency list sorts
 - commerce/currency-keep-my-rate.md: The switch "Keep my rate" on a currency (currencies.keep_rate): what the exchange rate update leaves alone, what the ERP, marketplaces and feeds read then, a new base, code before the column
 - commerce/currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten
@@ -2463,6 +2476,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/subscriptions-unreadable-card.md: A due renewal whose stored card this site's encryption key does not open (backup restored with a new key) waits as it is; staff get the alert "Subscription renewals are waiting"
 - commerce/supplier-feed-cost-api.md: Supplier feeds (SF6, #11121, F11 and F14): the feed's buy price as an order line's cost, the stock plan's supplier from the feed's ERP account, and the three API routes
 - commerce/supplier-feed-price-card.md: Supplier feed screens (SF3b): price rule and rules by category or brand, test pull prices and Floor pill, Held prices, Pull now, Pull history, the product's "Price from the feed"
+- commerce/supplier-feed-price-rule.md: Supplier feed amounts (Turkish and English separators, stock text, net of VAT) and the F4 price rule: margin, fixed, rate, ,90 or ,99 endings, floor, category and brand rules
 - commerce/supplier-feed-screen.md: Products › Supplier feeds (SF2): the list, Add and Edit supplier feed, the encrypted sign-in, the first read into the Fields mapping, the test pull; what each button writes
 - commerce/supplier-feed-sync-matching.md: How a supplier feed record finds its product (code to products.name, else barcode), and a code two products hold: matched to none, a failed line, no draft (architect 2026-11-26, #11784)
 - commerce/supplier-feed.md: Supplier feeds (Products › Supplier feeds, SF1 to SF7, #10771 to #11121): the store pulls suppliers' XML, CSV or JSON lists and keeps price and stock in step; F1 to F14, which file holds what
@@ -3093,7 +3107,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold
 - platform/install-region-states-data.md: The states a new site lists: its own country's alone, from Google's address data, else ISO 3166-2; codes, names in two scripts, how a country is added, what a running site keeps
 - platform/install-sample-pictures-list.md: Which 13 photos of english_default and which two Artifact Canvas posters go into a new site's "Sample pictures" folder, what is left out (portraits, watches, a picture with a word) and why
-- platform/install-seed-words.md: IB3: includes/fn/install_seed.php writes a new site's words and its 240 country names through lang() in the Language step's language; site name wins
+- platform/install-seed-words.md: IB3: includes/fn/install_seed.php writes a new site's words and its 243 country names through lang() in the Language step's language; site name wins
 - platform/install-starter-turkish-old-name.md: turkish_default left the package (IB7, PR #14979): the command line takes PG_INSTALL_STARTER=turkish_default as an old name, the tests read its dump from tests/fixtures, what still names the folder
 - platform/iys-client.md: İYS client (PR #1895): account in connect_apps iys, dry run, daily push of e-mail consent answers and pull of refusals, contacts.iys_email_status, campaign filter
 - platform/language-copy-asks-its-source.md: A picture's copy in a language of the site (file_translation) opens to whoever may open its source: the three places that ask, a source that is gone, caching, what it costs a request
@@ -3104,7 +3118,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue and automatic messages by send time (#18850): the 300 ms limit, keyset bounds per branch, measured batches, what is still slow
 - platform/messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it
 - platform/new-site-closed-to-search.md: A new site starts open to visitors and closed to search engines (robots.txt "Disallow: /") until "Go live"; the installer's last step search_closed, which starts get it, who never does
-- platform/new-version-new-year-hunt.md: Bug hunt of 2026.11.0 over New Year (2026-12-28): what landed since 22 December, played from 29 December to 5 January on a moved clock; fixed, read clean, left
 - platform/not-found-log-slash-variants.md: 404 log and a trailing or doubled slash: slash variants of live addresses stay out; an old address under a live page is recorded when no item has its name (#15094)
 - platform/notification-channels.md: Chat notification channels (includes/fn/notify_channels.php): Slack, Teams and Telegram targets, the pure builders, the settings card and the Test button
 - platform/office-direction.md: Where Office files stand in the product (owner 2026-11-28): the own types (note, table, canvas) are the centre, Office files the way in and out; in-place editing is not grown further
@@ -3490,7 +3503,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/visitor-screen-title.md: Tab title and application name of the visitor-facing secure screens (sign-in, password, MFA, OAuth consent, kiosk): the site's name, never "Pinegrap <version>"
 - ui/visitors-clicks-section.md: The Clicks and scrolling section of the Visitors overview (includes/visitors/clicks.php, CM3): the switch-off empty state, the pages list, a page's own view, the device filter, labels as text
 - ui/visitors-modern-drawing.md: The drawing of the Visitors redraw: three sheets on the look's tokens (the frame and Overview, the Content tab, a record's own view), what each board holds and how the pictures are made
-- ui/visitors-screen-look.md: How the Visitors overview is drawn: reference pictures, frames and blocks, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's section links, the traps
+- ui/visitors-screen-look.md: How the Visitors overview is drawn: reference pictures, frames and blocks, one change column, folding lists, quiet dashes, anchors, calm charts, the menu's tab links, the traps
 - visitors/experiment-goals.md: Page experiment goals (PX3, #6230): form, order, click, page; counted for the variant the pg_exp cookie holds, once a day per experiment by a mark in the cookie, into experiment_hourly.goals
 - visitors/lead-customer-order-paths.md: Every path that writes a complete order for a contact asks for the customer row: the counter sale and the marketplace import join the site checkout; why, the row's time, the repair step
 - visitors/lead-earlier-act-own.md: An act that cannot make a lead is no earlier lead act: a staff booking does not stop the person's later form from making one; the fix, the repair step, the form an order made
@@ -3936,6 +3949,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/site-keeper-second-pictures.md: What the Site keeper's second check is given of a change's pictures (site_keeper_pictures.php), and which pictures wait for a person because their words cannot be read
 - workspace/site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php)
 - workspace/site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"; and the heartbeat to the licence service (site_keeper_heartbeat.php)
+- workspace/site-keeper-services.md: The connected services (MCP servers) of a Site keeper's duty: a person's tick for each on the step "Permission", what a duty does without it, what a tick covers, where it is kept
 - workspace/site-keeper-silent.md: The Site keeper while its assistant does not answer (site_keeper_silent.php): no failure of the duty, one mail after a day, how an outage is told from an answer with an error
 - workspace/site-keeper-single-wakes.md: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end
 - workspace/site-keeper-site-text.md: Which published posts of the site are no reading from outside for the Site keeper (site_keeper_site_text.php), how that is proved, and the narrowed content list

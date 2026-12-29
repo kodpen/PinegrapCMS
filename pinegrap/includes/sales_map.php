@@ -236,7 +236,8 @@ function pg_sales_map_region_name($country, $code)
 // Every country code the card can place without the shop's help, spelled the
 // way installations ship them in their countries table
 // (data/backups/*_default/sql.sql) so that lang() still translates them, plus
-// the four the world map draws and that table predates (ME, RS, SS, XK).
+// the four the world map draws and that table predates (ME, RS, SS, XK), and
+// the three it holds only on newer sites (GG, IM, JE).
 //
 // The countries table is the operator's to edit, and an operator can do more
 // than rename a row in it. One shop had cut it down to a single row whose code
@@ -267,14 +268,15 @@ function pg_sales_map_iso_countries()
         'ES' => 'Spain', 'ET' => 'Ethiopia', 'FI' => 'Finland', 'FJ' => 'Fiji',
         'FK' => 'Falkland Islands', 'FM' => 'Micronesia (FM)', 'FO' => 'Faroe Islands',
         'FR' => 'France', 'GA' => 'Gabon', 'GB' => 'United Kingdom', 'GD' => 'Grenada',
-        'GE' => 'Georgia', 'GF' => 'French Guiana', 'GH' => 'Ghana', 'GI' => 'Gibraltar',
+        'GE' => 'Georgia', 'GF' => 'French Guiana', 'GG' => 'Guernsey', 'GH' => 'Ghana', 'GI' => 'Gibraltar',
         'GL' => 'Greenland', 'GM' => 'Gambia', 'GN' => 'Guinea', 'GP' => 'Guadeloupe',
         'GQ' => 'Equatorial Guinea', 'GR' => 'Greece', 'GS' => 'South Georgia (GS)',
         'GT' => 'Guatemala', 'GU' => 'Guam', 'GW' => 'Guinea-Bissau', 'GY' => 'Guyana',
         'HK' => 'Hong Kong', 'HM' => 'Heard McDonald Is. (HM)', 'HN' => 'Honduras',
         'HR' => 'Croatia', 'HT' => 'Haiti', 'HU' => 'Hungary', 'ID' => 'Indonesia',
-        'IE' => 'Ireland', 'IL' => 'Israel', 'IN' => 'India', 'IO' => 'British Territory (IO)',
-        'IQ' => 'Iraq', 'IR' => 'Iran', 'IS' => 'Iceland', 'IT' => 'Italy', 'JM' => 'Jamaica',
+        'IE' => 'Ireland', 'IL' => 'Israel', 'IM' => 'Isle of Man', 'IN' => 'India',
+        'IO' => 'British Territory (IO)',
+        'IQ' => 'Iraq', 'IR' => 'Iran', 'IS' => 'Iceland', 'IT' => 'Italy', 'JE' => 'Jersey', 'JM' => 'Jamaica',
         'JO' => 'Jordan', 'JP' => 'Japan', 'KE' => 'Kenya', 'KG' => 'Kyrgystan', 'KH' => 'Cambodia',
         'KI' => 'Kiribati', 'KM' => 'Comoros', 'KN' => 'Saint Kitts and Nevis',
         'KP' => 'Korea, North', 'KR' => 'Korea, South', 'KW' => 'Kuwait', 'KY' => 'Cayman Islands',

@@ -67,6 +67,7 @@ function pg_payment_checkout_methods($order)
 // The two as they are, with the website's rules of what an order is offered.
 \pg_test_functions_define(array(
 	'includes/api/resources/storefront_checkout_pay.php' => array('api_storefront_payment_rows'),
+	'includes/api/storefront_pay.php'                    => array('api_storefront_payment_services'),
 	'includes/api/resources/storefront_confirm.php'      => array('api_storefront_confirm_method'),
 	'includes/fn/payments.php'                           => array('pg_payment_checkout_methods_decide'),
 	'includes/fn/offline_payment_offer.php'              => array('pg_offline_payment_offered_decide'),

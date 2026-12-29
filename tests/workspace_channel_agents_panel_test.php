@@ -16,6 +16,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -39,6 +43,7 @@ function test_workspace_channel_agent_panel_row()
 		'name'        => 'CI',
 		'role'        => '',
 		'avatar'      => '',
+		'face'        => array('avatar' => '/pinegrap/assets/images/agent-marks/agent-plain.svg', 'avatar_kind' => 'mark'),
 		'active'      => false,
 		'state'       => 'paused',
 		'waiting'     => 0,

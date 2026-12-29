@@ -41,6 +41,7 @@ function guest_page_language_test_pages()
 		'feedback.php'                => 'first',
 		'launch_summary.php'          => 'first',
 		'open_paid_form.php'          => 'first',
+		'payment_return.php'          => 'first',
 		'privacy_download.php'        => 'first',
 		'proof.php'                   => 'first',
 		'subscription_card.php'       => 'first',

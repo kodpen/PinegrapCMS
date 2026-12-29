@@ -288,7 +288,7 @@ function ws_agent_reader_channels($viewer, $agent_id)
 
 /**
  * The agent's own picture for the card: an https address or a path of
- * the site, else '' (the card draws the robot mark in a quiet tile). Pure.
+ * the site, else '' (its face is a mark then, ws_agent_face()). Pure.
  *
  * @param string $avatar ws_agents.avatar
  * @return string
@@ -368,6 +368,7 @@ function ws_agent_card($viewer, $channel, $agent_id, $now)
         'name'         => (string) $agent['name'],
         'kind'         => (string) $agent['kind'],
         'avatar'       => ws_agent_card_avatar($agent['avatar'] ?? ''),
+        'face'         => ws_agent_face($agent, WS_AGENT_FACE_CARD),
         'role'         => ws_agent_role_label($agent['role'] ?? ''),
         'duty'         => ws_agent_duty_clean($agent['duty'] ?? ''),
         'seen'         => $member['seen'],

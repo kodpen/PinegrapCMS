@@ -6,7 +6,7 @@ description: Rules for a Visitors overview section (includes/visitors/<name>.php
 ## What does a section own?
 - Its `includes/visitors/<name>.php`, its labelled block in `assets/css/pg_visitors.src.css`, `tests/visitors_<name>_test.php` and its topic (`visitors/visitors-<name>.md` or `ui/visitors-<name>-section.md`). Contract and loader: `visitors-screen.md`.
 - A change to one section never edits `visitors.php`, `shell.php`, `pg_visitors.src.js`, the figures module or another section. A helper only it needs stays in its file (or its own `includes/fn/` module, as `visitor_pages`); one a second section needs moves into `shell.php` or `visitor_figures.php`.
-- A new section: a name and heading in `pg_visitors_sections()` (screen order), one line in `pg_visitors_section_icons()` (`shell.php`; `tests/visitors_shell_test.php` asks every section for an icon; architect, message 6197), and the file; the menu anchor follows by itself.
+- A new section: a name and heading in `pg_visitors_sections()` (screen order), one line in `pg_visitors_section_icons()` (`shell.php`; `tests/visitors_shell_test.php` asks every section for an icon; architect, message 6197), its tab in `pg_visitors_tabs()` ([[visitors-tabs]]; `tests/visitors_tabs_test.php` asks every section for one tab), and the file.
 
 ## Where does a figure come from?
 - Visits, page views, forms, orders and every dimension: `includes/fn/visitor_figures.php` (`visitors/visitor-figures-module.md`): the daily summary for whole past days it covers, the raw rows for today and the rest. Never `COUNT(*)` over `visitors` in a section.
@@ -20,7 +20,7 @@ description: Rules for a Visitors overview section (includes/visitors/<name>.php
 - Texts through `lang()`, added with `php tools/tr_add.php`; every value through `h()` (`pg_visitors_table()` escapes text cells); counts `pg_format_number()`, percents `pg_visitors_percent()` (the `'{var:1}%'` key, Turkish `%12`, a sign or arrow outside; never a `%` glued in code, `tests/visitors_shell_test.php` reads the files), money from minor units through `prepare_amount()` / `pg_money_text()`; dates in site time.
 - Markup in Bootstrap 6 (`php tools/check_bs6.php --strict`), wide tables in `.table-responsive`; CSS in `@layer custom` on `--pg-*` tokens so light and dark both hold (`panel-css-tokens.md`). Charts through `pg_visitors_chart()`: Chart.js with animation off, a hidden table of the figures for screen readers; a series' `unit` follows its figures, `notes` add tooltip lines (split on `\n`).
 - No data: `pg_visitors_empty()` with one line saying why, or `''` when a section has nothing to say (alerts with nothing fallen; speed, ai and site search before their ready checks).
-- Links keep the period with `pg_visitor_period_query()`; a section's own filter takes a prefixed name (`speed_device`) so another section's query value is never read.
+- A link to a section is `pg_visitors_section_url($name, $query)`, the query from `pg_visitor_period_query()`; a section's own filter takes a prefixed name (`speed_device`) so another section's query value is never read.
 
 ## Who sees what?
 - `validate_visitors_access()`: role under 3 or `manage_visitors`. Order, revenue and conversion figures only with `ECOMMERCE`; with commerce off a section shows its other figures.

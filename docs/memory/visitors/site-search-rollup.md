@@ -23,7 +23,7 @@ module: site_search_stats
 - 400 days (`PG_SITE_SEARCH_DAYS`): `job.php` runs `pg_site_search_sweep()` once a day (`data/temp/site_search_sweep.json`), `DELETE … WHERE day < ? LIMIT 5000` within 5 seconds.
 
 ## Where is the report?
-- The Site Search section of the Visitors overview, `visitors.php#site_search` (`includes/visitors/site_search.php`, V17 #6475), over the overview's period: `pg_site_search_figures($from, $to)` reads, `pg_site_search_report($figures, $may_tune)` draws (pure). Both SQL statements bind the first and the last day (`day >= ? AND day <= ?`). Nothing is drawn until `pg_site_search_stats_ready()`.
+- The Site Search section of the Visitors screen's Search tab (`includes/visitors/site_search.php`, V17 #6475), over the overview's period: `pg_site_search_figures($from, $to)` reads, `pg_site_search_report($figures, $may_tune)` draws (pure). Both SQL statements bind the first and the last day (`day >= ? AND day <= ?`). Nothing is drawn until `pg_site_search_stats_ready()`.
 - Tiles: searches, terms, no results, result clicks, clicks per search (`pg_site_search_click_rate()`, can pass 100%: several results of one search may be clicked; '-' with no search). Tables: top 100 terms by searches, top 100 terms that found nothing (`pg_site_search_terms_sql()`; rows summed, `GROUP BY term`), 5 of each shown at first (`pg_visitors_table()` `limit`).
 - A term with clicks but no search in the period is left out of the top list and the terms tile (#13799).
 - A manager (role < 3) gets a promote button per zero-result term: `settings_features.php?search_promote=<term>#pgset-search-tuning`, where the card adds a `term => ` line (`pg_search_promoted_add_line()`) for the operator to finish and save.

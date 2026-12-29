@@ -55,7 +55,7 @@ function _pof_render($tree, $flags = array('cancel_needs_refund' => true), $card
 	pg_sw_order_cancel_cards_say($tree, $cards);
 	_eo_apply_visibility_bindings($tree, $flags);
 	$f = _pof_form();
-	pg_sw_order_cancel_wire($tree, array('action' => '/software/cancel_order.php', 'token' => $f['token'], 'order_id' => 9, 'send_to' => $f['send_to']));
+	pg_sw_order_cancel_wire($tree, array('action' => (defined('SOFTWARE_DIRECTORY') ? PATH . SOFTWARE_DIRECTORY : '/software') . '/cancel_order.php', 'token' => $f['token'], 'order_id' => 9, 'send_to' => $f['send_to']));
 	pg_sw_order_return_form_wire($tree, $f);
 	$scope = pg_sw_finish_open(array('sid' => 47, 'kind' => 'order_view'));
 	try {

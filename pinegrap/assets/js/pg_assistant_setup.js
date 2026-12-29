@@ -330,9 +330,11 @@
 
             rows.forEach(function (row, at) {
                 var node = el("div", "pg-assistant-command" + ((at === chosen) ? " is-chosen" : ""));
-                var sign = el("i", "bi " + (row.item.icon || "bi-stars"));
+                var face = row.item.face || {};
+                var sign = el("img", "pg-assistant-face" + ((face.avatar_kind === "agent") ? " ws-hexagon-cut" : ""));
 
-                sign.setAttribute("aria-hidden", "true");
+                sign.src = face.avatar || "";
+                sign.alt = "";
                 node.id = list.id + "_" + at;
                 node.setAttribute("role", "option");
                 node.setAttribute("aria-selected", (at === chosen) ? "true" : "false");

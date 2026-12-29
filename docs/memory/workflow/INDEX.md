@@ -458,7 +458,7 @@
 - decisions-made-product-430.md: Decisions made, product part 430 (2026-12-28): on a site with Content rules a message's file and a private channel's task count as private material in a person's own talk too
 - decisions-made-product-431.md: Decisions made, product part 431 (2026-12-28): the keeper's publishing after reading the web, a bank statement line's currency, a marked product on the return form, a mailing list's text
 - decisions-made-product-432.md: Decisions made, product part 432 (2026-12-28): the keeper's publishing and the site switch for jobs that cannot be undone, a person's statement box, an empty publish date, a removed event date
-- decisions-made-product-433.md: Decisions made, product part 433 (2026-12-28): the year in a site's copyright line (a field in the version after 2026.11.0); what a person's Dismiss of a Site keeper's change holds
+- decisions-made-product-433.md: Decisions made, product part 433 (2026-12-28): the year in a site's copyright line (the year of the day a page is read); what a person's Dismiss of a Site keeper's change holds
 - decisions-made-product-434.md: Decisions made, product part 434 (2026-12-28): an assistant's change on a record in the Recycle Bin; what an exchange order still owes, on the order list and in flows; a paid order's invoice e-mail
 - decisions-made-product-435.md: Decisions made, product part 435 (2026-12-28): which reads leave the Site keeper's right to publish after reading the web standing; a receipt that pays an exchange order's difference
 - decisions-made-product-436.md: Decisions made, product part 436 (2026-12-28): the Site keeper's right to publish after reading the web and the site's switch; how it knows other articles; a published title in its mail
@@ -478,7 +478,7 @@
 - decisions-made-product-449.md: Decisions made, product part 449 (2026-12-28), the Site keeper: an outside agent's article waits, a yes and its stage, 40 turns a run, a rhythm on a card, links, the second run's wake
 - decisions-made-product-45.md: Decisions list, product part 45 (2026-11-11 on): the Kodpen API client goes on before its release keys exist; the api2 client branches leave in the next open version; the api2 server stays open
 - decisions-made-product-450.md: Decisions made, product part 450 (2026-12-28): the problem report starts ticked at installation; the credit limit's warning names waiting orders; a marketplace line's share of a discount
-- decisions-made-product-451.md: Decisions made, product part 451 (2026-12-28), the Site keeper: which posts are the site's own, translations after publishing, a cover by language, a page changed by itself is told, the orders watch
+- decisions-made-product-451.md: Decisions made, product part 451 (2026-12-28), the Site keeper: which posts are the site's own, translations after publishing, a cover by language, what it changes by itself is told, the orders watch
 - decisions-made-product-452.md: Decisions made, product part 452 (2026-12-28): the owner's yes to the new arrangement of Site Settings, Assistants and agents, its permission window and the Site keeper's strip on the dashboard
 - decisions-made-product-46.md: Decisions list, product part 46 (2026-11-12 on): a picture saved again from the Artifact Canvas shows at once; the Legacy helper after its census (#8942); a plan for the custom layouts
 - decisions-made-product-460.md: Decisions made, product part 460 (2026-12-28): a locked layer of the Artifact Canvas keeps its colours and font when a Look is applied, and the line after it says how many were left
@@ -492,6 +492,8 @@
 - decisions-made-product-468.md: Decisions made, product part 468 (2026-12-29, architect): shipping's VAT over the shipped lines, waiting units on no delivery note, back-order estimate, Channel Islands, US units on a new site
 - decisions-made-product-469.md: Decisions made, product part 469 (2026-12-29, architect): unit price on a shelf label, a design's copyright year, two API answers, the ready designs' three shop issues start now
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)
+- decisions-made-product-470.md: Decisions made, product part 470 (2026-12-29, owner): every column that takes a part of an order's total goes to bigint in 2026.11.0, with two text columns that had become too narrow
+- decisions-made-product-471.md: Decisions made, product part 471 (2026-12-29, architect): the free space an update asks for, a warning and never a refusal, a table left on MyISAM for lack of room is told openly
 - decisions-made-product-48.md: Decisions list, product part 48 (2026-11-12 on): Legacy to Bootstrap helper (#8967), the picker's list of everything (#9070), designer canvas samples (#9076), WhatsApp marketing consent (#9087)
 - decisions-made-product-49.md: Decisions list, product part 49 (2026-11-13 on): a customer's WhatsApp message and SMS land in a channel and are answered as an e-mail is (#9151); the image editor's phone rows approved (#8863)
 - decisions-made-product-5.md: Decisions list, product part 5 (2026-10-29 evening on): the outside-account leftovers all start, subscriptions start with store-run renewals, vendor API client: beta builds, widget 14
@@ -597,6 +599,7 @@
 - decisions-made-schema-14.md: Decisions list, schema part 14 (2026-11-09 on): a bundle's own back order choice (bundle_backorder); the workflow table bin and row numbers; the team replies right; agent token counts and limit
 - decisions-made-schema-140.md: Decisions made, schema part 140 (2026-12-28): an account's opening balance stored as several lines, each with the old document's number and due date; the owner's yes to its schema step
 - decisions-made-schema-141.md: Decisions made, schema part 141 (2026-12-28): an order keeps the return period it was sold under, in one column on the order; the owner's yes to it
+- decisions-made-schema-142.md: Decisions made, schema part 142 (2026-12-29, three owner polls): eight new columns the open issues wait for, and twelve wider columns, an order's three sums as bigint among them, in 2026.11.0
 - decisions-made-schema-15.md: Decisions list, schema part 15 (2026-11-10 on): ws_messages.via_client_id, ws_ai_requests.claimed_device_id, the Workspace mail screen's columns and ws_mail_reads, the image editor's largest upload
 - decisions-made-schema-16.md: Decisions list, schema part 16 (2026-11-11 on): ws_mail_items.body_html, kind mailbox on ws_channels, ws_agents.seen_at, ws_checks.app_id, ws_ai_requests.held_until for the edit hold
 - decisions-made-schema-17.md: Decisions list, schema part 17 (2026-11-12 on): canvas-one's ws_canvas_parts, ws_canvas_tables, ws_canvas_consents, via_message_id, ws_wtables.channel_id; WhatsApp's tables; ws_agents' role and report

@@ -165,7 +165,7 @@ foreach (array('assistant_talk_view', 'assistant_conversations_view') as $file) 
 }
 function ws_notes_ready() { return true; }
 function ws_assistants() { return array('ai' => array('avatar' => 'ai.svg')); }
-function ws_agent_avatar_url($agent) { return 'any.svg'; }
+function ws_agent_face_of_key($key) { return ($key === 'ai') ? array('avatar' => 'ai.svg', 'ai' => true) : array('avatar' => 'any.svg', 'avatar_kind' => 'mark'); }
 function ws_day_label($day, $year = false) { return $day; }
 function ws_people($ids) { return array(); }
 function pg_short_time_text($at, $parts) { return date(array('time' => 'H:i', 'day' => 'd.m', 'date' => 'd.m.Y')[$parts], $at); }

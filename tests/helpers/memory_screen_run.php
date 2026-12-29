@@ -39,6 +39,7 @@ function ws_person_key($id) { return (string) $id; }
 function ws_person_name($id) { return 'Person ' . $id; }
 function ws_people($ids) { return array_combine($ids, array_map(function ($id) { return array('id' => $id, 'name' => 'Person ' . $id, 'avatar' => 'data:image/svg+xml,x', 'initials' => 'P', 'tone' => 1); }, $ids)); }
 function ws_app_sender($id) { return array('name' => 'App ' . $id); }
+function ws_agent_face() { return array('avatar' => '/mark.svg', 'avatar_kind' => 'mark'); }
 function ws_user_may_use_assistants($id) { return $GLOBALS['case']['assistants']; }
 function ws_agent_channel_ready() { return true; }
 function ws_agent_channel_is($channel) { return false; }

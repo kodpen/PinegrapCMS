@@ -138,6 +138,28 @@ body.pg-guest {
   box-shadow: 0 0 0 2px var(--pg-bg-body);
 }
 
+/* An agent is a hexagon, as in the panel (backend.src.css): no ring, its own
+   picture cut to the marks' shape. */
+.pg-guest-face.ws-agent-face {
+  --bs-avatar-border-radius: 0;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* Pinegrap AI's own picture, whole. */
+.pg-guest-face.ws-agent-face-ai {
+  --bs-avatar-border-radius: 30%;
+  border-radius: 30%;
+}
+
+.pg-guest-face.ws-agent-face-picture > .avatar-img {
+  object-fit: cover;
+  background-color: var(--pg-bg-2);
+  -webkit-mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3e%3cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' stroke='%23000' stroke-width='8' stroke-linejoin='round'/%3e%3c/svg%3e") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3e%3cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' stroke='%23000' stroke-width='8' stroke-linejoin='round'/%3e%3c/svg%3e") center / 100% 100% no-repeat;
+}
+
 .pg-guest-log {
   flex: 1 1 auto;
   overflow-y: auto;

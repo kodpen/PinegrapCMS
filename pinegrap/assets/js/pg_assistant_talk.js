@@ -286,7 +286,7 @@
     }
 
     function picture(assistant, className) {
-        var img = el("img", className);
+        var img = el("img", className + (assistant.avatar_kind === "agent" ? " ws-hexagon-cut" : ""));
         img.src = assistant.avatar || "";
         img.alt = "";
 

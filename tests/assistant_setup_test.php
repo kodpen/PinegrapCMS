@@ -58,6 +58,7 @@ function test_assistant_setup_answers_an_administrator_and_a_member()
 	$got = pg_test_php_run(<<<'PHP'
 function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}'), $text['vars'], $text['string']) : $text; }
 function ws_user_may_use_assistants($id) { return $id !== 9; }
+function ws_agent_face($agent) { return array('avatar' => '/' . (string) ($agent['kind'] ?? '') . (string) ($agent['provider'] ?? ''), 'avatar_kind' => 'mark'); }
 function ws_claude_schema_ready() { return true; }
 function ws_ai_schema_ready() { return true; }
 function ws_agents_ready() { return true; }

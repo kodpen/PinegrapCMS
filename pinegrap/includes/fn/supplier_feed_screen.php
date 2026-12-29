@@ -459,13 +459,14 @@ function pg_supplier_feed_state($feed, $run)
  * @param array      $by_barcode barcode => product id, or the list of
  *                               products holding it
  * @param array      $products   live products: id => id, name, enabled, inventory,
- *                               inventory_quantity, price, tax_rate
+ *                               inventory_quantity, price, taxable,
+ *                               tax_rate, selection_type, tax_class
  * @param array      $items      this feed's matched items: product_id,
  *                               closed_by_feed, follow_price, buy_price
  * @param array|null $pricing    rules (the feed's rules with a margin, else
  *                               null), rate, vat_included, step (the home
  *                               currency's smallest unit), home (its code),
- *                               currency (the feed's); null for none
+ *                               currency (the feed's), tax; null for none
  * @return array added, changed, closed, reopened (each 'count', 'rows' of
  *               code, name, note, buy, price, floor), refused ('count',
  *               'rows' of code, name, note), 'records', 'skipped'
@@ -540,16 +541,15 @@ function pg_supplier_feed_test_diff($records, $fields, $by_code, $by_barcode, $p
             $vat = ($field($record, 'vat') !== '') ? pg_supplier_feed_parse_amount($field($record, 'vat'), 2) : null;
             $vat = ($vat !== null) ? $vat / 100.0 : ((($product !== null) && isset($product['tax_rate']) && ((string) $product['tax_rate'] !== '')) ? (float) $product['tax_rate'] : null);
 
-            if ($vat !== null) {
-                $buy = pg_supplier_feed_net_of_vat($buy, $vat);
-            }
+            $buy = pg_supplier_feed_net_of_vat($buy, $vat ?? pg_supplier_feed_tax_percent($pricing['tax'] ?? null, $product));
         }
 
         $row = array('buy' => (int) $buy, 'price' => null, 'floor' => false);
 
         if (is_array($pricing['rules'])) {
             $rule = pg_supplier_feed_rule_pick($pricing['rules'], $field($record, 'category'), $field($record, 'brand'));
-            $parts = pg_supplier_feed_price_parts($buy, $rule, (float) $pricing['rate'], $pricing['step'] ?? 1);
+            $parts = pg_supplier_feed_price_parts($buy, $rule, (float) $pricing['rate'], $pricing['step'] ?? 1,
+                pg_supplier_feed_tax_percent($pricing['tax'] ?? null, $product));
 
             if ($parts['price'] > 0) {
                 $row['price'] = $parts['price'];
@@ -919,6 +919,26 @@ function pg_supplier_feed_amount_text($minor, $code, $zero = false)
 }
 
 /**
+ * The tax a product's selling price holds, in percent
+ * (pg_product_price_tax_rate()), 0 where the tax is added at the checkout or
+ * the product bears none. A product still to be made is taxable and has no
+ * rate of its own. Pure.
+ *
+ * @param array|null $own     pg_shop_own_tax_state(), null while prices hold no tax
+ * @param array|null $product taxable, tax_rate, selection_type, and tax_class where
+ *                            the column exists; null for a product still to be made
+ * @return float
+ */
+function pg_supplier_feed_tax_percent($own, $product)
+{
+    if (!is_array($own)) {
+        return 0.0;
+    }
+
+    return pg_product_price_tax_rate($own, is_array($product) ? $product : array('taxable' => 1));
+}
+
+/**
  * The price rule under card 3's fields (F4): margin, fixed amount, rounding
  * as segments, minimum margin, the formula line, then "Rules by category or
  * brand" as rows with "Add a rule" and each row's remove. Where the shop's
@@ -974,7 +994,10 @@ function pg_supplier_feed_rule_fields_html($rules, $currency_code, $home_code = 
                                         <label class="pg-field-label" for="sf_rule_floor">' . h(lang('Minimum margin %')) . '</label>
                                         <input type="text" inputmode="decimal" class="pg-input" id="sf_rule_floor" name="rule_floor" value="' . h((string) $rules['floor_margin']) . '" />
                                     </div>
-                                    <div class="col-12 pg-field-help">' . h(lang('Buy price x (1 + margin) + fixed amount; never under buy price plus the minimum margin.')) . '</div>
+                                    <div class="col-12 pg-field-help">' . h(pg_typed_price_label(
+                                        lang('Buy price x (1 + margin) + fixed amount; never under buy price plus the minimum margin.'),
+                                        lang('Buy price x (1 + margin) + fixed amount, plus the tax; never under buy price plus the minimum margin and the tax.')
+                                    )) . '</div>
                                 </div>
                                 <h3 class="pg-title-status mt-7 mb-1">' . h(lang('Rules by category or brand')) . '</h3>
                                 <p class="pg-field-help">' . h(lang('The most specific rule wins: a category\'s rule before a brand\'s, else the rule above.')) . '</p>
@@ -1698,7 +1721,7 @@ function pg_supplier_feed_test_pull($feed)
     $by_code = array();
     $by_barcode = array();
     $live = pg_catalog_bin_live_sql('products');
-    $columns = "products.id, products.name, products.enabled, products.inventory, products.inventory_quantity, products.price, products.tax_rate";
+    $columns = "products.id, products.name, products.enabled, products.inventory, products.inventory_quantity, products.price, products.taxable, products.tax_rate, products.selection_type" . pg_shop_tax_class_sql('products.');
 
     foreach (array_chunk(array_keys($codes), 500) as $chunk) {
         foreach ((array) db_items("SELECT " . $columns . " FROM products WHERE products.name IN ('" . implode("', '", array_map('escape', $chunk)) . "')" . $live . " ORDER BY products.id") as $product) {
@@ -1735,7 +1758,7 @@ function pg_supplier_feed_test_pull($feed)
     return array(
         'ok'    => true,
         'error' => '',
-        'diff'  => pg_supplier_feed_test_diff($records, $mapping['fields'], $by_code, $by_barcode, $products, $items, array('rules' => $context['rules'], 'rate' => $context['rate'], 'vat_included' => $context['vat_included'], 'step' => $context['step'], 'currency' => $context['currency'], 'home' => pg_shop_currency_code())),
+        'diff'  => pg_supplier_feed_test_diff($records, $mapping['fields'], $by_code, $by_barcode, $products, $items, array('rules' => $context['rules'], 'rate' => $context['rate'], 'vat_included' => $context['vat_included'], 'step' => $context['step'], 'currency' => $context['currency'], 'tax' => $context['tax'], 'home' => pg_shop_currency_code())),
         'cut'   => ($cursor !== null),
     );
 }

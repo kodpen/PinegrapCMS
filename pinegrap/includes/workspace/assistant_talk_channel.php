@@ -389,7 +389,7 @@ function ws_talk_memory_choose($viewer, $channel, $request)
  *
  * @param array $can_ask assistant => bool
  * @param array $chosen  ws_talk_choices() of the person
- * @return array[] assistant, name, remember
+ * @return array[] assistant, name, remember, face (ws_agent_face())
  */
 function ws_talk_memory_rows($can_ask, $chosen)
 {
@@ -397,7 +397,7 @@ function ws_talk_memory_rows($can_ask, $chosen)
 
     foreach (ws_talk_assistants_own() as $assistant) {
         if (!empty($can_ask[$assistant])) {
-            $out[] = array('assistant' => $assistant, 'name' => ws_talk_assistant_name($assistant), 'remember' => !empty($chosen[$assistant]));
+            $out[] = array('assistant' => $assistant, 'name' => ws_talk_assistant_name($assistant), 'face' => ws_assistant_face($assistant), 'remember' => !empty($chosen[$assistant]));
         }
     }
 

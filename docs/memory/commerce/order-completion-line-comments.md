@@ -5,7 +5,7 @@ module: order_completion
 ---
 
 ## Which functions? (A2c4)
-- `pg_order_complete_campaigns($contact_id)`: the `order_completed` campaigns, after the ship dates, before the product loop.
+- `pg_order_complete_campaigns($contact_id)`: the `order_completed` campaigns, after the receipt, before the product loop.
 - Per line, after the submitted forms (`commerce/order-completion-lines.md`): `pg_order_complete_line_comments($line, $variable_fields, $product_forms, $forms)`, `pg_order_complete_line_email_page($line, $billing_email_address, $variable_fields, $product_forms, $forms)`, `pg_order_complete_line_campaigns($line, $contact_id)` (`product_ordered`).
 - `$forms` is what `pg_order_complete_lines()` collects per unit while it updates or creates forms: quantity number => `id`, `type` (`created`/`updated`). `$variable_fields` and `$product_forms` come from `pg_order_line_variable_fields()` / `pg_order_line_product_form_fields()`, so the order row, never the request.
 - The contact and billing address come from the completion's context (`submit_order()` writes `contact_id` into `orders` first); a webhook completion passes the same columns.

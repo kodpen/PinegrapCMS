@@ -435,7 +435,7 @@ function pg_dashboard_v2_card_moves($user, $period, $compare)
         'span'   => lang('last 30 days'),
         'groups' => $groups,
         'none'   => lang('No article or product rose or fell enough to be listed.'),
-        'url'    => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/visitors.php?p=30d#' . pg_visitors_anchor('content'),
+        'url'    => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_visitors_section_url('content', 'p=30d'),
         'link'   => lang('Open in Visitors'),
     ));
 }

@@ -11,7 +11,8 @@
  *
  * Held with the reason: a record the run did not open, one that changed since
  * it was opened, a page somebody has open in the editor, a new record that
- * another run just made, and after words from outside every kind that
+ * another run just made, what a duty with a connected service would put on
+ * the site, and after words from outside every kind that
  * visitors or customers meet, unless a person turned the duty's switch on.
  *
  * A caller loads this file itself, after bootstrap.php.
@@ -372,6 +373,16 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
     $why = ws_keeper_own_held($job, $change) ?: ws_keeper_before_held($change);
+
+    // A connected service of the duty, or one this run was given: neither the
+    // second check nor the end of the quiet hours lets out what it would put
+    // before visitors.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+
+    if (($why === '') && ws_keeper_services_hold($change) && (!empty($duty['services']) || ws_keeper_services_had($job))) {
+        return 'service';
+    }
+
     $why = (($why === '') && ws_keeper_change_publishes($change) && (ws_keeper_publish_held((string) $job['node_id'], $duty, $now, (int) $change['id']) === 'day')) ? 'day' : $why;
 
     // The second check comes before the quiet hours, so that nothing is left to ask when they end.
@@ -414,7 +425,7 @@ function ws_keeper_publish_after_words($job, $change)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
+ * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | service | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -539,6 +550,7 @@ function ws_keeper_why_said($why)
         'twin'       => lang('The site has another article on this subject by now.'),
         'links'      => lang('A link in this article leads to nothing a visitor finds any more.'),
         'day'        => lang('This duty has published as many today as it may by itself.'),
+        'service'    => lang('This duty uses a connected service, so a person puts this on the site.'),
         'calendar'   => lang('Visitors see this calendar, so a person puts the event on it.'),
         'large'      => lang('This run has changed many records already, and this change could not be taken back with them, so a person applies it.'),
         'mailed'     => lang('The Site keeper wrote to this customer about the same thing before.'),

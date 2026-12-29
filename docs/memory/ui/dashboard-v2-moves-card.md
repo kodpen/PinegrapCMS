@@ -4,7 +4,7 @@ description: The dashboard card "Content moves" (PR #23535): the one rule of wha
 ---
 
 ## What does the card show?
-- Three rising and three falling records of the last 30 days, articles and products together, each with its kind under its name ("Article · Blog", "Product"), its views and its change. "Open in Visitors" opens `visitors.php?p=30d` at the content section.
+- Three rising and three falling records of the last 30 days, articles and products together, each with its kind under its name ("Article · Blog", "Product"), its views and its change. "Open in Visitors" opens `visitors.php?tab=content&p=30d` at the content section.
 - Card id `moves`, `includes/dashboard/v2/cards/moves.php`, drawn by `pgDash.renderers.moves`. It is in the card gallery under Visitors and in no preset, as Site search; the period is fixed, said beside the title.
 - Drawing: "Pano kartı: İçerik hareketleri" in `ui/visitors-modern-drawing/content.html`.
 

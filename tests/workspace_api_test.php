@@ -486,6 +486,44 @@ function test_ws_api_proposals_are_decided_by_the_person()
 	}
 }
 
+// What the Site keeper proposes takes its yes and its no from the person's own
+// session, one question for every kind a card of its holds; a change a person's
+// own assistant proposed is decided as before.
+function test_ws_api_what_the_site_keeper_proposes_is_decided_by_the_person()
+{
+	if (!function_exists('PgKeeperDecisionTest\\ws_api_proposal_decision_gate')) {
+		eval('namespace PgKeeperDecisionTest; class S { public static $asked; } ' . pg_test_function_source('ws_api_proposal_decision_gate') . '
+			function ws_api_own_words_only() { S::$asked++; }
+			function ws_change_row_asks_always() { return false; }
+			function ws_agent_undo_asked() { return false; }
+			function ws_change_person_only() { return false; }
+			function ws_change_proposal_agent() { return ""; }
+			function function_exists() { return true; }');
+	}
+
+	$asked = function ($change) {
+		\PgKeeperDecisionTest\S::$asked = 0;
+		\PgKeeperDecisionTest\ws_api_proposal_decision_gate($change);
+
+		return \PgKeeperDecisionTest\S::$asked > 0;
+	};
+	$kinds = array('page_publish.update', 'form.update', 'record_new.create', 'page_new.create', 'page_text.update', 'page.update', 'product.update', 'comment.update', 'comment.delete', 'mcp_tool.run');
+
+	foreach ($kinds as $kind) {
+		list($type, $action) = explode('.', $kind);
+		$change = array('id' => 1, 'record_type' => $type, 'action' => $action, 'record_id' => 5, 'fields' => '[]');
+
+		pg_assert_true($asked(array('requested_by' => (string) PG_SITE_KEEPER_ID) + $change), $kind . ' of the Site keeper');
+		pg_assert_false($asked(array('requested_by' => '7') + $change), $kind . ' of a person\'s own assistant');
+	}
+
+	foreach (ws_api_routes() as $route) {
+		if (in_array($route['id'], array('workspace.changes.apply', 'workspace.changes.dismiss'), true)) {
+			pg_assert_contains('Site keeper', $route['description'], $route['id'] . ' says who decides');
+		}
+	}
+}
+
 // An agent question and an approval request an application made are answered
 // from the person's own team devices session only: an OAuth connection passes
 // ws_api_person_only() as the person who approved it, and is no more the
