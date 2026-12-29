@@ -5351,6 +5351,7 @@
     "The eBay account has no inventory location yet. Add the address the goods ship from as a location on eBay, then test again.": "eBay hesabında henüz stok konumu yok. Ürünlerin gönderildiği adresi eBay'de konum olarak ekleyin, sonra yeniden test edin.",
     "The eBay account has no {var:1} for {var:2} yet. Create it in eBay's business policies, then test again.": "eBay hesabında {var:2} için henüz {var:1} yok. eBay'in iş politikalarında oluşturun, sonra yeniden test edin.",
     "The earlier activity could not be read.": "Önceki etkinlik okunamadı.",
+    "The earlier page \"{var:1}\" stayed on the site: {var:2} The new page was saved as \"{var:3}\".": "Önceki \"{var:1}\" sayfası sitede kaldı: {var:2} Yeni sayfa \"{var:3}\" adıyla kaydedildi.",
     "The earlier payment {var:1} of order #{var:2} could not be given back. MANUAL REFUND REQUIRED: refund it in the iyzico panel; the customer can pay the order after that. {var:3}": "#{var:2} numaralı siparişin önceki ödemesi {var:1} iade edilemedi. ELLE İADE GEREKLİ: iyzico panelinden iade ediniz; müşteri siparişi ondan sonra ödeyebilir. {var:3}",
     "The earlier payment {var:1} of order #{var:2} was already given back at iyzico, so the order is paid anew.": "#{var:2} numaralı siparişin önceki ödemesi {var:1} iyzico'da zaten iade edilmiş, sipariş yeniden ödeniyor.",
     "The earlier payment {var:1} of order #{var:2} was already given back at {var:3}.": "#{var:2} numaralı siparişin önceki {var:1} ödemesi {var:3} üzerinde zaten iade edilmiş.",

@@ -4105,17 +4105,33 @@ function pg_designer_screen_post($ctx)
     // (pg_design_template_first_save_names()).
     $tpl_link_map = array();
     $tpl_link_id  = '';
+    $tpl_renamed  = array();
+    // "Make this the site's design" (the Publish sheet's choice): the home
+    // page and its state are set here, so the checks below read the pages as
+    // they are written. The earlier pages of the same name are moved once
+    // nothing can refuse the save any more.
+    $tpl_replace = null;
     if ($mode !== 'edit' && $style_id <= 0
         && isset($_POST['style_template']) && (string)$_POST['style_template'] !== ''
-        && pg_design_template((string)$_POST['style_template'])) {
+        && ($tpl_opened = pg_design_template((string)$_POST['style_template']))) {
         $tpl_names = pg_design_template_first_save_names($pages);
         $pages = $tpl_names['pages'];
         $tpl_link_map = $tpl_names['map'];
         $tpl_link_id  = (string)$_POST['style_template'];
-        foreach ($tpl_names['renamed'] as $tpl_old => $tpl_new) {
-            $warnings[] = lang(array(
-                'string' => 'The page name "{var:1}" was taken in the meantime, so the page was saved as "{var:2}".',
-                'vars'   => array($tpl_old, $tpl_new)));
+        $tpl_renamed  = $tpl_names['renamed'];
+        $tpl_replace  = isset($_POST['template_replace']) ? json_decode((string)$_POST['template_replace'], true) : null;
+        if (is_array($tpl_replace)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
+            $tpl_replace = (pg_designer_is_full($user) && pg_design_template_publish_may($user)) ? array(
+                'tabs' => pg_design_template_replace_saved_tabs(
+                    pg_design_template_replace_tabs(isset($tpl_replace['tabs']) ? $tpl_replace['tabs'] : array()), $pages),
+                'rows' => (isset($tpl_replace['rows']) && is_array($tpl_replace['rows'])) ? $tpl_replace['rows'] : array(),
+            ) : null;
+        } else {
+            $tpl_replace = null;
+        }
+        if ($tpl_replace) {
+            $pages = pg_design_template_replace_home_pages($pages, pg_design_template_replace_home($tpl_opened, $user, $tpl_replace['tabs']));
         }
     }
     foreach ($pages as $i => $p) {
@@ -4385,6 +4401,24 @@ function pg_designer_screen_post($ctx)
     $id_map  = array();
     $written = array();   // ids of the pages this save wrote
     $notes   = array();   // what a renamed page's short links became
+    // Nothing below refuses the save: the earlier pages give way now, and
+    // the new ones are written under their names right after. In one
+    // transaction, so a visitor gets the earlier page or the new one, never
+    // "not found", and a save cut here leaves the earlier pages.
+    if ($tpl_replace) {
+        db("START TRANSACTION");
+        $tpl_replace = pg_design_template_replace_run($tpl_opened, $user, $tpl_replace['tabs'], $tpl_replace['rows'], $pages);
+        $pages    = pg_design_template_replace_name_pages($pages, $tpl_replace);
+        $warnings = array_merge($warnings, $tpl_replace['warnings']);
+        $notes    = $tpl_replace['notes'];
+    }
+    foreach ($tpl_renamed as $tpl_old => $tpl_new) {
+        // Given its own name back above: there is nothing to say.
+        if (!in_array($tpl_new, array_column($pages, 'page_name'), true)) continue;
+        $warnings[] = lang(array(
+            'string' => 'The page name "{var:1}" was taken in the meantime, so the page was saved as "{var:2}".',
+            'vars'   => array($tpl_old, $tpl_new)));
+    }
     $cf_jobs = array();   // page_id => form settings, reconciled once every page has its id
     // Only this save may be held for a designer's approval
     // (includes/fn/content_proposals.php); the API and the assistant are not.
@@ -4459,6 +4493,9 @@ function pg_designer_screen_post($ctx)
             // database changed under us. Report, don't hide.
             foreach ($r['errors'] as $e) $warnings[] = $e;
         }
+    }
+    if ($tpl_replace) {
+        db("COMMIT");
     }
 
     // ── Pages named before they existed ───────────────────────────────────
@@ -4719,6 +4756,11 @@ function pg_designer_screen_post($ctx)
             // page the next scheduled run reads the note.
             'search_new' => $search_new && (int)$user['role'] < 3,
         );
+        // The names, the home page and the links the save gave a template
+        // published as the site's design: the tabs take them too.
+        if ($tpl_replace) {
+            $reply['replace'] = array('names' => (object)$tpl_replace['names'], 'home' => $tpl_replace['home'], 'map' => (object)$tpl_replace['map']);
+        }
         // Add mode: the page must move to the edit URL so the next save is
         // an UPDATE and the toolbar gains Duplicate / Delete.
         if ($mode !== 'edit') {
