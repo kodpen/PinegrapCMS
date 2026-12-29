@@ -1822,6 +1822,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 '__item_remove_url'        => h($item['remove_url']),
                 // The accessible name of the row's remove link (_eo_name_remove_link()).
                 '__item_remove_label'      => h(pg_sw_remove_label(pg_product_store_name($item['short_description'], $item['name']))),
+                '__item_label_name'        => h(pg_tr_data_text(pg_product_store_name($item['short_description'], $item['name']))),
                 // Discount tokens — empty when no discount applies (auto-
                 // hides strike-through via CSS :empty rule). When discount
                 // is active, designer can strike+colour these to show savings.

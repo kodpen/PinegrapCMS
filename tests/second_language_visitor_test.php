@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
-foreach (array('product_form_pieces', 'bundle_piece_limit', 'customer_quantity_limit', 'cart_product_changes', 'order_access_sale') as $module) {
+foreach (array('product_form_pieces', 'bundle_piece_limit', 'customer_quantity_limit', 'cart_product_changes', 'order_access_sale', 'shipping_forced_methods', 'pasted_order_list') as $module) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
 }
 
@@ -141,10 +141,10 @@ function test_second_language_visitor_a_redirect_of_a_page_keeps_the_language()
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		$address = "PATH . SOFTWARE_DIRECTORY . '/(?:registration_entrance|email_preferences)\\.php\\?";
 
-		$found = preg_match_all('~(?:HOSTNAME \. |go\()(?:pg_tr_script_url\()?' . $address . '~', $source);
+		$found = preg_match_all('~(?:HOSTNAME \. |go\(|\$back, )(?:pg_tr_script_url\()?' . $address . '~', $source);
 
 		pg_assert_true($found >= $count, $file . ': the redirects are found (' . $found . ')');
-		pg_assert_same($found, preg_match_all('~(?:HOSTNAME \. |go\()pg_tr_script_url\(' . $address . '~', $source), $file);
+		pg_assert_same($found, preg_match_all('~(?:HOSTNAME \. |go\(|\$back, )pg_tr_script_url\(' . $address . '~', $source), $file);
 	}
 
 	pg_assert_same(1, count(second_language_visitor_lines('includes/fn/widgets.php', '$login_url = _pg_sw_page_base() . encode_url_path($login_page_name);')), 'the sign-in page the account widget names');
@@ -187,4 +187,42 @@ function pg_sw_cart_url() { return ""; }
 $out = pg_product_form_missing_told(5);');
 
 	pg_assert_same(array('a' => 'de:Mug: de:Engraving is required.', 'b' => 'de:Color is required.'), $run, 'told where the order is placed');
+}
+
+// A name read aloud, or joined before a refusal, is in the language of the
+// page as the row beside it is.
+function test_second_language_visitor_a_box_is_named_in_the_language()
+{
+	$run = second_language_visitor_run(array('pg_sw_quantity_label', 'pg_sw_remove_label', 'pg_sw_amount_label', 'pg_of_refusal_named', 'pg_shipping_refused_names', 'pg_pasted_list_line_text'), '
+$out["labels"] = array(pg_sw_quantity_label("Mug"), pg_sw_remove_label("Mug"), pg_sw_amount_label("Mug"), pg_sw_quantity_label());
+$mug = array("product_id" => 1, "name" => "MUG-1", "short_description" => "Mug");
+$out["row"] = pg_of_refusal_named($mug, "Refused.");
+$out["address"] = pg_shipping_refused_names(array($mug), "DE", "", function () { return false; });
+$out["pasted"] = pg_pasted_list_line_text(array("state" => "several", "ids" => array(1)), array(1 => $mug));');
+
+	pg_assert_same(array('Quantity of de:Mug', 'Remove de:Mug from the cart', 'Amount: de:Mug', 'Quantity'), $run['labels'] ?? json_encode($run));
+	pg_assert_same('de:Mug: Refused.', $run['row']);
+	pg_assert_same(array('MUG-1 - de:Mug'), $run['address'], 'what cannot go to the address');
+	pg_assert_contains('MUG-1 - de:Mug', $run['pasted']);
+
+	foreach (array('includes/fn/widgets_lists_order.php', 'includes/fn/returns.php') as $file) {
+		$lines = second_language_visitor_lines($file, "'How many to return: {var:1}'");
+		pg_assert_same(1, count($lines), $file);
+		pg_assert_contains('pg_tr_data_text(', $lines[0], $file);
+	}
+
+	// A remove link with words of its own is named by them and the product.
+	$run = second_language_visitor_run(array('_eo_name_remove_link', '_eo_node_words', '_eo_hide_icons', '_user_attr_value'), '
+$link = array("props" => array("text" => "Mug"));
+_eo_name_remove_link($link);
+$out["link"] = $link["props"]["_attrs"];');
+
+	pg_assert_same(array(array('name' => 'aria-label', 'value' => 'de:Mug: ^^__item_label_name^^')), $run['link'] ?? json_encode($run));
+
+	foreach (array('includes/fn/widgets_express_order.php', 'includes/fn/widgets_cart.php') as $file) {
+		$lines = second_language_visitor_lines($file, "__item_label_name");
+		$lines = array_values(array_filter($lines, function ($line) { return strpos($line, '=> h(') !== false; }));
+		pg_assert_same(1, count($lines), $file);
+		pg_assert_contains('=> h(pg_tr_data_text(', $lines[0], $file);
+	}
 }

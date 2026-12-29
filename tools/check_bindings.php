@@ -25,6 +25,7 @@
  *     `__link_label_0`, `__link_label_1`, … one per bound node.
  *   • `__item_remove_label` — the same for a cart row's remove link
  *     (_eo_name_remove_link()).
+ *   • `__item_label_name` — the product in that link's name, beside its own words
  *   • `__item_qty_label` — the express order writes it into a cart row's
  *     quantity box that has no name of its own.
  *
@@ -76,6 +77,7 @@ $exempt_exact  = array(
 	'__link_label',       // sentinel, expands per bound node
 	'__item_qty_label',   // written by _eo_name_unlabelled_walk()
 	'__item_remove_label', // written by _eo_name_remove_link()
+	'__item_label_name', // the product in it, where the link has words of its own
 );
 
 $root = isset($argv[1]) ? rtrim($argv[1], '/\\') : dirname(__DIR__) . '/pinegrap';

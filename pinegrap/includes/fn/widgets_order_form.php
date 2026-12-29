@@ -49,7 +49,7 @@ function pg_of_product_available($product)
  */
 function pg_of_refusal_named($product, $refusal)
 {
-    $name = trim((string)pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? ''));
+    $name = (string)pg_tr_data_text(trim((string)pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? '')));
     return ($name === '') ? (string)$refusal : h($name) . ': ' . $refusal;
 }
 

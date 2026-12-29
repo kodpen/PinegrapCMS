@@ -46,7 +46,7 @@ function test_cart_remove_link_of_a_design()
 	pg_assert_contains('href="^^__item_remove_url^^"', $html);
 
 	pg_assert_contains('aria-label="^^__item_remove_label^^"', _crl_link('Remove'), 'the word alone');
-	pg_assert_contains('aria-label="Take it out: ^^__item_short_description^^"', _crl_link('Take it out'), 'other words stay in the name');
+	pg_assert_contains('aria-label="Take it out: ^^__item_label_name^^"', _crl_link('Take it out'), 'other words stay in the name');
 	pg_assert_contains('aria-label="^^__item_remove_label^^"', _crl_link(array(_crl_icon()), array(), 'button'), 'a button');
 
 	$own = _crl_link(array(_crl_icon()), array(array('name' => 'aria-label', 'value' => 'Bin')));
