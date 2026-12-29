@@ -2728,7 +2728,8 @@ function pg_return_without_money($return, $order)
  * paid or cancelled since does not change what the return gave back. Pure.
  *
  * @param array $return order_returns row: refunded_at
- * @param array $order  orders row, as pg_return_without_money()'s
+ * @param array $order  orders row, as pg_return_without_money()'s, with type
+ *                      and erp_invoice_id
  * @return bool
  */
 function pg_return_closed_before_payment($return, $order)
@@ -2739,6 +2740,13 @@ function pg_return_closed_before_payment($return, $order)
 
     if ((int) $order['paid_at'] > 0) {
         return ((int) ($return['refunded_at'] ?? 0) > 0) && ((int) $order['paid_at'] > (int) $return['refunded_at']);
+    }
+
+    // A counter sale names no payment method. One the ERP invoiced keeps
+    // paid_at 0 until its invoice is settled; without an invoice nothing
+    // tells, and the sale counts as paid (pg_return_counter_received()).
+    if ((string) ($order['type'] ?? '') === 'local') {
+        return ((int) $order['total'] > 0) && ((int) ($order['erp_invoice_id'] ?? 0) > 0);
     }
 
     return pg_return_refund_payment_waiting(array('status' => 'complete') + $order);
