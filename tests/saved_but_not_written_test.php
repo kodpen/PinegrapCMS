@@ -145,3 +145,19 @@ function test_saved_but_not_written_bundle_keeps_its_contents()
 	pg_assert_contains("\$result['bundle_refused']", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product.php'), 'the product screen says so');
 }
 
+function test_saved_but_not_written_order_tax_number_is_told()
+{
+	$around = 'function pg_order_tax_ready() { return true; }
+		function pg_order_tax_number_clean($text) { return $text; }
+		function pg_order_tax_office_clean($text) { return $text; }
+		$answer = pg_order_tax_write(3, array("tax_number" => "1234567890"));';
+
+	saved_but_not_written_test_same(array(false, array()), saved_but_not_written_test_run(array('pg_order_tax_write'), '/^UPDATE orders/', $around), 'refused');
+	saved_but_not_written_test_same(array(true, array('UPDATE orders')), saved_but_not_written_test_run(array('pg_order_tax_write'), '/^$/', $around), 'and written');
+
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/order_tax_edit.php';
+	$save = pg_test_function_source('pg_order_tax_edit_save');
+	pg_assert_contains('if (!pg_order_tax_write(', $save, 'the correction reads the answer');
+	pg_assert_true(strpos($save, 'pg_order_tax_write(') < strpos($save, 'pg_audit('), 'before it is recorded as made');
+}
+
