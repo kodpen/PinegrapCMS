@@ -35,6 +35,13 @@ function test_app_handle_folds_turkish_letters()
 	pg_assert_same('gunluk-ozet-cagri', ws_app_handle('Günlük Özet Çağrı', 7));
 }
 
+function test_app_handle_folds_french_and_spanish_letters()
+{
+	pg_assert_same('foret', ws_app_handle('Forêt', 7));
+	pg_assert_same('senal-manana', ws_app_handle('Señal Mañana', 7));
+	pg_assert_same('oeuvre-naive', ws_app_handle('Œuvre naïve', 7));
+}
+
 function test_app_handle_starts_with_a_letter()
 {
 	pg_assert_same('crm', ws_app_handle('123 CRM', 7));

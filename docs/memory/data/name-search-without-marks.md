@@ -6,7 +6,7 @@ module: name_search, name_search_rules
 
 ## Which spellings of a name does a search find?
 - With its marks, without them, and in the two-letter form of its language: "Ozturk" and "Oeztuerk" find "Öztürk", "Öztürk" finds all three (#21220). Before, ø, ł, đ and every oe, ue, ae, aa, th form were missed everywhere, ı outside a Turkish panel, and the Workspace's people list missed even "Ozturk".
-- The two-letter pairs are data by language in `includes/fn/name_search_rules.php` (German, Danish, Norwegian, Swedish, Finnish, Icelandic). A mark that is only dropped (Turkish, Spanish, Polish, Czech) needs no line: the collation does it.
+- The two-letter pairs are data by language in `includes/fn/name_search_rules.php` (German, Danish, Norwegian, Swedish, Finnish, Icelandic, French: œ is oe, "Leboeuf" finds "Lebœuf"). A mark that is only dropped (Turkish, Spanish, Polish, Czech) needs no line: the collation does it.
 - Every rule runs on every site: a name follows its person, not the site's languages. A language without a line gets no two-letter form; another script stays as it is.
 - 1,000,000 contacts, list and count together: as fast as before within about a third, MariaDB 10.11 and MySQL 8.0 (2026-12-26).
 - Left out on purpose: "Ozturk" does not find a stored "Oeztuerk" (two spellings, neither marked). "Djordjević" for "Đorđević" is not known either.

@@ -288,9 +288,10 @@ function pg_list_search_fold($text)
 }
 
 /**
- * A search word as it may be written: with ß as ss and with ss as ß. The
- * collation holds ß = ss for two whole values, but LIKE compares letter by
- * letter, so "WEISSGERBER" never found "Weißgerber". Pure.
+ * A search word as it may be written: with ß as ss, œ as oe and æ as ae, and
+ * each the other way round. LIKE compares letter by letter, so "WEISSGERBER"
+ * never found "Weißgerber", nor "coeur" typed on a French keyboard "Cœur".
+ * Pure.
  *
  * @param string $term
  * @return string[] the word as typed first
@@ -298,8 +299,14 @@ function pg_list_search_fold($text)
 function pg_list_search_spellings($term)
 {
     $term = (string) $term;
+    $forms = array($term, str_replace(array('ß', 'ẞ'), 'ss', $term), (string) preg_replace('/ẞ|ss/iu', 'ß', $term));
 
-    return array_values(array_unique(array($term, str_replace(array('ß', 'ẞ'), 'ss', $term), (string) preg_replace('/ẞ|ss/iu', 'ß', $term))));
+    foreach (array('œ' => 'oe', 'æ' => 'ae') as $letter => $letters) {
+        $forms[] = (string) preg_replace('/' . $letter . '/iu', $letters, $term);
+        $forms[] = (string) preg_replace('/' . $letters . '/iu', $letter, $term);
+    }
+
+    return array_values(array_unique($forms));
 }
 
 /**

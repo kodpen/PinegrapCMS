@@ -252,7 +252,8 @@ function pg_cf_option_search_sql($fields, $ids, $alias, $text)
  * The renamed options of a form by the names a design writes for their
  * field, as pg_sw_index_form_data() files its answers. Pure.
  *
- * @param array[] $fields the form's fields (name, label, type, rules)
+ * @param array[] $fields the form's fields (name, label, type, rules, and
+ *                        spelled of pg_sw_filter_form_fields())
  * @return array token => (earlier value => today's value)
  */
 function pg_cf_option_tokens($fields)
@@ -269,7 +270,7 @@ function pg_cf_option_tokens($fields)
         $name = mb_strtolower(trim((string) $field['name']), 'UTF-8');
         $label = (string) ($field['label'] ?? '');
 
-        foreach (array($name, preg_replace('/[^a-z0-9_]/', '', $name), mb_strtolower(trim($label), 'UTF-8'), pg_sw_slugify($label)) as $token) {
+        foreach (array($name, preg_replace('/[^a-z0-9_]/', '', $name), mb_strtolower(trim($label), 'UTF-8'), pg_sw_slugify($label), (string) ($field['spelled'] ?? '')) as $token) {
             if (($token !== '') && !isset($out[$token])) {
                 $out[$token] = $earlier;
             }

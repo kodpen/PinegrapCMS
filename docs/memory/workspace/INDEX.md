@@ -1079,7 +1079,7 @@
 - site-keeper-publish-told.md: A publication of the Site keeper's once it stands: who is told of it and when, and what taking it back does (the post goes off the site, the duty pauses until "Go on") [decision: decisions-made-product-451.md]
 - site-keeper-publish.md: What a duty of the Site keeper puts on the site by itself (site_keeper_publish.php): how many a day, the site's switch, mail, a new page, the quiet hours [decision: here]
 - site-keeper-readers.md: Which report addresses get the Site keeper's mails (site_keeper_readers.php): an open account's that may see its screen, an outsider's, a gone account's after a yes [decision: here]
-- site-keeper-reads-posts.md: read_posts in a Site keeper's job is no reading from outside when only staff or the keeper wrote every post it gave; how it is judged, what stays outside [decision: here]
+- site-keeper-reads-posts.md: read_posts in a Site keeper's job is no reading from outside: an article known to be another hand's comes by number, dates and shape; how it is judged [decision: here]
 - site-keeper-reads.md: What a run of the Site keeper is given and may read (site_keeper_context.php): its first message, what changed as counts, short lists, who reads for it (ws_ai_asker_owner())
 - site-keeper-removed.md: What a removed Site keeper leaves (site_keeper_removed.php): duties, permission history, notebook and run log read for 30 days, Download, "Keep the notebook" for a new keeper, what the sweep deletes
 - site-keeper-report-made.md: The Site keeper's words for an article or page it published (site_keeper_report_made.php) in the mail, the summary and on the card: its title, link, sources, Undo, one nobody could check [decision: here]
@@ -1107,7 +1107,7 @@
 - site-keeper-user-docs.md: What the Site keeper's page on pinegrap.com has to say to a site that updates to 2026.11.0: the line WS_SITE_KEEPER_OPEN and what happens to a keeper that was set up earlier [decision: decisions-made-product-449.md]
 - site-keeper-waiting.md: The Site keeper's proposals that wait for a person (site_keeper_waiting.php): they hold no run up, one card a record and field, at most 20 a duty, what a run that read from outside does not propose [decision: here]
 - site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go [decision: here]
-- site-keeper-whose-words.md: Which titles and names a Site keeper's run is given (site_keeper_whose_words.php): a record known to be another hand's by number and figures in lists, and a run that opens it waits [decision: here]
+- site-keeper-whose-words.md: Which titles a Site keeper's run is given: a record known to be another hand's by number and figures in lists, and a run that opens it waits [decision: here]
 - slash-commands-hunt.md: Bug hunt of the Workspace slash commands (commands.php, command_registry.php, api_commands.php): what was fixed, what read clean, what was left
 - source-picture.md: "A job takes a picture from a page it read: the tick at a listed source, the guards, the source line written by code, what Undo takes" [decision: here]
 - speed-census-record-button.md: The Workspace button costs a record's screen 29 queries, half the CPU and 360 KB; what can wait until its drawer opens; the customer card's journey asks the folder right once a form

@@ -1,40 +1,40 @@
 ---
 name: site-keeper-whose-words
-description: Which titles and names a Site keeper's run is given (site_keeper_whose_words.php): a record known to be another hand's by number and figures in lists, and a run that opens it waits
+description: Which titles a Site keeper's run is given: a record known to be another hand's by number and figures in lists, and a run that opens it waits
 ---
 
 ## What is the rule?
-- Architect (2026-12-28): one rule for a list and for an opened record. A page (a form is one), a product, a product group, a file or an offer known to come from another hand is told by its number and figures in a list, and a run that opens it waits for a person. A record of which nothing is known counts as the site's own.
-- It holds for a run that may still write by itself (`ws_keeper_run_clean()`, or its right after the web still open). A run that waits anyway gets the answer as it is.
-- The publication does not wait for a list; the answer says that words were left out (`WS_KEEPER_WORDS_LEFT_OUT`).
+- Architect (2026-12-28): one rule for a list and an opened record. A record known to be another hand's is told by its number and figures in a list, and a run that opens it waits for a person. An unknown one counts as the site's own.
+- Every reading of the site's own lists asks who wrote last: the content list (`ws_keeper_site_rows()`), a duty's own earlier articles, the pages to be mended.
+- It holds for a run that may still write by itself (`ws_keeper_words_asked()`).
+- The publication does not wait for a list; the answer says so (`WS_KEEPER_WORDS_LEFT_OUT`). A run that waits says which record made it wait, on the change's card and in its log.
 
 ## Who is a known other hand?
-`ws_keeper_words_foreign()`:
-- a line of the audit trail of an application, of a member, or of a visitor who made the record; one such line is enough, also where staff edited it later. An application's update that changed only numbers, dates or a yes and no (stock, price, order) does not count (`WS_KEEPER_WORDS_NONE`); a line that does not tell its fields does, and a creation always
-- what an assistant that knew words from outside wrote with no person's yes (`ws_ai_changes.applied_by_kind`)
-- the site importer's list (`import_items`)
-- a supplier feed's rows (`supplier_feed_items`, not dismissed)
-- a file sent in with a form, or a member's.
-A form's record has its own rule, the same for both: `ws_keeper_site_texts()` (`site-keeper-site-text.md`).
+`ws_keeper_words_foreign()` in `site_keeper_last_hand.php`, for the kinds of `ws_keeper_words_kinds()`. The last hand that wrote a text decides: staff who write it anew make it the site's. Each free text waits for its own edit; a name, an address or a code goes with any of them. A designer's save counts when it holds a word no older version had (`ws_keeper_words_anew()`), Find and Replace never; nor where the versions of that time are gone.
+- a line of the audit trail of an application or of a person who is not the site's hand; numbers, dates or a yes and no alone do not count (`WS_KEEPER_WORDS_NONE`)
+- what an assistant that knew words from outside wrote with no person's yes; the site importer's list; a supplier feed's rows (not dismissed); a file sent in with a form
+- a copy of such a record, whoever made it, `copied_from` in its line; a page takes the mark of the draft that went live on it, whoever published; its older mark ends then, unless an older version was put back since (`ws_keeper_words_live_still()`). A page copied is judged by the words it was first saved with (`ws_keeper_words_copied()`).
+A form's record: `site-keeper-site-text.md`.
+
+## Which person is the site's hand?
+Who may edit the record in the panel (`ws_keeper_words_staff()`): a role below 3, or role 3 with the right on it, as the rights stand today. Of a deleted account the rights in its deletion line count; with no such line its words are the site's own.
 
 ## What is not seen?
-- A text that came in by an import, a feed or an application that left no line: it counts as the site's own. So do a kind not listed below and a line older than the trail is kept. Behind it stands the second check with its control (`site-keeper-second-door.md`).
-- Architect (2026-12-28): the line they should leave is the first work on the Site keeper after the cut.
-- Who wrote a calendar event is not kept, so `calendar_events` is `typed` (below).
+- Texts from before this version, and those an import, a feed or an application brought without a line, count as the site's own; the permission step says so. Behind it: `site-keeper-second-door.md`.
+- A run that opens an article with `read_record` and then writes a new one waits, also for the keeper's own article.
 
 ## Where does it stand?
-- `ws_keeper_whose_words_given()`, called once in `ws_keeper_tool_run()`; `ws_keeper_words_judged()` is the rule itself, tested without a database.
-- Lists (`ws_keeper_words_looked()`): `read_report` top_content, page_clicks, page, vitals, seo_issues, products_sold; `read_site` pages, products, products_picture_no_text, inventory, inventory_moves (never the note), product_groups, files, artifacts, offers; `read_module` forms; `search_records` of those kinds.
-- Opened (`ws_keeper_words_opened()`): `read_record` and `read_page` of those kinds, `form_fields` of a form; a record named by its tag counts too.
-- Started by an event (`ws_keeper_words_start()`, as its job begins, `assist_jobs.php`): a duty whose text is filled with values of a record known to be another hand's waits from its start.
-- A row without its words keeps numbers and the software's own codes and dates (`ws_keeper_words_bare()`). A click's label and an address of no record are never told.
+- `ws_keeper_whose_words_given()`, called once in `ws_keeper_tool_run()`; `ws_keeper_words_judged()` is the rule itself.
+- Lists: those of `ws_keeper_words_looked()` in `read_report`, `read_site`, `read_module` (forms, calendar events) and `search_records`; never the note of a stock move.
+- Opened (`ws_keeper_words_opened()`): `read_record` and `read_page` of those kinds, `form_fields` of a form; one named by its tag too. The job keeps it (`outside_record`).
+- Started by an event (`ws_keeper_words_start()`, as its job begins, `assist_jobs.php`): a duty filled with values of such a record waits from its start.
+- A row without its words keeps numbers, codes and dates (`ws_keeper_words_bare()`). A click's label and an address of no record are never told.
 
 ## What of customers' and visitors' words?
-- What a customer, a visitor or another firm can type into (orders, bookings, invoices, search words, missing addresses) is `typed` in `ws_keeper_facts_ways()`: an article written after it waits with "sources", also where words from outside were allowed. Figures alone do not make it wait.
-- Sales, visitors and lead sources depend on their split: `ws_keeper_facts_splits()` lists the values only the software or staff write (channel, device, offer, status); any other waits.
+- What a customer, a visitor or another firm can type into (orders, bookings, invoices, search words, missing addresses) is `typed` in `ws_keeper_facts_ways()`: an article written after it waits with "sources", also where words from outside were allowed.
+- Sales, visitors and lead sources: `ws_keeper_facts_splits()` lists the splits that do not wait.
 
 ## Tried?
-- On a sandbox (confirmed 2, 2026-12-29): a page, a form and an offer with an application's line and a product with a feed's row came by number in the list and marked the run once opened; others marked nothing. A line of stock and price alone marked nothing, also as what woke a duty.
-- Not tried: a real shop's data.
+- On a sandbox (confirmed 2, 2026-12-29): another hand's record came by number, and marked the run only once opened.
 
-Tests: `tests/site_keeper_whose_words_test.php`.
+Tests: `tests/site_keeper_whose_words_test.php`, `site_keeper_last_hand_test.php`.

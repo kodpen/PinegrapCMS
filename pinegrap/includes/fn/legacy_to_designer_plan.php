@@ -282,17 +282,15 @@ function pg_ltd_page_region_splice($tree, $blocks)
 }
 
 /**
- * A slug as the editor writes one into a widget's name: Turkish letters
- * folded, lower case, runs of anything else one hyphen, at most 40
+ * A slug as the editor writes one into a widget's name: accented letters
+ * as plain ones, lower case, runs of anything else one hyphen, at most 40
  * characters. Twin of _swSlug().
  *
  * Pure: no query.
  */
 function pg_ltd_slug($s)
 {
-    $s = strtr((string)$s, array('ı' => 'i', 'İ' => 'i', 'ş' => 's', 'Ş' => 's', 'ğ' => 'g', 'Ğ' => 'g',
-                                 'ü' => 'u', 'Ü' => 'u', 'ö' => 'o', 'Ö' => 'o', 'ç' => 'c', 'Ç' => 'c'));
-    $s = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($s)), '-');
+    $s = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower(pg_transliterate_to_ascii($s))), '-');
     return substr($s, 0, 40);
 }
 

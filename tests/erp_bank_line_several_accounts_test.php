@@ -40,6 +40,7 @@ function lang($text) { return is_array($text) ? (string) $text['string'] : (stri
 function erp_fx_enabled() { return true; }
 function erp_base_currency() { return 'EUR'; }
 function pg_list_search_fold($text) { return mb_strtolower((string) $text); }
+function pg_transliterate_to_ascii($text) { return (string) $text; }
 $db = new SQLite3(':memory:');
 $db->enableExceptions(true);
 // MySQL compares a number with a quoted number as numbers, SQLite does not.

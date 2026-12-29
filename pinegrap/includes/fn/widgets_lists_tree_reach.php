@@ -352,7 +352,8 @@ function _pg_sw_tree_reach_values(&$reach, $lists, $ids)
 
         $reach['values'] = pg_sw_index_form_data(pg_cf_option_rows_today(db_items(
             "SELECT form_data.form_id, form_data.data, form_data.name AS data_name, form_fields.name AS field_name,
-                    form_fields.label AS field_label, form_fields.type AS field_type, form_fields.wysiwyg AS field_wysiwyg,"
+                    form_fields.label AS field_label, form_fields.type AS field_type, form_fields.wysiwyg AS field_wysiwyg,
+                    form_fields.page_id AS field_page_id,"
                     . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "") . "
                     files.name AS file_name
              FROM form_data

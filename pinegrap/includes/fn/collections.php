@@ -300,7 +300,8 @@ function pg_coll_ref_load($page_id, $codes)
                     form_fields.name    AS field_name,
                     form_fields.label   AS field_label,
                     form_fields.type    AS field_type,
-                    form_fields.wysiwyg AS field_wysiwyg,"
+                    form_fields.wysiwyg AS field_wysiwyg,
+                    form_fields.page_id AS field_page_id,"
                     . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
                     . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
                     . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "

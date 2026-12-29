@@ -38,5 +38,6 @@ function pg_name_search_rules()
         'sv' => array('ä' => 'ae', 'ö' => 'oe', 'å' => 'aa'),
         'fi' => array('ä' => 'ae', 'ö' => 'oe', 'å' => 'aa'),
         'is' => array('æ' => 'ae', 'þ' => 'th'),
+        'fr' => array('œ' => 'oe', 'æ' => 'ae'),
     );
 }

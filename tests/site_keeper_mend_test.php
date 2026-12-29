@@ -209,6 +209,8 @@ function test_site_keeper_mend_each_hold_is_one_line_and_no_card()
 $log = array(); $closed = array(); $asked = array(); $held = ''; $second = 'ai';
 function lang($text) { return $text; }
 function ws_keeper_why_said($why) { return 'why ' . $why; }
+function ws_keeper_why_whose() { return ''; }
+function ws_keeper_words_held_by() { return ''; }
 function ws_keeper_mend_held() { return $GLOBALS['held']; }
 function ws_keeper_second_assistant() { return $GLOBALS['second']; }
 function ws_keeper_job_is() { return true; }

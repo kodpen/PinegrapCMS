@@ -72,6 +72,7 @@ function ws_assist_record_tile($kind, $values)
         'approved'    => array('bi-check2', 'teal'),
         'declined'    => array('bi-x-lg', 'rose'),
         'not_applied' => array('bi-exclamation-circle', 'amber'),
+        'outside_read' => array('bi-chat-left-quote', 'amber'),
         'undone'      => array('bi-arrow-counterclockwise', ''),
         'stopped'     => array('bi-stop-circle', ''),
         'failed'      => array('bi-exclamation-triangle', 'rose'),
@@ -489,6 +490,12 @@ function ws_assist_record_sentence($line, $context)
             }
 
             return array('text' => ((string) $line['kind'] === 'approved') ? lang('The change was approved') : lang('The change was refused'), 'detail' => $detail);
+
+        // A record of another hand a run of the Site keeper opened, by its number.
+        case 'outside_read':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+
+            return array('text' => lang('Opened words from outside the site'), 'detail' => array(ws_keeper_words_named(($values['record_type'] ?? '') . ':' . (int) ($values['record_id'] ?? 0))));
 
         case 'not_applied':
             $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);

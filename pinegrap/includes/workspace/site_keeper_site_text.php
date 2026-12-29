@@ -166,16 +166,10 @@ function ws_keeper_site_texts($ids, $titles = false)
     }
 
     $foreign = array();
-    $asked = array_merge(
-        pg_audit_ready() ? (array) db_values("SELECT entity_id FROM audit_log WHERE entity_type = 'submitted_form' AND entity_id IN (" . $in . ") AND (action IN ('given', 'saved_by_app') OR source = 'api')") : array(),
-        pg_schema_has('record_revisions', 'source') ? (array) db_values("SELECT form_id FROM record_revisions WHERE form_id IN (" . $in . ")
-            AND (source = 'api' OR (user_id <> '" . PG_SITE_KEEPER_ID . "' AND user_id NOT IN (SELECT user_id FROM user WHERE user_role < 3)))") : array()
-    );
+    $asked = pg_schema_has('record_revisions', 'source') ? (array) db_values("SELECT form_id FROM record_revisions WHERE form_id IN (" . $in . ")
+            AND user_id <> '" . PG_SITE_KEEPER_ID . "' AND user_id NOT IN (SELECT user_id FROM user WHERE user_role < 3)") : array();
 
-    // One the site importer brought.
-    $asked = array_merge($asked, pg_schema_has('import_items', 'kind') ? (array) db_values("SELECT item_id FROM import_items WHERE kind = 'record' AND item_id IN (" . $in . ")") : array());
-
-    foreach ($asked as $id) {
+    foreach (array_merge($asked, ws_keeper_texts_marked($ids)) as $id) {
         $foreign[(int) $id] = 1;
     }
 
@@ -220,7 +214,9 @@ function ws_keeper_pages_by_apps($ids)
 function ws_keeper_site_rows($rows)
 {
     $records = ws_keeper_site_texts(array_column($rows, 'form'));
-    $pages = ws_keeper_pages_by_apps(array_column($rows, 'page_id'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+    $pages = array_column($rows, 'page_id');
+    $pages = ws_keeper_pages_by_apps($pages) + array_fill_keys(ws_keeper_words_foreign('page', $pages), true);
     $out = array();
 
     foreach ($rows as $row) {
@@ -270,7 +266,7 @@ function ws_keeper_run_clean($job)
 /**
  * Is a call the reading of a home's posts, in a run whose clean reading is
  * worth keeping? Which posts it gives is known only once they are read, so
- * ws_keeper_posts_inside() is asked then, before the assistant has them.
+ * ws_keeper_posts_given() looks at them then, before the assistant has them.
  *
  * @param array  $job  ws_assist_jobs row
  * @param string $name
@@ -282,26 +278,122 @@ function ws_keeper_posts_judged($job, $name)
 }
 
 /**
- * Are the posts that were read all the site's own words: published records
- * only staff or this keeper wrote, or pages no application changed? Not told
- * which they are, they are not.
+ * Of some records of forms, those known to be of another hand: given to an
+ * account, saved by an application, brought by the importer or a list, sent by a visitor
+ * or by somebody with no right to edit them, or written by an assistant that
+ * knew words from outside with no person's yes. A record of which nothing is
+ * known is the site's own; a later edit by staff does not make one theirs.
  *
- * @param array|null $read kind, ids (ws_ai_posts_tool_run())
- * @return bool
+ * @param int[] $ids forms.id
+ * @return int[]
  */
-function ws_keeper_posts_inside($read)
+function ws_keeper_texts_foreign($ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_last_hand.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+    $in = implode(',', $ids);
+    $out = ws_keeper_texts_marked($ids);
+    $records = array_column($ids ? (array) db_items("SELECT f.id, f.page_id, f.submitted_timestamp, f.user_id, f.last_modified_user_id, f.form_editor_user_id, f.ip_address, f.contact_id, f.order_id, f.made_by_order_item_id, f.http_referer, f.tracking_code, p.page_folder
+        FROM forms f LEFT JOIN page p ON p.page_id = f.page_id WHERE f.id IN (" . $in . ")") : array(), null, 'id');
+    $lists = pg_form_import_spans(array_column($records, 'page_id'));
+    // The keeper's own is known by its journal.
+    $hand = function ($id, $user) use ($records) {
+        return ((int) $user <= 0) || pg_user_id_is_keeper($user) || ws_keeper_words_hand('form', (int) ($records[$id]['page_folder'] ?? 0), array('source' => 'panel', 'user_id' => $user));
+    };
+
+    foreach ($records as $id => $record) {
+        // Of a visitor who did not sign in, what a form of the site leaves.
+        $sent = array_filter(array($record['ip_address'], $record['contact_id'], $record['order_id'], $record['made_by_order_item_id'], $record['http_referer'], $record['tracking_code']));
+
+        if (($sent && ((int) $record['user_id'] <= 0)) || !$hand($id, $record['user_id']) || !$hand($id, $record['last_modified_user_id']) || !$hand($id, $record['form_editor_user_id'])) {
+            $out[] = $id;
+        }
+
+        // Made while a list was read into the form: the hour after it, which
+        // the strict proof adds, is not known to be the list's.
+        foreach ($lists[(int) $record['page_id']] ?? array() as $span) {
+            if (((int) $record['submitted_timestamp'] >= $span[0]) && ((int) $record['submitted_timestamp'] <= $span[1] - PG_FORM_APP_SAVES_MARGIN)) {
+                $out[] = $id;
+            }
+        }
+    }
+
+    foreach (($ids && pg_schema_has('record_revisions', 'source')) ? (array) db_items("SELECT DISTINCT form_id, user_id FROM record_revisions WHERE form_id IN (" . $in . ")") : array() as $saved) {
+        if (!$hand((int) $saved['form_id'], $saved['user_id'])) {
+            $out[] = $saved['form_id'];
+        }
+    }
+
+    return array_values(array_unique(array_map('intval', array_merge($out, array_column(ws_keeper_words_unasked(array('record_new', 'form'), $ids), 'record_id')))));
+}
+
+/**
+ * Of some records of forms, those with a line that names another hand: given
+ * to an account, saved by an application, brought by the importer.
+ *
+ * @param int[] $ids
+ * @return array forms.id, one more than once
+ */
+function ws_keeper_texts_marked($ids)
+{
+    $in = implode(',', array_map('intval', $ids));
+
+    return ($in === '') ? array() : array_merge(
+        pg_audit_ready() ? (array) db_values("SELECT entity_id FROM audit_log WHERE entity_type = 'submitted_form' AND entity_id IN (" . $in . ") AND (action IN ('given', 'saved_by_app') OR source = 'api')") : array(),
+        pg_schema_has('record_revisions', 'source') ? (array) db_values("SELECT form_id FROM record_revisions WHERE form_id IN (" . $in . ") AND source = 'api'") : array(),
+        pg_schema_has('import_items', 'kind') ? (array) db_values("SELECT item_id FROM import_items WHERE kind = 'record' AND item_id IN (" . $in . ")") : array()
+    );
+}
+
+/**
+ * The posts of a home as a run that may still write by itself is given them:
+ * one known to be of another hand by its number, dates and shape, without its
+ * title, its fields' words and its address. A second article on its subject is
+ * refused as it is written (ws_keeper_twin_refused()).
+ *
+ * @param array      $answer read_posts
+ * @param array|null $read   kind, ids (ws_ai_posts_tool_run())
+ * @return array|null null where it is not told which posts they are
+ */
+function ws_keeper_posts_given($answer, $read)
 {
     if (!is_array($read) || !is_array($read['ids'] ?? null)) {
-        return false;
+        return null;
     }
 
-    $ids = array_fill_keys(array_map('intval', $read['ids']), true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
 
-    if (!$ids) {
-        return true;
+    return ws_keeper_posts_bare($answer, (($read['kind'] ?? '') === 'page') ? ws_keeper_words_foreign('page', $read['ids']) : ws_keeper_texts_foreign($read['ids']));
+}
+
+/**
+ * An answer of read_posts with these posts told by their number, dates and
+ * shape. Pure.
+ *
+ * @param array $answer
+ * @param int[] $foreign
+ * @return array the answer; where any was left out, with a line of it and the numbers (without_words)
+ */
+function ws_keeper_posts_bare($answer, $foreign)
+{
+    $left = array();
+
+    foreach (array('posts', 'drafts') as $list) {
+        foreach ((array) ($answer[$list] ?? array()) as $at => $post) {
+            if (!in_array((int) ($post['id'] ?? 0), $foreign, true)) {
+                continue;
+            }
+
+            $left[] = (int) $post['id'];
+            $post['values'] = array_filter(array_map(function ($value) {
+                return is_array($value) ? array_filter(array_intersect_key($value, array_flip(array('characters', 'words', 'paragraphs', 'pictures', 'links', 'lists'))), 'is_int') : array();
+            }, (array) ($post['values'] ?? array())));
+            $answer[$list][$at] = array_intersect_key($post, array_flip(array('mark', 'kind', 'tag', 'change', 'date', 'id', 'written', 'values')));
+        }
     }
 
-    return (($read['kind'] ?? '') === 'page') ? !ws_keeper_pages_by_apps(array_keys($ids)) : !array_diff_key($ids, ws_keeper_site_texts(array_keys($ids)));
+    return $left ? array('words_left_out' => WS_KEEPER_WORDS_LEFT_OUT, 'without_words' => array_values(array_unique($left))) + $answer : $answer;
 }
 
 /**

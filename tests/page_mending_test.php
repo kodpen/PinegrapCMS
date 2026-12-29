@@ -237,6 +237,13 @@ function test_page_mending_what_the_assistant_is_told()
 	pg_assert_same(array(), $none['pages']);
 	pg_assert_contains('Change nothing', $none['note']);
 
+	$others = ws_mend_told(array(7 => array($row), 8 => array(array('page_id' => 8) + $row)), array(7 => 'services', 8 => 'about'), 0, array(7));
+	pg_assert_same(array('page_id' => 7, 'elements' => array(array_diff_key($told['pages'][0]['elements'][0], array('label' => 1, 'address' => 1)))), $others['pages'][0], 'a page of another hand: its number, codes and figures');
+	pg_assert_same(array('about', 'Our van'), array($others['pages'][1]['page_name'], $others['pages'][1]['elements'][0]['label']));
+	pg_assert_same(WS_KEEPER_WORDS_LEFT_OUT, $others['words_left_out']);
+	pg_assert_false(isset($told['words_left_out']));
+	pg_assert_contains('ws_keeper_words_asked($job) ? ws_keeper_words_foreign(\'page\', array_keys($pages))', pg_test_function_source('ws_mend_tool_read', 'includes/workspace/page_mending.php'));
+
 	pg_assert_same('always so', ws_mend_told(array(7 => array(array('why' => 'always') + $row)), array(7 => 'services'), 0)['pages'][0]['elements'][0]['earlier_weeks']);
 }
 

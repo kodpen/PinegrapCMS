@@ -196,8 +196,8 @@ function test_audit_catalogue_tables_a_page_copied_in_the_designer()
 
 	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 	$made = strpos($save, '$page_created = true;');
-	$copied = strpos($save, "pg_audit_copied('page', $" . "page_id, (int)db_value(\"SELECT page_id FROM page WHERE page_id = '\" . (int)($" . "page['copied_from'] ?? 0)");
-	pg_assert_true(($made !== false) && ($copied !== false) && ($made < $copied), 'the save writes it for a page it made, once that page is found');
+	$copied = strpos($save, 'pg_audit_copied(\'page\', $page_id, (int)($page[\'copied_from\'] ?? 0));');
+	pg_assert_true(($made !== false) && ($copied !== false) && ($made < $copied), 'the save writes it for a page it made');
 }
 
 // Text an application writes on a page of a design leaves a line of its own:

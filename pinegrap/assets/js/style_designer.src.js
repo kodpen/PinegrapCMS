@@ -2457,16 +2457,30 @@ const StyleDesigner = (function () {
         return _cfCleanFieldName(_cfNodeAttr(node, 'name'));
     }
 
-    // Turkish letters survive as their ASCII neighbours: the name goes into an
-    // HTML attribute and a ^^token^^, and pg_transliterate_to_ascii()'s rule
-    // (convert first, lowercase second) is the one that does not split "İçin"
-    // into two words.
+    // The small letters of pg_transliterate_ascii_table(): plain letter → the
+    // accented ones that become it.
+    var _SD_ASCII_LETTERS = {
+        a: 'áàâäãåā', e: 'éèêëē', i: 'ıíìîïī', o: 'öóòôõøō', u: 'üúùûũū', c: 'çćč', d: 'ďđ', g: 'ğ', l: 'ł',
+        n: 'ñńň', r: 'ř', s: 'şśš', t: 'ť', y: 'ýÿ', z: 'źżž', ae: 'æ', oe: 'œ', ss: 'ß'
+    };
+    // `s` with those letters and their capitals plain, in lower case:
+    // "Prénom" → "prenom". Lower case comes last, as it splits the dotted
+    // capital into two characters. The table has no capital of ÿ and ß.
+    function _sdPlainLower(s) {
+        var map = { 'İ': 'i' };
+        Object.keys(_SD_ASCII_LETTERS).forEach(function (plain) {
+            _SD_ASCII_LETTERS[plain].split('').forEach(function (ch) {
+                map[ch] = plain;
+                if (ch !== 'ÿ' && ch !== 'ß') map[ch.toUpperCase()] = plain;
+            });
+        });
+        return String(s || '').replace(/[^\x00-\x7f]/g, function (ch) { return map[ch] || ch; }).toLowerCase();
+    }
+
+    // Accented letters survive as their ASCII neighbours: the name goes into
+    // an HTML attribute and a ^^token^^.
     function _cfSlugName(s) {
-        var map = { 'ı':'i','İ':'i','ş':'s','Ş':'s','ğ':'g','Ğ':'g','ü':'u','Ü':'u',
-                    'ö':'o','Ö':'o','ç':'c','Ç':'c' };
-        return String(s || '')
-            .replace(/[ıİşŞğĞüÜöÖçÇ]/g, function (ch) { return map[ch]; })
-            .toLowerCase()
+        return _sdPlainLower(s)
             .replace(/[^a-z0-9]+/g, '_')
             .replace(/^_+|_+$/g, '')
             .slice(0, 40);
@@ -53078,7 +53092,9 @@ const StyleDesigner = (function () {
     // by its label (pg_sw_form_field_identifiers()) takes it, and the
     // dropdowns then do not offer the standard one.
     var _SW_FORM_FIELD_WINS = ['submitter_name', 'record_like_count'];
-    // pg_sw_slugify(): "Yazar Adı" → "yazar_adi".
+    // pg_sw_slugify(): "Yazar Adı" → "yazar_adi". Only _swStandardYields()
+    // reads it, and a standard name never yields to the spelling with plain
+    // letters (pg_sw_filter_form_fields()), so other accents stay out.
     function _swFieldKeySlug(s) {
         var map = { 'ı':'i','İ':'i','ş':'s','Ş':'s','ğ':'g','Ğ':'g','ü':'u','Ü':'u',
                     'ö':'o','Ö':'o','ç':'c','Ç':'c','â':'a','î':'i','û':'u' };
@@ -78442,11 +78458,7 @@ const StyleDesigner = (function () {
     // "Ana Sayfa" → "ana-sayfa". Same letter map the form field names use,
     // dashes instead of underscores because this is a name, not a key.
     function _swSlug(s) {
-        var map = { 'ı':'i','İ':'i','ş':'s','Ş':'s','ğ':'g','Ğ':'g','ü':'u','Ü':'u',
-                    'ö':'o','Ö':'o','ç':'c','Ç':'c' };
-        return String(s || '')
-            .replace(/[ıİşŞğĞüÜöÖçÇ]/g, function (ch) { return map[ch]; })
-            .toLowerCase()
+        return _sdPlainLower(s)
             .replace(/[^a-z0-9]+/g, '-')
             .replace(/^-+|-+$/g, '')
             .slice(0, 40);
@@ -100405,7 +100417,7 @@ const StyleDesigner = (function () {
     var _sdRevisionSourceLabels = null;
     function _sdRevisionSourceLabel(source) {
         if (!_sdRevisionSourceLabels) {
-            _sdRevisionSourceLabels = { publish: _sdT('Published'), restore: _sdT('Restored'), 'import': _sdT('Imported'), ai: _sdT('AI'), bundle: _sdT('Release bundle') };
+            _sdRevisionSourceLabels = { publish: _sdT('Published'), restore: _sdT('Restored'), 'import': _sdT('Imported'), ai: _sdT('AI'), bundle: _sdT('Release bundle'), replace: _sdT('Find and Replace') };
         }
         return _sdRevisionSourceLabels[source] || source;
     }

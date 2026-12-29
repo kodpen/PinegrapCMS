@@ -4882,6 +4882,13 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                     if (isset($option_texts[(int) $field_id], $choices[(int) $field_id]) && !empty($option_places[$variable_index])) {
                         $data = pg_form_mail_option_text($option_texts[(int) $field_id], $choices[(int) $field_id]) ?? $data;
                     }
+                    // The drawing opens only to whom the site shows the record,
+                    // and a mail program asks for it with no session.
+                    if (($field_type == 'signature') && ($data != '')) {
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_view_signature.php');
+                        $data = pg_form_view_signature_words(true, false, pg_signature_file_method_note($data));
+                        $field_type = '';
+                    }
                     $data = prepare_form_data_for_output($data, $field_type, $prepare_this_field_for_html, $date_format);
                 }
                 // if this is a standard field, then do some extra things for standard fields

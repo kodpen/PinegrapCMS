@@ -80,6 +80,7 @@ function _options($sql) {
 function db_items($sql) { return (strpos($sql, 'form_field_options') !== false) ? _options($sql) : $GLOBALS['fields']; }
 require $pg_dir . '/includes/fn/forms.php';
 require $pg_dir . '/includes/fn/duration_field.php';
+require $pg_dir . '/includes/fn/content.php';
 require $pg_dir . '/includes/fn/widgets.php';
 $found = function ($where) use ($pdo, $answers) {
 	$from = preg_match("/form_field_id = '(\d)'/", $where, $m) ? array(7 => array(1, 9), 8 => array(11, 19), 9 => array(21, 29))[(int) $m[1]] : array(0, 99);
@@ -170,6 +171,7 @@ foreach ($ask as $filters) $out['alone'][] = pg_record_file_filter_sql($filters,
 function pg_cf_type_has_options($type) { return true; }
 require $pg_dir . '/includes/fn/forms.php';
 require $pg_dir . '/includes/fn/duration_field.php';
+require $pg_dir . '/includes/fn/content.php';
 require $pg_dir . '/includes/fn/widgets.php';
 foreach ($ask as $filters) $out['list'][] = pg_sw_form_list_filter_sql(12, $filters)['where'];
 echo json_encode($out);
