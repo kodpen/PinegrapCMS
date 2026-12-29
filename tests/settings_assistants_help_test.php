@@ -83,7 +83,7 @@ function test_settings_assistants_help_cards()
 {
 	$cards = array(
 		'ws-ai'               => 'includes/workspace/ai.php',
-		'ws-agents'           => 'includes/workspace/agents_settings.php',
+		'ws-agents'           => 'includes/workspace/assistants_list.php',
 		'ws-mcp'              => 'includes/workspace/mcp.php',
 		'ws-voice'            => 'includes/workspace/voice.php',
 		'ws-canvas-templates' => 'includes/workspace/canvas_templates_card.php',

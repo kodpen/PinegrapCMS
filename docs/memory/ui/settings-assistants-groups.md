@@ -4,7 +4,7 @@ description: Site Settings › Assistants and agents in five groups (Who works, 
 ---
 
 ## In which groups do the pane's rows stand?
-- Who works: Claude, Pinegrap AI, Workspace agents.
+- Who works: Assistants and agents, the one list (`ui/settings-assistants-list.md`).
 - What they may do: Changes without asking, Content rules.
 - Runs by itself: Site keeper, Daily digest, Assistant jobs in flows.
 - Tools and output: MCP servers, Voice, Canvas templates.
@@ -19,7 +19,7 @@ description: Site Settings › Assistants and agents in five groups (Who works, 
 - A pane without groups keeps its single list. A second pane that needs groups calls the same function.
 
 ## What does the search and an old link find?
-- The registry's `sections` and `keywords` of `workspace_assistants` hold every row in the drawn order, the Site keeper too. The card ids `pgset-ws-*` did not change, so every old anchor and `pgset-ws-agent-<id>` lands as before.
-- Test: `tests/settings_assistants_groups_test.php`. Speed, 8 agents and 5 MCP servers: 96 queries and about 110 ms, the same as one list.
+- The registry's `sections` and `keywords` of `workspace_assistants` hold every row in the drawn order, the Site keeper too. The ids `pgset-ws-*` did not change; `pgset-ws-claude` and `pgset-ws-ai` are drawers of the list now, and every old anchor and `pgset-ws-agent-<id>` lands there.
+- Test: `tests/settings_assistants_groups_test.php`.
 
 Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/settings-pane-later-parts.md

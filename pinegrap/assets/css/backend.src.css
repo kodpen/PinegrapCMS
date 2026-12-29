@@ -33324,10 +33324,20 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     margin-bottom: .25rem;
   }
 }
-/* Claude's opened row (ws_claude_row_html()): the switch with its one line
-   and "How does this work?", two columns of fields (Application and Summary
-   channel, Routine address and Token), then Try and Set up on claude.ai
-   with the newest request beside them. */
+/* The help beside "+ Add" on the list of assistants and agents. */
+.ws-assistants-help > p {
+  margin: 0;
+}
+/* Claude, Pinegrap AI and the servers have a tile as large as an agent's
+   avatar beside them. */
+[data-ws-assistant-row] > .pg-icon-tile {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+/* Claude's drawer (ws_claude_drawer_html()): the switch with its one line
+   and "How does this work?" on top. */
 .ws-claude-lead {
   display: flex;
   align-items: center;
@@ -33338,8 +33348,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-claude-makes {
   margin: -8px 0 14px;
 }
-.ws-claude-how-link,
-.ws-claude-last {
+.ws-claude-how-link {
   padding: 0;
   border: 0;
   background: none;
@@ -33352,14 +33361,6 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-claude-how-link:hover {
   text-decoration: underline;
-}
-.ws-claude-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px 12px;
-}
-.ws-claude-cell {
-  min-width: 0;
 }
 .ws-claude-select {
   position: relative;
@@ -33389,34 +33390,8 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-claude-token > [aria-pressed="true"][data-ws-claude-clear] {
   color: var(--pg-tone-rose-text);
 }
-.ws-claude-acts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 16px;
-}
-.ws-claude-last {
-  min-width: 0;
-  max-width: 100%;
-  margin-left: 6px;
-  color: var(--pg-fg-3);
-  text-align: start;
-}
-.ws-claude-last:hover {
-  color: var(--pg-fg-2);
-  text-decoration: underline;
-}
 .ws-claude-fold {
   margin-top: 16px;
-}
-@media (max-width: 575.98px) {
-  .ws-claude-grid {
-    grid-template-columns: 1fr;
-  }
-  .ws-claude-cell[aria-hidden="true"] {
-    display: none;
-  }
 }
 .ws-claude-copy {
   display: flex;

@@ -67,7 +67,7 @@ function test_settings_assistants_groups_five_labels_and_their_rows()
 	}
 
 	pg_assert_same(array(
-		array('ws-claude', 'ws-ai', 'ws-agents'),
+		array('ws-agents'),
 		array('ws-standing', 'ws-content-rules'),
 		array('ws-keeper', 'ws-digest', 'ws-assist'),
 		array('ws-mcp', 'ws-voice', 'ws-canvas-templates'),
@@ -94,7 +94,7 @@ function test_settings_assistants_groups_one_row_open()
 		return array_values(array_filter(array_merge($m[1], $m[2])));
 	};
 
-	pg_assert_same(array('ws-claude'), $open(settings_assistants_groups_test_draw()), 'the first row of the first group, none in the others');
+	pg_assert_same(array('ws-agents'), $open(settings_assistants_groups_test_draw()), 'the first row of the first group, none in the others');
 	pg_assert_same(array('ws-digest'), $open(settings_assistants_groups_test_draw(array(), array('ws-mcp', 'ws-digest'))), 'the first that needs attention over all the groups');
 }
 
@@ -179,7 +179,7 @@ function test_settings_assistants_groups_search_and_anchors()
 		if (in_array('workspace_assistants', $place, true)) {
 			$found++;
 			$at = end($place);
-			pg_assert_true(($at === 'workspace_assistants') || in_array($at, $ids, true), $old . ' opens a card of the pane');
+			pg_assert_true(($at === 'workspace_assistants') || in_array($at, $ids, true) || in_array($at, array('pgset-ws-claude', 'pgset-ws-ai'), true), $old . ' opens a card of the pane or a drawer that kept its card\'s id');
 		}
 	}
 

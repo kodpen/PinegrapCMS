@@ -75,18 +75,20 @@ function test_settings_workspace_agents_look_summary()
 
 function test_settings_workspace_agents_look_row()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_list.php');
+
 	$now = 1800000000;
-	$row = ws_agents_settings_row_html(settings_workspace_agents_look_test_agent(array('name' => 'Koor<b>')), array(), $now, '<div class="small fg-danger">x</div>');
+	$agent = settings_workspace_agents_look_test_agent(array('name' => 'Koor<b>', 'door_kind' => 'push', 'door_error' => 'x<y'));
+	$row = ws_assistants_list_row_html(ws_assistants_list_agent($agent, array(), $now), true);
 
 	pg_assert_contains('Koor&lt;b&gt;', $row, 'the name escaped');
 	pg_assert_contains('@koordinator', $row);
-	pg_assert_contains('pg-pill pg-tone-violet', $row, 'the role pill');
-	pg_assert_contains('pg-pill ws-agset-state', $row, 'the state pill');
+	pg_assert_contains(h(ws_agent_role_label('coordinator')), $row, 'the role in its line');
+	pg_assert_same(1, substr_count($row, 'class="pg-pill'), 'the state pill alone');
 	pg_assert_contains('data-bs-target="#pgset-ws-agent-7"', $row, 'Edit opens its drawer');
 
-	// Edit is the row's last part: the warnings stand inside the text column.
-	pg_assert_true(strpos($row, 'fg-danger') < strpos($row, 'ws-agset-edit'), 'warnings before Edit');
-	pg_assert_true(strpos($row, 'ws-agset-edit') > strpos($row, '</div>', strpos($row, 'ws-agset-main')), 'Edit after the text column');
+	// Edit is the row's last part: the warning stands inside the text column.
+	pg_assert_true(strpos($row, 'fg-danger') !== false && strpos($row, 'fg-danger') < strpos($row, 'ws-agset-edit'), 'the warning before Edit');
 	pg_assert_same('</button></div>', preg_replace('~\s+~', '', substr($row, strrpos($row, '</button>'))), 'nothing after Edit');
 }
 

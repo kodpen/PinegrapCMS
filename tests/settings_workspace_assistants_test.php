@@ -55,19 +55,20 @@ function test_settings_workspace_assistants_sections_and_anchors()
 	$entry = substr($source, (int) $from, (int) $to - (int) $from);
 
 	pg_assert_contains("'gate'  => 'workspace',", $entry, 'gated by the Workspace settings right');
-	pg_assert_contains("'pgset-ws-claude'            => lang('Claude in the channels'),", $entry, 'Claude is a section');
+	pg_assert_contains("'pgset-ws-agents'            => lang('Assistants and agents'),", $entry, 'the one list is a section');
+	pg_assert_false(strpos($entry, "'pgset-ws-claude'") !== false || strpos($entry, "'pgset-ws-ai'") !== false, 'Claude and Pinegrap AI are rows of it, no sections');
 	pg_assert_false(strpos($entry, "'pgset-ws-bulk'") !== false, 'Bulk changes left for Accounts and sign-in');
 	pg_assert_false(strpos($entry, "'pgset-ws-assistants-screen'") !== false, 'no link card left');
 	pg_assert_same(array('workspace_assistants', 'pgset-ws-claude'), pg_settings_legacy_anchors()['ws-claude'] ?? null, 'the old Claude anchor');
 	pg_assert_contains("'pgset-ws-voice'             => lang('Voice message transcripts'),", $entry, 'voice is a section');
-	pg_assert_true(strpos($entry, "'pgset-ws-ai'") < strpos($entry, "'pgset-ws-voice'"), 'voice comes after Pinegrap AI');
+	pg_assert_true(strpos($entry, "'pgset-ws-agents'") < strpos($entry, "'pgset-ws-voice'"), 'voice comes after the list');
 	pg_assert_true(strpos($entry, "'pgset-ws-mcp'") < strpos($entry, "'pgset-ws-voice'"), 'and after the MCP servers, as the rows stand');
 	pg_assert_true(strpos($entry, "'pgset-ws-voice'             => pg_settings_keywords(") !== false, 'its keywords moved with it');
 	pg_assert_same(array('workspace_assistants', 'pgset-ws-voice'), pg_settings_legacy_anchors()['ws-voice'] ?? null, 'the old #ws-voice lands on the moved card');
 	pg_assert_same(array('workspace_assistants', 'pgset-ws-voice'), pg_settings_legacy_anchors()['pgset-ws-voice'] ?? null, 'so does an old Channels link to the card');
 
 	$card = settings_workspace_assistants_test_source('includes/settings/workspace_assistants.php');
-	pg_assert_true(strpos($card, 'ws_ai_settings_card(') < strpos($card, 'ws_voice_settings_card(') && strpos($card, 'ws_voice_settings_card(') < strpos($card, 'ws_mcp_settings_card('), 'the voice card is drawn after Pinegrap AI');
+	pg_assert_true(strpos($card, 'ws_voice_settings_card(') !== false && strpos($card, 'ws_voice_settings_card(') < strpos($card, 'ws_mcp_settings_card('), 'the voice card is drawn here');
 
 	// The voice card's fields are checked before anything of the pane is
 	// written, and written by this pane's save.
@@ -153,23 +154,17 @@ function test_settings_workspace_assistants_save_module()
 
 function test_settings_workspace_assistants_cards_have_no_form_in_the_dialog()
 {
-	$card = settings_workspace_assistants_test_function('includes/workspace/claude.php', 'ws_claude_settings_card')
-		. settings_workspace_assistants_test_function('includes/workspace/claude.php', 'ws_claude_row_html');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_list.php');
 
-	// Every <form> of the card is drawn on Workspace Settings only.
-	pg_assert_contains("\$dialog ? '<div class=\"ws-claude-connection\">' : '<form method=\"post\"", $card, 'the connection');
-	pg_assert_contains("if (\$form !== null) {\n            return '<div' . ((\$wrap !== '') ? ' class=\"' . h(\$wrap) . '\"' : '') . '><button type=\"submit\" name=\"ws_' . h(\$action) . '\" value=\"1\" form=\"' . h(\$form) . '\"", $card, 'a named submit button of the settings form');
-	pg_assert_same(2, substr_count($card, '<form method="post"'), 'the old screen\'s forms: the connection and a button\'s');
-	pg_assert_contains("\$sheet = \$dialog ? '' :", $card, 'no window of its own in the dialog');
+	$drawer = settings_workspace_assistants_test_function('includes/workspace/claude.php', 'ws_settings_claude_drawer')
+		. settings_workspace_assistants_test_function('includes/workspace/claude.php', 'ws_claude_drawer_html')
+		. settings_workspace_assistants_test_function('includes/workspace/claude.php', 'ws_claude_drawer_foot_html');
 
-	foreach (array('enabled') as $field) {
-		pg_assert_contains("name=\"' . \$field_name('" . $field . "') . '\"", $card, $field . ' named for the screen');
-	}
+	pg_assert_false(strpos($drawer, '<form') !== false, 'the drawer has no form of its own');
 
-	// The selects are drawn by the row's $select, which takes the name.
-	foreach (array('app_id') as $field) {
-		pg_assert_contains("\$select(\$field_name('" . $field . "'), ", $card, $field . ' named for the screen');
-	}
+	// Its buttons are named submit buttons of the settings form.
+	pg_assert_same('<div class="w"><button type="submit" name="ws_claude_test" value="1" form="f" class="c" onclick="return confirm(' . h('"q"') . ');">I</button>A</div>',
+		ws_assistant_own_button('f', 'claude_test', 'c', 'I', 'q', 'A', 'w'));
 }
 
 function test_settings_workspace_assistants_secret_drawer()
@@ -197,8 +192,6 @@ function test_settings_workspace_assistants_secret_drawer()
 
 function test_settings_workspace_assistants_pinegrap_ai()
 {
-	$source = settings_workspace_assistants_test_source('includes/settings/registry.php');
-	pg_assert_contains("'pgset-ws-ai'                => lang('Pinegrap AI in the channels'),", $source, 'Pinegrap AI is a section');
 	pg_assert_same(array('workspace_assistants', 'pgset-ws-ai'), pg_settings_legacy_anchors()['ws-ai'] ?? null, 'the old anchor');
 	pg_assert_false(strpos(settings_workspace_assistants_test_source('includes/settings/workspace_assistants.php'), "array('ws-ai'") !== false, 'no link to the old card');
 
@@ -223,7 +216,7 @@ function test_settings_workspace_assistants_pinegrap_ai()
 	pg_assert_contains('ws_ai_settings_check($input, (int) ws_claude_config()[\'app_id\']);', $post, 'the old screen\'s check');
 	pg_assert_contains('ws_ai_settings_write($input, $liveform, $refuse);', $post, 'the old screen\'s write');
 
-	$card = settings_workspace_assistants_test_function('includes/workspace/ai.php', 'ws_ai_row_html');
-	pg_assert_contains("\$dialog ? '<div class=\"ws-ai-connection\">' : '<form method=\"post\"", $card, 'no form in the dialog');
-	pg_assert_contains("name=\"ws_' . h(\$action) . '\" value=\"1\" form=\"' . h(\$form) . '\"", $card, 'named buttons of the settings form');
+	$drawer = settings_workspace_assistants_test_function('includes/workspace/ai.php', 'ws_ai_drawer_html');
+	pg_assert_false(strpos($drawer, '<form') !== false, 'no form of its own');
+	pg_assert_contains('ws_assistant_own_button($form, $action,', $drawer, 'named buttons of the settings form');
 }

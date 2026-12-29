@@ -4,7 +4,7 @@ description: The hold of a spent daily Pinegrap AI allowance is asked again befo
 ---
 
 ## Why?
-- Symptom (#21783): the licence's daily allowance was raised, but the site kept `config.ws_ai_hold_until` until midnight, and only "Try the connection" lifted it. A question asked meanwhile in the Assistant column said "Working…", then "No answer yet."
+- Symptom (#21783): the licence's daily allowance was raised, but the site kept `config.ws_ai_hold_until` until midnight, and only Pinegrap AI's "Try" lifted it. A question asked meanwhile in the Assistant column said "Working…", then "No answer yet."
 
 ## Who asks the licence again?
 - `ws_ai_allowance_ask()` (`includes/workspace/ai_allowance.php`), one `GET /license` through `ws_ai_quota_refresh(true)`, so the settings row and the licence card show the fresh figure too.

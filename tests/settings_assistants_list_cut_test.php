@@ -101,7 +101,7 @@ function test_settings_assistants_list_cut_canvas_rows()
 function test_settings_assistants_list_cut_used_by_the_three_lists()
 {
 	$mcp = settings_assistants_list_cut_test_source('includes/workspace/mcp.php');
-	$agents = settings_assistants_list_cut_test_source('includes/workspace/agents_settings.php');
+	$agents = settings_assistants_list_cut_test_source('includes/workspace/assistants_list.php');
 	$canvas = settings_assistants_list_cut_test_source('includes/workspace/canvas_templates_card.php');
 	$pane = settings_assistants_list_cut_test_source('includes/settings/workspace_assistants.php');
 
@@ -112,7 +112,7 @@ function test_settings_assistants_list_cut_used_by_the_three_lists()
 	}
 
 	// The drawer's copies never repeat the pane rows' ids.
-	pg_assert_contains('ws_agents_settings_row_html($agent, $requests, $now, $error, false)', $agents, 'an agent\'s copy has no id');
+	pg_assert_contains('ws_assistants_list_row_html($row, $v[\'admin\'], false)', $agents, 'a row\'s copy has no id');
 	pg_assert_contains('$copies[$id] = \'', $mcp, 'a server\'s copy is drawn apart');
 	pg_assert_contains('$row . $inner;', $mcp, 'without the row\'s id');
 }
