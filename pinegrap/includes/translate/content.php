@@ -2523,12 +2523,53 @@ function pg_tr_db_text($value, $formats = array('text', 'inline'), $earlier = fa
         return array($joined, 'text');
     }
 
+    $ended = in_array('text', $formats, true) ? pg_tr_ended_text($value, function ($part) use ($earlier) {
+        return pg_tr_db_text($part, array('text'), $earlier);
+    }) : null;
+
+    if ($ended !== null) {
+        return array($ended, 'text');
+    }
+
     // A text that names the site's address was translated before the site
     // moved to it: the wording with the earlier address still finds it until
     // the next scan hands the translation over.
     return $earlier ? null : pg_tr_moved_find($value, pg_tr_moved_hosts(), function ($spelling) use ($formats) {
         return pg_tr_db_text($spelling, $formats, true);
     });
+}
+
+/**
+ * The translation of a text the page wrote an ending to, or null: the star of
+ * a required question ("Shirt size*") and the count over a form asked once a
+ * piece ("Guest details (1 of 2)", "(1 / 2)" in the cart widget). The text is
+ * looked up without the ending; the count is written in the page's language,
+ * also where a layout has the English "of". Other words in brackets are the
+ * text's own.
+ *
+ * @param string   $value
+ * @param callable $lookup text => array(text, format) or null, as pg_tr_db_text()
+ * @return string|null plain text
+ */
+function pg_tr_ended_text($value, $lookup)
+{
+    $value = preg_replace('~\s+~u', ' ', trim((string) $value));
+    $count = function ($number, $total) {
+        return lang(array('string' => '{var:1} of {var:2}', 'vars' => array($number, $total)));
+    };
+    $words = str_replace('0', '\d+', preg_quote($count(0, 0), '~'));
+
+    if (!preg_match('~^(.*\S)( ?\*| ?\((?:(\d+) of (\d+)|\d+ / \d+|' . $words . ')\))$~su', (string) $value, $m)) {
+        return null;
+    }
+
+    $found = call_user_func($lookup, $m[1]);
+
+    if ($found === null) {
+        return null;
+    }
+
+    return $found[0] . (isset($m[3]) ? ' (' . $count($m[3], $m[4]) . ')' : $m[2]);
 }
 
 /**

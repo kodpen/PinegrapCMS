@@ -91,3 +91,23 @@ function test_second_language_forms_product_questions_go_with_their_product()
 		pg_assert_contains("pg_tr_owner_auto_saved('product', ", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }
+
+function test_second_language_forms_a_label_with_an_ending_is_found()
+{
+	$de = array('Shirt size' => 'Hemdgröße', 'Guest details' => 'Angaben zum Gast');
+	$lookup = function ($text) use ($de) {
+		return isset($de[$text]) ? array($de[$text], 'text') : null;
+	};
+
+	pg_assert_same('Hemdgröße*', pg_tr_ended_text('Shirt size*', $lookup), 'a required question');
+	pg_assert_same('Hemdgröße *', pg_tr_ended_text('Shirt size *', $lookup));
+	pg_assert_same('Angaben zum Gast (1 of 2)', pg_tr_ended_text('Guest details (1 of 2)', $lookup), 'a form asked once a piece');
+	pg_assert_same('Angaben zum Gast (2 / 2)', pg_tr_ended_text('Guest details (2 / 2)', $lookup), 'in the cart widget');
+	pg_assert_same('Angaben zum Gast (1 of 2)', pg_tr_ended_text("Guest details\n   (1 of\n   2)", $lookup), 'a layout breaks the line');
+	pg_assert_same(null, pg_tr_ended_text('Guest details (2 for 1)', $lookup), 'an offer is no count');
+	pg_assert_same(null, pg_tr_ended_text('Allergies*', $lookup), 'no translation, no half');
+	pg_assert_same(null, pg_tr_ended_text('Shirt size', $lookup), 'no ending');
+	pg_assert_same(null, pg_tr_ended_text('Shirt size (new)', $lookup), 'words in brackets are the text\'s own');
+	pg_assert_same(null, pg_tr_ended_text('*', $lookup));
+	pg_assert_contains('pg_tr_ended_text($value', pg_test_function_source('pg_tr_db_text'), 'the page\'s pass asks');
+}
