@@ -50,7 +50,7 @@ function test_workspace_assist_bulk_counts()
 	pg_assert_same(4, ws_assist_bulk_reach(array('rows' => array(1, 2, 3, 4))));
 	pg_assert_same(1, ws_assist_bulk_reach('not json'));
 
-	foreach (array('ws_assist_changes_cap', 'ws_assist_proposed_count') as $function) {
+	foreach (array('ws_assist_changes_day_left', 'ws_assist_proposed_count') as $function) {
 		pg_assert_contains('ws_assist_bulk_more(', pg_test_function_source($function), $function);
 	}
 }
