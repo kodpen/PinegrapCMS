@@ -278,11 +278,11 @@ foreach ($groups as $group_id => $group_name) {
 if ($output_group_rows === '') {
     $output_groups = '<div class="alert theme-secondary"><p class="mb-0">' . lang('No contact group.') . '</p></div>';
 } elseif ($readonly) {
-    $output_groups = '<table class="table"><tbody>' . $output_group_rows . '</tbody></table>';
+    $output_groups = '<div class="table-responsive"><table class="table"><tbody>' . $output_group_rows . '</tbody></table></div>';
 } else {
     $output_groups =
         '<div class="alert theme-primary"><p class="mb-0">' . lang('Send the message to the contacts with a mobile number in my selected contact groups.') . '</p></div>
-        <table class="table">
+        <div class="table-responsive"><table class="table">
             <thead><tr>
                 <th><span class="visually-hidden">' . lang('Contact Group') . '</span></th>
                 <th id="contact_group_ignore" class="text-center">' . lang('Ignore') . '</th>
@@ -290,7 +290,7 @@ if ($output_group_rows === '') {
                 <th id="contact_group_exclude" class="text-center">' . lang('Exclude') . '</th>
             </tr></thead>
             <tbody>' . $output_group_rows . '</tbody>
-        </table>';
+        </table></div>';
 }
 
 // The delivery card.

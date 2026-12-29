@@ -27,3 +27,13 @@ function test_panel_long_words_privacy_centre_views_wrap()
 	pg_assert_true(in_array('pg-seg-wrap', explode(' ', $found[1] ?? ''), true), 'the views wrap');
 }
 
+// The groups of an SMS campaign: a name and three headed columns.
+function test_panel_long_words_sms_campaign_groups_scroll_in_their_frame()
+{
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/edit_sms_campaign.php');
+
+	preg_match_all('/(<div class="table-responsive">\s*)?<table class="table">/', $source, $tables);
+
+	pg_assert_same(2, count($tables[0]), 'the two tables of groups');
+	pg_assert_same(2, count(array_filter($tables[1])), 'each in a frame that scrolls');
+}
