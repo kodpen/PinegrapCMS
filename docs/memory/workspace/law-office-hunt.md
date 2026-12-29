@@ -25,10 +25,9 @@ description: Bug hunt of a law office at the end of the year (2026-12-28), from 
 
 ## What was not tried?
 - A card payment service, an e-document provider, SMS and the screens in a browser.
-- A client sending papers through the form: the answer and file were written straight into the tables.
 - A reader in another time zone (PR 22625 holds that hunt).
 
-## Which second walk was made (2026-12-29)?
-- The seams the first walk left: a request through the site's own form with papers, a file of tasks from a template whose dates hang on the hearing, papers signed and then replaced, an advance over three invoices beside hours at two rates and costs without tax, the shared calendar over `.ics`, and the same questions over the API and MCP.
+## Was it walked again?
+- Yes, on 2026-12-29, for the seams between the features: `law-office-seams-hunt.md`. No fault either.
 
-Related: docs/memory/workspace/law-office-hours-hunt.md, docs/memory/erp/erp-on-behalf-hunt.md, docs/memory/commerce/booking-deposits-hunt.md, docs/memory/workspace/employee-leaves-hunt.md
+Related: docs/memory/workspace/law-office-seams-hunt.md, docs/memory/workspace/law-office-hours-hunt.md, docs/memory/erp/erp-on-behalf-hunt.md, docs/memory/commerce/booking-deposits-hunt.md, docs/memory/workspace/employee-leaves-hunt.md
