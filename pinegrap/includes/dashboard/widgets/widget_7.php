@@ -187,7 +187,7 @@ function pg_dashboard_activity_kinds($user, $limit)
         $kinds['order'] = $kind(lang('Orders'), 'bi-cart4', '#059669',
             pg_dashboard_activity_orders($limit),
             pg_activity_daily('orders', 'orders.order_date', " AND (orders.status != 'incomplete')"),
-            'view_orders.php', lang('All Orders'));
+            'view_orders.php?reset=true&status=placed&type=any', lang('All Orders'));
     }
 
     if (($user['role'] < 3) || ($user['manage_contacts'] == true)) {
