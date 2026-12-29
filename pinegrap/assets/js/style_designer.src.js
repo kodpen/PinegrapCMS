@@ -23750,7 +23750,9 @@ const StyleDesigner = (function () {
     function _sdTextWords(node) {
         var p = (node && node.props) || {};
         // A copyright line's marked year (_sdYearLive) is no word of its own: its tags leave no space.
-        var t = String(_sdYearLive(p.text || '')).replace(/<span data-pg-year="\d{4}">(\d{4})<\/span>/g, '$1').replace(/<[^>]*>/g, ' ');
+        var t = String(p.text || '');
+        if (t.indexOf('data-pg-year') !== -1) t = _sdYearLive(t).replace(/<span data-pg-year="\d{4}">(\d{4})<\/span>/g, '$1');
+        t = t.replace(/<[^>]*>/g, ' ');
         return (_sdTextIsMarkup(node) ? _sdDecodeEntities(t) : t.replace(/&nbsp;/g, ' ')).replace(/\s+/g, ' ').trim();
     }
 
@@ -89886,7 +89888,7 @@ const StyleDesigner = (function () {
                     if (n.children) n.children.forEach(function(c) { _pctChildren += _sdEmitNode(c, indent + 1, _pctChildren.length, sink); });
                     var _pcP = _sdContentProps(n, P);
                     // The code view keeps the text as it is stored.
-                    if (!sink && _sdTextIsMarkup(n) && String(_pcP.text).indexOf('data-pg-year') !== -1) _pcP = Object.assign({}, _pcP, { text: _sdYearLive(_pcP.text) });
+                    if (!sink && String(_pcP.text).indexOf('data-pg-year') !== -1 && _sdTextIsMarkup(n)) _pcP = Object.assign({}, _pcP, { text: _sdYearLive(_pcP.text) });
                     var cHtml = cnt.toHTML(_pcP, pad, _pctChildren);
                     cHtml = addGlobalAttrs(cHtml, n, _pcP);
                     h += cHtml;
