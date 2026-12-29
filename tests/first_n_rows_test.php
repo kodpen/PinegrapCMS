@@ -109,3 +109,10 @@ function test_first_n_rows_failed_recipients_are_listed_first()
 {
 	pg_assert_same(array(200, 10, true, false), first_n_rows_test_run('recipients'), '200 lines, every failed one among them, and a word on the rest; none on a short list');
 }
+
+function test_first_n_rows_a_support_request_carries_the_whole_chat()
+{
+	$source = pg_test_function_source('pg_chat_request_make');
+	pg_assert_contains('ORDER BY chat_messages.id"', $source, 'the messages in order');
+	pg_assert_false(strpos($source, 'LIMIT 500') !== false, 'the newest ones are not left behind');
+}
