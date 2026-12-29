@@ -175,16 +175,16 @@ $liveform->remove_form();
         exit();
     }
     
-    $_POST['name'] = trim((string) $_POST['name']);
+    $_POST['name'] = trim((string) ($_POST['name'] ?? ''));
 
     // If product groups exist, parent_id is required
-    if (db_value("SELECT COUNT(*) FROM product_groups") && !$_POST['parent_id']) {
+    if (db_value("SELECT COUNT(*) FROM product_groups") && empty($_POST['parent_id'])) {
         $liveform->mark_error('parent_id', lang(array('string' => '{var:1} is required', 'vars' => array(lang('Parent Product Group')))) . '.');
         $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_product_group.php');
         exit();
     }
-    if (!$_POST['parent_id']) {
+    if (empty($_POST['parent_id'])) {
         $_POST['parent_id'] = 0;
     }
 
@@ -253,8 +253,8 @@ $liveform->remove_form();
             '" . e($_POST['enabled'] ?? '') . "',
             '" . e($_POST['parent_id'] ?? '') . "', 
             '" . e($_POST['short_description'] ?? '') . "', 
-            '" . e(prepare_rich_text_editor_content_for_input($_POST['full_description'])) . "', 
-            '" . e(prepare_rich_text_editor_content_for_input($_POST['details'])) . "', 
+            '" . e(prepare_rich_text_editor_content_for_input($_POST['full_description'] ?? '')) . "', 
+            '" . e(prepare_rich_text_editor_content_for_input($_POST['details'] ?? '')) . "', 
             '" . e($_POST['code'] ?? '') . "', 
             '" . e($_POST['keywords'] ?? '') . "', 
            	$sql_imagename
@@ -285,9 +285,9 @@ $liveform->remove_form();
 
     //if code has ^^image_loop_start^^ and ^^image_url^^ and ^^image_loop_end^^. so we prepare to code to insert in config
     if( 
-        (strpos($_POST['code'], '^^image_url^^') !== false)&&
-        (strpos($_POST['code'], '^^image_loop_start^^') !== false)&&
-        (strpos($_POST['code'], '^^image_loop_end^^') !== false)
+        (strpos(($_POST['code'] ?? ''), '^^image_url^^') !== false)&&
+        (strpos(($_POST['code'] ?? ''), '^^image_loop_start^^') !== false)&&
+        (strpos(($_POST['code'] ?? ''), '^^image_loop_end^^') !== false)
     ){ 
         //get product_image_code_template from config
         $query = "SELECT product_image_code_template FROM config";
@@ -295,7 +295,7 @@ $liveform->remove_form();
         $row = mysqli_fetch_assoc($result);
         $config_code = $row['product_image_code_template'];
         //check if config_code is not equal to POSTED code
-        if($config_code != $_POST['code']){
+        if($config_code != ($_POST['code'] ?? '')){
             //update config_code with new code
             $query = "UPDATE config SET product_image_code_template = ?";
             $result = db_q($query, array((string) ($_POST['code'] ?? ''))) or output_error('Query failed.');

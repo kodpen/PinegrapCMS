@@ -541,7 +541,7 @@ if (!$_POST) {
         // after a field is removed.
         pg_field_form_layout_warning($liveform_view_fields, $page_type, $page_id);
         
-        log_activity(lang(array('string'=>'{var:1} field ({var:2}) on {var:1} ({var:3}) was deleted','vars'=>array($form_type_name,$_POST['name'],$form_name) )), $_SESSION['sessionusername']);
+        log_activity(lang(array('string'=>'{var:1} field ({var:2}) on {var:1} ({var:3}) was deleted','vars'=>array($form_type_name,$_POST['name'] ?? '',$form_name) )), $_SESSION['sessionusername']);
         
         $liveform_view_fields->add_notice(lang('The field has been deleted.'));
 
@@ -551,13 +551,13 @@ if (!$_POST) {
         // The template is written to every product in the set on every change, rather
         // than behind an "apply" button. See pg_pb_apply_form_template().
         if ($form_type == 'product_group') {
-            pg_pb_apply_form_template((int) $_POST['product_group_id']);
+            pg_pb_apply_form_template((int) ($_POST['product_group_id'] ?? ''));
         }
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_fields.php?' . $form_type_identifier_id . '=' . $_POST[$form_type_identifier_id] . $url_form_type . '&send_to=' . urlencode($_POST['send_to']));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_fields.php?' . $form_type_identifier_id . '=' . ($_POST[$form_type_identifier_id] ?? '') . $url_form_type . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
         
     // else field was not selected for deletion
     } else {
-        $name = trim($_POST['name']);
+        $name = trim($_POST['name'] ?? '');
     
         pg_field_form_validate_name($liveform, $name, pg_field_form_names_in_use($form_type_filter, $id, $name), $field_name);
         pg_field_form_validate_type($liveform, $_POST['type'] ?? '', $form_type);
@@ -570,7 +570,7 @@ if (!$_POST) {
         // if there are errors in the liveform then send the user back to the edit field screen
         if ($liveform->check_form_errors() == true) {
             $liveform->add_fields_to_session();
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_field.php?id=' . $id . '&send_to=' . urlencode($_POST['send_to']));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_field.php?id=' . $id . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
             exit();
         }
 
@@ -671,7 +671,7 @@ if (!$_POST) {
             $form_type_filter,
             array('page_id' => $page_id, 'product_id' => $product_id),
             $form_type_identifier_id,
-            $_POST[$form_type_identifier_id],
+            $_POST[$form_type_identifier_id] ?? '',
             $_POST['options_were'] ?? '');
 
         pg_field_form_update_sort_order($id, $_POST['position'], $form_type_filter);
@@ -717,8 +717,8 @@ if (!$_POST) {
         // The template is written to every product in the set on every change, rather
         // than behind an "apply" button. See pg_pb_apply_form_template().
         if ($form_type == 'product_group') {
-            pg_pb_apply_form_template((int) $_POST['product_group_id']);
+            pg_pb_apply_form_template((int) ($_POST['product_group_id'] ?? ''));
         }
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_fields.php?' . $form_type_identifier_id . '=' . $_POST[$form_type_identifier_id] . $url_form_type . '&send_to=' . urlencode($_POST['send_to']));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_fields.php?' . $form_type_identifier_id . '=' . ($_POST[$form_type_identifier_id] ?? '') . $url_form_type . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
     }
 }

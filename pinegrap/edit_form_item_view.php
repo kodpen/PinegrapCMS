@@ -249,7 +249,7 @@ if (!$_POST) {
     create_or_update_page_type_record('form item view', array(
         'page_id' => $page['id'],
         'collection' => $collection,
-        'layout' => $_POST['layout']));
+        'layout' => ($_POST['layout'] ?? '')));
 
     // update last modified for page
     $query = "UPDATE page
@@ -261,12 +261,12 @@ if (!$_POST) {
 
     log_activity(lang(array('string'=>'page ({var:1}) was modified','vars'=>$page['name'])), $_SESSION['sessionusername']);
 
-    if ($_POST['send_to']) {
+    if ($_POST['send_to'] ?? '') {
         // send user to send to
         header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_POST['send_to'] ?? '')));
     } else {
         // send user to send to
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['page_id']);
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . ($_POST['page_id'] ?? ''));
     }
 
 }
