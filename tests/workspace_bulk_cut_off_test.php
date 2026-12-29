@@ -45,3 +45,13 @@ function test_bulk_cut_off_is_marked_before_each_write()
 	pg_assert_same(2, substr_count($source, "\$state + array('writing' => "));
 	pg_assert_same(1, substr_count($source, '$state = ws_bulk_cut_off_told($state);'));
 }
+
+// A card of pictures or of e-mail conversations keeps the row it is writing
+// by name as well, so a killed run does not leave it out of the count.
+function test_bulk_pictures_and_conversations_name_the_row_being_written()
+{
+	foreach (array('bulk_pictures.php' => "rtrim(\$where, ': ')", 'ai_mail_kinds.php' => "lang('E-mail conversation')") as $file => $name) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+		pg_assert_contains("ws_bulk_save_state(\$change_id, \$state + array('writing' => " . $name . '))', $source, $file);
+	}
+}

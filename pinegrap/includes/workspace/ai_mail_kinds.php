@@ -783,7 +783,8 @@ function ws_ai_mk_bulk_write($viewer, $change_id, $spec, &$state, $id)
     if ($refusal === '') {
         $done = ws_ai_mk_write($viewer, $id, $values, function ($journal) use ($change_id, $id, &$state) {
             $state['undo'][$id] = $journal;
-            ws_bulk_save_state($change_id, $state);
+            // Named, so a request that dies here has it told on resume.
+            ws_bulk_save_state($change_id, $state + array('writing' => lang('E-mail conversation')));
         });
 
         if ($done['ok']) {
