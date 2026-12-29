@@ -1314,6 +1314,7 @@ function api_openapi_objects()
         'JourneyEntry'   => 'api_lead_journey_entry_schema',
         'JourneyFirstTouch' => 'api_lead_first_touch_schema',
         'LeadScore'      => 'api_lead_score_schema',
+        'LeadJourneyPage' => 'api_lead_journey_page_schema',
         'LeadSource'     => 'api_lead_source_schema',
         'LeadSourcesReport' => 'api_lead_sources_report_schema',
         'VitalsReport'   => 'api_vitals_report_schema',

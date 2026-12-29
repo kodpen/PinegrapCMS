@@ -88,7 +88,7 @@ function ws_personal_plan_api_routes()
             'handler'     => 'ws_api_personal_plans_list',
             'returns'     => array('list' => 'WorkspacePersonalPlan'),
             'summary'     => 'The person\'s own plans',
-            'description' => 'The plans of the signed-in person on My calendar that touch the days from..to, by start, all in one page (at most 1000). A repeating plan is listed once, with its rule; times holds every plan\'s times inside from..to (a plan that does not repeat has its one time). A plan another person shared with them is not listed. Closed to everybody else, administrators included. Only the person\'s own session or an OAuth connection they approved: an application key gets 403.',
+            'description' => 'The plans of the signed-in person on My calendar that touch the days from..to, by start, all in one page (at most 1000). A repeating plan is listed once, with its rule; times holds every plan\'s times inside from..to (a plan that does not repeat has its one time). steps come only with one plan. A plan another person shared with them is not listed. Closed to everybody else, administrators included. Only the person\'s own session or an OAuth connection they approved: an application key gets 403.',
             'details'     => trim($who),
             'params'      => array(
                 array('name' => 'from', 'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'The first day, YYYY-MM-DD; today when left out.'),
@@ -104,7 +104,7 @@ function ws_personal_plan_api_routes()
             'handler'     => 'ws_api_personal_plans_get',
             'returns'     => 'WorkspacePersonalPlan',
             'summary'     => 'One of the person\'s plans',
-            'description' => 'A plan of the signed-in person; anybody else\'s plan is 404, a shared one too.' . $who,
+            'description' => 'A plan of the signed-in person; anybody else\'s plan is 404, a shared one too. It carries steps, its roadmap; times only the list has.' . $who,
             'params'      => array($id),
         ),
 

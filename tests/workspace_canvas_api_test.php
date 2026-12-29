@@ -175,7 +175,7 @@ function test_workspace_canvas_one_returns_name_the_parts()
 	$returns = ws_api_canvas_one_returns();
 
 	pg_assert_same(array('drawing', 'page', 'data'), array_keys($returns['parts']), 'a canvas has three parts');
-	pg_assert_same(array('width', 'height', 'background'), array_keys($returns['parts']['drawing']['artboard']));
+	pg_assert_same(array('width', 'height', 'background'), array_keys(ws_api_canvas_drawing_part_schema()['artboard']));
 	pg_assert_same(array('id', 'name', 'access', 'reached', 'row_count'), array_keys($returns['parts']['data'][0]), 'a bound table as the card shows it');
 	pg_assert_same('string', $returns['versions'][0]['part'], 'every version says which part it is of');
 }

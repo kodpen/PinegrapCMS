@@ -187,3 +187,18 @@ function test_designer_ai_reach_card_page_gone()
 	pg_assert_same(array(false, true, ''), array($card['can_apply'], $card['can_dismiss'], $card['open_url']));
 	pg_assert_same(lang('The page is not there any more: it was deleted or put in the Recycle Bin.'), $card['elsewhere']);
 }
+
+// POST /workspace/claude/requests/{id}/page-design: the rehearsal asks what
+// the start asks before it writes.
+function test_designer_ai_reach_is_checked_in_a_rehearsal()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php');
+	$handler = substr($source, strpos($source, 'function ws_api_claude_page_design('));
+
+	pg_assert_true(strpos($handler, 'pg_design_ai_reach_check(') < strpos($handler, 'api_dry_run_stop('), 'refused before the rehearsal stops');
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_reach.php');
+	$start = substr($source, strpos($source, 'function pg_design_ai_reach_start('));
+
+	pg_assert_true(strpos($start, 'pg_design_ai_reach_check(') < strpos($start, 'pg_design_ai_ask('), 'by the same check');
+}

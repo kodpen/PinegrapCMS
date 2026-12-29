@@ -2757,6 +2757,12 @@ function ws_api_claude_page_design($params)
         api_fail(409, 'not_talk', lang('A page is changed this way only from a talk with an assistant.'));
     }
 
+    $checked = pg_design_ai_reach_check($row, (int) $params['page_id']);
+
+    if ($checked['error'] !== '') {
+        api_fail_validation($checked['error'], 'page_id');
+    }
+
     api_dry_run_stop('started', 'workspace_claude_request', array('id' => (int) $row['id'], 'page_id' => (int) $params['page_id']));
 
     $started = pg_design_ai_reach_start($row, (int) $params['page_id'], (string) $params['words']);
@@ -2768,6 +2774,34 @@ function ws_api_claude_page_design($params)
     ws_api_log(lang('Claude started a page change from a talk'));
 
     api_ok(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])));
+}
+
+/**
+ * Why no picture may be kept where a request was asked: a channel the asker
+ * may not post in, a task they may add nothing to, a talk of a person who may
+ * add no file. '' when one may.
+ *
+ * @param array $row   ws_ai_requests
+ * @param array $asker ws_ai_viewer()
+ * @return string plain text
+ */
+function ws_api_claude_picture_refusal($row, $asker)
+{
+    ws_ai_cards_load();
+    $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
+    $window = ws_ai_made_window($row, $channel);
+
+    if ($window === 'channel') {
+        return ws_can_post_channel($asker, $channel) ? '' : lang('You cannot post in that channel.');
+    }
+
+    if ($window === 'task') {
+        return (string) ws_ai_task_add_refusal($asker, $row, ws_ai_task_pieces_waiting((int) $asker['id'], (int) $row['task_id']));
+    }
+
+    $user = pg_load_user_row((int) $asker['id']);
+
+    return is_array($user) ? (string) ws_talk_picture_refusal((int) $user['role'], ((int) $user['role'] !== 3) || no_acl_check((int) $user['id'])) : '';
 }
 
 /**
@@ -2821,15 +2855,23 @@ function ws_api_claude_picture($params)
         api_fail_validation(lang('A 3D draft goes under a picture in the Page Design Studio alone; elsewhere it is laid on a canvas.'), 'drawing');
     }
 
+    // Refused before the rehearsal stops: the drawing itself checks the place
+    // once more.
+    $page = $studio ? pg_design_ai_page((int) ($args['page_id'] ?? $row['page_id'])) : null;
+
+    if ($studio && (!$page || !pg_design_ai_tools_allowed($row, $asker))) {
+        api_fail_validation(lang('The page cannot be changed here.'), 'page_id');
+    }
+
+    $refused = ($studio || $note) ? '' : ws_api_claude_picture_refusal($row, $asker);
+
+    if ($refused !== '') {
+        api_fail_validation($refused, 'file');
+    }
+
     api_dry_run_stop('drawn', 'workspace_claude_request', array('id' => (int) $row['id']));
 
     if ($studio) {
-        $page = pg_design_ai_page((int) ($args['page_id'] ?? $row['page_id']));
-
-        if (!$page || !pg_design_ai_tools_allowed($row, $asker)) {
-            api_fail_validation(lang('The page cannot be changed here.'), 'page_id');
-        }
-
         ws_talk_picture_load();
 
         if ($drawing) {
@@ -3134,7 +3176,7 @@ function ws_api_claude_canvas_error_text($error, $request_id)
  */
 function ws_api_claude_canvas_schema()
 {
-    return array('message_id' => 'integer', 'version' => 'integer', 'note' => 'string', 'canvas' => 'object', 'look' => 'string', 'warnings' => 'string[]') + ws_api_canvas_words_returns();
+    return array('message_id' => 'integer', 'version' => 'integer', 'note' => 'string', 'canvas' => 'object?', 'look' => 'string', 'warnings' => 'string[]') + ws_api_canvas_words_returns();
 }
 
 /**

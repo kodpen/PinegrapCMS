@@ -1637,8 +1637,11 @@ function api_product_group_schema() {
 			'default_option_id' => 'integer',
 			'sort_order'        => 'integer',
 			'options'           => array(array(
-				'option_id' => 'integer',
-				'label'     => 'string'
+				'id'         => 'integer',
+				'label'      => 'string',
+				'no_value'   => 'boolean',
+				'in_use'     => 'boolean',
+				'sort_order' => 'integer'
 			))
 		)),
 		'product_ids'     => 'integer[]',
