@@ -9,7 +9,7 @@ module: software_languages
 - Its wording is `includes/local/fr/<shard>.json`, written in eight steps (#17477 to #17517), terms and marks from [[lang-pack-french-terms]].
 
 ## How complete is it, and how are later keys added?
-- The top-up of 2026-12-28 took it from 94,106 of 99,338 keys (5,232 missing) to 99,535 of 99,535, none missing. The sample texts of the design templates are translated too. A key a later PR adds shows in English until the next top-up.
+- The top-up of 2026-12-29 brought it to 100,849 of 100,849 keys. Template sample texts are included. A key a later PR adds shows in English until the next top-up.
 - `php tools/lang_pack.php fr --missing > <file>`, translate, `php tools/tr_add.php --lang=fr --from=<file.json>` ([[lang-pack-translating]]). A sentence that names a button quotes the French label the panel shows.
 - `tests/lang_pack_french_test.php` stops a top-up that brings back a second word for a settled term, “ ”, a straight apostrophe, a plain space before a mark, a capital month or day, or a translated slash command.
 
@@ -29,9 +29,9 @@ module: software_languages
 
 ## What did the screens show at 1440 and 390 px?
 - Opened: the dashboard, all twenty Site Settings panes, View Order, View Orders, All My Pages, the designer, a Workspace channel, products, offers, users, contacts, the installer. Every button, tab and table head was measured against the English panel.
-- Shortened because they broke a line or left their box: "Team and working hours", "Closes again", "Email Gift Card", "Save and Keep Editing", the Google Analytics "Tag off · figures not connected" badge.
+- Shortened because they broke a line or left their box: "Team and working hours", "Closes again", "Email Gift Card", "Add a box" (Ajouter), "Waits for an answer" (En attente), "Save and Keep Editing", the Google Analytics "Tag off · figures not connected" badge.
 - Second look, 75 screens (#17867): words with a second meaning ("No box"=Aucune boîte mail), a label in {var:N} after a colon ("Aperçu : Agence"), and long phone toolbars.
-- Left: "Visitors and privacy" takes two lines in the Site Settings menu; the designer's three palette tabs are cut with an ellipsis, as in English.
+- Left: a list's "Select all" ends in "…" at 390 px; "Visitors and privacy" takes two lines in the Site Settings menu; the designer's three palette tabs are cut with an ellipsis.
 
 ## What is still wrong?
 - "Start" is one key for a beginning ("Début") and for the button that starts the designer's tour; the button wants a key of its own.
