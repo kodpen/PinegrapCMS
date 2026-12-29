@@ -167,7 +167,27 @@ function test_order_line_answers_saved_names_the_proof_that_shows_the_old_ones()
 	pg_assert_same($saved . ' The proof the customer approved was made with the earlier answers: send a new version.', pg_order_line_answers_notice(1, 'approved'));
 
 	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_order_answers.php');
-	pg_assert_contains('$leave(\'\', pg_order_line_answers_notice($saved[\'changed\'], pg_order_line_answers_proof_state($order_id, $item_id)));', $screen);
+	pg_assert_contains('$leave(\'\', pg_order_line_answers_notice($saved[\'changed\'], pg_order_line_answers_proof_state($order_id, $item_id),', $screen);
+	pg_assert_contains("pg_order_line_answers_records(pg_order_made_forms(\$order_id, \$user)[\$item_id] ?? array(), \$piece, \$line['pieces'])));", $screen);
+}
+
+// A runner's place given to a friend: the start list keeps a record of its own.
+function test_order_line_answers_saved_names_the_record_that_keeps_the_old_ones()
+{
+	$saved = 'The answers have been saved.';
+	$made = array(array('id' => 5, 'reference_code' => 'AAA'), array('id' => 6, 'reference_code' => 'BBB'), array('id' => 9, 'reference_code' => 'CCC'));
+
+	pg_assert_same(array('BBB'), pg_order_line_answers_records($made, 2, 3), 'a record a piece: that piece alone');
+	pg_assert_same(array('AAA', 'BBB', 'CCC'), pg_order_line_answers_records($made, 1, 1), 'one form for the line fills every record');
+	pg_assert_same(array('AAA', 'BBB', 'CCC'), pg_order_line_answers_records($made, 2, 4), 'a deleted record: which is whose cannot be told');
+	pg_assert_same(array('AAA'), pg_order_line_answers_records(array($made[0]), 3, 4), 'one record for the line');
+	pg_assert_same(array(), pg_order_line_answers_records(array(), 1, 1));
+
+	pg_assert_same($saved, pg_order_line_answers_notice(1, '', array()));
+	pg_assert_same($saved . ' The submitted form BBB keeps the earlier answers: correct it as well.', pg_order_line_answers_notice(1, '', array('BBB')));
+	pg_assert_same($saved . ' The submitted forms AAA, BBB keep the earlier answers: correct them as well.', pg_order_line_answers_notice(1, '', array('AAA', 'BBB')));
+	pg_assert_contains(' and 2 more keep the earlier answers', pg_order_line_answers_notice(1, '', range(1, 12)));
+	pg_assert_same('Nothing was changed.', pg_order_line_answers_notice(0, '', array('BBB')));
 }
 
 function test_order_line_answers_link_stands_under_both_forms_of_view_order()

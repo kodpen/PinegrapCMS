@@ -592,13 +592,16 @@ function pg_order_line_answers_proof_state($order_id, $order_item_id)
 /**
  * What a save says on View Order. A proof the customer looks at or approved
  * shows the answers of its day, so staff are told to send a new version; one
- * the customer wants changed is made anew without a word. Pure.
+ * the customer wants changed is made anew without a word. A record the line
+ * made in Submitted Forms (a start list, a guest list) is a copy of its own
+ * and is named too. Pure.
  *
- * @param int    $changed how many answers the save changed
- * @param string $proof   pg_order_line_answers_proof_state()
+ * @param int      $changed how many answers the save changed
+ * @param string   $proof   pg_order_line_answers_proof_state()
+ * @param string[] $records pg_order_line_answers_records()
  * @return string
  */
-function pg_order_line_answers_notice($changed, $proof)
+function pg_order_line_answers_notice($changed, $proof, array $records = array())
 {
     if ($changed <= 0) {
         return lang('Nothing was changed.');
@@ -612,7 +615,32 @@ function pg_order_line_answers_notice($changed, $proof)
         $notice .= ' ' . lang('The proof the customer has was made with the earlier answers: send a new version.');
     }
 
+    if (count($records) === 1) {
+        $notice .= ' ' . lang(array('string' => 'The submitted form {var:1} keeps the earlier answers: correct it as well.', 'vars' => array(reset($records))));
+    } elseif ($records) {
+        $more = count($records) - 10;
+        $named = implode(', ', array_slice($records, 0, 10)) . (($more > 0) ? ' ' . lang(array('string' => 'and {var:1} more', 'vars' => array($more))) : '');
+        $notice .= ' ' . lang(array('string' => 'The submitted forms {var:1} keep the earlier answers: correct them as well.', 'vars' => array($named)));
+    }
+
     return $notice;
+}
+
+/**
+ * The records a line made that hold the answers of one of its pieces: the
+ * piece's own where there is a record a piece, else every one of the line,
+ * as which is whose cannot be told. Pure.
+ *
+ * @param array $made   the line's list of pg_order_made_forms(), oldest first
+ * @param int   $piece
+ * @param int   $pieces how many pieces of the line have a form
+ * @return string[] reference codes
+ */
+function pg_order_line_answers_records(array $made, $piece, $pieces)
+{
+    $codes = array_column($made, 'reference_code');
+
+    return ((count($codes) === (int) $pieces) && isset($codes[$piece - 1])) ? array($codes[$piece - 1]) : $codes;
 }
 
 /**
