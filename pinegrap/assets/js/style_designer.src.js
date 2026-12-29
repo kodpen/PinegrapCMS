@@ -59013,8 +59013,8 @@ const StyleDesigner = (function () {
                 el('div', 'list-group mb-3', _sdT('Shifts for you'), yes('__volunteer_has_offers'), [list('account.volunteer_offers', [offer])]),
                 words('p', meta, _sdT('No shifts for you right now.'), no('__volunteer_has_offers'))
             ]),
-            el('div', '', _sdT('Hours'), yes('__volunteer_is_active'), [
-                words('h3', 'h6 mb-2', _sdT('Hours')),
+            el('div', '', _sdT('Hours (worked)', null, 'Hours'), yes('__volunteer_is_active'), [
+                words('h3', 'h6 mb-2', _sdT('Hours (worked)', null, 'Hours')),
                 el('p', meta, _sdT('Scan the poster'), {}, [
                     words('span', '', _sdT('At your shift, scan the QR poster of your place to check in and out.')),
                     link('', _sdT('Scan the poster'), '__volunteer_poster_url', false)
@@ -59163,7 +59163,7 @@ const StyleDesigner = (function () {
             + '<h3 class="h6 mb-2">' + esc(_sdT('Shifts for you')) + '</h3><div class="list-group mb-3"><div class="' + item + '">'
             + '<span><span class="fw-semibold">' + esc('19.12.2026 09:00–13:00 · ' + _sdT('Warehouse')) + '</span></span><span class="d-flex flex-wrap gap-2">'
             + _sdAccountVolunteerForm('offer') + '</span></div></div>'
-            + '<h3 class="h6 mb-2">' + esc(_sdT('Hours')) + '</h3><p class="' + meta + '">' + esc(_sdT('At your shift, scan the QR poster of your place to check in and out.')) + ' <a href="#">' + esc(_sdT('Scan the poster')) + '</a></p>'
+            + '<h3 class="h6 mb-2">' + esc(_sdT('Hours (worked)', null, 'Hours')) + '</h3><p class="' + meta + '">' + esc(_sdT('At your shift, scan the QR poster of your place to check in and out.')) + ' <a href="#">' + esc(_sdT('Scan the poster')) + '</a></p>'
             + '<p class="' + meta + '">' + esc(_sdT('Approved hours this year: {var:1}.').replace('{var:1}', '12')) + ' <a href="#">' + esc(_sdT('Get my certificate')) + '</a></p>' + _sdAccountVolunteerForm('hours')
             + '<h3 class="h6 mb-2">' + esc(_sdT('My documents')) + '</h3><div class="list-group mb-3 mb-0"><div class="' + item + '"><span>' + esc(_sdT('Food hygiene certificate')) + '</span>'
             + '<span class="' + meta + '">' + esc(_sdT('Valid until {var:1}').replace('{var:1}', '31.12.2027')) + '</span></div></div>' + _sdAccountVolunteerForm('document')

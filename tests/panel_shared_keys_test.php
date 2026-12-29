@@ -528,3 +528,10 @@ function test_panel_shared_keys_queue_desk_is_a_counter()
 	panel_shared_keys_only_with_sense(array('queue_report.php', 'includes/api/resources/queue.php', 'includes/workspace/flow_anchors.php', 'includes/fn/whatsapp_messages.php'), 'Desk', 'of a queue');
 	panel_shared_keys_only_with_sense(array('edit_queue_place.php', 'includes/fn/walk_in_queue_places.php'), 'Desks', 'of a queue');
 }
+
+// Hours a volunteer worked are not opening hours.
+function test_panel_shared_keys_volunteer_hours_are_worked()
+{
+	panel_shared_keys_senses('Hours (worked)', array('tr' => 'Saatler', 'de' => 'Stunden', 'es' => 'Horas', 'fr' => 'Heures'));
+	panel_shared_keys_only_with_sense(array('edit_volunteer_programme.php', 'includes/fn/widgets_volunteering.php', 'includes/fn/widgets_volunteer_hours.php', 'assets/js/style_designer.src.js'), 'Hours', 'worked');
+}

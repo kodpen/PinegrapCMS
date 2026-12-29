@@ -341,8 +341,8 @@ function pg_volunteer_account_part()
             pg_sw_part_el('div', 'list-group mb-3', lang('Shifts for you'), $yes('__volunteer_has_offers'), array($list('account.volunteer_offers', array($offer)))),
             $words('p', $meta, lang('No shifts for you right now.'), $no('__volunteer_has_offers')),
         )),
-        pg_sw_part_el('div', '', lang('Hours'), $yes('__volunteer_is_active'), array(
-            $words('h3', 'h6 mb-2', lang('Hours')),
+        pg_sw_part_el('div', '', (lang(array('string' => 'Hours (worked)', 'if_known' => true)) ?? lang('Hours')), $yes('__volunteer_is_active'), array(
+            $words('h3', 'h6 mb-2', (lang(array('string' => 'Hours (worked)', 'if_known' => true)) ?? lang('Hours'))),
             pg_sw_part_el('p', $meta, lang('Scan the poster'), array(), array(
                 $words('span', '', lang('At your shift, scan the QR poster of your place to check in and out.')),
                 $link('', lang('Scan the poster'), '__volunteer_poster_url', false),
