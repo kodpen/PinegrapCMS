@@ -114,8 +114,6 @@ function ws_wtable_screen_error_text($code)
             return lang('Write a number.');
         case 'out_of_range':
             return lang('The number is too large.');
-        case 'decimals_over':
-            return lang('This column keeps fewer decimals: round the number or raise Decimals.');
         case 'not_minor_units':
             return lang(array('string' => 'Write an amount, such as {var:1}.', 'vars' => ws_wtable_screen_figure_text('12.50')));
         case 'not_date':
@@ -529,11 +527,11 @@ function ws_wtable_screen_column_saved_text($result)
 
 /**
  * A cell as typed into its field, for the store's check: money and numbers
- * read the site's way (ws_wtable_screen_figure()), money to minor units,
- * a date and time from the picker's text, a ticked box, a record link from kind:id, a list one item a line
+ * read the site's way (ws_wtable_screen_figure()), money to minor units
+ * (rounded, never cut), a date and time from the picker's
+ * text, a ticked box, a record link from kind:id, a list one item a line
  * (numbers the site's way). What cannot be read is handed over as typed,
- * so that the store refuses it with its own code; a figure with more
- * decimals than its column keeps as array('decimals_over' => figure).
+ * so that the store refuses it with its own code.
  *
  * @param array $column type, options
  * @param mixed $raw
@@ -566,13 +564,7 @@ function ws_wtable_screen_cell_from_form($column, $raw)
                 return $raw;
             }
 
-            $places = isset($options['decimals']) ? (int) $options['decimals'] : 2;
-
-            if (abs($amount - round($amount, $places)) > 1e-9) {
-                return array('decimals_over' => $amount);
-            }
-
-            $minor = round($amount * pow(10, $places));
+            $minor = round($amount * pow(10, isset($options['decimals']) ? (int) $options['decimals'] : 2));
 
             // Too large for an integer: the store answers out_of_range.
             return (abs($minor) < 1e15) ? (int) $minor : $minor;
@@ -580,14 +572,7 @@ function ws_wtable_screen_cell_from_form($column, $raw)
         case 'number':
             $number = ws_wtable_screen_figure($raw);
 
-            if ($number === null) {
-                return $raw;
-            }
-
-            // A figure the column would round is refused (decimals_over):
-            // 0,05 in a column of whole numbers would be kept as 0.
-            return (abs($number - round($number, (int) ($options['decimals'] ?? 0))) > 1e-9)
-                ? array('decimals_over' => $number) : $number;
+            return ($number === null) ? $raw : $number;
 
         case 'date':
             // The native input posts 2026-10-29 or 2026-10-29T09:30, a

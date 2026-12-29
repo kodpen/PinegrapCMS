@@ -289,12 +289,6 @@ function ws_wtable_query_screen_value($column, $text, $people = array(), $date_f
         case 'money':
             $minor = ws_wtable_screen_cell_from_form($column, $text);
 
-            // An amount finer than the column's cells is compared as the
-            // nearest one.
-            if (is_array($minor) && isset($minor['decimals_over'])) {
-                $minor = (int) round($minor['decimals_over'] * pow(10, (int) ($column['options']['decimals'] ?? 2)));
-            }
-
             return is_int($minor) ? (string) $minor : $text;
 
         case 'number':
