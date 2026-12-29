@@ -461,7 +461,8 @@ function test_submitted_form_import_reads_a_backslash_as_written()
 	$writers = array(
 		'Excel' => function ($row) { return submitted_form_import_test_plain_line($row, "\r\n", false); },
 		'LibreOffice, every text quoted' => 'submitted_form_import_test_plain_line',
-		'the export' => function ($row) { return pg_sheet_import_csv_line($row, ','); },
+		'the export' => function ($row) { return pg_csv_export_line($row, array()); },
+		'a converted workbook' => function ($row) { return pg_sheet_import_csv_line($row, ','); },
 	);
 
 	foreach ($writers as $name => $writer) {

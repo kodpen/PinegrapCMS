@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/sheet_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_excel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
 
 // Texts whose backslash stands before a quote or at the end of the cell.
 function panel_files_round_trip_test_texts()
@@ -71,4 +72,36 @@ function test_panel_files_products_and_key_codes_csv_keep_a_backslash_before_a_q
 
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/import_key_codes.php');
 	pg_assert_contains('$columns = pg_csv_row_read($handle, $separator);', $source, 'the headings of the key codes');
+}
+
+// The export writes a backslash as a spreadsheet does, so the file reads
+// right in Excel and LibreOffice, in Export to Excel and in its own import.
+function test_panel_files_export_line_reads_right_in_a_spreadsheet_and_in_its_import()
+{
+	$texts = panel_files_round_trip_test_texts();
+	$bytes = pg_csv_export_line($texts, array_keys($texts)) . pg_csv_export_line(array_reverse($texts), array_keys($texts));
+
+	foreach (array('a spreadsheet', 'the import') as $reader) {
+		$handle = panel_files_round_trip_test_handle($bytes);
+
+		foreach (array($texts, array_reverse($texts)) as $row) {
+			$read = ($reader === 'the import') ? pg_csv_row_read($handle, ',', count($row)) : fgetcsv($handle, 0, ',', '"', "\0");
+			pg_assert_same($row, array_map('pg_csv_formula_unguard', $read), $reader);
+		}
+	}
+
+	$translations = pg_tr_csv_build(array(array('hash' => 'h', 'format' => 'text', 'status' => 'reviewed', 'source_text' => 'C:\\', 'text' => 'say \\"x"')), 'tr');
+	$handle = panel_files_round_trip_test_handle(substr($translations, 3));
+	fgetcsv($handle, 0, ';', '"', "\0");
+	$read = fgetcsv($handle, 0, ';', '"', "\0");
+	pg_assert_same(array('C:\\', 'say \\"x"'), array($read[3], $read[4]), 'the translations file');
+}
+
+function test_panel_files_importers_read_a_backslash_written_either_way()
+{
+	foreach (array('import_email_campaign_profiles.php' => 2, 'includes/workspace/wtable_import.php' => 1, 'includes/translate/jobs.php' => 2) as $file => $count) {
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same($count, substr_count($source, 'pg_csv_row_read($handle, '), $file);
+		pg_assert_same(0, substr_count($source, 'fgetcsv($handle'), $file . ' has no reader of one way alone');
+	}
 }
