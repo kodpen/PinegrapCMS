@@ -157,6 +157,7 @@ function erp_make_products(array $ids, $hold = false)
 
         $products[$id] = array(
             'name' => erp_stock_count_product_name($product),
+            'code' => (string) $product['name'],
             'tracked' => ((int) $product['inventory'] === 1),
             'bundle' => ((int) ($product['bundle'] ?? 0) === 1),
             'binned' => ((int) ($product['recycled'] ?? 0) === 1),
@@ -370,6 +371,7 @@ function erp_make_check(array $input, $hold = false)
             $sides[$side][$key] = array(
                 'product_id' => $line['product_id'],
                 'product_name' => $products[$line['product_id']]['name'],
+                'product_code' => $products[$line['product_id']]['code'] ?? '',
                 'quantity' => erp_make_quantity($line['quantity']),
                 'cost_total' => 0,
                 'tracked' => $products[$line['product_id']]['tracked'],
@@ -700,8 +702,9 @@ function erp_make($id)
     $make['cost_total'] = 0;
     $make['out'] = $make['in'] = array();
 
-    foreach ((array) db_items("SELECT id, product_id, direction, product_name, quantity, cost_total FROM erp_make_items
-        WHERE make_id = '" . $make['id'] . "' ORDER BY sort, id") as $item) {
+    foreach ((array) db_items("SELECT i.id, i.product_id, i.direction, i.product_name, p.name AS product_code, i.quantity, i.cost_total
+        FROM erp_make_items i LEFT JOIN products p ON p.id = i.product_id
+        WHERE i.make_id = '" . $make['id'] . "' ORDER BY i.sort, i.id") as $item) {
         $side = ((string) $item['direction'] === 'in') ? 'in' : 'out';
         $cost = (int) $item['cost_total'];
         $quantity = (float) $item['quantity'];
@@ -709,6 +712,7 @@ function erp_make($id)
             'id' => (int) $item['id'],
             'product_id' => (int) $item['product_id'],
             'product_name' => (string) $item['product_name'],
+            'product_code' => (string) $item['product_code'],
             'quantity' => $quantity,
             'cost_total' => $cost,
             'unit_cost' => erp_make_unit_cost($cost, $quantity),

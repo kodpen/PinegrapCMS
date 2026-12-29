@@ -339,7 +339,8 @@ function erp_make_names(array $names, $limit = 3)
  * Products of a make with their quantity and cost. A phone leaves out the sum
  * of a line, so that the cost of a unit shows without scrolling.
  *
- * @param array $items  product_id, product_name, quantity, cost_total, unit_cost
+ * @param array $items  product_id, product_name, product_code, quantity,
+ *                      cost_total, unit_cost
  * @param bool  $links  link each to its stock movements
  * @return string
  */
@@ -353,7 +354,8 @@ function erp_make_items_table(array $items, $links = false)
         $rows .= '
                                 <tr>
                                     <td class="text-wrap text-break" style="min-width:8rem">' . ($links
-            ? '<a class="pg-link-body-emphasis" href="erp_stock.php?product_id=' . (int) $item['product_id'] . '#erp_stock_moves">' . $name . '</a>' : $name) . '</td>
+            ? '<a class="pg-link-body-emphasis" href="erp_stock.php?product_id=' . (int) $item['product_id'] . '#erp_stock_moves">' . $name . '</a>' : $name)
+            . erp_line_code_html($item['product_code'] ?? '', $item['product_name']) . '</td>
                                     <td class="text-end text-nowrap">' . h(erp_quantity_text($item['quantity'])) . '</td>
                                     <td class="text-end text-nowrap">' . h(erp_price_out($item['unit_cost'], erp_base_currency())) . '</td>
                                     <td class="d-none sm:d-table-cell text-end text-nowrap">' . h(erp_money_out((int) $item['cost_total'])) . '</td>
