@@ -184,3 +184,48 @@ PHP
 	_test_list_kept_assert($answers[3] ?? $answers, array('6 7', '6 8'), 'the actions of the offer');
 	_test_list_kept_assert($answers[4] ?? $answers, array('8'), 'a new offer without its conditions gives no discount');
 }
+
+function test_list_kept_filters_and_browse_fields_of_a_form_list_view()
+{
+	$answers = _test_list_kept_run(<<<'PHP'
+$block = test_block('edit_form_list_view.php', '    // get standard fields in order to determine field type', '    // update last modified for page');
+$early = test_block('edit_form_list_view.php', "        'search_advanced_layout' => \$_POST['search_advanced_layout']));", '    // get standard fields in order to determine field type');
+$block = substr($early, strpos($early, "\n")) . $block;
+function pg_form_list_view_fields() { return array(array('value' => 'complete', 'type' => 'complete')); }
+function pg_form_list_view_filter_operators() { return array('is equal to', 'is greater than'); }
+function pg_form_list_view_filter_value_for_storage($value, $type) { return $value; }
+function pg_form_list_view_days_ago($days) { return (int) $days; }
+$pdo->exec('CREATE TABLE form_fields (id INTEGER PRIMARY KEY, page_id INT, type TEXT, sort_order INT)');
+$pdo->exec('CREATE TABLE form_list_view_filters (id INTEGER PRIMARY KEY AUTOINCREMENT, page_id INT, standard_field, form_field_id, operator, value, dynamic_value, dynamic_value_attribute)');
+$pdo->exec('CREATE TABLE form_list_view_browse_fields (page_id INT, form_field_id INT, number_of_columns INT, sort_order TEXT, shortcut TEXT, date_format TEXT)');
+$pdo->exec("INSERT INTO form_fields VALUES (11, 3, 'text box', 1), (12, 3, 'date', 2), (13, 3, 'text box', 3)");
+$start = function () {
+	db('DELETE FROM form_list_view_filters'); db('DELETE FROM form_list_view_browse_fields');
+	db("INSERT INTO form_list_view_filters (page_id, standard_field, operator, value) VALUES (9, 'complete', 'is equal to', 'Old 1'), (9, 'complete', 'is equal to', 'Old 2'), (8, 'complete', 'is equal to', 'Other page')");
+	db("INSERT INTO form_list_view_browse_fields VALUES (9, 11, 3, 'ascending', '', ''), (9, 13, 3, 'ascending', '', ''), (8, 13, 3, 'ascending', '', '')");
+};
+$save = function () use ($block) {
+	$page = array('id' => 9); $custom_form_page_id = 3; $last_filter_number = 3;
+	$_POST = array('filter_1_operator' => 'is equal to', 'filter_1_field' => 'complete', 'filter_1_value' => 'Complete',
+		'filter_2_operator' => '', 'filter_3_operator' => 'is greater than', 'filter_3_field' => '12', 'filter_3_value' => '', 'filter_3_dynamic_value' => 'days ago', 'filter_3_dynamic_value_attribute' => '30',
+		'browse_field_11' => '1', 'browse_field_11_number_of_columns' => '0', 'browse_field_11_sort_order' => 'descending', 'browse_field_12' => '1', 'browse_field_12_number_of_columns' => '2', 'browse_field_12_date_format' => 'Y');
+	eval($block);
+};
+$filters = function () { return db_values("SELECT page_id || ' ' || standard_field || ' ' || value || ' ' || COALESCE(form_field_id || operator || dynamic_value || dynamic_value_attribute, '') FROM form_list_view_filters ORDER BY id"); };
+$fields = function () { return db_values("SELECT page_id || ' ' || form_field_id FROM form_list_view_browse_fields ORDER BY 1"); };
+$whole = function () { return db_values("SELECT form_field_id || ' ' || number_of_columns || ' ' || sort_order || ' ' || date_format FROM form_list_view_browse_fields WHERE page_id = 9 ORDER BY form_field_id"); };
+$start(); $save();
+echo json_encode(array(
+	test_kept('form_list_view_filters', 1, $start, $save, $filters),
+	test_kept('form_list_view_browse_fields', 0, $start, $save, $fields), array('whole' => $whole())) + array('columns' => array(($start() ?: $save()) ?: $whole())));
+PHP
+	);
+
+	if ($answers === null) {
+		return;
+	}
+
+	_test_list_kept_assert($answers[0] ?? $answers, array('8 complete Other page ', '9 complete Complete 0is equal to', '9   12is greater thandays ago30'), 'the filters');
+	_test_list_kept_assert($answers[1] ?? $answers, array('8 13', '9 11', '9 12'), 'the browse fields');
+	pg_assert_same(array(array('11 3 descending ', '12 2  Y')), $answers['columns'] ?? null, 'with what was chosen for each');
+}
