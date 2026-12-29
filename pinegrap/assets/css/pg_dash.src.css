@@ -446,6 +446,115 @@
     color: var(--pgd-bad);
   }
 
+  /* ── Site keeper's strip ──────────────────────────────────────────────
+     includes/dashboard/v2/keeper_strip.php, the card's foot under a line:
+     the tile beside the text, the day's bar and the button below them; from
+     38rem the button, from 72rem the bar too stand at the row's end. */
+  .pg-dash-keeper {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: .75rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--pgd-line);
+  }
+
+  .pg-dash-keeper > .pg-icon-tile {
+    align-self: start;
+  }
+
+  .pg-dash-keeper-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .5rem;
+  }
+
+  .pg-dash-keeper-name {
+    font-weight: 700;
+    color: var(--pgd-strong);
+  }
+
+  .pg-dash-keeper-line {
+    margin: .125rem 0 0;
+    font-size: .8125rem;
+    color: var(--pgd-soft);
+  }
+
+  .pg-dash-keeper-use {
+    grid-column: 1 / -1;
+  }
+
+  .pg-dash-keeper-use-line {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .125rem .75rem;
+    margin-bottom: .375rem;
+    font-size: .75rem;
+    color: var(--pgd-muted);
+  }
+
+  .pg-dash-keeper-bar {
+    height: 6px;
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--pgd-track);
+  }
+
+  .pg-dash-keeper-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--pgd-chart-1);
+  }
+
+  .pg-dash-keeper-use.is-high .pg-dash-keeper-bar > span {
+    background: var(--pgd-warn);
+  }
+
+  .pg-dash-keeper > .pg-dash-btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  @container pgdash (min-width: 38rem) {
+    .pg-dash-keeper {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+
+    .pg-dash-keeper > .pg-dash-btn {
+      grid-row: 1;
+      grid-column: 3;
+    }
+  }
+
+  @container pgdash (min-width: 72rem) {
+    .pg-dash-keeper:has(> .pg-dash-keeper-use) {
+      grid-template-columns: auto minmax(0, 1fr) 17rem auto;
+    }
+
+    .pg-dash-keeper-use {
+      grid-row: 1;
+      grid-column: 3;
+    }
+
+    .pg-dash-keeper-use + .pg-dash-btn {
+      grid-column: 4;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .pg-dash-keeper-bar {
+      border: 1px solid CanvasText;
+    }
+
+    .pg-dash-keeper-bar > span {
+      background: Highlight;
+    }
+  }
+
   /* ── Brief ────────────────────────────────────────────────────────────
      includes/dashboard/brief.php's sentence under the greeting's title,
      the workspace strip under it and the next meeting beside the date
