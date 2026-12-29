@@ -47,6 +47,51 @@ function erp_order_refund_uncovered($order_id, $refunded, $returned)
 }
 
 /**
+ * Whether goods of an order came back with no money to give back: a return
+ * closed with a refund of 0 while the order stood on the customer's account
+ * or was not paid yet (pg_return_without_money()).
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function erp_order_returned_unpaid($order_id)
+{
+    if (!pg_returns_ready() || !pg_schema_has('order_returns', 'refund_amount')) {
+        return false;
+    }
+
+    $returns = (array) db_items("SELECT * FROM order_returns WHERE order_id = '" . (int) $order_id . "' AND status = 'refunded' AND refund_amount = 0");
+    $order = $returns ? db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'") : null;
+
+    foreach ($order ? $returns : array() as $return) {
+        if (pg_return_without_money($return, $order)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether such goods still wait for the return invoice that credits them.
+ * With no pieces known on the invoice, any return invoice settles it.
+ *
+ * @param int $order_id
+ * @param int $returned erp_invoice_returned_total()
+ * @return bool
+ */
+function erp_order_credit_open($order_id, $returned)
+{
+    if (!erp_order_returned_unpaid($order_id)) {
+        return false;
+    }
+
+    $read = erp_order_refund_pieces_read($order_id);
+
+    return ($read === null) ? ((int) $returned <= 0) : (bool) $read['open'];
+}
+
+/**
  * The refunded pieces of an order on its issued invoice.
  *
  * @param int $order_id
@@ -265,7 +310,12 @@ function erp_return_order_preset(array $invoice, $order_id)
         FROM orders WHERE id = '" . (int) $order_id . "'") : null;
 
     if (!$order || ((int) $order['erp_invoice_id'] !== (int) $invoice['id']) || ((string) $order['status'] === 'cancelled')
-        || ((int) $order['refunded_amount'] <= 0) || ((int) $order['refunded_amount'] >= (int) $invoice['grand_total'])) {
+        || ((int) $order['refunded_amount'] >= (int) $invoice['grand_total'])) {
+        return null;
+    }
+
+    // Nothing was refunded: goods that came back unpaid are named as well.
+    if (((int) $order['refunded_amount'] <= 0) && !erp_order_returned_unpaid((int) $order['id'])) {
         return null;
     }
 

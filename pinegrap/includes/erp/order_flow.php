@@ -527,7 +527,11 @@ function erp_order_flow_state($order_id)
     $cancelled = ((string) $order['status'] === 'cancelled');
     $refunded = erp_order_flow_refunded($order);
 
-    if (($cancelled || ($refunded > 0)) && is_array($invoice_row) && ((string) $invoice_row['status'] !== 'draft')) {
+    $reversed = ($cancelled || ($refunded > 0));
+
+    // So does a return closed with no refund, of an order nothing was paid on
+    // yet: its return invoice is the customer's credit.
+    if (is_array($invoice_row) && ((string) $invoice_row['status'] !== 'draft') && ($reversed || erp_order_flow_returned_unpaid($order_id))) {
         foreach (erp_order_flow_reverse_steps($order, $invoice_row, $account, $provider_label) as $key => $reverse_step) {
             $steps[$key] = $reverse_step;
         }
@@ -798,6 +802,9 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     } elseif (($refunded > $returned) && (erp_order_flow_refund_uncovered($order_id, $refunded, $returned) > 0)) {
         $step['goto'] = array('label' => lang('Issue the return invoice'), 'url' => $return_url, 'icon' => 'bi-arrow-counterclockwise');
         $step['reason'] = erp_order_flow_refund_cover_reason($refunded, $returned, $currency);
+    } elseif (($refunded === 0) && erp_order_flow_credit_open($order_id, $returned)) {
+        $step['goto'] = array('label' => lang('Issue the return invoice'), 'url' => $return_url, 'icon' => 'bi-arrow-counterclockwise');
+        $step['reason'] = lang('Goods came back with no refund, and no return invoice takes them off the customer\'s account yet. The return form comes up with them.');
     } else {
         $step['state'] = 'done';
         $step['title'] = lang('The refunds are covered by return invoices');
@@ -816,7 +823,11 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         $step['facts'][] = lang(array('string' => '{var:1} paid back on {var:2}', 'vars' => array(erp_money_out_currency((int) ($refund['cash'] ?? $refund['amount']), (string) $refund['currency']), prepare_form_data_for_output($refund['doc_date'], 'date'))));
     }
 
-    if ($steps['reverse']['state'] !== 'done') {
+    // Goods that came back unpaid are credited on the account alone, unless
+    // money came in for the order since.
+    $unpaid = !$cancelled_order && ($refunded === 0) && ($money['in'] === 0) && empty($money['refunds']);
+
+    if (($steps['reverse']['state'] !== 'done') && !$unpaid) {
         $step['reason'] = empty($money['refunds'])
             ? lang('Recorded once the sale has been taken back.')
             : lang('This payment is in the till already. The step is finished once the sale has been taken back.');
@@ -883,6 +894,33 @@ function erp_order_flow_refund_uncovered($order_id, $refunded, $returned)
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
 
     return erp_order_refund_uncovered($order_id, $refunded, $returned);
+}
+
+/**
+ * erp_order_returned_unpaid(), its file read only when it is asked.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function erp_order_flow_returned_unpaid($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+
+    return erp_order_returned_unpaid($order_id);
+}
+
+/**
+ * erp_order_credit_open(), its file read only when it is asked.
+ *
+ * @param int $order_id
+ * @param int $returned
+ * @return bool
+ */
+function erp_order_flow_credit_open($order_id, $returned)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+
+    return erp_order_credit_open($order_id, $returned);
 }
 
 /**

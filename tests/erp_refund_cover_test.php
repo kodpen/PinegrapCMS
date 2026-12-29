@@ -30,6 +30,7 @@ if (!function_exists('PgRefundCover\\erp_order_refund_uncovered')) {
 	eval('namespace PgRefundCover;
 function db_item($sql) { return $GLOBALS["cover"]["order"]; }
 function db_items($sql) {
+	if (strpos($sql, "refund_amount = 0") !== false) { return $GLOBALS["cover"]["unpaid"] ?? array(); }
 	if (strpos($sql, "FROM order_returns") !== false) { return array_map(function ($id) { return array("id" => $id); }, array_keys($GLOBALS["cover"]["returns"])); }
 	return array_map(function ($note) { return array("notes" => $note); }, $GLOBALS["cover"]["notes"]);
 }
@@ -248,4 +249,34 @@ function test_erp_refund_cover_two_alike_have_a_paper_each()
 
 	pg_assert_same(5, pg_return_invoice_mine(array(1 => 1.0), $papers, $other, array())['paper']['id']);
 	pg_assert_same(6, pg_return_invoice_mine(array(1 => 1.0), $papers, $other, $other)['paper']['id']);
+}
+
+// Three of ten balls of wool on the customer's account came back: nothing is
+// paid, so the return is closed with 0 and its return invoice is the credit.
+function test_erp_refund_cover_goods_back_on_account_wait_for_their_return_invoice()
+{
+	$invoice = array('id' => 90, 'grand_total' => 15925);
+	$scene = function (array $papers, array $order = array()) {
+		erp_refund_cover_test_scene(array(1 => array(662, 10, 0), 2 => array(100, 5, 0)), $papers, array(array(101 => 3)), 0, 1,
+			array('unpaid' => array(array('id' => 1, 'status' => 'refunded', 'refund_method' => 'manual', 'refund_amount' => 0, 'refunded_at' => 1766966400))));
+		$GLOBALS['cover']['order'] = $order + array('refunded_amount' => 0, 'erp_on_account' => 1) + $GLOBALS['cover']['order'];
+	};
+
+	$scene(array());
+	pg_assert_same(true, \PgRefundCover\erp_order_returned_unpaid(7));
+	pg_assert_same(true, \PgRefundCover\erp_order_credit_open(7, 0), 'no return invoice takes them off the account yet');
+	pg_assert_same(array(1 => 3.0), \PgRefundCover\erp_return_order_preset($invoice, 7), 'the form opens with them, not with everything');
+
+	$scene(array(array(2 => 5)));
+	pg_assert_same(true, \PgRefundCover\erp_order_credit_open(7, 500), 'a return invoice of other goods is not theirs');
+
+	$scene(array(array(1 => 3)));
+	pg_assert_same(false, \PgRefundCover\erp_order_credit_open(7, 1986));
+
+	$scene(array(), array('erp_on_account' => 0, 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'pi_1', 'paid_at' => 1766900000, 'total' => 15925));
+	pg_assert_same(false, \PgRefundCover\erp_order_credit_open(7, 0), 'a paid order\'s return for 0 credits nothing');
+	pg_assert_same(null, \PgRefundCover\erp_return_order_preset($invoice, 7));
+
+	pg_assert_contains('erp_order_flow_returned_unpaid($order_id)', pg_test_function_source('erp_order_flow_state'));
+	pg_assert_contains('erp_order_flow_credit_open($order_id, $returned)', pg_test_function_source('erp_order_flow_reverse_steps'));
 }
