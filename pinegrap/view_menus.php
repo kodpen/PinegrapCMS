@@ -51,7 +51,7 @@ $sort_columns = array(
     'effect'        => lang('Effect'),
     'first_level_popup_position'  => lang('First Expand Menu'),
     'second_level_popup_position' => lang('Then Expand Menu'),
-    'class'         => lang('Classes'),
+    'class'         => (lang(array('string' => 'Classes (CSS)', 'if_known' => true)) ?? lang('Classes')),
     'active_item_class' => lang('Active Item Classes'),
     'created'       => lang('Created'),
     'last_modified' => lang('Last Modified'),

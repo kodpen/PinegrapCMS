@@ -535,3 +535,11 @@ function test_panel_shared_keys_volunteer_hours_are_worked()
 	panel_shared_keys_senses('Hours (worked)', array('tr' => 'Saatler', 'de' => 'Stunden', 'es' => 'Horas', 'fr' => 'Heures'));
 	panel_shared_keys_only_with_sense(array('edit_volunteer_programme.php', 'includes/fn/widgets_volunteering.php', 'includes/fn/widgets_volunteer_hours.php', 'assets/js/style_designer.src.js'), 'Hours', 'worked');
 }
+
+// CSS classes are not the lessons of a gym.
+function test_panel_shared_keys_css_classes_are_not_lessons()
+{
+	panel_shared_keys_senses('Classes (CSS)', array('tr' => 'Sınıflar', 'de' => 'Klassen', 'es' => 'Clases', 'fr' => 'Classes'));
+	panel_shared_keys_senses('Classes', array('de' => 'Kurse', 'fr' => 'Cours'));
+	panel_shared_keys_only_with_sense(array('view_menus.php', 'includes/fn/menu_list_edit.php', 'includes/forms/menu_item_form.php', 'includes/forms/menu_form.php', 'assets/js/style_designer.src.js', 'assets/js/style_designer_issues.js'), 'Classes', 'CSS');
+}

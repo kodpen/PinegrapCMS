@@ -44872,7 +44872,7 @@ const StyleDesigner = (function () {
                 row(_sdT('Target'), '<select class="form-control form-control-sm" data-sd-il="target">' +
                     targets.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === target ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') +
                     '</select>') +
-                row(_sdT('Classes'), '<input type="text" class="form-control form-control-sm" data-sd-il="class" value="' + esc(a.getAttribute('class') || '') + '" spellcheck="false">') +
+                row(_sdT('Classes (CSS)', null, 'Classes'), '<input type="text" class="form-control form-control-sm" data-sd-il="class" value="' + esc(a.getAttribute('class') || '') + '" spellcheck="false">') +
                 row('rel', '<input type="text" class="form-control form-control-sm" data-sd-il="rel" value="' + esc(a.getAttribute('rel') || '') + '" placeholder="noopener" spellcheck="false">') +
             '</div>';
         });
@@ -45362,7 +45362,7 @@ const StyleDesigner = (function () {
             own = own.concat(['src', 'alt']);
         }
         h += row('ID', attrIn('id', ''));
-        h += row(esc(_sdT('Classes')), attrIn('class', ''));
+        h += row(esc(_sdT('Classes (CSS)', null, 'Classes')), attrIn('class', ''));
         h += row(esc(_sdT('Style')), '<textarea class="form-control form-control-sm font-monospace" rows="2" data-sd-inner-attr="style" spellcheck="false" placeholder="color: …;"' + dis + '>' + esc(el.getAttribute('style') || '') + '</textarea>');
 
         // Every other attribute, then a row to add one.

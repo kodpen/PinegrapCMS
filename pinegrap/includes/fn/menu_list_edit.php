@@ -49,7 +49,7 @@ function pg_menu_quick_edit_columns()
         'effect' => array('type' => 'select', 'label' => lang('Effect'), 'options' => pg_menu_form_effect_labels()),
         'first_level_popup_position' => array('type' => 'select', 'label' => lang('First Expand Menu'), 'options' => pg_menu_quick_positions()),
         'second_level_popup_position' => array('type' => 'select', 'label' => lang('Then Expand Menu'), 'options' => pg_menu_quick_positions()),
-        'class' => array('type' => 'text', 'label' => lang('Classes'), 'max' => 255),
+        'class' => array('type' => 'text', 'label' => (lang(array('string' => 'Classes (CSS)', 'if_known' => true)) ?? lang('Classes')), 'max' => 255),
         'active_item_class' => array('type' => 'text', 'label' => lang('Active Item Classes'), 'max' => 255),
     );
 }
@@ -67,7 +67,7 @@ function pg_menu_list_columns($edit)
         'effect' => array('heading' => lang('Effect'), 'editable' => 'select'),
         'first_level_popup_position' => array('heading' => lang('First Expand Menu'), 'editable' => 'select'),
         'second_level_popup_position' => array('heading' => lang('Then Expand Menu'), 'editable' => 'select'),
-        'class' => array('heading' => lang('Classes'), 'editable' => 'text'),
+        'class' => array('heading' => (lang(array('string' => 'Classes (CSS)', 'if_known' => true)) ?? lang('Classes')), 'editable' => 'text'),
         'active_item_class' => array('heading' => lang('Active Item Classes'), 'editable' => 'text'),
         'created' => array('heading' => lang('Created'), 'kind' => 'date'),
         'last_modified' => array('heading' => lang('Last Modified'), 'kind' => 'date'),

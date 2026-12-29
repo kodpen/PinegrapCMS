@@ -46,7 +46,7 @@ StyleDesigner.definePart('issues', function (K) {
 
     function _isName(g) {
         return { html: _sdT('Accessibility and HTML'), links: _sdT('Links'), seo: _sdT('Search engines'), publish: _sdT('Before publishing'),
-            classes: _sdT('Classes'), inline: _sdT('Inline styles') }[g] || g;
+            classes: _sdT('Classes (CSS)', null, 'Classes'), inline: _sdT('Inline styles') }[g] || g;
     }
 
     function _isPages() {
