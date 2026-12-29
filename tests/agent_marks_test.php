@@ -130,13 +130,12 @@ function test_agent_marks_on_design_examples()
 	$html = pg_look_examples_agent_marks_pattern()['html'];
 
 	foreach (array(56, 34, 26, 18) as $size) {
-		pg_assert_same(count(pg_agent_marks()) + 1, substr_count($html, ' width="' . $size . '" height="' . $size . '"'), 'every mark and a person at ' . $size . ' px');
+		pg_assert_same(count(pg_agent_marks()), substr_count($html, ' width="' . $size . '" height="' . $size . '"'), 'every mark at ' . $size . ' px');
+		pg_assert_same(1, substr_count($html, '<span style="--bs-avatar-size:' . $size . 'px" class="avatar'), 'beside a person at ' . $size . ' px');
 	}
 
 	foreach (array_keys(pg_agent_marks()) as $mark) {
 		pg_assert_same(1, substr_count($html, '/' . $mark . '.svg"'), $mark . ' once with its facet');
 		pg_assert_same(3, substr_count($html, '/' . $mark . '-plain.svg"'), $mark . ' three times plain');
 	}
-
-	pg_assert_same(4, substr_count($html, 'class="rounded-circle"'), 'only the person is round');
 }

@@ -3005,7 +3005,7 @@ function pg_look_examples_person_status_pattern($p)
 
 /**
  * The agent marks (agent_marks.php): a line a size, each with a person's
- * round picture first and every mark after it, in the cut that size takes.
+ * round face first and every mark after it, in the cut that size takes.
  * The largest line names them.
  *
  * @return array array('id', 'title', 'classes', 'html')
@@ -3018,17 +3018,17 @@ function pg_look_examples_agent_marks_pattern()
     $lines = '';
 
     foreach (array(56, 34, 26, 18) as $size) {
-        $box = ' width="' . $size . '" height="' . $size . '"';
+        // The largest line writes each name under its picture; the others
+        // give it as the picture's own text.
         $named = ($size === 56);
-        $draw = function ($file, $name, $class = '') use ($base, $box, $named) {
-            $picture = '<img' . $class . ' src="' . h($base . $file) . '"' . $box . ' alt="' . ($named ? '' : h($name)) . '"' . ($named ? '' : ' title="' . h($name) . '"') . '>';
-
+        $under = function ($picture, $name) use ($named) {
             return $named ? '<span class="pg-look-tile">' . $picture . '<span class="pg-text-meta">' . h($name) . '</span></span>' : $picture;
         };
-        $items = $draw('assets/images/person1.png', lang('A person'), ' class="rounded-circle"');
+        $person = pg_avatar_markup(array('initials' => 'AD', 'tone' => 1, 'avatar_kind' => 'contact', 'name' => $named ? '' : lang('A person')));
+        $items = $under(str_replace('<span class="avatar', '<span style="--bs-avatar-size:' . $size . 'px" class="avatar', $person), lang('A person'));
 
         foreach (pg_agent_marks() as $mark => $name) {
-            $items .= $draw(pg_agent_mark_path($mark, $size), lang($name));
+            $items .= $under('<img src="' . h($base . pg_agent_mark_path($mark, $size)) . '" width="' . $size . '" height="' . $size . '" alt="' . ($named ? '' : h(lang($name))) . '">', lang($name));
         }
 
         $lines .= '<div class="pg-look-line">' . $items . '</div>';
@@ -3037,7 +3037,7 @@ function pg_look_examples_agent_marks_pattern()
     return array(
         'id'      => 'pattern-agent-marks',
         'title'   => lang('Agent marks'),
-        'classes' => array('.pg-look-line', '.pg-look-tile', 'pg_agent_mark_file()'),
+        'classes' => array('.pg-look-line', '.pg-look-tile', '.avatar', 'pg_agent_mark_file()'),
         'html'    => $lines
             . '<p class="pg-text-meta">' . h(lang('Round is a person; a hexagon is another company\'s model or an agent. 56 px on a card, 34 at the head of a line, 26 in a list, 18 before a model\'s name; from 34 px down without the light facet.')) . '</p>'
             . '<p class="pg-text-meta">' . h(lang('The file always comes from one function:')) . ' <code>pg_agent_mark_file()</code></p>',
