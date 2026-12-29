@@ -1,0 +1,27 @@
+---
+name: api-storefront-card-fields
+description: A storefront API order paid with Stripe's own card fields - payment-intent, confirm with a token, 202 and the bank, the signed return, what the switch hides
+---
+
+## Is it offered?
+- No. `api_storefront_payment_services()` names no service. While it is empty the route `storefront.checkout.payment_intent`, the parameters `payment_token` and `return_url` of the confirm and its 202 are not in the API at all (`api_storefront_pay_routes()`, `includes/api/storefront_pay.php`), and the confirm refuses a card with 409 `payment_method_unavailable`, as before. When it is turned on: [[api-storefront-payment-services]].
+
+## What does an application call?
+- `POST /storefront/checkout/payment-intent`: what the page builds Stripe's Payment Element with (the driver's `prepare()`), and `total`, the card's total with its surcharge. Nothing is made at Stripe.
+- `POST /storefront/checkout/confirm` with that `total`, `payment_token` (the page's ConfirmationToken) and `return_url`. Both calls want an `Idempotency-Key` (400 `idempotency_key_required`).
+- 201: paid, held or settling later, the order is placed. 202: the bank asks the buyer; send them to `next_action.url`. 402 `payment_declined`: the service's words. 409 `payment_unclear`: nobody knows yet, or it was taken and the order could not be completed; the staff are told.
+- After a 202 `GET /storefront/checkout` says how it went: 410 `cart_closed` with the order's number is placed, 409 `cart_being_paid` still open, 200 not paid.
+
+## Why can a repeated confirm not charge twice?
+- The cart's payment lock is held for the whole call. The driver asks about the order's earlier payment first, and Stripe is sent a key made of order, token and amount: the same token twice is one payment.
+- The figures are written on the order before Stripe is asked, so its signed message can complete the order also when the answer was lost.
+
+## Where does the buyer come back to?
+- To `payment_return.php` of the site, whose address carries order, application, currency, time and the application's address, signed (`includes/fn/api_order_payment.php`). It asks Stripe about the payment the order's row names, completes the order and sends the buyer on.
+- The address decides nothing: a wrong signature does nothing, and a return naming another payment than the row's asks nothing (asking would cancel a payment under way).
+- Without a `return_url`, or a day after the start, the buyer sees the site's own page with the order's number and nothing else of the order. It opens no session: the receipt page belongs to a visit, which such a buyer has not.
+
+## Tests?
+- `tests/api_storefront_card_fields_test.php`.
+
+Related: docs/memory/api/api-storefront-confirm.md, docs/memory/api/api-storefront-return-hosts.md, docs/memory/commerce/payment-driver-stripe.md
