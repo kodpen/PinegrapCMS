@@ -177,6 +177,7 @@ function pg_order_auto_receipt_back($order_id) { db::$followed['receipt'] = $ord
 function pg_order_cancel_commissions($order_id, $user_id) { db::$followed['commissions'] = (int) $order_id; return array('voided' => 1, 'stopped' => 0); }
 function pg_booking_deposit_order_refunded($order_id) { return false; }
 function pg_log_lang($text) { return lang($text); }
+function pg_staff_lang(callable $build) { return $build(); }
 function pg_order_log_number($order) { return $order['order_number']; }
 function pg_order_money($order, $cents) { return number_format($cents / 100, 2); }
 function pg_payment_log_name($driver) { return 'Bank'; }

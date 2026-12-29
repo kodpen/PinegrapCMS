@@ -102,6 +102,7 @@ $pdo->exec("INSERT INTO erp_account_transactions VALUES (1, 'collection', 1, 100
 $logs = array(); $locks = array(); $busy = false; $refusal = ''; $driver = 'stripe'; $rate = false;
 function lang($text) { return is_array($text) ? strtr($text['string'], array_combine(array_map(function ($i) { return '{var:' . ($i + 1) . '}'; }, array_keys((array) $text['vars'])), array_values((array) $text['vars']))) : $text; }
 function pg_log_lang($text) { return lang($text); }
+function pg_staff_lang(callable $build) { return $build(); }
 function log_activity($text) { $GLOBALS['logs'][] = $text; }
 function escape($value) { return str_replace("'", "''", (string) $value); }
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
