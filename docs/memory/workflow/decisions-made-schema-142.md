@@ -20,6 +20,6 @@ description: Decisions made, schema part 142 (2026-12-29, three owner polls): ei
 - `orders.subtotal`, `total`, `refunded_amount`: int to bigint. 21,474,836.47 was the largest order, a small sum in some currencies.
 - `form_field_options.email_address` 100 to 255, `label` and `value` 255 to 1000.
 - `verified_shipping_addresses.address_1`, `address_2` 50 to 255.
-- Only these. A column that receives a copy of one of them and is narrower is named in the PR, not changed: that is a new schema question.
+- Only these. A column that receives a copy of one of them and is narrower was named in the PR; the owner had those widened too (`decisions-made-product-470`).
 
 Related: docs/memory/workflow/decisions-made-schema-80.md, docs/memory/release/columns-open-issues-step.md

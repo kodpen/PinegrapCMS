@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/late_fee.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/storefront.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
 
 function test_erp_order_on_road_invoice_names_cash_on_delivery()
 {
@@ -52,6 +53,60 @@ function test_erp_order_paid_invoice_reads_paid_in_my_invoices()
 	pg_assert_same('paid', erp_storefront_document_figures($row, array('open' => 7000, 'open_base' => 7000, 'days' => 0), '2026-12-24', 5000, true)['state'], 'a part returned');
 	pg_assert_same('returned', erp_storefront_document_figures($row, null, '2026-12-24', 12000, true)['state'], 'all of it came back');
 	pg_assert_same('return', erp_storefront_document_figures(array('doc_type' => 'return') + $row, null, '2026-12-24', 0, true)['state']);
+}
+
+// An exchange order: its return paid 80.00 of 120.00.
+function test_erp_order_exchange_invoice_reads_open_by_the_difference()
+{
+	$row = array('id' => 7, 'doc_type' => 'invoice', 'issue_date' => '2026-11-01', 'grand_total' => 12000, 'grand_total_base' => 24000, 'paid_total' => 0);
+	$aged = array('open' => 12000, 'open_base' => 24000, 'days' => 43);
+
+	pg_assert_same(array('open' => 4000, 'open_base' => 8000, 'days' => 43, 'state' => 'overdue'), erp_storefront_document_figures($row, $aged, '2026-12-24', 0, false, 4000));
+	pg_assert_same(3000, erp_storefront_document_figures($row, array('open' => 3000) + $aged, '2026-12-24', 0, false, 4000)['open'], 'open by less');
+	pg_assert_same(4000, erp_storefront_document_figures(array('issue_date' => '2026-12-30') + $row, null, '2026-12-24', 0, false, 4000)['open'], 'dated ahead');
+	pg_assert_same('paid', erp_storefront_document_figures($row, $aged, '2026-12-24', 0, true, 0)['state'], 'nothing left to pay');
+}
+
+// The fee runs on the difference from the start, and still does once staff
+// move the return's receipt to this invoice.
+function test_erp_order_exchange_late_fee_runs_on_the_difference()
+{
+	$invoice = array('id' => 7, 'full_number' => 'A1', 'order_id' => 5, 'grand_total' => 12000, 'grand_total_base' => 12000, 'effective_due' => '2026-01-31', 'reductions' => array());
+	// An order without an id is asked nothing about its lines.
+	$fee = function ($order, $booked = array()) use ($invoice) {
+		$order += array('id' => 0, 'paid_at' => mktime(12, 0, 0, 1, 10, 2026), 'gift_card_short' => 4000, 'follows_kind' => 'exchange');
+		$lines = erp_late_fee_lines(erp_late_fee_order_facts(array(array('order_id' => 0, 'reductions' => $booked) + $invoice), array($order), array()), '', '2026-03-02', 3)['lines'];
+
+		return $lines ? array($lines[0]['days'], $lines[0]['average'], $lines[0]['fee']) : array();
+	};
+
+	pg_assert_same(array(30, 4000, 120), $fee(array()), 'on the difference');
+	pg_assert_same(array(30, 4000, 120), $fee(array(), array(array('date' => '2026-02-10', 'amount' => 8000))), 'the return\'s receipt moved here');
+	pg_assert_same(array(10, 4000, 40), $fee(array(), array(array('date' => '2026-02-10', 'amount' => 12000))), 'and the difference with it');
+	pg_assert_same(array(), $fee(array('gift_card_short' => 0)), 'nothing left to pay');
+	pg_assert_same(array(30, 12000, 360), $fee(array('follows_kind' => '')), 'a part gift cards left is another order\'s');
+
+	$docs = array(array('id' => 7, 'order_id' => 0, 'grand_total' => 12000));
+	$order = array('id' => 0, 'paid_at' => mktime(12, 0, 0, 1, 10, 2026), 'gift_card_short' => 4000, 'follows_kind' => 'exchange');
+	pg_assert_same(array(array('invoice_id' => 7, 'day' => '2026-01-10', 'amount' => 8000)), erp_held_money_paid_credits($docs, array($order), '2026-03-02'), 'the held money reads the same');
+	pg_assert_same(array(array('invoice_id' => 7, 'day' => '2026-01-10', 'amount' => 8000), array('invoice_id' => 7, 'day' => '2026-02-10', 'amount' => -8000)),
+		erp_held_money_paid_credits($docs, array($order), '2026-03-02', array(array('invoice_id' => 7, 'day' => '2026-02-10', 'amount' => 8000))));
+
+	$rows = erp_exchange_invoice_reductions(12000, 4000, '2026-01-10', array());
+	pg_assert_same(array(array('date' => '2026-01-10', 'amount' => 8000)), $rows);
+
+	$moved = array(array('date' => '2026-02-10', 'amount' => 8000));
+	$sum = function ($rows) {
+		return array_sum(array_column($rows, 'amount'));
+	};
+	pg_assert_same(8000, $sum(erp_exchange_invoice_reductions(12000, 4000, '2026-01-10', $moved)) + $sum($moved), 'the moved receipt is not counted twice');
+
+	$paid = array(array('date' => '2026-02-20', 'amount' => 1500), array('date' => '2026-01-05', 'amount' => 8000));
+	pg_assert_same(array(
+		array('date' => '2026-01-10', 'amount' => 8000),
+		array('date' => '2026-01-10', 'amount' => -8000),
+	), erp_exchange_invoice_reductions(12000, 4000, '2026-01-10', $paid), 'the oldest first; what comes beyond the return\'s part is the buyer\'s');
+	pg_assert_same(array(), erp_exchange_invoice_reductions(4000, 4000, '2026-01-10', array()), 'the whole invoice is owed');
 }
 
 function test_erp_order_paid_invoice_leaves_the_balance()

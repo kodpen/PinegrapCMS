@@ -14,7 +14,7 @@ module: reservation_spots, order_view
 - A line needs what its units that no refund took ask, less what it holds. A line whose `places_taken` is NULL is left as it is: nothing is guessed into it. A cover raises `places_taken`, so a later cancel or refund of that line opens the place again.
 - The write returns false when everything went to orders: no date is called freed and nobody on the waiting list is mailed.
 - The giving order's own line may be the oldest that lacks a place (2 asked, 1 got, 1 refunded): its other unit keeps it, and no text says so.
-- Limit: a piece that takes several places (a family ticket of 4) and got only some of them reads as complete (`pg_reservation_piece_places()`), so it is covered no further; one that got none is covered.
+- A piece that takes several places and got only some is covered too: a family ticket of 4 that got 1 takes three of four places that come back, one goes on sale (`order_items.piece_places`, #23114; before, all four did). Only a line sold before that column still reads as complete; one that got none is covered.
 - An event that grew names no order: "1 added when the event got more places".
 - A cancelled order that is restored takes what is left then, as before; short again, it is a line sold without a place and waits for the next one. The team's bell line stays.
 

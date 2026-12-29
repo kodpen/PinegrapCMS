@@ -323,30 +323,48 @@ function erp_held_money_day_sums($moves, $docs, $credits, $base, $fx_on)
  * What closes the invoices of paid orders (erp_overdue_unpaid_documents())
  * for the held money: their whole amount on the day the payment came. Money
  * on the account may be the receipt of that very order, so it is no money
- * left for another invoice. Pure.
+ * left for another invoice. Of an exchange order's invoice it is the part its
+ * buyer does not owe (erp_exchange_invoice_reductions()). Pure.
  *
  * @param array  $docs    documents with id, order_id, grand_total
  * @param array  $orders  erp_overdue_orders()
  * @param string $as_of   Y-m-d, the last day asked for
+ * @param array  $credits what is booked on them: [[invoice_id, day, amount], ...]
  * @return array  [[invoice_id, day, amount], ...]
  */
-function erp_held_money_paid_credits($docs, $orders, $as_of)
+function erp_held_money_paid_credits($docs, $orders, $as_of, $credits = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
+    $asked = erp_exchange_orders_asked($orders);
+    $booked = array();
+
+    if ($asked) {
+        foreach ($credits as $credit) {
+            $booked[(int) $credit['invoice_id']][] = array('date' => (string) $credit['day'], 'amount' => (int) $credit['amount']);
+        }
+    }
+
     $paid_at = array_column((array) $orders, 'paid_at', 'id');
     $unpaid = array_column(erp_overdue_unpaid_documents($docs, $orders), 'id', 'id');
-    $credits = array();
+    $off = array();
 
     foreach ($docs as $doc) {
         if (!isset($unpaid[$doc['id']])) {
             $day = date('Y-m-d', (int) $paid_at[(int) $doc['order_id']]);
 
             if ($day <= (string) $as_of) {
-                $credits[] = array('invoice_id' => $doc['id'], 'day' => $day, 'amount' => (int) $doc['grand_total']);
+                $off[] = array('invoice_id' => $doc['id'], 'day' => $day, 'amount' => (int) $doc['grand_total']);
+            }
+        } elseif (isset($asked[(int) $doc['order_id']])) {
+            foreach (erp_exchange_invoice_reductions((int) $doc['grand_total'], $asked[(int) $doc['order_id']], date('Y-m-d', (int) $paid_at[(int) $doc['order_id']]), $booked[(int) $doc['id']] ?? array()) as $row) {
+                if ($row['date'] <= (string) $as_of) {
+                    $off[] = array('invoice_id' => $doc['id'], 'day' => $row['date'], 'amount' => $row['amount']);
+                }
             }
         }
     }
 
-    return $credits;
+    return $off;
 }
 
 /**
@@ -447,7 +465,7 @@ function erp_held_money_histories($account_id, $as_of)
     return erp_held_money_day_sums(
         $moves,
         array_merge($documents, $gone),
-        array_merge($credits, erp_held_money_paid_credits($documents, erp_overdue_orders($documents), $as_of)),
+        array_merge($credits, erp_held_money_paid_credits($documents, erp_overdue_orders($documents), $as_of, $credits)),
         erp_base_currency(),
         erp_fx_enabled()
     );

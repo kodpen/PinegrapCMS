@@ -6,9 +6,9 @@ description: A payment reminder to one ERP account from a Workspace card (erp_ac
 Files: `includes/workspace/change_erp_reminder.php`, the sender in `includes/erp/notify.php`. Tests: `tests/workspace_change_erp_reminder_test.php`, `tests/workspace_reminder_reasons_test.php`, `tests/erp_overdue_mail_by_hand_test.php`.
 
 ## Which invoices does it name?
-- Every sales invoice of the account past its due date, under the reminder threshold and already announced ones too: `erp_overdue_notify_candidates($now, $account_id, true)`.
+- Every sales invoice of the account past its due date, under the reminder threshold and already announced ones too, and every overdue open line of its opening balance (`erp/erp-opening-lines-reminders.md`): `erp_overdue_notify_candidates($now, $account_id, true)`.
 - Left out is what the automatic mail leaves out, by the same functions: money the account holds (`erp/erp-money-on-account.md`), what the firm owes it (`erp/erp-own-debt-covers.md`), one put off, a paid order, a counter sale. Nothing left: refused with the reason that holds, never an empty mail.
-- The card shows the number of invoices, the open sum of each currency and the day of the last reminder; the mail names the same documents with the same sums.
+- The card shows the number of invoices ("Overdue documents" with a line among them), the open sum of each currency and the day of the last reminder; the mail names the same documents with the same sums.
 
 ## When is it refused?
 - The account's own reminder switch is off, or it has no valid address; no sender address on the site; a reminder already went to it today, by the run or by hand.

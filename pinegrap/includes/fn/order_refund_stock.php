@@ -172,8 +172,7 @@ function pg_order_refund_stock_switch_html()
 
 /**
  * Put back the units of a booked refund by lines and record them on the
- * lines, so that a later cancel gives only the rest. Under the order's cancel
- * lock: a cancel at the same moment gives everything back itself.
+ * lines, so that a later cancel gives only the rest.
  *
  * @param array  $order    orders row
  * @param array  $units    order item id => refunded units, noted already
@@ -182,9 +181,31 @@ function pg_order_refund_stock_switch_html()
  */
 function pg_order_refund_stock_back(array $order, array $units, $log_user = '')
 {
+    if (!$units) {
+        return 0;
+    }
+
+    return pg_order_stock_back_rows($order, function () use ($order, $units) {
+        return pg_order_refund_stock_rows((int) $order['id'], $units, true);
+    }, $log_user);
+}
+
+/**
+ * Put back the units of an order's rows a booked refund gives. Under the
+ * order's cancel lock: a cancel at the same moment gives everything back
+ * itself.
+ *
+ * @param array    $order    orders row
+ * @param callable $read     answers pg_orders_stock_put_back_rows() with back,
+ *                           read once the lock is held
+ * @param string   $log_user as for pg_order_refund_send()
+ * @return int the units put back
+ */
+function pg_order_stock_back_rows(array $order, callable $read, $log_user = '')
+{
     $order_id = (int) $order['id'];
 
-    if (!$units || !pg_order_cancel_lock($order_id)) {
+    if (!pg_order_cancel_lock($order_id)) {
         return 0;
     }
 
@@ -195,7 +216,7 @@ function pg_order_refund_stock_back(array $order, array $units, $log_user = '')
             return 0;
         }
 
-        $rows = pg_order_refund_stock_rows($order_id, $units, true);
+        $rows = $read();
 
         if (!$rows) {
             return 0;

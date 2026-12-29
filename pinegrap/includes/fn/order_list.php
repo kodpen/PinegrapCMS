@@ -1016,7 +1016,10 @@ function pg_order_line_refunded_sql($line = 'l')
  * @param string $line  the order_items row's alias in the query
  * @param string $which '' for all, 'paid' for the returns refunded with money or
  *                      exchanged for another order,
- *                      'recorded' for those recorded as refunded with 0
+ *                      'recorded' for those recorded as refunded with 0,
+ *                      'unsent' for the units that had not left the shop when
+ *                      their money went back, 'apart' for all units of the
+ *                      paid returns that kept that figure
  * @return string
  */
 function pg_order_line_returned_sql($line = 'l', $which = '')
@@ -1025,10 +1028,29 @@ function pg_order_line_returned_sql($line = 'l', $which = '')
 
     if ($which !== '') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
-        $amount = array('paid' => ' AND NOT ' . pg_return_only_recorded_sql('rt'), 'recorded' => ' AND ' . pg_return_only_recorded_sql('rt'));
+        $paid = ' AND NOT ' . pg_return_only_recorded_sql('rt');
+        $amount = array('paid' => $paid, 'recorded' => ' AND ' . pg_return_only_recorded_sql('rt'), 'apart' => ' AND ri.unsent_quantity IS NOT NULL' . $paid);
     }
 
-    return "(SELECT COALESCE(SUM(ri.quantity), 0) FROM order_return_items AS ri INNER JOIN order_returns AS rt ON rt.id = ri.return_id WHERE ri.order_item_id = " . $line . ".id AND rt.refunded_at > 0" . ($amount[$which] ?? '') . ")";
+    return "(SELECT COALESCE(SUM(ri." . (($which === 'unsent') ? 'unsent_quantity' : 'quantity') . "), 0) FROM order_return_items AS ri INNER JOIN order_returns AS rt ON rt.id = ri.return_id WHERE ri.order_item_id = " . $line . ".id AND rt.refunded_at > 0" . ($amount[$which] ?? '') . ")";
+}
+
+/**
+ * What a query may read of the refunded returns.
+ *
+ * @param bool|string|null $asked null asks the schema; else the answer itself
+ * @return bool|string false: nothing; true: their units; 'unsent': also how
+ *                     many of them had not left the shop
+ */
+function pg_order_returns_known($asked = null)
+{
+    if ($asked !== null) {
+        return ($asked === 'unsent') ? 'unsent' : (bool) $asked;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    return pg_return_unsent_ready() ? 'unsent' : pg_returns_ready();
 }
 
 /**
@@ -1044,7 +1066,7 @@ function pg_order_line_returned_sql($line = 'l', $which = '')
  *
  * @param string    $line    the order_items row's alias in the query
  * @param bool|null $notes   order_refunds.notes exists; null asks the schema
- * @param bool|null $returns the returns tables exist; null asks the schema
+ * @param bool|string|null $returns pg_order_returns_known()
  * @return string
  */
 function pg_order_line_units_left_sql($line, $notes = null, $returns = null)
@@ -1056,9 +1078,19 @@ function pg_order_line_units_left_sql($line, $notes = null, $returns = null)
         return $unsent;
     }
 
-    $returns = ($returns === null) ? pg_returns_ready() : (bool) $returns;
+    $returns = pg_order_returns_known($returns);
     $back = $returns ? pg_order_line_returned_sql($line) : '0';
     $refunded = pg_order_line_refunded_sql($line);
+
+    if ($returns === 'unsent') {
+        $kept = pg_order_line_returned_sql($line, 'unsent');
+        $refunded .= " + " . pg_order_line_returned_sql($line, 'apart');
+
+        return $unsent . " AND " . $refunded . " < " . $line . ".quantity"
+            . " AND " . $line . ".quantity > " . $back
+            . " AND " . $line . ".shipped_quantity + " . $kept . " < " . $line . ".quantity"
+            . " AND " . $refunded . " + " . $line . ".shipped_quantity + " . $kept . " < " . $line . ".quantity + " . $back;
+    }
 
     return $unsent . " AND " . $refunded . " < " . $line . ".quantity"
         . ($returns ? " AND " . $line . ".quantity > " . $back : '')
@@ -1459,8 +1491,9 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  * @param bool|null $cod_on    pg_cod_event_on(), read when null
  * @param bool|null $on_account_known orders.erp_on_account exists; null asks
  *                               the schema
- * @param bool|null $refunds_known order_refunds.notes and the returns exist;
- *                               null asks the schema for each
+ * @param bool|string|null $refunds_known order_refunds.notes and the returns exist
+ *                               ('unsent': pg_order_returns_known()); null asks
+ *                               the schema for each
  * @param bool|null $preorder_known pg_preorder_address_ready(), read when null
  * @param bool|null $taken_known as for pg_units_rest_here_sql()
  * @return string '' for All or an unknown code
@@ -1470,7 +1503,7 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
     $notes_known = ($refunds_known === null) ? pg_schema_has('order_refunds', 'notes') : (bool) $refunds_known;
-    $returns_known = ($refunds_known === null) ? pg_returns_ready() : (bool) $refunds_known;
+    $returns_known = pg_order_returns_known($refunds_known);
     $short_known = ($short_known === null) ? pg_order_gift_card_short_ready() : (bool) $short_known;
 
     // Without paid_at nothing is known to be unpaid, as on View Order. A part
@@ -1649,11 +1682,20 @@ function pg_order_line_stayed_units_sql($status_ready = null, $refunds_known = n
         . " WHERE first_parcel.order_id = order_items.order_id AND first_parcel.ship_to_id = order_items.ship_to_id AND " . pg_shipment_left_shop_sql('first_parcel', $status_ready) . ")";
     $before = str_replace("r.notes LIKE '%lines:%'", "r.notes LIKE '%lines:%' AND UNIX_TIMESTAMP(r.created_at) < " . $first_left, pg_order_line_refunded_sql('order_items'));
 
-    $returns = $asks ? pg_returns_ready() : true;
+    $returns = pg_order_returns_known($refunds_known);
     $returned = $returns ? pg_order_line_returned_sql('order_items') : '0';
     $recorded = ($returns && (!$asks || pg_schema_has('order_returns', 'refund_amount')))
         ? pg_order_line_returned_sql('order_items', 'recorded')
         : '0';
+
+    if ($returns === 'unsent') {
+        $kept = pg_order_line_returned_sql('order_items', 'unsent');
+
+        return "(CASE WHEN order_items.quantity + " . $kept . " <= " . $returned . " THEN 0"
+            . " WHEN " . $before . " <= " . $recorded . " AND order_items.quantity >= " . $returned . " THEN " . $kept
+            . " WHEN " . $before . " > " . $recorded . " AND " . $before . " + " . $returned . " < order_items.quantity + " . $recorded . " THEN " . $before . " + " . $kept . " - " . $recorded
+            . " ELSE order_items.quantity + " . $kept . " - " . $returned . " END)";
+    }
 
     return "(CASE WHEN " . $before . " <= " . $recorded . " OR order_items.quantity <= " . $returned . " THEN 0"
         . " WHEN " . $before . " - " . $recorded . " < order_items.quantity - " . $returned . " THEN " . $before . " - " . $recorded
@@ -1667,7 +1709,7 @@ function pg_order_line_stayed_units_sql($status_ready = null, $refunds_known = n
  * thousands of lines with it in one query.
  *
  * @param bool|null $status_ready  the parcel columns exist; null asks the schema
- * @param bool|null $refunds_known as for pg_order_list_quick_sql()
+ * @param bool|string|null $refunds_known as for pg_order_list_quick_sql()
  * @return string
  */
 function pg_order_line_units_to_send_sql($status_ready = null, $refunds_known = null)
@@ -1676,7 +1718,7 @@ function pg_order_line_units_to_send_sql($status_ready = null, $refunds_known = 
     // was refunded: the refunds need not be read for it.
     $sent = str_replace('order_items.', 'l.', pg_order_line_shipped_units_sql($status_ready, false));
     $notes_known = ($refunds_known === null) ? pg_schema_has('order_refunds', 'notes') : (bool) $refunds_known;
-    $returns_known = ($refunds_known === null) ? pg_returns_ready() : (bool) $refunds_known;
+    $returns_known = pg_order_returns_known($refunds_known);
 
     if (!$notes_known) {
         return "(CASE WHEN l.quantity > " . $sent . " THEN l.quantity - " . $sent . " ELSE 0 END)";
@@ -1684,6 +1726,11 @@ function pg_order_line_units_to_send_sql($status_ready = null, $refunds_known = 
 
     $refunded = pg_order_line_refunded_sql();
     $returned = $returns_known ? pg_order_line_returned_sql() : '0';
+
+    if ($returns_known === 'unsent') {
+        $refunded = "(" . $refunded . " + " . pg_order_line_returned_sql('l', 'apart') . ")";
+        $sent = "(" . $sent . " + " . pg_order_line_returned_sql('l', 'unsent') . ")";
+    }
 
     return "(CASE WHEN l.quantity <= " . $sent . " THEN 0"
         . " WHEN l.quantity <= " . $refunded . " OR l.quantity <= " . $returned . " THEN 0"
@@ -1720,7 +1767,7 @@ function pg_order_item_units_to_send_sql($status_ready = null, $refunds_known = 
  * @param string $today        Y-m-d
  * @param bool   $paid_known
  * @param bool   $status_ready
- * @param bool|null $refunds_known as for pg_order_list_quick_sql()
+ * @param bool|string|null $refunds_known as for pg_order_list_quick_sql()
  * @return string
  */
 function pg_order_list_quick_counts_sql($base_sql, $today, $paid_known, $status_ready, $refunds_known = null)
@@ -1760,7 +1807,7 @@ function pg_order_list_quick_counts_sql($base_sql, $today, $paid_known, $status_
  * @param string $today        Y-m-d
  * @param bool   $paid_known   whether orders.paid_at exists
  * @param bool   $status_ready whether the parcel status column exists
- * @param bool|null $refunds_known as for pg_order_list_quick_sql()
+ * @param bool|string|null $refunds_known as for pg_order_list_quick_sql()
  * @param int    $since        Unix time the older ones were placed before
  * @return string
  */

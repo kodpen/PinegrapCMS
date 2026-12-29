@@ -206,7 +206,7 @@ function erp_opening_lines_rows($where, $as_of = '')
             " . pg_erp_settled_sql('e.opening_txn_id = t.id', $as_of, 'amount_base') . " AS paid_base
         FROM erp_account_transactions t
         INNER JOIN erp_accounts a ON a.id = t.account_id
-        WHERE t.kind = 'opening'" . erp_opening_lines_sql('t', true, true) . (($as_of !== '') ? " AND t.doc_date <= '" . escape($as_of) . "'" : '') . $where . "
+        WHERE t.doc_type = '' AND t.doc_id = 0 AND t.kind = 'opening'" . erp_opening_lines_sql('t', true, true) . (($as_of !== '') ? " AND t.doc_date <= '" . escape($as_of) . "'" : '') . $where . "
         ORDER BY t.opening_due_date ASC, t.id ASC");
 }
 

@@ -99,6 +99,48 @@ function test_units_to_send_refunded_before_the_number_was_typed()
 	pg_assert_same(array(array(1, 2, 0, true)), units_to_send_test_read(array(array('shipped_quantity' => 2, 'show_shipped_quantity' => 1, 'tracked' => true, 'refunded' => 1, 'refunded_before' => 1))), 'a typed count is read as before');
 }
 
+// A refunded return keeps how many of its units had never left (#23110).
+function test_units_to_send_a_return_refunded_before_it_left()
+{
+	$typed = array('quantity' => 6, 'shipped_quantity' => 5, 'show_shipped_quantity' => 1);
+	$paid = function ($units, $unsent) {
+		return array('returned' => $units, 'unsent' => $unsent, 'apart' => $units);
+	};
+
+	pg_assert_same(array(array(1, 5, 0, true), array(2, 2, 0, true)), units_to_send_test_read(array($typed + $paid(1, 1), array('quantity' => 4, 'shipped_quantity' => 2, 'show_shipped_quantity' => 1) + $paid(2, 2))), 'the rest marked as shipped after the refund');
+	pg_assert_same(array(array(0, 5, 1, true)), units_to_send_test_read(array($typed + $paid(1, 0))), 'one of the five sent came back: one is still to go');
+	pg_assert_same(array(array(0, 5, 1, true)), units_to_send_test_read(array($typed + array('returned' => 1))), 'a return from before the figure was kept is read as it was');
+	pg_assert_same(array(array(1, 0, 5, true)), units_to_send_test_read(array(array('quantity' => 6) + $paid(1, 1))), 'nothing sent yet');
+	pg_assert_same(array(array(2, 4, 0, true)), units_to_send_test_read(array(array('quantity' => 6, 'shipped_quantity' => 4, 'show_shipped_quantity' => 1) + $paid(3, 2))), 'one of three had been sent, the rest went later');
+	pg_assert_same(array(array(1, 5, 0, true)), units_to_send_test_read(array($typed + $paid(2, 1))), 'two returns, one of a unit sent and one of a unit that was not');
+	pg_assert_same(array(array(2, 0, 4, true)), units_to_send_test_read(array(array('quantity' => 6, 'refunded' => 1) + $paid(1, 1))), 'a refund by lines and a return with money name two units');
+	pg_assert_same(array(array(1, 5, 0, true)), units_to_send_test_read(array($typed + array('refunded' => 1) + $paid(1, 0))), 'the unsent one was refunded by lines, a sent one came back');
+	pg_assert_same(array(array(1, 0, 5, true)), units_to_send_test_read(array(array('quantity' => 6, 'refunded' => 1, 'returned' => 1, 'recorded' => 1, 'unsent' => 1, 'apart' => 0))), 'a return without money names the unit refunded by lines');
+	pg_assert_same(array(array(6, 0, 0, true)), units_to_send_test_read(array(array('quantity' => 6) + $paid(6, 6))), 'the whole line');
+}
+
+// One address has its parcel, the other still waits for its own.
+function test_units_to_send_a_return_from_two_addresses()
+{
+	$back = array('returned' => 1, 'unsent' => 1, 'apart' => 1);
+
+	pg_assert_same(array(array(1, 2, 0, true), array(1, 0, 2, true)), units_to_send_test_read(array(
+		array('tracked' => true) + $back,
+		$back,
+	)), 'each line by the parcel of its own address');
+}
+
+function test_units_to_send_a_return_refunded_before_the_number_was_typed()
+{
+	$line = array('quantity' => 6, 'tracked' => true);
+
+	pg_assert_same(array(array(1, 5, 0, true)), units_to_send_test_read(array($line + array('returned' => 1, 'unsent' => 1, 'apart' => 1))), 'five went with the parcel');
+	pg_assert_same(array(array(0, 6, 0, true)), units_to_send_test_read(array($line + array('returned' => 1, 'unsent' => 0, 'apart' => 1))), 'all six went, one came back');
+	pg_assert_same(array(array(2, 4, 0, true)), units_to_send_test_read(array($line + array('refunded' => 1, 'refunded_before' => 1, 'returned' => 1, 'unsent' => 1, 'apart' => 1))), 'one more refunded by lines before the parcel');
+	pg_assert_same(array(array(1, 5, 0, true)), units_to_send_test_read(array($line + array('refunded' => 1, 'refunded_before' => 1, 'returned' => 1, 'recorded' => 1, 'unsent' => 1, 'apart' => 0))), 'the same unit recorded as a return');
+	pg_assert_same(array(array(6, 0, 0, true)), units_to_send_test_read(array($line + array('returned' => 6, 'unsent' => 6, 'apart' => 6))), 'none was left to go');
+}
+
 function test_units_to_send_refunds_before_a_time()
 {
 	$notes = array(array('at' => 100, 'lines' => array(5 => 1, 6 => 2)), array('at' => 200, 'lines' => array(5 => 1)), array('at' => 0, 'lines' => array(5 => 9)));

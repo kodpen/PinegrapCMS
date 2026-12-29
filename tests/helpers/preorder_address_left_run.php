@@ -43,8 +43,8 @@ foreach (array(
 	'CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, shipped_quantity INT, stock_taken INT, stock_returned INT, preorder_date TEXT)',
 	'CREATE TABLE order_item_components (order_item_id INT, product_id INT, quantity INT, stock_taken INT, stock_returned INT)',
 	'CREATE TABLE order_refunds (order_id INT, refund_type TEXT, notes TEXT)',
-	'CREATE TABLE order_returns (id INTEGER PRIMARY KEY, refunded_at INT, received_at INT, status TEXT)',
-	'CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)',
+	'CREATE TABLE order_returns (id INTEGER PRIMARY KEY, refunded_at INT, received_at INT, status TEXT, refund_amount INT DEFAULT 300, exchange_order_id INT DEFAULT 0)',
+	'CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT, unsent_quantity INT NULL)',
 	// 1 the game, not out yet; 2 the extra, in stock; 3 a set of two games.
 	"INSERT INTO products VALUES (1, 0, 1, 0, 1, '2027-05-15'), (2, 0, 1, 50, 0, NULL), (3, 1, 0, 0, 0, NULL)",
 ) as $sql) {
@@ -77,7 +77,7 @@ function left_order(array $lines)
 
 		if ($returned) {
 			$pdo->exec("INSERT INTO order_returns (refunded_at, received_at, status) VALUES (1, 1, 'refunded')");
-			$pdo->exec("INSERT INTO order_return_items VALUES (" . (int) $pdo->lastInsertId() . ", $item, $returned)");
+			$pdo->exec("INSERT INTO order_return_items (return_id, order_item_id, quantity) VALUES (" . (int) $pdo->lastInsertId() . ", $item, $returned)");
 		}
 	}
 

@@ -2500,6 +2500,9 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		'items'           => $items,
 		// What this call moved in the stock (POST /returns/{id}), empty on a read.
 		'stock_moves'     => api_return_stock_moves_present(isset($row['stock_moves']) ? $row['stock_moves'] : array()),
+		// The units its refund put back in stock because they had never left the
+		// shop, 0 on a read.
+		'stock_put_back'  => isset($row['stock_put_back']) ? (int)$row['stock_put_back'] : 0,
 		'requested_at'    => api_time($row['requested_at']),
 		'decided_at'      => api_time($row['decided_at']),
 		'shipped_at'      => api_time($row['shipped_at']),
@@ -3106,6 +3109,7 @@ function api_order_return_schema() {
 			'quantity'      => 'integer',
 			'fit'           => 'boolean'
 		)),
+		'stock_put_back'  => 'integer',
 		'requested_at'    => 'datetime',
 		'decided_at'      => 'datetime?',
 		'shipped_at'      => 'datetime?',

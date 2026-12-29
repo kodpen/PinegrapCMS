@@ -242,7 +242,7 @@ function pg_error_uncaught($throwable)
         if ($stream) {
             @fwrite($stream, 'PHP Fatal error:  ' . $detail . PHP_EOL);
         }
-    } else {
+    } elseif (!($throwable instanceof Error) || !function_exists('pg_update_fault_answer') || !pg_update_fault_answer()) {
         if (!headers_sent()) {
             http_response_code(500);
         }

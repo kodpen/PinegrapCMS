@@ -378,7 +378,7 @@ function pg_event_ticket_fewer_stored(array $seen, $was, $total, $keep)
     $failed = array('refusal' => 'failed') + $out;
     $new = pg_event_ticket_fewer_amounts($order, $read['lines'], array($id => $keep), $read['step']);
     $event = (array) db_item("SELECT reservations, limit_reservations, recurrence, separate_reservations FROM calendar_events WHERE id = '" . $date[0] . "'");
-    $open = pg_reservation_places_to_open($line['places_taken'], $was, 0, $was - $keep, pg_event_ticket_piece_places($date[0], $line['product_id']));
+    $open = pg_reservation_places_to_open($line['places_taken'], $was, 0, $was - $keep, pg_event_ticket_piece_places($date[0], $line['product_id']), $line['sold_places'] ?? null);
 
     // What the line got falls with its pieces, so that a later cancel or
     // refund opens the rest and no more. Not recorded stays not recorded.
@@ -496,7 +496,7 @@ function pg_event_ticket_fewer($order_item_id, $was, $total, $keep, $tell, $log_
         function () use ($line, $order, $was, $keep, $done) {
             $side = pg_calendar_event_notice_side((int) $line['calendar_event_id'], (int) $line['recurrence_number']);
             $line['pieces'] = (int) $keep;
-            $line['piece_places'] = pg_event_ticket_piece_places((int) $line['calendar_event_id'], $line['product_id']);
+            $line['piece_places'] = $line['sold_places'] ?? pg_event_ticket_piece_places((int) $line['calendar_event_id'], $line['product_id']);
             pg_announce('calendar_event.reservation_reduced', pg_event_ticket_line_event($line, (int) $line['calendar_event_id'], (int) $line['recurrence_number'], $side)
                 + array('quantity_was' => (int) $was, 'total' => $done['amounts']['total'], 'total_was' => (int) $order['total']));
         },

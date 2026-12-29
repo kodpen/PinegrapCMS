@@ -49,6 +49,8 @@ class db
 	public static $busy = false;
 	public static $meanwhile = null;
 	public static $sent_to = null;
+	public static $unsent = array();
+	public static $refund_locks = false;
 }
 
 function e($value) { return str_replace("'", "''", (string) $value); }
@@ -148,8 +150,8 @@ function pg_return_exchange_order($return)
 // The exchange order it paid was cancelled: every one there is.
 function pg_order_return_paid_freed($order_id, $refunded_at) { return (int) $order_id > 0; }
 function pg_return_money_text($cents, $order = null) { return number_format($cents / 100, 2); }
-function pg_payment_refund_locks_take($names, $wait) { return true; }
-function pg_payment_refund_locks_release($names) {}
+function pg_payment_refund_locks_take($names, $wait) { return db::$refund_locks = true; }
+function pg_payment_refund_locks_release($names) { db::$refund_locks = false; }
 function pg_payment_refund_lock_wait() { return 0; }
 function pg_return_refund_lock_names($order_id, $database = null) { return array('return', 'payment'); }
 function pg_return_customer_id($order_id) { return 7; }
@@ -184,6 +186,24 @@ function pg_payment_log_name($driver) { return 'Bank'; }
 function pg_payment_provider_label($driver) { return 'Bank'; }
 function pg_audit_fetch($table, $id) { return array(); }
 function pg_audit_record($action, $table, $id, $before) {}
+
+// What the refund does with the units that never left: one of line 11 did not.
+require_once __DIR__ . '/function_text.php';
+\pg_test_functions_define(array('includes/fn/return_refund_unsent.php' => array('pg_return_unsent_keep', 'pg_return_unsent_clear')), 'PgReturnsWithoutGoods');
+function pg_return_unsent_ready() { return true; }
+function pg_return_unsent_count($return)
+{
+	db::$unsent[] = 'counted while ' . db_value("SELECT status FROM order_returns WHERE id = 1");
+
+	return array(11 => 1, 12 => null);
+}
+function pg_return_unsent_stock_back($return_id, $order, $log_user = '')
+{
+	db::$unsent[] = 'put back while ' . db_value("SELECT status FROM order_returns WHERE id = 1") . ', kept ' . json_encode(array_column(db_items("SELECT unsent_quantity FROM order_return_items ORDER BY id"), 'unsent_quantity'))
+		. ', the refund\'s locks ' . (db::$refund_locks ? 'held' : 'free');
+
+	return 1;
+}
 
 function pg_product_form_pieces($type, $quantity, $highest) { return ($type === 'One Form per Quantity') ? (int) $quantity : 1; }
 
@@ -259,7 +279,7 @@ function shop(array $return = array(), array $items = array(11 => 2), $status = 
 		attempt_key TEXT NOT NULL UNIQUE, details TEXT)");
 	db::$con->exec("CREATE TABLE order_refunds (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT, created_at TEXT)");
 	db::$con->exec("CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, user_id INT, username TEXT, entity_type TEXT, entity_id INT, before_json TEXT, after_json TEXT)");
-	db::$con->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT, exchange_product_id INT NOT NULL DEFAULT 0)");
+	db::$con->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, unsent_quantity INT, pieces TEXT, exchange_product_id INT NOT NULL DEFAULT 0)");
 	db::$con->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, status TEXT, reason TEXT DEFAULT 'faulty', customer_note TEXT DEFAULT '',
 		decision_note TEXT DEFAULT '', carrier TEXT DEFAULT '', carrier_code TEXT DEFAULT '', tracking_number TEXT DEFAULT '', source TEXT DEFAULT 'customer',
 		requested_by INT DEFAULT 7, decided_by INT DEFAULT 0, requested_at INT DEFAULT 0, decided_at INT DEFAULT 0, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0,
@@ -511,5 +531,42 @@ $out['freed']['not_paid'] = settled($settle(false)) + array('wrote' => $wrote())
 waiting($freed, array());
 pg_return_staff_move(1, 'closed', array('status_was' => 'refunded'), 3);
 $out['freed']['closed_not_paid'] = settled($settle(false)) + array('wrote' => $wrote());
+
+// What each course does with the units that never left the shop.
+$unsent = function () {
+	return array(db::$unsent, array_column(db_items("SELECT unsent_quantity FROM order_return_items ORDER BY id"), 'unsent_quantity'));
+};
+$rows = array(11 => 2, 12 => 1);
+
+foreach (array('left_out' => array(), 'on' => array('put_stock_back' => true), 'off' => array('put_stock_back' => false)) as $said => $option) {
+	shop($back, $rows);
+	db::$unsent = array();
+	$answer = pg_return_refund(1, $option + array('method' => 'manual') + $money, 3);
+	$out['unsent'][$said] = array($answer['stock_put_back'], $unsent());
+
+	foreach (array('paid' => true, 'not_paid' => false) as $name => $paid) {
+		waiting($back, $option);
+		db_q("INSERT INTO order_return_items (return_id, order_item_id, quantity) VALUES (1, 12, 1)");
+		$out['unsent']['waits'] = $unsent()[1];
+		db::$unsent = array();
+		$settle($paid);
+		$out['unsent'][$said . '_' . $name] = $unsent();
+	}
+}
+
+shop($back, $rows);
+db::$unsent = array();
+db::$answer = array('success' => false, 'unclear' => false, 'log' => array(), 'refund_reference' => '', 'error' => 'No money', 'raw' => array());
+pg_return_refund(1, array('method' => 'driver') + $money, 3);
+$out['unsent']['refused'] = $unsent();
+
+// Refunded again after its exchange order was cancelled: the figure stands.
+foreach (array('paid' => true, 'not_paid' => false) as $name => $paid) {
+	waiting($freed, array());
+	db_q("UPDATE order_return_items SET unsent_quantity = 2");
+	db::$unsent = array();
+	$settle($paid);
+	$out['unsent']['freed_' . $name] = $unsent();
+}
 
 echo '@@RESULT@@' . json_encode($out);

@@ -3684,7 +3684,7 @@ function get_express_order_content($properties) {
                                         'type' => 'text',
                                         'id' => 'billing_company',
                                         'name' => 'billing_company',
-                                        'maxlength' => '50',
+                                        'maxlength' => pg_order_company_length(),
                                         'class' => 'software_input_text',
                                         'autocomplete' => 'section-billing billing organization',
                                         'spellcheck' => 'false')) . '
@@ -5614,7 +5614,7 @@ function get_express_order_content($properties) {
             $form->set('billing_last_name', 'maxlength', 50);
             $form->set('billing_last_name', 'required', true);
 
-            $form->set('billing_company', 'maxlength', 50);
+            $form->set('billing_company', 'maxlength', pg_order_company_length());
             
             $form->set('billing_address_1', 'maxlength', pg_address_line_length());
             $form->set('billing_address_1', 'required', true);

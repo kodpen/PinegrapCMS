@@ -143,7 +143,9 @@ function pg_shipment_pill_word(array $parcel)
  * - A unit refunded without a return never left while an unsent one is
  *   there; a returned one had been sent, as far as so many were: a return
  *   may name goods that never left, and they are not sent after their money
- *   went back.
+ *   went back. A return that kept how many of its units never left when its
+ *   money went back is read by that figure, whatever was sent since; one with
+ *   money and the figure names other units than a refund by lines.
  * - A number typed alone speaks for what was in the shop until then: a unit
  *   refunded before the parcel left stayed there. A return recorded without
  *   money names the unit refunded before it, which had been sent after all.
@@ -156,7 +158,10 @@ function pg_shipment_pill_word(array $parcel)
  *                            back), refunded_before (those of them noted
  *                            before the address's first parcel left),
  *                            returned (units of refunded returns), recorded
- *                            (those of them without money),
+ *                            (those of them without money), unsent (those of
+ *                            the returned that had not left when their money
+ *                            went back), apart (units of the returns with
+ *                            money that kept that figure),
  *                            preorder_date (Y-m-d) of a line sold on pre-order,
  *                            moved (its product's day lies within $waiting_days
  *                            or ahead)
@@ -190,10 +195,13 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
 
         // A refund by lines and a return may name the same unit.
         $returned = max(0, (int) ($line['returned'] ?? 0));
-        $refunded = min($ordered - $sent, max($returned, (int) ($line['refunded'] ?? 0)) - min($returned, $sent));
+        $unsent = min($returned, max(0, (int) ($line['unsent'] ?? 0)));
+        $given = max($returned, (int) ($line['apart'] ?? 0) + (int) ($line['refunded'] ?? 0));
+        $refunded = min($ordered - $sent, $given - min($returned - $unsent, $sent));
 
         if (!$typed && !empty($line['tracked']) && ((string) ($order['type'] ?? '') !== 'local')) {
-            $refunded = max(0, min((int) ($line['refunded_before'] ?? 0) - (int) ($line['recorded'] ?? 0), $ordered - $returned));
+            $stayed = $unsent + max(0, (int) ($line['refunded_before'] ?? 0) - (int) ($line['recorded'] ?? 0));
+            $refunded = max(0, min($stayed, $ordered - $returned + $unsent));
             $sent = $ordered - $refunded;
         }
 
@@ -453,7 +461,8 @@ function pg_orders_units_to_send(array $order_ids, $now = null, array $more = ar
  *
  * @param int[] $order_ids whole numbers above 0
  * @return array order id => line id => refunded, returned, recorded (those of
- *               the returned without money)
+ *               the returned without money); with unsent and apart
+ *               (pg_orders_units_unsent()) where a return kept them
  */
 function pg_orders_units_refunded(array $order_ids)
 {
@@ -467,6 +476,57 @@ function pg_orders_units_refunded(array $order_ids)
                 'recorded' => (int) ($kinds['recorded'] ?? 0),
             );
         }
+    }
+
+    $with_returns = array_filter($out, function ($lines) {
+        return array_sum(array_column($lines, 'returned')) > 0;
+    });
+
+    foreach (pg_orders_units_unsent(array_keys($with_returns)) as $order_id => $lines) {
+        foreach (array_intersect_key($lines, $out[$order_id]) as $line_id => $figures) {
+            $out[$order_id][$line_id] += $figures;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Whether a returned line keeps how many of its units had not left the shop
+ * when its money went back (order_return_items.unsent_quantity).
+ *
+ * @return bool
+ */
+function pg_return_unsent_ready()
+{
+    return pg_returns_ready() && pg_schema_has('order_return_items', 'unsent_quantity');
+}
+
+/**
+ * What the refunded returns of the orders kept about their units that had not
+ * left the shop. A line whose returns kept nothing is not in the answer.
+ *
+ * @param int[] $order_ids whole numbers above 0
+ * @return array order id => line id => unsent (such units), apart (all units
+ *               of the returns with money that kept the figure)
+ */
+function pg_orders_units_unsent(array $order_ids)
+{
+    if (!$order_ids || !pg_return_unsent_ready()) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    $out = array();
+
+    foreach ((array) db_items("SELECT rt.order_id, ri.order_item_id, SUM(ri.unsent_quantity) AS unsent,
+            SUM(CASE WHEN " . pg_return_only_recorded_sql('rt') . " THEN 0 ELSE ri.quantity END) AS apart
+        FROM order_returns AS rt
+        INNER JOIN order_return_items AS ri ON ri.return_id = rt.id
+        WHERE (rt.order_id IN (" . implode(',', array_map('intval', $order_ids)) . ")) AND (rt.refunded_at > 0) AND (ri.unsent_quantity IS NOT NULL)
+        GROUP BY rt.order_id, ri.order_item_id") as $row) {
+        $out[(int) $row['order_id']][(int) $row['order_item_id']] = array('unsent' => (int) $row['unsent'], 'apart' => (int) $row['apart']);
     }
 
     return $out;

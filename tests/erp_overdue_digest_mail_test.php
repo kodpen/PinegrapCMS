@@ -44,7 +44,7 @@ function test_erp_overdue_send_asks_before_the_stamps()
 {
 	$source = pg_test_function_source('erp_overdue_send');
 	$ask = strpos($source, 'erp_overdue_digest_undelivered(');
-	$stamp = strpos($source, 'SET overdue_notified_at');
+	$stamp = strpos($source, "erp_overdue_stamp('overdue_notified_at'");
 
 	pg_assert_true(($ask !== false) && ($stamp !== false) && ($ask < $stamp), 'asked before the stamps');
 }
