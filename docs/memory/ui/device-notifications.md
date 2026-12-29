@@ -28,7 +28,8 @@ description: How a wake-up becomes a banner on a person's device: the push queue
 - `pushsubscriptionchange` in `sw.js` takes the new subscription, or makes one with the old key, and sends `push_subscribe` with the session's form token, which it asks for first (`session_token`). Signed out it sends nothing; the bell's switch then reads off.
 
 ## Whose is a browser two people sign in to?
-- One endpoint, held by whoever turned the notifications on last. The bell's switch reads on only for them (`pg_push_subscription_exists()` with the person).
+- One endpoint, held by whoever turned the notifications on last. The bell's switch reads on only for them (`pg_push_subscription_exists()`, which always takes the person).
+- `GET /push/config` of the API answers `known` by the same rule: for the caller's own address only. On a false the client subscribes and the row moves to it.
 
 Tests: `tests/push_pending_order_test.php`, `push_two_devices_test.php`, `push_shared_browser_test.php`, `panel_worker_test.php` (the worker under Node).
 

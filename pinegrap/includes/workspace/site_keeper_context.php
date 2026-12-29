@@ -278,6 +278,14 @@ function ws_keeper_wake_said($given, $woke, $stood, $since, $news, $settings, $b
  */
 function ws_keeper_wake_brief($job, &$told)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
+    $article = ws_keeper_article_run($job);
+
+    // Woken for an article it wrote: that alone, no news and no notebook.
+    if ($article > 0) {
+        return ws_keeper_article_brief($article);
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
     $duty = ws_keeper_job_duty($job);
     $since = ws_keeper_last_look($job, in_array('at', array_column($duty['wakes'] ?? array(), 'type'), true));
@@ -613,6 +621,8 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         $result = ws_keeper_list_lean($name, ws_keeper_list_total($args, $result));
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
         $state['keeper_told'] = ws_keeper_told_by((array) ($state['keeper_told'] ?? array()), $name, $args, $result, $opened);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_names.php');
+        ws_keeper_names_keep($job_id, $name, $args, $result);
     }
 
     return $result;

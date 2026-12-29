@@ -548,9 +548,9 @@ function test_site_content_rules_a_kept_note_carries_the_mark()
 function test_site_content_rules_the_card_says_why()
 {
 	$own = '
-		class S { public static $level, $assistant = "ai"; }
+		class S { public static $level, $assistant = "ai", $actor = 3; }
 		function lang($text) { return is_array($text) ? str_replace("{var:1}", $text["vars"][0], $text["string"]) : $text; }
-		function ws_assist_job($id) { return array("id" => $id, "assistant" => S::$assistant); }
+		function ws_assist_job($id) { return array("id" => $id, "assistant" => S::$assistant, "actor_id" => S::$actor); }
 		function ws_assist_job_settings($job) { return array("areas" => array()); }
 		function ws_assist_area_level($areas, $type, $action) { return S::$level; }
 	';
@@ -566,6 +566,11 @@ function test_site_content_rules_the_card_says_why()
 	pg_assert_contains('The switch “May change the site, answer and publish after reading from outside”', $says('{"rules_wait":3}'), 'names the switch');
 	\PgTestRulesCard\S::$assistant = 'claude';
 	pg_assert_false(strpos($says('{"rules_wait":3}'), 'switch'), 'but not where the switch opens nothing');
+	\PgTestRulesCard\S::$actor = PG_SITE_KEEPER_ID;
+	\PgTestRulesCard\S::$assistant = 'ai';
+	pg_assert_contains('the Site keeper\'s step “Permission”', $says('{"rules_wait":3}'), 'a duty has no box to open');
+	pg_assert_false(strpos($says('{"rules_wait":3}'), 'Permissions tab'), 'nor its tab');
+	pg_assert_contains('the job read or was handed mail, messages, notes, plans or private tasks', $says('{"rules_wait":1}'));
 	pg_assert_same('', $says('{"title":"x"}'), 'not marked');
 	pg_assert_same('', $says('{"rules_wait":1}', 'propose'), 'a box that proposes waits anyway');
 	pg_assert_same('', $says('{"rules_wait":2}', 'apply', 0), 'no job');

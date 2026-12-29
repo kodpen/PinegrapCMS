@@ -22,6 +22,11 @@ description: Which everyday Turkish and English words bring tool groups and the 
 - Measured with every kind (2026-12-27): product 7,211 characters at the start, in Turkish 7,224.
 - The step that calls for the rules by itself, a flow's job, the Site API and MCP are given every field.
 
+## Asked for an Excel or Word file, it says it cannot make one? (#23042)
+- `channel_file (post one)` left out what it makes, no word started it, and "file" ("dosya") started the kind `file`, whose formats (jpeg to pptx) the answer gave as all there is. The hint of a kind that makes something names what it makes.
+- excel, xlsx, docx, workbook, spreadsheet, "çalışma kitabı", "word document" and the like start `channel_file` (a new empty one); the Word ones start `note_word` too, which posts a document with its text.
+- `channel_file`, `file` and `product` together must fit the 8,300, or "add the products of this Excel file" starts without the product's rules: the guide of `channel_file` is kept short for it.
+
 ## What do the tools say of `reason`?
 - `ws_ai_reason_told()`, for every proposing tool: in the language of the request, for who presses Apply, no inner id, no minor units (#22150). Words only; no code refuses a reason.
 

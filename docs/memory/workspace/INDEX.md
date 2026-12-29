@@ -185,7 +185,7 @@
 - assistant-card-made-document.md: The document an applied change made (invoice, delivery note, quote's invoice draft, new quote) kept with the change and linked from its card; what the decided line says and how it wraps
 - assistant-card-record-binned.md: Apply while the product, stock, product group, page or file is in the Recycle Bin: nothing is written, the card waits and says so, and after a restore Apply works [decision: here]
 - assistant-card-record-gone.md: The card of a proposed change whose record was deleted for good says "The record is gone." and offers Dismiss alone, in a talk, a channel, on a job's card, on a change to many and in a chain
-- assistant-card-tag-gone.md: A proposed task whose tagged record, label or blocking task was deleted for good is made without it, which the card says before the press and after it, by the name a person knows (#22844, #22876)
+- assistant-card-tag-gone.md: A proposed task whose tagged record, label or blocking task was deleted, or its label archived, is made without it; the card says so before the press and after it (#22844, #22876, #23036)
 - assistant-card-way-back.md: When a card says "This cannot be undone" (ws_change_no_way_back), what "Apply all" says of deletions for good, the button an answer names, the one name of the Recycle Bin
 - assistant-chain-apply.md: How a chain of proposed changes is proposed, checked and applied step by step: what is refused, what a step waits on, naming an earlier step's record, who applies it, stop and go on
 - assistant-chain-booking.md: A booking cancelled with its deposit given back in one chain card, and "Send the link again" on a booking as an assistant's change (email): what is refused, the order of the steps, the mails
@@ -716,6 +716,8 @@
 - keeper-news-who-publishes.md: Site keeper, the news duty: who publishes an article, where a withheld right and a refused publication are said, the waiting run in "In 7 days", the title on the card
 - keeper-notes-screen.md: "Notebook" on the Site keeper's screen (site_keeper_notes.php): a fold a page with its size, its lines and what each is, a paused kind of change, removed lines, how one card is drawn anew
 - keeper-permission-step.md: The step "Permission" of the Site keeper (site_keeper_allow.php): what a duty's card says, which act has a switch, what "Allow and start" sends and refuses, a duty that does not start
+- keeper-rehearsal-screen.md: "Rehearse" on the Site keeper's screens (site_keeper_rehearsal_screen.php, site_keeper_rehearsal.js): where it stands, what it says before the press, what it found and who reads it
+- keeper-rights-screen.md: "Not used in the last 90 days" on the Site keeper's card "Permission" (site_keeper_rights_screen.php) and the inbox line that asks for the look; what each line says and what "Remove" takes
 - keeper-run-words.md: Who reads what a run of the Site keeper found and why it failed: administrators alone, on its card and its screen, never in a channel message; what everybody else reads instead (#22552) [decision: decisions-made-product-421.md]
 - keeper-running-screen.md: The Site keeper's screen once something is allowed (site_keeper_running.php): the status band, "Duties", a person's pause of one duty, what is seen where the keeper is not offered any more
 - keeper-runs-screen.md: "Latest runs" on the Site keeper's screen (site_keeper_runs.php): which runs are listed, what a run shows as it opens, "Undo this run" and the reason that goes into the notebook
@@ -723,8 +725,10 @@
 - keeper-server-draws-no-cover.md: The Site keeper on a server that draws nothing (no Imagick, a failed check, a pause): what the set-up says once, what a run's sentence begins with, when it says nothing
 - keeper-setup-screen.md: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties [decision: here]
 - keeper-test-pinegrap-ai.md: The security test with Pinegrap AI as the model, once at the Site keeper's set-up: how it goes through the model assistants' test, what is kept without a version, the allowance, what a failure means
+- keeper-watch-permission.md: The yellow line beside the Site keeper's watch duties (site_keeper_lacking.php): what the chosen assistant's application lacks, "Give the permission" and who may press it
 - keeper-week-screen.md: "This week" on the Site keeper's screen (site_keeper_week_screen.php): the starts of seven days with "Skip", what a duty takes in a month; "What it takes" in the permission
 - kind-tags.md: A tag of a change's kind (<#product_attribute:5>) said in words, and an assistant's tag written with &lt; or without its brackets read as a tag: where, whose names, what a new kind needs
+- late-december-workspace-hunt.md: The Workspace and panel changes of 26-28 December 2026 walked together - what was walked, fixed, read clean and left
 - law-office-hours-hunt.md: Bug hunt of a law office's quarter (2026-12-25, #20680): private matter, name check, deadlines, billed hours, a returned invoice, erasure
 - law-office-hunt.md: Bug hunt of a law office at the end of the year (2026-12-28), from the consultation to a client's erasure: no fault found, what read clean, what was not tried
 - leave-bookings-other-ways.md: What /away, a holiday added in the settings, the API, a Pinegrap AI card and Edit User say when a leave or a switched-off account leaves bookings ahead
@@ -1009,6 +1013,7 @@
 - site-keeper-alone-list.md: The single changes a Site keeper's duty makes by itself after words from outside (site_keeper_alone_list.php): kind, field, allowed values; how it is checked and asked again [decision: here]
 - site-keeper-alone.md: The Site keeper's run without a person: what it applies by itself, the guard right before the write, words from outside, the record lock, the name on every row it writes, what is not covered [decision: decisions-made-product-433.md, decisions-made-product-435.md, decisions-made-product-446.md]
 - site-keeper-article-fields.md: The closed list of what the Site keeper's assistant fills in an article (site_keeper_article_fields.php): title, summary, text, pictures, categories that exist; every other field is the site's [decision: here]
+- site-keeper-article-wake.md: The one wake the site sets for an article the Site keeper wrote and may publish by itself (site_keeper_article_wake.php), so that an article of a weekly duty is not a week late [decision: here]
 - site-keeper-articles.md: What the Site keeper keeps to when it writes (site_keeper_articles.php): the Content rules as its voice, links in the article's language, no second article on a subject [decision: here]
 - site-keeper-asked.md: An assistant is asked for a Site keeper (site_keeper_asked.php): which words name it, the site's own text above the answer in each state, what the assistant is told, where it does not stand [decision: here]
 - site-keeper-before.md: What the site looks at by code before an article of the Site keeper goes live (site_keeper_before.php): no script, form or embed, living links, no second article by now; what is judged as it writes
@@ -1058,6 +1063,7 @@
 - site-keeper-restore.md: The way back of a large change of the Site keeper (site_keeper_restore.php): past 50 records in a run only what "Undo this run" can put back is written, and why a page design needs no rule here
 - site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper [decision: here]
 - site-keeper-run-card.md: When a run of the Site keeper posts its work card (site_keeper_run_card.php): late, once there is something on it; none for a run that changed, proposed and found nothing
+- site-keeper-second-control.md: The Site keeper's second check is asked and answered item by item, with one text made by code that it must refuse (site_keeper_second_control.php), and is given the names a run was shown [decision: here]
 - site-keeper-second-door.md: A yes of the Site keeper's second check opens a publication only with the very facts and text it was given; whose facts stand behind a change, what a run opened included
 - site-keeper-second-facts.md: The Site keeper's second check reads the quotes of the sources an article was written from (site_keeper_second_facts.php), and which publication waits for want of them [decision: here]
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
@@ -1110,7 +1116,7 @@
 - task-reminders-hunt.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
 - task-repeat-kept-day.md: Repeating task on the 29th, 30th or 31st: a new end date or "every N" set while the newest copy is on a short month's last day keeps the day of the month (#22544) [decision: decisions-made-product-418.md]
 - task-repeat-next-copy-takes.md: Repeating task: the next copy is made from the newest one, so a change made for one visit goes on to the later ones; the task page says so under its chips and in the repeat box (#22800) [decision: decisions-made-product-439.md]
-- task-repeat-what-goes-along.md: What the next copy of a repeating Workspace task takes from the newest one: people, text, labels, the description's files; a file only a note names stays with its copy (#22788) [decision: decisions-made-product-439.md]
+- task-repeat-what-goes-along.md: What the next copy of a repeating Workspace task takes from the newest one: people, text, labels, the description's files; a file only a note names stays with its copy (#22788)
 - task-run-read-scope.md: What a request on a task gives the assistant it is addressed to: the task block and the brief by one function, ws_task_run_given(), without tasks:read, while the request is open (#12500) [decision: here]
 - task-start-question.md: Where "Start work" asks "Start anyway?" for a Workspace task that waits for an open task, how each menu gets the open blockers, and the places that ask nothing (#17650, #17868)
 - task-time-subtasks-hunt.md: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, subtasks.php, workspace_task_time.js), 2026-12-13, PR #15338: three faults fixed, issue #15341 opened, what read clean
@@ -2064,8 +2070,10 @@
 - workspace-voice-transcripts.md: Voice message transcripts (V3a #2674): ws_voice, the settings card with the site's own OpenAI-compatible key, ws_channels.voice_access, the 5-minute cap
 - workspace-voice-unheard.md: Why nobody heard a voice message (VA1): the recorder's hint while transcripts are off or the channel keeps its recordings, ws_voice_unheard_reason() in the assistants' briefings, Claude's instruction
 - workspace-walk-small-faults.md: Eight small Workspace faults (2026-12-25): notes PIN dialog, a long channel link, New customer texts, Trello card count, two mailbox messages, an empty canvas, a cut tile
+- workspace-walks-left-untried-hunt.md: The lines the Workspace hunts of 12 to 25 December left untried, walked with two people on a sandbox (2026-12-28): eight faults at the seams, what was struck out, what is still untried (#22971)
 - workspace-watch-events-hunt.md: Bug hunt of site events heard in Workspace channels (2026-12-19): queue, prototype and review-due events checked against the flow's creator; a record moving back to an older status is told again
 - workspace-webhook-channel-groups.md: A webhook subscription narrowed to one group of Workspace channels (api_webhooks.channel_group_id, schema 10.76): what it hears, the checks, what removing the group does
+- workspace-window-left-open.md: A Workspace task, plan item or channel window left open while a colleague changes the same thing: its save writes only what was changed in it; a task finished by two at once is told once (#22971)
 - workspace-windows-unsaved-close.md: The Workspace windows that make something (block windows, "Add a table", "Write a note") ask before a close drops a change (#16192): how each knows it changed, what never asks, the shared sentence
 - workspace-writing-box-look.md: Which look recipe each button of the writing box's tips and windows, highlights, saved replies, voice player and translation line takes
 - workspace-writing-rules.md: How every AI is told to write a Workspace message (bold, code, lists, tables, no headings): one English text in code for the agent instructions, the guide, the assistants, the message routes [decision: decisions-made-product-92.md]

@@ -708,7 +708,7 @@ if (
     // order counts its days from the restore, and a booking's deposit is paid
     // on arrival. An order invoiced outside Pinegrap has an invoice, as one
     // invoiced here does.
-    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'outside' => pg_schema_has('orders', 'erp_invoiced_outside'), 'limit' => $cancel_limit);
+    $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'tickets' => pg_event_tickets_ready(), 'checkins' => pg_event_ticket_checkins_ready(), 'outside' => pg_schema_has('orders', 'erp_invoiced_outside'), 'limit' => $cancel_limit);
     $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50, pg_cod_event_on(), $cancel_facts));
 
     // Built again for the buyer's e-mail, in the order's language.
@@ -1099,7 +1099,8 @@ if (function_exists('pg_page_schedule_run')) {
         log_activity(lang(array('string' => 'page ({var:1}) waits for approval on a prototype link, so it stayed a draft at its scheduled time', 'vars' => array($page_schedule_name))), 'UNKNOWN');
     }
 
-    // The hold's own sentence names the page and what holds it.
+    // A sentence that names the page: what holds it, or that its folder is
+    // gone and where it went.
     foreach ($page_schedule['kept'] as $page_schedule_reason) {
         log_activity($page_schedule_reason, 'UNKNOWN');
     }

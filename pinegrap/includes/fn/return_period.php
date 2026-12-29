@@ -547,7 +547,7 @@ function pg_return_period_settings_html()
                     <div class="pg-f-xs">
                         <label for="return_period_days" class="form-label">' . h(lang('Your own return period (days)')) . '</label>
                         <input type="text" inputmode="numeric" maxlength="4" class="form-control" id="return_period_days" name="return_period_days" value="' . h($values['days']) . '" aria-describedby="return_period_days_help"/>
-                        <div class="form-text" id="return_period_days_help">' . h(lang('Buyers can ask until the later of the two days, counted from delivery, and search engines are told the same number. Empty: the legal period alone, and search engines are told nothing.')) . '</div>
+                        <div class="form-text" id="return_period_days_help">' . h(lang('Buyers can ask until the later of the two days, counted from delivery, and search engines are told the same number. Empty: the legal period alone, and search engines are told nothing.') . ' ' . lang('A shorter period also applies to orders already placed.')) . '</div>
                     </div>'
         . $select('legal', lang('Return shipping within the legal period'), ($period['shipping'] !== '')
             ? ($period['carrier']

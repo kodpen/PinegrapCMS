@@ -579,10 +579,11 @@ function ws_assist_system_prompt($asker, $readable, $list = false)
  * @param string $instruction filled with the run's values
  * @param array  $memory      ws_assist_memory_given()
  * @param string $today       Y-m-d
- * @param string $language    the site's language name
+ * @param string $language    the site's language name (ws_ai_site_language_name())
+ * @param string $answer      the language the team reads (ws_ai_language_name()), '' for the site's
  * @return string
  */
-function ws_assist_brief($name, $instruction, $memory, $today, $language)
+function ws_assist_brief($name, $instruction, $memory, $today, $language, $answer = '')
 {
     $parts = array('The instruction of ' . $name . ' for this job:', trim((string) $instruction), '');
 
@@ -601,7 +602,11 @@ function ws_assist_brief($name, $instruction, $memory, $today, $language)
         $parts[] = '';
     }
 
-    $parts[] = 'Today is ' . $today . '. The site is written in ' . $language . '; answer and propose texts in it unless the instruction asks for another language.';
+    // What visitors read stands in the site's language, the job's own answer
+    // in the panel's: the people who run the site read it there.
+    $parts[] = 'Today is ' . $today . '. The site is written in ' . $language . '; ' . ((($answer === '') || ($answer === $language))
+        ? 'answer and propose texts in it unless the instruction asks for another language.'
+        : 'write every text for its visitors in ' . $language . ', and your own answer and the reasons of your proposals, which the team reads, in ' . $answer . ', unless the instruction asks for another language.');
 
     return implode("\n", $parts);
 }
@@ -1562,8 +1567,9 @@ function ws_assist_started_record($context)
  * @param array $node   the box
  * @param array $actor  the run's actor (ws_change_viewer_for_id())
  * @param array $action ws_step_assist_apart()
+ * @param array $values ws_step_run_values(), those its instruction was filled with
  */
-function ws_assist_job_start($run, $step, $node, $actor, $action)
+function ws_assist_job_start($run, $step, $node, $actor, $action, $values)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
     $fail = function ($said, $refusal = '') use ($step) {
@@ -1681,8 +1687,7 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     // Private material its brief carries, of what started the run or of a box
     // before it (content_rules.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-    $context = ws_flow_run_context($run);
-    $config += ws_content_rules_brief_private($context, $graph, (string) ($node['config']['instruction'] ?? ''), ws_step_run_values($run, $graph, $actor, $context, $step), (int) $run['id'])
+    $config += ws_content_rules_brief_private(ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $values, (int) $run['id'])
         ? array('read_private' => 1) : array();
 
     // The Site keeper's run: its duty, the permission it began under, its wake.
@@ -2192,7 +2197,7 @@ function ws_assist_start($row, $asker, $logs = true)
     $proposed = ws_assist_proposed_count((int) $job['id']);
     $changes_max = ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed);
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
-    $brief = ws_assist_brief(ws_person_name($asker['id']), $instruction, $memory, date('Y-m-d'), ws_ai_language_name());
+    $brief = ws_assist_brief(ws_person_name($asker['id']), $instruction, $memory, date('Y-m-d'), ws_ai_site_language_name(), ws_ai_language_name());
 
     // An instruction that asks for a picture or a design on a server that
     // draws none, or names 3D on a site that cannot draw it.

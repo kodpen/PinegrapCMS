@@ -1719,7 +1719,7 @@ function pg_mail_body_ended($body, $format, $text)
 // Create function that is used to see if auto email campaigns need to be created after a specific action has occurred
 // and then create them if necessary.
 // Properties:
-// action: "calendar_event_reserved", "custom_form_submitted", "email_campaign_sent", "order_abandoned", "order_completed", "order_review_request", "order_shipped", "order_delivered", "product_ordered", "subscription_renewed", "subscription_failed", "subscription_cancelled", "subscription_price_changed", "booking_confirmed", "booking_reminder", "booking_rescheduled", "booking_cancelled", "contact_group_joined", "credit_issued", "credit_expiring", "access_ending"
+// action: "calendar_event_reserved", "custom_form_submitted", "email_campaign_sent", "order_abandoned", "order_completed", "order_review_request", "order_shipped", "order_delivered", "product_ordered", "subscription_renewed", "subscription_failed", "subscription_cancelled", "subscription_price_changed", "subscription_updated", "booking_confirmed", "booking_reminder", "booking_rescheduled", "booking_cancelled", "contact_group_joined", "credit_issued", "credit_expiring", "access_ending"
 // action_item_id: The id of item that is related to the action (e.g. the calendar event id)
 // campaign_item_id: The id stored on the campaign when it differs from the profiles'
 // action_item_id: a booking's mail is made from the profiles of item 0 and keeps the
@@ -2199,6 +2199,9 @@ function pg_auto_campaigns_write($properties)
                     break;
                 case 'subscription_price_changed':
                     $log_action = lang('subscription price changed');
+                    break;
+                case 'subscription_updated':
+                    $log_action = lang('subscription changed');
                     break;
                 case 'booking_confirmed':
                     $log_action = lang('booking confirmed');

@@ -992,24 +992,28 @@ function ws_content_rules_box_words($node, $field, $kinds)
 
 /**
  * Where the words of a job's brief come from: the values its instruction
- * names, followed back through the boxes and variables they are filled from.
+ * names, followed back through the boxes they are filled from. In a run a
+ * variable's text carries its own mark; before any run it is followed to the
+ * boxes that set it.
  *
  * @param array      $graph       ws_flow_graph_normalize()
  * @param string     $instruction as the box holds it, its values not filled
  * @param array|null $values      ws_step_run_values(), a box's empty value
  *                                hands nothing; null before any run
- * @return array start: fields of {{trigger.<field>}}, boxes: id => box
+ * @return array start: fields of {{trigger.<field>}}, boxes: id => box,
+ *               variables: name => a box carried out before read it (else it is read now)
  */
 function ws_content_rules_brief_sources($graph, $instruction, $values = null)
 {
     $kinds = ws_flow_kinds();
     $nodes = (array) ($graph['nodes'] ?? array());
-    $texts = array((string) $instruction);
+    $texts = array(array((string) $instruction, false));
     $fields = array();
     $boxes = array();
+    $read = array();
 
     while ($texts) {
-        $text = array_shift($texts);
+        list($text, $before) = array_shift($texts);
         preg_match_all(WS_STEP_VALUE_PATTERN, $text, $named, PREG_SET_ORDER);
         preg_match_all(WS_FLOW_VARIABLE_PATTERN, $text, $variables);
 
@@ -1019,10 +1023,16 @@ function ws_content_rules_brief_sources($graph, $instruction, $values = null)
             }
         }
 
+        foreach ($variables[1] as $name) {
+            $read[$name] = $before || !empty($read[$name]);
+        }
+
         // Each box is followed once, so one that reads itself ends here.
         foreach ($nodes as $node) {
             $id = (string) ($node['id'] ?? '');
-            $reads = (($node['kind'] ?? '') === 'set_variable') && in_array((string) ($node['config']['name'] ?? ''), $variables[1], true);
+            $name = (string) ($node['config']['name'] ?? '');
+            $reads = ($values === null) && (($node['kind'] ?? '') === 'set_variable') && in_array($name, $variables[1], true)
+                && (ws_flow_variable_kind_in($graph, $name) !== 'number');
 
             foreach ($named as $value) {
                 $reads = $reads || (((string) $value[1] === $id) && ($id !== '') && ws_content_rules_box_words($node, (string) $value[2], $kinds)
@@ -1031,19 +1041,21 @@ function ws_content_rules_brief_sources($graph, $instruction, $values = null)
 
             if ($reads && !isset($boxes[$id])) {
                 $boxes[$id] = $node;
-                $texts[] = implode(' ', ws_flow_node_texts($node));
+                $texts[] = array(implode(' ', ws_flow_node_texts($node)), $before || ($node['kind'] !== 'value'));
             }
         }
     }
 
-    return array('start' => array_values($fields), 'boxes' => $boxes);
+    return array('start' => array_values($fields), 'boxes' => $boxes, 'variables' => $read);
 }
 
 /**
- * Whether a job's brief carries private material: a value with words in it
- * that what started the run hands it, by the place it stands in, or the result
- * of a box before it: of a job that is marked itself or whose assistant's reads
- * are not seen here, or an answer given in a channel, by that channel.
+ * Whether a job's brief, or the text a run puts in a variable, carries private
+ * material: a value with words in it that what started the run hands it, by
+ * the place it stands in; the result of a box before it: of a job that is
+ * marked itself or whose assistant's reads are not seen here, or an answer
+ * given in a channel, by that channel; or a variable whose text is marked, by
+ * this run or one before it.
  *
  * @param array  $context     ws_flow_run_context(): trigger, event, event_payload, join_channel_id
  * @param array  $graph       the run's graph
@@ -1062,6 +1074,20 @@ function ws_content_rules_brief_private($context, $graph, $instruction, $values,
     $record = ws_events_record_of($event, $payload);
     $things = array();
     $jobs = array();
+    $over = array();
+
+    foreach ($sources['variables'] as $name => $before) {
+        if (!empty($values[WS_FLOW_VARIABLES_PRIVATE][$name]) && (trim((string) ($values[WS_FLOW_VARIABLES_KEY][$name] ?? '')) !== '')) {
+            return true;
+        }
+
+        // A box before may have read a text this run has written over since.
+        foreach ($before ? (array) ($graph['nodes'] ?? array()) : array() as $node) {
+            if (($node['kind'] === 'set_variable') && ((string) ($node['config']['name'] ?? '') === (string) $name)) {
+                $over[] = "'" . e((string) $node['id']) . "'";
+            }
+        }
+    }
 
     foreach ($sources['start'] as $field) {
         $kind = ws_content_rules_trigger_kind($start, $event, $field);
@@ -1089,6 +1115,12 @@ function ws_content_rules_brief_private($context, $graph, $instruction, $values,
 
     foreach ($jobs ? (array) db_items("SELECT assistant, config FROM ws_assist_jobs WHERE run_id = '" . (int) $run_id . "' AND node_id IN (" . implode(', ', $jobs) . ")") : array() as $job) {
         if (ws_content_rules_job_private($job) || ws_content_rules_job_unseen($job['assistant'])) {
+            return true;
+        }
+    }
+
+    foreach ($over ? (array) db_items("SELECT result FROM ws_flow_run_steps WHERE run_id = '" . (int) $run_id . "' AND node_id IN (" . implode(', ', $over) . ")") : array() as $step) {
+        if (!empty(((array) json_decode((string) $step['result'], true))['data']['over_private'])) {
             return true;
         }
     }
@@ -1379,7 +1411,8 @@ function ws_content_rules_card_says($change, $level = '')
 
 /**
  * Why a change waits after words from outside, for its card and the job's
- * journal, naming the box's switch where that would let it.
+ * journal, naming the box's switch where that would let it, or the Site
+ * keeper's own step.
  *
  * @param array  $change    ws_ai_changes
  * @param string $assistant the job's
@@ -1389,6 +1422,13 @@ function ws_content_rules_outside_says($change, $assistant)
 {
     if ((int) (((array) json_decode((string) ($change['snapshot'] ?? ''), true))['rules_wait'] ?? 0) !== 3) {
         return '';
+    }
+
+    // A duty of the Site keeper has no box a person opens.
+    $job = ((int) ($change['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $change['assist_job_id']) : null;
+
+    if ($job && pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        return lang('It waits for a person: people outside the team see it, and the job read words from outside. What this duty may put on the site by itself stands on the Site keeper\'s step “Permission”.');
     }
 
     return ws_content_rules_job_unseen($assistant)

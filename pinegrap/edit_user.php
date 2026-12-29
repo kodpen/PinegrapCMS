@@ -360,7 +360,8 @@ if (!$_POST) {
             user_set_page_type_order_preview,
             user_set_page_type_order_receipt,
             contacts.first_name,
-            contacts.last_name" . (pg_user_has_disabled_at() ? ", user.user_disabled_at" : "") . "
+            contacts.last_name,
+            contacts.business_country" . (pg_user_has_disabled_at() ? ", user.user_disabled_at" : "") . "
         FROM user
         LEFT JOIN contacts ON user.user_contact = contacts.id
         WHERE user_id = ?";
@@ -422,6 +423,7 @@ if (!$_POST) {
     // Contact columns come from a LEFT JOIN and are NULL for a user without a contact.
     $first_name = trim((string) $row['first_name']);
     $last_name = trim((string) $row['last_name']);
+    $contact_country = (string) $row['business_country'];
     $person_records = pg_person_records('user_account', $id, array('direct_names' => true) + pg_person_viewer($user));
 
     $output_login_as_user_button = '';
@@ -805,7 +807,7 @@ if (!$_POST) {
     // Who this account is, and the actions that act on the account rather than
     // on the form. They used to be a row of link buttons above the form with no
     // frame around them and no picture to anchor them.
-    $identity_name = pg_person_name($first_name, $last_name);
+    $identity_name = pg_person_name($first_name, $last_name, $contact_country);
 
     if ($identity_name == '') {
         $identity_name = $username;

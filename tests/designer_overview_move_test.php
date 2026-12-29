@@ -92,6 +92,7 @@ function _sdCanEditNode(n) { return !n.props._noEdit; }
 function _sdMayEdit(n) { if (n.props._noEdit) { log.toasts.push('nudge'); return false; } return true; }
 function canDrop(data, parent) { log.asked.push(data.node.name + '>' + parent.name); return !refuse[parent.name]; }
 function _sdTreeDropCode() { return 'rule'; }
+function _sdBesideLeftOut() { return null; }
 function _sdTreeDropName(p) { return p === tree ? '<body>' : p.name; }
 function _sdTreeRowName(n) { return n.name; }
 function _resolveSharedSid() { return 0; }

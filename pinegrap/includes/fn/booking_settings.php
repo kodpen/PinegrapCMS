@@ -1198,7 +1198,7 @@ function pg_booking_settings_staff()
 {
     $rows = (array) db_items(
         "SELECT booking_staff.*, user.user_id AS account_user_id, user.user_username"
-            . (pg_user_has_disabled_at() ? ', user.user_disabled_at' : '') . ", contacts.first_name, contacts.last_name
+            . (pg_user_has_disabled_at() ? ', user.user_disabled_at' : '') . ", contacts.first_name, contacts.last_name, contacts.business_country
         FROM booking_staff
         LEFT JOIN user ON user.user_id = booking_staff.user_id
         LEFT JOIN contacts ON contacts.id = user.user_contact
@@ -1224,12 +1224,13 @@ function pg_booking_settings_staff()
  * username; a member whose panel user was deleted is named by the id, as
  * the row has no name left and drew an empty row and drawer title. Pure.
  *
- * @param array $row booking_staff row with user_username, first_name, last_name
+ * @param array $row booking_staff row with user_username, first_name, last_name,
+ *                   business_country
  * @return string
  */
 function pg_booking_settings_staff_person($row)
 {
-    $name = pg_user_display_name($row['first_name'] ?? '', $row['last_name'] ?? '', (string) ($row['user_username'] ?? ''));
+    $name = pg_user_display_name($row['first_name'] ?? '', $row['last_name'] ?? '', (string) ($row['user_username'] ?? ''), $row['business_country'] ?? '');
 
     if (trim($name) !== '') {
         return $name;
@@ -1428,7 +1429,7 @@ function pg_booking_settings_time_off_warnings($staff, $saved, $now)
 function pg_booking_settings_candidates($staff)
 {
     $rows = (array) db_items(
-        "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name
+        "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name, contacts.business_country
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
         WHERE user.user_role < 3" . pg_user_enabled_sql('user') . "
@@ -1438,7 +1439,7 @@ function pg_booking_settings_candidates($staff)
 
     foreach ($rows as $row) {
         if (!isset($staff[(int) $row['user_id']])) {
-            $people[(int) $row['user_id']] = pg_user_display_name($row['first_name'], $row['last_name'], (string) $row['user_username']);
+            $people[(int) $row['user_id']] = pg_user_display_name($row['first_name'], $row['last_name'], (string) $row['user_username'], $row['business_country']);
         }
     }
 

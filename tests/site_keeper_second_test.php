@@ -69,9 +69,9 @@ function test_site_keeper_second_reads_the_change_alone()
 	pg_assert_same(array('title' => array('kind' => 'text', 'before' => 'Old words', 'after' => 'New')), $page['fields']);
 	pg_assert_same(false, strpos(json_encode($comment), 'Old words'));
 
-	$text = ws_keeper_second_text(array('text' => 'Renew titles'), '', array('page:5'), array(9 => $page));
+	$text = ws_keeper_second_text(array('text' => 'Renew titles'), '', array('page:5'), array('k4x7q2' => $page));
 
-	foreach (array('Renew titles', 'page:5', 'Change #9:', '<<<change 9>>>', 'not suitable') as $words) {
+	foreach (array('Renew titles', 'page:5', 'Item k4x7q2:', '<<<item k4x7q2>>>', 'not suitable') as $words) {
 		pg_assert_contains($words, $text);
 	}
 

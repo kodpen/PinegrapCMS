@@ -454,7 +454,76 @@ function ws_meeting_note_preview($read)
             return array('index' => $row['index'], 'title' => $row['title'], 'people' => $row['people'], 'due' => $row['due'], 'error' => $row['error'], 'done' => $row['done']);
         }, $read['actions']),
         'max'       => WS_MEETING_TRANSFER_MAX,
+        'seen'      => ws_meeting_rows_mark($read),
     );
+}
+
+/**
+ * A mark of the rows a meeting note offers, by their words and their order:
+ * the list on the screen names its rows by number, so a row written, moved
+ * or taken out meanwhile is noticed. The tag a row gets once it became a
+ * task is not among the words. Pure.
+ *
+ * @param array $read ws_meeting_note_read()
+ * @return string
+ */
+function ws_meeting_rows_mark($read)
+{
+    $rows = array();
+
+    foreach ($read['decisions'] as $row) {
+        $rows[] = array('d', (int) $row['index'], (string) $row['text']);
+    }
+
+    foreach ($read['actions'] as $row) {
+        $rows[] = array('a', (int) $row['index'], trim(preg_replace('/\s*<#task:[0-9]{1,10}>/', '', implode(' ', $row['cells']))));
+    }
+
+    return md5((string) json_encode($rows, JSON_PARTIAL_OUTPUT_ON_ERROR));
+}
+
+/**
+ * ws_meeting_note_transfer() for one press at a time: two people bringing
+ * the same note over take turns, and the second one finds the rows the first
+ * one brought marked as done.
+ *
+ * @param array  $viewer
+ * @param int    $note_id
+ * @param array  $channel
+ * @param int[]  $decisions
+ * @param int[]  $actions
+ * @param string $seen      ws_meeting_rows_mark() of the list on the screen,
+ *                          '' where the caller has none
+ * @return array ws_meeting_note_transfer()'s answer
+ */
+function ws_meeting_note_bring($viewer, $note_id, $channel, $decisions, $actions, $seen = '')
+{
+    $refused = function ($error) {
+        return array('ok' => false, 'error' => $error, 'decisions' => 0, 'tasks' => 0, 'failed' => array());
+    };
+
+    // GET_LOCK names belong to the whole database server, hence the database.
+    $lock = "CONCAT('pg_ws_meeting_', MD5(CONCAT(DATABASE(), ':', '" . (int) $note_id . "')))";
+
+    if ((int) db_value("SELECT GET_LOCK(" . $lock . ", 20)") !== 1) {
+        return $refused(lang('Somebody else is bringing this note over right now. Try again in a moment.'));
+    }
+
+    try {
+        $note = ws_note_for($viewer, (int) $note_id, 'edit');
+
+        if (!$note) {
+            return $refused(lang('That note could not be found.'));
+        }
+
+        if (((string) $seen !== '') && ((string) $seen !== ws_meeting_rows_mark(ws_meeting_note_read($viewer, $note, $channel)))) {
+            return $refused(lang('The note was changed meanwhile. Look at the list again.')) + array('changed' => true);
+        }
+
+        return ws_meeting_note_transfer($viewer, $note, $channel, $decisions, $actions);
+    } finally {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
 }
 
 /**

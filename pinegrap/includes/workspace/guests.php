@@ -2488,9 +2488,10 @@ function ws_guest_vote($context, $poll_id, $option_ids, $other_text = '', $told 
  * @param int   $message_id
  * @param int   $item
  * @param bool  $checked
+ * @param string $mark  the item's words as its box carries them (ws_checklist_mark())
  * @return array ok, error
  */
-function ws_guest_check($context, $message_id, $item, $checked)
+function ws_guest_check($context, $message_id, $item, $checked, $mark = '')
 {
     $message = db_item("SELECT * FROM ws_messages
         WHERE id = '" . (int) $message_id . "' AND " . ws_guest_message_reach_sql($context['channel']['id'], ws_guest_room_floor($context['channel']['id'])) . "
@@ -2507,7 +2508,7 @@ function ws_guest_check($context, $message_id, $item, $checked)
     }
 
     $items = ws_checklist_items($message['body']);
-    $item = (int) $item;
+    $item = ws_checklist_item_now((string) $message['body'], (int) $item, (string) $mark);
 
     if (!isset($items[$item])) {
         return array('ok' => false, 'error' => lang('That item is no longer in the list.'));
@@ -3069,7 +3070,7 @@ function ws_guest_handle($action, $request)
             return $voted['ok'] ? ws_guest_state($context, '', 0, $held) : array('status' => 'error', 'message' => $voted['error']);
 
         case 'check':
-            $ticked = ws_guest_check($context, (int) ($request['message_id'] ?? 0), (int) ($request['item'] ?? 0), !empty($request['checked']));
+            $ticked = ws_guest_check($context, (int) ($request['message_id'] ?? 0), (int) ($request['item'] ?? 0), !empty($request['checked']), (string) ($request['mark'] ?? ''));
 
             return $ticked['ok'] ? ws_guest_state($context, '', 0, $held) : array('status' => 'error', 'message' => $ticked['error']);
     }

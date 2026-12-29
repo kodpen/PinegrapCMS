@@ -100,6 +100,7 @@ function ws_off_sale_facts_after() { return null; }
 function ws_off_sale_said($facts) { return ''; }
 function ws_agent_undo_reverse($change, $types) { return null; }
 function ws_change_proposer($change) { return ''; }
+function ws_change_maker($change) { return 'Claude'; }
 function ws_message_send($viewer, $channel, $body, $more) { $GLOBALS['did'][] = $body; return array('ok' => true, 'message_id' => 11); }
 PHP
 	. "\n" . $extra . "\n" . $code . '$me = array("id" => 1, "role" => 0);' . "\n" . '$out = ' . $call . ';

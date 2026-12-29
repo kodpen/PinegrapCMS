@@ -36,7 +36,7 @@ function pg_test_trigger_brief_make()
 	}
 
 	$own = '
-		class S { public static $marked = array(); public static $assistant = "ai"; }
+		class S { public static $marked = array(); public static $over = 0; public static $assistant = "ai"; }
 		function lang($text) { return is_array($text) ? strtr($text["string"], array("{var:1}" => $text["vars"][0])) : $text; }
 		function ws_content_rules() { return "Write short."; }
 		function ws_assist_site_settings() { return array("ceiling" => "apply"); }
@@ -52,6 +52,9 @@ function pg_test_trigger_brief_make()
 		function ws_channel_is_assistant_talk($channel) { return false; }
 		function db_items($sql) {
 			$rows = array();
+			if (strpos($sql, "FROM ws_flow_run_steps WHERE run_id = \'70\'") !== false) {
+				return array(array("result" => S::$over ? "{\"data\":{\"over_private\":[1]}}" : "{\"text\":\"\"}"));
+			}
 			if (strpos($sql, "FROM ws_assist_jobs WHERE run_id = \'70\'") !== false) {
 				foreach (S::$marked as $node => $mark) {
 					if (strpos($sql, "\'" . $node . "\'") !== false) {
@@ -152,8 +155,7 @@ function test_content_rules_trigger_brief_only_what_the_brief_carries()
 	pg_assert_false(pg_test_trigger_brief_counts('{{node.a.value}}', $context, array($box('a', 'upper', '{{node.a.value}}'))), 'one that reads itself');
 
 	$set = array('id' => 's', 'kind' => 'set_variable', 'config' => array('name' => 'last', 'op' => 'set', 'value' => '{{trigger.text}}'));
-	pg_assert_true(pg_test_trigger_brief_counts('{{var.last}}', $context, array($set)), 'kept in a variable');
-	pg_assert_false(pg_test_trigger_brief_counts('{{var.other}}', $context, array($set)), 'another variable');
+	pg_assert_false(pg_test_trigger_brief_counts('{{var.last}}', $context, array($set)), 'a variable goes by its own mark');
 }
 
 // The mark follows the words through the boxes of one run.
@@ -176,7 +178,6 @@ function test_content_rules_trigger_brief_a_result_counts_by_what_its_box_read()
 
 		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.a.answer}}', $quiet, array($job, $box('a', 'ai', array('prompt' => 'Shorten', 'text' => '{{node.j.summary}}'))), null, $gave + array('a' => array('answer' => 'word'))), 'through Pinegrap AI, mark ' . $mark);
 		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.l.item}}', $quiet, array($job, $box('l', 'for_each', array('list' => '{{node.j.answer}}'))), null, $gave + array('l' => array('item' => 'word'))), 'an item of a loop over it, mark ' . $mark);
-		pg_assert_same($counts, pg_test_trigger_brief_counts('{{var.last}}', $quiet, array($job, $box('s', 'set_variable', array('name' => 'last', 'value' => '{{node.j.answer}}'))), null, $gave), 'kept in a variable, mark ' . $mark);
 	}
 
 	// A job whose assistant's reads are not seen here counts without a mark.
@@ -203,6 +204,48 @@ function test_content_rules_trigger_brief_a_result_counts_by_what_its_box_read()
 		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.g.answer}}', $quiet, array($box('g', 'agent', array('prompt' => 'What now?'))), null, array('g' => array('answer' => 'word', 'message_id' => $channel))), 'an agent\'s answer, channel ' . $channel);
 		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.g.answer}}', $quiet, array($box('g', 'approval', array('title' => 'Go?', 'answer' => 'text'))), null, array('g' => array('answer' => 'word', 'message_id' => $channel))), 'an approval\'s answer, channel ' . $channel);
 	}
+}
+
+// A variable's text carries its mark, from this run or one before it.
+function test_content_rules_trigger_brief_a_variable_counts_by_its_mark()
+{
+	pg_test_trigger_brief_make();
+	$quiet = array('trigger' => 'manual');
+	$held = function ($marked, $text = 'word') {
+		return array(WS_FLOW_VARIABLES_KEY => array('last' => $text, 'other' => 'word'), WS_FLOW_VARIABLES_PRIVATE => $marked ? array('last' => 1) : array());
+	};
+	$ai = array('id' => 'a', 'kind' => 'ai', 'config' => array('prompt' => 'Shorten', 'text' => '{{var.last}}'));
+	$value = array('id' => 'v', 'kind' => 'value', 'config' => array('rule' => 'upper', 'a' => '{{var.last}}', 'b' => '', 'c' => ''));
+	$set = array('id' => 's', 'kind' => 'set_variable', 'config' => array('name' => 'last', 'op' => 'set', 'value' => 'Clean.'));
+	$answer = array('a' => array('answer' => 'word'));
+
+	foreach (array(1 => true, 0 => false) as $mark => $counts) {
+		\PgTestTriggerBrief\S::$over = 0;
+		pg_assert_same($counts, pg_test_trigger_brief_counts('{{var.last}}', $quiet, array(), null, $held($mark)), 'itself, mark ' . $mark);
+		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.v.value}}', $quiet, array($value), null, $held($mark)), 'through a value box, mark ' . $mark);
+		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.a.answer}}', $quiet, array($ai), null, $held($mark) + $answer), 'through Pinegrap AI, mark ' . $mark);
+		// This run wrote over a text that was marked, or was not.
+		\PgTestTriggerBrief\S::$over = $mark;
+		pg_assert_same($counts, pg_test_trigger_brief_counts('{{node.a.answer}}', $quiet, array($ai, $set), null, $held(0) + $answer), 'read by a box before it was written over, mark ' . $mark);
+		pg_assert_false(pg_test_trigger_brief_counts('{{var.last}} {{node.v.value}}', $quiet, array($value, $set), null, $held(0)), 'what it holds now, mark ' . $mark);
+	}
+
+	pg_assert_false(pg_test_trigger_brief_counts('{{var.other}}', $quiet, array(), null, $held(1)), 'another variable');
+	pg_assert_false(pg_test_trigger_brief_counts('{{var.last}}', $quiet, array(), null, $held(1, '')), 'an empty one');
+	\PgTestTriggerBrief\S::$over = 0;
+}
+
+// The mark is stored with a text alone, and in the same write as the text.
+function test_content_rules_trigger_brief_the_mark_is_stored_with_the_text()
+{
+	pg_assert_true(ws_flow_variable_private(array('kind' => 'text', 'num_value' => '1.000000')));
+	pg_assert_false(ws_flow_variable_private(array('kind' => 'text', 'num_value' => '0.000000')), 'one written without it');
+	pg_assert_false(ws_flow_variable_private(array('kind' => 'number', 'num_value' => '1.000000')), 'a number');
+	pg_assert_false(ws_flow_variable_private(null));
+
+	$box = pg_test_function_source('ws_flow_set_variable_run');
+	pg_assert_true(strpos($box, 'ws_content_rules_brief_private(') < strpos($box, 'ws_flow_variable_set('));
+	pg_assert_contains('num_value = \' . ($private ? 1 : 0) . \', text_value', pg_test_function_source('ws_flow_variable_set'));
 }
 
 // The mark goes into the job's settings as it is written.
@@ -257,4 +300,16 @@ function test_content_rules_trigger_brief_the_canvas_names_the_box()
 	pg_assert_same('', $second('claude', 'off', '{{node.b.outcome}}'));
 	pg_assert_same('', $second('mcp:3', 'read', '{{node.b.summary}}'), 'an MCP agent reads nothing here');
 	pg_assert_same('', $second('ai', 'read', 'Write a page.'), 'its result is not carried');
+
+	// A box that sets the variable it carries.
+	$kept = function ($kind) {
+		$told = \PgTestTriggerBrief\ws_content_rules_flow_warnings(array('variables' => array(array('name' => 'last', 'kind' => $kind, 'start' => '')), 'edges' => array(), 'nodes' => array(
+			array('id' => 'a', 'kind' => 'mention', 'config' => array('channel_id' => 2)),
+			array('id' => 's', 'kind' => 'set_variable', 'config' => array('name' => 'last', 'op' => 'set', 'value' => '{{trigger.text}}')),
+			array('id' => 'c', 'kind' => 'assist', 'config' => array('assistant' => 'ai', 'instruction' => '{{var.last}}', 'areas' => array('records' => 'apply', 'workspace' => 'off'))))));
+
+		return implode(' ', array_column($told, 'text'));
+	};
+	pg_assert_contains($handed, $kept('text'));
+	pg_assert_same('', $kept('number'), 'a number holds no words');
 }

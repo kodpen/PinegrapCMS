@@ -52,6 +52,7 @@ function pg_campaign_profile_kinds()
         'subscription_failed'        => 'notice',
         'subscription_cancelled'     => 'notice',
         'subscription_price_changed' => 'notice',
+        'subscription_updated'       => 'notice',
         'credit_issued'              => 'notice',
         'credit_expiring'            => 'notice',
         'access_ending'              => 'notice',

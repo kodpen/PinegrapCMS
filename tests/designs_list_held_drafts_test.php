@@ -31,7 +31,7 @@ function _designs_list_held_load()
 	$loaded = true;
 
 	eval('namespace PgTestDesignHold;
-		class Calls { public static $rows = array(); public static $holds = array(); public static $approvals = array(); public static $moved = array(); public static $logged = 0; }
+		class Calls { public static $rows = array(); public static $holds = array(); public static $approvals = array(); public static $said = array(); public static $moved = array(); public static $logged = 0; }
 		function pg_page_draft_ready() { return true; }
 		function pg_collab_peers() { return array(); }
 		function pg_page_draft_folder_id() { return 9; }
@@ -44,12 +44,13 @@ function _designs_list_held_load()
 		function db_value() { return "1"; }
 		function db_items() { return Calls::$rows; }
 		function pg_page_draft_move($id, $on) {
-			if (!$on && isset(Calls::$approvals[$id])) { return false; }
+			if (!$on && (isset(Calls::$approvals[$id]) || !empty(Calls::$said[$id]["refusal"]))) { return false; }
 			Calls::$moved[] = array($id, $on);
 			return true;
 		}
 		function pg_experiment_variant_hold_message($id, $name) { return isset(Calls::$holds[$id]) ? Calls::$holds[$id] : ""; }
 		function pg_proto_approval_hold_message($id, $name) { return isset(Calls::$approvals[$id]) ? Calls::$approvals[$id] : ""; }
+		function pg_page_draft_folder_said($id, $name) { return (Calls::$said[$id] ?? array()) + array("refusal" => "", "note" => ""); }
 		function function_exists($name) { return true; }
 		' . pg_test_function_source('pg_designer_design_set_draft'));
 }
@@ -91,6 +92,20 @@ function test_designs_list_publishes_every_draft_nothing_holds()
 	pg_assert_same(4, $out['changed']);
 	pg_assert_same(0, $out['held']);
 	pg_assert_same(array(), $out['reasons']);
+}
+
+// A draft whose folder a person has to choose is held with that reason; one
+// that goes to the top folder is published and said.
+function test_designs_list_says_a_folder_that_is_gone()
+{
+	_designs_list_held_load();
+	\PgTestDesignHold\Calls::$said = array(11 => array('refusal' => 'Choose a folder.'), 14 => array('note' => 'It goes to the folder "Site".'));
+	$out = _designs_list_held_run(false, array(), array());
+	\PgTestDesignHold\Calls::$said = array();
+
+	pg_assert_same(3, $out['changed']);
+	pg_assert_same(array(1, array('Choose a folder.')), array($out['held'], $out['reasons']));
+	pg_assert_same(array('It goes to the folder "Site".'), $out['notes']);
 }
 
 // The hold is about going live: a page comes off the site as before.
