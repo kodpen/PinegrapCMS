@@ -147,6 +147,26 @@ function test_panel_print_page_board_words_are_whole()
 	pg_assert_contains('.ws-pane-board .ws-cb-meta > .ws-cb-due { flex: 0 1 auto; }', $block);
 }
 
+// What a list or a conversation leaves off the paper is said on it.
+function test_panel_print_page_says_what_is_missing()
+{
+	$block = panel_print_page_block();
+	$css = panel_print_page_source('assets/css/backend.src.css');
+
+	pg_assert_contains('.pg-paper-note { display: block !important;', $block);
+	pg_assert_true((bool) preg_match('/\.pg-paper-note \{\s*display: none;/', $css), 'not on the screen');
+
+	$js = panel_print_page_source('assets/js/workspace.js');
+	$at = (int) strpos($js, "older.addEventListener('click', function () { self.loadOlder(older); });");
+	pg_assert_contains("el('div', 'pg-paper-note', t('older_on_paper'))", substr($js, $at, 300));
+	pg_assert_contains("'older_on_paper'", panel_print_page_source('includes/workspace/screen.php'));
+
+	require_once dirname(__DIR__) . '/pinegrap/includes/fn/site_log_list.php';
+	pg_assert_contains('pg-paper-note', pg_site_log_list_description(str_repeat("A long line of a message.\n", 20), false, 'a'));
+	pg_assert_contains('.pg-log-msg:not(.pg-log-clip) + .pg-paper-note { display: none !important; }', panel_print_page_source('view_log.php'), 'nor one that is unfolded');
+	pg_assert_true(strpos(pg_site_log_list_description('Short.', false, 'b'), 'pg-paper-note') === false, 'a short message carries no note');
+}
+
 // A portrait page is narrower than the phone width, where a list is drawn as
 // cards: the print block makes it a table again.
 function test_panel_print_page_lists_stay_tables()

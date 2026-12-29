@@ -292,6 +292,11 @@ function pg_site_log_list_description($text, $is_error, $key)
     $classes = 'pg-log-msg text-break' . ($is_error ? ' pg-log-msg-code' : '') . ($is_long ? ' pg-log-clip' : '');
     $output = '<div id="' . $message_id . '" class="' . $classes . '">' . $message_html . '</div>';
 
+    // The fold stays on paper, where nobody can press Show More.
+    if ($is_long) {
+        $output .= '<div class="pg-paper-note">' . h(lang('The message goes on. Press Show More on the screen before printing to have all of it.')) . '</div>';
+    }
+
     if ($tools !== '') {
         $output .= '<div class="pg-log-tools">' . $tools . '</div>';
     }

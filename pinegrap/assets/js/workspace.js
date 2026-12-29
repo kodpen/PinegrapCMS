@@ -20322,6 +20322,7 @@
                 var older = button('pg-button pg-button-ghost pg-button-sm d-block mx-auto mb-3', t('older_messages'), 'bi-arrow-up');
                 older.addEventListener('click', function () { self.loadOlder(older); });
                 pane.appendChild(older);
+                pane.appendChild(el('div', 'pg-paper-note', t('older_on_paper')));
             }
 
             var previous = null;

@@ -54032,6 +54032,12 @@ html.pg-light-draw .pg-health-flow-bloom {
 }
 }
 
+/* Words for the paper alone: what a printed page leaves out. */
+@layer custom {
+  .pg-paper-note {
+    display: none;
+  }
+}
 /* A panel screen on paper (Ctrl+P, save as PDF): the content alone, in the
    light scheme (backend.src.js, "Paper is light"). A portrait page is about
    718 px wide, so the rules for a narrow window hold here too; the list
@@ -54148,6 +54154,13 @@ html.pg-light-draw .pg-health-flow-bloom {
     }
     [data-pg-paper-tall] {
       break-inside: auto !important;
+    }
+    .pg-paper-note {
+      display: block !important;
+      padding: 4px 0;
+      font-size: var(--pg-text-2);
+      font-style: italic;
+      color: var(--pg-fg-2);
     }
     .card,
     .pg-card,
