@@ -16847,6 +16847,7 @@
     "True for a purchase invoice": "Alış faturasında doğru",
     "True for a return invoice": "İade faturasında dolu",
     "True for an individual, empty for a company": "Gerçek kişide dolu, şirkette boş",
+    "True for an invoice of a shop that charges no tax; the tax placeholders are then empty": "Vergi almayan bir mağazanın faturasında doğrudur; vergi yer tutucuları o zaman boştur",
     "True on the first line paid on the customer's behalf; print their heading above it": "Müşteri adına ödenen ilk satırda doğrudur; başlıklarını bunun üstüne yazın",
     "True on the last line paid on the customer's behalf; print their subtotal below it": "Müşteri adına ödenen son satırda doğrudur; ara toplamlarını bunun altına yazın",
     "True photos": "Gerçek fotoğraflar",
