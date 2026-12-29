@@ -72,6 +72,7 @@ function api_storefront_pay_intent_route() {
 		'id'      => 'storefront.checkout.payment_intent',
 		'method'  => 'POST',
 		'path'    => '/storefront/checkout/payment-intent',
+		'file'    => 'api/resources/storefront_pay_fields.php',
 		'scope'   => 'storefront:checkout',
 		'handler' => 'api_storefront_checkout_payment_intent',
 		'cart_token' => true,

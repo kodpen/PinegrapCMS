@@ -139,7 +139,6 @@ function api_route_files() {
 		'storefront.checkout.'               => 'storefront_checkout',
 		'storefront.checkout.confirm'        => 'storefront_confirm',
 		'storefront.checkout.documents'      => 'storefront_checkout_pay',
-		'storefront.checkout.payment_intent' => 'storefront_pay_fields',
 		'storefront.payment_methods'         => 'storefront_checkout_pay',
 		'storefront.customer.'               => 'storefront_customer',
 		'storefront.customer.addresses'      => 'storefront_addresses_returns',
@@ -193,7 +192,8 @@ function api_route_file($id) {
 function api_route_load($route) {
 
 	// A module's route whose handler is not among the files its module loads
-	// for every call names its own file, under includes/.
+	// for every call names its own file, under includes/, and so does a route
+	// that is only at times in the table.
 	if (isset($route['file'])) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/' . $route['file']);
