@@ -477,6 +477,7 @@ function ws_note_import_stage($viewer, $files, $token = '', $encoding = '')
     // The app the notes come from, for the place each note is remembered
     // under (ws_note_sources).
     $provider = 'markdown';
+    $warnings = array();
 
     if (empty($files)) {
         return $fail($choose);
@@ -669,6 +670,7 @@ function ws_note_import_stage($viewer, $files, $token = '', $encoding = '')
             }
 
             $entries = $keep['entries'];
+            $warnings = $keep['warnings'];
             $read_zip = false;
             $provider = 'keep';
             @unlink($path);
@@ -707,7 +709,7 @@ function ws_note_import_stage($viewer, $files, $token = '', $encoding = '')
         return $fail(lang('The file could not be saved.'), $dir);
     }
 
-    return array('ok' => true, 'error' => '', 'token' => $token);
+    return array('ok' => true, 'error' => '', 'token' => $token, 'warnings' => $warnings);
 }
 
 /**
