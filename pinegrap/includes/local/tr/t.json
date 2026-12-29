@@ -5717,6 +5717,7 @@
     "The file \"{var:1}\" is in a folder you cannot edit, so it was not attached to the {var:2} field.": "\"{var:1}\" dosyası düzenleyemediğiniz bir klasörde, bu yüzden {var:2} alanına eklenmedi.",
     "The file \"{var}\" is deleted for good, from the disk and from the file manager.": "\"{var}\" dosyası diskten ve dosya yöneticisinden kalıcı olarak silinecek.",
     "The file ({var:1}) was deleted in the Workspace: the submitted form ({var:2}) no longer holds it.": "Dosya ({var:1}) Çalışma Alanı içinde silindi: gönderilen form ({var:2}) artık onu taşımıyor.",
+    "The file always comes from one function:": "Dosyayı her zaman tek bir fonksiyon verir:",
     "The file and the orders": "Dosya ve siparişler",
     "The file can be at most {var:1} MB.": "Dosya en fazla {var:1} MB olabilir.",
     "The file can be at most {var:1}.": "Dosya en fazla {var:1} olabilir.",
