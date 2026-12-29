@@ -1212,11 +1212,19 @@ function erp_invoice_issue($invoice_id, $created_by = 0, $zero_price_ok = false,
         return $fail($refusal);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    // A supplier's bill says what the supplier charged, whatever this shop does.
+    $no_tax_charged = ($direction === 'sales')
+        && erp_no_tax_charged_at_issue(pg_tax_switched_on(), erp_turkish_features(), array_map(function ($line, $row) {
+            return array('vat_exemption_code' => erp_vat_line_exemption_code(array('vat_exemption_code' => $row['vat_exemption_code'] ?? '') + $line)) + $line;
+        }, $built['lines'], array_intersect_key($rows, $built['lines'])));
+
     // One of 0 owes nothing and is paid from its issue.
     $issued = erp_invoice_issue_state((int) $totals['grand_total'], $issue_date, (string) ($invoice['payment_date'] ?? '0000-00-00'));
 
     $ok = erp_query("UPDATE erp_invoices SET
-            series = '" . escape($series) . "',
+            series = '" . escape($series) . "'," . erp_no_tax_charged_sql($no_tax_charged) . "
             number = '" . (int) $numbered['number'] . "',
             issue_year = '" . (int) $numbered['year'] . "',
             full_number = '" . escape($numbered['full']) . "',

@@ -19,7 +19,7 @@ description: "Bug hunt of a small shop in the United Kingdom (2026-12-29, PR #23
 - Bank transfer shows sort code, account number and reference, no empty IBAN. A return may be asked for 14 days.
 
 ## What is left?
-- #23224: a shop that charges no VAT still gets "Tax (VAT) £0.00" on the receipt and a 0% VAT column on the invoice.
+- #23224: a shop that charges no VAT got "Tax (VAT) £0.00" on the receipt and a 0% VAT column on the invoice; both fixed (`docs/memory/erp/no-tax-charged-invoice.md`).
 - Jersey, Guernsey and the Isle of Man (#23225): done for a new site, `crown-dependencies-tax-shipping.md`.
 - A British paper calls the VAT registration number "Tax number", the word every country but Turkey gets (`erp_tax_id_label()`).
 - No box of its own for a company registration number.

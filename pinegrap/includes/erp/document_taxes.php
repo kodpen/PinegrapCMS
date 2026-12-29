@@ -11,6 +11,10 @@
  *   erp_document_tax_parts_save(), erp_document_tax_parts_delete()
  *   erp_document_taxes()         a document's taxes by name, as its papers print them
  *
+ * And of the mark of an invoice whose shop charges no tax at all
+ * (erp_invoices.no_tax_charged): erp_no_tax_charged_at_issue() decides it,
+ * erp_no_tax_charged() reads it.
+ *
  * The figures stay where they are: a line's tax_total is the tax and its parts
  * add up to it, on every line of a document that has parts, a line taxed
  * without a name carrying one with an empty name. A document without rows is
@@ -319,6 +323,90 @@ function erp_document_tax_rows(array $invoice)
     }
 
     return $rows;
+}
+
+/**
+ * Whether an invoice being issued is one of a shop that charges no tax at
+ * all: Tax is off and no line has a tax, a rate or a reason to be without
+ * one. A line at 0 % of a shop that charges VAT, exempt goods and a reverse
+ * charge are sales under VAT and their papers say so. Never where Turkish
+ * documents are written: theirs state VAT on every line. Pure.
+ *
+ * @param bool   $tax_on  pg_tax_switched_on()
+ * @param bool   $turkish erp_turkish_features()
+ * @param array  $lines   tax_rate, tax_total, tax2_rate, vat_exemption_code; tax_reason of an order's line
+ * @param string $note    the note that says why no tax was charged, '' for none
+ * @return bool
+ */
+function erp_no_tax_charged_at_issue($tax_on, $turkish, array $lines, $note = '')
+{
+    if ($tax_on || $turkish || !$lines || (trim((string) $note) !== '')) {
+        return false;
+    }
+
+    foreach ($lines as $line) {
+        if (((float) ($line['tax_rate'] ?? 0) != 0) || ((int) ($line['tax_total'] ?? 0) !== 0) || ((float) ($line['tax2_rate'] ?? 0) != 0)
+            || (trim((string) ($line['vat_exemption_code'] ?? '')) !== '') || (trim((string) ($line['tax_reason'] ?? '')) !== '')) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Whether an invoice was issued by a shop that charged no tax. The row
+ * answers, never today's setting: one without the mark keeps its tax rows.
+ *
+ * @param array $invoice an erp_invoices row
+ * @return bool
+ */
+function erp_no_tax_charged(array $invoice)
+{
+    return (int) ($invoice['no_tax_charged'] ?? 0) === 1;
+}
+
+/**
+ * The SET pair that stores the mark, or '' before the upgrade.
+ *
+ * @param bool $charged_none
+ * @return string  SQL ending in a comma, or ''
+ */
+function erp_no_tax_charged_sql($charged_none)
+{
+    return pg_schema_has('erp_invoices', 'no_tax_charged') ? "
+            no_tax_charged = '" . ($charged_none ? 1 : 0) . "'," : '';
+}
+
+/**
+ * A document's data with nothing in it that names a tax or a rate, for an
+ * invoice of a shop that charged none. The built-in template leaves the
+ * columns out (invoice.no_tax_charged); one a shop saved knows no such mark,
+ * so what its tax columns and row print is empty: they keep their places and
+ * a block shown for a tax is not shown. Pure but for lang().
+ *
+ * @param array $data erp_invoice_document_data()
+ * @return array
+ */
+function erp_document_data_without_tax(array $data)
+{
+    $data['invoice']['no_tax_charged'] = true;
+
+    foreach ($data['lines'] as $index => $line) {
+        $data['lines'][$index] = array('tax_rate' => '', 'tax' => '') + $line;
+    }
+
+    if (!empty($data['on_behalf'])) {
+        $data['on_behalf']['tax'] = '';
+    }
+
+    // has_one_tax is what a template asks before its row of the whole tax.
+    $data['totals'] = array('taxes' => array(), 'has_one_tax' => true, 'tax_total' => '') + $data['totals'];
+    // Nothing between the two sums: one of them is enough.
+    $data['totals']['is_subtotal_total'] = (($data['totals']['subtotal'] ?? '') === ($data['totals']['grand_total'] ?? ''));
+    $data['label'] = array('taxable_amount' => lang('Amount'), 'vat' => '', 'vat_amount' => '', 'vat_total' => '') + $data['label'];
+
+    return $data;
 }
 
 /**

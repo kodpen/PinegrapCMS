@@ -301,8 +301,9 @@ function erp_drawer_invoice($invoice_id)
 
     // The taxes by name where the document keeps names, else its one tax.
     $taxes = array();
+    $no_tax_charged = erp_no_tax_charged($invoice);
 
-    foreach (erp_document_tax_rows($invoice) ?: array(array('label' => erp_tax_label('tax'), 'amount' => (int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0))) as $row) {
+    foreach ($no_tax_charged ? array() : (erp_document_tax_rows($invoice) ?: array(array('label' => erp_tax_label('tax'), 'amount' => (int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0)))) as $row) {
         $taxes[$row['label']] = h(erp_money_out_currency($row['amount'], $currency));
     }
 
@@ -343,13 +344,13 @@ function erp_drawer_invoice($invoice_id)
             <tr>
                 <td class="text-break">' . h((string) $line['description']) . erp_line_code_html($codes[(int) $line['product_id']] ?? '', $line['description']) . '</td>
                 <td class="text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
-                <td class="text-end text-nowrap fg-secondary">' . h(erp_percent_text($line['tax_rate']) . (($tax2_rate > 0) ? (' + ' . erp_percent_text($tax2_rate)) : '')) . '</td>
+                ' . ($no_tax_charged ? '' : '<td class="text-end text-nowrap fg-secondary">' . h(erp_percent_text($line['tax_rate']) . (($tax2_rate > 0) ? (' + ' . erp_percent_text($tax2_rate)) : '')) . '</td>') . '
                 <td class="text-end text-nowrap">' . h(erp_money_out_currency((int) $line['line_total'], $currency)) . '</td>
             </tr>';
     }
 
     $output_lines = ($output_lines !== '')
-        ? '<div class="table-responsive"><table class="table table-sm small mb-0"><thead><tr class="fg-secondary"><th class="fw-normal">' . lang('Description') . '</th><th class="fw-normal text-end">' . lang('Quantity') . '</th><th class="fw-normal text-end">' . h(erp_line_tax_label('tax', $lines_have_tax2)) . '</th><th class="fw-normal text-end">' . lang('Amount') . '</th></tr></thead><tbody>' . $output_lines . '</tbody></table></div>'
+        ? '<div class="table-responsive"><table class="table table-sm small mb-0"><thead><tr class="fg-secondary"><th class="fw-normal">' . lang('Description') . '</th><th class="fw-normal text-end">' . lang('Quantity') . '</th>' . ($no_tax_charged ? '' : '<th class="fw-normal text-end">' . h(erp_line_tax_label('tax', $lines_have_tax2)) . '</th>') . '<th class="fw-normal text-end">' . lang('Amount') . '</th></tr></thead><tbody>' . $output_lines . '</tbody></table></div>'
         : '<p class="small fg-secondary mb-0">' . lang('The document has no lines yet.') . '</p>';
 
     // The e-document, only where there is one to speak of.
