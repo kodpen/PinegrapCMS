@@ -2815,6 +2815,7 @@
     "The amount moves from the portfolio to the bank account.": "El importe pasa de la cartera a la cuenta bancaria.",
     "The amount must be greater than 0.": "El importe debe ser mayor que 0.",
     "The amount of the option {var:1} is not the number its label says.": "La cantidad de la opción {var:1} no es el número que dice su etiqueta.",
+    "The amount on that day: {var:1}.": "Importe de ese día: {var:1}.",
     "The amount received is {var:1} short of the total. Correct it or split the payment.": "Al importe recibido le faltan {var:1} para llegar al total. Corríjalo o divida el pago.",
     "The amount received is {var:1} short of the total. Correct it to complete the sale.": "Al importe recibido le faltan {var:1} para llegar al total. Corríjalo para completar la venta.",
     "The amount sent is {var:1}, but this order waits for {var:2} ({var:3}, in hundredths). Nothing was recorded: a part is not recorded as the whole.": "El importe enviado es {var:1}, pero este pedido espera {var:2} ({var:3}, en centésimas). No se registró nada: una parte no se registra como el total.",

@@ -2807,6 +2807,7 @@
     "The amount moves from the portfolio to the bank account.": "Der Betrag geht vom Portfolio auf das Bankkonto.",
     "The amount must be greater than 0.": "Der Betrag muss größer als 0 sein.",
     "The amount of the option {var:1} is not the number its label says.": "Der Wert der Option {var:1} ist nicht die Zahl, die ihre Bezeichnung nennt.",
+    "The amount on that day: {var:1}.": "Betrag an diesem Tag: {var:1}.",
     "The amount received is {var:1} short of the total. Correct it or split the payment.": "Der erhaltene Betrag liegt {var:1} unter der Gesamtsumme. Korrigieren Sie ihn oder teilen Sie die Zahlung auf.",
     "The amount received is {var:1} short of the total. Correct it to complete the sale.": "Der erhaltene Betrag liegt {var:1} unter der Gesamtsumme. Korrigieren Sie ihn, um den Verkauf abzuschließen.",
     "The amount sent is {var:1}, but this order waits for {var:2} ({var:3}, in hundredths). Nothing was recorded: a part is not recorded as the whole.": "Der gesendete Betrag ist {var:1}, diese Bestellung wartet jedoch auf {var:2} ({var:3}, in Hundertsteln). Es wurde nichts erfasst: Ein Teil wird nicht als das Ganze erfasst.",

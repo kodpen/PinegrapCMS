@@ -249,6 +249,26 @@ function pg_subscription_skip_refusal_text($code)
 }
 
 /**
+ * What is charged on the day the next charge moves to: an amount the customer
+ * was told stays with its day, so another day may take another amount.
+ *
+ * @param array $row the subscriptions row; told, its notices, are read when
+ *                   it has none (pg_subscription_rows_price_pending())
+ * @param int   $at  unix time
+ * @return string plain text
+ */
+function pg_subscription_skip_amount_text($row, $at)
+{
+    $told = pg_subscription_own_notices($row, (array) ($row['told'] ?? pg_subscription_price_notices($row['id'] ?? 0)));
+    $amount = pg_subscription_price_on($row['amount'] ?? 0, pg_subscription_price_open_notices($row['amount'] ?? 0, $told, date('Y-m-d')), date('Y-m-d', (int) $at));
+
+    return lang(array(
+        'string' => 'The amount on that day: {var:1}.',
+        'vars'   => array(trim(pg_money_figure($amount / 100, (string) ($row['currency'] ?? '')) . ' ' . (string) ($row['currency'] ?? ''))),
+    ));
+}
+
+/**
  * What taking a skip back does, asked before it is made.
  *
  * @param array    $row
@@ -260,7 +280,7 @@ function pg_subscription_skip_back_question($row, $date)
     return lang(array(
         'string' => 'The delivery is made after all and charged on {var:1}.',
         'vars'   => array((string) call_user_func($date, pg_subscription_skip_back_date($row))),
-    ));
+    )) . ' ' . pg_subscription_skip_amount_text($row, pg_subscription_skip_back_date($row));
 }
 
 /**
@@ -318,8 +338,8 @@ function pg_subscription_skip_is_customers($row)
 }
 
 /**
- * What a skip does, asked before it is made: which charge is left out and
- * when the next one is.
+ * What a skip does, asked before it is made: which charge is left out, when
+ * the next one is and what it takes.
  *
  * @param array    $row
  * @param callable $date unix time => date text
@@ -330,7 +350,7 @@ function pg_subscription_skip_question($row, $date)
     return lang(array(
         'string' => 'Nothing is charged or sent on {var:1}. The next charge is on {var:2}.',
         'vars'   => array((string) call_user_func($date, (int) $row['next_charge_at']), (string) call_user_func($date, pg_subscription_skip_date($row))),
-    ));
+    )) . ' ' . pg_subscription_skip_amount_text($row, pg_subscription_skip_date($row));
 }
 
 /**

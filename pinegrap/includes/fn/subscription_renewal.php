@@ -3448,7 +3448,8 @@ function pg_subscription_price_pending($row)
 
 /**
  * Subscription rows with the next price change of each, told but not charged
- * yet, as price_pending (amount, date; null for none). One query for all.
+ * yet, as price_pending (amount, date; null for none), and the notices it was
+ * read from as told, the latest first. One query for all.
  *
  * @param array $rows subscriptions rows (id, amount, currency)
  * @return array the rows, keys kept
@@ -3472,7 +3473,8 @@ function pg_subscription_rows_price_pending(array $rows)
     }
 
     foreach ($rows as $key => $row) {
-        $rows[$key]['price_pending'] = pg_subscription_price_pending_of($row, pg_subscription_own_notices($row, $told[(int) ($row['id'] ?? 0)] ?? array()), date('Y-m-d'));
+        $rows[$key]['told'] = pg_subscription_own_notices($row, $told[(int) ($row['id'] ?? 0)] ?? array());
+        $rows[$key]['price_pending'] = pg_subscription_price_pending_of($row, $rows[$key]['told'], date('Y-m-d'));
     }
 
     return $rows;
