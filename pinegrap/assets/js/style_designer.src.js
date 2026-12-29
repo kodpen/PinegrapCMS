@@ -103809,7 +103809,7 @@ const StyleDesigner = (function () {
         }
         var p = {
             key: 'new' + Date.now() + '_' + _pgNewTabSeq,
-            page_id: 0, page_name: name,
+            page_id: 0, page_name: name, copied_from: src.page_id || src.copied_from || 0,
             page_folder: src.page_folder, page_folder_gone: src.page_folder_gone || 0, page_folder_hint: src.page_folder_hint || '',
             page_title: src.page_title, page_meta_description: src.page_meta_description,
             page_meta_tags: src.page_meta_tags || '', page_custom_jsonld: src.page_custom_jsonld || '',
@@ -103927,7 +103927,7 @@ const StyleDesigner = (function () {
         _normalizeToggleableShowState(tree);
         var p = {
             key: 'new' + Date.now() + '_' + _pgNewTabSeq,
-            page_id: 0, page_name: name || ((sp.page_name || _sdT('page')) + '-' + _sdT('copy')),
+            page_id: 0, page_name: name || ((sp.page_name || _sdT('page')) + '-' + _sdT('copy')), copied_from: sp.page_id || 0,
             page_folder: sp.page_folder || 0, page_folder_gone: sp.page_folder_gone || 0, page_folder_hint: sp.page_folder_hint || '',
             page_title: sp.page_title || '', page_meta_description: sp.page_meta_description || '',
             page_meta_tags: sp.page_meta_tags || '', page_custom_jsonld: sp.page_custom_jsonld || '',
@@ -106810,6 +106810,9 @@ const StyleDesigner = (function () {
                 if (measured) rec.a11y_measured = measured;
             }
             _PG_PAGE_FIELDS.forEach(function (k) { rec[k] = p[k]; });
+            // The page a new tab was copied from: the copy keeps whose words
+            // they are (pg_audit_copied()).
+            if (!(p.page_id > 0) && p.copied_from > 0) rec.copied_from = p.copied_from;
             // A saved page under a new name: whether its old address sends
             // visitors on (pg_short_link_page_renamed()); on unless it was
             // switched off under the name.

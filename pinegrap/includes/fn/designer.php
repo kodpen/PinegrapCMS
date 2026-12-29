@@ -4618,7 +4618,8 @@ function pg_designer_page_insert_defaults($c_extra)
  *   published to), page_publish_at and page_unpublish_at (when the page goes
  *   on the site and comes off it, pg_page_schedule_parse(); '' for none),
  *   page_name_redirect (1 = a renamed page's old name sends visitors to it,
- *   pg_short_link_page_renamed())
+ *   pg_short_link_page_renamed()), copied_from (a new page's: the page it is
+ *   a copy of, for its audit trail)
  *
  * Returns array('ok' => bool, 'page_id' => int, 'errors' => [...], 'warnings' => [...],
  * 'draft' => bool), with 'revision_no' (the revision written, 0 for none)
@@ -5173,6 +5174,8 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
         // A reused id (MySQL 5.7) starts with no revisions of the page deleted under it.
         pg_page_revisions_forget($page_id);
         $page_created = true;
+        // The page a new tab was copied from: its words are that page's.
+        pg_audit_copied('page', $page_id, (int)($page['copied_from'] ?? 0), true);
         update_tag_cloud_keywords_for_page($page_id, $search, $keywords, 0, '');
         log_activity(lang(array('string' => 'page ({var:1}) was created', 'vars' => array($name))), $_SESSION['sessionusername']);
     }
