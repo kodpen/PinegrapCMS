@@ -83,6 +83,38 @@ function test_erp_waybill_addresses_of_three()
 	pg_assert_same('PGFS3', $read['rows'][1]['waybill']['full_number']);
 }
 
+// An address whose goods are on pre-order and not out yet is not the one to
+// write first, and its row says what it waits for. Its note can be written.
+function test_erp_waybill_addresses_preorder_last()
+{
+	$waits = array(11 => '2027-03-20');
+	$read = erp_waybill_addresses(_erp_waybill_addresses_items(array(11, 12, 13)), _erp_waybill_addresses_recipients(), array(), array(), $waits);
+	pg_assert_same(array(12, 13, 11), $read['missing'], 'those that can go now first');
+	pg_assert_same(array(11, 12, 13), array_column($read['rows'], 'ship_to_id'), 'the rows stay in order');
+
+	$step = erp_waybill_addresses_step(_erp_waybill_addresses_ready_step(), $read, true);
+	pg_assert_same('waybill:12', $step['action']);
+	pg_assert_contains('Mehmet', $step['reason']);
+	pg_assert_contains('Pre-order, ships from', $step['rows'][0]['missing']);
+	pg_assert_same('No delivery note yet', $step['rows'][1]['missing']);
+	pg_assert_contains('Pre-order, ships from', erp_waybill_address_choices($read, 'add_erp_waybill.php?order_id=5'));
+
+	$read = erp_waybill_addresses(_erp_waybill_addresses_items(array(11, 12)), _erp_waybill_addresses_recipients(2), array(_erp_waybill_addresses_note(1, 12)), array(), $waits);
+	$step = erp_waybill_addresses_step(_erp_waybill_addresses_ready_step(), $read, true);
+	pg_assert_same('waybill:11', $step['action'], 'still offered when it is the only one left');
+	pg_assert_contains('Pre-order, ships from', $step['reason'], 'and says what it waits for');
+}
+
+// The address is asked for from outside the lines: inside them order_items is
+// the condition's own table, and every address would answer for the others.
+function test_erp_waybill_addresses_preorder_query()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
+	$reader = substr($source, (int) strpos($source, 'function erp_waybill_addresses_preorder('), 2000);
+	pg_assert_contains('INNER JOIN order_items ON order_items.ship_to_id = ship_tos.id', $reader);
+	pg_assert_contains('pg_preorder_address_waits_sql($today, $active) ', $reader);
+}
+
 // An address no goods go to is not one that waits for a note.
 function test_erp_waybill_addresses_without_goods()
 {

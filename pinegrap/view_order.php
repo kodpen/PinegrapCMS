@@ -2183,7 +2183,10 @@ if (!$_POST) {
     $order_subscriptions_stopped = ($status === 'cancelled')
         ? pg_order_subscriptions_stopped_count($id)
         : 0;
-    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned, $order_restore_refused ? pg_order_restore_refused_text($id) : false, $order_subscriptions_stopped);
+    // Its place in a pre-order's limit may have been sold since.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+    $order_preorder_over = (($status === 'cancelled') && !$order_restore_refused) ? pg_preorder_restore_over_text($id) : '';
+    $output_restore_button = pg_order_view_restore_button($status, $order_stock_returned, $order_restore_refused ? pg_order_restore_refused_text($id) : false, $order_subscriptions_stopped, $order_preorder_over);
 
     // if multi currency is enabled, output miscellaneous fieldset with currency information
     if ((ECOMMERCE_MULTICURRENCY === true) || ($charged_code !== '')) {
@@ -3960,6 +3963,8 @@ if (!$_POST) {
         // money went back in full ($restore_refusal 'refunded'), or when a
         // cancellation or a restore under way did not end in time ('busy').
         $restore_refusal = '';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+        $restored_over = pg_preorder_restore_over_text($order_id);
         if (!pg_order_restore_cancelled($order_id, 'complete', $restore_refusal)) {
             $restore_answers = array('refunded' => pg_order_restore_refused_text($order_id), 'busy' => pg_order_cancel_busy_message(), 'refund_unclear' => pg_order_restore_unclear_message());
             $liveform->mark_error('_error', h($restore_answers[$restore_refusal] ?? lang('Only cancelled orders can be restored.')));
@@ -3988,6 +3993,10 @@ if (!$_POST) {
         $restored_key_code = pg_order_key_code_elsewhere_text($order_id);
         if ($restored_key_code !== '') {
             $liveform->add_warning(h($restored_key_code));
+        }
+
+        if ($restored_over !== '') {
+            $liveform->add_warning(h(pg_preorder_restore_notice($restored_over)));
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');

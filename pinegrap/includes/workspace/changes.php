@@ -9013,6 +9013,8 @@ function ws_change_write_order($viewer, $action, $record, $values)
             // meanwhile, or when its money went back in full
             // ($restore_refusal 'refunded'); nothing was written then.
             $restore_refusal = '';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+            $restored_over = pg_preorder_restore_over_text((int) $record['id']);
             if (!pg_order_restore_cancelled((int) $record['id'], $status, $restore_refusal)) {
                 $restore_answers = array('refunded' => pg_order_restore_refused_text((int) $record['id']), 'busy' => pg_order_cancel_busy_message(), 'refund_unclear' => pg_order_restore_unclear_message());
 
@@ -9024,6 +9026,7 @@ function ws_change_write_order($viewer, $action, $record, $values)
             $notice = trim($notice . ' ' . pg_order_key_code_elsewhere_text((int) $record['id']));
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
             $notice = trim($notice . ' ' . pg_withdrawal_restored_text((int) $record['id']));
+            $notice = trim($notice . ' ' . pg_preorder_restore_notice($restored_over));
         } else {
             // Only while the order still has the status it was read with: a
             // cancellation that came in between is not written over by hand.

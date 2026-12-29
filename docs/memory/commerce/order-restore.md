@@ -1,13 +1,16 @@
 ---
 name: order-restore
 description: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076)
-module: ecommerce
+module: ecommerce, preorder_restore
 ---
 
 ## What is the one restore path?
 - One path: `pg_order_restore_cancelled($order_id, $status, &$refusal)` (ecommerce.php), called by the order screen's Restore, `POST /orders/{id}` (#877, PR #1258) and the Workspace (PR #1500) moving a cancelled order to `complete`/`exported`. One guarded statement (`pg_order_restore_sql()`, `status = 'cancelled'`, false otherwise) moves it and CLEARS the cancel columns and (unless refunded) the refund columns (PR #17079).
 - It gives back the reward points the cancellation recorded (`order-cancel-points.md`), the gift cards' dates, the voided commissions, the folder access and the membership days (`order-cancel-membership-days.md`). A cancelled subscription is not started again (`order-cancel-subscriptions.md`). Callers write the audit row and announce `order.status_changed`.
 - Before, the API wrote the status alone: the order timeline kept "Order Cancelled", the refund banner stayed and the gift cards stayed expired.
+
+## What if its place in a pre-order's limit was sold meanwhile?
+- It is restored, never refused: the money may be here. The question, a warning after it, the Workspace's notice and the Site Log name the product and the units over (`pg_preorder_restore_over_text()`, read before the restore, #23140). Before, a limit was passed in silence.
 
 ## Is a cancelled order refunded in full restored?
 - No. Owner (2026-12-20, agent channel poll 329): a cancelled order whose money went back in full is not restored; a new order sells it again (#17076). Money not back, or back only in part, is restored as before.
