@@ -288,6 +288,59 @@ function pg_privacy_ws_conversations_line()
 }
 
 /**
+ * The Data tables that go with these accounts, as pg_privacy_own_tables_erase()
+ * asks for them (pg_privacy_own_tables_where()).
+ *
+ * @param array $user_ids
+ * @return string '' when there is no account or the Workspace has no tables
+ */
+function pg_privacy_tables_gone_where(array $user_ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_tables.php');
+
+    if (!pg_user_ws_load() || !ws_wtables_ready()) {
+        return '';
+    }
+
+    $site = array();
+
+    if (pg_data_site_ready()) {
+        foreach (array_keys(pg_data_site_actions()) as $action) {
+            $site[] = 'site_' . $action;
+        }
+    }
+
+    return pg_privacy_own_tables_where($user_ids, ws_wtable_home_ready() ? ws_wtable_home_kinds() : array(), $site);
+}
+
+/**
+ * The Data table kinds of pg_privacy_names_left_kinds(): a register keeps the
+ * name, the address or the number as typed text, which no id ties to the
+ * person, so the erasure does not touch it. A table is listed by its number
+ * alone and opens only to who may read it; the tables that go with the
+ * person's account are left out.
+ *
+ * @param array $scope  see pg_privacy_ws_names_scope()
+ * @param array $also   the addresses and numbers, see pg_privacy_names_left_kinds()
+ * @return array
+ */
+function pg_privacy_tables_left_kinds(array $scope, array $also)
+{
+    $users = array_filter(array_map('intval', (array) ($scope['user_ids'] ?? array())));
+    $own = $users ? pg_privacy_tables_gone_where($users) : '';
+    $kept = function ($rows) use ($own) {
+        return ($own === '') ? array() : array('where' => 'NOT EXISTS (SELECT 1 FROM ws_wtables WHERE ws_wtables.id = ' . $rows . '.table_id AND ' . $own . ')');
+    };
+    $kind = array('texts' => array('cells'), 'tied' => '', 'ref' => 'table_id', 'url' => 'workspace_wtables.php?id=', 'area' => 'manager', 'also' => $also);
+
+    return array(
+        'ws_table_rows' => array('label' => lang('Rows of Data tables'), 'table' => 'ws_wtable_rows') + $kept('ws_wtable_rows') + $kind,
+        'ws_table_bin' => array('label' => lang('Rows in the Recycle Bin of Data tables'), 'table' => 'ws_wtable_row_bin') + $kept('ws_wtable_row_bin') + $kind,
+    );
+}
+
+/**
  * The Workspace's kinds of pg_privacy_names_left_kinds(): what people wrote
  * or named themselves. A channel is listed by its number alone and opens
  * only to who may read it.
@@ -333,5 +386,5 @@ function pg_privacy_ws_names_left_kinds(array $scope)
         // The block goes on working, so the address stays.
         'ws_mail_blocks' => array('label' => lang('Blocked senders'), 'table' => 'ws_mail_blocks', 'texts' => array('value'),
             'also' => array('emails' => $scope['plain_emails'] ?? array(), 'usernames' => array(), 'column' => 'value', 'cleaned' => array()), 'url' => 'workspace_settings.php#ws-mail') + $list,
-    );
+    ) + pg_privacy_tables_left_kinds($scope, $also);
 }

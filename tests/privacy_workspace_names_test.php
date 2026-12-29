@@ -166,6 +166,25 @@ function test_privacy_workspace_kinds_are_tables_with_a_label()
 	}
 }
 
+// A register kept as a Data table holds the name, the address and the number
+// as typed cells: no id ties them to the person, so they are listed.
+function test_privacy_workspace_lists_the_typed_rows_of_data_tables()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
+
+	$kinds = pg_privacy_ws_names_left_kinds(array('plain_emails' => array('ayla@example.test'), 'phones' => array('905321112233')));
+
+	foreach (array('ws_table_rows' => 'ws_wtable_rows', 'ws_table_bin' => 'ws_wtable_row_bin') as $kind => $table) {
+		pg_assert_true(isset($kinds[$kind]), $kind);
+		pg_assert_same(array($table, array('cells'), 'table_id', 'workspace_wtables.php?id='), array($kinds[$kind]['table'], $kinds[$kind]['texts'], $kinds[$kind]['ref'], $kinds[$kind]['url']));
+
+		$also = pg_privacy_names_left_also($kinds[$kind]['also'], $kinds[$kind]['texts']);
+		pg_assert_true($also['stands'](array('id' => 7, 'cells' => '{"1":"00012","7":"ayla@example.test"}')), 'the address in a cell');
+		pg_assert_true($also['stands'](array('id' => 7, 'cells' => '{"1":"00012","8":"05321112233"}')), 'the number in a cell');
+		pg_assert_true(!$also['stands'](array('id' => 8, 'cells' => '{"1":"00013","7":"kayla@example.test"}')), 'somebody else\'s row');
+	}
+}
+
 // "Call ayla@example.test back, 0532 ..." names nobody: a task, a message or a
 // note of a task that holds the address or the number is listed as well.
 function test_privacy_workspace_texts_are_read_for_the_address_and_the_number()
