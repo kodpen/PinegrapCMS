@@ -16,7 +16,7 @@ module: update
 ## How much free space does it need? (tried, 2026-12-29, package of 71 MB)
 - From 2026.4.10: down with 40, 95 and 240 MB free; passes with 280 and 300. Most used at one moment: 257 MB.
 - From 2026.3.1: down with 200 MB free; passes with 350. Most used at one moment: 308 MB.
-- The database step adds up to six times its largest table (`columns-open-issues-step.md`), a backup made on the upgrade page its own size. After the failure the disk shows room again: the package is gone.
+- The database step adds up to six times a table (`columns-open-issues-step.md`), a backup made on the upgrade page its own size. After the failure the disk shows room again: the package is gone.
 
 ## At which moment does a kill lock the site out? (tried from 2026.4.10)
 - Killed at `functions.php`, inside `includes/` or at `index.php`: locked out. Killed after the last file: whole, the upgrade goes on.
