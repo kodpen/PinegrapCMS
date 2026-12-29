@@ -601,6 +601,9 @@ if (!$_POST) {
         }
     }
 
+    // What the other text columns keep, for pg_product_run_long_cells().
+    $text_lengths = pg_import_column_lengths(db_items("SHOW COLUMNS FROM products"));
+
     // A tax rate cell that is no number or lies outside 0..100 leaves the
     // row out: parse_tax_rate() would store 100 for 150 and follow the zone
     // for a word, neither of which the file says.
@@ -651,6 +654,7 @@ if (!$_POST) {
     $rows_shelf_too_long = array();
     $rows_quantity_too_large = array();
     $rows_text_too_long = array();
+    $rows_cell_too_long = array();
     $rows_tax_rate_not_valid = array();
     $rows_not_yes_no = array();
     $rows_not_withdrawal = array();
@@ -729,6 +733,13 @@ if (!$_POST) {
 
             if (pg_products_import_row_text_too_long($row, $text_positions)) {
                 $rows_text_too_long[] = $row_label;
+                continue;
+            }
+
+            $row_long_cells = pg_product_run_long_cells($row, $column_names, $columns, $text_lengths);
+
+            if ($row_long_cells) {
+                $rows_cell_too_long[] = $row_label . ': ' . h(implode(', ', $row_long_cells));
                 continue;
             }
 
@@ -1784,6 +1795,12 @@ if (!$_POST) {
     if ($rows_text_too_long) {
         $rows_listed = implode(', ', array_slice($rows_text_too_long, 0, 50)) . ((count($rows_text_too_long) > 50) ? ', ...' : '');
         $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because their name or short description is longer than 100 characters: {var:1}.', 'vars' => array($rows_listed))));
+    }
+
+    // Rows left out because another text is longer than its column.
+    if ($rows_cell_too_long) {
+        $rows_listed = implode('; ', array_slice($rows_cell_too_long, 0, 50)) . ((count($rows_cell_too_long) > 50) ? '; ...' : '');
+        $liveform_view_products->add_error(lang(array('string' => 'These rows were not imported because a cell holds more characters than the number shown beside its column: {var:1}.', 'vars' => array($rows_listed))));
     }
 
     // Rows left out because their tax rate is no number from 0 to 100.
