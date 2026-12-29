@@ -11,6 +11,7 @@ module: application_decisions
 ## How is a decision made?
 - A row's select (No decision, Accepted, Rejected, Waitlisted; "Declined the place" only when accepted) and "Save the chosen decisions", or ticked rows with Accept, Reject, Waitlist.
 - Both saves touch a row only while the decision its page showed (`shown[<id>]`) is still stored (`pg_application_decision_changes()`, `pg_application_bulk_choice()`); the rest are counted in an error.
+- `pg_application_decide()` gets the shown decisions too and writes a row only from them: the list is read before the first row is written, so of two people saving at the same moment the second rejected ten stands the first had accepted, and both were told "recorded" (#23263).
 - `pg_application_decision_allowed()`: any change to none or the three; declined (4) only from accepted (1); a declined entry never changes again, its select is disabled.
 - A change writes `decision`, `decided_at`, `decided_by`, `mailed_at` 0 (declined keeps it) and an `audit_log` line `decision`.
 - Each change, and the waitlist call's acceptance, is announced as `application.decided` (`application-review-report.md`).
