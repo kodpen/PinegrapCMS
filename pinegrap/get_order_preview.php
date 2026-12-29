@@ -500,7 +500,7 @@ function get_order_preview_content($properties) {
                             
                             // If number of gift cards is greater than 1, then add quantity number to legend.
                             if ($number_of_gift_cards > 1) {
-                                $output_legend_quantity_number .= ' (' . $quantity_number . ' of ' . $number_of_gift_cards . ')';
+                                $output_legend_quantity_number .= ' (' . $quantity_number . h(lang(' of ')) . $number_of_gift_cards . ')';
                             }
 
                             // Get gift card data from database.
@@ -586,7 +586,7 @@ function get_order_preview_content($properties) {
                             
                             // if number of forms is greater than 1, then add quantity number to legend
                             if ($number_of_forms > 1) {
-                                $output_legend_content .= ' (' . $quantity_number . ' of ' . $number_of_forms . ')';
+                                $output_legend_content .= ' (' . $quantity_number . h(lang(' of ')) . $number_of_forms . ')';
                             }
                             
                             $output_legend = '';
