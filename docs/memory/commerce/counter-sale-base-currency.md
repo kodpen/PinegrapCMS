@@ -28,3 +28,6 @@ module: market_cart, local_order
 - Before PR #14254 a cart left open charged the old price after the product screen, a feed or a price rule changed it, while the product search showed the new one.
 
 Test: `tests/local_sale_currency_test.php`; the reprice: `tests/local_sale_cart_test.php`; the agreed price: `tests/local_sale_agreed_price_test.php`, `tests/api_orders_create_test.php`. Related: docs/memory/commerce/market-cart.md, docs/memory/commerce/counter-sale-cart-session.md
+
+## Which tills does Create Order offer?
+- Only those kept in the base currency (`local_sale_till_refusal()`); a `till_id` of another is refused before the sale is claimed (`POST /orders`: 422). Before PR #23160 the sale completed, its money in no till.

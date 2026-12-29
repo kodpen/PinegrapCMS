@@ -1754,7 +1754,25 @@ function local_sale_cash_short($method, $received, $total)
 }
 
 /**
- * Tills and bank accounts money can go to.
+ * Why a till cannot take the money of a counter sale, which is always in the
+ * store's base currency, or '' when it can: the refusal its receipt would
+ * meet once the sale is complete.
+ *
+ * @param array     $till  erp_cash_accounts row: id, currency
+ * @param bool|null $fx_on null asks erp_fx_enabled()
+ * @return string
+ */
+function local_sale_till_refusal($till, $fx_on = null)
+{
+    $fx_on = ($fx_on === null) ? erp_fx_enabled() : $fx_on;
+    $base = erp_base_currency();
+
+    return erp_receipt_till_currency_refusal(erp_till_money_currency($till, $fx_on), $base, $base, $fx_on);
+}
+
+/**
+ * Tills and bank accounts the money of a sale can go to; one kept in a
+ * foreign currency takes none of it.
  *
  * @return array
  */
@@ -1764,7 +1782,11 @@ function local_sale_tills()
         return array();
     }
 
-    return (array) db_items("SELECT id, name, kind FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, id ASC");
+    $tills = (array) db_items("SELECT id, name, kind, currency FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, id ASC");
+
+    return array_values(array_filter($tills, function ($till) {
+        return local_sale_till_refusal($till) === '';
+    }));
 }
 
 /**
@@ -2522,7 +2544,10 @@ function local_sale_render_pay($user)
             . '<button type="button" class="pg-sale-link no-submit align-self-start" data-sale-method="cash">' . lang('One way of paying') . '</button>'
             . '</div></div>';
     } elseif ($erp && $can_cash) {
-        $output .= '<div class="pg-sale-note" data-sale-when="cash"' . (($method === 'cash') ? '' : ' hidden') . '><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . lang('No till or bank account is set up, so the money is not recorded; the invoice stays open.') . '</span></div>';
+        $no_till = ((int) db_value("SELECT COUNT(*) FROM erp_cash_accounts WHERE is_active = 1") === 0)
+            ? lang('No till or bank account is set up, so the money is not recorded; the invoice stays open.')
+            : lang(array('string' => 'No till or bank account is kept in {var:1}, so the money is not recorded; the invoice stays open.', 'vars' => erp_base_currency()));
+        $output .= '<div class="pg-sale-note" data-sale-when="cash"' . (($method === 'cash') ? '' : ' hidden') . '><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . h($no_till) . '</span></div>';
     } elseif ($erp) {
         // What stays owed is said by the invoice's own note
         // (local_sale_render_invoice_note()).

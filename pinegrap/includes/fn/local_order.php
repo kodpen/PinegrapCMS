@@ -877,11 +877,42 @@ function pg_local_order_cash_short_text($amount, $can_split)
 }
 
 /**
+ * Why the money of a sale cannot go into the tills it names, or '': a till
+ * kept in another currency refuses the receipt, and the sale would already be
+ * complete by then. A till that is not there is told as before, and an
+ * operator whose payments are not recorded names none.
+ *
+ * @param string     $pay_method pg_local_order_pay_method()
+ * @param int        $pay_till   the till of a payment in one part
+ * @param array|null $split      local_sale_split_parts()
+ * @param int        $total      the sale's total, minor units
+ * @return string
+ */
+function pg_local_order_till_refusal($pay_method, $pay_till, $split, $total)
+{
+    if (is_array($split)) {
+        $ids = array_column($split['parts'], 'till');
+    } else {
+        $ids = pg_local_order_paid_now(true, $pay_method, $total) ? array($pay_till) : array();
+    }
+
+    foreach (array_filter(array_map('intval', $ids)) as $id) {
+        $till = db_item("SELECT id, currency FROM erp_cash_accounts WHERE id = '" . $id . "' AND is_active = 1 LIMIT 1");
+        $refusal = is_array($till) ? local_sale_till_refusal($till) : '';
+
+        if ($refusal !== '') {
+            return $refusal;
+        }
+    }
+
+    return '';
+}
+
+/**
  * Everything a completion checks before it writes: an order with lines, the
  * stock (another till may have sold the last units since they were added),
- * the total the screen showed, cash received short of the total, and a split
- * payment's parts. A dry run
- * stops after it.
+ * the total the screen showed, cash received short of the total, a split
+ * payment's parts and the currency of the tills. A dry run stops after it.
  *
  * @param array $user
  * @param int   $order_id  the incomplete order, 0 while the lines are not written yet
@@ -969,6 +1000,14 @@ function pg_local_order_check($user, $order_id, $lines, $input)
         if ($split['error'] !== '') {
             return local_sale_fail($split['error'], array('level' => 'warning'));
         }
+    }
+
+    $till_refusal = (local_sale_erp_on() && local_sale_can_cash($user))
+        ? pg_local_order_till_refusal(pg_local_order_pay_method($pay_method_in), (int) ($input['pay_till'] ?? 0), $split, $total)
+        : '';
+
+    if ($till_refusal !== '') {
+        return local_sale_fail($till_refusal, array('field' => 'pay_till', 'level' => 'warning'));
     }
 
     // What stays owed is weighed against the credit limit before the sale is

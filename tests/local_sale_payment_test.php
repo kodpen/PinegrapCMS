@@ -135,3 +135,27 @@ function test_local_sale_payment_paid_now_is_stamped()
 	$stamp = strpos($order, "\" . \$sql_paid . \"");
 	pg_assert_true(($stamp !== false) && ($stamp < strpos($order, "pg_announce('order.created'")), 'written before the sale is announced');
 }
+
+// Create Order listed the tills kept in a foreign currency too. A sale is in
+// the store's base currency, so such a till refused the receipt once the sale
+// was complete: the money taken stood in no till and the invoice stayed open.
+function test_local_sale_payment_takes_no_till_in_another_currency()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
+
+	$base = erp_base_currency();
+	$other = ($base === 'GBP') ? 'CHF' : 'GBP';
+
+	pg_assert_same('', local_sale_till_refusal(array('id' => 1, 'currency' => $base), true), 'the store\'s own currency');
+	pg_assert_same('', local_sale_till_refusal(array('id' => 1, 'currency' => ''), true), 'a blank one is the store\'s');
+	pg_assert_contains($other, local_sale_till_refusal(array('id' => 2, 'currency' => $other), true), 'the refusal names the currency of the till');
+
+	$sale = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/local_sale.php');
+	$tills = substr($sale, (int) strpos($sale, 'function local_sale_tills()'), 500);
+	pg_assert_contains("local_sale_till_refusal(\$till) === ''", $tills, 'the lists offer none of them');
+
+	$order = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/local_order.php');
+	$check = substr($order, (int) strpos($order, 'function pg_local_order_check('));
+	pg_assert_contains('? pg_local_order_till_refusal(pg_local_order_pay_method($pay_method_in), (int) ($input[\'pay_till\'] ?? 0), $split, $total)', $check, 'asked before the sale is claimed');
+}
