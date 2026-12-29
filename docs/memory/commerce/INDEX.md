@@ -1548,6 +1548,7 @@
 - tiktok-shop-search-products.md: How the TikTok Shop connector reads Search Products by seller SKU: every page by next_page_token up to ten, why (a deleted product keeps its SKUs), who uses it
 - tiktok-shop-shipment.md: TikTok Shop parcel reported with Ship Package (self_shipment): the package's delivery option, its shipping provider matched from the parcel's carrier, the refusals and their reasons
 - tiktok-shop-stock-price.md: TikTok Shop stock and price through the queue: SKU ids looked up by seller SKU, Update Inventory and Update Price one product a call, paced by 429 and Retry-After
+- timber-yard-hunt.md: Walk of a yard selling timber and building supplies (2026-12-29, #23379): cubic metres bought, metres sold, cut boards, a builder's account, the counter; two faults fixed, what read clean, left
 - timed-entry-hunt.md: Bug hunt of timed-entry tickets (2026-12-28, #22438), from the day and hour to the door: an oversold kind without a bell, a return that listed tickets a reservation had lost, what was read clean
 - timed-entry-tickets.md: Timed entry for a museum, a tour or a venue, start here: kinds of ticket sharing an event's places, a moved date, the door's day, a closed day; which file holds what, TT1 to TT9 with PRs, left out [decision: decisions-made-schema-112.md]
 - to-ship-count-speed.md: How the To ship count and the quick filter counts of All Orders are read over a million orders: which rows, in which order, the figures, why it still takes seconds and why no index helps
