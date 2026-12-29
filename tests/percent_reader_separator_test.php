@@ -4,7 +4,8 @@
  *
  * A percentage a person reads carries the decimal mark of their language: an
  * EU VAT rate that changed (the bell line and the mail) and the surcharge of
- * a card payment. The notice's stored title keeps the point: it is parsed
+ * a card payment, the bounce rates of the mail health card, and the counts
+ * beside an import form. The notice's stored title keeps the point: it is parsed
  * back.
  *
  * @author      Erdal Güral (Kodpen)
@@ -49,4 +50,27 @@ function test_percent_reader_separator_surcharge()
 
 	pg_assert_contains("str_replace('.', pg_number_separators()['decimal'], (string)\$d['surcharge_percentage'])",
 		(string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_preview.php'), 'the order preview widget');
+}
+
+function test_percent_reader_separator_mail_rates()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_domain_health.php');
+
+	$say = function () {
+		return pg_mail_reputation_percent(0.0235);
+	};
+
+	pg_assert_same('2.35 %', pg_tr_hold_language('en', $say), 'English');
+	pg_assert_same('2,35 %', pg_tr_hold_language('tr', $say), 'Turkish');
+	pg_assert_same('2,35 %', pg_tr_hold_language('de', $say), 'German');
+	pg_assert_same('2,35 %', pg_tr_hold_language('fr', $say), 'French');
+}
+
+function test_reader_separator_summary_counts()
+{
+	foreach (array('add_referral_source.php', 'import_contacts.php', 'import_products.php', 'import_submitted_forms.php', 'import_key_codes.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same(0, preg_match('/(?<!pg_format_)(?<![a-z_])number_format\(/', $source), $file . ' prints no count with an English comma');
+	}
 }
