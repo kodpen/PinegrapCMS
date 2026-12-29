@@ -100,7 +100,7 @@ function ws_order_refund_ask($viewer, $order, $values)
  */
 function ws_order_refund_left($order)
 {
-    return pg_order_money_asked($order) - (int) round((float) ($order['refunded_amount'] ?? 0)) - pg_order_exchanged_away($order);
+    return pg_order_refund_remaining($order);
 }
 
 /**
@@ -272,7 +272,7 @@ function ws_order_refund_told($done, $followed, $order_id)
         $told[] = lang('The order was cancelled.');
     }
 
-    if ((int) ($cancelled['stock_put_back'] ?? 0) > 0) {
+    if ((int) ($cancelled['stock_put_back'] ?? 0) + (int) ($done['stock_put_back'] ?? 0) > 0) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
         $told = array_merge($told, array_map('pg_stock_put_back_note_text', pg_stock_put_back_notes($order_id)));
     }

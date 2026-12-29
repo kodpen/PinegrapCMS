@@ -11080,6 +11080,8 @@
     "The stock quantity was left alone on these bundles, because it follows their products: {var:1}.": "Şu paketlerin stok miktarına dokunulmadı, çünkü stokları içlerindeki ürünleri izler: {var:1}.",
     "The stock quantity was left alone on these products, because they do not track stock: {var:1}.": "Şu ürünlerin stok miktarına dokunulmadı, çünkü stok takibi yapmıyorlar: {var:1}.",
     "The stock quantity was left alone on {var:1} of them, because the new quantity would be too large.": "Bunlardan {var:1} tanesinin stok miktarı, yeni miktar çok büyük olacağı için değiştirilmedi.",
+    "The stock stays as it is, and these units are not put on sale again.": "Stok olduğu gibi kalır, bu ürünler yeniden satışa çıkmaz.",
+    "The stock stays as it is, and these units are not put on sale again. If the order is cancelled later, they go back then.": "Stok olduğu gibi kalır, bu ürünler yeniden satışa çıkmaz. Sipariş sonradan iptal edilirse o zaman geri konur.",
     "The stock with a page per vehicle, filters by make, body style, fuel and condition, and sample cars the staff replace from a form.": "Her araç için bir sayfası olan stok, markaya, kasa tipine, yakıta ve duruma göre süzgeçler ve ekibin bir formdan değiştirdiği örnek araçlar.",
     "The stock, the test drive, trade-in and finance requests and the conversations are kept here. Open a request and press Change Status once it moves on; what you write under it reaches the customer by e-mail.": "Stok, test sürüşü, takas ve kredi talepleri ve yazışmalar burada tutulur. Bir talebi açın ve ilerlediğinde Durumu Değiştir'e basın; altına yazdıklarınız müşteriye e-postayla ulaşır.",
     "The stone arch in the Olive Garden": "Zeytin Bahçesi'ndeki taş kemer",

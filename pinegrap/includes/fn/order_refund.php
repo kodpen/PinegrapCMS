@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_earlier.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_stock.php');
 
 /**
  * Whether a person refunds by line and quantity instead of by amount: with
@@ -103,21 +104,24 @@ function pg_order_refund_closed(array $order)
  *                   money_elsewhere
  *                   (pg_refund_elsewhere_asks()'s $confirmed); for the send:
  *                   source ('order' for the screen, 'api'), mail
- *                   (pg_order_refund_mail_asked()) and cancel_booking, which
+ *                   (pg_order_refund_mail_asked()), cancel_booking and
+ *                   put_stock_back (with quantities: false leaves the unsent
+ *                   units out of the stock, null when nobody was asked), which
  *                   the attempt keeps until it is settled
  * @return array ok, code, field ('amount', 'lines' or ''), error (plain
  *               text); then order (the row), cents, remaining (what is left
  *               before it), driver, elsewhere, by_lines
  *               (erp_order_refund_amount() or null), source, cards (the gift
  *               cards the lines take along, pg_order_refund_cards()), units
- *               (order item id => units the lines stand for), attempt (the
+ *               (order item id => units the lines stand for), put_stock_back
+ *               (as asked, null for an amount), attempt (the
  *               open one that holds this refund back, with the code
  *               refund_unclear)
  */
 function pg_order_refund_plan($order_id, array $ask)
 {
     $plan = array('ok' => false, 'code' => '', 'field' => '', 'error' => '', 'order' => null, 'cents' => 0, 'remaining' => 0,
-        'driver' => '', 'elsewhere' => array('amount' => 0, 'currency' => '', 'invoices' => array()), 'by_lines' => null, 'source' => null, 'cards' => array(), 'units' => array(), 'attempt' => null);
+        'driver' => '', 'elsewhere' => array('amount' => 0, 'currency' => '', 'invoices' => array()), 'by_lines' => null, 'source' => null, 'cards' => array(), 'units' => array(), 'put_stock_back' => null, 'attempt' => null);
     $refuse = function ($code, $error, $field = '') use (&$plan) {
         return array('code' => $code, 'error' => (string) $error, 'field' => $field) + $plan;
     };
@@ -130,9 +134,7 @@ function pg_order_refund_plan($order_id, array $ask)
     }
 
     $plan['order'] = $order;
-    // What a return paid, and what this order's returns paid others with, is
-    // not the payment service's to give back.
-    $plan['remaining'] = pg_order_money_asked($order) - (int) ($order['refunded_amount'] ?? 0) - pg_order_exchanged_away($order);
+    $plan['remaining'] = pg_order_refund_remaining($order);
     $closed = pg_order_refund_closed($order);
 
     if ($closed !== null) {
@@ -183,6 +185,7 @@ function pg_order_refund_plan($order_id, array $ask)
         }
 
         $plan['cards'] = $cards['stop'];
+        $plan['put_stock_back'] = isset($ask['put_stock_back']) ? (bool) $ask['put_stock_back'] : null;
 
         // A part paid another way (a gift card) is not on the card to give
         // back; the card refund stops at what is left on it.
@@ -229,6 +232,18 @@ function pg_order_refund_plan($order_id, array $ask)
 }
 
 /**
+ * What the payment service can still give back of an order: not what a return
+ * paid, nor what this order's returns paid others with.
+ *
+ * @param array $order orders row
+ * @return int minor units
+ */
+function pg_order_refund_remaining(array $order)
+{
+    return pg_order_money_asked($order) - (int) round((float) ($order['refunded_amount'] ?? 0)) - pg_order_exchanged_away($order);
+}
+
+/**
  * Sends the money back through the order's payment service and books it.
  *
  * Under the order's payment refund lock, taken without waiting: a second
@@ -243,15 +258,17 @@ function pg_order_refund_plan($order_id, array $ask)
  * @return array the plan, with ok (the money is back and booked), unclear (the
  *               service gave no clear answer: it may have sent the money, and
  *               nothing is booked until the attempt is settled), attempt (the
- *               row the refund was written down as), reference (the service's)
- *               and refunded_total (after this refund); a refusal by the
+ *               row the refund was written down as), reference (the service's),
+ *               refunded_total (after this refund) and stock_put_back (units;
+ *               those of a refund that cancels the order are in the
+ *               cancellation's answer); a refusal by the
  *               service has the code 'refused' or 'unclear'
  */
 function pg_order_refund_send($order_id, array $ask, $log_user = '')
 {
     $order_id = (int) $order_id;
     $lock = pg_payment_refund_lock_name($order_id);
-    $none = array('unclear' => false, 'reference' => '', 'refunded_total' => 0);
+    $none = array('unclear' => false, 'reference' => '', 'refunded_total' => 0, 'stock_put_back' => 0);
 
     if (!pg_payment_refund_locks_take(array($lock), 0)) {
         return array('ok' => false, 'code' => 'refund_busy', 'field' => '',
@@ -302,6 +319,7 @@ function pg_order_refund_send_locked(array $plan, array $ask, $log_user)
             'tell'           => !empty($ask['mail']['send']),
             'message'        => (string) ($ask['mail']['message'] ?? ''),
             'cancel_booking' => $ask['cancel_booking'] ?? null,
+            'put_stock_back' => $plan['put_stock_back'],
         ));
 
         if ($plan['attempt'] === null) {
@@ -423,6 +441,13 @@ function pg_order_refund_book(array $plan, $reference, array $how, $log_user = '
     pg_order_refund_rights_back($order_id, $points_lines);
     pg_order_refund_cards_stopped($plan['order'], $plan['cards'] ?? array(), $log_user);
 
+    // The units that have not left the shop go back on sale; read after the
+    // refund row above. A refund of all that is left leaves them to the
+    // cancellation that follows.
+    if (($plan['put_stock_back'] !== false) && !pg_order_refund_cancels($plan['order'], $plan['refunded_total'])) {
+        $plan['stock_put_back'] = pg_order_refund_stock_back($plan['order'], $points_lines, $log_user);
+    }
+
     // A referral's reward, when what is left of the order no longer counts;
     // read after the refund row above, so it is counted.
     pg_referral_order_refunded($order_id);
@@ -455,7 +480,7 @@ function pg_order_refund_attempt_paid(array $attempt, array $order, array $how)
     $plan = array('ok' => true, 'code' => '', 'field' => '', 'error' => '', 'unclear' => false, 'order' => $order, 'cents' => (int) $attempt['amount'],
         'remaining' => pg_order_money_asked($order) - (int) ($order['refunded_amount'] ?? 0) - pg_order_exchanged_away($order), 'driver' => (string) $attempt['payment_service'],
         'elsewhere' => pg_refund_elsewhere($order_id, (int) $attempt['amount']), 'by_lines' => null, 'source' => null, 'cards' => array(),
-        'units' => $details['units'], 'attempt' => $attempt, 'reference' => '', 'refunded_total' => 0);
+        'units' => $details['units'], 'put_stock_back' => $details['put_stock_back'], 'attempt' => $attempt, 'reference' => '', 'refunded_total' => 0, 'stock_put_back' => 0);
 
     if ($details['lines']) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
@@ -531,11 +556,11 @@ function pg_order_refund_follow(array $done, array $mail, $user_id, array $audit
 
     $cancelled = null;
 
-    if (((string) ($order['status'] ?? '') !== 'cancelled') && ($done['refunded_total'] >= (int) $order['total'])) {
+    if (pg_order_refund_cancels($order, $done['refunded_total'])) {
         // Worded when it is written: in the buyer's language for their e-mail.
         $cancelled = process_order_cancellation($order_id, function () use ($mail) {
             return trim(lang('The full amount was refunded.') . ' ' . $mail['message']);
-        }, true, (int) $user_id, false, null, null, null, $cancel_booking);
+        }, true, (int) $user_id, false, $done['put_stock_back'] ?? null, null, null, $cancel_booking);
     }
 
     // One line for the refund, the cancellation it caused included.

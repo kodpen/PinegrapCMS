@@ -822,17 +822,27 @@ function pg_preorder_line_waits_sql($today, $parts = null, $taken = null)
     $part_taken = ($taken === null) ? pg_schema_has('order_item_components', 'stock_taken') : $taken;
     $parts = ($parts === null) ? pg_schema_has('order_item_components') : $parts;
 
+    // Units a refund put back are not waited for; a cancel's put-back leaves
+    // nothing taken, and its lines wait again once the order is restored.
+    $has_all = function ($table, $asked) use ($taken) {
+        $has = "IFNULL(" . $table . ".stock_taken, 0)";
+
+        return (($taken === null) && pg_schema_has($table, 'stock_returned'))
+            ? "(" . $has . " >= " . $asked . " OR (" . $has . " > 0 AND " . $has . " + IFNULL(" . $table . ".stock_returned, 0) >= " . $asked . "))"
+            : $has . " >= " . $asked;
+    };
+
     return "(order_items.preorder_date IS NOT NULL
                 AND ((IFNULL(products.preorder, 0) = 1
                     AND IFNULL(products.preorder_date, '1970-01-01') > '" . e($today) . "'
                     AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(" . pg_stock_web_sql('products', 'public') . ", 0) > 0)" . ($line_taken ? "
-                    AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(order_items.stock_taken, 0) >= order_items.quantity)" : '') . ")" . ($parts ? "
+                    AND NOT (IFNULL(products.inventory, 0) = 1 AND " . $has_all('order_items', 'order_items.quantity') . ")" : '') . ")" . ($parts ? "
                     OR EXISTS (SELECT 1 FROM order_item_components
                         INNER JOIN products AS sold_part ON sold_part.id = order_item_components.product_id
                         WHERE order_item_components.order_item_id = order_items.id
                             AND sold_part.preorder = 1 AND sold_part.preorder_date > '" . e($today) . "'
                             AND NOT (sold_part.inventory = 1 AND " . pg_stock_web_sql('sold_part', 'public') . " > 0)" . ($part_taken ? "
-                            AND NOT (sold_part.inventory = 1 AND IFNULL(order_item_components.stock_taken, 0) >= order_item_components.quantity * order_items.quantity)" : '') . ")" : '') . "))";
+                            AND NOT (sold_part.inventory = 1 AND " . $has_all('order_item_components', 'order_item_components.quantity * order_items.quantity') . ")" : '') . ")" : '') . "))";
 }
 
 /**

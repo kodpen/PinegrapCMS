@@ -283,9 +283,11 @@ function pg_stock_out_flag_sql($quantity_sql)
  * @param string $ref         the order number, kept on the stock move
  * @param string $note        the stock move's note
  * @param int    $held        the units the row held, when it gives a part
+ * @param bool   $serves      the waiting orders take the units though the
+ *                            line's order stands: it needs them no more
  * @return int the units put back, 0 when the write was refused
  */
-function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location_id, $source, $ref, $note = '', $held = 0)
+function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location_id, $source, $ref, $note = '', $held = 0, $serves = false)
 {
     $product_id = (int) $product_id;
     $units = (int) $units;
@@ -320,11 +322,11 @@ function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location
     // that come in: one freed unit on open sale would also end a pre-order
     // that is still owed. Not while the line's own order stands (it is about
     // to be deleted, or a marketplace drops one line of it): the order would
-    // take back what it gives.
+    // take back what it gives. A refund's units ($serves) it owes no more.
     $table_name = ($table === 'order_item_components') ? 'order_item_components' : 'order_items';
     $status = (string) db_value("SELECT orders.status FROM " . $table_name . " INNER JOIN orders ON orders.id = " . $table_name . ".order_id WHERE " . $table_name . ".id = '" . (int) $row_id . "'");
 
-    if ($status === 'cancelled') {
+    if ($serves || ($status === 'cancelled')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
 
         if ((pg_stock_give_waiting($product_id, $before) > 0) && ($location !== null)) {
@@ -536,8 +538,8 @@ function pg_order_stock_put_back_preview(array $rows)
  * The rows pg_order_stock_put_back_preview() counts, by order.
  *
  * @param int[] $order_ids whole numbers above 0
- * @return array order id => rows, each also with item (the order line's id),
- *               each (units of the product in one unit of the line),
+ * @return array order id => rows, each also with table and row (the stored
+ *               row's id), product, item (the order line's id), each (units of the product in one unit of the line),
  *               settled (pg_return_stock_settled()) and, of a bundle's
  *               component, loose (pg_pack_orders_loose())
  */
@@ -551,7 +553,7 @@ function pg_orders_stock_put_back_rows(array $order_ids)
 
     $taken_column = pg_stock_taken_ready('order_items') ? 'order_items.stock_taken' : 'NULL AS stock_taken';
     $bundle_column = pg_bundles_ready() ? 'products.bundle' : 'NULL AS bundle';
-    $items = (array) db_items("SELECT order_items.id, order_items.order_id, order_items.quantity, " . $taken_column . ", products.inventory, " . $bundle_column . "
+    $items = (array) db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity, " . $taken_column . ", products.inventory, " . $bundle_column . "
         " . pg_stock_put_back_lines_sql($order_ids, pg_order_item_active_sql()));
 
     if (!$items) {
@@ -562,7 +564,7 @@ function pg_orders_stock_put_back_rows(array $order_ids)
 
     if (pg_bundles_ready()) {
         $component_taken = pg_stock_taken_ready('order_item_components') ? 'order_item_components.stock_taken' : 'NULL AS stock_taken';
-        $component_rows = (array) db_items("SELECT order_item_components.order_item_id, order_item_components.product_id, order_item_components.quantity, " . $component_taken . ", products.inventory
+        $component_rows = (array) db_items("SELECT order_item_components.id, order_item_components.order_item_id, order_item_components.product_id, order_item_components.quantity, " . $component_taken . ", products.inventory
             FROM order_item_components
             INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
             INNER JOIN products ON products.id = order_item_components.product_id
@@ -586,6 +588,9 @@ function pg_orders_stock_put_back_rows(array $order_ids)
         if (isset($components[(int) $item['id']])) {
             foreach ($components[(int) $item['id']] as $component) {
                 $rows[(int) $item['order_id']][] = array(
+                    'table'       => 'order_item_components',
+                    'row'         => (int) $component['id'],
+                    'product'     => (int) $component['product_id'],
                     'item'        => (int) $item['id'],
                     'each'        => max(1, (int) $component['quantity']),
                     'inventory'   => $component['inventory'],
@@ -598,7 +603,7 @@ function pg_orders_stock_put_back_rows(array $order_ids)
             continue;
         }
 
-        $rows[(int) $item['order_id']][] = array('item' => (int) $item['id'], 'each' => 1, 'inventory' => pg_stock_row_moves_stock($item['inventory'], $item['bundle']) ? '1' : '0', 'stock_taken' => $item['stock_taken'], 'asked' => $quantity, 'settled' => $away);
+        $rows[(int) $item['order_id']][] = array('table' => 'order_items', 'row' => (int) $item['id'], 'product' => (int) $item['product_id'], 'item' => (int) $item['id'], 'each' => 1, 'inventory' => pg_stock_row_moves_stock($item['inventory'], $item['bundle']) ? '1' : '0', 'stock_taken' => $item['stock_taken'], 'asked' => $quantity, 'settled' => $away);
     }
 
     return $rows;
@@ -630,6 +635,91 @@ function pg_order_stock_returned_units($order_id)
     }
 
     return $units;
+}
+
+/**
+ * The units a restore takes again of one row: what was put back, but not the
+ * units the order needs no more, refunded before they were sent. Units a
+ * return settled are still counted as taken and are with nobody. Pure.
+ *
+ * @param array $row   returned, taken, asked (the row's units for the whole
+ *                     line), each (units of the product in one of the line)
+ * @param array $state the line in pg_units_to_send()
+ * @param int   $settled units of the line a return said where they went
+ * @return int
+ */
+function pg_stock_take_again_units(array $row, array $state, $settled)
+{
+    $each = max(1, (int) $row['each']);
+    $needs = (int) $row['asked'] - $each * max(0, (int) ($state['refunded'] ?? 0));
+    $holds = max(0, (int) $row['taken'] - $each * max(0, (int) $settled));
+
+    return max(0, min((int) $row['returned'], $needs - $holds));
+}
+
+/**
+ * The rows of an order that gave units back, with what a restore takes of
+ * each (again) and whether the product still moves its stock (moves).
+ *
+ * @param int $order_id
+ * @return array rows of row_table, id, order_item_id, product_id, name,
+ *               short_description, returned, taken, asked, each, moves, again
+ */
+function pg_order_stock_again_rows($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || !pg_stock_returned_ready('order_items')) {
+        return array();
+    }
+
+    $bundle_column = pg_bundles_ready() ? 'products.bundle' : 'NULL AS bundle';
+    $rows = (array) db_items("SELECT 'order_items' AS row_table, order_items.id, order_items.id AS order_item_id, order_items.product_id, order_items.quantity AS asked, 1 AS `each`,
+            order_items.stock_taken AS taken, order_items.stock_returned AS returned, products.name, products.short_description, products.inventory, " . $bundle_column . "
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.stock_returned > 0)
+        ORDER BY order_items.id");
+
+    if (pg_stock_returned_ready('order_item_components')) {
+        $rows = array_merge($rows, (array) db_items("SELECT 'order_item_components' AS row_table, order_item_components.id, order_item_components.order_item_id, order_item_components.product_id,
+                order_item_components.quantity * order_items.quantity AS asked, order_item_components.quantity AS `each`,
+                order_item_components.stock_taken AS taken, order_item_components.stock_returned AS returned, products.name, products.short_description, products.inventory, " . $bundle_column . "
+            FROM order_item_components
+            INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
+            INNER JOIN products ON products.id = order_item_components.product_id
+            WHERE (order_items.order_id = '" . $order_id . "') AND (order_item_components.stock_returned > 0)
+            ORDER BY order_item_components.id"));
+    }
+
+    if (!$rows) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+    $units = pg_orders_units_to_send(array($order_id))[$order_id] ?? array();
+    $settled = pg_return_stock_settled(array($order_id));
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['moves'] = pg_stock_row_moves_stock($row['inventory'], $row['bundle']);
+        $rows[$index]['again'] = pg_stock_take_again_units($row, $units[(int) $row['order_item_id']] ?? array(), $settled[(int) $row['order_item_id']] ?? 0);
+    }
+
+    return $rows;
+}
+
+/**
+ * The units a restore of the order asks of the stock.
+ *
+ * @param int $order_id
+ * @return int
+ */
+function pg_order_stock_again_units($order_id)
+{
+    return array_sum(array_column(array_filter(pg_order_stock_again_rows($order_id), function ($row) {
+        return $row['moves'];
+    }), 'again'));
 }
 
 /**
@@ -674,7 +764,8 @@ function pg_order_restore_stock_line($order_log_number, $taken, $short, $closed 
  * restored: every line and bundle component with stock_returned above 0
  * takes it at the order's location as far as the stock holds
  * (pg_stock_order_take()), raises stock_taken by what it got and clears
- * stock_returned. It works on the stored component rows, so a bundle edited
+ * stock_returned. Units refunded before they were sent stay in the stock and
+ * in stock_returned (pg_stock_take_again_units()). It works on the stored component rows, so a bundle edited
  * since the sale changes nothing. A product that stopped tracking stock, or became a bundle, takes nothing and
  * is not short (pg_stock_row_moves_stock()).
  *
@@ -695,24 +786,7 @@ function pg_order_stock_take_again($order_id, $source)
         return $result;
     }
 
-    $bundle_column = pg_bundles_ready() ? 'products.bundle' : 'NULL AS bundle';
-    $rows = (array) db_items("SELECT 'order_items' AS row_table, order_items.id, order_items.id AS order_item_id,
-            order_items.product_id, order_items.stock_returned, products.name, products.short_description, products.inventory, " . $bundle_column . "
-        FROM order_items
-        INNER JOIN products ON products.id = order_items.product_id
-        WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.stock_returned > 0)
-        ORDER BY order_items.id");
-
-    if (pg_stock_returned_ready('order_item_components')) {
-        $components = db_items("SELECT 'order_item_components' AS row_table, order_item_components.id, order_item_components.order_item_id,
-                order_item_components.product_id, order_item_components.stock_returned, products.name, products.short_description, products.inventory, " . $bundle_column . "
-            FROM order_item_components
-            INNER JOIN products ON products.id = order_item_components.product_id
-            WHERE (order_item_components.order_id = '" . $order_id . "') AND (order_item_components.stock_returned > 0)
-            ORDER BY order_item_components.id");
-
-        $rows = array_merge($rows, (array) $components);
-    }
+    $rows = pg_order_stock_again_rows($order_id);
 
     if (!$rows) {
         return $result;
@@ -730,18 +804,20 @@ function pg_order_stock_take_again($order_id, $source)
     foreach ($rows as $row) {
         $table = ($row['row_table'] === 'order_item_components') ? 'order_item_components' : 'order_items';
         $product_id = (int) $row['product_id'];
-        $returned = max(0, (int) $row['stock_returned']);
         $take = array('taken' => 0, 'before' => 0, 'location' => null);
 
-        if (pg_stock_row_moves_stock($row['inventory'], $row['bundle'])) {
-            $take = pg_stock_order_take($product_id, $returned, $location_id, $reason, $ref);
-            $result['short'] += $returned - $take['taken'];
+        $kept = 0;
+
+        if ($row['moves']) {
+            $kept = (int) $row['returned'] - $row['again'];
+            $take = ($row['again'] > 0) ? pg_stock_order_take($product_id, $row['again'], $location_id, $reason, $ref) : $take;
+            $result['short'] += $row['again'] - $take['taken'];
         }
 
         $taken = $take['taken'];
 
         db("UPDATE " . $table . "
-            SET stock_taken = COALESCE(stock_taken, 0) + " . $taken . ", stock_returned = NULL
+            SET stock_taken = COALESCE(stock_taken, 0) + " . $taken . ", stock_returned = " . (($kept > 0) ? $kept : 'NULL') . "
             WHERE id = '" . (int) $row['id'] . "'");
 
         if ($taken === 0) {

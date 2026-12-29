@@ -168,5 +168,5 @@ function test_stock_waiting_takes_what_a_cancelled_order_gives_back()
 	pg_assert_true($give !== false, 'the orders that wait are asked');
 	pg_assert_true($give > strpos($body, 'pg_stock_put_back_record('), 'after the line says what it gave');
 	pg_assert_true($give < strpos($body, 'pg_product_stock_changed('), 'before the product is announced');
-	pg_assert_contains("if (\$status === 'cancelled')", $body, 'an order that still stands does not take back its own units');
+	pg_assert_contains("if (\$serves || (\$status === 'cancelled'))", $body, 'an order that still stands takes back its own units only when it needs them no more');
 }

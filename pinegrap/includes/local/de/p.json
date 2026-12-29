@@ -4175,6 +4175,7 @@
     "Put aside": "Zurückgestellt",
     "Put aside. It is listed under \"Put aside\" and can be brought back.": "Zurückgestellt. Es steht unter „Zurückgestellt“ und kann zurückgeholt werden.",
     "Put back": "Zurückgelegt",
+    "Put back into stock": "Zurück in den Lagerbestand",
     "Put back on the list": "Wieder auf die Liste gesetzt",
     "Put back the canvas as it was before this edit? The edit stays among the versions.": "Die Leinwand auf den Stand vor dieser Bearbeitung zurücksetzen? Die Bearbeitung bleibt unter den Versionen.",
     "Put back the page as it was before this edit? The edit stays among the versions.": "Die Seite auf den Stand vor dieser Bearbeitung zurücksetzen? Die Bearbeitung bleibt unter den Versionen.",
@@ -4716,6 +4717,7 @@
     "purchase_order_line is only taken on a purchase invoice draft made from a purchase order.": "purchase_order_line wird nur bei einem Eingangsrechnungsentwurf angenommen, der aus einer Lieferantenbestellung erstellt wurde.",
     "purchase_order_replacement is only taken beside purchase_order_line.": "purchase_order_replacement wird nur zusammen mit purchase_order_line angenommen.",
     "put {var:1} on the site": "hat {var:1} auf die Website gestellt",
+    "put_stock_back goes only with lines.": "put_stock_back geht nur zusammen mit lines.",
     "puts the draft it made on the site; not after reading words from outside, nor for an outside assistant or web search": "stellt den erstellten Entwurf auf die Website; nicht nach dem Lesen von Worten von außen und nicht bei einem externen Assistenten oder einer Websuche",
     "puts the draft on the site": "stellt den Entwurf auf die Website"
 }

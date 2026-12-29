@@ -4175,6 +4175,7 @@
     "Put aside": "Kenara ayrıldı",
     "Put aside. It is listed under \"Put aside\" and can be brought back.": "Kenara ayrıldı. \"Kenara ayrıldı\" sekmesinde durur ve geri alınabilir.",
     "Put back": "Geri alındı",
+    "Put back into stock": "Stoğa geri koy",
     "Put back on the list": "Listeye geri al",
     "Put back the canvas as it was before this edit? The edit stays among the versions.": "Tuval bu düzenlemeden önceki haline geri getirilsin mi? Düzenleme sürümler arasında kalır.",
     "Put back the page as it was before this edit? The edit stays among the versions.": "Sayfa bu düzenlemeden önceki hâline döndürülsün mü? Düzenleme sürümler arasında kalır.",
@@ -4716,6 +4717,7 @@
     "purchase_order_line is only taken on a purchase invoice draft made from a purchase order.": "purchase_order_line yalnızca satın alma siparişinden oluşturulmuş alış faturası taslağında kabul edilir.",
     "purchase_order_replacement is only taken beside purchase_order_line.": "purchase_order_replacement yalnızca purchase_order_line ile birlikte kabul edilir.",
     "put {var:1} on the site": "{var:1} sayfasını sitede yayınladı",
+    "put_stock_back goes only with lines.": "put_stock_back yalnızca lines ile birlikte gönderilir.",
     "puts the draft it made on the site; not after reading words from outside, nor for an outside assistant or web search": "yaptığı taslağı siteye koyar; dışarıdan söz okuduysa, dış asistansa ya da web araması açıksa koymaz",
     "puts the draft on the site": "taslağı siteye koyar"
 }

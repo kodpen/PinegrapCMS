@@ -66,16 +66,16 @@ function fresh($taken = 36, $order = array())
 		'CREATE TABLE products (id INT, inventory INT, inventory_quantity INT DEFAULT 0, preorder INT DEFAULT 0, preorder_date TEXT, shippable INT DEFAULT 1)',
 		'CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, order_date INT, payment_method TEXT, erp_on_account INT)',
 		'CREATE TABLE ship_tos (id INT, order_id INT)',
-		'CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, quantity INT, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, stock_taken INT, preorder_date TEXT)',
+		'CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, quantity INT, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, stock_taken INT, stock_returned INT, preorder_date TEXT)',
 		'CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type TEXT, entity_id INT, before_json TEXT, after_json TEXT)',
-		'CREATE TABLE order_item_components (id INT, order_item_id INT, product_id INT, quantity INT, stock_taken INT)',
+		'CREATE TABLE order_item_components (id INT, order_item_id INT, product_id INT, quantity INT, stock_taken INT, stock_returned INT)',
 		'CREATE TABLE shipping_tracking_numbers (id INT, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, shipped_at INT, delivered_at INT, created_at INT)',
 		'INSERT INTO products (id, inventory) VALUES (4, ' . (int) $order['tracked'] . '), (5, 1), (6, 1), (9, 1)',
 		"INSERT INTO orders VALUES (1, '100', '" . $order['status'] . "', '" . $order['type'] . "', " . (time() - 86400) . ", '" . $order['payment_method'] . "', 0)",
 		'INSERT INTO ship_tos VALUES (2, 1)',
 		"INSERT INTO order_items (id, order_id, ship_to_id, product_id, product_name, quantity, stock_taken) VALUES
 			(7, 1, 2, 4, 'Jar', 60, " . (($taken === null) ? 'NULL' : (int) $taken) . "), (8, 1, 2, 5, 'Lid', 3, 3), (9, 1, 2, 9, 'Set', 5, 0)",
-		'INSERT INTO order_item_components VALUES (1, 9, 6, 2, ' . (int) $order['part'] . ')',
+		'INSERT INTO order_item_components (id, order_item_id, product_id, quantity, stock_taken) VALUES (1, 9, 6, 2, ' . (int) $order['part'] . ')',
 		"INSERT INTO shipping_tracking_numbers VALUES (1, 1, 2, 'LBL', 'carrier', 'created', 0, 0, " . time() . ')',
 	) as $sql) {
 		S::$pdo->exec($sql);

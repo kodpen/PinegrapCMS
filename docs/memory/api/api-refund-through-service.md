@@ -16,6 +16,7 @@ module: order_refund
 - What the lines gave goes back with them (`commerce/order-refund-by-lines-gives-back.md`): 409 `gift_card_spent` names a used gift card, 409 `gift_card_busy` one an order is using now.
 
 ## And the booking whose deposit the order is?
+- `put_stock_back` (with `lines`; left out: yes): `commerce/order-refund-stock.md`.
 - `cancel_booking` true cancels it with a refund of all that is left, behind the gate `orders.update` asks (`bookings:write`, 403). Left out it stays and its staff member is told (`commerce/booking-deposit-given-back.md`).
 
 ## What keeps a repeated call from refunding twice?
