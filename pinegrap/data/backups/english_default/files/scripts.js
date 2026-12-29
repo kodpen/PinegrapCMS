@@ -867,12 +867,10 @@ $(document).ready(function() {
 
     // Checkboxes
         
-    // The browser ticks the box, for the mouse and the space bar alike; the label
-    // only shows it.
+    // The browser ticks the box, for a click on its words, the Space key and a
+    // screen reader alike; the drawn box follows it.
     $('label.check-box input').on('change', function() {
-        $(this).closest('label').toggleClass('active', this.checked);
-    }).each(function() {
-        $(this).closest('label').toggleClass('active', this.checked);
+        $(this).closest('label.check-box').toggleClass('active', $(this).prop('checked'));
     });
 
     // Radio Buttons

@@ -20,7 +20,7 @@ All on a sandbox in the browser at 1440 and 390, cards against a local stand-in 
 
 ## What was fixed?
 1. A runner erased from the contacts stayed in the places an order keeps: `core/privacy-order-places.md`.
-2. The classic starter's drawn check boxes (`label.check-box`, `data/backups/english_default/files/scripts.js`) took the space bar's tick back: no product and no terms could be ticked by keyboard. The label now follows the box's `change`; a box ticked from the start shows its tick. Running sites keep their own `scripts.js`.
+2. The classic starter's drawn check boxes (`label.check-box`, `data/backups/english_default/files/scripts.js`) took the space bar's tick back: no product and no terms could be ticked by keyboard. The label now follows the box's `change` (the same lines as #23281). A box ticked from the start was already drawn ticked, by "set checkbox defaults on page load". Running sites keep their own `scripts.js`.
 3. "Your order was received." of the last order stood over the next order's "Your card was declined.": it names the order now, `commerce/cart-names-completed-order.md`.
 4. Of two people saving decisions at the same moment the second wrote over the first: `core/application-review-decisions.md`.
 
