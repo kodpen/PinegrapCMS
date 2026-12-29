@@ -1,6 +1,6 @@
 ---
 name: sms-campaign-pace
-description: How fast the SMS queue sends a large campaign (time-budgeted pass, 60 marketing a pass, #15138), the edit screen's "how many will make it" sentence, the Result without expired messages
+description: How fast the SMS queue sends a large campaign (60 marketing a pass, #15138), the "how many will make it" sentence, the Result without expired messages, the reasons of failed ones
 module: sms_campaigns
 ---
 
@@ -24,7 +24,12 @@ module: sms_campaigns
 - A week after the campaign its sent messages have left the queue while failed ones stay a month: from then on `pg_sms_campaign_queue_words()` tells only the lasting counts and the failed ones, with no bar. Before #20563 it read "0 / 35".
 - The Site API counts by the same rule (`pg_sms_campaign_outbox_state_sql()`).
 
+## Does the campaign say why messages failed?
+- Yes, under Result on the read-only campaign (#23301): `pg_sms_campaign_problems()` groups `sms_outbox.last_error` of the failed, the unknown and the messages waiting for another attempt; `pg_sms_campaign_problem_lines()` tells the five most frequent as "Reason (N message(s)): …", then "Other reasons: N message(s)". Role 1 and 2 get a link to SMS settings.
+- Expired messages are left out (their own figure), refused ones too: the refusal at queueing keeps only a count, its reason is kept nowhere.
+- The Campaigns list and the Site API give the figures alone.
+
 ## Tests?
-- `tests/sms_queue_pace_test.php`: the pass's lanes, the reach estimate, the result counts, the callers' budgets.
+- `tests/sms_campaign_reasons_test.php`: the reasons. `tests/sms_queue_pace_test.php`: the pass's lanes, the reach estimate, the result counts, the callers' budgets.
 
 Related: docs/memory/platform/sms-campaigns.md, docs/memory/platform/sms-outbox-queue.md
