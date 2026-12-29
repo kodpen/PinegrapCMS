@@ -574,11 +574,25 @@ function pg_order_line_answers_save($order_id, $order_item_id, $piece, array $po
 }
 
 /**
- * The state of a line's proof, read after its answers were saved.
+ * The state of a line's proof while a new version of it can be sent. A proof
+ * closed with its booking or with the line given back takes none. Pure.
+ *
+ * @param array $line a line of pg_order_proofs_of_orders()
+ * @return string pg_order_proof_states(), '' for a closed proof and for none
+ */
+function pg_order_line_answers_proof_open_state(array $line)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    return (pg_order_proof_line_closed($line) === '') ? (string) ($line['state'] ?? '') : '';
+}
+
+/**
+ * The state of a line's open proof, read after its answers were saved.
  *
  * @param int $order_id
  * @param int $order_item_id
- * @return string pg_order_proof_states(), '' for a line that asks for none
+ * @return string pg_order_line_answers_proof_open_state()
  */
 function pg_order_line_answers_proof_state($order_id, $order_item_id)
 {
@@ -586,7 +600,7 @@ function pg_order_line_answers_proof_state($order_id, $order_item_id)
 
     $orders = pg_order_proofs_of_orders((int) $order_id);
 
-    return (string) ($orders[(int) $order_id]['lines'][(int) $order_item_id]['state'] ?? '');
+    return pg_order_line_answers_proof_open_state($orders[(int) $order_id]['lines'][(int) $order_item_id] ?? array());
 }
 
 /**
