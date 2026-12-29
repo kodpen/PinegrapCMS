@@ -8555,7 +8555,8 @@ function api_schema() {
 			'details' => 'A hold is confirmed only once its visitor has entered a name and an e-mail address or a phone; before that it is 409 booking_state.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('confirmed', 'no_show', 'done'), 'required' => true)
+				array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('confirmed', 'no_show', 'done'), 'required' => true),
+				array('name' => 'free_rest', 'in' => 'body', 'type' => 'bool', 'default' => false, 'description' => 'Only with done: true frees the time from now to the booking\'s end, for its staff member, room and device. Left out, that time stays taken. Nothing to free once the booking has ended.')
 			)
 		),
 

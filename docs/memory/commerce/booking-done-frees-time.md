@@ -21,7 +21,7 @@ module: bookings, booking_agenda
 - No: Done is final. The switch is not offered again on a booking already Done.
 
 ## What does the API do?
-- `POST /bookings/{id}/status` takes `free_rest` (false by default: as before). With another status, or once the booking has ended, it is 422 on `free_rest`. A Booking carries `time_freed`.
+- `POST /bookings/{id}/status` takes `free_rest` (false by default: as before). With another status it is 422 on `free_rest`; once the booking has ended it frees nothing (`time_freed` false). A Booking carries `time_freed`.
 
 Test: `tests/booking_done_frees_time_test.php`.
 

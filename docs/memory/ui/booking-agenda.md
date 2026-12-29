@@ -17,10 +17,10 @@ module: booking_agenda, booking_agenda_notes
 - A GET step chooses staff, service (only those the staff member gives) and the day; `pg_booking_agenda_free_slots()` runs `pg_booking_slots()` over the staff member's hours, other bookings and Workspace busy times (`pg_booking_agenda_ws_busy()`: own, department, company `ws_events`; read by `pg_booking_ws_ranges()`). No lead time or horizon. Starts: a service length apart, and `step_minutes`.
 - The POST checks `pg_booking_agenda_check()` (staff gives the service, a time, a name, a valid e-mail or a phone), that the start is still offered, then `pg_booking_confirm()` with no id (source `panel`, status confirmed or requested): `'taken'` is "This time has just been taken".
 - A choice change reloads; typed details wait in sessionStorage `pg_booking_draft`.
-- "Move or hand over" of an existing booking: `commerce/booking-move.md`.
+- "Move or hand over": `commerce/booking-move.md`.
 
 ## How do status changes and cancels work?
-- A change keeps the name and contact rule (`pg_booking_agenda_change_errors()`; not for an empty hold, #13780). The cancel reason shows with Cancelled chosen. Source label: `pg_booking_agenda_source_label()`.
+- A change keeps the name and contact rule (`pg_booking_agenda_change_errors()`; not for an empty hold, #13780). The cancel reason shows with Cancelled; with Done, [[booking-done-frees-time]]. Source label: `pg_booking_agenda_source_label()`.
 - Moves: `pg_booking_agenda_moves_now()` = `pg_booking_can_move()` limited to confirmed/cancelled/no-show/done; a hold past `hold_until` only cancels; No-show/Done: `booking-agenda-start-rules.md`. A live hold confirmed here goes through `pg_booking_confirm()` with its id (stores the manage token).
 - Other changes are one UPDATE `WHERE id AND status = <status read>` (`pg_booking_agenda_status_write()`, shared with the API); false: "changed meanwhile". A cancel writes `slot_at = NULL` in the same UPDATE and appends "Cancelled: <reason>" to the notes (`pg_booking_cancel_notes()`): there is no reason column.
 

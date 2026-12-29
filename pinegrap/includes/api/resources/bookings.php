@@ -68,6 +68,7 @@ function api_booking_present($row, $services, $staff, $took = array()) {
 		'start_at'     => api_time($row['start_at']),
 		'end_at'       => api_time($row['end_at']),
 		'status'       => (string)$row['status'],
+		'time_freed'   => pg_booking_time_freed($row),
 		'source'       => (string)$row['source'],
 		'hold_until'   => ((string)$row['status'] === 'held') ? api_time($row['hold_until']) : null,
 		'order_id'     => ($deposit['order_id'] > 0) ? $deposit['order_id'] : null,
@@ -103,6 +104,7 @@ function api_booking_schema() {
 		'start_at'     => 'datetime?',
 		'end_at'       => 'datetime?',
 		'status'       => 'string',
+		'time_freed'   => 'boolean',
 		'source'       => 'string',
 		'hold_until'   => 'datetime?',
 		'order_id'     => 'integer?',
@@ -649,8 +651,9 @@ function api_booking_write_failure($errno) {
 }
 
 // Moves the booking through the agenda's write; $reason is a cancel's
-// reason, added to the notes.
-function api_bookings_move_write($row, $status, $reason, $scope) {
+// reason, added to the notes, $free_rest gives back the remaining time of a
+// booking done before its end.
+function api_bookings_move_write($row, $status, $reason, $scope, $free_rest = false) {
 
 	$now = time();
 
@@ -674,7 +677,7 @@ function api_bookings_move_write($row, $status, $reason, $scope) {
 
 	} else {
 
-		$done = pg_booking_agenda_status_write($row, $status, $customer, $now);
+		$done = pg_booking_agenda_status_write($row, $status, $customer, $now, array(), $free_rest);
 
 	}
 
@@ -703,11 +706,19 @@ function api_bookings_status($params) {
 
 	$status = (string)$params['status'];
 
+	$free_rest = !empty($params['free_rest']);
+
+	if ($free_rest && ($status !== 'done')) {
+
+		api_fail_validation(lang('Send free_rest only with the status done.'), 'free_rest');
+
+	}
+
 	$row = api_bookings_move_check($params, $status, $scope);
 
-	api_dry_run_stop('updated', 'booking', array('id' => (int)$row['id'], 'from' => (string)$row['status'], 'to' => $status));
+	api_dry_run_stop('updated', 'booking', array('id' => (int)$row['id'], 'from' => (string)$row['status'], 'to' => $status, 'time_freed' => $free_rest && pg_booking_rest_can_be_freed($row, $status, time())));
 
-	api_bookings_move_write($row, $status, '', $scope);
+	api_bookings_move_write($row, $status, '', $scope, $free_rest);
 
 }
 

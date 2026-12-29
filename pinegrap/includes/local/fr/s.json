@@ -2453,6 +2453,7 @@
     "Send flowers": "Envoyer des fleurs",
     "Send for approval": "Envoyer pour approbation",
     "Send for review": "Envoyer en relecture",
+    "Send free_rest only with the status done.": "N'envoyez free_rest qu'avec le statut done.",
     "Send from 1 to {var:1} steps.": "Envoyez de 1 à {var:1} étapes.",
     "Send hashes or all, not both.": "Envoyez hashes ou all, pas les deux.",
     "Send her your own old silver with your order and she will tell you what it can become.": "Envoyez-lui votre vieil argent avec votre commande et elle vous dira ce qu’il peut devenir.",

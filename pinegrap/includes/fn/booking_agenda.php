@@ -489,7 +489,8 @@ function pg_booking_agenda_audit_fields($row)
         'status'       => (string) $row['status'],
         'source'       => (string) $row['source'],
         'notes_length' => function_exists('mb_strlen') ? mb_strlen($notes, 'UTF-8') : strlen($notes),
-    ) + (((string) ($row['resources'] ?? '') !== '') ? array('resources' => (string) $row['resources']) : array());
+    ) + (((string) ($row['resources'] ?? '') !== '') ? array('resources' => (string) $row['resources']) : array())
+        + (pg_booking_time_freed($row) ? array('time_freed' => 1) : array());
 }
 
 /**
@@ -930,7 +931,7 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0,
 
     // Each booking keeps its service's buffers, as the save checks them.
     $rows = ((int) $staff['id'] <= 0) ? array() : (array) db_items(
-        "SELECT bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until,
+        "SELECT bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until, bookings.slot_at,
             COALESCE(booking_services.buffer_before, 0) AS buffer_before,
             COALESCE(booking_services.buffer_after, 0) AS buffer_after
         FROM bookings
@@ -1213,19 +1214,50 @@ function pg_booking_agenda_link($state, $changes = array())
  * takes its slot again (slot_at = start_at): a deposit paid after its hold
  * ran out and found the time taken leaves a request without a slot, and
  * confirmed without one, nothing kept another booking off its start. On a
- * request that has its slot the write changes nothing.
+ * request that has its slot the write changes nothing. A booking done before
+ * its end frees its slot only when asked to.
  *
- * @param string $from the status read
- * @param string $to   the status written
+ * @param string $from      the status read
+ * @param string $to        the status written
+ * @param bool   $free_rest whether a booking marked done gives its remaining
+ *                          time back
  * @return string SQL, '' or starting with ", "
  */
-function pg_booking_agenda_status_sets($from, $to)
+function pg_booking_agenda_status_sets($from, $to, $free_rest = false)
 {
     if (($to === 'cancelled') && ($from !== 'cancelled')) {
         return ', slot_at = NULL, hold_until = 0';
     }
 
+    if ($free_rest && ($to === 'done') && ($from !== 'done')) {
+        return ', slot_at = NULL';
+    }
+
     return (($from === 'requested') && ($to === 'confirmed')) ? ', slot_at = start_at' : '';
+}
+
+/**
+ * The switch that gives back the remaining time of a booking marked done
+ * before its end.
+ *
+ * @param array $booking with end_at
+ * @param int   $now
+ * @param bool  $on
+ * @return string HTML
+ */
+function pg_booking_free_rest_html($booking, $now, $on)
+{
+    $end = (int) $booking['end_at'];
+    $until = pg_booking_agenda_time($end, date('Y-m-d', $end) !== date('Y-m-d', (int) $now));
+
+    return '<div class="pg-card-inner mt-5"><div class="pg-card-inner-row">
+            <span class="pg-icon-tile pg-tone-green" aria-hidden="true"><i class="bi bi-calendar-check"></i></span>
+            <div class="flex-grow-1 min-w-0">
+                <label class="pg-list-row-title d-block" for="free_rest">' . h(lang('Free the remaining time')) . '</label>
+                <div class="pg-text-meta" id="free_rest_line">' . h(lang(array('string' => 'The time until {var:1} can be booked again. Switched off, it stays taken.', 'vars' => array($until)))) . '</div>
+            </div>
+            <input type="checkbox" class="pg-switch" id="free_rest" name="free_rest" value="1" aria-describedby="free_rest_line"' . ($on ? ' checked' : '') . '>
+        </div></div>';
 }
 
 /**
@@ -1250,11 +1282,13 @@ function pg_booking_agenda_status_sets($from, $to)
  * @param array  $rooms    another room or device chosen for a need, need group
  *                         => id; written with the rest or not at all, and only
  *                         while the booking is as it was read
+ * @param bool   $free_rest a booking marked done before its end gives its
+ *                          remaining time back; without effect on another move
  * @return bool false when the query failed or the row was changed meanwhile
  */
-function pg_booking_agenda_status_write($booking, $status, $customer, $now, $rooms = array())
+function pg_booking_agenda_status_write($booking, $status, $customer, $now, $rooms = array(), $free_rest = false)
 {
-    $sets = pg_booking_agenda_status_sets((string) $booking['status'], (string) $status);
+    $sets = pg_booking_agenda_status_sets((string) $booking['status'], (string) $status, $free_rest && pg_booking_rest_can_be_freed($booking, $status, $now));
     $values = array((string) $status, $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now);
 
     $replaced = pg_booking_customer_replaced($booking, $customer);
