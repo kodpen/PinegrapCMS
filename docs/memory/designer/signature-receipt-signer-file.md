@@ -13,9 +13,12 @@ description: What the signature evidence receipt says of a signer whose account 
 - `pg_signature_attached_files()` reads this apart from `pg_signature_document_source()`: the hash covers the upload's empty text only, so receipts made before still check.
 
 ## Where else is the signer or the file shown?
-- Nowhere else is the signer named: the receipt is one page, and its print view is the PDF. The submission's screen prints the picture, how it was signed, the date, the address and the verdicts (`pg_signature_display()`); mails and the visitor's own copy print the `^^field^^` token, the picture with how it was signed; the API gives the picture's file.
+- Nowhere else is the signer named: the receipt is one page, and its print view is the PDF. The submission's screen prints the picture, how it was signed, the date, the address and the verdicts (`pg_signature_display()`); in an e-mail, and to a visitor the file is closed to, the `^^field^^` token says "Signed" or how it was signed; the API gives the picture's file.
 - Edit Submitted Form tells a deleted upload itself ("The attached file was deleted from the File Manager.").
 
 Tests: `tests/signature_receipt_signer_file_test.php`.
 
 Related: docs/memory/designer/signature-receipt-and-output.md, docs/memory/designer/signature-document-readings.md
+
+## What does an e-mail say of a signature?
+- An e-mail says "Signed", or how it was signed, as neither the drawing nor its address opens without a session: a view's page (`pg_form_view_signature_text()`, #23276) and the text or subject the owner writes in the form's settings (`get_variable_submitted_form_data_for_content()`, #23408).

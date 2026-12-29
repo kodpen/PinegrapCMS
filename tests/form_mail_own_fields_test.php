@@ -59,7 +59,7 @@ function _test_fmof_fill($record, $content, $html = false)
 				if (!isset($record['answers'][$field['id']])) continue;
 				$given = (array) $record['answers'][$field['id']];
 				$rows[] = array('form_field_id' => $field['id'], 'data' => $given[0], 'number_of_values' => count($given),
-					'name' => $field['name'], 'type' => $field['type'], 'office_use_only' => 0, 'rules' => null, 'file_name' => null,
+					'name' => $field['name'], 'type' => $field['type'], 'office_use_only' => 0, 'rules' => null, 'file_name' => $record['files'][$field['id']] ?? null,
 					'data_type' => $record['data_types'][$field['id']] ?? 'standard');
 			}
 		} elseif (preg_match('/FROM form_fields\b/', $sql)) {
@@ -179,4 +179,16 @@ function test_form_mail_names_what_an_answer_points_at()
 	pg_assert_same('AAA', _test_fmof_fill($record, '^^note^^'), 'a field that points at nothing');
 	pg_assert_same('About ' . $title . '|none', _test_fmof_fill($record, '[[About ^^home^^||none]]|[[^^empty^^||none]]'), 'in a conditional');
 	pg_assert_same('Yes', _test_fmof_fill($record, '^^also^^%%Yes|No%%'), 'a check box printed as one of two texts');
+}
+
+// The mail program has no session, so neither the drawing nor its address
+// opens there: the owner's own text says what the form's view says.
+function test_form_mail_writes_a_signature_in_words()
+{
+	$record = array('standard' => array(), 'fields' => array(array('id' => 9, 'name' => 'sign', 'type' => 'signature', 'wysiwyg' => 0)),
+		'answers' => array(9 => ''), 'files' => array(9 => 'drawing.png'), 'kinds' => array(), 'titles' => array());
+
+	pg_assert_same('Signed: Signed', _test_fmof_fill($record, 'Signed: ^^sign^^'), 'plain text');
+	pg_assert_same('<p>Signed</p>', _test_fmof_fill($record, '<p>^^sign^^</p>', true), 'HTML');
+	pg_assert_same('Signed: ', _test_fmof_fill(array('files' => array()) + $record, 'Signed: ^^sign^^'), 'left empty');
 }
