@@ -5929,9 +5929,9 @@ const StyleDesigner = (function () {
 
     // A form that sends no e-mail at all: no notification address and no
     // auto-reply. Allowed (some forms are meant to be quiet), but said.
-    function _cfSettingsSilent(fs) {
-        fs = fs || {};
-        return String(fs.notify_email || '').trim() === '' && !parseInt(fs.confirm_email || 0, 10);
+    function _cfSettingsSilent(p) {
+        var fs = _cfPageSettings(p) || {};
+        return String(fs.notify_email || '').trim() === '' && !parseInt(fs.confirm_email || 0, 10) && !_cfMail().any(p || _pgActivePage());
     }
 
     // Notification addresses the column cannot hold: the save leaves the
@@ -5947,7 +5947,8 @@ const StyleDesigner = (function () {
         return _cfMailApi || (_cfMailApi = window.PGChoiceMail({
             _sdT: _sdT, esc: esc, pages: function () { return _pages || []; },
             _pgActivePage: _pgActivePage, _pgTreeOf: _pgTreeOf, _cfWidgetsOn: _cfWidgetsOn, _cfControls: _cfControls,
-            _cfFieldsOf: _cfFieldsOf, _cfNodeAttr: _cfNodeAttr, _cfIsOtherInput: _cfIsOtherInput, _sdReadChoices: _sdReadChoices
+            _cfFieldsOf: _cfFieldsOf, _cfNodeAttr: _cfNodeAttr, _cfIsOtherInput: _cfIsOtherInput, _sdReadChoices: _sdReadChoices,
+            silent: function () { return _cfSettingsSilent(); }
         }));
     }
 
@@ -6246,7 +6247,7 @@ const StyleDesigner = (function () {
     function _cfSilentNote(node) {
         if (!node || node.type === 'shared_ref') return '';
         var w = _cfWidgetOf(node);
-        if (!w || !w.owns || !_cfSettingsSilent(_cfPageSettings())) return '';
+        if (!w || !w.owns || !_cfSettingsSilent()) return '';
         return '<div class="sd-prop-row sd-ws-note"><div class="sd-ws-warn">' +
             '<span class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></span>' +
             esc(_sdT('This form notifies nobody: no notification address and no auto-reply.')) +
@@ -50744,7 +50745,7 @@ const StyleDesigner = (function () {
                             // Shown and hidden as the address is typed
                             // (the .sd-cf-s handler); the auto-reply switch
                             // redraws the panel.
-                            '<div id="sd-cf-silent-warn" style="font-size:.7rem;color:#b45309;background:rgba(245,158,11,.10);padding:5px 8px;border-radius:3px;line-height:1.45;margin-top:4px' + (_cfSettingsSilent(_cfFS) ? '' : ';display:none') + '">' +
+                            '<div id="sd-cf-silent-warn" style="font-size:.7rem;color:#b45309;background:rgba(245,158,11,.10);padding:5px 8px;border-radius:3px;line-height:1.45;margin-top:4px' + (_cfSettingsSilent() ? '' : ';display:none') + '">' +
                                 '<span class="bi bi-exclamation-triangle-fill me-1"></span>' +
                                 esc(_sdT('This form notifies nobody: no notification address and no auto-reply.')) +
                             '</div>' +
@@ -53121,7 +53122,7 @@ const StyleDesigner = (function () {
                 // The choice shows the message box or the page picker under it.
                 if (el.dataset.s === 'return_type') renderProperties();
                 var warn = (el.dataset.s === 'notify_email') ? document.getElementById('sd-cf-silent-warn') : null;
-                if (warn) warn.style.display = _cfSettingsSilent(_cfPageSettings()) ? '' : 'none';
+                if (warn) warn.style.display = _cfSettingsSilent() ? '' : 'none';
                 var longWarn = (el.dataset.s === 'notify_email') ? document.getElementById('sd-cf-notify-long') : null;
                 if (longWarn) longWarn.style.display = _cfNotifyTooLong(_cfPageSettings()) ? '' : 'none';
                 var shareWarn = (el.dataset.s === 'share_image_field') ? document.getElementById('sd-cf-share-warn') : null;
@@ -107189,7 +107190,7 @@ const StyleDesigner = (function () {
                 _cfMail().bind(p);
                 // A page form that e-mails nobody is published as asked; it
                 // is said once per page and editor session, not blocked.
-                if (p.formSettings.exists && _cfSettingsSilent(p.formSettings) && !_cfSilentWarned[f.page_id] &&
+                if (p.formSettings.exists && _cfSettingsSilent(p) && !_cfSilentWarned[f.page_id] &&
                     _pgTreeOf(p) && _cfPageHasOwnForm(_pgTreeOf(p))) {
                     _cfSilentWarned[f.page_id] = true;
                     sdToast('<strong>' + esc(p.page_title || p.page_name || _sdT('new page')) + '</strong>: ' +
