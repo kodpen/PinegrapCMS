@@ -2377,7 +2377,7 @@ function ws_mcp_settings_form($self_url, $server, $admin, $typed = array(), $pro
                     <label class="pg-field-label" for="' . $prefix . 'alias">' . h(lang('Alias')) . '</label>
                     <label class="pg-input pg-input-sm' . ($admin ? '' : ' bg-2') . '">
                         <span class="pg-text-meta" aria-hidden="true">@</span>
-                        <input type="text" ' . $name('alias') . ' id="' . $prefix . 'alias" value="' . h($values['mcp_alias']) . '" maxlength="32" pattern="[A-Za-z][A-Za-z0-9_\-]{1,31}"' . $required . $needs('handle') . ' autocomplete="off"' . $disabled . '>
+                        <input type="text" ' . $name('alias') . ' id="' . $prefix . 'alias" value="' . h($values['mcp_alias']) . '" maxlength="32"' . $needs('handle') . ' pattern="[A-Za-z][A-Za-z0-9_\-]{1,31}"' . $required . ' autocomplete="off"' . $disabled . '>
                     </label>
                 </div>
                 <div class="sm:col-8">
