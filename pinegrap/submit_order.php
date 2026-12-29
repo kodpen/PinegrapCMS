@@ -1464,6 +1464,11 @@ function submit_order($type) {
 
     $minimum_order = pg_order_minimum_check((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform, $payment_returned);
 
+    // Before the payment, and not on its return: a payment that was taken is not refused.
+    if (!$payment_returned && (pg_order_total_refusal(array($subtotal, $total)) !== '')) {
+        $liveform->mark_error('order_total', h(pg_order_total_refusal(array($subtotal, $total))));
+    }
+
     // If hooks are enabled and there is pre-save hook code, then run it.
     if ((defined('PHP_REGIONS') and PHP_REGIONS) && ($pre_save_hook_code != '')) {
         // The site's own code may change anything a page shows.

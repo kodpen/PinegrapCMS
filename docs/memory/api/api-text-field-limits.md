@@ -15,5 +15,6 @@ description: External API text limits must fit their varchar column (the non-str
 ## What keeps them in line?
 - `tests/api_text_bounds_test.php` reads the `products` and `product_groups` tables from `data/backups/english_default/sql.sql` (and checks `turkish_default`, kept in `tests/fixtures/turkish_default`, has the same widths), then asserts every string body parameter of the four routes that names a `varchar` column declares `max_length` no wider than the column.
 - `tests/api_customers_hunt_test.php` does the same for `customers.create`/`customers.update` against `contacts`: before #13610 `zip` took 50 characters for the varchar(10) `business_zip_code`.
+- The same file asks it of the storefront checkout against `orders`: `tax_number` took 50 for the varchar(20), and an invoice got a number without its end (#23476).
 - `tools/check_api_schema.php` does not compare limits with columns. A new write route on another table follows the same rule; extend the test's route list when it writes a `varchar` column.
 - Widening a column instead is a schema step (owner's call); the limit then moves with it in the same change.

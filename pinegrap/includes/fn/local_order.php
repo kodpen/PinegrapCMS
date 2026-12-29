@@ -994,7 +994,15 @@ function pg_local_order_check($user, $order_id, $lines, $input)
     // for the new one before the money is recorded. The answer draws the
     // cart again, and the next press completes it.
     $shown_total = (string) ($input['shown_total'] ?? '');
-    $total = (int) local_sale_totals($lines)['gross'];
+    $sums = local_sale_totals($lines);
+    $total = (int) $sums['gross'];
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
+    $total_refusal = pg_order_total_refusal(array((int) $sums['amount'], $total));
+
+    if ($total_refusal !== '') {
+        return local_sale_fail($total_refusal, array('level' => 'warning'));
+    }
 
     if (($shown_total !== '') && ((int) $shown_total !== $total)) {
         return local_sale_fail(lang(array(
