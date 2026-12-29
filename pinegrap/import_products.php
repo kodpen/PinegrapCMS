@@ -113,8 +113,8 @@ if (!$_POST) {
                                 </h2>
                                 <div class="card-body pt-0">
                                     <dl class="mb-0">'
-        . $status_row(lang('Products'), h(number_format((int) db_value("SELECT COUNT(*) FROM products"))), false)
-        . $status_row(lang('Product Groups'), h(number_format((int) db_value("SELECT COUNT(*) FROM product_groups"))), false)
+        . $status_row(lang('Products'), h(pg_format_number((int) db_value("SELECT COUNT(*) FROM products"), 0)), false)
+        . $status_row(lang('Product Groups'), h(pg_format_number((int) db_value("SELECT COUNT(*) FROM product_groups"), 0)), false)
         . $status_row(lang('Update Existing Products'), '<span id="product_import_summary_update" data-yes="' . h(lang('Yes')) . '">' . h(lang('No')) . '</span>', false)
         . $status_row(lang('File'), '<span id="product_import_summary_file">' . h(lang('None')) . '</span>', true) . '
                                     </dl>

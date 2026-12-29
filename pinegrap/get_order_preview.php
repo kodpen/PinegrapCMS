@@ -1553,7 +1553,7 @@ function get_order_preview_content($properties) {
                         $offline_payment_offered
                     ) {
                         // Output surcharge percentage with unnecessary zeros removed.
-                        $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array(floatval(ECOMMERCE_SURCHARGE_PERCENTAGE))))) . '</div>';
+                        $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array(str_replace('.', pg_number_separators()['decimal'], (string) floatval(ECOMMERCE_SURCHARGE_PERCENTAGE)))))) . '</div>';
                     }
                 }
 				// get software iyzipay max installment option where set in settings.php

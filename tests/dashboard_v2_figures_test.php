@@ -108,6 +108,21 @@ function test_dashboard_v2_figure_seo_without_scored_pages()
 	pg_assert_same('86', pg_dashboard_v2_tile_value($shape['value']));
 }
 
+// "3 pages critical" opens those three pages; with none critical the tile
+// opens every page. Records score too but are on no Pages list, so the
+// count is the pages' alone.
+function test_dashboard_v2_figure_seo_opens_the_critical_pages()
+{
+	$shape = pg_dashboard_v2_figure_shape('seo', array('average' => 61, 'critical' => 3));
+	pg_assert_same('view_pages.php?filter=seo_critical', $shape['url'] ?? null);
+
+	$shape = pg_dashboard_v2_figure_shape('seo', array('average' => 86, 'critical' => 0));
+	pg_assert_false(isset($shape['url']), 'none critical');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
+	pg_assert_true(strpos($source, "'critical' => pg_seo_pages_average(\$site['pages'])['critical']") !== false, 'the pages alone');
+}
+
 // A stored tile the person may not see turns into the next allowed figure
 // not already shown; four tiles at most, no figure twice.
 function test_dashboard_v2_tiles_resolve()

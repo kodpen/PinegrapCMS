@@ -103,3 +103,32 @@ function test_volunteer_report_late_cancel_leaves_out_swaps()
 	pg_assert_same(0, $late(array(array('swap_from' => 3) + $row)), 'a request to take an offered place, refused or withdrawn, is no late cancel');
 	pg_assert_contains('volunteer_signups.offered_at, volunteer_signups.swap_from', pg_test_function_source('pg_volunteer_report_load'), 'the report reads both');
 }
+
+function test_volunteer_report_share_is_100_only_when_every_place_is_filled()
+{
+	pg_assert_same(99, pg_volunteer_report_share(199, 200));
+	pg_assert_same(100, pg_volunteer_report_share(200, 200));
+	pg_assert_same(1, pg_volunteer_report_share(1, 201));
+	pg_assert_same(0, pg_volunteer_report_share(0, 201));
+	pg_assert_same(50, pg_volunteer_report_share(1, 2));
+}
+
+function test_volunteer_report_screen_and_workbook_say_the_same()
+{
+	$person = array('name' => '', 'minutes' => 15, 'came' => 0, 'no_show' => 0, 'late' => 0);
+	$week = array('needed' => 0, 'filled' => 0, 'no_show' => 0, 'late' => 0, 'minutes' => 45);
+	$report = array('weeks' => array('2026-12-28' => $week), 'roles' => array('' => 45), 'volunteers' => array(1 => $person, 2 => $person, 3 => $person), 'total' => $week, 'people' => array('active' => 3, 'left' => 0));
+	$period = array('weeks' => 4, 'from' => '2026-12-28', 'to' => '2027-01-03');
+	$html = pg_volunteer_report_html(array('roles' => array()), $report, $period, 'x');
+	$sheets = pg_volunteer_report_sheets($report, $report['people'], $period, array());
+
+	pg_assert_same(3, substr_count($html, '>' . pg_format_number(0.25, 2) . '<'), 'three quarters of an hour');
+	pg_assert_contains(pg_format_number(0.75, 2), $html, 'add up to the total');
+	pg_assert_same(3, substr_count($html, '<th scope="row">' . h(lang('No name')) . '</th>'), 'a volunteer whose contact is gone has a line that says so');
+	pg_assert_same(lang('No name'), $sheets[3]['rows'][2][0]['v']);
+
+	$written = prepare_form_data_for_output('2026-12-28', 'date', false) . ' – ' . prepare_form_data_for_output('2027-01-03', 'date', false);
+	pg_assert_contains(h($written), $html, 'dates as the site writes them');
+	pg_assert_true(strpos($html, '2026-12-28') === false, 'not the stored form');
+	pg_assert_same($written, $sheets[0]['rows'][2][1]['v']);
+}

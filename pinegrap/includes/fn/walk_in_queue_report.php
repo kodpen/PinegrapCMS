@@ -160,15 +160,9 @@ function pg_waiting_report_add(array &$acc, $ticket, $grace_seconds)
     $done = (int) $ticket['done_at'];
     $desk = (int) $ticket['desk_id'];
     $staff = (int) $ticket['staff_user_id'];
-    $keys = array('total' => 0, 'service' => (string) $ticket['service']);
-
-    if ($desk > 0) {
-        $keys['desk'] = $desk;
-    }
-
-    if ($staff > 0) {
-        $keys['staff'] = $staff;
-    }
+    // A number that left before its call has no desk and no staff member: it
+    // folds under 0, so the lines of every grouping add up to the total.
+    $keys = array('total' => 0, 'service' => (string) $ticket['service'], 'desk' => max(0, $desk), 'staff' => max(0, $staff));
 
     $wait = null;
     $handle = null;
@@ -469,7 +463,8 @@ function pg_waiting_report_staff_names($ids)
 
 /**
  * The lines of one grouping, named and sorted by numbers taken, as the
- * screen and Excel show them. Pure.
+ * screen and Excel show them; the numbers with no desk or staff member (key
+ * 0) stand last. Pure.
  *
  * @param array $groups key => pg_waiting_report_group_new()
  * @param array $names  key => name
@@ -478,8 +473,14 @@ function pg_waiting_report_staff_names($ids)
 function pg_waiting_report_lines($groups, $names)
 {
     $lines = array();
+    $without = null;
 
     foreach ($groups as $key => $line) {
+        if ($key === 0) {
+            $without = array('name' => lang('Not assigned'), 'figures' => pg_waiting_report_figures($line));
+            continue;
+        }
+
         $name = isset($names[$key]) ? (string) $names[$key] : '';
         $lines[] = array('name' => ($name !== '') ? $name : '#' . $key, 'figures' => pg_waiting_report_figures($line));
     }
@@ -487,6 +488,10 @@ function pg_waiting_report_lines($groups, $names)
     usort($lines, function ($a, $b) {
         return ($b['figures']['taken'] - $a['figures']['taken']) ?: pg_geo_label_compare($a['name'], $b['name']);
     });
+
+    if ($without !== null) {
+        $lines[] = $without;
+    }
 
     return $lines;
 }

@@ -11,7 +11,7 @@ description: ERP expenses (4.95): why an expense is nobody's debt, how payment a
 ## How are the amounts worked out?
 - `erp_expense_figures($amount, $includes_tax, $rate, $typed_tax)`: the amount is the receipt total (VAT included) or the net. A VAT amount typed from the receipt wins over the rate's, but only within the slack the receipt's line rounding allows. All tax, paid at customs: erp-expense-tax-only.md.
 - Base currency: the total and the VAT are converted separately and the net is the difference; so they add up as the document's do.
-- A paid expense keeps its figures and date (they are what left the till); category, supplier, receipt number, words and `tax_deductible` can still be corrected. A cancelled one is not changed.
+- A paid expense keeps its figures and date (they left the till); category, supplier, receipt number, words and `tax_deductible` can be corrected. A cancelled one is not changed.
 
 ## Which date and till rules apply?
 - The expense date and the payment date cannot be after today; a payment cannot be dated before the expense; neither may fall in a locked period (`erp_lock_refusal()`).
@@ -20,8 +20,9 @@ description: ERP expenses (4.95): why an expense is nobody's debt, how payment a
 - A new expense preselects the last expense's till only if `erp_expense_till_row_refusal($till, $base)` passes, so a default Save is not refused under FX (`tests/erp_expense_prefill_test.php`).
 
 ## What about the categories?
-- Switched off, never deleted: a switched-off category keeps its expenses and is offered for no new one. The first read of an empty table writes the defaults in the operator's language (`erp_expense_categories()`, under a named lock so two first visits write them once).
+- Switched off, never deleted: a switched-off category keeps its expenses and takes no new one. An empty table gets the defaults in the operator's language (`erp_expense_categories()`).
 - Whether a category's VAT is taken back: erp-accounting-rules.md.
+- No category, or one that is gone: one "No category" line and filter (`ERP_EXPENSE_NO_CATEGORY`).
 
 ## What does the API check? (`/erp/expenses…`, routes in `includes/erp/api.php`, handlers in `api_resources.php`)
 - Every money movement (a create with `cash_account_id`, pay, cancelling a paid one) calls `erp_api_expense_cash_gate()`: the key needs `erp_cash:write` and its owner the panel's cash right. Till transfers and cheques through the API use the same gate.

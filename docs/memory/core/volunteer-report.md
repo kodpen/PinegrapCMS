@@ -19,5 +19,6 @@ module: volunteer_report
 ## What does the screen and the workbook show?
 - Screen: figures (Places filled, Approved hours, Did not come with late cancels, Active volunteers with left), then report frames By week, Hours by role, By volunteer (`pg-report-*` classes, as `queue_report.php`).
 - Excel (`pg_xlsx_write_book()`): sheets Summary, Weeks, Roles, Volunteers; numbers as numbers, names always text. Never a document, its number or file.
+- Screen and workbook write the same (#23521): hours with two decimals (quarters of an hour rounded to one did not add up to the total), days in the site's date format, "No name" for a volunteer whose contact has no name or is gone. The share of places reads 100 only when all are filled, 0 only when none is (`pg_volunteer_report_share()`).
 
 Related: docs/memory/core/volunteer-hours.md, docs/memory/core/volunteer-certificate.md, docs/memory/core/volunteer-shifts-decisions.md

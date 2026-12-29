@@ -154,7 +154,7 @@ function pg_dashboard_v2_figure($key, $user)
         'value' => $shape['value'],
         'note'  => $shape['note'],
         'tone'  => $shape['tone'],
-        'url'   => pg_dashboard_v2_figure_url($key, $figures[$key]['url'], strtotime(date('Y-m-d', $now)), $now),
+        'url'   => isset($shape['url']) ? $shape['url'] : pg_dashboard_v2_figure_url($key, $figures[$key]['url'], strtotime(date('Y-m-d', $now)), $now),
     );
 }
 
@@ -273,7 +273,8 @@ function pg_dashboard_v2_figure_compare($today, $yesterday)
  *
  * @param string $key
  * @param array  $raw
- * @return array|null value (null: nothing to count yet), note, tone; null
+ * @return array|null value (null: nothing to count yet), note, tone, and url
+ *                    when the note's own rows are the list to open; null
  *                    for an unknown key
  */
 function pg_dashboard_v2_figure_shape($key, $raw)
@@ -322,7 +323,8 @@ function pg_dashboard_v2_figure_shape($key, $raw)
             } else {
                 $tone = ($n('average') >= 80) ? 'good' : 'plain';
             }
-            return $out($n('average'), $note, $tone);
+            // The critical pages the note counts are the list the tile opens.
+            return $out($n('average'), $note, $tone) + (($critical > 0) ? array('url' => 'view_pages.php?filter=seo_critical') : array());
 
         case 'a11y':
             if ($n('issues') === 0) {
@@ -473,10 +475,11 @@ function pg_dashboard_v2_figure_raw($key, $user)
 
         case 'seo':
             // The SEO health card's pages and records, so tile and card
-            // agree; average is null while nothing is scored.
+            // agree; average is null while nothing is scored. Critical counts
+            // the pages alone: it is said as pages and opens the Pages list.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
             $site = pg_seo_site_score();
-            return array('average' => $site['score']['average'], 'critical' => $site['score']['critical']);
+            return array('average' => $site['score']['average'], 'critical' => pg_seo_pages_average($site['pages'])['critical']);
 
         case 'a11y':
             // The pages the report covers now, as the report counts.
