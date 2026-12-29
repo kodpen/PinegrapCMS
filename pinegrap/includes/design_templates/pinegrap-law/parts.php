@@ -222,9 +222,9 @@ $fee_models = array(
           'text' => lang('We hear the matter, say whether we can help and what it would take. No obligation.')),
     array('icon' => 'bi-tag', 'title' => lang('Fixed fee'), 'price' => lang('Agreed in advance'),
           'text' => lang('For defined work (a company formation, a contract, a divorce by agreement): one price, in writing.')),
-    array('icon' => 'bi-clock-history', 'title' => lang('Hourly rate'), 'price' => lang('From $150 an hour'),
+    array('icon' => 'bi-clock-history', 'title' => lang('Hourly rate'), 'price' => sprintf(lang('%s an hour'), pg_design_template_price_from(array('USD' => 150, 'EUR' => 140, 'GBP' => 120, 'TRY' => 5500))),
           'text' => lang('For open-ended work, billed monthly with the hours itemised. Never below the bar\'s minimum tariff.')),
-    array('icon' => 'bi-briefcase', 'title' => lang('Monthly retainer'), 'price' => lang('From $600 a month'),
+    array('icon' => 'bi-briefcase', 'title' => lang('Monthly retainer'), 'price' => sprintf(lang('%s a month'), pg_design_template_price_from(array('USD' => 600, 'EUR' => 550, 'GBP' => 480, 'TRY' => 21500))),
           'text' => lang('A lawyer for your business: contracts reviewed and questions answered within a working day.')),
 );
 

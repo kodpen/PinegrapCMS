@@ -143,37 +143,33 @@ $categories = array(
 );
 
 // The services, each in its category, with how long it takes and what it
-// costs. The booking form lists their titles.
+// costs a currency; 'price' is the words the pages show, 'from' says the
+// amount is the lowest. The booking form lists their titles.
 $services = array(
-    'cut'      => array('category' => 'hair', 'title' => lang('Cut & Blow-dry'), 'duration' => lang('60 minutes'), 'price' => lang('From $45'),
+    'cut'      => array('category' => 'hair', 'title' => lang('Cut & Blow-dry'), 'duration' => lang('60 minutes'), 'prices' => array('USD' => 45, 'EUR' => 42, 'GBP' => 36, 'TRY' => 1400), 'from' => true,
         'text' => lang('A consultation, a wash, a cut that suits your face and a blow-dry to take home.')),
-    'colour'   => array('category' => 'hair', 'title' => lang('Colour & Gloss'), 'duration' => lang('120 minutes'), 'price' => lang('From $90'),
+    'colour'   => array('category' => 'hair', 'title' => lang('Colour & Gloss'), 'duration' => lang('120 minutes'), 'prices' => array('USD' => 90, 'EUR' => 85, 'GBP' => 75, 'TRY' => 2900), 'from' => true,
         'text' => lang('All-over colour or roots, finished with a gloss for shine.')),
-    'balayage' => array('category' => 'hair', 'title' => lang('Balayage & Highlights'), 'duration' => lang('180 minutes'), 'price' => lang('From $150'),
+    'balayage' => array('category' => 'hair', 'title' => lang('Balayage & Highlights'), 'duration' => lang('180 minutes'), 'prices' => array('USD' => 150, 'EUR' => 140, 'GBP' => 120, 'TRY' => 4750), 'from' => true,
         'text' => lang('Hand-painted lightness that grows out softly, toned to your shade.')),
-    'treat'    => array('category' => 'hair', 'title' => lang('Hair Treatment'), 'duration' => lang('45 minutes'), 'price' => lang('From $40'),
+    'treat'    => array('category' => 'hair', 'title' => lang('Hair Treatment'), 'duration' => lang('45 minutes'), 'prices' => array('USD' => 40, 'EUR' => 38, 'GBP' => 32, 'TRY' => 1300), 'from' => true,
         'text' => lang('A deep treatment for dry, coloured or damaged hair.')),
-    'mani'     => array('category' => 'nails', 'title' => lang('Gel Manicure'), 'duration' => lang('60 minutes'), 'price' => lang('$35'),
+    'mani'     => array('category' => 'nails', 'title' => lang('Gel Manicure'), 'duration' => lang('60 minutes'), 'prices' => array('USD' => 35, 'EUR' => 32, 'GBP' => 28, 'TRY' => 1100),
         'text' => lang('Shaping, cuticle care and a gel colour that lasts up to three weeks.')),
-    'pedi'     => array('category' => 'nails', 'title' => lang('Spa Pedicure'), 'duration' => lang('75 minutes'), 'price' => lang('$45'),
+    'pedi'     => array('category' => 'nails', 'title' => lang('Spa Pedicure'), 'duration' => lang('75 minutes'), 'prices' => array('USD' => 45, 'EUR' => 42, 'GBP' => 36, 'TRY' => 1400),
         'text' => lang('A warm soak, a scrub, a massage and the polish of your choice.')),
-    'facial'   => array('category' => 'skin', 'title' => lang('Signature Facial'), 'duration' => lang('60 minutes'), 'price' => lang('$70'),
+    'facial'   => array('category' => 'skin', 'title' => lang('Signature Facial'), 'duration' => lang('60 minutes'), 'prices' => array('USD' => 70, 'EUR' => 65, 'GBP' => 56, 'TRY' => 2200),
         'text' => lang('Cleansing, exfoliation, a mask and a massage, chosen for your skin.')),
-    'brows'    => array('category' => 'skin', 'title' => lang('Brow & Lash Lift'), 'duration' => lang('45 minutes'), 'price' => lang('$50'),
+    'brows'    => array('category' => 'skin', 'title' => lang('Brow & Lash Lift'), 'duration' => lang('45 minutes'), 'prices' => array('USD' => 50, 'EUR' => 46, 'GBP' => 40, 'TRY' => 1600),
         'text' => lang('Shaped and tinted brows and lifted lashes that last six to eight weeks.')),
-    'event'    => array('category' => 'makeup', 'title' => lang('Event Make-up'), 'duration' => lang('60 minutes'), 'price' => lang('$65'),
+    'event'    => array('category' => 'makeup', 'title' => lang('Event Make-up'), 'duration' => lang('60 minutes'), 'prices' => array('USD' => 65, 'EUR' => 60, 'GBP' => 52, 'TRY' => 2000),
         'text' => lang('A look for an evening out or a photo shoot, made to last all night.')),
-    'bridal'   => array('category' => 'makeup', 'title' => lang('Bridal Make-up'), 'duration' => lang('90 minutes'), 'price' => lang('From $180'),
+    'bridal'   => array('category' => 'makeup', 'title' => lang('Bridal Make-up'), 'duration' => lang('90 minutes'), 'prices' => array('USD' => 180, 'EUR' => 165, 'GBP' => 145, 'TRY' => 5800), 'from' => true,
         'text' => lang('A trial before the day and the finished look on the morning itself.')),
 );
-// What the treatments booked online cost, in the site's base currency: the
-// price list above writes the figure of the page's language, a booking is
-// charged in the shop's currency. The same amounts as the list's.
-$online_prices = array(
-    'cut'    => array('USD' => 45, 'TRY' => 1400),
-    'colour' => array('USD' => 90, 'TRY' => 2900),
-    'mani'   => array('USD' => 35, 'TRY' => 1100),
-);
+foreach ($services as $key => $s) {
+    $services[$key]['price'] = empty($s['from']) ? pg_design_template_price_text($s['prices']) : pg_design_template_price_from($s['prices']);
+}
 
 // The team, in the order the pages list them, with the categories they work
 // in and the days they are in the salon: never a Monday, when it is closed.
@@ -194,16 +190,17 @@ $team = array(
 
 // The packages: the middle one is the one most clients choose.
 $packages = array(
-    array('title' => lang('Express Refresh'), 'price' => lang('$75'), 'featured' => false,
+    array('title' => lang('Express Refresh'), 'prices' => array('USD' => 75, 'EUR' => 70, 'GBP' => 60, 'TRY' => 2400), 'featured' => false,
           'text'  => lang('A quick lift between appointments, done in under two hours.'),
           'items' => array(lang('Cut & Blow-dry'), lang('Brow shaping'), lang('A glass of something cold'))),
-    array('title' => lang('Pamper Day'), 'price' => lang('$160'), 'featured' => true,
+    array('title' => lang('Pamper Day'), 'prices' => array('USD' => 160, 'EUR' => 150, 'GBP' => 130, 'TRY' => 5100), 'featured' => true,
           'text'  => lang('A half day for yourself: hair, hands and skin in one visit.'),
           'items' => array(lang('Signature Facial'), lang('Gel Manicure'), lang('Cut & Blow-dry'), lang('A light lunch'))),
-    array('title' => lang('Bridal Package'), 'price' => lang('$320'), 'featured' => false,
+    array('title' => lang('Bridal Package'), 'prices' => array('USD' => 320, 'EUR' => 295, 'GBP' => 255, 'TRY' => 10200), 'featured' => false,
           'text'  => lang('A trial weeks ahead and the whole look on the day.'),
           'items' => array(lang('Hair and make-up trial'), lang('Bridal hair and make-up on the day'), lang('Gel Manicure'), lang('A touch-up kit to take with you'))),
 );
+foreach ($packages as $i => $p) $packages[$i]['price'] = pg_design_template_price_text($p['prices']);
 
 // The answers of the booking form's pick lists. Each answer's value is its
 // own words, so the e-mails and the lists read as the client chose.

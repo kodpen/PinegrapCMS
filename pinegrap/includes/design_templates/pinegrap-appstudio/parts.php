@@ -276,14 +276,14 @@ $services = array(
 // The three packages of the services page and the home. 'price' is the
 // words the cards show; the project form's Package list starts from ?package=.
 $packages = array(
-    'prototype' => array('title' => lang('Prototype'), 'price' => lang('From $3,500'), 'featured' => false,
+    'prototype' => array('title' => lang('Prototype'), 'price' => pg_design_template_price_from(array('USD' => 3500, 'EUR' => 3200, 'GBP' => 2800, 'TRY' => 125000)), 'featured' => false,
         'text'   => lang('A clickable prototype and a test with real users, to know what to build.'),
         'points' => array(lang('Up to 15 screens'), lang('A test with five users'), lang('Ready in two to three weeks'))),
-    'mvp'       => array('title' => lang('First Version'), 'price' => lang('From $14,000'), 'featured' => true,
+    'mvp'       => array('title' => lang('First Version'), 'price' => pg_design_template_price_from(array('USD' => 14000, 'EUR' => 13000, 'GBP' => 11000, 'TRY' => 500000)), 'featured' => true,
         'text'   => lang('The first version of your app in the App Store and Google Play, with sign-in and sync.'),
         'points' => array(lang('iPhone and Android from one plan'), lang('Sign-in, sync and notifications'),
                           lang('Beta test and store launch'), lang('Ready in ten to fourteen weeks'))),
-    'product'   => array('title' => lang('Full Product'), 'price' => lang('From $28,000'), 'featured' => false,
+    'product'   => array('title' => lang('Full Product'), 'price' => pg_design_template_price_from(array('USD' => 28000, 'EUR' => 26000, 'GBP' => 22500, 'TRY' => 1050000)), 'featured' => false,
         'text'   => lang('A complete app with subscriptions, widgets and a watch app, and a year of care.'),
         'points' => array(lang('In-app purchases and subscriptions'), lang('Widgets and a watch app'),
                           lang('Analytics without tracking'), lang('A year of the care plan'))),
