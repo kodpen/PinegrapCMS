@@ -13,7 +13,7 @@ description: What the signature evidence receipt says of a signer whose account 
 - `pg_signature_attached_files()` reads this apart from `pg_signature_document_source()`: the hash covers the upload's empty text only, so receipts made before still check.
 
 ## Where else is the signer or the file shown?
-- Nowhere else is the signer named: the receipt is one page, and its print view is the PDF. The submission's screen, mails and the `^^field^^` token print the picture, the verdicts and how it was signed (`pg_signature_display()`), and the API gives no signer.
+- Nowhere else is the signer named: the receipt is one page, and its print view is the PDF. The submission's screen prints the picture, how it was signed, the date, the address and the verdicts (`pg_signature_display()`); mails and the visitor's own copy print the `^^field^^` token, the picture with how it was signed; the API gives the picture's file.
 - Edit Submitted Form tells a deleted upload itself ("The attached file was deleted from the File Manager.").
 
 Tests: `tests/signature_receipt_signer_file_test.php`.
