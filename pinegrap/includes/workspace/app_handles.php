@@ -32,17 +32,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_app_handle($name, $app_id, $taken = array())
 {
-    // Accented Latin letters are folded so a Turkish name keeps its words;
-    // anything else outside a-z, 0-9, _ and - becomes one dash.
-    $fold = array(
-        'ı' => 'i', 'İ' => 'i', 'ş' => 's', 'Ş' => 's', 'ğ' => 'g', 'Ğ' => 'g',
-        'ü' => 'u', 'Ü' => 'u', 'ö' => 'o', 'Ö' => 'o', 'ç' => 'c', 'Ç' => 'c',
-        'â' => 'a', 'Â' => 'a', 'î' => 'i', 'Î' => 'i', 'û' => 'u', 'Û' => 'u',
-        'ä' => 'a', 'Ä' => 'a', 'é' => 'e', 'É' => 'e', 'è' => 'e', 'È' => 'e',
-        'ß' => 'ss',
-    );
-
-    $handle = strtolower(strtr(trim((string) $name), $fold));
+    // Accented Latin letters are folded so a Turkish or French name keeps its
+    // words; anything else outside a-z, 0-9, _ and - becomes one dash.
+    $handle = strtolower(pg_transliterate_to_ascii(trim((string) $name)));
     $handle = preg_replace('/[^a-z0-9_-]+/', '-', $handle);
     $handle = preg_replace('/-{2,}/', '-', $handle);
     $handle = preg_replace('/^[^a-z]+/', '', $handle);
