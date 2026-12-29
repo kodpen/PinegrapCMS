@@ -3289,7 +3289,7 @@ function output_header($properties = false)
         }
 
         $output_menu_nav = '
-            <nav id="menu" class="z-1  ' . $menu_expanded_class . '" style="position:sticky;left:0;top:0;bottom:0;">
+            <nav id="menu" class="z-1  ' . $menu_expanded_class . '" aria-label="' . h(lang('Main menu')) . '" style="position:sticky;left:0;top:0;bottom:0;">
 
                 <div class="menu-body">
                     ' . $output_menu . '
@@ -3568,7 +3568,7 @@ function output_header($properties = false)
 
         $output_navbar = '
         <div class="software-navbar fixed-top pg-print-none ">
-            <nav id="header" class="z-1 position-sticky h-100 p-0 top-0 start-100 navbar navbar-expand bg-software-navbar backdrop" >
+            <nav id="header" class="z-1 position-sticky h-100 p-0 top-0 start-100 navbar navbar-expand bg-software-navbar backdrop" aria-label="' . h(lang('Top Bar')) . '">
                 <ul class="navbar-nav">
                     ' . $output_menu_mode_button . '
 
@@ -3619,7 +3619,7 @@ function output_header($properties = false)
     <html lang="' . h(lang(array('info' => ''))) . '">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width,minimum-scale=1,user-scalable=no">
+        <meta name="viewport" content="width=device-width,minimum-scale=1">
         <title>' . $software_page_title . $software_title . h($_SERVER['HTTP_HOST']) . ' </title>
         <meta name="application-name" content="' . $output_application . '">
         <meta name="color-scheme" content="light dark">
@@ -4402,8 +4402,12 @@ function output_footer($properties = false)
             ' - <i class="bi bi-c-circle" aria-hidden="true"></i> ' . date('Y', time()) . '</p>';
     }
 
+    // The foot stands outside <main>: a landmark names it. With a private
+    // label it prints no line, and an empty landmark is not listed.
+    $output_footer_role = ($output_software_labeling !== '') ? ' role="contentinfo"' : '';
+
     $output = '
-        <div id="footer" class="footer p-5 d-flex flex-wrap justify-content-center md:justify-content-between fg-secondary pg-print-none">
+        <div id="footer"' . $output_footer_role . ' class="footer p-5 d-flex flex-wrap justify-content-center md:justify-content-between fg-secondary pg-print-none">
             ' . $output_software_labeling . '
         </div>
         </div>
