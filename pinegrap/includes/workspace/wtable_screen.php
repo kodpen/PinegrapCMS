@@ -115,7 +115,7 @@ function ws_wtable_screen_error_text($code)
         case 'out_of_range':
             return lang('The number is too large.');
         case 'decimals_over':
-            return lang('The number has more decimals than this column keeps: round it, or raise the column\'s Decimals.');
+            return lang('This column keeps fewer decimals: round the number or raise Decimals.');
         case 'not_minor_units':
             return lang(array('string' => 'Write an amount, such as {var:1}.', 'vars' => ws_wtable_screen_figure_text('12.50')));
         case 'not_date':
