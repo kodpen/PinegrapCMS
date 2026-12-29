@@ -1290,7 +1290,7 @@ function ws_mail_phone_js_strings()
         'wa_reply_template_pick' => lang('Choose an approved template'),
         'wa_reply_template_hint' => lang('After the 24 hours WhatsApp takes only a template Meta approved. Fill each value; the customer reads the text below with them.'),
         'wa_reply_marketing' => lang('A marketing template goes only to a customer who agreed to marketing messages.'),
-        'wa_reply_no_templates' => lang('No approved template can be chosen yet. Templates are read from Meta every six hours and after the WhatsApp card is saved; one with an image, video or document header or a copy-code button cannot be used here.'),
+        'wa_reply_no_templates' => lang('No approved template can be chosen yet. Templates are read from Meta every six hours and after WhatsApp is saved in Connections; one with an image, video or document header or a copy-code button cannot be used here.'),
         'wa_reply_send'   => lang('Send by WhatsApp'),
         'wa_reply_closed' => lang('The 24 hours after the customer\'s last message have passed: WhatsApp takes only an approved template now.'),
         'wa_reply_sent'   => lang('The answer is waiting to be sent by WhatsApp.'),

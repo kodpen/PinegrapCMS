@@ -484,7 +484,7 @@ function erp_receipt_mail_send($cash_id, $to, $subject, $message, $user_id = 0)
     $sender = erp_reconciliation_sender();
 
     if ($sender === '') {
-        return $fail(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        return $fail(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     $mail_id = erp_mail_record('receipt', (int) $cash_id, 'manual', implode(', ', $addresses['addresses']), $subject, $message, $user_id);

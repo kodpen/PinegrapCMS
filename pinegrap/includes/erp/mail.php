@@ -709,7 +709,7 @@ function erp_mail_invoice_send($invoice_id, $to, $subject, $message, $user_id = 
     $sender = function_exists('erp_reconciliation_sender') ? erp_reconciliation_sender() : '';
 
     if ($sender === '') {
-        return $fail(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        return $fail(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     if ((int) $mail_id <= 0) {

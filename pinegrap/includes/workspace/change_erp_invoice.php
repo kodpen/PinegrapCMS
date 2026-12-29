@@ -366,7 +366,7 @@ function ws_erp_invoice_never($action)
         return lang('Sending invoices by e-mail comes with the software update; run the update to use it.');
     }
 
-    return (($action === 'email') && (erp_reconciliation_sender() === '')) ? lang('The store has no e-mail address to send from. Set one under Settings.') : '';
+    return (($action === 'email') && (erp_reconciliation_sender() === '')) ? lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.') : '';
 }
 
 /**

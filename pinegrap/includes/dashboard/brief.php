@@ -2358,7 +2358,7 @@ function pg_dashboard_brief_tips($role, $workspace, $view)
         // only ($widget_movable), the same readers the theme card is for.
         if ((int) $role < 2) {
             $tips[] = lang('Did you know the widgets can be dragged by the grip at the right of their headers?');
-            $tips[] = lang('You will find the widget theme settings in Site Settings, under Appearance.');
+            $tips[] = lang('You will find the look of the widgets, "Card style", in Site Settings › Appearance › Dashboard.');
         }
     } elseif (!empty($view['edit'])) {
         $tips[] = lang('In Edit dashboard the cards move by their grip, or with the arrow keys once the grip has focus.');

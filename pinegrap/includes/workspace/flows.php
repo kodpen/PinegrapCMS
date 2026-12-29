@@ -4496,7 +4496,7 @@ function ws_flow_js_strings()
         'fl_cond_label_pick'  => lang('Choose a label'),
         'fl_task_labels'      => lang('Labels'),
         'fl_task_labels_help' => lang('Up to 10. A channel\'s own label goes only on a task in that channel; a label archived since is left out.'),
-        'fl_labels_none'      => lang('No labels yet: add them in Team settings or on a task.'),
+        'fl_labels_none'      => lang('No labels yet: add them in Site Settings › Team and working hours or on a task.'),
         'fl_cond_field'       => lang('Field'),
         'fl_cond_field_pick'  => lang('Choose a field'),
         'fl_cond_op'          => lang('Comparison'),

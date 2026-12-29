@@ -141,8 +141,8 @@ function erp_receipt_no_till_hint($currency, $fx_on, $allowed, $settings_url = '
         $link = ' <a href="' . h('add_erp_till.php?currency=' . rawurlencode((string) $currency)) . '" class="pg-link-body-emphasis">' . h(lang('Open a Till')) . '</a>';
     } else {
         $text = $fx_on
-            ? lang(array('string' => '{var:1} is not among the ERP\'s foreign currencies. Choose it in the ERP settings to record money in it.', 'vars' => (string) $currency))
-            : lang(array('string' => 'No till or bank account is kept in {var:1}. Switch foreign currencies on in the ERP settings to open one.', 'vars' => (string) $currency));
+            ? lang(array('string' => '{var:1} is not among the ERP\'s foreign currencies. Choose it in Site Settings › Accounting › Foreign currency to record money in it.', 'vars' => (string) $currency))
+            : lang(array('string' => 'No till or bank account is kept in {var:1}. Switch foreign currencies on in Site Settings › Accounting › Foreign currency to open one.', 'vars' => (string) $currency));
 
         if ($settings_url !== '') {
             $link = ' <a href="' . h($settings_url) . '" class="pg-link-body-emphasis">' . h(lang('Settings')) . '</a>';
@@ -923,7 +923,7 @@ function erp_receipt_till_currency_refusal($stored, $currency, $base, $fx_on = t
 
     if (!$fx_on) {
         return lang(array(
-            'string' => 'The money is in {var:1} but that till or bank account is kept in {var:2}. Choose one kept in {var:1}, or switch foreign currencies on in the ERP settings to open one.',
+            'string' => 'The money is in {var:1} but that till or bank account is kept in {var:2}. Choose one kept in {var:1}, or switch foreign currencies on in Site Settings › Accounting › Foreign currency to open one.',
             'vars' => array($currency, $till_currency),
         ));
     }

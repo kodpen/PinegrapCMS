@@ -656,7 +656,7 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
     };
     $sections = array($section(lang('Who it is'), $who), ($rows !== '') ? $section(lang('How it is reached'), $rows) : '');
     $body = '
-            ' . ($claude ? '<p class="pg-field-help mt-0">' . h(lang('Claude\'s routine, its address and token, is set on the Claude card.')) . '</p>' : '') . '
+            ' . ($claude ? '<p class="pg-field-help mt-0">' . h(lang('Claude\'s routine, its address and token, is set on the Claude page of Connections.')) . '</p>' : '') . '
             ' . implode('', $agent ? $sections : array_reverse($sections)) . '
             <details class="ws-agset-section ws-agset-advanced">
                 <summary class="pg-group-label">' . h(lang('Advanced')) . '</summary>

@@ -495,7 +495,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
         if (pg_maintenance_list_opens_to_all($maintenance_allow_posted, $maintenance_my_ip, pg_maintenance_ip_is_shared($maintenance_my_ip))) {
             $liveform->add_warning(lang(array(
-                'string' => '{var:1} is on the list, but it is the server or a proxy every visitor arrives through, so everyone sees the site during maintenance. Add it to Trusted Proxies on the Firewall card and list your own address instead.',
+                'string' => '{var:1} is on the list, but it is the server or a proxy every visitor arrives through, so everyone sees the site during maintenance. Add it to Trusted Proxies in Site Settings › Firewall and HTTPS and list your own address instead.',
                 'vars'   => array(h($maintenance_my_ip)),
             )));
         }

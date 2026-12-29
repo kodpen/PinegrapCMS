@@ -13,7 +13,7 @@ module: design_themes
 - The theme picker (`PGThemePicker.mount()`, `theme-picker-script.md`) under the row, pushing the cards down; the button reads "Close" while it is open (`aria-expanded`). Drawn on the first opening; closed again it keeps its state.
 - Options: `wide`, no `templatePairs` (no "Made for this template"), `head: false` (the row is the head), fold closed, `own: false`, `mode: light`. The group reads "Ready themes", not "Other ready themes".
 - Its first card is the picker's `first` option (`{look, palette, name, icon}`, the icon in place of a small page, `PGThemePicker.pure.readyShown()`): "Each template in its own theme", the stars icon, `@template` for look and palette, worn at the start. It takes one of the six places: five ready themes beside it, "Show all 12" shows the rest.
-- Under the picker the line "You can change both later in the editor, under Settings, Design, Theme."
+- Under the picker the line "You can change both later in the editor, under Settings › Theme."
 - The catalogue is `pg_design_theme_builtin_catalog()` (no database): a look or palette of one's own is chosen in the editor's theme drawer ([[theme-picker-designer-drawer]]). The old box listed palettes from theme files too.
 
 ## What does a pick redraw?

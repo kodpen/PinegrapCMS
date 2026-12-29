@@ -753,7 +753,7 @@ function test_payment_iyzico_protected_currency_without_a_rate_is_refused_before
 		pg_assert_same(lang('Payment could not be initiated. Please try again.'), $answer['error'], $label);
 		pg_assert_same(array(), $http->posts, $label . ': iyzico is not asked');
 		pg_assert_same(array(), $kept, $label . ': no 3-D Secure row');
-		pg_assert_same(array(lang(array('string' => 'iyzico payment for order #{var:1} was not started: the protected currency {var:2} has no exchange rate. Check it under Currencies.', 'vars' => array(438, 'USD')))), $answer['log'], $label);
+		pg_assert_same(array(lang(array('string' => 'iyzico payment for order #{var:1} was not started: the protected currency {var:2} has no exchange rate. Check it in Shipping › All Currencies.', 'vars' => array(438, 'USD')))), $answer['log'], $label);
 	}
 }
 

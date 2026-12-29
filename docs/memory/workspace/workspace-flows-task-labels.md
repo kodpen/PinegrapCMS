@@ -19,6 +19,6 @@ description: Task labels in Flows: the condition rule "The task's label is", the
 
 ## Where does the canvas get the labels?
 - `ws_flow_labels_offered($viewer)` in `ws_flow_js_config()` as `steps.labels`: active labels, the team's then each readable channel's, `{id, name, tone, channel_id}`. A channel label reads "#channel › Name".
-- `workspace_flow.js`: `conditionLabelRule()` (selects "Task", placeholder "Choose the task", number values of the start and earlier boxes; "Label", placeholder "Choose a label"), `taskLabelsField()` (a tick list after "Task priority", help "Up to 10. …"); with no label "No labels yet: add them in Team settings or on a task." A label no longer offered stays in the box as "#<id>" until taken off.
+- `workspace_flow.js`: `conditionLabelRule()` (selects "Task", placeholder "Choose the task", number values of the start and earlier boxes; "Label", placeholder "Choose a label"), `taskLabelsField()` (a tick list after "Task priority", help "Up to 10. …"); with no label "No labels yet: add them in Site Settings › Team and working hours or on a task." A label no longer offered stays in the box as "#<id>" until taken off.
 
 Related: docs/memory/workspace/workspace-task-labels.md, docs/memory/workspace/workspace-board-places.md, docs/memory/workspace/workspace-flows-condition-task-fields.md

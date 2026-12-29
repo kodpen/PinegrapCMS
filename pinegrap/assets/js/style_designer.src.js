@@ -49948,7 +49948,7 @@ const StyleDesigner = (function () {
                     ) +
                     row(_sdT('Currency symbol'),
                         '<input type="text" class="form-control form-control-sm" id="sd-sw-sc-currency" data-sw-id="' + sid + '" value="' + esc(_scCurrency) + '" maxlength="10" placeholder="' + esc(_sdT('{var:1} (from the site setting)', [_sdCurrencySymbol()])) + '">' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('When left empty, the currency symbol in Site Settings is used.')) + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('When left empty, the symbol of the shop\'s base currency (Shipping › All Currencies) is used.')) + '</div>'
                     )
                 );
             }
@@ -50133,7 +50133,7 @@ const StyleDesigner = (function () {
                     +     '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="offline_payment_always_allowed" data-sw-cfg-kind="bool" aria-label="' + esc(_sdT('Offline payment')) + '"' + (_eoOfflineAlways(_cfg, parseInt((_pgActivePage() || {}).page_id, 10) || 0) ? ' checked' : '') + '>'
                     +     '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>'
                     +   '</label>'
-                    +   '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('While on, every order may be paid offline. While off, "Only on specific orders" in the payment settings decides: with that box off every order may, with it on only an order staff allowed it for.')) + '</div>'
+                    +   '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('While on, every order may be paid offline. While off, "Only on specific orders" in Site Settings › Ecommerce › Payment methods decides: with that box off every order may, with it on only an order staff allowed it for.')) + '</div>'
                     + '</div></div>'
                     + '<div class="sd-prop-row" style="border-top:1px solid var(--sd-panel-border);margin-top:8px;padding-top:8px"><div class="sd-prop-control">'
                     +   '<div style="font-size:.66rem;color:#6b7280;line-height:1.5">'

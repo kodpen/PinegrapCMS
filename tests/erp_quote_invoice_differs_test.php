@@ -36,7 +36,7 @@ function test_erp_quote_invoice_differs_names_both_totals_and_the_second_tax()
 
 	pg_assert_contains(erp_money_out_currency(25400, ''), $said, 'the quote\'s total');
 	pg_assert_contains(erp_money_out_currency(24000, ''), $said, 'the draft\'s total');
-	pg_assert_contains('no longer name a second tax', $said, 'and why');
+	pg_assert_contains('no longer names a second tax', $said, 'and why');
 
 	pg_assert_false(strpos(erp_quote_invoice_differs($quote, 24000, true), 'second tax') !== false, 'a second tax still named is not the reason');
 

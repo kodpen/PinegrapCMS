@@ -28,6 +28,27 @@ require_once __DIR__ . '/helpers/language_map.php';
  */
 function panel_place_names_test_holders($phrases)
 {
+	$found = array();
+
+	foreach (panel_place_names_test_sources() as $path => $source) {
+		foreach ($phrases as $phrase) {
+			if (strpos($source, $phrase) !== false) {
+				$found[] = $path . ': ' . $phrase;
+			}
+		}
+	}
+
+	return $found;
+}
+
+/**
+ * The product's PHP and .src.js files, path => code without its comment
+ * lines. Read once.
+ *
+ * @return array
+ */
+function panel_place_names_test_sources()
+{
 	static $sources = null;
 
 	if ($sources === null) {
@@ -45,17 +66,7 @@ function panel_place_names_test_holders($phrases)
 		}
 	}
 
-	$found = array();
-
-	foreach ($sources as $path => $source) {
-		foreach ($phrases as $phrase) {
-			if (strpos($source, $phrase) !== false) {
-				$found[] = $path . ': ' . $phrase;
-			}
-		}
-	}
-
-	return $found;
+	return $sources;
 }
 
 /**
@@ -204,4 +215,116 @@ function test_panel_place_names_data_tables()
 		pg_assert_contains($words, $source, $path);
 		pg_assert_same(0, preg_match("/lang\\((?:array\\('string' => )?'[^'\\n]*workflow table/i", $source), $path . ' says workflow table nowhere');
 	}
+}
+
+/**
+ * The texts of the product that write a path ("Site Settings › E-mail ›
+ * Mailboxes"), each with its labels: array(text => list of label lists).
+ * After a › the longest run of words that is a text of its own is the
+ * label, so what follows it in the sentence is left out.
+ *
+ * @return array
+ */
+function panel_place_names_test_paths()
+{
+	$texts = pg_test_language_map('tr');
+	$paths = array();
+
+	foreach (panel_place_names_test_sources() as $source) {
+		preg_match_all("~'((?:[^'\\\\\n]|\\\\.)*(?:Site Settings|System tools|Shipping|File Manager) › (?:[^'\\\\\n]|\\\\.)*)'~", $source, $quoted);
+
+		foreach ($quoted[1] as $text) {
+			$text = str_replace("\\'", "'", $text);
+
+			if (!isset($texts[$text]) || isset($paths[$text])) {
+				continue;
+			}
+
+			$paths[$text] = array();
+			preg_match_all('~(Site Settings|System tools|Shipping|File Manager) › (.*?)(?=(?:Site Settings|Shipping|File Manager) › |$)~u', $text, $found, PREG_SET_ORDER);
+
+			foreach ($found as $path) {
+				$labels = array($path[1]);
+
+				foreach (explode(' › ', $path[2]) as $part) {
+					$words = preg_split('~(?=[ .,;:)"”])~u', $part);
+
+					while ($words && !isset($texts[implode('', $words)])) {
+						array_pop($words);
+					}
+
+					if (!$words) {
+						break;
+					}
+
+					$labels[] = implode('', $words);
+
+					if (implode('', $words) !== $part) {
+						break;
+					}
+				}
+
+				$paths[$text][] = $labels;
+			}
+		}
+	}
+
+	return $paths;
+}
+
+// "Site Settings › X" names a category of the settings dialog, or its tools.
+function test_panel_place_names_first_step_is_a_settings_category()
+{
+	// The functions that list the categories ask the database, so the labels
+	// are read from their lines: a category's stands twelve spaces in, the
+	// E-mail category's, a function of its own, eight.
+	$registry = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+	preg_match_all("~^(?: {8}| {12})'label' => (?:lang\\()?'([^']+)'~m", $registry, $found);
+	$categories = array_merge(array('System tools'), $found[1]);
+	pg_assert_true(in_array('E-mail', $categories, true) && in_array('SEO', $categories, true), 'the categories are read');
+
+	$wrong = array();
+
+	foreach (panel_place_names_test_paths() as $text => $paths) {
+		foreach ($paths as $labels) {
+			if (($labels[0] === 'Site Settings') && !in_array($labels[1] ?? '', $categories, true)) {
+				$wrong[] = $text;
+			}
+		}
+	}
+
+	pg_assert_true(count(panel_place_names_test_paths()) > 100, 'the paths are found');
+	pg_assert_same(array(), $wrong);
+}
+
+// Names a text gave a place before 2026.11.0 moved or renamed it.
+function test_panel_place_names_old_names_stay_out()
+{
+	pg_assert_same(array(), panel_place_names_test_holders(array('in the ERP settings', 'in the commerce settings', 'the Agents card', 'Settings, Design, Theme', 'under Currencies', 'from the Files screen', 'On the Files screen', 'add them in Team settings', 'on the ERP Settings screen')));
+}
+
+// A translation writes a path in the words the labels have in its language.
+function test_panel_place_names_paths_in_the_language_s_own_labels()
+{
+	$wrong = array();
+
+	foreach (array('tr', 'de', 'fr', 'es') as $code) {
+		$map = pg_test_language_map($code);
+
+		foreach (panel_place_names_test_paths() as $text => $paths) {
+			foreach (isset($map[$text]) ? $paths : array() as $labels) {
+				$words = array();
+
+				foreach ($labels as $label) {
+					$words[] = $map[$label] ?? $label;
+				}
+
+				if (mb_stripos($map[$text], implode(' › ', $words), 0, 'UTF-8') === false) {
+					$wrong[] = $code . ': ' . $map[$text] . ' (' . implode(' › ', $words) . ')';
+				}
+			}
+		}
+	}
+
+	pg_assert_same(array(), $wrong);
 }
