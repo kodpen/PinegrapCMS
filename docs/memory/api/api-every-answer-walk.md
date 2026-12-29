@@ -25,8 +25,12 @@ description: Every API route called on a filled sandbox and its answer held agai
 ## What is no fault, though a walker reports it?
 - An example that names record 1 is refused where the site has no such record. 409 of a mail or a cancelled receipt, 400 `dry_run_unsupported`, deletes that go to the Recycle Bin, a paid order without `payment` when no till was given.
 
+## What did the second half add? (2026-12-29, #23503)
+- The sandbox was filled until about 160 more lists had rows; all but a few of the 727 writes were called. No 5xx, no PHP warning.
+- Mended: a page copy in a release bundle asked for a signed-in panel; creates that hand back an existing record declare 200 too; nullable canvas, lead and option parts; two rehearsals of Claude's picture and page design that said yes where the call refuses.
+- Found and left: #23512; whether a customer's private note is answered: #23498, point 3.
+
 ## What was not reached?
-- What the walk found and did not mend is issue #23498.
-- Routes an agent's key alone may call, requests to Claude (not switched on), the end of a shop checkout, a customer's returns and proofs, mail that is really sent, a webhook to an outside address, and about 180 reads whose list was empty on the sandbox.
+- What needs an outside service (carrier labels, e-documents, native push, SMS sender, a real MCP server), a running agent job, or Claude itself.
 
 Related: docs/memory/api/api-answer-check.md, docs/memory/api/api-openapi-declarations.md, docs/memory/api/api-change-rules.md
