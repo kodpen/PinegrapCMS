@@ -1,6 +1,6 @@
 ---
 name: erp-return-refund-hand-off
-description: View Return and View Order hand the refunded quantities to Return an Invoice through the session under a key (refund=…): reload, Back, a lost session, the old qty[…] address, the warning when less money than the goods' worth went back
+description: View Return and View Order hand the refunded quantities to Return an Invoice through the session under a key (refund=…): reload, a lost session, the warning when less money went back
 module: return_refund_less
 ---
 

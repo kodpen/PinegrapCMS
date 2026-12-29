@@ -206,6 +206,22 @@ function pg_event_ticket_move_full($pieces, array $kind, $spots, $left)
 }
 
 /**
+ * The pieces of a kind a date still sells: its places, and the kind's most
+ * per date. Pure.
+ *
+ * @param array    $kind  places
+ * @param int|null $spots
+ * @param int|null $left  pg_event_kind_left()
+ * @return int|null null for no limit
+ */
+function pg_event_ticket_move_pieces_left(array $kind, $spots, $left)
+{
+    $fits = (($spots === null) || ((int) $kind['places'] < 1)) ? null : (int) floor(max(0, (int) $spots) / (int) $kind['places']);
+
+    return (($fits === null) || ($left === null)) ? ($fits ?? $left) : min($fits, (int) $left);
+}
+
+/**
  * The dates of an event a place can be booked on, as the order line keeps
  * them: each date of a series that counts them apart, else date 0, which is
  * the whole of a series that shares its places. Dates that are over or off
@@ -317,7 +333,8 @@ function pg_event_ticket_move_held(array $lines, $event_id, array $kinds, $produ
  * @param int    $now
  * @param bool   $full  the dates without enough places too
  * @return array dates (list of event_id, number, windows, event, spots: null
- *               for no limit, full: pg_event_ticket_move_full()) and more
+ *               for no limit, full: pg_event_ticket_move_full(), pieces:
+ *               pg_event_ticket_move_pieces_left()) and more
  */
 function pg_event_ticket_move_dates(array $line, array $user, $from, $limit, $now, $full = false)
 {
@@ -365,7 +382,8 @@ function pg_event_ticket_move_dates(array $line, array $user, $from, $limit, $no
             $why = pg_event_ticket_move_full($line['pieces'], $kind, $spots, $sold);
 
             if ($full || ($why === '')) {
-                $dates[] = array('event_id' => $event_id, 'number' => $number, 'windows' => $windows, 'spots' => $spots, 'full' => $why);
+                $dates[] = array('event_id' => $event_id, 'number' => $number, 'windows' => $windows, 'spots' => $spots, 'full' => $why,
+                    'pieces' => pg_event_ticket_move_pieces_left($kind, $spots, $sold));
             }
         }
     }
