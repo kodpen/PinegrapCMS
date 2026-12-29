@@ -2557,7 +2557,8 @@ function pg_tr_ended_text($value, $lookup)
     $count = function ($number, $total) {
         return lang(array('string' => '{var:1} of {var:2}', 'vars' => array($number, $total)));
     };
-    $words = str_replace('0', '\d+', preg_quote($count(0, 0), '~'));
+    // The two wordings the software's own pages write the count with.
+    $words = str_replace('0', '\d+', preg_quote($count(0, 0), '~') . '|0' . preg_quote(lang(' of '), '~') . '0');
 
     if (!preg_match('~^(.*\S)( ?\*| ?\((?:(\d+) of (\d+)|\d+ / \d+|' . $words . ')\))$~su', (string) $value, $m)) {
         return null;
