@@ -88,6 +88,7 @@ function test_site_keeper_pictures_unread()
 	pg_assert_true($unread(array(array('type' => 'rect', 'fill' => array('src' => '/a.png')))), 'a picture in a shape');
 	pg_assert_true($unread(array(array('type' => 'glyph', 'set' => 'bi', 'code' => 1))), 'an icon nobody can name');
 	pg_assert_false($unread(array(array('type' => 'image', 'hidden' => true))), 'what is hidden is not shown');
+	pg_assert_true($unread(array(array('type' => 'rect'), array('type' => 'text', 'text' => '12', 'hidden' => true, 'clipMask' => 'g1'))), 'a group seen in the shape of a hidden text');
 
 	pg_assert_false($unread(array($svg('<g fill="url(#a)"><rect width="9" height="9"/><use xlink:href="#b"/></g>')), array('svgDefs' => '<defs><linearGradient id="a"><stop offset="0"/></linearGradient><circle id="b" r="3"/></defs>')), 'shapes alone');
 	pg_assert_false($unread(array($svg('<svg xmlns="http://www.w3.org/2000/svg"><style>.a{fill:url(#a)}</style><filter id="f"><feGaussianBlur stdDeviation="2"/></filter><circle class="a" r="9"/></svg>'))));
@@ -174,6 +175,84 @@ function test_site_keeper_pictures_wait()
 	pg_assert_false(ws_keeper_picture_waits(array('id' => 'm1', 'file_id' => 5, 'from' => 'https://news.example/a.jpg'), null));
 }
 
+// A file of the site put by its number or name is a picture of the change too.
+function test_site_keeper_pictures_named()
+{
+	$put = function ($name, $to, $from = null) { return array(array('name' => 'title', 'to' => 'A title'), array('name' => $name, 'from' => $from, 'to' => $to)); };
+	pg_assert_same(array(71), ws_keeper_pictures_named($put('files', array('Cover' => array('id' => 71, 'name' => 'a.png', 'new' => 1), 'Second' => array('id' => 0, 'name' => ''), 'Third' => array('id' => 'm1')), array('Cover' => array('id' => 5)))));
+	pg_assert_same(array(null), ws_keeper_pictures_named($put('files', array('Cover' => array('id' => 0, 'new' => 1, 'canvas' => 'file:71')))));
+	pg_assert_same(array(71), ws_keeper_pictures_named($put('share_image', array('tags' => array(array('name' => 'og:image', 'content' => '/a.png')), 'file' => 71, 'name' => 'a.png'))));
+	pg_assert_same(array(), ws_keeper_pictures_named($put('share_image', array('tags' => array(), 'file' => 0, 'name' => ''))));
+	pg_assert_same(array('a.png', 'b.png'), ws_keeper_pictures_named($put('images', array('a.png', 'm1', 'b.png'))));
+	pg_assert_same(array('c.png'), ws_keeper_pictures_named($put('variants', array(array('sku' => 'x', 'images' => array('c.png'))))));
+	pg_assert_same(array(71, 72), ws_keeper_pictures_named(array('files' => array('Cover' => 71, 'Second' => array('id' => '72')))), 'the plain form');
+	pg_assert_same(array(), ws_keeper_pictures_named(null));
+	pg_assert_same(array(), ws_keeper_pictures_named($put('answers', array('files' => 'none', 'images' => array('x.png'), 'picture' => '5'))), 'fields of a form');
+	pg_assert_same(array(), ws_keeper_pictures_named($put('pictures', array('hero' => 'm1', 'side' => 'p2'))));
+	pg_assert_same(array(), ws_keeper_pictures_named($put('canvas', 0)));
+
+	// A form not known waits, one added later too.
+	foreach (array(array('files', array('Cover' => 'canvas:12')), array('files', array('Cover' => array('id' => 'canvas:file:71'))), array('files', array('Cover' => array('url' => '/a.png'))), array('files', array('Cover' => 'a.png')), array('files', array('Cover' => -5)),
+		array('share_image', 'https://news.example/a.png'), array('share_image', array('tags' => array(array('name' => 'og:image', 'content' => '/a.png')))), array('share_image', array('tags' => array(array('name' => 'og:image', 'content' => '/a.png')), 'file' => 0)),
+		array('images', array(array('name' => 'a.png'))), array('images', array(true)), array('pictures', array('hero' => array('source' => 'openverse', 'id' => 'x'))), array('picture', 'canvas:12'), array('canvas', 12)) as $form) {
+		pg_assert_same(array(null), ws_keeper_pictures_named($put($form[0], $form[1])), json_encode($form));
+	}
+}
+
+// A picture written into a text is one the change puts; what it showed before is not.
+function test_site_keeper_pictures_written()
+{
+	$own = function ($src) { return array('src' => $src); };
+	pg_assert_same(array($own('/a.jpg'), $own('/b.jpg?w=1&v=2'), $own('/c.jpg')), ws_keeper_pictures_written(array('body' => '<p>1 < 2 <img src="/a.jpg" alt=""><IMG alt=x SRC=\'/b.jpg?w=1&amp;v=2\'><img src=/c.jpg></p>', 'title' => 'x')));
+	pg_assert_same(array($own('/b.jpg')), ws_keeper_pictures_written('<img src="/a.jpg"><img src="/b.jpg">', '<img src="/a.jpg"><iframe src="/f"></iframe>'));
+	pg_assert_same(array(), ws_keeper_pictures_written('<h2>A</h2><p>B <a href="/c.jpg">C</a></p>'));
+	pg_assert_same(array(), ws_keeper_pictures_written(null));
+
+	foreach (array('<img alt="a > b" src="/a.jpg">', '<img>', '<img src="/a.jpg" srcset="/b.jpg 2x">', '<iframe src="/f">', '<svg viewBox="0 0 1 1">', '<video poster="/a.jpg">', '<div style="background:url(/a.jpg)">', '<td background="/a.jpg">') as $tag) {
+		pg_assert_same(array(null), ws_keeper_pictures_written($tag), $tag);
+	}
+
+	pg_assert_same(array($own('/a.jpg')), ws_keeper_pictures_named(array(array('name' => 'answers', 'from' => null, 'to' => array('body' => '<img src="/a.jpg">')))));
+}
+
+function test_site_keeper_pictures_named_are_read_or_wait()
+{
+	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); define("PG_TEST_RUNNER", 1); require $pg_dir . "/../tests/helpers/function_text.php";' . "\n" . <<<'PHP'
+$rows = array(71 => array('id' => 71, 'name' => 'harbour.jpg', 'timestamp' => 100, 'description' => 'The harbour'), 72 => array('id' => 72, 'name' => 'late.png', 'timestamp' => 300, 'description' => ''), 80 => array('id' => 80, 'name' => 'own.png', 'timestamp' => 300, 'description' => ''));
+$list = array('m1' => array('id' => 'm1', 'file_id' => 80, 'name' => 'own.png'));
+function e($text) { return $text; }
+function ws_canvas_open_doc($id) { return ($id === 80) ? (object) array('v' => 1, 'layers' => array((object) array('type' => 'text', 'text' => '12'))) : null; }
+function ws_assist_pl_io($what, $value) { return ($what === 'file') ? (array_column($GLOBALS['rows'], 'id', 'name')[ltrim($value, '/')] ?? 0) : true; }
+function ws_assist_picture_list($job_id) { return $GLOBALS['list']; }
+function db_items($sql) { return $GLOBALS['before']; }
+function db_item($sql) { return preg_match("/FROM files WHERE id = '(\d+)'/", $sql, $m) ? (isset($GLOBALS['rows'][(int) $m[1]]) ? $GLOBALS['rows'][(int) $m[1]] + array('folder' => 1, 'attachment' => 0) : null) : array('folder_parent' => 0, 'folder_timestamp' => 50); }
+function db_value($sql) { return (strpos($sql, 'created_at') !== false) ? 200 : (preg_match("/name = '([^']+)'/", $sql, $m) ? (array_column($GLOBALS['rows'], 'id', 'name')[$m[1]] ?? '') : ''); }
+eval(preg_replace('/^\s*require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_pictures.php'), 5)));
+eval(pg_test_function_text('includes/workspace/assist_picture.php', 'ws_assist_picture_is'));
+eval(pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_change_fields'));
+$before = array();
+$job = array('id' => 4);
+$change = function ($field, $to) { return array('id' => 9, 'record_type' => 'form', 'record_id' => 8, 'fields' => json_encode(array(array('name' => $field, 'from' => null, 'to' => $to)))); };
+foreach (array('stood' => array('files', array('Cover' => array('id' => 71))), 'by name' => array('images', array('harbour.jpg')), 'late' => array('files', array('Cover' => array('id' => 72))), 'gone' => array('images', array('no.png')),
+	'canvas' => array('files', array('Cover' => array('id' => 0, 'canvas' => 12))), 'own by number' => array('share_image', array('file' => 80)), 'one of two' => array('images', array('harbour.jpg', 'late.png')),
+	'in a text' => array('answers', array('body' => '<img src="/harbour.jpg">')), 'in a text late' => array('answers', array('body' => '<img src="/late.png">')), 'in a text away' => array('answers', array('body' => '<img src="https://news.example/a.png">'))) as $case => $given) {
+	$one = $change($given[0], $given[1]);
+	$out[$case] = array(ws_keeper_pictures_unread($job, $one), ws_keeper_pictures_all($job, $one, array()));
+}
+$before = array(array('assist_job_id' => 4, 'fields' => $change('files', array('Cover' => array('id' => 72)))['fields']));
+$out['laid before'] = ws_keeper_pictures_unread($job, $change('complete', true));
+echo json_encode($out);
+PHP
+	);
+
+	if ($ran !== null) {
+		$harbour = array('harbour.jpg' => array('file name' => array('harbour.jpg'), 'alternative text' => array('The harbour')));
+		pg_assert_same(array('stood' => array(false, $harbour), 'by name' => array(false, $harbour), 'late' => array(true, array()), 'gone' => array(true, array()), 'canvas' => array(true, array()),
+			'own by number' => array(false, array('m1' => array('as drawn' => array('12'), 'file name' => array('own.png')))), 'one of two' => array(true, $harbour),
+			'in a text' => array(false, $harbour), 'in a text late' => array(true, array()), 'in a text away' => array(true, array()), 'laid before' => true), $ran);
+	}
+}
+
 // A publication names no picture itself: those laid before are read with it.
 function test_site_keeper_pictures_of_a_publication()
 {
@@ -188,7 +267,7 @@ function db_value($sql) { return (strpos($sql, "'70'") !== false) ? '' : ((strpo
 eval(preg_replace('/^\s*require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_pictures.php'), 5)));
 eval(pg_test_function_text('includes/workspace/assist_picture.php', 'ws_assist_picture_is'));
 function ws_assist_picture_list($job_id) { return $GLOBALS['list'][$job_id] ?? array(); }
-$row = function ($id) { return array('assist_job_id' => 3, 'fields' => json_encode(array(array('name' => 'files', 'to' => array('cover' => 'x'), 'put' => array(array('id' => $id)))))); };
+$row = function ($id) { return array('assist_job_id' => 3, 'fields' => json_encode(array(array('name' => 'files', 'to' => array('cover' => array('id' => $GLOBALS['list'][3][$id]['put']['id'], 'name' => 'x')), 'put' => array(array('id' => $id)))))); };
 $change = function ($type, $field, $to = true) { return array('id' => 9, 'record_type' => $type, 'record_id' => 8, 'fields' => json_encode(array(array('name' => $field, 'to' => $to)))); };
 $before = array($row('m1'), $row('m3'));
 $job = array('id' => 4);

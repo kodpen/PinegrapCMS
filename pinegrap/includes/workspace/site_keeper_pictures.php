@@ -149,6 +149,13 @@ function ws_keeper_picture_unread($doc, $stands = null)
         return true;
     }
 
+    // Under a clipping mask, hidden or not, its group is seen in its shape.
+    foreach ($doc['layers'] as $layer) {
+        if (is_array($layer) && !empty($layer['clipMask'])) {
+            return true;
+        }
+    }
+
     // A free line (pen, path) can draw anything, so it is not among them.
     $plain = array('text', 'sticker', 'rect', 'ellipse', 'line', 'arrow', 'triangle', 'polygon', 'star', 'bubble');
 
@@ -229,17 +236,21 @@ function ws_keeper_picture_brings($text)
 }
 
 /**
- * A picture of a job as the check is given it. A photo's author is a
+ * A picture of a change as the check is given it. A photo's author is a
  * stranger's words, written by the site and never shown to an assistant.
  * Pure but for the icons' map.
  *
- * @param array      $one the config's entry (ws_assist_picture_list())
+ * @param array      $one ws_keeper_pictures_of()'s entry
  * @param array|null $doc  its document as arrays
  * @param array[]    $laid ws_keeper_picture_laid_in()
  * @return array as drawn, each language, file name, alternative text, pictures laid in it; what is empty is left out
  */
 function ws_keeper_picture_given($one, $doc, $laid = array())
 {
+    if (array_key_exists('stood', $one)) {
+        return $one['stood'] ? ws_keeper_picture_said($one['stood']) : array();
+    }
+
     // Only the words a job looked for stand for a photo; its own title, too, is a stranger's.
     $strange = isset($one['photo']) && empty($one['apart']);
 
@@ -252,7 +263,8 @@ function ws_keeper_picture_given($one, $doc, $laid = array())
 
 /**
  * Does a picture of a job wait for a person, its words unread? A photo and a
- * picture taken from a source are let through by what let them in.
+ * picture taken from a source are let through by what let them in, a file of
+ * the site by the site standing behind it.
  *
  * @param array         $one
  * @param array|null    $doc
@@ -261,6 +273,10 @@ function ws_keeper_picture_given($one, $doc, $laid = array())
  */
 function ws_keeper_picture_waits($one, $doc, $stands = null)
 {
+    if (array_key_exists('stood', $one)) {
+        return !$one['stood'];
+    }
+
     return !isset($one['photo']) && empty($one['from']) && ws_keeper_picture_unread($doc, $stands);
 }
 
@@ -270,15 +286,15 @@ function ws_keeper_picture_waits($one, $doc, $stands = null)
  * the run began and that was not touched since. A form's upload is somebody
  * else's, and a file the run made or fetched is its own; neither counts.
  *
- * @param string $src
- * @param array  $one the config's entry, with ws_keeper_pictures_of()'s began and own
+ * @param string|int $src the file's address, or its id
+ * @param array      $one the config's entry, with ws_keeper_pictures_of()'s began and own
  * @return array|null files row
  */
 function ws_keeper_picture_stood($src, $one)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
     $began = (int) ($one['began'] ?? 0);
-    $id = ($began > 0) ? (int) ws_assist_pl_io('file', $src) : 0;
+    $id = ($began > 0) ? (is_int($src) ? $src : (int) ws_assist_pl_io('file', $src)) : 0;
     $file = (($id > 0) && !in_array($id, (array) ($one['own'] ?? array()), true))
         ? db_item("SELECT id, name, folder, timestamp, attachment, description FROM files WHERE id = '" . $id . "'") : null;
 
@@ -321,12 +337,27 @@ function ws_keeper_picture_laid_in($one, $doc)
         $file = is_string($src) ? ws_keeper_picture_stood($src, $one) : null;
 
         if ($file) {
-            $said = trim((string) $file['description']);
-            $out[] = array_filter(array('file name' => (string) $file['name'], 'alternative text' => ws_keeper_picture_credited($said) ? '' : $said), 'strlen');
+            $out[] = array_map('current', ws_keeper_picture_said($file));
         }
     }
 
     return $out;
+}
+
+/**
+ * A file of the site in words: its name and its description.
+ *
+ * @param array $file ws_keeper_picture_stood()
+ * @return array file name, alternative text, each a list of one; what is empty is left out
+ */
+function ws_keeper_picture_said($file)
+{
+    $said = trim((string) $file['description']);
+
+    return array_filter(array(
+        'file name' => array_filter(array((string) $file['name']), 'strlen'),
+        'alternative text' => array_filter(array(ws_keeper_picture_credited($said) ? '' : $said), 'strlen'),
+    ));
 }
 
 /** Does a file's description hold a photo's credit (ws_canvas_photo_credit_line())? Pure. */
@@ -344,12 +375,131 @@ function ws_keeper_picture_doc($file_id)
 }
 
 /**
- * The pictures a change's fields name, by id: those the job made and the
- * photos it chose.
+ * What one value of a picture field puts. Closed by default: a form not known
+ * here is null, which waits. Pure.
+ *
+ * @param mixed $one   an id, or array(id or file, name, canvas, tags)
+ * @param bool  $names whether a text is a file's name, as in a list of pictures
+ * @return array none (nothing put, or the job's own by its id), or one: int, string or null
+ */
+function ws_keeper_picture_form($one, $names = false)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
+    if (is_array($one)) {
+        if (!empty($one['canvas']) || ($one && !array_key_exists('id', $one) && !array_key_exists('file', $one))) {
+            return ((array_keys($one) === array('canvas')) && !$one['canvas']) ? array() : array(null);
+        }
+
+        // Tags without a file show an address.
+        $id = $one['file'] ?? ($one['id'] ?? 0);
+        $one = (!$id && !empty($one['tags'])) ? 'tags' : $id;
+        $names = false;
+    }
+
+    if (in_array($one, array(null, '', 0, '0', false, array()), true) || ws_assist_picture_is($one)) {
+        return array();
+    }
+
+    if (is_int($one) || (is_string($one) && (preg_match('/^[0-9]{1,10}$/D', $one) === 1) && !$names)) {
+        return array(((int) $one > 0) ? (int) $one : null);
+    }
+
+    return array(($names && is_string($one)) ? $one : null);
+}
+
+/**
+ * The files of the site a change's fields put somewhere by their own number
+ * or name: a record's upload fields, a page's share picture, a product's and
+ * its variants' pictures, and the pictures written into a text. What is taken
+ * off is not among them, nor what the text showed before. Pure.
+ *
+ * @param mixed  $value the fields, or a part of them
+ * @param string $name  the field the part belongs to
+ * @return array each: int (files.id), string (files.name), array(src) for an address, or null for what is no file of the site: a canvas, a film, a frame
+ */
+function ws_keeper_pictures_named($value, $name = '')
+{
+    $out = array();
+
+    if (!is_array($value)) {
+        return $out;
+    }
+
+    // One item of the change: what stood there before is not put.
+    if (is_string($value['name'] ?? null) && array_key_exists('to', $value)) {
+        return array_merge(ws_keeper_pictures_named(array($value['name'] => $value['to'])), ws_keeper_pictures_written($value['to'], $value['from'] ?? null));
+    }
+
+    // The answers of a record go by its form's own field names.
+    if ($name === 'answers') {
+        return $out;
+    }
+
+    foreach ($value as $key => $part) {
+        $key = is_string($key) ? $key : '';
+
+        if (in_array($key, array('files', 'images', 'pictures'), true)) {
+            foreach (is_array($part) ? $part : array($part) as $one) {
+                $out = array_merge($out, ws_keeper_picture_form($one, $key === 'images'));
+            }
+        } elseif (in_array($key, array('share_image', 'picture', 'canvas'), true)) {
+            $out = array_merge($out, ws_keeper_picture_form(($key === 'canvas') ? array('canvas' => $part) : $part));
+        } else {
+            $out = array_merge($out, ws_keeper_pictures_named($part, $key));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The pictures the texts of a value show by their markup. Closed by default:
+ * a tag that shows something else than one picture at one address is null.
+ * Pure.
+ *
+ * @param mixed $to
+ * @param mixed $from the value before: a tag that stood in it is left out
+ * @return array each: array(src), or null
+ */
+function ws_keeper_pictures_written($to, $from = null)
+{
+    $tags = function ($value) {
+        $text = '';
+        $value = array($value);
+        array_walk_recursive($value, function ($part) use (&$text) {
+            $text .= (is_string($part) && (strpos($part, '<') !== false)) ? $part . "\n" : '';
+        });
+        preg_match_all('/<[a-z][^>]*(?:>|$)/i', $text, $found);
+
+        return array_unique($found[0]);
+    };
+    $out = array();
+
+    foreach (array_diff($tags($to), $tags($from)) as $tag) {
+        $brings = preg_match('/srcset|\burl\s*\(|\bbackground\s*=|\\\\/i', $tag) === 1;
+
+        if (preg_match('/^<img\b/i', $tag)) {
+            preg_match_all('/\bsrc\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))/i', $tag, $src, PREG_SET_ORDER);
+
+            foreach (($src && !$brings) ? $src : array(null) as $one) {
+                $out[] = $one ? array('src' => trim(html_entity_decode((string) end($one), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) : null;
+            }
+        } elseif ($brings || preg_match('/^<(?:picture|source|image|svg|video|audio|iframe|frame|object|embed|canvas|input)\b/i', $tag)) {
+            $out[] = null;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The pictures a change's fields name, by id: those the job made, the photos
+ * it chose, and by its name each file of the site.
  *
  * @param int   $job_id
  * @param mixed $fields
- * @return array id => the config's entry, with began (when the run began) and own (the files it made or fetched)
+ * @return array id => the config's entry, with began (when the run began) and own (the files it made or fetched); a file of the site has stood instead, its row or null
  */
 function ws_keeper_pictures_of($job_id, $fields)
 {
@@ -362,22 +512,45 @@ function ws_keeper_pictures_of($job_id, $fields)
         }
     });
 
-    if (!$ids || ((int) $job_id <= 0)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+    $named = ws_keeper_pictures_named($fields);
+
+    if ((!$ids && !$named) || ((int) $job_id <= 0)) {
         return array();
     }
 
     $all = ws_assist_picture_list((int) $job_id);
     $own = array();
 
-    foreach ($all as $one) {
-        $own = array_merge($own, array((int) ($one['file_id'] ?? 0), (int) ($one['put']['id'] ?? 0)), array_map('intval', array_values((array) ($one['put']['beside'] ?? array()))));
+    $made = array();
+
+    foreach ($all as $id => $one) {
+        $mine = array((int) ($one['file_id'] ?? 0), (int) ($one['put']['id'] ?? 0));
+        $made += array_fill_keys(array_filter($mine), $id);
+        $own = array_merge($own, $mine, array_map('intval', array_values((array) ($one['put']['beside'] ?? array()))));
     }
 
     $run = array('began' => (int) db_value("SELECT created_at FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), 'own' => array_values(array_filter($own)));
 
+    $files = array();
+
+    foreach ($named as $at => $file) {
+        $id = is_array($file) ? (int) ws_assist_pl_io('file', $file['src'])
+            : (is_string($file) ? (int) db_value("SELECT id FROM files WHERE name = '" . e($file) . "' LIMIT 1") : (int) $file);
+
+        // The job's own by its file is the one its id names.
+        if (isset($made[$id])) {
+            $ids[$made[$id]] = 1;
+            continue;
+        }
+
+        $stood = ($id > 0) ? ws_keeper_picture_stood($id, $run) : null;
+        $files[$stood ? (string) $stood['name'] : 'file ' . $at] = array('stood' => $stood);
+    }
+
     return array_map(function ($one) use ($run) {
         return $run + $one;
-    }, array_intersect_key($all, $ids));
+    }, array_intersect_key($all, $ids)) + $files;
 }
 
 /**

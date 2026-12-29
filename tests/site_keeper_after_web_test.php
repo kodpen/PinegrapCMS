@@ -135,7 +135,7 @@ $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, as
 $pdo->exec("CREATE TABLE forms (id INTEGER, page_id INTEGER, contact_id INTEGER)"); $pdo->exec("INSERT INTO forms VALUES (50, 12, 0), (51, 12, 0), (52, 13, 0)");
 $pdo->exec("CREATE TABLE custom_form_pages (page_id INTEGER, collection INTEGER)"); $pdo->exec("INSERT INTO custom_form_pages VALUES (12, 1), (13, 1)");
 $pdo->exec("CREATE TABLE page (page_id INTEGER, page_folder INTEGER, page_title TEXT, page_timestamp INTEGER)"); $pdo->exec("INSERT INTO page VALUES (80, 3, 'Mine', 1), (81, 9, 'Away', 1)");
-$pdo->exec("CREATE TABLE files (id INTEGER, open INTEGER)"); $pdo->exec("INSERT INTO files VALUES (1, 1), (2, 0)");
+$pdo->exec("CREATE TABLE files (id INTEGER, open INTEGER, name TEXT, folder INTEGER, timestamp INTEGER, attachment INTEGER, description TEXT)"); $pdo->exec("INSERT INTO files (id, open) VALUES (1, 1), (2, 0)");
 $sends = array('visitor' => false, 'staff' => 0, 'campaigns' => false);
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
@@ -217,6 +217,12 @@ function test_site_keeper_after_web_publishes_what_the_run_made()
 
 	pg_assert_same(array('publish', 'its words', 'its languages'), array_keys(array_filter($out)));
 	pg_assert_same(12, count($out));
+}
+
+function test_site_keeper_after_web_a_canvas_is_no_file_yet()
+{
+	pg_assert_true(ws_keeper_after_web_files(array('Cover' => array('id' => 'm1', 'new' => 1), 'Second' => array('id' => 0))));
+	pg_assert_false(ws_keeper_after_web_files(array('Cover' => array('id' => 0, 'new' => 1, 'canvas' => 'file:71'))));
 }
 
 function test_site_keeper_after_web_counts_only_sources_read_apart()

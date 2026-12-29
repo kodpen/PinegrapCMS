@@ -331,6 +331,11 @@ function ws_keeper_after_web_files($value)
     $ids = array();
 
     foreach (is_array($value) ? $value : array($value) as $one) {
+        // A canvas is no file yet.
+        if (is_array($one) && !empty($one['canvas'])) {
+            return false;
+        }
+
         $one = is_array($one) ? ($one['file'] ?? ($one['id'] ?? null)) : $one;
 
         if (is_string($one) && preg_match('/^[mp][1-9]\d*$/D', $one)) {
