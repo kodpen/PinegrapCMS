@@ -10915,6 +10915,11 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
 
     $waiting_messages = (isset($set['start_time']) || isset($set['end_time']) || isset($set['all_day'])) ? pg_calendar_event_messages_waiting($id) : array();
 
+    // So do the door's entries of a series, which are kept by date number.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_checkins_moved.php');
+
+    $entered_days = pg_event_checkins_before($id);
+
     // The new times and the cancelled dates they clear are written together.
     $clears = ws_change_calendar_event_clears_dates($record, $values);
 
@@ -10963,6 +10968,7 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
     }
 
     pg_calendar_event_messages_follow($id, $waiting_messages);
+    pg_event_checkins_follow($id, $entered_days);
 
     // Those who may publish read in the bell that it waits, or no longer.
     pg_calendar_event_waits_saved($id, ws_change_event_saver($viewer));
