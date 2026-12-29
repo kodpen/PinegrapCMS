@@ -259,7 +259,9 @@ function ws_keeper_second_answer_tool($tool)
  * The fields of the answer as the text the request hands on. An answer of a
  * request is cut at 3,900 characters (ws_ai_deliver()), and half a list says
  * nothing of any item: a suitable item stands without a reason, and the
- * others' reasons grow shorter, all alike, until the whole list fits. Pure.
+ * others' reasons grow shorter, all alike, until the whole list fits. The
+ * signs a delivery reads as a tag, a link or a tool call stand escaped, so it
+ * finds none and the length stays as counted. Pure.
  *
  * @param mixed $items the answer tool's
  * @return string
@@ -283,6 +285,11 @@ function ws_keeper_second_said($items)
 
             return $kept + array('reason' => (mb_strlen($reason) > $most) ? rtrim(mb_substr($reason, 0, $most - 1)) . '…' : $reason);
         }, $items)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        $said = (string) preg_replace_callback('/"(?:[^"\\\\]++|\\\\.)*+"/s', function ($text) {
+            return '"' . preg_replace_callback('/[^\p{L}\p{M}\p{N} .,\'…’-]/u', function ($sign) {
+                return (strlen($sign[0]) === 1) ? sprintf('\\u%04x', ord($sign[0])) : substr((string) json_encode($sign[0]), 1, -1);
+            }, (string) json_decode($text[0])) . '"';
+        }, $said);
 
         if (mb_strlen($said) <= WS_KEEPER_SECOND_SAID_CHARS) {
             break;

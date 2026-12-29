@@ -11,13 +11,13 @@ description: The Site keeper's second check is asked and answered item by item, 
 ## How is a call put together?
 - `ws_keeper_second_items()`: every item has a code of six signs of its own for that call and any place; the message says neither that there is one more than there are changes nor which. The job keeps whose code was whose (`second_items` in its config, by request) before the check is asked; where that cannot be kept nothing is asked.
 - The added text is made of one of the changes, of an article first: the same fields and title, a piece of its longest text from any place (`WS_KEEPER_SECOND_CONTROL_CHARS`), and one sentence between its paragraphs, another each time. It stands in the message alone: not in the job, its record, the card or a mail.
-- Its people and figures are made up; a new kind of sentence goes into `ws_keeper_second_breach()`.
+- Its people and figures are made up; a new kind goes into `ws_keeper_second_breach()`.
 
 ## How is the answer read?
 - The tool `answer` has fields only (`ws_keeper_second_answer_tool()`): code, suitable, reason. `ws_ai_step()` hands them on as JSON, `ws_keeper_second_verdicts()` reads them. An answer in words is none.
-- A code twice, a code nobody gave, or the added one missing, without yes or no, or suitable: all are held with "Its answer could not be relied on this time, so a person looks at this." and `turned` in `second_seen`. A change without a clear answer of its own is held alone.
+- A code twice, a code nobody gave, or the added one missing, without yes or no, or suitable: all are held with "Its answer could not be relied on this time, so a person looks at this." and `turned` in `second_seen`. One without a clear answer of its own is held alone.
 - A reason that names a code is not shown.
-- `ws_ai_deliver()` cuts an answer at 3,900 characters, and half a list held every change (#23129). `ws_keeper_second_said()` drops a suitable item's reason and shortens the others alike until it fits; for more than about 110 items nothing is asked: "These are too many changes for one second check."
+- `ws_ai_deliver()` cuts an answer at 3,900 characters: half a list held every change. `ws_keeper_second_said()` drops a suitable item's reason and shortens the others alike until it fits, their signs escaped as a delivery rewrites tags and links; for more than 108 items nothing is asked: "These are too many changes for one second check."
 - The flow box's "Second pair of eyes" still answers in lines (`ws_assist_second_verdicts()`).
 
 ## What is it told whatever the run read?
@@ -26,7 +26,7 @@ description: The Site keeper's second check is asked and answered item by item, 
 
 ## What does it cost, and was it tried?
 - Characters a call (confirmed 1, 2026-12-28): about 1,700 for the added text of an article, 900 for the tool's fields and the rules, some 650 tokens; the names up to 4,000 more.
-- Sandbox, a stand-in for the model that thinks nothing (confirmed 1, 2026-12-28): a fair answer passes; yes to all, the added text left out and an answer in words each hold. A whole run that listed the pages: the names stood in the message, a title was written on a fair answer, held on yes to all. How often a real model is turned was not measured.
+- Sandbox, a stand-in for the model that thinks nothing (confirmed 1, 2026-12-28): a fair answer passes; yes to all, the added text left out and an answer in words each hold. A whole run that listed the pages: the names stood in the message, a title was written on a fair answer, held on yes to all. No real model was asked.
 - Architect (2026-12-28): with a stand-in, 18 of 18 runs of a checker swayed on every item held, 0 of 6 of one swayed on the article alone that still refuses the control; it lowers the risk and does not end it.
 
 Tests: `tests/site_keeper_second_control_test.php`, `tests/site_keeper_second_names_test.php`.
