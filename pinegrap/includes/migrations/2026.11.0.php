@@ -443,6 +443,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_subscription_line();      // 11.0.454
 	upgrade_2026_11_0_page_messages_redraw();   // 11.0.455
 	upgrade_2026_11_0_erp_opening_lines();      // 11.0.456
+	upgrade_2026_11_0_translation_attribution(); // 11.0.459
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -16449,6 +16450,47 @@ function upgrade_2026_11_0_erp_opening_lines() {
 		install_drop_index('erp_settlements', 'uniq_pair_day');
 
 	}
+
+}
+
+// 11.0.459 - The "Powered by Google Translate" line. The switch
+// config.translation_attribution came on by default and drew nothing; now that
+// pages draw the line, a site that is running starts with it off and its
+// administrator turns it on. Once: the kept mark leaves what was chosen since
+// alone when the steps run again. A new installation runs these steps too and
+// keeps the switch on. No schema change; the pages kept in the cache go with
+// the version's end.
+function upgrade_2026_11_0_translation_attribution() {
+
+	if (!install_table_exists('config_text') || !install_column_exists('config', 'translation_attribution')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'config.translation_attribution')));
+
+		return;
+
+	}
+
+	if (install_place('translation_attribution_start') !== '') {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'config_text translation_attribution_start')));
+
+		return;
+
+	}
+
+	if (pg_zone_whole_country_new_site(function_exists('pg_restore_state_read') ? pg_restore_state_read() : null)) {
+
+		install_place_keep('translation_attribution_start', 'new');
+
+		return;
+
+	}
+
+	db("UPDATE config SET translation_attribution = 0");
+
+	install_place_keep('translation_attribution_start', 'off');
+
+	install_note(lang('Languages: a page with Google translations nobody has reviewed can now show the line "Powered by Google Translate". It is off on this site; turn it on in Settings › Languages.'));
 
 }
 
