@@ -202,7 +202,7 @@ function _site_keeper_emergency_wait($script)
 	return pg_test_php_run(<<<'PHP'
 $folder = sys_get_temp_dir() . '/pg_keeper_wait_' . bin2hex(random_bytes(6));
 foreach (array('data/temp', 'includes/fn', 'includes/workspace') as $path) { mkdir($folder . '/' . $path, 0777, true); }
-foreach (array('fn/site_keeper_number', 'workspace/bootstrap', 'workspace/site_keeper_emergency') as $path) { file_put_contents($folder . '/includes/' . $path . '.php', '<?php'); }
+foreach (array('fn/site_keeper_number', 'workspace/bootstrap', 'workspace/site_keeper_emergency') as $path) { file_put_contents($folder . '/includes/' . $path . '.php', "<?php\n"); }
 define('PG_FUNCTIONS_DIR', $folder);
 $written = 0; $off = true; $older = false; $replacing = false; $works = true; $calls = array(); $looks = 0; $kept = array('sent' => array(), 'pass' => 5);
 function pg_schema_upgrade_pending() { return false; }
@@ -276,7 +276,7 @@ function _site_keeper_emergency_taken($script)
 	return pg_test_php_run(<<<'PHP'
 $folder = sys_get_temp_dir() . '/pg_keeper_step_' . bin2hex(random_bytes(6));
 foreach (array('fn', 'workspace') as $path) { mkdir($folder . '/includes/' . $path, 0777, true); }
-foreach (array('fn/audit', 'workspace/site_keeper_gate', 'workspace/site_keeper_permission', 'workspace/site_keeper_allow') as $path) { file_put_contents($folder . '/includes/' . $path . '.php', '<?php'); }
+foreach (array('fn/audit', 'workspace/site_keeper_gate', 'workspace/site_keeper_permission', 'workspace/site_keeper_allow') as $path) { file_put_contents($folder . '/includes/' . $path . '.php', "<?php\n"); }
 define('PG_FUNCTIONS_DIR', $folder);
 $ready = array('acts' => true, 'allowed' => true, 'report' => true, 'closed' => false, 'rests' => '', 'waits' => 0);
 $facts = $ready; $trial = 0; $does = true; $applied = array(); $mails = array(); $work = 0; $narrowed = 0; $woken = 0;
