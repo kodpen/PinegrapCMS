@@ -4,9 +4,9 @@ description: A channel's agents and guests among its members (#8936, GV2, #11617
 ---
 
 ## Where do a channel's agents show beside its people?
-- The channel head's faces (`memberFaces()` in workspace.js): up to four people's round faces, then up to four agents as rounded squares with the agent mark (`agentFace()`, `.ws-agent-face`), and one count for both.
+- The channel head's faces (`memberFaces()` in workspace.js): up to four people's round faces, then up to four agents as hexagons (`agentFace()`, `.ws-agent-face`, `workspace/agent-faces.md`), and one count for both.
 - Channel info: the agents block "Agents", Claude and Pinegrap AI where they can be asked, then the channel's registry agents (`channelAgents()`); first under the tabs, else after People (`channel-info-agents-block.md`, #11617). Its icon button "Manage agents" is a manager's only way to their settings: Channel settings on "People and agents". There is no worded "Manage" under a list any more.
-- A discussion's people panel keeps today's row (`agentInfoRow()`, `.ws-info-agents`): square face, name with the badge "AI agent" ("Assistant" for Claude, Pinegrap AI and a `model` agent), "Paused", "Follows here", under it `@handle · <wake rule>` ("wakes when mentioned", "wakes on every message", "wakes on [ci]", "wakes on replies to it"), its last seen at the right.
+- A discussion's people panel keeps today's row (`agentInfoRow()`, `.ws-info-agents`): hexagon, name with the badge "AI agent" ("Assistant" for Claude, Pinegrap AI and a `model` agent), "Paused", "Follows here", under it `@handle · <wake rule>` ("wakes when mentioned", "wakes on every message", "wakes on [ci]", "wakes on replies to it"), its last seen at the right.
 
 ## Where are a channel's guests listed? (GV2, #9427)
 - Channel info, after People (and the agents block without tabs), in its "Sharing" part under "This channel · n" (`share-links-channel-sharing.md`): one row per guest with an open share of the channel or of a guest's room (`ws_channel_info_guests()`; open = not ended, a link, not expired: `ws_guest_share_closed()`). Every reader sees them, since everything written there is read by them.

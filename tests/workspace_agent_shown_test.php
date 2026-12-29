@@ -17,6 +17,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -278,8 +282,8 @@ function test_workspace_agent_tags_of_shared_application()
 
 	$tags = ws_agent_tags_of($rows);
 
-	pg_assert_same(array('handle' => 'yan', 'name' => 'Yan'), $tags[7], 'the app agent whose key it is, not the first handle');
-	pg_assert_same(array('handle' => 'gamma', 'name' => ''), $tags[8], 'two model agents: the first in id order');
+	pg_assert_same(array('handle' => 'yan', 'name' => 'Yan', 'face' => ws_agent_face($rows[2])), $tags[7], 'the app agent whose key it is, not the first handle');
+	pg_assert_same(array('handle' => 'gamma', 'name' => '', 'face' => ws_agent_face($rows[4])), $tags[8], 'two model agents: the first in id order');
 	pg_assert_same(array(), ws_agent_tags_of(array()));
 }
 

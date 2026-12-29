@@ -498,7 +498,7 @@
         function rowOf(row) {
             var node = el("div", "pg-list-row pg-assistant-past-row");
             var open = el("button", "pg-assistant-past-open no-popover");
-            var face = el("img", "pg-assistant-face");
+            var face = el("img", "pg-assistant-face" + (row.avatar_kind === "agent" ? " ws-hexagon-cut" : ""));
             var main = el("span", "pg-list-row-main");
             var head = el("span", "pg-list-row-head");
             var title = el("span", "pg-list-row-title", row.title);

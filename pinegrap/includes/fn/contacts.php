@@ -1931,7 +1931,9 @@ function pg_avatar_theme_class($tone)
  * letters (pg_initials_avatar_url()).
  *
  * @param array $person initials, tone, avatar (a picture address), avatar_kind
- *                      (photo | contact | user), presence (online | away |
+ *                      (photo | contact | user; an agent's own picture:
+ *                      agent, its mark: mark), ai (Pinegrap AI's picture),
+ *                      presence (online | away |
  *                      offline, empty for no dot), name (the label)
  * @param string $size  xs | sm | lg | xl, empty for the default 2.5rem
  * @param string $class more classes
@@ -1954,6 +1956,13 @@ function pg_avatar_markup($person, $size = '', $class = '')
 
     if (in_array($size, array('xs', 'sm', 'lg', 'xl'), true)) {
         $classes[] = 'avatar-' . $size;
+    }
+
+    // An agent is a hexagon, never a circle: a picture of its own is cut to
+    // it, a mark is one already; Pinegrap AI's is shown as it is.
+    if ($photo && (($kind === 'agent') || ($kind === 'mark') || !empty($person['ai']))) {
+        $classes[] = 'ws-agent-face';
+        $classes[] = 'ws-agent-face-' . (!empty($person['ai']) ? 'ai' : (($kind === 'agent') ? 'picture' : 'mark'));
     }
 
     if ($photo) {

@@ -91,6 +91,12 @@
             img.src = src;
             img.alt = '';
             face.appendChild(img);
+
+            // An agent is a hexagon, never a circle (avatar() of
+            // workspace.js).
+            if (person.ai || (person.avatar_kind === 'agent') || (person.avatar_kind === 'mark')) {
+                face.classList.add('ws-agent-face', 'ws-agent-face-' + (person.ai ? 'ai' : ((person.avatar_kind === 'agent') ? 'picture' : 'mark')));
+            }
         } else {
             face.classList.add((person.avatar_kind === 'user') ? 'theme-secondary' : AVATAR_THEMES[((parseInt(person.tone, 10) || 0) % 8 + 8) % 8]);
             face.textContent = String(person.initials || String(person.name || '?').charAt(0).toLocaleUpperCase(document.documentElement.lang || undefined));

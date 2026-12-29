@@ -374,7 +374,7 @@ function pg_assistant_panel_watch_menu()
  * with its application.
  *
  * @param array $assistants ws_assistants()
- * @return array[] key, name, pictures, sees_screen, avatar, think, think_tip
+ * @return array[] key, name, pictures, sees_screen, avatar, avatar_kind, think, think_tip
  */
 function pg_assistant_panel_assistants($assistants)
 {
@@ -399,6 +399,7 @@ function pg_assistant_panel_assistants($assistants)
                 // Claude's route answers the screen's text alone.
                 'sees_screen' => ($key === 'ai') || $passed,
                 'avatar' => (string) ($assistants[$key]['avatar'] ?? ''),
+                'avatar_kind' => (string) ($assistants[$key]['avatar_kind'] ?? ''),
                 // Whether the writing box's "Think deeply" is offered.
                 'think'  => ws_talk_think_offered($key),
                 // A model assistant spends its own provider's tokens.
@@ -679,7 +680,7 @@ function pg_assistant_talk_open($user, $request)
     if ($closed !== '') {
         // Drawn in the writing box's place.
         $data['closed'] = $closed;
-        $assistants[] = array('key' => $key, 'name' => ws_talk_assistant_name($key), 'avatar' => ws_agent_avatar_url(array()), 'think' => false);
+        $assistants[] = array('key' => $key, 'name' => ws_talk_assistant_name($key), 'think' => false) + ws_assistant_face($key);
     }
 
     $page = $talk ? ws_talk_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);

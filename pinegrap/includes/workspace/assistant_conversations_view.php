@@ -92,18 +92,18 @@ function ws_conversation_day($at, $now)
  * site's clock.
  *
  * @param array   $row     ws_conversation_rows() row
- * @param array[] $avatars assistant => its picture's address
  * @param int     $now
  * @return array key, now, title, named (a name was written by hand or kept),
- *               pinned, assistant (its name), by (its key), avatar, meta, heading ('' for
+ *               pinned, assistant (its name), by (its key), avatar, avatar_kind, meta, heading ('' for
  *               one of now), hit (id, pieces) where a search found a line,
  *               begins for one of now: what its actions send back, as the
  *               key alone names whichever stands there then
  *               (ws_conversation_moved())
  */
-function ws_conversation_shown($row, $avatars, $now)
+function ws_conversation_shown($row, $now)
 {
     $lines = (int) $row['lines'];
+    $face = ws_agent_face_of_key((string) $row['assistant']);
 
     return array(
         'key'       => (string) $row['key'],
@@ -113,7 +113,8 @@ function ws_conversation_shown($row, $avatars, $now)
         'pinned'    => (int) $row['pinned_at'] > 0,
         'assistant' => (string) $row['assistant_name'],
         'by'        => (string) $row['assistant'],
-        'avatar'    => (string) ($avatars[(string) $row['assistant']] ?? ws_agent_avatar_url(array())),
+        'avatar'    => (string) $face['avatar'],
+        'avatar_kind' => (string) ($face['avatar_kind'] ?? ''),
         'meta'      => implode(' · ', array_filter(array(
             (string) $row['place'],
             ($lines === 1) ? lang('1 line') : lang(array('string' => '{var:1} lines', 'vars' => (string) $lines)),
@@ -150,21 +151,20 @@ function ws_conversations_answer($viewer, $request)
         $list = ws_conversations($viewer, $before);
     }
 
-    $avatars = array_map(function ($one) { return (string) ($one['avatar'] ?? ''); }, ws_assistants());
     $now = time();
     $own = array();
     $others = array();
 
     foreach ($list['now'] as $row) {
         if ((string) $row['assistant'] === $shown) {
-            $own[] = array('own' => true) + ws_conversation_shown($row, $avatars, $now);
+            $own[] = array('own' => true) + ws_conversation_shown($row, $now);
         } else {
-            $others[] = ws_conversation_shown($row, $avatars, $now);
+            $others[] = ws_conversation_shown($row, $now);
         }
     }
 
     foreach ($list['rows'] as $row) {
-        $others[] = ws_conversation_shown($row, $avatars, $now);
+        $others[] = ws_conversation_shown($row, $now);
     }
 
     return array('status' => 'success', 'data' => array('rows' => array_merge($own, $others), 'next' => $list['next'])
@@ -417,9 +417,8 @@ function ws_conversation_answer($viewer, $request)
         $page['lines'] = array_values(array_filter($page['lines'], function ($line) use ($after) { return (int) $line['id'] > $after; }));
     }
 
-    $avatars = array_map(function ($one) { return (string) ($one['avatar'] ?? ''); }, ws_assistants());
 
-    return array('status' => 'success', 'data' => array('conversation' => ws_conversation_shown($row, $avatars, time())) + $page + array('later' => $later)
+    return array('status' => 'success', 'data' => array('conversation' => ws_conversation_shown($row, time())) + $page + array('later' => $later)
         + (!empty($request['words']) ? ws_conversations_told() : array()));
 }
 
@@ -503,9 +502,8 @@ function ws_conversation_write($viewer, $request, $set, $all = false)
         db("UPDATE ws_channel_eras SET " . $set . " WHERE id = '" . (int) $part['era'] . "' AND channel_id = '" . (int) $part['talk'] . "'");
     }
 
-    $avatars = array_map(function ($one) { return (string) ($one['avatar'] ?? ''); }, ws_assistants());
 
-    return array('status' => 'success', 'data' => array('conversation' => ws_conversation_shown(ws_conversation($viewer, $key), $avatars, time())));
+    return array('status' => 'success', 'data' => array('conversation' => ws_conversation_shown(ws_conversation($viewer, $key), time())));
 }
 
 /**

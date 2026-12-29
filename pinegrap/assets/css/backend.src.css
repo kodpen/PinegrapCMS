@@ -6731,14 +6731,12 @@ body.toolbar {
 }
 .pg-assistant-face {
   flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 6px;
+  width: 26px;
+  height: 26px;
 }
 .pg-assistant-face-lg {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
 }
 /* Values a connection of the person's offers for the open screen, between
    the talk and the writing box: seen wherever the talk is scrolled to, and
@@ -16068,10 +16066,25 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-info-agents .ws-info-seen {
   margin-top: .1rem;
 }
-/* Channel info's agents and last seen: an agent's face is a rounded square
-   with its mark, a person's stays round; the last seen sits at the right. */
+/* An agent's face is a hexagon, a person's is round (avatar()): a mark's
+   file is one already, an agent's own picture is cut to the marks' shape,
+   and Pinegrap AI's picture is shown as it is. */
 .avatar.ws-agent-face {
   border-radius: 30%;
+}
+.avatar.ws-agent-face-picture,
+.avatar.ws-agent-face-mark {
+  --bs-avatar-border-radius: 0;
+  border-width: 0;
+  border-radius: 0;
+  background-color: transparent;
+}
+.ws-hexagon-cut,
+.avatar.ws-agent-face-picture > .avatar-img {
+  object-fit: cover;
+  background-color: var(--pg-bg-2);
+  -webkit-mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3e%3cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' stroke='%23000' stroke-width='8' stroke-linejoin='round'/%3e%3c/svg%3e") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3e%3cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' stroke='%23000' stroke-width='8' stroke-linejoin='round'/%3e%3c/svg%3e") center / 100% 100% no-repeat;
 }
 .avatar.ws-agent-face .bi {
   font-size: 13px;
@@ -16100,6 +16113,10 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 }
 .ws-agent-stack {
   margin-left: .45rem;
+}
+/* Hexagons side by side: no ring round them, so they overlap less. */
+.ws-agent-stack .avatar {
+  --bs-avatar-stack-spacing: -.1;
 }
 /* Channel info's Info and Activity tabs (workspace_channel_activity.js):
    the segmented control under the panel's head, each tab its own scrolling
@@ -16490,16 +16507,7 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pg-accent) 50%, transparent);
 }
 .ws-cha-face {
-  position: relative;
   flex: none;
-  overflow: hidden;
-}
-.ws-cha-picture {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 .ws-cha-main {
   display: flex;
@@ -16859,6 +16867,9 @@ b.ws-agent-card-anchor:focus-visible {
 .avatar.ws-agent-card-face {
   --bs-avatar-size: 3rem;
   flex: none;
+}
+.avatar.ws-agent-face.ws-agent-card-face {
+  --bs-avatar-size: 56px;
 }
 .avatar.ws-agent-card-face .bi {
   font-size: var(--pg-text-section-title);
@@ -18098,9 +18109,6 @@ html[data-bs-theme="dark"] .ws-group-icon {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ws-menu-side .ws-assistant-face img {
-  border-radius: 50%;
-}
 .ws-menu-side .ws-assistant-time {
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);
@@ -18162,6 +18170,9 @@ html[data-bs-theme="dark"] .ws-group-icon {
   --bs-avatar-status-border-width: 1px;
   font-size: .5rem;
   flex: 0 0 auto;
+}
+.ws-side-face.ws-assistant-face {
+  --bs-avatar-size: 26px;
 }
 /* The chat's "Select" mode (chat_backend.src.js), in the list's "Site
    visitors" and on the chat page: the bar over the rows, and rows of a tick,
@@ -21294,8 +21305,6 @@ textarea.pg-input.ws-words {
 .ws-door-picture {
   width: 20px;
   height: 20px;
-  border-radius: 50%;
-  object-fit: cover;
 }
 .ws-door-host {
   font-size: var(--pg-text-2);
@@ -22908,9 +22917,18 @@ html[data-bs-theme="dark"] .ws-hl {
   text-decoration: none;
   white-space: nowrap;
 }
-.ws-chip > span {
+.ws-chip > span:not(.avatar) {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* An agent's face in its tag, within the line's height. */
+.ws-chip > .avatar {
+  --bs-avatar-size: 1.35em;
+  font-size: inherit;
+}
+/* The tag stands on its name's line, as one with an icon does. */
+.ws-chip > .avatar + span {
+  align-self: baseline;
 }
 /* A line through the words around a tag does not reach into its box. */
 del .ws-chip > span {
@@ -24619,6 +24637,9 @@ a.ws-chip-message:hover,
 }
 .ws-picker-item .avatar {
   --bs-avatar-size: 1.5rem;
+}
+.ws-picker-item .ws-picker-agent > .avatar {
+  --bs-avatar-size: 26px;
 }
 .ws-picker-item .ws-picker-emoji {
   flex: 0 0 1.5rem;

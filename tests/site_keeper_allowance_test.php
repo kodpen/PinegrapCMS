@@ -100,6 +100,7 @@ function ws_ai_tokens_ready() { return true; }
 function ws_ai_license_problem() { return $GLOBALS['licence']; }
 // The site's one assistant beside the model 4 is Pinegrap AI.
 function ws_ai_config() { return array('enabled' => true, 'app_id' => 5, 'license_set' => true); }
+function ws_agent_face() { return array('avatar' => ''); }
 function ws_agent_assistants() { return array('model:4' => array('key' => 'model:4'), 'model:5' => array('key' => 'model:5')); }
 function ws_model_test_passed() { return true; }
 function waf_table_has_column() { return true; }
