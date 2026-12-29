@@ -55,7 +55,7 @@ function get_email_preferences($properties = array()) {
         // A link without the signature (issued before links were signed) takes the same route: the
         // visitor signs in and lands back here on the signed-in path.
         if (!$link_id || !$link_signature) {
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri())));
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri()))));
             exit();
         }
         
@@ -78,7 +78,7 @@ function get_email_preferences($properties = array()) {
         // answers such a link itself, before it draws this screen, so only a
         // page of the site opened at its own address comes here.
         if ($contact_id === 0) {
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?id=' . urlencode($link_id) . '&sig=' . urlencode($link_signature));
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?id=' . urlencode($link_id) . '&sig=' . urlencode($link_signature)));
             exit();
         }
         

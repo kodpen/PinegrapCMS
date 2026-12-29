@@ -92,7 +92,7 @@ function get_form_view_directory_screen_content($properties) {
                 // directory is on a designed page and the site has one.
                 if (USER_LOGGED_IN == false) {
                     $back = pg_url_without_send_to(get_request_uri());
-                    go(pg_sw_sign_in_url($back, PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode($back), 'registration entrance', pg_sw_page_is_visual($current_page_id), $current_page_id));
+                    go(pg_sw_sign_in_url($back, pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode($back)), 'registration entrance', pg_sw_page_is_visual($current_page_id), $current_page_id));
                 }
 
                 // If the user does not have view access to the form list view,

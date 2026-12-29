@@ -128,3 +128,23 @@ $out["access"] = pg_order_access_quantity_html(array(array("name" => "Mug", "qua
 
 	pg_assert_contains("pg_tr_data_text((string) \$row['short_description'])", pg_test_function_source('pg_bundle_check_inventory'), 'a bundle');
 }
+
+// A redirect made while a page is drawn: the member who opens /de/sign-in and
+// the visitor a list, a gallery or the account widget sends to sign in stay in
+// the language of the page.
+function test_second_language_visitor_a_redirect_of_a_page_keeps_the_language()
+{
+	pg_assert_contains("pg_header_callback_add('pg_tr_redirect_hook');", pg_test_function_source('send_user_to_login_home'), 'signed in on a sign-in page');
+
+	foreach (array('get_form_view_directory_screen_content.php' => 1, 'get_email_preferences.php' => 2, 'get_photo_gallery.php' => 2) as $file => $count) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		$address = "PATH . SOFTWARE_DIRECTORY . '/(?:registration_entrance|email_preferences)\\.php\\?";
+
+		$found = preg_match_all('~(?:HOSTNAME \. |go\()(?:pg_tr_script_url\()?' . $address . '~', $source);
+
+		pg_assert_true($found >= $count, $file . ': the redirects are found (' . $found . ')');
+		pg_assert_same($found, preg_match_all('~(?:HOSTNAME \. |go\()pg_tr_script_url\(' . $address . '~', $source), $file);
+	}
+
+	pg_assert_same(1, count(second_language_visitor_lines('includes/fn/widgets.php', '$login_url = _pg_sw_page_base() . encode_url_path($login_page_name);')), 'the sign-in page the account widget names');
+}
