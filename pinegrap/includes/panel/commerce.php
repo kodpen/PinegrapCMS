@@ -389,6 +389,11 @@ function pg_panel_get_cross_sell_items($request, $action)
 
     $response = get_cross_sell_items($request);
 
+    // The script writes them into a page drawn in the visitor's language.
+    if (!empty($response['items'])) {
+        $response['items'] = pg_tr_shop_items($response['items']);
+    }
+
     echo encode_json($response);
     exit();
 }
@@ -422,11 +427,11 @@ function pg_panel_get_cross_sell_for_product($request, $action)
     // it in place of the part it shows.
     if (!empty($request['widget_id'])) {
         $_x_html = _civ_cross_sell_part_html((int)$request['widget_id'], $_x_pid, $_x_detail);
-        echo encode_json(array('status' => 'success', 'html' => pg_version_html_answer($_x_html)));
+        echo encode_json(array('status' => 'success', 'html' => pg_tr_email(pg_version_html_answer($_x_html))));
         exit();
     }
     $_x_items = _civ_get_cross_sell_items($_x_pid, $_x_detail, $_x_count);
-    echo encode_json(array('status' => 'success', 'items' => $_x_items));
+    echo encode_json(array('status' => 'success', 'items' => pg_tr_shop_items($_x_items)));
     exit();
 }
 
@@ -453,7 +458,7 @@ function _pg_panel_civ_list_part($request, $source)
     }
     pg_widget_load('catalog');
     $html = _civ_list_part_html($widget_id, $product_id, $source);
-    echo encode_json(array('status' => 'success', 'html' => pg_version_html_answer($html)));
+    echo encode_json(array('status' => 'success', 'html' => pg_tr_email(pg_version_html_answer($html))));
     exit();
 }
 
