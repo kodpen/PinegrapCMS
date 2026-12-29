@@ -349,7 +349,7 @@
 								Gift Card
 								<?php if ($item['number_of_gift_cards'] > 1): ?>
 								(<?=$quantity_number?>
-								of
+								<?=h(lang(' of '))?>
 								<?=$item['number_of_gift_cards']?>)
 								<?php endif ?>
 							</legend>
@@ -430,7 +430,7 @@
 
 						                    (<?=$quantity_number?>
 
-						                    of
+						                    <?=h(lang(' of '))?>
 
 						                    <?=$item['number_of_forms']?>)
 
@@ -772,7 +772,7 @@
 
 						                    <?php if ($field['label']): ?>
 
-						                        <label><?=h($field['label'])?></label>
+						                        <label><?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?></label>
 
 						                    <?php endif ?>
 
@@ -844,7 +844,7 @@
 
 						                    <?php if ($field['label']): ?>
 
-						                        <label><?=h($field['label'])?></label>
+						                        <label><?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?></label>
 
 						                    <?php endif ?>
 
@@ -1629,7 +1629,7 @@
 
 						                    (<?=$quantity_number?>
 
-						                    of
+						                    <?=h(lang(' of '))?>
 
 						                    <?=$item['number_of_forms']?>)
 
@@ -1971,7 +1971,7 @@
 
 						                    <?php if ($field['label']): ?>
 
-						                        <label><?=h($field['label'])?></label>
+						                        <label><?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?></label>
 
 						                    <?php endif ?>
 
@@ -2043,7 +2043,7 @@
 
 						                    <?php if ($field['label']): ?>
 
-						                        <label><?=h($field['label'])?></label>
+						                        <label><?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?></label>
 
 						                    <?php endif ?>
 

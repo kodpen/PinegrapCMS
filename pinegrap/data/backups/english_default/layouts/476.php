@@ -550,7 +550,7 @@
 
                                                                 <?php if ($item['number_of_gift_cards'] > 1): ?>
                                                                     (<?=$quantity_number?>
-                                                                    of
+                                                                    <?=h(lang(' of '))?>
                                                                     <?=$item['number_of_gift_cards']?>)
                                                                 <?php endif ?>
 
@@ -640,7 +640,7 @@
                                                     
                                                                     <?php if ($item['number_of_forms'] > 1): ?>
                                                                         (<?=$quantity_number?>
-                                                                        of
+                                                                        <?=h(lang(' of '))?>
                                                                         <?=$item['number_of_forms']?>)
                                                                     <?php endif ?>
                                                     
@@ -810,7 +810,7 @@
                                                                     <?php case 'radio button': ?>
                                                     
                                                                         <?php if ($field['label']): ?>
-                                                                            <label><?=h($field['label'])?></label>
+                                                                            <label><?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?></label>
                                                                         <?php endif ?>
                                                     
                                                                         <?php foreach ($field['options'] as $option): ?>
@@ -846,7 +846,7 @@
                                                                     <?php case 'check box': ?>
                                                     
                                                                         <?php if ($field['label']): ?>
-                                                                            <label><?=h($field['label'])?></label>
+                                                                            <label><?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?></label>
                                                                         <?php endif ?>
                                                     
                                                                         <?php foreach ($field['options'] as $option): ?>
@@ -1535,7 +1535,7 @@
                                                     
                                                                     <?php if ($item['number_of_forms'] > 1): ?>
                                                                         (<?=$quantity_number?>
-                                                                        of
+                                                                        <?=h(lang(' of '))?>
                                                                         <?=$item['number_of_forms']?>)
                                                                     <?php endif ?>
                                                     
@@ -1706,7 +1706,7 @@
                                                                     <?php case 'radio button': ?>
                                                     
                                                                         <?php if ($field['label']): ?>
-                                                                            <label><?=h($field['label'])?></label>
+                                                                            <label><?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?></label>
                                                                         <?php endif ?>
                                                     
                                                                         <?php foreach ($field['options'] as $option): ?>
@@ -1742,7 +1742,7 @@
                                                                     <?php case 'check box': ?>
                                                     
                                                                         <?php if ($field['label']): ?>
-                                                                            <label><?=h($field['label'])?></label>
+                                                                            <label><?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?></label>
                                                                         <?php endif ?>
                                                     
                                                                         <?php foreach ($field['options'] as $option): ?>
