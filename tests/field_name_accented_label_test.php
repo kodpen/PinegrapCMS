@@ -113,8 +113,12 @@ function test_field_name_accented_label_browser_gives_the_same()
 	foreach (array_keys(pg_transliterate_ascii_table()) as $letter) {
 		$labels[] = 'x' . $letter . 'x';
 	}
+	// From a file: escapeshellarg() drops the letters of the table where the locale is C.
+	$file = (string) tempnam(sys_get_temp_dir(), 'fnal');
+	file_put_contents($file, $code . 'console.log(JSON.stringify(' . json_encode($labels) . '.map(function (l) { return [_cfSlugName(l), _swSlug(l)]; })))');
 	$out = array();
-	exec('node -e ' . escapeshellarg($code . 'console.log(JSON.stringify(' . json_encode($labels) . '.map(function (l) { return [_cfSlugName(l), _swSlug(l)]; })))') . ' 2>&1', $out);
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
+	unlink($file);
 	$names = json_decode(implode("\n", $out), true);
 	pg_assert_true(is_array($names), implode("\n", $out));
 	foreach ($labels as $i => $label) {
