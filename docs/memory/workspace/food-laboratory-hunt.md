@@ -25,4 +25,8 @@ module: sheet_read
 ## What is left?
 - A flow's sum or average keeps six decimals (`ws_flow_derived_number()`).
 - Not built: who changed a cell and when (an inspector's question), a colour by rule on a cell, an order number of its own on an invoice typed by hand (its notes hold it).
-- Not walked: the flow that tells of a bad result, the site's sample form, labels.
+- No label printed from a table's row: barcode labels are for products; the table itself prints.
+
+## What did the second walk find? (2026-12-29, no fault)
+- A bad result: a flow started by an added row mailed once for 62.5 over a limit of 50, not for 0.00004 under 0.005. It hears added rows alone: a corrected result needs a start of its own on the changed cell.
+- The site's sample form: the ready flow "Form answers into a Data table" asks form, table and which answer goes where; a sample sent by phone was one row with its accents and a link to the submission, and later runs added none. The table needs a "Record link" column free for it.

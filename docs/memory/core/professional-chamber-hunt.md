@@ -14,7 +14,7 @@ module: contact_import, application_decisions, application_jurors, privacy_works
 - The correction link's last hour was printed in the sender's own time zone (`application-review-correction-link.md`).
 
 ## What read clean?
-- Register: zeros in front of the number, two members of one name, one address for two partners, accents, a key column that updates on the second import. 900 records in a form's list: accents and capitals found alike, results by district, pages.
+- Register: zeros in front of the number, two members of one name or one address, accents, a key column that updates on the second import. 900 records in a form's list: accents found alike, by district, pages.
 - Application: papers opened by an outside juror at 390 px, a refusal with its reason, the applicant's page says the result only after the mail. A form opened in time and sent one minute late: refused, nothing saved.
 - Certificate: the same code when printed again, a changed surname at once on paper and check; after an erasure or a reset the check says no certificate has this code.
 - A record deleted: its page 404, gone from the list and from `sitemap.xml` at once.
@@ -28,7 +28,12 @@ module: contact_import, application_decisions, application_jurors, privacy_works
 - The Data widget has no search box and at most 100 rows: a searchable public register is a form's list. A phone a member hides is left empty there; no switch hides one value of one record.
 - An objection has no type of its own: it is a form with an application programme; its closing time is not printed on the form by itself, so the text names the time and the zone.
 
+## What did the second walk find? (2026-12-29, no fault)
+- Late fee: the offer was the own reckoning, not made twice.
+- Mailing to a group: the opted-out got none; a notice about an account reaches all.
+- Public list with the page cache on: fresh at once after an edit and a delete.
+
 ## What was left?
-- Paying online for a certificate, instalments of one invoice (two invoices do it), a late fee, the mailing itself, the page cache of a public list: read in other hunts, not walked here.
+- A card paid with a live key. A paid course opening: `commerce/course-seller-hunt.md`. Instalments of one invoice: two invoices do it.
 
 Related: docs/memory/core/alumni-association-hunt.md, docs/memory/commerce/association-dues-hunt.md, docs/memory/erp/allotment-society-hunt.md
