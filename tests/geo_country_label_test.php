@@ -248,3 +248,32 @@ function test_geo_label_disambiguate()
 	pg_assert_same(array('Vatikan (VA)', 'Almanya', 'vatikan (XV)'), array_column(pg_geo_label_disambiguate($rows), 'label'));
 	pg_assert_same(array(), pg_geo_label_disambiguate(array()));
 }
+
+// A server without PHP's intl names countries in the page's language too: the
+// list of codes is English, so a Turkish site's orders read "Turkey" although
+// the site's own row says "Türkiye". The two functions run here in a
+// namespace whose class_exists() knows no Locale and whose page is Turkish.
+function test_geo_country_names_without_intl_are_in_the_page_language()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/geo.php');
+	$code = 'namespace PgGeoNoIntl;'
+		. ' function class_exists($name) { return ($name !== \'Locale\') && \class_exists($name); }'
+		. ' function function_exists($name) { return ($name === \'pg_page_language\') || \function_exists($name); }'
+		. ' function pg_page_language() { return \'tr\'; } ';
+
+	foreach (array('pg_geo_country_name', 'pg_geo_country_label') as $name) {
+		pg_assert_true(preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $match) === 1, $name . ' is found');
+		$code .= $match[0] . "\n";
+	}
+
+	eval($code);
+
+	pg_assert_same('Almanya', \PgGeoNoIntl\pg_geo_country_name('DE'));
+	pg_assert_same('Türkiye', \PgGeoNoIntl\pg_geo_country_label('Türkiye', 'TR'));
+	pg_assert_same('Türkiye', \PgGeoNoIntl\pg_geo_country_label('Turkey', 'TR'));
+	pg_assert_same('ZZ', \PgGeoNoIntl\pg_geo_country_name('ZZ'), 'an unknown code stays the code');
+
+	// The list of codes spells this one "Kyrgystan", which has no translation.
+	$seeded = lang(array('string' => 'Kyrgyzstan', 'language' => 'tr'));
+	pg_assert_same($seeded, \PgGeoNoIntl\pg_geo_country_label($seeded, 'KG'), 'the site\'s own wording stays');
+}
