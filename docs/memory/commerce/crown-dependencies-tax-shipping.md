@@ -7,7 +7,7 @@ module: forms, product_customs, shipping, install_seed
 ## What was ruled?
 - Architect (2026-12-29): a new site's country list holds Jersey, Guernsey and the Isle of Man, and all three stand in the shipping zone the United Kingdom stands in, because UK carriers sell them as one area.
 - Architect (2026-12-29): the Isle of Man alone is taxed as the United Kingdom, because UK VAT is charged there; British VAT is not applied to Jersey and Guernsey, which are outside it.
-- Architect (2026-12-29): a running site gets no rows from an update, because its country list is its owner's; the release notes say how a country is added by hand ([[release-notes-lines-open-2]]).
+- Architect (2026-12-29): a running site gets no rows from an update, because its country list is its owner's; the release notes say how a country is added by hand ([[release-notes-lines-open-3]]).
 
 ## How does the Isle of Man get the UK's tax?
 - `pg_country_taxed_as()` answers `GB` for `IM`. `pg_zone_address_zone_ids()` asks it only for tax and only when no tax zone lists the Isle of Man; a tax zone that does list it wins, so a shop can still set its own.
