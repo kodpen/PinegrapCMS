@@ -447,7 +447,7 @@ description: Generated from the module field of the memory files: each includes/
 - `event_ticket_kinds`: [[event-ticket-kinds]], [[timed-entry-hunt]]
 - `event_ticket_move`: [[event-ticket-move]], [[timed-entry-hunt]]
 - `event_ticket_move_html`: [[event-ticket-move]]
-- `event_ticket_only`: [[event-ticket-only-by-date]]
+- `event_ticket_only`: [[event-ticket-only-by-date]], [[second-language-forms-hunt]]
 - `event_tickets`: [[event-tickets]], [[event-tickets-api]], [[event-tickets-hunt]], [[event-tickets-hunt-3]], [[event-tickets-key]], [[event-tickets-key-unreadable]], [[event-tickets-model]], [[event-tickets-returns]], [[event-tickets-returns-which]], [[event-tickets-series]], [[language-school-hunt]], [[music-school-hunt]], [[theatre-season-hunt]]
 - `event_tickets_page`: [[event-ticket-guest-name]], [[event-tickets-hunt]], [[event-tickets-hunt-3]], [[event-tickets-page]], [[event-tickets-series]], [[public-swimming-pool-hunt]], [[two-day-conference-hunt]]
 - `event_visitors`: [[event-visitors-by-kind]], [[town-cinema-hunt]]
