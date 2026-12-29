@@ -155,30 +155,6 @@ function test_ws_task_files_list_names_a_file_as_it_was_sent()
 	pg_assert_same('File', $files[2]['name'], 'a file the reader may not open keeps its plain label');
 }
 
-// A canvas on a task is drawn over a blank picture of the same name, and a
-// browser that had loaded the blank one showed it for a week (#23258).
-function test_ws_task_files_picture_address_changes_with_its_content()
-{
-	$resolved = array(
-		'file:9' => array('label' => 'banner.png', 'url' => '/banner.png', 'known' => true),
-		'file:5' => array('label' => 'offer.pdf', 'url' => '/offer.pdf', 'known' => true),
-	);
-	$at = function ($size, $timestamp) use ($resolved) {
-		$rows = array(array('id' => 9, 'size' => $size, 'folder' => 2, 'timestamp' => $timestamp), array('id' => 5, 'size' => 8, 'folder' => 2, 'timestamp' => 100));
-
-		return ws_task_files_list(array(9, 5), $resolved, ws_task_files_alive($rows, array()), array(), function_exists('ws_task_files_stamps') ? ws_task_files_stamps($rows) : array());
-	};
-	$blank = $at(153, 100);
-	$drawn = $at(11000, 100);
-
-	pg_assert_true($blank[0]['thumb'] !== $drawn[0]['thumb'], 'the small picture is asked for again once drawn');
-	pg_assert_true($blank[0]['url'] !== $drawn[0]['url'], 'the large cover too, drawn within the same second');
-	pg_assert_true($drawn[0]['url'] !== $at(11000, 160)[0]['url'], 'and when it is drawn again at the same size');
-	pg_assert_contains('w=320', $drawn[0]['thumb'], 'still the small copy');
-	pg_assert_same($drawn, $at(11000, 100), 'an unchanged picture keeps its address');
-	pg_assert_same('/offer.pdf', $drawn[1]['url'], 'a document keeps its plain address');
-}
-
 function test_ws_task_files_kept_line_names_the_tasks_that_keep_the_file()
 {
 	pg_assert_same('', ws_task_files_kept_line(array(), 0), 'no task tags the file');
