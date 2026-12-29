@@ -174,3 +174,35 @@ function test_request_failure_dashboard_order_says_it_is_not_kept()
 	$line = 'The change could not be saved. Check the connection and try again.';
 	pg_assert_same(array('no', $line, $line), $out);
 }
+
+// A line ticked on a pick wave: the server's words, or the panel's.
+function test_request_failure_pick_tick_says_it_in_the_panels_words()
+{
+	$out = request_failure_run(<<<'JS'
+var window = globalThis, said = [], next = null;
+window.pgToast = function (t) { said.push(t.message); };
+window.pgLang = function (t) { return 'panel: ' + t; };
+window.pgPanelToken = { ask: function (run) { return run(); } };
+window.fetch = function () { return next(); };
+function part() { return { checked: true, getAttribute: function () { return 'x'; }, querySelectorAll: function () { return []; }, closest: function () { return part(); } }; }
+function page(status, body) { return function () { return Promise.resolve({ ok: status < 400, json: function () { return Promise.resolve().then(function () { return JSON.parse(body); }); } }); }; }
+JS
+		. "\n" . request_failure_part(request_failure_source('assets/js/pick_waves.js'), '    function send(tick) {', "\n    }\n") . "\n" . <<<'JS'
+var ticks = [];
+function run(list) {
+	if (!list.length) { console.log(JSON.stringify([said, ticks])); return; }
+	var tick = part(); next = list.shift(); send(tick);
+	setTimeout(function () { ticks.push([tick.checked, tick.disabled]); run(list); }, 5);
+}
+run([function () { return Promise.reject(new TypeError('Failed to fetch')); }, page(500, '<b>x</b>'), page(200, '<html>'), page(409, '{"ok":false,"message":"The wave is closed."}')]);
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	$line = 'panel: The change could not be saved. Check the connection and try again.';
+	pg_assert_same(array($line, $line, $line, 'The wave is closed.'), $out[0]);
+	pg_assert_same(array_fill(0, 4, array(false, false)), $out[1], 'the tick goes back and can be pressed again');
+}
