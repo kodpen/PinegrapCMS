@@ -94,7 +94,7 @@ function test_install_language_the_old_dashboard_note_is_shown()
 	pg_assert_same('', pg_install_dashboard_note($sample[1]), 'the sample of a new site');
 
 	require_once PG_FUNCTIONS_DIR . '/includes/install/states.php';
-	$args = array('from' => '2026.3.1', 'to' => '2026.11.0', 'software' => '2026.11.0', 'count' => 1, 'versions' => '', 'checks' => '', 'changes' => '', 'touches' => true, 'rollback' => '', 'radios' => '', 'install_radio' => '');
+	$args = array('state' => 'ready', 'from' => '2026.3.1', 'to' => '2026.11.0', 'software' => '2026.11.0', 'count' => 1, 'versions' => '', 'checks' => '', 'changes' => '', 'touches' => true, 'rollback' => '', 'radios' => '', 'install_radio' => '');
 	pg_assert_contains('readonly', pg_install_ui_upgrade($args + array('note' => '</textarea><b>'), false));
 	pg_assert_contains('&lt;/textarea&gt;&lt;b&gt;</textarea>', pg_install_ui_upgrade($args + array('note' => '</textarea><b>'), false));
 	pg_assert_false(strpos(pg_install_ui_upgrade($args + array('note' => ''), false), 'pg_upgrade_note'), 'no box without a note');

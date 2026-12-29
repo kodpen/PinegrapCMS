@@ -55,7 +55,7 @@ function test_installer_existing_site_warning_follows_the_upgrade_choice()
 {
 	$php = installer_existing_site_source();
 
-	pg_assert_contains("pg_install_ui_existing_site((\$upgrade_option == true) && (\$liveform->get_field_value('install_type') != 'install'))", $php, 'the warning starts hidden when the upgrade is chosen');
+	pg_assert_contains("pg_install_ui_existing_site((\$upgrade_option == true) && (\$liveform->get_field_value('install_type') != 'install'), (\$database_version == \$software_version) ? \$database_version : '')", $php, 'the warning starts hidden when the upgrade is chosen, and names the version when nothing is left to upgrade');
 	pg_assert_contains("\$(\"#pg_existing_site_warning\").toggleClass(\"d-none\", upgrading);", $php, 'the warning hides and shows with the upgrade choice');
 
 	$run = (int) strpos($php, 'function pg_install_run_start() {');
