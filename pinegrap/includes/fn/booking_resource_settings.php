@@ -700,6 +700,27 @@ function pg_booking_needs_new_service($name, $now)
 }
 
 /**
+ * The stored service a posted new one is already, 0 when it is none: the same
+ * values on the same place of the order. The add drawer carries the place
+ * after the last service, so a form drawn once that service stands has the
+ * next one, and the same service wanted twice is added twice. Pure.
+ *
+ * @param array $values the new one's columns (as pg_booking_settings_service_clean() values)
+ * @param array $known  id => stored row (pg_booking_settings_services())
+ * @return int
+ */
+function pg_booking_settings_service_added($values, $known)
+{
+    foreach ($known as $id => $row) {
+        if (!pg_booking_settings_services_to_write(array($id => $values), array($id => $row))) {
+            return (int) $id;
+        }
+    }
+
+    return 0;
+}
+
+/**
  * The posted services whose values differ from the stored ones: every drawer
  * is posted with each save, and only these are written. Pure.
  *

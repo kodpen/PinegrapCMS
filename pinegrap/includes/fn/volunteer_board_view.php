@@ -182,10 +182,12 @@ function pg_volunteer_shift_add_html(array $programme, $monday, array $post, $op
         return '<div class="col-6"><label class="form-label pg-field-label" for="vs_' . $name . '">' . h($label) . '</label><input type="time" data-pg-time="hh:mm" class="pg-input" id="vs_' . $name . '" name="' . $name . '" value="' . $value($name) . '" required></div>';
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+
     return '
     <dialog class="drawer drawer-end" id="vs_add" aria-labelledby="vs_add_title" style="width:min(480px,100%);--pg-drawer-height:85vh"' . ($open ? ' data-open="1"' : '') . '>
         <form method="post" action="edit_volunteer_programme.php" class="d-flex flex-column h-100">
-            ' . get_token_field() . '<input type="hidden" name="id" value="' . $programme['id'] . '"><input type="hidden" name="view" value="shifts"><input type="hidden" name="week" value="' . $monday . '">
+            ' . get_token_field() . pg_form_saved_once_field() . '<input type="hidden" name="id" value="' . $programme['id'] . '"><input type="hidden" name="view" value="shifts"><input type="hidden" name="week" value="' . $monday . '">
             <div class="drawer-header">
                 <div class="flex-grow-1 min-w-0">
                     <h5 class="drawer-title mb-0" id="vs_add_title">' . h(lang('Add shift')) . '</h5>

@@ -35,3 +35,32 @@ function test_form_saved_once_a_batch_of_key_codes_is_made_once()
 {
 	form_saved_once_records_check('add_key_code.php', 'add_key_code', 'INSERT INTO key_codes', 'includes/templates/edit_key_code.php');
 }
+
+function test_form_saved_once_a_programme_its_shifts_a_place_and_a_count_are_made_once()
+{
+	form_saved_once_records_check('edit_volunteer_programme.php', 'volunteer_programme_add', 'pg_volunteer_programme_create(', 'view_volunteer_programmes.php');
+	form_saved_once_records_check('edit_volunteer_programme.php', 'volunteer_shift_add', 'pg_volunteer_shift_add(', 'includes/fn/volunteer_board_view.php');
+	form_saved_once_records_check('edit_queue_place.php', 'queue_place_add', 'pg_waiting_place_create(', 'view_queue_places.php');
+	form_saved_once_records_check('erp_stock_counts.php', 'erp_stock_counts', 'erp_stock_count_create(', 'erp_stock_counts.php');
+}
+
+function test_booking_service_of_the_same_drawn_form_is_known()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_settings.php');
+
+	// As the new service's row is cleaned, and as the table holds it.
+	$new = array('name' => 'Consultation', 'length_minutes' => 30, 'price' => 12500, 'enabled' => 1, 'sort_order' => 3, 'own_hours' => '');
+	$known = array(
+		7 => array('id' => '7', 'name' => 'Consultation', 'length_minutes' => '30', 'price' => '12500', 'enabled' => '1', 'sort_order' => '2', 'own_hours' => null),
+		9 => array('id' => '9', 'sort_order' => '3') + array('name' => 'Consultation', 'length_minutes' => '30', 'price' => '12500', 'enabled' => '1', 'own_hours' => null),
+	);
+
+	pg_assert_same(9, pg_booking_settings_service_added($new, $known), 'the same form sent again');
+	pg_assert_same(0, pg_booking_settings_service_added(array('sort_order' => 4) + $new, $known), 'the form drawn anew carries the next place: another service');
+	pg_assert_same(0, pg_booking_settings_service_added(array('price' => 9000) + $new, $known), 'another price is another service');
+	pg_assert_same(0, pg_booking_settings_service_added($new, array()), 'none stored');
+
+	$save = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/bookings.save.php');
+	$ask = strpos($save, 'pg_booking_settings_service_added(');
+	pg_assert_true(($ask !== false) && ($ask < strpos($save, 'pg_booking_settings_save_services(')), 'the save asks before it writes');
+}
