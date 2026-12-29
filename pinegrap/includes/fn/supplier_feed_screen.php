@@ -460,7 +460,7 @@ function pg_supplier_feed_state($feed, $run)
  *                               products holding it
  * @param array      $products   live products: id => id, name, enabled, inventory,
  *                               inventory_quantity, price, taxable,
- *                               tax_rate, tax_class
+ *                               tax_rate, selection_type, tax_class
  * @param array      $items      this feed's matched items: product_id,
  *                               closed_by_feed, follow_price, buy_price
  * @param array|null $pricing    rules (the feed's rules with a margin, else
@@ -919,13 +919,14 @@ function pg_supplier_feed_amount_text($minor, $code, $zero = false)
 }
 
 /**
- * The tax a product's selling price holds, in percent: the shop's own rate
- * for it (pg_order_line_tax_rate()), 0 where the tax is added at the checkout
- * or the product bears none. A product still to be made is taxable and has
- * no rate of its own. Pure.
+ * The tax a product's selling price holds, in percent
+ * (pg_product_price_tax_rate()), 0 where the tax is added at the checkout or
+ * the product bears none. A product still to be made is taxable and has no
+ * rate of its own. Pure.
  *
  * @param array|null $own     pg_shop_own_tax_state(), null while prices hold no tax
- * @param array|null $product taxable, tax_rate, and tax_class where the column exists
+ * @param array|null $product taxable, tax_rate, selection_type, and tax_class where
+ *                            the column exists; null for a product still to be made
  * @return float
  */
 function pg_supplier_feed_tax_percent($own, $product)
@@ -934,9 +935,7 @@ function pg_supplier_feed_tax_percent($own, $product)
         return 0.0;
     }
 
-    $rate = pg_shop_own_product_rate($own, $product['tax_rate'] ?? null, (string) ($product['tax_class'] ?? 'standard'));
-
-    return pg_order_line_tax_rate(true, $product['taxable'] ?? 1, $rate, $own['zone_rate']);
+    return pg_product_price_tax_rate($own, is_array($product) ? $product : array('taxable' => 1));
 }
 
 /**
@@ -1722,7 +1721,7 @@ function pg_supplier_feed_test_pull($feed)
     $by_code = array();
     $by_barcode = array();
     $live = pg_catalog_bin_live_sql('products');
-    $columns = "products.id, products.name, products.enabled, products.inventory, products.inventory_quantity, products.price, products.taxable, products.tax_rate" . pg_shop_tax_class_sql('products.');
+    $columns = "products.id, products.name, products.enabled, products.inventory, products.inventory_quantity, products.price, products.taxable, products.tax_rate, products.selection_type" . pg_shop_tax_class_sql('products.');
 
     foreach (array_chunk(array_keys($codes), 500) as $chunk) {
         foreach ((array) db_items("SELECT " . $columns . " FROM products WHERE products.name IN ('" . implode("', '", array_map('escape', $chunk)) . "')" . $live . " ORDER BY products.id") as $product) {

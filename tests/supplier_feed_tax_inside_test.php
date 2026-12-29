@@ -103,3 +103,76 @@ function test_supplier_feed_tax_inside_draft_reprice_and_test_pull_agree()
 	pg_assert_same(13910, $diff['changed']['rows'][0]['price'], 'the test pull, at the product\'s own rate');
 	pg_assert_same(15470, $diff['added']['rows'][0]['price'], 'a record that becomes a draft');
 }
+
+// Prices kept from the time before the rule knew of a tax: these figures are
+// what every shop got, and what a shop that adds its tax at the checkout gets.
+function test_supplier_feed_tax_inside_no_tax_no_change()
+{
+	foreach (array(
+		'plain'              => array(13000, 10000, array('margin' => 30), 1.0, 1),
+		'fixed amount'       => array(13500, 10000, array('margin' => 30, 'fixed' => 500), 1.0, 1),
+		',90'                => array(16090, 12345, array('margin' => 30, 'rounding' => '90'), 1.0, 1),
+		',99'                => array(16099, 12345, array('margin' => 30, 'rounding' => '99'), 1.0, 1),
+		'whole'              => array(16000, 12345, array('margin' => 30, 'rounding' => 'whole'), 1.0, 1),
+		'the floor'          => array(11990, 10000, array('margin' => 5, 'floor_margin' => 19, 'rounding' => '90'), 1.0, 1),
+		'a rate'             => array(533332, 12345, array('margin' => 30, 'rounding' => 'none'), 33.2325, 1),
+		'yen'                => array(1604800, 12345, array('margin' => 30), 99.9999, 100),
+	) as $name => $case) {
+		pg_assert_same($case[0], pg_supplier_feed_price($case[1], $case[2], $case[3], $case[4]), $name);
+	}
+
+	$context = supplier_feed_tax_inside_context(array('tax' => null));
+
+	pg_assert_same(13000, supplier_feed_tax_inside_plan(array('tax_rate' => '7.000'), 10000, array('tax' => null))['price'], 'the pull');
+	pg_assert_same(13000, pg_supplier_feed_draft_price(10000, array('category' => '', 'brand' => ''), $context), 'a draft');
+	pg_assert_same(14300, pg_supplier_feed_reprice(10000, $context['rules'], 1.0, 1.1, 999), 'a single rule reprices whatever the price was');
+}
+
+// The margin left once the buyer's tax is out, in shops of several rates.
+function test_supplier_feed_tax_inside_margin_that_is_left()
+{
+	foreach (array('0' => 13000, '7' => 13910, '8.1' => 14053, '19' => 15470, '20' => 15600, '25.5' => 16315) as $tax => $price) {
+		pg_assert_same($price, pg_supplier_feed_price(10000, array('margin' => 30), 1.0, 1, (float) $tax), $tax . ' %');
+		pg_assert_same(13000, (int) round($price / (1 + (float) $tax / 100)), $tax . ' %: 130,00 is the shop\'s');
+	}
+
+	pg_assert_same(16200, pg_supplier_feed_price(10000, array('margin' => 30, 'fixed' => 500), 1.0, 1, 20.0), 'the fixed amount is without tax too');
+	pg_assert_same(171600, pg_supplier_feed_price(10000, array('margin' => 30), 11.0, 1, 20.0), 'another currency');
+	pg_assert_same(15599, pg_supplier_feed_price(10000, array('margin' => 30, 'rounding' => '99'), 1.0, 1, 20.0), ',99');
+	pg_assert_same(15600, pg_supplier_feed_price(10000, array('margin' => 30, 'rounding' => 'whole'), 1.0, 1, 20.0), 'whole');
+
+	$rules = array('margin' => 30, 'floor_margin' => 0, 'specific' => array(array('category' => 'Lampen', 'margin' => 60), array('brand' => 'Acme', 'margin' => 40)));
+	$context = supplier_feed_tax_inside_context(array('rules' => $rules));
+	pg_assert_same(19040, pg_supplier_feed_draft_price(10000, array('category' => 'Lampen', 'brand' => ''), $context), 'a category\'s rule');
+	pg_assert_same(16660, pg_supplier_feed_draft_price(10000, array('category' => '', 'brand' => 'Acme'), $context), 'a brand\'s rule');
+}
+
+function test_supplier_feed_tax_inside_which_products_hold_none()
+{
+	foreach (array(
+		'the shop\'s rate' => array(19.0, array()),
+		'its own rate'     => array(7.0, array('tax_rate' => '7.000')),
+		'its own rate of 0' => array(0.0, array('tax_rate' => '0.000')),
+		'not taxable'      => array(0.0, array('taxable' => '0')),
+		'a donation'       => array(0.0, array('selection_type' => 'donation')),
+	) as $name => $case) {
+		$product = supplier_feed_tax_inside_product($case[1]);
+		pg_assert_same($case[0], pg_supplier_feed_tax_percent(supplier_feed_tax_inside_context()['tax'], $product), $name);
+		pg_assert_same($case[0] > 0, pg_product_price_holds_tax(true, true, supplier_feed_tax_inside_context()['tax'], $product), $name . ': as the "Tax included" note says');
+	}
+
+	pg_assert_same(19.0, pg_supplier_feed_tax_percent(supplier_feed_tax_inside_context()['tax'], null), 'a product still to be made');
+	pg_assert_same(13000, supplier_feed_tax_inside_plan(array('selection_type' => 'donation'), 10000)['price'], 'a donation in the pull');
+}
+
+// A new exchange rate before the first pull with the tax in the prices: the
+// kept buy price may still hold the supplier's VAT.
+function test_supplier_feed_tax_inside_reprice_counts_the_tax_once()
+{
+	$rule = array('margin' => 30);
+
+	pg_assert_same(null, pg_supplier_feed_reprice(11900, $rule, 1.0, 1.1, 15470, 1, 19.0), 'buy price kept with VAT in it, price written from it: left to the pull');
+	pg_assert_same(null, pg_supplier_feed_reprice(10000, $rule, 1.0, 1.1, 13000, 1, 19.0), 'a price written without the tax: left to the pull');
+	pg_assert_same(17017, pg_supplier_feed_reprice(10000, $rule, 1.0, 1.1, 15470, 1, 19.0), 'a price written with it follows the rate');
+	pg_assert_same(17017, pg_supplier_feed_reprice(11900, $rule, 1.0, 1.1, 15470), 'the tax at the checkout: as before');
+}

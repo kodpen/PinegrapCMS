@@ -148,10 +148,11 @@ function pg_supplier_feed_drop_brake($matched, $dropped)
 /**
  * The buy price a record gives its item, followed or not: net of VAT when
  * the feed's prices include it (the record's VAT, else the product's own
- * rate, else the rate the shop's price holds), held under half or over ten times the item's last one.
+ * rate, else the rate the shop's price holds), held under half or over ten
+ * times the item's last one.
  *
  * @param array      $item    buy_price
- * @param array|null $product taxable, tax_rate, tax_class; null when the item has no live product
+ * @param array|null $product taxable, tax_rate, selection_type, tax_class; null when the item has no live product
  * @param array      $values  buy (null when not read), vat
  * @param array      $context vat_included, currency (the feed's), tax
  * @return array buy (net, null for none), item (columns to write, the
@@ -211,7 +212,7 @@ function pg_supplier_feed_item_buy($item, $product, $values, $context)
  *
  * @param array $item    buy_price, held_price, stock, follow_price, closed_by_feed
  * @param array $product price, inventory, inventory_quantity, enabled,
- *                       taxable, tax_rate, tax_class
+ *                       taxable, tax_rate, selection_type, tax_class
  * @param array $values  buy (null when not read), stock, vat
  * @param array $context rule (null for none), rate, vat_included,
  *                       step (the home currency's smallest unit), tax
@@ -724,7 +725,7 @@ function pg_supplier_feed_drop_sql($feed_id, $started)
  * The live products of these ids.
  *
  * @param array $ids
- * @return array id => price, inventory, inventory_quantity, enabled, taxable, tax_rate, bundle, tax_class
+ * @return array id => price, inventory, inventory_quantity, enabled, taxable, tax_rate, selection_type, bundle, tax_class
  */
 function pg_supplier_feed_products_of($ids)
 {
@@ -737,7 +738,7 @@ function pg_supplier_feed_products_of($ids)
 
     $bundle = (function_exists('pg_bundles_ready') && pg_bundles_ready()) ? 'bundle' : '0 AS bundle';
 
-    foreach ((array) db_items("SELECT id, name, price, inventory, inventory_quantity, enabled, taxable, tax_rate, " . $bundle . pg_shop_tax_class_sql() . "
+    foreach ((array) db_items("SELECT id, name, price, inventory, inventory_quantity, enabled, taxable, tax_rate, selection_type, " . $bundle . pg_shop_tax_class_sql() . "
         FROM products WHERE id IN ('" . implode("', '", $ids) . "')" . pg_catalog_bin_live_sql('products')) as $product) {
         $products[(int) $product['id']] = $product;
     }

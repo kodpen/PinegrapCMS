@@ -75,17 +75,18 @@ function pg_prices_with_tax_example_read()
 }
 
 /**
- * The question before the switch is turned: that no price is rewritten, what
- * a buyer pays from then on, and what keeps the rule it began under. Pure but
+ * The question before the switch is turned: that no price is rewritten but
+ * those a supplier feed writes, what a buyer pays from then on, and what keeps the rule it began under. Pure but
  * for lang().
  *
  * @param bool          $on           it is being turned on
  * @param array|null    $example      pg_prices_with_tax_example()
  * @param bool          $marketplaces the shop sends its prices to a marketplace
  * @param callable|null $money        minor units => text; null writes the base currency
+ * @param bool          $feeds        a supplier feed's price rule writes prices
  * @return array title, text, ok; plain text
  */
-function pg_prices_with_tax_question($on, $example, $marketplaces, $money = null)
+function pg_prices_with_tax_question($on, $example, $marketplaces, $money = null, $feeds = false)
 {
     $money = $money ?: function ($amount) {
         return pg_money_text($amount / 100, BASE_CURRENCY_SYMBOL, '', BASE_CURRENCY_CODE);
@@ -94,6 +95,12 @@ function pg_prices_with_tax_question($on, $example, $marketplaces, $money = null
     $text = array($on
         ? lang('No price is rewritten: the figure you typed becomes what the buyer pays, with the tax in it.')
         : lang('No price is rewritten: the tax is added to the figure you typed again, at the checkout.'));
+
+    if ($feeds) {
+        $text[] = $on
+            ? lang('Only the prices a supplier feed writes change: its next pull puts the tax in them.')
+            : lang('Only the prices a supplier feed writes change: its next pull takes the tax out of them.');
+    }
 
     if ($example !== null) {
         $text[] = lang(array(
@@ -126,6 +133,29 @@ function pg_prices_with_tax_question($on, $example, $marketplaces, $money = null
 }
 
 /**
+ * Whether a supplier feed's saved price rule writes the selling prices of the
+ * shop: a feed that is on, or paused and going on once it is let.
+ *
+ * @return bool
+ */
+function pg_prices_with_tax_feeds_read()
+{
+    if (!pg_schema_has('supplier_feeds')) {
+        return false;
+    }
+
+    foreach ((array) db_items("SELECT rules FROM supplier_feeds WHERE status <> 0") as $feed) {
+        $rules = json_decode((string) $feed['rules'], true);
+
+        if (is_array($rules) && isset($rules['margin'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The switch's row under Tax, with the value it was drawn with beside it.
  *
  * @return string HTML
@@ -134,7 +164,9 @@ function pg_prices_with_tax_row()
 {
     $on = pg_prices_include_tax();
     $question = pg_prices_with_tax_question(!$on, pg_prices_with_tax_example_read(),
-        pg_schema_has('marketplace_accounts', 'push_price') && ((int) db_value("SELECT COUNT(*) FROM marketplace_accounts WHERE push_price = 1 AND status <> 'paused'") > 0));
+        pg_schema_has('marketplace_accounts', 'push_price') && ((int) db_value("SELECT COUNT(*) FROM marketplace_accounts WHERE push_price = 1 AND status <> 'paused'") > 0),
+        null,
+        pg_prices_with_tax_feeds_read());
 
     return pg_commerce_settings_switch(
         'ecommerce_prices_include_tax',

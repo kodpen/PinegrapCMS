@@ -310,6 +310,11 @@ function pg_supplier_feed_rule_candidates($rules)
  * without decimals a rule's price with its fraction counts too: products
  * priced before the prices were whole still hold one.
  *
+ * Where the price holds a tax, even a single rule must have given the current
+ * price: a buy price kept before the shop's prices held their tax can still
+ * have the supplier's VAT in it, and the tax would be counted twice. The next
+ * pull reads both anew.
+ *
  * @param int   $buy      the item's buy price, net of VAT
  * @param array $rules    the feed's rules JSON decoded
  * @param float $old_rate home currency per unit before
@@ -339,7 +344,7 @@ function pg_supplier_feed_reprice($buy, $rules, $old_rate, $new_rate, $current, 
         }
     }
 
-    if (count($all) === 1) {
+    if ((count($all) === 1) && (($tax <= 0) || ($matching !== array()))) {
         $price = (int) key($all);
     } elseif (count($matching) === 1) {
         $price = (int) key($matching);

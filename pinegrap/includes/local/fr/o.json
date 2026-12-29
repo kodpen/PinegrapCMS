@@ -1844,6 +1844,8 @@
     "Only the person, signed in on a device, can undo an agent's edit; an application cannot do it for them.": "Seule la personne, connectée sur un appareil, peut annuler la modification d’un agent ; une application ne peut pas le faire à sa place.",
     "Only the person, through their own team devices session or an OAuth connection they approved, can reach their plans; an application key cannot.": "Seule la personne, par sa session d’appareils de l’équipe ou une connexion OAuth qu’elle a approuvée, peut accéder à ses plans ; une clé d’application ne le peut pas.",
     "Only the places in this browser were cleared.": "Seules les positions de ce navigateur ont été effacées.",
+    "Only the prices a supplier feed writes change: its next pull puts the tax in them.": "Seuls les prix écrits par un flux fournisseur changent : sa prochaine récupération y inclut la taxe.",
+    "Only the prices a supplier feed writes change: its next pull takes the tax out of them.": "Seuls les prix écrits par un flux fournisseur changent : sa prochaine récupération en retire la taxe.",
     "Only the prices and the discount follow; payment terms and the credit limit stay this account's. Making the chosen account passive does not stop its prices.": "Seuls les prix et la remise suivent ; les conditions de paiement et le plafond de crédit restent ceux de ce compte. Rendre le compte choisi inactif n’arrête pas ses prix.",
     "Only the public holidays (observances and half days are left out)": "Seulement les jours fériés (commémorations et demi-journées sont omises)",
     "Only the records of a collection keep revisions.": "Seuls les enregistrements d’une collection gardent des révisions.",
