@@ -232,6 +232,37 @@ function ws_assist_outside_address_match($url, $list)
 }
 
 /**
+ * An address as it is asked: one written as http on a host the list names as
+ * https alone goes over https, as many feeds still write their articles'
+ * addresses the old way. Pure.
+ *
+ * @param string   $url
+ * @param string[] $list ws_assist_outside_web_normalize()
+ * @return string ws_assist_outside_address()
+ */
+function ws_assist_outside_safer($url, $list)
+{
+    $url = ws_assist_outside_address($url);
+
+    // On a port of its own the other scheme is another door.
+    if (!preg_match('#^http://([^/?:]+)(?=[/?]|$)#', $url, $host)) {
+        return $url;
+    }
+
+    $safe = false;
+
+    foreach ((array) $list as $entry) {
+        if (preg_match('#^http://' . preg_quote($host[1], '#') . '(?:[/?]|$)#', (string) $entry)) {
+            return $url;
+        }
+
+        $safe = $safe || preg_match('#^https://' . preg_quote($host[1], '#') . '(?:[/?]|$)#', (string) $entry);
+    }
+
+    return $safe ? 'https://' . substr($url, 7) : $url;
+}
+
+/**
  * May a job ask for this address? Only as a person listed it, letter for
  * letter, or as a listed source named it (ws_assist_outside_links()). An
  * address is never put together by a model. One listed as http may be asked
@@ -324,6 +355,8 @@ function ws_assist_outside_links_keep($job_id, $links, $list)
     $marks = array();
 
     foreach ((array) $links as $link) {
+        $link = ws_assist_outside_safer($link, $list);
+
         if (ws_assist_outside_address_match($link, $list) !== '') {
             $marks[] = ws_assist_outside_link_mark($link);
         }
@@ -925,11 +958,14 @@ function ws_assist_outside_run($job, &$state, $args)
 
     if ($source === 'web') {
         $address = (string) ($args['address'] ?? '');
+        $address = ws_assist_outside_safer($address, $config['web']) ?: $address;
         // An article a listed feed names is read as the feed is, and a
         // redirect of it anywhere on the same host, never down to http. It
         // was read under the address the feed names, wherever that led.
         $listed = ws_assist_outside_asked($address, $config['web']);
-        $named = $follows && !$listed && (ws_keeper_news_named_by($duty, $address) !== '');
+        $feed = ($follows && !$listed) ? ws_keeper_news_named_by($duty, $address) : '';
+        $named = ($feed !== '');
+        $address = $named ? ws_assist_outside_safer($address, array($feed)) : $address;
         // The job's settings leave out what its reads kept.
         $kept = ($listed || $named) ? array() : json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"), true);
         $read = ($listed || $named || ws_assist_outside_asked($address, $config['web'], $kept['outside_named'] ?? array()))

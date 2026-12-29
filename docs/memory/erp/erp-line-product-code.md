@@ -17,6 +17,7 @@ description: The product's code (Product ID / SKU) under a line's name on the ER
 - `erp_line_code_shown($code, $description)`: no product, or the description says the code already (a product without a name is described by its code; a code typed into the text). A code of digits alone counts only as the whole description: a number in a name is a size or a count.
 
 ## How is it drawn?
+- Also in "Return an Invoice", the card refund window of an order and what has arrived on a purchase order: each is filled in line by line, and two sizes of one product looked the same there (PR #23369).
 - 8 pt grey, `dir="ltr"` around the code, wrapping with the cell (`overflow-wrap: anywhere`). On screens `erp_line_code_html()`.
 - The API gives it as `sku` on every line of an invoice, a delivery note, a quote and a purchase order.
 

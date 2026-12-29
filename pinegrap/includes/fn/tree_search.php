@@ -528,7 +528,7 @@ function pg_tree_search_save_page($page_id, $tree, $user_id)
           WHERE page_id = ?", array($tree_json, $code, (int) $user_id, $page_id));
 
     if (function_exists('pg_page_revision_record')) {
-        pg_page_revision_record($page_id, $style_id, $tree_json, $code, (int) $user_id, 'publish');
+        pg_page_revision_record($page_id, $style_id, $tree_json, $code, (int) $user_id, 'replace');
     }
 
     if (function_exists('pg_tr_owner_saved')) {
@@ -704,7 +704,7 @@ function pg_tree_search_save_design($style_id, $tree, $user_id)
               WHERE page_id = ?", array($code, (int) $user_id, $page_id));
 
         if (function_exists('pg_page_revision_record')) {
-            pg_page_revision_record($page_id, $style_id, $tree_json, $code, (int) $user_id, 'publish');
+            pg_page_revision_record($page_id, $style_id, $tree_json, $code, (int) $user_id, 'replace');
         }
 
         if (function_exists('pg_tr_owner_saved')) {

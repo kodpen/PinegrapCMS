@@ -134,6 +134,7 @@ function test_designer_activity_sentences()
 	pg_assert_same('restored an earlier version of Prices', pg_designer_activity_sentence('restore', 'Prices'));
 	pg_assert_same('imported About', pg_designer_activity_sentence('import', 'About'));
 	pg_assert_same('changed Home with the assistant', pg_designer_activity_sentence('ai', 'Home'));
+	pg_assert_same('changed Home with Find and Replace', pg_designer_activity_sentence('replace', 'Home'));
 	pg_assert_same('published Home with a release bundle', pg_designer_activity_sentence('bundle', 'Home'));
 	pg_assert_same('applied a content change to Home', pg_designer_activity_sentence('applied', 'Home'));
 	pg_assert_same('moved Home to the Recycle Bin', pg_designer_activity_sentence('page_recycle', 'Home'));

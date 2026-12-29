@@ -6176,6 +6176,7 @@
     "changed the settings of the shared component {var:1}": "{var:1} ortak bileşeninin ayarlarını değiştirdi",
     "changed the {var:1} application of connected accounts": "bağlı hesapların {var:1} uygulamasını değiştirdi",
     "changed the {var:1} connection": "{var:1} bağlantısını değiştirdi",
+    "changed {var:1} with Find and Replace": "{var:1} sayfasını Bul ve Değiştir ile değiştirdi",
     "changed {var:1} with the assistant": "{var:1} sayfasını asistanla değiştirdi",
     "changelog, update, version, new features, bug fixes": "değişiklik günlüğü, güncelleme, sürüm, yeni özellikler, hata düzeltmeleri",
     "changes is a list of objects.": "changes bir nesne listesidir.",

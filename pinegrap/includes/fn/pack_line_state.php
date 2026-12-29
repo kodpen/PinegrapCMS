@@ -146,6 +146,27 @@ function pg_pack_line_states(array $ship_to_ids)
 }
 
 /**
+ * Whether goods of an address are on back order: sold while the shop had too
+ * few of them, and not in yet. No day is known for them. Pure.
+ *
+ * @param array $states pg_pack_line_states() of the address
+ * @return array waits (bool, a unit is on back order), all (bool, nothing of
+ *               the address is in the shop, pre-orders included)
+ */
+function pg_pack_back_order_wait(array $states)
+{
+    $back = false;
+    $here = false;
+
+    foreach ($states as $state) {
+        $back = $back || (($state['waits'] > 0) && ($state['preorder'] === ''));
+        $here = $here || ($state['units'] > $state['waits']);
+    }
+
+    return array('waits' => $back, 'all' => $back && !$here);
+}
+
+/**
  * The read of pg_pack_line_states(). The components of a bundle are given
  * the shape of order lines, so that one rule tells of both whether a
  * pre-order is out (pg_preorder_line_waits_sql()). Pure but for the columns

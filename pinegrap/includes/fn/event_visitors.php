@@ -263,7 +263,7 @@ function pg_event_visitors_read(array $month, array $user, $event_id = 0)
     $names = array();
 
     foreach ($products ? pg_check_in_rows("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', array_map('intval', $products)) . ")", array()) : array() as $row) {
-        $names[(int) $row['id']] = trim(html_entity_decode(strip_tags((string) $row['short_description']), ENT_QUOTES, 'UTF-8'));
+        $names[(int) $row['id']] = trim(html_entity_decode(pg_text_without_tags($row['short_description']), ENT_QUOTES, 'UTF-8'));
         $names[(int) $row['id']] = ($names[(int) $row['id']] !== '') ? $names[(int) $row['id']] : (string) $row['name'];
     }
 

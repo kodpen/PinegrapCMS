@@ -57,6 +57,13 @@ function pg_stock_notify_event_url($base, $page, $event_id, $occurrence) { retur
 function pg_bundles_ready() { return true; }
 function pg_bundle_names_cut($names) { return implode(', ', $names); }
 function remove_order_item($id) { global $removed; $removed[] = (int) $id; }
+// The second language: '' is the source language.
+$language = '';
+function pg_tr_active() { global $language; return $language !== ''; }
+function pg_tr_load() {}
+function pg_tr_language() { global $language; return $language; }
+function pg_tr_prefix($code) { return $code; }
+function pg_tr_rewrite_url($value, $prefix) { return '/' . $prefix . $value; }
 require $pg_dir . '/includes/fn/calendar.php';
 require $pg_dir . '/includes/fn/event_ticket_only.php';
 
@@ -340,6 +347,29 @@ function test_event_ticket_only_is_refused_where_the_line_is_written()
 	// The writers beside add_order_item(): the gifts of offers.
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_same(substr_count($source, ". pg_offer_gift_product_join_sql('"), substr_count($source, ". pg_offer_gift_dated_sql('"), 'no offer gives a ticket without a date');
+}
+
+function test_event_ticket_only_link_opens_the_page_in_its_language()
+{
+	$found = event_ticket_only_test_run(<<<'PHP'
+product(1);
+product(2);
+event(1, 1, '2027-02-01 20:00:00');
+event(3, 2, '2027-02-01 20:00:00');
+only(array(1, 2));
+$source = pg_event_ticket_only_link(pg_event_ticket_only(array(1))[1]);
+$language = 'de';
+echo json_encode(array('source' => $source, 'german' => pg_event_ticket_only_link(pg_event_ticket_only(array(1))[1]), 'no_page' => pg_event_ticket_only_link(pg_event_ticket_only(array(2))[2])));
+PHP
+	);
+
+	if ($found === null) {
+		return;
+	}
+
+	pg_assert_same('<a href="/event?id=1&amp;recurrence_number=0">Choose a date</a>', $found['source']);
+	pg_assert_same('<a href="/de/event?id=1&amp;recurrence_number=0">Choose a date</a>', $found['german']);
+	pg_assert_same('', $found['no_page'], 'no page shows the event: no link');
 }
 
 // functions.php does not load the file: a caller loads it in the same

@@ -1216,6 +1216,7 @@ function pg_panel_designer($request, $action)
                 $po_cfg = json_decode((string)db_value("SELECT system_region_config FROM shared_components WHERE id = '" . $po_sid . "' LIMIT 1"), true);
             }
             $po_record = (isset($request['record']) && is_scalar($request['record'])) ? (int)$request['record'] : 0;
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
             respond(array('status' => 'success', 'open' => pg_rec_edit_open($user, $po_cfg, $po_page, $po_record)));
             break;
 

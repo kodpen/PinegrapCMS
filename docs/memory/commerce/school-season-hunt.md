@@ -28,7 +28,7 @@ module: list_paging, widgets_order_form, order_view
 ## What was left?
 - Goods that arrive are not given to a counter sale that waits for them, and nobody is told whom to ring (`arrived-goods-waiting-orders.md`: a counter sale counts as handed over).
 - Order Reports has no level by product group or brand; the products file has no column for groups or attributes.
-- Not walked: the author's evening with its waiting list, click and collect, gift wrap, a school's order in two deliveries, points and gift cards on books.
+- Not walked: click and collect, gift wrap, points. The author's evening, a school's order in two deliveries and gift cards on books: `bookshop-hunt.md`.
 
 Tests: `tests/school_season_hunt_test.php`.
 

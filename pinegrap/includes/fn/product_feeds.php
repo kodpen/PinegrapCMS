@@ -131,11 +131,17 @@ function pg_product_feed_money($minor_units, $currency)
 }
 
 // A GTIN the feeds accept: 8, 12, 13 or 14 digits with a valid GS1 check
-// digit. Spaces and dashes typed into the product screen are dropped; any
-// other value gives '' so the field is left out rather than rejected.
+// digit. Spaces and dashes typed into the product screen are dropped, a
+// ten-digit ISBN is given as the 978 number of the same book; any other
+// value gives '' so the field is left out rather than rejected.
 function pg_product_feed_gtin($value)
 {
     $digits = str_replace(array(' ', '-'), '', trim((string) $value));
+
+    if (strlen($digits) === 10) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/isbn.php');
+        $digits = pg_isbn_twin($digits);
+    }
 
     if (($digits === '') || !ctype_digit($digits) || !in_array(strlen($digits), array(8, 12, 13, 14), true)) {
         return '';

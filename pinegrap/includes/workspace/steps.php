@@ -349,7 +349,9 @@ function ws_step_result_data($kind, $config, $done)
 
         // A written cell the box had no room for (ws_step_row_get_fit()) is
         // not kept as an empty one.
-        if (($kind === 'row_get') && ($value === null) && preg_match('/^cell_\d+_text$/', $key)) {
+        // Nor is a written total (ws_step_rows_get_fit()).
+        if (($value === null) && ((($kind === 'row_get') && preg_match('/^cell_\d+_text$/', $key))
+            || (($kind === 'rows_get') && preg_match('/^(sum|avg|min|max)_\d+_text$/', $key)))) {
             continue;
         }
 
@@ -2641,7 +2643,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     } elseif ($kind === 'row_get') {
         $done = ws_step_row_get_do($owner, $action, ws_flow_row_written_reads($graph));
     } elseif ($kind === 'rows_get') {
-        $done = ws_step_rows_get_do($owner, $action, ws_flow_row_written_reads($graph));
+        $done = ws_step_rows_get_do($owner, $action, ws_flow_row_written_reads($graph), ws_step_rows_get_written_reads($graph));
     } elseif ($kind === 'record_get') {
         $done = ws_step_record_get_do($owner, $action);
     } elseif ($kind === 'records_find') {

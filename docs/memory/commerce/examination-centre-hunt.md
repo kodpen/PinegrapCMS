@@ -27,4 +27,8 @@ A centre that holds language and trade examinations: event tickets with a produc
 - "Fewer pieces" on an unpaid order voids the last tickets; the pupil cannot be picked.
 - The note on extra time is on the order and the return screen, not at the door nor in guests.csv.
 - Taking a certificate back is "Reset progress".
-- Not walked: an objection form with a last day, results seen by another member, visitors by kind of examination.
+
+## What did the second walk find? (2026-12-29, no fault)
+- Objection form: an application programme gives it the last day. A form left open and sent after it is refused with the programme's own text, nothing saved. The programme opens only with a round, its end and criteria whose weights make 100.
+- Another member's results: the submission's address, its page and the member's own list show nothing of it, the staff list answers 403, signed out goes to the sign-in.
+- "Visitors by kind": sold and returned tickets by examination add up; people checked in were not tried.

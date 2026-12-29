@@ -177,16 +177,24 @@ function erp_import_field_synonyms()
         'language' => 'Document language', 'account_id' => 'Account ID',
     );
     $translated = array(
-        'title' => array('Nombre', 'Nom'), 'kind' => array('Typ', 'Tipo'),
+        'title' => array(
+            'Nombre', 'Nom', 'Raison sociale', 'Société', 'Entreprise', 'Client', 'Nom du client', 'Razón social', 'Empresa',
+            'Cliente', 'Nombre del cliente'),
+        'kind' => array('Typ', 'Tipo'),
         'is_person' => array('Steuerpflichtigen-Art', 'Contribuyente', 'Contribuable'),
-        'tax_number' => array('Steuernummer', 'Número fiscal', 'Numéro fiscal'),
+        'tax_number' => array(
+            'Steuernummer', 'Número fiscal', 'Numéro fiscal', 'N° TVA', 'Numéro de TVA', 'N° TVA intracommunautaire',
+            'TVA intracommunautaire', 'NIF', 'CIF', 'NIF/CIF', 'CIF/NIF', 'NIF-IVA'),
         'tax_office' => array('Finanzamt', 'Oficina tributaria', 'Centre des impôts'),
-        'email' => array('E-Mail-Adresse', 'Dirección de correo electrónico', 'Adresse e-mail'),
-        'phone' => array('Telefonnummer', 'Número de teléfono', 'Numéro de téléphone'),
-        'address' => array('Adresse', 'Dirección'), 'district' => array('Bezirk', 'Distrito', 'Arrondissement'),
-        'city' => array('Stadt', 'Ciudad', 'Ville'), 'state' => array('Bundesland / Provinz', 'Estado / provincia', 'Région / province'),
+        'email' => array('E-Mail-Adresse', 'Dirección de correo electrónico', 'Adresse e-mail',
+            'Courriel', 'Adresse mail', 'Correo electrónico', 'Correo'),
+        'phone' => array('Telefonnummer', 'Número de teléfono', 'Numéro de téléphone',
+            'Téléphone', 'Teléfono', 'Portable', 'Móvil'),
+        'address' => array('Adresse', 'Dirección', 'Rue', 'Calle'), 'district' => array('Bezirk', 'Distrito', 'Arrondissement'),
+        'city' => array('Stadt', 'Ciudad', 'Ville', 'Localidad', 'Población'), 'state' => array('Bundesland / Provinz', 'Estado / provincia', 'Région / province'),
         'postcode' => array('Postleitzahl', 'Código postal', 'Code postal'), 'country_code' => array('Land', 'País', 'Pays'),
-        'currency' => array('Währung', 'Moneda', 'Devise'), 'status' => array('Estado', 'Statut'), 'notes' => array('Notizen', 'Notas'),
+        'currency' => array('Währung', 'Moneda', 'Devise'), 'status' => array('Estado', 'Statut'),
+        'notes' => array('Notizen', 'Notas', 'Remarques', 'Observations', 'Observaciones'),
         'payment_days' => array('Zahlungsziel (Tage)', 'Plazo de pago (días)', 'Délai de paiement (jours)'),
         'overdue_notify_days' => array('Erinnerungsschwelle (Tage)', 'Umbral del recordatorio (días)', 'Seuil de rappel (jours)'),
         'overdue_notify_customer' => array('Kunden erinnern', 'Recordárselo al cliente', 'Relancer le client'),
@@ -209,8 +217,9 @@ function erp_import_field_synonyms()
 /**
  * A header name reduced to what two people typing the same thing share.
  *
- * Lower case, no spaces, dots, dashes or underscores, and Turkish letters
- * folded onto their plain forms so "Ünvan", "unvan" and "UNVAN" are one word.
+ * Lower case, no spaces, dots, dashes or underscores, and marked Latin letters
+ * folded onto their plain forms so "Ünvan", "unvan" and "UNVAN" are one word,
+ * as "Téléphone" and "TELEPHONE" are.
  *
  * @param string $header
  * @return string
@@ -218,11 +227,8 @@ function erp_import_field_synonyms()
 function erp_import_normalize_header($header)
 {
     $header = mb_strtolower(trim((string) $header), 'UTF-8');
-    $header = str_replace(
-        array('ç', 'ğ', 'ı', 'i̇', 'ö', 'ş', 'ü', 'â', 'î', 'û'),
-        array('c', 'g', 'i', 'i', 'o', 's', 'u', 'a', 'i', 'u'),
-        $header
-    );
+    // A capital İ is an i with a dot of its own by now.
+    $header = pg_transliterate_to_ascii(str_replace('i̇', 'i', $header));
 
     return preg_replace('/[\s._\-\/:()*]+/u', '', $header);
 }
@@ -465,7 +471,7 @@ function erp_import_parse_is_person($value)
     $key = erp_import_normalize_header($value);
 
     $person = array('sahis', 'kisi', 'gercek', 'gercekkisi', 'bireysel', 'person', 'individual', 'evet', 'yes', '1', 'tckn', 'persona', 'personne');
-    $company = array('sirket', 'firma', 'tuzel', 'tuzelkisi', 'kurumsal', 'company', 'corporate', 'legal', 'hayir', 'no', '0', 'vkn', 'unternehmen', 'empresa', 'société');
+    $company = array('sirket', 'firma', 'tuzel', 'tuzelkisi', 'kurumsal', 'company', 'corporate', 'legal', 'hayir', 'no', '0', 'vkn', 'unternehmen', 'empresa', 'societe');
 
     if (in_array($key, $person, true)) {
         return 1;

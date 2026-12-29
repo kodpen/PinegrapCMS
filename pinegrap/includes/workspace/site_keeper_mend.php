@@ -241,7 +241,7 @@ function ws_keeper_mend_kept($job, $id, $page_id, $rules, $now)
         ws_assist_second_request($job, $second, array(ws_keeper_design_number($id)));
     } elseif (ws_keeper_mend_waits($why)) {
         ws_assist_log((int) $job['id'], 'not_applied', array('change' => -(int) $id, 'design' => (int) $id, 'waits' => 1, 'record_type' => 'page', 'record_id' => (int) $page_id,
-            'error' => ws_keeper_mend_said($why), 'why' => 'keeper_' . $why));
+            'error' => ws_keeper_mend_said($why) . ws_keeper_why_whose($job, $why), 'why' => 'keeper_' . $why));
     } else {
         ws_keeper_mend_not($job, $id, $page_id, $why);
     }

@@ -123,7 +123,7 @@ function ws_keeper_second_save($viewer, $assistant)
  * @param array $change ws_ai_changes row, id 0 before it is one
  * @param array $types  ws_change_types()
  * @param int   $now
- * @return string '' | mailed | second_waits (not checked yet) | unchecked (nobody can) | agent (its writer works outside the site) | sources (its facts are not there) | apart (they contradict each other) | second (held) | quiet
+ * @return string '' | mailed | second_waits (not checked yet) | unchecked (nobody can) | unseen (a customer's data) | drawn (a picture's words cannot be read as text) | agent (its writer works outside the site) | sources (its facts are not there) | apart (they contradict each other) | second (held) | quiet
  */
 function ws_keeper_held_why($job, $change, $types, $now)
 {
@@ -139,6 +139,13 @@ function ws_keeper_held_why($job, $change, $types, $now)
         // It would let through what it is not shown.
         if (ws_keeper_second_hidden($change, (string) ($job['node_id'] ?? ''))) {
             return 'unseen';
+        }
+
+        // Nor what stands in a picture and is no text there.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pictures.php');
+
+        if (ws_keeper_pictures_unread($job, $change)) {
+            return 'drawn';
         }
 
         $sources = ws_keeper_facts_why($job, $change);
@@ -415,12 +422,12 @@ function ws_keeper_second_start($row, $job)
     $changes = array();
     $rows = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pictures.php');
 
     foreach ($ids ? (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND id IN (" . implode(',', array_map('intval', $ids)) . ") ORDER BY id") : array() as $change) {
         $rows[] = $change;
         $article = ws_keeper_second_article($change);
-        $words = ws_assist_pl_shown((int) $job['id'], json_decode((string) ($change['fields'] ?? ''), true)) + (($article === null) ? array() : ws_assist_pl_record((int) $change['record_id']));
+        $words = ws_keeper_pictures_all($job, $change, ($article === null) ? array() : ws_assist_pl_record((int) $change['record_id']));
         $changes[(int) $change['id']] = ws_keeper_second_change($change, $types, (string) ($job['node_id'] ?? '')) + (($article === null) ? array() : array('article' => $article)) + ($words ? array('words in its pictures, shown on the site' => $words) : array());
     }
 

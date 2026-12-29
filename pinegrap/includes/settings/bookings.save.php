@@ -276,14 +276,17 @@ if ($liveform->check_form_errors()) {
 
 // Each write says whether it went through: a failed query returns false
 // without a word, and the screen then said Saved over unchanged rows.
-$booking_written = pg_booking_settings_save_services(pg_booking_settings_services_to_write($booking_service_rows, $booking_known), $booking_service_new, $booking_now);
+// A new service whose save lost its answer stands already when the same form
+// is sent again: it is not added a second time.
+$booking_service_added = $booking_service_new ? pg_booking_settings_service_added($booking_service_new[0], $booking_known) : 0;
+$booking_written = pg_booking_settings_save_services(pg_booking_settings_services_to_write($booking_service_rows, $booking_known), $booking_service_added ? array() : $booking_service_new, $booking_now);
 
 $booking_resources_written = pg_booking_resources_save($booking_resource_rows['rows'], $booking_resource_rows['new'], $booking_resource_places, $booking_now);
 
 foreach ($booking_need_rows['needs'] as $service_id => $booking_need_list) {
 
     if ($service_id === 'new') {
-        $service_id = $booking_service_new ? pg_booking_needs_new_service($booking_service_new[0]['name'], $booking_now) : 0;
+        $service_id = ($booking_service_new && !$booking_service_added) ? pg_booking_needs_new_service($booking_service_new[0]['name'], $booking_now) : $booking_service_added;
     }
 
     $booking_resources_written = pg_booking_needs_save($service_id, $booking_need_list) && $booking_resources_written;

@@ -1138,15 +1138,32 @@ function select_selection_type($selected_selection_type = '')
     }
     return $output;
 }
+/**
+ * The site's page a screen of the software directory is drawn on, finished
+ * as the site sends its pages: in the visitor's language, with the language
+ * its forms and links go on in. A mail body is not a page of the visit and
+ * comes as it is drawn.
+ *
+ * @param int    $page_id
+ * @param string $system_content the screen's own content, '' where the page's region draws it
+ * @param bool   $for_mail       true when the screen is a mail's body
+ * @return string
+ */
+function pg_page_type_screen_page($page_id, $system_content = '', $for_mail = false)
+{
+    require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+    $output = get_page_content($page_id, $system_content, '', 'preview', false, array(), false, ($_SESSION['software']['device_type'] ?? ''));
+
+    return $for_mail ? $output : pg_tr_finalize($output);
+}
 function get_registration_entrance_screen()
 {
     // The site's registration entrance page, if it has one outside the Recycle Bin.
     // A visitor kept off the site's pages gets the default screen below.
     $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('registration entrance');
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id']);
         // else there is not a registration entrance page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_registration_entrance.php');
@@ -1163,9 +1180,8 @@ function get_membership_entrance_screen()
     $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('membership entrance');
     // if there is a membership entrance page
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id']);
         // else there is not a membership entrance page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_membership_entrance.php');
@@ -1190,13 +1206,12 @@ function get_registration_confirmation_screen($host = null)
     $row = pg_page_type_screen_kept_to_panel($host !== null) ? null : pg_page_type_live_row('registration confirmation');
     // if there is a registration confirmation page
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         require_once(PG_FUNCTIONS_DIR . '/get_registration_confirmation_screen_content.php');
         // The page's system region renders this content itself on the
         // request host; a given host builds it here instead.
         $system_content = ($host === null) ? '' : get_registration_confirmation_screen_content($host);
         // get page content
-        $output = get_page_content($row['page_id'], $system_content, $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id'], $system_content, $host !== null);
         // else there is not a registration confirmation page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_registration_confirmation_screen_content.php');
@@ -1263,13 +1278,12 @@ function get_membership_confirmation_screen($host = null)
     $row = pg_page_type_screen_kept_to_panel($host !== null) ? null : pg_page_type_live_row('membership confirmation');
     // if there is a membership confirmation page
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         require_once(PG_FUNCTIONS_DIR . '/get_membership_confirmation_screen_content.php');
         // The page's system region renders this content itself on the
         // request host; a given host builds it here instead.
         $system_content = ($host === null) ? '' : get_membership_confirmation_screen_content($host);
         // get page content
-        $output = get_page_content($row['page_id'], $system_content, $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id'], $system_content, $host !== null);
         // else there is not a membership confirmation page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_membership_confirmation_screen_content.php');
@@ -1285,9 +1299,8 @@ function get_my_account_profile_screen()
     $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('my account profile');
     // if there is a my account profile page
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id']);
         // else there is not a my account profile page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_my_account_profile.php');
@@ -1303,9 +1316,8 @@ function get_email_preferences_screen()
     $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('email preferences');
     // if there is an e-mail preferences page
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id']);
         // else there is not an e-mail preferences page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_email_preferences.php');
@@ -1321,9 +1333,8 @@ function get_view_order_screen()
     $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('view order');
     // if there is a view order page
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id']);
         // else there is not a view order page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
@@ -1339,9 +1350,8 @@ function get_update_address_book_screen()
     $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('update address book');
     // if there is an update address book page
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id']);
         // else there is not an update address book page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_update_address_book.php');
@@ -1441,9 +1451,8 @@ function get_forgot_password_screen()
     // The site's forgot password page, if it has one outside the Recycle Bin.
     $row = pg_page_type_live_row('forgot password');
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id']);
         // else there is not a forgot password page, so use default screen
     } else {
         // A site built in the visual page editor keeps this form on the page
@@ -1471,9 +1480,8 @@ function get_login_screen()
     // The site's login page, if it has one outside the Recycle Bin.
     $row = pg_page_type_live_row('login');
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id']);
         // else there is not a login page, so use default screen
     } else {
         // A site built in the visual page editor signs visitors in on the page
@@ -1497,9 +1505,8 @@ function get_logout_screen()
     // A visitor kept off the site's pages gets the default screen below.
     $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('logout');
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id']);
         // else there is not a login page, so use default screen
     } else {
         // The default screen, on the sign-in card inside
@@ -1522,9 +1529,8 @@ function get_affiliate_sign_up_form_screen()
     $row = pg_page_type_screen_kept_to_panel() ? null : pg_page_type_live_row('affiliate sign up form');
     // if there is an affiliate sign up form page
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id']);
         // else there is not an affiliate sign up form page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_affiliate_sign_up_form_screen_content.php');
@@ -1556,9 +1562,8 @@ function get_affiliate_sign_up_confirmation_screen($for_mail = false)
     $row = pg_page_type_screen_kept_to_panel($for_mail) ? null : pg_page_type_live_row('affiliate sign up confirmation');
     // if there is an affiliate sign up confirmation page
     if ($row !== null) {
-        require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
+        $output = pg_page_type_screen_page($row['page_id'], '', $for_mail);
         // else there is not an affiliate sign up confirmation page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_affiliate_sign_up_confirmation_screen_content.php');

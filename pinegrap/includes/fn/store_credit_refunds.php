@@ -222,7 +222,7 @@ function pg_credit_refund_rate_error()
  */
 function pg_credit_refund_order_money(array $order, $amount)
 {
-    return (pg_order_card_rate($order) === 1.0) ? pg_order_log_money($amount) : pg_order_money($order, $amount);
+    return (pg_order_card_rate($order) === 1.0) ? pg_order_base_money_text($amount) : pg_order_money($order, $amount);
 }
 
 /**
@@ -706,7 +706,7 @@ function pg_credit_refund_cancel_mail(array $order, $amount, $credit)
                 'customer'     => $customer,
                 'order_number' => $order_number,
                 'amount'       => pg_credit_refund_order_money($order, $amount),
-                'credit'       => pg_order_log_money($credit),
+                'credit'       => pg_order_base_money_text($credit),
                 'from_name'    => $from_name,
             )),
         );

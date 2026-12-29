@@ -132,6 +132,12 @@ function test_settings_left_open_marks_and_records()
 	settings_left_open_test_same('x=2&s[7][name]=New', settings_left_open_test_run('x=1', 'x=1', 'x=2', 'x=1&s[7][name]=New'),
 		'a record added meanwhile is posted as it is stored');
 
+	settings_left_open_test_same('s[new][order]=4&s[new][name]=Yoga&x=1', settings_left_open_test_run('s[new][order]=4&s[new][name]=&x=1', 's[new][order]=4&s[new][name]=&x=1', 's[new][order]=4&s[new][name]=Yoga&x=1', 's[new][order]=5&s[new][name]=&x=1'),
+		'the fields of an add form that was filled in go together, so one sent again is the same record');
+
+	settings_left_open_test_same('s[new][order]=5&s[new][name]=&x=2', settings_left_open_test_run('s[new][order]=4&s[new][name]=&x=1', 's[new][order]=4&s[new][name]=&x=1', 's[new][order]=4&s[new][name]=&x=2', 's[new][order]=5&s[new][name]=&x=1'),
+		'an add form left empty follows the pane');
+
 	settings_left_open_test_same('x=2&s[7][name]=Old', settings_left_open_test_run('x=1&s[7][name]=Old', 'x=1&s[7][name]=Old', 'x=2&s[7][name]=Old', 'x=1'),
 		'a field the pane no longer draws goes as it was');
 

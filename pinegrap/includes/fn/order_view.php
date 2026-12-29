@@ -297,6 +297,8 @@ function pg_order_view_contents_fact(array $components, $quantity, $stock = true
  */
 function pg_order_view_lines_read($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
+
     $ids = array_map('intval', (array) db_values("SELECT id FROM order_items WHERE order_id = '" . (int) $order_id . "'"));
 
     return array(

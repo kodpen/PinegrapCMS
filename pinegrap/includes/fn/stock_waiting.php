@@ -367,7 +367,9 @@ function pg_stock_waiting_serve($product_id, $was_out)
     );
 
     pg_stock_waiting_given($note);
-    log_activity(pg_log_lang(pg_stock_waiting_sentence($note)));
+    log_activity(pg_staff_lang(function () use ($note) {
+        return lang(pg_stock_waiting_sentence($note));
+    }));
 
     return $given;
 }

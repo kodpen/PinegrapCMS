@@ -95,7 +95,7 @@ function test_translate_product_pictures_segments()
 
 function test_translate_product_pictures_go_with_their_product()
 {
-	pg_assert_same(array(array('product', 7), array('product_picture', 7)), pg_tr_scope_owners('product:7'), 'a saved product\'s job takes its pictures\' texts');
+	pg_assert_same(array(array('product', 7), array('product_picture', 7), array('product_form', 7)), pg_tr_scope_owners('product:7'), 'a saved product\'s job takes its pictures\' and its form\'s texts');
 	pg_assert_same(array(array('product_group', 7)), pg_tr_scope_owners('product_group:7'));
 	pg_assert_true(in_array('product_picture', pg_tr_owner_groups()['catalog']['types'], true));
 	$lines = pg_tr_screen_use_lines(array(array('owner_type' => 'product_picture', 'owner_id' => 7), array('owner_type' => 'product', 'owner_id' => 7)),

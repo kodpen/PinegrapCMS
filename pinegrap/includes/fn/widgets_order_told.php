@@ -220,7 +220,7 @@ function pg_order_view_told_preorders($order_id)
 
 /**
  * One reserved date: the event's name, its day and hour as its page writes
- * them, and its place. Pure.
+ * them, and its place, the name and the place in the page's language.
  *
  * @param array|false $event pg_calendar_event_order_line()
  * @return string plain text, '' for no event
@@ -233,10 +233,10 @@ function pg_order_view_told_event_words($event)
 
     $details = array_filter(array(
         trim(html_entity_decode(strip_tags((string) $event['date_and_time_range']), ENT_QUOTES, 'UTF-8')),
-        trim((string) ($event['location'] ?? '')),
+        pg_tr_data_text(trim((string) ($event['location'] ?? ''))),
     ), 'strlen');
 
-    return $event['name'] . ($details ? ': ' . implode(', ', $details) : '');
+    return pg_tr_data_text((string) $event['name']) . ($details ? ': ' . implode(', ', $details) : '');
 }
 
 /**

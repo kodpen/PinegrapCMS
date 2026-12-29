@@ -27,6 +27,16 @@ Before #4449 `$output_gift_card_variables` was set to `''`, so the heading
 stood over nothing and an operator could send a gift card e-mail without
 the card code.
 
+## What is sent when the plain-text Body is empty?
+
+The built-in text: "Gift Card", the code, the amount, who it is from and the
+message (`pg_order_gift_card_email_line()`), as for a deleted e-mail page. The
+product screen chooses plain text and asks for no Body; the mail queue refuses
+a message without content, so before #23344 a paid card's code never reached its
+recipient ("The message has no content."). A Body that has text but no
+`^^code^^` is sent as the shop wrote it. A card whose mail was refused before is
+not mailed again by itself: its code is on the gift card's own screen.
+
 ## Does `^^amount^^` print a currency sign?
 
 No. It is the card's value as a bare figure with the site's separators,

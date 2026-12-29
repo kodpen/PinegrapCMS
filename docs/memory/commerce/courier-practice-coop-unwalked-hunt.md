@@ -35,7 +35,6 @@ module: form_view_signature
 
 ## What was left?
 - A text campaign that failed for every number shows counts and no reason on the campaign.
-- Edit Submitted Form says "[Unknown]" as the last editor after the visitor's own payment.
 - The starter design's header is 433 px wide on a 390 screen.
 - The digest's rows were read by a script for each person, as the letter itself needs an assistant: a manager gets the unread forms, others and a disabled account nothing.
 

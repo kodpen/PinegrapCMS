@@ -112,3 +112,25 @@ function test_erp_stock_measure_is_said_at_every_door_once()
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_documents.php');
 	pg_assert_same(3, substr_count($api, 'erp_stock_measure_api_warn('), 'issue, cancel and return over the API');
 }
+
+function test_erp_stock_measure_purchase_names_the_cost_of_one_in_stock()
+{
+	pg_assert_same(array(), erp_stock_measure_cost_texts(array()), 'no purchase in a measure, nothing to say');
+
+	$row = array('product_name' => 'Larch board', 'product_sku' => 'LB-48', 'unit_code' => 'mtq', 'avg_cost' => '38000', 'avg_cost_fine' => '0');
+	$texts = erp_stock_measure_cost_texts(array($row, $row, array('product_name' => ' ', 'unit_code' => 'KGM') + $row));
+
+	pg_assert_same(3, count($texts), 'a product in one unit once, then what is left to do');
+	pg_assert_contains('Larch board: ', $texts[0]);
+	pg_assert_contains(erp_stock_cost_text($row, 'avg_cost'), $texts[0], 'the cost one in stock has now');
+	pg_assert_contains(erp_waybill_unit_label('MTQ'), $texts[0], 'and the unit its price was given for');
+	pg_assert_contains('LB-48: ', $texts[1], 'a product without a name goes by its code');
+
+	$many = array();
+	for ($i = 1; $i <= 12; $i++) {
+		$many[] = array('product_name' => 'Board ' . $i) + $row;
+	}
+	$texts = erp_stock_measure_cost_texts($many);
+	pg_assert_same(12, count($texts), 'ten products, how many more, what is left to do');
+	pg_assert_contains(lang(array('string' => 'And {var:1} more, listed on the Stock card.', 'vars' => '2')), $texts[10]);
+}

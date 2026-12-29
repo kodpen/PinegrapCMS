@@ -332,6 +332,10 @@ function pg_list_table_sort_columns(array $columns)
  *                    for reading on from a cursor, where only a batch is
  *                    read; not asked for the first batch, which counts,
  *                    nor for a search),
+ *                    'count_where' (callable: 'where', the source => the
+ *                    same condition written for a count, where every row
+ *                    is read, with the same params; not asked for a search,
+ *                    nor read with 'joins' or 'branches'),
  *                    'params_out' (the list parameters the browser sends
  *                    back with every rows request), 'edit' (quick edit:
  *                    array('url' => the screen pg_list_edit_request()
@@ -392,6 +396,7 @@ function pg_list_table_source(array $spec)
         'all' => !empty($spec['all']),
         'page' => (isset($spec['page']) && is_callable($spec['page'])) ? $spec['page'] : null,
         'next_where' => (isset($spec['next_where']) && is_callable($spec['next_where'])) ? $spec['next_where'] : null,
+        'count_where' => (isset($spec['count_where']) && is_callable($spec['count_where'])) ? $spec['count_where'] : null,
         // The line shown with no row, as HTML; '' for "No records found.".
         'empty' => (string) ($spec['empty'] ?? ''),
         'params_out' => isset($spec['params_out']) && is_array($spec['params_out']) ? $spec['params_out'] : array(),
@@ -995,6 +1000,23 @@ function pg_list_table_count_from(array $source, $searched)
 }
 
 /**
+ * The condition a list's rows are counted by: the one they are read by with
+ * the search, or without a search the spec's 'count_where' form of it.
+ *
+ * @param array  $source pg_list_table_source()
+ * @param string $search pg_list_table_search_where()'s SQL, '' for none
+ * @return string
+ */
+function pg_list_table_count_where(array $source, $search)
+{
+    if ($search !== '') {
+        return '(' . $source['where'] . ') AND ' . $search;
+    }
+
+    return '(' . (($source['count_where'] ?? null) ? call_user_func($source['count_where'], $source['where'], $source) : $source['where']) . ')';
+}
+
+/**
  * One batch of a list's rows: the first when there is no cursor, with the
  * count of the condition; else the rows after the cursor, uncounted. The
  * first batch is counted only when there is a next one: else it holds the
@@ -1043,7 +1065,6 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
 
     if ($after === null) {
         $counted = time();
-        $count_where = $where;
         $count_params = $params;
     } else {
         if (($source['next_where'] ?? null) && ($search['sql'] === '')) {
@@ -1075,7 +1096,7 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
     if ($after === null) {
         $count = ($next === null)
             ? pg_list_table_count_read($source, $records)
-            : pg_list_table_count($source, pg_list_table_count_from($source, $search['sql'] !== ''), $count_where, $count_params);
+            : pg_list_table_count($source, pg_list_table_count_from($source, $search['sql'] !== ''), pg_list_table_count_where($source, $search['sql']), $count_params);
 
         if ($count === false) {
             return false;

@@ -30,6 +30,7 @@ if (!defined('PG_INIT_LOADED')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_answers.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_answers.php');
 
 class Answered extends \Exception
 {
@@ -51,6 +52,7 @@ class State
 	public static $dry = false;
 	public static $busy = false;
 	public static $refuse_insert = false;
+	public static $subscription = 0;
 	public static $audit = array();
 	public static $log = array();
 }
@@ -83,6 +85,7 @@ function api_order_item_answers($order_id)
 }
 
 function api_order_answers_base() { return 'https://shop.example' . PATH; }
+function pg_subscription_answers_left($order_id, $item_id, $piece, array $fields, array $changes) { return $changes ? State::$subscription : 0; }
 function pg_orders_units_to_send(array $ids) { return State::$units; }
 
 function pg_product_form_order_pieces($item, $type, $quantity)
@@ -121,6 +124,7 @@ function shop($status = 'complete', $sent = 0, $to_send = 3)
 	State::$con = new \PDO('sqlite::memory:');
 	State::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 	State::$dry = State::$busy = State::$refuse_insert = false;
+	State::$subscription = 0;
 	State::$audit = State::$log = array();
 	State::$units = array(
 		1 => array(10 => array('ordered' => 3, 'refunded' => 0, 'sent' => $sent, 'to_send' => $to_send, 'known' => true)),

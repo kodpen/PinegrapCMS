@@ -1030,7 +1030,9 @@ function erp_held_deposit_mark($cash_id, $on, $created_by = 0)
 
     log_activity(pg_log_lang(array(
         'string' => $on ? 'erp movement (#{var:1}): {var:2} was marked as a deposit to be given back' : 'erp movement (#{var:1}): {var:2} is no longer marked as a deposit',
-        'vars' => array((int) $receipt['id'], erp_money_out_currency((int) $receipt['amount'], (string) $receipt['currency'])),
+        'vars' => array((int) $receipt['id'], pg_staff_lang(function () use ($receipt) {
+            return erp_money_out_currency((int) $receipt['amount'], (string) $receipt['currency']);
+        })),
     )));
 
     return array('success' => true, 'error' => '');
@@ -1230,7 +1232,9 @@ function erp_held_deposit_set_against($cash_id, $invoice_id, $amount, $created_b
 
     log_activity(pg_log_lang(array(
         'string' => 'erp movement (#{var:1}): {var:2} of the deposit was set against invoice ({var:3})',
-        'vars' => array((int) $receipt['id'], erp_money_out_currency((int) $amount, (string) $receipt['currency']),
+        'vars' => array((int) $receipt['id'], pg_staff_lang(function () use ($amount, $receipt) {
+                return erp_money_out_currency((int) $amount, (string) $receipt['currency']);
+            }),
             (string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1")),
     )));
 

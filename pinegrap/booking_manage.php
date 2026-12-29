@@ -141,7 +141,9 @@ $bm_order_text = ($bm_order_line !== '') ? '<p class="mb-5">' . h($bm_order_line
 $bm_times = pg_booking_message_times((int) $bm_row['start_at'], (int) $bm_row['end_at'], $bm_context['zone'], $bm_context['date_code'], $bm_context['time_code']);
 $bm_status = (string) $bm_row['status'];
 $bm_content = '';
-$bm_reach = pg_booking_contact_html($bm_context['contact'], pg_tr_data_text((string) $bm_row['service_name']), $bm_times['date']);
+// The day of the mail's subject has its month as a word: the shop reads it, and
+// its order of day and month may not be the customer's.
+$bm_reach = pg_booking_contact_html($bm_context['contact'], pg_tr_data_text((string) $bm_row['service_name']), _pg_sw_long_date((int) $bm_row['start_at']));
 
 // How to reach the business follows whatever is to be asked about.
 $bm_order_stays = ($bm_order !== null) && (($bm_order['kind'] !== 'goes') || ($bm_status === 'cancelled'));

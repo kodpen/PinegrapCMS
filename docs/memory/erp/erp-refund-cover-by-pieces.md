@@ -16,7 +16,7 @@ module: return_invoice_found
 - What that invoice credits, to the cent (`pg_return_invoice_credit()`): the usual case is the refund after a cancelled exchange. A paper written for more goods than the return's gives the share of the return's lines. Of two returns with the same pieces, the first refunded has the first paper.
 
 ## What does the return form open with from View Order?
-- An order that is not cancelled: the refunded pieces no return invoice carries yet. When none are known the lines open empty with a warning, unless the refund covers all that is left on the invoice. It used to fill in everything left, also the goods the customer kept.
+- An order that is not cancelled: the refunded pieces no return invoice carries yet. When none are known the lines open empty with a warning, unless the refund covers all that is left on the invoice. Goods returned with a refund of 0 on an unpaid order count as well (docs/memory/commerce/order-return-on-account.md). It used to fill in everything left, also the goods the customer kept.
 - A cancelled order: everything left. After a refund, the pieces handed over: erp-return-refund-hand-off.md.
 
 Tests: `tests/erp_refund_cover_test.php`, `tests/workspace_change_return_money_test.php`.

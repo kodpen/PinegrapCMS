@@ -1143,12 +1143,17 @@ function pg_sw_sweep_tokens($html)
 // file's name and its type stays, and pg_sw_apply_tokens() prints the picture.
 // Two signatures under one label are joined like other values; a signature
 // and another answer never are, the first that was given stands.
+//
+// A row that says its field's form (field_page_id) answers the label's
+// spelling with plain letters too (prenom for "Prénom",
+// pg_sw_filter_form_fields()), after every other identifier.
 function pg_sw_index_form_data($data_rows)
 {
     $index = array();
     $file_names = array();
     $players = array();
     $titles = array();
+    $spelled = array();
     if (!is_array($data_rows)) return $index;
 
     foreach ($data_rows as $data_row) {
@@ -1188,6 +1193,10 @@ function pg_sw_index_form_data($data_rows)
         // this the value was appended to itself ("Başlık, Başlık").
         $keys = array_unique(array_map(function ($k) { return mb_strtolower(trim($k), 'UTF-8'); }, $keys));
         if (isset($data_row['field_rss']) && $data_row['field_rss'] === 'title' && !isset($titles[$form_id])) $titles[$form_id] = (string)reset($keys);
+        if (!empty($data_row['field_page_id']) && !empty($data_row['field_name']) && preg_match('/[^\x00-\x7F]/', (string)($data_row['field_label'] ?? ''))) {
+            $field = pg_sw_filter_form_fields($data_row['field_page_id'])[mb_strtolower((string)$data_row['field_name'], 'UTF-8')] ?? array();
+            if (!empty($field['spelled'])) $spelled[$form_id][$field['spelled']] = (string)reset($keys);
+        }
         $is_video = !empty($data_row['field_rules'])
             && pg_cf_field_kind(array('type' => $type, 'rules' => $data_row['field_rules']))['is'] === 'video';
         foreach ($keys as $key) {
@@ -1229,6 +1238,16 @@ function pg_sw_index_form_data($data_rows)
         foreach ($entries as $key => $entry) {
             if (isset($index[$form_id][$key])) continue;
             $index[$form_id][$key] = $entry + array('title_key' => isset($titles[$form_id]) ? $titles[$form_id] : '');
+        }
+    }
+
+    foreach ($spelled as $form_id => $names) {
+        foreach ($names as $name => $key) {
+            foreach (array('', pg_sw_file_name_suffix(), pg_sw_player_suffix()) as $suffix) {
+                if (isset($index[$form_id][$key . $suffix]) && !isset($index[$form_id][$name . $suffix])) {
+                    $index[$form_id][$name . $suffix] = $index[$form_id][$key . $suffix];
+                }
+            }
         }
     }
 
@@ -1285,9 +1304,11 @@ function pg_sw_file_link_names($template, $custom)
     return is_string($out) ? $out : $template;
 }
 
-// "Açıklama Alanı" → "aciklama_alani". Turkish letters and the common accents
-// are folded first so a label written in the site's own language still yields
-// an identifier a designer can type.
+// "Açıklama Alanı" → "aciklama_alani". Turkish letters are folded first so a
+// label written in the site's own language still yields an identifier a
+// designer can type. Another accented letter leaves a hole ("Prénom" →
+// "pr_nom"): designs name fields that way, so it stays, and a new name is made
+// from pg_transliterate_to_ascii($string) instead.
 function pg_sw_slugify($string)
 {
     $string = trim((string)$string);
@@ -1759,8 +1780,17 @@ function pg_sw_filter_form_fields($custom_form_page_id)
            AND type != 'information'
            AND name != ''"
     );
+    // 'spelled' is the label's slug with its accented letters kept as plain
+    // ones ("Prénom" is prenom, where pg_sw_slugify() gives pr_nom), or ''
+    // when it says nothing new: an identifier of any field of the form comes
+    // first, then the first field spelled so, and a standard name that yields
+    // to a form's field never yields to a spelling.
+    $taken = pg_sw_form_field_identifiers($rows);
     foreach ((array)$rows as $row) {
-        $custom[mb_strtolower((string)$row['name'], 'UTF-8')] = $row;
+        $spelled = pg_sw_slugify(pg_transliterate_to_ascii((string)$row['label']));
+        if ($spelled === '' || isset($taken[$spelled]) || pg_sw_form_field_wins($spelled)) $spelled = '';
+        else $taken[$spelled] = true;
+        $custom[mb_strtolower((string)$row['name'], 'UTF-8')] = $row + array('spelled' => $spelled);
     }
     return $forms[$custom_form_page_id] = $custom;
 }
@@ -3024,7 +3054,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             form_fields.type    AS field_type,
             form_fields.wysiwyg AS field_wysiwyg,
             form_fields.office_use_only AS field_office_use,
-            form_fields.rss_field AS field_rss,"
+            form_fields.rss_field AS field_rss,
+            form_fields.page_id AS field_page_id,"
             . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
             . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
             . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
@@ -4731,7 +4762,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
                 form_fields.wysiwyg AS field_wysiwyg,
                 form_fields.office_use_only AS field_office_use,
                 form_fields.rss_field AS field_rss,
-                form_fields.contact_field AS field_contact,"
+                form_fields.contact_field AS field_contact,
+                form_fields.page_id AS field_page_id,"
                 . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
                 . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
                 . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "

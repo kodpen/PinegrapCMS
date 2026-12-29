@@ -421,7 +421,7 @@ function pg_ap_reply_stored($comment_id, $thread, $page, $settings, $name, $text
     if ($settings['admin_email'] !== '') {
         list($subject, $body) = pg_staff_lang(function () use ($settings, $published, $name, $text, $page_url, $comment_id) {
             $label = ($settings['label'] !== '') ? $settings['label'] : lang('Comment');
-            $lower = function_exists('mb_strtolower') ? mb_strtolower($label, 'UTF-8') : strtolower($label);
+            $lower = pg_comment_label_in_sentence($label);
             $intro = ($published === '1')
                 ? lang(array('string' => 'The following {var:1} has been added and published', 'vars' => $lower))
                 : lang(array('string' => 'The following {var:1} has been added, but it has not been published yet.', 'vars' => $lower));

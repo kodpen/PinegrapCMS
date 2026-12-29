@@ -640,7 +640,9 @@ function pg_refund_elsewhere_log($order_number, array $found, $log_user = '', $f
     if (!$freed['success']) {
         log_activity(pg_log_lang(array(
             'string' => 'Refund of order #{var:1}: its money could not be taken off invoice {var:2}: {var:3}',
-            'vars' => array((string) $order_number, pg_refund_elsewhere_names($found), $freed['error']),
+            'vars' => array((string) $order_number, pg_staff_lang(function () use ($found) {
+                return pg_refund_elsewhere_names($found);
+            }), $freed['error']),
         )), $log_user);
     }
 }

@@ -19,7 +19,8 @@ description: The one-line bar and empty screens of Work Calendar, My calendar, P
 ## What does the Decision Timeline's bar hold?
 - `startTimeline()`: channel, person and the date range stand in the bar (`barFilter({ inline: true })`, leading the line); with departments in the team they are four fields, so all go behind "Filter". Then "Notes too" (a switch), the agents toggle, the search (`barSearch()`).
 - Every address parameter (`channel`, `department`, `person`, `from`, `to`, `q`, `notes`, `agents`) is kept. "Clear filters" in the summary and Clear on the empty screen reset the fields and the search.
+- Beside the open Assistant column the bar is about 800 px wide at 1440: from 576 px it takes a second row (`.ws-bar-tl`), its end at the right, when the choices do not fit whole; the shared one row squeezed "All channels" to "All ch…" (#23343). The search gives way first, down to 6rem.
 - No decision: `emptyScreen()` (blue `bi-clock-history`, "No decisions yet", the old sentence); filtered to nothing: `barEmptyFound()`.
 
 ## What pins it?
-- `tests/workspace_task_filters_test.php` (`test_workspace_task_filters_calendar_board_timeline_bars`). Built in #11238.
+- `tests/workspace_task_filters_test.php` (`test_workspace_task_filters_calendar_board_timeline_bars`); the second row: `tests/workspace_rounder_lists_test.php`. Built in #11238.

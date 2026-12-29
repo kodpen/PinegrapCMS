@@ -316,7 +316,7 @@
 
                                                             <?php if ($item['number_of_gift_cards'] > 1): ?>
                                                                 (<?=$gift_card['quantity_number']?>
-                                                                of
+                                                                <?=h(lang(' of '))?>
                                                                 <?=$item['number_of_gift_cards']?>)
                                                             <?php endif ?>
 
@@ -371,7 +371,7 @@
 
                                                             <?php if ($item['number_of_forms'] > 1): ?>
                                                                 (<?=$form['quantity_number']?>
-                                                                of
+                                                                <?=h(lang(' of '))?>
                                                                 <?=$item['number_of_forms']?>)
                                                             <?php endif ?>
 
@@ -927,7 +927,7 @@
 
                                                             <?php if ($item['number_of_forms'] > 1): ?>
                                                                 (<?=$form['quantity_number']?>
-                                                                of
+                                                                <?=h(lang(' of '))?>
                                                                 <?=$item['number_of_forms']?>)
                                                             <?php endif ?>
 

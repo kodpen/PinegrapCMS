@@ -21,7 +21,7 @@ description: Makes in the external API and MCP (/erp/makes: list, read, create, 
 - Kind `erp_make` (`includes/workspace/change_erp_make.php`): create with `used` and `made` as texts `"88 x 1.5"`; update only undoes (`status` cancelled, `cancel_reason`). A line that is no product and quantity is refused, never guessed.
 - A person is asked every time (tier 3, `ask_always`, "asks" under a leave), also of an agent: it moves stock and cost and cannot be taken back, only undone by a second entry.
 - The card shows each product by name, number and quantity (`ws_erp_make_show()`), and what the press does.
-- The assistant reads makes with `read_module` kind `makes`; the kind has no tag, so `ws_ai_kind_finders()` names that way.
+- The assistant reads makes with `read_module` kind `makes`; the kind has no tag, so `ws_ai_kind_finders()` names that way and `ws_ai_pk_seen()` notes each make read as `erp_make:<id>`. Without that note an undo was refused with "Do not guess ids" however often the makes were read (#23390).
 - It is not offered while the ERP is off or its tables are missing. A Workspace request in the panel has not loaded the ERP, an API call has: `ws_erp_make_kinds()` probes the table itself and `ws_erp_make_load()` loads the ERP on use. A kind that asked `erp_make_ready()` drew no card in the panel.
 - The card, its decision and the API's `record.name` call it `erp_make_number()` ("Make 12"), through `ws_change_record_name()`.
 

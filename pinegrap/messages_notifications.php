@@ -26,6 +26,7 @@ if (pg_post_body_discarded()) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_sends.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_push_panel.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 include_once('liveform.class.php');
 
 $user = validate_user();
@@ -52,19 +53,31 @@ if ($_POST) {
         'url'   => isset($_POST['url']) && is_string($_POST['url']) ? $_POST['url'] : '',
     );
     $test = (isset($_POST['send']) && ($_POST['send'] === 'test'));
-    $result = 'device';
 
-    if ($test) {
-        $subscription = pg_site_push_subscription_by_endpoint(isset($_POST['endpoint']) ? $_POST['endpoint'] : '');
-
-        if ($subscription > 0) {
-            $result = pg_site_push_message_send($input, PG_SITE_PUSH_KIND_TEST, (int) $user['id'], $subscription);
-        }
-    } else {
-        $result = pg_site_push_message_send($input, PG_SITE_PUSH_KIND_NEWS, (int) $user['id']);
+    // The browser's address belongs to a test; the script fills it in some
+    // time after the page is drawn, so in news it would make a second
+    // sending look like another form.
+    if (!$test) {
+        unset($_POST['endpoint']);
     }
 
+    // The same form sent again, its first answer lost, is answered as before;
+    // the visitors are told once.
+    $sent = pg_form_saved_once_answer('site_push', function () use ($input, $test, $user) {
+        $subscription = $test ? pg_site_push_subscription_by_endpoint($_POST['endpoint'] ?? '') : 0;
+
+        $result = ($test && ($subscription < 1))
+            ? 'device'
+            : pg_site_push_message_send($input, $test ? PG_SITE_PUSH_KIND_TEST : PG_SITE_PUSH_KIND_NEWS, (int) $user['id'], $subscription);
+
+        return array('success' => is_int($result), 'result' => $result);
+    });
+    $result = $sent['result'];
+
     if (is_int($result)) {
+        // The notice of the lost answer is still waiting: it is shown once.
+        $liveform->remove();
+        $liveform = new liveform('messages_notifications');
         $liveform->add_notice($test
             ? lang('The test is on its way to this device; it arrives within a minute or two.')
             : lang('The notification is on its way; the counts below fill in as it is delivered.'));
@@ -95,7 +108,7 @@ $values = array(
 $liveform->remove();
 
 $body .= pg_site_push_form_html(array(
-    'token'       => get_token_field(),
+    'token'       => get_token_field() . pg_form_saved_once_field(),
     'subscribers' => $facts['subscribers'],
     'enabled'     => $facts['ready'] && $facts['on'],
     'values'      => $values,

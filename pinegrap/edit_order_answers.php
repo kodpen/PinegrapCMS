@@ -45,14 +45,14 @@ $liveform = new liveform('edit_order_answers');
 $order_url = PATH . SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode(pg_send_to_url(''));
 
 // Back to the order with a message there; nothing typed here is kept.
-$leave = function ($refusal, $notice = '') use ($liveform, $order_url) {
+$leave = function ($refusal, $notice = '', $notice_html = '') use ($liveform, $order_url) {
     $liveform->remove_form();
     $target = new liveform('view_order');
 
     if ($refusal !== '') {
         $target->mark_error('_error', h($refusal));
     } else {
-        $target->add_notice(h($notice));
+        $target->add_notice(h($notice) . $notice_html);
     }
 
     go($order_url);
@@ -119,7 +119,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
-    $leave('', pg_order_line_answers_notice($saved['changed'], pg_order_line_answers_proof_state($order_id, $item_id), pg_order_made_forms_count($item_id)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_answers.php');
+    $kept = pg_subscription_answers_left_html(pg_subscription_answers_left($order_id, $item_id, $piece, $saved['fields'], $saved['changes']), pg_shop_part_open('subscriptions'));
+    $leave('', pg_order_line_answers_notice($saved['changed'], pg_order_line_answers_proof_state($order_id, $item_id), pg_order_made_forms_count($item_id)), ($kept === '') ? '' : ' ' . $kept);
 }
 
 $refusal = pg_order_line_answers_refusal($line['status'], $piece, $line['pieces'], $line['units']);

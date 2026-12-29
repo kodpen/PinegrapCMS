@@ -6,7 +6,8 @@
  * counts pieces and a product carries no unit of its own, so a line of 240
  * square metres takes 240 from a stock that may count boxes. The move stays
  * one for one; once the document is issued, returned or cancelled it names
- * such lines with what they changed and the way to a stock count.
+ * such lines with what they changed and the way to a stock count. A purchase
+ * says the cost too: the price of a cubic metre is now that of one in stock.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -153,6 +154,72 @@ function erp_stock_measure_html(array $rows, $counts_url)
 }
 
 /**
+ * The products a purchase in a unit of measure gave a cost, with the average
+ * each has now. A part of a unit (2.625 cubic metres) moves no stock and is
+ * in the average all the same. A cancelled purchase has none.
+ *
+ * @param int $invoice_id
+ * @return array  product_name, product_sku, unit_code and the average's columns
+ */
+function erp_stock_measure_cost_rows($invoice_id)
+{
+    if (!erp_stock_ready()) {
+        return array();
+    }
+
+    return (array) db_items("SELECT p.short_description AS product_name, p.name AS product_sku, i.unit_code, " . pg_stock_cost_columns('avg_cost', 'c') . "
+        FROM erp_stock_moves m
+        INNER JOIN erp_invoice_items i ON i.id = m.line_id
+        INNER JOIN products p ON p.id = m.product_id AND p.inventory = 1
+        INNER JOIN erp_product_costs c ON c.product_id = m.product_id
+        WHERE m.invoice_id = '" . (int) $invoice_id . "' AND m.kind = 'purchase'
+            AND i.unit_code IN ('" . implode("', '", erp_waybill_measure_units()) . "')
+            AND NOT EXISTS (SELECT 1 FROM erp_stock_moves u WHERE u.reverses_id = m.id AND u.kind = 'cancel')
+        ORDER BY m.id ASC");
+}
+
+/**
+ * Those costs in words, plain text: the first ten products, how many more,
+ * then what is left to do for a stock counted in another unit. A stock count
+ * corrects the units, never the cost. Pure.
+ *
+ * @param array $rows  erp_stock_measure_cost_rows()
+ * @return array  empty when there is none
+ */
+function erp_stock_measure_cost_texts(array $rows)
+{
+    $texts = array();
+
+    foreach ($rows as $row) {
+        $name = trim((string) $row['product_name']);
+        $texts[] = lang(array(
+            'string' => '{var:1}: one in stock now costs {var:2} on average, from the price of one {var:3}.',
+            'vars' => array(
+                ($name !== '') ? $name : (string) $row['product_sku'],
+                erp_stock_cost_text($row, 'avg_cost'),
+                erp_waybill_unit_label(strtoupper(trim((string) $row['unit_code']))),
+            ),
+        ));
+    }
+
+    $texts = array_values(array_unique($texts));
+
+    if (!$texts) {
+        return array();
+    }
+
+    if (count($texts) > 10) {
+        $more = count($texts) - 10;
+        $texts = array_slice($texts, 0, 10);
+        $texts[] = lang(array('string' => 'And {var:1} more, listed on the Stock card.', 'vars' => (string) $more));
+    }
+
+    $texts[] = lang('If you count the product in another unit, such as pieces, cancel the invoice and enter the line in that unit at the price of one: a stock count does not correct the cost.');
+
+    return $texts;
+}
+
+/**
  * What a screen says after it issued, returned or cancelled a document.
  *
  * @param int $invoice_id
@@ -160,7 +227,10 @@ function erp_stock_measure_html(array $rows, $counts_url)
  */
 function erp_stock_measure_notice($invoice_id)
 {
-    return erp_stock_measure_html(erp_stock_measure_rows(erp_stock_measure_moves($invoice_id)), 'erp_stock_counts.php');
+    $moved = erp_stock_measure_html(erp_stock_measure_rows(erp_stock_measure_moves($invoice_id)), 'erp_stock_counts.php');
+    $costs = implode('<br>', array_map('h', erp_stock_measure_cost_texts(erp_stock_measure_cost_rows($invoice_id))));
+
+    return $moved . ((($moved !== '') && ($costs !== '')) ? '<br>' : '') . $costs;
 }
 
 /**
@@ -175,6 +245,12 @@ function erp_stock_measure_api_warn($invoice_id)
 
     if ($rows) {
         api_answer_warnings(array_merge(array_map('erp_stock_measure_sentence', $rows), array(erp_stock_measure_advice())));
+    }
+
+    $costs = erp_stock_measure_cost_texts(erp_stock_measure_cost_rows($invoice_id));
+
+    if ($costs) {
+        api_answer_warnings($costs);
     }
 }
 

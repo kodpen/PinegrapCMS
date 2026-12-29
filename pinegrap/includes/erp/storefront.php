@@ -157,9 +157,15 @@ function erp_storefront_price($list_price, $terms, $offer_price = null)
  *
  * An own price finer than a hundredth is weighed and written as it is, not as
  * the shop rounds it: 0.085 is lower than a list price of 0.09. The line
- * editor fills the box with price_exact, its text. Pure.
+ * editor fills the box with price_exact, its text.
  *
- * @param array $product  price (kurus), account_terms, offer (its rate, or null)
+ * A line's unit price is without tax. In a shop whose prices include their tax
+ * (price_tax_rate, erp_product_price_tax_rate()) the two prices are weighed as
+ * the shop holds them and then written without it, so the line comes to what
+ * the shop charges. Pure.
+ *
+ * @param array $product  price (kurus), account_terms, offer (its rate, or
+ *                        null) and, where the prices hold tax, price_tax_rate
  * @return array  The same product
  */
 function erp_storefront_line_product($product)
@@ -167,7 +173,7 @@ function erp_storefront_line_product($product)
     $terms = $product['account_terms'] ?? null;
 
     if (!is_array($terms)) {
-        return $product;
+        return erp_storefront_line_without_tax($product);
     }
 
     $list = (int) $product['price'];
@@ -188,6 +194,57 @@ function erp_storefront_line_product($product)
         }
     } else {
         $product['account_terms'] = null;
+    }
+
+    return erp_storefront_line_without_tax($product);
+}
+
+/**
+ * The same product with the tax its prices hold taken out: the list price and
+ * the account's own price, to the hundredth (the smallest unit of the main
+ * currency), an own price finer than that to four decimals, what a unit price
+ * box takes. A discount and a campaign are shares and stay. A product without
+ * price_tax_rate comes back as it is. Pure.
+ *
+ * @param array $product
+ * @return array
+ */
+function erp_storefront_line_without_tax($product)
+{
+    $rate = (float) ($product['price_tax_rate'] ?? 0);
+
+    if ($rate <= 0) {
+        return $product;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_inside.php');
+
+    $step = max(1, (int) ($product['price_step'] ?? 1));
+    $product['price'] = pg_price_without_tax((int) $product['price'], $rate, $step);
+
+    if (is_array($product['account_terms'] ?? null) && erp_account_terms_own_price($product['account_terms'])) {
+        $terms = $product['account_terms'];
+        $pair = erp_price_pair(erp_price_exact($terms, 'price'));
+
+        if ((int) $pair['fine'] !== 0) {
+            $exact = erp_price_from_units(max(100, pg_price_without_tax((int) $pair['fine'], $rate, 100)), 6);
+            $pair = erp_price_pair($exact);
+            unset($terms['price_exact']);
+
+            if (erp_price_is_fine($exact)) {
+                $terms['price_exact'] = $exact;
+            }
+        } else {
+            $pair['price'] = max($step, pg_price_without_tax((int) $pair['price'], $rate, $step));
+        }
+
+        $terms['price'] = (int) $pair['price'];
+
+        if (array_key_exists('price_fine', $terms)) {
+            $terms['price_fine'] = (int) $pair['fine'];
+        }
+
+        $product['account_terms'] = $terms;
     }
 
     return $product;

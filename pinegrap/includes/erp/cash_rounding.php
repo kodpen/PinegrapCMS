@@ -120,12 +120,14 @@ function erp_cash_rounding_post($movement, $cash_id, $exact, $invoice = null, $o
         return false;
     }
 
-    log_activity(pg_log_lang(array(
-        'string' => $is_collection
-            ? 'erp receipt (#{var:1}): {var:2} was taken in cash for {var:3} (cash rounding)'
-            : 'erp payment (#{var:1}): {var:2} was given in cash for {var:3} (cash rounding)',
-        'vars' => array((int) $cash_id, erp_money_out_currency($amount, (string) $movement['currency']), erp_money_out_currency($exact, (string) $movement['currency'])),
-    )));
+    log_activity(pg_staff_lang(function () use ($is_collection, $cash_id, $amount, $exact, $movement) {
+        return lang(array(
+            'string' => $is_collection
+                ? 'erp receipt (#{var:1}): {var:2} was taken in cash for {var:3} (cash rounding)'
+                : 'erp payment (#{var:1}): {var:2} was given in cash for {var:3} (cash rounding)',
+            'vars' => array((int) $cash_id, erp_money_out_currency($amount, (string) $movement['currency']), erp_money_out_currency($exact, (string) $movement['currency'])),
+        ));
+    }));
 
     return true;
 }

@@ -4221,7 +4221,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
                 $comment_label = get_comment_label(array('label' => $system_region_properties['comments_label']));
                 $output_comment_label = h($comment_label);
-                $comment_label_lowercase = mb_strtolower($comment_label);
+                $comment_label_lowercase = pg_comment_label_in_sentence($comment_label);
                 $output_comment_label_lowercase = h($comment_label_lowercase);
                 
                 include_once('liveform.class.php');

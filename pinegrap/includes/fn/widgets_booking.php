@@ -551,11 +551,11 @@ function pg_booking_widget_details_clean($input)
         return mb_substr($value, 0, $width, 'UTF-8');
     };
 
-    $name = $cut(trim((string) preg_replace('/\s+/u', ' ', strip_tags($text('name')))), 100);
+    $name = $cut(trim((string) preg_replace('/\s+/u', ' ', pg_text_without_tags($text('name')))), 100);
     $email = pg_email_address_pasted(trim($text('email')));
     $phone = pg_phone_number_pasted($text('phone'));
     $notes = str_replace(array("\r\n", "\r"), "\n", $text('notes'));
-    $notes = $cut(trim((string) preg_replace('/[\x00-\x09\x0B-\x1F\x7F]/u', '', strip_tags($notes))), 1000);
+    $notes = $cut(trim((string) preg_replace('/[\x00-\x09\x0B-\x1F\x7F]/u', '', pg_text_without_tags($notes))), 1000);
     $answers = pg_booking_widget_answer_lines($input['answers'] ?? null);
 
     if ($answers) {

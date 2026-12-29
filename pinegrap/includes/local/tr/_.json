@@ -3936,6 +3936,7 @@
     "{var:1}: not restored, the file of this revision has been deleted since.": "{var:1}: geri yüklenmedi, bu sürümün dosyası o zamandan beri silinmiş.",
     "{var:1}: nothing": "{var:1}: boş",
     "{var:1}: of the units that came in, {var:2} went to orders that already waited ({var:3}). Now on sale: {var:4}.": "{var:1}: gelen adetlerden {var:2} tanesi önceden bekleyen siparişlere ayrıldı ({var:3}). Şu an satışta: {var:4}.",
+    "{var:1}: one in stock now costs {var:2} on average, from the price of one {var:3}.": "{var:1}: stoktaki bir adedin ortalama maliyeti artık {var:2}; bir {var:3} fiyatından alındı.",
     "{var:1}: one item": "{var:1}: bir öğe",
     "{var:1}: one of the parts is not in this set.": "{var:1}: parçalardan biri bu sette yok.",
     "{var:1}: only proposed, as the duty's words do not ask the keeper to act.": "{var:1}: yalnızca önerilir, çünkü görevin sözleri bekçiden bunu yapmasını istemiyor.",

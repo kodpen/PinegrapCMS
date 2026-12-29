@@ -1212,7 +1212,7 @@ function pg_check_in_picks_dated(array $groups, array $events, $now, $series_rea
             $dated[$value] = array(
                 'value'  => $value,
                 'label'  => (string) $date['name'],
-                'detail' => trim(pg_check_in_event_date($date) . (((string) $date['location'] !== '') ? ' · ' . strip_tags((string) $date['location']) : '')),
+                'detail' => trim(pg_check_in_event_date($date) . (((string) $date['location'] !== '') ? ' · ' . pg_text_without_tags($date['location']) : '')),
                 'start'  => (string) $date['start_date_and_time'],
                 'ended'  => pg_check_in_date_ended($date, $now),
             );
