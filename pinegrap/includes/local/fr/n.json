@@ -2528,7 +2528,7 @@
     "No money of this refund is left on that invoice.": "Il ne reste rien de ce remboursement sur cette facture.",
     "No money was given back: the buyer kept every part of the returned sets.": "Aucun argent n’a été rendu : l’acheteur a gardé toutes les pièces des jeux retournés.",
     "No money was given back: the order stands on the customer's account, and the return invoice takes the goods off it.": "Aucun argent n’a été rendu : la commande figure au compte du client, et la facture de retour en retire la marchandise.",
-    "No money was given back: the payment of this order had not arrived.": "Aucun argent n’a été rendu : le paiement de cette commande n’était pas arrivé.",
+    "No money was given back: the payment of this order had not arrived in full.": "Aucun argent n’a été rendu : le paiement de cette commande n’était pas arrivé en entier.",
     "No money was given back: the return paid the exchange order.": "Aucun argent n’a été rendu : le retour a payé la commande d’échange.",
     "No money was taken": "Aucun argent n’a été pris",
     "No money was taken.": "Aucun argent n’a été pris.",

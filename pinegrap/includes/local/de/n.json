@@ -2522,7 +2522,7 @@
     "No money of this refund is left on that invoice.": "Von dieser Erstattung ist auf dieser Rechnung kein Geld mehr übrig.",
     "No money was given back: the buyer kept every part of the returned sets.": "Es wurde kein Geld zurückgegeben: Der Käufer hat jedes Teil der zurückgegebenen Sets behalten.",
     "No money was given back: the order stands on the customer's account, and the return invoice takes the goods off it.": "Es wurde kein Geld zurückgegeben: Die Bestellung steht auf dem Konto des Kunden, und die Retourenrechnung nimmt die Ware davon.",
-    "No money was given back: the payment of this order had not arrived.": "Es wurde kein Geld zurückgegeben: Die Zahlung dieser Bestellung war nicht eingegangen.",
+    "No money was given back: the payment of this order had not arrived in full.": "Es wurde kein Geld zurückgegeben: Die Zahlung dieser Bestellung war nicht vollständig eingegangen.",
     "No money was given back: the return paid the exchange order.": "Es wurde kein Geld zurückgegeben: Die Rücksendung hat die Umtauschbestellung bezahlt.",
     "No money was taken": "Es wurde kein Geld eingezogen",
     "No money was taken.": "Es wurde kein Geld eingezogen.",
