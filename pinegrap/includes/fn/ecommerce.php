@@ -12947,6 +12947,14 @@ function check_reservations($liveform)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
             pg_event_ticket_kinds_prime(array_column($reservation_order_items, 'calendar_event_id'));
         }
+        // The product of a line as a notice names it, with its event and date;
+        // read only for a line that has one to tell.
+        $line_name = function ($product_description, $item) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_reserved_events.php');
+
+            return pg_reserved_line_name($product_description, pg_calendar_event_reserved($item['calendar_event_id'], $item['recurrence_number']));
+        };
+
         // loop through all reservation order items in order to perform maintenance on them
         foreach ($reservation_order_items as $reservation_order_item) {
             $calendar_event = get_calendar_event($reservation_order_item['calendar_event_id'], $reservation_order_item['recurrence_number']);
@@ -12988,7 +12996,7 @@ function check_reservations($liveform)
             // then remove order item and add notice because reservations should not be allowed for this product anymore
             if (($calendar_event == false) || pg_calendar_reserved_date_gone($calendar_event, $reservation_order_item['recurrence_number'], $removed_dates) || ($reservation_order_item['product_id'] == '') || ($reservation_order_item['product_enabled'] == 0) || ($calendar_event['published'] == 0) || ($calendar_event['reservations'] == 0) || ((($calendar_event['total_recurrence_number'] == 0) || ($calendar_event['separate_reservations'] == 1)) && (strtotime($calendar_event['end_date_and_time']) < time())) || (($calendar_event['total_recurrence_number'] > 0) && ($calendar_event['separate_reservations'] == 0) && (strtotime($calendar_event['end_date_and_time']) < time()) && (check_for_recurring_instance_in_the_future($calendar_event['id']) == false))) {
                 remove_order_item($reservation_order_item['id']);
-                $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))));
+                $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($line_name($product_description, $reservation_order_item))))));
                 continue;
             }
 
@@ -13000,7 +13008,7 @@ function check_reservations($liveform)
 
             if (!$kind || $closed) {
                 remove_order_item($reservation_order_item['id']);
-                $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))) . ($closed ? ' ' . h(pg_event_sale_closed_text()) : ''));
+                $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($line_name($product_description, $reservation_order_item))))) . ($closed ? ' ' . h(pg_event_sale_closed_text()) : ''));
                 continue;
             }
 
@@ -13016,12 +13024,12 @@ function check_reservations($liveform)
                 if (($kind_left === 0) || (($spots !== null) && ($spots < $kind['places']))) {
                     $removed_lines[$reservation_order_item['id']] = true;
                     remove_order_item($reservation_order_item['id']);
-                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))) . ' ' . $calendar_event['no_remaining_spots_message']);
+                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($line_name($product_description, $reservation_order_item))))) . ' ' . $calendar_event['no_remaining_spots_message']);
                     // else the lines before this one took every remaining spot, so remove order item and add notice
                 } else if (($allowed_spots == 0) && ($reservation_order_item['quantity'] > 0)) {
                     $removed_lines[$reservation_order_item['id']] = true;
                     remove_order_item($reservation_order_item['id']);
-                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because the availabilty of the item is currently limited.', 'vars' => h($product_description))));
+                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because the availabilty of the item is currently limited.', 'vars' => h($line_name($product_description, $reservation_order_item)))));
                     // else there are remaining spots, so if the quantity is greater than the number of spots left for this line,
                     // then adjust quantity for order item and add notice
                 } else if ($reservation_order_item['quantity'] > $allowed_spots) {
@@ -13034,12 +13042,12 @@ function check_reservations($liveform)
                         require_once(PG_FUNCTIONS_DIR . '/shipping.php');
                         update_shipping_cost_for_ship_to($reservation_order_item['ship_to_id']);
                     }
-                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} is limited, so we were not able to add your requested quantity.', 'vars' => array(h($product_description)))));
+                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} is limited, so we were not able to add your requested quantity.', 'vars' => array(h($line_name($product_description, $reservation_order_item))))));
                 }
             }
 
             if (!isset($removed_lines[$reservation_order_item['id']])) {
-                $standing[(int) $reservation_order_item['id']] = array($date_key, $kind['places'], (int) $reservation_order_item['quantity'], $product_description);
+                $standing[(int) $reservation_order_item['id']] = array($date_key, $kind['places'], (int) $reservation_order_item['quantity'], $product_description, $reservation_order_item);
             }
         }
 
@@ -13047,7 +13055,7 @@ function check_reservations($liveform)
         // date that takes one.
         foreach ($standing ? pg_event_kind_lines_alone($standing) : array() as $order_item_id) {
             remove_order_item($order_item_id);
-            $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it can only be reserved together with another ticket for the same date.', 'vars' => array(h($standing[$order_item_id][3])))));
+            $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it can only be reserved together with another ticket for the same date.', 'vars' => array(h($line_name($standing[$order_item_id][3], $standing[$order_item_id][4]))))));
         }
     }
 }
