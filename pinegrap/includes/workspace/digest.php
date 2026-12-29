@@ -752,15 +752,3 @@ function ws_digest_settings_card_html($v, $admin)
         </div>
     </div>';
 }
-
-/**
- * The digest's line on Claude's row, where its hour and channel were: what
- * the digest does now, and a link to its row.
- *
- * @param array $fold ws_digest_fold()
- * @return string HTML
- */
-function ws_digest_claude_line_html($fold)
-{
-    return '<div class="pg-field-help m-0">' . h((string) $fold['line']) . ' · <a href="#settings/workspace_assistants/pgset-ws-digest">' . h(lang('Set in Daily digest')) . '</a></div>';
-}

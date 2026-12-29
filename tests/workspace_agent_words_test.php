@@ -76,7 +76,7 @@ function test_workspace_agent_words_paused_caller()
 {
 	$paused = ws_agent_caller_refusal_text('mira');
 	pg_assert_contains('@mira', $paused);
-	pg_assert_contains('paused in Site Settings › Assistants and agents › Workspace agents', $paused);
+	pg_assert_contains('paused in Site Settings › Assistants and agents', $paused);
 
 	pg_assert_same('Only an active application agent, with its own key, may use this endpoint.', ws_agent_caller_refusal_text(''));
 }

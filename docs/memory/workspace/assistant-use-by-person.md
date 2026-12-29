@@ -4,7 +4,7 @@ description: "Use by person" in Site Settings › Assistants and agents: who see
 ---
 
 ## Where is it?
-- Site Settings › Assistants and agents, the folded row "Use by person" after Workspace agents (`ws-use` in `ws_assistants_fold_order()`). Drawn for the Administrator role only (`ws_assistant_use_may()`); it needs `ws_ai_requests` (`ws_ai_schema_ready()`).
+- Site Settings › Assistants and agents, the folded row "Use by person", the last (`ws-use` in `ws_assistants_fold_order()`). Drawn for the Administrator role only (`ws_assistant_use_may()`); it needs `ws_ai_requests` (`ws_ai_schema_ready()`).
 - Code: `includes/workspace/assistant_use.php`; action `assistant_use_by_person` in `includes/panel/assistant_use.php` (#15610).
 
 ## What does it cost shut?

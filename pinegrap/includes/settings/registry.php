@@ -597,9 +597,7 @@ function pg_settings_categories()
             'icon'  => 'bi-robot',
             'description' => lang('Who works on the site, what they may do and what runs by itself.'),
             'sections' => array(
-                'pgset-ws-claude'            => lang('Claude in the channels'),
-                'pgset-ws-ai'                => lang('Pinegrap AI in the channels'),
-                'pgset-ws-agents'            => lang('Workspace agents'),
+                'pgset-ws-agents'            => lang('Assistants and agents'),
                 'pgset-ws-standing'          => lang('Changes without asking'),
                 'pgset-ws-content-rules'     => lang('Content rules'),
                 'pgset-ws-keeper'            => lang('Site keeper'),
@@ -611,9 +609,10 @@ function pg_settings_categories()
                 'pgset-ws-use'               => lang('Use by person'),
             ),
             'keywords' => array(
-                'pgset-ws-claude'            => pg_settings_keywords(lang('workspace, claude, assistant, routine, key, secret, daily summary, connection')),
-                'pgset-ws-ai'                => pg_settings_keywords(lang('workspace, pinegrap ai, assistant, licence, subscription key, key, connection')),
-                'pgset-ws-agents'            => pg_settings_keywords(lang('workspace, agent, agents, handle, push door, poll door, model, provider, token limit')),
+                // Claude's and Pinegrap AI's fields are in their rows' drawers.
+                'pgset-ws-agents'            => pg_settings_keywords(lang('workspace, agent, agents, handle, push door, poll door, model, provider, token limit') . ', '
+                    . lang('workspace, claude, assistant, routine, key, secret, daily summary, connection') . ', '
+                    . lang('workspace, pinegrap ai, assistant, licence, subscription key, key, connection')),
                 'pgset-ws-standing'          => pg_settings_keywords(lang('workspace, assistant, without asking, allow for good, permission, product on sale, offer')),
                 'pgset-ws-content-rules'     => pg_settings_keywords(lang('workspace, assistant, content rules, blog, post, page text, product description, cover, style')),
                 'pgset-ws-keeper'            => pg_settings_keywords(lang('workspace, site keeper, assistant, duty, duties, permission, trial week')),
@@ -1607,6 +1606,10 @@ function pg_settings_legacy_anchors()
         'ws-agents'        => array('workspace_assistants', 'pgset-ws-agents'),
         'ws-ai'            => array('workspace_assistants', 'pgset-ws-ai'),
         'ws-mcp'           => array('workspace_assistants', 'pgset-ws-mcp'),
+        // Claude and Pinegrap AI became rows of the one list: their old cards'
+        // ids are their drawers' now, and open them.
+        'pgset-ws-claude'  => array('workspace_assistants', 'pgset-ws-claude'),
+        'pgset-ws-ai'      => array('workspace_assistants', 'pgset-ws-ai'),
         // Voice message transcripts moved from Channels into Assistants and agents.
         'ws-voice'         => array('workspace_assistants', 'pgset-ws-voice'),
         'pgset-ws-voice'   => array('workspace_assistants', 'pgset-ws-voice'),

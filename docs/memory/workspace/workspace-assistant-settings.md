@@ -9,10 +9,10 @@ description: Claude and Pinegrap AI in Site Settings (Assistants and agents) and
 
 ## How are the cards drawn?
 - Each card sits in its folded row (#10807, `ui/settings-fold-rows.md`), whose head carries name, state line and pill (`ws_assistant_state_pill()`: Ready teal, Not ready amber, Off gray); the card has no frame or heading there.
-- Claude's opened row is one column with the fold "Application and key" and two drawers (#10898, `ui/settings-claude-row.md`). Pinegrap AI's and Voice's: `ui/settings-ai-voice-rows.md` (AT5). Names and saves unchanged.
+- Claude's and Pinegrap AI's are drawers of the one list (`ui/settings-assistants-list.md`). Claude's holds the fold "Application and key" and opens two more (#10898, `ui/settings-claude-row.md`). Pinegrap AI's, and Voice's row: `ui/settings-ai-voice-rows.md`. Names and saves unchanged.
 
 ## How do the two screens share one card and one save?
-- `ws_claude_settings_card($self_url, $viewer, $credentials, $form)` draws it: with `$form` (the settings form's id) no `<form>`, fields named `ws_*`, buttons named submit buttons of the settings form.
+- `ws_settings_claude_drawer($viewer, $credentials, $form, $in_dialog, $agent)` draws it: no `<form>` of its own, fields named `ws_*`, buttons named submit buttons of the settings form `$form` (`ws_assistant_own_button()`).
 - Claude's connection: `ws_claude_settings_input($_POST, $prefix)` reads `claude_*` (old) or `ws_claude_*` (dialog) alike; `ws_claude_settings_save()` checks everything, then writes; a refusal names its field (app_id, routine_url, token, summary_channel) and the dialog marks `ws_claude_<field>`.
 
 ## Why does a pane Save not always write Claude's connection?
@@ -20,7 +20,7 @@ description: Claude and Pinegrap AI in Site Settings (Assistants and agents) and
 - The card is role 0's: for others the fields are disabled (not posted) and the save module leaves them alone.
 
 ## How does Pinegrap AI's card save?
-- `ws_ai_settings_card($self_url, $viewer, $form)` reads, `ws_ai_row_html($v)` draws; fields `ws_ai_enabled`, `ws_ai_app_id` (old `ai_*`), read by `ws_ai_settings_input()`. `ws_ai_settings_check()` refuses a missing application or Claude's (as stored, or as posted for Claude in the same save); `ws_ai_settings_write()` stores, logs and asks the licence again. Skipped when `ws_ai_settings_changed()` is false.
+- `ws_settings_ai_drawer($viewer, $form, $in_dialog)` reads, `ws_ai_drawer_html($v)` draws; fields `ws_ai_enabled`, `ws_ai_app_id` (old `ai_*`), read by `ws_ai_settings_input()`. `ws_ai_settings_check()` refuses a missing application or Claude's (as stored, or as posted for Claude in the same save); `ws_ai_settings_write()` stores, logs and asks the licence again. Skipped when `ws_ai_settings_changed()` is false.
 - Buttons `ws_ai_test`, `ws_ai_key_create` run after the save (`ws_ai_settings_post(..., true)`). The key has no secret, so no drawer.
 
 ## Which buttons run after the save?

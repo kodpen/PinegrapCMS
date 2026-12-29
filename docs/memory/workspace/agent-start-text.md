@@ -18,7 +18,7 @@ description: The start text of an application agent: the short bootstrap it hold
 - The Agents card's box and the AI agent tab (no way named), Connect of an agent (`api/application-access-connect-step.md`, the chosen way), the Claude Console guide (polling).
 
 ## Who gets the box?
-- Only an application agent (`kind` `app`), in its drawer `pgset-ws-agent-<id>` above the activity (`ws_agent_start_box()`, called by `ws_settings_agent_drawer()`). A model agent runs inside the site; Claude has the Claude card's prompt (`workspace-claude-bootstrap.md`). Add an agent's drawer has none.
+- Only an application agent (`kind` `app`), in its drawer `pgset-ws-agent-<id>` above the activity (`ws_agent_start_box()`, called by `ws_settings_agent_drawer()`). A model agent runs inside the site; Claude has its set-up steps' prompt (`workspace-claude-bootstrap.md`). A new agent's drawer has none.
 
 ## Which Copy field does it use?
 - The Claude guide's: `ws_claude_copy_field()` with the label as `aria-label`, field id `pgset-ws-agent-start-<id>`. Its listener is `ws_claude_copy_script()` (includes/workspace/claude.php, bound once by `window.pgWsCopyBound`), printed by both the Claude card and `ws_agents_settings_script()`, so Copy works when the Claude card is not drawn.

@@ -699,6 +699,7 @@ function ws_agents_settings_buttons($agent, $admin, $form)
     };
 
     return $button('agent_save', 'pg-button pg-button-fill pg-button-sm', $agent ? lang('Save') : lang('Add'))
+        . (($agent && in_array($agent['kind'], array('model', 'app'), true)) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-model-test-for="' . $id . '"><i class="bi bi-play" aria-hidden="true"></i>' . h(lang('Try')) . '</button>' : '')
         . (($agent && ($agent['kind'] !== 'claude')) ? $button('agent_delete', 'pg-button pg-button-danger pg-button-sm ws-agset-delete', lang('Delete'), lang('Delete this agent? It leaves every channel it is in.')) : '');
 }
 
@@ -851,43 +852,6 @@ function ws_agents_settings_summary($agent)
 }
 
 /**
- * One agent's row in the Site Settings dialog, by the recipe of "Agents in
- * this channel": picture, name, handle, role pill, state pill, one summary
- * line, a door's warnings under it, and Edit always at the row's end.
- *
- * @param array  $agent    ws_agent_shape()
- * @param array  $counts   ws_agent_request_counts() of every agent
- * @param int    $now
- * @param string $warnings HTML: the door's error and the double door
- * @param bool   $anchor   false for the copy in the drawer of every agent,
- *                         whose id stays the pane row's
- * @return string HTML
- */
-function ws_agents_settings_row_html($agent, $counts, $now, $warnings = '', $anchor = true)
-{
-    $drawer = 'pgset-ws-agent-' . (int) $agent['id'];
-    $state = ws_agents_settings_state($agent, $counts, $now);
-    $role = ws_agent_role_label($agent['role'] ?? '');
-    $summary = ws_agents_settings_summary($agent);
-
-    return '
-            <div class="ws-agset-row"' . ($anchor ? ' id="pgset-ws-agent-row-' . (int) $agent['id'] . '"' : '') . '>
-                ' . ws_agents_settings_face_html($agent) . '
-                <div class="ws-agset-main">
-                    <div class="ws-agset-name">
-                        <strong class="pg-list-row-title">' . h(($agent['name'] !== '') ? $agent['name'] : '@' . $agent['handle']) . '</strong>
-                        <span class="pg-text-meta">@' . h($agent['handle']) . '</span>
-                        ' . (($role !== '') ? '<span class="pg-pill pg-tone-violet">' . h($role) . '</span>' : '') . '
-                    </div>
-                    ' . (($summary !== '') ? '<div class="pg-text-meta ws-agset-summary">' . h($summary) . '</div>' : '') . '
-                    ' . $warnings . '
-                </div>
-                <span class="pg-pill ws-agset-state ' . $state['tone'] . '"' . (($state['seen'] !== '') ? ' title="' . h($state['seen']) . '"' : '') . '>' . h($state['words']) . '</span>
-                <button type="button" class="pg-button pg-button-quiet pg-button-sm ws-agset-edit" data-bs-toggle="drawer" data-bs-target="#' . $drawer . '" aria-controls="' . $drawer . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), '@' . $agent['handle'])))) . '"><i class="bi bi-pencil" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>
-            </div>';
-}
-
-/**
  * The quiet line of an agent whose key reaches everything its permissions
  * allow (api_agent_asked.php), with the button that holds it to its
  * requests.
@@ -962,109 +926,14 @@ function ws_agents_settings_facts_html($agent, $counts, $now)
 }
 
 /**
- * The agents card of the Site Settings dialog: each agent is a line with an
- * Edit button; its activity and its form open in a drawer
- * (ws_settings_agent_drawer()), as do Add an assistant and Add an agent.
- *
- * @param array       $viewer
- * @param string      $form the settings form's id
- * @param string|null $all  set to every agent's row for the drawer "Show
- *                          all N" opens, '' while all fit
- * @param int         $added the assistant just added, whose drawer the page
- *                          opens: its row stands in the pane; 0 for none
- * @return string
- */
-function ws_agents_settings_card($viewer, $form, &$all = null, $added = 0)
-{
-    $all = '';
-
-    if (!ws_agents_ready()) {
-        return '';
-    }
-
-    $admin = ((int) $viewer['role'] === 0);
-    $list = '';
-    $agents = ws_agents_list();
-    $now = time();
-    // The rows tell each agent's state as the channels do (PF2).
-    $requests = ws_agent_request_counts($agents, $now);
-    $intro = ws_assistants_help_html('ws-agents');
-    // The rows, their copies for the drawer of every agent, and whether each
-    // needs something.
-    $rows = array();
-    $copies = array();
-    $asks = array();
-
-    // The application agents whose key reaches more than their requests.
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
-    $wide = array_fill_keys(array_column(ws_agents_not_asked_only(), 'id'), true);
-
-    foreach ($agents as $agent) {
-        $door_error = ws_agent_door_error_shown($agent);
-        $error = ($door_error !== '') ? '<div class="small fg-danger">' . h($door_error) . '</div>' : '';
-        $error .= ws_agent_door_double($agent) ? '<div class="small fg-danger" data-ws-agent-door-double>' . h(ws_agent_door_double_words()) . '</div>' : '';
-        $key = (int) $agent['id'];
-        $wrong = ($error !== '');
-        $error .= isset($wide[$key]) ? ws_agents_settings_reach_html($agent, $admin, $form) : '';
-        $rows[$key] = ws_agents_settings_row_html($agent, $requests, $now, $error);
-        $copies[$key] = ws_agents_settings_row_html($agent, $requests, $now, $error, false);
-        $asks[$key] = ws_assistants_list_asks(ws_agents_settings_state($agent, $requests, $now)['tone']) || $wrong;
-    }
-
-    // Five agents in the pane, the ones that need something first; every
-    // agent in the drawer "Show all N" opens.
-    $shown = ws_assistants_list_cut($asks);
-
-    if (isset($rows[$added]) && !in_array($added, $shown)) {
-        $shown[count($shown) - 1] = $added;
-    }
-
-    foreach ($shown as $key) {
-        $list .= $rows[$key];
-    }
-
-    if (count($shown) < count($rows)) {
-        $all = '<div class="pg-card-inner ws-agset-list">' . implode('', $copies) . '</div>';
-    }
-
-    if ($list === '') {
-        $list = '<p class="small fg-secondary mb-0">' . h(lang('No agent yet')) . '</p>';
-    }
-
-    // Both open the one drawer, each with its kind chosen.
-    $add = function ($kind, $label) {
-        return '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#pgset-ws-agent-0" aria-controls="pgset-ws-agent-0" data-ws-agent-add="' . $kind . '"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h($label) . '</button>';
-    };
-
-    // A key of its own: "Agents" is the real-estate template's estate agents,
-    // worded "Danışmanlar" in Turkish.
-    if (isset($rows[$added])) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
-    }
-
-    return '
-    <div id="pgset-ws-agents" class="pg-set-card">
-        <div class="card">
-            <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
-                <span class="pg-title-section ws-grow">' . h(lang('Workspace agents')) . '</span>
-                ' . ($admin ? $add('model', lang('Add an assistant')) . $add('app', lang('Add an agent')) : '') . '
-            </div>
-            <div class="card-body">
-                ' . $intro . '
-                ' . (empty($agents) ? $list : '<div class="pg-card-inner ws-agset-list">' . $list . '</div>' . ws_assistants_show_all_html('ws-agents', count($rows))) . '
-            </div>
-        </div>
-    </div>' . ws_agents_settings_script() . (isset($rows[$added]) ? ws_model_setup_open_script($added) : '');
-}
-
-/**
- * A Site Settings drawer of the agents card: an agent's (its door's state
+ * A Site Settings drawer of an agent of the list (assistants_list.php): an agent's (its door's state
  * in one sentence and a push door's error,
  * an application agent's start text, its activity with the request rows'
  * buttons, its form) or, with $agent null, Add an agent's.
  *
  * @param array|null $agent     ws_agent_shape(); a model assistant's month: its
- *                              part of ws_model_test_months(), read here without one
+ *                              part of ws_model_test_months(), read here without
+ *                              one; reach_wide: its key reaches more than its requests
  * @param array      $viewer
  * @param array[]    $apps      ws_agents_settings_apps()
  * @param array      $counts    ws_agent_activity_read_counts()
@@ -1102,6 +971,8 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     $error .= ($asked !== '') ? '<p class="pg-text-meta mb-0" data-ws-agent-door-ask>' . h($asked) . '</p>' : '';
     $error .= ($door_error !== '') ? '<div class="alert theme-danger small py-3">' . h($door_error) . '</div>' : '';
     $error .= ws_agent_door_double($agent) ? '<div class="alert theme-danger small py-3" data-ws-agent-door-double>' . h(ws_agent_door_double_words()) . '</div>' : '';
+    // A key that reaches more than the request in hand, and its one button.
+    $error .= !empty($agent['reach_wide']) ? ws_agents_settings_reach_html($agent, $admin, $form) : '';
     // Its requests hold no field: a pane with a later address draws skeleton
     // lines and reads them when the drawer first opens.
     if (($later !== '') && function_exists('pg_settings_later_html')) {
@@ -1118,6 +989,8 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
         static $scripted = false;
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
+        // Its Try stands in the drawer's foot.
+        ws_model_test_by_foot(true);
         $script = ($admin && !$scripted) ? ws_model_test_card_script() : '';
         $scripted = true;
 
@@ -1188,6 +1061,8 @@ function ws_settings_agents_later_id($part)
 function ws_settings_agent_test_html($id, $admin)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test_card.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
+    ws_model_test_by_foot(true);
     $agent = ws_agent_test_agent($id);
 
     return $agent ? ws_agent_test_card($agent, $admin, time()) : null;

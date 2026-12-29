@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Site Settings > Assistants and agents, Pinegrap AI's and Voice's opened
- * rows (ws_ai_row_html(), ws_voice_row_html()): one column, no help line
+ * parts (ws_ai_drawer_html(), ws_voice_row_html()): one column, no help line
  * longer than 110 characters, no list of requests in the pane, the parts in
  * their order, the fold "Application", the meta lines, and the posted names
  * and button values the save module reads. The drawers: Pinegrap AI's "The
@@ -31,9 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_help.php');
 function settings_ai_voice_rows_test_ai($over = array())
 {
 	return $over + array(
-		'dialog'   => true,
 		'form'     => 'pg-settings-form',
-		'self_url' => '',
 		'admin'    => true,
 		'config'   => array('enabled' => true, 'app_id' => 7, 'model' => 'pinegrap-1', 'license_set' => true),
 		'missing'  => array(),
@@ -45,6 +43,12 @@ function settings_ai_voice_rows_test_ai($over = array())
 		'tokens'   => 'Tokens, last 7 days: 1,200; last 30 days: 4,800',
 		'last'     => 'Last request 14:05 · Answered',
 	);
+}
+
+/** Pinegrap AI's drawer as its body and its foot, one after the other. */
+function settings_ai_voice_rows_test_ai_html($v)
+{
+	return ws_ai_drawer_html($v) . ws_ai_drawer_foot_html($v);
 }
 
 /** Voice's row values: OpenAI, a key of its own, speech switched on. */
@@ -98,7 +102,7 @@ function settings_ai_voice_rows_test_names($html, $buttons)
 function test_settings_ai_voice_rows_one_column_no_requests()
 {
 	$rows = array(
-		'ai'    => ws_ai_row_html(settings_ai_voice_rows_test_ai()),
+		'ai'    => ws_ai_drawer_html(settings_ai_voice_rows_test_ai()),
 		'voice' => ws_voice_row_html(settings_ai_voice_rows_test_voice()),
 	);
 
@@ -115,9 +119,9 @@ function test_settings_ai_voice_rows_one_column_no_requests()
 function test_settings_ai_voice_rows_help_lines_are_short()
 {
 	$rows = array(
-		ws_ai_row_html(settings_ai_voice_rows_test_ai()),
-		ws_ai_row_html(settings_ai_voice_rows_test_ai(array('app' => null, 'config' => array('enabled' => false, 'app_id' => 0, 'model' => '', 'license_set' => false), 'missing' => array('x')))),
-		ws_ai_row_html(settings_ai_voice_rows_test_ai(array('admin' => false))),
+		settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai()),
+		settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('app' => null, 'config' => array('enabled' => false, 'app_id' => 0, 'model' => '', 'license_set' => false), 'missing' => array('x')))),
+		settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('admin' => false))),
 		ws_voice_row_html(settings_ai_voice_rows_test_voice()),
 		ws_voice_row_html(settings_ai_voice_rows_test_voice(array('config' => array('enabled' => false, 'url' => 'https://api.groq.com/openai/v1', 'model' => 'whisper', 'key_set' => false, 'service' => 'custom', 'own_key' => false, 'provider' => 'Groq')))),
 		ws_voice_row_html(settings_ai_voice_rows_test_voice(array('admin' => false))),
@@ -136,8 +140,8 @@ function test_settings_ai_voice_rows_help_lines_are_short()
 
 function test_settings_ai_voice_rows_ai_parts_in_order()
 {
-	$html = ws_ai_row_html(settings_ai_voice_rows_test_ai(array('notices' => array(array('tone' => 'danger', 'text' => 'The model did not answer.')))));
-	$order = array('alert theme-danger', 'id="ws_ai_enabled"', 'data-bs-target="#pgset-ws-ai-guide"', 'ws-ai-facts', 'name="ws_ai_test"', 'data-bs-target="#pgset-ws-ai-requests"', 'Last request 14:05 · Answered', 'aria-controls="ws-ai-fold"', 'name="ws_ai_app_id"');
+	$html = settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('notices' => array(array('tone' => 'danger', 'text' => 'The model did not answer.')))));
+	$order = array('alert theme-danger', 'id="ws_ai_enabled"', 'data-bs-target="#pgset-ws-ai-guide"', 'ws-ai-facts', 'name="ws_ai_app_id"', 'pg-button-fill', 'name="ws_ai_test"', 'data-bs-target="#pgset-ws-ai-requests"', 'Last request 14:05 · Answered');
 	$last = -1;
 
 	foreach ($order as $needle) {
@@ -147,7 +151,7 @@ function test_settings_ai_voice_rows_ai_parts_in_order()
 	}
 
 	pg_assert_same(1, substr_count($html, 'class="pg-switch"'), 'one switch');
-	pg_assert_same(1, substr_count($html, '<select'), 'one select, in the fold');
+	pg_assert_same(1, substr_count($html, '<select'), 'one select');
 	pg_assert_contains(h(ws_assistants_help_line('ws-ai')), $html, 'the switch\'s one line');
 	pg_assert_false(strpos($html, h(lang('What is written in a channel where Pinegrap AI is asked is sent to the model at ai.pinegrap.com. Public channels are open to it, private ones only when their manager allows it.'))) !== false, 'what is sent stands in the guide');
 
@@ -159,50 +163,46 @@ function test_settings_ai_voice_rows_ai_parts_in_order()
 	pg_assert_false(strpos($facts[1], h(lang(array('string' => 'Licence today: {var:1}', 'vars' => '')))) !== false, 'no count of the day while none is known');
 
 	$quota = array('used' => 4500, 'limit' => 5000, 'percent' => 90, 'tone' => 'warning', 'resets_at' => 0);
-	preg_match('/<div class="[^"]*ws-ai-facts[^"]*">(.*?)<\/div>/s', ws_ai_row_html(settings_ai_voice_rows_test_ai(array('quota' => $quota))), $facts);
+	preg_match('/<div class="[^"]*ws-ai-facts[^"]*">(.*?)<\/div>/s', settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('quota' => $quota))), $facts);
 	pg_assert_contains('<span class="fg-warning">' . h(lang(array('string' => 'Licence today: {var:1}', 'vars' => pg_ai_quota_line($quota)))) . '</span>', $facts[1], 'the licence count of the day');
 	pg_assert_false(strpos($facts[1], h(lang('Read from the cache'))) !== false, 'no cached figure while none was sent');
 
 	$quota['used_cached'] = 1234567;
-	preg_match('/<div class="[^"]*ws-ai-facts[^"]*">(.*?)<\/div>/s', ws_ai_row_html(settings_ai_voice_rows_test_ai(array('quota' => $quota))), $facts);
+	preg_match('/<div class="[^"]*ws-ai-facts[^"]*">(.*?)<\/div>/s', settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('quota' => $quota))), $facts);
 	pg_assert_contains(h(pg_ai_quota_line($quota)) . '</span><span aria-hidden="true">·</span><span>' . h(lang(array('string' => 'Read from the cache: {var:1}', 'vars' => pg_ai_quota_number(1234567)))) . '</span>', $facts[1], 'the cached figure after it, in no tone');
 
-	pg_assert_contains(h(lang('Nobody has asked Pinegrap AI yet.')), ws_ai_row_html(settings_ai_voice_rows_test_ai(array('last' => lang('Nobody has asked Pinegrap AI yet.')))), 'none yet');
-	pg_assert_false(strpos(ws_ai_row_html(settings_ai_voice_rows_test_ai(array('config' => array('enabled' => true, 'app_id' => 7, 'model' => '', 'license_set' => false)))), 'ws_ai_test') !== false, 'no test without a licence key');
+	pg_assert_contains(h(lang('Nobody has asked Pinegrap AI yet.')), settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('last' => lang('Nobody has asked Pinegrap AI yet.')))), 'none yet');
+	pg_assert_false(strpos(settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('config' => array('enabled' => true, 'app_id' => 7, 'model' => '', 'license_set' => false)))), 'ws_ai_test') !== false, 'no test without a licence key');
 }
 
-function test_settings_ai_voice_rows_ai_fold()
+function test_settings_ai_voice_rows_ai_application()
 {
-	$html = ws_ai_row_html(settings_ai_voice_rows_test_ai());
-	$fold = substr($html, strpos($html, 'ws-ai-fold"'));
+	$html = ws_ai_drawer_html(settings_ai_voice_rows_test_ai());
 
-	pg_assert_contains('class="pg-gather-toggle mt-0" data-ws-claude-fold aria-expanded="false" aria-controls="ws-ai-fold">' . h(lang('Application')), $html, 'shut while an application is chosen');
-	pg_assert_contains('id="ws-ai-fold" hidden', $fold, 'its body hidden');
-	pg_assert_contains('<strong>Pinegrap AI</strong> <span class="pg-text-meta">#7</span>', $fold, 'its name and number');
-	pg_assert_contains(h(lang('It needs no secret: Pinegrap AI runs inside this site.')), $fold, 'one line');
-	pg_assert_contains('<label class="pg-field-label" for="ws_ai_app_id">' . h(lang('Use another application')) . '</label>', $fold, 'Use another application with its select');
-	pg_assert_contains('orders:read', $fold, 'what it may read');
+	pg_assert_false(strpos($html, 'ws-ai-fold') !== false, 'nothing folded in a drawer');
+	pg_assert_contains('<h4 class="pg-group-label">' . h(lang('Application')) . '</h4>', $html, 'a section of its own');
+	pg_assert_contains('<strong>Pinegrap AI</strong> <span class="pg-text-meta">#7</span>', $html, 'its name and number');
+	pg_assert_contains(h(lang('It needs no secret: Pinegrap AI runs inside this site.')), $html, 'one line');
+	pg_assert_contains('<label class="pg-field-label" for="ws_ai_app_id">' . h(lang('Use another application')) . '</label>', $html, 'Use another application with its select');
+	pg_assert_false(strpos($html, h(lang('The application lacks:'))) !== false, 'it lacks nothing');
 
-	$none = ws_ai_row_html(settings_ai_voice_rows_test_ai(array('app' => null, 'config' => array('enabled' => true, 'app_id' => 0, 'model' => '', 'license_set' => true), 'missing' => array('x'))));
-	$fold = substr($none, strpos($none, 'ws-ai-fold"'));
-	pg_assert_contains('aria-expanded="true" aria-controls="ws-ai-fold"', $none, 'open with no application');
-	pg_assert_false(strpos($fold, 'id="ws-ai-fold" hidden') !== false, 'its body shown');
-	pg_assert_contains('name="ws_ai_key_create" value="1"', $fold, 'Create Pinegrap AI\'s key');
-	pg_assert_contains(h(lang('Makes the application Pinegrap AI writes through; it writes only in the Workspace and the Tasks.')), $fold, 'and one line');
+	$none = ws_ai_drawer_html(settings_ai_voice_rows_test_ai(array('app' => null, 'config' => array('enabled' => true, 'app_id' => 0, 'model' => '', 'license_set' => true), 'missing' => array('x'))));
+	pg_assert_contains('name="ws_ai_key_create" value="1"', $none, 'Create Pinegrap AI\'s key');
+	pg_assert_contains(h(lang('Makes the application Pinegrap AI writes through; it writes only in the Workspace and the Tasks.')), $none, 'and one line');
 
 	$lacking = settings_ai_voice_rows_test_ai();
 	$lacking['app']['scopes'] = array('workspace:read');
-	pg_assert_contains('aria-expanded="true" aria-controls="ws-ai-fold"', ws_ai_row_html($lacking), 'open while a permission is missing');
+	pg_assert_contains(h(lang('The application lacks:')) . ' <span class="font-monospace">workspace:write, tasks:write</span>', ws_ai_drawer_html($lacking), 'what the application lacks is said');
 }
 
 function test_settings_ai_voice_rows_ai_posted_names_unchanged()
 {
 	$buttons = array('ws_ai_test', 'ws_ai_key_create');
 
-	pg_assert_same(array('ws_ai_app_id', 'ws_ai_enabled', 'ws_ai_test=1'), settings_ai_voice_rows_test_names(ws_ai_row_html(settings_ai_voice_rows_test_ai()), $buttons), 'with an application');
-	pg_assert_same(array('ws_ai_app_id', 'ws_ai_enabled', 'ws_ai_key_create=1', 'ws_ai_test=1'), settings_ai_voice_rows_test_names(ws_ai_row_html(settings_ai_voice_rows_test_ai(array('app' => null, 'missing' => array('x')))), $buttons), 'with none');
+	pg_assert_same(array('ws_ai_app_id', 'ws_ai_enabled', 'ws_ai_test=1'), settings_ai_voice_rows_test_names(settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai()), $buttons), 'with an application');
+	pg_assert_same(array('ws_ai_app_id', 'ws_ai_enabled', 'ws_ai_key_create=1', 'ws_ai_test=1'), settings_ai_voice_rows_test_names(settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('app' => null, 'missing' => array('x')))), $buttons), 'with none');
 
-	$other = ws_ai_row_html(settings_ai_voice_rows_test_ai(array('admin' => false)));
+	$other = settings_ai_voice_rows_test_ai_html(settings_ai_voice_rows_test_ai(array('admin' => false)));
 	pg_assert_same(array('ws_ai_app_id', 'ws_ai_enabled'), settings_ai_voice_rows_test_names($other, $buttons), 'somebody else: no buttons');
 	pg_assert_contains('id="ws_ai_enabled" aria-describedby="ws_ai_enabled-help" checked disabled', $other, 'read only');
 	pg_assert_contains(h(lang('Only an administrator can connect Pinegrap AI.')), $other, 'and says why');
@@ -265,7 +265,7 @@ function test_settings_ai_voice_rows_drawers()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 	pg_assert_contains("pg_settings_drawer('pgset-ws-ai-requests', h(lang('The latest requests'))", $source, 'the drawer and its title');
-	pg_assert_contains('$pg_settings_modals[] = ws_settings_ai_requests_drawer($ws_viewer, !empty($pg_settings_in_dialog));', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.php'), 'the pane draws it');
+	pg_assert_contains('$pg_settings_modals[] = ws_settings_ai_requests_drawer($ws_viewer, $ws_dialog);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.php'), 'the pane draws it');
 
 	// "Still missing" tops the guide drawer.
 	$guide = ws_settings_assistants_guide_drawer('ws-ai', true, array('Pinegrap AI is switched off.', 'No application is chosen for Pinegrap AI.'));

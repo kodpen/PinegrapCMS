@@ -891,15 +891,18 @@ function pg_connect_client_metadata_url()
  * Google falls back to the "Sign in with Google" application of the security
  * settings, so a site that has one does not enter it twice.
  *
- * @param string $provider_key
+ * @param string     $provider_key
+ * @param array|null $read its row of connect_apps (client_id, secret,
+ *                         options, enabled) when the caller read several at
+ *                         once, an empty array for none; null reads it here
  * @return array|null client_id, client_secret, options, enabled, source
  */
-function pg_connect_app($provider_key)
+function pg_connect_app($provider_key, $read = null)
 {
-    $row = !pg_connect_schema_ready() ? null : db_item(
+    $row = ($read !== null) ? ($read ?: null) : (!pg_connect_schema_ready() ? null : db_item(
         "SELECT client_id, secret, options, enabled
         FROM connect_apps
-        WHERE provider = '" . e($provider_key) . "'");
+        WHERE provider = '" . e($provider_key) . "'"));
 
     if (is_array($row)) {
         $secret = pg_connect_unseal($row['secret']);

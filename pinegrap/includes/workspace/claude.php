@@ -3117,35 +3117,21 @@ function ws_claude_key_post($action, $liveform, $user, $username, $refuse = null
 }
 
 /**
- * The card on the settings screen: Claude's opened row in Site Settings >
- * Assistants and agents. The values are read here; ws_claude_row_html()
- * draws them as one column: the notices, the switch, the routine's address
- * and token, the daily digest's line, a row of quiet buttons with the last
- * request, and the fold "Application and key".
+ * Claude's drawer in Site Settings (Assistants and agents), opened by its
+ * row's Edit: the body and the foot, with the values they draw. The fields
+ * (ws_claude_*) are saved with the pane's Save and every button is a named
+ * submit button of the settings form, acted on after the save
+ * (includes/settings/workspace_assistants.save.php).
  *
- * An administrator sees Claude's key in the fold: a button that makes it
- * while no application is linked, otherwise the key, the last four
- * characters of its secret and a button that resets the secret. Somebody
- * else who may open the settings sees neither.
- *
- * In the Site Settings dialog ($form: the settings form's id) the card has no
- * form of its own: the connection fields are named ws_claude_* and saved with
- * the pane's Save, and Create, Reset secret and the test are named submit
- * buttons of the settings form, run after the save
- * (includes/settings/workspace_assistants.save.php). The window with a new
- * secret is a drawer there (ws_claude_credentials_html()); the card draws
- * the button that opens it.
- *
- * @param string      $self_url
- * @param array       $viewer
- * @param array|null  $credentials the key and secret workspace_settings.php
- *                                 took out of the session once, after Create
- *                                 or Reset secret: shown in a window that is
- *                                 removed from the page when it is closed
- * @param string|null $form the Site Settings form's id; null on Workspace Settings
- * @return string
+ * @param array      $viewer
+ * @param array|null $credentials the key and secret the pane took out of the
+ *                                session once, after Create or Reset secret
+ * @param string     $form        the Site Settings form's id
+ * @param bool       $in_dialog   pg_settings_drawer()'s
+ * @param array|null $agent       Claude's row of ws_agents, null for none
+ * @return string HTML, '' before the Claude upgrade
  */
-function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form = null)
+function ws_settings_claude_drawer($viewer, $credentials, $form, $in_dialog, $agent = null)
 {
     if (!ws_claude_schema_ready()) {
         return '';
@@ -3155,12 +3141,7 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
     $admin = ((int) $viewer['role'] === 0);
     $app = ws_claude_app();
     $missing = ws_claude_missing();
-    $dialog = ($form !== null);
     $fresh = $admin && is_array($credentials) && (($credentials['agent'] ?? '') === 'claude');
-
-    // The daily summary is the daily digest's row now (digest.php): the
-    // row keeps its line, with a link there.
-    $digest = ws_digest_settings_values()['fold'];
 
     // The applications that could carry Claude.
     $apps = (array) db_items("SELECT id, name, status FROM api_apps WHERE status <> 'revoked' ORDER BY name LIMIT 200");
@@ -3208,31 +3189,10 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
         ? lang('Nobody has asked Claude yet.')
         : lang(array('string' => 'Last request {var:1}', 'vars' => ws_time_label($latest[0]['created_at']))) . ' · ' . ws_claude_request_state($viewer, $latest[0], true)['label'];
 
-    // The window with the key and the plain secret on Workspace Settings,
-    // drawn on the one request after Create or Reset secret. It is not a
-    // Bootstrap modal, which would keep the secret in the page once hidden:
-    // closing it removes it. In the dialog it is a drawer the category file
-    // draws, opened by the row's button.
-    $sheet = $dialog ? '' : (!$fresh ? '' : '
-        <div class="pg-open-sheet" id="ws-claude-sheet" aria-labelledby="ws-claude-sheet-title" style="background:rgba(0,0,0,.6)">
-            <dialog class="dialog dialog-lg pg-dialog-centered" open>
-                    <div class="dialog-header border-0 pb-0">
-                        <h5 class="dialog-title" id="ws-claude-sheet-title"><i class="bi bi-key me-3 fg-warning" aria-hidden="true"></i>' . h(!empty($credentials['rotated']) ? lang('A new secret was issued') : lang('The application was created')) . ' · ' . h((string) ($credentials['name'] ?? '')) . '</h5>
-                    </div>
-                    <div class="dialog-body">
-                        ' . ws_claude_credentials_html($credentials, 'ws-claude-sheet') . '
-                    </div>
-                    <div class="dialog-footer">
-                        <label class="ws-agset-check pg-text-2 me-auto mt-0" for="ws-claude-sheet-ack"><input class="pg-checkbox" type="checkbox" id="ws-claude-sheet-ack"><span>' . h(lang('I have copied it and stored it somewhere safe')) . '</span></label>
-                        <button type="button" class="pg-button pg-button-fill pg-button-sm" id="ws-claude-sheet-close" disabled>' . h(lang('Close')) . '</button>
-                    </div>
-            </dialog>
-        </div>');
-
     // After Create or Reset secret in the dialog: the button that opens the
     // drawer with the new secret is pressed once as the pane arrives (the
     // dialog paints the pane, then its drawers; the press waits for both).
-    $open_secret = (!$dialog || !$fresh) ? '' : '
+    $open_secret = !$fresh ? '' : '
         <script>
         (function () {
             var press = function () {
@@ -3251,98 +3211,52 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
         })();
         </script>';
 
-    return ws_claude_row_html(array(
-        'dialog'      => $dialog,
-        'form'        => $form,
-        'self_url'    => (string) $self_url,
-        'token_field' => $dialog ? '' : get_token_field(),
-        'admin'       => $admin,
-        'config'      => $config,
-        'missing'     => $missing,
-        'digest'      => $digest,
-        'apps'        => $apps,
-        'app'         => $app,
-        'scopes'      => ws_claude_required_scopes(),
-        'design'      => ws_assistant_design_permission('claude', $viewer),
-        'notices'     => $notices,
-        'last'        => $last,
-        'fresh'       => $fresh,
-    )) . $sheet . $open_secret . '
-        <script>
-        (function () {
-            // The window with the secret closes only once the administrator
-            // says it is kept, and closing takes it out of the page.
-            var sheet = document.getElementById(\'ws-claude-sheet\');
-            var ack = document.getElementById(\'ws-claude-sheet-ack\');
-            var close = document.getElementById(\'ws-claude-sheet-close\');
+    $values = array(
+        'form'    => $form,
+        'admin'   => $admin,
+        'config'  => $config,
+        'missing' => $missing,
+        'apps'    => $apps,
+        'app'     => $app,
+        'scopes'  => ws_claude_required_scopes(),
+        'design'  => ws_assistant_design_permission('claude', $viewer),
+        'notices' => $notices,
+        'last'    => $last,
+        'fresh'   => $fresh,
+        'agent'   => $agent,
+    );
 
-            if (!sheet || !ack || !close) {
-                return;
-            }
-
-            ack.addEventListener(\'change\', function () {
-                close.disabled = !ack.checked;
-            });
-
-            close.addEventListener(\'click\', function () {
-                if (ack.checked) {
-                    sheet.parentNode.removeChild(sheet);
-                }
-            });
-        })();
-        </script>' . ws_claude_fold_script() . ws_claude_copy_script();
+    return ws_settings_assistant_own_drawer('ws-claude', 'claude', ws_claude_drawer_html($values) . $open_secret . ws_claude_fold_script() . ws_claude_copy_script(), ws_claude_drawer_foot_html($values), $in_dialog);
 }
 
 /**
- * Claude's opened row, drawn from the values ws_claude_settings_card()
- * reads, in this order: the notices (one line each, only when true), the
- * switch with its sentence and "How does this work?", a two-column grid
- * (application | the daily digest's line), the line that leads to the
- * routine address and the token on Claude's page of Connections, the
- * buttons Try and Set up on claude.ai with the last request as a grey line,
- * and last the fold "Key and secret" with the key, the secret's hint, Reset
- * secret and what the key may read. Pure but for lang().
+ * The body of Claude's drawer, in this order: the notices (one line each,
+ * only when true), the switch with its sentence and "How does this work?",
+ * the sections "Application" and "Connection", the line that leads to its
+ * name, role and wake settings, and last the fold "Key and secret" with the
+ * key, the secret's hint, Reset secret and what the key may read. Pure but
+ * for lang().
  *
- * @param array $v dialog, form, self_url, token_field, admin, config
- *                 (ws_claude_config()), missing, digest (null, or
- *                 ws_digest_fold()), apps (id, name,
- *                 status), app (ws_claude_app()), scopes (the required
- *                 ones), design (ws_assistant_design_permission(), null
- *                 for none), notices (tone, text, prompt), last, fresh (a
- *                 new secret waits in its drawer)
+ * @param array $v form, admin, config (ws_claude_config()), missing, apps
+ *                 (id, name, status), app (ws_claude_app()), scopes (the
+ *                 required ones), design (ws_assistant_design_permission(),
+ *                 null for none), notices (tone, text, prompt), last, fresh
+ *                 (a new secret waits in its drawer), agent (its row of
+ *                 ws_agents, null for none)
  * @return string HTML
  */
-function ws_claude_row_html($v)
+function ws_claude_drawer_html($v)
 {
     // The line of what Claude makes in a channel reads the channel's tools.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_tools.php');
-    $dialog = !empty($v['dialog']);
-    $form = $v['form'] ?? null;
-    $self_url = (string) ($v['self_url'] ?? '');
-    $token_field = (string) ($v['token_field'] ?? '');
+    $form = (string) $v['form'];
     $admin = !empty($v['admin']);
     $config = $v['config'];
-    $missing = (array) $v['missing'];
     $app = $v['app'] ?? null;
     $disabled = $admin ? '' : ' disabled';
-    $field_name = function ($field) use ($dialog) {
-        return ($dialog ? 'ws_' : '') . 'claude_' . $field;
-    };
 
-    // A card button: a form of its own on Workspace Settings, a named submit
-    // button of the settings form in the dialog.
-    $button = function ($action, $class, $inner, $confirm = '', $after = '', $wrap = '') use ($self_url, $form, $token_field) {
-        $ask = ($confirm !== '') ? ' onclick="return confirm(' . h(json_encode($confirm)) . ');"' : '';
-
-        if ($form !== null) {
-            return '<div' . (($wrap !== '') ? ' class="' . h($wrap) . '"' : '') . '><button type="submit" name="ws_' . h($action) . '" value="1" form="' . h($form) . '" class="' . h($class) . '"' . $ask . '>' . $inner . '</button>' . $after . '</div>';
-        }
-
-        return '<form method="post" action="' . h($self_url) . '#ws-claude"' . (($wrap !== '') ? ' class="' . h($wrap) . '"' : '') . '>
-                                ' . $token_field . '
-                                <input type="hidden" name="ws_action" value="' . h($action) . '">
-                                <button type="submit" class="' . h($class) . '"' . $ask . '>' . $inner . '</button>' . $after . '
-                            </form>';
+    $button = function ($action, $class, $inner, $confirm = '', $after = '', $wrap = '') use ($form) {
+        return ws_assistant_own_button($form, $action, $class, $inner, $confirm, $after, $wrap);
     };
 
     // A quiet small button that opens one of the row's drawers.
@@ -3381,40 +3295,39 @@ function ws_claude_row_html($v)
             . h($row['name']) . (($row['status'] !== 'active') ? ' (' . h(lang('not active')) . ')' : '') . '</option>';
     }
 
-    $cells = '
-                        <div class="ws-claude-cell">
-                            <label class="pg-field-label" for="ws_claude_app_id">' . h(lang('Application')) . '</label>
-                            ' . $select($field_name('app_id'), 'ws_claude_app_id', $options, 'ws_claude_app_id-help ws_claude_app_id-alone') . '
+    $application = '
+                    <section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Application')) . '</h4>
+                            ' . $select('ws_claude_app_id', 'ws_claude_app_id', $options, 'ws_claude_app_id-help ws_claude_app_id-alone', lang('Application')) . '
                             <div class="pg-field-help" id="ws_claude_app_id-help">' . h(lang('The record that holds who connects to the site and with which permissions.')) . ' <a class="ws-claude-how-link" href="api_settings.php">' . h(lang('Application Access')) . '</a></div>
                             <div class="pg-field-help" id="ws_claude_app_id-alone">' . h(lang('A new choice works for Claude\'s requests alone. Use another application for your own scripts.')) . '</div>
                             ' . ws_assistant_design_line($v['design'] ?? null, 'claude', function ($question) use ($button) {
                                 return $button('claude_design_give', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Give the permission')), $question);
-                            }, $form !== null) . '
-                        </div>';
-
-    // Daily digest: the summary's hour and channel moved to its own row;
-    // this cell says what it does and leads there.
-    if (is_array($v['digest'] ?? null)) {
-        $cells .= '
-                        <div class="ws-claude-cell">
-                            <div class="pg-field-label">' . h(lang('Daily digest')) . '</div>
-                            ' . ws_digest_claude_line_html($v['digest']) . '
-                        </div>';
-    } else {
-        $cells .= '
-                        <div class="ws-claude-cell" aria-hidden="true"></div>';
-    }
+                            }, true) . '
+                    </section>';
 
     // The routine address and the token are typed on Claude's page on
     // Connections; the row says whether both are stored and leads there.
     $routine_set = ((string) $config['routine_url'] !== '') && !empty($config['token_set']);
     $routine = '
-                    <div class="ws-claude-routine d-flex flex-column align-items-start gap-2 mt-4">
+                    <section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Connection')) . '</h4>
+                    <div class="ws-claude-routine d-flex flex-column align-items-start gap-2">
                         <div class="d-flex flex-wrap align-items-center gap-3"><span class="fw-semibold">' . h(lang('Routine address and token')) . '</span>'
                         . ($routine_set ? '<span class="pg-pill pg-tone-teal">' . h(lang('Connected')) . '</span>' : '<span class="pg-pill pg-tone-gray">' . h(lang('Not connected')) . '</span>') . '</div>
                         <div class="pg-field-help mt-0">' . h(lang('The routine\'s address and token are kept on Claude\'s page of Connections.')) . '</div>
                         <a class="pg-button pg-button-quiet pg-button-sm" href="' . h(ws_claude_connections_url()) . '">' . h($routine_set ? lang('Manage in Connections') : lang('Connect in Connections')) . '</a>
-                    </div>';
+                    </div></section>';
+
+    // Its name, role, state and wake settings are an agent's: they stay in
+    // the drawer of its agent row.
+    $agent = '';
+
+    if (!empty($v['agent'])) {
+        $agent = '
+                    <section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Name and waking')) . '</h4>
+                        <div class="pg-field-help mt-0 mb-3">' . h(lang('Its name, role and state in the channels, and how often it wakes by itself.')) . '</div>
+                        ' . $drawer('pgset-ws-agent-' . (int) $v['agent']['id'], 'bi-sliders', lang('Name and waking')) . '
+                    </section>';
+    }
 
     // The key and the secret of the chosen application, and the
     // permissions the routine needs: under the buttons, shut while a
@@ -3454,7 +3367,7 @@ function ws_claude_row_html($v)
                         </div>';
     }
 
-    if (!empty($v['fresh']) && $dialog) {
+    if (!empty($v['fresh'])) {
         $key .= '
                         <button type="button" class="pg-button pg-button-quiet pg-button-sm mb-5" data-ws-claude-secret-open data-bs-toggle="drawer" data-bs-target="#pgset-ws-claude-secret" aria-controls="pgset-ws-claude-secret"><i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Show the new secret')) . '</button>';
     }
@@ -3464,7 +3377,7 @@ function ws_claude_row_html($v)
     $open = !$app || $lacking || !empty($v['fresh']);
 
     $fold = '
-                    <div class="ws-claude-fold">
+                    <div class="ws-agset-section ws-claude-fold">
                         <button type="button" class="pg-gather-toggle mt-0" data-ws-claude-fold aria-expanded="' . ($open ? 'true' : 'false') . '" aria-controls="ws-claude-fold">' . h(lang('Key and secret')) . '<span class="bi ' . ($open ? 'bi-chevron-up' : 'bi-chevron-down') . '" aria-hidden="true"></span></button>
                         <div class="mt-4" id="ws-claude-fold"' . ($open ? '' : ' hidden') . '>
                         ' . $key . '
@@ -3475,49 +3388,30 @@ function ws_claude_row_html($v)
                         </div>
                     </div>';
 
-    $head = $dialog
-        ? '
-    <div id="pgset-ws-claude" class="pg-set-card">
-        <div class="card">
-            <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
-                <span class="pg-title-section ws-grow">' . h(lang('Claude in the channels')) . '</span>
-                ' . ws_assistant_state_pill($missing, $config['enabled']) . '
-            </div>'
-        : '
-        <div class="card mt-7" id="ws-claude">
-            <div class="card-header d-flex align-items-center gap-3">
-                <h2 class="h6 mb-0 ws-grow"><i class="bi bi-stars me-1" aria-hidden="true"></i>' . h(lang('Claude in the channels')) . '</h2>
-                ' . ws_assistant_state_pill($missing, $config['enabled']) . '
-            </div>';
-
-    // The newest request, at the buttons' right: it opens the drawer of the
-    // latest requests.
-    $last = '<button type="button" class="ws-claude-last pg-text-meta text-truncate" data-bs-toggle="drawer" data-bs-target="#pgset-ws-claude-requests" aria-controls="pgset-ws-claude-requests" title="' . h(lang('The latest requests')) . '">' . h((string) $v['last']) . '</button>';
-
-    return $head . '
-            <div class="card-body ws-claude-row">
+    return '
+            <div class="ws-claude-row">
                 ' . $notices . '
-                ' . ($dialog ? '<div class="ws-claude-connection">' : '<form method="post" action="' . h($self_url) . '#ws-claude">
-                    ' . $token_field . '
-                    <input type="hidden" name="ws_action" value="claude">') . '
                     <div class="ws-claude-lead">
-                        <input class="pg-switch" type="checkbox" name="' . $field_name('enabled') . '" value="1" id="ws_claude_enabled" aria-label="' . h(lang('Claude can be asked in the channels')) . '" aria-describedby="ws_claude_enabled-help"' . ($config['enabled'] ? ' checked' : '') . $disabled . '>
+                        <input class="pg-switch" type="checkbox" name="ws_claude_enabled" value="1" id="ws_claude_enabled" aria-label="' . h(lang('Claude can be asked in the channels')) . '" aria-describedby="ws_claude_enabled-help"' . ($config['enabled'] ? ' checked' : '') . $disabled . '>
                         <p class="pg-text-2 m-0" id="ws_claude_enabled-help">' . h(lang('When @claude is written in a channel, your routine on claude.ai answers.')) . ' <button type="button" class="ws-claude-how-link" data-ws-claude-how data-bs-toggle="drawer" data-bs-target="#pgset-ws-claude-setup" aria-controls="pgset-ws-claude-setup">' . h(lang('How does this work?')) . '</button></p>
                     </div>
                     <div class="pg-field-help ws-claude-makes">' . h(ws_channel_tools_card_line()) . '</div>
-                    <div class="ws-claude-grid">' . $cells . '
-                    </div>' . $routine . '
-                    ' . ($admin ? ($dialog ? '' : '<button type="submit" class="pg-button pg-button-fill pg-button-sm mt-5">' . h(lang('Save')) . '</button>') : '<div class="pg-field-help">' . h(lang('Only an administrator can connect Claude.')) . '</div>') . '
-                ' . ($dialog ? '</div>' : '</form>') . '
-                    <div class="ws-claude-acts">
-                        ' . ($admin && empty($missing) ? $button('claude_test', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-play" aria-hidden="true"></i>' . h(lang('Try'))) : '') . '
-                        ' . ws_claude_setup_button($missing) . '
-                        ' . $last . '
-                    </div>
-                    ' . $fold . '
-            </div>
-        </div>
-        ' . ($dialog ? '</div>' : '');
+                    ' . ($admin ? '' : '<div class="pg-field-help">' . h(lang('Only an administrator can connect Claude.')) . '</div>') . $application . $routine . $agent . $fold . '
+            </div>';
+}
+
+/**
+ * The foot of Claude's drawer: Save, its one Try, the set-up on claude.ai
+ * and the last request, which opens the latest ones. Pure but for lang().
+ *
+ * @param array $v ws_claude_drawer_html()'s
+ * @return string HTML
+ */
+function ws_claude_drawer_foot_html($v)
+{
+    $try = (!empty($v['admin']) && empty($v['missing'])) ? ws_assistant_own_button($v['form'], 'claude_test', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-play" aria-hidden="true"></i>' . h(lang('Try'))) : '';
+
+    return ws_assistant_own_foot_html(!empty($v['admin']), $v['form'], $try . ws_claude_setup_button((array) $v['missing']), 'pgset-ws-claude-requests', (string) $v['last']);
 }
 
 /**
@@ -3652,7 +3546,7 @@ function ws_claude_how_it_works($left_out)
 {
     return array(
         lang('Each run counts against the routine owner\'s daily allowance on claude.ai.'),
-        lang('Try the connection starts the routine once; it counts as one of today\'s runs.'),
+        lang('Try starts the routine once; it counts as one of today\'s runs.'),
         lang('A discussion Claude follows asks it at every message nobody else is asked in, so it costs runs too.'),
         lang('Public channels are open to Claude, private ones only when their manager allows it.'),
         lang('When Claude writes the daily digest, it writes at most five lines on what needs somebody, and the dashboard\'s Assistant card shows them. Each digest is one of the routine\'s daily runs; on a day with nothing to tell, Claude is not asked.'),
@@ -3688,7 +3582,7 @@ function ws_claude_setup_drawer_html($steps, $missing = array(), $how = array())
 
     return (($list !== '') ? '<h4 class="pg-group-label">' . h(lang('Still missing')) . '</h4><ul class="pg-text-2 mb-5 ws-claude-missing">' . $list . '</ul>' : '')
         . '<ol class="stepper pg-stepper-cards ws-claude-setup-steps">' . $steps . '</ol>'
-        . '<div class="ws-claude-note" role="note"><i class="bi bi-info-circle" aria-hidden="true"></i><div>' . h(lang('This connection answers as @claude in the channel. For another agent that answers under its own name, use the Workspace agents row.')) . '</div></div>'
+        . '<div class="ws-claude-note" role="note"><i class="bi bi-info-circle" aria-hidden="true"></i><div>' . h(lang('This connection answers as @claude in the channel. For another agent that answers under its own name, press + Add on Assistants and agents.')) . '</div></div>'
         . (($lines !== '') ? '<h4 class="pg-group-label mt-5" id="ws-claude-how-title">' . h(lang('How does this work?')) . '</h4><ul class="pg-text-2 mb-0 ws-claude-how">' . $lines . '</ul>' : '');
 }
 
@@ -3713,7 +3607,10 @@ function ws_settings_claude_setup_drawer($in_dialog, $admin = false)
 
     $app = ws_claude_app();
     $steps = ws_claude_setup_guide((string) HOSTNAME_SETTING, ws_claude_bootstrap_prompt(), ($app && $admin) ? (string) $app['api_key'] : '');
-    $foot = '<button type="button" class="pg-button pg-button-quiet ms-auto" ' . ($in_dialog ? 'data-pgdrawer-close' : 'data-bs-dismiss="drawer"') . '>' . h(lang('Close')) . '</button>';
+    // While the set-up waits, Claude's row opens these steps, and its settings
+    // are one press further.
+    $settings = '<button type="button" class="pg-button pg-button-quiet" ' . ($in_dialog ? 'data-pgdrawer="open"' : 'data-bs-toggle="drawer"') . ' data-bs-target="#pgset-ws-claude" aria-controls="pgset-ws-claude"><i class="bi bi-sliders" aria-hidden="true"></i>' . h(lang('Claude\'s settings')) . '</button>';
+    $foot = $settings . '<button type="button" class="pg-button pg-button-quiet ms-auto" ' . ($in_dialog ? 'data-pgdrawer-close' : 'data-bs-dismiss="drawer"') . '>' . h(lang('Close')) . '</button>';
     $tile = '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-violet" aria-hidden="true"><i class="bi bi-stars"></i></span>';
 
     return pg_settings_drawer('pgset-ws-claude-setup', h(lang('Set up on claude.ai')), ws_claude_setup_drawer_html($steps, ws_claude_missing(), ws_claude_how_it_works(api_assistant_scopes_left_out())), $in_dialog, $foot, h(lang('Five steps; every value has Copy beside it.')), '', $tile);

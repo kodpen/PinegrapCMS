@@ -54,7 +54,7 @@ function test_settings_workspace_agents_section_list_and_anchor()
 	$to = strpos($source, "        'workspace_channels' => array(", (int) $from);
 	$entry = substr($source, (int) $from, (int) $to - (int) $from);
 
-	pg_assert_contains("'pgset-ws-agents'            => lang('Workspace agents'),", $entry, 'the card is a section');
+	pg_assert_contains("'pgset-ws-agents'            => lang('Assistants and agents'),", $entry, 'the card is a section');
 	pg_assert_contains("'ws_agent' => 2,", $entry, 'an agent\'s fields posted by its id');
 	pg_assert_same(array('workspace_assistants', 'pgset-ws-agents'), pg_settings_legacy_anchors()['ws-agents'] ?? null, 'the old anchor lands on the card');
 

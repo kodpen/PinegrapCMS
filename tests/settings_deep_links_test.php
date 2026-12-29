@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once __DIR__ . '/helpers/language_map.php';
 
@@ -102,8 +103,9 @@ function test_settings_deep_links_name_a_listed_card()
 		$category = isset($moved[$category]) ? $moved[$category] : $category;
 
 		pg_assert_true(
-			isset($cards[$category]) && in_array($card, $cards[$category], true),
-			$file . ' links ' . $category . ' › ' . $card . ', a card that category lists');
+			(isset($cards[$category]) && in_array($card, $cards[$category], true))
+				|| ((pg_settings_legacy_anchors()[$card] ?? null) === array($category, $card)),
+			$file . ' links ' . $category . ' › ' . $card . ', a card that category lists or a drawer that kept its card\'s id');
 	}
 }
 

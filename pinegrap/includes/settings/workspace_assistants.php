@@ -2,12 +2,12 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Site Settings - Assistants and agents: Claude in the channels (its
- * connection, its key, the connection test, the latest requests and the
- * setup steps), Pinegrap AI in the channels (its switch, application, key,
- * connection test and the latest requests), the daily digest (who writes it,
- * when, where and on what), the site's content rules, the Workspace agents (each edited in a drawer with
- * its waiting and failed requests), the MCP servers, the voice message
+ * Site Settings - Assistants and agents: the one list of who works here
+ * (Pinegrap AI, Claude, each model assistant, each agent and each MCP server
+ * that answers by a name, includes/workspace/assistants_list.php), each
+ * edited in a drawer of its own, the daily digest (who writes it, when,
+ * where and on what), the site's content rules, the MCP servers, the voice
+ * message
  * transcripts and spoken answers (the services' addresses, models and keys),
  * the canvas templates, the assistant jobs
  * of flows (includes/workspace/assist_site_card.php) and each person's use
@@ -39,6 +39,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_help.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site_card.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_use.php');
@@ -71,17 +72,6 @@ if (is_array($ws_credentials) && (($ws_credentials['agent'] ?? '') === 'claude')
     $ws_credentials = null;
 }
 
-// ── Claude in the channels ──
-$ws_card = ws_claude_settings_card('', $ws_viewer, $ws_credentials, $ws_form);
-
-if ($ws_card !== '') {
-    $ws_parts['ws-claude'] = array('html' => $ws_card) + ws_assistants_fold_claude(ws_assistants_fold_facts_claude(), $ws_now);
-    // The set-up on claude.ai, as numbered steps, opened from the row.
-    $pg_settings_modals[] = ws_settings_claude_setup_drawer(!empty($pg_settings_in_dialog), (int) $ws_viewer['role'] === 0);
-    // The newest requests and the instructions' version, opened from the row.
-    $pg_settings_modals[] = ws_settings_claude_requests_drawer($ws_viewer, !empty($pg_settings_in_dialog));
-}
-
 // ── Daily digest ──
 // Who writes it, at which hour, in which channel and on what (digest.php).
 if (ws_claude_schema_ready()) {
@@ -95,74 +85,6 @@ if (pg_schema_has('config_text')) {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $ws_rules = ws_content_rules();
     $ws_parts['ws-content-rules'] = array('html' => ws_content_rules_card_html($ws_rules, (int) $ws_viewer['role'] === 0)) + ws_content_rules_fold($ws_rules);
-}
-
-// ── Workspace agents ──
-// Each agent's activity and form, and Add an agent, open in drawers whose
-// fields and buttons join the settings form by its id.
-$ws_all = '';
-// The assistant the save before this draw added: read once, and never by the
-// dialog's search index, which draws every category.
-$ws_added = 0;
-
-if (isset($_SESSION['software']['ws_assistant_added']) && !isset($_GET['search'])) {
-    $ws_added = (int) $_SESSION['software']['ws_assistant_added'];
-    unset($_SESSION['software']['ws_assistant_added']);
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
-}
-
-$ws_card = ws_agents_settings_card($ws_viewer, $ws_form, $ws_all, $ws_added);
-
-if ($ws_card !== '') {
-    $ws_apps = ws_agents_settings_apps();
-    $ws_agents = ws_agents_list();
-    // Every agent's open and today's requests, read once for the drawers
-    // and the row's line.
-    $ws_requests = ws_agent_request_counts($ws_agents, $ws_now);
-    $ws_parts['ws-agents'] = array('html' => $ws_card . pg_settings_later_script()) + ws_assistants_fold_agents(ws_assistants_fold_facts_agents($ws_agents, $ws_requests, $ws_now));
-
-    // The model assistants' limits and tokens of the month, read once too.
-    $ws_months = array();
-
-    if (in_array('model', array_column($ws_agents, 'kind'), true)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
-        $ws_months = ws_model_test_months($ws_agents);
-    }
-
-    // Each drawer's Requests (its figures and its waiting and failed
-    // requests, read a row at a time) come when the drawer first opens; so
-    // does an application agent's Security test.
-    foreach ($ws_agents as $ws_agent) {
-        if (isset($ws_months[(int) $ws_agent['id']])) {
-            $ws_agent['month'] = $ws_months[(int) $ws_agent['id']];
-        }
-
-        $pg_settings_modals[] = ws_settings_agent_drawer($ws_agent, $ws_viewer, $ws_apps, array(), $ws_form, !empty($pg_settings_in_dialog), $ws_requests,
-            pg_settings_later_url('workspace_assistants', 'agent-requests-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)),
-            pg_settings_later_url('workspace_assistants', 'agent-test-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)));
-    }
-
-    if ((int) $ws_viewer['role'] === 0) {
-        $pg_settings_modals[] = ws_settings_agent_drawer(null, $ws_viewer, $ws_apps, array(), $ws_form, !empty($pg_settings_in_dialog));
-    }
-
-    // More than five agents: every one in the drawer "Show all N" opens.
-    if ($ws_all !== '') {
-        $pg_settings_modals[] = ws_settings_assistants_all_drawer('ws-agents', $ws_all, !empty($pg_settings_in_dialog));
-    }
-}
-
-// ── Pinegrap AI in the channels ──
-$ws_card = function_exists('ws_ai_settings_card') ? ws_ai_settings_card('', $ws_viewer, $ws_form) : '';
-
-if ($ws_card !== '') {
-    // Under the card: what Claude reaches against what Pinegrap AI has, one
-    // line a family (ai_parity.php).
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity.php');
-    $ws_card .= ws_ai_parity_card_html();
-    $ws_parts['ws-ai'] = array('html' => $ws_card) + ws_assistants_fold_ai(ws_assistants_fold_facts_ai());
-    // The newest requests, opened from the row.
-    $pg_settings_modals[] = ws_settings_ai_requests_drawer($ws_viewer, !empty($pg_settings_in_dialog));
 }
 
 // ── Site keeper ──
@@ -207,11 +129,14 @@ if (empty($pg_settings_in_dialog) && isset($_GET['mcp_connected']) && !isset($_G
     ws_mcp_settings_returned($ws_viewer, $liveform);
 }
 
+// Every connected account, read once: each server asks for its own.
+$ws_mcp_servers = ws_mcp_ready() ? ws_mcp_servers(true) : array();
+ws_mcp_accounts_ahead();
+
 $ws_all = '';
 $ws_card = ws_mcp_settings_card('', $ws_viewer, $ws_mcp_relay, $ws_form, $ws_all);
 
 if ($ws_card !== '') {
-    $ws_mcp_servers = ws_mcp_servers();
     $ws_parts['ws-mcp'] = array('html' => $ws_card) + ws_assistants_fold_mcp(ws_assistants_fold_facts_mcp($ws_mcp_servers));
     $ws_mcp_kept = ws_mcp_settings_kept(((int) $ws_viewer['role'] === 0) ? $ws_mcp_relay : null);
 
@@ -225,6 +150,102 @@ if ($ws_card !== '') {
 
     if ($ws_all !== '') {
         $pg_settings_modals[] = ws_settings_assistants_all_drawer('ws-mcp', $ws_all, !empty($pg_settings_in_dialog));
+    }
+}
+
+// ── Assistants and agents ──
+// The one list; what a row's Edit opens is a drawer whose fields and buttons
+// join the settings form by its id.
+// The assistant the save before this draw added: read once, and never by the
+// dialog's search index, which draws every category.
+$ws_added = 0;
+
+if (isset($_SESSION['software']['ws_assistant_added']) && !isset($_GET['search'])) {
+    $ws_added = (int) $_SESSION['software']['ws_assistant_added'];
+    unset($_SESSION['software']['ws_assistant_added']);
+}
+
+$ws_admin = ((int) $ws_viewer['role'] === 0);
+$ws_dialog = !empty($pg_settings_in_dialog);
+$ws_agents = ws_agents_list();
+// Every agent's open and today's requests, read once for the rows and the
+// drawers.
+$ws_requests = ws_agent_request_counts($ws_agents, $ws_now);
+$ws_rows = ws_assistants_list_rows($ws_agents, $ws_requests, $ws_mcp_servers, $ws_now);
+
+if (ws_claude_schema_ready()) {
+    $pg_settings_modals[] = ws_settings_claude_drawer($ws_viewer, $ws_credentials, $ws_form, $ws_dialog, ws_assistants_list_claude_agent($ws_agents));
+    // The set-up on claude.ai, as numbered steps, and the newest requests
+    // with the instructions' version, opened from its row and its drawer.
+    $pg_settings_modals[] = ws_settings_claude_setup_drawer($ws_dialog, $ws_admin);
+    $pg_settings_modals[] = ws_settings_claude_requests_drawer($ws_viewer, $ws_dialog);
+}
+
+if (ws_ai_schema_ready()) {
+    $pg_settings_modals[] = ws_settings_ai_drawer($ws_viewer, $ws_form, $ws_dialog);
+    $pg_settings_modals[] = ws_settings_ai_requests_drawer($ws_viewer, $ws_dialog);
+}
+
+if (ws_agents_ready()) {
+    $ws_apps = ws_agents_settings_apps();
+    // The model assistants' limits and tokens of the month, read once too.
+    $ws_months = array();
+
+    if (in_array('model', array_column($ws_agents, 'kind'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
+        $ws_months = ws_model_test_months($ws_agents);
+    }
+
+    // The application agents whose key reaches more than their requests.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+    $ws_wide = array_fill_keys(array_column(ws_agents_not_asked_only(), 'id'), true);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_ask.php');
+    ws_agent_door_asks_ahead($ws_agents, $ws_now);
+
+    // Each drawer's Requests (its figures and its waiting and failed
+    // requests, read a row at a time) come when the drawer first opens; so
+    // does an application agent's Security test.
+    foreach ($ws_agents as $ws_agent) {
+        $ws_agent['reach_wide'] = isset($ws_wide[(int) $ws_agent['id']]);
+
+        if (isset($ws_months[(int) $ws_agent['id']])) {
+            $ws_agent['month'] = $ws_months[(int) $ws_agent['id']];
+        }
+
+        $pg_settings_modals[] = ws_settings_agent_drawer($ws_agent, $ws_viewer, $ws_apps, array(), $ws_form, $ws_dialog, $ws_requests,
+            pg_settings_later_url('workspace_assistants', 'agent-requests-' . (int) $ws_agent['id'], $ws_dialog),
+            pg_settings_later_url('workspace_assistants', 'agent-test-' . (int) $ws_agent['id'], $ws_dialog));
+    }
+
+    if ($ws_admin) {
+        $pg_settings_modals[] = ws_settings_agent_drawer(null, $ws_viewer, $ws_apps, array(), $ws_form, $ws_dialog);
+    }
+}
+
+if (!empty($ws_rows) || ws_agents_ready() || ws_mcp_ready() || ws_claude_schema_ready()) {
+    $ws_added_row = in_array('agent-' . $ws_added, array_column($ws_rows, 'key'), true);
+    $ws_all = '';
+    $ws_card = ws_assistants_list_card_html($ws_rows, array(
+        'admin'  => $ws_admin,
+        'add'    => $ws_admin ? ws_assistants_list_add_html(ws_claude_schema_ready() && !ws_assistants_list_claude_added(ws_claude_config()), ws_agents_ready(), ws_mcp_ready(),
+            ws_mcp_ready() && in_array(ws_mcp_settings_kept($ws_mcp_relay)['for'], array('new', 'probe'), true)) : '',
+        'people' => (ws_ai_schema_ready() && ws_assistant_use_may($ws_viewer)) ? ws_assistants_list_people_html() : '',
+        'added'  => 'agent-' . $ws_added,
+    ), $ws_all) . ws_agents_settings_script() . pg_settings_later_script();
+
+    // The drawer of the assistant just added opens from its row.
+    if ($ws_added_row) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
+        $ws_card .= ws_model_setup_open_script($ws_added);
+    }
+
+    $ws_waiting = array_sum(array_map('intval', array_column($ws_requests, 'queued')));
+    $ws_parts['ws-agents'] = array('html' => $ws_card) + ws_assistants_list_fold($ws_rows, $ws_waiting);
+
+    // More than five: every one in the drawer "Show all N" opens.
+    if ($ws_all !== '') {
+        $pg_settings_modals[] = ws_settings_assistants_all_drawer('ws-agents', $ws_all, $ws_dialog);
     }
 }
 
@@ -270,12 +291,13 @@ if ($ws_card !== '') {
 // "How does this work?" under a part's line opens its numbered steps; on
 // Pinegrap AI and Voice what is still missing stands at their top.
 $ws_guide_missing = array(
-    'ws-ai'    => isset($ws_parts['ws-ai']) ? ws_ai_missing() : array(),
+    'ws-ai'    => ws_ai_schema_ready() ? ws_ai_missing() : array(),
     'ws-voice' => isset($ws_parts['ws-voice']) ? array_merge(ws_voice_missing(), ws_voice_speech_missing()) : array(),
 );
 
 foreach (ws_assistants_help_keys() as $ws_key) {
-    if (isset($ws_parts[$ws_key])) {
+    // Pinegrap AI's is opened from its drawer.
+    if (isset($ws_parts[$ws_key]) || (($ws_key === 'ws-ai') && ws_ai_schema_ready())) {
         $pg_settings_modals[] = ws_settings_assistants_guide_drawer($ws_key, !empty($pg_settings_in_dialog), $ws_guide_missing[$ws_key] ?? array());
     }
 }

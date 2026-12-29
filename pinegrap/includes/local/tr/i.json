@@ -2372,6 +2372,7 @@
     "Its mailbox was removed. Open it to send it from another mailbox, or delete it.": "Posta kutusu kaldırıldı. Başka bir posta kutusundan göndermek için açın ya da silin.",
     "Its main colour, its dark colour and its fonts become a palette and a look the trial design wears.": "Ana rengi, koyu rengi ve yazı tipleri, deneme tasarımının giydiği bir palet ve görünüm olur.",
     "Its name stands in the booking messages and on the customer's booking page.": "Adı, randevu mesajlarında ve müşterinin randevu sayfasında yer alır.",
+    "Its name, role and state in the channels, and how often it wakes by itself.": "Kanallardaki adı, rolü ve durumu ile ne sıklıkla kendiliğinden uyandığı.",
     "Its new pages are copies of: {var:1}": "Yeni sayfaları şunun kopyası: {var:1}",
     "Its notebook is full: it keeps nothing new until lines are taken out": "Defteri dolu: satır çıkarılana kadar yeni bir şey tutmaz",
     "Its number on the park map.": "Park haritasındaki numarası.",

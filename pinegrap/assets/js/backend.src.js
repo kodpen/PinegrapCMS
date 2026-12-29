@@ -11210,7 +11210,14 @@ function initSettingsAnchors() {
             return;
         }
         var target = document.getElementById(window.location.hash.slice(1));
-        if (target) {
+        if (target && target.matches('dialog.drawer')) {
+            // An address that names a card's drawer (pgset-ws-claude, an
+            // agent's) opens it, with its button's row open behind it.
+            window.pgSettingsFoldReveal(document.querySelector('#pg_settings_sections [data-bs-target="#' + target.id + '"]'));
+            if (!target.open && window.bootstrap && window.bootstrap.Drawer) {
+                window.bootstrap.Drawer.getOrCreateInstance(target).show();
+            }
+        } else if (target) {
             // A card in a folded row opens first.
             window.pgSettingsFoldReveal(target);
             // instant, not the page default of smooth: a smooth scroll is an

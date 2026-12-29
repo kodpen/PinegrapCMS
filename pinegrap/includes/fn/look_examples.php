@@ -28,6 +28,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_list.php');
 
 // The starting-point window takes its cards from Application Access' own
 // registry (with the automation card's choices, app_access.php) and the
@@ -476,42 +477,24 @@ function pg_look_examples_patterns($prefix = 'light')
 
     $patterns = array();
 
-    // Site Settings > Assistants and agents: the MCP servers row open, its
-    // servers as rows with their actions (ws_mcp_settings_card()).
-    $server = function ($alias, $name, $details, $pill, $sign_in) {
-        return '<div class="ws-agset-row ws-mcp-row">'
-            . '<span class="pg-icon-tile ws-agset-face" aria-hidden="true"><i class="bi bi-plug"></i></span>'
-            . '<div class="ws-agset-main">'
-            . '<div class="ws-agset-name"><strong class="pg-list-row-title">@' . h($alias) . '</strong><span class="pg-text-meta">' . h($name) . '</span></div>'
-            . '<div class="pg-text-meta ws-agset-summary">' . h($details) . '</div>'
-            . '</div>'
-            . '<span class="pg-pill ws-agset-state ' . $pill[1] . '">' . h($pill[0]) . '</span>'
-            . '<div class="ws-agset-edit d-flex flex-wrap align-items-center gap-1">' . $sign_in
-            . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Ask the server for its tools again')) . '"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>'
-            . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Turn off')) . '"><i class="bi bi-pause-circle" aria-hidden="true"></i></button>'
-            . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Remove')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button>'
-            . '<button type="button" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-sliders" aria-hidden="true"></i>' . h(lang('Tools and settings')) . '</button>'
-            . '</div></div>';
-    };
-
-    // The card head's buttons as the screen has them: "Add a server" is quiet
-    // with its plus, since the settings window's Save is the one filled button.
-    $servers = '<div class="d-flex flex-wrap align-items-center justify-content-end gap-3 mb-3">'
-        . '<a class="pg-button pg-button-ghost pg-button-sm" href="workspace_mcp.php"><i class="bi bi-person-gear" aria-hidden="true"></i>' . h(lang('My MCP connections')) . '</a>'
-        . '<button type="button" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add a server')) . '</button>'
-        . '</div>'
-        . '<div class="pg-card-inner ws-agset-list">'
-        . $server('docs', 'Docs', 'docs.example.com · ' . lang(array('string' => '{var:1} of {var:2} tools on', 'vars' => array(4, 6))), array(lang('Ready'), 'pg-tone-teal'),
-            '<button type="button" class="pg-button pg-button-ghost pg-button-sm"><i class="bi bi-x-circle" aria-hidden="true"></i>' . h(lang('Disconnect')) . '</button>')
-        . $server('crm', 'CRM', 'crm.example.com · ' . lang(array('string' => '{var:1} of {var:2} tools on', 'vars' => array(0, 9))), array(lang('Not connected'), 'pg-tone-gray'),
-            '<button type="button" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>' . h(lang('Connect')) . '</button>')
-        . '</div>';
-
     $now = mktime(16, 30, 0, 11, 20, 2026);
+
+    // Site Settings > Assistants and agents: the one list's row open, its
+    // assistants with one state and one action each, "+ Add" on top.
+    $assistants = array(
+        ws_assistants_list_ai(array('enabled' => true, 'missing' => array())),
+        ws_assistants_list_claude(array('enabled' => true, 'missing' => array(), 'last_run' => mktime(14, 5, 0, 11, 20, 2026)), $now),
+        ws_assistants_list_server(array('id' => 0, 'name' => 'Docs', 'alias' => 'docs', 'url' => 'https://docs.example.com/mcp'), 'not_connected', ''),
+    );
+    $list = '';
+
+    foreach ($assistants as $row) {
+        $list .= ws_assistants_list_row_html($row, true, false);
+    }
+
     $parts = array(
-        'ws-claude' => ws_assistants_fold_claude(array('enabled' => true, 'missing' => array(), 'last_run' => mktime(14, 5, 0, 11, 20, 2026)), $now),
-        'ws-agents' => ws_assistants_fold_agents(array('total' => 3, 'not_seen' => 1, 'waiting' => 1)),
-        'ws-mcp'    => ws_assistants_fold_mcp(array('total' => 2, 'sign_in' => 1, 'unreachable' => 0, 'ready' => 1)) + array('html' => $servers),
+        'ws-agents' => ws_assistants_list_fold($assistants) + array('html' => '<div class="d-flex justify-content-end mb-3">' . ws_assistants_list_add_html(true, true, true) . '</div><div class="pg-card-inner ws-agset-list">' . $list . '</div>'),
+        'ws-mcp'    => ws_assistants_fold_mcp(array('total' => 2, 'sign_in' => 1, 'unreachable' => 0, 'ready' => 1)),
         // Switched off: what is missing is not shown then.
         'ws-voice'  => ws_assistants_fold_voice(array('enabled' => false, 'missing' => array('-'))),
     );
