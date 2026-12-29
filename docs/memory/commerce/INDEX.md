@@ -565,6 +565,7 @@
 - guest-shipment-lookup.md: Guest parcel lookup (track_shipment.php, PR #2116): order number + billing e-mail, neutral not-found answer, shipping fields only, how operators place it; limits in guest-shipment-lookup-limits [decision: decisions-made-product-176.md]
 - guest-typed-address.md: The shipping address a guest typed for an order stays in the checkout's forms after the sign-in (#18208): pg_checkout_saved_address(), the note in the session, when the address book is used again
 - header-cart-total-after-price.md: The header's cart region and the Cart Link widget show the same total as the cart under them after a product's price changed: both are drawn once the page has priced the cart
+- hearing-aid-shop-hunt.md: Bug hunt of a hearing aid and orthopaedic shop (2026-12-29, #23365): trial deposit, insurer, insoles with a proof, battery subscription, loan device; one fault, what read clean
 - hostel-beds-hunt.md: Bug hunt of a hostel that sells beds by the night (2026-12-28, #23043), from the booking to the till: how a bed is a dated ticket, what was fixed, read clean and left
 - import-decimal-cells.md: Product, contact and user imports read weight, dimensions, commission rate limit and affiliate commission rate with either decimal separator, as the screens do
 - import-products-hunt.md: Import Products bug hunt (2026-12-06, PR #14076): long rows, backslash cells, contact group access, spaced codes, rows without a code, .xlsx without cell references
