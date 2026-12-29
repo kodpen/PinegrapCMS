@@ -11,7 +11,7 @@ description: How an application tag <@app:N> is drawn (Claude's link @Claude, Pi
 - `ws_app_tag()` asks in that order: Pinegrap AI, Claude, a registry agent, a deleted row, the handle from the name.
 
 ## How is the handle made?
-- `ws_app_handle($name, $app_id, $taken)`: Turkish and common accented letters folded, lower case, any other run of characters one dash, starts with a letter, cut to 32, no dash or underscore at either end: the shape `ws_mcp_alias_shape_problem()` accepts.
+- `ws_app_handle($name, $app_id, $taken)`: accented Latin letters folded (`pg_transliterate_to_ascii()`), lower case, any other run of characters one dash, starts with a letter, cut to 32, no dash or underscore at either end: the shape `ws_mcp_alias_shape_problem()` accepts.
 - Never one of `ws_mcp_reserved_aliases()` (so an app named "Claude" that is not linked reads "@app-N") nor an MCP server's alias (`$taken`, read only when such an app is drawn). Otherwise, or when the name gives fewer than 2 characters, `app-<id>`.
 - A registry agent's handle is its own, unique and never a person's user name (`ws_agent_handle_problem()`, agent-registry.md). Two outside applications not in the registry with one name share a handle: the token says which one.
 
