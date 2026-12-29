@@ -518,6 +518,7 @@
 - express-order-tick-boxes.md: When the express order widget fills its billing tick boxes (opt_in, opt_in_sms, tax_exempt, update_contact), and the refused-submit fault it fixed.
 - express-order-widget-methods-last-address.md: Designed Express Order page, shipping methods: only the answer of the last request is drawn, and an address whose methods could not be read is asked for again (#19539)
 - express-order-widget-totals.md: Express order widget totals (designer pages) as submit_order() charges them: today's lines, order discount and its tax, gift cards, surcharge, shipping a kurus lower (pg_express_order_charged_totals)
+- fabric-shop-hunt.md: Bug hunt of a shop selling fabric by the metre and yarn by the dye lot (2026-12-29): returns on account, cut lengths, lots, kits, a remnant, rolls bought in dollars [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
 - featured-and-new-items-screen.md: How Edit Featured & New Items checks the featured order, what it shows after a save, and its layout
 - featured-new-items-catalog-and-save.md: Which featured and new items a catalog page shows (enabled groups only, each product once before the cut) and which items an Edit Featured & New Items save changes
 - featured-new-items-hunt.md: Bug hunts of Edit Featured & New Items and the site's marks: an empty New on Date, a catalog card's group, a product that is only a select group's choice; what read clean
