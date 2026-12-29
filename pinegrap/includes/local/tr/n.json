@@ -1636,6 +1636,7 @@
     "No assistant is working on this task.": "Bu görevde çalışan bir asistan yok.",
     "No assistant job changes these records, whatever its box allows; they are still read.": "Kutusu ne izin verirse versin hiçbir asistan işi bu kayıtları değiştirmez; yine de okunurlar.",
     "No assistant job was working.": "Çalışan bir asistan işi yoktu.",
+    "No assistant job was working. The Site keeper does not go on with the run that was cut.": "Çalışan bir asistan işi yoktu. Site bekçisi kesilen çalışmasını sürdürmeyecek.",
     "No assistant of this site can be the Site keeper yet.": "Bu sitenin hiçbir asistanı henüz Site bekçisi olamaz.",
     "No assistant uses it yet.": "Henüz onu kullanan bir asistan yok.",
     "No assistant was asked in this discussion yet.": "Bu tartışmada henüz hiçbir asistana sorulmadı.",

@@ -33,7 +33,7 @@ define('WS_KEEPER_CARRY_NEAR', 3600);
  * end of the list takes away the wake that waits for it, and so does a wake of
  * the run's own that is due soon: one goes on, not two. A run for one matter
  * alone (ws_keeper_goes_through()) or for a person's order does neither, and a
- * job does it once.
+ * job does it once. ws_keeper_carry_may() names what else keeps it from it.
  *
  * @param array $job      ws_assist_jobs row, before it is settled
  * @param bool  $answered the assistant answered, and the run did not fail
@@ -79,7 +79,7 @@ function ws_keeper_carry_on($job, $answered, $now)
     }
 
     // A pause, the day's share or a silent model is no ceiling of the run.
-    if (!in_array($why, array('ceiling', 'steps', 'time'), true) || !ws_keeper_moved_on($job)
+    if (!in_array($why, array('ceiling', 'steps', 'time'), true) || !ws_keeper_carry_may($job, $duty) || !ws_keeper_moved_on($job)
         || db_value("SELECT id FROM ws_site_keeper_wakes WHERE job_id = '" . (int) $job['id'] . "' AND matter = '" . e($matter) . "' LIMIT 1")) {
         return false;
     }
@@ -105,6 +105,40 @@ function ws_keeper_carry_on($job, $answered, $now)
     ws_assist_log((int) $job['id'], 'wake_set', array('at' => $at, 'carries' => 1));
 
     return true;
+}
+
+/**
+ * May a run that was cut be gone on with now? Not after a person stopped or
+ * undid it, not once the duty's words are others than it was told, and not while the
+ * site's changes of the day are used up for a duty that changes something.
+ * Asked as the wake is written and again as it starts.
+ *
+ * @param array|null $job  ws_assist_jobs row of the run that was cut
+ * @param array|null $duty ws_keeper_job_duty()
+ * @return bool
+ */
+function ws_keeper_carry_may($job, $duty)
+{
+    if (!$job || !$duty) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+
+    // Read anew: a Stop or an undo may have come while the job was settled.
+    $now = (array) db_item("SELECT log, config FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'");
+
+    if (!empty(json_decode((string) ($now['config'] ?? ''), true)['keeper']['undone'])) {
+        return false;
+    }
+
+    foreach (ws_assist_log_lines((string) ($now['log'] ?? '')) as $line) {
+        if (((string) $line['kind'] === 'stopped') && ((string) ($line['values']['why'] ?? '') === 'person')) {
+            return false;
+        }
+    }
+
+    return ws_keeper_same_words($job, ws_keeper_words_mark($duty)) && ws_keeper_changes_left($job, $duty, 0);
 }
 
 /**

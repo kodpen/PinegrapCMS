@@ -107,9 +107,10 @@ function ws_keeper_cut_of($lines)
  * The records a run is done with: those it opened, without the ones of its
  * last turn, which it was cut before it could act on. Where one turn opened
  * all of them only the last counts as not done, or the list would never move
- * on. Pure.
+ * on. One it opened while it could propose nothing any more (shut) is not done
+ * either. Pure.
  *
- * @param array $kept the job's config.keeper: opened, last
+ * @param array $kept the job's config.keeper: opened, last, shut
  * @return array done, open (kind:id)
  */
 function ws_keeper_run_done($kept)
@@ -118,6 +119,7 @@ function ws_keeper_run_done($kept)
     $last = array_values(array_intersect($opened, array_map('strval', (array) ($kept['last'] ?? array()))));
     $last = (count($last) === count($opened)) ? array_slice($last, -1) : $last;
     $last = (count($opened) > 1) ? $last : array();
+    $last = array_values(array_intersect($opened, array_merge($last, array_map('strval', (array) ($kept['shut'] ?? array())))));
 
     return array('done' => array_values(array_diff($opened, $last)), 'open' => $last);
 }
@@ -152,9 +154,10 @@ function ws_keeper_goes_through($job, $timed)
  *
  * @param array  $run     ws_flow_runs row
  * @param string $node_id the box, which names the duty
+ * @param string $words   ws_keeper_words_mark() of the duty now
  * @return bool
  */
-function ws_keeper_wake_in_list($run, $node_id)
+function ws_keeper_wake_in_list($run, $node_id, $words = '')
 {
     $woke = (strpos((string) ($run['start_key'] ?? ''), 'wake:') === 0) ? ws_site_keeper_wake_of((int) $run['id']) : null;
 
@@ -175,7 +178,7 @@ function ws_keeper_wake_in_list($run, $node_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
-    $job = array('id' => PHP_INT_MAX, 'run_id' => 0, 'flow_id' => (int) $run['flow_id'], 'node_id' => (string) $node_id, 'config' => '{}') + $set_by;
+    $job = array('id' => PHP_INT_MAX, 'run_id' => 0, 'flow_id' => (int) $run['flow_id'], 'node_id' => (string) $node_id, 'config' => (string) json_encode(array('keeper_run' => array('words' => (string) $words)))) + $set_by;
 
     return ws_keeper_pass($job, in_array('at', array_column(ws_keeper_job_duty($job)['wakes'] ?? array(), 'type'), true))['runs'] > 0;
 }
@@ -184,8 +187,9 @@ function ws_keeper_wake_in_list($run, $node_id)
  * What the runs before this one did of the duty's list while none of them came
  * to its end: a run that failed is passed over. One that ended by itself
  * closes the list, unless it asked for a wake (config.keeper.more): then it
- * ended early, and all it opened is done. A run for one matter
- * (ws_keeper_goes_through()) neither goes on nor counts.
+ * ended early, and all it opened is done. A run told other words of the duty
+ * closes it too. A run for one matter (ws_keeper_goes_through()) neither goes
+ * on nor counts.
  *
  * @param array $job   ws_assist_jobs row of this run
  * @param bool  $timed the duty has a wake by the clock
@@ -199,6 +203,8 @@ function ws_keeper_pass($job, $timed)
         return $none;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+    $words = (string) (json_decode((string) $job['config'], true)['keeper_run']['words'] ?? '');
     $out = $none;
     $runs = array();
 
@@ -210,6 +216,10 @@ function ws_keeper_pass($job, $timed)
         $cut = in_array('stopped', array_column(ws_assist_log_lines((string) $run['log']), 'kind'), true);
         $kept = (array) (json_decode((string) $run['config'], true)['keeper'] ?? array());
 
+        if (!ws_keeper_same_words($run, $words)) {
+            break;
+        }
+
         if (!$cut && ((string) $run['status'] === 'failed')) {
             continue;
         }
@@ -218,7 +228,7 @@ function ws_keeper_pass($job, $timed)
             break;
         }
 
-        $runs[] = $cut ? ws_keeper_run_done($kept) : array('done' => array_map('strval', (array) ($kept['opened'] ?? array())), 'open' => array());
+        $runs[] = ws_keeper_run_done(($cut ? array() : array('last' => array())) + $kept);
     }
 
     $done = array();

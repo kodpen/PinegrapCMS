@@ -32,7 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
  * @param array      $actor   the run's actor
  * @param string     $node_id the box, which names the duty
  * @param array|null $keeper  ws_site_keeper()
- * @return array keeper_run (duty, rev, wake, and in_list for a single wake that goes on with the duty's list), or none
+ * @return array keeper_run (duty, rev, wake, words, and in_list for a single wake that goes on with the duty's list), or none
  */
 function ws_keeper_run_config($run, $actor, $node_id, $keeper)
 {
@@ -42,11 +42,75 @@ function ws_keeper_run_config($run, $actor, $node_id, $keeper)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
 
+    $words = ws_keeper_words_mark(ws_keeper_job_duty(array('actor_id' => $actor['id'], 'node_id' => (string) $node_id)));
+
     return array('keeper_run' => array(
         'duty' => (string) $node_id,
         'rev'  => ws_keeper_permission($keeper)['rev'],
         'wake' => mb_substr((string) ($run['start_key'] ?? ''), 0, 100),
-    ) + (ws_keeper_wake_in_list($run, $node_id) ? array('in_list' => true) : array()));
+    ) + array_filter(array('words' => $words)) + (ws_keeper_wake_in_list($run, $node_id, $words) ? array('in_list' => true) : array()));
+}
+
+/**
+ * The mark of a duty's words, by which a run's list is known as that of the
+ * words that stand now. Pure.
+ *
+ * @param array|null $duty ws_keeper_job_duty()
+ * @return string '' for no duty
+ */
+function ws_keeper_words_mark($duty)
+{
+    return $duty ? md5(trim((string) ($duty['text'] ?? ''))) : '';
+}
+
+/**
+ * Was a run told these words of its duty? One without a mark of them counts
+ * as told. Pure.
+ *
+ * @param array  $job  ws_assist_jobs: config
+ * @param string $mark ws_keeper_words_mark()
+ * @return bool
+ */
+function ws_keeper_same_words($job, $mark)
+{
+    $told = (string) (json_decode((string) ($job['config'] ?? ''), true)['keeper_run']['words'] ?? '');
+
+    return ($told === '') || ((string) $mark === '') || ($told === (string) $mark);
+}
+
+/**
+ * Whether a duty may propose or make any change at all: one that only looks
+ * needs none of the site's changes of the day. Pure.
+ *
+ * @param array $duty ws_keeper_plan_duty()
+ * @return bool
+ */
+function ws_keeper_duty_changes($duty)
+{
+    return !empty($duty['tier3']) || (bool) array_intersect(array('propose', 'apply'), (array) ($duty['areas'] ?? array()));
+}
+
+/**
+ * Whether a job of the keeper may still propose a change: its box's "Most
+ * changes" and the site's "Changes a day" both leave one. True for a duty
+ * that changes nothing.
+ *
+ * @param array      $job      ws_assist_jobs row
+ * @param array|null $duty     ws_keeper_job_duty()
+ * @param int|null   $proposed 0 asks for a new run of the same box, null counts the job's own
+ * @return bool
+ */
+function ws_keeper_changes_left($job, $duty, $proposed = null)
+{
+    if (!$duty || !ws_keeper_duty_changes($duty)) {
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site.php');
+    $most = json_decode((string) ($job['config'] ?? ''), true)['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT;
+    $proposed = ($proposed === null) ? ws_assist_proposed_count((int) $job['id']) : (int) $proposed;
+
+    return ws_assist_changes_cap((int) $most, $proposed) > $proposed;
 }
 
 /**

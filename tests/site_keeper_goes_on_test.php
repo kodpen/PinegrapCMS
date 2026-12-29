@@ -44,6 +44,8 @@ function test_site_keeper_goes_on_what_a_cut_run_is_done_with()
 	pg_assert_same(array('done' => array('order:1'), 'open' => array()), ws_keeper_run_done(array('opened' => array('order:1'), 'last' => array('order:1'))));
 	pg_assert_same(array('done' => array('order:1', 'order:2'), 'open' => array()), ws_keeper_run_done(array('opened' => array('order:1', 'order:2'))), 'an application agent\'s, whose turns are not counted');
 	pg_assert_same(array('done' => array(), 'open' => array()), ws_keeper_run_done(array()));
+	pg_assert_same(array('done' => array('order:1'), 'open' => array('order:2', 'order:3')), ws_keeper_run_done(array('opened' => array('order:1', 'order:2', 'order:3'), 'last' => array('order:3'), 'shut' => array('order:2', 'order:3'))), 'opened while it could propose nothing');
+	pg_assert_same(array('done' => array(), 'open' => array('order:1')), ws_keeper_run_done(array('opened' => array('order:1'), 'shut' => array('order:1'))));
 }
 
 function test_site_keeper_goes_on_the_first_message()

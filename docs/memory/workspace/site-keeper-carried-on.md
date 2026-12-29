@@ -6,7 +6,7 @@ description: The site carries on a Site keeper's run that a ceiling cut (site_ke
 ## What happens after a run that a ceiling cut?
 - Owner (2026-12-28): the site goes on with it. A run cut by its tokens, records, calls, turns or time that moved on (`ws_keeper_moved_on()`) gets one single wake of its duty at the shortest distance of the limits (5 minutes), so a list longer than a run is through the same day and not after days.
 - `ws_keeper_carry_on()` writes it as the job settles, also where its proposals wait for a person, once a job.
-- None: cut by a pause, the day's share, a person or a silent model; not moved on; a rehearsal; a run with a person's order; a run for one matter (`ws_keeper_goes_through()`: a wake the run had set, an event where the duty has a wake by the clock), whose event or order the next run would not know.
+- None: cut by a pause, the day's share or a silent model; stopped, undone, no change left or other words (`site-keeper-carry-refused.md`); not moved on; a rehearsal; a run with a person's order; a run for one matter (`ws_keeper_goes_through()`: a wake the run had set, an event where the duty has a wake by the clock), whose event or order the next run would not know.
 
 ## How is it known from a wake the assistant set?
 - No column: its matter is a name with a control character (`WS_SITE_KEEPER_WAKE_CARRY`), which the tool's words cannot hold, and `ws_site_keeper_wake_carries()` compares the key. The unique key of a matter so lets one wait for a duty.

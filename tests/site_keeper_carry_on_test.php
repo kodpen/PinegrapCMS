@@ -35,7 +35,7 @@ function site_keeper_carry_on_test_run($script)
 date_default_timezone_set('Europe/Berlin');
 define('PG_SITE_KEEPER_ID', 900);
 define('WS_SITE_KEEPER_SPENT_LOOK', 3600);
-$now = mktime(12, 0, 0, 3, 11, 2026); $config = array(); $logged = array(); $held = 0; $moved = true; $cut = ''; $outside = false; $order = '';
+$now = mktime(12, 0, 0, 3, 11, 2026); $config = array(); $logged = array(); $held = 0; $moved = true; $cut = ''; $outside = false; $order = ''; $text = 'Look at the orders'; $areas = array(); $left = 200;
 $pdo = pg_test_sqlite(array('CONCAT' => function () { return implode('', func_get_args()); }));
 $pdo->exec("CREATE TABLE ws_site_keeper_wakes (id INTEGER PRIMARY KEY AUTOINCREMENT, keeper_id INTEGER, duty TEXT, matter TEXT, living INTEGER DEFAULT 1, note TEXT, outside INTEGER DEFAULT 0, chain INTEGER DEFAULT 0, due_at INTEGER, status TEXT, job_id INTEGER DEFAULT 0, run_id INTEGER DEFAULT 0, created_at INTEGER DEFAULT 0, taken_at INTEGER DEFAULT 0, ended_at INTEGER DEFAULT 0, ended_by INTEGER DEFAULT 0, UNIQUE (keeper_id, matter, living))");
 $pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, start_key TEXT, status TEXT, context TEXT DEFAULT '', UNIQUE (flow_id, start_key))");
@@ -56,13 +56,16 @@ function ws_flow_run_open($status) { return in_array($status, array('running', '
 function ws_flow_anchor($id) { return array('id' => 1); }
 function ws_site_keeper_start_until($flow, $now) { return $GLOBALS['held'] ? $now + $GLOBALS['held'] : 0; }
 function ws_scheduled_execute($id, $by_hand, $context) { db_q("INSERT INTO ws_flow_runs (flow_id, start_key, status) VALUES (8, ?, 'running')", array($context['start_key'])); }
-function ws_keeper_job_duty($job) { return array('key' => 'a', 'text' => '', 'wakes' => array(array('type' => 'at'), array('type' => 'event'))); }
+function ws_keeper_job_duty($job) { return array('key' => 'a', 'text' => $GLOBALS['text'], 'areas' => $GLOBALS['areas'], 'tier3' => array(), 'wakes' => array(array('type' => 'at'), array('type' => 'event'))); }
 function ws_keeper_job_cut($id) { return $GLOBALS['cut'] ? array('why' => $GLOBALS['cut']) : array(); }
 function ws_keeper_moved_on($job) { return $GLOBALS['moved']; }
 function ws_outside_words_read($job) { return $GLOBALS['outside']; }
 function ws_keeper_order_of($job) { return $GLOBALS['order']; }
 function ws_assist_log($id, $kind, $values) { $GLOBALS['logged'][] = $kind; }
-function ws_assist_log_lines($text) { return array_filter(array(json_decode($text, true))); }
+function ws_assist_log_lines($text) { $log = json_decode((string) $text, true); return $log ? (isset($log['kind']) ? array($log) : $log) : array(); }
+function ws_assist_changes_cap($box, $proposed) { return max(0, min($box, $proposed + $GLOBALS['left'])); }
+function ws_assist_proposed_count($id) { return 0; }
+define('WS_ASSIST_CHANGES_DEFAULT', 20);
 function ws_assist_job($id) { return db_item('SELECT * FROM ws_assist_jobs WHERE id = ' . (int) $id); }
 function ws_assist_config_change($id, $change) { db_q('UPDATE ws_assist_jobs SET config = ? WHERE id = ?', array(json_encode($change(json_decode(ws_assist_job($id)['config'], true))), $id)); }
 function ws_keeper_job_is($job) { return true; }
@@ -80,6 +83,8 @@ function ends($cut, $by = 'at:1:5', $set = array()) {
 	$GLOBALS['cut'] = $cut; $run = 0;
 	if (strpos($by, 'wake:') === 0) { $run = (int) db_value("SELECT id FROM ws_flow_runs WHERE start_key = '" . $by . "'"); db("UPDATE ws_flow_runs SET status = 'done' WHERE id = " . $run); }
 	$job = $set + array('id' => ++$GLOBALS['jobs'], 'run_id' => $run, 'trial' => 0, 'status' => 'running', 'config' => json_encode(array('keeper_run' => array('wake' => $by, 'in_list' => $run && ws_site_keeper_wake_of($run)['carries']))));
+	$config = json_decode($job['config'], true); $config['keeper_run']['words'] = ws_keeper_words_mark(ws_keeper_job_duty(null)); $job['config'] = json_encode($config);
+	db_q("INSERT OR IGNORE INTO ws_assist_jobs (id, flow_id, node_id, actor_id, run_id, status, config, log) VALUES (?, 8, 'd_a', 900, ?, 'running', ?, ?)", array($job['id'], $job['run_id'], $job['config'], $job['log'] ?? ''));
 	return ws_keeper_carry_on($job, !isset($set['failed']), $GLOBALS['now']);
 }
 function rows($columns = 'status') { return array_map(function ($row) { return implode(' ', array_map('strval', $row)); }, db_items("SELECT $columns FROM ws_site_keeper_wakes ORDER BY id")); }
@@ -279,6 +284,92 @@ PHP
 	pg_assert_same(1, $out['carried on'], 'a run that was cut goes on beside the wake of its article');
 	pg_assert_same(array(0, 42), array($out['the run'], $out['article']));
 	pg_assert_same(false, $out['in the list'], 'the run that publishes an article closes no list');
+}
+
+// "Stop all" is a clock run's only Stop: whatever ceiling its last turn passes
+// then, nothing goes on, and a wake that waits already goes with it.
+function test_site_keeper_carry_on_not_after_a_person_stopped_it()
+{
+	$out = site_keeper_carry_on_test_run(<<<'PHP'
+$stopped = array('kind' => 'stopped', 'values' => array('why' => 'person', 'left' => 0, 'by' => 5));
+$ceiling = function ($why) { return array('kind' => 'stopped', 'values' => array('why' => $why, 'looked' => 9)); };
+foreach (array('ceiling' => array($stopped, $ceiling('ceiling')), 'steps' => array($ceiling('steps'), $stopped)) as $why => $log) {
+	$out['stopped'][$why] = array(ends($why, 'at:1:5', array('log' => json_encode($log))), rows());
+}
+$undone = array('config' => json_encode(array('keeper_run' => array('wake' => 'at:1:5'), 'keeper' => array('undone' => true))));
+$out['undone'] = array(ends('steps', 'at:1:5', $undone), rows());
+$out['by a ceiling alone'] = ends('steps', 'at:1:5', array('log' => json_encode(array($ceiling('steps')))));
+$id = $jobs; ws_site_keeper_wake_set($keeper, 'a', array('id' => $id, 'run_id' => 0), array('at' => date('Y-m-d H:i', $now + 7200), 'matter' => 'order 3', 'note' => 'x'), false, $now);
+$out['another run'] = ws_site_keeper_carries_remove($id + 1, 5, $now);
+$out['waiting'] = count(ws_site_keeper_carries_waiting());
+$out['removed'] = array(ws_site_keeper_carries_remove(0, 5, $now), rows('status, living, ended_by'), ws_site_keeper_carries_remove(0, 5, $now), count(ws_site_keeper_carries_waiting()));
+// Stopped between the cut and the wake: asked again as it starts.
+fresh(); ends('steps'); db("UPDATE ws_assist_jobs SET log = '" . json_encode(array($ceiling('steps'), $stopped)) . "' WHERE id = $jobs");
+$now += 400; $out['at its start'] = array(ws_site_keeper_wakes_run($actor, $now), rows());
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('ceiling' => array(false, array()), 'steps' => array(false, array())), $out['stopped']);
+	pg_assert_same(array(false, array()), $out['undone'], 'undone while it still worked');
+	pg_assert_same(array(true, 0, 1), array($out['by a ceiling alone'], $out['another run'], $out['waiting']));
+	pg_assert_same(array(1, array('removed  5', 'waiting 1 0'), 0, 0), $out['removed'], 'a wake the run set for a matter stays');
+	pg_assert_same(array(0, array('removed')), $out['at its start']);
+
+	$stop = pg_test_function_source('ws_assist_site_stop_all');
+	pg_assert_true(strpos($stop, 'ws_site_keeper_carries_remove(0,') > strrpos($stop, 'ws_assist_job_stop('), 'after the jobs, so that none writes one behind it');
+}
+
+// With the site's changes of the day used up a run could only look.
+function test_site_keeper_carry_on_not_while_the_day_has_no_change_left()
+{
+	$out = site_keeper_carry_on_test_run(<<<'PHP'
+$left = 0; $areas = array('orders' => 'read'); $out['only looks'] = ends('ceiling'); fresh();
+foreach (array('propose', 'apply') as $level) { $areas = array('pages' => 'read', 'orders' => $level); $out[$level] = ends('ceiling'); }
+$left = 1; $out['one left'] = ends('ceiling'); $left = 0; $now += 400;
+$out['at its start'] = array(ws_site_keeper_wakes_run($actor, $now), rows());
+fresh(); $left = 5; ends('ceiling'); $now += 400; $out['goes on'] = ws_site_keeper_wakes_run($actor, $now);
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, false, true), array($out['only looks'], $out['propose'], $out['apply'], $out['one left']));
+	pg_assert_same(array(0, array('removed')), $out['at its start']);
+	pg_assert_same(1, $out['goes on']);
+}
+
+// Other words of the duty begin the list anew, at the duty's own time.
+function test_site_keeper_carry_on_not_under_other_words()
+{
+	$out = site_keeper_carry_on_test_run(<<<'PHP'
+works('at:1:5', 25, 'cut'); $text = 'Look at the pages'; $now += 400;
+$out['the wake'] = array(ws_site_keeper_wakes_run($actor, $now), rows());
+$out['new words'] = works('at:1:6', 25, 'cut')[0]; $now += 400;
+$out['then on'] = array(ws_site_keeper_wakes_run($actor, $now), works('wake:' . db_value("SELECT MAX(id) FROM ws_site_keeper_wakes"), 25, 'cut')[0]);
+// Changed while the run was at work: nothing is written.
+fresh(); db('DELETE FROM ws_assist_jobs');
+db_q("INSERT INTO ws_assist_jobs (id, flow_id, node_id, actor_id, run_id, status, config) VALUES (90, 8, 'd_a', 900, 0, 'running', ?)", array(json_encode(array('keeper_run' => array('wake' => 'at:1:9', 'words' => md5('Look at the orders'))))));
+$cut = 'steps'; $out['meanwhile'] = ws_keeper_carry_on(ws_assist_job(90), true, $now);
+// A wake the run set itself: with other words it looks at its one matter.
+fresh(); db('DELETE FROM ws_assist_jobs'); $cut = ''; works('at:1:31', 25, 'own'); $text = 'Look at both'; $now += 400; ws_site_keeper_wakes_run($actor, $now);
+$out['its own wake'] = ws_keeper_run_config(db_item("SELECT * FROM ws_flow_runs ORDER BY id DESC LIMIT 1"), array('id' => 900), 'd_a', $keeper)['keeper_run']['in_list'] ?? false;
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, array('removed')), $out['the wake']);
+	pg_assert_same('order:1', $out['new words'], 'what was done under the old words is not done');
+	pg_assert_same(array(1, 'order:11'), $out['then on']);
+	pg_assert_same(array(false, false), array($out['meanwhile'], $out['its own wake']));
 }
 
 function test_site_keeper_carry_on_a_turn_is_told_what_is_left()

@@ -288,10 +288,12 @@ foreach (array('ai_test', 'ai_key_create') as $ws_action) {
 
 // "Stop all" of Assistant jobs in flows, after the pane is saved.
 if ($ws_admin && (post_value('ws_assist_stop_all') !== null) && function_exists('ws_assist_ready') && ws_assist_ready()) {
-    $ws_count = ws_assist_site_stop_all((int) $ws_viewer['id']);
+    $ws_carries = 0;
+    $ws_count = ws_assist_site_stop_all((int) $ws_viewer['id'], $ws_carries);
 
     log_activity(lang(array('string' => 'every assistant job of the flows was stopped ({var:1})', 'vars' => $ws_count)), (string) ($_SESSION['sessionusername'] ?? ''));
-    $liveform->add_notice(($ws_count > 0) ? lang(array('string' => '{var:1} assistant jobs were stopped. What was done stays.', 'vars' => $ws_count)) : lang('No assistant job was working.'));
+    $liveform->add_notice(($ws_count > 0) ? lang(array('string' => '{var:1} assistant jobs were stopped. What was done stays.', 'vars' => $ws_count))
+        : (($ws_carries > 0) ? lang('No assistant job was working. The Site keeper does not go on with the run that was cut.') : lang('No assistant job was working.')));
 }
 
 // An agent's Delete, and a request row's buttons.

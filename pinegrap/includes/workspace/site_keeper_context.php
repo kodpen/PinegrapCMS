@@ -320,14 +320,15 @@ function ws_keeper_wake_brief($job, &$told)
  * records opened as "kind:id", and the ceiling that was reached.
  *
  * @param int $job_id
- * @return array calls, opened, over ('' | records | calls)
+ * @return array calls, opened, over ('' | records | calls), and shut for those opened while it could propose nothing
  */
 function ws_keeper_run_kept($job_id)
 {
     $config = json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), true);
     $kept = is_array($config) ? (array) ($config['keeper'] ?? array()) : array();
 
-    return array('calls' => (int) ($kept['calls'] ?? 0), 'opened' => array_map('strval', (array) ($kept['opened'] ?? array())), 'over' => (string) ($kept['over'] ?? ''));
+    return array('calls' => (int) ($kept['calls'] ?? 0), 'opened' => array_map('strval', (array) ($kept['opened'] ?? array())), 'over' => (string) ($kept['over'] ?? ''))
+        + array_filter(array('shut' => array_map('strval', (array) ($kept['shut'] ?? array()))));
 }
 
 /**
@@ -410,7 +411,10 @@ function ws_keeper_moved_on($job)
         return true;
     }
 
-    return (bool) array_diff(ws_keeper_run_kept($job['id'])['opened'], ws_keeper_run_kept($before['id'])['opened']);
+    $was = ws_keeper_run_kept($before['id']);
+
+    // What the one before could only look at is new to the run that may act on it.
+    return (bool) array_diff(ws_keeper_run_kept($job['id'])['opened'], array_diff($was['opened'], $was['shut'] ?? array()));
 }
 
 /**
@@ -498,7 +502,9 @@ function ws_keeper_list_total($args, $result)
  * Keeps a call of a keeper's run with the records it opened: counted for the
  * run's ceilings, named for the checks of what a change rests on, and their
  * fields marked as they are now, so that a change made on an older reading is
- * seen (ws_keeper_record_moved()). The one place for every way a keeper reads.
+ * seen (ws_keeper_record_moved()). One opened while the run may propose no
+ * change is "shut" until it is opened again with one left. The one place for
+ * every way a keeper reads.
  *
  * @param int      $job_id
  * @param string[] $opened "kind:id"
@@ -507,8 +513,15 @@ function ws_keeper_list_total($args, $result)
  */
 function ws_keeper_call_kept($job_id, $opened, $turn = null)
 {
-    ws_assist_config_change((int) $job_id, function ($config) use ($opened, $turn) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+    $job = $opened ? ws_assist_job((int) $job_id) : null;
+    $left = !$job || ws_keeper_changes_left($job, ws_keeper_job_duty($job));
+
+    ws_assist_config_change((int) $job_id, function ($config) use ($opened, $turn, $left) {
         $kept = (array) ($config['keeper'] ?? array());
+        $shut = (array) ($kept['shut'] ?? array());
+        $shut = $left ? array_diff($shut, $opened) : array_merge($shut, array_diff($opened, (array) ($kept['opened'] ?? array())));
+        $kept = ($shut ? array('shut' => array_values(array_unique($shut))) : array()) + array_diff_key($kept, array('shut' => true));
 
         if ($turn !== null) {
             $last = ((int) ($kept['turn'] ?? -1) === (int) $turn) ? (array) ($kept['last'] ?? array()) : array();

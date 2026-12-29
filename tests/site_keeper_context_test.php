@@ -233,6 +233,43 @@ PHP
 	pg_assert_same(array(true, true, false, true, false, true, true), $out, 'the first cut one, a new record, the same ones, another duty, none, and after a run that was not cut');
 }
 
+// A record opened while no change is left was only looked at: the run that goes
+// on opens it again, unless this one still came to it with a change left.
+function test_site_keeper_context_opened_with_no_change_left_is_not_done()
+{
+	$code = pg_test_function_text('includes/workspace/site_keeper_context.php', 'ws_keeper_call_kept')
+		. pg_test_function_text('includes/workspace/site_keeper_run.php', 'ws_keeper_changes_left') . pg_test_function_text('includes/workspace/site_keeper_run.php', 'ws_keeper_duty_changes');
+	$out = pg_test_php_run('$code = ' . var_export(preg_replace('~require_once\(PG_FUNCTIONS_DIR[^;]*;~', '', $code), true) . ";\n" . <<<'PHP'
+define('WS_ASSIST_CHANGES_DEFAULT', 20); $left = 1; $level = 'propose'; $config = array();
+function ws_assist_job($id) { return array('id' => $id, 'config' => '{}'); }
+function ws_keeper_job_duty($job) { return array('key' => 'a', 'text' => 'x', 'areas' => array('pages' => 'read', 'orders' => $GLOBALS['level'])); }
+function ws_assist_changes_cap($box, $proposed) { return max(0, min($box, $proposed + $GLOBALS['left'])); }
+function ws_assist_proposed_count($id) { return 0; }
+function ws_assist_config_change($id, $change) { $GLOBALS['config'] = $change($GLOBALS['config']); }
+function ws_keeper_read_keep($id, $opened) {}
+eval($code);
+$open = function ($id, $turn) { ws_keeper_call_kept(1, array('order:' . $id), $turn); };
+$shut = function () { return $GLOBALS['config']['keeper']['shut'] ?? array(); };
+$open(1, 1); $out['one left'] = $shut();
+$left = 0; $open(1, 2); $open(2, 3); $open(3, 4); $out['none left'] = $shut();
+$out['opened'] = $config['keeper']['opened'];
+$left = 1; $open(3, 5); $out['again with one'] = $shut();
+$level = 'read'; $left = 0; $open(4, 6); $out['only looks'] = $shut();
+echo json_encode($out);
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $out['one left'] ?? $out);
+	pg_assert_same(array('order:2', 'order:3'), $out['none left'], 'the one opened before stays done');
+	pg_assert_same(array('order:1', 'order:2', 'order:3'), $out['opened']);
+	pg_assert_same(array('order:2'), $out['again with one']);
+	pg_assert_same(array('order:2'), $out['only looks'], 'a duty that changes nothing needs none');
+}
+
 function test_site_keeper_context_who_reads_for_the_keeper()
 {
 	$out = site_keeper_context_test_run(<<<'PHP'

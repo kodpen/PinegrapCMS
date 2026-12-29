@@ -417,6 +417,7 @@ function ws_assist_site_ai_spent()
  */
 function ws_assist_site_today()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
     $midnight = (int) strtotime('today');
     $jobs = db_item("SELECT COUNT(*) AS jobs, COALESCE(SUM(tokens_in + tokens_out), 0) AS tokens FROM ws_assist_jobs WHERE started_at >= '" . $midnight . "'");
 
@@ -425,6 +426,7 @@ function ws_assist_site_today()
         'changes' => (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id > 0 AND created_at >= '" . $midnight . "'"),
         'tokens'  => is_array($jobs) ? (int) $jobs['tokens'] : 0,
         'open'    => (int) db_value("SELECT COUNT(*) FROM ws_assist_jobs WHERE status IN ('queued', 'running', 'waiting')"),
+        'carries' => count(ws_site_keeper_carries_waiting()),
     );
 }
 
@@ -456,13 +458,17 @@ function ws_assist_site_today_line($today)
  * stops as the card's Stop stops it (its record in hand finishes); a queued
  * or waiting one, with nothing in hand, ends now and its box leaves by
  * "Left unfinished". What was done stays: changes applied are kept,
- * proposals waiting keep their buttons on the card.
+ * proposals waiting keep their buttons on the card. A run of the Site keeper
+ * that was cut is not gone on with either: its waiting wake goes.
  *
- * @param int $by the person who pressed it
+ * @param int $by      the person who pressed it
+ * @param int $carries by reference, how many such wakes went
  * @return int the jobs stopped
  */
-function ws_assist_site_stop_all($by)
+function ws_assist_site_stop_all($by, &$carries = 0)
 {
+    $carries = 0;
+
     if (!function_exists('ws_assist_ready') || !ws_assist_ready()) {
         return 0;
     }
@@ -486,6 +492,9 @@ function ws_assist_site_stop_all($by)
 
         $stopped++;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    $carries = ws_site_keeper_carries_remove(0, (int) $by, time());
 
     return $stopped;
 }

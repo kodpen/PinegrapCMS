@@ -408,6 +408,14 @@ function ws_site_keeper_wakes_run($viewer, $now)
         // The site's own wake for an article waits for the hour that takes it.
         $until = ($until > (int) $now) ? $until : ws_keeper_article_until($wake, $now);
 
+        // One that goes on with a run is asked again whether it may.
+        if (($until <= (int) $now) && ws_site_keeper_wake_carries($wake)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_carry_on.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+            $cut = ws_assist_job((int) $wake['job_id']);
+            $until = ws_keeper_carry_may($cut, $cut ? ws_keeper_job_duty($cut) : null) ? $until : -1;
+        }
+
         if ($until < 0) {
             db("UPDATE ws_site_keeper_wakes SET status = 'removed', living = NULL, ended_at = '" . (int) $now . "' WHERE id = '" . (int) $wake['id'] . "' AND status = 'waiting'");
             continue;
@@ -500,6 +508,41 @@ function ws_site_keeper_wakes_drop($keeper_id, $keys, $by, $now)
 
     db("UPDATE ws_site_keeper_wakes SET status = 'dropped', living = NULL, ended_at = '" . (int) $now . "', ended_by = '" . (int) $by . "'
         WHERE keeper_id = '" . (int) $keeper_id . "' AND status = 'waiting'" . ($keys ? " AND duty NOT IN ('" . implode("','", array_map('e', $keys)) . "')" : ''));
+}
+
+/**
+ * Takes away the waiting wakes that would go on with a run that was cut
+ * (ws_site_keeper_wake_carries()), as a person stopped the work or undid that
+ * run. The wakes a run set itself stay.
+ *
+ * @param int $job_id the run they go on with, 0 for every one
+ * @param int $by     the person
+ * @param int $now
+ * @return int how many
+ */
+function ws_site_keeper_carries_remove($job_id, $by, $now)
+{
+    $removed = 0;
+
+    foreach (ws_site_keeper_carries_waiting($job_id) as $id) {
+        db("UPDATE ws_site_keeper_wakes SET status = 'removed', living = NULL, ended_at = '" . (int) $now . "', ended_by = '" . (int) $by . "' WHERE id = '" . (int) $id . "' AND status = 'waiting'");
+        $removed += ((int) mysqli_affected_rows(db::$con) === 1) ? 1 : 0;
+    }
+
+    return $removed;
+}
+
+/**
+ * The waiting wakes that would go on with a run that was cut.
+ *
+ * @param int $job_id the run they go on with, 0 for every one
+ * @return int[]
+ */
+function ws_site_keeper_carries_waiting($job_id = 0)
+{
+    $rows = ws_site_keeper_wakes_ready() ? (array) db_items("SELECT id, duty, matter FROM ws_site_keeper_wakes WHERE status = 'waiting'" . (((int) $job_id > 0) ? " AND job_id = '" . (int) $job_id . "'" : '')) : array();
+
+    return array_map('intval', array_column(array_filter($rows, 'ws_site_keeper_wake_carries'), 'id'));
 }
 
 /**
