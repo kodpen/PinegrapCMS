@@ -579,6 +579,7 @@
 - sealed-values-daily-reseal.md: The general job's daily re-seal: values still in an older sealed form are sealed again in the authenticated form with the key unchanged, a few hundred a day, its place in config_text reseal_daily
 - sealed-values-hunt.md: Bug hunt of the sealed values and cryptography (2026-12-17, PR #15879): what was fixed, what read clean
 - sealed-values-places.md: Every file that seals or opens a value with the site's encryption key, by sealed form and the table and column it keeps; checked by a test
+- second-language-visitor-hunt.md: Bug hunt of a guest, a buyer and a member who never leave a site's second language (2026-12-29, #23262): what was fixed, what read clean, what cannot be translated
 - secure-screen-direction.md: lang and dir of the screens output_header_secure() draws (feedback, jurors, launch summary, confirmations) and secure_rtl.css, linked on a right-to-left one only
 - security-helpers-and-secret-storage.md: CSRF helpers; secret config fields (one encrypted blob, never a constant, never shown back, the written exception); session cookie flags and sign-in renewal; the install unlock throttle. [decision: decisions-made-access.md]
 - send-to-url-safety.md: What pg_send_to_url() refuses (control characters, '//' and '/\' starts, non-paths) and why it matches pg_safe_redirect_path() (PR #3563)
