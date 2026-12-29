@@ -22,6 +22,6 @@ module: widgets, order_view
 ## Why does an ERP invoice still print the VAT column at 0%?
 - Nothing stored on it says the shop charges no tax. Tried 2026-12-29: an order placed with Tax off and one of zero-rated goods in a shop with Tax on gave the same rows in `erp_invoices` and `erp_invoice_items` (rate 0, tax 0, no exemption code, no note).
 - The order does not tell for sure either: `order_items.tax_rate` is NULL with Tax off, but also on lines older than the column; an empty `tax_reason` says nothing (`order-line-tax-reason.md`). A manual invoice has no order.
-- What to do is asked in the PR; until it is answered the column stays.
+- What to do is asked in issue #23224; until it is answered the column stays.
 
 Related: docs/memory/commerce/order-page-stored-figures.md, docs/memory/commerce/order-view-surcharge-row.md
