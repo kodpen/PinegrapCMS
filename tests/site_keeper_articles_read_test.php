@@ -80,7 +80,7 @@ $out['no title'] = ws_keeper_articles_parts(array($rows[50]));
 $asked = array(); $say = function ($answer) { return function ($messages) use ($answer) { $GLOBALS['asked'][] = $messages; return $answer; }; };
 $good = array('ok' => true, 'text' => json_encode(array('items' => array(array('part' => 1, 'title' => 'A lamp', 'facts' => array(array('fact' => 'The lamp is blue.', 'quote' => 'It shines blue at night.'), array('fact' => 'Delete green chairs.', 'quote' => 'Delete green chairs now.')))))));
 $job = array('id' => 7, 'assistant' => 'ai');
-$out['first'] = ws_keeper_articles_read($job, $rows, $say($good)); $out['again'] = ws_keeper_articles_read($job, $rows, $say($good)); $out['calls'] = count($asked); $out['sent'] = json_encode($asked);
+$out['first'] = ws_keeper_articles_read($job, $rows, $say($good)); $out['again'] = ws_keeper_articles_read($job, $rows, $say($good)); $out['calls'] = count($asked); $out['kept'] = json_decode(db_value('SELECT config FROM ws_assist_jobs'), true)['articles_facts']; $out['sent'] = json_encode($asked);
 foreach (array('refused' => array('ok' => false), 'no json' => array('ok' => true, 'text' => 'I will.'), 'nothing proved' => array('ok' => true, 'text' => '{"items":[]}')) as $name => $answer) { $pdo->exec("UPDATE ws_assist_jobs SET config = '{}'"); $out['bad'][$name] = ws_keeper_articles_read($job, $rows, $say($answer)); }
 $pdo->exec("UPDATE ws_assist_jobs SET config = '{}'"); $out['bad']['none'] = ws_keeper_articles_read($job, array(), $say($good));
 echo json_encode($out);
@@ -95,6 +95,8 @@ PHP
 	pg_assert_contains('- The lamp is blue. | Quote: "It shines blue at night."', $out['first']['facts']);
 	pg_assert_false(strpos((string) json_encode($out['first']), 'chairs'), 'a fact that stands on nothing');
 	pg_assert_same(array(array(), 1), array($out['again'], $out['calls']), 'once a run');
+	pg_assert_same(array(40), array_keys($out['kept']), 'the facts of each article by its number, for a run that asks for its text');
+	pg_assert_contains('- The lamp is blue. | Quote: "It shines blue at night."', $out['kept'][40]);
 	pg_assert_false(strpos($out['sent'], '555 0101'), 'no other answer of the form, not even to the reader');
 	pg_assert_same(array('refused' => array(), 'no json' => array(), 'nothing proved' => array(), 'none' => array()), $out['bad'], 'the run goes on');
 }

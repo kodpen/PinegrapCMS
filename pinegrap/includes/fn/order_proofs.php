@@ -225,6 +225,13 @@ function pg_order_proof_line_done_sql($line, $orders)
     $refunded = pg_schema_has('order_refunds', 'notes') ? pg_order_line_refunded_sql($line) : '';
     $returned = pg_returns_ready() ? pg_order_line_returned_sql($line) : '';
 
+    // Units given back before they left count beside what was sent since.
+    if (($returned !== '') && pg_return_unsent_ready()) {
+        $sent .= " + " . pg_order_line_returned_sql($line, 'unsent');
+        $done = array($line . ".quantity <= " . $sent);
+        $refunded .= ($refunded !== '') ? " + " . pg_order_line_returned_sql($line, 'apart') : '';
+    }
+
     if ($refunded !== '') {
         $done[] = $line . ".quantity <= " . $refunded;
         // A unit refunded by lines that also came back as a return had been sent.

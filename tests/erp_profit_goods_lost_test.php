@@ -214,6 +214,34 @@ function test_erp_profit_goods_lost_refunded_without_the_goods()
 	pg_assert_same(0, erp_profit_goods_lost_test_shop($shop)['lost']['invoices']['totals']['goods_lost']);
 }
 
+// One of three chairs never left: no cost of goods holds it and nobody lost it.
+function test_erp_profit_goods_lost_of_units_that_never_left()
+{
+	$shop = array('unsent' => true) + erp_profit_goods_lost_test_order(array('refunded_amount' => 10000));
+	$shop['order_items'][0] += array('shipped_quantity' => 2, 'show_shipped_quantity' => 1);
+	$day = erp_profit_goods_lost_test_time('2026-04-10');
+
+	foreach (array('not_back' => 0, 'returns' => $day) as $part => $received_at) {
+		$shop['order_returns'] = array(array('id' => 5, 'order_id' => 1, 'status' => 'refunded', 'received_at' => $received_at, 'refunded_at' => $day));
+
+		// All of the return never left; then one of its two units.
+		foreach (array(array(1, null, 0, 0), array(2, $received_at ? 0 : null, 1, 6000)) as $case) {
+			list($quantity, $fit, $lost_units, $lost) = $case;
+			$shop['order_return_items'] = array(array('id' => 7, 'return_id' => 5, 'order_item_id' => 11, 'quantity' => $quantity, 'fit_quantity' => $fit, 'unsent_quantity' => 1));
+			$figures = erp_profit_goods_lost_test_shop($shop);
+
+			if ($figures === null) {
+				return;
+			}
+
+			$name = $part . ', ' . $quantity . ' returned';
+			$all = $figures['lost']['all'];
+			pg_assert_same(array(12000, 0), array($all['totals']['cogs'], $all['totals']['goods_lost'] - ($received_at ? 6000 * $lost_units : 0)), $name . ': the cost of the two sent');
+			pg_assert_same(($part === 'not_back') ? $lost : 0, $figures['lost']['invoices']['parts']['not_back']['unfit'], $name . ': lost without the goods');
+		}
+	}
+}
+
 // Two returns of one sale: the return invoice took the older one's unit back.
 // A period that starts after it reads the later unit as a longer one does.
 function test_erp_profit_goods_lost_knows_the_returns_before_the_period()

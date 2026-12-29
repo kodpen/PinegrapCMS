@@ -252,7 +252,7 @@ function test_tax_parts_step_creates_the_two_tables_in_one_shape()
 
 		foreach (array('step' => $source, 'baseline' => $baseline) as $place => $text) {
 			preg_match('/CREATE TABLE `?' . $table . '`? \((.*?)\n\t?\) ENGINE=InnoDB/s', $text, $found);
-			preg_match_all('/^\s*`?([a-z_]+)`? +(?:int|decimal|varchar|smallint)/mi', $found[1] ?? '', $names);
+			preg_match_all('/^\s*`?([a-z_]+)`? +(?:bigint|int|decimal|varchar|smallint)/mi', $found[1] ?? '', $names);
 			$shapes[$place] = $names[1];
 		}
 
