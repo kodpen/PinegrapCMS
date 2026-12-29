@@ -54,3 +54,33 @@ function test_accented_letters_bank_line_names_the_account()
 	pg_assert_true($names('VIR ÉLÉONORE LEFÈVRE', 'Eleonore Lefevre'), 'the accents on the line alone');
 	pg_assert_true(!$names('VIR SOCIETE GENERALEMENT', 'Société Générale'), 'still whole words only');
 }
+
+// The headings of an accounts import, with and without their accents.
+function test_accented_letters_account_import_headings()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/import.php');
+
+	$expected = array(
+		'Numéro de téléphone' => 'phone', 'Numero de telephone' => 'phone', 'TÉLÉPHONE' => 'phone', 'Teléfono' => 'phone',
+		'Raison sociale' => 'title', 'Société' => 'title', 'Razón social' => 'title', 'Empresa' => 'title',
+		'N° TVA' => 'tax_number', 'NIF' => 'tax_number', 'Direccion' => 'address', 'Codigo postal' => 'postcode',
+		'Población' => 'city', 'Pais' => 'country_code', 'Courriel' => 'email', 'Correo electrónico' => 'email',
+		'Remarques' => 'notes', 'Observaciones' => 'notes', 'Ünvan' => 'title', 'UNVAN' => 'title', 'Name' => 'title',
+	);
+
+	// The lookup erp_import_guess_field() builds, without the current label
+	// of the tax number, which it reads from the settings.
+	$lookup = array();
+	foreach (erp_import_field_synonyms() as $field => $synonyms) {
+		foreach ($synonyms as $synonym) {
+			$lookup += array(erp_import_normalize_header($synonym) => $field);
+		}
+	}
+
+	foreach ($expected as $heading => $field) {
+		$key = erp_import_normalize_header($heading);
+		pg_assert_same($field, isset($lookup[$key]) ? $lookup[$key] : '', $heading);
+	}
+
+	pg_assert_same(0, erp_import_parse_is_person('Société'), 'a company');
+}
