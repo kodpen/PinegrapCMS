@@ -297,6 +297,7 @@ function ws_note_import_save($stage)
 
     if (@file_put_contents($temp, $json) === false) {
         ws_note_import_log_failure('writing stage.json');
+        @unlink($temp);
 
         return false;
     }
