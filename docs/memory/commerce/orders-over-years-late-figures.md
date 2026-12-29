@@ -33,6 +33,5 @@ module: order_list_figures, order_list_late_counts, list_table
 
 ## What stays slow?
 - An empty list of proofs: every order is looked at before the page can say there is none, 5 s over a year, 10 s over six.
-- Shipped and Delivered have no second form: nearly every order is in them, so the whole walk is the answer.
 
-Related: docs/memory/commerce/orders-over-years-late-counts.md, docs/memory/commerce/orders-over-years-speed.md, docs/memory/commerce/to-ship-count-speed.md, docs/memory/commerce/orders-paged-list.md
+Related: docs/memory/commerce/shipped-delivered-count-speed.md, docs/memory/commerce/orders-over-years-late-counts.md, docs/memory/commerce/orders-over-years-speed.md, docs/memory/commerce/to-ship-count-speed.md, docs/memory/commerce/orders-paged-list.md
