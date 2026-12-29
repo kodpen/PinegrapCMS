@@ -130,10 +130,8 @@ function test_a_cancelled_exchange_order_does_not_offer_the_first_order_s_refund
     $run = !extension_loaded('pdo_sqlite') ? null : pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
 define('PG_ERP_ENTRY', true);
-$pdo = new PDO('sqlite::memory:');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-@$pdo->sqliteCreateFunction('GREATEST', 'max');
-@$pdo->sqliteCreateFunction('LEAST', 'min');
+require $pg_dir . '/../tests/helpers/sqlite.php';
+$pdo = pg_test_sqlite(array('GREATEST' => 'max', 'LEAST' => 'min'));
 function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
@@ -172,6 +170,7 @@ $invoice = function ($order_id, $currency = 'USD', $rate = 1) {
 };
 $owed = function ($order_id, $currency = 'USD', $rate = 1) use ($invoice) { return erp_order_flow_money(array('id' => $order_id), $invoice($order_id, $currency, $rate))['owed']; };
 $out['dearer'] = $owed(6);
+$out['return_paid'] = array(erp_order_flow_money(array('id' => 6), $invoice(6))['return_paid'], erp_order_flow_money(array('id' => 7), $invoice(7))['return_paid']);
 $out['rate'] = $owed(6, 'EUR', 2);
 $out['plain'] = $owed(7);
 $pdo->exec("UPDATE orders SET gift_card_short = 6000 WHERE id = 6");
@@ -192,6 +191,7 @@ PHP
     }
 
     pg_assert_same(6000, $run['dearer'], 'the difference alone');
+    pg_assert_same(array(20000, 0), $run['return_paid'], 'the card says that a return paid it');
     pg_assert_same(12000, $run['rate'], 'the same share of an invoice in another currency');
     pg_assert_same(26000, $run['plain'], 'an order no return paid is offered as before');
     pg_assert_same(array(0, 0), array($run['unpaid'], $run['equal']), 'a return paid all that was paid');

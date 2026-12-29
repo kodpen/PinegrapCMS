@@ -845,8 +845,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         }
     } elseif (($money['in'] === 0) && empty($money['refunds'])) {
         $step['state'] = 'unavailable';
-        // erp_order_flow_money() loaded the exchange helpers.
-        $step['reason'] = (pg_order_return_paid(array('id' => $order_id)) > 0)
+        $step['reason'] = (($money['return_paid'] ?? 0) > 0)
             ? lang('A return paid this order, so there is no money to record going back here: the first order gives it back, once that return is refunded.')
             : lang('No receipt was recorded for this order, so there is no money to record going back. A card payment that reached the bank without a receipt in the ERP is not in the tills either.');
     } else {
@@ -968,7 +967,7 @@ function erp_order_flow_paid_by_card($order)
  *
  * @param array $order
  * @param array $invoice
- * @return array ['currency' => string, 'in' => int, 'worth' => int, 'receipts' => array, 'refunds' => array, 'owed' => int, 'guessed' => bool]
+ * @return array ['currency' => string, 'in' => int, 'worth' => int, 'receipts' => array, 'refunds' => array, 'owed' => int, 'guessed' => bool, 'return_paid' => int]
  *               in, worth and owed in minor units of currency; each refund in its own currency
  */
 function erp_order_flow_money($order, $invoice)
@@ -999,7 +998,7 @@ function erp_order_flow_money($order, $invoice)
     $money = erp_order_flow_money_count($receipts, $refunds, $worth, $settled, $currency, function ($code, $date) use ($currency, $rate) {
         return erp_fx_day_rate($code, $date, $currency, $rate);
     });
-    $money += array('receipts' => $receipts, 'refunds' => $refunds, 'guessed' => false);
+    $money += array('receipts' => $receipts, 'refunds' => $refunds, 'guessed' => false, 'return_paid' => pg_order_return_paid(array('id' => $order_id)));
 
     // A cancelled invoice has no allocations left to count. If nothing tied
     // to the order says what came in, the account's credit stands in for it
