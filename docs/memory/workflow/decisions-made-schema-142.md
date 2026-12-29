@@ -1,6 +1,6 @@
 ---
 name: decisions-made-schema-142
-description: Decisions made, schema part 142 (2026-12-29, two owner polls): eight new columns the open issues wait for, and thirteen wider columns, an order's three sums as bigint among them, in 2026.11.0
+description: Decisions made, schema part 142 (2026-12-29, two owner polls): seven new columns the open issues wait for, and twelve wider columns, an order's three sums as bigint among them, in 2026.11.0
 ---
 
 ## Where are the rules and the other parts?
