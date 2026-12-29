@@ -5787,6 +5787,33 @@ function autoload_liveform($class)
         require(PG_FUNCTIONS_DIR . '/liveform.class.php');
     }
 }
+/**
+ * A comment label written inside a sentence ("Your review is published"): in
+ * small letters, but for German, whose nouns keep their capital. Turkish has
+ * its own pair for I. Pure but for the page's language.
+ *
+ * @param string      $label    get_comment_label()
+ * @param string|null $language null for the language lang() speaks
+ * @return string
+ */
+function pg_comment_label_in_sentence($label, $language = null)
+{
+    if ($language === null) {
+        $language = lang(array('info' => true));
+    }
+
+    $language = strtolower(substr((string) $language, 0, 2));
+
+    if ($language === 'de') {
+        return (string) $label;
+    }
+
+    if ($language === 'tr') {
+        $label = strtr((string) $label, array('İ' => 'i', 'I' => 'ı'));
+    }
+
+    return mb_strtolower((string) $label, 'UTF-8');
+}
 // Takes a comment label, sets it to the default ("Comment") if blank,
 // and pluralizes it if necessary.
 function get_comment_label($properties)

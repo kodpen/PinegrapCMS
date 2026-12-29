@@ -122,3 +122,24 @@ function test_second_language_forms_quote_and_withdrawal_pages_translate_names()
 	pg_assert_contains("pg_tr_data_text((string) \$event['name'])", $words, 'a reserved event\'s name');
 	pg_assert_contains("pg_tr_data_text(trim((string) (\$event['location']", $words, 'and its place');
 }
+
+function test_second_language_forms_label_inside_a_sentence()
+{
+	pg_assert_true(function_exists('pg_comment_label_in_sentence'), 'one rule for the label in a sentence');
+
+	if (!function_exists('pg_comment_label_in_sentence')) {
+		return;
+	}
+
+	pg_assert_same('Bewertung', pg_comment_label_in_sentence('Bewertung', 'de'), 'a German noun keeps its capital');
+	pg_assert_same('ileti', pg_comment_label_in_sentence('İleti', 'tr'));
+	pg_assert_same('ısmarlama', pg_comment_label_in_sentence('Ismarlama', 'tr'));
+	pg_assert_same('évaluation', pg_comment_label_in_sentence('Évaluation', 'fr'));
+	pg_assert_same('review', pg_comment_label_in_sentence('Review', 'en'));
+
+	foreach (array('add_or_remove_watcher.php', 'get_page_content.php', 'comment_own.php', 'add_comment.php', 'get_custom_form_screen_content.php', 'includes/fn/widgets_comments.php', 'includes/fn/widgets_comments_recent.php', 'includes/fn/mail.php', 'includes/fn/activitypub_comments.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('pg_comment_label_in_sentence(', $source, $file);
+		pg_assert_same(0, preg_match('/mb_strtolower\((get_comment_label|\$comment_label|\$label[,)])/', $source), $file . ' writes no label in small letters by itself');
+	}
+}
