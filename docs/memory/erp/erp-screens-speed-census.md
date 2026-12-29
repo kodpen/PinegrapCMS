@@ -20,7 +20,7 @@ Before → after, a year of rows. The bytes of every page stayed the same but th
 
 - Tax report: `erp_vat_report()` reads neighbouring months together up to `ERP_VAT_BLOCK_DOCUMENTS` (1,000) documents (`erp_vat_blocks()`); a document's lines are gone through once (`erp_vat_document_line_bases()`).
 - `erp_accountant_documents_where()` names every direction and live status, so the read uses `idx_status`.
-- Receipt: `erp_open_invoices()` sums the returns once and `erp_settlement_suggest()` takes the list it is handed.
+- Receipt: `erp_open_invoices()` reads in batches until the asked number fits (currency, not returned), sums the returns once and `erp_settlement_suggest()` takes the list it is handed.
 - ERP home and Overdue: `erp_aging_invoices()` runs once; `erp_aging_summary()` takes its rows, the `overdue_or_on_road` filter serves the list and its count.
 - Till: the latest 200 movements first (`erp-till-period.md`).
 
