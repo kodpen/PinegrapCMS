@@ -1,15 +1,17 @@
 ---
 name: columns-ahead-of-their-readers
-description: Columns and one index that 2026.11.0 adds before the code that reads them: each one's poll and reader, and what a dropped job takes out before the release
+description: What 2026.11.0 added before the code that reads it (one index is left, the others have landed), why columns came in one PR, and what a dropped job takes out before a release
 ---
 
 ## Which columns of 2026.11.0 are there before the code that reads them?
-| Column | Poll | The job that reads it |
+| Table or column | Step | The job that reads it |
 |---|---|---|
-| index `orders.idx_contact` | 453 | the readers of a contact's orders; no job has to follow |
+| index `orders.idx_contact` | 11.0.453 | a contact's order list and count; no job has to follow |
+
+- The others have landed (searched 2026-12-28): a product's content (11.0.453, poll 614) with its screen (#22867), makes (11.0.452) with theirs (#22862), a subscription's own line (11.0.454), the likes of a record (11.0.450, #22674).
 
 ## What happens when such a job is dropped?
-- It takes its column out of the open version's step, of the `CREATE TABLE` where the version creates the table (`open-version-creates-last-shape.md`), and of `baseline.sql` before the release: a released version's schema stays (`released-vs-open-version.md`). The architect reads the table above before the release is cut; a job that lands removes its row.
+- It takes its column out of the open version's step, of the `CREATE TABLE` where the version creates the table (`open-version-creates-last-shape.md`), and of `baseline.sql` before the release: a released version's schema stays (`released-vs-open-version.md`). The architect decides on what nothing reads before a release is cut.
 
 ## Why are they in one PR?
 - Every step is appended at the same place of `includes/migrations/2026.11.0.php`, so PRs with a step wait for each other (`workflow/schema-step-prs-one-at-a-time.md`). With the columns in place the jobs run side by side.

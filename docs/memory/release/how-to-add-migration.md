@@ -13,6 +13,7 @@ description: Checklist for a DB schema change: open-version sub-step or new numb
 Each item was skipped once and broke something; go through them in order.
 1. Idempotent helpers only (`migration-step-helpers.md`): never `db("ALTER TABLE ...")`, never `SHOW COLUMNS ... LIKE` (`_` is a wildcard: the wrong column counts as present).
 2. End the step with `install_note()`: one plain sentence for the operator, folded under "What changed on this site" when the upgrade is complete. A note that asks for something gets the kind `do` and goes through `lang()` (`platform/update-screen-notes.md`).
+   The version's last step stays last: a new step's call goes in front of it (`last-step-of-the-version.md`).
 3. A step that rewrites a big table: `'<version>' => array('<table>')` in `install_heavy_tables()` (`runner.php`) for the preflight warning; a long step: `migration-long-steps.md`.
 4. A NEW table goes into `get_tables()` in `install/index.php`, the software's tables a reinstall or restore drops when the loaded backup lacks them. Skipped: a reinstall into the same database keeps the old table with its rows and structure, the idempotent step says "already exists", and the site silently runs on the old schema. (`check_and_repair_database_tables()`, `includes/fn/system_status.php`, reads `information_schema`; nothing to add there.)
 5. `pinegrap/changelog.txt`: do not edit it; name in the PR body the area for the open version's one `[SCHEME]` sentence, and the merging session writes it (`upgrade-changelog-rules.md`).

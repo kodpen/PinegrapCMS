@@ -1,19 +1,13 @@
 ---
 name: columns-ahead-orders-comments
-description: Columns of 2026.11.0 on orders, order reports, form list views, stock and returns, and the table form_old_file, there before the code that needs them: poll, reader, PR, a dropped job
+description: Columns of 2026.11.0 on orders, order reports, form list views and the table form_old_file, added before their readers (none waits any more); a dropped job, what the steps cost on a big site
 ---
 
 ## Which columns and which table are there before the code that reads them?
-| Column or table | Poll | The job that reads it |
-|---|---|---|
-| `orders.erp_invoiced_outside` | 444 | an order invoiced outside Pinegrap leaves Invoice an Order (PR #19568) |
-| table `form_old_file` | 458 | the old address of a record's replaced picture leads to the new one (issue #19358) |
-| `order_reports.summarize_by_1` to `_3`, `order_report_filters.field` as VARCHAR(32) | 465 | the level `offer` (PR #19038); `payment_driver` is offered once the columns can keep it |
-| `form_list_view_pages.order_by_1_standard_field` to `_3`, `form_list_view_filters.standard_field` as VARCHAR(40) | 468 | the order by stars; the check stands already (`ui/form-list-view-field-columns.md`) |
+- None (searched 2026-12-28 on `development`): `orders.erp_invoiced_outside` (poll 444), the table `form_old_file` (poll 458), the levels of Order Reports as VARCHAR(32) with `offer` and `payment_driver` (poll 465) and the standard fields of a form list view as VARCHAR(40) with the order by stars (poll 468) each have a writer and a reader.
 
-## What do the jobs have to do?
-- They read the column behind `pg_schema_has()` and leave the migration file and `baseline.sql` alone.
-- A job that lands removes its row here. A job that is dropped takes its column or table out of the open version's step, its call, the `CREATE TABLE` that holds it too (`open-version-creates-last-shape.md`), `baseline.sql` and, a table, `get_tables()` (`install/index.php`) before the release: a released version's schema stays (`released-vs-open-version.md`).
+## What does a job that is dropped take out?
+- Its column or table leaves the open version's step, its call, the `CREATE TABLE` that holds it too (`open-version-creates-last-shape.md`), `baseline.sql` and, a table, `get_tables()` (`install/index.php`) before the release: a released version's schema stays (`released-vs-open-version.md`).
 
 ## Why do the three columns of `orders` not share one ALTER?
 - Where the server adds a column in place they take no time; elsewhere the helpers copy the table for each column, and a step pauses between two copies (`migration-long-steps.md`). Each step stands alone, so a dropped job takes out its own.
