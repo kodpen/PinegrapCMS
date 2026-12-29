@@ -31,7 +31,7 @@ module: order_currency, ecommerce, data_view
 - The sign before a box an amount is typed into (donation, quick add, panel boxes): it is the box's label.
 - Exchange rates ("1 $ = 41,20 ₺"), the e-document limits and the smallest order under Settings > Accounting: after the figure in every language, as before.
 - A spreadsheet cell shows the format its file holds; Excel and CSV exports hold figures; feeds, structured data, e-invoice files and the API are machine form.
-- A price a site's owner or a design template wrote into a text ("save $3"). The gift card texts a template stores when it is installed take the panel's language of that day.
+- A price a site's owner wrote into a text ("save $3"). A template's gift card texts take the panel's language of the day it is installed; its sample prices do follow.
 - An SMS writes an order's total with a plain space (`pg_sms_order_fields()`): a no-break one would put the message into the 70-place alphabet.
 
 ## What holds it?
