@@ -23,7 +23,7 @@ module: widgets_lists_checkout
 - `__recipient_name`: the stored ship-to name, else the form's first and last name, else "Recipient N".
 
 ## What does the editor give?
-- Palette "Lists in a record": four entries; `_sdCheckoutListStarter()`: a success alert list, info alerts, a gift card list group with Remove, recipient cards holding the cart starter. A list in the item loop is marked as drawing nothing, as in the cart.
+- Palette "Lists in a record": four entries; `_sdCheckoutListStarter()`: a success alert list, info alerts, a gift card list group with Remove, recipient cards holding the cart starter. A list in the item loop is marked as drawing nothing, as in the cart. The order preview's "Gift cards of the item" is found in the recipients part by its source: picked by its place it landed as an "Event" block once the row had gained lines.
 
 ## Are the offer texts translated?
 - Yes (W24b): owner type `offer` in the catalog group ("Products, product groups and offers"), fields `pg_tr_offer_fields()` of every enabled offer; the pass over the finished page swaps them where they print ([[content-translation-uses]]). The code is never translated.

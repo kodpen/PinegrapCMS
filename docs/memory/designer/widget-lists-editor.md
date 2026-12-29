@@ -5,6 +5,7 @@ description: Lists inside a record in the designer (#1688): palette items, where
 
 ## How does an operator add a list?
 - Palette category "Lists in a record": Values of a field, Parts of a field split at commas, Attachments. Each lands as a `loop_area` with `props.source` around one bound row (`_sdListStarter()`): a badge bound to `__value_text`, or a link (`href` `__file_url`, text `__file_name`, `target` `_blank`). A values or parts list lands without its field: the band and the panel ask for it.
+- Each palette list lands with its own rows: a new palette entry gets its line in `_sdListStarter()`, else an `order.*` or `account.*` one lands as the member's orders. A list taken out of a part is found by its source (`_sdListIn()`), never by its place in the row. `test_widget_lists_editor_palette_lists_land_as_themselves` reads every entry.
 
 ## Where may a list land?
 - `_sdListPlaceOk()` in `canDrop()`, before the root's free pass: inside a widget whose kind offers the source (`_sdKindLists()`), in a form list inside the main loop (outside it no record fills the list), never inside itself, at most four lists deep (`SW_LIST_MAX_DEPTH`, as the site draws). A list of a source the editor does not know moves only inside its own widget.
@@ -25,5 +26,5 @@ description: Lists inside a record in the designer (#1688): palette items, where
 - Tests that cut `canDrop()`, `_swBindTokenOptions()` or the comments walk also cut or stub the list helpers.
 
 ## What is not done yet?
-- Tried by unit tests only: a browser round (palette drag into a form list and a detail view, the panel, the band, Preview) is still owed.
+- Tried in a browser on an order page and My Account (palette drag, a changed source, the band, publishing); a form list and a detail view are still owed.
 - A source change keeps the row's bindings (no rebinding offer). No condition on a list's own loop_area; a flag naming a row value: [[widget-list-flags]].
