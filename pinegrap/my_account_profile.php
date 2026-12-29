@@ -35,7 +35,9 @@ if (!$_POST) {
     $liveform = new liveform('my_account_profile');
     $my_account = new liveform('my_account');
 
-    $liveform->add_fields_to_session();
+    // A field sent as a list is refused and the others stay as typed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/request_lists.php');
+    pg_request_take_fields($liveform);
 
     // A designed page (the account_profile widget) names itself in
     // return_to and lists the controls it drew in pg_controls: only those
