@@ -203,8 +203,20 @@ function pg_access_ending_held_longer($user_id, $folder_id, $last_day)
 }
 
 /**
+ * The condition on products that open one of these folders. Pure.
+ *
+ * @param array $folder_ids the folder and every folder above it: a member
+ *                          of a folder reaches what is inside it
+ * @return string
+ */
+function pg_access_ending_grants_sql(array $folder_ids)
+{
+    return "(products.grant_private_access = '1') AND (products.private_folder IN (" . implode(', ', array_map('intval', $folder_ids)) . '))';
+}
+
+/**
  * Whether a subscription of the account goes on renewing the access: one of
- * a product that grants the folder, still charged, or a recurring profile
+ * a product that grants the folder or one above it, still charged, or a recurring profile
  * kept by the gateway.
  *
  * @param int $user_id
@@ -213,7 +225,7 @@ function pg_access_ending_held_longer($user_id, $folder_id, $last_day)
  */
 function pg_access_ending_renewed_by_subscription($user_id, $folder_id)
 {
-    $grants = "(products.grant_private_access = '1') AND (products.private_folder = '" . (int) $folder_id . "')";
+    $grants = pg_access_ending_grants_sql(pg_order_access_folder_and_above((int) $folder_id));
 
     if (pg_subscriptions_ready() && ((int) db_value(
         "SELECT COUNT(*)

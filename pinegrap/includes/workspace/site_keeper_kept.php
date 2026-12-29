@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rights_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_readers.php');
 
 /** Changes of the permission the screen shows, the newest first. */
@@ -57,6 +58,8 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
         if ($duty['can']) {
             $acts = ws_keeper_kept_acts($duty);
             $state = $acts ? lang('Applies') : (in_array('propose', $duty['areas'], true) ? lang('Proposes') : lang('Reads'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+            $state .= ws_keeper_services_wait($duty) ? ' · ' . lang('A service waits for your tick') : '';
             $duties .= pg_sub_fold(ws_keeper_duty_called($duty), $state, ws_keeper_allow_facts_html($viewer, $duty, $acts) . ws_keeper_page_fact($duty));
         }
     }
@@ -65,6 +68,7 @@ function ws_keeper_kept_html($viewer, $keeper, $permission, $offered)
         . ($offered ? '<a class="pg-button pg-button-quiet pg-button-sm" href="site_keeper.php?step=2"><i class="bi bi-pencil" aria-hidden="true"></i>' . h(lang('Change')) . '</a>' : '') . '</div>'
         . '<p class="pg-text-2 mb-0">' . h(lang(array('string' => 'Allowed by {var:1}, {var:2}.', 'vars' => array($names[$keeper['allowed_by']] ?? lang('Former member'), pg_short_time_text($keeper['allowed_at']))))) . '</p>'
         . (($duties !== '') ? '<div class="ws-keeper-allow ws-keeper-kept">' . $duties . '</div>' : '')
+        . ($offered ? ws_keeper_rights_html($viewer, $keeper, $permission['allowed'], time()) : '')
         . ($history ? pg_sub_fold(lang('History'), (string) count($permission['history']), ws_keeper_history_html($viewer, $history, $names, count($permission['history']))) : '')
         . '<div><button type="button" class="pg-button pg-button-quiet" data-ws-keeper-do="ws_site_keeper_remove" data-title="' . h(lang('Remove the keeper?')) . '" data-message="'
         . h(lang('Every run stops at once and its permission ends. What it changed stays, and what it left can be read here for 30 days. To have a keeper again you set up a new one.')) . '" data-confirm="' . h(lang('Remove the keeper')) . '" data-variant="danger"><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Remove the keeper')) . '</button></div></section>';
@@ -135,6 +139,7 @@ function ws_keeper_history_text($viewer, $item, $went)
         case 'scope':
             return lang(array('string' => '{var:1}: in fewer places than before', 'vars' => ws_keeper_named($item['about'])));
 
+        case 'service':
         case 'template':
             $text = ws_keeper_difference_text($viewer, $item);
             break;

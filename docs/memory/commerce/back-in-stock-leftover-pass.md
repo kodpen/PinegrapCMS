@@ -5,7 +5,7 @@ module: stock_notify
 ---
 
 ## How many notices does one pass send?
-- `pg_stock_notify_send_plan($from, $job_alive)` (pure). Stock change (product screens, barcode, bulk edit, API, cancel): with the mail job running (`pg_mail_job_alive()`) 500 rows to the queue (`PG_STOCK_NOTIFY_SEND_QUEUED`); without it 10 sent in the request (`PG_STOCK_NOTIFY_SEND_INLINE`).
+- `pg_stock_notify_send_plan($from, $job_alive)` (pure). Stock change (product screens, barcode, bulk edit, API, cancel): with the mail job running (`pg_mail_job_alive()`) 500 rows to the queue (`PG_STOCK_NOTIFY_SEND_QUEUED`, `'queue' => 'wait'`: none leaves in the request); without it 10 sent in the request (`PG_STOCK_NOTIFY_SEND_INLINE`).
 - Sale (`checkout`, `local_sale`, `pg_stock_notify_heard_sale()`): 500 rows to the queue while the mail job runs; without it nothing, and no query is made. A sale never sends mail in the request: no checkout waits on somebody else's mail.
 - General job pass: always to the queue, 500 rows a run.
 

@@ -34,6 +34,7 @@ function ws_off_sale_facts_after() { return null; }
 function ws_off_sale_said($facts) { return ''; }
 function ws_agent_undo_reverse($change, $types) { return null; }
 function ws_change_proposer($change) { return ''; }
+function ws_change_maker($change) { return 'Claude'; }
 function ws_agent_undo_ready() { return true; }
 function ws_agent_tier_allows($allowed, $tier) { return true; }
 function ws_channel_agent_tier_of($channel, $agent) { return 3; }

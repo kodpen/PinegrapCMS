@@ -28,7 +28,7 @@ function test_privacy_export_sections_are_pinned()
 		array(
 			'user', 'sessions', 'two_step', 'identities', 'passkeys', 'email_confirmations', 'push_subscriptions', 'site_push',
 			'contact', 'contact_groups', 'tax_exemptions', 'address_book',
-			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'withdrawals', 'refunds', 'order_proofs', 'gift_cards', 'subscriptions', 'event_tickets', 'cart_quotes',
+			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'withdrawals', 'refunds', 'order_proofs', 'gift_cards', 'subscriptions', 'private_access', 'event_tickets', 'cart_quotes',
 			'form_submissions', 'signatures', 'applications', 'comments', 'comment_likes', 'record_likes', 'fediverse', 'prototype_reviews', 'watchers', 'wishlist', 'stock_notify', 'customer_rhythm', 'bookings', 'feedback', 'volunteers', 'volunteer_documents', 'volunteer_hours', 'queue', 'courses', 'journey_visits', 'journey', 'interest_score', 'journey_browsers', 'campaigns', 'consents', 'ad_conversions',
 			'mail', 'mail_bounces', 'sms', 'whatsapp', 'whatsapp_received', 'chats', 'support_requests', 'conversations', 'erp_accounts', 'erp_documents', 'document_mails', 'workspace',
 			'privacy_requests',
@@ -549,6 +549,31 @@ function test_privacy_export_requests_sql()
 	foreach (array('assigned_user_id', 'created_by', 'verified_at', 'reminded') as $column) {
 		pg_assert_false(strpos($sql, $column) !== false, 'staff column ' . $column . ' not read');
 	}
+}
+
+// The private folders the person's accounts may open are in their file, with
+// what they may do there and the last day; no account, nothing read.
+function test_privacy_export_private_access()
+{
+	pg_assert_same('', pg_privacy_export_access_sql(array()), 'no account');
+
+	$sql = pg_privacy_export_access_sql(array('9', 9, 4));
+
+	pg_assert_contains('FROM aclfolder', $sql, 'the access rows');
+	pg_assert_contains('`aclfolder_user` IN (9, 4)', $sql, 'of the person\'s accounts only');
+	pg_assert_contains('folder.folder_name', $sql, 'the folder by its name');
+
+	pg_assert_same(
+		array(
+			array('user_id' => '9', 'folder_id' => '3', 'folder_name' => 'Archive', 'access' => 'view', 'last_day' => '2027-05-06'),
+			array('user_id' => '9', 'folder_id' => '4', 'folder_name' => 'Drafts', 'access' => 'edit', 'last_day' => ''),
+		),
+		pg_privacy_export_access_rows(array(
+			array('user_id' => '9', 'folder_id' => '3', 'folder_name' => 'Archive', 'access' => '1', 'last_day' => '2027-05-06'),
+			array('user_id' => '9', 'folder_id' => '4', 'folder_name' => 'Drafts', 'access' => '2', 'last_day' => '0000-00-00'),
+		)),
+		'the right in a word, and no day where it never ends'
+	);
 }
 
 // A Fediverse account's follower row and reactions are read by its actor

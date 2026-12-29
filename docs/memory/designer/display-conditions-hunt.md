@@ -20,5 +20,5 @@ module: page_facts
 
 ## What was left?
 - An experiment condition reads the visitor's `pg_exp` bucket even after the experiment ended or was deleted; whether it should read '' then is a product question.
-- The editor still lets a row be saved with an empty compared text (`style_designer.src.js` was held by another PR); the element is now hidden on the site.
+- A row may still be saved with an empty compared text; the panel and the canvas chip say the page shows the element to nobody (`december-studio-walks-left-untried-hunt.md`).
 - Preview as was read by its own hunt (#16043).

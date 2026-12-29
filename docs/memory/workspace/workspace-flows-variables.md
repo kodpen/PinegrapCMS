@@ -17,6 +17,12 @@ description: A flow's variables, the store: graph key variables, table ws_flow_v
 - `ws_flow_publish()` calls `ws_flow_variables_declare()` with the version (`ws_flow_variables_plan()`, pure): a new name is written at its start value, the same name and kind keeps its value, a changed kind starts again, a name no longer declared is deleted. A draft writes nothing; a flow never published has no rows.
 - `ws_flow_variable_set()` writes a value of the row's kind; `ws_flow_variable_add()` is one `UPDATE … SET num_value = num_value + ?` on a number row, so two runs at once both count; Subtract adds `ws_flow_variable_negated()`.
 
+## How does a text keep its private mark?
+- Architect (2026-12-28): on a site with content rules the mark is stored with the variable's value when a run writes private words into it, and read with it, in later runs too; no column. A text row's unused `num_value` is 1, in the same UPDATE as the text (`ws_flow_variable_set()`, `ws_flow_variable_private()`). What counts as private words: `workspace-flows-assist-values.md`.
+- Any other write clears it, a person's correction and a start value too. A number holds no words and is never marked.
+- Limit: a text written before 2026.11.0 carries no mark until it is written anew.
+- `ws_flow_variables_in_run()` reads value and mark together. A box that read a marked text the run then wrote over still counts (`over_private` in the step's result, an array no output shows).
+
 ## Who reads and corrects them?
 - On the canvas: everybody who reaches the flow, a Can view share too; the help line of the Variables group says so. Editors correct them.
 - `GET /workspace/flows/{id}/variables` (view access, `workspace.flow_variables.list`) lists the rows (`WorkspaceFlowVariable`: value always a string).

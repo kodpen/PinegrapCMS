@@ -19,7 +19,7 @@ description: How a session claims work before starting it: the open-PR check, th
 
 ## 2. How is the claim made?
 - Branch from `origin/development`, push a first commit that holds only the memory file the PR will write (its name, its description and the question it answers) and open a **draft** PR to `development` at once. The failing test and the code come with the next push.
-- Why the memory file first (sessions, 2026-12-23): a push that changes only `docs/` passes the push checks in under two seconds, a code push waits for the unit tests (about 11 minutes on Windows, `pre-push-checks.md`), and in that wait another draft took the same files unseen. Before, the first commit was the failing test or the first slice.
+- Why the memory file first (sessions, 2026-12-23): a push that changes only `docs/` passes the push checks in under two seconds, a code push waits for the unit tests (minutes, `test-run-time.md`), and in that wait another draft took the same files unseen. Before, the first commit was the failing test or the first slice.
 - That file is the one the PR leaves, not a placeholder: it is finished before the `ready` label.
 - Title: `[plan:<plan file name>] <steps> — <topic>`, or `[iş] <topic>` outside a plan. The body names the step and the files it will touch.
 - Before the body, an issue or a comment is sent, `php tools/check_pr.php --text=<file>` checks it for an @ word outside a code span (`pr-text-at-words.md`).

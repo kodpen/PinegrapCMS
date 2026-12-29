@@ -304,6 +304,79 @@ function erp_credit_warning($account, $adding = 0)
 }
 
 /**
+ * How many waiting orders a warning names.
+ */
+define('ERP_CREDIT_WAITING_NAMED', 5);
+
+/**
+ * The waiting orders' numbers as a warning names them, a longer list cut and
+ * counted. Pure.
+ *
+ * @param string[] $numbers  the first of them
+ * @param int      $count    how many there are in all
+ * @return string
+ */
+function erp_credit_waiting_names($numbers, $count)
+{
+    $left = (int) $count - count($numbers);
+
+    return implode(', ', $numbers) . (($left > 0) ? ' ' . lang(array('string' => 'and {var:1} more', 'vars' => array($left))) : '');
+}
+
+/**
+ * The warning of a typed sales invoice, before it is issued or after: the
+ * account past its limit (erp_credit_warning()) and the account's orders on
+ * account that have no invoice yet. The checkout and the counter add those
+ * orders to what is owed; here they are named with their sum and stop
+ * nothing: the refusal weighs what is owed alone, and one of them may be what
+ * the invoice was typed for. Every place that warns about a typed invoice
+ * takes this sentence.
+ *
+ * @param array $account   erp_accounts row
+ * @param int   $adding    the invoice about to be issued, 0 once it is in the balance
+ * @param int   $order_id  the order the invoice is made from, 0 for none
+ * @return string  '' when the limit holds with the waiting orders too
+ */
+function erp_credit_invoice_warning($account, $adding = 0, $order_id = 0)
+{
+    $state = erp_credit_state($account, $adding);
+
+    if ($state === null) {
+        return '';
+    }
+
+    $warning = erp_credit_warning($account, $adding);
+
+    if (!pg_schema_has('orders', 'erp_on_account')) {
+        return $warning;
+    }
+
+    $waiting = erp_storefront_on_account_waiting((int) $account['id'], $order_id);
+    $with = $state['after'] + $waiting['total'];
+
+    if (($waiting['total'] <= 0) || (($warning === '') && ($with <= $state['limit']))) {
+        return $warning;
+    }
+
+    $names = erp_credit_waiting_names(erp_storefront_on_account_waiting_numbers((int) $account['id'], $order_id, ERP_CREDIT_WAITING_NAMED), $waiting['count']);
+
+    if ($warning !== '') {
+        return $warning . ' ' . lang(array(
+            'string' => 'Its orders on account without an invoice yet are not counted: {var:1}, {var:2} in all.',
+            'vars' => array($names, erp_money_out($waiting['total'])),
+        ));
+    }
+
+    $vars = array($names, erp_money_out($waiting['total']), erp_money_out($with), erp_money_out($with - $state['limit']), erp_money_out($state['limit']));
+
+    return ((int) $adding > 0)
+        ? lang(array('string' => 'The account has orders on account without an invoice yet: {var:1}, {var:2} in all. With them and this invoice it would owe {var:3}, {var:4} over its credit limit of {var:5}.', 'vars' => $vars))
+            . erp_credit_deposit_text($state['deposit']) . ' ' . lang('It can still be issued.')
+        : lang(array('string' => 'The account has orders on account without an invoice yet: {var:1}, {var:2} in all. With them it owes {var:3}, {var:4} over its credit limit of {var:5}.', 'vars' => $vars))
+            . erp_credit_deposit_text($state['deposit']);
+}
+
+/**
  * The limit as the account form shows it: the figure with the store's
  * separators, empty for none.
  *
@@ -370,8 +443,8 @@ function erp_credit_over_summary()
 
 /**
  * The warning for a sales invoice just issued whose account is now past its
- * limit, or ''. In block mode the invoice could not have been issued past it,
- * so this only speaks in warn mode.
+ * limit, its orders without an invoice counted in
+ * (erp_credit_invoice_warning()), or ''. It only speaks in warn mode.
  *
  * @param int $invoice_id
  * @return string
@@ -382,7 +455,7 @@ function erp_credit_issued_warning($invoice_id)
         return '';
     }
 
-    $invoice = db_item("SELECT direction, account_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
+    $invoice = db_item("SELECT direction, account_id, order_id FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1");
 
     if (!is_array($invoice) || ((string) $invoice['direction'] !== 'sales')) {
         return '';
@@ -390,7 +463,7 @@ function erp_credit_issued_warning($invoice_id)
 
     $account = erp_account((int) $invoice['account_id']);
 
-    return is_array($account) ? erp_credit_warning($account) : '';
+    return is_array($account) ? erp_credit_invoice_warning($account, 0, (int) $invoice['order_id']) : '';
 }
 
 /**
@@ -431,7 +504,8 @@ function erp_credit_draft_adding($draft, $base, $recorded)
 
 /**
  * The warning a sales draft shows when issuing it would take its account
- * past the limit, or ''.
+ * past the limit, its orders without an invoice counted in
+ * (erp_credit_invoice_warning()), or ''.
  *
  * @param array $draft  erp_invoices row
  * @return string
@@ -455,5 +529,5 @@ function erp_credit_draft_warning($draft)
         : false;
     $adding = erp_credit_draft_adding($draft, $base, $recorded);
 
-    return ($adding === null) ? '' : erp_credit_warning($account, $adding);
+    return ($adding === null) ? '' : erp_credit_invoice_warning($account, $adding, (int) ($draft['order_id'] ?? 0));
 }

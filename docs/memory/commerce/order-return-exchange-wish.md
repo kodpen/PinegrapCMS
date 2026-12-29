@@ -14,6 +14,7 @@ module: return_exchange
 - A product without another variant shows no choice at all: its form is byte for byte as it was before.
 - The server checks again on sending (`pg_return_exchange_check()`): a variant that sold out meanwhile, one of another product, and a wish on a line with quantity 0 are refused. Two lines wishing one variant are added up against its stock.
 - The difference is the two variants' prices of today, public offers included, for one piece, in the order's currency; none is written when it cannot be priced.
+- While the shop charges agreed ERP prices, the customer's own are weighed too (`pg_return_exchange_agreed()`, #22974): a firm that pays 80.00 for every size was asked 10.00 more for an XL. The account is the one the order names, else a member's own; a guest's order stays at the shop's prices.
 - An order from a marketplace shows no choice: the marketplace runs its exchanges.
 
 ## Who may set it?

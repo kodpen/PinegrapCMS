@@ -186,6 +186,7 @@
     "Kept by hand": "Elle korunuyor",
     "Kept by hand since {var:1}": "{var:1} tarihinden beri elle korunuyor",
     "Kept by the buyer": "Alıcıda kalan",
+    "Kept by the buyer: {var:1}": "Müşteride kalan: {var:1}",
     "Kept by {var:1}": "{var:1} sakladı",
     "Kept by {var:1}, {var:2}": "{var:1} sakladı, {var:2}",
     "Kept copy": "Saklı kopya",

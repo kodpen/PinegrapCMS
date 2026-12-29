@@ -99,6 +99,7 @@ if (!empty($case['pages'])) {
 	function pg_order_mail_address($order_id) { return "buyer@example.test"; }
 	function pg_return_tickets_lines($lines) { return $lines; }
 	function pg_return_pieces_lines($items) { return $items; }
+	function pg_return_rows_parts($returns) { return $returns; }
 	function pg_person_name($first, $last) { return $first; }
 	function pg_return_refund_payment_waiting($order) { return false; }
 	function pg_return_counter_received($order) { return null; }

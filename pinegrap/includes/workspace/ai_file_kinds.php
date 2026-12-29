@@ -98,10 +98,13 @@ function ws_ai_wf_kinds()
     return array(
         'channel_file' => array(
             'label'    => lang('File in a channel'),
-            'area'     => 'channels', 'hint' => 'post one',
+            'area'     => 'channels', 'hint' => 'post one, new xlsx or docx',
             'right'    => '',
             'tag'      => '',
             'scope'    => 'workspace:write',
+            // "file" lists the formats of a drawing alone, so what is asked for
+            // as a workbook or a document starts with this kind's rules.
+            'words'    => array('excel', 'xlsx', 'docx', 'workbook', 'spreadsheet', 'çalışma kitabı', 'word document', 'word file', 'word dosya', 'word belge', 'word doküman'),
             'table'    => 'ws_messages',
             'actions'  => array('create'),
             'required' => array('channel_id'),
@@ -117,7 +120,7 @@ function ws_ai_wf_kinds()
                 'text'       => array('long', 4000, lang('Message'), ''),
                 'parent_id'  => array('int', $id, lang('In reply to'), ''),
             ),
-            'guide'    => 'A file posted in a channel as a message carrying it, as the person who applies it. channel_id is the channel\'s id as <#channel:ID> names it. Give one of: file_id (a file of the file manager search_records gave), new (xlsx for an empty workbook, docx for an empty document), or name with its extension and content (the whole text of a text file such as .txt, .md, .csv). With file_id or new, name is optional: the name it is posted under, with the file\'s own extension. text is the words beside it; parent_id answers a message of that channel',
+            'guide'    => 'Posts a file as the person who applies it. channel_id: as <#channel:ID> names it. Give one of: file_id (a file search_records gave), new (xlsx an empty workbook, docx an empty document; message_file fills it once posted, note_word posts a document with its text), or name with its extension and content (a whole text file: .txt, .md, .csv). With file_id or new, name is optional: what it is posted as, with the file\'s extension. text: the words beside it; parent_id answers a message there',
         ),
         'message_file' => array(
             'label'    => lang('File of a message'),

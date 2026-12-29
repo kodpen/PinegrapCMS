@@ -596,11 +596,31 @@ function api_webhook_hook_blocked($events, $granted, $map) {
 
 }
 
+// Loads the modules, the whole Workspace and the ERP with them (40 MB without
+// OPcache).
 function api_webhook_event_is_valid($event) {
 
 	$events = api_webhook_events();
 
 	return isset($events[$event]);
+
+}
+
+// Whether one of these subscriptions (rows with their events as stored)
+// listens to $event. Pure.
+function api_webhook_event_listened($hooks, $event) {
+
+	foreach ((array)$hooks as $hook) {
+
+		if (in_array($event, (array)json_decode((string)$hook['events'], true), true)) {
+
+			return true;
+
+		}
+
+	}
+
+	return false;
 
 }
 
@@ -616,7 +636,7 @@ function api_webhook_event_is_valid($event) {
 // still wants to hear about the order.
 function api_webhook_enqueue($event, $payload, $recorded = false) {
 
-	if (!defined('DB_CONNECTED') || !api_webhook_event_is_valid($event)) {
+	if (!defined('DB_CONNECTED') || (!$recorded && !api_webhook_event_is_valid($event))) {
 
 		return 0;
 
@@ -665,7 +685,10 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 		INNER JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
 		WHERE api_webhooks.status IN ('active', 'failing') AND api_apps.status = 'active'");
 
-	if (!is_array($hooks) || empty($hooks)) {
+	// The name is checked last, for an event somebody listens to: on a server
+	// with little memory a save that asked the modules first stopped after its
+	// record was written, and the person got an empty page.
+	if (!is_array($hooks) || !api_webhook_event_listened($hooks, $event) || !api_webhook_event_is_valid($event)) {
 
 		return 0;
 

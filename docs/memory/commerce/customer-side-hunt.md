@@ -21,7 +21,7 @@ description: Bug hunt of the customer's side of a rental with a deposit, a repai
 ## What was left?
 - #23108: the "Order Shipped" e-mail of a part shipment says the whole order was shipped.
 - #23109: the customer's order page does not show a withdrawal stated online.
-- A customer is not written to when a pre-order's day is put off, and the order page keeps the day it was sold with, as decided; only the last day of withdrawal follows ([[preorder-ship-dates]]).
+- A customer is not written to when a pre-order's day is put off; the order page and the last day of withdrawal show the new day (#23061, [[preorder-ship-dates]]).
 - An accepted estimate's page no longer shows its lines and total.
 
 ## What was not walked?

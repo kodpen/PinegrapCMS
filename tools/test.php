@@ -7,10 +7,14 @@
  * minus init.php and the connection, so only code that does not touch the
  * database can be tested here.
  *
- * Usage:  php tools/test.php [filter]
+ * Usage:  php tools/test.php [--parts[=<n>]] [filter]
  *         With a filter, only test files whose name contains it, and test
  *         functions whose name contains it, are run. The files after the last
  *         one that matches are not loaded.
+ *         With --parts the test files are cut into parts, each run by a
+ *         process of its own, <n> of them side by side: one a processor and
+ *         at most four unless <n> says otherwise. The same tests run, each
+ *         once, and any part that fails or ends early makes the run red.
  * Exit:   0 when every test passes, 1 on any failure or error (or when a
  *         filter matched nothing, or a test ended the run).
  *
@@ -42,10 +46,262 @@ if (PHP_SAPI !== 'cli') {
 error_reporting(E_ALL);
 ini_set('display_errors', '1');
 
-$filter = isset($argv[1]) ? (string) $argv[1] : '';
+$filter = '';
+$side_by_side = 0;
+$part = null;
+
+foreach (array_slice($argv, 1) as $argument) {
+	if (preg_match('/^--parts(?:=([1-9][0-9]?))?$/', $argument, $matches)) {
+		$side_by_side = isset($matches[1]) ? (int) $matches[1] : pg_test_parts_default();
+	} elseif (preg_match('/^--part=([0-9]+)\/([1-9][0-9]*)$/', $argument, $matches)) {
+		// What --parts starts: this part, of so many.
+		$part = array((int) $matches[1], (int) $matches[2]);
+	} elseif (strpos($argument, '--') === 0) {
+		echo 'Unknown option: ' . $argument . "\n";
+		exit(1);
+	} elseif ($filter === '') {
+		$filter = $argument;
+	}
+}
 
 $repository = dirname(__DIR__);
 $tests_directory = $repository . '/tests';
+
+// -- the PHP processes of the tests ------------------------------------------
+
+// Hundreds of tests start PHP processes of their own, and each compiles the
+// product's five hundred files again: 0.4 s, most of what such a process
+// takes. They are given a folder of this run where opcache keeps what one has
+// compiled for the next. A file that changes is compiled again, as on a site;
+// a process whose memory is measured is started with -d opcache.enable_cli=0
+// (see tools/load_peaks.php). Without opcache, or where the environment cannot
+// be set, the processes compile for themselves and answer the same.
+function pg_test_child_cache($folder)
+{
+	if (!extension_loaded('Zend OPcache') || !function_exists('putenv') || !@mkdir($folder . '/cache', 0700, true)) {
+		return false;
+	}
+
+	$written = file_put_contents($folder . '/opcache.ini', "opcache.enable=1\nopcache.enable_cli=1\nopcache.file_cache_only=1\n"
+		. 'opcache.file_cache="' . str_replace('\\', '/', $folder) . "/cache\"\n");
+
+	// An empty part stands for the folder PHP reads its settings from anyway.
+	return ($written !== false) && putenv('PHP_INI_SCAN_DIR=' . getenv('PHP_INI_SCAN_DIR') . PATH_SEPARATOR . $folder);
+}
+
+// Takes the folder of a run away.
+function pg_test_folder_remove($folder)
+{
+	foreach (is_link($folder) ? array() : (array) @scandir($folder) as $name) {
+		if (($name === '.') || ($name === '..') || ($name === false)) {
+			continue;
+		}
+
+		is_dir($folder . '/' . $name) ? pg_test_folder_remove($folder . '/' . $name) : @unlink($folder . '/' . $name);
+	}
+
+	return @rmdir($folder);
+}
+
+// -- the run in parts --------------------------------------------------------
+
+// How many test files in a row make a part. A process loads the files before
+// its own as well, some seconds, and keeps what its tests have read until it
+// ends: many small parts cost time, a few large ones memory.
+define('PG_TEST_PART_FILES', 500);
+
+// One process a processor, four at most: the largest takes some gigabytes.
+function pg_test_parts_default()
+{
+	$processors = (int) getenv('NUMBER_OF_PROCESSORS');
+
+	if (($processors < 1) && is_readable('/proc/cpuinfo')) {
+		$processors = preg_match_all('/^processor\s*:/m', (string) file_get_contents('/proc/cpuinfo'));
+	} elseif (($processors < 1) && function_exists('shell_exec')) {
+		$processors = (int) @shell_exec('sysctl -n hw.ncpu 2>/dev/null');
+	}
+
+	return max(1, min(4, $processors));
+}
+
+// The test files of part $part, counted from 0, out of all of them in order.
+function pg_test_part_files($files, $part)
+{
+	return array_slice(array_values($files), $part * PG_TEST_PART_FILES, PG_TEST_PART_FILES);
+}
+
+// What the parts of a run answered, put together. $answers holds for each
+// its exit code and what it wrote of itself (null when it ended before that),
+// $files the names of all test files. 'problems' says why the run is red
+// beside the tests that failed: a part that ended early, a file that ran in
+// none of them or in two.
+function pg_test_parts_total($answers, $files, $filter)
+{
+	$total = array('passed' => 0, 'failed' => 0, 'errors' => 0, 'assertions' => 0, 'red' => array(), 'slow' => array(), 'problems' => array());
+	$ran = array();
+
+	foreach ($answers as $part => $answer) {
+		$told = $answer['told'];
+
+		if (!is_array($told)) {
+			$total['problems'][] = 'part ' . ($part + 1) . ' ended before its last test (exit code ' . $answer['code'] . ')';
+			continue;
+		}
+
+		foreach (array('passed', 'failed', 'errors', 'assertions') as $count) {
+			$total[$count] += $told[$count];
+		}
+
+		$total['red'] = array_merge($total['red'], $told['red']);
+		$total['slow'] = array_merge($total['slow'], $told['slow']);
+		$ran = array_merge($ran, $told['files']);
+
+		if (($answer['code'] !== 0) && (($told['failed'] + $told['errors']) === 0)) {
+			$total['problems'][] = 'part ' . ($part + 1) . ' ended with exit code ' . $answer['code'];
+		}
+	}
+
+	foreach (($total['problems'] === array()) ? $files : array() as $file) {
+		$times = count(array_keys($ran, $file, true));
+
+		if ($times !== 1) {
+			$total['problems'][] = $file . ' was given to ' . $times . ' parts';
+		}
+	}
+
+	if (($total['problems'] === array()) && (($total['passed'] + $total['failed'] + $total['errors']) === 0)) {
+		$total['problems'][] = ($filter !== '') ? 'No tests matched: ' . $filter : 'No tests found in tests/';
+	}
+
+	return $total;
+}
+
+// Runs the parts, so many side by side, and prints what each said once it and
+// those before it have ended. Each has a temporary folder of its own: some
+// tests look at, or clear, everything of one name there.
+function pg_test_parts_run($side_by_side, $filter, $folder, $files)
+{
+	$settings = '';
+
+	foreach (array('memory_limit', 'max_execution_time') as $name) {
+		$settings .= ' -d ' . $name . '=' . escapeshellarg((string) ini_get($name));
+	}
+
+	$parts = max(1, (int) ceil(count($files) / PG_TEST_PART_FILES));
+	$running = array();
+	$codes = array();
+	$answers = array();
+	$next = 0;
+
+	while (count($answers) < $parts) {
+		for (; ($next < $parts) && (count($running) < $side_by_side); $next++) {
+			$own = $folder . '/part-' . $next;
+			mkdir($own, 0700, true);
+
+			foreach (array('TMPDIR', 'TMP', 'TEMP') as $name) {
+				putenv($name . '=' . $own);
+			}
+
+			// The process itself compiles for itself, as a run without parts does.
+			$process = proc_open(escapeshellarg(PHP_BINARY) . $settings . ' -d opcache.enable_cli=0 ' . escapeshellarg(__FILE__)
+				. ' --part=' . $next . '/' . $parts . (($filter !== '') ? ' ' . escapeshellarg($filter) : ''),
+				array(0 => array('file', (DIRECTORY_SEPARATOR === '\\') ? 'NUL' : '/dev/null', 'r'), 1 => array('file', $own . '.out', 'a'), 2 => array('file', $own . '.out', 'a')), $pipes);
+
+			if (is_resource($process)) {
+				$running[$next] = $process;
+			} else {
+				$codes[$next] = -1;
+			}
+		}
+
+		foreach ($running as $part => $process) {
+			$status = proc_get_status($process);
+
+			if (!$status['running']) {
+				// The code is told once: the first time it has ended.
+				$codes[$part] = $status['exitcode'];
+				proc_close($process);
+				unset($running[$part]);
+			}
+		}
+
+		while (isset($codes[count($answers)])) {
+			$part = count($answers);
+			$own = $folder . '/part-' . $part;
+			$told = is_file($own . '.json') ? json_decode((string) file_get_contents($own . '.json'), true) : null;
+			$answers[] = array('code' => $codes[$part], 'told' => $told);
+
+			echo 'Part ' . ($part + 1) . ' of ' . $parts . "\n";
+			@readfile($own . '.out');
+			echo "\n";
+		}
+
+		usleep(20000);
+	}
+
+	return pg_test_parts_total($answers, $files, $filter);
+}
+
+// The tests that took longest, for whoever looks for what makes the run slow.
+// It says nothing about a test being right: the time depends on the computer.
+function pg_test_slow_text($slow)
+{
+	usort($slow, function ($one, $other) {
+		return ($one[0] < $other[0]) ? 1 : (($one[0] > $other[0]) ? -1 : 0);
+	});
+
+	$text = 'Slowest:';
+
+	foreach (array_slice($slow, 0, 10) as $one) {
+		$text .= sprintf("\n%7.1f s  %s", $one[0], $one[1]);
+	}
+
+	return $text . "\n";
+}
+
+// What a run that was killed left behind.
+foreach (($part === null) ? (array) glob(sys_get_temp_dir() . '/pg-test-run-*', GLOB_ONLYDIR) : array() as $folder) {
+	if ((int) @filemtime($folder) < time() - 86400) {
+		pg_test_folder_remove($folder);
+	}
+}
+
+// A part works in the folder of the run that started it.
+if ($part === null) {
+	$run_folder = sys_get_temp_dir() . '/pg-test-run-' . getmypid() . '-' . bin2hex(random_bytes(4));
+	pg_test_child_cache($run_folder);
+
+	// A process a test forks ends here too and leaves the folder alone.
+	$run_owner = getmypid();
+
+	register_shutdown_function(function () use ($run_folder, $run_owner) {
+		if (getmypid() === $run_owner) {
+			pg_test_folder_remove($run_folder);
+		}
+	});
+}
+
+if ($side_by_side > 1) {
+	$started = microtime(true);
+	$files = array_map('basename', (array) glob($tests_directory . '/*_test.php'));
+	$total = pg_test_parts_run($side_by_side, $filter, $run_folder, $files);
+
+	echo pg_test_slow_text($total['slow']) . "\n";
+
+	// Every failure again, after the output of all the parts.
+	foreach ($total['red'] as $test) {
+		echo 'RED: ' . $test . "\n";
+	}
+
+	foreach ($total['problems'] as $problem) {
+		echo 'STOPPED: ' . $problem . ".\n";
+	}
+
+	echo 'Ran ' . $total['assertions'] . ' assertion(s), ' . $side_by_side . ' parts side by side, ' . round(microtime(true) - $started) . " s.\n";
+	echo $total['passed'] . ' passed, ' . $total['failed'] . ' failed, ' . $total['errors'] . ' errors' . "\n";
+
+	exit((($total['failed'] + $total['errors'] + count($total['problems'])) > 0) ? 1 : 0);
+}
 
 // -- bootstrap ---------------------------------------------------------------
 
@@ -230,6 +486,7 @@ set_error_handler(function ($severity, $message, $file, $line) use ($vendored_di
 
 $files = is_dir($tests_directory) ? glob($tests_directory . '/*_test.php') : array();
 sort($files);
+$part_files = ($part !== null) ? array_fill_keys(pg_test_part_files($files, $part[0]), true) : array_fill_keys($files, true);
 
 // A filtered run ends at the last file the filter matches. The files before it
 // are loaded even when they do not match: many tests use a constant, a stand-in
@@ -239,7 +496,7 @@ $wanted_files = array();
 $last_wanted = -1;
 
 foreach ($files as $index => $file) {
-	if (pg_test_file_is_wanted(basename($file), ($filter !== '') ? file_get_contents($file) : '', $filter)) {
+	if (isset($part_files[$file]) && pg_test_file_is_wanted(basename($file), ($filter !== '') ? file_get_contents($file) : '', $filter)) {
 		$wanted_files[$file] = true;
 		$last_wanted = $index;
 	}
@@ -258,6 +515,8 @@ $tests_by_file = array();
 $passed = 0;
 $failed = 0;
 $errors = 0;
+$red = array();
+$slow = array();
 
 // Product code that ends its request (exit() after an answer or an error
 // screen, as a query without a connection does) would end the run inside the test that called it, with exit code 0
@@ -324,6 +583,12 @@ foreach ($files as $file) {
 
 	echo $file_name . "\n";
 
+	// A request has a session, and which files ran before these tests in the
+	// same process depends on the filter and the part.
+	if (!isset($_SESSION)) {
+		$_SESSION = array();
+	}
+
 	foreach ($tests as $function) {
 
 		// Product code raises its own limit (@set_time_limit(120) before an
@@ -339,11 +604,22 @@ foreach ($files as $file) {
 		$GLOBALS['pg_test_failures'] = array();
 		$GLOBALS['pg_test_running'] = $file_name . ' ' . $function . '()';
 		$error = null;
+		$started = microtime(true);
 
 		try {
 			$function();
 		} catch (Throwable $throwable) {
 			$error = $throwable;
+		}
+
+		$took = microtime(true) - $started;
+
+		if ($took > 0.5) {
+			$slow[] = array($took, $file_name . ' ' . $function . '()');
+		}
+
+		if (($error !== null) || (count($GLOBALS['pg_test_failures']) > 0)) {
+			$red[] = $file_name . ' ' . $function . '()';
 		}
 
 		if ($error !== null) {
@@ -371,9 +647,22 @@ foreach ($files as $file) {
 $GLOBALS['pg_test_finished'] = true;
 echo "\n";
 
+// A part leaves its figures for the run that started it, beside its folder; a
+// filter may have left it without a test.
+if ($part !== null) {
+	file_put_contents(sys_get_temp_dir() . '.json', json_encode(array('passed' => $passed, 'failed' => $failed, 'errors' => $errors,
+		'assertions' => $GLOBALS['pg_test_assertions'], 'red' => $red, 'slow' => $slow, 'files' => array_map('basename', array_keys($part_files)))));
+
+	exit((($failed + $errors) > 0) ? 1 : 0);
+}
+
 if (($passed + $failed + $errors) === 0) {
 	echo (($filter !== '') ? 'No tests matched: ' . $filter : 'No tests found in tests/') . "\n";
 	exit(1);
+}
+
+if (($filter === '') && (count($slow) > 0)) {
+	echo pg_test_slow_text($slow) . "\n";
 }
 
 echo 'Ran ' . $GLOBALS['pg_test_assertions'] . ' assertion(s).' . "\n";

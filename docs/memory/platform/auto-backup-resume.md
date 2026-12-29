@@ -7,7 +7,7 @@ module: backup_auto
 ## How does the automatic backup finish on a host whose time limit never suffices?
 - `includes/fn/backup_auto.php` works a unit at a time and saves `data/temp/auto_backup_<YmdHis>_<8 hex>/state.json` after each; the next run goes on from there. Before, every run began again, never finished and left its parts; nobody was told.
 - Units, order and dump are the update backup's (`pg_update_backup_state_next()`, `_state_advance()`, `_dump_unit()`): a table each, views and triggers, files (250 or 32 MB), the closing step.
-- The archive is written by `pg_backup_append_*()`, not ZipArchive: ZipArchive copies the whole archive each time it is opened to add files, and an entry had to fit into one run. The writer only appends and can stop inside an entry (sql.sql too). ZipArchive opens the closed archive before it is moved into `data/backups`.
+- The archive is written by `pg_backup_append_*()`, not ZipArchive: ZipArchive copies the whole archive each time it is opened to add files, and an entry had to fit into one run. The writer only appends and can stop inside an entry (sql.sql too). ZipArchive opens the closed archive before it is moved into `data/backups`; its size is asked after `clearstatcache()`: PHP before 8.1 answered the size from before the closing step and every backup was thrown away (#22989).
 - Without ZipArchive the backup is a folder, copied in the same units into `data/backups/.<name>.new`.
 
 ## How large may the archive be?
@@ -22,7 +22,7 @@ module: backup_auto
 - No: `flock()` on `data/temp/auto_backup.lock` for the whole run (`pg_backup_parts_lock()`); it goes with the process. The `cron_runs` lock is 1200 s, extended after units and to 4 h before the remote copy (`pg_cron_lock_extend()`).
 
 ## What if the site changes between two runs?
-- Tables are dumped one by one, each consistent in itself, not in one snapshot, as in the update's backup: rows written to two tables between runs can disagree (an order without its later line). Files are listed after the dump, so a file whose record is dumped is in the list unless it was deleted since.
+- Tables are dumped one by one, each consistent in itself, not in one snapshot, as in the update's backup: rows written to two tables between runs can disagree (an order without its later line).
 - A table dropped meanwhile is left out, a new one is dumped with the views. A file changed while its entry was half-way starts that entry again. After an upgrade or on another database the parts are not used: the backup begins again.
 
 ## When are the parts cleared?

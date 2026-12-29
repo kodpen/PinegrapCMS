@@ -18,6 +18,12 @@ description: What an ERP account owes as its credit limit weighs it, erp_credit_
 ## What does a person read?
 - Each message past the limit names the deposit that is not counted. Edit Account shows "Owed, as the limit counts it" and "Deposit held" side by side under the limit, as the balance above has the deposit off it.
 
-Tests: `tests/erp_held_deposit_test.php`, `tests/erp_credit_over_summary_test.php`.
+## Why does a typed invoice not weigh the orders on account that wait for their invoice?
+- Architect (2026-12-28), for 2026.11.0: it is meant, not a fault. The shop's doors (checkout, Create Order, `POST /orders`) add them to what is owed (`erp_storefront_on_account_pending()`); an invoice typed in the ERP is refused on what is owed alone, since it may be typed for one of those orders, which would then count twice.
+- Its warning names them: `erp_credit_invoice_warning()`, the one sentence of the draft's screen, the issued invoice's and the assistant's answer. Past the limit it adds up to five order numbers and their sum; within it, it speaks when they take the account past it. The order the draft is made from is left out.
+- The orders are one condition, `erp_storefront_on_account_waiting_sql()`. No figure of the account, the lists, the dashboards or the API counts them.
+- Counting them in the refusal too is the owner's question, #22929.
+
+Tests: `tests/erp_held_deposit_test.php`, `tests/erp_credit_waiting_orders_test.php`, `tests/erp_credit_over_summary_test.php`.
 
 Related: docs/memory/erp/erp-credit-limit-and-on-account.md, docs/memory/erp/erp-held-deposit.md

@@ -123,7 +123,16 @@ function test_order_cancel_paid_on_account_owes_what_was_paid()
 	pg_assert_same(154500, _order_cancel_deposit($paid, array($short, array('status' => 'cancelled') + $back)), 'a cancelled return invoice credits nothing');
 	pg_assert_same(154500, _order_cancel_deposit($paid, array($back)), 'no receipt in the books: its mark decides');
 	pg_assert_same(null, _order_cancel_deposit(array('erp_on_account' => 1), array($short, $back)), 'not paid: the account holds it');
-	pg_assert_same(94500, _order_cancel_deposit(array('refunded_amount' => 30000) + $paid, array($short, $back), 'GREATEST(0, ' . pg_order_cancel_received_sql() . ' - orders.refunded_amount)'), 'less what was given back');
+	$left = 'GREATEST(0, ' . pg_order_cancel_received_sql() . ' - orders.refunded_amount)';
+	$refunded = array('refunded_amount' => 30000) + $paid;
+	$earlier = array('at' => 1764900000) + $back;
+	pg_assert_same(94500, _order_cancel_deposit($refunded, array($short, $earlier), $left), 'less what was given back');
+	pg_assert_same(94500, _order_cancel_deposit($refunded, array($short, $earlier, $back), $left), 'and once the refunded goods have their return invoice');
+
+	// Marked paid with only a part receipted: goods whose money went back had been paid for.
+	$part = array('amount' => 10000, 'settled' => 10000);
+	pg_assert_same(124500, _order_cancel_deposit($refunded, array($part, $back), $left), 'a refunded return is taken off once');
+	pg_assert_same(124500, _order_cancel_deposit($paid, array($part, $back), $left), 'credited without a refund');
 
 	pg_assert_contains('- pg_order_credited_unpaid($order)', pg_test_function_source('pg_return_refund_plan'), 'a return gives back no more either');
 }

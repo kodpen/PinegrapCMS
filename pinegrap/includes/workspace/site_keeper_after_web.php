@@ -123,7 +123,7 @@ function ws_keeper_after_web_reads($job, $name, $args)
     $duty = ws_keeper_job_duty($job);
 
     // The list names the tools of its MCP servers in their own words.
-    return ws_keeper_after_web_apart($duty) && ((($args['source'] ?? '') !== 'list') || empty($duty['mcp']));
+    return ws_keeper_after_web_apart($duty) && ((($args['source'] ?? '') !== 'list') || empty($duty['services']));
 }
 
 /**
@@ -714,9 +714,11 @@ function ws_keeper_after_web_follow($job, $actor, $change, $item)
         // The run knows it as it wrote it a moment ago, and the second check
         // read what is published here as it let the draft through.
         ws_keeper_read_keep((int) $job['id'], array($kind['tag'] . ':' . $id));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
         ws_assist_config_change((int) $job['id'], function ($config) use ($change, $row) {
             if (!empty($config['second_seen'][(int) $change['id']]['ok'])) {
                 $config['second_seen'][(int) $row['id']] = $config['second_seen'][(int) $change['id']];
+                $config['second_given'][(int) $row['id']] = ws_keeper_facts_mark_on($config['second_given'][(int) $change['id']] ?? '', $row);
             }
 
             return $config;

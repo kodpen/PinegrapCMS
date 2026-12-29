@@ -56,6 +56,7 @@ function pg_page_draft_ready() { return true; }
 function pg_recycle_bin_folder_ids() { return array(8, 9); }
 function check_edit_access($folder) { return ($GLOBALS['user']['role'] < 3) || in_array((int) $folder, $GLOBALS['mine'], true); }
 function get_folders_that_user_has_access_to($id) { return $GLOBALS['mine']; }
+function pg_binned_folder_was_public($folder) { return false; }
 function get_access_control_type($folder) { return in_array((int) $folder, array(1, 2), true) ? 'public' : 'private'; }
 foreach (array(
 	'CREATE TABLE config (draft_folder_id INTEGER)',
@@ -69,7 +70,7 @@ foreach (array(
 ) as $sql) {
 	$pdo->exec($sql);
 }
-foreach (array('pg_page_draft_folder_id', 'pg_page_is_draft', 'pg_page_off_site_folder_ids', 'pg_page_draft_publish_folder', 'pg_page_judged_folder', 'pg_page_draft_targets', 'pg_page_draft_judged_folders', 'pg_page_judged_folder_sql', 'pg_page_judged_folder_condition') as $name) {
+foreach (array('pg_page_draft_folder_id', 'pg_page_is_draft', 'pg_page_off_site_folder_ids', 'pg_page_draft_publish_folder', 'pg_page_draft_publish_place', 'pg_page_publish_place', 'pg_page_top_folder_id', 'pg_page_judged_folder', 'pg_page_draft_targets', 'pg_page_draft_judged_folders', 'pg_page_judged_folder_sql', 'pg_page_judged_folder_condition') as $name) {
 	eval(pg_test_function_text('includes/fn/designer.php', $name));
 }
 eval(pg_test_function_text('includes/fn/page_list.php', 'pg_page_list_rights_where'));
@@ -112,7 +113,7 @@ PHP
 		'user both'   => array(10, 20),
 		'user team'   => array(11, 21),
 		// No folder to go to, one that is gone, binned or the Drafts folder:
-		// Publish puts the page in the top folder.
+		// the top folder's rights decide.
 		'user top'    => array(22, 23, 24, 25),
 		'user every'  => $all,
 		'role 0'      => $all,

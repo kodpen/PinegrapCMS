@@ -21,7 +21,6 @@ module: booking_manage, booking_deposits, booking_resources, local_order
 ## What was left?
 - A booking cancelled before its deposit is paid leaves the deposit order open for payment and for an invoice: #22845, needs a decision.
 - A cancel of a booking with a paid deposit in Edit Booking says nothing about money owed back; the refund is by hand on purpose (`booking-deposits.md`).
-- The contact card's booking list does not name the court.
 
 ## What does the product not have?
 - A fixed weekly hour as one booking, a package of lessons counted down, a waiting list for a booked hour, a number of bookings one person may hold, a member's price on a service, weekly hours of a room, one button that calls off all outdoor hours of a day. None of these is a fault.

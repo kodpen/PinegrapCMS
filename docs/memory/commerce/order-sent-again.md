@@ -6,11 +6,11 @@ module: order_send_again, order_send_again_make
 
 ## How is a parcel sent again?
 - "Send again" in the three-dots menu of View Order opens a dialog: the delivery (only when there are several), its lines with a quantity box each, the reason, the address read-only with "Change". The press makes an order at no price and opens it.
-- The new order names the one the button was pressed on (`orders.follows_order_id`) and the reason (`orders.follows_kind`: `resend_broken`, `resend_lost`, `resend_wrong`, `resend_other`). One order may be sent again more than once.
-- `includes/fn/order_send_again.php` reads and draws, View Order loads it; `order_send_again_make.php` checks the sent form and makes the order, loaded only by the press. The order itself is written by `order_follow.php`. Which order follows which is named by `order_follow_names.php` (`order-follow-named.md`).
+- The new order names the one the button was pressed on (`orders.follows_order_id`) and the reason (`orders.follows_kind`: `resend_broken`, `resend_lost`, `resend_wrong`, `resend_other`). An order may be sent again more than once.
+- `includes/fn/order_send_again.php` reads and draws, View Order loads it; `order_send_again_make.php` checks the sent form and makes the order, loaded by the press. The order itself is written by `order_follow.php`. Which order follows which is named by `order_follow_names.php` (`order-follow-named.md`).
 
 ## When is it refused?
-- A marketplace's order (`marketplace_order_map` or the order's type), an order that is not completed, one whose customer was erased, one nothing was shipped of. The button is not drawn and the server refuses.
+- A marketplace's order (`marketplace_order_map` or the order's type), an order that is not completed, one whose customer was erased, one nothing was shipped of: no button, and the server refuses.
 - A line's most is what was sent: `shipped_quantity` where somebody recorded it, otherwise the quantity less the refunded units once the delivery's goods left the shop. Earlier orders sent again do not lower it: the second parcel can break too.
 
 ## Why are a gift card, a ticket and a download not in it?
@@ -40,8 +40,8 @@ module: order_send_again, order_send_again_make
 - One mail in the order's language: these goods of order # come again, nothing to pay, a link to follow the parcel. Not the order receipt.
 
 ## What does the button cost?
-- The dialog is drawn only when asked for (`&send_again=1`, or a refused form). Drawn closed it cost 30 queries on every order; the row alone costs 3 and 0.7 KB (measured 2026-12-26).
+- The dialog is drawn only when asked for (`&send_again=1`, or a refused form). Drawn closed it cost 30 queries on every order; the row costs 3.
 
 Tests: `tests/order_send_again_test.php`, `tests/erp_books_start_test.php`.
 
-Related: [[order-follows-counts]] (take-backs and counts), [[erp-books-start-date]]
+Related: [[toy-shop-returns-hunt]] (stock), [[order-follows-counts]] (take-backs and counts), [[erp-books-start-date]]

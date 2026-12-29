@@ -89,7 +89,7 @@ function pg_product_feed_columns($format)
     if (($format === 'google_tsv') || ($format === 'google_xml')) {
         return array(
             'id', 'title', 'description', 'link', 'image_link', 'additional_image_link',
-            'availability', 'availability_date', 'price', 'sale_price', 'sale_price_effective_date', 'brand', 'gtin', 'mpn', 'identifier_exists',
+            'availability', 'availability_date', 'price', 'sale_price', 'sale_price_effective_date', 'unit_pricing_measure', 'unit_pricing_base_measure', 'brand', 'gtin', 'mpn', 'identifier_exists',
             'condition', 'item_group_id', 'color', 'size', 'material', 'pattern', 'gender', 'age_group', 'product_type', 'google_product_category',
         );
     }
@@ -570,6 +570,7 @@ function pg_product_feed_item($product, $extra, $site)
         'price'                   => $priced['price'],
         'sale_price'              => $priced['sale_price'],
         'sale_window'             => $priced['sale_window'],
+        'unit_pricing'            => pg_unit_price_google($product, $priced['sale_price'] ?? $priced['price'], $site['currency']),
         'currency'                => strtoupper(trim((string) $site['currency'])),
         'availability'            => pg_product_feed_availability($product),
         'preorder_date'           => pg_product_feed_preorder_date($product, pg_preorder_today()),
@@ -881,6 +882,11 @@ function pg_product_feed_google_row($item, &$reason = null)
         if (!empty($item['sale_window'])) {
             $row['sale_price_effective_date'] = date('Y-m-d\TH:iO', $item['sale_window'][0]) . '/' . date('Y-m-d\TH:iO', $item['sale_window'][1] - 60);
         }
+    }
+
+    if (!empty($item['unit_pricing'])) {
+        $row['unit_pricing_measure'] = $item['unit_pricing']['value'] . ' ' . $item['unit_pricing']['unit'];
+        $row['unit_pricing_base_measure'] = $item['unit_pricing']['base_value'] . ' ' . $item['unit_pricing']['base_unit'];
     }
 
     if ($item['brand'] !== '') {
@@ -1382,6 +1388,7 @@ function pg_product_feed_products($options = array(), $each = null)
         $result['skipped'][$reason] = (isset($result['skipped'][$reason]) ? $result['skipped'][$reason] : 0) + 1;
     };
 
+    $content_columns = pg_product_content_ready() ? ', gift_card, content_amount, content_unit' : '';
     $last_id = 0;
 
     do {
@@ -1389,7 +1396,7 @@ function pg_product_feed_products($options = array(), $each = null)
             "SELECT id, name, title, short_description, full_description, meta_description,
                 price, image_name, address_name, selection_type, recurring,
                 inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity, backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . ",
-                gtin, brand, mpn, google_product_category
+                gtin, brand, mpn, google_product_category" . $content_columns . "
             FROM products
             WHERE (enabled = 1) AND (id > " . (int) $last_id . ")
             ORDER BY id ASC

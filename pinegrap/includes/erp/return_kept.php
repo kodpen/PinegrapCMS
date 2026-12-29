@@ -122,10 +122,10 @@ function erp_return_build_kept(array $parent, array $parent_lines, array $quanti
             $parts = array();
 
             foreach ($of_line['parts'] as $product_id => $part) {
-                $parts[] = $part['units'] . ' × ' . $names[$product_id];
+                $parts[] = array('units' => $part['units'], 'name' => $names[$product_id]);
             }
 
-            return lang(array('string' => 'kept by the buyer: {var:1}', 'vars' => array(implode(', ', $parts))));
+            return lang(array('string' => 'kept by the buyer: {var:1}', 'vars' => array(pg_return_kept_list($parts))));
         }, $kept);
     });
 

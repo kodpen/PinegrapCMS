@@ -22,7 +22,7 @@ module: audiences
 ## Whose contact is a booking?
 - `pg_audience_sql_booked()`: a booking holds no contact id. It is of every contact with its e-mail address; when no contact has that address, of the contact of the account it was made with (as Edit Booking's customer card).
 - A family that shares an address is one inbox: each of its contacts "came". "No" leaves out every contact of the address ([[audiences-did-not]]).
-- A booking with a phone number alone matches nobody, "yes" or "no": such a customer counts as one who never came, so "Last visit: not in the last 180 days" may take a contact who came last week and gave only a number. There is no second matcher here.
+- One taken by phone, without an address and an account, is of the contact with its number and whole name: `pg_audience_booked_by_phone()` asks the Bookings card's own matcher ([[contact-card-bookings]]) and hands the ids to the query. The number or the name alone matches nobody. Before #23013 a customer who gave only a number counted as one who never came.
 
 ## When does a rule rest?
 - Only on a site with no booking at all, a cancelled one counting as one, and no service switched on (`pg_audience_bookings_on()`, `pg_audience_bookings_on_sql()`). Calendars off does not stop the rules.
@@ -37,7 +37,8 @@ module: audiences
 - A rule by service can say something about a person's health where the service is a treatment: name such a group with care. The privacy export and the erasure cover bookings ([[booking-retention]]).
 
 ## How fast is it?
-- 50,000 bookings and 50,000 contacts on MariaDB 10.11: one rule about 0.2 s, the recall group 0.4 s. `bookings` is read whole once a sub-query, `contacts.email_address` and `user`'s key serve the joins; no index is missing.
+- 50,000 bookings and 50,000 contacts, MariaDB 10.11: a rule 0.1-0.3 s, the recall group 0.4 s; 0.3-0.6 s more for whose the phone bookings are, once a run. No index is missing.
+- A contact without an address is kept out of the address look-up: each read all bookings without one, 17 s a rule.
 
 Test: `tests/audiences_bookings_test.php`.
 

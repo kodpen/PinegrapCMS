@@ -76,6 +76,29 @@ function test_order_item_preorder_note_from_stored_date()
 	pg_assert_true(pg_preorder_order_line_label($row, '2027-02-01', true) !== '', 'a note after the date passed');
 }
 
+// Goods put off since the sale: the buyer of a line that still waits reads
+// the day they are expected now, as the shop reads it on the order.
+function test_order_item_preorder_note_follows_a_moved_day()
+{
+	$today = '2026-12-28';
+	$row = array('order_item_id' => '7', 'preorder' => '1', 'preorder_date' => '2027-06-01', 'inventory' => '1', 'inventory_quantity' => '0');
+	$asked = array();
+	$waits = function ($id, $today) use (&$asked) { $asked[] = $id; return '2027-06-01'; };
+	$sent = function () { return ''; };
+
+	pg_assert_same('2027-06-01', pg_preorder_line_date_now('2027-02-01', $row, $today, $waits), 'still waiting');
+	pg_assert_same('2027-02-01', pg_preorder_line_date_now('2027-02-01', $row, $today, $sent), 'sent or given its units');
+	pg_assert_same('2027-06-01', pg_preorder_line_date_now('2027-02-01', array('item_id' => 8) + array_diff_key($row, array('order_item_id' => 1)), $today, $waits), 'the order view widget');
+	pg_assert_same(array(7, 8), $asked);
+
+	// No query for a day that stands, a pre-order that ended and goods in hand.
+	pg_assert_same('2027-06-01', pg_preorder_line_date_now('2027-06-01', $row, $today, $waits));
+	pg_assert_same('2027-02-01', pg_preorder_line_date_now('2027-02-01', array('preorder' => '0') + $row, $today, $waits));
+	pg_assert_same('2027-02-01', pg_preorder_line_date_now('2027-02-01', array('inventory_quantity' => '9') + $row, $today, $waits));
+	pg_assert_same(array(7, 8), $asked, 'nothing more is asked');
+	pg_assert_contains('pg_preorder_line_date_now($date, $row, $today)', pg_test_function_source('pg_preorder_order_line_label'));
+}
+
 // A line with no date (sold from stock, or placed before the upgrade) shows
 // no note, even when its product is on pre-order today.
 function test_order_item_preorder_line_without_date()
