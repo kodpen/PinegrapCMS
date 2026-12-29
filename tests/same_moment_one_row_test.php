@@ -55,6 +55,42 @@ function same_moment_run($functions, $stand_ins, $row_sql, $call)
 		echo json_encode($answers);');
 }
 
+function test_same_moment_a_volunteer_applies_once()
+{
+	$answers = same_moment_run(array('pg_volunteer_application_record'), '
+		function pg_volunteer_ready() { return true; }
+		function pg_volunteer_programme_decode($row) { return $row; }
+		function pg_volunteer_application_values($answers, $fields) { return array("skills" => array(), "hours" => array()); }
+		function pg_application_entry_answers($rows) { return array(); }
+		function pg_volunteer_announce($event, $id) { $GLOBALS["did"][] = $event . " " . $id; }
+		function db_items($sql) { return (strpos($sql, "volunteer_programmes") !== false) ? array(array("id" => 4, "form_fields" => array())) : array(); }
+		', 'FROM volunteers', 'pg_volunteer_application_record(3, 31, 80)');
+
+	if ($answers === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, array('lock', 'release')), $answers[0], 'the other request wrote the profile: none more, nothing announced');
+	pg_assert_same(array(1, array('lock', 'INSERT INTO volunteers locked', 'release', 'volunteer.applied 7')), $answers[1], 'the first one is written inside the lock');
+}
+
+function test_same_moment_a_feedback_question_waits_once()
+{
+	$answers = same_moment_run(array('pg_feedback_queue'), '
+		const PG_FEEDBACK_QUEUED = 0;
+		function pg_feedback_key() { return "k"; }
+		function pg_feedback_queue_row($survey, $record, $facts, $now, $zone) { return array("survey_id" => 2, "person_hash" => "aa", "due_at" => 900); }
+		function pg_feedback_set_due($id, $due_at, $key) { $GLOBALS["did"][] = "due " . $id; }
+		', 'FROM feedback_responses', 'pg_feedback_queue(array(), array(), array(), 1)');
+
+	if ($answers === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, array('lock', 'release')), $answers[0], 'the other request queued it: none more');
+	pg_assert_same(array(7, array('lock', 'INSERT INTO feedback_responses locked', 'release', 'due 7')), $answers[1], 'the first one is written inside the lock');
+}
+
 function test_same_moment_an_address_signs_up_once()
 {
 	$answers = same_moment_run(array('pg_member_sign_up_taken', 'pg_member_register_write'), '
