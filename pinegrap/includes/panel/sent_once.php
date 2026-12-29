@@ -47,6 +47,10 @@ define('PG_PANEL_SENT_ONCE_WAIT', 20);
 function pg_panel_sent_once_actions()
 {
     return array(
+        'ws_mail_new',
+        'ws_mail_reply',
+        'ws_sms_reply',
+        'ws_whatsapp_reply',
         'ai_ask',
         'assistant_talk_attach',
         'assistant_talk_send',

@@ -23,6 +23,7 @@ if (!validate_erp_access($user, 'write')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 include_once('liveform.class.php');
 $liveform = new liveform('add_erp_account');
@@ -126,7 +127,7 @@ if (!$_POST) {
     </div>
 
     <form name="form" action="add_erp_account.php" method="post">
-        ' . get_token_field() . '
+        ' . get_token_field() . pg_form_saved_once_field() . '
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
                 ' . erp_account_form_cards($liveform, true, false, $connected, null, false) . '
@@ -158,6 +159,7 @@ if (!$_POST) {
 } else {
 
     validate_token_field();
+    pg_form_saved_once_open('add_erp_account');
 
     // Every field of the form is one value. One posted as an array counts as
     // not given: (string) wrote "Array" onto the card with a notice.
@@ -288,6 +290,7 @@ if (!$_POST) {
             if ($left_out !== '') {
                 $liveform_edit->add_warning($left_out);
             }
+            pg_form_saved_once_remember('add_erp_account', PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . (int) $result['id'], 'edit_erp_account');
             go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_account.php?id=' . (int) $result['id']);
         }
     }
@@ -316,5 +319,6 @@ if (!$_POST) {
         $liveform_list->add_warning($vat_said['warning']);
     }
 
+    pg_form_saved_once_remember('add_erp_account', PATH . SOFTWARE_DIRECTORY . '/erp_accounts.php', 'erp_accounts');
     go(PATH . SOFTWARE_DIRECTORY . '/erp_accounts.php');
 }
