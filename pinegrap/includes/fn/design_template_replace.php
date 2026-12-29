@@ -320,6 +320,8 @@ function pg_design_template_site_clashes($names, $written = array())
  */
 function pg_design_template_opened_met($tpl, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
+
     return function ($requirement) use ($tpl, $user) {
         return pg_design_template_requirement_met($tpl, $requirement, $user);
     };

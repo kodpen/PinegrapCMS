@@ -4122,6 +4122,7 @@ function pg_designer_screen_post($ctx)
         $tpl_replace  = isset($_POST['template_replace']) ? json_decode((string)$_POST['template_replace'], true) : null;
         if (is_array($tpl_replace)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_replace.php');
             $tpl_replace = (pg_designer_is_full($user) && pg_design_template_publish_may($user)) ? array(
                 'tabs' => pg_design_template_replace_saved_tabs(
                     pg_design_template_replace_tabs(isset($tpl_replace['tabs']) ? $tpl_replace['tabs'] : array()), $pages),
@@ -4131,6 +4132,7 @@ function pg_designer_screen_post($ctx)
             $tpl_replace = null;
         }
         if ($tpl_replace) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_replace.php');
             $pages = pg_design_template_replace_home_pages($pages, pg_design_template_replace_home($tpl_opened, $user, $tpl_replace['tabs']));
         }
     }
@@ -4406,6 +4408,7 @@ function pg_designer_screen_post($ctx)
     // transaction, so a visitor gets the earlier page or the new one, never
     // "not found", and a save cut here leaves the earlier pages.
     if ($tpl_replace) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_replace.php');
         db("START TRANSACTION");
         $tpl_replace = pg_design_template_replace_run($tpl_opened, $user, $tpl_replace['tabs'], $tpl_replace['rows'], $pages);
         $pages    = pg_design_template_replace_name_pages($pages, $tpl_replace);
