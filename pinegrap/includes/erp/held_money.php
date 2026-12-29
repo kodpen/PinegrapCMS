@@ -76,8 +76,9 @@ function erp_held_money_rows($open_rows, $unallocated, $account_id, $direction, 
 }
 
 /**
- * erp_held_money_rows() of one account on a day. Empty for an account with
- * no open document of the direction: nothing is asked of it.
+ * erp_held_money_rows() of one account on a day, its open opening lines among
+ * the documents. Empty for an account with no open document of the direction:
+ * nothing is asked of it.
  *
  * @param int    $account_id
  * @param string $as_of      Y-m-d
@@ -90,6 +91,11 @@ function erp_held_money($account_id, $as_of, $direction = 'sales', $open_rows = 
     if ($open_rows === null) {
         $open_rows = erp_aging_invoices('', $as_of, array('account_id' => (int) $account_id));
     }
+
+    // The money is measured against the open lines of the opening balance
+    // too, so they are asked for with the invoices.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+    $open_rows = erp_opening_lines_joined($open_rows, $as_of, array((int) $account_id));
 
     $own = ((string) $direction === 'sales') ? (erp_own_debt($open_rows, $as_of)[(int) $account_id] ?? array()) : array();
 
