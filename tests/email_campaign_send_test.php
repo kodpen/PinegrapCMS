@@ -215,3 +215,16 @@ function test_email_campaign_is_announced_after_its_follow_ups()
 		pg_assert_true((int) strpos($source, "pg_announce('campaign.sent'") > (int) strpos($source, 'pg_email_campaign_create_follow_ups('), $file . ': a listener that ends the request takes nothing with it');
 	}
 }
+
+function test_email_campaign_progress_percent()
+{
+	pg_assert_same(0, pg_email_campaign_percent(0, 0), 'nothing sent to nobody is not 100%');
+	pg_assert_same(99, pg_email_campaign_percent(999, 1000), 'one still waits');
+	pg_assert_same(100, pg_email_campaign_percent(1000, 1000));
+	pg_assert_same(100, pg_email_campaign_percent(5, 4), 'an estimate below what was sent');
+	pg_assert_same(33, pg_email_campaign_percent(1, 3));
+
+	foreach (array('includes/fn/messages_campaigns.php', 'edit_email_campaign.php') as $file) {
+		pg_assert_contains('pg_email_campaign_percent(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}

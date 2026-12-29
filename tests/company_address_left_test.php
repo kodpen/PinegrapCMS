@@ -93,6 +93,7 @@ $flows = ' . var_export(array(
 $graphs = ' . var_export(array(11 => $typed, 12 => $typed), true) . ';
 $asked = array();
 function lang($text) { return is_array($text) ? str_replace("{var:1}", $text["vars"][0], $text["string"]) : $text; }
+function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, "UTF-8"); }
 function escape($value) { return addslashes((string) $value); }
 function db_items($sql) {

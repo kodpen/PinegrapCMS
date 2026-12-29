@@ -869,7 +869,7 @@ function ws_channel_export_collect($viewer, $channel, &$range)
     $floor = ws_channel_floor((int) $channel['id']);
     $range['earlier'] = ($floor > 0);
 
-    $too_many = lang(array('string' => 'This range holds more than {var:1} messages. Choose a shorter range.', 'vars' => number_format(WS_CHANNEL_EXPORT_MAX, 0, ',', '.')));
+    $too_many = lang(array('string' => 'This range holds more than {var:1} messages. Choose a shorter range.', 'vars' => pg_format_number(WS_CHANNEL_EXPORT_MAX, 0)));
     $refused = array('ok' => false, 'error' => $too_many, 'messages' => array(), 'decisions' => array(), 'files' => array(), 'refs' => array(), 'count' => 0);
 
     $rows = ws_channel_export_rows((int) $channel['id'], $range['from'], $range['to'], WS_CHANNEL_EXPORT_MAX);

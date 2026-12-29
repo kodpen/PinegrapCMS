@@ -672,6 +672,23 @@ function pg_email_campaign_skip_suppressed($id, $address, $retry_ready, $claim_t
 }
 
 /**
+ * A campaign's progress as a whole percent: 100 only once nobody is left, 0
+ * for a campaign to nobody. Pure.
+ *
+ * @param int $done
+ * @param int $total
+ * @return int
+ */
+function pg_email_campaign_percent($done, $total)
+{
+    if ((int) $total <= 0) {
+        return 0;
+    }
+
+    return ((int) $done >= (int) $total) ? 100 : min(99, (int) round((int) $done / (int) $total * 100));
+}
+
+/**
  * The finish of a Send now run, counted from the campaign's recipients.
  * Only accepted deliveries count as sent, so the percent reaches 100 only
  * when every recipient got the message. The campaign is complete once no
@@ -702,11 +719,7 @@ function pg_email_campaign_send_summary($total, $delivered, $failed, $waiting, $
 
     $all_sent = ($total > 0) && ($delivered >= $total);
 
-    $percent = ($total > 0) ? (int) round(($delivered / $total) * 100) : 0;
-
-    if (!$all_sent && ($percent >= 100)) {
-        $percent = 99;
-    }
+    $percent = pg_email_campaign_percent($delivered, $total);
 
     // Everybody opted out since the campaign was made.
     if ($total === 0) {

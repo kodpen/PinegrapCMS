@@ -1264,7 +1264,7 @@ function pg_form_summary_rows($sql, $params)
  */
 function pg_form_summary_count_text($count, $share)
 {
-    return (int) $count . ' · ' . pg_format_number($share * 100, 0) . '%';
+    return pg_format_number((int) $count, 0) . ' · ' . pg_format_number($share * 100, 0) . '%';
 }
 
 /**
@@ -1381,7 +1381,7 @@ function pg_form_summary_card_body($entry, $list_url)
                 . '<ul class="list-unstyled mb-0 pg-form-summary-bars">';
 
             foreach ($entry['values'] as $value) {
-                $html .= '<li>' . pg_form_summary_bar_html(h($value['value']), (string) $value['count'], $answers ? $value['count'] / $answers : 0) . '</li>';
+                $html .= '<li>' . pg_form_summary_bar_html(h($value['value']), pg_format_number($value['count'], 0), $answers ? $value['count'] / $answers : 0) . '</li>';
             }
 
             return $html . '</ul>';
@@ -1403,12 +1403,12 @@ function pg_form_summary_card_body($entry, $list_url)
             $html .= '</ul>';
 
             if ($entry['unread'] > 0) {
-                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => '{var:1} answer{suffix:1} left out: not written as a number.', 'vars' => (int) $entry['unread'], 'suffix' => pg_form_summary_plural((int) $entry['unread'])))) . '</p>';
+                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => '{var:1} answer{suffix:1} left out: not written as a number.', 'vars' => pg_format_number($entry['unread'], 0), 'suffix' => pg_form_summary_plural((int) $entry['unread'])))) . '</p>';
             }
 
             // Whoever typed 1.000 for a thousand finds out why it counts as 1.
             if ($entry['points'] > 0) {
-                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => 'A point is read as the decimal mark: {var:1} answer{suffix:1} written like {var:2}.', 'vars' => array((int) $entry['points'], $entry['point']), 'suffix' => array(((int) $entry['points'] === 1) ? '' : 's')))) . '</p>';
+                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => 'A point is read as the decimal mark: {var:1} answer{suffix:1} written like {var:2}.', 'vars' => array(pg_format_number($entry['points'], 0), $entry['point']), 'suffix' => array(((int) $entry['points'] === 1) ? '' : 's')))) . '</p>';
             }
 
             return $html;
@@ -1436,7 +1436,7 @@ function pg_form_summary_card_body($entry, $list_url)
             }
 
             if ($weighted && ($entry['unread'] > 0)) {
-                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => '{var:1} answer{suffix:1} counted as 0: the number is not written as one.', 'vars' => $entry['unread'], 'suffix' => pg_form_summary_plural($entry['unread'])))) . '</p>';
+                $html .= '<p class="pg-text-meta mt-3 mb-0">' . h(lang(array('string' => '{var:1} answer{suffix:1} counted as 0: the number is not written as one.', 'vars' => pg_format_number($entry['unread'], 0), 'suffix' => pg_form_summary_plural($entry['unread'])))) . '</p>';
             }
 
             return $html;
@@ -1466,7 +1466,7 @@ function pg_form_summary_card_body($entry, $list_url)
                 }
 
                 $html .= '<li><div class="pg-form-summary-bar-line"><span class="pg-text-2">' . h($row['label']) . '</span>'
-                    . '<span class="pg-text-meta pg-tabular">' . h(lang(array('string' => '{var:1} answer{suffix:1}', 'vars' => (int) $row['answers'], 'suffix' => pg_form_summary_plural((int) $row['answers'])))) . '</span></div>'
+                    . '<span class="pg-text-meta pg-tabular">' . h(lang(array('string' => '{var:1} answer{suffix:1}', 'vars' => pg_format_number($row['answers'], 0), 'suffix' => pg_form_summary_plural((int) $row['answers'])))) . '</span></div>'
                     . '<div class="progress-stacked" role="img" aria-label="' . h(implode(', ', $said)) . '">' . $parts . '</div></li>';
             }
 
@@ -1547,7 +1547,7 @@ function pg_form_summary_cards_html($summary, $period, $list_url = 'view_submitt
 {
     $count = (int) $summary['submissions'];
     $html = '<p class="pg-text-2 mb-5"><b class="pg-tabular">'
-        . h(lang(array('string' => '{var:1} submission{suffix:1}', 'vars' => $count, 'suffix' => pg_form_summary_plural($count)))) . '</b>'
+        . h(lang(array('string' => '{var:1} submission{suffix:1}', 'vars' => pg_format_number($count, 0), 'suffix' => pg_form_summary_plural($count)))) . '</b>'
         . ((trim((string) $period) !== '') ? ' · ' . h($period) : '') . '</p>';
 
     if (!$count || !$summary['fields']) {
@@ -1568,7 +1568,7 @@ function pg_form_summary_cards_html($summary, $period, $list_url = 'view_submitt
         $html .= '<div class="col"><section class="pg-card pg-look-pad h-100" aria-labelledby="' . $id . '">'
             . '<div class="pg-form-summary-card-head"><h3 class="pg-title-status" id="' . $id . '"'
             . (($entry['title'] ?? '') !== '' ? ' title="' . h($entry['title']) . '"' : '') . '>' . h($entry['label']) . '</h3>'
-            . '<span class="pg-text-meta pg-tabular">' . h(lang(array('string' => '{var:1} answer{suffix:1}', 'vars' => (int) $entry['answers'], 'suffix' => pg_form_summary_plural((int) $entry['answers'])))) . '</span></div>'
+            . '<span class="pg-text-meta pg-tabular">' . h(lang(array('string' => '{var:1} answer{suffix:1}', 'vars' => pg_format_number($entry['answers'], 0), 'suffix' => pg_form_summary_plural((int) $entry['answers'])))) . '</span></div>'
             . pg_form_summary_card_body($entry, $list_url)
             . '</section></div>';
     }
