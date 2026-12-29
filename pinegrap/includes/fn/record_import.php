@@ -759,7 +759,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     }
 
     $separator = pg_csv_read_separator($handle);
-    $columns = pg_submitted_form_import_row($handle, $separator) ?: array();
+    $columns = pg_csv_row_read($handle, $separator) ?: array();
     $map = pg_submitted_form_import_map($page_id, $columns, pg_coll_field_kinds($page_id));
     $key_column = $by_code ? pg_record_import_code_column($columns) : null;
     $mapped = array();
@@ -810,7 +810,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     $seen = array();
     $line = $first_line;
 
-    while ($row = pg_submitted_form_import_row($handle, $separator, count($columns))) {
+    while ($row = pg_csv_row_read($handle, $separator, count($columns))) {
         $key = '=' . pg_record_import_key($row[$key_column] ?? '', $key_field);
         $seen[$key] = isset($seen[$key]) ? array($seen[$key][0], $line) : array($line, 0);
         $line += pg_csv_row_lines($row);
@@ -844,7 +844,7 @@ function pg_record_import_read_file($form, $path, $options, &$state, $add)
     do {
         $batch = array();
 
-        while ((count($batch) < PG_RECORD_IMPORT_BATCH) && ($row = pg_submitted_form_import_row($handle, $separator, count($columns)))) {
+        while ((count($batch) < PG_RECORD_IMPORT_BATCH) && ($row = pg_csv_row_read($handle, $separator, count($columns)))) {
             $at = $line;
             $line += pg_csv_row_lines($row);
 
@@ -1615,7 +1615,7 @@ function pg_record_import_restore_line($form_name, $fields, $record, $changes)
             pg_csv_export_time($record['submitted_timestamp']), pg_csv_export_time($record['last_modified_timestamp']), '', '', $record['quiz_score']),
         pg_submitted_form_export_row(array_values($fields), $values));
 
-    return pg_sheet_import_csv_line(array_map('pg_csv_formula_guard', $cells), ',');
+    return pg_csv_export_line($cells, array_keys($cells));
 }
 
 /**
@@ -1642,7 +1642,7 @@ function pg_record_import_restore_make($token, $state)
 
     // quiz_score always stands there: without it a field of that name in the
     // first column would be read as the export's.
-    $written = pg_stream_write_all($file, "\xEF\xBB\xBF" . pg_sheet_import_csv_line(array_merge(pg_submitted_form_export_columns(), array('quiz_score'), array_column($fields, 'name')), ','));
+    $written = pg_stream_write_all($file, "\xEF\xBB\xBF" . pg_csv_export_line(array_merge(pg_submitted_form_export_columns(), array('quiz_score'), array_column($fields, 'name')), array()));
     $more = true;
 
     while ($written && $more) {

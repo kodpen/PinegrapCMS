@@ -24,6 +24,6 @@ description: Bug hunt of the workflow table file import (2026-12-17): files read
 
 ## What was left, and why?
 - Slash dates are read in the site's date order (`core/import-cell-reader.md`); a file written in the other order whose days are all 12 or less is read with day and month swapped. The order is not guessed from the column.
-- `fgetcsv()` keeps `\` as its escape character (PHP 7.1 has no empty escape): a quoted value ending in a backslash swallows the next field. Rare in real files.
+- A quoted value ending in a backslash is read whole since #23527 (`pg_csv_row_read()`).
 - Line numbers in the report count the lines read, blank lines dropped, so a file with blank lines between rows names a later row by a smaller number.
 - A status column chosen for a column of more than 50 labels is refused with the column's name before anything is written; clear, so left.
