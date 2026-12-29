@@ -13,16 +13,21 @@ description: What the Site keeper's second check is given of a change's pictures
 - `ws_keeper_pictures_all()` puts them beside what the translation store holds for a stored record.
 
 ## Which picture waits for a person?
-- One whose words the code cannot give as text (`ws_keeper_picture_unread()`), with the reason "A picture here may hold words the second check cannot read, so it waits for a person." (code `drawn`): no document of layers left, a picture, video or 3D drawing laid in it, a kind of layer the code does not know, an icon without a known name, drawn SVG art that is more than plain shapes.
+- One whose words the code cannot give as text (`ws_keeper_picture_unread()`), with the reason "A picture here may hold words the second check cannot read, so it waits for a person." (code `drawn`): no document of layers left, a video or 3D drawing laid in it, a picture the site does not stand behind (below), a kind of layer the code does not know, a free line (pen, path), an icon without a known name, drawn SVG art that is more than plain shapes.
 - SVG art is read by an allow list (`ws_keeper_picture_art_plain()`): a new element waits until somebody names it.
-- So a cover on a 3D drawing, a photo or a logo is a card. A cover of text, shapes and icons goes by itself.
+- So a cover `draw_picture` makes (text, rectangles, ellipses, lines, a picture under them) goes by itself, and so do Bootstrap and Tabler icons by their names. An illustration drawn as SVG is mostly paths and is a card.
 - A photo with its licence and a source's own picture go as before: their own rules let them in (`site-keeper-photo.md`).
+
+## Which picture laid in a drawing does not hold it?
+- Architect (2026-12-29): one the site already stands behind, its logo or a photo of its pages. `ws_keeper_picture_stood()`: a file of the site every visitor may open, whose own time and every folder's above it is older than the run, that the run neither made nor fetched and that is no form's upload (`files.attachment`). What cannot be told waits.
+- Its file name and description go to the check. A description with a photo's credit is left out: it names its author, a stranger (`ws_keeper_picture_credited()`).
+- A free photo of the same run is never laid in a drawing (`ws_keeper_photo_call_refused()`); one an earlier run put on the site is a file like any other.
 
 ## A new kind of layer, or a new field a run can fill?
 - A layer that shows words is added to `ws_keeper_picture_words()`; else it waits. A field that reaches a visitor is given to the check in the same PR.
 
 ## What was tried?
-- Sandbox, PHP 8.3, stand-in provider, German and French (confirmed 1, 2026-12-29): ordinary covers went out with their article; refused words and a cover with a picture laid in it waited for a person. Not tried: a real model, drawn SVG art on a running site.
+- Sandbox, PHP 8.3, stand-in provider, German and French (confirmed 1, 2026-12-29): ordinary covers went out with their article, one with a logo and one on a photo among them; refused words and a cover with a picture of the same run laid in it waited for a person. Not tried: a real model, drawn SVG art on a running site.
 
 Tests: `tests/site_keeper_pictures_test.php`.
 Related: docs/memory/workspace/site-keeper-second.md, docs/memory/workspace/workspace-flows-assist-picture-languages.md, docs/memory/workspace/job-post-with-cover.md

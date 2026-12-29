@@ -66,6 +66,7 @@ function test_site_keeper_pictures_given()
 	$photo = array('id' => 'p1', 'photo' => 'x', 'alt' => 'harbour', 'title' => 'harbour', 'credit' => array('creator' => 'Somebody'));
 	pg_assert_same(array('alternative text' => array('harbour')), ws_keeper_picture_given($photo + array('apart' => 1), null), 'the words it looked for, never the author');
 	pg_assert_same(array(), ws_keeper_picture_given($photo, null), 'a title of the source\'s is a stranger\'s');
+	pg_assert_same(array('pictures laid in it' => array(array('file name' => 'logo.png'))), ws_keeper_picture_given(array('id' => 'm1'), null, array(array('file name' => 'logo.png'))));
 }
 
 function test_site_keeper_pictures_unread()
@@ -73,11 +74,11 @@ function test_site_keeper_pictures_unread()
 	$svg = function ($markup) { return array('type' => 'svg', 'markup' => $markup); };
 	$unread = function ($layers, $more = array()) { return ws_keeper_picture_unread(site_keeper_pictures_test_doc($layers, $more)); };
 
-	foreach (array('text', 'rect', 'ellipse', 'line', 'arrow', 'pen', 'path', 'triangle', 'polygon', 'star', 'bubble', 'sticker') as $type) {
+	foreach (array('text', 'rect', 'ellipse', 'line', 'arrow', 'triangle', 'polygon', 'star', 'bubble', 'sticker') as $type) {
 		pg_assert_false($unread(array(array('type' => $type))), $type);
 	}
 
-	foreach (array('image', 'frame', 'data', 'video', 'something new', null) as $type) {
+	foreach (array('image', 'frame', 'data', 'video', 'pen', 'path', 'something new', null) as $type) {
 		pg_assert_true($unread(array(array('type' => $type))), (string) $type . ' cannot be read');
 	}
 
@@ -88,16 +89,80 @@ function test_site_keeper_pictures_unread()
 	pg_assert_true($unread(array(array('type' => 'glyph', 'set' => 'bi', 'code' => 1))), 'an icon nobody can name');
 	pg_assert_false($unread(array(array('type' => 'image', 'hidden' => true))), 'what is hidden is not shown');
 
-	pg_assert_false($unread(array($svg('<g fill="url(#a)"><path d="M0 0h9"/><use xlink:href="#b"/></g>')), array('svgDefs' => '<defs><linearGradient id="a"><stop offset="0"/></linearGradient><circle id="b" r="3"/></defs>')), 'shapes alone');
-	pg_assert_false($unread(array($svg('<svg xmlns="http://www.w3.org/2000/svg"><style>.a{fill:url(#a)}</style><filter id="f"><feGaussianBlur stdDeviation="2"/></filter><path class="a" d="M0 0h9"/></svg>'))));
+	pg_assert_false($unread(array($svg('<g fill="url(#a)"><rect width="9" height="9"/><use xlink:href="#b"/></g>')), array('svgDefs' => '<defs><linearGradient id="a"><stop offset="0"/></linearGradient><circle id="b" r="3"/></defs>')), 'shapes alone');
+	pg_assert_false($unread(array($svg('<svg xmlns="http://www.w3.org/2000/svg"><style>.a{fill:url(#a)}</style><filter id="f"><feGaussianBlur stdDeviation="2"/></filter><circle class="a" r="9"/></svg>'))));
+
+	$tabler = ws_canvas_tabler_layer('coffee', array(), 100, 100);
+	pg_assert_false($unread(array($tabler)), 'an icon known by its name');
+	pg_assert_same(array('icon: coffee'), ws_keeper_picture_words(site_keeper_pictures_test_doc(array($tabler))));
+	pg_assert_true($unread(array(array('markup' => ws_canvas_tabler_markup('M0 0h9', '#000000', 2)) + $tabler)), 'another drawing under its name');
 
 	foreach (array('<text>12</text>', '<g><text><textPath href="#a">12</textPath></text></g>', '<image href="#a"/>', '<foreignObject><p>12</p></foreignObject>', '<use href="other.svg#a"/>', '<filter><feImage href="#a"/></filter>',
-		'<path style="fill:url(a.png)" d="M0 0h9"/>', '<style>@import "a.css";</style>', '<g>', '<!DOCTYPE svg><svg/>') as $markup) {
+		'<rect style="fill:url(a.png)"/>', '<path d="M0 0h9"/>', '<polyline points="0,0 9,9"/>', '<polygon points="0,0 9,9 0,9"/>', '<rect style="clip-path:polygon(0 0, 9px 9px)"/>', '<style>@import "a.css";</style>', '<g>', '<!DOCTYPE svg><svg/>') as $markup) {
 		pg_assert_true($unread(array($svg($markup))), $markup);
 		pg_assert_true($unread(array(), array('svgDefs' => $markup)), 'as a definition: ' . $markup);
 	}
 
 	pg_assert_true($unread(array(array('type' => 'svg'))));
+}
+
+// A picture laid in a drawing holds it unless the site stands behind that one.
+function test_site_keeper_pictures_laid_in()
+{
+	$doc = site_keeper_pictures_test_doc(array(array('type' => 'image', 'src' => '/logo.png'), array('type' => 'rect', 'fill' => array('src' => '/b.png')), array('type' => 'image', 'src' => '/logo.png')));
+	pg_assert_same(array('/logo.png', '/b.png'), ws_keeper_picture_srcs($doc));
+	pg_assert_same(array(), ws_keeper_picture_srcs(null));
+	pg_assert_true(ws_keeper_picture_unread($doc));
+	pg_assert_true(ws_keeper_picture_unread($doc, function ($src) { return $src === '/logo.png'; }), 'one of them is enough');
+	pg_assert_false(ws_keeper_picture_unread($doc, function ($src) { return true; }));
+	pg_assert_true(ws_keeper_picture_unread(site_keeper_pictures_test_doc(array(array('type' => 'image'))), function ($src) { return true; }), 'a picture of no address');
+	pg_assert_true(ws_keeper_picture_unread(site_keeper_pictures_test_doc(array(array('type' => 'video', 'src' => '/a.mp4'))), function ($src) { return true; }), 'only a still picture');
+
+	foreach (array('Harbour · Photo by A via Openverse · CC0', 'Photo by A on Unsplash') as $said) {
+		pg_assert_true(ws_keeper_picture_credited($said), $said);
+	}
+
+	pg_assert_false(ws_keeper_picture_credited('The harbour at noon'));
+}
+
+function test_site_keeper_pictures_stood()
+{
+	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);' . "\n" . <<<'PHP'
+$file = array('id' => 7, 'name' => 'logo.png', 'folder' => 3, 'timestamp' => 100, 'attachment' => 0, 'description' => 'Our logo');
+$folders = array(3 => array('folder_parent' => 1, 'folder_timestamp' => 90), 1 => array('folder_parent' => 0, 'folder_timestamp' => 50));
+$open = true;
+function ws_assist_pl_io($what, $value) { return ($what === 'file') ? (($value === '/logo.png') ? 7 : 0) : $GLOBALS['open']; }
+function db_item($sql) { return preg_match("/folder_id = '(\d+)'/", $sql, $m) ? ($GLOBALS['folders'][(int) $m[1]] ?? null) : $GLOBALS['file']; }
+eval(preg_replace('/^\s*require_once\(.*$/m', '', substr((string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_pictures.php'), 5)));
+$one = array('began' => 200, 'own' => array(8));
+$is = function ($src = '/logo.png', $more = array()) use ($one) { return ws_keeper_picture_stood($src, $more + $one) !== null; };
+$doc = array('layers' => array(array('type' => 'image', 'src' => '/logo.png'), array('type' => 'image', 'src' => '/other.png')));
+$out['given'] = ws_keeper_picture_laid_in($one, $doc);
+$out['stood'] = $is();
+$out['elsewhere'] = $is('https://news.example/logo.png');
+$out['own'] = $is('/logo.png', array('own' => array(7)));
+$out['no start'] = array($is('/logo.png', array('began' => 0)), ws_keeper_picture_stood('/logo.png', array()) !== null);
+$out['changed since'] = $is('/logo.png', array('began' => 100));
+$open = false;
+$out['closed'] = $is();
+$open = true;
+$file['attachment'] = 1;
+$out['upload of a form'] = $is();
+$file['attachment'] = 0;
+$file['description'] = 'Harbour · Photo by A via Openverse · CC0';
+$out['no author'] = ws_keeper_picture_laid_in($one, $doc);
+$folders[1]['folder_timestamp'] = 200;
+$out['folder opened since'] = $is();
+$folders = array();
+$out['no folder'] = $is();
+echo json_encode($out);
+PHP
+	);
+
+	if ($ran !== null) {
+		pg_assert_same(array('given' => array(array('file name' => 'logo.png', 'alternative text' => 'Our logo')), 'stood' => true, 'elsewhere' => false, 'own' => false, 'no start' => array(false, false),
+			'changed since' => false, 'closed' => false, 'upload of a form' => false, 'no author' => array(array('file name' => 'logo.png')), 'folder opened since' => false, 'no folder' => false), $ran);
+	}
 }
 
 // What let a photo or a source's picture in stands; everything else is asked.

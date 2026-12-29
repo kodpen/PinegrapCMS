@@ -32,7 +32,8 @@ function ws_keeper_picture_words($doc)
 
     foreach (ws_keeper_picture_layers($doc) as $layer) {
         $type = $layer['type'] ?? '';
-        $text = ($type === 'text') ? ($layer['text'] ?? '') : (($type === 'sticker') ? ($layer['label'] ?? '') : (($type === 'glyph') ? ws_keeper_picture_glyph($layer) : ''));
+        $text = ($type === 'text') ? ($layer['text'] ?? '') : (($type === 'sticker') ? ($layer['label'] ?? '')
+            : (($type === 'glyph') ? ws_keeper_picture_glyph($layer) : (($type === 'svg') ? ws_keeper_picture_tabler($layer) : '')));
 
         if (is_scalar($text) && (trim((string) $text) !== '')) {
             $out[] = (string) $text;
@@ -83,35 +84,79 @@ function ws_keeper_picture_glyph($layer)
 }
 
 /**
- * May a drawing hold words that cannot be read out of it as text: another
- * picture laid in it, a layer of a kind this does not know, or art with a
- * text or a picture in it? Closed by default. Pure but for the icons' map.
+ * What a Tabler icon's layer shows, in words; '' for one whose drawing is not
+ * the icon's own.
  *
- * @param mixed $doc the document as arrays, null for a picture without one
+ * @param array $layer
+ * @return string
+ */
+function ws_keeper_picture_tabler($layer)
+{
+    if (!ws_canvas_tabler_is($layer) || !preg_match('/^<path d="([^"]*)"/', (string) $layer['markup'], $m)) {
+        return '';
+    }
+
+    $own = ws_canvas_tabler_icons()[$layer['tabler']] ?? '';
+
+    return (($own !== '') && ($m[1] === htmlspecialchars((string) $own, ENT_COMPAT, 'UTF-8'))) ? 'icon: ' . $layer['tabler'] : '';
+}
+
+/**
+ * The addresses of the pictures laid in a drawing, whatever part of it holds
+ * them. Pure.
+ *
+ * @param mixed $doc
+ * @return array
+ */
+function ws_keeper_picture_srcs($doc)
+{
+    $out = array();
+    $doc = (array) $doc;
+    array_walk_recursive($doc, function ($value, $key) use (&$out) {
+        if (($key === 'src') && ($value !== '') && ($value !== null)) {
+            $out[] = $value;
+        }
+    });
+
+    return array_values(array_unique($out, SORT_REGULAR));
+}
+
+/**
+ * May a drawing hold words that cannot be read out of it as text: a picture
+ * laid in it that the site does not stand behind, a layer of a kind this does
+ * not know, a line drawn freely, or art with a text or a picture in it?
+ * Closed by default. Pure but for the icons' maps.
+ *
+ * @param mixed         $doc    the document as arrays, null for a picture without one
+ * @param callable|null $stands whether the site stands behind the picture at an address
  * @return bool
  */
-function ws_keeper_picture_unread($doc)
+function ws_keeper_picture_unread($doc, $stands = null)
 {
     if (!is_array($doc) || !is_array($doc['layers'] ?? null) || !empty($doc['source'])) {
         return true;
     }
 
-    $laid = false;
-    array_walk_recursive($doc, function ($value, $key) use (&$laid) {
-        $laid = $laid || (($key === 'src') && ($value !== '') && ($value !== null));
-    });
+    foreach (ws_keeper_picture_srcs($doc) as $src) {
+        if (!$stands || !is_string($src) || !$stands($src)) {
+            return true;
+        }
+    }
 
-    if ($laid || !ws_keeper_picture_art_plain($doc['svgDefs'] ?? '')) {
+    if (!ws_keeper_picture_art_plain($doc['svgDefs'] ?? '')) {
         return true;
     }
 
-    $plain = array('text', 'sticker', 'rect', 'ellipse', 'line', 'arrow', 'pen', 'path', 'triangle', 'polygon', 'star', 'bubble');
+    // A free line (pen, path) can draw anything, so it is not among them.
+    $plain = array('text', 'sticker', 'rect', 'ellipse', 'line', 'arrow', 'triangle', 'polygon', 'star', 'bubble');
 
     foreach (ws_keeper_picture_layers($doc) as $layer) {
         $type = $layer['type'] ?? '';
 
         if ($type === 'svg') {
-            $known = is_string($layer['markup'] ?? null) && ws_keeper_picture_art_plain($layer['markup']);
+            $known = is_string($layer['markup'] ?? null) && ((ws_keeper_picture_tabler($layer) !== '') || ws_keeper_picture_art_plain($layer['markup']));
+        } elseif ($type === 'image') {
+            $known = is_string($layer['src'] ?? null) && ($layer['src'] !== '');
         } else {
             $known = ($type === 'glyph') ? (ws_keeper_picture_glyph($layer) !== '') : in_array($type, $plain, true);
         }
@@ -125,7 +170,8 @@ function ws_keeper_picture_unread($doc)
 }
 
 /**
- * Does a piece of SVG hold shapes alone, no text and no picture? Pure.
+ * Does a piece of SVG hold plain shapes alone: no text, no picture and no
+ * line drawn freely? Pure.
  *
  * @param mixed $markup
  * @return bool false for one that cannot be parsed
@@ -140,7 +186,7 @@ function ws_keeper_picture_art_plain($markup)
         return true;
     }
 
-    $shapes = array('svg', 'g', 'defs', 'symbol', 'title', 'desc', 'metadata', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon',
+    $shapes = array('svg', 'g', 'defs', 'symbol', 'title', 'desc', 'metadata', 'rect', 'circle', 'ellipse', 'line',
         'linearGradient', 'radialGradient', 'stop', 'clipPath', 'mask', 'pattern', 'marker', 'use', 'style', 'filter');
     $dom = new DOMDocument('1.0', 'UTF-8');
     $errors = libxml_use_internal_errors(true);
@@ -174,10 +220,10 @@ function ws_keeper_picture_art_plain($markup)
     return (bool) $loaded;
 }
 
-/** Does a style bring something in from outside its drawing, or hide in an escape whether it does? Pure. */
+/** Does a style bring something in from outside its drawing, draw a free line, or hide in an escape whether it does? Pure. */
 function ws_keeper_picture_brings($text)
 {
-    return preg_match('/url\(\s*["\']?\s*(?!["\'#\s])|\\\\/i', (string) $text) === 1;
+    return preg_match('/url\(\s*["\']?\s*(?!["\'#\s])|\b(path|polygon|shape)\(|\\\\/i', (string) $text) === 1;
 }
 
 /**
@@ -186,10 +232,11 @@ function ws_keeper_picture_brings($text)
  * Pure but for the icons' map.
  *
  * @param array      $one the config's entry (ws_assist_picture_list())
- * @param array|null $doc its document as arrays
- * @return array as drawn, each language, file name, alternative text; what is empty is left out
+ * @param array|null $doc  its document as arrays
+ * @param array[]    $laid ws_keeper_picture_laid_in()
+ * @return array as drawn, each language, file name, alternative text, pictures laid in it; what is empty is left out
  */
-function ws_keeper_picture_given($one, $doc)
+function ws_keeper_picture_given($one, $doc, $laid = array())
 {
     // Only the words a job looked for stand for a photo; its own title, too, is a stranger's.
     $strange = isset($one['photo']) && empty($one['apart']);
@@ -197,6 +244,7 @@ function ws_keeper_picture_given($one, $doc)
     return array_filter(array('as drawn' => ws_keeper_picture_words($doc)) + array_map('array_values', array_filter((array) ($one['words_in'] ?? array()), 'is_array')) + array(
         'file name' => array_filter(array((string) ($one['name'] ?? '')), 'strlen'),
         'alternative text' => array_filter(array($strange ? '' : trim((string) ($one['alt'] ?? ''))), 'strlen'),
+        'pictures laid in it' => $laid,
     ));
 }
 
@@ -204,13 +252,85 @@ function ws_keeper_picture_given($one, $doc)
  * Does a picture of a job wait for a person, its words unread? A photo and a
  * picture taken from a source are let through by what let them in.
  *
- * @param array      $one
- * @param array|null $doc
+ * @param array         $one
+ * @param array|null    $doc
+ * @param callable|null $stands see ws_keeper_picture_unread()
  * @return bool
  */
-function ws_keeper_picture_waits($one, $doc)
+function ws_keeper_picture_waits($one, $doc, $stands = null)
 {
-    return !isset($one['photo']) && empty($one['from']) && ws_keeper_picture_unread($doc);
+    return !isset($one['photo']) && empty($one['from']) && ws_keeper_picture_unread($doc, $stands);
+}
+
+/**
+ * The file at an address in a drawing, when the site itself stands behind it:
+ * its logo, a photo of its pages, any file every visitor could open before
+ * the run began and that was not touched since. A form's upload is somebody
+ * else's, and a file the run made or fetched is its own; neither counts.
+ *
+ * @param string $src
+ * @param array  $one the config's entry, with ws_keeper_pictures_of()'s began and own
+ * @return array|null files row
+ */
+function ws_keeper_picture_stood($src, $one)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+    $began = (int) ($one['began'] ?? 0);
+    $id = ($began > 0) ? (int) ws_assist_pl_io('file', $src) : 0;
+    $file = (($id > 0) && !in_array($id, (array) ($one['own'] ?? array()), true))
+        ? db_item("SELECT id, name, folder, timestamp, attachment, description FROM files WHERE id = '" . $id . "'") : null;
+
+    if (!$file || !empty($file['attachment']) || ((int) $file['timestamp'] <= 0) || ((int) $file['timestamp'] >= $began) || !ws_assist_pl_io('open', $id)) {
+        return null;
+    }
+
+    // A folder opened since the run began did not stand open before it.
+    $folder = (int) $file['folder'];
+    $seen = array();
+
+    while (($folder > 0) && !isset($seen[$folder])) {
+        $seen[$folder] = 1;
+        $row = db_item("SELECT folder_parent, folder_timestamp FROM folder WHERE folder_id = '" . $folder . "'");
+
+        if (!$row || ((int) $row['folder_timestamp'] >= $began)) {
+            return null;
+        }
+
+        $folder = (int) $row['folder_parent'];
+    }
+
+    return $file;
+}
+
+/**
+ * The names and descriptions of the pictures laid in a drawing that the site
+ * stands behind. The description of a photo with its credit names its author,
+ * a stranger, and is left out.
+ *
+ * @param array      $one
+ * @param array|null $doc
+ * @return array[] each: file name, alternative text
+ */
+function ws_keeper_picture_laid_in($one, $doc)
+{
+    $out = array();
+
+    foreach (ws_keeper_picture_srcs($doc) as $src) {
+        $file = is_string($src) ? ws_keeper_picture_stood($src, $one) : null;
+
+        if ($file) {
+            $said = trim((string) $file['description']);
+            $out[] = array_filter(array('file name' => (string) $file['name'], 'alternative text' => ws_keeper_picture_credited($said) ? '' : $said), 'strlen');
+        }
+    }
+
+    return $out;
+}
+
+/** Does a file's description hold a photo's credit (ws_canvas_photo_credit_line())? Pure. */
+function ws_keeper_picture_credited($text)
+{
+    return (strpos((string) $text, ' · ') !== false) || (preg_match('/unsplash|openverse/i', (string) $text) === 1);
 }
 
 /** The document a file was drawn from, as arrays; null for none. */
@@ -227,7 +347,7 @@ function ws_keeper_picture_doc($file_id)
  *
  * @param int   $job_id
  * @param mixed $fields
- * @return array id => the config's entry
+ * @return array id => the config's entry, with began (when the run began) and own (the files it made or fetched)
  */
 function ws_keeper_pictures_of($job_id, $fields)
 {
@@ -240,7 +360,22 @@ function ws_keeper_pictures_of($job_id, $fields)
         }
     });
 
-    return ($ids && ((int) $job_id > 0)) ? array_intersect_key(ws_assist_picture_list((int) $job_id), $ids) : array();
+    if (!$ids || ((int) $job_id <= 0)) {
+        return array();
+    }
+
+    $all = ws_assist_picture_list((int) $job_id);
+    $own = array();
+
+    foreach ($all as $one) {
+        $own = array_merge($own, array((int) ($one['file_id'] ?? 0), (int) ($one['put']['id'] ?? 0)), array_map('intval', array_values((array) ($one['put']['beside'] ?? array()))));
+    }
+
+    $run = array('began' => (int) db_value("SELECT created_at FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), 'own' => array_values(array_filter($own)));
+
+    return array_map(function ($one) use ($run) {
+        return $run + $one;
+    }, array_intersect_key($all, $ids));
 }
 
 /**
@@ -297,7 +432,9 @@ function ws_keeper_pictures_shown($job_id, $fields)
 function ws_keeper_pictures_read($pictures)
 {
     return array_filter(array_map(function ($one) {
-        return ws_keeper_picture_given($one, ws_keeper_picture_doc($one['file_id'] ?? 0));
+        $doc = ws_keeper_picture_doc($one['file_id'] ?? 0);
+
+        return ws_keeper_picture_given($one, $doc, ws_keeper_picture_laid_in($one, $doc));
     }, (array) $pictures));
 }
 
@@ -311,7 +448,11 @@ function ws_keeper_pictures_read($pictures)
 function ws_keeper_pictures_unread($job, $change)
 {
     foreach (array_merge(array_values(ws_keeper_pictures_of((int) ($job['id'] ?? 0), json_decode((string) ($change['fields'] ?? ''), true))), array_values(ws_keeper_pictures_laid($change))) as $one) {
-        if (ws_keeper_picture_waits($one, ws_keeper_picture_doc($one['file_id'] ?? 0))) {
+        $stands = function ($src) use ($one) {
+            return ws_keeper_picture_stood($src, $one) !== null;
+        };
+
+        if (ws_keeper_picture_waits($one, ws_keeper_picture_doc($one['file_id'] ?? 0), $stands)) {
             return true;
         }
     }
