@@ -9,6 +9,11 @@ module: panel_screens
 - The Workspace panel is filled by a script, so its places come from `ws_nav_groups()`, by full and short name, when the menu holds that panel and the Workspace is on.
 - Before (#23327) 84 of 200 English and 55 of 201 Turkish menu names found nothing: the list was kept by hand.
 
+## Which name does an entry with `data-pg-menu-label` go by?
+- By both: the label (the row's short name, "Orders", which `markMenuCurrent()` compares so the row shows no hint) and the visible words ("All Orders"), which end before a count.
+- Symptom before (#23444): "All Orders", "All Products", "All Offers" and "All Shipping Methods" found nothing in any language, and the test read the label too, so it stayed green.
+- The label stays the name a line is drawn with; the visible words are one more key, so the short names keep their results and order.
+
 ## How is a name joined to the list?
 - By address: one the list already offers gets the menu's name as one more key; any other gets a line at the end, "Shipping - All Containers" (row, then name), as two rows may hold one name.
 - A link the menu asks before following (Purge Cache, its address holds a token) gets no line: System Tools' own line opens the screen that asks. "Other" only opens a second panel and is no screen.
