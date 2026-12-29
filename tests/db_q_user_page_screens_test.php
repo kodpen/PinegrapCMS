@@ -126,7 +126,10 @@ function db_q_user_page_screens_test_built($text)
 
 function test_db_q_user_page_screens_value_queries_use_db_q()
 {
-	$expected = array('edit_user.php' => 8, 'includes/fn/user_write.php' => 12, 'includes/forms/user_form.php' => 8, 'import_users.php' => 8, 'edit_pages.php' => 23, 'edit_page.php' => 27);
+	// user_form.php writes its lists through the two writers named after it.
+	$expected = array('edit_user.php' => 8, 'includes/fn/user_write.php' => 12, 'includes/forms/user_form.php' => 0,
+		'includes/fn/folder_right_write.php' => 7, 'includes/fn/list_rows_replace.php' => 6,
+		'import_users.php' => 8, 'edit_pages.php' => 23, 'edit_page.php' => 27);
 
 	foreach ($expected as $path => $minimum) {
 		$db_q = 0;
