@@ -82,6 +82,21 @@ function test_course_blocks_js_refusal_words()
 	pg_assert_same(array('sign in', 'access', 'Q 70', 'closed', 'rate', 'failed', 'failed'), $res);
 }
 
+// A press the site firewall (or a busy database) refused says its sentence,
+// which names the reason and the reference: "Please try again" would not.
+function test_course_blocks_js_refusal_says_the_firewalls_sentence()
+{
+	$res = course_blocks_js_test_node('var L = {"Rate": "rate", "Failed": "failed"}; out = ['
+		. ' C.refusal(L, {status: "error", code: "firewall_refused", error: "Blocked until 10:00.", message: "Blocked until 10:00."}, 403),'
+		. ' C.refusal(L, {status: "error", code: "rate_limited", error: "Wait.", message: "Wait."}, 429)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('Blocked until 10:00.', 'Wait.'), $res);
+}
+
 // A press refused for its token (the session was renewed by "Remember me"
 // while the lesson stayed open) is sent once more with a fresh token, and
 // only once; no other refusal is sent again.

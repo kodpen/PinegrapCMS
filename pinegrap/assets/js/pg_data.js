@@ -101,8 +101,11 @@
     // A refusal as the page gets it, from the status, the decoded body (null
     // when it was not JSON) and the Retry-After header.
     function refusal(status, body, retryAfter) {
+        // The site firewall and a busy database name themselves in `code`;
+        // their `error` is a sentence.
+        var code = body && (body.code || body.error);
         var out = {
-            code: (body && typeof body.error === 'string' && body.error) ? body.error : (status ? 'failed' : 'network'),
+            code: (typeof code === 'string' && code) ? code : (status ? 'failed' : 'network'),
             message: (body && typeof body.message === 'string') ? body.message : '',
             status: +status || 0
         };

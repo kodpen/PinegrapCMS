@@ -868,7 +868,7 @@ function translate_api_write($params)
         $items[] = array('hash' => (string) $item['hash'], 'text' => isset($item['text']) ? (string) $item['text'] : '');
     }
 
-    $strings = pg_tr_strings_by_hash(array_map(function ($item) { return $item['hash']; }, $items));
+    $strings = pg_tr_strings_by_hash(array_map(function ($item) { return $item['hash']; }, $items), true);
     $result = array('language' => $language, 'written' => 0, 'skipped' => 0, 'stale' => array(), 'rejected' => array());
     $dry = api_dry_run_requested();
 
@@ -1050,7 +1050,7 @@ function translate_api_status($params)
     }
 
     $hashes = array_values(array_unique($hashes));
-    $strings = pg_tr_strings_by_hash($hashes);
+    $strings = pg_tr_strings_by_hash($hashes, true);
     $ids = array();
 
     foreach ($strings as $string) {

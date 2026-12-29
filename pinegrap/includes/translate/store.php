@@ -795,12 +795,15 @@ function pg_tr_string_upsert($normalized, $format = 'text', $kind = 'content')
 }
 
 /**
- * The rows of translation_strings for a set of hashes.
+ * The rows of translation_strings for a set of hashes. A text that was
+ * changed on the site keeps its row, with no place that uses it: $in_use
+ * leaves those out, since a translation written there shows nowhere.
  *
  * @param array $hashes
+ * @param bool  $in_use
  * @return array hash => row
  */
-function pg_tr_strings_by_hash($hashes)
+function pg_tr_strings_by_hash($hashes, $in_use = false)
 {
     $out = array();
     $hashes = array_values(array_unique(array_filter(array_map('strval', (array) $hashes))));
@@ -811,7 +814,8 @@ function pg_tr_strings_by_hash($hashes)
 
     foreach (array_chunk($hashes, 500) as $chunk) {
         $list = "'" . implode("','", array_map('e', $chunk)) . "'";
-        $rows = db_items("SELECT * FROM translation_strings WHERE hash IN ($list)");
+        $rows = db_items("SELECT * FROM translation_strings s WHERE s.hash IN ($list)"
+            . ($in_use ? " AND EXISTS (SELECT 1 FROM translation_uses u WHERE u.string_id = s.id)" : ''));
 
         if (is_array($rows)) {
             foreach ($rows as $row) {

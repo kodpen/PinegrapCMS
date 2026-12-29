@@ -11,10 +11,11 @@ description: Document hash of a signed form and a signed sales quote: what is bo
 ## How is a stored hash checked?
 - Stored records are never rewritten: `document_hash` is inside the seal, the stamped digest and receipts handed out. No recipe column, no migration.
 - `pg_signature_document_matches()` -> `pg_signature_document_hash_matches()` (pure) is true when the stored hash equals any of:
-- a. today's recipe (records signed from #12728 on);
+- a. today's recipe: the form's other Signature fields' empty rows are out too (#23143);
+- a2. the recipe from #12728 until then, those rows in. Before, a Signature field added to the form and signed in a later sitting made the first signature read "changed";
 - b. the recipe until #12728: every field and every answer (older records nobody touched);
 - c. recipe b with each office-use answer put back to what the site form stores for a field the visitor does not see: `pg_signature_office_site_value()` (default value, or the folder name with `use_folder_name_for_default_value`, shaped as the `custom_form.php` field loop writes it).
-- Equality is the proof each time. A changed visible field definition, answer, information text or consent sentence fails all three.
+- Equality is the proof each time. A changed visible field definition, answer, information text or consent sentence fails all of them.
 - The folder name for (c) is the folder of the form's own page; the site form used the folder of the page it was shown on.
 
 ## What still reads "changed", and is accepted?
