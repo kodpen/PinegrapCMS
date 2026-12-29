@@ -80,3 +80,8 @@ function test_first_n_rows_the_digest_offers_every_channel()
 {
 	pg_assert_same(230, first_n_rows_test_run('channels'), 'every open channel the writer may be asked in');
 }
+
+function test_first_n_rows_a_flow_offers_every_form_the_person_may_edit()
+{
+	pg_assert_same(30, first_n_rows_test_run('forms'), 'forms of others that come first by name take no place in the list');
+}

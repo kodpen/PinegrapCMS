@@ -160,4 +160,16 @@ fill('ws_channels', 232, function ($i) { return array('id' => $i, 'name' => spri
 take('workspace/digest', array('ws_digest_channels'));
 $out['channels'] = count(ws_digest_channels(array('claude'))['claude']);
 
+// The forms a flow's box may read: 350, the first 320 not this person's.
+function pg_page_person_edit_access($page_id, $folder, $user_id, $role) { return (int) $folder === 2; }
+function pg_row_own_name($name, $id) { return $name; }
+function ws_flow_form_answer_fields_of($ids) { return array(); }
+function ws_flow_form_answer_outputs($fields) { return array(); }
+$con->exec('CREATE TABLE custom_form_pages (page_id INT, form_name TEXT)');
+$con->exec('CREATE TABLE page (page_id INT, page_name TEXT, page_folder INT)');
+fill('custom_form_pages', 350, function ($i) { return array('page_id' => $i, 'form_name' => sprintf('Form %03d', $i)); });
+fill('page', 350, function ($i) { return array('page_id' => $i, 'page_name' => 'form-' . $i, 'page_folder' => ($i <= 320) ? 1 : 2); });
+take('workspace/flow_record_get', array('ws_flow_form_answer_forms'));
+$out['forms'] = count(ws_flow_form_answer_forms(array('id' => 4, 'role' => 3)));
+
 echo '@@RESULT@@' . json_encode($out);
