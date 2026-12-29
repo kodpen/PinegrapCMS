@@ -52,7 +52,7 @@
     background: var(--pg-field-bg);
     box-shadow: var(--pg-field-shadow);
     font-size: var(--pg-text-2);
-    color: var(--pg-fg);
+    color: var(--pg-fg-body);
     white-space: nowrap;
   }
 
@@ -588,13 +588,13 @@
   }
 
   .pg-visitors-change.is-good {
-    color: var(--pg-success-fg-emphasis);
-    background: var(--pg-success-bg-subtle);
+    color: var(--pg-success-ink);
+    background: var(--pg-success-subtle);
   }
 
   .pg-visitors-change.is-bad {
-    color: var(--pg-danger-fg-emphasis);
-    background: var(--pg-danger-bg-subtle);
+    color: var(--pg-danger-ink);
+    background: var(--pg-danger-subtle);
   }
 
   .pg-visitors-change.is-none,
