@@ -126,7 +126,7 @@ function pg_subscription_renewal_first_order($row) { return array('order' => arr
 function pg_subscription_announce() {}
 function pg_subscription_account_email($row) { return ''; }
 
-foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widget_load', 'widget_helpers', 'widgets', 'email_campaign_profiles', 'mail', 'subscriptions', 'subscription_line', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_own_currency', 'subscription_customer_price', 'subscription_renewal') as $module) {
+foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widget_load', 'widget_helpers', 'widgets', 'email_campaign_profiles', 'mail', 'subscriptions', 'subscription_line', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_own_currency', 'subscription_customer_price', 'subscription_renewal', 'subscription_card_account', 'subscription_skip') as $module) {
 	$defined = array_flip(get_defined_functions()['user']);
 	eval('?>' . preg_replace_callback('/^function (\w+)\(/m', function ($found) use ($defined) {
 		return 'function ' . (isset($defined[strtolower($found[1])]) ? 'module_' : '') . $found[1] . '(';
@@ -134,11 +134,11 @@ foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', '
 }
 
 /** The subject the event's e-mail is written with. */
-function mail_of($id, $event, $order_id = 0, $before = 'active', $after = 'active')
+function mail_of($id, $event, $order_id = 0, $before = 'active', $after = 'active', $detail = '')
 {
 	$GLOBALS['written'] = 'nothing written';
 	$GLOBALS['log'] = array();
-	pg_subscription_mail_send($id, 9, $event, $before, $after, $order_id);
+	pg_subscription_mail_send($id, 9, $event, $before, $after, $order_id, $detail);
 
 	return ($GLOBALS['written'] === 'nothing written') ? array($GLOBALS['written'], $GLOBALS['log']) : $GLOBALS['written'];
 }
@@ -200,6 +200,31 @@ PHP
 	pg_assert_same('The EU VAT service (VIES) confirms the VAT id DE123, so no VAT is charged.', $run['reason'][0], 'the reason in the shop\'s English');
 	pg_assert_contains('DE123', $run['reason'][1], 'the reason in Turkish');
 	pg_assert_true($run['reason'][1] !== $run['reason'][0], 'its own words');
+}
+
+// Two sentences come from one list of fields: that the card has to be saved
+// again, and that a skipped delivery is made after all.
+function test_subscription_mails_language_both_reasons_are_written()
+{
+	$run = subscription_mails_language_test_run(<<<'PHP'
+$subject = '^^subscription_card_reason^^|^^subscription_change_reason^^';
+$out['card'] = mail_of(3, 'card_unknown');
+$out['moved'] = mail_of(3, 'charge_moved', 0, 'active', 'active', '2027-04-30');
+$out['refused'] = mail_of(3, 'renewal_failed', 0, 'active', 'past_due');
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$card = 'Your card was not refused. Please save your card again';
+	$moved = 'The delivery you skipped is made after all: the next charge is on 3/31/2027, not on 4/30/2027.';
+
+	pg_assert_contains($card, (string) json_encode($run['card'] ?? $run), 'the card has to be saved again');
+	pg_assert_contains($moved, stripslashes((string) json_encode($run['moved'] ?? $run)), 'the skipped delivery is made');
+	pg_assert_true(strpos((string) json_encode($run['moved']), $card) === false, 'nothing of the card beside a moved day');
+	pg_assert_true(strpos((string) json_encode($run['refused']), $card) === false, 'nothing of it beside a refused card');
 }
 
 // The page behind the link speaks the e-mail's language, and its form keeps

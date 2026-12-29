@@ -12,7 +12,7 @@ module: subscriptions, subscription_renewal, subscription_card_saved
 - Nothing is charged today: the contract `subscriptions-save-card.md`, the checkout `subscriptions-save-card-checkout.md`, the services `subscriptions-save-card-stripe.md` and `subscriptions-save-card-iyzico.md`; what the order keeps of the card `card-kept-by-order.md`.
 
 ## How do the services charge it?
-- `subscriptions-stripe.md`, `subscriptions-iyzico.md`, `subscriptions-iyzico-replaced-card.md`; missing keys `subscriptions-provider-keys.md`; a card this site cannot open `subscriptions-unreadable-card.md`.
+- `subscriptions-stripe.md`, `subscriptions-iyzico.md`, `subscriptions-iyzico-replaced-card.md`; missing keys `subscriptions-provider-keys.md`; a card this site cannot open `subscriptions-unreadable-card.md`; a card of an earlier account `subscriptions-card-of-earlier-account.md`.
 
 ## How does it renew?
 - `subscriptions-renewal.md`; what a renewal keeps `subscriptions-renewal-keeps.md`; not sent or no answer `subscriptions-renewal-not-sent.md`; held `subscriptions-held-renewal.md`; with Commerce off `shop-off-renewals-wait.md`; resumed `subscriptions-resume-charge-date.md`.

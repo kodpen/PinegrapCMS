@@ -480,6 +480,7 @@ function pg_subscription_renewal_ask_io()
             return (int) db_value("SELECT MIN(created_at) FROM subscription_events
                 WHERE (subscription_id = '" . e((int) $id) . "') AND (kind = 'renewal_unsent') AND (created_at >= '" . e((int) $since) . "')");
         },
+        'card_unknown_noted' => 'pg_subscription_card_unknown_noted',
         'held' => function ($after_id, $count) {
             $result = db_q(pg_subscription_renewal_asked_sql(), array((int) $after_id, (int) $count));
             $rows = array();

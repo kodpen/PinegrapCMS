@@ -3120,6 +3120,21 @@ function pg_payment_iyzico_keys_raw($error_code)
 }
 
 /**
+ * Whether iyzico says that the merchant account of the site's keys does not
+ * have the card wallet a card is kept in: 3005, cardUserKey not found. The
+ * wallet is another merchant account's or was deleted, and only a card
+ * entered again helps. 3006, a card missing from a wallet iyzico knows, is a
+ * card taken away. Pure.
+ *
+ * @param mixed $error_code iyzico's errorCode
+ * @return array raw.account for the answer: 'other'; empty when not
+ */
+function pg_payment_iyzico_account_raw($error_code)
+{
+    return ((is_scalar($error_code) ? (string) $error_code : '') === '3005') ? array('account' => 'other') : array();
+}
+
+/**
  * Reads iyzico's answer to a request that moves no money back: success, a
  * refusal in iyzico's words, or unclear when the body is not iyzico's or
  * cURL lost the request after it may have gone out
@@ -3140,7 +3155,7 @@ function pg_payment_iyzico_refusal($status, $error_code, $error_message)
         return null;
     }
 
-    $raw = array('message' => $error_message, 'code' => $error_code) + pg_payment_iyzico_keys_raw($error_code);
+    $raw = array('message' => $error_message, 'code' => $error_code) + pg_payment_iyzico_keys_raw($error_code) + pg_payment_iyzico_account_raw($error_code);
     $curl_errno = preg_match('/^curl_(\d{1,4})$/', $error_code, $match) ? (int) $match[1] : 0;
 
     if (($curl_errno === 0) && ($status !== '')) {
@@ -3346,10 +3361,10 @@ function pg_payment_iyzico_changed_token($card, $tokens, $elsewhere)
 /**
  * What an error code of iyzico says of a renewal's charge. Only a refusal of
  * the card is the customer's: the bank's codes (10000 to 10999), iyzico's own
- * about the card (12 to 15, 3005 and 3006: no longer stored) and its security
- * check (6001). The codes of its request check mean that the store asked
- * wrongly and no card was asked; a code that is none of these, its own system
- * error among them, does not tell. Pure.
+ * about the card (12 to 15, 3006: no longer stored) and its security check
+ * (6001). A wallet the account does not have (3005) and the codes of its
+ * request check mean that no card was asked; a code that is none of these,
+ * its own system error among them, does not tell. Pure.
  *
  * @param mixed $error_code iyzico's errorCode
  * @return string refused, unsent or unclear
@@ -3358,7 +3373,7 @@ function pg_payment_iyzico_renewal_charge($error_code)
 {
     $code = is_scalar($error_code) ? (string) $error_code : '';
 
-    if (preg_match('/^(10[0-9]{3}|1[2-5]|3005|3006|6001)$/D', $code) === 1) {
+    if (preg_match('/^(10[0-9]{3}|1[2-5]|3006|6001)$/D', $code) === 1) {
         return 'refused';
     }
 
@@ -3459,18 +3474,7 @@ function pg_payment_iyzico_charge_renewal_steps($subscription, $settings, &$sent
     $reference = (string) ($subscription['renewal_reference'] ?? '');
     $conversation_id = ($reference !== '') ? $reference : (string) pg_payment_iyzico_conversation_id();
 
-    $list_request = new \Iyzipay\Request\RetrieveCardListRequest();
-    $list_request->setLocale($settings['locale']);
-    $list_request->setConversationId($conversation_id);
-    $list_request->setCardUserKey($card[0]);
-
-    // The SDK's mapper fails with a TypeError on a body that is not a JSON
-    // object: an answer iyzico did not give.
-    try {
-        $list = \Iyzipay\Model\CardList::retrieve($list_request, $options);
-    } catch (\TypeError $exception) {
-        $list = new \Iyzipay\Model\CardList();
-    }
+    $list = pg_payment_iyzico_wallet($card[0], $conversation_id, $settings, $options);
 
     if ($list->getStatus() !== 'success') {
         // Nothing was charged: a failed lookup is never unclear. Only iyzico
@@ -3481,7 +3485,7 @@ function pg_payment_iyzico_charge_renewal_steps($subscription, $settings, &$sent
 
         return array('success' => false, 'charge' => (pg_payment_iyzico_renewal_charge($code) === 'refused') ? 'refused' : 'unsent',
             'error' => $silent ? lang('The payment service could not be reached.') : (($message !== '') ? $message : lang('The stored card could not be read at the payment service.')),
-            'raw'   => array('message' => $message, 'code' => $code) + ($silent ? array('unreached' => true) : array()) + pg_payment_iyzico_keys_raw($code));
+            'raw'   => array('message' => $message, 'code' => $code) + ($silent ? array('unreached' => true) : array()) + pg_payment_iyzico_keys_raw($code) + pg_payment_iyzico_account_raw($code));
     }
 
     $tokens = array();
@@ -3605,6 +3609,31 @@ function pg_payment_iyzico_charge_renewal_steps($subscription, $settings, &$sent
 }
 
 /**
+ * The cards iyzico keeps under a customer's cardUserKey, as iyzico answers.
+ *
+ * @param string           $user_key
+ * @param string           $conversation_id
+ * @param array            $settings
+ * @param \Iyzipay\Options $options
+ * @return \Iyzipay\Model\CardList without a status when iyzico did not answer
+ */
+function pg_payment_iyzico_wallet($user_key, $conversation_id, $settings, $options)
+{
+    $request = new \Iyzipay\Request\RetrieveCardListRequest();
+    $request->setLocale($settings['locale']);
+    $request->setConversationId($conversation_id);
+    $request->setCardUserKey($user_key);
+
+    // The SDK's mapper fails with a TypeError on a body that is not a JSON
+    // object: an answer iyzico did not give.
+    try {
+        return \Iyzipay\Model\CardList::retrieve($request, $options);
+    } catch (\TypeError $exception) {
+        return new \Iyzipay\Model\CardList();
+    }
+}
+
+/**
  * What became of a renewal charge whose answer was lost: iyzico is asked by
  * the conversation id it was sent under. One sent before the store named its
  * charges cannot be asked about.
@@ -3635,7 +3664,25 @@ function pg_payment_iyzico_renewal_result_with($subscription, $sent, $settings)
     }
 
     if ($asked['unknown']) {
-        return array('success' => true, 'status' => 'none');
+        // A merchant account that does not have the customer's wallet has
+        // none of its payments either: the charge may stand in the account it
+        // was sent to.
+        $card = pg_payment_iyzico_card_ref_parts($subscription['card_ref'] ?? '');
+
+        if ($card === null) {
+            return pg_payment_iyzico_renewal_unclear('');
+        }
+
+        $list = pg_payment_iyzico_wallet($card[0], $reference, $settings, $options);
+
+        if ($list->getStatus() === 'success') {
+            return array('success' => true, 'status' => 'none');
+        }
+
+        $code = (string) $list->getErrorCode();
+
+        return pg_payment_iyzico_renewal_unclear((string) $list->getErrorMessage(),
+            array('code' => $code) + (pg_payment_iyzico_says_nothing($list->getStatus(), $code) ? array('unreached' => true) : array()) + pg_payment_iyzico_account_raw($code));
     }
 
     $payment = $asked['payment'];

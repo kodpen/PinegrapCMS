@@ -207,8 +207,9 @@ function pg_email_campaign_profile_group_label($name, $kind)
 
 /**
  * The mail-merge fields the subscription actions fill in, as the form lists
- * them (pg_subscription_mail_fields(), then the three of
- * pg_subscription_price_mail_fields() only the price change mail fills in).
+ * them (pg_subscription_mail_fields(), the card reason only the mail of a failed
+ * charge fills in, then the three of pg_subscription_price_mail_fields() only
+ * the price change mail does).
  *
  * @return array field name => what it holds
  */
@@ -220,6 +221,7 @@ function pg_email_campaign_profile_subscription_fields()
         'subscription_amount' => lang('the amount of each charge'),
         'subscription_next_date' => lang('the date of the next charge'),
         'subscription_card_url' => lang('a link where the customer updates the card (failed charges)'),
+        'subscription_card_reason' => lang('why the card has to be saved again, when the payment service does not have it any more (failed charges); a text that leaves it out gets it at its end'),
         'subscription_confirm_url' => lang('a link where the customer confirms the charge with the bank (failed charges)'),
         'order_number' => lang('the number of the renewal order (renewed)'),
         'subscription_new_amount' => lang('the new amount of each charge (price change)'),

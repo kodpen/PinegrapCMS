@@ -377,7 +377,7 @@ function test_subscription_operator_event_label_speaks_to_staff()
 	pg_assert_same('', pg_subscription_operator_event_label('no_such_kind'));
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_subscriptions.php');
-	pg_assert_true(strpos($screen, "pg_subscription_operator_event_label((string) \$event['kind'])") !== false, 'the history uses the staff words');
+	pg_assert_true(strpos($screen, "pg_subscription_operator_event_label((string) \$event['kind'], (string) \$event['detail'])") !== false, 'the history uses the staff words');
 	pg_assert_true(strpos($screen, "lang('Event type')") !== false, 'the history column has its own key, not the calendar\'s Event');
 }
 
