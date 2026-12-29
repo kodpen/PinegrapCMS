@@ -36,4 +36,4 @@ module: order_cancel_stock, stock_sales, order_view
 
 Tests: `tests/order_cancel_stock_test.php`, `tests/stock_taken_test.php`, `tests/order_cancel_effects_test.php`, `tests/parasut_product_stock_test.php`.
 
-Related: docs/memory/commerce/order-stock-taken.md, docs/memory/commerce/order-cancellation-flow.md, docs/memory/commerce/order-cancel-box-effects.md
+Related: `order-stock-taken.md`, `order-cancellation-flow.md`, `order-cancel-box-effects.md`
