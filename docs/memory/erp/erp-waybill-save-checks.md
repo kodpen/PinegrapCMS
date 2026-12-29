@@ -27,7 +27,7 @@ description: What a delivery note's save checks and fills (named invoice, empty 
 - `erp_waybill_header_build()`, `erp_waybill_lines_build()` and `erp_waybill_create()` return `field`: `account_id`, `issue_date`, `ship_date`, `ship_time`, `carrier_vkn`, `driver_tckn`, `lines[n][description|quantity]` (n = 0-based position, as `erp_waybill_form_lines()` redraws with `array_values()`), else `_error`. `add_erp_waybill.php` marks it (#5692). The API still maps messages (`erp_api_waybill_field()`).
 
 ## Where do unit names come from?
-- `erp_waybill_unit_codes()` in `includes/erp/waybills.php` (loaded by bootstrap) holds the UN/ECE list; `erp_invoice_form_unit_codes()` returns it. Before (#5687) the waybill list fell back to C62 only when `invoice_form.php` was not loaded, so the note screen, drawer and PDF printed KGM, LTR, BX.
+- `erp_waybill_unit_codes()` in `includes/erp/waybills.php` (loaded by bootstrap) holds the UN/ECE list; `erp_waybill_unit_choices()`, which the unit boxes ask, adds pounds and feet on a site in pounds and inches. Before (#5687) the waybill list fell back to C62 only when `invoice_form.php` was not loaded, so the note screen, drawer and PDF printed KGM, LTR, BX.
 
 ## Which states does the list filter?
 - `erp_waybills.php` filters the three row states of `erp_waybill_invoice_state()`: `open` (no invoice or cancelled), `drafted` (draft invoice), `invoiced` (issued, `NOT IN ('cancelled','draft')`). Before (#5690) `invoiced` took drafts too.

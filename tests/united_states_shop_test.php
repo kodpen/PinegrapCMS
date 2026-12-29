@@ -16,6 +16,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('PG_ERP_ENTRY')) {
+	define('PG_ERP_ENTRY', true);
+}
+
 require_once PG_FUNCTIONS_DIR . '/includes/fn/install_region.php';
 
 function united_states_shop_source($path)
@@ -64,4 +68,26 @@ function test_united_states_shop_territories_ship_as_countries_too()
 	pg_assert_same(array(), array_values(array_intersect($territories, $zones['international']['countries'], $zones['us_domestic']['countries'])), 'and in no other');
 	pg_assert_same(array('US'), array_keys($zones['us_territories']['states']), 'a territory chosen as a country has no states to match');
 	pg_assert_same(array(), pg_install_region_problems($data));
+}
+
+// A quote of pecans by the pound or of flooring by the square foot had only
+// kilograms and square metres to choose from.
+function test_united_states_shop_lines_are_sold_by_the_pound_and_the_foot()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/erp/waybills.php';
+
+	$metric = erp_waybill_unit_choices(true);
+	$both = erp_waybill_unit_choices(false);
+
+	pg_assert_same(array('LBR', 'ONZ', 'INH', 'FOT', 'YRD', 'FTK', 'YDQ', 'GLL'), array_values(array_diff(array_keys($both), array_keys($metric))));
+	pg_assert_same(lang('square foot'), erp_waybill_unit_label('FTK'), 'a supplier\'s document reads the same on a metric site');
+	pg_assert_same($metric, array_slice($both, 0, count($metric), true), 'the units offered before keep their places');
+	pg_assert_same(array(), array_values(array_diff(array_diff(array_keys($both), array_keys($metric)), erp_waybill_measure_units())), 'none of them counts pieces of an order');
+}
+
+function test_united_states_shop_invoice_file_names_no_vat()
+{
+	$source = united_states_shop_source('includes/erp/export.php');
+	pg_assert_contains("array(lang('Withholding Code'), lang('Withholding'), lang('Invoice Withholding'))", $source);
+	pg_assert_same(1, substr_count($source, "lang('VAT Withholding')"), 'the Turkish words stand behind the store\'s country alone');
 }

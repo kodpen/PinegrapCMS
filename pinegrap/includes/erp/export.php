@@ -154,12 +154,18 @@ function erp_export_columns($profile)
                 ? array(lang(array('string' => '{var:1} rate', 'vars' => erp_tax2_name())), erp_tax2_name(), lang(array('string' => 'Invoice {var:1} total', 'vars' => erp_tax2_name())))
                 : array();
 
+            // Outside Turkey no rule of the store is called VAT withholding.
+            // The columns stay, for a program that reads them by place.
+            $withholding = erp_turkish_features()
+                ? array(lang('VAT Withholding Code'), lang('VAT Withholding'), lang('Invoice VAT Withholding'))
+                : array(lang('Withholding Code'), lang('Withholding'), lang('Invoice Withholding'));
+
             return array_merge(array(lang('Invoice Number'), lang('Date'), lang('Due Date'), lang('Direction'), lang('Document Type'), lang('Status'),
                 lang('Account'), erp_tax_id_label(), lang('Tax Office'), lang('Country'), lang('Currency'), lang('Exchange Rate'),
                 lang('Line No'), lang('Description'), lang('Quantity'), lang('Unit'), lang('Unit Price'), lang('Discount'), erp_tax_label('rate'),
                 erp_tax_label('tax'), lang('Line Total'), lang('Invoice Subtotal'), erp_tax_label('invoice_tax'), lang('Invoice Total'),
-                lang('Invoice Total (base currency)'), lang('Paid'), lang('Order Number'), lang('Invoice ID'),
-                lang('VAT Withholding Code'), lang('VAT Withholding'), lang('Invoice VAT Withholding')), $tax2_columns,
+                lang('Invoice Total (base currency)'), lang('Paid'), lang('Order Number'), lang('Invoice ID')),
+                $withholding, $tax2_columns,
                 erp_export_names_taxes() ? array(lang('Taxes by name')) : array());
 
         case 'csv_receipts':

@@ -4489,6 +4489,7 @@
     "post, mail, parcels, address, delivery": "posta, mektup, kargo, adres, teslimat",
     "post-production": "post-produksiyon",
     "post_max_size is smaller than upload_max_filesize, so it decides the limit. Raise both.": "post_max_size, upload_max_filesize değerinden küçük olduğu için sınırı o belirliyor. İkisini birden yükseltin.",
+    "pound": "libre",
     "practical-test": "direksiyon-sinavi",
     "practice-areas": "calisma-alanlari",
     "pram, buggy, wheelchair, accessible": "bebek arabası, puset, tekerlekli sandalye, erişilebilir",

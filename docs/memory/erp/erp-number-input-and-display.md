@@ -25,7 +25,7 @@ description: How the ERP reads typed quantities, amounts and rates and writes fi
 
 ## What else follows the store's country?
 - CSV delimiter `erp_csv_delimiter()`: `;` where the decimal comma is used, `,` elsewhere; the importers detect either. Every ERP CSV uses it, the audit trail download included.
-- PDF paper `erp_paper_size()` (`includes/erp/document.php`): `letter` for the US, Canada, Mexico and a few other American countries, `A4` elsewhere. The built-in templates write `@page { size: {{paper}} portrait; … }`.
+- PDF paper `erp_paper_size()` (`includes/erp/document.php`, the list in `pg_paper_size()`, `includes/fn/print_paper.php`): `letter` for the US, Canada, Mexico and a few other American countries, `A4` elsewhere. The built-in templates write `@page { size: {{paper}} portrait; … }`.
 
 ## How does the counter sale screen write money?
 - With the ERP on, `local_sale_money()` (`includes/local_sale.php`) writes through `erp_money_out()`, so the till and the invoice it produces read alike; with the ERP off, `prepare_amount()`.

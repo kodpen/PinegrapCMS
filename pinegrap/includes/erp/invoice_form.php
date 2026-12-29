@@ -40,7 +40,7 @@ if (!defined('ERP_INVOICE_FORM_BLANK_ROWS')) {
  */
 function erp_invoice_form_unit_codes()
 {
-    return erp_waybill_unit_codes();
+    return erp_waybill_unit_choices();
 }
 
 /**
