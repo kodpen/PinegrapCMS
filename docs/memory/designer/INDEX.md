@@ -1459,6 +1459,7 @@
 - order-view-return-kept.md: A refused return request on the order view (widget and classic) comes back with the quantities, reason and note the customer sent; how the values travel and where they are read (PR #16475)
 - order-view-reverse-charge-note.md: The designed Order View names the reverse charge: the __order_vat_note value, the has_vat_note flag, the starter's two lines, and what converting a classic view order page does with the note
 - order-view-status-badge.md: The order view widget's status badge shows the status in the site's language (pg_order_log_status()), not the stored key; awaiting payment stays its own text (PR #16475, issue #16483)
+- overline-text-decoration.md: The Overline choice of Text decoration: Bootstrap has no text-decoration-overline class, so the page, the canvas and the Preview get one rule of their own when an element carries it
 - overview-chains-hints.md: Designer Overview (#10235): a chain of single-child wrappers folded into one line, opened by a click or by a selection in it; a hint after a name the page repeats; the pure functions
 - overview-drop-targets.md: Designer Overview drop targets (#10263): the gap between rows as one 14 px target, the middle 14 px as "inside", the level picked by the pointer among legal parents, the label and the refused row
 - overview-long-drags.md: Designer Overview long drags (#10309): tree folded to its sections, a closed branch opened after 600 ms, 48 px scroll zones, the tree given back after Esc or a drop
