@@ -5,6 +5,7 @@ description: The order's documents card (Delivery Note, e-Delivery Note) and New
 
 ## What do the two delivery steps of the order's documents card show?
 - One row for each address that has goods, with its notes, "8 of 10 on a note" or that it has none, and "n / m" addresses done. The step is done when no address has goods left on no note; the button and "Next" write the first that has.
+- An address whose goods are all on pre-order and not out yet (the rule of To ship, `pg_preorder_address_waits_sql()`) comes after those that can go, with "Pre-order, ships from …" on its row (#23140); one that waits for a proof is last. Before, "Next" named it first while another address was ready. Its note can still be written (open question: #23164).
 - An address nothing goes to has no row and does not count. An order with one address has a row once its goods are on two notes or partly on one; else it looks as before.
 - An open note written for the whole order (`ship_to_id` 0) counts for all of it: the step is done with that one note until it is cancelled. A cancelled note frees its address.
 - The e-Delivery Note step sends each note by itself and names those not sent. No driver sends them yet, so only `tests/erp_waybill_addresses_test.php` has seen that step run.
