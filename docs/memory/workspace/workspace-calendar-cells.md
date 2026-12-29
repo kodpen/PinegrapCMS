@@ -6,6 +6,7 @@ description: The Work Calendar's cells (CM4): chips that give the title the cell
 ## How wide is a chip and when are the faces shown?
 - `startCalendar()` (`assets/js/workspace.js`) draws its card as `.ws-cal.ws-cal-work`; My calendar and Communication › Sends › Calendar share the `.ws-cal-*` cell classes but not this one, so the rules below are the Work Calendar's alone.
 - Each `.ws-cal-day` is a size container. A chip takes the cell's width and is cut only at its edge; the people's faces (`.ws-avatars`) show only where the cell is wider than 15rem, so in a 120 to 170 px cell the title gets the whole chip. Before, three faces left the title about ten letters.
+- A task due at an hour has it before its title on its due day (`taskHour()`), as a plan item has; the Planning Board does the same.
 
 ## How many items does a day show?
 - Three (`LIMIT` in `assets/js/workspace_calendar_cells.js`; the lane gaps of tasks across days count), then a "+N more" button. My calendar keeps its own limit.
