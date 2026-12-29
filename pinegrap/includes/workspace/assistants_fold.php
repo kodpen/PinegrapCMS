@@ -19,15 +19,57 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The rows' keys in reading order: Claude, Pinegrap AI, Site keeper, Daily digest,
- * Content rules, Agents, Use by person, MCP servers, Voice, Canvas templates, Changes
- * without asking, Assistant jobs in flows. A key is its card's id without pgset-.
+ * The pane's groups in reading order, each with its label and its rows' keys
+ * in theirs. A row's key is its card's id without pgset-.
+ *
+ * @return array[] key, label, rows (string[])
+ */
+function ws_assistants_fold_groups()
+{
+    return array(
+        array('key' => 'ws-who', 'label' => lang('Who works'), 'rows' => array('ws-claude', 'ws-ai', 'ws-agents')),
+        array('key' => 'ws-may', 'label' => lang('What they are allowed to do'), 'rows' => array('ws-standing', 'ws-content-rules')),
+        array('key' => 'ws-runs', 'label' => lang('Runs by itself'), 'rows' => array('ws-keeper', 'ws-digest', 'ws-assist')),
+        array('key' => 'ws-tools', 'label' => lang('Tools and output'), 'rows' => array('ws-mcp', 'ws-voice', 'ws-canvas-templates')),
+        array('key' => 'ws-using', 'label' => lang('Usage'), 'rows' => array('ws-use')),
+    );
+}
+
+/**
+ * Every row's key in reading order, the groups one after another.
  *
  * @return string[]
  */
 function ws_assistants_fold_order()
 {
-    return array('ws-claude', 'ws-ai', 'ws-keeper', 'ws-digest', 'ws-content-rules', 'ws-agents', 'ws-use', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-standing', 'ws-assist');
+    return array_merge(...array_column(ws_assistants_fold_groups(), 'rows'));
+}
+
+/**
+ * The groups with the rows drawn for this reader in place of their keys, as
+ * pg_settings_fold_groups() takes them. A part that is not there (the Site
+ * keeper where it is not offered) leaves its place empty.
+ *
+ * @param array $parts row key => html, line, pill, attention
+ * @return array[] key, label, rows
+ */
+function ws_assistants_fold_filled($parts)
+{
+    $groups = ws_assistants_fold_groups();
+
+    foreach ($groups as $at => $group) {
+        $rows = array();
+
+        foreach ($group['rows'] as $key) {
+            if (isset($parts[$key])) {
+                $rows[] = array('key' => $key) + ws_assistants_fold_face($key) + $parts[$key];
+            }
+        }
+
+        $groups[$at]['rows'] = $rows;
+    }
+
+    return $groups;
 }
 
 /**
