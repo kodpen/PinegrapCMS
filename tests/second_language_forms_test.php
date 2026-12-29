@@ -143,3 +143,29 @@ function test_second_language_forms_label_inside_a_sentence()
 		pg_assert_same(0, preg_match('/mb_strtolower\((get_comment_label|\$comment_label|\$label[,)])/', $source), $file . ' writes no label in small letters by itself');
 	}
 }
+
+function test_second_language_forms_screens_of_the_software_directory_are_finished()
+{
+	pg_assert_true(function_exists('pg_page_type_screen_page'), 'one way to the site\'s page');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
+	pg_assert_contains('return $for_mail ? $output : pg_tr_finalize($output);', $source);
+
+	preg_match_all('/\nfunction (get_[a-z_]+_screen)\([^)]*\)\s*\{(.*?)\n\}/s', $source, $matches, PREG_SET_ORDER);
+	$drawn = 0;
+
+	foreach ($matches as $match) {
+		// The error screen is finished by output_error(), the welcome is a mail.
+		if (in_array($match[1], array('get_error_screen', 'get_affiliate_welcome_screen'), true) || (strpos($match[2], 'pg_page_type_live_row(') === false)) {
+			continue;
+		}
+
+		$drawn++;
+		pg_assert_contains("pg_page_type_screen_page(\$row['page_id']", $match[2], $match[1]);
+		pg_assert_false(strpos($match[2], 'get_page_content('), $match[1] . ' sends no page unfinished');
+	}
+
+	pg_assert_same(13, $drawn);
+	pg_assert_same(2, substr_count($source, ', $system_content, $host !== null)'), 'the two staff mails stay unfinished');
+	pg_assert_contains("pg_page_type_screen_page(\$row['page_id'], '', \$for_mail)", $source, 'and the sign-up mail');
+}
