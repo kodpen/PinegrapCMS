@@ -1018,6 +1018,101 @@ function ws_wtable_grid_style()
 }
 
 /**
+ * The grid on paper, printed after ws_wtable_grid_style(): the panel's own
+ * print rules (backend.src.css, "A panel screen on paper") do not know its
+ * scroll box, so every row and column is let out of it, nothing is held at
+ * an edge, a long text goes on in the next line and what is only there to
+ * be pressed is left out. Pure.
+ *
+ * @return string a <style> element
+ */
+function ws_wtable_grid_paper_style()
+{
+    return '<style>
+.ws-wt-paper {
+    display: none;
+}
+@layer custom {
+    @media print {
+        .ws-wt-paper {
+            display: block !important;
+        }
+        .ws-wt-grid {
+            overflow: visible !important;
+            max-height: none !important;
+        }
+        .ws-wt-grid > .table {
+            width: 100% !important;
+        }
+        /* The room under the card could make an empty last sheet. */
+        #ws-wt-rows {
+            margin-bottom: 0 !important;
+        }
+        .ws-shell-main:has(.ws-wt-grid) {
+            padding-bottom: 0 !important;
+        }
+        .ws-wt-grid tr > :first-child,
+        .ws-wt-grid thead th,
+        .ws-wt-grid tfoot,
+        .ws-wt-total-name > span {
+            position: static !important;
+        }
+        .ws-wt-grid tr > :first-child::after {
+            content: none !important;
+        }
+        .ws-wt-total-name > span {
+            padding: 0 !important;
+        }
+        .ws-wt-grid > .table > * > tr > :is(th, td) {
+            width: auto !important;
+            height: auto !important;
+            padding: 3px 4px !important;
+            font-size: 11px !important;
+            line-height: 1.3 !important;
+            vertical-align: top;
+        }
+        .ws-wt-grid .ws-wt-cell {
+            min-width: 0 !important;
+            max-width: none !important;
+            overflow: visible;
+            white-space: normal;
+            overflow-wrap: break-word;
+        }
+        .ws-wt-col-button {
+            display: contents !important;
+        }
+        .ws-wt-col-caret,
+        .ws-wt-handle,
+        .ws-wt-cell-note,
+        .ws-wt-pager,
+        .ws-wt-grid:has(.ws-wt-add-head) > .table > * > tr > :nth-last-child(-n+2) {
+            display: none !important;
+        }
+    }
+}
+</style>';
+}
+
+/**
+ * What the paper says while the page lists some of the rows alone: how many
+ * of how many, and what lists them all. '' when every row is listed. Pure
+ * but for lang().
+ *
+ * @param int $listed the rows on the page
+ * @param int $kept   the rows of the view: all, or those the filter keeps
+ * @return string HTML, seen on paper only
+ */
+function ws_wtable_grid_paper_note($listed, $kept)
+{
+    if ((int) $listed >= (int) $kept) {
+        return '';
+    }
+
+    return '<p class="ws-wt-paper p-4">' . h(lang(array('string' => 'This print holds {var:1} of {var:2} rows. "List every row" under the table prints them all.',
+        'vars' => array((int) $listed, (int) $kept)))) . '</p>';
+}
+
+/**
  * The rules of the person and record link pickers
  * (assets/js/workspace_wtable_grid.js), printed with the script on this
  * screen only, in the custom layer with the look's tokens: the dropdown
