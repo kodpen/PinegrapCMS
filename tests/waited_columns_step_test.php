@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the step that adds seven columns and widens twelve
+ * Tests for the step that adds eight columns and widens twelve
  * (upgrade_2026_11_0_waited_columns(), 11.0.460): an order's three sums as
  * bigint, and the texts of contacts, form options and verified addresses. It
  * runs in a child process on the real runner, against a database layer
@@ -34,6 +34,7 @@ function waited_columns_test_tables()
 		'order_return_items' => array(),
 		'erp_account_transactions' => array(),
 		'ws_personal_plans' => array(),
+		'order_items' => array(),
 		'orders' => array('subtotal' => $sum, 'total' => $sum,
 			'refunded_amount' => array('Null' => 'NO', 'Default' => '0') + $sum, 'tax_number' => $text(20, false)),
 		'contacts' => array('company' => $text(50, true), 'business_zip_code' => $text(10, true), 'tax_number' => $text(20, false)),
@@ -173,6 +174,7 @@ function test_waited_columns_step_alters_each_table_once_and_runs_twice()
 			'ALTER TABLE `erp_account_transactions` ADD `overdue_notified_at`' . $moment . ', ADD `overdue_second_notified_at`' . $moment
 				. ', ADD `overdue_snoozed_until`' . $moment . ', ADD `customer_notified_at`' . $moment,
 			'ALTER TABLE `ws_personal_plans` ADD `repeat_day` TINYINT(3) UNSIGNED NOT NULL DEFAULT 0',
+			'ALTER TABLE `order_items` ADD `piece_places` INT(10) UNSIGNED NULL DEFAULT NULL',
 			'ALTER TABLE `orders` MODIFY `subtotal` BIGINT NULL DEFAULT NULL, MODIFY `total` BIGINT NULL DEFAULT NULL'
 				. ", MODIFY `refunded_amount` BIGINT NOT NULL DEFAULT '0', MODIFY `tax_number` VARCHAR(32)" . $text . " NOT NULL DEFAULT ''",
 			'ALTER TABLE `contacts` MODIFY `company` VARCHAR(255)' . $text . ' NULL DEFAULT NULL, MODIFY `business_zip_code` VARCHAR(50)' . $text
@@ -188,7 +190,7 @@ function test_waited_columns_step_alters_each_table_once_and_runs_twice()
 function test_waited_columns_step_keeps_what_a_site_changed_by_hand()
 {
 	$tables = waited_columns_test_tables();
-	unset($tables['ws_personal_plans'], $tables['verified_shipping_addresses'], $tables['contacts']['company']);
+	unset($tables['ws_personal_plans'], $tables['order_items'], $tables['verified_shipping_addresses'], $tables['contacts']['company']);
 	$tables['erp_invoices']['no_tax_charged'] = array('Type' => 'tinyint(1)');
 	$tables['order_return_items']['unsent_quantity'] = array('Type' => 'int(10) unsigned');
 	$tables['erp_account_transactions'] = array_fill_keys(array('overdue_notified_at', 'overdue_second_notified_at', 'overdue_snoozed_until'), array('Type' => 'int(10) unsigned'));
@@ -238,6 +240,7 @@ function test_waited_columns_are_in_the_installation_baseline()
 		'erp_account_transactions' => array('overdue_notified_at' => $moment, 'overdue_second_notified_at' => $moment,
 			'overdue_snoozed_until' => $moment, 'customer_notified_at' => $moment),
 		'ws_personal_plans' => array('repeat_day' => 'tinyint(3) unsigned NOT NULL DEFAULT 0'),
+		'order_items' => array('piece_places' => 'int(10) unsigned DEFAULT NULL'),
 		'orders' => array('subtotal' => 'bigint(20)', 'total' => 'bigint(20)', 'refunded_amount' => 'bigint(20)', 'tax_number' => 'varchar(32)'),
 		'contacts' => array('company' => 'varchar(255)', 'business_zip_code' => 'varchar(50)', 'tax_number' => 'varchar(32)'),
 		'form_field_options' => array('label' => 'varchar(1000)', 'value' => 'varchar(1000)', 'email_address' => 'varchar(255)'),

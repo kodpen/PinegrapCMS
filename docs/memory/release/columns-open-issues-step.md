@@ -1,6 +1,6 @@
 ---
 name: columns-open-issues-step
-description: Step 11.0.460 (seven new columns, twelve wider): what it does, its measured time and free disk on MariaDB and MySQL, how a form's limit follows a widened column, which money columns stay int
+description: Step 11.0.460 (eight new columns, twelve wider): what it does, its measured time and free disk on MariaDB and MySQL, how a form's limit follows a widened column, which money columns stay int
 module: address_lengths
 ---
 
@@ -9,10 +9,11 @@ module: address_lengths
 - `upgrade_2026_11_0_widen_columns()` widens a table's columns in one ALTER, reading collation, NULL, default and comment from the table; a column already wide, or of another type, is passed. The address lines' step uses it too.
 - None of the widened columns is in an index, so MySQL's old 767-byte limit does not come up.
 
-## How long does it take, and how much disk? (tried, 2026-12-29: 500,000 orders in 1,180 MB, 500,000 contacts in 748 MB, 4 cores, buffer pool 128 MB)
-- MariaDB 10.11: 24.8 s (orders 15.0, contacts 8.2, verified addresses 1.5, form options at once). MySQL 8.0: 33.1 s, two passes.
+## How long does it take, and how much disk? (tried, 2026-12-29: 500,000 orders in 1,180 MB, 1,500,000 order lines in 551 MB, 500,000 contacts in 748 MB, 4 cores, buffer pool 128 MB)
+- MariaDB 10.11: 31.4 s (orders 19.1, contacts 10.4, verified addresses 1.7, form options at once). MySQL 8.0: 37.9 s, two passes.
+- `order_items.piece_places` is added instantly on both. A server without the instant ADD copies the table: 16.3 s and its own size once more.
 - A second run: no ALTER, 0.01 s at most, definitions and creation times unchanged.
-- Extra disk while orders is rebuilt: MariaDB 3,110 MB (the new copy, and the server's temporary sort files), MySQL 1,137 MB. So at most 2.7 times the table.
+- Extra disk while orders is rebuilt: MariaDB 3,110 MB (the new copy, and the server's temporary sort files), MySQL 1,144 MB. So at most 2.7 times the table.
 - The upgrade screen's "Free space" line asks 350 MB plus three times the orders table (`install_free_space_needed()`), with a warning when less is free. The temporary files may be on another disk of the database server; the line reads the site's.
 
 ## How does a form know which limit holds?

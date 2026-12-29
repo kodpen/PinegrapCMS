@@ -1,6 +1,6 @@
 ---
 name: decisions-made-schema-142
-description: Decisions made, schema part 142 (2026-12-29, two owner polls): seven new columns the open issues wait for, and twelve wider columns, an order's three sums as bigint among them, in 2026.11.0
+description: Decisions made, schema part 142 (2026-12-29, three owner polls): eight new columns the open issues wait for, and twelve wider columns, an order's three sums as bigint among them, in 2026.11.0
 ---
 
 ## Where are the rules and the other parts?
@@ -12,6 +12,7 @@ description: Decisions made, schema part 142 (2026-12-29, two owner polls): seve
 - `order_return_items.unsent_quantity` (#23110): how many of the returned units had never left the shop when the return was refunded. NULL = refunded before the update, read as today.
 - `erp_account_transactions.overdue_notified_at`, `overdue_second_notified_at`, `overdue_snoozed_until`, `customer_notified_at` (#23306): the same four `erp_invoices` has.
 - `ws_personal_plans.repeat_day` (#22494): the day of the month a monthly or yearly plan keeps; 0 = its first day says it, as today.
+- `order_items.piece_places` (#23114), int unsigned NULL: how many places of a booking one unit of the line takes. NULL = sold before the column, read as today; no old row is filled.
 
 ## Which columns become wider? (#23482)
 - Owner (2026-12-29): the text columns, and an order's sums now rather than after the release.

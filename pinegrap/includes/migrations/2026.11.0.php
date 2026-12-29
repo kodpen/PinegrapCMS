@@ -16539,7 +16539,8 @@ function upgrade_2026_11_0_page_click_records() {
 // the return was refunded, NULL for one refunded before; the four reminder
 // columns of erp_account_transactions, as erp_invoices has them;
 // ws_personal_plans.repeat_day, the day of the month a plan keeps, 0 for the
-// day of its first time.
+// day of its first time; order_items.piece_places, how many places of a booking
+// one unit of the line takes, NULL for a line sold before.
 // Wider: a sum of an order above 2,147,483,647 minor units was stored as that
 // number, and a text longer than its column was cut without a word. None of the
 // widened columns is in an index. The orders table is rebuilt once.
@@ -16555,6 +16556,7 @@ function upgrade_2026_11_0_waited_columns() {
 			'customer_notified_at' => "INT(10) UNSIGNED NOT NULL DEFAULT 0",
 		),
 		'ws_personal_plans' => array('repeat_day' => "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0"),
+		'order_items' => array('piece_places' => "INT(10) UNSIGNED NULL DEFAULT NULL"),
 	);
 
 	foreach ($new as $table => $columns) {
