@@ -100,11 +100,11 @@ function test_workspace_personal_plan_repeat_clean()
 	$long = array('starts_at' => strtotime('2026-11-02 00:00:00'), 'ends_at' => strtotime('2026-11-05 00:00:00'));
 	pg_assert_true(isset(ws_personal_plan_repeat_clean($long, array('repeat' => 'daily'))['error']), 'a three-day plan cannot repeat every day');
 
-	$rule = ws_personal_plan_repeat_clean($clean, array('repeat' => 'weekly', 'repeat_every' => '2', 'repeat_end' => 'count', 'repeat_count' => '4'));
-	pg_assert_same(array('repeat_frequency' => 'weekly', 'repeat_interval' => 2, 'repeat_until' => strtotime('2026-12-14 11:00:00'), 'repeat_count' => 4), $rule);
+	$rule = ws_personal_plan_repeat_clean($clean, array('repeat' => 'weekly', 'repeat_every' => '2', 'repeat_end' => 'count', 'repeat_count' => '4', 'repeat_day' => 0));
+	pg_assert_same(array('repeat_frequency' => 'weekly', 'repeat_interval' => 2, 'repeat_until' => strtotime('2026-12-14 11:00:00'), 'repeat_count' => 4, 'repeat_day' => 0), $rule);
 
 	$present = ws_personal_plan_repeat_present(array_merge($clean, $rule));
-	pg_assert_same(array('repeat' => 'weekly', 'repeat_every' => 2, 'repeat_end' => 'count', 'repeat_until' => '2026-12-14', 'repeat_count' => '4'), $present, 'read back as the drawer sent it');
+	pg_assert_same(array('repeat' => 'weekly', 'repeat_every' => 2, 'repeat_end' => 'count', 'repeat_until' => '2026-12-14', 'repeat_count' => '4', 'repeat_day' => 0), $present, 'read back as the drawer sent it');
 	pg_assert_same($rule, ws_personal_plan_repeat_clean($clean, $present), 'a write without a rule keeps the same one');
 }
 

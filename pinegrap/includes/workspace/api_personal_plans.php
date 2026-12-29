@@ -134,7 +134,7 @@ function ws_personal_plan_api_routes()
             'returns'      => 'WorkspacePersonalPlan',
             'summary'      => 'Change a plan',
             'description'  => 'Changes only the fields sent on a plan of the signed-in person; anybody else\'s plan is 404, a shared one too. people replaces the list. A repeating plan changes as a whole series, or with mode and day one time or it and those after.' . $errors . ' Only the person\'s own session or an OAuth connection they approved: an application key gets 403.',
-            'details'      => 'A changed reminder moment reminds again. A plan with away true stands for the person\'s "I am away" days (GET /workspace/mail/away): moved here, the automatic answer and the stand-in go by the new days, at most 366; deleted, both end. PATCH is accepted beside POST.' . $who,
+            'details'      => 'A changed reminder moment reminds again. The answer\'s repeat_day, read only, is the day of the month a monthly or yearly plan goes back to when its first day is a short month\'s last (31 for a plan on the 31st that starts on 28 February); 0 when the first day says it. Another first day, repeat or repeat_every clears it. A plan with away true stands for the person\'s "I am away" days (GET /workspace/mail/away): moved here, the automatic answer and the stand-in go by the new days, at most 366; deleted, both end. PATCH is accepted beside POST.' . $who,
             'params'       => array_merge(array($id), $fields, $times_body),
         ),
 
@@ -194,6 +194,8 @@ function ws_api_personal_plan_schema()
         'repeat_end'   => 'string',
         'repeat_until' => 'string',
         'repeat_count' => 'string',
+        // Read only: the day of the month kept, 0 when the first day says it.
+        'repeat_day'   => 'integer',
         // GET /workspace/personal-plans only: the times inside from..to.
         'times'        => 'array',
         // One plan only: its roadmap, objects of id, title, day, done, follows,
