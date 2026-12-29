@@ -46,6 +46,7 @@
     window.pgBsTipsInit = true;
 
     var SELECTOR = '[data-bs-toggle="tooltip"], [data-bs-toggle="popover"]';
+    var SIDES = { start: 'left', end: 'right' };
 
     function start(event) {
         var target = event.target;
@@ -65,6 +66,14 @@
 
         if (!Kind || Kind.getInstance(el)) {
             return;
+        }
+
+        // The editor's Placement lists say start and end; Bootstrap 5.3 knows
+        // left and right, turns those two itself on a right-to-left page and
+        // throws at any other word.
+        var side = SIDES[el.getAttribute('data-bs-placement')];
+        if (side) {
+            el.setAttribute('data-bs-placement', side);
         }
 
         // Popper missing (bootstrap.min.js without the bundle) throws here;
