@@ -79,8 +79,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The order's shipping method as an order page names it: a pickup with the
 // place the goods wait at, also when that location was turned off since; a
-// delivery by its name alone. $ship_to: a row with shipping_method_id and
-// shipping_method. Plain text.
+// delivery by its name alone, in the page's language. $ship_to: a row with
+// shipping_method_id and shipping_method. Plain text.
 function pg_ov_shipping_method_text(array $ship_to)
 {
     $method = (string)($ship_to['shipping_method'] ?? '');
@@ -88,7 +88,7 @@ function pg_ov_shipping_method_text(array $ship_to)
     if ($method === '' || $method_id <= 0) return $method;
     require_once PG_FUNCTIONS_DIR . '/includes/fn/stock_pickup.php';
     $place = pg_stock_pickup_location($method_id, false);
-    return $place ? pg_stock_pickup_describe($method_id, $method, false, false) : $method;
+    return $place ? pg_stock_pickup_describe($method_id, $method, false, false) : pg_tr_data_text($method);
 }
 
 // The total of an order page is what is left to pay after the gift cards,

@@ -108,10 +108,13 @@ function test_translate_named_rows_drawn_in_one_line()
 {
 	pg_assert_same('Express', pg_tr_data_text('Express'), 'unchanged in the source language');
 
-	foreach (array('get_order_receipt.php' => 2, 'get_order_preview.php' => 2, 'get_order_receipt_in_plain_text.php' => 1, 'shipping.php' => 1) as $file => $count) {
+	foreach (array('get_order_receipt.php' => 2, 'get_order_preview.php' => 2, 'get_order_receipt_in_plain_text.php' => 1, 'shipping.php' => 1, 'get_view_order_screen_content.php' => 2) as $file => $count) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same($count, preg_match_all("/shipping_method_name'?\]? = pg_tr_data_text\(/", $source), $file);
 	}
+
+	pg_assert_contains("'method'       => pg_tr_data_text((string) \$ship_to['shipping_method_name']),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'the "Delivery method" line of the legal documents');
+	pg_assert_contains(': pg_tr_data_text($method);', pg_test_function_source('pg_ov_shipping_method_text'), 'the designed order page');
 
 	pg_assert_contains('pg_tr_data_text((string) $description', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/stock_pickup.php'), 'the description before the pickup place');
 

@@ -426,7 +426,9 @@ function get_view_order_screen_body($properties)
                 $arrival_date_id = $row['arrival_date_id'] ?? '';
                 $shipping_method_id = $row['shipping_method_id'] ?? '';
                 $shipping_method_code = $row['shipping_method_code'] ?? '';
-                $shipping_method_name = $row['shipping_method_name'] ?? '';
+                // On its own here: beside its label the pass over the finished
+                // page no longer finds the name as one text.
+                $shipping_method_name = pg_tr_data_text((string) ($row['shipping_method_name'] ?? ''));
                 $shipping_method_description = pg_stock_pickup_describe($shipping_method_id, $row['shipping_method_description'] ?? '', true, false);
                 // An order still open: without the tax it holds for one who pays none.
                 list($row) = pg_order_ship_to_rows($order_id, array(array('id' => $ship_to_id) + (array) $row));
@@ -1689,9 +1691,11 @@ function get_view_order_screen_body($properties)
 
         // Each country named in the visitor's language from the stored code,
         // also when the country was deleted after the order.
-        // The pickup place follows the method's description, as on the receipt.
+        // The pickup place follows the method's description, as on the receipt,
+        // and the method's name stands before both in one line.
         foreach ($ship_tos as $key => $ship_to) {
             $ship_tos[$key]['country'] = pg_geo_country_label_site($ship_to['country']);
+            $ship_tos[$key]['shipping_method_name'] = pg_tr_data_text((string) $ship_to['shipping_method_name']);
             $ship_tos[$key]['shipping_method_description'] = pg_stock_pickup_describe($ship_to['shipping_method_id'], $ship_to['shipping_method_description'], false, false);
         }
 
