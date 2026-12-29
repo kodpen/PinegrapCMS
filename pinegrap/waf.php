@@ -5274,15 +5274,23 @@ function waf_ban_shield_refresh($force = false)
         @mkdir($dir, 0755, true);
     }
 
-    // Temp file plus rename: a reader must never see half a list. A partial
-    // read here is not a cosmetic glitch - it is an address list with entries
-    // missing, used to decide who gets in.
+    waf_ban_shield_write($file, $out);
+}
+
+/**
+ * Put the mirror's text in place.
+ *
+ * Temp file plus rename: a reader must never see half a list. A partial read
+ * here is not a cosmetic glitch - it is an address list with entries missing,
+ * used to decide who gets in. On a full disk the old mirror stays and the
+ * temp file goes, so a refresh tried again and again leaves nothing behind.
+ */
+function waf_ban_shield_write($file, $out)
+{
     $tmp = $file . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp'; // disable_functions on some hosts
 
-    if (@file_put_contents($tmp, $out, LOCK_EX) !== false) {
-        if (!@rename($tmp, $file)) {
-            @unlink($tmp);
-        }
+    if ((@file_put_contents($tmp, $out, LOCK_EX) === false) || !@rename($tmp, $file)) {
+        @unlink($tmp);
     }
 }
 

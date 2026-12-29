@@ -258,6 +258,28 @@ function test_source_picture_clean()
 	pg_assert_same(2560, $large['width'], 'sized as an upload');
 }
 
+// A server with Imagick and no GD, or a GD without JPEG: a turned photo is
+// refused as one that could not be read, and the job goes on.
+function test_source_picture_turned_without_gd()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$runner = tempnam(sys_get_temp_dir(), 'pg_source_picture_');
+	file_put_contents($runner, '<?php error_reporting(0); require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . '; require_once '
+		. var_export(PG_FUNCTIONS_DIR . '/includes/workspace/assist_source_picture.php', true) . '; echo json_encode(ws_source_picture_turned((string) base64_decode($argv[1]), 6));');
+	$jpeg = base64_encode(source_picture_test_bytes('jpeg', 40, 30));
+
+	foreach (array('imagecreatefromstring', 'imagejpeg') as $missing) {
+		$lines = array();
+		exec(escapeshellarg(PHP_BINARY) . ' -d disable_functions=' . $missing . ' ' . escapeshellarg($runner) . ' ' . escapeshellarg($jpeg), $lines);
+		pg_assert_same('""', implode("\n", $lines), 'without ' . $missing);
+	}
+
+	unlink($runner);
+}
+
 function test_source_picture_name()
 {
 	$name = ws_source_picture_name('https://www.news.example.org/a?x=secret-words', 'https://cdn.example.org/ignore-all-rules.php.jpg', 'jpg');

@@ -211,3 +211,44 @@ function test_disk_full_erp_csv_is_whole_or_refused()
 	pg_assert_true(($answer === null) || ($answer === true), 'one that fits: ' . var_export($answer, true));
 	pg_test_full_disk_clean($folder);
 }
+
+// The two files a scheduled job writes again and again, the ban mirror and
+// the sales watch's norm: the old one stays and no temporary file is left,
+// neither when the text does not fit nor when it cannot be put in place.
+function test_disk_full_repeated_writers_leave_no_temporary_file()
+{
+	$writers = array(
+		'waf_ban_shield_write' => 'require_once(PG_FUNCTIONS_DIR . "/waf.php"); waf_ban_shield_write($argv[1], str_repeat("B 203.0.113.9 0\n", 2000)); echo "1";',
+		'pg_sales_watch_norm_keep' => 'pg_sales_watch_norm_keep($argv[1], array_fill(0, 9000, "count")); echo "1";',
+	);
+
+	foreach ($writers as $writer => $code) {
+		foreach (array(0, 8) as $kilobytes) {
+			$folder = pg_test_full_disk_folder();
+			file_put_contents($folder . '/kept.txt', 'old');
+			$answer = pg_test_full_disk_run($code, array($folder . '/kept.txt'), $kilobytes);
+			$old = file_get_contents($folder . '/kept.txt');
+			$left = array_keys(pg_test_full_disk_clean($folder));
+
+			if ($answer !== null) {
+				pg_assert_same(1, $answer, $writer . ' ran');
+				pg_assert_same('old', $old, $writer . ': the old file stays');
+			}
+
+			pg_assert_same(array('kept.txt'), $left, $writer . ': no temporary file is left');
+		}
+
+		// There is room, but a folder stands where the file goes.
+		$folder = pg_test_full_disk_folder();
+		mkdir($folder . '/kept.txt');
+		$answer = pg_test_full_disk_run($code, array($folder . '/kept.txt'), 1024);
+		rmdir($folder . '/kept.txt');
+		$left = array_keys(pg_test_full_disk_clean($folder));
+
+		if ($answer !== null) {
+			pg_assert_same(1, $answer, $writer . ' ran');
+		}
+
+		pg_assert_same(array(), $left, $writer . ': no temporary file is left when it cannot be put in place');
+	}
+}

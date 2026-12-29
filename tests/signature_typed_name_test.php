@@ -258,3 +258,22 @@ function test_signature_refusal_is_used_by_both_forms()
 		pg_assert_contains("mark_error(\$field['id'], pg_signature_refusal_message(\$liveform->get_field_value(\$field['id'])))", $source, $file);
 	}
 }
+
+// A drawn signature on a server without GD is refused as one that could not be
+// read, where the form has a sentence for it, instead of ending the request.
+function test_signature_drawn_without_gd()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$drawn = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+	pg_assert_true(is_string(pg_signature_png_from_data_url($drawn)), 'read with GD');
+
+	$runner = tempnam(sys_get_temp_dir(), 'pg_signature_');
+	file_put_contents($runner, '<?php error_reporting(0); require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . '; echo json_encode(pg_signature_png_from_data_url($argv[1]));');
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' -d disable_functions=imagecreatefromstring ' . escapeshellarg($runner) . ' ' . escapeshellarg($drawn), $lines);
+	unlink($runner);
+	pg_assert_same('false', implode("\n", $lines));
+}
