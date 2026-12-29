@@ -1088,7 +1088,8 @@ function pg_auto_campaign_translated()
 
 /**
  * The words before the preferences link that the send adds to a plain-text
- * commercial campaign, in the language of the order it is about.
+ * commercial campaign, in the language of the order it is about, else in the
+ * site's: the job and the staff who send it speak the panel's.
  *
  * @param int $email_campaign_id
  * @return string
@@ -1101,9 +1102,10 @@ function pg_auto_campaign_preferences_label($email_campaign_id)
 
     if (!isset($labels[$email_campaign_id])) {
         $order_id = (int) db_value("SELECT order_id FROM email_campaigns WHERE id = '" . $email_campaign_id . "'");
-        $labels[$email_campaign_id] = pg_auto_campaign_lang($order_id, function () {
+        $label = function () {
             return lang('Update email preferences or unsubscribe');
-        });
+        };
+        $labels[$email_campaign_id] = ($order_id > 0) ? pg_auto_campaign_lang($order_id, $label) : pg_site_lang($label, true);
     }
 
     return $labels[$email_campaign_id];
@@ -1601,7 +1603,9 @@ function pg_mail_organization_html($organization, $between = "\n")
 /**
  * What a commercial HTML mail's footer says: the organization's name and
  * address and, with a preferences address, the links to update e-mail
- * preferences or unsubscribe. Pure.
+ * preferences or unsubscribe, in the language the reader's mail is held in,
+ * else the site's: the member of staff or the job that makes it speaks the
+ * panel's.
  *
  * @param array  $organization    pg_mail_organization()
  * @param string $preferences_url the preferences screen's address, HTML
@@ -1614,7 +1618,9 @@ function pg_mail_commercial_content_html($organization, $preferences_url)
     $html = pg_mail_organization_html($organization) . '<br>';
 
     if ((string) $preferences_url !== '') {
-        $html .= '<a href="' . $preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>';
+        $html .= pg_site_lang(function () use ($preferences_url) {
+            return '<a href="' . $preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>';
+        }, true);
     }
 
     return $html;
@@ -1959,7 +1965,7 @@ function pg_auto_campaigns_write($properties)
             // get URL for page
             $page_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_email_campaign.php?r=<reference_code></reference_code>';
             $footer = '<div class="software_email_footer" style="font-family: arial; font-size: 11px; color: #666666; text-align: center; background-color: #ffffff; padding: 5px; margin-top: 15px">
-				    <a href="' . $page_url . '" style="color: #666666">' . lang('View this email at our site') . '</a><br>
+				    <a href="' . $page_url . '" style="color: #666666">' . pg_site_lang(function () { return lang('View this email at our site'); }, true) . '</a><br>
 				    ' . $commercial_content . '
 				</div>
 				</body>';
