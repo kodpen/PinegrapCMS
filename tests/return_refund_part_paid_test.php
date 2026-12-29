@@ -124,6 +124,25 @@ function test_return_refund_part_paid_completes_only_with_nothing_kept()
 	pg_assert_same(true, pg_return_refund_completes_order(return_refund_part_paid_plan(154500), array('payment' => 46350, 'gift_card' => 0)));
 }
 
+// 98.75: a gift card gave 30.00, the transfer of 68.75 has not arrived. Goods
+// worth 39.18 come back, so 59.57 is kept, more than the card paid.
+function test_return_refund_part_paid_gift_card_alone()
+{
+	$order = array('status' => 'complete', 'payment_method' => 'Offline Payment', 'total' => 6875, 'paid_at' => 0, 'transaction_id' => '');
+
+	pg_assert_same(true, pg_return_gift_card_alone($order, 3000), 'the card is all that came');
+	pg_assert_same(false, pg_return_gift_card_alone($order, 0), 'nothing came');
+	pg_assert_same(false, pg_return_gift_card_alone(array('paid_at' => 1798000000) + $order, 3000), 'marked paid: the payment came too');
+	pg_assert_same(false, pg_return_gift_card_alone(array('total' => 0) + $order, 3000), 'the card paid all of it');
+	pg_assert_contains('pg_return_gift_card_alone($order', pg_test_function_source('pg_return_part_received'));
+
+	$money = array('received' => 0, 'gift_card' => 3000, 'gift_card_owed' => 3000);
+	$some = return_refund_part_paid_most(3918, $money, $order);
+	pg_assert_same(array(0, 0, 5957), array($some['remaining'], $some['gift_card_owed'], $some['kept']), 'the kept goods use the card up');
+	pg_assert_same(3000, return_refund_part_paid_most(9875, $money, $order)['gift_card_owed'], 'everything back: the whole card part');
+	pg_assert_same(1000, return_refund_part_paid_most(7875, $money, $order)['gift_card_owed'], 'what the card paid beyond the kept goods');
+}
+
 function test_return_refund_part_paid_which_orders()
 {
 	$order = array('id' => 0, 'type' => 'web', 'payment_method' => 'Offline Payment', 'total' => 154500, 'erp_invoice_id' => 0, 'paid_at' => 0);

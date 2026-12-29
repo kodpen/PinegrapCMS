@@ -15145,7 +15145,8 @@ function pg_key_code_import_offer_rows(array $existing, $offer_code)
  * the line gives (but the code) whose value differs on one of the rows. The
  * offer code differs only when it names another offer (pg_offer_codes_same()):
  * a case change alone is the same code to checkout, and was counted and
- * stamped as a change. Pure.
+ * stamped as a change. A note whose line ends alone differ is the same note.
+ * Pure.
  *
  * @param array $values   pg_key_code_import_row()'s values
  * @param array $existing the rows the line updates
@@ -15153,6 +15154,8 @@ function pg_key_code_import_offer_rows(array $existing, $offer_code)
  */
 function pg_key_code_import_changes(array $values, array $existing)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+
     $changes = array();
 
     foreach ($values as $column => $value) {
@@ -15164,7 +15167,7 @@ function pg_key_code_import_changes(array $values, array $existing)
             $stored = $current[$column] ?? '';
             $same = ($column === 'offer_code')
                 ? pg_offer_codes_same($stored, $value)
-                : ((string) $stored === (string) $value);
+                : ((string) $stored === pg_import_line_ends_kept($value, $stored));
 
             if (!$same) {
                 $changes[$column] = $value;

@@ -436,7 +436,7 @@
     function csvField(text) {
         text = String(text);
 
-        if (/^'*[=+\-@\t\r\uFF1D\uFF0B\uFF0D\uFF20]/.test(text) && !/^[+-]?[^\d=+\-@|!()'\uFF1D\uFF0B\uFF0D\uFF20]{0,3}[\d.,\s\u00a0]*\d[\d.,\s\u00a0]*[^\d=+\-@|!()\uFF1D\uFF0B\uFF0D\uFF20]{0,3}$/.test(text)) {
+        if (/^'*[=+\-@\t\r\n\uFF1D\uFF0B\uFF0D\uFF20]/.test(text) && !/^[+-]?[^\d=+\-@|!()'\uFF1D\uFF0B\uFF0D\uFF20]{0,3}[\d.,\s\u00a0]*\d[\d.,\s\u00a0]*[^\d=+\-@|!()\uFF1D\uFF0B\uFF0D\uFF20]{0,3}$/.test(text)) {
             text = '\'' + text;
         }
 

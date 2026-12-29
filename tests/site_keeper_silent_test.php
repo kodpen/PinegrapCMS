@@ -121,9 +121,9 @@ function test_site_keeper_silent_a_call_the_server_ended_is_told_apart()
 	$out = site_keeper_allowance_test_run('
 		eval(str_replace(array("function ws_keeper_server_cut(", "ws_ai_config(true)", "ws_ai_loop_sentence(", "db_item("), array("function server_cut(", "\$GLOBALS[\"held\"]", "sentence(", "agent("), pg_test_function_text("includes/workspace/site_keeper_silent.php", "ws_keeper_server_cut")));
 		function sentence($which) { return $which; }
-		function agent($sql) { return array("name" => "Mia", "door_failures" => $GLOBALS["door"]); }
+		function agent($sql) { return array("name" => "Mia", "door_failures" => $GLOBALS["door"], "door_last_knock" => 50); }
 		function ws_model_agent_id_of($agent) { return (strpos($agent, "model:") === 0) ? (int) substr($agent, 6) : 0; }
-		$job = array("actor_id" => PG_SITE_KEEPER_ID, "tokens_in" => 0, "tokens_out" => 0); $row = array("agent" => "ai", "ai_attempts" => 3); $held = array("hold_until" => 0); $door = 0;
+		$job = array("actor_id" => PG_SITE_KEEPER_ID, "tokens_in" => 0, "tokens_out" => 0); $row = array("agent" => "ai", "ai_attempts" => 3, "sent_at" => 40); $held = array("hold_until" => 0); $door = 0;
 		$out["tries used up"] = server_cut($row, $job, "unreachable", false);
 		$out["not in time"] = server_cut($row, $job, "Pinegrap AI did not answer in time.", false);
 		$out["the time ran out"] = server_cut(array("ai_attempts" => 1) + $row, $job, "x", true);
@@ -134,14 +134,18 @@ function test_site_keeper_silent_a_call_the_server_ended_is_told_apart()
 		$out["a model"] = server_cut(array("agent" => "model:4") + $row, $job, "Mia did not answer in time.", false);
 		$out["an agent outside"] = server_cut(array("agent" => "claude") + $row, $job, "x", true);
 		$held = array("hold_until" => 50); $door = 2;
-		$out["held"] = server_cut($row, $job, "unreachable", false); $out["a model held"] = server_cut(array("agent" => "model:4") + $row, $job, "Mia did not answer in time.", false);');
+		$out["held"] = server_cut($row, $job, "unreachable", false); $out["a model held"] = server_cut(array("agent" => "model:4") + $row, $job, "Mia did not answer in time.", false);
+		// The service failed first, and the last call never came back.
+		$row["sent_at"] = 60;
+		$out["ended last"] = server_cut($row, $job, "unreachable", false); $out["a model ended last"] = server_cut(array("agent" => "model:4") + $row, $job, "Mia did not answer in time.", false);');
 
 	if ($out === null) {
 		return;
 	}
 
 	pg_assert_same(array('tries used up' => true, 'not in time' => true, 'the time ran out' => true, 'it had answered' => false, 'no call made' => false, 'another reason' => false,
-		'a person\'s flow' => false, 'a model' => true, 'an agent outside' => false, 'held' => false, 'a model held' => false), $out);
+		'a person\'s flow' => false, 'a model' => true, 'an agent outside' => false, 'held' => false, 'a model held' => false,
+		'ended last' => true, 'a model ended last' => true), $out);
 }
 
 function test_site_keeper_silent_a_server_that_ends_the_work_pauses_no_duty()

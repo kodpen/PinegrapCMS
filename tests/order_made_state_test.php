@@ -281,4 +281,28 @@ function test_order_screens_tell_the_answers_of_a_piece_given_back()
 		$source = file_get_contents(__DIR__ . '/../pinegrap/' . $file);
 		pg_assert_same(2, substr_count($source, 'if (pg_order_piece_is_back($order_units_back['), $file . ': a line with an address and one without');
 	}
+
+	pg_assert_contains('if (pg_order_piece_is_back($order_units_back[', pg_test_read_source(PG_FUNCTIONS_DIR . '/print_packing_slip.php'), 'the packer does not make a piece that came back');
+}
+
+// A parent's own order page: the child whose place went back is told from the one who runs.
+function test_order_page_tells_the_customer_which_answers_were_given_back()
+{
+	$run = _order_made_state_run(<<<'PHP'
+$line = array('quantity' => 2, 'units' => array(1));
+$forms = array(array('quantity_number' => 1, 'fields' => array(array('label' => 'Name'))), array('quantity_number' => 2, 'fields' => array(array('label' => 'Name'))));
+$out['some'] = pg_order_reviews_with_back($forms, $line, 2);
+$out['none'] = (pg_order_reviews_with_back($forms, null, 2) === $forms);
+PHP
+	);
+
+	pg_assert_same('information', $run['some'][0]['fields'][0]['type'], 'every layout prints an information field');
+	pg_assert_contains('Returned', $run['some'][0]['fields'][0]['information']);
+	pg_assert_same('Name', $run['some'][0]['fields'][1]['label'], 'the answers stay');
+	pg_assert_same(1, count($run['some'][1]['fields']), 'the runner who still comes has no mark');
+	pg_assert_true($run['none']);
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
+	pg_assert_contains('if (pg_order_piece_is_back($order_units_back[', $source, 'the system layout');
+	pg_assert_contains("\$item['forms'] = pg_order_reviews_with_back(\$item['forms'], \$order_units_back[", $source, 'a custom layout');
 }

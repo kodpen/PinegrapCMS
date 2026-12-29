@@ -5,9 +5,9 @@ description: Key code CSV import and export (import_key_codes.php, view_key_code
 
 ## What does the import do with a code that is already there?
 - It is updated in the columns the file has (notes and an empty date as written), only when one differs; then `user` and `timestamp` become the importer's. Nothing differs: the row is left alone and counted "unchanged".
-- Before #735 (PR #1060) every code was deleted and re-inserted, reopening used codes.
-- `key_codes.code` is not unique (the affiliate flows add one row per code and offer). When the file's offer code matches one of the code's rows, only those rows are compared and updated, so an export of a code with several offers imports back unchanged (before, each line stamped its offer code on all rows and one offer was lost). Otherwise every row with that code is updated.
-- Offer codes compare as the database does (`pg_offer_codes_same()` in `pg_key_code_import_offer_rows()`, `pg_key_code_import_changes()`): `group2` is the row of `GROUP2`; case alone is no change (before, it stamped every row).
+- Before (PR #1060) every code was deleted and re-inserted, reopening used ones.
+- `key_codes.code` is not unique (the affiliate flows add one row per code and offer). When the file's offer code matches one of the code's rows, only those rows are compared and updated, so an export of a code with several offers imports back unchanged (before, one offer was lost). Otherwise every row with that code is updated.
+- Offer codes compare as the database does (`pg_offer_codes_same()` in `pg_key_code_import_offer_rows()`, `pg_key_code_import_changes()`): `group2` is the row of `GROUP2`; case alone is no change (before, it stamped every row). Nor are line ends (`product-import-line-ends.md`).
 - An enabled column in the file is written as given: re-importing an export taken before a single-use code was used opens it again. A file without the enabled column leaves enabled alone.
 
 ## And a new code?

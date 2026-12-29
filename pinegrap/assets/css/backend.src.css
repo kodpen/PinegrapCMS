@@ -49270,6 +49270,10 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+[data-ws-keeper-run-says]:not(:empty) {
+  padding: 0 12px 12px;
+  scroll-margin-block: 16px;
+}
 .ws-keeper-run-words {
   font-size: var(--pg-text-2);
   overflow-wrap: anywhere;
@@ -49306,6 +49310,13 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   .ws-keeper-week > .pg-sub-fold > .pg-sub-fold-head > .pg-sub-fold-state {
     white-space: normal;
   }
+}
+/* What a person asks: an order for a duty, and the parts of the report. */
+.ws-keeper-tell,
+.ws-keeper-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 /* The notebook: a line with what it is under it, its buttons at its end. */
 .ws-keeper-note-list {

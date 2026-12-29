@@ -6320,12 +6320,7 @@ function _render_system_widget_forgot_password($tree_json, $widget_id, $cfg = ar
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
     if ($send_to === '') $send_to = defined('PATH') ? PATH : '/';
 
-    $back_url = '';
-    if (!empty($cfg['login_page_id'])) $back_url = _pg_member_page_url($cfg['login_page_id']);
-    if ($back_url === '' && function_exists('get_page_type_url')) {
-        $legacy = get_page_type_url('login');
-        if ($legacy !== false && $legacy !== '') $back_url = (string)$legacy;
-    }
+    $back_url = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
     $back_url = pg_url_with_send_to($back_url, pg_visitor_return_url());
     if ($back_url === '') $back_url = $send_to;
 
@@ -9380,12 +9375,7 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
     if ($refused_return !== '') $send_to = $refused_return;
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
 
-    $login_url = '';
-    if (!empty($cfg['login_page_id'])) $login_url = _pg_member_page_url($cfg['login_page_id']);
-    if ($login_url === '' && function_exists('get_page_type_url')) {
-        $legacy = get_page_type_url('login');
-        if ($legacy !== false && $legacy !== '') $login_url = (string)$legacy;
-    }
+    $login_url = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
     if ($login_url === '') $login_url = $software . '/';
     $login_url = pg_url_with_send_to($login_url, pg_visitor_return_url());
 
@@ -9644,6 +9634,35 @@ function pg_ov_stamp_surcharge_row(&$node)
     if (!isset($marks['tokens']['__order_surcharge']) || empty($node['children']) || !is_array($node['children'])) return;
     foreach ($node['children'] as &$child) {
         pg_ov_stamp_surcharge_row($child);
+    }
+    unset($child);
+}
+
+// Order view trees saved before the starter's tax row carried shows_tax printed
+// "Tax (VAT) 0,00" in a shop that charges none. The outermost node that holds
+// the tax's amount and no other figure, with no eo_visible_if of its own, gets
+// shows_tax where it is a line of one label and that amount
+// (pg_ov_gift_card_row_from() reads the same line). A table's cell, or an
+// amount whose label stands beside it, is left alone: without it the cells
+// would shift or the label would stand over nothing.
+function pg_ov_stamp_tax_row(&$node)
+{
+    if (!is_array($node)) return;
+    if (isset($node['props']['_bindings']['eo_visible_if']) && (string)$node['props']['_bindings']['eo_visible_if'] !== '') {
+        return;
+    }
+    $marks = _pg_op_subtree_marks($node);
+    if (!isset($marks['tokens']['__order_tax'])) return;
+    if (count($marks['tokens']) === 1) {
+        $tag = isset($node['props']['tag']) ? strtolower((string)$node['props']['tag']) : '';
+        if ($tag === 'td' || $tag === 'th' || pg_ov_gift_card_row_from($node) === null) return;
+        if (!isset($node['props']['_bindings']) || !is_array($node['props']['_bindings'])) $node['props']['_bindings'] = array();
+        $node['props']['_bindings']['eo_visible_if'] = 'shows_tax';
+        return;
+    }
+    if (empty($node['children']) || !is_array($node['children'])) return;
+    foreach ($node['children'] as &$child) {
+        pg_ov_stamp_tax_row($child);
     }
     unset($child);
 }
@@ -10271,6 +10290,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
 
     $items = array();
     $_ov_today = pg_preorder_today();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+    $_ov_gone = pg_order_lines_not_coming($order_id);
     // The price before an offer is looked up only for a design that shows it.
     $_ov_was_named = strpos($tree_json, '__item_original_price') !== false;
     // The page a line's product opens on, as the cart links it.
@@ -10329,9 +10350,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 'ship_to'           => $item_ship_to,
                 'ship_to_id'        => (int)$r['ship_to_id'],
                 // "Pre-order, ships from <date>" when the line was sold on
-                // pre-order (its stored date, includes/fn/preorder.php), else ''.
+                // pre-order (its stored date, includes/fn/preorder.php) and
+                // still to come, else ''.
                 'preorder_label'    => pg_order_gift_card_label_with(
-                    pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
+                    isset($_ov_gone[(int) $r['item_id']]) ? '' : pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
                     $_ov_cards_waiting = $_ov_cards_waiting ?? pg_order_gift_card_waiting_labels((int) $order_id),
                     $r['item_id']),
                 'entity'            => $item_entity,
@@ -10771,6 +10793,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'has_proofs'               => !empty($_ov_proof_rows['order.proofs'][0]),
         'has_withdrawals'          => !empty($_ov_withdrawal_rows['order.withdrawals'][0]),
         'has_tax'                  => (int)$order['tax']       > 0,
+        // The starter's tax row: 0 too while the shop charges tax.
+        'shows_tax'                => pg_order_view_period_tax_shown(pg_tax_switched_on(), (int)$order['tax']),
         'has_shipping_cost'        => (int)$order['shipping']  > 0,
         'has_surcharge'            => (int)$order['surcharge'] > 0,
         // Cancellation gates
@@ -10890,6 +10914,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // The button says which document it opens: the order's ERP invoice where
     // the buyer can open one, else the summary.
     pg_order_summary_button_stamp($tree_decoded, $can_print_invoice ? pg_order_customer_invoice_url((int)$order['id']) : '');
+    pg_ov_stamp_tax_row($tree_decoded);
     pg_ov_stamp_payment_card($tree_decoded);
     pg_ov_stamp_tracking_block($tree_decoded);
     pg_ov_stamp_surcharge_row($tree_decoded);
@@ -11275,12 +11300,7 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
     if ($refused_return !== '') $send_to = $refused_return;
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
 
-    $login_url = '';
-    if (!empty($cfg['login_page_id'])) $login_url = _pg_member_page_url($cfg['login_page_id']);
-    if ($login_url === '' && function_exists('get_page_type_url')) {
-        $legacy = get_page_type_url('login');
-        if ($legacy !== false && $legacy !== '') $login_url = (string)$legacy;
-    }
+    $login_url = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
     if ($login_url === '') $login_url = $software . '/';
     $login_url = pg_url_with_send_to($login_url, pg_visitor_return_url());
 

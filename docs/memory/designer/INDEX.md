@@ -16,7 +16,7 @@
 - account-widget-forms.md: Designed account widgets: the login region's two states and per-placement ids, account_security's one form per block, links dropped in a grid, comments on a form detail page, one-screen widget kinds.
 - ad-region-interval-default.md: A blank autoplay Interval (stored 0) turns every five seconds on the classic <ad> region and the Ad Region widget alike, through pg_ad_region_interval_seconds() (#13199)
 - ad-region-widget.md: Ad Region widget (ad_region, #1836): the classic <ad> region in the designer; which ads show and in which order, the carousel and its rotation, raw ad markup, edit chips, what is left out.
-- address-labels-in-editor.md: City and state labels in the visual editor follow the store's default country (İlçe and İl for Turkey): the starters write its words, the canvas swaps default words; twin of the site render stamp
+- address-labels-in-editor.md: Address labels in the visual editor follow the store's default country (İlçe and İl for Turkey, County and Postcode for the UK): starters, canvas swap; twin of the site render stamp
 - ads-ad-regions-hunt.md: The bug hunts in Ads and ad regions (2026-12-04, 2026-12-18): what was fixed, what was read clean, the issue opened, what is left [decision: decisions-made-product-222.md, decisions-made-product-227.md]
 - affiliate-sign-up-widget-hunt.md: Bug hunt of the Affiliate Sign Up Form widget and affiliate_sign_up_form.php (2026-12-19, #17013): what was fixed, what read clean, what was left
 - affiliate-sign-up-widget-signed-out.md: The Affiliate Sign Up Form widget for a visitor who is not signed in: sign in first and come back, the starter's signed-out part, old trees fitted per request, its settings (#14132)

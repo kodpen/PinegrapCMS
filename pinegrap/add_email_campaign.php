@@ -186,7 +186,7 @@ if ($_POST) {
 
         // if there are no recipients, refuse
         if (!$picked['recipients']) {
-            $errors['recipients'] = lang('Please select at least one recipient.');
+            $errors['recipients'] = pg_email_campaign_no_recipients_text($picked, $got_campaign_id);
         }
     }
 

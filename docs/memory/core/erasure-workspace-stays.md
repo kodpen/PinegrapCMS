@@ -8,6 +8,7 @@ module: privacy_ws_records
 - The conversation: what people and assistants wrote.
 - What cannot be told from other people's is said on the screen where the site has such a record (`pg_privacy_ws_left()`): waiting "new contact" changes, the shared words of a bulk change, results of ended flow runs (30 days), assistants' notes; sent e-mails always.
 - Architect (2026-12-26): the notes and the boards staff keep, imported ones too, are free text. They stay as they are and are never searched for the name or the address, as e-mail, SMS and WhatsApp conversations are not (`workflow/decisions-made-product-394.md`). The same list says one sentence for the notes and boards and one for the conversations, where the site has any; the notes the erasure itself deletes do not count.
+- What was typed or imported into a Data table's cells (a members' register with name and IBAN) is not searched for: only cells that link to the person are emptied. The list says so where such a row stays, one in the bin too (`_pg_privacy_ws_typed_rows()`, #23171). Before, a register kept the name after "The person has been erased." and no screen said it.
 - The tag stays as a number (`ws_refs`); it reads "Deleted record" and has no link.
 - Merging two contacts moves the changes to the kept one (`pg_contact_holders()`); only an erasure empties them.
 

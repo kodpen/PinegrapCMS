@@ -408,6 +408,28 @@ function ws_wtable_query_total_text($column, $value)
 }
 
 /**
+ * An average as a screen shows it: the column's own decimals and two more
+ * (a formula has none of its own), or as many as leave two figures of a
+ * smaller one, so it does not read 0. Money, already a whole minor unit,
+ * stays as it is. What flows, the API and a download read is not shortened.
+ * Pure.
+ *
+ * @param array          $column the column averaged
+ * @param int|float|null $value  ws_wtable_rows_totals() avg
+ * @return int|float|null
+ */
+function ws_wtable_average_short($column, $value)
+{
+    if (!is_float($value) || ($value == 0) || ((string) ($column['type'] ?? '') === 'money')) {
+        return $value;
+    }
+
+    $places = (int) ($column['options']['decimals'] ?? 0) + 2;
+
+    return round($value, min(10, max($places, 1 - (int) floor(log10(abs($value))))));
+}
+
+/**
  * The query bar in the box of the table's "Filter": a line per condition as
  * typed and an empty one to add, each a column, a comparison and a value (a
  * list for a status, a checkbox and a person, a date picker for a date), how

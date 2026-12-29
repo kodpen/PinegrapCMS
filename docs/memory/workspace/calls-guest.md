@@ -26,4 +26,4 @@ description: A guest in a Workspace call (CL5): the guest page's bar with Join (
 
 ## How was it checked?
 - Unit tests: `tests/workspace_calls_guest_test.php` (Join only under node, the bar's wiring, texts, bundle, no ring), `tests/workspace_calls_screen_test.php`, `tests/standalone_css_tokens_test.php`.
-- Not run: a real guest and a staff browser in one call.
+- Tried in two browsers: `law-office-seams-hunt.md`.

@@ -414,7 +414,7 @@ function erp_tax2_total_sql($totals)
  */
 function erp_product_columns($alias = 'p')
 {
-    return $alias . ".id, " . $alias . ".name, " . $alias . ".short_description, " . $alias . ".price, " . $alias . ".tax_rate,
+    return $alias . ".id, " . $alias . ".name, " . $alias . ".short_description, " . $alias . ".price, " . $alias . ".taxable, " . $alias . ".tax_rate,
         " . $alias . ".enabled, " . $alias . ".inventory, " . $alias . ".inventory_quantity, " . $alias . ".out_of_stock,
         " . $alias . ".image_name" . (erp_on_behalf_ready('products') ? ", " . $alias . ".on_behalf" : '');
 }
@@ -601,14 +601,20 @@ function erp_product_line_data($product_id)
 /**
  * The tax rate a line starts with when its product is picked: the product's
  * own, or the zone rate of the account's address (the store's, without an
- * account) when the product leaves it to the zone.
+ * account) when the product leaves it to the zone. A product that is not
+ * taxable starts at 0% wherever the account is, as at the checkout and the
+ * counter (pg_order_line_tax_rate()).
  *
- * @param array $row         products row: tax_rate
+ * @param array $row         products row: taxable, tax_rate
  * @param int   $account_id
  * @return array ['rate' => float, 'source' => 'product' | 'zone']
  */
 function erp_product_line_rate($row, $account_id = 0)
 {
+    if (isset($row['taxable']) && !(int) $row['taxable']) {
+        return array('rate' => 0.0, 'source' => 'product');
+    }
+
     if (isset($row['tax_rate']) && ($row['tax_rate'] !== '')) {
         return array('rate' => (float) $row['tax_rate'], 'source' => 'product');
     }
@@ -636,7 +642,7 @@ function erp_product_rate_rows(array $ids)
         return $out;
     }
 
-    foreach ((array) db_items("SELECT p.id, p.tax_rate" . (erp_on_behalf_ready('products') ? ', p.on_behalf' : '') . " FROM products p
+    foreach ((array) db_items("SELECT p.id, p.taxable, p.tax_rate" . (erp_on_behalf_ready('products') ? ', p.on_behalf' : '') . " FROM products p
         WHERE p.id IN ('" . implode("','", $ids) . "')" . pg_catalog_bin_live_sql('p')) as $row) {
         $out[(int) $row['id']] = $row;
     }
@@ -648,8 +654,9 @@ function erp_product_rate_rows(array $ids)
  * A products row as the editor wants it.
  *
  * price is kurus, the way the editor works with money. tax_rate is the rate
- * the line starts with: the product's own, or the store's zone rate when the
- * product leaves it to the zone (tax_rate_source says which). stock is null
+ * the line starts with: the product's own (0 when it is not taxable), or the
+ * store's zone rate when the product leaves it to the zone (tax_rate_source
+ * says which). stock is null
  * when the product is not stock-tracked. offer is the automatic campaign on
  * the product, or null.
  *

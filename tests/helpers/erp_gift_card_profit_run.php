@@ -8,7 +8,7 @@
  * functions. Prints one JSON object for tests/erp_profit_gift_card_test.php,
  * tests/erp_profit_exchange_difference_test.php,
  * tests/erp_profit_goods_lost_test.php, tests/erp_profit_unsent_units_test.php,
- * tests/erp_profit_goods_sent_again_test.php
+ * tests/erp_profit_goods_sent_again_test.php, tests/erp_profit_few_queries_test.php
  * and tests/erp_on_behalf_reports_test.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -108,13 +108,43 @@ if (isset($shop['marked'])) {
 
 // A site that can send the goods of an order again, with sets and the units
 // each line took from the stock.
-if (isset($shop['sent_again'])) {
+if (isset($shop['sent_again']) || isset($shop['periods'])) {
     $tables['orders'] .= ', follows_order_id INTEGER DEFAULT 0, follows_kind DEFAULT \'\'';
     $tables['order_items'] .= ', stock_taken INTEGER DEFAULT NULL, stock_returned INTEGER DEFAULT NULL';
     $tables['order_item_components'] = 'id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, product_id INTEGER, quantity INTEGER DEFAULT 1, unit_cost DEFAULT NULL,'
         . ' stock_taken INTEGER DEFAULT NULL, stock_returned INTEGER DEFAULT NULL';
     $tables['product_bundle_items'] = 'id INTEGER PRIMARY KEY, bundle_id INTEGER, product_id INTEGER, quantity INTEGER DEFAULT 1, sort_order INTEGER DEFAULT 0';
     $tables['order_return_item_parts'] = 'id INTEGER PRIMARY KEY, return_id INTEGER, return_item_id INTEGER, product_id INTEGER, quantity INTEGER, kept_quantity INTEGER DEFAULT 0, fit_quantity INTEGER DEFAULT NULL';
+}
+
+// A site whose whole report is asked for keeps what each bundle line was sold
+// with, and can have its documents many times over.
+if (isset($shop['periods'])) {
+    $tables['erp_invoice_item_components'] = 'id INTEGER PRIMARY KEY, line_id INTEGER, product_id INTEGER, quantity REAL DEFAULT 1';
+    $tables['products'] .= ', price INTEGER DEFAULT 0, backorder INTEGER DEFAULT 0, enabled INTEGER DEFAULT 1, recurring INTEGER DEFAULT 0';
+
+    // What pg_bundle_items() reads of a component.
+    foreach (array('add_comment', 'add_comment_page_id', 'email_page', 'grant_private_access', 'membership_renewal', 'submit_form', 'submit_form_create', 'submit_form_custom_form_page_id', 'submit_form_update') as $column) {
+        $tables['products'] .= ', ' . $column . ' DEFAULT 0';
+    }
+
+    foreach (array('erp_invoices', 'erp_invoice_items', 'erp_stock_moves', 'erp_invoice_item_components') as $name) {
+        $rows = $shop[$name];
+
+        for ($copy = 1; $copy < ($shop['copies'] ?? 1); $copy++) {
+            foreach ($rows as $row) {
+                foreach (array('id', 'invoice_id', 'line_id', 'parent_invoice_id', 'parent_line_id') as $key) {
+                    if (!empty($row[$key])) {
+                        $row[$key] += 1000 * $copy;
+                    }
+                }
+
+                $shop[$name][] = $row;
+            }
+        }
+    }
+
+    function erp_stock_bundles_ready() { return true; }
 }
 
 foreach ($tables as $name => $columns) {
@@ -131,6 +161,7 @@ function pg_test_sql($sql, $params = array())
 {
     global $pdo;
 
+    $GLOBALS['pg_test_queries'] = ($GLOBALS['pg_test_queries'] ?? 0) + 1;
     $sql = str_replace(array('LEAST(', 'GREATEST(', ' / NULLIF(', 'ON DUPLICATE KEY UPDATE'), array('MIN(', 'MAX(', ' * 1.0 / NULLIF(', 'ON CONFLICT DO UPDATE SET'), $sql);
     $sql = preg_replace(array('/= VALUES\((\w+)\)/', '/CONCAT\(([\w.]+), \' \', ([\w.]+)\)/'), array('= excluded.$1', '($1 || \' \' || $2)'), $sql);
     $sql = preg_replace("/DATE_FORMAT\(([\w.]+), ('[^']+')\)/", 'strftime($2, $1)', $sql);
@@ -162,7 +193,7 @@ if (!isset($shop['lost'])) {
     function pg_orders_units_to_send(array $order_ids, $now = null) { return array(); }
 }
 function erp_stock_ready() { return true; }
-function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, avg_cost_fine, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
+function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, avg_cost_fine, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: (isset($GLOBALS['shop']['periods']) ? '' : array('avg_cost' => 0, 'last_cost' => 0)); }
 function pg_returns_ready() { return pg_schema_has('order_returns'); }
 function api_money($amount) { return (int) $amount; }
 function erp_tax_label($key = '') { return 'Tax'; }
@@ -178,6 +209,20 @@ foreach (array('fn/ecommerce', 'fn/tax_inside', 'fn/xlsx_write', 'fn/order_disco
 if (isset($shop['marked'])) {
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/rules.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
+}
+
+// The whole report of each period, and how many queries it asked.
+if (isset($shop['periods'])) {
+    $out = array();
+
+    foreach ($shop['periods'] as $name => $period) {
+        $GLOBALS['pg_test_queries'] = 0;
+        $out[$name] = array('report' => erp_profit_report($period[0], $period[1], array('orders' => !empty($period[2]))));
+        $out[$name]['queries'] = $GLOBALS['pg_test_queries'];
+    }
+
+    echo json_encode($out);
+    exit;
 }
 
 $out = array('run' => erp_order_profit_run(function () { return 60; }));

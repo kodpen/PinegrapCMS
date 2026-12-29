@@ -119,6 +119,37 @@ function test_geo_country_label_used_by_the_express_order()
 	pg_assert_true(strpos($page, "\$country_options[\$country['name']]") === false, 'the classic page keys no option by the stored name');
 }
 
+// The options of a country select are named and ordered by the label, and a
+// label two rows share keeps both of them.
+function test_geo_country_select_values()
+{
+	$options = pg_geo_country_select_values(array(
+		array('name' => 'Zimbabwe', 'code' => 'ZW'),
+		array('name' => 'My Own Name', 'code' => 'BR'),
+		array('name' => 'My Own Name', 'code' => 'AR'),
+	));
+
+	pg_assert_same(array('BR', 'AR', 'ZW'), array_values($options), 'in the order of the labels');
+	pg_assert_same(array('My Own Name', 'My Own Name (AR)'), array_slice(array_keys($options), 0, 2), 'both rows of a shared label');
+	pg_assert_same(pg_geo_country_label('Zimbabwe', 'ZW'), array_search('ZW', $options, true));
+	pg_assert_same(array(), pg_geo_country_select_values(array()));
+}
+
+// The shipping address page and the affiliate sign-up form name their
+// countries as the billing page does, the verified addresses included.
+function test_geo_country_label_used_by_the_shipping_address_and_the_affiliate_form()
+{
+	foreach (array('get_shipping_address_and_arrival.php', 'get_affiliate_sign_up_form_screen_content.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_true(strpos($source, '+= pg_geo_country_select_values($countries)') !== false, $file . ' names and orders the countries');
+		pg_assert_true(strpos($source, "\$country_options[\$country['name']]") === false, $file . ' keys no option by the stored name');
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_shipping_address_and_arrival.php');
+	pg_assert_true(strpos($source, "h(\$country['name'])") === false, 'the verified addresses print no stored name');
+	pg_assert_true(strpos($source, "escape_javascript(\$verified_shipping_address['country_name'])") === false, 'nor does the address they show');
+}
+
 // Rows with the same label keep their order, so states already ordered by
 // name stay ordered within their country.
 function test_geo_sort_by_label_keeps_the_order_of_equal_labels()
