@@ -7293,8 +7293,19 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $pictures = (isset($covers['error']) || ($pictures === null)) ? $covers : array('said' => $pictures['said'] . "\n" . $covers['said']) + $covers;
     }
 
-    // Nothing is written: what was copied into a public folder for it goes too.
-    $unlaid = function () use ($viewer, $check) {
+    // Nothing is written: what was copied into a public folder for it goes too,
+    // and the change names its pictures as before, so the next press lays them
+    // anew.
+    $unlaid = function () use ($viewer, $check, $pictures) {
+        if (($pictures !== null) && !isset($pictures['error'])) {
+            db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($check['change']['fields'], (int) $check['change']['id']));
+        }
+
+        if (!empty($pictures['covers'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+            ws_change_covers_forget($pictures['covers']);
+        }
+
         if ((int) ($check['change']['assist_job_id'] ?? 0) > 0) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
             ws_assist_pl_left($viewer, $check['change']);
@@ -7396,12 +7407,6 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     }
 
     if (!$done['ok']) {
-        if (!empty($pictures['covers'])) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
-            ws_change_covers_forget($pictures['covers']);
-            db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($check['change']['fields'], (int) $change['id']));
-        }
-
         $unlaid();
         $release('failed', $done['error']);
 

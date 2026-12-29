@@ -17,7 +17,7 @@ description: The words of a job's picture in the site's other languages (words_i
 - The server reads a layer only when every visitor may open its file (`pg_picture_tr_server_picture()`), so `ws_assist_pl_ground()` copies pictures into the public one's folder and its layers name the copies.
 - The rule: a picture goes public only where the job made it itself and the cover shows it. With any other closed picture in the document, or in that of a picture it was drawn from (`ws_assist_pl_own()`), nothing is copied: every language shows the cover as drawn.
 - A 3D drawing's file is no made thing: `made[].drew` notes it with its SHA-1.
-- An undone change, or one refused after its cover was put, moves cover and copies (`put.beside`) to the Recycle Bin (`ws_assist_pl_left()`).
+- An undone change, or one refused after its cover was put, moves cover and copies (`put.beside`) to the Recycle Bin (`ws_assist_pl_left()`). A refused one names its pictures as before (m1), so the next press lays them anew.
 
 ## Words given after the cover was put?
 - They enter the store only as a change is applied: with none waiting `edit_canvas` answers `words_late`, and `ok` false when words were all it was given.
