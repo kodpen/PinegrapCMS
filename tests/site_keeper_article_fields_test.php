@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_outside.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
 /** A collection with every kind of field an article has. */
 function site_keeper_article_fields_test_form()
@@ -127,6 +128,57 @@ function test_site_keeper_article_fields_required_that_nobody_fills()
 	pg_assert_same(array('“signed_photo”', '“Correction”', '“address”', '“' . str_repeat('a', 60) . '…”'), ws_keeper_article_unfilled($fields, site_keeper_article_fields_test_of(), array('spot' => 'Standard'), $filters),
 		'not the writer\'s, no starting value, not the name under it, and not what the publication sets');
 	pg_assert_same(array(), ws_keeper_article_unfilled(site_keeper_article_fields_test_form(), site_keeper_article_fields_test_of(), array(), array()), 'nothing is required');
+}
+
+function test_site_keeper_article_fields_a_statement_box_stops_no_article()
+{
+	$box = function ($id, $name) {
+		return array('id' => $id, 'name' => $name, 'type' => 'check box', 'role' => '', 'wysiwyg' => 0, 'required' => 1, 'label' => $name);
+	};
+	$fields = array($box(20, 'rights'), $box(21, 'topics'));
+	$states = pg_submitted_form_statements_of($fields, array(20 => 1, 21 => 3));
+
+	pg_assert_same(array('“topics”'), ws_keeper_article_unfilled($fields, site_keeper_article_fields_test_of(), array(), array(), $states), 'one of several choices is still asked for');
+	pg_assert_same(array('“rights”', '“topics”'), ws_keeper_article_unfilled($fields, site_keeper_article_fields_test_of(), array(), array()), 'read from the form, not from the names');
+}
+
+/** The required check boxes a template's article form draws, by name: how many boxes each has. */
+function site_keeper_article_fields_test_boxes($node, $boxes = array())
+{
+	$attrs = array();
+
+	foreach ((array) ($node['props']['_attrs'] ?? array()) as $attr) {
+		$attrs[$attr['name'] ?? ''] = $attr['value'] ?? '';
+	}
+
+	if ((($attrs['type'] ?? '') === 'checkbox') && array_key_exists('required', $attrs)) {
+		$boxes[$attrs['name']] = ($boxes[$attrs['name']] ?? 0) + 1;
+	}
+
+	foreach ((array) ($node['children'] ?? array()) as $child) {
+		$boxes = is_array($child) ? site_keeper_article_fields_test_boxes($child, $boxes) : $boxes;
+	}
+
+	return $boxes;
+}
+
+function test_site_keeper_article_fields_the_templates_statement_boxes()
+{
+	foreach (array('news' => 'rights', 'magazine' => 'rights', 'social' => 'guidelines') as $template => $name) {
+		$found = false;
+
+		foreach (_pg_tpl_include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-' . $template . '.php')['widgets'] as $widget) {
+			$boxes = site_keeper_article_fields_test_boxes($widget['tree'] ?? array());
+
+			if (isset($boxes[$name])) {
+				$fields = array(array('id' => 30, 'name' => $name, 'type' => 'check box', 'required' => 1, 'label' => $name));
+				$found = true;
+				pg_assert_same(array(), ws_keeper_article_unfilled($fields, site_keeper_article_fields_test_of(), array(), array(), pg_submitted_form_statements_of($fields, array(30 => $boxes[$name]))), $template);
+			}
+		}
+
+		pg_assert_true($found, $template . ' asks for it');
+	}
 }
 
 function test_site_keeper_article_fields_what_is_the_sites_stays_in_a_map()
