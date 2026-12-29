@@ -297,7 +297,7 @@ function pg_whatsapp_form_section_html($page_id, $posted = array())
 
     if (!$offered) {
         $notes .= '
-                            <div class="col-12 my-1"><div class="alert theme-info mb-0">' . lang('No approved template can be chosen yet. Templates are read from Meta every six hours and after the WhatsApp card is saved; one with an image, video or document header or a copy-code button cannot be used here.') . '</div></div>';
+                            <div class="col-12 my-1"><div class="alert theme-info mb-0">' . lang('No approved template can be chosen yet. Templates are read from Meta every six hours and after WhatsApp is saved in Connections; one with an image, video or document header or a copy-code button cannot be used here.') . '</div></div>';
     }
 
     return '

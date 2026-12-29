@@ -1555,7 +1555,7 @@
     "Documentation": "Documentation",
     "Documents": "Documents",
     "Documents and receipts dated on or before this day can no longer be issued, cancelled, returned or paid. A return made now is dated now, in the open period.": "Les documents et encaissements datés de ce jour ou d’avant ne peuvent plus être émis, annulés, retournés ni payés. Un retour fait maintenant est daté d’aujourd’hui, dans la période ouverte.",
-    "Documents do not change stock counts (ERP settings); costs are still kept.": "Les documents ne modifient pas les quantités en stock (paramètres ERP) ; les coûts sont tout de même conservés.",
+    "Documents do not change stock counts (Site Settings › Accounting › Sales); costs are still kept.": "Les documents ne modifient pas les quantités en stock (Paramètres du site › Comptabilité › Ventes) ; les coûts sont tout de même conservés.",
     "Documents needed": "Documents nécessaires",
     "Documents of the period": "Documents de la période",
     "Documents of the volunteer": "Documents du bénévole",

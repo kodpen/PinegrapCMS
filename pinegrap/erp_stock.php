@@ -155,7 +155,7 @@ if (!empty($low_products)) {
 }
 
 if (!erp_stock_documents_on() && erp_stock_ready()) {
-    $output_notes .= '<div class="form-text px-5 pb-3">' . lang('Documents do not change stock counts (ERP settings); costs are still kept.') . '</div>';
+    $output_notes .= '<div class="form-text px-5 pb-3">' . lang('Documents do not change stock counts (Site Settings › Accounting › Sales); costs are still kept.') . '</div>';
 }
 
 if ($uncosted > 0) {

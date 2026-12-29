@@ -871,7 +871,7 @@ function pg_whatsapp_message_settings_fields()
 
     if (!$offered) {
         $html .= '
-                                        <div class="col-12"><div class="alert theme-info mb-0">' . lang('No approved template can be chosen yet. Templates are read from Meta every six hours and after the WhatsApp card is saved; one with an image, video or document header or a copy-code button cannot be used here.') . '</div></div>';
+                                        <div class="col-12"><div class="alert theme-info mb-0">' . lang('No approved template can be chosen yet. Templates are read from Meta every six hours and after WhatsApp is saved in Connections; one with an image, video or document header or a copy-code button cannot be used here.') . '</div></div>';
     }
 
     foreach (pg_whatsapp_message_events() as $event => $definition) {

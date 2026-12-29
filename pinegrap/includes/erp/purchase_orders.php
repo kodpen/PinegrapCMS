@@ -867,7 +867,7 @@ function erp_purchase_order_mail_send($order_id, $to, $subject, $message, $user_
     $sender = function_exists('erp_reconciliation_sender') ? erp_reconciliation_sender() : '';
 
     if ($sender === '') {
-        return $fail(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        return $fail(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     $mail_id = erp_mail_record('purchase_order', (int) $order['id'], 'manual', implode(', ', $addresses['addresses']), $subject, $message, $user_id);

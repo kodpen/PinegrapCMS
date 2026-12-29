@@ -52,7 +52,7 @@ function test_dashboard_brief_part_hours()
 function test_dashboard_brief_tips_per_dashboard()
 {
 	$grip = h(lang('Did you know the widgets can be dragged by the grip at the right of their headers?'));
-	$theme = h(lang('You will find the widget theme settings in Site Settings, under Appearance.'));
+	$theme = h(lang('You will find the look of the widgets, "Card style", in Site Settings › Appearance › Dashboard.'));
 	$look = h(lang('Card style, backdrop and density are yours to choose: Edit dashboard, then Look.'));
 	$move = h(lang('In Edit dashboard the cards move by their grip, or with the arrow keys once the grip has focus.'));
 	$channel = h(lang('A message in a channel can become a task from its right-click menu.'));

@@ -23,7 +23,7 @@ description: The words an application agent reads on its own routes: the brief's
 
 ## What does a paused agent's key get?
 - Every route of an agent's own answers 403 forbidden for a key that is no active app agent (`ws_api_agent_caller()`).
-- When the key's application has a paused app agent (`ws_api_agent_caller_paused_handle()`, no device or OAuth connection), the text is "@handle is paused on the Agents card (Site Settings): its own routes answer again once a person sets it back to Active there." (`ws_agent_caller_refusal_text()`); any other caller keeps "Only an active application agent, with its own key, may use this endpoint."
+- When the key's application has a paused app agent (`ws_api_agent_caller_paused_handle()`, no device or OAuth connection), the text is "@handle is paused in Site Settings › Assistants and agents › Workspace agents: its own routes answer again once a person sets it back to Active there." (`ws_agent_caller_refusal_text()`); any other caller keeps "Only an active application agent, with its own key, may use this endpoint."
 - No route sets the status: the Agents card has no endpoint on purpose (`api/api-settings-no-endpoint.md`).
 
 ## Where are they pinned?

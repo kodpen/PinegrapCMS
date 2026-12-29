@@ -335,7 +335,7 @@ function pg_maintenance_scan_head_html(array $face, array $notes = array(), $inf
 function pg_maintenance_scan_screens()
 {
     return array(
-        'software_update.php' => 'Open Software Update',
+        'software_update.php' => 'Open Software Updater',
         'backups.php'         => 'Open Backups',
         'database_engine.php' => 'Open Database Engine',
         'software_repair.php' => 'Open Repair Software',

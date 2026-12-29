@@ -1923,7 +1923,7 @@ function erp_api_receipts_email($params)
     }
 
     if (erp_reconciliation_sender() === '') {
-        api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        api_fail_validation(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     erp_api_receipt_paper_warn($paper);

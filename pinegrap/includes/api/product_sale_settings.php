@@ -373,7 +373,7 @@ function api_product_sale_problem($name, $kind, $value, $site) {
 	if ((strpos($name, 'gift_card') === 0) && !$site['gift_cards']) {
 
 		return api_product_field_refusal($name, lang(array(
-			'string' => '{var:1} cannot be written while gift cards are off in the commerce settings.',
+			'string' => '{var:1} cannot be written while gift cards are off in Site Settings › Ecommerce › Gift cards.',
 			'vars'   => array($name)
 		)));
 
@@ -382,7 +382,7 @@ function api_product_sale_problem($name, $kind, $value, $site) {
 	if (in_array($name, array('commissionable', 'commission_rate_limit'), true) && !$site['affiliate']) {
 
 		return api_product_field_refusal($name, lang(array(
-			'string' => '{var:1} cannot be written while the affiliate programme is off in the commerce settings.',
+			'string' => '{var:1} cannot be written while the affiliate programme is off in Site Settings › Ecommerce › Affiliate programme.',
 			'vars'   => array($name)
 		)));
 

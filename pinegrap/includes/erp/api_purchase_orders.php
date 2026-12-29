@@ -758,7 +758,7 @@ function erp_api_purchase_orders_email($params)
     }
 
     if (erp_reconciliation_sender() === '') {
-        api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        api_fail_validation(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     erp_pdf_letters_api_warn('purchase_order', (int) $order['id'], (string) $order['full_number']);

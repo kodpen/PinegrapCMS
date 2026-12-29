@@ -719,7 +719,7 @@ function erp_quote_invoice_differs($quote, $grand_total, $tax2_on)
         'vars' => array(erp_money_out_currency((int) $grand_total, $currency), erp_money_out_currency((int) $quote['grand_total'], $currency))));
 
     if (!$tax2_on && ((int) ($quote['tax2_total'] ?? 0) !== 0)) {
-        $said .= ' ' . lang('The quote\'s second tax is not on the draft: the ERP settings no longer name a second tax.');
+        $said .= ' ' . lang('The quote\'s second tax is not on the draft: Site Settings › Accounting › Documents no longer names a second tax.');
     }
 
     return $said;
@@ -960,7 +960,7 @@ function erp_quote_mail_refusal($quote)
         return lang('Sending documents by e-mail comes with the software update; run the update to use it.');
     }
 
-    return (function_exists('erp_reconciliation_sender') && (erp_reconciliation_sender() !== '')) ? '' : lang('The store has no e-mail address to send from. Set one under Settings.');
+    return (function_exists('erp_reconciliation_sender') && (erp_reconciliation_sender() !== '')) ? '' : lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.');
 }
 
 /**

@@ -1531,7 +1531,7 @@ function upgrade_2026_11_0_erp_efatura_threshold() {
 	install_add_column('config', 'erp_efatura_web_threshold', "BIGINT UNSIGNED NOT NULL DEFAULT 50000000");
 	install_add_column('config', 'erp_efatura_general_threshold', "BIGINT UNSIGNED NOT NULL DEFAULT 300000000");
 
-	install_note(lang('ERP: System Status warns when the year\'s sales come near the e-Fatura limit. You can change the amounts in the ERP settings.'));
+	install_note(lang('ERP: System Status warns when the year\'s sales come near the e-Fatura limit. You can change the amounts in Site Settings › Accounting › e-Fatura threshold.'));
 
 }
 
