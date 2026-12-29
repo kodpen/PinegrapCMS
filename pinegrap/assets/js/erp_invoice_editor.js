@@ -955,7 +955,9 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
             } else {
                 parts.push(fill(texts.stock, stock));
             }
-        } else if (texts.noStockTracking) {
+        } else if (row.dataset.erpStock !== undefined && texts.noStockTracking) {
+            // Not said of a line drawn with its code alone: its stock was
+            // not read (erp_invoice_form_line_row()).
             parts.push(texts.noStockTracking);
         }
         if (row.dataset.erpDisabled === '1' && texts.disabled) {
@@ -1697,6 +1699,8 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), fun
         if (picked) {
             noteProduct(row, picked);
             row.dataset.erpPickPrice = field(row, 'unit_price') ? field(row, 'unit_price').value.trim() : '';
+        }
+        if (row.dataset.erpSku) {
             updateHint(row);
         }
     });
