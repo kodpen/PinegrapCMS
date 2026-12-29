@@ -12,7 +12,7 @@ description: Rules for importing marketplace orders (includes/api/outbound/order
 - An `imported` row whose `order_id` is 0 = a package already cancelled when first seen; no order is written for it (`marketplace-order-status-sync.md`).
 
 ## Which checkout side effects are used?
-- The checkout page's side effects are NOT used. The three wanted: stock decrement, `pg_marketplace_product_changed()`, `create_notification('new_order')`.
+- Not the checkout's. Wanted: stock decrement, `pg_marketplace_product_changed()`, `create_notification('new_order')`, the pre-order day ([[preorder-line-other-doors]]).
 - Deliberately left out (header of `includes/api/outbound/orders.php`): the receipt e-mail (the marketplace sent one), auto-registration, reward points, gift card issuance, e-mail campaigns, offers (they would re-price the sale against rules the marketplace never knew) and payment.
 - `process_order_cancellation()` is not used for import either: it attempts a refund on an order that never passed the gateway.
 
