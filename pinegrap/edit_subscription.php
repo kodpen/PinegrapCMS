@@ -34,7 +34,7 @@ pg_request_single_values(array('id', 'product', 'quantity', 'amount', 'day', 'st
 $id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
 $product_id = is_scalar($_REQUEST['product'] ?? null) ? (int) $_REQUEST['product'] : 0;
 $quantity = is_scalar($_REQUEST['quantity'] ?? null) ? (int) $_REQUEST['quantity'] : 0;
-$subscription_url = PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php' . (($id > 0) ? '?id=' . $id : '');
+$subscription_url = PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php' . (($id > 0) ? '?id=' . $id . pg_subscription_send_to_query() : '');
 $liveform = new liveform('edit_subscription');
 
 // Back to the subscription with a message there.
@@ -71,7 +71,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $liveform->mark_error('_error_' . $key, h($error));
     }
 
-    go(PATH . SOFTWARE_DIRECTORY . '/' . pg_subscription_change_shop_url($id, $product_id, $quantity));
+    go(PATH . SOFTWARE_DIRECTORY . '/' . pg_subscription_change_shop_url($id, $product_id, $quantity) . pg_subscription_send_to_query());
 }
 
 $record = pg_subscription_operator_record($id);
@@ -145,6 +145,7 @@ echo
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Product and quantity')) . '</h2>
                 <div class="card-body">
                     <form method="get" action="edit_subscription.php" class="disable_shortcut">
+                        <input type="hidden" name="send_to" value="' . h(pg_send_to_url('')) . '">
                         <input type="hidden" name="id" value="' . $id . '">
                         <div class="row g-5 align-items-end mb-5">
                             <div class="col-12 md:col-6"><label class="form-label" for="product">' . h(lang('Product')) . '</label>
@@ -157,7 +158,7 @@ echo
                     ' . $output_effect . '
                 </div>
             </div>
-            <form method="post" action="edit_subscription.php" id="subscription_change" autocomplete="off">
+            <form method="post" action="edit_subscription.php?id=' . $id . h(pg_subscription_send_to_query()) . '" id="subscription_change" autocomplete="off">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $id . '">
                 <input type="hidden" name="product" value="' . (int) $form['product'] . '">

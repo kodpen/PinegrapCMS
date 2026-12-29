@@ -803,6 +803,7 @@ function pg_page_list_rows($view, $pages)
     $styles = pg_page_list_style_cells($view, $pages);
     $quick_edit = $view['quick_edit'] ?? pg_page_quick_edit_columns();
     $check = pg_page_list_check_html();
+    $view_filter = (($view['filter'] ?? 'default') !== 'default') ? (string) $view['filter'] : '';
     $rows = array();
 
     // Experiments: a chip on a page with an open one and on its variant
@@ -826,6 +827,14 @@ function pg_page_list_rows($view, $pages)
         // A visual-editor page opens in the visual editor; everything else
         // (custom style, folder default) in the page screen.
         $edit_url = pg_page_edit_url($page);
+
+        // Either screen's back arrow returns to the view the row stood in.
+        if ($view_filter !== '') {
+            $edit_url .= (strpos($edit_url, 'edit_page.php') === 0)
+                ? '&filter=' . $view_filter
+                : '&send_to=' . urlencode(PATH . SOFTWARE_DIRECTORY . '/view_pages.php?filter=' . $view_filter);
+        }
+
         $visual = pg_page_is_visual_design($page);
         $quick = function ($field, $value) use ($quick_edit, $id, $page, $visual) {
             return pg_page_quick_cell_editable($field, $page, $visual, $quick_edit)

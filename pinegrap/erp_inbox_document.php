@@ -37,7 +37,12 @@ if ($row === null) {
     exit();
 }
 
-$self_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_inbox_document.php?id=' . $id;
+// The filtered list the document was opened from, kept by the forms and the
+// reloads below, so the back arrow returns to that view.
+$send_to = pg_send_to_url('');
+$send_to_query = ($send_to !== '') ? '&send_to=' . urlencode($send_to) : '';
+$self_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_inbox_document.php?id=' . $id . $send_to_query;
+$self_action = h('erp_inbox_document.php' . (($send_to !== '') ? '?send_to=' . urlencode($send_to) : ''));
 
 if ($_POST) {
 
@@ -118,12 +123,12 @@ $money = function ($kurus) use ($currency) {
 
 // Every action here writes (link, import, set aside, bring back, read again),
 // so a read-only user is shown none of them; the reading links stay.
-$form = function ($action, $button, $extra = '') use ($id) {
+$form = function ($action, $button, $extra = '') use ($id, $self_action) {
     if (defined('USER_ERP_READONLY') && USER_ERP_READONLY) {
         return '';
     }
 
-    return '<form action="erp_inbox_document.php" method="post" class="d-inline">
+    return '<form action="' . $self_action . '" method="post" class="d-inline">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $id . '" />
                 <input type="hidden" name="erp_action" value="' . h($action) . '" />
@@ -406,9 +411,9 @@ pg_page_shell([
         'icon' => 'erp',
         'heading' => h(((string) $row['supplier_title'] !== '') ? $row['supplier_title'] : $row['gib_number']),
         'heading_description' => lang('The e-invoice as the supplier sent it, and the purchase invoice it becomes.'),
-        'cancel' => array('enable' => 'true', 'url' => 'erp_inbox.php'),
+        'cancel' => array('enable' => 'true', 'url' => pg_send_to_url('erp_inbox.php')),
         'breadcrumb' => array(
-            array('label' => lang('Incoming e-invoices'), 'url' => $list_url),
+            array('label' => lang('Incoming e-invoices'), 'url' => pg_send_to_list_url($list_url)),
             array('label' => $row['gib_number']),
         ),
     ]) . '
