@@ -335,7 +335,7 @@ function test_workspace_flow_rows_get_reads_through_the_store()
 	}
 
 	pg_assert_contains("ws_step_rows_get_check(\$viewer, ws_step_config_normalize('rows_get', \$config))", workspace_flow_rows_get_test_source('ws_step_check'));
-	pg_assert_contains('ws_step_rows_get_do($owner, $action)', workspace_flow_rows_get_test_source('ws_step_run'));
+	pg_assert_contains('ws_step_rows_get_do($owner, $action, ws_flow_row_written_reads($graph))', workspace_flow_rows_get_test_source('ws_step_run'));
 	pg_assert_contains('ws_step_rows_get_text($action)', workspace_flow_rows_get_test_source('ws_flow_box_try'));
 	pg_assert_contains('ws_step_where_refusal(', workspace_flow_rows_get_test_source('ws_step_row_get_check'));
 	pg_assert_contains('ws_wtable_rows_where(', workspace_flow_rows_get_test_source('ws_step_row_match'));

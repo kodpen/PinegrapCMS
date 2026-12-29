@@ -78,7 +78,9 @@ function ws_flow_row_whats()
 /**
  * The values a row box gives {{trigger.<field>}}: the table, the row, who
  * wrote it, then one value per column of the table (cell_<column id>, the
- * column's name as its label), as ws_wtable_row_present() keys the cells.
+ * column's name as its label), as ws_wtable_row_present() keys the cells,
+ * and beside a choice, money or date one the value as the table writes it
+ * (cell_<column id>_text, ws_flow_row_cell_written()).
  * A lookup or rollup only when the box reads the row itself ($joined): the
  * event a row start box hears is built once, for no reader, without them.
  * Pure.
@@ -100,10 +102,112 @@ function ws_flow_row_outputs($columns, $joined = false)
         if (((int) ($column['id'] ?? 0) > 0) && ($joined || !ws_wtable_joined_type($column['type'] ?? ''))) {
             $number = in_array((string) ($column['type'] ?? ''), array('number', 'money', 'rollup'), true);
             $out[] = array('key' => 'cell_' . (int) $column['id'], 'type' => $number ? 'number' : 'text', 'label' => (string) ($column['name'] ?? ''));
+
+            // What a joined column shows is known only to its reader, so it
+            // always has the written value.
+            if (ws_flow_row_written_type($column['type'] ?? '') || ws_wtable_joined_type($column['type'] ?? '')) {
+                $out[] = array('key' => 'cell_' . (int) $column['id'] . '_text', 'type' => 'text',
+                    'label' => lang(array('string' => '{var:1}, as the table writes it', 'vars' => (string) ($column['name'] ?? ''))));
+            }
         }
     }
 
     return $out;
+}
+
+/**
+ * Does the table keep a cell of this type another way than it writes it: a
+ * choice by its key, money in minor units, a date as YYYY-MM-DD? Pure.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_flow_row_written_type($type)
+{
+    return in_array((string) $type, array('status', 'money', 'date'), true);
+}
+
+/**
+ * A cell as the text {{trigger.cell_<id>_text}} gives, as the table's
+ * screen writes it: a choice's name, money with its currency, a date in
+ * the site's format; '' for an empty cell and for a choice deleted since.
+ * A lookup or rollup is written by the column it shows, one of any other
+ * kind as ws_flow_row_cell_text() says it. Pure but for the site's formats.
+ *
+ * @param array      $column id, type, options
+ * @param mixed      $value  a cell of ws_wtable_row_present()
+ * @param array|null $target the column a lookup or rollup shows (ws_wtable_joined_targets()), null when its reader reads none
+ * @return string
+ */
+function ws_flow_row_cell_written($column, $value, $target = null)
+{
+    if (ws_wtable_joined_type($column['type'] ?? '')) {
+        if (!is_array($target)) {
+            return '';
+        }
+
+        $column = $target;
+    }
+
+    if (!ws_flow_row_written_type($column['type'] ?? '')) {
+        return ws_flow_row_cell_text($value);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen.php');
+
+    // A waiting run may hold a value from before the column became money.
+    if (!is_scalar($value) || (($column['type'] === 'money') && !is_numeric($value))) {
+        return '';
+    }
+
+    return ws_wtable_screen_cell_text($column, $value);
+}
+
+/**
+ * The columns whose written value (cell_<id>_text) a flow reads: named in a
+ * text of a box or among the fields of a For each box. Pure.
+ *
+ * @param array $graph ws_flow_graph_normalize()
+ * @return int[] column ids
+ */
+function ws_flow_row_written_reads($graph)
+{
+    $text = (string) json_encode(array_column((array) ($graph['nodes'] ?? array()), 'config'), JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+    preg_match_all('/(?<![a-z0-9_])cell_(\d+)_text(?![a-z0-9_])/', $text, $found);
+
+    return array_values(array_unique(array_map('intval', $found[1])));
+}
+
+/**
+ * A figure as a flow's texts give it: with the point, written out in full.
+ * PHP writes one below 0.0001 as 4.0E-5 and one from 1.0E+15 on the same
+ * way; every other figure stays as PHP writes it. Pure.
+ *
+ * @param float $value
+ * @return string
+ */
+function ws_flow_figure_text($value)
+{
+    // Before PHP 8 a server's locale can give the decimal mark.
+    $text = str_replace(',', '.', (string) $value);
+
+    if (!preg_match('/^(-?)(\d)(?:\.(\d+))?E([+-]\d+)$/', $text, $match)) {
+        return $text;
+    }
+
+    $exponent = (int) $match[4];
+
+    if ($exponent < 0) {
+        return $match[1] . '0.' . str_repeat('0', -$exponent - 1) . rtrim($match[2] . ($match[3] ?? ''), '0');
+    }
+
+    // Read from the number itself, whose text above was cut at 14 digits; a
+    // float holds 15, so decimals are left only below that.
+    $decimals = max(0, 14 - $exponent);
+    $text = sprintf('%.' . $decimals . 'F', $value);
+
+    return ($decimals > 0) ? rtrim(rtrim($text, '0'), '.') : $text;
 }
 
 /**
@@ -119,6 +223,10 @@ function ws_flow_row_cell_text($value)
 {
     if (is_bool($value)) {
         return $value ? '1' : '';
+    }
+
+    if (is_float($value)) {
+        return ws_flow_figure_text($value);
     }
 
     if (is_scalar($value)) {
