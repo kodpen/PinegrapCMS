@@ -94,6 +94,7 @@ function pg_announce($event, $data) {}
 function pg_marketplace_product_changed($id) {}
 function pg_audit_fetch($table, $id = 0) { return array(); }
 function pg_audit_record($action, $table, $id, $before = array()) { return true; }
+function pg_audit_brought($table, array $ids) { return count($ids); }
 function pg_bundle_is_component($id) { return (int) $id === 40; }
 function pg_catalog_bin_ready() { return true; }
 function pg_catalog_live_filter($table) { return " AND (" . $table . ".recycled = '0')"; }

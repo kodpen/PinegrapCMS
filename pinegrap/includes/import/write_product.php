@@ -403,6 +403,7 @@ function pg_import_write_product($item, $import)
             return array('result' => 'failed', 'id' => 0, 'reason' => lang('The product could not be created.'));
         }
 
+        pg_audit_brought('products', array($id));
         pg_import_product_compare_at($id, $data['compare_at']);
         pg_import_product_barcode($id, (string) ($data['barcode'] ?? ''), $notes);
 
@@ -439,6 +440,10 @@ function pg_import_write_product($item, $import)
     }
 
     $created = pg_catalog_variant_set_create($set, $user_id, array('submit_form' => array(), 'barcode_auto' => false, 'price_source' => 'import'));
+
+    // Told also of a set made in part, which keeps what it made.
+    pg_audit_brought('product_groups', array($created['group_id'] ?? 0));
+    pg_audit_brought('products', (array) ($created['product_ids'] ?? array()));
 
     if (!empty($created['errors']) || !$created['product_ids']) {
         return array('result' => 'failed', 'id' => 0, 'reason' => (string) ($created['errors'][0]['message'] ?? lang('The product group could not be created.')));
@@ -840,6 +845,7 @@ function pg_import_product_category($path, $mapped, $user_id, &$notes)
                 'parent_id'         => $parent,
                 'short_description' => $name,
             ), $user_id);
+            pg_audit_brought('product_groups', array($found));
         }
 
         if ($found <= 0) {
@@ -869,12 +875,14 @@ function pg_import_product_option($axis, $value, $user_id, &$open = array())
     $axis = mb_substr(trim((string) $axis), 0, 100);
     $value = mb_substr(trim((string) $value), 0, 100);
 
+    $made = false;
     $attribute_id = (int) db_value("SELECT id FROM product_attributes WHERE name = '" . e($axis) . "' ORDER BY id LIMIT 1");
 
     if ($attribute_id <= 0) {
         db("INSERT INTO product_attributes (name, label, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
             VALUES ('" . e($axis) . "', '" . e($axis) . "', '" . (int) $user_id . "', UNIX_TIMESTAMP(), '" . (int) $user_id . "', UNIX_TIMESTAMP())");
         $attribute_id = (int) mysqli_insert_id(db::$con);
+        $made = true;
         $meaning = pg_product_meaning_of_name($axis);
 
         if (($attribute_id > 0) && ($meaning !== '') && pg_product_attribute_kinds_ready()) {
@@ -913,6 +921,8 @@ function pg_import_product_option($axis, $value, $user_id, &$open = array())
             VALUES ('" . $attribute_id . "', '" . e($value) . "', '" . $no_value . "', '" . $sort_order . "')");
         $option_id = (int) mysqli_insert_id(db::$con);
 
+        pg_import_product_option_told($attribute_id, $value, $made);
+
         // A label the attribute's kind does not read is kept as the source
         // has it: the option is drawn by its label.
         pg_product_attribute_option_fields_write($option_id, array('label' => $value), $kind);
@@ -923,6 +933,36 @@ function pg_import_product_option($axis, $value, $user_id, &$open = array())
     }
 
     return array('attribute_id' => $attribute_id, 'option_id' => $option_id);
+}
+
+/**
+ * A line of the audit trail for an attribute the import made or gave an
+ * option to: one for each attribute in a request, however many options come
+ * with it, as each marks the options as a whole.
+ *
+ * @param int    $attribute_id
+ * @param string $label the option added
+ * @param bool   $made  the attribute was made for it
+ * @return void
+ */
+function pg_import_product_option_told($attribute_id, $label, $made)
+{
+    static $told = array();
+
+    if (isset($told[$attribute_id])) {
+        return;
+    }
+
+    $told[$attribute_id] = true;
+
+    if ($made) {
+        pg_audit_brought('product_attributes', array($attribute_id));
+        return;
+    }
+
+    $was = pg_audit_as_brought(true);
+    pg_audit('update', 'product_attribute', $attribute_id, array(), array('options' => array($label)), pg_audit_label_of('product_attributes', pg_audit_fetch('product_attributes', $attribute_id)));
+    pg_audit_as_brought($was);
 }
 
 /**
