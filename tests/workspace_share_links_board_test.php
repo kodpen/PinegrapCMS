@@ -256,3 +256,25 @@ function test_share_link_board_prints_every_column()
 	pg_assert_contains('overflow: visible', $block, 'nothing scrolls away');
 	pg_assert_contains('break-inside: avoid', $block, 'a card stays whole');
 }
+
+// A wide table and a long piece of code scroll in their own box on a screen;
+// on paper what is outside the box would be lost.
+function test_guest_page_prints_wide_tables_and_long_code_whole()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/workspace_guest.css');
+	$block = substr($css, (int) strrpos($css, '@media print'));
+	pg_assert_true(preg_match('/\.ws-table-wrap,\s*\.ws-code pre\s*\{[^}]*max-height: none;[^}]*overflow: visible;/', $block) === 1, 'both boxes open');
+	pg_assert_true(preg_match('/\.ws-code pre\s*\{[^}]*white-space: pre-wrap;/', $block) === 1, 'a long line of code wraps');
+}
+
+// The guest's conversation is as high as the window and scrolls inside it:
+// on paper only the messages in sight were printed, over the writing box.
+function test_guest_conversation_prints_every_message()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/workspace_guest.css');
+	$block = substr($css, (int) strrpos($css, '@media print'));
+	pg_assert_true(preg_match('/html,\s*body\.pg-guest,\s*\.pg-guest-app\s*\{\s*height: auto;/', $block) === 1, 'the page grows');
+	pg_assert_true(preg_match('/\.pg-guest-log\s*\{[^}]*display: block;[^}]*overflow: visible;/', $block) === 1, 'the messages do not scroll');
+	pg_assert_true(preg_match('/\.pg-guest-foot,\s*\.pg-guest-actions\s*\{\s*display: none;/', $block) === 1, 'no writing box');
+	pg_assert_contains('color-scheme: light !important', $block, 'dark words on white');
+}

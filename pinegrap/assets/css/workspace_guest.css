@@ -2305,6 +2305,60 @@ body.pg-guest:has(> .pg-sb) {
 /* On paper the whole board is handed over: every column, in rows of as many
    as fit, where a screen scrolls sideways or a phone shows one at a time. */
 @media print {
+  /* The page marks a dark device's look on its root, and Bootstrap's rule for
+     it stands above this layer: ink is dark either way. */
+  html {
+    color-scheme: light !important;
+  }
+
+  /* The guest's conversation: every message, not the window's height. */
+  html,
+  body.pg-guest,
+  .pg-guest-app {
+    height: auto;
+  }
+
+  .pg-guest-app {
+    display: block;
+  }
+
+  .pg-guest-log {
+    display: block;
+    overflow: visible;
+  }
+
+  .pg-guest-msg {
+    margin-bottom: .75rem;
+    break-inside: avoid;
+  }
+
+  .pg-guest-msg.pg-guest-mine {
+    margin-inline-start: auto;
+  }
+
+  .pg-guest-foot,
+  .pg-guest-actions {
+    display: none;
+  }
+
+  /* A box that scrolls on a screen: its rows, columns and lines are all
+     printed; a table wider than the sheet makes the browser scale it down. */
+  .ws-table-wrap,
+  .ws-code pre {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ws-table > :not(caption) > * > * {
+    min-width: 0;
+    padding-inline: .35rem;
+  }
+
+  .ws-code pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   .pg-sb-cols {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
