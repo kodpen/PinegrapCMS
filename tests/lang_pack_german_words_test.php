@@ -139,3 +139,12 @@ function test_lang_pack_german_has_one_word_for_a_flow_box_and_one_for_the_canva
 		}
 	}
 }
+
+// A receipt and an order page print both numbers, one under the other.
+function test_lang_pack_german_tells_the_buyers_own_number_from_the_orders()
+{
+	$wording = lang_pack_german_words_all();
+
+	pg_assert_same('Bestellnummer', $wording['Order Number'] ?? null);
+	pg_assert_same('Bestellnummer (PO)', $wording['PO Number'] ?? null, 'the buyer\'s own, as "Enable PO Number" calls it');
+}
