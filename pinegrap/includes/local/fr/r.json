@@ -3537,6 +3537,7 @@
     "return, refund, exchange, money back": "retour, remboursement, échange, remboursé",
     "return, refund, exchange, send back": "retour, remboursement, échange, renvoyer",
     "return, refund, money back": "retour, remboursement, remboursé",
+    "return_url must be an https address on a host written for this application under Return addresses after a payment.": "return_url doit être une adresse https sur un hôte inscrit pour cette application sous Adresses de retour après un paiement.",
     "returns told to Google Merchant": "retours signalés à Google Merchant",
     "returns, refund, exchange, money back": "retours, remboursement, échange, remboursé",
     "review(s)": "avis",

@@ -3490,7 +3490,7 @@ function waf_sensitive_scripts()
         'workspace_approval.php', 'erp_accountant_download.php',
         'subscription_card.php', 'confirm_subscription.php', 'confirm_email_address.php', 'confirm_membership.php',
         'confirm_sign_up.php', 'confirm_account_address.php',
-        'proof.php', 'withdraw.php',
+        'proof.php', 'withdraw.php', 'payment_return.php',
         'open_paid_form.php',
     );
 }
