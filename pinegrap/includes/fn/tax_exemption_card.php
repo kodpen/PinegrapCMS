@@ -111,7 +111,7 @@ function pg_tax_exemption_card($contact_id)
                                 </div>
                                 <div class="card-body pt-0">
                                     <p class="pg-card-sub mb-3">' . h(lang('The certificates that let this contact buy without tax, each for its own place.')) . '</p>' . (pg_tax_exempt_offered() ? '' : '
-                                    <p class="pg-text-meta mb-3"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(lang('They count once Allow tax-exempt is switched on in the Commerce settings.')) . '</p>') . '
+                                    <p class="pg-text-meta mb-3"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h(lang('They count once Allow tax-exempt is switched on in Site Settings › Ecommerce › Store.')) . '</p>') . '
                                     <div data-pg-tax-exemption-rows>' . pg_tax_exemption_card_rows($rows, pg_tax_exemption_places(array_column($rows, 'country')), date('Y-m-d')) . '
                                     </div>
                                 </div>

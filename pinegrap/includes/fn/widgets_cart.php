@@ -933,7 +933,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         && empty($_SESSION['ecommerce']['shipping_address_and_arrival_page_id'])
         && empty($_SESSION['ecommerce']['billing_information_page_id'])) {
         $_pg_cart_form_lf->add_warning(lang(
-            'Checkout page is not set, so the checkout button has nowhere to go. Set the billing information page (and the shipping page when the cart contains shippable items) in the e-commerce settings.'
+            'Checkout page is not set, so the checkout button has nowhere to go. In the Page Design Studio choose the pages in the cart widget: "Next Page (without shipping)", and "Next Page (with shipping)" when the cart contains shippable items.'
         ));
     }
 

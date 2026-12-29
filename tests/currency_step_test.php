@@ -811,7 +811,7 @@ function test_currency_step_expense_preview()
 	require_once(__DIR__ . '/helpers/source_reader.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_expense.php');
-	pg_assert_same(1, preg_match('/\n    function round\(value\) \{.*?\n    }\n/s', $source, $round));
+	pg_assert_same(1, preg_match('/\n    function keptRate\(percent\) \{.*?\n    function taxAt\(.*?\n    }\n/s', $source, $rates), 'the script has keptRate() and taxAt()');
 	pg_assert_same(1, preg_match('/\n    function figures\(.*?\n    }\n/s', $source, $figures), 'the script has figures()');
 	pg_assert_contains('figures(amount, included, percent, typed, smallestUnit())', $source);
 	@exec('node --version 2>&1', $out, $code);
@@ -829,7 +829,7 @@ function test_currency_step_expense_preview()
 	}
 
 	$file = tempnam(sys_get_temp_dir(), 'pgexp');
-	file_put_contents($file, $round[0] . $figures[0] . 'console.log(JSON.stringify(' . json_encode($cases) . '.map(function (c) { return figures.apply(null, c); })));');
+	file_put_contents($file, $rates[0] . $figures[0] . 'console.log(JSON.stringify(' . json_encode($cases) . '.map(function (c) { return figures.apply(null, c); })));');
 	$out = array();
 	exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
 	unlink($file);

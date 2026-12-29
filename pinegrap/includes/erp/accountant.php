@@ -2063,7 +2063,7 @@ function erp_accountant_send($id, $to, $user_id = 0)
     $sender = erp_reconciliation_sender();
 
     if ($sender === '') {
-        return array('success' => false, 'error' => lang('The store has no e-mail address to send from. Set one under Settings.'));
+        return array('success' => false, 'error' => lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     // A failed e-mail must not cost the accountant the link they already have.

@@ -416,7 +416,7 @@ function pg_designer_import_fragment($html, $user, $opts = array())
     $out['warnings'] = array_merge($out['warnings'], $ctx->warnings);
     if ($n_style) {
         $out['warnings'][] = lang(array(
-            'string' => '{var:1} <style> block{suffix:1} left out. Paste brings markup only; use Import HTML for a page with its stylesheets.',
+            'string' => '{var:1} <style> block{suffix:1} left out. Paste brings markup only; use Import HTML / ZIP for a page with its stylesheets.',
             'vars'   => $n_style,
             'suffix' => ($n_style == 1 ? '' : 's'),
         ));

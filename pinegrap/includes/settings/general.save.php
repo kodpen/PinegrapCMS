@@ -109,7 +109,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
     if ($organization_logo_ready
         && !pg_public_image_choice_ok($organization_logo_input, (string) db_value("SELECT organization_logo FROM config"), pg_public_image_file_types())
     ) {
-        $liveform->mark_error('organization_logo', lang('Choose a picture from the Files screen that everyone may see.'));
+        $liveform->mark_error('organization_logo', lang('Choose a picture from the File Manager that everyone may see.'));
         return;
     }
 

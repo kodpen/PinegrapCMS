@@ -163,7 +163,7 @@ function pg_local_order_tax_parts_save($order_id, array $lines)
 function pg_local_order_exempt_refusal($contact_id)
 {
     if (!pg_tax_exempt_offered()) {
-        return lang('This shop does not sell without tax: Allow tax-exempt is off in the Commerce settings.');
+        return lang('This shop does not sell without tax: Allow tax-exempt is off in Site Settings › Ecommerce › Store.');
     }
 
     return pg_local_order_tax_exempt($contact_id, true) ? '' : lang('This shop sells without tax only to customers with a tax exemption certificate that holds here today.');

@@ -39,6 +39,17 @@ function update_product_group_status($properties) {
     // enabled, and a restore brings back its own earlier state.
     $product_groups = get_product_groups(array('id' => $id, 'live' => true));
 
+    // 'alone' switches the group's own row and nothing in it: an Undo names
+    // every row it puts back, and a product that was off before a group was
+    // unpublished must not come on sale with it.
+    $alone = !empty($properties['alone']);
+
+    if ($alone) {
+        $product_groups = array_values(array_filter((array) $product_groups, function ($product_group) use ($id) {
+            return (int) $product_group['id'] === (int) $id;
+        }));
+    }
+
     $items = array();
 
     $sql_product_groups = "";
@@ -94,7 +105,8 @@ function update_product_group_status($properties) {
         $items[] = array(
             'id' => $product_group['id'],
             'type' => 'product_group',
-            'status' => $status);
+            'status' => $status,
+            'changed' => isset($group_enabled[(int) $product_group['id']]) && ($group_enabled[(int) $product_group['id']] !== $enabled));
 
         // Add this product group to the SQL that we will use below to get
         // products in the scope of this operation.
@@ -116,7 +128,7 @@ function update_product_group_status($properties) {
     // Get all the products in this group and child groups, so we can update
     // them. A binned product keeps its group row for the restore, so the bin
     // is filtered on the product itself; it stays switched off.
-    $products = db_items(
+    $products = $alone ? array() : db_items(
         "SELECT DISTINCT(products_groups_xref.product) AS id
         FROM products_groups_xref
         LEFT JOIN products ON products_groups_xref.product = products.id
@@ -211,7 +223,8 @@ function update_product_group_status($properties) {
         $items[] = array(
             'id' => $product['id'],
             'type' => 'product',
-            'status' => $status);
+            'status' => $status,
+            'changed' => $changed);
 
     }
 
@@ -225,7 +238,11 @@ function update_product_group_status($properties) {
         FROM product_groups
         WHERE id = '" . e($id) . "'");
 
-    if ($status == 'enabled') {
+    if ($alone) {
+        log_activity(($status == 'enabled')
+            ? lang(array('string' => 'product group ({var:1}) was enabled', 'vars' => array($product_group['name'])))
+            : lang(array('string' => 'product group ({var:1}) was disabled', 'vars' => array($product_group['name']))));
+    } elseif ($status == 'enabled') {
         log_activity(lang(array('string' => 'product group ({var:1}) and all items in it were enabled', 'vars' => array($product_group['name']))));
     } else {
         log_activity(lang(array('string' => 'product group ({var:1}) and all appropriate items in it were disabled', 'vars' => array($product_group['name']))));

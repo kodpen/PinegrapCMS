@@ -11289,6 +11289,12 @@
         return helpers;
     }
 
+    // An estimate as the hours its box shows: at two decimals they are read
+    // back to the same minutes, also when it is no quarter of an hour.
+    function estimateHours(minutes) {
+        return minutes ? String(Math.round(minutes / 0.6) / 100) : '';
+    }
+
     // A writing box of the task drawer keeps its text at every key
     // (workspace_task_drafts.js) until it is saved, emptied or given up.
     // field: richField() or tokenField(); stored: the text it changes, ''
@@ -11567,9 +11573,9 @@
             f.estimate = el('input', 'pg-input pg-input-sm');
             f.estimate.type = 'number';
             f.estimate.min = '0';
-            f.estimate.step = '0.25';
+            f.estimate.step = (task && (task.estimate_minutes % 15)) ? 'any' : '0.25';
             f.estimate.id = nextId('ws-task-est-');
-            f.estimate.value = task && task.estimate_minutes ? String(Math.round(task.estimate_minutes / 15) / 4) : (defaults.estimate_hours || '');
+            f.estimate.value = task && task.estimate_minutes ? estimateHours(task.estimate_minutes) : (defaults.estimate_hours || '');
             col(formRow(t('estimate_hours'), f.estimate, t('estimate_help')));
 
             f.priority = select(Object.keys(BOOT.priorities).map(function (key) { return [key, BOOT.priorities[key]]; }), task ? task.priority : (defaults.priority || 'normal'));

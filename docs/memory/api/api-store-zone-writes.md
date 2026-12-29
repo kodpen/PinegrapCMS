@@ -6,6 +6,7 @@ module: store_zones
 
 ## Where is a zone written?
 - `includes/fn/store_zones.php`: `pg_store_zone_save()`, `pg_store_zone_delete()`, `pg_store_tax_zone_save()`, `pg_store_tax_zone_delete()`. `add_zone.php`, `edit_zone.php`, `add_tax_zone.php`, `edit_tax_zone.php` and the API handlers all call them, so both write the same rows and announce the same event. They return 0/false on a failed query; the screens answer `output_error('Query failed.')`, the API 500.
+- The countries and states go through `pg_store_links_write()`: the missing rows in one statement, then the delete of the rest, so a refused save keeps the places the zone had (#23443).
 - A save replaces the zone's countries and states (`pg_store_zone_save_links()`); ids are cleaned by `pg_store_zone_link_ids()` (distinct positive integers).
 - A shipping zone delete also drops its rows in `shipping_methods_zones_xref` and `products_zones_xref`, as the screen always did.
 

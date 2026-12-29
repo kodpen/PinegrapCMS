@@ -225,7 +225,13 @@ function pg_order_tax_edit_save($order_id, array $posted, array $was)
 
     $differed = $erp && !empty(erp_order_tax_number_difference($order));
 
-    pg_order_tax_write($order_id, $check['values']);
+    if (!pg_order_tax_write($order_id, $check['values'])) {
+        $release();
+        $result['error'] = lang('The tax number could not be saved. Please try again.');
+
+        return $result;
+    }
+
     db_q("UPDATE orders SET last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?", array($order_id));
     pg_audit('update', 'order', $order_id, $result['stored'], $check['values'], (string) $order['order_number']);
     log_activity(lang(array('string' => 'The tax number of order ({var:1}) was corrected.', 'vars' => array($order['order_number']))));

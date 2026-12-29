@@ -160,7 +160,14 @@ function pg_settings_apply($key, $user, $liveform)
     // columns this category's save changed.
     $pg_settings_audit_before = pg_audit_fetch('config');
 
+    $pg_settings_refused_before = pg_db_refused();
+
     include(PG_FUNCTIONS_DIR . '/includes/settings/' . $key . '.save.php');
+
+    // What was written beside the refused setting stays in the audit trail.
+    if (pg_settings_mark_refused($liveform, $pg_settings_refused_before)) {
+        pg_audit_record('update', 'config', 0, $pg_settings_audit_before, $key);
+    }
 
     // The Site Log line names the category in the panel language; the key
     // stands in for one the registry does not know.

@@ -48,6 +48,21 @@ function menu_search_viewers()
 	return $viewers;
 }
 
+// A shop that is switched off and still owes something: the menu keeps the
+// open orders, returns and subscriptions alone.
+function menu_search_owed_viewers()
+{
+	$all = menu_search_viewers();
+	$viewers = array('manager, shop off' => $all['manager'], 'user with manage_ecommerce, shop off' => $all['user with manage_ecommerce']);
+
+	foreach ($viewers as $who => $viewer) {
+		$viewers[$who]['count'] = 1;
+		$viewers[$who]['constants']['ECOMMERCE'] = false;
+	}
+
+	return $viewers;
+}
+
 // The menu, the Workspace places and the search box's list of each viewer in
 // a language, by the viewer's name; four are asked at a time.
 function menu_search_answers($viewers, $language)
@@ -75,6 +90,11 @@ function menu_search_answers($viewers, $language)
 	return $answers;
 }
 
+function menu_search_name($text)
+{
+	return trim(preg_replace('/\s+/u', ' ', $text));
+}
+
 // The menu's names with their addresses, read from its markup as a browser
 // reads it. An address the menu asks before following is that of the screen
 // that asks in the search box; an entry that only opens a second panel of
@@ -93,20 +113,17 @@ function menu_search_names($answer)
 			continue;
 		}
 
-		if ($link->hasAttribute('data-pg-menu-label')) {
-			$name = $link->getAttribute('data-pg-menu-label');
-		} else {
-			$name = '';
+		$shown = '';
 
-			foreach ($path->query('.//text()[not(ancestor::*[local-name()="svg"]) and not(ancestor::*[contains(@class, "visually-hidden") or contains(@class, "pg-menu-badge") or contains(@class, "pg-menu-live") or contains(@class, "pg-menu-hint")])]', $link) as $text) {
-				$name .= $text->nodeValue;
-			}
+		foreach ($path->query('.//text()[not(ancestor::*[local-name()="svg"]) and not(ancestor::*[contains(@class, "visually-hidden") or contains(@class, "pg-menu-badge") or contains(@class, "pg-menu-live") or contains(@class, "pg-menu-hint")])]', $link) as $text) {
+			$shown .= $text->nodeValue;
 		}
 
-		$name = trim(preg_replace('/\s+/u', ' ', $name));
-
-		if ($name !== '') {
-			$names[] = array('name' => $name, 'url' => $link->hasAttribute('data-confirm-content') ? '/pinegrap/system_tools.php' : $link->getAttribute('href'));
+		// The words a person reads, and the short name an entry carries.
+		foreach (array_unique(array(menu_search_name($shown), menu_search_name($link->getAttribute('data-pg-menu-label')))) as $name) {
+			if ($name !== '') {
+				$names[] = array('name' => $name, 'url' => $link->hasAttribute('data-confirm-content') ? '/pinegrap/system_tools.php' : $link->getAttribute('href'));
+			}
 		}
 	}
 
@@ -159,9 +176,17 @@ function test_panel_search_finds_every_name_of_the_main_menu()
 	$rounds = array();
 	$shown = array();
 
-	// Every viewer in English, and the three roles of the staff, whose menus
-	// hold every name, in Turkish.
-	foreach (array('en' => menu_search_viewers(), 'tr' => array_slice(menu_search_viewers(), 0, 3)) as $language => $viewers) {
+	// Every viewer in English, the three roles of the staff, whose menus hold
+	// every name, in Turkish, and the whole menu in the other languages.
+	$staff = array_slice(menu_search_viewers(), 0, 3);
+	$owed = menu_search_owed_viewers();
+	$asked = array('en' => menu_search_viewers() + $owed, 'tr' => $staff + $owed);
+
+	foreach (array('de', 'es', 'fr') as $language) {
+		$asked[$language] = array('administrator' => $staff['administrator']) + array_slice($owed, 0, 1);
+	}
+
+	foreach ($asked as $language => $viewers) {
 		foreach (menu_search_answers($viewers, $language) as $who => $answer) {
 			$names = menu_search_names($answer);
 			$words = array();
@@ -181,6 +206,14 @@ function test_panel_search_finds_every_name_of_the_main_menu()
 	foreach ($shown as $round => $menu) {
 		$missed = array();
 
+		// One line a screen, so no words bring it twice. Two addresses hold
+		// two lines on purpose: Settings and its first category, System tools
+		// and the tool that asks there.
+		$twice = array_keys(array_filter(array_count_values(array_column($rounds[$round]['actions'], 'url')), function ($lines) {
+			return $lines > 1;
+		}));
+		pg_assert_same(array(), array_values(array_diff($twice, array('/pinegrap/settings_general.php', '/pinegrap/system_tools.php'))), $menu['who'] . ': screens listed twice');
+
 		foreach ($menu['names'] as $place => $entry) {
 			foreach (array(2 * $place, 2 * $place + 1) as $asked) {
 				if (($found !== null) && !in_array($entry['url'], $found[$round][$asked], true)) {
@@ -195,6 +228,11 @@ function test_panel_search_finds_every_name_of_the_main_menu()
 	// The administrator's menu is the whole one, so nothing was left out of
 	// the reading.
 	pg_assert_true(count($shown[0]['names']) > 200, 'the menu is read whole: ' . count($shown[0]['names']));
+
+	// The words of an entry that also carries a short name are among them.
+	foreach (array('All Orders', 'All Products', 'All Offers', 'All Shipping Methods', 'Orders', 'To ship', 'Out of stock', 'Overdue') as $name) {
+		pg_assert_true(in_array($name, array_column($shown[0]['names'], 'name'), true), 'the menu is read as a person sees it: ' . $name);
+	}
 
 	// What the administrator's menu holds and a viewer's does not is not in
 	// that viewer's list.
@@ -221,6 +259,19 @@ function test_panel_search_menu_entries_are_joined_by_address()
 	$list = pg_panel_search_menu_actions(array(array('label' => 'All Pages', 'icon' => 'bi-x', 'url' => '/p/a.php', 'keys' => array('sayfa'))), $entries);
 	pg_assert_same(array('sayfa', 'Pages'), $list[0]['keys'], 'a listed address gets the menu\'s name');
 	pg_assert_same(array('All Pages', 'Pages - R & D'), array_column($list, 'label'), 'another entry gets a line; one that asks gets none');
+}
+
+function test_panel_search_menu_entry_goes_by_its_label_and_its_words()
+{
+	$entries = pg_panel_menu_entries('<a id="menu_item_4" href="/p/a.php"><span>Orders</span></a>'
+		. '<div id="menu_panel_4"><a href="/p/a.php" data-pg-menu-label="Orders">All Orders</a>'
+		. '<a href="/p/c.php" data-pg-menu-label="To ship">To ship<span class="pg-menu-badge">3</span></a>'
+		. '<a href="/p/d.php" data-pg-menu-label="Late">All Late Ones<span class="pg-menu-live">7</span></a></div>');
+	pg_assert_same(array('Orders', 'Orders', 'To ship', 'Late'), array_column($entries, 'name'), 'the short name names the entry');
+
+	$list = pg_panel_search_menu_actions(array(array('label' => 'Sales', 'icon' => 'bi-x', 'url' => '/p/a.php', 'keys' => array('siparis'))), $entries);
+	pg_assert_same(array('Sales', 'Orders - To ship', 'Orders - Late'), array_column($list, 'label'), 'one line for each screen, named by the short name');
+	pg_assert_same(array(array('siparis', 'Orders', 'All Orders'), array('To ship'), array('Late', 'All Late Ones')), array_column($list, 'keys'), 'found by both names, without the count');
 }
 
 function test_dashboard_pins_offer_only_addresses_a_pin_keeps()

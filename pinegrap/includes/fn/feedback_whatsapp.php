@@ -203,7 +203,7 @@ function pg_feedback_whatsapp_card_html(array $choice, array $offered, $ready, $
     }
 
     if (!$offered) {
-        $notes .= '<p class="pg-text-2 mb-0">' . h(lang('No approved template can be chosen yet. Templates are read from Meta every six hours and after the WhatsApp card is saved; one with an image, video or document header or a copy-code button cannot be used here.')) . '</p>';
+        $notes .= '<p class="pg-text-2 mb-0">' . h(lang('No approved template can be chosen yet. Templates are read from Meta every six hours and after WhatsApp is saved in Connections; one with an image, video or document header or a copy-code button cannot be used here.')) . '</p>';
     }
 
     return '<div class="row gy-5 mt-0" data-fs-wa' . ($shown ? '' : ' hidden') . '>'

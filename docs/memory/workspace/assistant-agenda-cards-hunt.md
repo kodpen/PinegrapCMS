@@ -15,13 +15,16 @@ module: calendar_event_days
 ## Which places share the all-day rule?
 - Every way into `ws_changes_input()`: a card, the drawer's new event and quick edit, `/create event`, flows. Rows stored before #22704 keep their 00:00 end until they are saved again.
 
+## When does a new event sent without an end end?
+- An hour after its start (`ws_change_event_times_hour()`, #23446), as a plan item does; the card shows it. An end equal to the start is refused as on the event screen. Before, it ended as it started, and Edit Calendar Event then refused every save of it.
+- Such old events keep their times when another field changes.
+
 ## What read clean?
 - A new booking (free time asked at the proposal and at Apply, `pg_booking_confirm()`), its statuses and mails, the warnings of its cards; a time with an offset or in UTC is turned to the site's zone; an hour the clocks skip is refused for a booking.
 - A second Apply: the proposal's status is taken first. `booking_room` and `booking_needs` have no Undo. A calendar with events is not deleted.
 - `closed_hours` over days the room has, a day given back meanwhile (still refused as changed), a room needed that is gone.
 
 ## What was left?
-- An event without an end ends when it starts, as on the event screen.
 - The card of a new booking names its start, not its end; a day alone for a whole-day service shows as 12:00 AM.
 - A booking hour that comes twice, on the night the clocks go back, is taken as the first of the two.
 - A changed name, place or publishing of a repeating event has no line on its card (`workspace-event-repeat-told.md`).

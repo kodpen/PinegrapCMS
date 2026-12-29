@@ -1498,6 +1498,26 @@ function pg_explorer_handle_catalog_purge($type, $request, $user)
 // it was, and turning it back on here would put a deleted product on
 // sale while it still sits in the bin.
 
+// The answer names the rows whose switch really changed ('switched'), and an
+// Undo sends those back with 'exact': each named row alone, no cascade, so a
+// product that was already off inside an unpublished group stays off.
+
+// The rows a status switch changed, of the items it wrote
+// (update_product_group_status()).
+function pg_explorer_catalog_enable_switched($written_items)
+{
+    $switched = array();
+
+    foreach ((array) $written_items as $written) {
+
+        if (!empty($written['changed'])) {
+            $switched[] = array('kind' => ($written['type'] === 'product_group') ? 'group' : 'product', 'id' => (int) $written['id']);
+        }
+    }
+
+    return $switched;
+}
+
 // The selected groups that no other selected group holds, in the order they
 // were asked for: a group under a selected one is written by that one's
 // cascade, so it is written once. A group outside the live map (binned or
@@ -1552,6 +1572,8 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
     }
 
     $changed = 0;
+    $exact = !empty($request['exact']);
+    $switched = array();
     $map = pg_catalog_group_map();
 
     // Where the products switched off go on being sold, selected themselves
@@ -1574,9 +1596,11 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
     }
 
     $written_products = array();
-    $top_groups = pg_explorer_catalog_enable_top_groups($group_ids, $map);
+    $top_groups = $exact
+        ? array_values(array_filter(array_unique($group_ids), function ($group_id) use ($map) { return isset($map[$group_id]); }))
+        : pg_explorer_catalog_enable_top_groups($group_ids, $map);
 
-    if (($enabled === '0') && $top_groups) {
+    if (($enabled === '0') && $top_groups && !$exact) {
         $on_sale_before = array_values(array_unique(array_merge($on_sale_before, pg_product_groups_going_off($top_groups))));
     }
 
@@ -1592,7 +1616,10 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
             $written_items = update_product_group_status(array(
                 'id' => $group_id,
                 'status' => ($enabled == '1') ? 'enabled' : 'disabled',
-                'user' => (int) $user['id']));
+                'user' => (int) $user['id'],
+                'alone' => $exact));
+
+            $switched = array_merge($switched, pg_explorer_catalog_enable_switched($written_items));
 
             foreach ((array) $written_items as $written) {
 
@@ -1650,6 +1677,7 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
             // (update_product_group_status()).
             if ((string) $product['enabled'] !== $enabled) {
 
+                $switched[] = array('kind' => 'product', 'id' => $item_id);
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
                 pg_tag_cloud_follow_products($item_id);
             }
@@ -1693,6 +1721,7 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
         'status' => ($changed > 0) ? 'success' : 'error',
         'request' => $type,
         'count' => $changed,
+        'switched' => $switched,
         'message_html' => $message_html,
         'message' => $message));
 }

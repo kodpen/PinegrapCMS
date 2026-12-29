@@ -732,7 +732,7 @@ function pg_site_legal_settings_plan($set, $later, $site)
             $on = !empty($site['kvkk_on']);
             $out['writes'][] = "UPDATE config SET ecommerce_kvkk_page_id = '" . (int) $r['page'] . "', last_modified_timestamp = UNIX_TIMESTAMP()";
             $out['items'][] = array('key' => 'kvkk', 'label' => lang('KVKK Notice Page'), 'line' => $on ? '/' . $page
-                : lang('Switch on "Show the KVKK notice" in Settings, Visitors and privacy, to show it at checkout and sign-up.'), 'tone' => $on ? '' : 'warning');
+                : lang('Switch on "Show the KVKK notice" in Site Settings › Visitors and privacy to show it at checkout and sign-up.'), 'tone' => $on ? '' : 'warning');
             continue;
         }
 

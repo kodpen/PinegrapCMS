@@ -66,7 +66,7 @@ if (($ap_handle_error === 'empty') && $ap_row['enabled']) {
 }
 
 if (!pg_public_image_choice_ok($ap_row['icon'], $ap_stored_read['icon'], pg_public_image_file_types())) {
-    $liveform->mark_error('ap_icon', lang('Choose a picture from the Files screen that everyone may see.'));
+    $liveform->mark_error('ap_icon', lang('Choose a picture from the File Manager that everyone may see.'));
 }
 
 $ap_block_kind = (post_value('ap_block_kind') === 'domain') ? 'domain' : 'actor';

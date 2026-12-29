@@ -386,7 +386,7 @@ $features_parts['badge'] = array('html' => '
                                     <span class="form-adorn-text" aria-hidden="true">' . lang('pixels') . '</span>
                                     <input type="text" name="image_file_resize_trigger" id="image_file_resize_trigger" maxlength="5" inputmode="numeric" class="form-ghost text-end" value="' . h($image_settings['file_resize_trigger']) . '" />
                                 </label>
-                                <div class="form-text">' . lang('On the Files screen the resize button appears only for images whose longest edge is above this.') . '</div>
+                                <div class="form-text">' . lang('In the File Manager the resize button appears only for images whose longest edge is above this.') . '</div>
                             </div>
                             <div class="pg-f-xs">
                                 <label for="image_file_max_dimension" class="form-label">' . lang('Resize Files Down To') . '</label>

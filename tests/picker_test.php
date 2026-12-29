@@ -567,6 +567,10 @@ function test_picker_field_box_and_typed_state()
 	pg_assert_contains('border: var(--bs-border-width) solid var(--bs-border-color);', $box, 'and the input border');
 	pg_assert_contains('.pg-pfield-input:focus-visible {', $css, 'one focus ring, drawn by the box');
 	pg_assert_contains('.collapse.show:has(.pg-pfield.is-open) {', $css, 'an open list is not clipped by a collapse');
+	pg_assert_true(
+		strpos($css, "  .pg-pfield-pop {\n    left: auto;") > strpos($css, "\n.pg-pfield-pop {"),
+		'a narrow field\'s list grows to the left: its rule comes after the list\'s own left: 0'
+	);
 
 	// A paste fires no keydown before its input event, so the Field may be
 	// made after the text changed: the chosen name comes from the attribute.

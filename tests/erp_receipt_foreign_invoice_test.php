@@ -103,7 +103,7 @@ function test_erp_receipt_foreign_till_refusal_says_how_to_go_on()
 
 	pg_assert_same('', erp_receipt_till_currency_refusal($code, $code, $base, false), 'a till in the currency');
 	pg_assert_same(lang(array(
-		'string' => 'The money is in {var:1} but that till or bank account is kept in {var:2}. Choose one kept in {var:1}, or switch foreign currencies on in the ERP settings to open one.',
+		'string' => 'The money is in {var:1} but that till or bank account is kept in {var:2}. Choose one kept in {var:1}, or switch foreign currencies on in Site Settings › Accounting › Foreign currency to open one.',
 		'vars' => array($code, $base),
 	)), erp_receipt_till_currency_refusal('', $code, $base, false), 'a home till');
 	pg_assert_same(lang(array(

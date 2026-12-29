@@ -54,7 +54,7 @@ function ws_erp_reminder_never()
         return lang('Payment reminders come with the software update; run the update to use them.');
     }
 
-    return (erp_overdue_notify_sender() === '') ? lang('The store has no e-mail address to send from. Set one under Settings.') : '';
+    return (erp_overdue_notify_sender() === '') ? lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.') : '';
 }
 
 /**

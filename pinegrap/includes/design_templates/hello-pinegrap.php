@@ -928,7 +928,7 @@ $pages[] = array(
                             $faq(1, lang('How do I change the text and the pictures?'), lang('Open the page in the Page Design Studio, click what you want to change and type. Pictures are swapped from the options panel.')),
                             $faq(2, lang('Can I add pages of my own?'), lang('Yes. Add a page from the editor\'s toolbar, build it from the palette and publish it; it gets its own address.')),
                             $faq(3, lang('What happens to the messages sent from the contact page?'), lang('Each message opens a conversation. You answer it from the control panel, and the visitor reads the answer and writes back on the site.')),
-                            $faq(4, lang('Can I change the colours and the look later?'), lang('Any time: Settings, Design, Theme. The look and the colour palette change every page at once and leave the content as it is.')),
+                            $faq(4, lang('Can I change the colours and the look later?'), lang('Any time: in the editor under Settings › Theme. The look and the colour palette change every page at once and leave the content as it is.')),
                         ), array('id' => 'hp-faq'))),
                     ), '', '8'),
                 ), '4', '', 'g-lg-5'),

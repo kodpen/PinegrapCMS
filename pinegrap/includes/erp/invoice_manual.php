@@ -215,7 +215,7 @@ function erp_manual_lines_build($lines_in, $step = 1, $direction = 'sales')
         // one is refused rather than taxed at less than its document says.
         if (!$tax2_on && ((float) ($line['tax2_rate'] ?? 0) > 0)) {
             return $fail(lang(array(
-                'string' => 'Line {var:1} carries a second tax of {var:2} and the store names none. Name it again under Settings, or save the lines without it.',
+                'string' => 'Line {var:1} carries a second tax of {var:2} and the store names none. Name it again in Site Settings › Accounting › Documents, or save the lines without it.',
                 'vars' => array($row_no, erp_percent_text($line['tax2_rate'])),
             )), $field('tax2_rate'));
         }

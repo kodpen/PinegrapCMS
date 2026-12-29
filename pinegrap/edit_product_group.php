@@ -599,7 +599,7 @@ if (!$_POST) {
                     <input type="hidden" name="selection">
                     <input type="hidden" name="list_params" value="' . h(encode_json(array('filter' => 'all_products'))) . '">
                 </form>
-                ' . pg_product_modify_dialog('product_group_modify_form', lang('Warning! If you have made changes in this product group, these changes will disappear and you will be directed to the View Products page when you edit the products. Are you sure about this action?')
+                ' . pg_product_modify_dialog('product_group_modify_form', lang('Warning! If you have made changes in this product group, these changes will disappear and you will be directed to the All Products page when you edit the products. Are you sure about this action?')
                     . (($member_entries !== null) ? ' ' . lang('Only the ticked products that are listed on this screen are changed.') : '')) . '
                 <script>
                     // Modify Selected changes the products ticked in the group\'s

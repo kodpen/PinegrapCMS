@@ -2381,7 +2381,7 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
 
     // The plain-text receipt's header and footer read in the order's
     // language, like the subject and the HTML receipt.
-    if (($format == 'plain_text') && function_exists('pg_tr_text')) {
+    if (function_exists('pg_tr_text')) {
         $header = pg_tr_text($header);
         $footer = pg_tr_text($footer);
     }
@@ -2415,7 +2415,38 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
         // The receipt prints an order kept in another currency in it.
         $receipt_display = pg_order_display_begin((int) $order_id);
 
-        if ($format == 'plain_text') {
+        $body = null;
+
+        if ($format != 'plain_text') {
+            require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_page_failed.php');
+
+            $body = pg_mail_page_body($subject . $order_number, function () use ($receipt, $order_id, $one_answer, $receipt_copy) {
+                // The order receipt page's HTML; a page built in the visual editor
+                // draws the order with its order view widget, which is told the
+                // order here (there is no ?order_id= in an e-mail).
+                $body = get_page_content($receipt['page_id'] ?? '', $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true,
+                    array('email_sent' => true, 'order_id' => $order_id));
+
+                // The receipt reads in the language the order was placed in.
+                if (function_exists('pg_tr_email')) {
+                    $body = pg_tr_email($body);
+                }
+
+                // No button to an order that no account can open.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+
+                return pg_order_mail_button_fitted($body, $order_id, $one_answer && ($receipt_copy['audience'] === 'customer'));
+            });
+
+            // A page that cannot be drawn: this copy and the next ones go out
+            // as the plain-text receipt, as for a deleted page.
+            if ($body === null) {
+                $format = 'plain_text';
+            }
+        }
+
+        if ($body === null) {
             $body = '';
 
             // A header starts the body, followed by a blank line.
@@ -2431,24 +2462,6 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
             if ($footer != '') {
                 $body .= "\n" . "\n" . $footer;
             }
-
-        } else {
-            require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
-
-            // The order receipt page's HTML; a page built in the visual editor
-            // draws the order with its order view widget, which is told the
-            // order here (there is no ?order_id= in an e-mail).
-            $body = get_page_content($receipt['page_id'] ?? '', $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true,
-                array('email_sent' => true, 'order_id' => $order_id));
-
-            // The receipt reads in the language the order was placed in.
-            if (function_exists('pg_tr_email')) {
-                $body = pg_tr_email($body);
-            }
-
-            // No button to an order that no account can open.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
-            $body = pg_order_mail_button_fitted($body, $order_id, $one_answer && ($receipt_copy['audience'] === 'customer'));
         }
 
         pg_order_display_end($receipt_display);
@@ -4080,19 +4093,31 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             'fields' => $fields,
             'format' => 'plain_text'));
 
+        $body = null;
+
+        if ($line['gift_card_email_format'] != 'plain_text') {
+            require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_page_failed.php');
+
+            // Get html for page.
+            $body = pg_mail_page_body($line['gift_card_email_subject'], function () use ($line) {
+                return pg_tr_email(pg_mail_decode_merge_fields(get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true))));
+            });
+
+            // The recipient still gets the card's code, as with a deleted page.
+            if ($body === null) {
+                $line = pg_order_gift_card_email_line($line, false);
+            }
+        }
+
         // If plain text was selected for the format, then store body in variable
         // and clear page id so that we don't store it with the e-mail campaign.
-        if ($line['gift_card_email_format'] == 'plain_text') {
+        if ($body === null) {
             $body = $line['gift_card_email_body'];
             $line['gift_card_email_page_id'] = '';
 
         // Otherwise HTML was selected for the format, so prepare body for that format.
         } else {
-            require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
-
-            // Get html for page.
-            $body = pg_tr_email(pg_mail_decode_merge_fields(get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true))));
-            
             // A base tag and whole addresses for links and pictures.
             $body = pg_mail_page_absolute_links($body, URL_SCHEME . HOSTNAME_SETTING);
 
@@ -4904,15 +4929,23 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
                     $body = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, (string) pg_tr_text((string) $custom_form_page['submitter_email_body']), true), $mail_link_values, 'plain_text'), false);
                 } else {
                     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_page_failed.php');
 
-                    $body = pg_tr_email(get_page_content($custom_form_page['submitter_email_page_id'], '', '', 'preview', true, array('email_sent' => true, 'form_id' => $submitted_form_id)));
+                    $body = pg_mail_page_body($subject, function () use ($custom_form_page, $submitted_form_id, $mail_link_values) {
+                        $body = pg_tr_email(get_page_content($custom_form_page['submitter_email_page_id'], '', '', 'preview', true, array('email_sent' => true, 'form_id' => $submitted_form_id)));
 
-                    // Bare link fields only: the body already holds the submitted values.
-                    $body = pg_cf_fill_mail_link_tokens($body, $mail_link_values, 'html');
+                        // Bare link fields only: the body already holds the submitted values.
+                        return pg_cf_fill_mail_link_tokens($body, $mail_link_values, 'html');
+                    });
                 }
 
                 return array($subject, $body, pg_tr_text((string) $custom_form_page['form_name']));
             }, true);
+
+            if ($body === null) {
+                pg_cf_mail_links_context(false);
+                continue;
+            }
 
             email(array(
                 'to' => $to_email_address,
@@ -4949,27 +4982,33 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
                 $body = get_variable_submitted_form_data_for_content($page_id, $submitted_form_id, pg_cf_fill_mail_links(pg_cf_email_body_or_default($page_id, $custom_form_page['administrator_email_body']), array(), 'plain_text'), false);
             } else {
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_page_failed.php');
 
-                $body = get_page_content($custom_form_page['administrator_email_page_id'], '', '', 'preview', true, array('email_sent' => true, 'form_id' => $submitted_form_id));
-                $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
+                $body = pg_mail_page_body($subject, function () use ($custom_form_page, $submitted_form_id) {
+                    $body = get_page_content($custom_form_page['administrator_email_page_id'], '', '', 'preview', true, array('email_sent' => true, 'form_id' => $submitted_form_id));
+
+                    return pg_cf_fill_mail_link_tokens($body, array(), 'html');
+                });
             }
 
             return array($subject, $body);
         });
 
-        // Sent from this site with a reply-to of the buyer: a mail provider
-        // using DMARC refuses mail from the buyer's own domain.
-        email(array(
-            'to' => $administrator_email_addresses,
-            'bcc' => $administrator_email_bcc_email_address,
-            'from_name' => ORGANIZATION_NAME,
-            'from_email_address' => EMAIL_ADDRESS,
-            'reply_to' => $billing_email_address,
-            'subject' => pg_cf_form_mail_subject($subject, $custom_form_page['form_name']),
-            'format' => $administrator_email_format,
-            'body' => $body,
-            'source' => 'order:' . (int) $order['id'],
-            'queue' => true));
+        if ($body !== null) {
+            // Sent from this site with a reply-to of the buyer: a mail provider
+            // using DMARC refuses mail from the buyer's own domain.
+            email(array(
+                'to' => $administrator_email_addresses,
+                'bcc' => $administrator_email_bcc_email_address,
+                'from_name' => ORGANIZATION_NAME,
+                'from_email_address' => EMAIL_ADDRESS,
+                'reply_to' => $billing_email_address,
+                'subject' => pg_cf_form_mail_subject($subject, $custom_form_page['form_name']),
+                'format' => $administrator_email_format,
+                'body' => $body,
+                'source' => 'order:' . (int) $order['id'],
+                'queue' => true));
+        }
     }
 
     create_auto_email_campaigns(array(
@@ -5295,9 +5334,16 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
     }
 
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_page_failed.php');
 
     // In the language of the order, before the customer's own values go in.
-    $body = pg_tr_email(pg_mail_decode_merge_fields(get_page_content($page_id, '', '', 'preview', true, array('email_sent' => true))));
+    $body = pg_mail_page_body($subject, function () use ($page_id) {
+        return pg_tr_email(pg_mail_decode_merge_fields(get_page_content($page_id, '', '', 'preview', true, array('email_sent' => true))));
+    });
+
+    if ($body === null) {
+        return;
+    }
 
     // Order-level variables, inside and outside the quantity rows.
     $body = replace_variables(array(
@@ -5842,13 +5888,20 @@ function pg_order_complete_rewards($user_id, $contact_id, $reward_points, $order
         && pg_order_mail_page_exists(ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID, ECOMMERCE_REWARD_PROGRAM_EMAIL_SUBJECT)
     ) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_page_failed.php');
 
         // In the order's or the page's language, else the site's.
         list($subject, $body) = pg_site_lang(function () {
-            $body = pg_tr_email(get_page_content(ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID, '', '', 'preview', true, array('email_sent' => true)));
+            $body = pg_mail_page_body(ECOMMERCE_REWARD_PROGRAM_EMAIL_SUBJECT, function () {
+                return pg_tr_email(get_page_content(ECOMMERCE_REWARD_PROGRAM_EMAIL_PAGE_ID, '', '', 'preview', true, array('email_sent' => true)));
+            });
 
             return array(pg_tr_text(ECOMMERCE_REWARD_PROGRAM_EMAIL_SUBJECT), $body);
         }, true);
+
+        if ($body === null) {
+            return $membership;
+        }
 
         email(array(
             'to' => $billing_email_address,
