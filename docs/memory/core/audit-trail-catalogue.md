@@ -12,7 +12,7 @@ description: Which saves of product groups, product attributes, calendar events,
 - Switching a group on or off writes a line for each group whose switch really changed (`update_product_group_status()`; a caller that records the group itself passes `'audited' => true`).
 
 ## What of a copy?
-- A copy has its own `create` line and then an `update` that holds `copied_from` alone (`pg_audit_copied()`): products, product groups, pages (each through `pg_audit_record('create', …)` first), calendar events, folders, menus with their items, short links.
+- A copy has its own `create` line and then an `update` that holds `copied_from` alone (`pg_audit_copied()`): products, product groups, pages (each through `pg_audit_record('create', …)` first; one copied in the designer by the save that makes it, which the new tab tells `copied_from`), calendar events, folders, menus with their items, short links.
 
 ## Why does a save that changed nothing write a line on a calendar event?
 - `pg_audit_words_saved()`, called by `edit_calendar_event.php` alone: where no line of the trail holds the event's description yet, a person's save writes one with it. An event older than its trail becomes the site's word that way. The next unchanged save writes nothing.

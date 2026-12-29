@@ -183,6 +183,23 @@ function test_audit_catalogue_tables_a_copy_names_its_original()
 	pg_assert_contains("pg_audit_copied('menu_items'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/menu_duplicate.php'), 'a menu\'s items too');
 }
 
+// A page copied in the designer is a new tab until it is saved: the tab names
+// the page it was copied from, and the save that makes the page writes it down.
+function test_audit_catalogue_tables_a_page_copied_in_the_designer()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	foreach (array('_pgTabsDuplicateActive' => 'copied_from: src.page_id || src.copied_from || 0', '_pgTabsAddCopy' => 'copied_from: sp.page_id || 0') as $name => $sent) {
+		$body = substr($script, (int) strpos($script, 'function ' . $name . '('), 6000);
+		pg_assert_contains($sent, $body, $name);
+	}
+	pg_assert_contains('if (!(p.page_id > 0) && p.copied_from > 0) rec.copied_from = p.copied_from;', $script, 'a new page alone sends it');
+
+	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
+	$made = strpos($save, '$page_created = true;');
+	$copied = strpos($save, "pg_audit_copied('page', $" . "page_id, (int)db_value(\"SELECT page_id FROM page WHERE page_id = '\" . (int)($" . "page['copied_from'] ?? 0)");
+	pg_assert_true(($made !== false) && ($copied !== false) && ($made < $copied), 'the save writes it for a page it made, once that page is found');
+}
+
 // Text an application writes on a page of a design leaves a line of its own:
 // the version it makes carries the name of the application's owner.
 function test_audit_catalogue_tables_an_applications_page_text()
