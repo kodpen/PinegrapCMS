@@ -1887,9 +1887,11 @@ function pg_submitted_form_list_kept_source($user)
             contacts.first_name AS contact_first_name,
             contacts.last_name AS contact_last_name,
             contacts.business_country AS contact_country,
+            forms.user_id AS submitted_user_id,
             submitted_user.user_username as submitted_username,
             form_editor_user.user_username as form_editor_username,
             forms.submitted_timestamp,
+            forms.last_modified_user_id,
             last_modified_user.user_username as last_modified_username,
             forms.last_modified_timestamp,
             " . pg_form_answered_sql('forms') . " AS answered" . ($page_column ? ',
@@ -2016,6 +2018,25 @@ function pg_submitted_form_list_status_html($complete, $answered, $ticket = '')
 }
 
 /**
+ * Who sent or changed a submitted form, for the words "by ...": the
+ * account's name, or the number of an account deleted since. '' when no
+ * account did it: a visitor who was not signed in sent, paid or corrected
+ * the record, so the time stands alone. Not escaped. Pure.
+ *
+ * @param mixed $user_id  the id the record keeps, 0 for none
+ * @param mixed $username the account's username, '' or null when none is found
+ * @return string
+ */
+function pg_submitted_form_person($user_id, $username)
+{
+    if ((string) $username !== '') {
+        return (string) $username;
+    }
+
+    return ((int) $user_id > 0) ? lang(array('string' => 'Deleted user #{var:1}', 'vars' => (int) $user_id)) : '';
+}
+
+/**
  * One row of the submitted forms list.
  *
  * @param array $row             a record of the list's read
@@ -2041,8 +2062,8 @@ function pg_submitted_form_list_row($row, $contacts_access)
         ? '<a class="pg-link-secondary" href="edit_contact.php?id=' . h($row['contact_id']) . '">' . h($contact_name) . '</a>'
         : h($contact_name);
 
-    $submitted_by = ($row['submitted_username'] != '') ? $row['submitted_username'] : '[' . lang('Unknown') . ']';
-    $modified_by = ($row['last_modified_username'] != '') ? $row['last_modified_username'] : '[' . lang('Unknown') . ']';
+    $submitted_by = pg_submitted_form_person($row['submitted_user_id'] ?? 0, $row['submitted_username'] ?? '');
+    $modified_by = pg_submitted_form_person($row['last_modified_user_id'] ?? 0, $row['last_modified_username'] ?? '');
 
     $edit_url = 'edit_submitted_form.php?id=' . $id;
     $name = trim($row['form_name'] . ' ' . $row['reference_code']);
@@ -2056,8 +2077,8 @@ function pg_submitted_form_list_row($row, $contacts_access)
         'contact' => pg_list_cell($contact),
         'user' => pg_list_cell(h($row['submitted_username'] ?? '')),
         'form_editor' => pg_list_cell(h($row['form_editor_username'] ?? '')),
-        'submitted' => pg_list_cell(get_relative_time(array('timestamp' => $row['submitted_timestamp'])) . ' ' . h($submitted_by)),
-        'last_modified' => pg_list_cell(get_relative_time(array('timestamp' => $row['last_modified_timestamp'])) . ' ' . h($modified_by)),
+        'submitted' => pg_list_cell(pg_list_when($row['submitted_timestamp'], $submitted_by)),
+        'last_modified' => pg_list_cell(pg_list_when($row['last_modified_timestamp'], $modified_by)),
     );
 
     // A record read with its page (a list narrowed to several pages) has the
