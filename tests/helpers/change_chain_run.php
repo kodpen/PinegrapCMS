@@ -176,7 +176,16 @@ function ws_change_types()
 	);
 }
 
-function ws_change_record($type, $id) { return db_item("SELECT * FROM records WHERE kind = '" . e($type) . "' AND id = " . (int) $id); }
+function ws_change_record($type, $id)
+{
+	// A scene's kind may read its record itself.
+	if (isset($GLOBALS['kinds'][$type]['record'])) {
+		return $GLOBALS['kinds'][$type]['record']((int) $id);
+	}
+
+	return db_item("SELECT * FROM records WHERE kind = '" . e($type) . "' AND id = " . (int) $id);
+}
+
 function ws_change_allowed($viewer, $type, $id = 0) { return $GLOBALS['rights'][$type] ?? true; }
 function ws_change_viewer_for_id($id) { return array('id' => (int) $id, 'role' => 0, 'member' => true) + $GLOBALS['holds']; }
 function ws_change_person_only($type, $types = null) { return !empty(ws_change_types()[$type]['person_only']); }
@@ -223,6 +232,10 @@ function ws_change_value($field, $value)
 function ws_change_current_value($field, $record)
 {
 	$value = $record[$field[3]] ?? '';
+
+	if (is_array($value)) {
+		return $value;
+	}
 
 	return ($field[0] === 'ids') ? array_values(array_filter(array((int) $value))) : (string) $value;
 }
@@ -329,7 +342,12 @@ function ws_ways_in_after($viewer, $type, $action, $record, $values) { return ''
 function ws_ai_tw_undone() { return array(); }
 function ws_ai_voice($text, $row) { return $text; }
 function ws_assist_tr_kinds() { return array(); }
-function ws_pf_now($field, $now, $was) { return $now; }
+function ws_pf_now($field, $now, $was)
+{
+	// A row's cells at those a change names (product_reach_fields.php).
+	return ($field[3] === '__cells') ? array_merge(array_fill_keys(array_keys((array) $was), null), array_intersect_key((array) $now, (array) $was)) : $now;
+}
+
 function ws_pf_pair($field, $from, $to) { return array('from' => $from, 'to' => $to); }
 function ws_answer_tags_said($text) { return $text; }
 function ws_channel($id) { return ((int) $id > 0) ? array('id' => (int) $id) + ($GLOBALS['room'] ?? array()) : null; }
@@ -398,6 +416,7 @@ function take($file, $names = null, $script = '')
 }
 
 take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_dismiss_check', 'ws_change_stood_on'), $argv[1]);
+take('answer_fields', array('ws_answers_now'), $argv[1]);
 take('assist_card', array('ws_assist_decide_all_takes'), $argv[1]);
 take('proposals', array('ws_proposal_changes_flat'), $argv[1]);
 // The scene and the tests call these files themselves.
