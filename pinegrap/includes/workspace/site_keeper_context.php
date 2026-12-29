@@ -607,6 +607,7 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         $result += ($beside !== '') ? array('draft_there' => $beside) : array();
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
         ws_keeper_facts_shown_keep($job_id, ws_keeper_facts_shown($name, (array) $args, $result), isset($result['listed']));
+        unset($result['titles_of']);
     }
 
     $types = ws_change_types();
@@ -627,6 +628,8 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         $result = ws_keeper_list_lean($name, ws_keeper_list_total($args, $result));
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
         $state['keeper_told'] = ws_keeper_told_by((array) ($state['keeper_told'] ?? array()), $name, $args, $result, $opened);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_names.php');
+        ws_keeper_names_keep($job_id, $name, $args, $result);
     }
 
     // After what is kept as read: a text of the run may rest on no such figure.
