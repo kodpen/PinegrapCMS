@@ -21,6 +21,15 @@
  *   array('undone', kind)                the last such document voided by hand
  *   array('erp', id, kind, columns, lines)  an ERP invoice (kind sale or refund), queued
  *   array('erp_cancel', id, kind)        cancelled, its row put back
+ *   array('note', id, columns)           a return invoice of 'erp' as erp_invoices holds it, announced
+ *   array('note_cancel', id)             cancelled, announced
+ *   array('erp_on')                      the ERP module is on from here
+ *   array('receivable', id => currency)  QuickBooks' accounts receivable
+ *   array('payout', id, columns)         an ERP payment, announced; with a last true one not announced
+ *   array('payout_cancel', id)           cancelled
+ *   array('payout_gone', id)             its row deleted
+ *   array('retry', id)                   Try again on a payment
+ *   array('mark')                        the general job's reading of the payments before the rule
  *   array('account', role, account id)   an account chosen or, with '', left
  *   array('marked', order id, line id, mark)  what the order's product says now
  *   array('again')                       Try again on every failed or waiting row
@@ -67,6 +76,12 @@ foreach (array(
 	'order_refunds' => 'id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER, refund_type, notes, created_at',
 	'products' => 'id INTEGER PRIMARY KEY, name, short_description DEFAULT \'\'',
 	'erp_accounts' => 'id INTEGER PRIMARY KEY, title, email',
+	'erp_invoices' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'sales\', doc_type, status DEFAULT \'issued\', full_number, order_id INTEGER, account_id INTEGER DEFAULT 4,'
+		. ' currency DEFAULT \'USD\', exchange_rate DEFAULT 1, grand_total INTEGER',
+	'erp_cash_transactions' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'out\', doc_type DEFAULT \'payment\', doc_id INTEGER, amount INTEGER, currency DEFAULT \'USD\', exchange_rate DEFAULT 1,'
+		. ' payment_method DEFAULT \'Credit/Debit Card\', description DEFAULT \'Refund for order N1\', account_id INTEGER DEFAULT 4, order_id INTEGER DEFAULT 0, doc_date DEFAULT \'2026-01-05\'',
+	'erp_settlements' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, account_txn_id INTEGER, doc_date, created_at, amount INTEGER, amount_base INTEGER',
+	'erp_account_transactions' => 'id INTEGER PRIMARY KEY, doc_type, doc_id INTEGER',
 	'accounting_sync' => 'id INTEGER PRIMARY KEY, service, company, kind, local_table, local_id INTEGER, remote_id DEFAULT \'\', sync_token DEFAULT \'\', status, last_error DEFAULT \'\','
 		. ' attempts INTEGER DEFAULT 0, next_try_at, created_at, updated_at, sent_at, UNIQUE (service, company, kind, local_table, local_id)',
 ) as $table => $columns) {
@@ -96,6 +111,26 @@ function pg_connect_api($connection_id, $method, $url, $options = array()) { ret
 
 // Kept by the test: the site's connection, and the reading of an order's lines.
 function pg_accounting_sync_target() { return $GLOBALS['target']; }
+function pg_accounting_sync_erp_on() { return $GLOBALS['erp_on']; }
+function &pg_config_texts_kept() { static $kept = array(); return $kept; }
+function pg_config_text($name)
+{
+	$kept = &pg_config_texts_kept();
+
+	return $kept[$name] = $kept[$name] ?? ($GLOBALS['texts'][$name] ?? '');
+}
+function pg_config_text_claim($name, $expected, $value)
+{
+	if (($GLOBALS['texts'][$name] ?? '') !== $expected) {
+		return false;
+	}
+
+	$GLOBALS['texts'][$name] = $value;
+
+	return true;
+}
+function pg_erp_settled_takes_openings() { return false; }
+function erp_fx_enabled() { return true; }
 function pg_accounting_sync_order_currency($order, $base) { return 'USD'; }
 function pg_order_money_step($order) { return 1; }
 function erp_base_currency() { return 'USD'; }
@@ -115,22 +150,29 @@ require PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php';
 require PG_FUNCTIONS_DIR . '/includes/erp/money.php';
 require PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php';
 
+foreach (array('includes/erp/fx.php' => 'erp_fx_money_currency', 'includes/fn/erp_settled.php' => 'pg_erp_settlements_sql') as $file => $function) {
+	preg_match('/^function ' . $function . '\(.*?^}/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $taken);
+	eval($taken[0]);
+}
+
 
 // Taken out of its file, which needs the whole site.
 preg_match('/^function pg_tax_spread\(.*?^}/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), $spread);
 eval($spread[0]);
 
 // The sync's own files answer for SQLite, without the functions above.
-foreach (array('accounting_sync', 'accounting_sync_xero', 'accounting_sync_quickbooks', 'accounting_sync_exchange') as $file) {
+foreach (array('accounting_sync', 'accounting_sync_xero', 'accounting_sync_quickbooks', 'accounting_sync_exchange', 'accounting_sync_payout') as $file) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
 	$source = str_replace(array('mysqli_fetch_assoc($result)', 'mysqli_affected_rows(db::$con)'), array('$result->fetch(PDO::FETCH_ASSOC)', '$result->rowCount()'), $source);
-	$source = preg_replace("#^\s*require_once\(PG_FUNCTIONS_DIR \. '/includes/fn/accounting_sync\w*\.php'\);$#m", '', $source);
-	eval('?>' . preg_replace('#^function (pg_accounting_sync_(target|order_currency|xero_order|xero_erp_invoice))\(#m', 'function own_$1(', $source));
+	$source = preg_replace("#^\s*require_once\(PG_FUNCTIONS_DIR \. '/includes/(fn/accounting_sync\w*|fn/erp_settled|fn/config_text|erp/bootstrap)\.php'\);$#m", '', $source);
+	eval('?>' . preg_replace('#^function (pg_accounting_sync_(target|erp_on|order_currency|xero_order|xero_erp_invoice))\(#m', 'function own_$1(', $source));
 }
 
 $books = new books_stand_in();
 $lines = array();
 $erp = array();
+$erp_on = false;
+$texts = array();
 $target = array('service' => $service, 'company' => 'org');
 $context = array('target' => $target, 'connection_id' => 1, 'tenant_id' => 'org', 'environment' => 'production', 'realm_id' => '99', 'us' => true,
 	'accounts' => array('income' => array('id' => 'income'), 'clearing' => array('id' => 'clearing'), 'bank' => array('id' => 'bank'), 'gift_card' => array('id' => 'cards'),
@@ -205,6 +247,45 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 			pg_accounting_sync_again($target, $step[2], 'erp_invoices', $id);
 			db_q("UPDATE accounting_sync SET updated_at = created_at + 60 WHERE local_table = 'erp_invoices'");
 			break;
+		case 'erp_on':
+			$erp_on = true;
+			break;
+		case 'note':
+			$note = $step[2] + array('id' => $id, 'doc_type' => 'return', 'full_number' => 'R' . $id, 'order_id' => 1, 'grand_total' => 0);
+			insert('erp_invoices', $note);
+			$erp[$id] = array('invoice' => $note + array('status' => 'issued', 'account_id' => 4, 'account_title' => 'Shop', 'account_email' => '-',
+				'issue_date' => '2026-01-04', 'due_date' => '0000-00-00', 'currency' => 'USD'), 'lines' => array(array('order_item_id' => 0, 'product_id' => 0, 'description' => 'Cup',
+				'quantity' => 1, 'unit_price' => $note['grand_total'], 'line_total' => $note['grand_total'], 'tax_rate' => 0, 'tax_total' => 0)));
+			pg_accounting_sync_erp_event('erp.invoice.created', array('id' => $id, 'direction' => 'sales', 'doc_type' => $note['doc_type'], 'status' => 'issued', 'order_id' => $note['order_id'], 'parent_invoice_id' => ($note['doc_type'] === 'return') ? ($note['parent_invoice_id'] ?? 50) : 0));
+			break;
+		case 'receivable':
+			$books->receivable = $id;
+			break;
+		case 'note_cancel':
+			$erp[$id]['invoice']['status'] = 'cancelled';
+			db_q("UPDATE erp_invoices SET status = 'cancelled' WHERE id = ?", array($id));
+			pg_accounting_sync_erp_event('erp.invoice.cancelled', array('id' => $id, 'direction' => 'sales', 'doc_type' => 'return', 'status' => 'cancelled', 'order_id' => 1, 'parent_invoice_id' => 50));
+			break;
+		case 'payout':
+			insert('erp_cash_transactions', $step[2] + array('id' => $id, 'doc_id' => $id, 'order_id' => 1));
+
+			if (empty($step[3])) {
+				pg_accounting_sync_erp_event('erp.receipt.created', array('id' => $id, 'direction' => $step[2]['doc_type'] ?? 'payment', 'invoice_id' => 0));
+			}
+			break;
+		case 'payout_cancel':
+			insert('erp_cash_transactions', array('id' => $id + 1000, 'doc_type' => 'cancel', 'doc_id' => $id, 'direction' => 'in', 'amount' => 0));
+			pg_accounting_sync_erp_event('erp.receipt.cancelled', array('id' => $id, 'direction' => 'payment'));
+			break;
+		case 'payout_gone':
+			db_q("DELETE FROM erp_cash_transactions WHERE id = ?", array($id));
+			break;
+		case 'retry':
+			db_q("UPDATE accounting_sync SET status = 'waiting', attempts = 0, last_error = '', updated_at = created_at + 60 WHERE status = 'failed' AND local_table = 'erp_cash_transactions' AND local_id = ?", array($id));
+			break;
+		case 'mark':
+			pg_accounting_sync_queue_refunds();
+			break;
 		case 'account':
 			$context['accounts'][$id]['id'] = $step[2];
 			break;
@@ -227,7 +308,7 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 			}
 			break;
 		case 'books':
-			$live = array_filter($books->records, function ($record) { return $record['live'] && !in_array($record['type'], array('Payment', 'other'), true); });
+			$live = array_filter($books->records, function ($record) { return $record['live'] && !in_array($record['type'], array('Payment', 'Purchase', 'other'), true); });
 			$out[] = array('clearing' => $books->money('clearing'), 'bank' => $books->money('bank'),
 				'booked' => array_combine(array('income', 'behalf', 'behalf2'), array_map(array($books, 'booked'), array('income', 'behalf', 'behalf2'))), 'items' => $books->items,
 				'tax' => array_sum(array_map(function ($record) { return $record['side'] * $record['tax']; }, $live)),
@@ -237,6 +318,7 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 				'rows' => array_column(db_items("SELECT kind || ' ' || local_table || ' ' || local_id AS name, status || ' ' || last_error AS state FROM accounting_sync WHERE status IS NOT NULL AND kind IN ('sale', 'payment', 'refund')"), 'state', 'name'),
 				'lost' => ($books->lost === ''), 'calls' => $books->calls, 'lists' => $books->lists,
 				'payments' => array_values(array_map(function ($record) { return $record['total']; }, array_filter($books->records, function ($record) { return $record['live'] && ($record['type'] === 'Payment'); }))),
+				'sent' => $books->sent, 'paid' => $books->paid(),
 				'references' => array_values(array_map(function ($record) { return $record['fields']['Reference'] ?? ''; }, $live)));
 			break;
 	}

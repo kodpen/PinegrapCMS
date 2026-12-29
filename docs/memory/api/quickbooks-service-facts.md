@@ -21,7 +21,7 @@ description: What QuickBooks Online asks of the accounting sync (2026-11): sign-
 - 500 requests a minute per company, 10 a second per company and app; batch 40 a minute; 120 s timeout; 1,000 entities a query. Over the limit 429; wait 60 s.
 
 ## What does a sale take?
-- Paid at once: SalesReceipt; paid later: Invoice then Payment (`Line.LinkedTxn`). Refund: RefundReceipt (`DepositToAccountRef`) or CreditMemo. Create and update are POST; delete adds `?operation=delete`.
+- Paid at once: SalesReceipt; paid later: Invoice then Payment (`Line.LinkedTxn`). Refund: RefundReceipt (`DepositToAccountRef`) or CreditMemo. A credit memo's payout (S`workflows/manage-linked-transactions.html`): a Purchase on Accounts Receivable, linked as `Expense` with the `CreditMemo` on one Payment. Create and update are POST; delete adds `?operation=delete`.
 - Customers and items exist before the sale. Customer `DisplayName` unique across customers, vendors and employees (repeat: 6240). Item `Name` unique, up to 100; inventory tracking cannot be turned back.
 - Customer DisplayName, GivenName, FamilyName and Item Name take no colon, tab or newline (Customer business rules; integrators' notes, 2026-12-19). A query does not return inactive records, yet their names stay taken.
 - Some refusals come as HTTP 200 with a Fault in the body (error-code page: "the response body may contain a Fault").
