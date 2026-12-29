@@ -293,13 +293,12 @@ function test_site_keeper_whose_words_every_inside_kind_has_its_rule()
 {
 	$reasons = array(
 		'read_module languages'            => 'the software\'s names',
-		'read_module translation_progress' => 'counts',
-		'read_module glossary'             => 'the team\'s words',
+		'read_module glossary'             => 'makes the run wait as it is read',
 		'read_module form_fields'          => 'looked up as it is opened',
 		'search_records page_text'         => 'looked up as it is opened',
 		'search_records variant_set'       => 'looked up as it is opened',
 		'search_records setting'           => 'the site\'s settings',
-		'search_records translation'       => 'the languages of the site\'s own texts',
+		'search_records translation'       => 'finds nothing by itself; an opened one makes the run wait',
 	);
 	$inside = ws_outside_words_inside();
 	$ways = ws_keeper_facts_ways();
@@ -388,4 +387,89 @@ function test_site_keeper_whose_words_an_opened_article_is_named()
 	');
 	pg_assert_same(array('list' => '', 'opened' => 'form:8', 'another' => 'form:8'), $ran);
 	pg_assert_contains("'form:' . (int) (\$args['id']", pg_test_function_source('ws_assist_tool_run'));
+}
+
+// Nobody can say who wrote a translation or a term of the glossary last.
+function test_site_keeper_whose_words_of_translations()
+{
+	$nobody = function () {
+		return array();
+	};
+	$given = function ($name, $args, $result, $foreign = null) use ($nobody) {
+		return ws_keeper_words_judged($name, $args, $result, $foreign ?: $nobody, $nobody);
+	};
+	$rows = function ($row) {
+		return array('kind' => 'x', 'read' => array('has_more' => false, 'data' => $row ? array($row) : array()));
+	};
+
+	foreach (array('translation_strings', 'glossary') as $kind) {
+		pg_assert_same($kind . ':0', $given('read_module', array('kind' => $kind), $rows(array('id' => 1, 'text' => 'Words')))['outside'], $kind);
+		pg_assert_same('', $given('read_module', array('kind' => $kind), $rows(null))['outside'], $kind . ' with nothing in it');
+	}
+
+	pg_assert_same('translation_strings:0', $given('read_module', array('kind' => ' Translation_Strings '), $rows(array('id' => 1)))['outside']);
+	pg_assert_same('translation:5', $given('read_record', array('type' => 'translation', 'id' => 5), array('tag' => '<#page:5>', 'fields' => array('de' => array(3 => 'Words'))))['outside']);
+	pg_assert_same('', $given('read_record', array('type' => 'page', 'id' => 5), array('tag' => '<#page:5>'))['outside'], 'a page is asked by its own hand');
+	pg_assert_same('', $given('read_module', array('kind' => 'languages'), $rows(array('id' => 1, 'name' => 'German')))['outside']);
+
+	$page = array('kind' => 'translation_progress', 'read' => array('id' => 5, 'name' => 'words', 'title' => 'Words', 'url' => '/words', 'languages' => array(array('code' => 'de', 'url' => '/de/words', 'total' => 9, 'coverage' => 40, 'complete' => false))));
+	pg_assert_same($page, $given('read_module', array('kind' => 'translation_progress', 'id' => 5), $page)['result']);
+	$cut = $given('read_module', array('kind' => 'translation_progress', 'id' => 5), $page, function ($kind, $ids) {
+		return ($kind === 'page') ? array_intersect($ids, array(5)) : array();
+	});
+	pg_assert_same(array('id' => 5, 'languages' => array(array('code' => 'de', 'total' => 9, 'coverage' => 40, 'complete' => false))), $cut['result']['read'], 'a page of another hand: its number and figures');
+	pg_assert_same('', $cut['outside']);
+
+	pg_assert_same('Translations', ws_keeper_words_named('translation_strings:0'));
+	pg_assert_same('Translations #5', ws_keeper_words_named('translation:5'));
+	pg_assert_same('Glossary', ws_keeper_words_named('glossary:0'));
+}
+
+// People's jobs read them as before: the shared list stands.
+function test_site_keeper_whose_words_of_translations_for_the_keeper_alone()
+{
+	pg_assert_false(ws_outside_words_tool('read_module', array('kind' => 'translation_strings')));
+	pg_assert_false(ws_outside_words_tool('read_module', array('kind' => 'glossary')));
+	pg_assert_false(ws_outside_words_tool('read_record', array('type' => 'translation')));
+	pg_assert_false(ws_outside_words_tool('find_components', array()));
+}
+
+// Whoever drew a component or named a menu is not asked: its words are left out.
+function test_site_keeper_whose_words_of_components()
+{
+	$foreign = function ($kind, $ids) {
+		return ($kind === 'menu') ? array_intersect($ids, array(8)) : array();
+	};
+	$given = function ($name, $args, $result) use ($foreign) {
+		return ws_keeper_words_judged($name, $args, $result, $foreign, function () { return array(); })['result'];
+	};
+	$header = array(array('shared_component' => 'Words of a header', 'drawn_on_pages' => 4, 'link_texts' => array('Words of a link')));
+	$list = array('kind' => 'menus', 'read' => array('menus_note' => 'No page draws this menu: Words of a menu. Name the component.', 'seen_header' => $header,
+		'data' => array(array('id' => 7, 'name' => 'Main'), array('id' => 8, 'name' => 'Words of a menu', 'menu_drawn' => 'on no page'))));
+	$cut = $given('read_site', array('kind' => 'menus'), $list);
+	pg_assert_false(strpos(json_encode($cut), 'Words of'));
+	pg_assert_same('on no page', $cut['read']['data'][1]['menu_drawn'], 'the site\'s own finding stands');
+	pg_assert_same('Main', $cut['read']['data'][0]['name']);
+	pg_assert_contains('menu_drawn', $cut['read']['menus_note'], 'what it means is told without a name');
+	pg_assert_same(WS_KEEPER_WORDS_LEFT_OUT, $cut['words_left_out']);
+
+	$one = $given('read_site', array('kind' => 'menus', 'id' => 7), array('kind' => 'menus', 'read' => array('menus_note' => 'No page draws this menu: Main.', 'seen_header' => $header, 'id' => 7, 'name' => 'Main', 'menu_drawn' => 'on no page', 'items' => array())));
+	pg_assert_false(strpos(json_encode($one), 'Words of'));
+	pg_assert_same('Main', $one['read']['name']);
+
+	$found = $given('read_site', array('kind' => 'menus', 'search' => 'x'), array('kind' => 'menus', 'read' => array('menus_note' => 'No menu item holds these words.', 'seen_header' => $header, 'data' => array())));
+	pg_assert_same(array('data' => array()), $found['read'], 'no menu is told as drawn nowhere');
+
+	$drawn = array('kind' => 'menus', 'read' => array('data' => array(array('id' => 7, 'name' => 'Main'))));
+	pg_assert_same($drawn, $given('read_site', array('kind' => 'menus'), $drawn));
+
+	$parts = array('blocks' => array(array('block' => 'hero', 'name' => 'Hero')), 'components' => array(array('component' => 3, 'name' => 'Words', 'variants' => array('Words'), 'fields' => array('Words (text)'))),
+		'library' => array(array('library' => 9, 'name' => 'Words')), 'more_library' => 2, 'note' => 'Place one.');
+	$cut = $given('find_components', array('words' => ''), $parts);
+	pg_assert_same(array(array('component' => 3)), $cut['components']);
+	pg_assert_same(array(array('library' => 9)), $cut['library']);
+	pg_assert_same(array($parts['blocks'], 2, 'Place one.'), array($cut['blocks'], $cut['more_library'], $cut['note']), 'the software\'s own parts keep their names');
+	pg_assert_same(WS_KEEPER_WORDS_LEFT_OUT, $cut['words_left_out']);
+	$none = array('blocks' => $parts['blocks'], 'components' => array(), 'library' => array(), 'note' => 'Place one.');
+	pg_assert_same($none, $given('find_components', array(), $none));
 }

@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 define('WS_KEEPER_WORDS_LEFT_OUT', 'Titles, names and descriptions that came from outside the site are left out; the record\'s number stands.');
 
+define('WS_KEEPER_WORDS_MENU', 'A menu with menu_drawn stands on no page: changing an item there changes nothing visitors see, so propose none.');
+
 define('WS_KEEPER_WORDS_UNSIGNED', 'The description of an event is left out where nobody of the site is known to have written it. A person who opens the event and saves it makes it the site\'s own.');
 
 // A changed side of the audit trail (audit_log.after_json) with no words in it:
@@ -44,7 +46,7 @@ function ws_keeper_words_looked()
             'offers' => 'offer', 'inventory_moves' => 'product',
             'folders' => 'folder', 'menus' => 'menu', 'short_links' => 'short_link', 'product_attributes' => 'product_attribute'),
         // A form is the page it stands on.
-        'read_module' => array('forms' => 'page', 'calendar_events' => 'calendar_event'),
+        'read_module' => array('forms' => 'page', 'calendar_events' => 'calendar_event', 'translation_progress' => 'page'),
         'search_records' => array('page' => 'page', 'product' => 'product', 'product_group' => 'product_group', 'file' => 'file', 'offer' => 'offer', 'folder' => 'folder'),
     );
 }
@@ -141,10 +143,10 @@ function ws_keeper_words_rows($value, $change, $top = true)
  */
 function ws_keeper_words_bare($row, &$left)
 {
-    $codes = array('tag', 'item_type', 'entity_type', 'severity', 'source', 'area', 'role', 'kind', 'date', 'day', 'month', 'from', 'to', 'start', 'end', 'start_date', 'end_date', 'created_at', 'offer_status', 'reason', 'type', 'price', 'updated_at', 'uploaded_at', 'canvas_url', 'artifact_kind');
+    $codes = array('tag', 'item_type', 'entity_type', 'severity', 'source', 'area', 'role', 'kind', 'date', 'day', 'month', 'from', 'to', 'start', 'end', 'start_date', 'end_date', 'created_at', 'offer_status', 'reason', 'type', 'price', 'updated_at', 'uploaded_at', 'canvas_url', 'artifact_kind', 'menu_drawn');
 
-    // A finding's code; an offer's is written by hand.
-    if (isset($row['severity'])) {
+    // A finding's code, a language's; an offer's is written by hand.
+    if (isset($row['severity']) || isset($row['coverage'])) {
         $codes[] = 'code';
     }
 
@@ -300,6 +302,65 @@ function ws_keeper_words_opened($name, $args, $result)
 }
 
 /**
+ * What an answer holds of texts nobody can say who wrote last: a translation
+ * and a term of the glossary leave no line. A run that reads one knows words
+ * from outside. The shared list (outside_words.php) stands for people's jobs.
+ * Pure.
+ *
+ * @param string $name
+ * @param array  $args
+ * @param array  $result
+ * @return string kind:id, the page whose translations were opened; '' for none
+ */
+function ws_keeper_words_unsigned_read($name, $args, $result)
+{
+    $word = function ($key) use ($args) {
+        return is_scalar($args[$key] ?? null) ? strtolower(trim((string) $args[$key])) : '';
+    };
+
+    if ($name === 'read_record') {
+        return ($word('type') === 'translation') ? 'translation:' . (int) $word('id') : '';
+    }
+
+    // An empty list holds no words.
+    return (($name === 'read_module') && in_array($word('kind'), array('translation_strings', 'glossary'), true) && (($result['read']['data'] ?? null) !== array())) ? $word('kind') . ':0' : '';
+}
+
+/**
+ * An answer without the names it carries beside its rows: of shared components
+ * and library entries, and of the menus no page draws. Whose they are is not
+ * asked. Pure.
+ *
+ * @param string $name
+ * @param array  $args
+ * @param array  $result
+ * @return array
+ */
+function ws_keeper_words_unnamed($name, $args, $result)
+{
+    $left = false;
+
+    if ($name === 'find_components') {
+        foreach (array('components' => 'component', 'library' => 'library') as $list => $number) {
+            foreach ((array) ($result[$list] ?? array()) as $at => $one) {
+                $result[$list][$at] = array_intersect_key($one, array($number => true));
+                $left = true;
+            }
+        }
+    } elseif ((ws_keeper_words_kind($name, $args) === 'menu') && isset($result['read']['menus_note'])) {
+        $menus = isset($result['read']['data']) ? (array) $result['read']['data'] : array($result['read']);
+        unset($result['read']['seen_header'], $result['read']['menus_note']);
+        $left = true;
+
+        if (array_filter(array_column($menus, 'menu_drawn'))) {
+            $result['read'] = array('menus_note' => WS_KEEPER_WORDS_MENU) + $result['read'];
+        }
+    }
+
+    return ($left ? array('words_left_out' => WS_KEEPER_WORDS_LEFT_OUT) : array()) + $result;
+}
+
+/**
  * An answer judged: a list without the words of others, and whether the record
  * it opened, or one named in it, is of another hand. Pure.
  *
@@ -314,6 +375,12 @@ function ws_keeper_words_opened($name, $args, $result)
  */
 function ws_keeper_words_judged($name, $args, $result, $foreign, $texts, $written = null)
 {
+    $unsigned = ws_keeper_words_unsigned_read($name, $args, $result);
+
+    if ($unsigned !== '') {
+        return array('result' => $result, 'outside' => $unsigned);
+    }
+
     foreach (ws_keeper_words_opened($name, $args, $result) as $type => $of) {
         $others = $foreign($type, $of);
 
@@ -322,6 +389,7 @@ function ws_keeper_words_judged($name, $args, $result, $foreign, $texts, $writte
         }
     }
 
+    $result = ws_keeper_words_unnamed($name, $args, $result);
     $kind = ws_keeper_words_kind($name, $args);
 
     if ($kind === null) {
@@ -390,7 +458,8 @@ function ws_keeper_words_asked($job)
  */
 function ws_keeper_whose_words_given($job, $name, $args, $result)
 {
-    if ((ws_keeper_words_kind($name, $args) === null) && !ws_keeper_words_opened($name, $args, $result)) {
+    if ((ws_keeper_words_kind($name, $args) === null) && !ws_keeper_words_opened($name, $args, $result)
+        && ($name !== 'find_components') && (ws_keeper_words_unsigned_read($name, $args, $result) === '')) {
         return $result;
     }
 
@@ -403,11 +472,12 @@ function ws_keeper_whose_words_given($job, $name, $args, $result)
     }, 'ws_keeper_words_signed');
 
     if ($judged['outside'] !== '') {
-        // The first one stays: it is what makes the run wait.
-        ws_assist_config_change((int) $job['id'], function ($config) use ($judged) {
-            return array('outside_words' => 1, 'outside_else' => 1) + $config + (empty($config['outside_else']) ? array('outside_record' => $judged['outside']) : array());
-        });
         list($type, $id) = explode(':', $judged['outside']);
+        // The first one stays: it is what makes the run wait. Texts of the
+        // whole site are no record.
+        ws_assist_config_change((int) $job['id'], function ($config) use ($judged, $id) {
+            return array('outside_words' => 1, 'outside_else' => 1) + $config + ((empty($config['outside_else']) && ((int) $id > 0)) ? array('outside_record' => $judged['outside']) : array());
+        });
         ws_assist_log((int) $job['id'], 'outside_read', array('record_type' => $type, 'record_id' => (int) $id));
     }
 
@@ -424,7 +494,13 @@ function ws_keeper_whose_words_given($job, $name, $args, $result)
 function ws_keeper_words_named($record)
 {
     list($kind, $id) = explode(':', (string) $record) + array('', 0);
-    $kinds = array('page' => lang('Page'), 'form' => lang('Form record'), 'product' => lang('Product'), 'product_group' => lang('Product group'), 'file' => lang('File'), 'offer' => lang('Offer'),
+    $texts = array('translation_strings' => lang('Translations'), 'glossary' => lang('Glossary'));
+
+    if (isset($texts[$kind])) {
+        return $texts[$kind];
+    }
+
+    $kinds = array('translation' => lang('Translations'), 'page' => lang('Page'), 'form' => lang('Form record'), 'product' => lang('Product'), 'product_group' => lang('Product group'), 'file' => lang('File'), 'offer' => lang('Offer'),
         'product_attribute' => lang('Product attribute'), 'calendar_event' => lang('Calendar event'), 'folder' => lang('Folder'), 'menu' => lang('Menu'), 'menu_item' => lang('Menu item'), 'short_link' => lang('Short link'));
 
     return (isset($kinds[$kind]) && ((int) $id > 0)) ? $kinds[$kind] . ' #' . (int) $id : '';
