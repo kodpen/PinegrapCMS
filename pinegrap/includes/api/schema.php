@@ -4986,7 +4986,7 @@ function api_schema() {
 			'scope'   => 'customers:write',
 			'handler' => 'api_customers_create',
 			'dry_run' => true,
-			'returns' => 'Customer',
+			'returns' => 'CustomerCreated',
 			'status'  => 201,
 			'summary' => 'Add a customer',
 			'description' => 'The plain fields of the address book record. Needs one of first_name, last_name, company, email and phone; a phone number alone is enough. Nothing is de-duplicated, by e-mail or by phone: two people can share either, as in the panel, so an integration that wants an upsert looks first with GET /customers?email=. Membership, the affiliate record and the ERP columns are not written here, and contact groups only as contact_group_id says.',
@@ -5008,7 +5008,7 @@ function api_schema() {
 				array('name' => 'lead_source', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Where the customer came from: the code or the name (any case) of one of the store\'s referral sources, the Lead Source list of the contact screen. The code is stored and read back. An empty value clears it; a value the record already holds is kept even when it is no longer on the list; any other value is refused with 422.'),
 				array('name' => 'tax_exemptions', 'in' => 'body', 'type' => 'list', 'of' => array('country' => 'string?', 'state' => 'string?', 'certificate_number' => 'string', 'valid_until' => 'date?', 'note' => 'string?'), 'max_items' => 100, 'description' => 'The certificates of the contact card\'s Tax exemption part. country and state are the store\'s codes (GET /store/countries): without a state the whole country, without a country everywhere. certificate_number is required. valid_until is the last day it counts, YYYY-MM-DD, null for no end.'),
 				array('name' => 'opt_in',      'in' => 'body', 'type' => 'bool', 'description' => 'Whether the person agreed to campaign e-mail. Left out, the customer is not subscribed and is marked as not asked (opt_in_unasked), which is no refusal. Send true only for a person who agreed, false only for one who refused. What is sent is also recorded as the choice for the e-mail of the group in contact_group_id. As on the contact screens, the other customers with the same e-mail address take the same status.'),
-				array('name' => 'contact_group_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The contact group the customer is filed in (GET /contact-groups); left out, none. The answer does not carry it. An application whose owner has the user role reaches only customers in the groups given to that account, as on the contact screens, so its customer is always filed in one of them: the one sent, or the only one it has; with several, this is required. A group filled by rules is refused with 409 contact_group_by_rule.')
+				array('name' => 'contact_group_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The contact group the customer is filed in (GET /contact-groups); left out, none. The answer names it. An application whose owner has the user role reaches only customers in the groups given to that account, as on the contact screens, so its customer is always filed in one of them: the one sent, or the only one it has; with several, this is required. A group filled by rules is refused with 409 contact_group_by_rule.')
 			)
 		),
 

@@ -1146,6 +1146,7 @@ function api_openapi_objects()
         'CartQuote'    => 'api_cart_quote_schema',
         'CartQuoteLine' => 'api_cart_quote_line_schema',
         'Customer'     => 'api_customer_schema',
+        'CustomerCreated' => 'api_customer_created_schema',
         'CustomerAffiliate' => 'api_customer_affiliate_schema',
         'CustomerTaxExemption' => 'api_customer_exemption_schema',
         'Page'         => 'api_page_schema',
