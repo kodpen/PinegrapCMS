@@ -35,7 +35,8 @@ function pg_install_told_path()
 /**
  * The notes of the requests before and of this one: version => list of
  * array(text, kind). A text said again by the same version stands once, as a
- * to-do when one of the two was. Pure.
+ * to-do when one of the two was. Of the kind 'room' the text is the name of a
+ * table that stayed on MyISAM because the disk had no room. Pure.
  *
  * @param mixed $kept what the requests before said, as read back
  * @param array $said install_told()
@@ -52,8 +53,8 @@ function pg_install_told_join($kept, array $said)
                     continue;
                 }
 
-                $was = isset($kinds[$version][$note[0]]) ? $kinds[$version][$note[0]] : 'tell';
-                $kinds[$version][$note[0]] = (($was === 'do') || ($note[1] === 'do')) ? 'do' : 'tell';
+                $said_as = array(isset($kinds[$version][$note[0]]) ? $kinds[$version][$note[0]] : 'tell', $note[1]);
+                $kinds[$version][$note[0]] = in_array('do', $said_as, true) ? 'do' : (in_array('room', $said_as, true) ? 'room' : 'tell');
             }
         }
     }
@@ -78,7 +79,7 @@ function pg_install_told_join($kept, array $said)
  *
  * @param array $told   pg_install_told_join()
  * @param array $undone the texts the result already names as steps left undone
- * @return array todo (texts), changes (version => texts), count (of changes)
+ * @return array todo (texts), room (tables), changes (version => texts), count (of changes)
  */
 function pg_install_told_shown(array $told, array $undone = array())
 {
@@ -89,7 +90,7 @@ function pg_install_told_shown(array $told, array $undone = array())
         return version_compare($b, $a);
     });
 
-    $shown = array('todo' => array(), 'changes' => array(), 'count' => 0);
+    $shown = array('todo' => array(), 'room' => array(), 'changes' => array(), 'count' => 0);
 
     foreach ($told as $version => $notes) {
         foreach ($notes as $note) {
@@ -97,7 +98,11 @@ function pg_install_told_shown(array $told, array $undone = array())
                 continue;
             }
 
-            if ($note[1] !== 'do') {
+            if ($note[1] === 'room') {
+                if (!in_array($note[0], $shown['room'], true)) {
+                    $shown['room'][] = $note[0];
+                }
+            } elseif ($note[1] !== 'do') {
                 $shown['changes'][(string) $version][] = $note[0];
                 $shown['count']++;
             } elseif (!in_array($note[0], $shown['todo'], true)) {
@@ -105,6 +110,29 @@ function pg_install_told_shown(array $told, array $undone = array())
             }
         }
     }
+
+    return $shown;
+}
+
+/**
+ * Leaves out the tables that are not on an old engine any more: a paused
+ * version runs its step again and may have moved the table on that pass.
+ *
+ * @param array    $shown  pg_install_told_shown()
+ * @param callable $engine table => its engine in lower case, '' for no table
+ * @return array $shown
+ */
+function pg_install_told_still(array $shown, $engine)
+{
+    $still = array();
+
+    foreach ($shown['room'] as $table) {
+        if (!in_array((string) call_user_func($engine, $table), array('', 'innodb'), true)) {
+            $still[] = $table;
+        }
+    }
+
+    $shown['room'] = $still;
 
     return $shown;
 }
@@ -140,12 +168,21 @@ function pg_install_told_text($text)
 // The notice with what the update leaves to the operator, '' for nothing.
 function pg_install_ui_told_todo(array $shown)
 {
-    if (!$shown['todo']) {
+    $lines = array_map('pg_install_told_text', $shown['todo']);
+
+    if ($shown['room']) {
+        $lines[] = pg_install_told_text(lang(array(
+            'string' => 'The disk of the database server had no room, so these tables stayed in the old MyISAM format: {var:1}. The site works with them. Make room, then move them on the Database Engine screen.',
+            'vars' => array(implode(', ', $shown['room'])),
+        ))) . ' <a href="../database_engine.php">' . h(lang('Database Engine')) . '</a>';
+    }
+
+    if (!$lines) {
         return '';
     }
 
     return pg_install_ui_notice('warning', 'bi-list-check', '<b>' . h(lang('To do after this update')) . '</b>'
-        . '<ul class="mt-1 mb-0 ps-6 text-break"><li>' . implode('</li><li>', array_map('pg_install_told_text', $shown['todo'])) . '</li></ul>', 'pg_install_todo');
+        . '<ul class="mt-1 mb-0 ps-6 text-break"><li>' . implode('</li><li>', $lines) . '</li></ul>', 'pg_install_todo');
 }
 
 // The folded line with what changed, '' for nothing. The list scrolls inside

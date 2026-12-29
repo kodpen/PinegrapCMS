@@ -5117,6 +5117,7 @@
     "The dish": "Das Gericht",
     "The dish is on the menu now.": "Das Gericht steht jetzt auf der Karte.",
     "The dish is on the menu.": "Das Gericht steht auf der Karte.",
+    "The disk of the database server had no room, so these tables stayed in the old MyISAM format: {var:1}. The site works with them. Make room, then move them on the Database Engine screen.": "Auf der Festplatte des Datenbankservers war kein Platz, deshalb blieben diese Tabellen im alten MyISAM-Format: {var:1}. Die Website funktioniert damit. Schaffen Sie Platz und verschieben Sie sie dann auf der Seite „Datenbank-Engine“.",
     "The disk of the server is full": "Die Festplatte des Servers ist voll",
     "The distance between the start times a visitor can choose.": "Der Abstand zwischen den Startzeiten, die ein Besucher wählen kann.",
     "The distance sales contract is kept with the order": "Der Fernabsatzvertrag wird bei der Bestellung aufbewahrt",

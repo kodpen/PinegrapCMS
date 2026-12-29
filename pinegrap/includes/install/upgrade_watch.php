@@ -63,33 +63,6 @@ function pg_install_watch_allowed(array $session, $token, $now)
 }
 
 /**
- * This install's session as it stands, without holding it or writing it.
- *
- * @return array
- */
-function pg_install_watch_session()
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_install.php');
-
-    pg_session_install_cookie();
-
-    $id = $_COOKIE[session_name()] ?? '';
-
-    if (!is_string($id) || (preg_match('/^[A-Za-z0-9,-]{16,256}$/', $id) !== 1)) {
-        return array();
-    }
-
-    // The id is given by hand, so no cookie is sent back.
-    session_id($id);
-
-    if (!@session_start(array('read_and_close' => true, 'use_cookies' => 0) + pg_ini_session_options())) {
-        return array();
-    }
-
-    return pg_session_install_foreign($_SESSION, pg_session_install_mark()) ? array() : $_SESSION;
-}
-
-/**
  * How many seconds the statement of the run has taken, 0 between two
  * statements and when the run is gone. Pure.
  *
@@ -229,10 +202,12 @@ function pg_install_watch_look($lock)
  */
 function pg_install_watch_answer($token)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_install.php');
+
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
 
-    $lock = pg_install_watch_allowed(pg_install_watch_session(), $token, time());
+    $lock = pg_install_watch_allowed(pg_session_install_read(), $token, time());
 
     if (($lock === '') || !defined('DB_HOST')) {
         header('HTTP/1.1 403 Forbidden');

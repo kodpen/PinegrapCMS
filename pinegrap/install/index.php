@@ -4998,7 +4998,7 @@ else {
 		}
 
 		// This request ran every version, so its own notes are the whole.
-		$install_told_shown = pg_install_told_shown(pg_install_told_join(null, install_told()), $upgrade_result['undone']);
+		$install_told_shown = pg_install_told_still(pg_install_told_shown(pg_install_told_join(null, install_told()), $upgrade_result['undone']), 'install_table_engine');
 
 		// What an installation that was cut still owes runs once its versions are done. An
 		// upgrade without a screen leaves the design template to a door that has one.
@@ -7972,7 +7972,7 @@ function output_install_upgrade_step($versions) {
 	// A request the lock turned away has said nothing and leaves the kept notes to the other.
 	$told = $result['locked'] ? array() : pg_install_told_keep(install_told(), $told_first, pg_install_told_path());
 
-	$told_shown = ($result['done'] == true) ? pg_install_told_shown($told, $result['undone']) : null;
+	$told_shown = ($result['done'] == true) ? pg_install_told_still(pg_install_told_shown($told, $result['undone']), 'install_table_engine') : null;
 
 	// where the database is now, and how much is left
 	$version_now = $database_version;

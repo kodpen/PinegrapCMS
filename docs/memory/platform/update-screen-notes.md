@@ -16,6 +16,11 @@ description: What the Update screen shows of the steps' notes after an update th
 - Both go through `lang()` with their Turkish; the test refuses one that does not. Where only some sites are concerned the step asks: a repeating invoice still on an earlier day, click counting that is on.
 - A released version's file is not touched: its notes count as `tell`.
 
+## How does the screen say that a table stayed on MyISAM for want of room?
+- One open line under "To do after this update" names every such table and links to the Database Engine screen, where Convert moves it once there is room. Before #23590 the name stood only in the log and in the folded list ("left on MyISAM: orders").
+- `install_move_to_innodb()` tells it with `install_tell_left()`: kind `room` (the text is the table's name) on MySQL 1114, 1021 or a disk error by its text; kind `do` with its own sentence for a table whose copy was cut. One over the size limits or too wide is not told.
+- `pg_install_told_still()` drops a table that is on InnoDB by now: a paused version runs its step again and may have moved it.
+
 ## How do the notes come together?
 - `includes/install/told.php`. The screen applies one version per request and a paused version runs again, so each request joins what it said into `data/temp/upgrade_notes.json`, each text once. The first request of the next update starts the file anew.
 - A request asked again after a cut answer finds them all there. With a `data/temp` that cannot be written, only the last request's notes are shown.

@@ -18,7 +18,7 @@ module: install_first_day
 - A list that hides the holder (another database user, a server without `GET_LOCK`) gives no notice.
 
 ## Why its own endpoint before the language is read?
-- `install_action=upgrade_watch` in `install/index.php` stands beside `progress`, before the first query on `config`: the step may hold any table locked. It reads no table and writes neither a file nor the session (`read_and_close`), see `includes/install/upgrade_watch.php`.
+- `install_action=upgrade_watch` in `install/index.php` stands beside `progress`, before the first query on `config`: the step may hold any table locked. It reads no table and writes neither a file nor the session (`pg_session_install_read()`), see `includes/install/upgrade_watch.php`.
 - The answer is one word (`full`, `maybe`, `slow` or empty), never a path or a size. Only a session that was shown the upgrade screen may ask (a mark in the session, a day long, with the form's token); every other gets 403.
 
 ## Which disks are read?

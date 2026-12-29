@@ -1009,12 +1009,28 @@ function install_set_engine($table, $engine) {
 
 }
 
+// What the finished screen says openly about a table that stayed on MyISAM: a sentence of
+// the kind 'do', or the table's name of the kind 'room' (includes/install/told.php joins
+// those names into one line).
+function install_tell_left($text, $kind) {
+
+	global $install_runner;
+
+	$version = ($install_runner['version'] != '') ? $install_runner['version'] : '-';
+
+	$install_runner['told'][$version][] = array((string) $text, $kind);
+
+}
+
 // ALTER TABLE t ENGINE=InnoDB through pg_innodb_convert_table() (includes/fn/innodb.php),
 // which asks before it starts - the size limits in $options, an ALTER on the table still
 // running from an earlier request, an earlier attempt that never finished - and answers
 // every MySQL error as a result instead of an exception. The tables work on either engine,
 // so a table that could not be moved is a note and never stops the version. Returns the
 // result of the conversion, so the step can decide to pause on 'running' and 'busy'.
+//
+// A table that stayed for want of room, or whose copy was cut (a server that stops on a
+// full disk leaves that behind), is told openly: only the operator can move it afterwards.
 function install_move_to_innodb($table, $options = array()) {
 
 	global $install_runner;
@@ -1042,6 +1058,17 @@ function install_move_to_innodb($table, $options = array()) {
 	} else {
 
 		install_skipped($text);
+
+		if ($result['state'] == 'aborted') {
+
+			install_tell_left($text, 'do');
+
+		} elseif (($result['state'] == 'failed')
+			&& (in_array((int) $result['errno'], array(1021, 1114), true) || (function_exists('pg_restore_disk_error') && pg_restore_disk_error($result['error'])))) {
+
+			install_tell_left($table, 'room');
+
+		}
 
 		install_log($install_runner['version'] . ' ' . $table . ' left on MyISAM (' . $result['state'] . ')'
 			. (($result['errno'] > 0) ? ', MySQL ' . $result['errno'] . ' ' . $result['error'] : (($result['error'] != '') ? ', ' . $result['error'] : '')));

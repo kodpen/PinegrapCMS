@@ -58,7 +58,7 @@ function test_update_told_shows_the_newest_version_first()
 	pg_assert_same(array('2026.11.0', '2026.4.10', '2026.4.9', '-'), array_map('strval', array_keys($shown['changes'])));
 	pg_assert_same(array('old 1', 'old 2'), $shown['changes']['2026.4.10'], 'in the order the steps said them');
 	pg_assert_same(5, $shown['count']);
-	pg_assert_same(array('todo' => array(), 'changes' => array(), 'count' => 0), pg_install_told_shown(array()));
+	pg_assert_same(array('todo' => array(), 'room' => array(), 'changes' => array(), 'count' => 0), pg_install_told_shown(array()));
 }
 
 function test_update_told_keeps_one_update_in_its_file()
@@ -158,4 +158,75 @@ function test_update_told_notes_of_the_open_version_are_translated()
 	}
 
 	pg_assert_true($told > 0);
+}
+
+function test_update_told_table_left_for_room_is_named_openly()
+{
+	$said = array('2026.4.8' => array(array('orders', 'room'), array('Orders: left on MyISAM: orders', 'tell'), array('visitors', 'room')));
+	$told = pg_install_told_join(json_decode(json_encode(pg_install_told_join(null, $said)), true), array('2026.4.8' => array(array('orders', 'room'))));
+
+	pg_assert_same(array('orders', 'room'), $told['2026.4.8'][0], 'the kind outlives the requests of one update');
+
+	$shown = pg_install_told_shown($told);
+
+	pg_assert_same(array('orders', 'visitors'), $shown['room'], 'each table once');
+	pg_assert_same(array('2026.4.8' => array('Orders: left on MyISAM: orders')), $shown['changes'], 'a table is no line of the folded list');
+	pg_assert_same(1, $shown['count']);
+
+	$html = pg_install_ui_told_todo($shown);
+
+	pg_assert_true(strpos($html, 'orders, visitors') !== false, 'one line names them all');
+	pg_assert_true(strpos($html, 'href="../database_engine.php"') !== false, 'and leads to the screen that moves them');
+	pg_assert_true(strpos($html, '<details') === false, 'not folded');
+
+	$engines = array('orders' => 'innodb', 'visitors' => 'myisam');
+	$still = pg_install_told_still($shown, function ($table) use ($engines) {
+		return $engines[$table];
+	});
+
+	pg_assert_same(array('visitors'), $still['room'], 'a table a later pass did move is not named');
+
+	$engines['visitors'] = '';
+	$none = pg_install_told_still($shown, function ($table) use ($engines) {
+		return $engines[$table];
+	});
+
+	pg_assert_same('', pg_install_ui_told_todo($none), 'nothing left, no notice');
+}
+
+function test_update_told_left_table_kind_comes_from_the_error()
+{
+	$out = pg_test_php_run('
+define("INSTALL_OR_UPDATE", true);
+define("PG_FUNCTIONS_DIR", $pg_dir);
+ini_set("error_log", "/dev/null");
+function lang($text) { return is_array($text) ? $text["string"] : $text; }
+function pg_restore_disk_error($error) { return strpos($error, "No space left") !== false; }
+function pg_innodb_convert_table($table, $options) { global $answer; return $answer + array("table" => $table, "errno" => 0, "error" => ""); }
+function pg_innodb_state_text($result) { return $result["state"] . " " . $result["table"]; }
+require $pg_dir . "/includes/migrations/runner.php";
+$install_runner["version"] = "2026.4.8";
+$out = array();
+foreach (array(
+	array("state" => "failed", "errno" => 1114, "error" => "The table is full"),
+	array("state" => "failed", "errno" => 1021, "error" => "Disk full"),
+	array("state" => "failed", "errno" => 1030, "error" => "Got error 28 No space left on device"),
+	array("state" => "failed", "errno" => 1064, "error" => "syntax"),
+	array("state" => "aborted"),
+	array("state" => "deferred"),
+	array("state" => "converted"),
+) as $answer) {
+	$install_runner["told"] = array();
+	install_move_to_innodb("orders");
+	$out[] = install_told() ? install_told()["2026.4.8"] : array();
+}
+echo json_encode($out);');
+
+	if ($out === null) {
+		return;
+	}
+
+	$room = array(array('orders', 'room'));
+
+	pg_assert_same(array($room, $room, $room, array(), array(array('aborted orders', 'do')), array(), array()), $out);
 }

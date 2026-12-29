@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once PG_FUNCTIONS_DIR . '/includes/install/states.php';
 require_once PG_FUNCTIONS_DIR . '/includes/install/upgrade_watch.php';
+require_once __DIR__ . '/helpers/php_run.php';
 
 function installer_upgrade_standing_process($seconds, $command = 'Query')
 {
@@ -117,4 +118,20 @@ function test_installer_upgrade_standing_tells_the_last_run_once()
 	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	pg_assert_contains('(pg_upgrade_last_told !== answer.last.message)', $php, 'every answer brings it while another run holds the lock');
+}
+
+// The question comes before the installer loads its other files, so the file
+// that answers it has to bring what it calls.
+function test_installer_upgrade_standing_answers_with_its_own_file_alone()
+{
+	$run = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+require $pg_dir . "/includes/install/upgrade_watch.php";
+ob_start();
+pg_install_watch_answer("x");
+echo json_encode(array(ob_get_clean()));');
+
+	if ($run !== null) {
+		pg_assert_same(array('{"state":""}'), $run, 'nobody was shown the screen: no state, and no broken answer');
+	}
 }
