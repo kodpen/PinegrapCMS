@@ -1,6 +1,6 @@
 ---
 name: shop-booking-erp-evening-hunt
-description: Bug hunt over the shop, booking and ERP changes that landed in the evening of 2026-12-28, walked together (#23147): a limited pre-order in a cart link, the day of a line given back, a pre-order sent early; what read clean
+description: Bug hunt of the shop, booking and ERP changes of 2026-12-28 walked together (#23147): a limited pre-order in a cart link, a line given back, a pre-order sent early
 ---
 
 ## What was walked?
@@ -13,7 +13,7 @@ description: Bug hunt over the shop, booking and ERP changes that landed in the 
 - Goods from stock refunded before sending beside a pre-order: the address counted as one that ships now, so it came to Pick waves and got its automatic label weeks early. Both ask now only for the lines with units left (`pg_order_line_left_sql()`, `includes/fn/order_list.php`, given to `pg_preorder_address_waits_sql()` as `$left`).
 
 ## Why does To ship not ask the same?
-- The orders list's To ship, its menu count and the dashboard's lane still ask every line, so such an order stays listed there. Their SQL is as deep as SQLite's parser takes ("parser stack overflow" in `order_list_late_counts_test.php`), and it is ordered for speed (`to-ship-count-speed.md`): a step of its own.
+- The orders list's To ship, its menu count and the dashboard's lane still ask every line, so such an order stays listed there. Their SQL is as deep as SQLite's parser takes ("parser stack overflow" in `order_list_late_counts_test.php`), and it is ordered for speed (`to-ship-count-speed.md`): a step of its own (#23174).
 
 ## What read clean?
 - The order's total, refund and what is left to give back were the same on View Order, Print Order, the member's page and the invoice; the stock came back once.
