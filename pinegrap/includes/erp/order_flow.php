@@ -965,8 +965,9 @@ function erp_order_flow_paid_by_card($order)
  * receipts: allocated to the invoice, plus recorded from the order's card
  *      (order_id) and not allocated to it, plus what went back to the customer
  *      while it pays another invoice (pg_refund_elsewhere_gone());
- * worth: what the sale is still worth - nothing once the invoice is
- *      cancelled, otherwise the invoice less its returns;
+ * worth: what the sale is still worth in payment money - nothing once the
+ *      invoice is cancelled, otherwise the invoice less its returns and less
+ *      what gift cards still pay of it (erp_order_flow_money_worth());
  * refunds: payments recorded from the order's card. Payment money a return
  *      gave back as store credit is not owed any more either.
  *
@@ -1003,6 +1004,14 @@ function erp_order_flow_money($order, $invoice)
     $store_credit = erp_store_credit_posted($order_id);
     $cancelled = ((string) $invoice['status'] === 'cancelled');
     $worth = $cancelled ? 0 : max(0, (int) $invoice['grand_total'] - erp_invoice_returned_total($invoice_id));
+
+    // The invoice carries the whole sale, the receipts the payment money alone:
+    // what gift cards and store credit still pay of it is no payment money's.
+    if (($worth > 0) && ((int) ($invoice['gift_card_total'] ?? 0) > 0)) {
+        $worth = erp_order_flow_money_worth($worth, (int) $invoice['gift_card_total'],
+            (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . $order_id . "'")), pg_order_gift_card_owed($order_id));
+    }
+
     $base = erp_base_currency();
     $rate = (float) $invoice['exchange_rate'];
 
@@ -1059,6 +1068,25 @@ function erp_order_flow_money($order, $invoice)
     }
 
     return $money;
+}
+
+/**
+ * What of an invoice still stands on payment money: the sale less the part
+ * its gift cards and store credit still pay. A refund gives payment money
+ * back first, so that part stays on the goods kept until the money is gone.
+ * Pure.
+ *
+ * @param int $worth     the invoice less its returns
+ * @param int $gift_card the invoice's gift card part, in its currency
+ * @param int $redeemed  what the cards gave, in the order's currency
+ * @param int $left      what of that no return gave back
+ * @return int minor units of the invoice's currency
+ */
+function erp_order_flow_money_worth($worth, $gift_card, $redeemed, $left)
+{
+    $held = ((int) $redeemed > 0) ? (int) round(max(0, (int) $gift_card) * min(1, max(0, (int) $left) / (int) $redeemed)) : 0;
+
+    return max(0, (int) $worth - $held);
 }
 
 /**

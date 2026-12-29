@@ -14,6 +14,6 @@ module: order_return_paid
 
 ## What was walked? (2026-12-29)
 - Cheaper, dearer and equal; card, bank transfer and on account recorded by hand, gift card, store credit, half gift card; the first order refunded before the exchange was cancelled, a payment on the exchange order in whole and in part, its goods exchanged once more. Following every card gave back what was paid, never more.
-- Not from an exchange: an order paid partly by gift card offers no payment money while its invoice is still worth more than the money that came in.
+- A first order paid partly by gift card offers its payment money whole since #23338 (erp-order-refund-beside-gift-card.md); before, too little.
 
 Related: docs/memory/erp/erp-order-cancel-and-refund.md, docs/memory/commerce/order-exchange-press.md
