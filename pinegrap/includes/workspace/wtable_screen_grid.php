@@ -201,6 +201,104 @@ function ws_wtable_grid_cell_change($column_id, $column, $raw, $revision)
 }
 
 /**
+ * What a person changed on a row that somebody else may have written since:
+ * the cells typed other than they stood when the form was drawn, those of
+ * them that may be laid over the row as it is now, and those the other
+ * person changed too, to another value. A cell both gave the same value is
+ * neither. A cell whose earlier value is not known counts as the other's
+ * when it differs from what is stored. Pure.
+ *
+ * @param array $columns column id => column
+ * @param array $stored  column id => value the row holds now
+ * @param array $was     column id => the field's value when it was drawn
+ * @param array $typed   column id => the field's value as posted
+ * @return array changed (ids), cells (id => value to write), clash (ids)
+ */
+function ws_wtable_grid_cells_onto($columns, $stored, $was, $typed)
+{
+    $out = array('changed' => array(), 'cells' => array(), 'clash' => array());
+
+    foreach ($columns as $id => $column) {
+        $id = (string) $id;
+
+        if (!isset($typed[$id]) || !is_string($typed[$id]) || !ws_wtable_type_stores((string) $column['type'])) {
+            continue;
+        }
+
+        // Read as the store would be given them, so that a browser's line
+        // breaks or a figure written another way are no change.
+        $read = function ($raw) use ($column) {
+            return json_encode(ws_wtable_screen_cell_from_form($column, str_replace(array("\r\n", "\r"), "\n", $raw)), JSON_PARTIAL_OUTPUT_ON_ERROR);
+        };
+        $now = $read(ws_wtable_screen_cell_to_form($column, $stored[$id] ?? null));
+        $before = (isset($was[$id]) && is_string($was[$id])) ? $read($was[$id]) : null;
+        $mine = $read($typed[$id]);
+
+        if ($mine === (($before === null) ? $now : $before)) {
+            continue;
+        }
+
+        $out['changed'][] = $id;
+
+        if ($mine === $now) {
+            continue;
+        }
+
+        if ($before === $now) {
+            $out['cells'][$id] = ws_wtable_screen_cell_from_form($column, $typed[$id]);
+        } else {
+            $out['clash'][] = $id;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Write a change made in the grid or the row drawer. When the row was
+ * written meanwhile, the cells the person changed are laid over it as it
+ * is now, so that two people filling two cells of one row both keep their
+ * figure; a cell both changed is refused (clash) and nothing is written.
+ *
+ * @param array      $viewer
+ * @param array      $table
+ * @param array      $row     ws_wtable_row()
+ * @param array      $change  cells, revision (ws_wtable_row_update() input)
+ * @param array      $columns column id => column
+ * @param array      $typed   column id => the field's value as posted
+ * @param array|null $was     column id => the field's value when it was
+ *                            drawn; null when the form did not say
+ * @return array ws_wtable_row_update()'s answer; clash: ids both changed
+ */
+function ws_wtable_grid_row_save($viewer, $table, $row, $change, $columns, $typed, $was)
+{
+    $result = ws_wtable_row_update($viewer, $table, $row, $change);
+
+    // Another write may come between the read and the write: read again.
+    for ($try = 0; ($try < 3) && is_array($was) && ($result['error'] === 'changed_meanwhile'); $try++) {
+        $now = ws_wtable_row((int) $table['id'], (int) $row['id']);
+
+        if (!$now) {
+            return ws_wtable_refusal('not_found', '', 404);
+        }
+
+        $onto = ws_wtable_grid_cells_onto($columns, ws_wtable_cells_decode($now['cells'] ?? null), $was, $typed);
+
+        if (!empty($onto['clash'])) {
+            return $result + array('clash' => $onto['clash']);
+        }
+
+        if (empty($onto['cells'])) {
+            return array('ok' => true, 'error' => '', 'field' => '', 'status' => 200, 'revision' => (int) $now['revision']);
+        }
+
+        $result = ws_wtable_row_update($viewer, $table, $now, array('cells' => $onto['cells'], 'revision' => (int) $now['revision']));
+    }
+
+    return $result;
+}
+
+/**
  * A refused cell in the store's words: the code the store gave that cell,
  * else the refusal as a whole (a key taken names its rows). Pure but for
  * lang().

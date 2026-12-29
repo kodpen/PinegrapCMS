@@ -302,6 +302,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $columns = $table ? ws_wtable_columns((int) $table['id']) : array();
             $row = ((int) ($_POST['wt_row'] ?? 0) > 0) ? ws_wtable_row((int) ($table['id'] ?? 0), (int) $_POST['wt_row']) : null;
             $typed = (isset($_POST['cell']) && is_array($_POST['cell'])) ? $_POST['cell'] : array();
+            // The fields as they were drawn: what the person changed.
+            $was = (isset($_POST['cell_was']) && is_array($_POST['cell_was'])) ? $_POST['cell_was'] : null;
             $cells = array();
             $values = array();
 
@@ -318,7 +320,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($row) {
-                $result = ws_wtable_row_update($viewer, $table, $row, array('cells' => $cells, 'revision' => $field('revision')));
+                $result = ws_wtable_grid_row_save($viewer, $table, $row, array('cells' => $cells, 'revision' => $field('revision')), $columns, $values, $was);
             } elseif ((int) ($_POST['wt_row'] ?? 0) > 0) {
                 $result = ws_wtable_refusal('not_found', '', 404);
             } else {
@@ -334,11 +336,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // What was typed comes back into the form with each refused
                 // cell named, unless the row is gone.
                 if ($result['error'] !== 'not_found') {
+                    // On a row there already only what the person changed:
+                    // the other fields show the row as it is now.
+                    if ($row && ($was !== null)) {
+                        $values = array_intersect_key($values, array_flip(ws_wtable_grid_cells_onto($columns, array(), $was, $values)['changed']));
+                    }
+
                     $_SESSION['software']['ws_wtable_row'] = array(
                         'table'  => (int) $table['id'],
                         'row'    => $row ? (int) $row['id'] : 0,
-                        'values' => ($result['error'] === 'changed_meanwhile') ? null : $values,
+                        'values' => (($result['error'] === 'changed_meanwhile') && ($was === null)) ? null : $values,
                         'errors' => (array) ($result['errors'] ?? array()),
+                        'clash'  => (array) ($result['clash'] ?? array()),
                     );
                     $back = $table_url . $back_qs . ($row ? '&row=' . (int) $row['id'] : '') . '#ws-wt-row-form';
                 }
@@ -668,14 +677,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         case 'row_cell':
             // One cell changed in the grid, on the revision its row was
-            // drawn with, answered in JSON with the row's cells as they are
+            // drawn with (another cell somebody wrote meanwhile stays),
+            // answered in JSON with the row's cells as they are
             // now (a formula or a lookup may follow the cell), also when
             // somebody changed the row meanwhile.
             $columns = $table ? ws_wtable_columns((int) $table['id']) : array();
             $column_id = (int) ($_POST['wt_column'] ?? 0);
             $row = ws_wtable_row((int) ($table['id'] ?? 0), (int) ($_POST['wt_row'] ?? 0));
             $change = isset($columns[(string) $column_id]) ? ws_wtable_grid_cell_change($column_id, $columns[(string) $column_id], $field('value'), $field('revision')) : null;
-            $result = ($change && $row) ? ws_wtable_row_update($viewer, $table, $row, $change) : ws_wtable_refusal('not_found', '', 404);
+            $was = is_string($_POST['was'] ?? null) ? array((string) $column_id => $_POST['was']) : null;
+            $result = ($change && $row) ? ws_wtable_grid_row_save($viewer, $table, $row, $change, $columns, array((string) $column_id => (string) $field('value')), $was) : ws_wtable_refusal('not_found', '', 404);
             $answer = array(
                 'ok'      => (bool) $result['ok'],
                 'error'   => (string) $result['error'],
@@ -1670,10 +1681,20 @@ if (!$table) {
             if (!$edit && !$mine && $on_calendar && ((int) $column_id === $calendar_id)) {
                 $value = ws_wtable_calendar_new_value($column, $_GET['new'] ?? '');
             }
-            $error = ($mine && isset($mine['errors'][$column_id])) ? (string) $mine['errors'][$column_id] : '';
+            $error = ($mine && isset($mine['errors'][$column_id])) ? ws_wtable_screen_error_text((string) $mine['errors'][$column_id]) : '';
+
+            // Two people changed this cell: what the other one left in it.
+            if ($mine && $edit && in_array((string) $column_id, $mine['clash'], true)) {
+                $theirs = ws_wtable_screen_cell_text($column, $edit['cells'][$column_id] ?? null, $people);
+                $error = ($theirs !== '')
+                    ? lang(array('string' => 'Somebody wrote {var:1} here meanwhile. Save again to put yours in its place.', 'vars' => $theirs))
+                    : lang('Somebody emptied this meanwhile. Save again to put yours in its place.');
+            }
+
             $invalid = ($error !== '') ? ' is-invalid' : '';
             $options = (array) $column['options'];
             $hint = '';
+            $unsent = false;
 
             switch ($column['type']) {
                 case 'checkbox':
@@ -1720,6 +1741,7 @@ if (!$table) {
                     $linked = ws_wtable_link_choice_now($viewer, $column, $value, $linked_kept);
 
                     if ($linked === null) {
+                        $unsent = true;
                         $input = '<input type="text" class="pg-input pg-input-sm" id="' . $field_id . '" value="' . h(($value !== '') ? ws_wtable_link_unread_text() : '') . '" disabled>';
                         break;
                     }
@@ -1774,7 +1796,8 @@ if (!$table) {
             $fields .= '<div class="mb-3">'
                 . (($column['type'] !== 'checkbox') ? '<label class="pg-field-label" for="' . $field_id . '">' . h($column['name']) . '</label>' : '')
                 . $input
-                . (($error !== '') ? '<div class="invalid-feedback d-block">' . h(ws_wtable_screen_error_text($error)) . '</div>' : '')
+                . (($edit && !$unsent) ? '<input type="hidden" name="cell_was[' . (int) $column_id . ']" value="' . h(ws_wtable_screen_cell_to_form($column, $edit['cells'][$column_id] ?? null)) . '">' : '')
+                . (($error !== '') ? '<div class="invalid-feedback d-block">' . h($error) . '</div>' : '')
                 . (($hint !== '') ? '<div class="pg-field-help">' . h($hint) . '</div>' : '')
                 . '</div>';
         }

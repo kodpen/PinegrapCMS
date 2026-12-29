@@ -21,7 +21,7 @@ description: A Data table's grid (workspace_wtables.php?id=N, DM2): one-line cel
 - `ws_wtable_grid_row_drawer()`: `dialog#ws-wt-row-form.ws-wt-drawer`, the form wrapping header, body and footer (`d-contents`); the fields as before, in the columns' order; a text or list field as tall as its value: `ws_wtable_grid_text_rows()` (56 letters a line, 2 to 30 rows) from the server, then grown to its whole text at the drawer's width when it opens and as it is typed in (the phone's drawer holds fewer letters a line).
 - Footer: Delete (`pg-button-danger`, the row's confirm through `.ws-wt-action`) at the left of an existing row, Save or Add at the right; no Cancel, the cross or Escape closes it.
 - New row (the bar's button) opens the same drawer empty, in place when the page holds the new row form (`data-ws-wt-new`), else by going to the table's address with the hash.
-- The post is unchanged (`row_save`, `revision`); a refusal comes back to `#ws-wt-row-form` with the typed values and the refused cells named, and `changed_meanwhile` shows the row as it is now, as before.
+- The post is `row_save` with `revision`, `cell[ID]` and, on an existing row, `cell_was[ID]` (the field as drawn). A row written meanwhile takes only the cells the person changed ([[football-tournament-hunt]]). A refusal comes back to `#ws-wt-row-form` with those typed values, the other fields as the row is now; a cell both changed says what the other person wrote, and saving again puts the typed value in its place.
 
 ## What pins it?
 - `tests/workspace_wtable_grid_test.php`.

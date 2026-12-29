@@ -16,7 +16,7 @@ description: A Data table's cells changed in the grid (workspace_wtables.php?id=
 
 ## What does a refusal show?
 - The typed value stays in its field, marked invalid, the reason under it in the store's words (`ws_wtable_grid_cell_refusal_text()`: the cell's own code, else the refusal as a whole). The same value left again is not sent again; Escape puts the cell back.
-- `changed_meanwhile`: the row is drawn as it is now and the store's sentence stands under the cell.
+- Another cell of the row written meanwhile is no refusal: the typed cell is laid over the row as it is now (`ws_wtable_grid_row_save()`, the posted `was`; [[football-tournament-hunt]]). `changed_meanwhile` is left for the same cell changed by both: the row is drawn as it is now, the store's sentence under the cell.
 - A date or date-and-time field the browser cannot read (typed in part; its value is then '') is not sent: "Write a date." stands under it as a refusal (`incomplete()`, PR #12362). Before, leaving it emptied the cell.
 - Saves and refusals are read aloud from a polite live region under the grid.
 
