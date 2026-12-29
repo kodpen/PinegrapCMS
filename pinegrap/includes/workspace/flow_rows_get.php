@@ -355,8 +355,9 @@ function ws_step_rows_get_check($viewer, $config)
 /**
  * The totals a box that reads rows gives beside its count and list: the
  * sum, average, smallest and largest value of each number, money and
- * formula column (sum_<id>, avg_<id>, min_<id>, max_<id>). Pure but for
- * lang().
+ * formula column (sum_<id>, avg_<id>, min_<id>, max_<id>), and beside each
+ * of a money column, kept in minor units, the amount as the table writes it
+ * (sum_<id>_text …), for texts. Pure but for lang().
  *
  * @param array[] $columns id, name, type
  * @return array[] key, type, label
@@ -373,10 +374,20 @@ function ws_step_rows_get_outputs($columns)
         }
 
         $name = (string) ($column['name'] ?? '');
-        $out[] = array('key' => 'sum_' . $id, 'type' => 'number', 'label' => lang(array('string' => 'Sum of {var:1}', 'vars' => $name)));
-        $out[] = array('key' => 'avg_' . $id, 'type' => 'number', 'label' => lang(array('string' => 'Average of {var:1}', 'vars' => $name)));
-        $out[] = array('key' => 'min_' . $id, 'type' => 'number', 'label' => lang(array('string' => 'Smallest {var:1}', 'vars' => $name)));
-        $out[] = array('key' => 'max_' . $id, 'type' => 'number', 'label' => lang(array('string' => 'Largest {var:1}', 'vars' => $name)));
+        $labels = array(
+            'sum' => lang(array('string' => 'Sum of {var:1}', 'vars' => $name)),
+            'avg' => lang(array('string' => 'Average of {var:1}', 'vars' => $name)),
+            'min' => lang(array('string' => 'Smallest {var:1}', 'vars' => $name)),
+            'max' => lang(array('string' => 'Largest {var:1}', 'vars' => $name)),
+        );
+
+        foreach ($labels as $what => $label) {
+            $out[] = array('key' => $what . '_' . $id, 'type' => 'number', 'label' => $label);
+
+            if ((string) $column['type'] === 'money') {
+                $out[] = array('key' => $what . '_' . $id . '_text', 'type' => 'text', 'label' => lang(array('string' => '{var:1}, as the table writes it', 'vars' => $label)));
+            }
+        }
     }
 
     return $out;
@@ -452,15 +463,17 @@ function ws_step_rows_get_list($items, $bytes)
  * What a box that reads rows gives, from what it read: the count of every
  * row that met its conditions, its list, and each total as the text it
  * fills in (a machine figure up to six places, money in minor units; ''
- * where no row had a value). Pure.
+ * where no row had a value), one of money also as the table writes the
+ * amount. Pure but for the site's formats.
  *
- * @param array  $columns column id => column
- * @param int    $count   the rows that met the conditions
- * @param array  $totals  ws_wtable_rows_totals() of those rows
- * @param string $json    ws_step_rows_get_list() json
- * @return array count, rows, sum_<id>, avg_<id>, min_<id>, max_<id>
+ * @param array         $columns column id => column
+ * @param int           $count   the rows that met the conditions
+ * @param array         $totals  ws_wtable_rows_totals() of those rows
+ * @param string        $json    ws_step_rows_get_list() json
+ * @param string[]|null $written the written totals given (sum_<id>_text …), null for all of them
+ * @return array count, rows, sum_<id>, avg_<id>, min_<id>, max_<id>, and of money sum_<id>_text …
  */
-function ws_step_rows_get_data($columns, $count, $totals, $json)
+function ws_step_rows_get_data($columns, $count, $totals, $json, $written = null)
 {
     $out = array('count' => (int) $count, 'rows' => (string) $json);
 
@@ -474,10 +487,53 @@ function ws_step_rows_get_data($columns, $count, $totals, $json)
         foreach (array('sum', 'avg', 'min', 'max') as $what) {
             $value = $totals[$id][$what];
             $out[$what . '_' . $id] = ($value === null) ? '' : (is_int($value) ? (string) $value : ws_flow_derived_number($value));
+            $key = $what . '_' . $id . '_text';
+
+            if (((string) ($column['type'] ?? '') === 'money') && (($written === null) || in_array($key, $written, true))) {
+                $out[$key] = ws_flow_row_cell_written($column, $value);
+            }
         }
     }
 
     return $out;
+}
+
+/**
+ * ws_step_rows_get_data() with every written total, so that a try offers
+ * them all, while the box's result keeps it whole (WS_FLOW_RESULT_BYTES,
+ * past which ws_flow_result_pack() drops the longest value, the list);
+ * else with those the flow reads alone. Pure but for the site's formats.
+ *
+ * @param array    $columns
+ * @param int      $count
+ * @param array    $totals
+ * @param string   $json
+ * @param string[] $reads   ws_step_rows_get_written_reads()
+ * @return array
+ */
+function ws_step_rows_get_fit($columns, $count, $totals, $json, $reads)
+{
+    $data = ws_step_rows_get_data($columns, $count, $totals, $json);
+    $size = strlen((string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR));
+
+    // Room beside them for the box's own sentence.
+    return ($size + 1024 <= WS_FLOW_RESULT_BYTES) ? $data : ws_step_rows_get_data($columns, $count, $totals, $json, (array) $reads);
+}
+
+/**
+ * The written totals (sum_<id>_text …) a flow reads in a text of a box.
+ * Pure.
+ *
+ * @param array $graph ws_flow_graph_normalize()
+ * @return string[]
+ */
+function ws_step_rows_get_written_reads($graph)
+{
+    $text = (string) json_encode(array_column((array) ($graph['nodes'] ?? array()), 'config'), JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+    preg_match_all('/(?<![a-z0-9_])(?:sum|avg|min|max)_\d+_text(?![a-z0-9_])/', $text, $found);
+
+    return array_values(array_unique($found[0]));
 }
 
 /**
@@ -515,9 +571,10 @@ function ws_step_rows_get_said($table, $count, $kept, $filtered)
  * @param array $owner  the flow's owner, checked
  * @param array $action ws_step_rows_get_check(), filled
  * @param int[] $reads  the columns whose written value the flow reads (ws_flow_row_written_reads())
+ * @param string[] $total_reads the written totals the flow reads (ws_step_rows_get_written_reads())
  * @return array ok, text, data
  */
-function ws_step_rows_get_do($owner, $action, $reads = array())
+function ws_step_rows_get_do($owner, $action, $reads = array(), $total_reads = array())
 {
     $table = ws_wtable((int) $action['table_id']);
     $name = $table ? (string) $table['name'] : (string) ($action['table_name'] ?? '');
@@ -543,7 +600,7 @@ function ws_step_rows_get_do($owner, $action, $reads = array())
     return array(
         'ok'   => true,
         'text' => ws_step_rows_get_said($name, count($rows), $list['kept'], !empty($conditions)),
-        'data' => ws_step_rows_get_data($columns, count($rows), ws_wtable_rows_totals($columns, $rows), $list['json']),
+        'data' => ws_step_rows_get_fit($columns, count($rows), ws_wtable_rows_totals($columns, $rows), $list['json'], $total_reads),
     );
 }
 

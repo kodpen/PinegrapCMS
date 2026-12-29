@@ -289,7 +289,7 @@ function ws_flow_trial_data($flow, $graph, $owner, $node, $values)
         } elseif ($kind === 'row_get') {
             $done = ws_step_row_get_do($owner, $action, ws_flow_row_written_reads($graph));
         } else {
-            $done = ws_step_rows_get_do($owner, $action, ws_flow_row_written_reads($graph));
+            $done = ws_step_rows_get_do($owner, $action, ws_flow_row_written_reads($graph), ws_step_rows_get_written_reads($graph));
         }
 
         return array('ok' => !empty($done['ok']), 'text' => empty($done['ok']) ? (string) ($done['text'] ?? '') : '', 'data' => ws_step_result_data($kind, $config, $done));
