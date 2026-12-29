@@ -104,6 +104,20 @@ function test_feedback_report_fold()
 	pg_assert_same('', pg_feedback_report_score_text(PG_FEEDBACK_CSAT, $empty['total']['sum']), 'no answers, no score');
 }
 
+function test_feedback_report_score_is_a_number_in_the_workbook()
+{
+	$nps = pg_feedback_report_score_number(PG_FEEDBACK_NPS, pg_feedback_sum(PG_FEEDBACK_NPS, array(10, 10, 10, 3)));
+	$csat = pg_feedback_report_score_number(PG_FEEDBACK_CSAT, pg_feedback_sum(PG_FEEDBACK_CSAT, array(4, 5, 5, 3)));
+	pg_assert_same(50, $nps);
+	pg_assert_same(4.3, $csat, 'as on the screen, one decimal');
+	pg_assert_same(null, pg_feedback_report_score_number(PG_FEEDBACK_NPS, pg_feedback_sum(PG_FEEDBACK_NPS, array())), 'no answers, no cell');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/messages_survey_results.php');
+	$export = substr($source, (int) strpos($source, "=== 'xlsx'"), 1800);
+	pg_assert_same(2, substr_count($export, 'pg_feedback_report_score_number('), 'the rows and the Total');
+	pg_assert_false(strpos($export, 'pg_feedback_report_score_text('), 'a text is no number in a sheet');
+}
+
 function test_feedback_report_score_text()
 {
 	pg_assert_same('+50', pg_feedback_report_score_text(PG_FEEDBACK_NPS, pg_feedback_sum(PG_FEEDBACK_NPS, array(10, 10, 10, 3))), 'an NPS is signed');
