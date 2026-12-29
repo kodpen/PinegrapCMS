@@ -3567,22 +3567,44 @@ function ws_claude_how_it_works($left_out)
  */
 function ws_claude_setup_drawer_html($steps, $missing = array(), $how = array())
 {
+    return ws_claude_setup_missing_html($missing)
+        . '<ol class="stepper pg-stepper-cards ws-claude-setup-steps">' . $steps . '</ol>'
+        . '<div class="ws-claude-note" role="note"><i class="bi bi-info-circle" aria-hidden="true"></i><div>' . h(lang('This connection answers as @claude in the channel. For another agent that answers under its own name, press + Add on Assistants and agents.')) . '</div></div>'
+        . ws_claude_setup_how_html($how);
+}
+
+/**
+ * What Claude's connection still lacks, '' when nothing.
+ *
+ * @param string[] $missing ws_claude_missing()
+ * @return string HTML
+ */
+function ws_claude_setup_missing_html($missing)
+{
     $list = '';
 
     foreach ((array) $missing as $sentence) {
         $list .= '<li>' . h($sentence) . '</li>';
     }
 
+    return ($list !== '') ? '<h4 class="pg-group-label">' . h(lang('Still missing')) . '</h4><ul class="pg-text-2 mb-5 ws-claude-missing">' . $list . '</ul>' : '';
+}
+
+/**
+ * How Claude's connection works, under the steps.
+ *
+ * @param string[] $how ws_claude_how_it_works()
+ * @return string HTML, '' for none
+ */
+function ws_claude_setup_how_html($how)
+{
     $lines = '';
 
     foreach ((array) $how as $sentence) {
         $lines .= '<li>' . h($sentence) . '</li>';
     }
 
-    return (($list !== '') ? '<h4 class="pg-group-label">' . h(lang('Still missing')) . '</h4><ul class="pg-text-2 mb-5 ws-claude-missing">' . $list . '</ul>' : '')
-        . '<ol class="stepper pg-stepper-cards ws-claude-setup-steps">' . $steps . '</ol>'
-        . '<div class="ws-claude-note" role="note"><i class="bi bi-info-circle" aria-hidden="true"></i><div>' . h(lang('This connection answers as @claude in the channel. For another agent that answers under its own name, press + Add on Assistants and agents.')) . '</div></div>'
-        . (($lines !== '') ? '<h4 class="pg-group-label mt-5" id="ws-claude-how-title">' . h(lang('How does this work?')) . '</h4><ul class="pg-text-2 mb-0 ws-claude-how">' . $lines . '</ul>' : '');
+    return (($lines !== '') ? '<h4 class="pg-group-label mt-5" id="ws-claude-how-title">' . h(lang('How does this work?')) . '</h4><ul class="pg-text-2 mb-0 ws-claude-how">' . $lines . '</ul>' : '');
 }
 
 /**
@@ -3596,23 +3618,62 @@ function ws_claude_setup_drawer_html($steps, $missing = array(), $how = array())
  *                        application's key, as in the row's Key and secret
  * @return string HTML, '' before the Claude upgrade
  */
-function ws_settings_claude_setup_drawer($in_dialog, $admin = false)
+function ws_settings_claude_setup_drawer($in_dialog, $admin, $form)
 {
     if (!ws_claude_schema_ready()) {
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_add.php');
     pg_api_panel_require('scopes');
 
     $app = ws_claude_app();
-    $steps = ws_claude_setup_guide((string) HOSTNAME_SETTING, ws_claude_bootstrap_prompt(), ($app && $admin) ? (string) $app['api_key'] : '');
+    $missing = ws_claude_missing();
+    $at = !$app ? 'who' : (empty($missing) ? 'try' : 'connection');
+    $guide = function ($part) use ($app, $admin) {
+        return ws_claude_setup_guide((string) HOSTNAME_SETTING, ws_claude_bootstrap_prompt(), ($app && $admin) ? (string) $app['api_key'] : '', $part);
+    };
+    $body = '<div data-ws-steps="' . $at . '">' . ws_assistants_add_line_html($at)
+        . ws_assistants_add_step_html('who', $at, ws_claude_setup_who_html($app, $admin, $form))
+        . ws_assistants_add_step_html('connection', $at, ws_claude_setup_drawer_html($guide('connection'), $missing))
+        . ws_assistants_add_step_html('try', $at, ws_claude_setup_missing_html($missing) . '<ol class="stepper pg-stepper-cards ws-claude-setup-steps">' . $guide('try') . '</ol>')
+        . ws_claude_setup_how_html(ws_claude_how_it_works(api_assistant_scopes_left_out())) . '</div>';
+
+    // Nothing is tried before the connection is whole: the last step leads to
+    // what it lacks.
+    $last = ($admin && empty($missing))
+        ? '<button type="submit" name="ws_claude_test" value="1" form="' . h($form) . '" class="pg-button pg-button-fill pg-button-sm"><i class="bi bi-play" aria-hidden="true"></i>' . h(lang('Try')) . '</button>'
+        : '<a class="pg-button pg-button-fill pg-button-sm" href="' . h(ws_claude_connections_url()) . '">' . h(lang('Open Claude in Connections')) . '</a>';
     // While the set-up waits, Claude's row opens these steps, and its settings
     // are one press further.
-    $settings = '<button type="button" class="pg-button pg-button-quiet" ' . ($in_dialog ? 'data-pgdrawer="open"' : 'data-bs-toggle="drawer"') . ' data-bs-target="#pgset-ws-claude" aria-controls="pgset-ws-claude"><i class="bi bi-sliders" aria-hidden="true"></i>' . h(lang('Claude\'s settings')) . '</button>';
-    $foot = $settings . '<button type="button" class="pg-button pg-button-quiet ms-auto" ' . ($in_dialog ? 'data-pgdrawer-close' : 'data-bs-dismiss="drawer"') . '>' . h(lang('Close')) . '</button>';
+    $settings = '<button type="button" class="pg-button pg-button-ghost pg-button-sm" ' . ($in_dialog ? 'data-pgdrawer="open"' : 'data-bs-toggle="drawer"') . ' data-bs-target="#pgset-ws-claude" aria-controls="pgset-ws-claude"><i class="bi bi-sliders" aria-hidden="true"></i>' . h(lang('Claude\'s settings')) . '</button>';
     $tile = '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-violet" aria-hidden="true"><i class="bi bi-stars"></i></span>';
 
-    return pg_settings_drawer('pgset-ws-claude-setup', h(lang('Set up on claude.ai')), ws_claude_setup_drawer_html($steps, ws_claude_missing(), ws_claude_how_it_works(api_assistant_scopes_left_out())), $in_dialog, $foot, h(lang('Five steps; every value has Copy beside it.')), '', $tile);
+    return pg_settings_drawer('pgset-ws-claude-setup', h(lang('Set up on claude.ai')), $body, $in_dialog, ws_assistants_add_foot_html($at, 'who', $last, $in_dialog, $settings), h(lang('Every value has Copy beside it.')), '', $tile);
+}
+
+/**
+ * The step "Who" of Claude's set-up: its name and @name are its own, and its
+ * application is made here with its key.
+ *
+ * @param array|null $app   ws_claude_app()
+ * @param bool       $admin
+ * @param string     $form  the settings form's id
+ * @return string HTML
+ */
+function ws_claude_setup_who_html($app, $admin, $form)
+{
+    $row = function ($name, $value) {
+        return '<div class="pg-value-row"><span class="pg-value-row-name">' . h($name) . '</span><span>' . h($value) . '</span></div>';
+    };
+    $make = ($admin && !$app)
+        ? ws_assistant_own_button($form, 'claude_key_create', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Create Claude\'s key')), '', '
+            <div class="pg-field-help">' . h(lang('Makes the application Claude signs in with; it writes only in the Workspace and the Tasks.')) . '</div>', 'mt-5')
+        : '';
+
+    return '<div class="pg-card-inner p-5">' . $row(lang('Name'), lang('Claude')) . $row(lang('Handle (@name)'), '@claude')
+        . $row(lang('Application'), $app ? (string) $app['name'] : lang('None yet')) . '</div>'
+        . '<p class="pg-field-help mt-3 mb-0">' . h(lang('Its duty is in the instructions of its routine.')) . '</p>' . $make;
 }
 
 /**
@@ -3861,8 +3922,14 @@ function ws_claude_copy_field($id, $value, $rows = 1, $label = '')
  * @param string $prefix      the fields' id prefix
  * @return string HTML
  */
-function ws_claude_credentials_html($credentials, $prefix)
+function ws_claude_credentials_html($credentials, $prefix, $routine = true)
 {
+    $next = $routine ? '
+                        <label class="pg-field-label mt-3" for="' . h($prefix) . '-prompt">' . h(lang('The prompt for the routine')) . '</label>
+                        ' . ws_claude_copy_field($prefix . '-prompt', ws_claude_bootstrap_prompt(), 4) . '
+                        <div class="pg-text-2 mt-5">' . ws_claude_setup_credentials_text() . '</div>' : '
+                        <p class="pg-text-2 mt-5">' . h(lang('The agent signs in with them. How it starts is in its own window, under this one.')) . '</p>';
+
     return '
                         <p class="mb-5"><b>' . h(lang('Once this window is closed the secret is never shown again.')) . '</b></p>
                         <label class="pg-field-label" for="' . h($prefix) . '-key">' . h(lang('Key')) . '</label>
@@ -3870,10 +3937,7 @@ function ws_claude_credentials_html($credentials, $prefix)
                         <label class="pg-field-label mt-3" for="' . h($prefix) . '-secret">' . h(lang('Secret')) . '</label>
                         <div data-pg-secret>' . ws_claude_copy_field($prefix . '-secret', (string) ($credentials['secret'] ?? '')) . '</div>
                         <label class="pg-field-label mt-3" for="' . h($prefix) . '-host">' . h(lang('Domain')) . '</label>
-                        ' . ws_claude_copy_field($prefix . '-host', (string) HOSTNAME_SETTING) . '
-                        <label class="pg-field-label mt-3" for="' . h($prefix) . '-prompt">' . h(lang('The prompt for the routine')) . '</label>
-                        ' . ws_claude_copy_field($prefix . '-prompt', ws_claude_bootstrap_prompt(), 4) . '
-                        <div class="pg-text-2 mt-5">' . ws_claude_setup_credentials_text() . '</div>
+                        ' . ws_claude_copy_field($prefix . '-host', (string) HOSTNAME_SETTING) . $next . '
                         <div class="alert theme-warning py-3 px-5 small mt-5 mb-0"><i class="bi bi-lock me-1" aria-hidden="true"></i>' . h(lang('Keep the secret like a password. Do not put it in a URL, an email or a shared file - server logs record those too.')) . '</div>';
 }
 
@@ -3888,14 +3952,14 @@ function ws_claude_credentials_html($credentials, $prefix)
  * @param array $credentials key, secret
  * @return string HTML
  */
-function ws_claude_credentials_drawer_html($credentials)
+function ws_claude_credentials_drawer_html($credentials, $id = 'pgset-ws-claude-secret', $opener = 'data-ws-claude-secret-open')
 {
-    return ws_claude_credentials_html($credentials, 'pgset-ws-claude-secret') . '
+    return ws_claude_credentials_html($credentials, $id, $id === 'pgset-ws-claude-secret') . '
                         <script>
                         (function () {
-                            var drawer = document.getElementById(\'pgset-ws-claude-secret\');
-                            var ack = document.getElementById(\'pgset-ws-claude-secret-ack\');
-                            var done = document.getElementById(\'pgset-ws-claude-secret-done\');
+                            var drawer = document.getElementById(\'' . $id . '\');
+                            var ack = document.getElementById(\'' . $id . '-ack\');
+                            var done = document.getElementById(\'' . $id . '-done\');
 
                             if (!drawer || !ack || !done) {
                                 return;
@@ -3917,7 +3981,7 @@ function ws_claude_credentials_drawer_html($credentials)
                                     close.click();
                                 }
 
-                                document.querySelectorAll(\'[data-ws-claude-secret-open]\').forEach(function (button) {
+                                document.querySelectorAll(\'[' . $opener . ']\').forEach(function (button) {
                                     button.parentNode.removeChild(button);
                                 });
 
@@ -3935,8 +3999,8 @@ function ws_claude_credentials_drawer_html($credentials)
  *
  * @return string HTML
  */
-function ws_claude_credentials_drawer_foot_html()
+function ws_claude_credentials_drawer_foot_html($id = 'pgset-ws-claude-secret')
 {
-    return '<label class="ws-agset-check pg-text-2 me-auto mt-0" for="pgset-ws-claude-secret-ack"><input class="pg-checkbox" type="checkbox" id="pgset-ws-claude-secret-ack"><span>' . h(lang('I have copied it and stored it somewhere safe')) . '</span></label>'
-        . '<button type="button" class="pg-button pg-button-fill pg-button-sm" id="pgset-ws-claude-secret-done" disabled>' . h(lang('Close')) . '</button>';
+    return '<label class="ws-agset-check pg-text-2 me-auto mt-0" for="' . $id . '-ack"><input class="pg-checkbox" type="checkbox" id="' . $id . '-ack"><span>' . h(lang('I have copied it and stored it somewhere safe')) . '</span></label>'
+        . '<button type="button" class="pg-button pg-button-fill pg-button-sm" id="' . $id . '-done" disabled>' . h(lang('Close')) . '</button>';
 }

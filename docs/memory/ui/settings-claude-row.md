@@ -18,9 +18,9 @@ description: Claude's drawer in Site Settings › Assistants and agents: the sen
 - Test: `tests/settings_claude_row_test.php` (counts outside the fold, grid order, sentence, posted names).
 
 ## What does the drawer Set up on claude.ai hold?
-- `ws_settings_claude_setup_drawer($in_dialog, $admin)`: Claude's tile, the title, the line "Five steps; every value has Copy beside it.", Close in the foot (`pg_settings_drawer()`'s `$foot`, `$line`, `$tile`).
+- `ws_settings_claude_setup_drawer($in_dialog, $admin, $form)`: the guide's five parts under the Add window's steps Who, Connection, Try (`settings-assistants-add-window.md`).
 - "Still missing" at the top, only while something is missing.
-- Five steps (`ws_claude_setup_guide($host, $prompt, $key)`, `includes/workspace/claude_setup.php`), a title and one sentence each: Create the routine (the prompt in a code box with Copy), Set up its environment (Domain and, for an administrator, Key as value rows with Copy; "Where do the key and secret go?" folded), Add the API trigger, Paste the routine address and the token in Connections (with "Open Claude in Connections", a new tab), Try.
+- The parts (`ws_claude_setup_guide()`, `$part` picks some, `includes/workspace/claude_setup.php`), a title and one sentence each: Create the routine (the prompt in a code box with Copy), Set up its environment (Domain and, for an administrator, Key as value rows with Copy; "Where do the key and secret go?" folded), Add the API trigger, Paste the routine address and the token in Connections (with "Open Claude in Connections", a new tab), Try.
 - Then the note "This connection answers as @claude in the channel…" and "How does this work?" (`ws_claude_how_it_works()`).
 - The drawing's steps 1 and 2 add a custom connector and sign in; Claude connects through a routine and its API trigger, so the steps keep the real flow in the drawing's look.
 - Test: `tests/settings_claude_setup_drawer_test.php`.

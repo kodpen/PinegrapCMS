@@ -1,6 +1,6 @@
 ---
 name: settings-assistants-help-lines
-description: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps; the new agent drawer's "Start from an application"
+description: Site Settings › Assistants and agents, the help (AT3): one line per part with "How does this work?" opening a drawer of numbered steps
 ---
 
 ## What does each part say?
@@ -15,8 +15,5 @@ description: Site Settings › Assistants and agents, the help (AT3): one line p
 - Pinegrap AI: the "How to connect it" fold and the Licence paragraph; the switch's help is one plain line. Its right column went with AT5 (`settings-ai-voice-rows.md`).
 - Agents: the intro paragraph; MCP servers: the "How it works" fold. Voice: the switch's three-sentence help. Canvas templates: the intro paragraph; the empty list says "No templates yet."
 - Why: owner (2026-11-20) "kopya içerik gibi sürekli" (`workflow/decisions-made-panel-11.md`); one line a field or part (`ui/screen-composition-rules.md`).
-
-## What does the new agent's drawer offer?
-- The drawer opens with "Start from an application", leading to Application Access (`api_settings.php`). It opens the list; the "Agent in a channel" starting point is under New application (#11072, `api/application-access-agent-tab.md`).
 
 Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/screen-composition-rules.md

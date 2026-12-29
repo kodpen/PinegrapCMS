@@ -342,21 +342,14 @@ function ws_model_setup_script()
                 }
             }
 
-            // A new agent's title follows its kind; a model assistant's name
-            // and handle are proposed while they are empty or still the ones
+            // A model assistant's name and handle are proposed while they are empty or still the ones
             // proposed before.
             function propose(box) {
                 var kind = field(box, 'kind');
                 var column = box.querySelector('[data-ws-agent-names]');
-                var drawer = box.closest('#pgset-ws-agent-0');
-                var title = drawer ? drawer.querySelector('[data-ws-agent-title-model]') : null;
 
                 if (!kind || !column) {
                     return;
-                }
-
-                if (title) {
-                    title.textContent = title.getAttribute('data-ws-agent-title-' + kind.value) || title.textContent;
                 }
 
                 var names = JSON.parse(column.getAttribute('data-ws-agent-names'));
@@ -398,7 +391,9 @@ function ws_model_setup_script()
 
                 if (!changed && (kind.selectedIndex !== first(kind))) {
                     kind.selectedIndex = first(kind);
+                    kind.setAttribute('data-ws-leaving', '');
                     kind.dispatchEvent(new Event('change', { bubbles: true }));
+                    kind.removeAttribute('data-ws-leaving');
 
                     if (window.pgSettingsAdopt) {
                         window.pgSettingsAdopt([kind]);
@@ -473,7 +468,7 @@ function ws_model_setup_script()
             }
 
             document.addEventListener('click', function (event) {
-                var add = event.target.closest ? event.target.closest('[data-ws-agent-add]') : null;
+                var add = event.target.closest ? event.target.closest('[data-ws-assistants-add]') : null;
                 var button = event.target.closest ? event.target.closest('[data-ws-model-list-read]') : null;
 
                 if (add) {
@@ -481,8 +476,6 @@ function ws_model_setup_script()
 
                     if (kind) {
                         watch(kind);
-                        kind.value = add.getAttribute('data-ws-agent-add');
-                        kind.dispatchEvent(new Event('change', { bubbles: true }));
                     }
 
                     return;

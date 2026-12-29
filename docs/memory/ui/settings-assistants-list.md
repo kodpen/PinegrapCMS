@@ -14,7 +14,7 @@ description: Site Settings › Assistants and agents, the one list "Assistants a
 - The action is "Edit"; "Finish the set-up" while the set-up waits (Claude: its steps `pgset-ws-claude-setup`; the others: their own drawer).
 
 ## How is one added?
-- One "+ Add" menu (`ws_assistants_list_add_html()`): a model (`pgset-ws-agent-0`, kind chosen), Claude (not once added), an agent (`pgset-ws-agent-0`), an MCP server (`pgset-ws-mcp-add`). No other add button stands in the pane.
+- One "+ Add" button (`ws_assistants_list_add_html()`) opens the Add window: `ui/settings-assistants-add-window.md`. No other add button stands in the pane.
 
 ## Where is an assistant tried?
 - One "Try" in the drawer's fixed foot, running the test of its kind: Claude `ws_claude_test`, Pinegrap AI `ws_ai_test` (with a licence key), a model the ability test, an agent the security test, an MCP server `ws_mcp_refresh`. The names posted did not change.

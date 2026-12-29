@@ -1748,6 +1748,11 @@ function ws_mcp_settings_pressed($post)
         }
 
         $key = in_array($value, array('probe', 'check'), true) ? $value : (string) max(0, (int) $value);
+        // The Add window checks the address of the form it stands in.
+        if (($key === 'check') && !isset($post['ws_mcp']['check'])) {
+            $key = '0';
+        }
+
         $input = ws_mcp_settings_dialog_input($post, $key);
 
         if ($button === 'declare_all') {
@@ -2308,8 +2313,16 @@ function ws_mcp_settings_returned($viewer, $liveform)
  *                              (ws_mcp_save); null on Workspace Settings
  * @return string
  */
-function ws_mcp_settings_form($self_url, $server, $admin, $typed = array(), $problem = '', $catalogue = '', $form = null)
+function ws_mcp_settings_form($self_url, $server, $admin, $typed = array(), $problem = '', $catalogue = '', $form = null, $at = '', $found = '')
 {
+    // The Add window's: one form, cut into its steps.
+    $steps = ($at !== '');
+    $cut = function ($step, $before = '') use ($steps, $at) {
+        return !$steps ? '' : '</div></div><div data-ws-step="' . $step . '"' . (($step === $at) ? '' : ' class="d-none"') . '>' . $before . '<div class="row g-3">';
+    };
+    $needs = function ($field) use ($steps) {
+        return $steps ? ' data-ws-needs="' . $field . '"' : '';
+    };
     $entry = (!$server && function_exists('ws_mcp_catalogue_entry')) ? ws_mcp_catalogue_entry($catalogue) : null;
     $id = $server ? (int) $server['id'] : 0;
     $prefix = 'ws_mcp_' . ($id ?: 'new') . '_';
@@ -2350,7 +2363,7 @@ function ws_mcp_settings_form($self_url, $server, $admin, $typed = array(), $pro
             ' . get_token_field() . '
             <input type="hidden" name="ws_action" value="mcp_save">
             <input type="hidden" name="mcp_id" value="' . $id . '">'
-        : '<div class="ws-dept-form" data-ws-mcp-form>';
+        : ($steps ? '<div data-ws-mcp-form>' : '<div class="ws-dept-form" data-ws-mcp-form>');
     $button = ($form === null)
         ? '<button type="submit"'
         : '<button type="submit" name="ws_mcp_save" value="' . $id . '" form="' . h($form) . '"';
@@ -2359,22 +2372,24 @@ function ws_mcp_settings_form($self_url, $server, $admin, $typed = array(), $pro
         ' . $open . '
             ' . ($entry ? '<input type="hidden" ' . $name('catalogue') . ' value="' . h($catalogue) . '">' : '') . '
             ' . (($problem !== '') ? '<div class="alert theme-danger small py-3" role="alert">' . h($problem) . '</div>' : '') . '
-            <div class="row g-3">
+            ' . ($steps ? '<div data-ws-step="who"' . (($at === 'who') ? '' : ' class="d-none"') . '>' : '') . '<div class="row g-3">
                 <div class="sm:col-4">
                     <label class="pg-field-label" for="' . $prefix . 'alias">' . h(lang('Alias')) . '</label>
                     <label class="pg-input pg-input-sm' . ($admin ? '' : ' bg-2') . '">
                         <span class="pg-text-meta" aria-hidden="true">@</span>
-                        <input type="text" ' . $name('alias') . ' id="' . $prefix . 'alias" value="' . h($values['mcp_alias']) . '" maxlength="32" pattern="[A-Za-z][A-Za-z0-9_\-]{1,31}"' . $required . ' autocomplete="off"' . $disabled . '>
+                        <input type="text" ' . $name('alias') . ' id="' . $prefix . 'alias" value="' . h($values['mcp_alias']) . '" maxlength="32" pattern="[A-Za-z][A-Za-z0-9_\-]{1,31}"' . $required . $needs('handle') . ' autocomplete="off"' . $disabled . '>
                     </label>
                 </div>
                 <div class="sm:col-8">
                     <label class="pg-field-label" for="' . $prefix . 'name">' . h(lang('Name')) . '</label>
                     <input class="pg-input pg-input-sm" type="text" ' . $name('name') . ' id="' . $prefix . 'name" value="' . h($values['mcp_name']) . '" maxlength="100" placeholder="' . h(lang('GitHub, the documentation, …')) . '"' . $disabled . '>
                 </div>
+                ' . $cut('connection', $found) . '
                 <div class="col-12">
                     <label class="pg-field-label" for="' . $prefix . 'url">' . h(lang('Server address')) . '</label>
-                    <input class="pg-input pg-input-sm" type="url" ' . $name('url') . ' id="' . $prefix . 'url" value="' . h($values['mcp_url']) . '" maxlength="500" placeholder="https://"' . $required . ' autocomplete="off"' . $disabled . '>
+                    <input class="pg-input pg-input-sm" type="url" ' . $name('url') . ' id="' . $prefix . 'url" value="' . h($values['mcp_url']) . '" maxlength="500" placeholder="https://"' . $required . $needs('url') . ' autocomplete="off"' . $disabled . '>
                     <div class="pg-field-help">' . h(lang('The address of the service\'s remote MCP server (Streamable HTTP), as its documentation gives it. Servers that run on a computer (npx, stdio) cannot be reached from a website.')) . '</div>
+                    ' . ($steps ? '<button type="submit" name="ws_mcp_probe" value="check" form="' . h($form) . '" class="pg-button pg-button-quiet pg-button-sm mt-3"><i class="bi bi-search" aria-hidden="true"></i>' . h(lang('Check the address')) . '</button>' : '') . '
                 </div>
                 <div class="sm:col-5">
                     <label class="pg-field-label" for="' . $prefix . 'auth">' . h(lang('How the site signs in')) . '</label>
@@ -2425,8 +2440,8 @@ function ws_mcp_settings_form($self_url, $server, $admin, $typed = array(), $pro
                 <div class="col-12">
                     <div class="pg-field-help">' . h(lang('The credential is kept encrypted with the site\'s key and is never shown again. Everybody who may ask the alias works with this one account on the other service, so give it the least it needs, read-only where the service offers that.')) . '</div>
                 </div>
-            </div>
-            ' . ($admin ? $button . ' class="pg-button pg-button-quiet pg-button-sm mt-5">' . h($server ? lang('Save') : lang('Add and connect')) . '</button>' : '') . '
+            </div>' . ($steps ? '</div>' : '') . '
+            ' . (($admin && !$steps) ? $button . ' class="pg-button pg-button-quiet pg-button-sm mt-5">' . h($server ? lang('Save') : lang('Add and connect')) . '</button>' : '') . '
         ' . (($form === null) ? '</form>' : '</div>');
 }
 
@@ -2808,7 +2823,7 @@ function ws_mcp_settings_card($self_url, $viewer, $liveform = null, $form = null
     $add = $admin ? '' : '<div class="pg-field-help mb-3">' . h(lang('Only an administrator can add MCP servers.')) . '</div>';
 
     if ($admin && ($form === null)) {
-        $add = ws_mcp_settings_add_html($self_url, $servers, $kept, null);
+        $add = ws_mcp_settings_add_html($self_url, $servers, $kept);
     }
 
     $intro = ws_assistants_help_html('ws-mcp');
@@ -2857,27 +2872,18 @@ function ws_mcp_settings_card($self_url, $viewer, $liveform = null, $form = null
  * @param string      $self_url
  * @param array[]     $servers ws_mcp_servers()
  * @param array       $kept    ws_mcp_settings_kept()
- * @param string|null $form    the Site Settings form's id
  * @return string
  */
-function ws_mcp_settings_add_html($self_url, $servers, $kept, $form = null)
+function ws_mcp_settings_add_html($self_url, $servers, $kept)
 {
     $refused = ($kept['for'] === 'new');
     $typed_new = ($refused || ($kept['for'] === 'probe')) ? $kept['values'] : array();
 
-    // Site Settings: the ready-made connectors are added on their pages in
-    // Connections; a server by its address is added here.
-    if ($form !== null) {
-        $catalogue = function_exists('ws_mcp_connections_line_html')
-            ? ws_mcp_connections_line_html('', lang('The ready-made connectors are added, and their address and sign-in kept, on their pages in Connections.'))
-            : '';
-    } else {
-        $catalogue = function_exists('ws_mcp_settings_catalogue') ? ws_mcp_settings_catalogue($self_url, $servers, $form) : '';
-    }
+    $catalogue = function_exists('ws_mcp_settings_catalogue') ? ws_mcp_settings_catalogue($self_url, $servers) : '';
 
     return $catalogue
         . (function_exists('ws_mcp_settings_custom')
-            ? ws_mcp_settings_custom($self_url, $kept, ws_mcp_settings_form($self_url, null, true, $typed_new, $refused ? $kept['problem'] : '', $refused ? $kept['catalogue'] : '', $form), $form)
+            ? ws_mcp_settings_custom($self_url, $kept, ws_mcp_settings_form($self_url, null, true, $typed_new, $refused ? $kept['problem'] : '', $refused ? $kept['catalogue'] : ''))
             : '');
 }
 
@@ -2900,7 +2906,7 @@ function ws_settings_mcp_drawer($server, $viewer, $kept, $servers, $form, $in_di
     $admin = ((int) $viewer['role'] === 0);
 
     if (!$server) {
-        return pg_settings_drawer('pgset-ws-mcp-add', h(lang('Add a server')), ws_mcp_settings_add_html('', $servers, $admin ? $kept : ws_mcp_settings_kept(null), $form), $in_dialog);
+        return ws_settings_mcp_add_drawer($admin ? $kept : ws_mcp_settings_kept(null), $form, $in_dialog);
     }
 
     $id = (int) $server['id'];
@@ -2934,6 +2940,41 @@ function ws_settings_mcp_drawer($server, $viewer, $kept, $servers, $form, $in_di
                 <summary class="pg-group-label">' . h(lang('Connection settings')) . '</summary>
                 ' . ws_mcp_settings_form('', $server, $admin, $typed, $typed ? $kept['problem'] : '', '', $form) . '
             </details>', $in_dialog, $foot);
+}
+
+/**
+ * The drawer that adds a server by its address: the three steps of the Add
+ * window (assistants_add.php). A refused form, or the answer of Check the
+ * address, comes back on the step it belongs to.
+ *
+ * @param array  $kept      ws_mcp_settings_kept()
+ * @param string $form      the settings form's id
+ * @param bool   $in_dialog pg_settings_drawer()'s
+ * @return string HTML
+ */
+function ws_settings_mcp_add_drawer($kept, $form, $in_dialog)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_add.php');
+
+    $refused = ($kept['for'] === 'new');
+    $probed = ($kept['for'] === 'probe');
+    $typed = ($refused || $probed) ? $kept['values'] : array();
+    $at = ($probed || (trim((string) ($typed['mcp_alias'] ?? '')) !== '')) ? 'connection' : 'who';
+    $found = '<div class="mb-5">' . ws_mcp_connections_line_html('', lang('The ready-made connectors are added, and their address and sign-in kept, on their pages in Connections.')) . '</div>';
+
+    if ($probed) {
+        $state = in_array($kept['state'], array('success', 'info', 'danger'), true) ? $kept['state'] : 'info';
+        $found .= '<div class="alert theme-' . $state . ' small py-3 mb-5" role="status">' . h($kept['text']) . '</div>';
+    }
+
+    $body = '<div data-ws-steps="' . $at . '">' . ws_assistants_add_line_html($at)
+        . ws_mcp_settings_form('', null, true, $typed, $refused ? $kept['problem'] : '', $refused ? $kept['catalogue'] : '', $form, $at, $found)
+        . ws_assistants_add_step_html('try', $at, '<div class="pg-card-inner p-5"><strong>' . h(lang('The site connects and asks for its tools')) . '</strong><p class="pg-text-2 fg-2 mt-2 mb-0">'
+            . h(lang('The server is saved, then asked for its tools; one that signs in opens its own page first. Its tools are declared in its own window.')) . '</p></div>')
+        . '</div>';
+    $last = '<button type="submit" name="ws_mcp_save" value="0" form="' . h($form) . '" class="pg-button pg-button-fill pg-button-sm"><i class="bi bi-play" aria-hidden="true"></i>' . h(lang('Add and connect')) . '</button>';
+
+    return pg_settings_drawer('pgset-ws-mcp-add', h(lang('Add a server')), $body, $in_dialog, ws_assistants_add_foot_html($at, 'who', $last, $in_dialog));
 }
 
 /**
