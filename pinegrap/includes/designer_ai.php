@@ -5480,11 +5480,11 @@ function pg_design_ai_apply_to_page($user, $id)
         return $fail($written['error'], $written['code']);
     }
 
-    // The page's details as they were, kept for Take back.
+    // The page's details as they were and as they are now, kept for Take back.
     if ($details) {
         $steps = json_decode((string) $row['steps'], true);
         $steps = is_array($steps) ? $steps : array();
-        $steps['details_before'] = $plan['details_before'];
+        $steps = pg_design_ai_details_kept($details, $plan['details_before'], (array) pg_design_ai_page_fields($page)) + $steps;
         db("UPDATE design_proposals SET steps = '" . e(json_encode($steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . (int) $row['id'] . "'");
     }
 
@@ -5511,8 +5511,81 @@ function pg_design_ai_mark_stale($id, $error)
 }
 
 /**
- * Takes an applied proposal back: the page gets the tree it had before,
- * as long as nobody has saved it since.
+ * The page's details a proposal wrote, as Apply keeps them for Take back.
+ * Pure.
+ *
+ * @param array $details what the save was handed (pg_design_ai_details_merge())
+ * @param array $before  the page's fields before the save
+ * @param array $after   the page's fields as stored after it
+ * @return array details_before, details_after (page row key => value)
+ */
+function pg_design_ai_details_kept($details, $before, $after)
+{
+    return array('details_before' => array_intersect_key($before, $details), 'details_after' => array_intersect_key($after, $details));
+}
+
+/**
+ * Whether the page's details a proposal wrote were changed again since, so
+ * that taking it back would write over somebody's newer words. A row applied
+ * before details_after was kept is asked by its operations. Pure.
+ *
+ * @param array $row design_proposals row
+ * @param array $now the page's fields as stored now (pg_design_ai_page_fields())
+ * @return bool
+ */
+function pg_design_ai_details_moved($row, $now)
+{
+    $steps = json_decode((string) ($row['steps'] ?? ''), true);
+    $before = (is_array($steps) && isset($steps['details_before']) && is_array($steps['details_before'])) ? $steps['details_before'] : array();
+
+    if (isset($steps['details_after']) && is_array($steps['details_after'])) {
+        $after = $steps['details_after'];
+    } else {
+        $after = $before ? pg_design_ai_details_merge(pg_design_ai_ops_in($row['ops'] ?? ''), array('page' => $before))['page'] : array();
+
+        // The save keeps a page search engines are kept off out of the sitemap.
+        if (!empty($now['page_noindex'])) {
+            unset($after['page_sitemap']);
+        }
+    }
+
+    foreach ($after as $key => $value) {
+        if (array_key_exists($key, $now) && ((string) $now[$key] !== (string) $value)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether the page is still as an applied proposal left it: its tree, and
+ * the details the proposal wrote.
+ *
+ * @param array      $row  design_proposals row
+ * @param array|null $page pg_design_ai_proposal_target()
+ * @return bool
+ */
+function pg_design_ai_as_applied($row, $page)
+{
+    $tree = $page ? pg_design_ai_place_tree($page) : null;
+
+    if (!$tree || (pg_design_ai_hash($tree) !== (string) $row['after_hash'])) {
+        return false;
+    }
+
+    if (!empty($page['component_id']) || (strpos((string) ($row['steps'] ?? ''), '"details_before"') === false)) {
+        return true;
+    }
+
+    $now = pg_design_ai_page_fields($page);
+
+    return is_array($now) && !pg_design_ai_details_moved($row, $now);
+}
+
+/**
+ * Takes an applied proposal back: the page gets the tree and the details it
+ * had before, as long as nobody has changed them since.
  *
  * @param array $user
  * @param int   $id
@@ -5539,9 +5612,8 @@ function pg_design_ai_revert($user, $id)
     }
 
     $page = pg_design_ai_proposal_target($row);
-    $tree = $page ? pg_design_ai_place_tree($page) : null;
 
-    if (!$tree || (pg_design_ai_hash($tree) !== (string) $row['after_hash'])) {
+    if (!pg_design_ai_as_applied($row, $page)) {
         return $fail(lang('The page was saved again after this change, so it cannot be taken back here. Use the editor instead.'), 'changed');
     }
 
@@ -5591,10 +5663,7 @@ function pg_design_ai_revertible($row)
         return false;
     }
 
-    $page = pg_design_ai_proposal_target($row);
-    $tree = $page ? pg_design_ai_place_tree($page) : null;
-
-    return $tree && (pg_design_ai_hash($tree) === (string) $row['after_hash']);
+    return pg_design_ai_as_applied($row, pg_design_ai_proposal_target($row));
 }
 
 /**
