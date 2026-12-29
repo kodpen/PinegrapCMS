@@ -308,7 +308,16 @@ function pg_form_payment_buyer_html(array $methods, array $order, $form_id, $pla
             continue;
         }
 
-        $label = in_array($field, array('city', 'zip_code'), true) ? pg_address_labels_html($box[0], ($field === 'city') ? 'city' : 'zip', 'billing_country', $country) : array('text' => h($box[0]), 'attrs' => '');
+        $label = array('text' => h($box[0]), 'attrs' => '');
+        $slot = array('city' => 'city', 'zip_code' => 'zip')[$field] ?? '';
+
+        if (($slot !== '') && in_array('country', $asked, true)) {
+            $label = pg_address_labels_html($box[0], $slot, 'billing_country', $country);
+        } elseif ($slot !== '') {
+            // No country box to follow: the word of the order's own country.
+            $label['text'] = h(pg_address_label_swap($box[0], pg_address_label_words()[$slot], pg_address_label_form($country)) ?? $box[0]);
+        }
+
         $zip_free = ($field === 'zip_code') && !in_array($country, $places['zip'], true);
         $attrs = ' id="' . $name . '" name="' . $name . '" autocomplete="' . $box[2] . '"' . ($zip_free ? '' : $must) . ($wrong ? ' aria-invalid="true"' : '');
         $own = (count($askers[$field]) < count($asking)) ? ' data-pg-pay-for="' . h(implode('|', $askers[$field])) . '"' : '';
