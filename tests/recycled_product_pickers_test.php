@@ -56,18 +56,31 @@ function test_fee_setting_named_products()
 	pg_assert_same(array(), pg_form_fee_named_product_ids(array()));
 }
 
-function test_fee_picker_keeps_a_deleted_product_to_its_form()
+function test_fee_product_is_searched_among_every_product()
 {
-	$body = recycled_product_pickers_test_part('includes/panel/shared_component.php', "case 'list_fee_products':", "case 'list_folders':");
+	$body = recycled_product_pickers_test_part('includes/panel/shared_component.php', "case 'fee_product_field':", "case 'list_folders':");
 
-	pg_assert_contains("pg_catalog_bin_live_sql('products')", $body, 'the list leaves the bin out');
-	pg_assert_contains("'deleted' => !empty(\$row['recycled'])", $body, 'a named one is marked');
-	pg_assert_true(strpos($body, 'enabled') === false, 'a product off sale stays');
+	pg_assert_contains("pg_picker_field('product', 'sd_cf_pay_product'", $body, 'the product picker, which searches on the server and leaves the bin out');
+	pg_assert_true(strpos($body, 'LIMIT') === false, 'no first products by name');
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 
-	pg_assert_contains("if (pr.deleted && pr.id !== pay.product_id) return '';", $js, 'another form is not offered it');
-	pg_assert_contains("if (pr.deleted) label = _sdT('(deleted)') + ' ' + label;", $js, 'its own form shows it as deleted');
+	pg_assert_contains("sub_action: 'fee_product_field', product_id: id", $js, 'the field comes with the product the form names');
+	pg_assert_contains("'fee_product_field'", recycled_product_pickers_test_part('includes/fn/page_cache.php', "'shared_component' => array(", "),\n        ),"), 'reading it clears no page cache');
+}
+
+function test_fee_product_field_shows_what_became_of_its_product()
+{
+	$kind = pg_picker_kinds()['product'];
+	$view = pg_picker_field_view($kind, 7, array('state' => 'binned', 'text' => 'FEE-7', 'detail' => 'Trip fee'));
+
+	pg_assert_same('FEE-7', $view['text'], 'a deleted product keeps its name');
+	pg_assert_same('danger', $view['tone'], 'and is marked');
+
+	$view = pg_picker_field_view($kind, 7, array('state' => 'missing'));
+
+	pg_assert_contains('#7', $view['meta'], 'one that is gone is named by its number');
+	pg_assert_contains('value="7"', pg_picker_field_markup('product', 'sd_cf_pay_product', 7, $view), 'and the setting keeps it');
 }
 
 function test_tag_cloud_leaves_binned_items_out()
