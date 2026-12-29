@@ -76185,6 +76185,8 @@ const StyleDesigner = (function () {
             'private':      [_sdT('Private'), _sdT('Only the people given access to the folder open it.')]
         };
         var opt = sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+        var gone = opt ? opt.getAttribute('data-gone') : '';
+        if (gone) { box.innerHTML = '<span class="fg-warning">' + esc(gone) + '</span>'; return; }
         var type = (opt && opt.getAttribute('data-access')) || 'public';
         var t = _sdAccessTexts[type] || _sdAccessTexts['public'];
         box.innerHTML = '<span class="sd-access-badge" data-access="' + esc(type) + '">' + esc(t[0]) + '</span>' + esc(t[1]);
@@ -102131,6 +102133,20 @@ const StyleDesigner = (function () {
         document.querySelectorAll('.sd-page-field[data-page-key]').forEach(function (el) {
             var k = el.dataset.pageKey;
             if (!k) return;
+            // A draft whose folder is gone and has to be chosen: the list
+            // opens with an empty choice, which stands for the gone one.
+            if (k === 'page_folder' && el.tagName === 'SELECT' && (p.page_folder_gone || el._sdGone)) {
+                if (el._sdGone) { el._sdGone.remove(); el._sdGone = null; }
+                if (p.page_folder_gone) {
+                    var none = document.createElement('option');
+                    none.value = String(p.page_folder_gone);
+                    none.textContent = _sdT('Choose a folder');
+                    none.setAttribute('data-access', 'private');
+                    none.setAttribute('data-gone', p.page_folder_hint || '');
+                    el.insertBefore(none, el.firstChild);
+                    el._sdGone = none;
+                }
+            }
             if (el.type === 'checkbox') el.checked = !!p[k];
             else el.value = (p[k] == null) ? '' : String(p[k]);
             _sdDateFieldRefresh(el);
@@ -103540,7 +103556,8 @@ const StyleDesigner = (function () {
         var p = {
             key: 'new' + Date.now() + '_' + _pgNewTabSeq,
             page_id: 0, page_name: name,
-            page_folder: src.page_folder, page_title: src.page_title, page_meta_description: src.page_meta_description,
+            page_folder: src.page_folder, page_folder_gone: src.page_folder_gone || 0, page_folder_hint: src.page_folder_hint || '',
+            page_title: src.page_title, page_meta_description: src.page_meta_description,
             page_meta_tags: src.page_meta_tags || '', page_custom_jsonld: src.page_custom_jsonld || '',
             page_canonical_url: src.page_canonical_url || '', page_noarchive: src.page_noarchive ? 1 : 0,
             page_max_snippet: (src.page_max_snippet == null) ? '' : String(src.page_max_snippet),
@@ -103657,7 +103674,8 @@ const StyleDesigner = (function () {
         var p = {
             key: 'new' + Date.now() + '_' + _pgNewTabSeq,
             page_id: 0, page_name: name || ((sp.page_name || _sdT('page')) + '-' + _sdT('copy')),
-            page_folder: sp.page_folder || 0, page_title: sp.page_title || '', page_meta_description: sp.page_meta_description || '',
+            page_folder: sp.page_folder || 0, page_folder_gone: sp.page_folder_gone || 0, page_folder_hint: sp.page_folder_hint || '',
+            page_title: sp.page_title || '', page_meta_description: sp.page_meta_description || '',
             page_meta_tags: sp.page_meta_tags || '', page_custom_jsonld: sp.page_custom_jsonld || '',
             page_canonical_url: sp.page_canonical_url || '', page_noarchive: sp.page_noarchive ? 1 : 0,
             page_max_snippet: (sp.page_max_snippet == null) ? '' : String(sp.page_max_snippet),
@@ -105766,6 +105784,7 @@ const StyleDesigner = (function () {
         var p = {
             key: sp.key || ('p' + sp.page_id),
             page_id: sp.page_id, page_name: sp.page_name || '', savedName: sp.page_name || '', page_folder: sp.page_folder || 0,
+            page_folder_gone: sp.page_folder_gone || 0, page_folder_hint: sp.page_folder_hint || '',
             page_type: sp.page_type || 'standard',
             page_title: sp.page_title || '', page_meta_description: sp.page_meta_description || '',
             page_meta_tags: sp.page_meta_tags || '', page_custom_jsonld: sp.page_custom_jsonld || '',
@@ -108009,6 +108028,8 @@ const StyleDesigner = (function () {
                 name: p.page_name || _sdT('New Page'),
                 // Shown as "New Page": the sheet asks for its name.
                 unnamed: !String(p.page_name || '').trim(),
+                // Its folder is gone: the sheet asks for another.
+                unplaced: (p.page_draft && p.page_folder_gone && p.page_folder === p.page_folder_gone) ? (p.page_folder_hint || '') : '',
                 state: state,
                 label: ver ? _sdT('Replaces {var:1}', ver.live_name || '') : ((hold && hold.label) || ''),
                 note: (hold && hold.hold_text) || '',
@@ -108038,6 +108059,22 @@ const StyleDesigner = (function () {
         _pgPageNameSet(p, val);
         var label = document.querySelector('.sd-tab[data-key="' + CSS.escape(key) + '"] .sd-tab-name');
         if (label) label.textContent = val || _sdT('New Page');
+    }
+
+    // A folder chosen in the Publish sheet: the page's and, for the open
+    // page, the page settings' field.
+    function _pgPublishFolderSet(key, id) {
+        var p = _pgPageByKey(key);
+        if (!p) return;
+        p.page_folder = parseInt(id, 10) || p.page_folder_gone || 0;
+        if (p.key === _activeKey) _pgLoadPageIntoFields(p);
+    }
+
+    // The folders the page settings offer, for the Publish sheet's field.
+    function _pgPublishFolders() {
+        var sel = document.getElementById('pg_page_folder');
+        return Array.prototype.filter.call(sel ? sel.options : [], function (o) { return !o.hasAttribute('data-gone'); })
+            .map(function (o) { return { id: o.value, label: o.textContent, off: o.disabled }; });
     }
 
     // The controls of the Publish sheet by what they are, for finding one
@@ -108158,6 +108195,12 @@ const StyleDesigner = (function () {
             naming: {
                 set: _pgPublishNameSet,
                 texts: { need: _sdT('This page needs a name'), label: _sdT('Page name'), help: _sdT('The name is also the page\'s address on the site.') }
+            },
+            // The folder field on the card of a draft whose folder is gone.
+            placing: {
+                set: _pgPublishFolderSet,
+                folders: _pgPublishFolders,
+                texts: { need: _sdT('This page needs a folder'), label: _sdT('Page Folder'), none: _sdT('Choose a folder') }
             },
             // Opened over the sheet; closing it gives the sheet back.
             compare: function (key) {
@@ -108332,7 +108375,8 @@ const StyleDesigner = (function () {
         var p = {
             key: sp.key, page_id: sp.page_id || 0, page_name: sp.page_name || '',
             page_type: sp.page_type || 'standard',
-            page_folder: sp.page_folder || 0, page_title: sp.page_title || '',
+            page_folder: sp.page_folder || 0, page_folder_gone: sp.page_folder_gone || 0, page_folder_hint: sp.page_folder_hint || '',
+            page_title: sp.page_title || '',
             page_meta_description: sp.page_meta_description || '',
             page_meta_tags: sp.page_meta_tags || '', page_custom_jsonld: sp.page_custom_jsonld || '',
             page_canonical_url: sp.page_canonical_url || '', page_noarchive: sp.page_noarchive ? 1 : 0,

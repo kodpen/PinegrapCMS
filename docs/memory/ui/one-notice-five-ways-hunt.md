@@ -41,7 +41,6 @@ description: Bug hunt of one piece of news on its five ways to a person (bell, e
 ## What was left?
 - An order, a return or a comment opened from its list stays unread in the bell (#19192).
 - The reminder e-mail's date in the site's format: #19060.
-- `GET /push/config` of the API still answers `known` for any person's endpoint: `account.php` was held.
 - Not tried: a real phone and push service, a real SMS or mail provider.
 
 Related: docs/memory/ui/device-notifications.md, docs/memory/workspace/notifications-hunt.md, docs/memory/workspace/quiet-hours-hunt.md

@@ -1411,7 +1411,8 @@ function ws_content_rules_card_says($change, $level = '')
 
 /**
  * Why a change waits after words from outside, for its card and the job's
- * journal, naming the box's switch where that would let it.
+ * journal, naming the box's switch where that would let it, or the Site
+ * keeper's own step.
  *
  * @param array  $change    ws_ai_changes
  * @param string $assistant the job's
@@ -1421,6 +1422,13 @@ function ws_content_rules_outside_says($change, $assistant)
 {
     if ((int) (((array) json_decode((string) ($change['snapshot'] ?? ''), true))['rules_wait'] ?? 0) !== 3) {
         return '';
+    }
+
+    // A duty of the Site keeper has no box a person opens.
+    $job = ((int) ($change['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $change['assist_job_id']) : null;
+
+    if ($job && pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        return lang('It waits for a person: people outside the team see it, and the job read words from outside. What this duty may put on the site by itself stands on the Site keeper\'s step “Permission”.');
     }
 
     return ws_content_rules_job_unseen($assistant)

@@ -49251,6 +49251,11 @@ body.workspace.workspace_site_keeper .ws-shell-main {
     white-space: normal;
   }
 }
+/* The line a rehearsal speaks in: always there for a screen reader, no room
+   while it is empty. */
+[data-ws-keeper-rehearsal-says]:empty {
+  position: absolute;
+}
 /* This week: a duty's state stands whole under its name on a phone. */
 @media (max-width: 575.98px) {
   .ws-keeper-week > .pg-sub-fold > .pg-sub-fold-head {

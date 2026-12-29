@@ -125,6 +125,7 @@ function test_workspace_product_sale_fields_show()
 	pg_assert_same('(empty)', ws_ps_show('required_product_id', 0), 'no product');
 	pg_assert_same('(empty)', ws_ps_show('contact_group_id', 0), 'no group');
 	pg_assert_same('(empty)', ws_ps_show('submit_form_update_fields', array()), 'no values');
+	pg_assert_same('(empty)', ws_ps_show('submit_form_create_fields', ''), 'nor on the empty side of a deletion');
 	pg_assert_same(ws_ai_cn_groups_hidden(), ws_ps_show('contact_group_id', 3), 'a group is named only to a reader who reaches it');
 	pg_assert_same(null, ws_ps_show('form_name', 'Engraving'), 'a text shows itself');
 	pg_assert_same('Every Two Weeks', ws_pf_show('product', 'payment_period', 'Every Two Weeks'), 'the card asks it');

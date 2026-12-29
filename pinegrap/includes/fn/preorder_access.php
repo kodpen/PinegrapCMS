@@ -327,8 +327,10 @@ function pg_preorder_order_open($order_id, $today)
             AND NOT " . pg_preorder_line_waits_sql($today) . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
-    // What a return gave back before the day is not opened.
+    // What a return gave back before the day is not opened, nor what ended
+    // with its subscription.
     $lines = pg_order_folder_access_held(is_array($lines) ? $lines : array(), pg_credit_points_order_refunded($order_id)['returned']);
+    $ended = pg_subscription_folder_access_ended_lines($lines, $order_id);
     $user_id = pg_order_rights_user_id($order);
     $opened = array();
     $claimed = 0;
@@ -352,7 +354,7 @@ function pg_preorder_order_open($order_id, $today)
 
             $claimed++;
 
-            if (((int) $line['quantity'] <= 0) || !empty($line['profile_ended'])) {
+            if (((int) $line['quantity'] <= 0) || !empty($line['profile_ended']) || isset($ended[(int) $line['order_item_id']])) {
                 continue;
             }
 

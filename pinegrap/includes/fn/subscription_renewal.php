@@ -1247,6 +1247,12 @@ function pg_subscription_renewal_save($row, $plan)
         pg_subscription_event_write((int) $row['id'], 'status_' . $plan['status']);
     }
 
+    // The last payment ends a subscription paid in full; its order is not
+    // written yet, so the payments made cannot tell it here.
+    if (($plan['status'] === 'ended') && (($plan['event'] ?? '') !== 'renewed')) {
+        pg_subscription_folder_access_end((int) $row['id']);
+    }
+
     return true;
 }
 

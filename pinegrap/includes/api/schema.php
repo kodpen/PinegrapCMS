@@ -7207,7 +7207,7 @@ function api_schema() {
 			'returns' => 'DesignPage',
 			'summary' => 'Set when a page goes on the site and comes off it',
 			'description' => 'Sets the two Schedule times of Page Settings; nothing else changes. Send either or both; null or "" clears one, one left out stays. A publish time ahead keeps the page a draft until then (a page on the site goes off at once). A time already come is carried out now. unpublish_at must follow publish_at. The home page takes neither. 409 page_open_in_editor while the page is open in the editor. Use POST, not PATCH, on IIS.',
-			'details' => 'The Schedule section is in the Visual Page Editor\'s Page Settings. A passed publish_at publishes the page now, a passed unpublish_at takes it off now. The site\'s general job carries out later times, about once a minute, and clears each one as it does. page_open_in_editor: the editor\'s next save would put its copy of the times back. The dry run answers with the state the page would be left in and the times as they would be stored. On IIS, WebDAV answers PATCH with a 405 before PHP is reached.',
+			'details' => 'The Schedule section is in the Visual Page Editor\'s Page Settings. A passed publish_at publishes the page now, a passed unpublish_at takes it off now. The site\'s general job carries out later times, about once a minute, and clears each one as it does. page_open_in_editor: the editor\'s next save would put its copy of the times back. A draft whose folder is gone and was not open to everybody is refused on publish_at until a person chooses its folder in the editor. The dry run answers with the state the page would be left in and the times as they would be stored. On IIS, WebDAV answers PATCH with a 405 before PHP is reached.',
 			'params'  => array(
 				array('name' => 'id',           'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'publish_at',   'in' => 'body', 'type' => 'string', 'max_length' => 40, 'nullable' => true, 'description' => 'When the page goes on the site: ISO 8601 with an offset or Z (2026-10-21T09:30:00+03:00), or a unix time. Fractions of a second are dropped. A time without an offset is refused, as the site\'s time zone is not assumed. null or "" clears it.'),
@@ -8206,7 +8206,7 @@ function api_schema() {
 			'handler' => 'api_push_config',
 			'returns' => array('available' => 'boolean', 'public_key' => 'string?', 'known' => 'boolean'),
 			'summary' => 'What a device needs to register for push',
-			'description' => 'The site\'s VAPID public key for PushManager.subscribe(). Pass endpoint to ask whether this site still holds a registration for it - an operator may have ended it from the sessions screen while the device still thinks it is registered.',
+			'description' => 'The site\'s VAPID public key for PushManager.subscribe(). Pass endpoint to ask whether it is still known as yours - an operator may have ended the registration from the sessions screen while the device still thinks it is registered. When known is false, register with POST /push/subscriptions.',
 			'params'  => array(
 				array('name' => 'endpoint', 'in' => 'query', 'type' => 'string', 'max_length' => 500)
 			)

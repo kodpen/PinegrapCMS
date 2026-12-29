@@ -18,13 +18,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/** The row of config_text: keeper, at (last told or looked at), days. */
+/** The row of config_text: keeper, at (last told or looked at), days, told (the inbox lines that asked). */
 define('WS_KEEPER_RIGHTS_LOOK_ROW', 'ws_site_keeper_rights_look');
 
 /** Days between two looks: by default, least and most. */
 define('WS_KEEPER_RIGHTS_LOOK_DAYS', 90);
 define('WS_KEEPER_RIGHTS_LOOK_DAYS_MIN', 7);
 define('WS_KEEPER_RIGHTS_LOOK_DAYS_MAX', 365);
+
+/** Inbox lines that are remembered as asking for a look, the newest. */
+define('WS_KEEPER_RIGHTS_LOOK_LINES', 200);
 
 /**
  * When the look was last and how often it is. Pure.
@@ -173,13 +176,15 @@ function ws_keeper_rights_look_tell($now)
         return false;
     }
 
-    $told = 0;
+    $told = array();
 
     foreach (ws_site_keeper_administrators() as $user_id) {
-        $told += (ws_flow_start_missed(array('owner_id' => $user_id), null, lang('It is time to look at the Site keeper\'s permission: what it may do and what it never used.')) > 0) ? 1 : 0;
+        $told[] = (int) ws_flow_start_missed(array('owner_id' => $user_id), null, lang('It is time to look at the Site keeper\'s permission: what it may do and what it never used.'));
     }
 
-    return ($told > 0) && ws_keeper_rights_looked($keeper, $now);
+    $told = array_values(array_filter($told));
+
+    return $told && ws_keeper_rights_looked($keeper, $now, null, $told);
 }
 
 /**
@@ -188,11 +193,42 @@ function ws_keeper_rights_look_tell($now)
  * @param array    $keeper
  * @param int      $now
  * @param int|null $days another number of days, null to keep it
+ * @param int[]    $told the inbox lines that asked for it, beside those of the looks before
  * @return bool
  */
-function ws_keeper_rights_looked($keeper, $now, $days = null)
+function ws_keeper_rights_looked($keeper, $now, $days = null, $told = array())
 {
-    $kept = ws_keeper_rights_look_kept(ws_keeper_text_now(WS_KEEPER_RIGHTS_LOOK_ROW), $keeper['id']);
+    $row = ws_keeper_text_now(WS_KEEPER_RIGHTS_LOOK_ROW);
+    $kept = ws_keeper_rights_look_kept($row, $keeper['id']);
 
-    return pg_config_text_save(WS_KEEPER_RIGHTS_LOOK_ROW, (string) json_encode(array('keeper' => (int) $keeper['id'], 'at' => (int) $now, 'days' => ($days === null) ? $kept['days'] : (int) $days)));
+    return pg_config_text_save(WS_KEEPER_RIGHTS_LOOK_ROW, (string) json_encode(array('keeper' => (int) $keeper['id'], 'at' => (int) $now, 'days' => ($days === null) ? $kept['days'] : (int) $days,
+        'told' => array_slice(array_merge(ws_keeper_rights_look_told($row), (array) $told), -WS_KEEPER_RIGHTS_LOOK_LINES))));
+}
+
+/**
+ * The inbox lines that asked for a look. Pure.
+ *
+ * @param string $kept the row
+ * @return int[]
+ */
+function ws_keeper_rights_look_told($kept)
+{
+    $kept = json_decode((string) $kept, true);
+
+    return is_array($kept['told'] ?? null) ? array_map('intval', array_values(array_filter($kept['told'], 'is_scalar'))) : array();
+}
+
+/**
+ * Title, address and icon of the inbox line that asks for the look; null for
+ * another line. Pure.
+ *
+ * @param string $kept     the row
+ * @param int    $inbox_id
+ * @param string $base     the panel's address
+ * @return array|null title, url, icon
+ */
+function ws_keeper_rights_look_line($kept, $inbox_id, $base)
+{
+    return in_array((int) $inbox_id, ws_keeper_rights_look_told($kept), true)
+        ? array('title' => lang('Look at the Site keeper\'s permission'), 'url' => $base . 'site_keeper.php#ws-keeper-kept', 'icon' => 'bi-shield-check') : null;
 }

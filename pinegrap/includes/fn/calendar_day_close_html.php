@@ -316,6 +316,54 @@ function pg_calendar_day_close_result_html(array $state, array $user)
 }
 
 /**
+ * How many bookings of the user's sight still stand on a day and are not
+ * over: closing the day takes events off, never a booking.
+ *
+ * @param string $day YYYY-MM-DD
+ * @param array  $user
+ * @return int
+ */
+function pg_calendar_day_close_bookings($day, array $user)
+{
+    if (!pg_booking_ready()) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+    $scope = pg_booking_agenda_user_scope($user);
+
+    if ($scope === false) {
+        return 0;
+    }
+
+    $rows = pg_booking_agenda_rows(strtotime($day . ' 00:00:00'), strtotime($day . ' 00:00:00 +1 day'), (int) $scope, array('requested', 'confirmed'), true);
+
+    return count(array_filter($rows, function ($row) {
+        return (int) $row['end_at'] > time();
+    }));
+}
+
+/**
+ * The line that names the day's bookings, with the way to them. Pure but for
+ * lang().
+ *
+ * @param string $day YYYY-MM-DD
+ * @param int    $count
+ * @return string HTML, '' for none
+ */
+function pg_calendar_day_close_bookings_html($day, $count)
+{
+    if ((int) $count < 1) {
+        return '';
+    }
+
+    return '<div class="alert theme-warning mt-4 mb-0">' . h(lang(array('string' => 'Bookings on this day: {var:1}', 'vars' => array(pg_format_number((int) $count, 0))))) . '. '
+        . h(lang('Closing the day does not cancel them, and their customers are not told.'))
+        . ' <a href="view_bookings.php?view=day&amp;date=' . h($day) . '" target="_blank" rel="noopener">' . h(lang('Open the bookings')) . '</a></div>';
+}
+
+/**
  * What the window shows of a day.
  *
  * @param string $day
@@ -326,12 +374,13 @@ function pg_calendar_day_close_result_html(array $state, array $user)
 function pg_calendar_day_close_window($day, array $user, $calendar_id = 0)
 {
     $state = pg_calendar_day_close_read($day);
+    $bookings = pg_calendar_day_close_bookings_html($day, pg_calendar_day_close_bookings($day, $user));
 
     if (!$state) {
         $calendar = ((int) $calendar_id > 0) ? (string) db_value("SELECT name FROM calendars WHERE id = '" . (int) $calendar_id . "'") : '';
         $list = pg_calendar_day_close_dates($day, $user, $calendar_id);
 
-        return array('view' => in_array('open', array_column($list['dates'], 'state'), true) ? 'pick' : 'empty', 'html' => pg_calendar_day_close_pick_html($list, $calendar));
+        return array('view' => in_array('open', array_column($list['dates'], 'state'), true) ? 'pick' : 'empty', 'html' => pg_calendar_day_close_pick_html($list, $calendar) . $bookings);
     }
 
     if (!pg_calendar_day_close_mine(pg_calendar_day_close_events($state), $user)) {
@@ -339,7 +388,7 @@ function pg_calendar_day_close_window($day, array $user, $calendar_id = 0)
     }
 
     return ($state['done'] > 0)
-        ? array('view' => 'result', 'html' => pg_calendar_day_close_result_html($state, $user))
+        ? array('view' => 'result', 'html' => pg_calendar_day_close_result_html($state, $user) . $bookings)
         : array('view' => 'open', 'html' => pg_calendar_day_close_open_html($state));
 }
 

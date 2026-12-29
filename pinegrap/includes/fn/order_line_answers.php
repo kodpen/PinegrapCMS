@@ -592,13 +592,15 @@ function pg_order_line_answers_proof_state($order_id, $order_item_id)
 /**
  * What a save says on View Order. A proof the customer looks at or approved
  * shows the answers of its day, so staff are told to send a new version; one
- * the customer wants changed is made anew without a word. Pure.
+ * the customer wants changed is made anew without a word. A record the line
+ * made when the order was completed keeps its own copy of them. Pure.
  *
  * @param int    $changed how many answers the save changed
  * @param string $proof   pg_order_line_answers_proof_state()
+ * @param int    $records pg_order_made_forms_count()
  * @return string
  */
-function pg_order_line_answers_notice($changed, $proof)
+function pg_order_line_answers_notice($changed, $proof, $records = 0)
 {
     if ($changed <= 0) {
         return lang('Nothing was changed.');
@@ -610,6 +612,10 @@ function pg_order_line_answers_notice($changed, $proof)
         $notice .= ' ' . lang('The proof the customer approved was made with the earlier answers: send a new version.');
     } elseif ($proof === 'sent') {
         $notice .= ' ' . lang('The proof the customer has was made with the earlier answers: send a new version.');
+    }
+
+    if ($records > 0) {
+        $notice .= ' ' . lang('The submitted forms this product made keep the earlier answers: correct them there too.');
     }
 
     return $notice;

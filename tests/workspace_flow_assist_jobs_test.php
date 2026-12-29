@@ -242,6 +242,27 @@ function test_workspace_flow_assist_jobs_brief()
 	pg_assert_false(strpos(ws_assist_brief('A', 'Do it.', array('text' => '', 'cut' => false), '2026-12-03', 'English'), 'Memory entries') !== false, 'no memory, no block');
 }
 
+// What visitors read is written in the site's language, the job's own answer
+// in the panel's.
+function test_workspace_flow_assist_jobs_brief_languages()
+{
+	$none = array('text' => '', 'cut' => false);
+	$one = 'The site is written in English; answer and propose texts in it unless the instruction asks for another language.';
+
+	pg_assert_contains($one, ws_assist_brief('A', 'Do it.', $none, '2026-12-03', 'English'), 'no other language named');
+	pg_assert_contains($one, ws_assist_brief('A', 'Do it.', $none, '2026-12-03', 'English', 'English'), 'the panel and the site in one language');
+
+	$two = ws_assist_brief('A', 'Do it.', $none, '2026-12-03', 'English', 'Turkish');
+	pg_assert_contains('The site is written in English; write every text for its visitors in English,', $two);
+	pg_assert_contains('which the team reads, in Turkish, unless the instruction asks for another language.', $two);
+	pg_assert_false(strpos($two, 'written in Turkish') !== false, 'the panel\'s language is never told as the site\'s');
+
+	// Both roads of a job: the site's own runner and the hand-over.
+	foreach (array('ws_assist_start', 'ws_assist_claude_brief') as $function) {
+		pg_assert_contains("date('Y-m-d'), ws_ai_site_language_name(), ws_ai_language_name())", pg_test_function_source($function), $function);
+	}
+}
+
 function test_workspace_flow_assist_jobs_outcome_order()
 {
 	$base = array('applied' => 0, 'questions' => 0, 'proposed' => 0, 'failed' => false, 'stopped' => false);

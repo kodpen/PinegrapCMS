@@ -553,6 +553,7 @@
 - hostel-beds-hunt.md: Bug hunt of a hostel that sells beds by the night (2026-12-28, #23043), from the booking to the till: how a bed is a dated ticket, what was fixed, read clean and left
 - import-decimal-cells.md: Product, contact and user imports read weight, dimensions, commission rate limit and affiliate commission rate with either decimal separator, as the screens do
 - import-products-hunt.md: Import Products bug hunt (2026-12-06, PR #14076): long rows, backslash cells, contact group access, spaced codes, rows without a code, .xlsx without cell references
+- indoor-playground-hunt.md: Bug hunt of an indoor playground's weekend (2026-12-28): entry by the hour with a limit, birthday parties with a room, a host, a deposit, extras and more children than booked; fixed, read clean, left
 - installment-boxes-custom-layout.md: The instalment boxes (.installment_box, Iyzipay) of old custom checkout layouts: script in frontend.src.js, works where the browser refuses storage (#18039), how to try it on a sandbox
 - installment-options-answer.md: get_installment_options (api.php, the installment boxes of custom checkout layouts, Iyzipay): the checked iyzico reply, no warnings when it fails, amounts by installment count
 - invoice-india-papers.md: "A seller in India's ERP invoice: the HS code under a line (gtip), the place of supply by the order's addresses, which papers carry them"
@@ -573,6 +574,7 @@
 - label-parcel-day-left.md: The day a parcel with a shipping label bought here left the shop: the carrier's first report on it, not the purchase; which parcels keep the moment they were bought
 - language-school-hunt.md: Bug hunt of a language school in Poland (2026-12-25): placement test, an evening group with a waiting list, online lessons and homework, the office's lists; what was fixed, read clean, left
 - last-pieces-channels-hunt.md: Bug hunt of the last pieces sold on the site and several marketplaces at once - silent marketplace, long outage, late answers, paused account; what read clean, what is left
+- late-december-shop-erp-hunt.md: Bug hunt (2026-12-28, #23061) over the shop and ERP changes of the last days of December 2026, walked together on one shop: what was fixed, what read clean, what is left
 - latin-america-gulf-shop-hunt.md: Bug hunt of a small shop in Brazil, Mexico, the Emirates and Saudi Arabia (2026-12-24, #20072): what was fixed, what read clean, what is left
 - laundry-van-hunt.md: Bug hunt (2026-12-25) of a laundry and dry cleaner with a van: price list, pick-up booking, counted pieces, credit, lost shirt, monthly hotel invoice, holidays; what was fixed, read clean, left
 - left-the-shop-counted-once.md: What a pack closed short left out, or a refund made before the parcel left, is not counted as sent: Mark as shipped for the box and again for the rest; a tracking number typed alone
@@ -741,7 +743,7 @@
 - order-cancel-reason-language.md: The reason printed in a cancelled order's e-mail: a sentence of the software's own is said in the buyer's language, a typed one stays as typed, the order's record keeps the panel's
 - order-cancel-refunded-payment.md: What a cancellation does to the payment (pg_order_cancel_payment_plan()): refunded in full or in part, bank transfer received or not, the wording, the log order number (PR #1222, #974, #4298, #4299)
 - order-cancel-shipping-gate.md: Who the shipping gate blocks on order cancel (customer only), why ship_date is ignored, USER_MANAGE_ECOMMERCE check, validate_user id key.
-- order-cancel-stock.md: A cancel's stock put-back and a restore's take again: the units not sent by default, the sent ones when asked, the callers, the box's two switches, the list's confirms, Restore, the API, Paraşüt [decision: decisions-made-product-141.md, decisions-made-product-370.md, decisions-made-product-386.md, decisions-made-schema-62.md]
+- order-cancel-stock.md: A cancel's stock put-back and a restore's take again: the units not sent by default, the sent ones when asked, the callers, the box's two switches, the list's confirms, Restore, the API, Paraşüt [decision: decisions-made-product-141.md, decisions-made-product-370.md, decisions-made-product-386.md, decisions-made-product-462.md, decisions-made-schema-62.md]
 - order-cancel-subscriptions.md: Cancelling the first order of a running subscription cancels the subscription too: the cancel window's switch, every caller's default, a move that could not be made, restore, the return screen
 - order-cancellation-config.md: The customer's cancel switch on Site Settings, the other cancel defines, cancel_order.php, order_view cancel tokens and flags, cancel and refund columns, e-mail and driver refund gates [decision: decisions-made-schema-110.md]
 - order-cancellation-flow.md: process_order_cancellation as the only cancel path, admin cancel UI rules (no form in table rows), enum spelling cancelled, the one restore path, what the API status moves call. [decision: decisions-made-product-267.md]
@@ -835,7 +837,7 @@
 - order-part-refund-mail.md: A refund from View Order tells the buyer by e-mail (#19492): the box "Tell the buyer by e-mail" and the shop's sentence in the refund dialog, what the mail names, when none is sent [decision: here]
 - order-part-whole-units.md: Refunds of chosen lines, credit bonuses, line taxes, ERP part returns and new subscription amounts count in the order currency's smallest unit and add up to what was charged
 - order-payment-method-normalization.md: submit_order.php payment_method normalization to the four constants, the Pay With Iyzico ENUM addition (4.48) and the old Turkish layout cause.
-- order-places-taken.md: order_items.places_taken: the event places an order line has got so far, written under the date's lock; a cancel or a refund opens only those, View Order says "Event places: 3 asked, 1 free" [decision: decisions-made-product-292.md]
+- order-places-taken.md: order_items.places_taken: the event places an order line has got so far, written under the date's lock; a cancel or a refund opens only those, View Order says "Event places: 3 asked, 1 free" [decision: decisions-made-product-292.md, decisions-made-product-462.md]
 - order-preview-later-recipient-shipping.md: The classic Order Preview shows and counts the shipping of a recipient whose lines all start later, as submit_order.php charges it
 - order-preview-receipt-hunt.md: Bug hunt of the customer's order preview and receipt after the reverse-charge note (2026-12-05, PR #13585): four faults fixed, what read clean, what was left
 - order-preview-receipt-warnings.md: Why the built-in Order Preview and Order Receipt layouts write no PHP warnings on an empty cart, an order without shipping, items that are not shipped or a receipt page without its settings row
@@ -956,6 +958,7 @@
 - orders-without-ship-date.md: All Orders' Date Type "Order Date (without a ship date)" and the Shipping Report's "No date" heading that opens it: the same orders, how Shipping Status reads with it, the link's period
 - outside-warehouse-hunt.md: Bug hunt of a shop whose parcels an outside warehouse packs (2026-12-23): Pack, packing slip, ShipWorks, tracking numbers by file and API; what was fixed and what was left
 - own-currency-whole-units.md: A shop whose own currency has no decimals (JPY, KRW, ISK, CLP, VND) rounds prices, tax, discounts and totals to whole units in a cart that is in no market, or in a market of that currency (#19727)
+- paid-newsletter-hunt.md: Bug hunt of a paid newsletter with a members' archive (2026-12-28, #23040): access, paying list, campaign, public faces; the export now names folder access; what read clean, what was left
 - paid-order-stock-gone.md: Stock or an event's last place gone while the shopper pays (#18222): the paid order is placed as submitted, the oversold bell says the places asked and left, a cart page opened meanwhile cuts nothing [decision: decisions-made-product-292.md]
 - panel-commerce-speed-census.md: Speed census of the panel's commerce lists and editors (measured again 2026-12-26): queries and time with 1 row and 40 or more, what still grows with the rows and in which function
 - panel-draws-no-deleted-picture.md: How a panel list draws a product's picture whose file was deleted: pg_product_rows_pictures_shown() asks the File Manager once for all rows and the list keeps its icon; which lists ask (#20378)
@@ -1250,6 +1253,7 @@
 - returns-goods-report.md: What returns brought back (Returns, the product's Performance card, Profit and loss): units fit, not fit, not said, the cost of the unfit, money given back; sets and old returns
 - reward-points-store-credit-hunt.md: Bug hunt of reward points and store credit (2026-12-11): what the screen hunt fixed on My Account's classic template, what read clean, what was left
 - right-to-left-shop-hunt.md: Bug hunt of a shop in Arabic and Hebrew with English beside it (2026-12-24, #19828): direction of the page, the shop, the mails and papers, digits; what was fixed, what read clean, what is left
+- safety-training-firm-hunt.md: Bug hunt of a firm that gives first-aid and work-safety training to other firms' employees (2026-12-28): places bought first and named later, the list in the room, certificates, the firm's papers
 - sale-by-weight-hunt.md: Bug hunt of a farm shop selling by weight (2026-12-24): ERP documents take a fraction of a unit, the cart, till, orders and stock only whole units; what was fixed and left [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
 - sales-reps-hunt.md: Bug hunt of sales reps who sell on the road (2026-12-24): customers, the visit, quote, order, month's end, a rep who leaves; what was fixed, read clean, left
 - sales-watch-flow.md: Sales watch, orders stopped and payment broken (#10735): channels, the hourly norm and its cache, the windows, the store alert, the payment share, the timing
@@ -1332,7 +1336,7 @@
 - shop-prs-trial-mysql8-orders.md: Trial on MySQL 8.0.46, part three (2026-12-26): Orders list, counts, To ship and Profitability over a million orders against plain SQL; what was mended, what was not tried
 - shop-prs-trial-mysql8-payments.md: Trial before the 2026.11.0 release, MySQL 8.0.46, part two (2026-12-26): five starter checkout layouts with a pretend PayPal, on-account payment, refused renewals
 - shop-prs-trial-mysql8.md: A trial of what the shop's last PRs before 2026.11.0 named as not tried (2026-12-26, MySQL 8.0.46), part one: returns, form fees, erasure mail, yen prices, e-mail preferences
-- shop-return-period.md: Until which day a line may be returned: the legal period by the shop's country and the shop's own return period, one function for every reader, how an old number starts to count [decision: decisions-made-product-374.md]
+- shop-return-period.md: Until which day a line may be returned: the legal period by the shop's country and the shop's own return period, one function for every reader, how an old number starts to count [decision: decisions-made-product-374.md, decisions-made-schema-141.md]
 - shop-return-shipping-payer.md: Who pays for sending returned goods back: one function (country, day asked, reason), the shop's fault, countries whose law decides, where the buyer reads it, OrderReturn.return_shipping_paid_by [decision: here]
 - shop-screens-keyboard-hunt.md: Bug hunt of the shop's panel screens by keyboard alone (2026-12-22, #17890): orders, returns, products, offers, gift cards, contacts; what was fixed, what is clean, what was left
 - shop-search-name-first.md: The order of the shop's own search (Catalog widget, classic catalog page): the typed text in the name comes before the text elsewhere; which name is read, what wins over it
@@ -1403,6 +1407,7 @@
 - struck-price-whole-units.md: In a currency without decimals (yen) every "was" price the shop's pages and mails print is a whole unit: a placed order's struck price, the reference price, a set's saving (#21282)
 - submit-order-checks-split.md: The checks submit_order() makes before the payment and the contact a checkout writes, as functions an API call can use too: which, in what order, how they answer
 - subscriber-card-expires-hunt.md: Bug hunt of a subscriber whose card expires (2026-12-23, #18846): charged on the day named, a new iyzico card beside the old one, the renewal line's schedule, a paused row's date
+- subscription-folder-access.md: A folder sold without days by a subscription the store charges closes when it ends, unless all was paid or something else bought gives it; days run out on their own [decision: here]
 - subscription-price-rise-hunt.md: Bug hunt of a shop that raises the price of its running subscriptions (2026-12-25): who pays what from when, who was told, a price typed wrong, 300 renewals on one day, the figures afterwards
 - subscriptions-account.md: The customer's subscriptions in My Account: the section, pause/resume/skip/cancel at period end/update card, ownership, events, the job ending cancelled rows [decision: decisions-made-product-316.md, decisions-made-product-5.md]
 - subscriptions-address-hunt.md: The bug hunt of a subscription's delivery address (2026-12-28), from the choice in My Account, the panel, the API and the assistant to the renewal order: what was fixed, what read clean, what was left

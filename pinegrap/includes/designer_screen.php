@@ -184,6 +184,8 @@ function pg_designer_screen_render($ctx)
             // Type pane of the settings modal.
             'page_type'             => (string)(isset($p['page_type']) ? $p['page_type'] : 'standard'),
             'page_folder'           => (int)$p['page_folder'],
+            'page_folder_gone'      => (int)(isset($p['page_folder_gone']) ? $p['page_folder_gone'] : 0),
+            'page_folder_hint'      => (string)(isset($p['page_folder_hint']) ? $p['page_folder_hint'] : ''),
             'page_draft'            => (int)(isset($p['page_draft']) ? $p['page_draft'] : 0),
             'page_title'            => (string)$p['page_title'],
             'page_meta_description' => (string)$p['page_meta_description'],

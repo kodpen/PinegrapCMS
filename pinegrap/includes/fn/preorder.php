@@ -670,7 +670,9 @@ function pg_preorder_line_date($product, $today)
  * The "Pre-order, ships from <date>" note of a placed order's line, else ''.
  * Once the line can hold its date, the note is the line's own: a line sold
  * from stock says nothing after its product goes on pre-order, and a line
- * sold on pre-order keeps its note after the stock comes in; a line placed
+ * sold on pre-order keeps its note after the stock comes in; while it waits
+ * for goods put off since the sale, the note names their day of now
+ * (pg_preorder_line_date_now()); a line placed
  * before the upgrade has no date and no note. Before the upgrade the note is
  * decided from today's product as before; so it is in the order's receipt
  * e-mail, which is drawn just before the line is given its date. Plain text.
@@ -696,7 +698,64 @@ function pg_preorder_order_line_label($row, $today, $line_ready, $audience = nul
         return '';
     }
 
+    $date = pg_preorder_line_date_now($date, $row, $today);
+
     return (string) lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text($date))));
+}
+
+/**
+ * The day a placed order's line ships from as its buyer reads it: the day it
+ * was sold with, or its product's day of now while the line still waits for
+ * goods whose day was moved since. The line's own query runs only when the
+ * two days differ.
+ *
+ * @param  string        $stored YYYY-MM-DD, the line's own day
+ * @param  array         $row    the product columns pg_preorder_active_date()
+ *                               reads, and the line's id as order_item_id,
+ *                               item_id or id
+ * @param  string        $today
+ * @param  callable|null $ask    line id, today => the day it waits for or '';
+ *                               null reads pg_preorder_line_waits_for()
+ * @return string YYYY-MM-DD
+ */
+function pg_preorder_line_date_now($stored, $row, $today, $ask = null)
+{
+    $now = pg_preorder_active_date($row, $today);
+    $order_item_id = (int) ($row['order_item_id'] ?? $row['item_id'] ?? $row['id'] ?? 0);
+
+    if (($now === '') || ($now === $stored) || ($order_item_id <= 0)) {
+        return $stored;
+    }
+
+    $day = pg_preorder_date_parse((string) call_user_func(($ask === null) ? 'pg_preorder_line_waits_for' : $ask, $order_item_id, $today));
+
+    return $day ? $day : $stored;
+}
+
+/**
+ * The day a line sold on pre-order still waits for, by its product's day of
+ * now; '' once it has its goods or was sent, and for an order older than the
+ * readers of advance orders look back, whose product may be on a later run.
+ *
+ * @param  int    $order_item_id
+ * @param  string $today
+ * @return string YYYY-MM-DD or ''
+ */
+function pg_preorder_line_waits_for($order_item_id, $today)
+{
+    if (!pg_preorder_address_ready()) {
+        return '';
+    }
+
+    return substr((string) db_value(
+        "SELECT " . pg_preorder_line_day_sql() . "
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.id = '" . (int) $order_item_id . "')
+            AND (order_items.shipped_quantity < order_items.quantity)
+            AND (orders.order_date >= '" . (time() - PG_PREORDER_ORDER_DAYS * 86400) . "')
+            AND " . pg_preorder_line_waits_sql($today)), 0, 10);
 }
 
 /**
@@ -1177,7 +1236,7 @@ function pg_preorder_labels_of($rows, $today)
 /**
  * The pre-order notes of a placed order's lines for the classic receipt and
  * order page: order item id => pg_preorder_order_line_label(), only the lines
- * that have one, so each line keeps the date it was sold with. A gift card
+ * that have one, so each line keeps its own day. A gift card
  * that waits for the order's payment says so in the same place.
  *
  * @param  int $order_id

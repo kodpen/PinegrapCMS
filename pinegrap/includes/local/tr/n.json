@@ -4192,6 +4192,7 @@
     "Not uploaded, these are not image files: {files}": "Yüklenmedi, bunlar görsel dosyası değil: {files}",
     "Not urgent? Book a visit instead": "Acil değil mi? O zaman ziyaret talep edin",
     "Not used": "Kullanılmıyor",
+    "Not used in the last {var:1} days": "Son {var:1} günde kullanılmadı",
     "Not used on any page": "Hiçbir sayfada kullanılmıyor",
     "Not used yet": "Henüz kullanılmadı",
     "Not verified": "Doğrulanmamış",

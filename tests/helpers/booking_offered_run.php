@@ -152,7 +152,7 @@ function booking_offered_run_source($file, array $names)
 $fn = $source . '/includes/fn/';
 require $source . '/includes/authentication.php';
 eval(booking_offered_run_source($fn . 'page_cache.php', array('pg_page_cache_held_lock', 'pg_page_cache_lock', 'pg_page_cache_write', 'pg_page_cache_unlock')));
-eval(booking_offered_run_source($fn . 'designer.php', array('pg_page_draft_folder_id', 'pg_page_is_draft', 'pg_page_view_checker', 'pg_page_draft_view_access', 'pg_page_draft_judged_folders', 'pg_page_draft_targets', 'pg_page_off_site_folder_ids')));
+eval(booking_offered_run_source($fn . 'designer.php', array('pg_page_draft_folder_id', 'pg_page_is_draft', 'pg_page_view_checker', 'pg_page_drafts_unplaced', 'pg_page_publish_place', 'pg_page_top_folder_id', 'pg_binned_folder_was_public', 'pg_binned_folder_type', 'pg_page_draft_view_access', 'pg_page_draft_judged_folders', 'pg_page_draft_targets', 'pg_page_off_site_folder_ids')));
 eval(booking_offered_run_source($fn . 'auto_dialogs.php', array('pg_auto_dialogs_for_page', 'pg_auto_dialog_components_found', 'pg_auto_dialog_content',
 	'pg_auto_dialog_content_choices', 'pg_auto_dialogs_on_page', 'pg_auto_dialog_open_settings', 'pg_auto_dialog_open_choices')));
 eval(booking_offered_run_source($fn . 'widgets_booking.php', array('pg_booking_not_offered', 'pg_booking_slots_request', 'pg_booking_confirm_request')));

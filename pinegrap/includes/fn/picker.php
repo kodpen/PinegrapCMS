@@ -1412,6 +1412,27 @@ function pg_picker_draft_folders($user, $kind, $granted)
 }
 
 /**
+ * The drafts a view kind keeps from a role 3 user who may view the Drafts
+ * folder: those a person has to choose the folder of, unless the user may
+ * edit the top folder (pg_page_draft_view_access()).
+ *
+ * @param array      $user    validate_user()
+ * @param array      $kind    one of pg_picker_kinds()
+ * @param int[]|null $granted pg_picker_granted_folders() of the kind
+ * @return int[] page ids
+ */
+function pg_picker_drafts_kept_back($user, $kind, $granted)
+{
+    if (($granted === null) || (($kind['access'] ?? 'edit') !== 'view') || !in_array(pg_page_draft_folder_id(false), $granted, true)) {
+        return array();
+    }
+
+    $unplaced = array_keys(pg_page_drafts_unplaced());
+
+    return ($unplaced && !in_array(pg_page_top_folder_id(), (array) pg_picker_granted_folders($user), true)) ? $unplaced : array();
+}
+
+/**
  * The SELECT of a kind's items under a condition.
  *
  * @param array  $kind
@@ -1447,6 +1468,12 @@ function pg_picker_where_for($kind, $user, $folder = null)
 
         if (($drafts !== $granted) && $granted) {
             $rights = '((page.page_folder IN (' . implode(', ', $granted) . ')) OR ' . $rights . ')';
+        }
+
+        $unplaced = pg_picker_drafts_kept_back($user, $kind, $granted);
+
+        if ($unplaced) {
+            $rights = '(' . $rights . ' AND page.page_id NOT IN (' . implode(', ', $unplaced) . '))';
         }
 
         return pg_picker_pages_where($kind, pg_picker_closed_folder_ids($kind), $granted, $folder, !empty($kind['forms']) ? pg_form_page_sql('page') : '', pg_picker_widget_page_ids($kind), $rights);
@@ -1729,13 +1756,14 @@ function pg_picker_resolve_answer($request, $user)
 
     $judged = (($kind['source'] === 'pages') && ($granted !== null)) ? pg_page_draft_judged_folders() : array();
     $drafts = $judged ? pg_picker_draft_folders($user, $kind, $granted) : $granted;
+    $kept_back = $judged ? pg_picker_drafts_kept_back($user, $kind, $granted) : array();
 
     foreach ($request['values'] as $value) {
         $row = $found[($kind['source'] === 'pages') ? $value : pg_picker_value_key($value, $kind['value'])] ?? null;
         $folder = ($row === null) ? 0 : (int) (($kind['source'] === 'pages') ? $row['page_folder'] : $row['folder']);
         $binned = ($row !== null) && in_array($folder, array_map('intval', $bin_ids), true);
         $draft = ($kind['source'] === 'pages') ? ($judged[(int) $value] ?? null) : null;
-        $visible = ($row !== null) && pg_picker_value_visible($draft ?? $folder, $binned, $row['original_parent_id'] ?? null, ($draft !== null) ? $drafts : $granted, $closed);
+        $visible = ($row !== null) && pg_picker_value_visible($draft ?? $folder, $binned, $row['original_parent_id'] ?? null, ($draft !== null) ? $drafts : $granted, $closed) && !in_array((int) $value, $kept_back, true);
         $offline = ($row !== null) && (($kind['source'] === 'pages') ? ((string) ($row['folder_archived'] ?? '0') !== '0') : !empty($row['offline']));
         $state = pg_picker_value_state($row !== null, $visible, $binned, $offline);
 

@@ -7752,9 +7752,15 @@ function pg_return_send_refund_mail($return_id, $amount, $method, $credit = 0, $
         return false;
     }
 
+    // Tickets sent to no address are written as received when their return is
+    // recorded, but the buyer sent nothing back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    $without_goods = pg_return_without_goods($context['return'])
+        || pg_return_tickets_alone(pg_return_delivery_state($context['return']['order_id'], $context['return']['ship_to_id']), $context['lines']);
+
     // Staff or an application may be sending: the mail speaks the customer's
     // language, not theirs.
-    $mail = pg_order_mail_lang($context['language'], function () use ($context, $amount, $method, $credit, $to_buyer, $reference) {
+    $mail = pg_order_mail_lang($context['language'], function () use ($context, $amount, $method, $credit, $to_buyer, $reference, $without_goods) {
         return array(
             'subject' => $to_buyer
                 ? lang(array('string' => 'Your refund for order #{var:1}', 'vars' => array($context['order_number'])))
@@ -7769,7 +7775,7 @@ function pg_return_send_refund_mail($return_id, $amount, $method, $credit = 0, $
                 'by_hand'      => ($method === 'manual'),
                 'reference'    => $reference,
                 'settled'      => !$to_buyer,
-                'without_goods' => pg_return_without_goods($context['return']),
+                'without_goods' => $without_goods,
                 'credit'       => ($method === 'credit') ? pg_return_money_text($credit) : '',
                 'from_name'    => $context['from_name'],
             )),
