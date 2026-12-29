@@ -210,4 +210,18 @@ take('fn/volunteer_hours', array('pg_volunteer_hours_waiting', 'pg_volunteer_hou
 $queue = pg_volunteer_hours_queue(1, '2026-12-10 12:00:00');
 $out['hours'] = array(count($queue), min(array_keys($queue) ?: array(0)), pg_volunteer_hours_queue_count(1, '2026-12-10 12:00:00'), pg_volunteer_hours_queue_count(1, '2027-01-01 00:00:00'));
 
+// A campaign's recipients: 260, the ten that failed last.
+function pg_messages_sends_sid_parts($sid) { return array('branch' => 'email_campaign', 'id' => (int) $sid); }
+function pg_messages_sends_states() { return array('sent' => array('Sent', ''), 'failed' => array('Failed', '')); }
+function pg_messages_sends_pill($label, $look) { return $label; }
+$con->exec('CREATE TABLE email_campaigns (id INT, created_user_id INT)');
+$con->exec('CREATE TABLE email_recipients (id INT, email_campaign_id INT, email_address TEXT, complete INT, failed INT, attempts INT, last_error TEXT)');
+$con->exec('INSERT INTO email_campaigns VALUES (1, 1), (2, 1)');
+fill('email_recipients', 263, function ($i) {
+	return array('id' => $i, 'email_campaign_id' => ($i <= 260) ? 1 : 2, 'email_address' => 'a' . $i . '@example.test', 'complete' => 1, 'failed' => (($i > 250) && ($i <= 260)) ? 1 : 0, 'attempts' => 3, 'last_error' => '');
+});
+take('fn/messages_sends', array('pg_messages_sends_recipients_html', 'pg_messages_sends_campaign_recipient_state'));
+$html = pg_messages_sends_recipients_html(array('id' => 1, 'role' => 0), 1);
+$out['recipients'] = array(substr_count($html, '<li>'), substr_count($html, 'Failed'), strpos($html, '200 of 260 recipients') !== false, strpos(pg_messages_sends_recipients_html(array('id' => 1, 'role' => 0), 2), 'listed') !== false);
+
 echo '@@RESULT@@' . json_encode($out);

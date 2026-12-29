@@ -104,3 +104,8 @@ function test_first_n_rows_hours_that_do_not_wait_yet_hide_none_that_do()
 	$source = pg_test_function_source('pg_volunteer_hours_queue_html');
 	pg_assert_contains('$count > count($queue)', $source, 'a cut list says so');
 }
+
+function test_first_n_rows_failed_recipients_are_listed_first()
+{
+	pg_assert_same(array(200, 10, true, false), first_n_rows_test_run('recipients'), '200 lines, every failed one among them, and a word on the rest; none on a short list');
+}
