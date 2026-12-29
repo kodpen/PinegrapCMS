@@ -391,30 +391,46 @@ function pg_application_decision_rows(array $program, $filter, array $part = arr
  * programme calls the waitlist by itself, calls the next. Each change is an
  * audit_log line on the entry and is announced as application.decided.
  *
+ * With $shown, a row is written only from the decision the screen showed:
+ * pg_application_decision_changes() reads the whole list before the first
+ * row is written, and a colleague's save can come in between.
+ *
  * @param array $program  decoded
  * @param array $entry_ids
  * @param int   $decision 0 to 4
  * @param int   $user_id
- * @return array array('changed' => int, 'called' => list of entry ids)
+ * @param array|null $shown entry id => the decision code the screen showed; null takes the stored one
+ * @return array array('changed' => int, 'overtaken' => int, 'called' => list of entry ids)
  */
-function pg_application_decide(array $program, array $entry_ids, $decision, $user_id)
+function pg_application_decide(array $program, array $entry_ids, $decision, $user_id, $shown = null)
 {
     $decision = (int) $decision;
-    $result = array('changed' => 0, 'called' => array());
+    $result = array('changed' => 0, 'overtaken' => 0, 'called' => array());
 
     foreach ($entry_ids as $entry_id) {
         $rows = _pg_application_rows("SELECT id, decision FROM application_entries WHERE id = ? AND program_id = ? AND " . pg_application_entry_counts_sql(), array((int) $entry_id, (int) $program['id']));
 
-        if (!$rows || !pg_application_decision_allowed((int) $rows[0]['decision'], $decision)) {
+        if (!$rows) {
             continue;
         }
 
         $from = (int) $rows[0]['decision'];
+
+        if (($shown !== null) && ((string) $from !== (string) ($shown[$entry_id] ?? ''))) {
+            $result['overtaken'] += ($from !== $decision) ? 1 : 0;
+            continue;
+        }
+
+        if (!pg_application_decision_allowed($from, $decision)) {
+            continue;
+        }
+
         $mailed = ($decision === 4) ? 'mailed_at' : '0';
         $ok = db_q("UPDATE application_entries SET decision = ?, decided_at = UNIX_TIMESTAMP(), decided_by = ?, mailed_at = " . $mailed . ", updated_at = UNIX_TIMESTAMP()
             WHERE id = ? AND decision = ?", array($decision, (int) $user_id, (int) $entry_id, $from));
 
         if (!$ok || (mysqli_affected_rows(db::$con) < 1)) {
+            $result['overtaken'] += ($ok && ($shown !== null)) ? 1 : 0;
             continue;
         }
 

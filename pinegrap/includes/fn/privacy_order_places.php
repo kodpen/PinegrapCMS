@@ -317,14 +317,32 @@ function pg_privacy_place_where(array $keys)
 /**
  * Empty the ticked places: every answer and its files. The rows stay, so
  * that the order still counts its places and staff can write an answer again
- * ("Edit the answers"). A subscription's copy and the audit trail's lines of
- * the same place lose the answers too.
+ * ("Edit the answers"). A subscription's copy, the audit trail's lines and the
+ * submission the order made of the same place lose the answers too.
  *
  * @param string[] $keys
  * @param string   $name what a kept section calls an erased person
  */
 function pg_privacy_place_write(array $keys, $name)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
+
+    // Before the places: a record is known by the answers its place holds,
+    // and a run that stops between the two finds both again.
+    foreach (array_chunk(pg_privacy_place_made($keys), 200) as $ids) {
+        $where = _pg_privacy_export_in('form_id', $ids);
+        $files = pg_privacy_erase_form_file_ids($where, array());
+
+        if ($files) {
+            _pg_privacy_erase_apply_files(_pg_privacy_export_in('id', $files), array(), array(), $name);
+        }
+
+        pg_privacy_forget_copies($ids, true);
+        _pg_privacy_erase_write('form_data', $where, array('data' => '', 'file_id' => 0), $name);
+        // The record's address in the site is written from its answers.
+        _pg_privacy_erase_write('forms', _pg_privacy_export_in('id', $ids), array('address_name' => ''), $name);
+    }
+
     foreach (array_chunk($keys, 200) as $some) {
         $where = pg_privacy_place_where($some);
 
@@ -341,6 +359,95 @@ function pg_privacy_place_write(array $keys, $name)
         _pg_privacy_erase_write('form_data', $where, array('data' => '', 'file_id' => 0), $name);
         pg_privacy_place_write_copies($some);
     }
+}
+
+/**
+ * The submissions the order made of these places ("Submit Form" of the
+ * product, a record a piece): a start list, a register. The order line names
+ * its records, not which piece each one is of, so the line's places and
+ * records are paired by the answers they share.
+ *
+ * @param string[] $keys
+ * @return int[]   forms ids
+ */
+function pg_privacy_place_made(array $keys)
+{
+    $items = array_filter(array_unique(array_map('intval', $keys)));
+
+    if (!$items || !pg_schema_has('forms', 'made_by_order_item_id')) {
+        return array();
+    }
+
+    $made = array();
+
+    foreach (array_chunk($items, 200) as $some) {
+        $records = array();
+        $places = array();
+
+        foreach (db_items("SELECT forms.id, forms.made_by_order_item_id AS item_id, form_data.data
+            FROM forms
+            INNER JOIN form_data ON form_data.form_id = forms.id
+            WHERE " . _pg_privacy_export_in('forms.made_by_order_item_id', $some) . " AND (form_data.data <> '')
+            ORDER BY forms.id, form_data.id") as $row) {
+            $records[(int) $row['item_id']][(int) $row['id']][] = (string) $row['data'];
+        }
+
+        foreach ($records ? db_items("SELECT order_item_id, quantity_number, data FROM form_data WHERE " . _pg_privacy_export_in('order_item_id', array_keys($records)) . " AND (data <> '') ORDER BY quantity_number, id") : array() as $row) {
+            $places[(int) $row['order_item_id']][(int) $row['quantity_number']][] = (string) $row['data'];
+        }
+
+        foreach ($places as $item_id => $pieces) {
+            foreach (pg_privacy_place_made_pairs($pieces, $records[$item_id]) as $piece => $form_id) {
+                if (in_array($item_id . '-' . $piece, $keys, true)) {
+                    $made[] = $form_id;
+                }
+            }
+        }
+    }
+
+    return $made;
+}
+
+/**
+ * Which record of an order line was made of which of its places: the two that
+ * share the most answers first, each taken once. The answers may have been
+ * corrected on one side since. A record that shares no e-mail address with a
+ * place is not of it: a name alone names nobody. Pure.
+ *
+ * @param array[] $places  piece => answers
+ * @param array[] $records forms id => answers
+ * @return int[]  piece => forms id
+ */
+function pg_privacy_place_made_pairs(array $places, array $records)
+{
+    $clean = function (array $answers) {
+        return array_unique(array_map(function ($answer) {
+            return mb_strtolower(trim((string) $answer), 'UTF-8');
+        }, $answers));
+    };
+    $records = array_map($clean, $records);
+    $shared = array();
+
+    foreach (array_map($clean, $places) as $piece => $answers) {
+        foreach ($records as $form_id => $held) {
+            $both = array_intersect($answers, $held);
+
+            if (preg_grep('/^[^@\s]+@[^@\s]+$/D', $both)) {
+                $shared[] = array(-count($both), $piece, $form_id);
+            }
+        }
+    }
+
+    sort($shared);
+    $pairs = array();
+
+    foreach ($shared as $pair) {
+        if (!isset($pairs[$pair[1]]) && !in_array($pair[2], $pairs, true)) {
+            $pairs[$pair[1]] = $pair[2];
+        }
+    }
+
+    return $pairs;
 }
 
 /**

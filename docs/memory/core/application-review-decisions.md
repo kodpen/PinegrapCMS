@@ -9,9 +9,9 @@ module: application_decisions
 - Filter "Shortlist": the current round's shortlisted and decided entries; "Round N" the round; "All rounds" all. `application-lists-paged.md`.
 
 ## How is a decision made?
-- A row's select (No decision, Accepted, Rejected, Waitlisted; "Declined the place" only when accepted) and "Save the chosen decisions", or ticked rows with Accept, Reject, Waitlist.
-- Both saves touch a row only while the decision its page showed (`shown[<id>]`) is still stored (`pg_application_decision_changes()`); the rest are counted in an error.
-- `pg_application_decision_allowed()`: any change to none or the three; declined (4) only from accepted (1); a declined entry never changes again.
+- A row's select (No decision, Accepted, Rejected, Waitlisted; "Declined the place" only when accepted; a manager records it) and "Save the chosen decisions", or ticked rows with Accept, Reject, Waitlist.
+- Both saves touch a row only while the decision its page showed (`shown[<id>]`) is still stored; the rest are counted in an error. Checked again at each row's write (`pg_application_decide()`): of two people saving at once the second wrote over the first (#23263).
+- `pg_application_decision_allowed()`: any change to none or the three; declined (4) only from accepted (1); a declined entry never changes again, its select is disabled.
 - A change writes `decision`, `decided_at`, `decided_by`, `mailed_at` 0 (declined keeps it) and an `audit_log` line `decision`.
 - Each change and waitlist acceptance is announced as `application.decided` (`application-review-report.md`)
 
@@ -32,7 +32,6 @@ module: application_decisions
 
 ## What does the submitter see?
 - `get_form_item_view.php` prints `pg_application_result_html()` above the entry (system layout) or before the layout's output (custom layout): the programme's name and Accepted, Not accepted, On the waitlist or Place declined.
-- Only once mailed (`pg_application_result_visible()`, `mailed_at` > 0) and only to the submitter: this session's reference codes, the submitting account, or the account whose proven address matches (`pg_proven_email_address()`). No watcher or manager.
-- A manager alone records a decline
+- Only once mailed (`pg_application_result_visible()`, `mailed_at` > 0) and only to the submitter: this session's reference codes, the submitting account, or the account whose proven address matches (`pg_proven_email_address()`). No watcher.
 
 Related: docs/memory/core/application-review-ranking.md, docs/memory/core/application-review-programme.md, docs/memory/core/application-review.md

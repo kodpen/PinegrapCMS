@@ -138,8 +138,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ap_called = array();
 
         foreach ($ap_changes as $ap_code => $ap_eids) {
-            $ap_result = pg_application_decide($ap_program, $ap_eids, $ap_code, (int) $user['id']);
+            $ap_result = pg_application_decide($ap_program, $ap_eids, $ap_code, (int) $user['id'], $ap_shown);
             $ap_changed += $ap_result['changed'];
+            $ap_overtaken += $ap_result['overtaken'];
             $ap_called = array_merge($ap_called, $ap_result['called']);
         }
 

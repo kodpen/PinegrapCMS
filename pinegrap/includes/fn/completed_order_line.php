@@ -67,17 +67,24 @@ function pg_completed_order_receipt_url($page_name, $order_id, $base)
 }
 
 /**
- * The line itself, drawn as a form's notice is.
+ * The line itself, drawn as a form's notice is. It names the order: over a
+ * cart filled again it would else read as the answer to the new order, above
+ * the reason that one's card was refused.
  *
- * @param string $receipt_url unescaped; '' leaves the link out
+ * @param string     $receipt_url  unescaped; '' leaves the link out
+ * @param string|int $order_number '' or 0 for an order without a number
  * @return string
  */
-function pg_completed_order_line_html($receipt_url)
+function pg_completed_order_line_html($receipt_url, $order_number = '')
 {
     $receipt_url = (string) $receipt_url;
+    $order_number = trim((string) $order_number);
+    $sentence = in_array($order_number, array('', '0'), true)
+        ? lang('Your order was received.')
+        : lang(array('string' => 'Your order {var:1} was received.', 'vars' => array($order_number)));
 
     return '<div class="software_notice alert alert-success show pg-completed-order" role="status">'
-        . '<p class="notice mb-0">' . h(lang('Your order was received.'))
+        . '<p class="notice mb-0">' . h($sentence)
         . (($receipt_url !== '') ? ' <a class="alert-link" href="' . h($receipt_url) . '">' . h(lang('View your receipt')) . '</a>' : '')
         . '</p></div>';
 }
@@ -138,7 +145,7 @@ function pg_completed_order_line()
     }
 
     $order = db_item(
-        "SELECT status, order_date" . (pg_schema_has('orders', 'checkout_page_id') ? ', checkout_page_id' : '') . "
+        "SELECT status, order_date, order_number" . (pg_schema_has('orders', 'checkout_page_id') ? ', checkout_page_id' : '') . "
         FROM orders
         WHERE id = '" . $order_id . "'");
 
@@ -154,5 +161,5 @@ function pg_completed_order_line()
     $has_order_view = $shop_off && is_array($page) && !empty(_pg_find_system_widget_on_page($next_page_id, 'order_view'));
     $page_name = (is_array($page) && pg_completed_order_receipt_opens($page['page_type'], $has_order_view, $shop_off)) ? (string) $page['page_name'] : '';
 
-    return pg_completed_order_line_html(pg_completed_order_receipt_url($page_name, $order_id, PATH));
+    return pg_completed_order_line_html(pg_completed_order_receipt_url($page_name, $order_id, PATH), $order['order_number'] ?? '');
 }

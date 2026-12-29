@@ -13,6 +13,7 @@ module: privacy_order_places
 ## What does an erasure do to a ticked place?
 - Every answer of the place goes, its uploads too. The `form_data` rows stay with an empty value, so the order still counts the place and "Edit the answers" can write again.
 - The same answers go from `subscriptions.line_answers` and from the `line_answers` of the order's audit lines (`pg_privacy_place_write_copies()`).
+- So does the submission the order made of the place ("Submit Form" of the product: a start list), which stays as an empty row. A line does not say which record is of which place: `pg_privacy_place_made_pairs()` pairs them by shared answers, the e-mail address among them; before, only its address went (#23263).
 - The order, its invoice, the place, its ticket and the buyer's data stay.
 - A place of an event that is not over can be ticked: its ticket stays valid, and the ticket and the door list show the buyer's name, as for any place without a guest's name. The screen says so.
 - The audit line keeps `order_places_emptied` and `order_places` (what stays): the count and "order number (place)".

@@ -1446,6 +1446,7 @@
     "Your order will arrive within 7-14 business days.": "Siparişiniz 7-14 iş günü içinde gelecek.",
     "Your order {var:1} has been shipped": "{var:1} numaralı siparişiniz kargoya verildi",
     "Your order {var:1} has been shipped.": "{var:1} numaralı siparişiniz kargoya verildi.",
+    "Your order {var:1} was received.": "{var:1} numaralı siparişiniz alındı.",
     "Your orders": "Siparişleriniz",
     "Your orders, when you buy parts or accessories online": "İnternetten yedek parça ya da aksesuar aldığınızda siparişleriniz",
     "Your organization has no country yet, so write what your law gives buyers, or 0 for none.": "Kuruluşunuzun ülkesi henüz girilmemiş; yasanızın alıcılara verdiği günü yazın, yoksa 0 yazın.",
