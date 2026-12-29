@@ -15,6 +15,6 @@ description: View Return and View Order hand the refunded quantities to Return a
 - The lines open empty with a warning, never with everything left on the invoice: that would credit goods whose money was not given back.
 
 ## Does an address with qty[…] still work?
-- Yes, it is read as before. An address with neither opens with everything still returnable.
+- Yes, it is read as before. An address with neither opens with everything still returnable, except from an order that is not cancelled (`back_order`): erp-refund-cover-by-pieces.md.
 
 Tests: `tests/erp_long_documents_test.php`.

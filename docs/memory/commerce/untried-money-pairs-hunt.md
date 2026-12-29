@@ -23,7 +23,6 @@ module: return_invoice_found
 - An exchange, its cancel and the refund that follows, in dollars, euro and yen: money and documents agree.
 
 ## What was left?
-- One hundredth, or one yen: the refund after a cancelled exchange is worked out on the pieces still on the invoice, so it can differ from the return invoice by that.
 - A return whose pieces a refund by lines gave back too counts as invoiced when that refund's return invoice has the same pieces.
 - A till kept in the old currency takes no money of the new one after the move; the sale names it.
 - Read only by the unit tests: a deposit in a foreign currency (`erp_held_deposit_test.php`).
