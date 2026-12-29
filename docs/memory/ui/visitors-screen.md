@@ -21,6 +21,7 @@ module: visitor_periods
 - The file `includes/visitors/<name>.php` (gate `PG_VISITORS_SCREEN`) defines `pg_visitors_section_<name>($period, $user)` returning HTML or `''`. The loader includes it when `pg_visitors_section_exists()`; the screen is not edited.
 - Over a long period of a large site some come after the page: [[visitors-late-sections]].
 - Draw with `includes/visitors/shell.php`: `pg_visitors_section()` (anchor `pg_visitors_anchor()`), `pg_visitors_block()`, `pg_visitors_tile()`, `pg_visitors_change()` (none or 0 before: a dash read out as "No earlier figure", never 0 %), `pg_visitors_change_cell()`, `pg_visitors_bars()`, `pg_visitors_table()` (text escaped, `array('html'=>…)` raw, `limit`, `hide_first`), `pg_visitors_empty()`, `pg_visitors_chart()` (canvas `aria-hidden`, JSON beside it, the figures in a hidden box). The look: `visitors-screen-look.md`.
+- The Overview's chart has two measures, Visitors and Page views; New sessions is left out.
 - Each section edits only its labelled block in `pg_visitors.src.css`.
 
 ## What do the menu and search show?
@@ -28,4 +29,4 @@ module: visitor_periods
 - Panel search: "Visitors" → `visitors.php`. Help: `get_help_url.php` `visitors` → `visitors#overview`.
 
 ## What pins it?
-- `tests/visitor_periods_test.php` (presets, month lengths, same-hour cut, DST, custom, bad input, Monday weeks, query) and `tests/visitors_shell_test.php` (change, escaping, chart data, section list); the tabs: `tests/visitors_tabs_test.php`.
+- `tests/visitor_periods_test.php` and `tests/visitors_shell_test.php`; the tabs: `tests/visitors_tabs_test.php`.
