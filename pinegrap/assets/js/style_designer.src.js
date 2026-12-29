@@ -9244,6 +9244,13 @@ const StyleDesigner = (function () {
                 'position:static;width:auto;height:auto;max-width:none;max-height:none;color:inherit;visibility:visible;transform:none;transition:none}}';
         }).join('')
     };
+    // The Overline choice of the Decoration list: Bootstrap 5.3 has no rule
+    // for its class. The page's twins: pg_overline_text_css(),
+    // pg_overline_text_inject().
+    var _SD_OVERLINE = {
+        pattern: /\sclass="(?:[^"]*\s)?text-decoration-overline(?=[\s"])/,
+        css: '.text-decoration-overline{text-decoration-line:overline!important}'
+    };
     /* @pg-site-output */
     var IFRAME_CSS = [
         '*, *::before, *::after { box-sizing: border-box; }',
@@ -9945,6 +9952,7 @@ const StyleDesigner = (function () {
         // Offcanvas: ensure .show state is visible in canvas (no JS transition needed)
         '.offcanvas.show { visibility:visible !important; transform:none !important; }',
         _SD_OFFCANVAS_RESP.css,
+        _SD_OVERLINE.css,
         // Outline Grid mode — frames every element with a box-shadow, so layout is unaffected
         'body.sd-outline-grid .sd-wrap:not([data-sd-type="root"]) { box-shadow: inset 0 0 0 1px rgba(0,120,255,.35) !important; }',
         // Dark canvas theme
@@ -18046,6 +18054,20 @@ const StyleDesigner = (function () {
     function _sdNodeClassHas(node, cls) {
         var c = node && node.props && node.props.cssClass;
         return !!c && (' ' + String(c) + ' ').indexOf(' ' + cls + ' ') !== -1;
+    }
+
+    // Whether a catalog widget's `tree` draws its own search form. The server
+    // then leaves out the ready-made box (_render_system_widget_catalog_listing())
+    // and with it the box's width and label.
+    function _swOwnSearchForm(tree) {
+        var found = false;
+        (function walk(n) {
+            if (found || !n || typeof n !== 'object') return;
+            var b = (n.props && n.props._bindings) || {};
+            if (b.action === 'search_form' || b.action === 'submit_search' || b.value === 'search_query') { found = true; return; }
+            if (Array.isArray(n.children)) n.children.forEach(walk);
+        })(tree);
+        return found;
     }
 
     // Whether `tree` holds an element marked "Hide when empty".
@@ -47506,12 +47528,28 @@ const StyleDesigner = (function () {
         );
     }
 
+    // Whether a comments widget's `tree` prints the comment's date without
+    // the text the Time choice fills (^^__comment_time^^), so that the choice
+    // changes nothing on the page.
+    function _sdCommentsTimeUnused(tree) {
+        var time = false, date = false;
+        (function walk(n) {
+            if (time || !n || typeof n !== 'object') return;
+            var text = (n.props && n.props._bindings && n.props._bindings.text) || '';
+            if (text === '__comment_time') time = true;
+            else if (text === '__comment_date' || text === '__comment_datetime') date = true;
+            if (Array.isArray(n.children)) n.children.forEach(walk);
+        })(tree);
+        return date && !time;
+    }
+
     // The comments widget's display options, kept in its system_region_config
     // and shared by every page that places it. The generic [data-sw-cfg]
     // handler writes them; a choice is stored as its text ('10', '2'), which
     // pg_comments_widget_options() reads as a number. The selected values
     // follow that function's defaults and clamps.
-    function _sdCommentsDisplaySect(sid, cfg) {
+    // `tree` is the widget's layout.
+    function _sdCommentsDisplaySect(sid, cfg, tree) {
         cfg = cfg || {};
         var word = function (key, allowed, def) {
             var v = (typeof cfg[key] === 'string') ? cfg[key] : '';
@@ -47586,7 +47624,8 @@ const StyleDesigner = (function () {
                 : '') +
             row(_sdT('Time'), choice('time',
                 [['date', _sdT('Date')], ['ago', _sdT('How long ago')]], word('time', ['date', 'ago'], 'date')) +
-                hint(_sdT('How long ago: "now", "5 min", "2 h", "3 d"; from a week on, the date. The full date shows on hover.'))) +
+                hint(_sdT('How long ago: "now", "5 min", "2 h", "3 d"; from a week on, the date. The full date shows on hover.')) +
+                (_sdCommentsTimeUnused(tree) ? hint(_sdT('This layout prints the date another way: bind its text to "{var}" for this choice to show.', _swBindLabel('comments', '__comment_time'))) : '')) +
             // Members' likes (pg_comment_likes_switch()): the like control
             // and the count; a product's questions take none.
             (shows === 'questions' ? '' :
@@ -48658,6 +48697,7 @@ const StyleDesigner = (function () {
                 var _maxResRaw = (_cfg.max_results != null) ? parseInt(_cfg.max_results, 10) : 0;
                 var _maxResVal = (_maxResRaw > 0) ? _maxResRaw : '';
                 var _searchOn   = !!_cfg.search_enabled;
+                var _searchOwn  = _searchOn && _isCatalogListing && _swOwnSearchForm(cached && cached.tree);
                 var _searchFlds = Array.isArray(_cfg.search_fields) ? _cfg.search_fields.map(String) : [];
                 var _searchWidth = ['full', 'half', 'quarter', 'auto'].indexOf(_cfg.search_width) !== -1 ? _cfg.search_width : 'full';
                 var _searchLbl  = (typeof _cfg.search_label === 'string') ? _cfg.search_label : '';
@@ -48851,7 +48891,8 @@ const StyleDesigner = (function () {
                             '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                         '</label>'
                     ) +
-                    (_searchOn ? row(_sdT('Search box width'),
+                    (_searchOwn ? '<div class="sd-prop-row"><div style="font-size:.66rem;color:#888">' + esc(_sdT('The design draws its own search form: its width and its text are set on that form.')) + '</div></div>' : '') +
+                    (_searchOn && !_searchOwn ? row(_sdT('Search box width'),
                         '<select class="form-control form-control-sm" id="sd-sw-search-width" data-sw-id="' + sid + '">' +
                             '<option value="full"'    + (_searchWidth === 'full'    ? ' selected' : '') + '>' + esc(_sdT('Full (w-100)')) + '</option>' +
                             '<option value="half"'    + (_searchWidth === 'half'    ? ' selected' : '') + '>' + esc(_sdT('Half (w-50)')) + '</option>' +
@@ -48859,7 +48900,7 @@ const StyleDesigner = (function () {
                             '<option value="auto"'    + (_searchWidth === 'auto'    ? ' selected' : '') + '>' + esc(_sdT('Automatic (w-auto)')) + '</option>' +
                         '</select>'
                     ) : '') +
-                    (_searchOn ? row(_sdT('Search label'),
+                    (_searchOn && !_searchOwn ? row(_sdT('Search label'),
                         '<input type="text" class="form-control form-control-sm" id="sd-sw-search-label" data-sw-id="' + sid + '" value="' + esc(_searchLbl) + '" maxlength="100" placeholder="' + esc(_sdT('Search...')) + '">'
                     ) : '') +
                     _searchFieldsHtml +
@@ -51077,7 +51118,7 @@ const StyleDesigner = (function () {
             // ── comments: the widget's display options, then the page's
             // comment settings (every page that places it keeps its own) ──
             if (_isComments) {
-                systemSection += _sdCommentsDisplaySect(sid, _cfg) + _sdCommentSettingsSect({ widget: true }) + _sdCommentsCanvasSect(sid, _cfg);
+                systemSection += _sdCommentsDisplaySect(sid, _cfg, cached && cached.tree) + _sdCommentSettingsSect({ widget: true }) + _sdCommentsCanvasSect(sid, _cfg);
                 if (!_allPagesCache && typeof _fetchAllPages === 'function') _fetchAllPages(function () { renderProperties(); });
             }
             // ── a list of recent comments: its sources and scope, then the
@@ -64210,7 +64251,8 @@ const StyleDesigner = (function () {
 
         h += row(_sdT('Button Style'),
             '<select class="form-control form-control-sm" data-btn-display>' +
-            [['',_sdT('No styling')],['btn',_sdT('Button')],['btn-link',_sdT('Link style')]].map(function(o) {
+            // The component is always a .btn, so it has no plain look to offer.
+            (isSemantic ? [['',_sdT('No styling')]] : []).concat([['btn',_sdT('Button')],['btn-link',_sdT('Link style')]]).map(function(o) {
                 return '<option value="' + o[0] + '"' + (o[0] === displayStyle ? ' selected' : '') + '>' + o[1] + '</option>';
             }).join('') + '</select>'
         );
@@ -64235,7 +64277,8 @@ const StyleDesigner = (function () {
                 _sdNormalizeBtnVariant(n.props);
                 currentVariant = n.props.variant || 'primary';
                 isOutlined = !!(n.props.outline);
-                h += row(_sdT('Variant'), sel('variant', [['',_sdT('None')],['primary',_sdT('Primary')],['secondary',_sdT('Secondary')],['success',_sdT('Success')],['danger',_sdT('Danger')],['warning',_sdT('Warning')],['info',_sdT('Info')],['light',_sdT('Light')],['dark',_sdT('Dark')]], currentVariant));
+                // No "None": the component without a variant is drawn as primary.
+                h += row(_sdT('Variant'), sel('variant', [['primary',_sdT('Primary')],['secondary',_sdT('Secondary')],['success',_sdT('Success')],['danger',_sdT('Danger')],['warning',_sdT('Warning')],['info',_sdT('Info')],['light',_sdT('Light')],['dark',_sdT('Dark')]], currentVariant));
                 h += row(_sdT('Outlined'), sw('outline', isOutlined));
             }
         }
@@ -91753,6 +91796,9 @@ const StyleDesigner = (function () {
         }
         if (_SD_OFFCANVAS_RESP.pattern.test(html)) {
             html = html.replace('</head>', function () { return '    <style id="pg-offcanvas-css">' + _SD_OFFCANVAS_RESP.css + '</style>\n</head>'; });
+        }
+        if (_SD_OVERLINE.pattern.test(html)) {
+            html = html.replace('</head>', function () { return '    <style id="pg-overline-css">' + _SD_OVERLINE.css + '</style>\n</head>'; });
         }
         // Custom JS
         var _pvExtJs = '';
