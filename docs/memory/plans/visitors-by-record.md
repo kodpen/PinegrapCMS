@@ -6,7 +6,7 @@ description: Plan (owner 2026-12-29): Visitors counts clicks by record (an artic
 ## What did the owner decide?
 - Owner (2026-12-29, `workflow/decisions-made-product-464.md`): clicks are shown by article and by product; Visitors and the dashboard show which articles and products rise and which fall; the Visitors screen is redrawn with its figures in better groups. Approved on the sheets of `ui/visitors-modern-drawing/`.
 - Why: every article of a detail page shares that page, so the Clicks section gave one row for all of them. An article is a collection's record, so it is counted apart from other forms, and a product apart from both.
-- Not in 2026.11.0: the steps start once that version is out, in the version open then.
+- Owner (2026-12-29): the steps start now. The architect had put them after 2026.11.0 by its own call and took that back: nothing is put after a release unless he says so. A step is in the version open when it lands.
 
 ## What is counted by record?
 - The record is what the page reports with `pg_track_content()` (`visitors/visitors-content.md`): a collection's record (`form`), a product, a product group. The first report wins, as today.
@@ -30,6 +30,6 @@ description: Plan (owner 2026-12-29): Visitors counts clicks by record (an artic
 - CI6 The record choice in the designer's Clicks layer (`visitors/page-clicks-designer-layer.md`).
 - CI7 The other tabs (Visitors, Search, Conversions, Experience) in the frame's look, section by section.
 - CI8 Close-out by the architect: the `[NEW]` line, the reference pictures of `ui/visitors-screen-look/`, this plan's lasting text into `visitors/` and `ui/`.
-- Order: CI1 first, as records count only from its day; CI2 before CI3 to CI7. A screen step opens its screen on a sandbox and measures its speed there.
+- Order: CI1 first, as records count only from its day; CI5 reads views alone and may run beside it; CI2 before CI3, CI4, CI6 and CI7, and after its menu sheet is approved (`visitors-by-record-screens.md`). A screen step opens its screen on a sandbox and measures its speed there.
 
 Related: docs/memory/plans/visitors-by-record-screens.md, docs/memory/ui/visitors-screen.md, docs/memory/visitors/page-clicks.md

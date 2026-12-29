@@ -27,7 +27,7 @@ description: Plan agent-marks (AG1-AG4): a drawn mark for every assistant and ag
 - `agent-marks-steps.md`: the steps and each screen in words.
 
 ## When?
-- Not given out before 2026.11.0 is cut: the architect marks the chain `free` then.
+- Owner (2026-12-29): now, with the other plans. The chain is given out; a step is in the version open when it lands.
 - The drawing is the ninth board of the owner's canvas of the Assistants and agents pane; a step builds its screen as drawn (`workflow/screen-follows-drawing.md`).
 
 ## What waits for the owner?
