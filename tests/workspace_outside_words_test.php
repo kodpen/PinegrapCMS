@@ -97,6 +97,35 @@ function test_workspace_outside_words_what_started_and_filled_it()
 	}
 }
 
+// A flow's text variable is not placed inside, whoever wrote it last; a number
+// carries no words.
+function test_workspace_outside_words_a_variable_of_the_instruction()
+{
+	$graph = array('nodes' => array(array('id' => 'n1', 'kind' => 'manual')), 'variables' => array(
+		array('name' => 'said', 'kind' => 'text', 'start' => ''), array('name' => 'sold', 'kind' => 'number', 'start' => '0')));
+	$start = function ($instruction) use ($graph) {
+		return ws_outside_words_start(array('subject_type' => ''), array('trigger' => 'manual'), $graph, $instruction, '');
+	};
+	$rows = array(
+		'an application wrote'     => array('changed_by' => 7, 'changed_run' => 0),
+		'a run filled from a form' => array('changed_by' => 0, 'changed_run' => 12),
+	);
+
+	foreach ($rows as $who => $by) {
+		$row = $by + array('name' => 'said', 'kind' => 'text', 'num_value' => '0', 'text_value' => 'Words of ' . $who, 'changed_at' => 1);
+		$values = array(WS_FLOW_VARIABLES_KEY => ws_flow_variables_now($graph['variables'], array('said' => $row)));
+
+		pg_assert_same('Write Words of ' . $who, ws_flow_variables_fill('Write {{var.said}}', $values), 'the job is given them');
+		pg_assert_true($start('Write {{var.said}}'), 'a variable ' . $who);
+	}
+
+	pg_assert_true($start('Write {{var.said|nothing yet}}'), 'with a fallback');
+	pg_assert_true($start('{{var.sold}} sold: {{var.said}}'), 'after a number');
+	pg_assert_true($start('Write {{var.gone}}'), 'one the graph does not declare');
+	pg_assert_false($start('{{var.sold}} sold, {{var.sold|0}} of them today'), 'a number');
+	pg_assert_false($start('Write a page.'), 'declared, not read by the instruction');
+}
+
 // Read from the job as it is kept, through the gate and the journal.
 function test_workspace_outside_words_hold_the_publication()
 {

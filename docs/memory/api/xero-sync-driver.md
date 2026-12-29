@@ -16,7 +16,7 @@ module: accounting_sync_xero
 - Payment, ERP off: on `paid_at` once the sale is sent (else waits), gift cards' and service's parts apart (`accounting-sync-gift-cards.md`). ERP on: one Payment per settlement of the receipt, of its invoice or of the return's credit note (`accounting-sync-erp-receipt.md`).
 - Payment account: bank for `Offline Payment`, ERP `cash` and `transfer`; clearing for the rest (cards, payment services).
 - Refund, ERP off (`order_refunds`): once the sale is sent (else waits), an Inclusive credit note, one line per tax rate of the sale, the refund shared by what each rate came to, then paid out from the payment account. Store credit and gift card refunds (type with `credit` or `gift_card`) are not paid out: credit stays on the contact. Exchanged goods: `accounting-sync-exchange.md`.
-- Refund, ERP on: the return invoice as a credit note; its payout is the receipt that pays the return. A credit note is not allocated to its invoice.
+- Refund, ERP on: the return invoice as a credit note; its payout is not sent (#23141). It is not allocated to its invoice.
 - A cancelled ERP invoice or return is VOIDED, a receipt's payments DELETED; never sent: none.
 
 ## How are contacts and items found?
@@ -31,5 +31,5 @@ module: accounting_sync_xero
 - Each answer's `X-MinLimit-Remaining`, `X-AppMinLimit-Remaining` (2 or fewer: a minute) and `X-DayLimit-Remaining` (10 or fewer: an hour) hold further calls in the run (`pg_accounting_sync_xero_pause()`); a held call answers 429 so the pass stops. A 429 waits its Retry-After.
 
 ## What waits, what fails?
-- Waits 15 minutes, no attempt: a rate not matched, accounts not chosen, a payment whose sale is not sent. Not tried live.
+- Waits 15 minutes, no attempt: a rate not matched, accounts not chosen, a payment whose sale is not sent.
 - Fails at once: the order or document gone, totals that disagree, withholding or second tax, any 4xx from Xero.

@@ -2369,7 +2369,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
 
         $scope['booking_ids'] = pg_booking_ids_by_phone(array_values($found['contacts']));
-        $scope['other_booking_ids'] = pg_booking_ids_of_others($scope['user_ids'], array_values($found['contacts']), $scope['emails']);
+        $scope['other_booking_ids'] = pg_booking_ids_of_others($scope['user_ids'], array_values($found['contacts']), $scope['emails'], pg_privacy_people_other_names($found));
         $where = pg_privacy_erase_where(array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'), $scope, 'bookings');
         $scope['booking_sms_ids'] = ($where !== '') ? pg_booking_sms_ids(_pg_privacy_export_ids(db_values("SELECT id FROM bookings WHERE " . $where))) : array();
     }
@@ -3524,8 +3524,11 @@ function _pg_privacy_erase_apply_other_bookings($where, array $fields, array $sc
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
 
+    // A number the other person has too stays with their booking.
+    $phones = array_diff((array) ($scope['phones'] ?? array()), (array) ($scope['meant']['others_phones'] ?? array()));
+
     foreach ((array) db_items("SELECT id, phone FROM bookings WHERE " . $where) as $booking) {
-        foreach ((array) ($scope['phones'] ?? array()) as $phone) {
+        foreach ($phones as $phone) {
             if (pg_booking_phone_same($booking['phone'], $phone)) {
                 db("UPDATE bookings SET phone = '' WHERE id = '" . (int) $booking['id'] . "'");
             }

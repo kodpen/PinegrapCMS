@@ -582,7 +582,7 @@
                 }
 
                 if (entry.invoice_id) {
-                    line.appendChild(h.el('span', 'badge theme-secondary', h.t('tt_on_invoice')));
+                    line.appendChild(h.el('span', 'badge theme-secondary', h.t(entry.on_draft ? 'tt_on_draft' : 'tt_on_invoice')));
                 }
 
                 main.appendChild(line);
@@ -630,6 +630,10 @@
                 }
 
                 list.appendChild(row);
+            });
+
+            (time.held_notes || []).forEach(function (note) {
+                list.appendChild(h.el('div', 'small fg-secondary mt-2', note));
             });
 
             list.appendChild(h.el('div', 'ws-task-time-total', h.t('tt_total', time.total_label)));

@@ -2440,9 +2440,10 @@ function pg_tr_custom_html_segments($html, $node_id, &$position)
  *
  * @param string $value  the text (entities resolved)
  * @param array  $formats the formats to try, in order
+ * @param bool   $earlier whether $value is already an earlier wording of the text
  * @return string|null the translation (HTML for an inline text)
  */
-function pg_tr_db_text($value, $formats = array('text', 'inline'))
+function pg_tr_db_text($value, $formats = array('text', 'inline'), $earlier = false)
 {
     foreach ($formats as $format) {
         $normalized = pg_tr_normalize($value, $format);
@@ -2476,7 +2477,16 @@ function pg_tr_db_text($value, $formats = array('text', 'inline'))
         return pg_tr_db_text($part, array('text'));
     });
 
-    return ($joined === null) ? null : array($joined, 'text');
+    if ($joined !== null) {
+        return array($joined, 'text');
+    }
+
+    // A text that names the site's address was translated before the site
+    // moved to it: the wording with the earlier address still finds it until
+    // the next scan hands the translation over.
+    return $earlier ? null : pg_tr_moved_find($value, pg_tr_moved_hosts(), function ($spelling) use ($formats) {
+        return pg_tr_db_text($spelling, $formats, true);
+    });
 }
 
 /**

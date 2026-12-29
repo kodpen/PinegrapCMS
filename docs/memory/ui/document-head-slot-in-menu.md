@@ -22,7 +22,8 @@ module: doc_head
 
 ## How does a popover of the slot show inside the menu?
 - The "…" menu is a scroll box (`overflow-y: auto`): a popover placed absolutely in it is cut off. Until 2026-12-22 the rows of Import's menu could not be read at 390 px for that reason.
-- So in `.pg-doc-head-menu-slot` Import's menu is in the flow, a line of its own under the slot's buttons, and the "…" menu grows and scrolls with it; a row too long for it wraps. The rules are beside `.pgie-importmenu` in `pg_image_editor.src.css`; the wrapper `.pgie-importwrap` is `display: contents` there, so the slot lays the menu out.
+- So in `.pg-doc-head-menu-slot` Import's menu is in the flow, a line of its own under Import, and the "…" menu grows and scrolls with it; a row too long for it wraps. The rules are beside `.pgie-importmenu` in `pg_image_editor.src.css`; the wrapper `.pgie-importwrap` is `display: contents` there, so the slot lays the menu out.
+- The canvas's slot buttons are rows there, icon and words as Undo and Help (#23087). They stood as bare icons while the rule of the time they were in the bar still hid `.pgie-vlabel`.
 - Another window's popover in its slot needs the same in its own stylesheet.
 
 Tests: `tests/doc_head_test.php`; the menu in the flow: `tests/image_editor_import_test.php`. Related: docs/memory/ui/document-head-part.md, docs/memory/ui/image-editor-head.md

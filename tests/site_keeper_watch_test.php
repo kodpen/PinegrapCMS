@@ -95,6 +95,18 @@ function test_site_keeper_watch_one_mail_when_a_giver_loses_the_right()
 	pg_assert_same('', site_keeper_watch_test_send(array('permission' => array('rev' => 2) + $keeper['permission']) + $keeper, 6000), 'a permission given anew is told of anew, a closed account too');
 }
 
+function test_site_keeper_watch_the_words_of_pages_have_a_giver_too()
+{
+	$site = &site_keeper_watch_test_site();
+	$keeper = site_keeper_watch_test_keeper(array(site_keeper_watch_test_duty('c', array('page_text' => 'apply'))), array('c|level|page_text' => 1));
+	$site = array('people' => array(1 => array('id' => 1, 'role' => 1)), 'mails' => array());
+
+	pg_assert_same('not_due', site_keeper_watch_test_send($keeper, 1000));
+	$site['people'][1]['role'] = 2;
+	pg_assert_same('', site_keeper_watch_test_send($keeper, 1000));
+	pg_assert_same('not_due', site_keeper_watch_test_send($keeper, 1000 + 86400), 'one mail');
+}
+
 function test_site_keeper_watch_a_template_or_folder_that_is_gone()
 {
 	$site = &site_keeper_watch_test_site();

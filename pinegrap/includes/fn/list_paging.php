@@ -753,7 +753,8 @@ function pg_list_search_text_sql($column, $query, $charset = null)
  *                       cannot be in that column. A column of another table
  *                       is array('expr' => its SQL, 'in' => 'id IN (SELECT …
  *                       WHERE …'), the open subquery its condition is added
- *                       to, read once instead of for each row. A product
+ *                       to, read once instead of for each row; its 'expr'
+ *                       may be a column with a 'term' itself. A product
  *                       code column is written by pg_product_search_columns(),
  *                       a column of names by pg_name_search_column()
  * @param array $labels  list of array('expr' => SQL expression,
@@ -787,6 +788,12 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
         foreach ($columns as $column) {
             if (is_array($column) && isset($column['in']) && !isset($column['code'])) {
                 $in_where = pg_list_search_where(array($term), array(pg_name_search_is_column($column) ? pg_name_search_column($column['expr']) : $column['expr']), array(), $turkish);
+
+                // Its 'term' answered that the word cannot be in the column.
+                if ($in_where['sql'] === '(1 = 0)') {
+                    continue;
+                }
+
                 $alternatives[] = $column['in'] . ' AND ' . $in_where['sql'] . ')';
                 $params = array_merge($params, $in_where['params']);
 

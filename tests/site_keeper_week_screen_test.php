@@ -41,6 +41,14 @@ function test_site_keeper_week_screen_names_each_wake()
 	pg_assert_contains(h(lang('It has no duty now, so it does nothing.')), ws_keeper_week_html(array(), array(), true));
 }
 
+function test_site_keeper_week_screen_says_that_the_changes_of_the_day_are_used_up()
+{
+	$week = array(site_keeper_week_screen_test_line());
+	pg_assert_contains('Used &lt;b&gt;', ws_keeper_week_html($week, array(), true, array(), 'Used <b>'));
+	pg_assert_same(false, strpos(ws_keeper_week_html($week, array(), false, array(), 'Used'), 'Used'), 'paused, it starts nothing at all');
+	pg_assert_same(false, strpos(ws_keeper_week_html(array(), array(), true, array(), 'Used'), 'Used'), 'no duty, nothing to wait for');
+}
+
 // What starts nothing has nothing to skip.
 function test_site_keeper_week_screen_offers_no_skip_where_nothing_starts()
 {

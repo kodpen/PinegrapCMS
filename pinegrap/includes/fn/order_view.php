@@ -1048,9 +1048,11 @@ function pg_order_history_next_page_form($page_id)
  *                               (pg_order_stock_returned_units())
  * @param bool|string $refunded  its money went back in full, or why it is refused
  *                               (pg_order_restore_refused())
+ * @param int    $subscriptions_stopped pg_order_subscriptions_stopped_count()
+ * @param string $preorder_over  pg_preorder_restore_over_text()
  * @return string
  */
-function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false, $subscriptions_stopped = 0)
+function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false, $subscriptions_stopped = 0, $preorder_over = '')
 {
     if ((string) $status !== 'cancelled') {
         return '';
@@ -1077,6 +1079,9 @@ function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = 
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
     $confirm = trim($confirm . ' ' . pg_order_subscriptions_not_restarted_text($subscriptions_stopped));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+    $confirm = trim($confirm . ' ' . pg_preorder_restore_notice($preorder_over));
 
     return '<button type="submit" name="submit_restore_order" value="restore" class="btn my-1 btn-solid theme-warning" data-confirm-content="' . h($confirm) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span></button>';
 }
@@ -2061,6 +2066,7 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  * @param array $facts
  *   'payment'      pg_order_cancel_payment_plan() as the box asks it, or null
  *   'transfer'     the order was paid by bank transfer (Offline Payment)
+ *   'counter'      the money was taken at the counter (pg_order_refund_way())
  *   'driver_label' the payment service a void goes through
  *   'refunded_text', 'remaining_text' those two amounts of the plan, printed
  *   'card_lines'   what is said of the gift card and store credit part
@@ -2094,6 +2100,7 @@ function pg_order_cancel_effects(array $facts)
 
     $plan = (isset($facts['payment']) && is_array($facts['payment'])) ? $facts['payment'] : null;
     $transfer = !empty($facts['transfer']);
+    $counter = !empty($facts['counter']);
 
     if ($plan !== null) {
         $action = (string) ($plan['action'] ?? '');
@@ -2106,9 +2113,9 @@ function pg_order_cancel_effects(array $facts)
             $add('payment', 'secondary', 'bi-credit-card', array('string' => 'This will void the payment via {var:1}.', 'vars' => array((string) ($facts['driver_label'] ?? ''))));
         } elseif (($action === 'manual') && ($refunded > 0)) {
             $add('payment', 'warning', 'bi-exclamation-triangle', array(
-                'string' => $transfer
+                'string' => $counter ? '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Give it back to the customer.' : ($transfer
                     ? '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Send it back to the customer by bank transfer.'
-                    : '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Process the refund in your payment provider dashboard.',
+                    : '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Process the refund in your payment provider dashboard.'),
                 'vars' => array((string) ($facts['refunded_text'] ?? ''), (string) ($facts['remaining_text'] ?? '')),
             ));
         } elseif (($action === 'manual') && !empty($plan['part'])) {
@@ -2117,9 +2124,9 @@ function pg_order_cancel_effects(array $facts)
                 'vars' => array((string) ($facts['remaining_text'] ?? '')),
             ));
         } elseif ($action === 'manual') {
-            $add('payment', 'warning', 'bi-exclamation-triangle', array('string' => $transfer
+            $add('payment', 'warning', 'bi-exclamation-triangle', array('string' => $counter ? 'The payment will NOT be refunded automatically. Give the amount back to the customer.' : ($transfer
                 ? 'The payment will NOT be refunded automatically. Send the amount back to the customer by bank transfer.'
-                : 'The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.'));
+                : 'The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.')));
         } elseif (($remaining <= 0) && ($refunded > 0)) {
             $add('payment', 'secondary', 'bi-credit-card', array('string' => 'The payment was already refunded in full. Cancelling the order does not touch it.'));
         }
@@ -2378,6 +2385,8 @@ function pg_order_print_counter_payment(array $payment, array $receipts, $left, 
  *               'amount' => minor units]
  *   'rounding'  what the receipts stand for less the cash they took
  *   'total'     the order's total, minor units
+ *   'returned'  what went back on return invoices, minor units
+ *               (pg_order_erp_returned()): the sale asks for that much less
  *   'cancelled' the order is cancelled
  *   'paid_now'  the buyer paid in full at the till (orders.paid_at), whether
  *               its receipt was written or not
@@ -2412,8 +2421,11 @@ function pg_order_view_counter_payment(array $sale)
         $numbers[] = '#' . (int) ($receipt['id'] ?? 0);
     }
 
+    // A sale that took nothing keeps the word of its whole total: goods that
+    // went back do not make it a paid one.
+    $asked = $total - max(0, (int) ($sale['returned'] ?? 0));
     // The buyer owes nothing: the pill asks the store to record the money.
-    $to_record = !empty($sale['paid_now']) && !$cancelled && ($paid < $total);
+    $to_record = !empty($sale['paid_now']) && !$cancelled && ($paid < $asked);
     $record_pill = array(array('string' => 'Payment to record'), 'amber');
 
     if (($numbers === array()) && !empty($sale['paid_now'])) {
@@ -2439,7 +2451,7 @@ function pg_order_view_counter_payment(array $sale)
     return array(
         'title' => array('string' => 'Paid at the counter'),
         'paid' => $paid,
-        'pill' => $to_record ? $record_pill : pg_order_view_part_paid_pill($paid, $total, $cancelled),
+        'pill' => $to_record ? $record_pill : pg_order_view_part_paid_pill($paid, $asked, $cancelled),
         'to_record' => $to_record,
         'note' => $cancelled
             ? array(
