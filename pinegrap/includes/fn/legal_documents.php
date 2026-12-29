@@ -1942,13 +1942,27 @@ function pg_legal_document_file_name($label, $order_number)
 
 /**
  * A moment as the documents print it: the date in the site's order, the
- * time on the site's clock (Site Settings: 12 or 24 hours).
+ * time on the site's clock (Site Settings: 12 or 24 hours). For a buyer who
+ * reads another language than the site's, one that writes day and month the
+ * other way round, the month is a word: the copy above the note has its dates
+ * in that language's order.
  *
- * @param int $timestamp
+ * @param int         $timestamp
+ * @param string|null $site  'day_month' or 'month_day'; DATE_FORMAT when null
  * @return string
  */
-function pg_legal_document_time_text($timestamp)
+function pg_legal_document_time_text($timestamp, $site = null)
 {
+    if (pg_tr_active()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+
+        $worded = pg_paper_date(date('Y-m-d H:i:s', (int) $timestamp), 'date and time', null, $site);
+
+        if ($worded !== '') {
+            return $worded;
+        }
+    }
+
     $date = (defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? 'n/j/Y' : 'j/n/Y';
     $clock = (defined('TIME_FORMAT') && (TIME_FORMAT == 'twelve_hours')) ? 'g:i A' : 'H:i';
 

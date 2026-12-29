@@ -3612,6 +3612,28 @@ function pg_date_pattern($size, $date_format = null, $year = true, $language = n
 }
 
 /**
+ * The order a written date has for the one who reads it: on a translated page
+ * and in a customer's e-mail or paper the order of that language's own date
+ * format, elsewhere the site's. A German sentence of a month-first shop says
+ * "Montag, 28. Dezember 2026", not "Montag, Dezember 28, 2026".
+ *
+ * @param string      $site   DATE_FORMAT
+ * @param string|null $locale the language's date format; pg_tr_locale()'s when
+ *                            null, '' on the site's own language
+ * @return string 'day_month' or 'month_day'
+ */
+function pg_date_reader_order($site, $locale = null)
+{
+    if ($locale === null) {
+        $locale = function_exists('pg_tr_locale') ? pg_tr_locale('date') : '';
+    }
+
+    $order = (($locale !== '') && function_exists('_pg_sw_date_order')) ? _pg_sw_date_order($locale) : '';
+
+    return ($order !== '') ? $order : (string) $site;
+}
+
+/**
  * Whether a timestamp names no moment: NULL, '' or 0, as the rows written
  * before a date column was filled hold it, false, or what strtotime() makes of
  * '0000-00-00' (before the year 1). Such a date printed 1 January 1970. Pure.
@@ -3727,8 +3749,8 @@ function get_relative_time($properties)
         $relative_time = lang(array('string' => '{var:1} day{suffix:1} {var:2}', 'vars' => array($difference_in_days, $past_or_future_message), 'suffix' => array($plural_suffix)));
         // else the difference is at least 1 month, so return the actual date.
     } else {
-        // The date in the site's order and the panel language's punctuation.
-        $date_pattern = pg_date_pattern('plain', DATE_FORMAT);
+        // The date in the reader's order and their language's punctuation.
+        $date_pattern = pg_date_pattern('plain', pg_date_reader_order(DATE_FORMAT));
         // If we should output date for site's timezone, then do that.
         if ($timezone_type == 'site') {
             $relative_time = date($date_pattern, $timestamp);
@@ -3893,12 +3915,12 @@ function get_absolute_time($properties)
     // If the type is just date, then just get a date.
     if ($type == 'date') {
         if ($size == 'long') {
-            // The date in the site's order and the panel language's punctuation.
-            $date_pattern = pg_date_pattern('long', DATE_FORMAT, $year);
+            // The date in the reader's order and their language's punctuation.
+            $date_pattern = pg_date_pattern('long', pg_date_reader_order(DATE_FORMAT), $year);
             $absolute_time = date($date_pattern, $timestamp);
         } else {
-            // The date in the site's order and the panel language's punctuation.
-            $date_pattern = pg_date_pattern('short', DATE_FORMAT, $year);
+            // The date in the reader's order and their language's punctuation.
+            $date_pattern = pg_date_pattern('short', pg_date_reader_order(DATE_FORMAT), $year);
             $absolute_time = date($date_pattern, $timestamp);
         }
         // else If the type is just time, then just get a time.
@@ -3933,8 +3955,8 @@ function get_absolute_time($properties)
             $timezone_type = 'site';
         }
         if ($size == 'long') {
-            // The date in the site's order and the panel language's punctuation.
-            $date_pattern = pg_date_pattern('long', DATE_FORMAT, $year);
+            // The date in the reader's order and their language's punctuation.
+            $date_pattern = pg_date_pattern('long', pg_date_reader_order(DATE_FORMAT), $year);
             // The date and the time are joined below, after the names are
             // translated, with the language's word for "at".
             // If we should output time for site's timezone, then do that.
@@ -3951,8 +3973,8 @@ function get_absolute_time($properties)
                 $long_time = $date->format($hour_system_format . ' T');
             }
         } else {
-            // The date in the site's order and the panel language's punctuation.
-            $date_pattern = pg_date_pattern('short', DATE_FORMAT, $year);
+            // The date in the reader's order and their language's punctuation.
+            $date_pattern = pg_date_pattern('short', pg_date_reader_order(DATE_FORMAT), $year);
             // If we should output time for site's timezone, then do that.
             if ($timezone_type == 'site') {
                 $absolute_time = date($date_pattern . ' ' . $hour_system_format . ' T', $timestamp);
