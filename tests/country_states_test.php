@@ -245,3 +245,14 @@ function test_country_states_a_latin_address_prints_the_latin_name()
 	pg_assert_same('NSW', pg_state_in_script('CN', 'NSW', '1 Mill Street', 'Han'), 'an unknown state stays');
 	pg_assert_same('東京都', pg_state_in_script('JP', '東京都', '', 'Han'), 'a state alone stays');
 }
+
+// A state whose country was deleted has no country to be listed under: the
+// address forms key their state lists by the country's code, so its row
+// would be put under none.
+function test_country_states_of_a_deleted_country_are_not_listed()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/country_states.php');
+
+	pg_assert_same(1, preg_match('/function pg_state_rows\(\)\s*\{(.*?)\n\}/s', $source, $body));
+	pg_assert_same(1, preg_match('/FROM states INNER JOIN countries ON countries\.id = states\.country_id/', $body[1]));
+}
