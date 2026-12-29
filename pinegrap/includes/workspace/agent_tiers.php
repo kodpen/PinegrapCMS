@@ -1201,6 +1201,11 @@ function ws_agent_change_undo($viewer, $change_id, $reverse = null)
             return $fail($undone['error']);
         }
 
+        // Rows only others may put back: the card keeps its Undo for them.
+        if (!empty($undone['open'])) {
+            $release();
+        }
+
         return ws_agent_undo_said($viewer, $change, $channel, lang(array('string' => 'Undone: {var:1}', 'vars' => $undone['said'])));
     }
 

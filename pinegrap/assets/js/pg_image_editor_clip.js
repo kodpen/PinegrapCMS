@@ -111,6 +111,16 @@
         return entry;
     };
 
+    // A person's press that names the address again tries it again: a
+    // failure is let go, so it is fetched, and told, anew. The stage alone
+    // never does it, or playing would fetch a broken file at every frame.
+    Editor.prototype.clipAgain = function (src) {
+        if (this.clipFailed[src]) {
+            delete this.clipSources[src];
+            delete this.clipFailed[src];
+        }
+    };
+
     // What opening an address told: an animated picture that stands still
     // here is remembered for its row, a failure is said once.
     Editor.prototype.clipOpened = function (src, entry) {
@@ -636,6 +646,7 @@
         var self = this;
 
         this.showMessage(t(place ? 'clipPictureLoading' : 'clipLoading'));
+        this.clipAgain(f.url);
 
         return this.clipSource(f.url).then(function (source) {
             var start = (self.time === null) ? 0 : Math.max(0, self.motionNow()), id = null;
@@ -772,6 +783,8 @@
                 if (!M.soundSrcOk(src, origin())) {
                     return false;
                 }
+
+                self.clipAgain(src);
 
                 if (!self.clipSources[src]) {
                     self.clipSources[src] = X.video.open(bytes);

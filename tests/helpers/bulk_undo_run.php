@@ -6,9 +6,10 @@
  * card of tasks (includes/workspace/bulk_work.php) over a database file two
  * processes share. The tasks and their way back stand in as rows of a table.
  *
- * Arguments: the database file, what the request does (undo | sweep), and
- * for undo the task whose write back ends the process, 0 for none, for sweep
- * the time it is.
+ * Arguments: the database file, what the request does (undo | sweep |
+ * stop), and for undo the task whose write back ends the process, 0 for none,
+ * for sweep the time it is. The person who asks sees every task but those of
+ * the table hidden, where there is one.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -42,7 +43,10 @@ function ws_task_taken_hold($on) { return array(); }
 function ws_task_taken_merge($a, $b) { return array(); }
 function ws_task_taken_tell($taken, $by) {}
 function ws_task($id) { return db_item("SELECT * FROM task WHERE id = '" . (int) $id . "'"); }
-function ws_can_see_task($viewer, $task) { return true; }
+function ws_can_see_task($viewer, $task)
+{
+	return !db_value("SELECT COUNT(*) FROM sqlite_master WHERE name = 'hidden'") || !db_value("SELECT COUNT(*) FROM hidden WHERE id = '" . (int) $task['id'] . "'");
+}
 function ws_change_allowed($viewer, $type, $id = 0) { return true; }
 function ws_task_whole_state($id) { return array('title' => (string) ws_task($id)['title']); }
 function ws_task_whole_back($viewer, $id, $before)
@@ -69,6 +73,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
 
 if ($does === 'sweep') {
 	ws_bulk_work_undo_release((int) $dies);
+	exit;
+}
+
+if ($does === 'stop') {
+	$change = db_item('SELECT * FROM ws_ai_changes WHERE id = 1');
+	print json_encode(ws_bulk_work_stopped(1, json_decode($change['fields'], true), json_decode($change['snapshot'], true)));
 	exit;
 }
 

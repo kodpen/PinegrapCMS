@@ -21,8 +21,7 @@ description: Bug hunt of one assistant card that changes many records (orders, r
 
 ## What is left, and small?
 - The refusal of a task filter over 200 says how many were counted before the search stopped, not how many match.
-- When the account that pressed "Apply" is deleted while its run goes on, the card ends "Invalid request." and does not say what was written.
 - A task row the request died in stays "Not known": neither settled nor undone. In an Undo such a row is told as changed since, though it went back.
-- The orders card's heading counts the rows left out after a card was closed.
+- The heading counts the rows left out after a card was closed: no fault, the line under it says how many were written.
 
 Related: docs/memory/workspace/assistant-bulk-work.md, docs/memory/workspace/assistant-chain-many-orders.md, docs/memory/workspace/workspace-bulk-update-rules.md
