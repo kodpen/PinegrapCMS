@@ -1053,6 +1053,7 @@
 - site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo [decision: here]
 - site-keeper-look-own-answer.md: Only an answer the site signed itself says that a publication of the Site keeper is broken or in order; a front server's error, a cache or another site is "could not be looked at"
 - site-keeper-mysql-trial.md: The Site keeper run on MySQL 8.0 and 8.4 beside MariaDB, from the set-up to a publication, its Undo, a pause and the summary's mail: the same rows and mails, and how it was tried
+- site-keeper-news-below.md: Site keeper, new entries of a followed feed that stand below the first 100 a look reads: counted as left unread up to a bound ("more than N"), once, and shown in the duty's row until a run told them
 - site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice [decision: here]
 - site-keeper-news-waiting.md: Site keeper, news of a followed source that no run was given yet: when an entry counts as seen, the order and the bound of the waiting list, and where what falls off it is told
 - site-keeper-news.md: Site keeper, the ready duty that follows sources: the look before a run, what counts as new at a page or feed, the marks kept and when they move on, the person's list and picture tick [decision: here]
