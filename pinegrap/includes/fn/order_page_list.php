@@ -933,6 +933,22 @@ function pg_order_page_list_select($paid_known)
 }
 
 /**
+ * The query that gives 1 while an order of the list was charged in another
+ * currency than the base one. The currency is asked before the list's own
+ * condition: a shipping filter reads every line of an order, and an order of
+ * the base currency has no need of it. Pure.
+ *
+ * @param string $from  the list's tables
+ * @param string $where the list's condition
+ * @param string $base  base currency code
+ * @return string
+ */
+function pg_order_page_list_other_currency_sql($from, $where, $base)
+{
+    return 'SELECT 1 FROM ' . $from . " WHERE (UPPER(TRIM(orders.charged_currency)) NOT IN ('', '" . escape($base) . "')) AND (" . $where . ') LIMIT 1';
+}
+
+/**
  * The list's source, null for a user who may not read it. $params are the
  * screen's filters (pg_order_page_list_state()).
  */
@@ -955,7 +971,7 @@ function pg_order_page_list_source($user, $params)
         if ($answer === null) {
             $base = pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
             $answer = !pg_order_charged_ready()
-                || !db_value('SELECT 1 FROM ' . $from . ' WHERE ' . $where . " AND (UPPER(TRIM(orders.charged_currency)) NOT IN ('', '" . escape($base) . "')) LIMIT 1");
+                || !db_value(pg_order_page_list_other_currency_sql($from, $where, $base));
         }
 
         return $answer;

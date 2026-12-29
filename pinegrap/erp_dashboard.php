@@ -33,13 +33,16 @@ $liveform = new liveform('erp_dashboard');
 
 $today = date('Y-m-d');
 $open_documents = erp_aging_invoices('', $today);
-$receivables = erp_aging_summary('sales', $today, 5, $open_documents);
-$payables = erp_aging_summary('purchase', $today, 5, $open_documents);
+// The open lines of the opening balances are read once for both directions.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+$open_rows = erp_opening_lines_joined($open_documents, $today);
+$receivables = erp_aging_summary('sales', $today, 5, $open_rows);
+$payables = erp_aging_summary('purchase', $today, 5, $open_rows);
 // What is left of the opening balances is owed too, and is no document.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
 $receivables_opened = erp_openings_left('sales', $today, 0, $open_documents);
 $payables_opened = erp_openings_left('purchase', $today, 0, $open_documents);
-unset($open_documents);
+unset($open_documents, $open_rows);
 $cash = erp_aging_cash_total();
 $buckets = erp_aging_buckets();
 

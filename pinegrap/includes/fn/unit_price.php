@@ -351,7 +351,11 @@ function pg_unit_price_products($ids, $order_id = 0)
     }
 
     $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
-    $missing = array_diff($ids, array_keys($known));
+    // Only the products asked for are looked at: a page that prices them one
+    // by one comes here for each, with all of its products known by then.
+    $missing = array_filter($ids, function ($id) use (&$known) {
+        return !array_key_exists($id, $known);
+    });
 
     if ($missing && pg_product_content_ready()) {
         $known += array_fill_keys($missing, null);
@@ -362,7 +366,15 @@ function pg_unit_price_products($ids, $order_id = 0)
         }
     }
 
-    return array_filter(array_intersect_key($known, array_flip($ids)));
+    $found = array();
+
+    foreach ($ids as $id) {
+        if (!empty($known[$id])) {
+            $found[$id] = $known[$id];
+        }
+    }
+
+    return $found;
 }
 
 /**

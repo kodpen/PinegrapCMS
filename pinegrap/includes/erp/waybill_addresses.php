@@ -280,6 +280,9 @@ function erp_waybill_open_orders($limit)
     $orders = array();
     $offset = 0;
 
+    // The goods line is asked with LIMIT 1 and no EXISTS: MariaDB answers an
+    // EXISTS here by reading the lines of every order of the shop first.
+
     do {
         $rows = (array) db_items("SELECT orders.id, orders.order_number, orders.billing_first_name, orders.billing_last_name, orders.billing_country, orders.billing_company, orders.billing_email_address,
                 contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name, contacts.business_country AS contact_country,
@@ -289,9 +292,9 @@ function erp_waybill_open_orders($limit)
             LEFT JOIN contacts ON contacts.id = orders.contact_id
             WHERE " . erp_order_billable_sql('orders.status') . "
               AND orders.contact_id > 0
-              AND EXISTS (SELECT 1 FROM order_items
+              AND (SELECT 1 FROM order_items
                 WHERE order_items.order_id = orders.id AND order_items.saved_for_later = 0
-                  AND " . erp_waybill_goods_line_sql() . ")
+                  AND " . erp_waybill_goods_line_sql() . " LIMIT 1) IS NOT NULL
               AND (NOT " . $noted . $partly . ")
             ORDER BY orders.order_date DESC, orders.id DESC
             LIMIT " . $offset . ", " . $rows_read);

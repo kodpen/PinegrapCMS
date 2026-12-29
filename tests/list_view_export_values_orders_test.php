@@ -37,7 +37,7 @@ function test_list_view_export_values_orders_screen_gives_the_values()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 
-	pg_assert_contains("AND (UPPER(TRIM(orders.charged_currency)) NOT IN (''", $source, 'the currency rule over every order of the list, not over one batch');
+	pg_assert_contains("!db_value(pg_order_page_list_other_currency_sql(\$from, \$where, \$base))", $source, 'the currency rule over every order of the list, not over one batch');
 	pg_assert_contains("'datetime', (int) \$row['order_date']", $source, 'the order date is the order\'s moment');
 	pg_assert_contains("pg_list_cell_export(\$cells['total'], 'money', \$amount)", $source, 'the total is the shown figure');
 	pg_assert_contains("\$amount = pg_order_list_amount_minor(", $source);

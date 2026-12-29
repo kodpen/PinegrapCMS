@@ -143,7 +143,8 @@ function pg_comment_list_search($reviews_ready, $questions_ready, array $bin_fol
         'columns' => array(
             'comments.name',
             'comments.message',
-            "COALESCE(NULLIF(" . pg_comment_subject_sql() . ", ''), page.page_name)",
+            // One reading of the subject a comment: NULLIF() would run it again.
+            'COALESCE(' . pg_comment_subject_sql() . ', page.page_name)',
             'user.user_username',
         ),
         'labels' => $labels,
