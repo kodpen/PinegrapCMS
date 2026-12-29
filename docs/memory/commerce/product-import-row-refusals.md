@@ -16,8 +16,8 @@ description: Product import rows left out and why each list says so (too large, 
   - a product in the Recycle Bin (`rows_binned`).
   - a yes/no cell that is neither (`rows_not_yes_no`), or a new code that is another product's barcode (`rows_code_is_barcode`): `product-file-every-week-hunt.md`;
   - a contact group a User-role user cannot reach (`rows_contact_group_denied`); a row without a code (`rows_no_name`): bug hunt #14076.
+  - a Minimum Quantity above the Maximum Quantity, with what the product keeps already (`pg_products_import_quantities_problem()`, the product screen's rule; #23446). A minimum alone on a new product is taken.
 - The readers are pure, in `includes/fn/ecommerce.php`: `pg_products_import_price_read()` (`cents`, `too_large`), `pg_products_import_row_prices()` (adds `too_large`), `pg_products_import_row_decimals_problem()` (`''`, `not_number`, `too_large`), `pg_products_import_quantity_refusal()` (`not_whole`, `not_number`, called once `pg_products_mass_quantity_value()` gave null).
-- Before (#4719, PR #4917) a too-large price was reported as "not an amount" and a fractional, negative or too-large stock, weight or size as "not a number": the operator looked for a typo that was not there.
 
 ## What happens to a row whose product is in the Recycle Bin?
 - The product lookup reads `recycled` when the bin's upgrade step has run (`pg_catalog_bin_ready()`); a binned product's row is left out and listed ("…because their product is in the Recycle Bin"), whether Update Existing Products is on or off. A binned product still holds its code (`pg_product_name_holder()`), so the row cannot create a new one either.
