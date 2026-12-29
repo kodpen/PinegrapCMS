@@ -129,7 +129,8 @@ function pg_shipment_pill_word(array $parcel)
  * The units of an order's lines: sent, given back before they were sent, and
  * still to send. Pure.
  *
- * - A counter sale was handed over as it was paid.
+ * - A counter sale was handed over as it was paid; of a line sold on
+ *   pre-order with a typed quantity (counter_handover.php), that many were.
  * - Where a shipped quantity was typed, that many left, 0 too; where none
  *   was, all of the line left once its address has a parcel that left
  *   (pg_shipment_left_shop()), and none before. The orders' Shipped pill reads the same.
@@ -181,7 +182,7 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
             && (($day === '') || (($day < date('Y-m-d', $since)) && empty($line['moved'])) || ($placed < (int) $now - PG_PREORDER_ORDER_DAYS * 86400));
 
         if ((string) ($order['type'] ?? '') === 'local') {
-            $sent = $ordered;
+            $sent = (($day !== '') && !empty($line['show_shipped_quantity'])) ? $sent : $ordered;
         } elseif (!$typed) {
             $sent = !empty($line['tracked']) ? $ordered : 0;
             $known = !empty($line['tracked']) || !$old;

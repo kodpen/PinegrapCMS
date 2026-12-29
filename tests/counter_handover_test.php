@@ -1,0 +1,80 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A pre-order sold at the counter waits for its hand-over: its mark, what
+ * can be handed over now and what a line's bundle components hold back
+ * (includes/fn/counter_handover.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
+
+function _counter_handover_state($item_id, $units, $waits)
+{
+	return array('item_id' => $item_id, 'units' => $units, 'waits' => $waits, 'preorder' => '', 'trial' => 0, 'product_id' => 1, 'gone' => false);
+}
+
+function _counter_handover_units($ordered, $sent, $refunded = 0)
+{
+	return array('ordered' => $ordered, 'sent' => $sent, 'refunded' => $refunded, 'to_send' => $ordered - $sent - $refunded, 'known' => true);
+}
+
+function test_counter_handover_condition()
+{
+	pg_assert_same('(1 = 0)', pg_counter_line_waits_sql('order_items', 'orders', false), 'before the upgrade nothing waits');
+	pg_assert_contains("o.type = 'local'", pg_counter_line_waits_sql('oi', 'o', true));
+}
+
+function test_counter_handover_units_that_wait()
+{
+	pg_assert_same(array(5 => 3), pg_pack_lines_waiting(array(_counter_handover_state(5, 4, 3)), array(5 => _counter_handover_units(4, 0))), 'a line');
+	pg_assert_same(array(), pg_pack_lines_waiting(array(_counter_handover_state(5, 4, 0)), array(5 => _counter_handover_units(4, 0))), 'all here');
+	pg_assert_same(array(5 => 2), pg_pack_lines_waiting(array(_counter_handover_state(5, 12, 4), _counter_handover_state(5, 4, 1)), array(5 => _counter_handover_units(4, 0))),
+		'a set waits with the component that misses the most sets');
+	pg_assert_same(array(5 => 1), pg_pack_lines_waiting(array(_counter_handover_state(5, 9, 1)), array(5 => _counter_handover_units(4, 1, 1))), 'one of three in a set holds the whole set');
+	pg_assert_same(array(5 => 2), pg_pack_lines_waiting(array(_counter_handover_state(5, 4, 4)), array(5 => _counter_handover_units(4, 2))), 'never more than is to send');
+}
+
+function test_counter_handover_lines()
+{
+	$lines = array(array('id' => 5, 'name' => 'Riesling'), array('id' => 6, 'name' => 'Merlot'), array('id' => 7, 'name' => 'Port'));
+	$units = array(5 => _counter_handover_units(4, 0), 6 => _counter_handover_units(2, 2), 7 => _counter_handover_units(3, 1));
+
+	$out = pg_counter_handover_of($lines, $units, array(5 => 4, 7 => 1));
+
+	pg_assert_same(array(5, 7), array_keys($out), 'a line handed over is done');
+	pg_assert_same(array(0, 4), array($out[5]['ready'], $out[5]['waits']));
+	pg_assert_same(array(1, 1), array($out[7]['ready'], $out[7]['waits']));
+}
+
+// Goods do not leave the shop before the buyer approved their proof.
+function test_counter_handover_waits_for_a_proof()
+{
+	$units = array(5 => _counter_handover_units(2, 0));
+	$out = pg_counter_handover_of(array(array('id' => 5, 'name' => 'Mug', 'proof_waits' => '1')), $units, array());
+
+	pg_assert_same(0, $out[5]['ready']);
+	pg_assert_same('', pg_counter_handover_button($out[5]));
+	pg_assert_contains('proof of Mug', pg_counter_handover_none_text($out[5]));
+	pg_assert_same(2, pg_counter_handover_of(array(array('id' => 5, 'name' => 'Mug', 'proof_waits' => '0')), $units, array())[5]['ready']);
+	pg_assert_contains('Nothing of this line', pg_counter_handover_none_text(null));
+}
+
+function test_counter_handover_words()
+{
+	$texts = array('waits' => '1 on back order, not in yet', 'trial' => 'Trial, not paid yet');
+
+	pg_assert_same(array('ready' => 'To hand over: 2'), pg_counter_handover_texts(array('ready' => 2, 'waits' => 0), array()));
+	pg_assert_same(array('waits' => $texts['waits']), pg_counter_handover_texts(array('ready' => 0, 'waits' => 1), $texts));
+	pg_assert_same(array('ready' => 'To hand over: 1', 'waits' => $texts['waits']), pg_counter_handover_texts(array('ready' => 1, 'waits' => 1), $texts));
+}

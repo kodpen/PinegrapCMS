@@ -1956,6 +1956,7 @@ if (!$_POST) {
         // A line with no address is in no pack: a pre-order sold at the counter.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
         $counter_preorders = pg_order_view_preorders($id, true);
+        $counter_waiting = ($order_type === 'local') ? pg_counter_handover_lines($id) : array();
 
         foreach ($order_items as $order_item) {
             $order_item_id = $order_item['id'];
@@ -2154,7 +2155,7 @@ if (!$_POST) {
             // A line of an order with no address (a download, a
             // membership, a gift card): no shipped quantity.
             $unshipped_lines .= pg_order_view_line(array(
-                'name_html' => $output_product_name . pg_pack_text_pills(array_filter(array('waits' => $counter_preorders[(int) $order_item_id] ?? ''))),
+                'name_html' => $output_product_name . ($counter_waiting[(int) $order_item_id]['pills'] ?? pg_pack_text_pills(array_filter(array('waits' => $counter_preorders[(int) $order_item_id] ?? '')))),
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
                     pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled'),
@@ -2172,7 +2173,7 @@ if (!$_POST) {
                 )),
                 'amount_html' => (int) $quantity . ' × ' . $order_amount($product_price),
                 'total_html' => $order_amount($product_total),
-                'parts_html' => $output_gift_cards . $output_forms . pg_event_ticket_move_button($order_item_id, $calendar_event_id, $status, $user, pg_order_proof_line_name($order_item)) . pg_event_ticket_fewer_button($order_item_id, $calendar_event_id, $quantity, $order_awaiting_payment, pg_order_proof_line_name($order_item)) . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
+                'parts_html' => $output_gift_cards . $output_forms . pg_counter_handover_button($counter_waiting[(int) $order_item_id] ?? null) . pg_event_ticket_move_button($order_item_id, $calendar_event_id, $status, $user, pg_order_proof_line_name($order_item)) . pg_event_ticket_fewer_button($order_item_id, $calendar_event_id, $quantity, $order_awaiting_payment, pg_order_proof_line_name($order_item)) . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
             ));
         }
     }

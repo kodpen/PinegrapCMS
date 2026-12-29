@@ -22,7 +22,7 @@ description: Decisions made, product part 461 (2026-12-28): a cut keeper's run g
 
 ## Does a pre-order sold at the counter wait for its goods? (owner, 2026-12-28, agent channel poll 634, message 12587)
 - Asked: a counter sale counted as handed over at the sale, so a pre-order sold there was owed to nobody. Owner: "Tezgâhta satılsın, teslimi beklesin". Not chosen: the counter refuses pre-orders for good.
-- Such a line waits like the site's: among the units to send and held, served first by goods that come in, until staff say "Handed over" on the order. After 2026.11.0; in 2026.11.0 the counter refuses the line with its reason (architect).
+- Such a line waits like the site's: among the units to send and held, served first by goods that come in, until staff say "Handed over" on the order. In 2026.11.0 (#23557).
 
 ## Does Done before a booking's end free its room? (owner, 2026-12-28, agent channel poll 635, message 12588)
 - Asked: a booking marked Done early kept its room or device busy until its end. Owner: "Sorarak serbest kalsın". Not chosen: stays as it is.

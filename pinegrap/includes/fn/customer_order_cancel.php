@@ -204,9 +204,10 @@ function pg_customer_order_cancel_facts(array $order, array $lines, array $parce
             'given_when_paid' => ((int) ($line['email_page'] ?? 0) > 0)
                 || ($gives && (empty($line['preorder_waits']) || $membership || !empty($line['gift_card']))),
             'shipped'         => in_array(0, $parcels, true) || in_array((int) ($line['ship_to_id'] ?? 0), $parcels, true),
-            // The counter hands goods over with the sale (pg_units_to_send()).
+            // The counter hands goods over with the sale (pg_units_to_send()),
+            // but for a pre-order that waits for its goods.
             'handed_over'     => ((int) ($line['shipped_quantity'] ?? 0) > 0)
-                || (((string) ($order['type'] ?? '') === 'local') && !$event && !$gives),
+                || (((string) ($order['type'] ?? '') === 'local') && !$event && !$gives && empty($line['counter_waits'])),
             // A deleted event may have begun, and so may a date removed at a
             // time nobody kept. A deleted product may have given
             // something, which only a paid order gives.
@@ -229,12 +230,15 @@ function pg_customer_order_cancel_lines($order_id, $now)
 {
     $order_id = (int) $order_id;
     $waits = pg_preorder_access_ready() ? '((order_items.preorder_date IS NOT NULL) AND (order_items.access_from IS NULL))' : '0';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
     $lines = db_items(
         "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.ship_to_id, order_items.shipped_quantity,
+            " . pg_counter_line_waits_sql() . " AS counter_waits,
             order_items.calendar_event_id, order_items.recurrence_number, " . $waits . " AS preorder_waits,
             " . pg_order_line_title_sql() . " AS short_description, products.gift_card, products.membership_renewal, products.grant_private_access,
             products.private_folder, products.send_to_page, products.email_page, products.id AS product_row
         FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql() . "
         ORDER BY order_items.id");

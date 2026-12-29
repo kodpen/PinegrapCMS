@@ -17,7 +17,7 @@ module: stock_waiting
 - Not: a supplier feed's stock (nothing came in), a deleted order's put-back, a bundle (its components are served), a product just switched to tracked.
 
 ## Which lines wait, for how many units?
-- `pg_stock_waiting_lines()`: active lines and bundle components with a delivery, `stock_taken` recorded below what was asked, orders `complete` / `exported`, no counter sale, last 90 days (`PG_PICK_WAITING_DAYS`); a line sold on pre-order for a day in them or ahead, or put off to one since, up to 365 days back (`pg_preorder_line_recent_sql()`, read by a shelf count's and Pack's held units too).
+- `pg_stock_waiting_lines()`: active lines and bundle components with a delivery, `stock_taken` recorded below what was asked, orders `complete` / `exported`, of a counter sale only pre-orders not handed over, last 90 days (`PG_PICK_WAITING_DAYS`); a line sold on pre-order for a day in them or ahead, or put off to one since, up to 365 days back (`pg_preorder_line_recent_sql()`, read by a shelf count's and Pack's held units too).
 - `pg_stock_waiting_owed()`: units still to send (`units-to-send.md`: tracking, shipped quantity, refunds before sending) less those taken and not yet sent. `ship_date` is not read.
 - Stock Planning's owed units are the same lines (`erp/erp-stock-plan-owed-units.md`): a unit given leaves the stock and the owed units together.
 

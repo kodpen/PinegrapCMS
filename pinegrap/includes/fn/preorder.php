@@ -1203,21 +1203,6 @@ function pg_preorder_days_text($product_ids)
 }
 
 /**
- * Why a product cannot be sold at the counter for its pre-order, or '' when
- * it can: the sale hands the goods over, and those of a running pre-order are
- * not here before its day. Plain text.
- *
- * @param  int $product_id
- * @return string
- */
-function pg_preorder_counter_refusal($product_id)
-{
-    $day = pg_preorder_days_text(array($product_id))[(int) $product_id] ?? '';
-
-    return ($day === '') ? '' : (string) lang(array('string' => 'This is a pre-order that ships from {var:1}: it cannot be sold at the counter until that day. It can be ordered on the site.', 'vars' => array($day)));
-}
-
-/**
  * The query of pg_preorder_labels(): the products that can be a pre-order.
  *
  * @param  array $ids     Whole numbers above 0.
@@ -1376,15 +1361,18 @@ function pg_preorder_rows_labelled($rows, $id_key, $labels)
  * for a query on order_items once access_from is there. A line that waits for
  * its order's payment holds a mark in that column, not a day. A line to be
  * sent to an address whose product gives no access takes the day too when
- * the product is out (pg_preorder_access_none_close()): its parcel decides.
+ * the product is out (pg_preorder_access_none_close()): its parcel decides,
+ * as the hand-over does for goods sold at the counter.
  *
  * @return string
  */
 function pg_preorder_line_opened_sql()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
+
     return "(order_items.access_from IS NOT NULL
                     AND NOT " . pg_order_paid_access_waits_sql() . "
-                    AND (order_items.ship_to_id = 0
+                    AND ((order_items.ship_to_id = 0 AND NOT " . pg_counter_line_waits_sql('order_items', 'orders', true) . ")
                         OR EXISTS (SELECT 1 FROM products AS opened
                             WHERE opened.id = order_items.product_id
                                 AND opened.grant_private_access = 1
