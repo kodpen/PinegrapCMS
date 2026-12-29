@@ -525,41 +525,10 @@ function ws_assist_pl_ids($fields)
 }
 
 /**
- * The words of the pictures a change puts, as they stand and in each
- * language: they are read wherever the article's own words are.
- *
- * @param int   $job_id
- * @param mixed $fields the change's
- * @return array id => [language => texts]; "as drawn" for the picture's own
- */
-function ws_assist_pl_shown($job_id, $fields)
-{
-    $ids = ws_assist_pl_ids($fields);
-    $out = array();
-
-    if (!$ids) {
-        return $out;
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
-
-    foreach (array_intersect_key(ws_assist_picture_list($job_id), array_flip($ids)) as $id => $one) {
-        $doc = ws_canvas_open_doc((int) ($one['file_id'] ?? 0));
-        $own = $doc ? array_values(array_unique(array_column(pg_picture_tr_doc_words($doc), 'text'))) : array();
-
-        if ($own) {
-            $out[$id] = array('as drawn' => $own) + array_map('array_values', (array) ($one['words_in'] ?? array()));
-        }
-    }
-
-    return $out;
-}
-
-/**
  * The words of the pictures a record holds, as the store has them.
  *
  * @param int $record_id forms.id
- * @return array file name => [language => texts], as ws_assist_pl_shown()
+ * @return array file name => [language => texts]; "as drawn" for the picture's own
  */
 function ws_assist_pl_record($record_id)
 {
