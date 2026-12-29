@@ -162,6 +162,7 @@ function test_page_screen_field_names_unchanged()
 		'express_order_special_offer_code_label',
 		'express_order_special_offer_code_message',
 		'express_order_update_button_label',
+		'filter',
 		'folder',
 		'folder_view_files',
 		'folder_view_pages',
