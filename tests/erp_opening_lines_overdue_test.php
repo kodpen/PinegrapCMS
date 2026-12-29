@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * One account has one overdue sum wherever it is read: the aging report, My
- * Invoices, the menu's count, the Workspace's amount and the warning on an
- * order, with the open lines of its opening balance in it. The real queries
+ * Invoices, the menu's count, the Workspace's amount, the dashboard's Next up
+ * card and the warning on an order, with the open lines of its opening balance in it. The real queries
  * run on SQLite.
  *
  * @author      Erdal Güral (Kodpen)
@@ -61,6 +61,8 @@ require $pg_dir . '/includes/fn/erp_opening_lines.php';
 require $pg_dir . '/includes/fn/order_currency.php';
 pg_test_functions_define(array('includes/fn/ecommerce.php' => array('pg_erp_overdue_badge_sql', 'pg_erp_overdue_amount_sql', 'pg_erp_overdue_list_url')), '', null,
 	'function pg_order_cod_on_road_sql() {}');
+pg_test_functions_define(array('includes/dashboard/v2/cards/queue.php' => array('pg_dashboard_v2_queue_overdue')), '', null,
+	'function erp_aging_invoices() {} function erp_opening_lines_joined() {}');
 foreach (array('money', 'fx', 'held_deposit', 'open_deposits', 'aging', 'held_money', 'reconciliation', 'notify', 'storefront') as $file) {
 	$code = preg_replace('/^<\?php/', '', (string) file_get_contents($pg_dir . '/includes/erp/' . $file . '.php'));
 	$code = preg_replace_callback('/^function (\w+)\(/m', function ($m) { return 'function ' . (function_exists($m[1]) ? 'real_' : '') . $m[1] . '('; }, $code);
@@ -85,6 +87,7 @@ function overdue($account)
 		'my account' => $mine['overdue_count'] . ' ' . $mine['overdue'],
 		'my invoices' => count($listed) . ' ' . array_sum(array_column($listed, 'open_base')),
 		'menu and workspace' => (int) db_value(pg_erp_overdue_badge_sql($today)) . ' ' . (int) db_value(pg_erp_overdue_amount_sql($today)),
+		'next up card' => count($card = pg_dashboard_v2_queue_overdue($today)) . ' ' . array_sum(array_column($card, 'open_base')),
 		'order' => count($order) . ' ' . array_sum(array_column($order, 'open_base')),
 	);
 }
@@ -106,7 +109,7 @@ function erp_opening_lines_overdue_test_is($expected, $rows, $read, $message)
 
 function erp_opening_lines_overdue_test_all($figure)
 {
-	return array_fill_keys(array('aging', 'my account', 'my invoices', 'menu and workspace', 'order'), $figure);
+	return array_fill_keys(array('aging', 'my account', 'my invoices', 'menu and workspace', 'next up card', 'order'), $figure);
 }
 
 // 1,000.00 late, 500.00 of which 200.00 is paid late, 700.00 paid, 900.00 due
@@ -192,5 +195,5 @@ function test_erp_opening_lines_overdue_my_invoices_lists_the_line()
 		invoice(1, 7, 15, 25000);
 		$all = erp_storefront_documents(7);
 	', 'array_map(function ($row) { return $row["full_number"] . " " . $row["state"] . " " . $row["open"]; }, $all),
-		array(count(erp_storefront_documents(7, 2)), erp_storefront_document_count(7, 2, 2)), $all[1]["id"] === -$late && $all[1]["opening"]', 'the documents behind the sum');
+		array(count(erp_storefront_documents(7, 2)), erp_storefront_document_count(7, 2, 2)), $all[1]["id"] === -$late && $all[1]["opening"] && $all[1]["booked_on"] === day(60)', 'the documents behind the sum');
 }

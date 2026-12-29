@@ -1981,8 +1981,9 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
                     : $status_text[$state],
                 '__invoice_overdue_days' => ($state === 'overdue') ? (string)(int)$d['days'] : '',
                 '__invoice_order_number' => ((int)$d['order_id'] > 0) ? (string)$d['order_number'] : '',
-                // An old document has no page here: the statement names it.
-                '__invoice_pdf_url'      => $endpoint . (!empty($d['opening']) ? '?statement=1&download=1' : '?id=' . (int)$d['id']),
+                // An old document has no page here: the statement names it,
+                // from the day the opening was booked, whatever year that was.
+                '__invoice_pdf_url'      => $endpoint . (!empty($d['opening']) ? '?statement=1&download=1&from=' . rawurlencode((string)($d['booked_on'] ?? '')) : '?id=' . (int)$d['id']),
                 '__invoice_hours_url'    => $has_hours ? $endpoint . '?id=' . (int)$d['id'] . '&hours=1' : '',
             )));
             $rows .= pg_sw_uniquify_row_ids(pg_sw_sweep_tokens($html), $widget_id, (int)$d['id']);
