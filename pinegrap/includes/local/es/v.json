@@ -254,6 +254,7 @@
     "Version {n} restored.": "Versión {n} restaurada.",
     "Version {var:1}": "Versión {var:1}",
     "Version {var:1} failed": "La versión {var:1} falló",
+    "Version {var:1} is being applied": "Se está aplicando la versión {var:1}",
     "Version {var:1} is not tagged on GitHub, so its files cannot be verified until it is released.": "La versión {var:1} no está etiquetada en GitHub, así que sus archivos no se pueden verificar hasta que se publique.",
     "Version {var:1} is ready to run and this site is still on {var:2}.": "La versión {var:1} está lista para ejecutarse y este sitio sigue en la {var:2}.",
     "Version {var:1} is sitting in the files unrun, so the release notes are the place to start.": "La versión {var:1} está en los archivos sin ejecutar, así que conviene empezar por las notas de la versión.",

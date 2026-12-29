@@ -253,6 +253,7 @@
     "Version {n} restored.": "Version {n} wiederhergestellt.",
     "Version {var:1}": "Version {var:1}",
     "Version {var:1} failed": "Version {var:1} fehlgeschlagen",
+    "Version {var:1} is being applied": "Version {var:1} wird angewendet",
     "Version {var:1} is not tagged on GitHub, so its files cannot be verified until it is released.": "Version {var:1} ist auf GitHub nicht getaggt, daher können ihre Dateien erst nach der Veröffentlichung geprüft werden.",
     "Version {var:1} is ready to run and this site is still on {var:2}.": "Version {var:1} ist bereit zur Ausführung, und diese Website ist noch auf {var:2}.",
     "Version {var:1} is sitting in the files unrun, so the release notes are the place to start.": "Version {var:1} liegt ungenutzt in den Dateien, daher sind die Versionshinweise der richtige Ausgangspunkt.",

@@ -254,6 +254,7 @@
     "Version {n} restored.": "Version {n} restaurée.",
     "Version {var:1}": "Version {var:1}",
     "Version {var:1} failed": "Échec de la version {var:1}",
+    "Version {var:1} is being applied": "Application de la version {var:1}",
     "Version {var:1} is not tagged on GitHub, so its files cannot be verified until it is released.": "La version {var:1} n’est pas étiquetée sur GitHub ; ses fichiers ne peuvent donc pas être vérifiés avant sa sortie.",
     "Version {var:1} is ready to run and this site is still on {var:2}.": "La version {var:1} est prête à être exécutée et ce site est encore en {var:2}.",
     "Version {var:1} is sitting in the files unrun, so the release notes are the place to start.": "La version {var:1} attend dans les fichiers sans avoir été exécutée ; commencez donc par les notes de version.",

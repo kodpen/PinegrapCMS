@@ -129,10 +129,13 @@ function pg_install_ui_demo()
 
 // Above the first step when the database holds a Pinegrap site: going on
 // deletes it. Hidden while the upgrade of that site is the chosen action.
-function pg_install_ui_existing_site($hidden)
+// $version: the site's version when it is this package's, so a screen opened
+// again after an upgrade says that nothing is left of it; '' otherwise.
+function pg_install_ui_existing_site($hidden, $version = '')
 {
     return '<div class="pg-install-column' . ($hidden ? ' d-none' : '') . '" id="pg_existing_site_warning">'
         . pg_install_ui_notice('warning', 'bi-exclamation-triangle-fill', '<b>' . h(lang('A site is already installed in this database.')) . '</b>'
+            . (((string) $version !== '') ? '<div>' . h(lang(array('string' => 'It is at version {var:1}, and no upgrade is waiting.', 'vars' => $version))) . '</div>' : '')
             . '<div>' . h(lang('Going on with the installation replaces it: its pages, content, users and settings are deleted. To keep the site, go back to the control panel.')) . '</div>'
             . '<a class="pg-button pg-button-quiet pg-button-sm mt-3" href="../welcome.php"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back to the control panel')) . '</a>')
         . '</div>';
@@ -274,7 +277,18 @@ function pg_install_ui_versions_count($count, $done = false)
         : lang(array('string' => '{var:1} versions are applied', 'vars' => $count));
 }
 
-// The upgrade state. $args: from, to, count (versions applied), versions
+// Where an upgrade stands when its screen is opened: "running" in another
+// request, "unfinished" after a run that began and did not end, or "ready".
+function pg_install_upgrade_state($locked, $begun)
+{
+    if ($locked) {
+        return 'running';
+    }
+
+    return $begun ? 'unfinished' : 'ready';
+}
+
+// The upgrade state. $args: state (pg_install_upgrade_state()), from, to, count (versions applied), versions
 // and checks (rows of pg_install_ui_upgrade_row()), backup (true when the
 // server can write one), touches (a version changes the database), changes
 // (rows of what is new), note (the old dashboard's note this upgrade
@@ -284,7 +298,7 @@ function pg_install_ui_upgrade($args, $hidden)
 {
     $backup = '';
 
-    if (!empty($args['backup'])) {
+    if (!empty($args['backup']) && ($args['state'] !== 'running')) {
         $backup = '<div class="pg-install-upgrade-backup" id="pg_upgrade_backup_row">'
             . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_upgrade_backup"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Back up the database now')) . '</button>'
             . '<span class="pg-field-help" id="pg_upgrade_backup_result" role="status">' . h(lang('Writes sql.sql into a pre_upgrade folder under data/backups, which this screen can restore later.')) . '</span>'
@@ -292,8 +306,13 @@ function pg_install_ui_upgrade($args, $hidden)
     }
 
     $notice = empty($args['touches'])
-        ? pg_install_ui_notice('primary', 'bi-info-circle', h(lang('This upgrade does not change your database. Your pages, files and settings stay exactly as they are.')))
-        : pg_install_ui_notice('warning', 'bi-exclamation-triangle', h(lang('This version touches your database. It is recommended that you make a backup from the Backups area of the File Manager before you upgrade.')));
+        ? pg_install_ui_notice('primary', 'bi-info-circle', h(lang('This upgrade does not change your database. Your pages, files and settings stay exactly as they are.')), 'pg_upgrade_notice')
+        : pg_install_ui_notice('warning', 'bi-exclamation-triangle', h(lang('This version touches your database. It is recommended that you make a backup from the Backups area of the File Manager before you upgrade.')), 'pg_upgrade_notice');
+
+    // What to do before the start has no place over a run.
+    if ($args['state'] === 'running') {
+        $notice = '';
+    }
 
     $note = '';
 
@@ -316,7 +335,7 @@ function pg_install_ui_upgrade($args, $hidden)
 
     $body = '<div class="pg-install-upgrade-versions">'
         . '<span class="pg-pill">' . h($args['from']) . '</span><i class="bi bi-arrow-right" aria-hidden="true"></i><span class="pg-pill pg-tone-blue">' . h($args['to']) . '</span>'
-        . '<span class="pg-text-meta">' . h(pg_install_ui_versions_count($args['count'])) . '</span>'
+        . '<span class="pg-text-meta" id="pg_upgrade_count">' . h(pg_install_ui_versions_count($args['count'])) . '</span>'
         . '</div>'
         . '<ul class="pg-install-check-list" aria-label="' . h(lang('Software upgrade')) . '">' . $args['versions'] . '</ul>'
         . '<div class="pg-install-group" id="pg_upgrade_preflight">'
@@ -341,7 +360,18 @@ function pg_install_ui_upgrade($args, $hidden)
         . $args['install_radio']
         . '</div>';
 
-    return pg_install_ui_state('pg_upgrade_panel', lang('A new version is ready'), lang('The content of your site stays where it is. The upgrade only updates the database schema and the software files.'), $body, $foot, $hidden);
+    $heading = lang('A new version is ready');
+    $lead = lang('The content of your site stays where it is. The upgrade only updates the database schema and the software files.');
+
+    if ($args['state'] === 'running') {
+        $heading = lang('The upgrade is running');
+        $lead = lang('It was started in another window. You can follow it here.');
+    } elseif ($args['state'] === 'unfinished') {
+        $heading = lang('The upgrade is not finished');
+        $lead = lang('Continue it here: it goes on from the version that was recorded last.');
+    }
+
+    return pg_install_ui_state('pg_upgrade_panel', $heading, $lead, $body, $foot, $hidden);
 }
 
 // The upgrade's success block, with {from}, {to} and {count} filled in by
