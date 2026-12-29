@@ -412,7 +412,7 @@ function ws_keeper_moved_on($job)
         return true;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
     $told = (string) (json_decode((string) ($job['config'] ?? ''), true)['keeper_run']['words'] ?? '');
     $was = ws_keeper_same_words($before, $told) ? ws_keeper_run_kept($before['id']) : array('opened' => array());
 

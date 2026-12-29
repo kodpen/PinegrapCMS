@@ -82,7 +82,7 @@ function ws_keeper_dismissed_stand($lines)
  * market) each entry that differs stands for itself, without those the site
  * filled in at a publication. Pure.
  *
- * @param array $change action, fields (the list, or its JSON)
+ * @param array $change record_type, action, fields (the list, or its JSON)
  * @return array name => value as text
  */
 function ws_keeper_dismissed_values($change)
@@ -98,6 +98,11 @@ function ws_keeper_dismissed_values($change)
 
     foreach (ws_keeper_dismissed_fields($change) as $field) {
         $name = (string) ($field['name'] ?? '');
+
+        // The site works it out from the rhythm.
+        if ((string) ($change['record_type'] ?? '') . '.' . $name === 'keeper_rhythm.cost') {
+            continue;
+        }
 
         if (!ws_keeper_dismissed_is_set($field)) {
             $out[$name] = $text($field['to'] ?? null);

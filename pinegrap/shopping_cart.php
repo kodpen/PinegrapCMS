@@ -1020,24 +1020,15 @@ foreach ($order_items as $order_item) {
     }
     // if product has a required product, then make sure required product is in cart
     if ($order_item['required_product']) {
-        // find out if required product is in cart
-        $query =
-            "SELECT id
-            FROM order_items
-            WHERE
-                (order_id = ?)
-                AND (product_id = ?)" . pg_order_item_active_sql('order_items');
-        $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $order_item['required_product'])) or output_error('Query failed.');
-
         // if required product is not in cart, add product to cart and add notice, so user knows that required product was added to cart
-        if (mysqli_num_rows($result) == 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
+        if (!isset(pg_required_products_held($_SESSION['ecommerce']['order_id'] ?? 0)[(int) $order_item['required_product']])) {
             // get information about required product
             $query = "SELECT name, short_description FROM products WHERE id = ?";
             $result = db_q($query, array((string) $order_item['required_product'])) or output_error('Query failed.');
             $required_product = (array) mysqli_fetch_assoc($result);
 
             // add required product to cart, unless it cannot be bought now
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
             if (!pg_required_product_add($order_item['required_product'], $order_item['id'])) {
                 $liveform->mark_error('required_product', pg_required_product_error(($order_item['short_description'] != '') ? $order_item['short_description'] : $order_item['name']));
                 continue;

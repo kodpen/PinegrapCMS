@@ -29,7 +29,7 @@ module: stock_cost
 - Limit, the same as a purchase's: a typed cost equal to the make's unit cost goes with the undoing (`erp-purchase-undone-cost.md`).
 
 ## Where is a make's move seen today?
-- Stock and cost, Stock moves: "Make 12" as the document, a link. Stock history: "Used in a make: Make 12", a link for who may open the ERP (`pg_stock_move_refs()`). Profit reads sales alone and leaves makes out.
+- Stock and cost, Stock moves: "Make 12" as the document, a link. Stock history: "Used in a make: Make 12", a link for who may open the ERP (`pg_stock_move_refs()`). Profit reads sales alone and leaves makes out. Stock Planning counts the goods used as units gone (`erp-stock-plan-makes.md`).
 
 ## Is a shop without a make unchanged?
 - Yes: 40 random shops (689 purchases, sales, returns and cancellations) left the same costs, counts and moves on MariaDB 10.11 before and after (confirmed 1, 2026-12-28).

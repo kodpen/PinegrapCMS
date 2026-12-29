@@ -337,6 +337,7 @@
 - counter-sale-overview.md: Start file of the counter sale notes (Create Order, add_order.php, type local): what the counter sale is and which note holds what
 - counter-sale-pasted-list.md: Create Order takes a pasted list of codes and quantities (#19418): the window behind "Paste a list", which codes it reads, what a line answers, the order the products go in [decision: here]
 - counter-sale-phone.md: Counter sale (add_order.php) on a phone: no F2/F4/F9 hints without a keyboard, one "Complete the sale" with the floating bar, placeholder "Barcode or product" (#12930)
+- counter-sale-preorder.md: Create Order and POST /orders refuse a product whose pre-order day is still to come (2026.11.0 only): why, who asks, what stays sold, what replaces it (#23006) [decision: here]
 - counter-sale-required-product.md: Create Order adds the product another product requires (a bottle or keg deposit) as its own line, says which product asks for it, and the order's history says who took it off (#20629) [decision: here]
 - counter-sale-returns.md: How staff record a return of a counter sale (order type local): which lines are goods, received at once with ship_to_id 0, the refund, its till and date, Collect later, who may not record one
 - counter-sale-site-line-stages.md: A counter sale (Create Order, POST /orders) runs the site checkout's line stages for the buyer's account; rights follow pg_order_rights_user_id(); gift cards are refused at the counter (#10376)
@@ -957,6 +958,7 @@
 - orders-table-columns.md: Real column names of orders and order_items (tax, shipping, user_id, order_date, no SKU column), optional columns, status enum, and the shape the external API returns for an order.
 - orders-without-ship-date.md: All Orders' Date Type "Order Date (without a ship date)" and the Shipping Report's "No date" heading that opens it: the same orders, how Shipping Status reads with it, the link's period
 - outside-warehouse-hunt.md: Bug hunt of a shop whose parcels an outside warehouse packs (2026-12-23): Pack, packing slip, ShipWorks, tracking numbers by file and API; what was fixed and what was left
+- oversold-place-covers-order.md: An event place that comes back first goes to the orders of that date sold without one, oldest first; only the rest goes on sale and mails the waiting list; how both orders say so [decision: here]
 - own-currency-whole-units.md: A shop whose own currency has no decimals (JPY, KRW, ISK, CLP, VND) rounds prices, tax, discounts and totals to whole units in a cart that is in no market, or in a market of that currency (#19727)
 - paid-newsletter-hunt.md: Bug hunt of a paid newsletter with a members' archive (2026-12-28, #23040): access, paying list, campaign, public faces; the export now names folder access; what read clean, what was left
 - paid-order-stock-gone.md: Stock or an event's last place gone while the shopper pays (#18222): the paid order is placed as submitted, the oversold bell says the places asked and left, a cart page opened meanwhile cuts nothing [decision: decisions-made-product-292.md]
@@ -1054,6 +1056,7 @@
 - preorder-out-question-speed.md: How a list asks whether a pre-order is out (pg_preorder_out_lately()) on a shop with a million orders: the index on the lines' day (11.0.432), one answer a request, figures, which readers have no key
 - preorder-said-everywhere.md: Where sold out and a running pre-order are said besides the shop widgets: the shipped cards' stock note, the page's Product block and feed, Edit Product's head, the dashboard's To ship
 - preorder-ship-dates.md: The ship and delivery date of an advance order, when its wait ends before the day (goods came early, pre-order taken off by hand), and how far back the shop's lists look for it
+- presale-campaign-hunt.md: Bug hunt of a board game maker's pre-sale campaign (2026-12-28, PR #23070): add-on, set, limit, refunds and cancels before delivery, extra sent first, goods in two deliveries; fixed, clean, left
 - price-change-names-subscriptions.md: A price changed in a list, in bulk or by an import says how many running subscriptions follow it, from when the new price is charged and whether the customers are e-mailed
 - price-changed-while-checkout-open.md: What a checkout page left open does when a price, a tax or an offer changes meanwhile: which change goes through at the amount shown and which sends the shopper back [decision: here]
 - price-history-hunt.md: Price history bug hunts (2026-12-11, 2026-12-18): legacy pages print the reference, rows of another currency, the recorder after a failed chunk, the supplier source; what read clean, what was left
@@ -1220,6 +1223,7 @@
 - public-swimming-pool-hunt.md: Bug hunt of a public swimming pool's year: day tickets by age, hour slots, a card of ten entries, a season ticket, lessons, a closed day, the gate; fixed, read clean, left [decision: decisions-made-product-362.md]
 - queue-places-hunt.md: Bug hunt of Calendars › Queue places and desks (2026-12-08, #14341): one fault fixed (removed keys given again), one bug issue (#14342), what read clean
 - rate-jumps-overnight-hunt.md: Bug hunt of a night in which the exchange rate jumps (2026-12-24): the rates job, a rate set by hand, open carts, orders and the ERP; what was fixed, what read clean, what is left
+- recording-studio-hunt.md: Bug hunt over a recording studio let by the hour (2026-12-28, #23092): nights, technicians, bought hours, a shared bill, a mix by link; three fixed, what held, what is missing
 - recurring-calendar-days.md: Recurring start dates are counted in calendar days with pg_calendar_days_later(), never time() + 86400 * N, so a clock change does not shift the date
 - recurring-commission-time-zone.md: The daily recurring commission check knows a period already written after the site's time zone is changed: a commission of the profile within two days of the period's start (#18836)
 - recycled-product-pickers-tag-cloud.md: A product in the Recycle Bin leaves the deposit product and form fee product lists and the Tag Cloud; what a setting that already names it shows, and why the cloud is filtered where it is read
@@ -1251,6 +1255,7 @@
 - return-refund-part-paid.md: What a return of a partly paid order gives back: what was received less what is still owed for the goods kept, on the card, in the save and in the API (#20688) [decision: decisions-made-product-373.md]
 - returned-parcel-no-estimate.md: What the designed Order View says of a parcel the carrier brings back: no estimated delivery, a "Returned to sender" step; one address of several; which other pages name no estimate
 - returns-goods-report.md: What returns brought back (Returns, the product's Performance card, Profit and loss): units fit, not fit, not said, the cost of the unfit, money given back; sets and old returns
+- review-request-preorder.md: The review request e-mail of an order with a pre-ordered product (#23076): held while a line waits for its day, started by the shipment that brings it or by the refund of its last waiting units
 - reward-points-store-credit-hunt.md: Bug hunt of reward points and store credit (2026-12-11): what the screen hunt fixed on My Account's classic template, what read clean, what was left
 - right-to-left-shop-hunt.md: Bug hunt of a shop in Arabic and Hebrew with English beside it (2026-12-24, #19828): direction of the page, the shop, the mails and papers, digits; what was fixed, what read clean, what is left
 - safety-training-firm-hunt.md: Bug hunt of a firm that gives first-aid and work-safety training to other firms' employees (2026-12-28): places bought first and named later, the list in the room, certificates, the firm's papers
@@ -1583,6 +1588,7 @@
 - walk-in-queue-store.md: Walk-in queue tables waiting_places, waiting_desks, waiting_tickets (11.0.266, WQ1b): what each holds, states, the keep-period clear, erase, export, inventory, contact merge [decision: here]
 - walk-in-queue.md: Walk-in queue features W1 to W14 (Calendars › Queue, queue.php, the desk, lobby, kiosk, report, events, API): what each does, the file that holds it and the PR that built it [decision: decisions-made-product-93.md, decisions-made-schema-47.md]
 - walk-in-tickets-hunt.md: Bug hunt of walk-in queue tickets (taking a number, the notices, the number page), 2026-12-05: three faults fixed in #13705, issue #13709 for a decision, what read clean
+- water-dealer-bottles-hunt.md: Bug hunt of a drinking water dealer with two vans (2026-12-28, #23099): the site order, the caller, the round on paper and a phone, bottles by place, a deposit given back
 - water-delivery-hunt.md: Bug hunt of a firm that brings bottled water every week (2026-12-28, #22668): deposits given back before the payment, offices on account, the driver's till; fixed, read clean, left [decision: decisions-made-schema-136.md]
 - webhook-payloads-hunt.md: The bug hunt in outgoing webhook bodies (webhook_payloads.php and what announces each event): what was fixed, what was read clean, what is left
 - wedding-list-hunt.md: Bug hunt of a wedding list (2026-12-25, #20729): guests who buy presents for one couple, gift cards, a return by the receiver, erasure; whose billing address, the recipient's name; fixed, clean, left [decision: decisions-made-product-379.md, decisions-made-product-381.md]

@@ -455,6 +455,7 @@ function ws_keeper_report_codes()
             'allowance_spent' => lang('The assistant\'s allowance is used up, so no duty starts until it renews'),
             'assistant_unfit' => lang('Its assistant has not passed its test, or its model changed since, so no duty starts'),
             'assistant_silent' => lang('Its assistant\'s service has answered no run for a day or longer; the duties go on by themselves once it answers'),
+            'server_cut'      => lang('The server has ended the site\'s work before its assistant could answer for a day or longer. The host\'s time limit for PHP is the thing to raise; the duties go on by themselves then'),
             'licence_ended'   => lang('The subscription is not valid now, so no duty starts'),
             'model_stopped'   => lang('The version of its assistant must not work unattended for now, so no duty starts'),
             'duty_paused'     => lang('A duty failed three times in a row and is paused; the other duties go on'),
@@ -492,7 +493,7 @@ function ws_keeper_report_codes()
  */
 function ws_keeper_report_own()
 {
-    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'assistant_silent', 'model_stopped', 'duty_paused', 'duty_failed', 'tool_changed', 'article_live', 'article_back', 'article_left', 'article_unseen');
+    return array('share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'assistant_silent', 'server_cut', 'model_stopped', 'duty_paused', 'duty_failed', 'tool_changed', 'article_live', 'article_back', 'article_left', 'article_unseen');
 }
 
 /**
@@ -621,6 +622,7 @@ function ws_keeper_report_duties($keeper)
  * nowhere.
  *
  * @param array  $lines ws_keeper_report_lines(), with made (ws_keeper_made_split())
+ *                      and pages (ids of pages it changed by itself)
  *                      and from (duty, run)
  * @param string $duty  its name, '' for none
  * @param bool   $trial
@@ -643,13 +645,20 @@ function ws_keeper_matter_mail($lines, $duty, $trial, $seen = '', $keeper = null
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
     $made = ($keeper && !empty($lines['made'])) ? ws_keeper_made_read($lines['made'], $keeper, (string) ($lines['from']['duty'] ?? '')) : array();
     $run = (int) ($lines['from']['run'] ?? 0);
+    $pages = array_map('intval', (array) ($lines['pages'] ?? array()));
 
-    return function () use ($lines, $numbers, $duty, $trial, $seen, $made, $run) {
+    if ($pages) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+    }
+
+    $called = $pages ? ws_keeper_pages_called($pages) : array();
+
+    return function () use ($lines, $numbers, $duty, $trial, $seen, $made, $run, $pages, $called) {
         $codes = ws_keeper_report_codes();
         // Nothing a mail may say: what it saw stands in the panel alone.
-        $more = !$lines['saw'] && !$made;
+        $more = !$lines['saw'] && !$made && !$pages;
         $saw = $more ? array(lang('More is in the panel')) : ws_keeper_report_sentences($lines['saw'], $codes['saw'], $numbers);
-        $parts = array_merge($saw ? array(array('title' => lang('What it saw'), 'lines' => $saw)) : array(), ws_keeper_made_parts($made));
+        $parts = array_merge($saw ? array(array('title' => lang('What it saw'), 'lines' => $saw)) : array(), ws_keeper_made_parts($made), $pages ? ws_keeper_pages_parts($pages, $run, $called) : array());
 
         foreach (array('did' => lang('What it did'), 'waits' => lang('What waits for you')) as $part => $name) {
             $said = ws_keeper_report_sentences($lines[$part], $codes[$part], $numbers);
@@ -668,8 +677,8 @@ function ws_keeper_matter_mail($lines, $duty, $trial, $seen = '', $keeper = null
         }
 
         return array(
-            lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $saw ? (($more && ($duty !== '')) ? $duty : reset($saw)) : ws_keeper_made_subject($made)))),
-            ws_keeper_report_html($saw ? lang('The Site keeper saw something unusual') : (in_array(false, array_column($made, 'alone'), true) ? lang('The Site keeper published something new') : lang('The Site keeper published by itself')), $parts, $trial, $seen),
+            lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $saw ? (($more && ($duty !== '')) ? $duty : reset($saw)) : (($pages && !$made) ? ws_keeper_pages_subject($pages, $called) : ws_keeper_made_subject($made))))),
+            ws_keeper_report_html($saw ? lang('The Site keeper saw something unusual') : (($pages && !$made) ? lang('The Site keeper changed the site by itself') : (in_array(false, array_column($made, 'alone'), true) ? lang('The Site keeper published something new') : lang('The Site keeper published by itself'))), $parts, $trial, $seen),
         );
     };
 }
@@ -684,7 +693,9 @@ function ws_keeper_matter_mail($lines, $duty, $trial, $seen = '', $keeper = null
  *                                ws_keeper_report_lines(); run: the job
  *                                whose changes wait; tell: the duty
  *                                says yes, so it goes out without a line the
- *                                site knows too, once a day a duty
+ *                                site knows too, once a day a duty; pages:
+ *                                the numbers of the pages it changed by
+ *                                itself, which the caller tells once
  * @param int        $trial_until the end of the trial week, 0 for none
  * @param int        $now
  * @param string     $only        one address of the list, '' for all
@@ -707,7 +718,9 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
     list($made, $lines['did'], $lines['saw']) = ws_keeper_made_split($lines['did'], $lines['saw']);
 
-    if (!$lines['saw'] && !$made && empty($matter['tell'])) {
+    $pages = array_values(array_filter(array_map('intval', (array) ($matter['pages'] ?? array()))));
+
+    if (!$lines['saw'] && !$made && !$pages && empty($matter['tell'])) {
         return array('sent' => false, 'why' => 'empty');
     }
 
@@ -763,7 +776,7 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
         }
     }
 
-    if (!$claimed) {
+    if (!$claimed && !$pages) {
         return array('sent' => false, 'why' => 'told');
     }
 
@@ -781,8 +794,9 @@ function ws_keeper_tell_now($keeper, $matter, $trial_until, $now, $only = '')
     // Read anew at each sending: an article may be taken back in between.
     $lines['made'] = array_values($made);
     $lines['from'] = array('duty' => (string) ($matter['duty'] ?? ''), 'run' => (int) ($matter['run'] ?? 0));
-    // Nobody tells of a publication twice: a refused mail is kept.
-    $keep = $made && !$lines['saw'];
+    $lines['pages'] = $pages;
+    // Nobody tells of a publication or a changed page twice: a refused mail is kept.
+    $keep = ($made || $pages) && !$lines['saw'];
 
     // To the first of the list alone, and to the next one where nobody has
     // seen it (ws_keeper_seen_look()).

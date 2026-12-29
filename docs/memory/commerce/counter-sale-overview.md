@@ -27,6 +27,7 @@ description: Start file of the counter sale notes (Create Order, add_order.php, 
 - Goods brought back, recorded by staff: `counter-sale-returns.md`.
 - A product that requires another (a deposit): `counter-sale-required-product.md`.
 - A customer's list of codes and quantities pasted at once: `counter-sale-pasted-list.md`.
+- A pre-order whose day is still to come is refused, in 2026.11.0: `counter-sale-preorder.md`.
 - A ticket of an event and its date: `counter-sale-event-date.md`.
 - What the second bug hunt fixed and read clean: `counter-sale-2-hunt.md`.
 

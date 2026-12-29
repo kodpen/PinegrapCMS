@@ -358,9 +358,11 @@ function pg_order_state_restored_mail_send(array $order, $to)
 /**
  * Asks for the review of an order whose payment was just recorded after it
  * was shipped (cash on delivery): at the shipment it was unpaid, which is no
- * purchase, so nothing was asked. Only when the customer was told of the
+ * purchase, so nothing was asked. Also of one whose pre-ordered units, for
+ * which the request waited, were refunded instead of sent
+ * (pg_review_order_refunded()). Only when the customer was told of the
  * shipment, and once per order (pg_review_request_start()). Nothing here
- * stops the payment.
+ * stops the payment or the refund.
  *
  * @param int $order_id
  * @return void
@@ -384,7 +386,7 @@ function pg_order_state_review_on_payment($order_id)
             pg_review_request_start($order_id);
         }
     } catch (Throwable $error) {
-        pg_order_state_mails_error('Review request of paid order ' . $order_id, $error);
+        pg_order_state_mails_error('Review request of order ' . $order_id, $error);
     }
 }
 

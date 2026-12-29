@@ -78,7 +78,7 @@ function ws_outside_texts_kinds()
             'note'         => 'a job only makes a new one, which is one person\'s own until they share it',
         ) + $why('writes no text of its own', array(
             'stock', 'commission', 'cart_quote', 'subscription', 'redirect', 'review_date', 'record_review_date', 'exchange_rates', 'ship_date_adjustment', 'calendar_day',
-            'booking_needs', 'group_members', 'translation_update', 'page_restore', 'page_times', 'bundle_publish', 'flow_state', 'mail_state',
+            'booking_needs', 'group_members', 'translation_update', 'page_restore', 'page_times', 'bundle_publish', 'flow_state', 'keeper_rhythm', 'mail_state',
             'message_mark', 'message_task', 'maintenance_page', 'note_keep', 'note_copy', 'task_item', 'task_repeat', 'task_restore', 'task_timer', 'own_quiet_hours',
         )) + $why('only the team reads it', array(
             'contact', 'erp_account', 'user', 'channel', 'folder', 'ad_region', 'shipping_zone', 'glossary_term', 'memory', 'memory_record',

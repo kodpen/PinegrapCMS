@@ -138,6 +138,8 @@ function ws_change_card_warning($viewer, $row, $types, $fields, $sees, $board)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
         $asked = ($action === 'create') ? null : ws_change_record('form', (int) $row['record_id']);
         $warning = ws_change_form_complete_warning($action, is_array($asked) ? array('by_assistant' => true) + $asked : null, $values);
+    } elseif ($sees && $pending && ($type === 'keeper_rhythm')) {
+        $warning = ws_keeper_rhythm_warning($row, $fields);
     } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
         $warning = ws_ai_tw_warning($type);
     } elseif ($sees && $pending && (ws_ai_nk_message_warning($type, $values) !== '')) {

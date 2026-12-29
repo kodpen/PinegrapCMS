@@ -628,8 +628,10 @@ function pg_user_id_is_keeper($id) { return true; }
 function ws_ai_loop_sentence($code) { return $code; }
 function ws_ai_premium_sentence() { return ''; }
 function ws_assist_told_kind($reason) { return 'x'; }
+function ws_assist_told_kind_said($kind) { return 'Kind ' . $kind; }
+function ws_keeper_server_cut($row) { return !empty($row['ended']); }
 function ws_assist_log_lines($text) { return array(); }
-function ws_assist_config_change($id, $change) {}
+function ws_assist_config_change($id, $change) { $GLOBALS['kind'] = $change(array())['failed_by']; }
 function ws_keeper_job_stop($job, $changes, $now) { if ($GLOBALS['stop'] !== '') { $GLOBALS['log'][] = 'stopped'; } return $GLOBALS['stop']; }
 function ws_keeper_job_cut($id) { return $GLOBALS['cut']; }
 function ws_keeper_cut_line($job, $values) { return $values; }
@@ -646,6 +648,9 @@ $out['turns'] = array(implode($sql), $log); $settled--;
 $cut = array(); $sql = array(); $log = array();
 ws_assist_request_failed($row, 'No answer.');
 $out['failed'] = array(implode($sql), $log, $settled);
+$sql = array();
+ws_assist_request_failed(array('ended' => 1) + $row, 'No answer.');
+$out['server'] = array(implode($sql), $kind); $settled--;
 $spent = true; $stop = 'share'; $sql = array(); $log = array();
 ws_assist_request_failed($row, 'No tokens.');
 $out['spent'] = array(implode($sql), $log, $settled);
@@ -660,6 +665,8 @@ PHP;
 	pg_assert_same(array(), $out['turns'][1], 'it did not fail');
 	pg_assert_contains('No answer.', $out['failed'][0]);
 	pg_assert_same(array(array('failed'), 2), array_slice($out['failed'], 1));
+	pg_assert_contains('Kind server', $out['server'][0], 'the server that ended its calls is the reason');
+	pg_assert_same('server', $out['server'][1]);
 	pg_assert_contains('No tokens.', $out['spent'][0]);
 	pg_assert_same(array(array('failed', 'stopped'), 3), array_slice($out['spent'], 1), 'a refusal for the tokens is told as before');
 }

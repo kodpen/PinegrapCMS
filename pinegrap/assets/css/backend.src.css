@@ -12416,6 +12416,7 @@ button.no-popover:focus-visible {
   .pg-pick-label { flex-wrap: wrap; gap: 6px 12px; }
   .pg-pick-bin { min-width: 0; }
   .pg-pick-row .pg-list-row-main { flex-basis: 100%; order: 3; }
+  .pg-pick-units { margin-inline-start: auto; }
 }
 
 /* The Pack screen (pack.php): the scan field's row turns red for a refused
@@ -45507,18 +45508,54 @@ body.pg-measure-edit .order-1 .card-body .row {
 
 /* A narrow field alone in its row: the column keeps the row, so its label
    stays on one line and its help text runs the row's width; only the
-   control takes the span (N of the 12 columns, less one gap). Fields side
-   by side take their span on the column (md:col-N). */
+   control takes the span (N of the 12 columns, less one gap), and never less
+   than its value needs. Fields side by side take their span on the column
+   (md:col-N). */
 @media (min-width: 768px) {
   .pg-field-span-3 > :not(.form-label, .form-text, .invalid-feedback, legend) {
     max-width: calc((100% + var(--bs-gutter-x)) * 3 / 12 - var(--bs-gutter-x));
+    min-width: min(10rem, 100%);
   }
   .pg-field-span-4 > :not(.form-label, .form-text, .invalid-feedback, legend) {
     max-width: calc((100% + var(--bs-gutter-x)) * 4 / 12 - var(--bs-gutter-x));
+    min-width: min(11rem, 100%);
   }
   .pg-field-span-6 > :not(.form-label, .form-text, .invalid-feedback, legend) {
     max-width: calc((100% + var(--bs-gutter-x)) * 6 / 12 - var(--bs-gutter-x));
+    min-width: min(12rem, 100%);
   }
+
+  /* The spans ask the window, while the form is the left of two columns and
+     the open Assistant column takes its share of the same window: a quarter
+     of the row was 87px there and cut a date. Under the row's own width named
+     first a field takes half of the row, under the second all of it:
+     (N - 100%) * 999 is below zero, no floor, as long as the row is wider
+     than N. The narrower span stands later and wins on a column with two
+     (md:col-6 xl:col-4). No container query: its containment would hold a
+     maximized text editor in the card. The terms of a list and a column
+     pushed by an offset keep their place. */
+  body.pg-measure-edit .order-1 .card-body .row > [class*=":col-6"]:not(dt, dd, [class*="offset-"]) {
+    min-width: min(100%, (26rem - 100%) * 999);
+  }
+  /* Two groups of fields side by side (home and work of a contact): each
+     holds a row of its own, so they need more than two fields do. The :not()
+     gives the rule the weight it needs over the one of a single field. */
+  body.pg-measure-edit .order-1 .card-body .row > section[class*=":col-6"]:not([class*="offset-"]) {
+    min-width: min(100%, (40rem - 100%) * 999);
+  }
+  body.pg-measure-edit .order-1 .card-body .row > [class*=":col-4"]:not(dt, dd, [class*="offset-"]) {
+    min-width: max(min(50%, (36rem - 100%) * 999), min(100%, (24rem - 100%) * 999));
+  }
+  body.pg-measure-edit .order-1 .card-body .row > [class*=":col-3"]:not(dt, dd, [class*="offset-"]) {
+    min-width: max(min(50%, (39rem - 100%) * 999), min(100%, (19.5rem - 100%) * 999));
+  }
+}
+
+/* Words beside a number in one box ("in the till currency"): they shorten
+   before the number loses its room. A sign or a currency code is written
+   without text-truncate and is never cut. */
+.form-adorn > .form-adorn-text.text-truncate {
+  max-width: 50%;
 }
 
 /* The save bar: from 576 px a floating bar 56 px high, as wide as the

@@ -12,12 +12,12 @@ module: ws_task_bin
 - `ws_task_restore()` sets it back to 0. Who deleted is not stored: the delete writes a system line in the task's channel (tied to the task) and a Site Log line, with the title written out.
 
 ## How does a reader leave binned tasks out?
-- Every query that reads `ws_tasks` adds `ws_task_live_sql($alias)`: `(t.deleted_at = 0)`, or `1 = 1` before the step has run (`ws_task_bin_ready()`). `ws_task()` takes it, so every screen, API route and flow box reading one task sees a binned one as gone; `ws_task_binned()` alone reads the bin.
+- Every query that reads `ws_tasks` adds `ws_task_live_sql($alias)`: `(t.deleted_at = 0)`, `1 = 1` before the step has run (`ws_task_bin_ready()`). `ws_task()` takes it, so every screen, API route and flow box reading one task sees a binned one as gone; `ws_task_binned()` alone reads the bin.
 - `tests/workspace_task_bin_census_test.php` reads the source: a function with `FROM`/`JOIN ws_tasks` in a string and fewer gate calls than reads fails, unless it is in `workspace_task_bin_census_allowed()` (reads the bin on purpose, with the reason) or `_shared()` (one gated condition serves its reads). A new reader takes the gate or a line there.
 - A table name passed as a value is not seen by the census: the dashboard's Meetings box (`pg_dashboard_v2_pipeline_spans('ws_tasks', …)`) carries the gate by hand.
 
 ## Who may delete or restore?
-- The task's maker, or whoever manages its channel (`ws_can_manage_channel()`); a personal task (no channel) its maker alone; the person must see the task. `ws_task_delete_check()` / `ws_task_restore_check()` answer ok, error, code (`not_ready`, `not_found`, `forbidden`), status.
+- The task's maker, or whoever manages its channel (`ws_can_manage_channel()`); a personal task (no channel) its maker alone; an Undo of the change that made the task asks neither (`undo-new-task-note-event.md`); the person must see the task. `ws_task_delete_check()`, `ws_task_restore_check()`.
 
 ## What does a deleted task stop?
 - Its running timers are stopped and kept before the delete; its reminder's columns stay (the run reads no binned task), so one that went does not go again after a restore, which works the moment out again (`ws_task_reminder_sync()`).

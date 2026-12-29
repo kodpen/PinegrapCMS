@@ -259,7 +259,7 @@ function ws_change_chain_money($row)
  *   record_html, record_label, fields (label, from, to, html), reason,
  *   warning, hidden, marks (key, text), after (positions), after_text,
  *   state (waiting, running, done, failed, left, undone), error, already,
- *   made_html, choices (key, form, label, off, on, value), chosen, can_undo, found
+ *   made_html, choices (key, form, label, off, on, value), chosen, can_undo, undo_asks, found
  *   (ws_after_look_found(), null where there is nothing to look at), file
  *   (ws_change_chain_paper_shown(), null for none)
  * - money: position, amount and where of each step that gives money back,
@@ -411,6 +411,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
             'choices'      => isset($stuck[$position]) ? array() : $choices,
             'chosen'       => $entry['chosen'] ?? array(),
             'can_undo'     => !empty($entry['can_undo']),
+            'undo_asks'    => !empty($entry['can_undo']) ? (string) ($entry['undo_asks'] ?? '') : '',
             'found'        => $entry['found'] ?? null,
             'file'         => $entry['hidden'] ? null : ws_change_chain_paper_shown($papers[$position] ?? null),
         );

@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/site_keeper_allowance_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_silent.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
 
 function test_site_keeper_silent_an_answer_with_an_error_is_an_answer()
 {
@@ -111,4 +112,60 @@ function test_site_keeper_silent_a_missed_run_is_tried_again_the_same_day()
 
 	pg_assert_same(array('daily' => true, 'kept' => 'provider', 'hourly' => false, 'night' => false, 'own' => false, 'changed' => false,
 		'waits' => array(array(array('retry' => 3, 'retry_after' => 60), 'waiting'))), $out);
+}
+
+// A call that was counted, left no hold and never came back: the server ended
+// the process. With a hold the service failed, as before.
+function test_site_keeper_silent_a_call_the_server_ended_is_told_apart()
+{
+	$out = site_keeper_allowance_test_run('
+		eval(str_replace(array("function ws_keeper_server_cut(", "ws_ai_config(true)", "ws_ai_loop_sentence(", "db_item("), array("function server_cut(", "\$GLOBALS[\"held\"]", "sentence(", "agent("), pg_test_function_text("includes/workspace/site_keeper_silent.php", "ws_keeper_server_cut")));
+		function sentence($which) { return $which; }
+		function agent($sql) { return array("name" => "Mia", "door_failures" => $GLOBALS["door"]); }
+		function ws_model_agent_id_of($agent) { return (strpos($agent, "model:") === 0) ? (int) substr($agent, 6) : 0; }
+		$job = array("actor_id" => PG_SITE_KEEPER_ID, "tokens_in" => 0, "tokens_out" => 0); $row = array("agent" => "ai", "ai_attempts" => 3); $held = array("hold_until" => 0); $door = 0;
+		$out["tries used up"] = server_cut($row, $job, "unreachable", false);
+		$out["not in time"] = server_cut($row, $job, "Pinegrap AI did not answer in time.", false);
+		$out["the time ran out"] = server_cut(array("ai_attempts" => 1) + $row, $job, "x", true);
+		$out["it had answered"] = server_cut($row, array("tokens_in" => 5) + $job, "x", true);
+		$out["no call made"] = server_cut(array("ai_attempts" => 0) + $row, $job, "x", true);
+		$out["another reason"] = server_cut($row, $job, "x", false);
+		$out["a person\'s flow"] = server_cut($row, array("actor_id" => 7) + $job, "unreachable", false);
+		$out["a model"] = server_cut(array("agent" => "model:4") + $row, $job, "Mia did not answer in time.", false);
+		$out["an agent outside"] = server_cut(array("agent" => "claude") + $row, $job, "x", true);
+		$held = array("hold_until" => 50); $door = 2;
+		$out["held"] = server_cut($row, $job, "unreachable", false); $out["a model held"] = server_cut(array("agent" => "model:4") + $row, $job, "Mia did not answer in time.", false);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('tries used up' => true, 'not in time' => true, 'the time ran out' => true, 'it had answered' => false, 'no call made' => false, 'another reason' => false,
+		'a person\'s flow' => false, 'a model' => true, 'an agent outside' => false, 'held' => false, 'a model held' => false), $out);
+}
+
+function test_site_keeper_silent_a_server_that_ends_the_work_pauses_no_duty()
+{
+	$out = site_keeper_allowance_test_run('
+		for ($hour = 1; $hour <= 30; $hour++) { $at = $noon + $hour * 3600;
+			job($at - 1800, 10, array("run_id" => $hour, "started_at" => $at - 1800, "outcome" => "failed", "config" => json_encode(array("failed_by" => "server"))));
+			ws_keeper_run_ended(array("id" => $hour, "flow_id" => 1, "key" => "a"), "failed", $at); }
+		$out["mails"] = $mails; $out["paused"] = $paused;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $out['paused']);
+	pg_assert_same(1, count($out['mails']), json_encode($out['mails']));
+	pg_assert_contains('time limit for PHP', $out['mails'][0]);
+}
+
+// The run says it, and the failure's kind is kept over the time that ran out.
+function test_site_keeper_silent_the_run_names_the_server()
+{
+	$source = pg_test_function_source('ws_assist_request_failed');
+	pg_assert_contains("ws_keeper_server_cut(\$row,", $source);
+	pg_assert_contains("\$failed_by = \$server ? 'server' :", $source);
+	pg_assert_contains('PHP', ws_assist_told_kind_said('server'));
 }

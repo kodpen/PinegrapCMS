@@ -64,21 +64,6 @@ function ws_keeper_words_mark($duty)
 }
 
 /**
- * Was a run told these words of its duty? One without a mark of them counts
- * as told. Pure.
- *
- * @param array  $job  ws_assist_jobs: config
- * @param string $mark ws_keeper_words_mark()
- * @return bool
- */
-function ws_keeper_same_words($job, $mark)
-{
-    $told = (string) (json_decode((string) ($job['config'] ?? ''), true)['keeper_run']['words'] ?? '');
-
-    return ($told === '') || ((string) $mark === '') || ($told === (string) $mark);
-}
-
-/**
  * Whether a duty may propose or make any change at all: one that only looks
  * needs none of the site's changes of the day. Pure.
  *

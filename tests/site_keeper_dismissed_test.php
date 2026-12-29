@@ -144,6 +144,21 @@ function test_site_keeper_dismissed_one_answer_holds_that_answer()
 	pg_assert_same(array(), ws_keeper_dismissed_left($row(array('published' => '2026-12-09'), array('published'), $complete), array('complete' => array('1'))));
 }
 
+// What a duty's rhythm costs is worked out by the site: another rhythm at the
+// same cost keeps it on its card.
+function test_site_keeper_dismissed_the_cost_of_a_rhythm_is_no_proposal()
+{
+	$row = function ($wakes, $cost) {
+		return array('action' => 'update', 'record_type' => 'keeper_rhythm', 'record_id' => 3, 'status' => 'dismissed', 'assist_job_id' => 1,
+			'fields' => json_encode(array(array('name' => 'rhythm', 'from' => 'hourly', 'to' => $wakes), array('name' => 'cost', 'from' => 'high', 'to' => $cost))));
+	};
+	$refused = ws_keeper_dismissed_of('update', array($row('daily at 09:00', 'low')), array('1:keeper_rhythm.update' => true));
+
+	pg_assert_same(array('rhythm' => array('daily at 09:00')), $refused);
+	pg_assert_same(array('daily at 08:00', 'low'), array_column(ws_keeper_dismissed_left($row('daily at 08:00', 'low'), $refused), 'to'));
+	pg_assert_same(array(), ws_keeper_dismissed_left($row('daily at 09:00', 'low'), $refused), 'its cost alone is nothing to ask for');
+}
+
 // A page's design stands in a table of its own.
 function test_site_keeper_dismissed_a_design_holds_its_page()
 {

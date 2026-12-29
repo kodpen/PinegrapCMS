@@ -3154,6 +3154,12 @@ function email($properties)
         if ($smtp_route !== '') {
             $mail->Port = pg_smtp_tls_moved_port($mail->Host, $mail->Port);
             pg_smtp_tls_prepare($mail, $smtp_cafile);
+
+            // A run that has to end within its own time waits less for each
+            // answer of the server.
+            if (!empty($properties['answer_wait'])) {
+                $mail->getSMTPInstance()->Timelimit = min((int) $mail->getSMTPInstance()->Timelimit, max(1, (int) $properties['answer_wait']));
+            }
         }
 
         $mail_hostname = pg_mail_hostname();

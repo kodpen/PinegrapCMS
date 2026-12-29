@@ -52,7 +52,8 @@ $pdo->exec("INSERT INTO orders VALUES (1, 100000, 'complete', 1, 7, 0, 'EUR', 50
 $pdo->exec("INSERT INTO orders VALUES (3, 0, 'incomplete', 0, 0, 0, 'EUR', 50), (4, 0, 'incomplete', 0, 0, 0, '', 0), (5, 0, 'incomplete', 0, 0, 0, 'USD', 0)");
 // On the account too, but invoiced outside Pinegrap: it no longer holds the limit.
 $pdo->exec("ALTER TABLE orders ADD erp_invoiced_outside INTEGER NOT NULL DEFAULT 0");
-$pdo->exec("INSERT INTO orders VALUES (6, 9000000, 'complete', 1, 7, 0, '', 0, 1)");
+$pdo->exec("ALTER TABLE orders ADD paid_at INTEGER NOT NULL DEFAULT 0");
+$pdo->exec("INSERT INTO orders VALUES (6, 9000000, 'complete', 1, 7, 0, '', 0, 1, 0)");
 
 function lang($text) { return is_array($text) ? (string) $text['string'] . '|' . implode('|', (array) $text['vars']) : (string) $text; }
 function e($value) { return addslashes((string) $value); }
@@ -62,6 +63,11 @@ function pg_schema_has($table, $column = '') { return $table !== 'config_text'; 
 function pg_config_text($name) { return ''; }
 function waf_table_has_column($table, $column) { return true; }
 function pg_erp_open_account() { return array('id' => 7); }
+
+function db_items($sql)
+{
+	return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+}
 
 function db_item($sql)
 {

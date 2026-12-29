@@ -46,7 +46,7 @@ function ws_ai_apart_told() { return ""; }
 function ws_tag_type_keys() { return array("order", "visit", "product", "task"); }
 take("ai", array("ws_ai_change_out", "ws_ai_changes_count"));
 take("ai_standing", array("ws_ai_standing_id"));
-take("ai_change_kinds", array("ws_ai_change_kinds_gate"));
+take("ai_change_kinds", array("ws_ai_change_kinds_gate", "ws_ai_change_kinds_job", "ws_ai_change_kind_mapped"));
 take("ai_chain");
 take("ai_chain_apart", array("ws_ai_apart_named", "ws_ai_apart_cards"));
 $row = array("requested_by" => 1, "channel_id" => 3, "task_id" => 0, "assist_job_id" => 0);

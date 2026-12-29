@@ -14,6 +14,7 @@ module: reservation_spots
 - Before the reservations hunt (2026-12-12) the take was a plain `number_of_remaining_spots - n` on the unsigned column: a date that sold out while the payment was pending hit MySQL error 1690 and the completion stopped with "Query failed.".
 - An order line named in the call keeps the places it got (`order-places-taken.md`).
 - A write that turns the date full, or opens it, for a ticket kind marks the page cache (`platform/page-cache-customer-posts.md`).
+- A `give` first covers the date's orders sold without a place (`oversold-place-covers-order.md`): `$order_item_id` is then the line that gives, and the return is whether places went on sale.
 - `$had` is set to the places the date had before the write; an order that asked more raises the `oversold` bell (`paid-order-stock-gone.md`, #18222).
 
 ## How is a date with several rows counted?

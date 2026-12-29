@@ -16,3 +16,7 @@ description: Range/206 in get_file.php and the external API from one copy (inclu
 - `If-Range` must equal the `Last-Modified` it sends (there is no ETag); anything else gets the whole file, never a 416.
 - No range on the CSS/JS path (placeholders are replaced, the length changes) or on 304. With `XSENDFILE` the web server answers ranges itself.
 - The read rules are untouched: a range is only a part of a file the request may already read; no `ws_` file reaches a site member.
+
+## What of a file behind a share link?
+- `workspace_share.php` answers the part asked for through `ws_share_link_file_part()` (#23092), with `Last-Modified` as its validator, so a broken download goes on. Before, a shared sound played nothing in Safari, and winding forward threw the listener back to the start in Chromium.
+- Each wind forward is one request, counted on the firewall's 30 a minute an address for that script.

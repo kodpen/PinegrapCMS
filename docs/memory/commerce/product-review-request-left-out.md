@@ -26,13 +26,14 @@ module: reviews
 - An item whose every unit went back, by a return or by lines, is not asked about, whether refunded before the start or while it waits (`pg_review_request_targets()`): it is no purchase, so the page takes no review. One unit left, or another variant of its group, keeps it.
 
 ## And a place on a date that was called off?
-- A line whose event date no longer takes place (`pg_review_line_date_gone()`, by `pg_calendar_event_date_gone_now()`) is not asked about, at the start and at sending (#22708).
+- A line whose event date no longer takes place (`pg_review_line_date_gone()`, by `pg_calendar_event_date_gone_now()`) is not asked about (#22708).
 
 ## And what the customer has not had yet?
-- Not asked about either (`pg_review_line_not_had()`): a visit whose date has not begun, also one moved later, and a pre-order that is neither out nor sent ([[vineyard-hunt]]). An order asks once: what comes later is not asked about.
+- Not asked about either (`pg_review_line_not_had()`): a visit whose date has not begun, also one moved later, and a pre-order that is neither out nor sent.
+- An order asks once, so a pre-order holds the whole request until it is sent: [[review-request-preorder]]. A visit holds nothing.
 
 ## And when the goods went off sale while it waited?
-- Everything it asks about is off sale or refunded: `pg_review_request_close_reviewed()` cancels it, as the page would say "not on sale" and take no review. One product still on sale is asked about alone. Deleted products decide nothing: no row is also what a failed read gives.
+- Everything it asks about is off sale or refunded: `pg_review_request_close_reviewed()` cancels it, as the page takes no review. One product still on sale is asked about alone. Deleted products decide nothing: no row is also what a failed read gives.
 
 ## Where does it not apply?
 - The survey's review invitation (`pg_feedback_review_url_of()`) is another message and links the order's first item that was not refunded, reviewed or not.

@@ -152,6 +152,11 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
+    // A duty's rhythm is an administrator's press under every permission.
+    if ($type === 'keeper_rhythm') {
+        return ws_keeper_rhythm_level($job, $action, $id);
+    }
+
     $config = ws_assist_job_settings($job);
     $site = ws_assist_site_settings();
     $change = ($action !== 'read');
@@ -386,12 +391,13 @@ function ws_assist_job_tools($row, $types)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_hand_over.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
     $wake = ws_site_keeper_wakes_ready() ? array(ws_site_keeper_wake_tool(ws_site_keeper_wake_limits(pg_config_text(WS_SITE_KEEPER_WAKES_ROW)))) : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
 
     // A rehearsal leaves no note for the next run and sets no wake.
-    $own = ws_keeper_job_is($job) ? array_merge(array(ws_keeper_note_tool(), ws_keeper_hand_over_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake) : array();
+    $own = ws_keeper_job_is($job) ? array_merge(array(ws_keeper_note_tool(), ws_keeper_hand_over_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake, array(ws_keeper_rhythm_tool())) : array();
 
     return array_merge(ws_keeper_found_tools(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job))), ws_keeper_tools_given($more), $own);
 }
@@ -2738,6 +2744,30 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return empty($job['trial']) ? ws_site_keeper_wake_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
 
+        case 'propose_rhythm':
+            $asked = ws_keeper_rhythm_args($job, $args);
+
+            if (isset($asked['error'])) {
+                return $asked;
+            }
+
+            // As propose_change of the run's own duty, whatever record of a
+            // list its turn is about.
+            $record = $state['record'] ?? null;
+
+            if ($record !== null) {
+                $state['record'] = 'keeper_rhythm:' . $asked['id'];
+            }
+
+            ws_ai_seen_record($state, 'keeper_rhythm', $asked['id']);
+            $proposed = ws_assist_tool_run($row, $state, 'propose_change', $asked);
+
+            if ($record !== null) {
+                $state['record'] = $record;
+            }
+
+            return $proposed;
+
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 
         case 'propose_record': case 'mark_checks': return ws_assist_rn_tool_run($row, $state, $name, $args);
@@ -3155,7 +3185,15 @@ function ws_assist_request_failed($row, $reason)
         $cut = 'steps';
     }
 
+    $late = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_silent.php');
+    $server = !$spent && in_array($cut, array('', 'time'), true) && ws_keeper_server_cut($row, (array) ws_assist_job((int) $job['id']), (string) $reason, $late || ($cut === 'time'));
     $reason = ($cut !== '') ? ws_keeper_cut_said(ws_keeper_job_cut($job['id'])) : (string) $reason;
+
+    if ($server) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+        $reason = ws_assist_told_kind_said('server');
+    }
 
     // A list keeps a record's reason on its item; the job's error is the
     // last request's once every record failed.
@@ -3169,8 +3207,7 @@ function ws_assist_request_failed($row, $reason)
 
     // The kind of the failure, for whoever is not told the reason itself.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
-    $late = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
-    $failed_by = ws_assist_told_kind($reason, $spent || $late, array(ws_ai_loop_sentence('unreachable'), lang('Pinegrap AI did not answer in time.'), ws_ai_premium_sentence()),
+    $failed_by = $server ? 'server' : ws_assist_told_kind($reason, $spent || $late, array(ws_ai_loop_sentence('unreachable'), lang('Pinegrap AI did not answer in time.'), ws_ai_premium_sentence()),
         array(lang('The record is gone, or the person who runs the flow may not read it.'), lang('Site Settings do not let this record be sent to an outside assistant.'),
             lang('Not everyone who reads this channel may see the record, so the job did not read it. The flow can report in the record\'s own channel or to a person.')));
     ws_assist_config_change((int) $job['id'], function ($config) use ($failed_by) {

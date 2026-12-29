@@ -2932,6 +2932,8 @@
     "No rental on sale online right now: come to the rental shop.": "Ahora mismo no hay alquileres a la venta en línea: venga a la tienda de alquiler.",
     "No reorder reminder yet.": "Aún no hay recordatorios de reposición.",
     "No repeat": "Sin repetición",
+    "No repeating task is handed out and no calendar address is read: no server task runs the scheduled job \"{var:1}\".": "No se reparten tareas periódicas ni se leen direcciones de calendario: ninguna tarea del servidor ejecuta el trabajo programado \"{var:1}\".",
+    "No repeating task is handed out and no calendar address is read: the scheduled job \"{var:1}\" is switched off.": "No se reparten tareas periódicas ni se leen direcciones de calendario: el trabajo programado \"{var:1}\" está desactivado.",
     "No replies yet": "Aún no hay respuestas",
     "No replies yet.": "Aún no hay respuestas.",
     "No replies yet. Be the first to answer.": "Aún no hay respuestas. Sea la primera persona en responder.",

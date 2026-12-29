@@ -104,6 +104,21 @@ function ws_keeper_cut_of($lines)
 }
 
 /**
+ * Was a run told these words of its duty? One without a mark of them counts
+ * as told. Pure.
+ *
+ * @param array  $job  ws_assist_jobs: config
+ * @param string $mark ws_keeper_words_mark()
+ * @return bool
+ */
+function ws_keeper_same_words($job, $mark)
+{
+    $told = (string) (json_decode((string) ($job['config'] ?? ''), true)['keeper_run']['words'] ?? '');
+
+    return ($told === '') || ((string) $mark === '') || ($told === (string) $mark);
+}
+
+/**
  * The records a run is done with: those it opened, without the ones of its
  * last turn, which it was cut before it could act on. Where one turn opened
  * all of them only the last counts as not done, or the list would never move
@@ -189,7 +204,8 @@ function ws_keeper_wake_in_list($run, $node_id, $words = '')
  * closes the list, unless it asked for a wake (config.keeper.more): then it
  * ended early, and all it opened is done. A run told other words of the duty
  * closes it too. A run for one matter (ws_keeper_goes_through()) neither goes
- * on nor counts.
+ * on nor counts, and a person's order (site_keeper_person.php) has nothing to
+ * do with the list.
  *
  * @param array $job   ws_assist_jobs row of this run
  * @param bool  $timed the duty has a wake by the clock
@@ -203,7 +219,12 @@ function ws_keeper_pass($job, $timed)
         return $none;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+
+    if (ws_keeper_order_of($job) !== '') {
+        return $none;
+    }
+
     $words = (string) (json_decode((string) $job['config'], true)['keeper_run']['words'] ?? '');
     $out = $none;
     $runs = array();
@@ -211,7 +232,7 @@ function ws_keeper_pass($job, $timed)
     foreach ((array) db_items("SELECT status, log, config FROM ws_assist_jobs
         WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "' AND id < '" . (int) $job['id'] . "'
             AND actor_id = '" . (int) $job['actor_id'] . "' AND trial = 0 AND status IN ('done', 'failed', 'stopped', 'waiting')
-            AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (" . ws_site_keeper_wake_apart_sql() . ($timed ? " OR r.start_key LIKE 'event:%'" : '') . "))
+            AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (" . ws_site_keeper_wake_apart_sql() . " OR (r.start_key LIKE 'manual:%' AND r.context LIKE '%\"told\":%')" . ($timed ? " OR r.start_key LIKE 'event:%'" : '') . "))
         ORDER BY id DESC LIMIT " . WS_KEEPER_PASS_RUNS) as $run) {
         $cut = in_array('stopped', array_column(ws_assist_log_lines((string) $run['log']), 'kind'), true);
         $kept = (array) (json_decode((string) $run['config'], true)['keeper'] ?? array());
@@ -402,7 +423,7 @@ function ws_keeper_list_read_on($args, &$state, $done, $read)
 /**
  * The duties whose last two runs were cut at the same place, the same record
  * the last one opened or none in both, under the same words of the duty: such
- * a duty does not move on.
+ * a duty does not move on. A run a person gave an order for is not one of them.
  *
  * @param int $actor the keeper's number
  * @param int $now
@@ -414,7 +435,8 @@ function ws_keeper_cut_twice($actor, $now)
     $seen = array();
 
     foreach ((array) db_items("SELECT node_id, log, config FROM ws_assist_jobs WHERE actor_id = '" . (int) $actor . "' AND trial = 0 AND started_at >= '" . ((int) $now - 35 * 86400) . "'
-        AND started_at < '" . (int) $now . "' AND status IN ('done', 'failed', 'stopped', 'waiting') ORDER BY id DESC LIMIT 1000") as $row) {
+        AND started_at < '" . (int) $now . "' AND status IN ('done', 'failed', 'stopped', 'waiting')
+        AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (r.start_key LIKE 'manual:%' AND r.context LIKE '%\"told\":%')) ORDER BY id DESC LIMIT 1000") as $row) {
         $key = (strpos((string) $row['node_id'], 'd_') === 0) ? substr((string) $row['node_id'], 2) : '';
 
         if (($key === '') || (count($seen[$key] ?? array()) > 1)) {

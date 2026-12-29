@@ -65,6 +65,7 @@ $maintenance_parts['channel'] = array('html' => '
 // opens that job's numbered steps; the drawers are printed outside the form,
 // so they travel in $pg_settings_modals.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_cron_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_job.php');
 
 $maintenance_cron_runs = pg_cron_last_runs();
 $maintenance_cron_jobs = pg_cron_jobs();
@@ -100,6 +101,7 @@ $maintenance_parts['cron'] = array('html' => '
                                     <div class="row">' . pg_maintenance_settings_switch('job_dispatch_enabled', ($job_dispatch_enabled == 1), lang('Run the jobs with the general job'), lang('A job switched on below runs with the general job, one at a time, and needs no task of its own.')) . '
                                     </div>
                                     <h4 class="pg-group-label mt-5">' . lang('Jobs') . '</h4>
+                                    ' . pg_workspace_job_line($user, false) . '
                                     ' . pg_maintenance_cron_list_html(pg_maintenance_cron_rows($maintenance_cron_jobs, $job_dispatch_selection, $maintenance_cron_inactive), ($job_dispatch_enabled == 1)) . '
                                 </div>
                             </div>
