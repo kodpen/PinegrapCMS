@@ -19,6 +19,10 @@ description: Decisions made, product part 464 (2026-12-29, owner): Visitors coun
 - Owner (2026-12-29): the screen's design had grown old; it is modernised and its figures are put in better groups.
 - Approved as six tabs (Overview, Visitors, Content, Search, Conversions, Experience); every section of today keeps a place. Drawing: `ui/visitors-modern-drawing.md`.
 
+## How is the Visitors menu's flyout put together?
+- Owner (2026-12-29, agent channel poll 647, shown the sheet `ui/visitors-modern-drawing/menu.html`): "A · Bugünkü biçim". The line "Overview" keeps its tile; the five other tabs stand on the rail under it in place of the eleven section links; the open tab's line is marked. The rest of the list stays as it is.
+- Six equal lines with a tile each (board B) were offered and not chosen.
+
 ## When do the plan's steps start?
 - Owner (2026-12-29): now. "planlara başlansın 2026.11.0 sonrasına sarkıtma kararını neden aldın bilmiyorum" (let the plans start; he does not know why they were put after 2026.11.0).
 - The architect had written "after 2026.11.0" into the plan by its own call, for the cut a day away. His word stands: nothing is put after a release unless he says so.
