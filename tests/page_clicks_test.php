@@ -145,7 +145,7 @@ function test_page_clicks_readers_leave_the_records_out()
 	}
 
 	sort($files);
-	pg_assert_same(array('page_clicks.php', 'page_clicks_count.php', 'page_mending.php', 'page_trouble.php'), $files);
+	pg_assert_same(array('designer_clicks.php', 'page_clicks.php', 'page_clicks_count.php', 'page_mending.php', 'page_trouble.php'), $files);
 }
 
 function test_page_clicks_beacon_refusals_drop_the_whole_beacon()

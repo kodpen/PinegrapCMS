@@ -109196,6 +109196,19 @@ const StyleDesigner = (function () {
                 if (lp && lp.page_id === design.openLayout) _sdLayoutCodeOpen(lp, false);
             }, 400);
         }
+        // A record's own view in Visitors (?clicks=form.55, or 1 for all
+        // records): the "Clicks" layer opens on it. The parameter leaves the
+        // address so a reload opens the canvas.
+        if (design && design.openClicks && _sdClicksReady()) {
+            setTimeout(function () {
+                try {
+                    var u = new URL(window.location.href);
+                    u.searchParams.delete('clicks');
+                    history.replaceState(null, '', u.toString());
+                } catch (e) {}
+                _sdClicksToggle(true, design.openClicks === '1' ? '' : design.openClicks);
+            }, 400);
+        }
         // A record page's "Edit record" on the site (?record=): a toast names
         // the record, and its button opens it as a row of the Pages window's
         // "Content" tab does. The Preview is a window of its own, which the
@@ -117474,7 +117487,8 @@ const StyleDesigner = (function () {
         return box;
     }
 
-    function _sdClicksToggle(on) {
+    // record: "form.55", the record the layer opens on; none for all.
+    function _sdClicksToggle(on, record) {
         var btn = document.getElementById('sd-clicks-btn');
         _sdClicks.on = !!on;
         if (btn) {
@@ -117492,7 +117506,7 @@ const StyleDesigner = (function () {
         box.hidden = false;
         _sdClicksCanvasStyle();
         _sdClicks.key = _activeKey;
-        _sdPartCall('clicks', 'open', [{ panel: box.querySelector('.sd-clicks-body') }]).then(function (opened) {
+        _sdPartCall('clicks', 'open', [{ panel: box.querySelector('.sd-clicks-body'), record: record || '' }]).then(function (opened) {
             if (opened === false) _sdClicksToggle(false);
         }, function () {
             _sdClicksToggle(false);
