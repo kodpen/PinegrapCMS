@@ -359,6 +359,7 @@ if (!empty($linked_invoices) || in_array($status_key, array('partial', 'received
     $instead_labels = erp_purchase_order_product_labels($instead_ids);
 
     $goods_rows = '';
+    $goods_codes = erp_line_product_codes($progress);
     foreach ($progress as $row) {
         $output_instead = '';
         foreach ($row['instead'] as $came) {
@@ -370,7 +371,7 @@ if (!empty($linked_invoices) || in_array($status_key, array('partial', 'received
         $goods_rows .= '
             <tr>
                 <td>' . (int) $row['line_no'] . '</td>
-                <td class="text-break">' . h($row['description']) . $output_instead . '</td>
+                <td class="text-break">' . h($row['description']) . erp_line_code_html($goods_codes[(int) $row['product_id']] ?? '', $row['description']) . $output_instead . '</td>
                 <td class="text-end text-nowrap">' . $quantity($row['ordered'], $unit) . '</td>
                 <td class="text-end text-nowrap' . ($full ? ' fg-success fw-semibold' : '') . '">' . $quantity($row['received'], $unit) . '</td>
                 <td class="text-end text-nowrap fg-secondary">' . (((float) $row['drafted'] > 0) ? $quantity($row['drafted'], $unit) : '—') . '</td>
