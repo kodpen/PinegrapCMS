@@ -183,3 +183,25 @@ function test_panel_place_names_settings_cards_and_switches()
 
 	pg_assert_same(array(), panel_place_names_test_holders(array('(Settings › Bookings)', '"Show submissions"', 'in Settings › Communication › SMS', 'Settings > Firewall >', 'Features, Image Optimization')));
 }
+
+// What the panel shows of a Data table is called that; the API and the
+// webhooks keep their own word, "workflow table".
+function test_panel_place_names_data_tables()
+{
+	$map = pg_test_language_map('tr');
+
+	pg_assert_same('Veri tabloları', $map['Data tables'], 'the screen\'s name');
+
+	panel_place_names_test_texts(array(
+		array('includes/workspace/commands.php', 'Data table row', 'Veri tablosu satırı'),
+		array('includes/fn/privacy_inventory.php', 'Rows of Data tables', 'Veri tablolarının satırları'),
+		array('includes/fn/privacy_inventory.php', 'Rows in a Data table\'s bin', 'veri tablosunun'),
+	));
+
+	foreach (array('includes/workspace/command_registry.php' => 'a row of a Data table', 'includes/settings/privacy.php' => 'Data tables and their rows') as $path => $words) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+
+		pg_assert_contains($words, $source, $path);
+		pg_assert_same(0, preg_match("/lang\\((?:array\\('string' => )?'[^'\\n]*workflow table/i", $source), $path . ' says workflow table nowhere');
+	}
+}

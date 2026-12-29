@@ -744,7 +744,7 @@ function ws_command_suggestions($language = null, $viewer = null)
     $kinds = $turkish
         ? array('product' => 'ürün', 'product_group' => 'grup', 'contact' => 'kişi', 'wtable_row' => 'satır', 'erp_account' => 'cari', 'calendar_event' => 'etkinlik')
         : array('product' => 'product', 'product_group' => 'group', 'contact' => 'contact', 'wtable_row' => 'row', 'erp_account' => 'account', 'calendar_event' => 'event');
-    $kind_labels = array('product' => lang('Product'), 'product_group' => lang('Product group'), 'contact' => lang('Contact'), 'wtable_row' => lang('Workflow table row'),
+    $kind_labels = array('product' => lang('Product'), 'product_group' => lang('Product group'), 'contact' => lang('Contact'), 'wtable_row' => lang('Data table row'),
         'erp_account' => lang('ERP account'), 'calendar_event' => lang('Calendar Event'));
 
     if (is_array($viewer) && function_exists('ws_change_allowed')) {

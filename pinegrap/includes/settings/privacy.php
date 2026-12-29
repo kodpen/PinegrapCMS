@@ -184,7 +184,7 @@ $privacy_parts['retention'] = array('html' => '
                                             </label>
                                         </div>
                                         <div class="col-12">
-                                            <div class="form-text mt-0" id="recycle_retention_days_help">' . h(lang(array('string' => 'This many days after they were deleted, these leave the bin for good: folders, pages, files, page styles, short links, products and product groups, workflow tables and their rows, and tasks (a page with submitted forms and a task with time on an invoice stay). At least {var:1} and at most {var:2} days. A shorter period deletes nothing when you save it; it holds from the next cleanup.', 'vars' => array(PG_RECYCLE_DAYS_MIN, PG_RECYCLE_DAYS_MAX)))) . '</div>
+                                            <div class="form-text mt-0" id="recycle_retention_days_help">' . h(lang(array('string' => 'This many days after they were deleted, these leave the bin for good: folders, pages, files, page styles, short links, products and product groups, Data tables and their rows, and tasks (a page with submitted forms and a task with time on an invoice stay). At least {var:1} and at most {var:2} days. A shorter period deletes nothing when you save it; it holds from the next cleanup.', 'vars' => array(PG_RECYCLE_DAYS_MIN, PG_RECYCLE_DAYS_MAX)))) . '</div>
                                         </div>' : '') . '
                                         <div class="col-12">
                                             <div class="pg-card-inner">' . $retention_rows . '</div>
