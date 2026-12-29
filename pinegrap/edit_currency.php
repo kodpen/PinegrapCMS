@@ -122,6 +122,10 @@ if (!$_POST) {
 } else {
     validate_token_field();
 
+    // The form draws no list: a field posted as one is refused before it
+    // reaches the session.
+    pg_request_refuse_lists($liveform, 'edit_currency.php?id=' . $id);
+
     // The next turn of a move that holds the shop's sales; no currency is saved.
     if (isset($_POST['submit_base_move'])) {
         $turn = pg_base_move_sale_turn();

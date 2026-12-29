@@ -636,6 +636,9 @@ if (!$_POST) {
 } else {
     validate_token_field();
 
+    // Only these lists are drawn: any other field posted as a list is refused.
+    pg_request_refuse_lists($liveform, 'edit_product_group.php?id=' . $id . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')), array('products' => 1, 'selected_images' => 1));
+
     // Where a refused save opens the form again, with the address it goes
     // back to.
     $form_url = PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id

@@ -3,8 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for pg_request_refuse_lists() (includes/fn/core.php) and the create
- * and edit screens of ads, ad regions, auto dialogs, contact groups,
- * containers, key codes, login regions, menus, menu items and product attributes. Their
+ * and edit screens of the records pg_test_refuse_lists_screens() names. Their
  * forms draw no list; a field posted as one (name[]=x) logged "Array to
  * string conversion" and saved "Array", so the save is now refused before
  * the fields reach the session.
@@ -28,11 +27,14 @@ function pg_test_refuse_lists_screens()
 {
 	$screens = array();
 
-	foreach (array('ad', 'ad_region', 'auto_dialog', 'contact_group', 'container', 'key_code', 'login_region', 'menu', 'menu_item', 'product_attribute') as $record) {
+	foreach (array('ad', 'ad_region', 'auto_dialog', 'calendar', 'calendar_event_location', 'contact_group', 'container', 'currency', 'email_campaign_profile', 'field', 'key_code', 'login_region', 'menu', 'menu_item', 'product_attribute') as $record) {
 		foreach (array('add_', 'edit_') as $prefix) {
 			$screens[$prefix . $record . '.php'] = 'includes/forms/' . $record . '_form.php';
 		}
 	}
+
+	$screens['edit_comment.php'] = 'includes/forms/comment_form.php';
+	$screens['add_gift_card.php'] = 'includes/forms/gift_card_form.php';
 
 	return $screens;
 }
@@ -68,7 +70,9 @@ function test_request_refuse_lists_record_screens()
 {
 	foreach (pg_test_refuse_lists_screens() as $screen => $form) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
-		$token = strpos($source, 'validate_token_field();');
+		// The last token check is the save's: Edit Field has one more, for the
+		// answers of a field its form no longer holds.
+		$token = strrpos($source, 'validate_token_field();');
 		$call = strpos($source, "pg_request_refuse_lists(\$liveform, '" . $screen, (int) $token);
 
 		pg_assert_true(($token !== false) && ($call !== false), $screen . ' refuses a list');
@@ -94,5 +98,20 @@ function test_request_refuse_lists_forms_draw_no_list()
 
 			pg_assert_same(0, preg_match('/name\s*=\s*\\\\?["\'][A-Za-z0-9_]+\[|[\'"]name[\'"]\s*=>\s*[\'"][A-Za-z0-9_]+\[/', $source), $file . ' draws no list');
 		}
+	}
+}
+
+// The product group form draws two lists; anything else posted as one is
+// refused before the first field is read.
+function test_request_refuse_lists_product_groups()
+{
+	foreach (array('add_product_group.php' => "array('products' => 1)", 'edit_product_group.php' => "array('products' => 1, 'selected_images' => 1)") as $screen => $lists) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		$token = (int) strrpos($source, 'validate_token_field();');
+		$call = strpos($source, "pg_request_refuse_lists(\$liveform, '" . $screen, $token);
+
+		pg_assert_true($call !== false, $screen . ' refuses a list');
+		pg_assert_true(strpos($source, $lists . ');', $token) !== false, $screen . ' names the lists it draws');
+		pg_assert_true($call < strpos($source, '$_POST[', $token), $screen . ' checks before a field is read');
 	}
 }

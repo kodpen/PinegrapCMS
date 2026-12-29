@@ -238,6 +238,10 @@ if (!$_POST) {
 } else {
     validate_token_field();
 
+    // The form draws no list: a field posted as one is refused before it
+    // reaches the session.
+    pg_request_refuse_lists($liveform, 'add_field.php?' . $form_type_identifier_id . '=' . urlencode((string) ($_POST[$form_type_identifier_id] ?? '')) . pg_field_form_express_query($page_type, $form_type) . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
+
     $name = trim($_POST['name']);
     
     pg_field_form_validate_name($liveform, $name, pg_field_form_names_in_use($form_type_filter, 0, $name));

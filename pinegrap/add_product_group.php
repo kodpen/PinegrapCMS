@@ -153,6 +153,9 @@ $liveform->remove_form();
 
 } else {
     validate_token_field();
+
+    // Only these lists are drawn: any other field posted as a list is refused.
+    pg_request_refuse_lists($liveform, 'add_product_group.php', array('products' => 1));
     
     // If the max_input_vars_test hidden field is not in the post data then that means the post data was truncated,
     // so output error. This can happen because of max_input_vars (i.e. php.ini

@@ -106,6 +106,10 @@ if (!$_POST) {
 // Otherwise the form has been submitted so process it.
 } else {
     validate_token_field();
+
+    // The form draws no list: a field posted as one is refused before it
+    // reaches the session.
+    pg_request_refuse_lists($liveform, 'add_gift_card.php');
     pg_form_saved_once_open('add_gift_card');
     
     $liveform->add_fields_to_session();
