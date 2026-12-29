@@ -699,6 +699,7 @@
         }
         if (nextSaleMethod(state.method) !== state.method) {
             setMethod(nextSaleMethod(state.method), false);
+            pickTill(state.method, true);
         }
         refreshChange();
         refreshSavebar();
@@ -833,8 +834,17 @@
         other: ['cash', 'bank', 'pos', 'credit_card']
     };
 
-    function pickTill(method) {
-        if (!el.till || state.tillTouched) {
+    // Whether the till picked in this list can hold money paid that way.
+    function tillFits(select, method) {
+        var option = select.options[select.selectedIndex];
+        var kinds = tillKinds[method];
+        return !kinds || (!!option && (kinds.indexOf(option.getAttribute('data-kind')) !== -1));
+    }
+
+    // A till picked by hand, or left from the sale before (keep), stays while
+    // it can hold the money: cash never stays on the card terminal.
+    function pickTill(method, keep) {
+        if (!el.till || ((keep || state.tillTouched) && tillFits(el.till, method))) {
             return;
         }
         pickTillIn(el.till, method);
@@ -1010,6 +1020,7 @@
     });
 
     function setMethod(method, fromUser) {
+        var again = (state.method === method);
         state.method = method;
         if (payBody) {
             payBody.setAttribute('data-method', method);
@@ -1028,7 +1039,7 @@
                 }
             }
         }
-        if (fromUser) {
+        if (fromUser && !(again && state.tillTouched)) {
             pickTill(method);
         }
         applyWhen();

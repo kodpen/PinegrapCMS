@@ -10,7 +10,7 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 ## What does the site check?
 - `ws_keeper_source_checked()`: a fact stays only when its quote stands in its part of the source (small letters, one space, one kind of quotation mark), has 8 to 300 characters and holds every figure of the fact. A title with a figure the source lacks is emptied; a time has to stand in the text.
 - An entry's address and time are the site's reading of the feed, never the reader's.
-- Of a page with new lines only a matter with a quote of such a line goes on, so old news of the same page is not told.
+- Of a page with new lines only a matter with a quote of such a line goes on; its old news is not told.
 - It does not prove that the fact says what its quote says.
 
 ## Which reads count as read apart?
@@ -23,13 +23,14 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 - Its tokens count on the run's request, so on the keeper's share.
 
 ## Which articles of a feed may a run open?
-- Architect (2026-12-28), for this duty alone: one the listed feed itself names, by the site's own last reading of it, on the feed's host and port (http listed may be read over https), no climbing path. `ws_keeper_news_named_by($duty, $url)` answers with the feed; its marks (`named`) are renewed at each reading of the feed.
-- A redirect of it is followed anywhere on that host and port, never down to http; it counts as read under the address the feed names, and where it led gives no right. Other jobs keep "the listed address or under it".
-- A feed whose articles all lie on a host that is not listed: the duty's row names that host, to be listed (`away`).
+- Architect (2026-12-28), for this duty alone: one the listed feed itself names, by the site's own last reading of it, on the feed's host and port (http listed may be read over https), no climbing path. `ws_keeper_news_named_by($duty, $url)` answers with the feed; its marks (`named`) are renewed at each reading.
+- One an https feed names as http on its own host is told and asked as https (`ws_assist_outside_safer()`, #23374).
+- A redirect of it is followed anywhere on that host and port, never down to http; it counts as read under the feed's address, and where it led gives no right. Other jobs keep "the listed address or under it".
+- A feed whose articles all lie on a host that is not listed: the duty's row names that host, to be listed (`away`). An `http` article of an `https` host counts as listed.
 
 ## How is a matter not told twice?
-- A run that wrote of an entry and then failed: the entry's address stands in the article (`ws_keeper_news_told()`), so that entry is seen and the others come again.
-- `source: list` gives the run the titles its duty wrote or proposed in seven days ("written"). For a page, whose matters share one address, this and the check for a second article are all that holds.
+- A run that wrote of an entry and then failed: the entry's address stands in the article (`ws_keeper_news_told()`), so that entry is seen, the others come again.
+- `source: list` gives the run the titles its duty wrote or proposed in seven days ("written"). For a page, whose matters share one address, only this and the check for a second article hold.
 
 ## What was tried?
 - Sandbox, stand-in provider (confirmed 1, 2026-12-28): the reader was sent no tool and the writer no source text; an invented fact was dropped; a matter new in two sources gave one proposal with both addresses under "Sources"; the wake after it made no call. "Write a blog post" with a misled reader and writer: four acts tried, four refused. Not tried: a real provider's quotes.

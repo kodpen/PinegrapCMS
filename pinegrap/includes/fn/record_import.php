@@ -168,6 +168,8 @@ function pg_record_import_line_write($handle, $entry)
  */
 function pg_record_import_may($user, $page_id, $folder_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+
     return pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || pg_page_edit_access((int) $page_id, (int) $folder_id));
 }
 
@@ -1406,6 +1408,8 @@ function pg_record_import_progress($state)
  */
 function pg_record_import_write_record($user, $form, $fields, $entry, $restore)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+
     // The lock a save in the designer's Preview takes.
     $lock = pg_rec_edit_lock_name($entry['id']);
 

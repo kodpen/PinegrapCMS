@@ -233,15 +233,23 @@ function pg_signature_left_read()
         return array('files' => array(), 'error' => '');
     }
 
-    $schema = _pg_signature_left_rows("SELECT c.TABLE_NAME AS table_name, c.COLUMN_NAME AS column_name, c.DATA_TYPE AS data_type, c.CHARACTER_MAXIMUM_LENGTH AS length
-        FROM information_schema.COLUMNS AS c
-        INNER JOIN information_schema.TABLES AS t ON (t.TABLE_SCHEMA = c.TABLE_SCHEMA) AND (t.TABLE_NAME = c.TABLE_NAME)
-        WHERE (c.TABLE_SCHEMA = DATABASE()) AND (t.TABLE_TYPE = 'BASE TABLE')
-        ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION");
+    // Two reads, not a join of the two: for a join, MariaDB opens the tables of
+    // every database the account can see.
+    $base_tables = _pg_signature_left_rows("SELECT TABLE_NAME AS table_name FROM information_schema.TABLES
+        WHERE (TABLE_SCHEMA = DATABASE()) AND (TABLE_TYPE = 'BASE TABLE')");
+    $schema = _pg_signature_left_rows("SELECT TABLE_NAME AS table_name, COLUMN_NAME AS column_name, DATA_TYPE AS data_type, CHARACTER_MAXIMUM_LENGTH AS length
+        FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+        ORDER BY TABLE_NAME, ORDINAL_POSITION");
 
-    if (!$schema) {
+    if (!$base_tables || !$schema) {
         return $fail('information_schema');
     }
+
+    $base_tables = array_column($base_tables, 'table_name', 'table_name');
+    $schema = array_filter($schema, function ($row) use ($base_tables) {
+        return isset($base_tables[$row['table_name']]);
+    });
 
     $columns = pg_signature_left_columns($schema);
     $ids = array();

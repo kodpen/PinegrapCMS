@@ -270,7 +270,9 @@ function pg_refund_attempt_unclear(array $attempt, array $answer, array $order, 
 
     log_activity(pg_log_lang(array(
         'string' => 'The refund of {var:2} of order #{var:1} got no clear answer from {var:3}: the money may have been sent. No other refund of this order is sent before attempt {var:4} is settled on the order\'s screen.',
-        'vars'   => array(pg_order_log_number($order), pg_order_money($order, (int) $attempt['amount']), pg_payment_log_name((string) $attempt['payment_service']), (int) $attempt['id']))), $log_user);
+        'vars'   => array(pg_order_log_number($order), pg_staff_lang(function () use ($order, $attempt) {
+            return pg_order_money($order, (int) $attempt['amount']);
+        }), pg_payment_log_name((string) $attempt['payment_service']), (int) $attempt['id']))), $log_user);
 }
 
 /**
@@ -496,7 +498,9 @@ function pg_refund_attempt_log_settled(array $attempt, array $order, $paid, arra
 
     log_activity(pg_log_lang(array(
         'string' => $texts[($person ? 2 : 0) + ($paid ? 1 : 0)],
-        'vars'   => array((int) $attempt['id'], pg_order_log_number($order), pg_order_money($order, (int) $attempt['amount']), pg_payment_log_name((string) $attempt['payment_service'])))), (string) $how['log_user']);
+        'vars'   => array((int) $attempt['id'], pg_order_log_number($order), pg_staff_lang(function () use ($order, $attempt) {
+            return pg_order_money($order, (int) $attempt['amount']);
+        }), pg_payment_log_name((string) $attempt['payment_service'])))), (string) $how['log_user']);
 }
 
 // A cancellation's void went through: the order says so as after a clear

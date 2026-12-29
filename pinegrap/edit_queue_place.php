@@ -30,6 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 
 $user = validate_user();
 validate_area_access($user, 'manager');
@@ -61,6 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // A new place: its name and first service, then the place, closed.
     if ($qp_place === null) {
+        pg_form_saved_once_open('queue_place_add');
         $qp_new_name = pg_waiting_text($_POST['name'] ?? '', 150);
         $qp_new_service = pg_waiting_text($_POST['service'] ?? '', 60);
         $qp_new_id = (($qp_new_name !== '') && ($qp_new_service !== '')) ? pg_waiting_place_create($qp_new_name, $qp_new_service, (int) $user['id']) : 0;
@@ -73,6 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         log_activity('queue place "' . $qp_new_name . '" was created');
+        pg_form_saved_once_remember('queue_place_add', $qp_self . '?id=' . $qp_new_id, 'edit_queue_place');
         go($qp_self . '?id=' . $qp_new_id);
     }
 

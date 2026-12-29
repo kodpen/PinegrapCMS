@@ -6141,6 +6141,7 @@
     "changed the settings of the shared component {var:1}": "cambió la configuración del componente compartido {var:1}",
     "changed the {var:1} application of connected accounts": "cambió la aplicación {var:1} de cuentas conectadas",
     "changed the {var:1} connection": "cambió la conexión de {var:1}",
+    "changed {var:1} with Find and Replace": "cambió {var:1} con Buscar y reemplazar",
     "changed {var:1} with the assistant": "cambió {var:1} con el asistente",
     "changelog, update, version, new features, bug fixes": "registro de cambios, actualización, versión, funciones nuevas, correcciones de errores",
     "changes is a list of objects.": "changes es una lista de objetos.",

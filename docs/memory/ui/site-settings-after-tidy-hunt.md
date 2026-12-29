@@ -8,7 +8,7 @@ module: ecommerce, output, product_feeds, carrier_labels
 - The fields changed on it. Any other goes as the pane would be drawn at that moment, so a setting another tab, another person or the software changed meanwhile stays. Before, every field was written back: a limit set to 44 in one tab went back to 30 when another tab saved a different box.
 - `send()` in `backend.src.js` reads the pane again (`settings_pane.php?pane=…&again=1`), then `pgSettingsKeepOthers()` builds the post field by field. A field changed on both sides takes the last save. Without that answer the form goes as it stands.
 - The answer to `again=1` hands nothing over: the session is put back as it was, so a notice or a typed form waiting for the next real read is not used up.
-- Kept together: the `[]` columns of one record's rows, and `<name>_was` with its field. A pane drawn by another release goes as posted, for the save to refuse. A field the pane no longer draws goes as it was.
+- Kept together: the `[]` columns of one record's rows, `<name>_was` with its field, and the fields of an add form (`name[new][…]`) once one is filled in: with the place in the order drawn anew, a service sent again after a lost answer was added twice (#23316). A pane drawn by another release goes as posted, for the save to refuse. A field the pane no longer draws goes as it was.
 - The page without JavaScript (`screen.php`) still writes every field.
 
 ## Which saves switched a scheduled job on again?

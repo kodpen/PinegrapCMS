@@ -188,9 +188,14 @@ function test_workspace_flow_rows_get_outputs()
 {
 	$outputs = ws_step_outputs('rows_get', array('table_id' => 4, 'columns' => array_values(workspace_flow_rows_get_test_columns())));
 
-	pg_assert_same(array('count', 'rows', 'sum_2', 'avg_2', 'min_2', 'max_2', 'sum_3', 'avg_3', 'min_3', 'max_3', 'sum_5', 'avg_5', 'min_5', 'max_5'), array_column($outputs, 'key'));
+	pg_assert_same(array('count', 'rows', 'sum_2', 'avg_2', 'min_2', 'max_2',
+		'sum_3', 'sum_3_text', 'avg_3', 'avg_3_text', 'min_3', 'min_3_text', 'max_3', 'max_3_text', 'sum_5', 'avg_5', 'min_5', 'max_5'), array_column($outputs, 'key'));
 	pg_assert_same(array('Rows found', 'The rows as a list', 'Sum of Stock', 'Average of Stock', 'Smallest Stock', 'Largest Stock'), array_slice(array_column($outputs, 'label'), 0, 6));
-	pg_assert_same(array('number'), array_values(array_unique(array_column(array_slice($outputs, 2), 'type'))));
+	$types = array_column($outputs, 'type', 'key');
+	$written = array('sum_3_text', 'avg_3_text', 'min_3_text', 'max_3_text');
+	pg_assert_same(array_fill_keys($written, 'text'), array_intersect_key($types, array_flip($written)), 'a total of money has a second value, for texts');
+	pg_assert_same(array('number'), array_values(array_unique(array_diff_key($types, array_flip($written), array('count' => 1, 'rows' => 1)))));
+	pg_assert_same('Sum of Price, as the table writes it', array_column($outputs, 'label', 'key')['sum_3_text']);
 	pg_assert_same(array('count', 'rows'), array_column(ws_step_outputs('rows_get', array('columns' => array())), 'key'));
 	pg_assert_true(in_array('*', ws_step_outputs_held()['rows_get'], true), 'held from whoever may not change the flow');
 }
@@ -242,6 +247,46 @@ function test_workspace_flow_rows_get_data()
 	pg_assert_same('2.5', $kept['avg_2']);
 	pg_assert_same('59.95', $kept['sum_5']);
 	pg_assert_same($list['json'], $kept['rows']);
+}
+
+// A total of money beside its minor units, as the table writes the amount;
+// the raw one stays for conditions. A total with no value has no text, and
+// one left out for room is not kept as an empty one.
+function test_workspace_flow_rows_get_totals_written()
+{
+	$columns = array(
+		'2' => array('id' => 2, 'name' => 'Stock', 'type' => 'number', 'options' => array()),
+		'3' => array('id' => 3, 'name' => 'Price', 'type' => 'money', 'options' => array('decimals' => 2, 'currency' => 'EUR')),
+	);
+	$rows = array(array('cells' => array('2' => 4, '3' => 12345)), array('cells' => array('2' => 1, '3' => 100)));
+	$totals = ws_wtable_rows_totals($columns, $rows);
+	$said = function ($figure) {
+		return ws_wtable_screen_figure_text($figure) . ' EUR';
+	};
+	$data = ws_step_rows_get_data($columns, 2, $totals, '[]');
+
+	pg_assert_same(array('12445', '6223', '100', '12345'), array($data['sum_3'], $data['avg_3'], $data['min_3'], $data['max_3']), 'the raw totals as they were');
+	pg_assert_same(array($said('124.45'), $said('62.23'), $said('1.00'), $said('123.45')), array($data['sum_3_text'], $data['avg_3_text'], $data['min_3_text'], $data['max_3_text']));
+	pg_assert_false(array_key_exists('sum_2_text', $data), 'a number is written as it is kept');
+
+	$config = array('columns' => array_values($columns));
+	pg_assert_same($said('124.45'), ws_step_result_data('rows_get', $config, array('ok' => true, 'data' => $data))['sum_3_text']);
+
+	$none = ws_step_rows_get_data($columns, 0, ws_wtable_rows_totals($columns, array()), '[]');
+	pg_assert_same(array($said('0.00'), '', '', ''), array($none['sum_3_text'], $none['avg_3_text'], $none['min_3_text'], $none['max_3_text']));
+
+	$graph = array('nodes' => array(array('id' => 'mail', 'kind' => 'email', 'config' => array('subject' => '{{node.rows.sum_3_text}}', 'body' => '{{node.rows.max_12_text|none}} {{node.rows.min_3}} {{node.each.cell_3_text}} xavg_3_text'))));
+	pg_assert_same(array('sum_3_text', 'max_12_text'), ws_step_rows_get_written_reads($graph));
+	pg_assert_same(array(), ws_step_rows_get_written_reads(array()));
+
+	pg_assert_same($data, ws_step_rows_get_fit($columns, 2, $totals, '[]', array()), 'all of them while they fit');
+
+	$list = str_repeat('x', WS_FLOW_RESULT_BYTES - 1100);
+	$fit = ws_step_rows_get_fit($columns, 2, $totals, $list, array('sum_3_text'));
+	pg_assert_same($list, $fit['rows'], 'the list is never pushed out');
+	pg_assert_same($said('124.45'), $fit['sum_3_text'], 'the one the flow reads stays');
+	pg_assert_false(array_key_exists('max_3_text', $fit));
+	pg_assert_false(array_key_exists('max_3_text', ws_step_result_data('rows_get', $config, array('ok' => true, 'data' => $fit))));
 }
 
 // The run's values go into the conditions as the inside of their JSON
@@ -335,7 +380,7 @@ function test_workspace_flow_rows_get_reads_through_the_store()
 	}
 
 	pg_assert_contains("ws_step_rows_get_check(\$viewer, ws_step_config_normalize('rows_get', \$config))", workspace_flow_rows_get_test_source('ws_step_check'));
-	pg_assert_contains('ws_step_rows_get_do($owner, $action, ws_flow_row_written_reads($graph))', workspace_flow_rows_get_test_source('ws_step_run'));
+	pg_assert_contains('ws_step_rows_get_do($owner, $action, ws_flow_row_written_reads($graph), ws_step_rows_get_written_reads($graph))', workspace_flow_rows_get_test_source('ws_step_run'));
 	pg_assert_contains('ws_step_rows_get_text($action)', workspace_flow_rows_get_test_source('ws_flow_box_try'));
 	pg_assert_contains('ws_step_where_refusal(', workspace_flow_rows_get_test_source('ws_step_row_get_check'));
 	pg_assert_contains('ws_wtable_rows_where(', workspace_flow_rows_get_test_source('ws_step_row_match'));

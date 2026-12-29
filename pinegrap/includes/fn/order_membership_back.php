@@ -369,7 +369,9 @@ function pg_order_membership_take_back($order_id, $quantities = null)
             'vars'   => array(pg_order_log_number($plan['order'])))
         : array(
             'string' => 'Membership days sold by order #{var:1} taken back: the membership now ends on {var:2}.',
-            'vars'   => array(pg_order_log_number($plan['order']), prepare_form_data_for_output($plan['expiration_date'], 'date')))));
+            'vars'   => array(pg_order_log_number($plan['order']), pg_staff_lang(function () use ($plan) {
+                return prepare_form_data_for_output($plan['expiration_date'], 'date');
+            })))));
 
     return $plan['action'];
 }

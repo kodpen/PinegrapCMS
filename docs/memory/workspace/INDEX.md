@@ -1005,6 +1005,7 @@
 - scheduled-message-cut-off.md: A scheduled message whose Send now (or posting) died: let go after 600 s so Edit, Delete and Send now work, looked for in the channel so it is never posted twice (#17815)
 - scheduled-rule-typed-number.md: How a scheduled rule reads the number a count is compared with (1.500 in Turkish is 1500), how rules saved earlier are read, why a flow's box hands it over as a float
 - scheduled-start-once.md: Done once although its request died: a start waiting in ws_scheduled_queue (start key, #17816), a scheduled message or action at its own time or by hand (ws_scheduled_settle(), #17842)
+- security-guard-firm-hunt.md: Bug hunt of a security firm (2026-12-29): forty guards on twelve sites, twelve-hour shifts, rounds at night, incidents, the client's page, a month's hours; what was fixed, read clean and left
 - server-drawn-canvas-hunt.md: Bug hunt of an agent's canvas drawn by the server (includes/fn/image_draw.php, includes/workspace/canvas_draw.php): no fault found, what was compared with the editor and read clean
 - share-links-api.md: Share links of agent channel items (SL1, SL2): ws_share_links (11.0.275), make, find, state, take back, sweep, the API routes and MCP tools, the workspace_share.php address [decision: decisions-made-schema-48.md]
 - share-links-channel-sharing.md: The channel head's share mark and menu and Channel info's Sharing part (SL4): what the server sends, the two parts, who sees Stop sharing, the phone entry, what redraws them
@@ -1052,6 +1053,7 @@
 - site-keeper-look-after.md: After a run of the Site keeper published a post or a page, the site opens it as a signed-out visitor; the run mends once, else the publication is taken back by its own Undo [decision: here]
 - site-keeper-look-own-answer.md: Only an answer the site signed itself says that a publication of the Site keeper is broken or in order; a front server's error, a cache or another site is "could not be looked at"
 - site-keeper-mysql-trial.md: The Site keeper run on MySQL 8.0 and 8.4 beside MariaDB, from the set-up to a publication, its Undo, a pause and the summary's mail: the same rows and mails, and how it was tried
+- site-keeper-news-below.md: Site keeper, new entries of a followed feed that stand below the first 100 a look reads: counted as left unread up to a bound ("more than N"), once, and shown in the duty's row until a run told them
 - site-keeper-news-read.md: Site keeper, how the duty that follows sources reads one: a call without tools gives fields, the site checks each quote, the run sees the fields alone; ws_keeper_read_apart, no matter told twice [decision: here]
 - site-keeper-news-waiting.md: Site keeper, news of a followed source that no run was given yet: when an entry counts as seen, the order and the bound of the waiting list, and where what falls off it is told
 - site-keeper-news.md: Site keeper, the ready duty that follows sources: the look before a run, what counts as new at a page or feed, the marks kept and when they move on, the person's list and picture tick [decision: here]
@@ -1077,7 +1079,7 @@
 - site-keeper-publish-told.md: A publication of the Site keeper's once it stands: who is told of it and when, and what taking it back does (the post goes off the site, the duty pauses until "Go on") [decision: decisions-made-product-451.md]
 - site-keeper-publish.md: What a duty of the Site keeper puts on the site by itself (site_keeper_publish.php): how many a day, the site's switch, mail, a new page, the quiet hours [decision: here]
 - site-keeper-readers.md: Which report addresses get the Site keeper's mails (site_keeper_readers.php): an open account's that may see its screen, an outsider's, a gone account's after a yes [decision: here]
-- site-keeper-reads-posts.md: read_posts in a Site keeper's job is no reading from outside when only staff or the keeper wrote every post it gave; how it is judged, what stays outside [decision: here]
+- site-keeper-reads-posts.md: read_posts in a Site keeper's job is no reading from outside: an article known to be another hand's comes by number, dates and shape; how it is judged [decision: here]
 - site-keeper-reads.md: What a run of the Site keeper is given and may read (site_keeper_context.php): its first message, what changed as counts, short lists, who reads for it (ws_ai_asker_owner())
 - site-keeper-removed.md: What a removed Site keeper leaves (site_keeper_removed.php): duties, permission history, notebook and run log read for 30 days, Download, "Keep the notebook" for a new keeper, what the sweep deletes
 - site-keeper-report-made.md: The Site keeper's words for an article or page it published (site_keeper_report_made.php) in the mail, the summary and on the card: its title, link, sources, Undo, one nobody could check [decision: here]
@@ -1089,6 +1091,7 @@
 - site-keeper-second-control.md: The Site keeper's second check is asked and answered item by item, with one text made by code that it must refuse (site_keeper_second_control.php), and is given the names a run was shown [decision: here]
 - site-keeper-second-door.md: A yes of the Site keeper's second check opens a publication only with the very facts and text it was given; whose facts stand behind a change, what a run opened included
 - site-keeper-second-facts.md: The Site keeper's second check reads the quotes of the sources an article was written from (site_keeper_second_facts.php), and which publication waits for want of them [decision: here]
+- site-keeper-second-pictures.md: What the Site keeper's second check is given of a change's pictures (site_keeper_pictures.php), and which pictures wait for a person because their words cannot be read [decision: here]
 - site-keeper-second.md: The Site keeper's second check before a write (site_keeper_second.php), one mail a matter to a customer, and what the quiet hours hold and a tick writes (site_keeper_held.php) [decision: here]
 - site-keeper-seen.md: "Seen" on the Site keeper's urgent mails (site_keeper_seen.php), the next address, the administrators, "Away until"; and the heartbeat to the licence service (site_keeper_heartbeat.php) [decision: here]
 - site-keeper-services.md: The connected services (MCP servers) of a Site keeper's duty: a person's tick for each on the step "Permission", what a duty does without it, what a tick covers, where it is kept
@@ -1099,12 +1102,13 @@
 - site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail [decision: here]
 - site-keeper-tell.md: What a run of the Site keeper tells at once (site_keeper_tell.php): the closing answer's yes and its lines of codes, what the site adds itself, the wait for the second check, the mail of a failed run [decision: here]
 - site-keeper-twins.md: No second article of the Site keeper beside its own draft, proposal or page (site_keeper_twins.php); a draft of somebody else is named and stops nothing; which titles a run is told
+- site-keeper-unsigned-words.md: Texts of the site nobody can say who wrote last (translations, glossary terms, names of shared components and undrawn menus): how a Site keeper's run is given them
 - site-keeper-unused-picture.md: "A run of the Site keeper that drew a picture for an article that was refused or dismissed: it counts as nothing changed, and the picture goes to the Recycle Bin; which pictures stay"
 - site-keeper-upkeep.md: How the Site keeper's notebook is kept clean (site_keeper_upkeep.php) and what it learns from an Undo (site_keeper_lesson.php): which lines go, removed lines, the kind of change paused after two Undos [decision: decisions-made-product-433.md]
 - site-keeper-user-docs.md: What the Site keeper's page on pinegrap.com has to say to a site that updates to 2026.11.0: the line WS_SITE_KEEPER_OPEN and what happens to a keeper that was set up earlier [decision: decisions-made-product-449.md]
 - site-keeper-waiting.md: The Site keeper's proposals that wait for a person (site_keeper_waiting.php): they hold no run up, one card a record and field, at most 20 a duty, what a run that read from outside does not propose [decision: here]
 - site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go [decision: here]
-- site-keeper-whose-words.md: Which titles and names a Site keeper's run is given (site_keeper_whose_words.php): a record known to be another hand's by number and figures in lists, and a run that opens it waits [decision: here]
+- site-keeper-whose-words.md: Which titles a Site keeper's run is given: a record known to be another hand's by number and figures in lists, and a run that opens it waits [decision: here]
 - slash-commands-hunt.md: Bug hunt of the Workspace slash commands (commands.php, command_registry.php, api_commands.php): what was fixed, what read clean, what was left
 - source-picture.md: "A job takes a picture from a page it read: the tick at a listed source, the guards, the source line written by code, what Undo takes" [decision: here]
 - speed-census-record-button.md: The Workspace button costs a record's screen 29 queries, half the CPU and 360 KB; what can wait until its drawer opens; the customer card's journey asks the folder right once a form

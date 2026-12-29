@@ -27,7 +27,8 @@ description: Site keeper, news of a followed source that no run was given yet: w
 - 50 entries of a feed wait at most (`WS_KEEPER_NEWS_WAITING`): of more the oldest fall off and count as seen. An entry that left its feed unread falls off too.
 - They are counted (`fell`). The next run that reads the source writes "News left unread" with the number into its record, once, and is told to say it in its closing words; the count goes only then (`news_fell` of the job's config).
 - Lines of a page change all the time: they are counted only where a run was told of some and not of these (`held`).
-- Known limit: of a page the first 300 lines are looked at.
+- Entries below the first 100: `site-keeper-news-below.md`.
+- Known limit: of a page 300 lines are looked at.
 - Known limit: an entry published anew under another time counts as one that left and one that came.
 
 Tests: `tests/site_keeper_news_test.php`, `tests/site_keeper_news_read_test.php`.

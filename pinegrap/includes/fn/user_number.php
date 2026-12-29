@@ -89,16 +89,21 @@ function pg_user_number_found()
         $highest = pg_user_number_from_counter($row[1]);
     }
 
-    $result = db_q(
-        "SELECT c.TABLE_NAME, c.COLUMN_NAME, c.DATA_TYPE
-        FROM information_schema.COLUMNS AS c
-        INNER JOIN information_schema.TABLES AS t ON (t.TABLE_SCHEMA = c.TABLE_SCHEMA) AND (t.TABLE_NAME = c.TABLE_NAME)
-        WHERE (c.TABLE_SCHEMA = DATABASE()) AND (t.TABLE_TYPE = 'BASE TABLE')");
+    // Two reads, not a join of the two: for a join, MariaDB opens the tables of
+    // every database the account can see.
+    $base_tables = array();
+    $result = db_q("SELECT TABLE_NAME FROM information_schema.TABLES WHERE (TABLE_SCHEMA = DATABASE()) AND (TABLE_TYPE = 'BASE TABLE')");
+
+    while ($result && ($row = mysqli_fetch_row($result))) {
+        $base_tables[$row[0]] = true;
+    }
+
+    $result = db_q("SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()");
 
     $tables = array();
 
     while ($result && ($row = mysqli_fetch_row($result))) {
-        if (pg_user_number_column($row[0], $row[1], $row[2])) {
+        if (isset($base_tables[$row[0]]) && pg_user_number_column($row[0], $row[1], $row[2])) {
             // The numbers from the Site keeper's on are nobody's account.
             $tables[$row[0]][] = "MAX(IF(`" . $row[1] . "` >= " . PG_SITE_KEEPER_ID . ", 0, `" . $row[1] . "`))";
         }

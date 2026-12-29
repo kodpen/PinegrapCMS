@@ -588,8 +588,9 @@ function pg_booking_mail_fields($values)
 }
 
 /**
- * The context of a booking's messages on this site: its zone, formats,
- * place, manage link, for a booking made through a meeting link the staff
+ * The context of a booking's messages on this site: its zone, formats (the
+ * day in the form of the language spoken now, pg_tr_locale(), on the site's
+ * own language in the site's order), place, manage link, for a booking made through a meeting link the staff
  * member's meeting address as it stands now, how to reach the business,
  * whether the customer can no longer change the booking online, and whether
  * its unpaid order was cancelled with it.
@@ -599,7 +600,11 @@ function pg_booking_mail_fields($values)
  */
 function pg_booking_message_context($row)
 {
-    $date_code = (function_exists('get_date_format_code') && defined('DATE_FORMAT')) ? get_date_format_code() . '/Y' : 'Y-m-d';
+    $date_code = pg_tr_locale('date');
+
+    if ($date_code === '') {
+        $date_code = (function_exists('get_date_format_code') && defined('DATE_FORMAT')) ? get_date_format_code() . '/Y' : 'Y-m-d';
+    }
 
     return array(
         'zone'       => date_default_timezone_get(),

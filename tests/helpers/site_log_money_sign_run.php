@@ -45,6 +45,11 @@ function pg_log_lang($properties)
 	return $properties['string'];
 }
 
+function pg_staff_lang(callable $build)
+{
+	return $build();
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 

@@ -27,6 +27,7 @@ define('PG_ERP_ENTRY', true);
 function lang($text = '') { return is_array($text) ? (string) $text['string'] : (string) $text; }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function waf_table_has_column($table, $column) { return $GLOBALS['argv'][1] === '1'; }
+function pg_schema_has($table, $column = null) { return $GLOBALS['argv'][1] === '1'; }
 
 require(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
 require(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');

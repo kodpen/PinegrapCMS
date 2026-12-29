@@ -2457,16 +2457,30 @@ const StyleDesigner = (function () {
         return _cfCleanFieldName(_cfNodeAttr(node, 'name'));
     }
 
-    // Turkish letters survive as their ASCII neighbours: the name goes into an
-    // HTML attribute and a ^^token^^, and pg_transliterate_to_ascii()'s rule
-    // (convert first, lowercase second) is the one that does not split "İçin"
-    // into two words.
+    // The small letters of pg_transliterate_ascii_table(): plain letter → the
+    // accented ones that become it.
+    var _SD_ASCII_LETTERS = {
+        a: 'áàâäãåā', e: 'éèêëē', i: 'ıíìîïī', o: 'öóòôõøō', u: 'üúùûũū', c: 'çćč', d: 'ďđ', g: 'ğ', l: 'ł',
+        n: 'ñńň', r: 'ř', s: 'şśš', t: 'ť', y: 'ýÿ', z: 'źżž', ae: 'æ', oe: 'œ', ss: 'ß'
+    };
+    // `s` with those letters and their capitals plain, in lower case:
+    // "Prénom" → "prenom". Lower case comes last, as it splits the dotted
+    // capital into two characters. The table has no capital of ÿ and ß.
+    function _sdPlainLower(s) {
+        var map = { 'İ': 'i' };
+        Object.keys(_SD_ASCII_LETTERS).forEach(function (plain) {
+            _SD_ASCII_LETTERS[plain].split('').forEach(function (ch) {
+                map[ch] = plain;
+                if (ch !== 'ÿ' && ch !== 'ß') map[ch.toUpperCase()] = plain;
+            });
+        });
+        return String(s || '').replace(/[^\x00-\x7f]/g, function (ch) { return map[ch] || ch; }).toLowerCase();
+    }
+
+    // Accented letters survive as their ASCII neighbours: the name goes into
+    // an HTML attribute and a ^^token^^.
     function _cfSlugName(s) {
-        var map = { 'ı':'i','İ':'i','ş':'s','Ş':'s','ğ':'g','Ğ':'g','ü':'u','Ü':'u',
-                    'ö':'o','Ö':'o','ç':'c','Ç':'c' };
-        return String(s || '')
-            .replace(/[ıİşŞğĞüÜöÖçÇ]/g, function (ch) { return map[ch]; })
-            .toLowerCase()
+        return _sdPlainLower(s)
             .replace(/[^a-z0-9]+/g, '_')
             .replace(/^_+|_+$/g, '')
             .slice(0, 40);
@@ -53078,7 +53092,9 @@ const StyleDesigner = (function () {
     // by its label (pg_sw_form_field_identifiers()) takes it, and the
     // dropdowns then do not offer the standard one.
     var _SW_FORM_FIELD_WINS = ['submitter_name', 'record_like_count'];
-    // pg_sw_slugify(): "Yazar Adı" → "yazar_adi".
+    // pg_sw_slugify(): "Yazar Adı" → "yazar_adi". Only _swStandardYields()
+    // reads it, and a standard name never yields to the spelling with plain
+    // letters (pg_sw_filter_form_fields()), so other accents stay out.
     function _swFieldKeySlug(s) {
         var map = { 'ı':'i','İ':'i','ş':'s','Ş':'s','ğ':'g','Ğ':'g','ü':'u','Ü':'u',
                     'ö':'o','Ö':'o','ç':'c','Ç':'c','â':'a','î':'i','û':'u' };
@@ -59541,6 +59557,28 @@ const StyleDesigner = (function () {
         }
     };
 
+    // Parts only the palette offers: blocks SW_DEFAULT_TAILS adds to a widget
+    // once, so one deleted since can be placed again. Their keys are names,
+    // not tokens a tree binds, and so replace nothing in a saved tree. The
+    // personal data notice stands in the legal documents' card.
+    var SW_PALETTE_PARTS = {
+        order_view: {
+            '__withdrawals':     function (cfg, tree) { return _sdPartOrderWithdrawals(); },
+            '__withdrawal_link': function (cfg, tree) { return _sdPartOrderWithdrawal(); },
+            '__legal_documents': function (cfg, tree) { return _sdPartOrderLegal(tree); }
+        }
+    };
+
+    // The parts the palette offers for widget kind `kind`: key => builder
+    // (cfg, the widget's tree).
+    function _sdPalettePartsOf(kind) {
+        var out = {};
+        [SW_DEFAULT_PARTS[kind], SW_PALETTE_PARTS[kind]].forEach(function (parts) {
+            Object.keys(parts || {}).forEach(function (k) { out[k] = parts[k]; });
+        });
+        return out;
+    }
+
     // Gives every node under `node` drawing a token of `kind` its part
     // (pg_sw_default_parts_tree()). Returns whether anything changed.
     function _sdDefaultParts(node, kind, cfg) {
@@ -65633,7 +65671,7 @@ const StyleDesigner = (function () {
      * WIDGET PALETTE
      * ---------------------------------------------------------------------
      * A Components palette group that follows the selection: the parts
-     * (SW_DEFAULT_PARTS) and values (_swBindTokenOptions()) of the system
+     * (_sdPalettePartsOf()) and values (_swBindTokenOptions()) of the system
      * widget the selection stands in; outside every widget those of the
      * page's detail widget, which land outside it as its parts
      * (props.partOf, PARTS ANYWHERE above). A part or value drawn per row
@@ -65660,6 +65698,9 @@ const StyleDesigner = (function () {
             '__cancel_form':                  _sdT('Cancellation form'),
             '__return_form':                  _sdT('Return request form'),
             '__return_actions_html':          _sdT('The customer\'s moves'),
+            '__withdrawals':                  _sdT('Withdrawals'),
+            '__withdrawal_link':              _sdT('Online withdrawal'),
+            '__legal_documents':              _sdT('Legal Documents'),
             '__comment_stars_html':           _sdT('Stars'),
             '__record_like_html':             _sdT('Like Button'),
             '__breadcrumb_html':              _sdT('Breadcrumb'),
@@ -65669,8 +65710,8 @@ const StyleDesigner = (function () {
         };
     }
 
-    // The parts a widget kind offers, from the keys of its SW_DEFAULT_PARTS
-    // entry: [{ token, label, loop }]. A section or content spelling and an
+    // The parts a widget kind offers, from the keys of _sdPalettePartsOf():
+    // [{ token, label, loop }]. A section or content spelling and an
     // "_inner_html" twin draw the same part and are left out. loop is
     // 'main' for a part drawn per row of the main loop, 'list' for one
     // drawn per row of a list (rowOf(token)), else ''.
@@ -65837,7 +65878,7 @@ const StyleDesigner = (function () {
         var kind = _sdPaletteAsIn(sid, _getSystemWidgetRegionType);
         var base = _sdPaletteAsIn(sid, _swBindTokenOptions);
         var rowOf = function (t) { return _sdListRowLabel(t) ? 'list' : ''; };
-        var parts = _sdPalettePartItems(Object.keys(SW_DEFAULT_PARTS[kind] || {}), rowOf);
+        var parts = _sdPalettePartItems(Object.keys(_sdPalettePartsOf(kind)), rowOf);
         var rows = away ? [] : _sdListRowOptions(sel);
         var positions = [];
         if (!away) SW_LOOP_POSITION_TOKEN_GROUPS.forEach(function (g) {
@@ -65875,9 +65916,9 @@ const StyleDesigner = (function () {
         var built = null;
         if (!item || !item.token) return null;
         if (item.part) {
-            var parts = SW_DEFAULT_PARTS[item.kind];
-            if (!parts || typeof parts[item.token] !== 'function') return null;
-            built = parts[item.token](_sdPaletteCfg(item.sid));
+            var parts = _sdPalettePartsOf(item.kind), widget = _sharedCache[item.sid];
+            if (typeof parts[item.token] !== 'function') return null;
+            built = parts[item.token](_sdPaletteCfg(item.sid), (widget && widget.tree) || null);
         }
         return _sdPaletteNode(item, built);
     }
@@ -78417,11 +78458,7 @@ const StyleDesigner = (function () {
     // "Ana Sayfa" → "ana-sayfa". Same letter map the form field names use,
     // dashes instead of underscores because this is a name, not a key.
     function _swSlug(s) {
-        var map = { 'ı':'i','İ':'i','ş':'s','Ş':'s','ğ':'g','Ğ':'g','ü':'u','Ü':'u',
-                    'ö':'o','Ö':'o','ç':'c','Ç':'c' };
-        return String(s || '')
-            .replace(/[ıİşŞğĞüÜöÖçÇ]/g, function (ch) { return map[ch]; })
-            .toLowerCase()
+        return _sdPlainLower(s)
             .replace(/[^a-z0-9]+/g, '-')
             .replace(/^-+|-+$/g, '')
             .slice(0, 40);
@@ -100380,7 +100417,7 @@ const StyleDesigner = (function () {
     var _sdRevisionSourceLabels = null;
     function _sdRevisionSourceLabel(source) {
         if (!_sdRevisionSourceLabels) {
-            _sdRevisionSourceLabels = { publish: _sdT('Published'), restore: _sdT('Restored'), 'import': _sdT('Imported'), ai: _sdT('AI'), bundle: _sdT('Release bundle') };
+            _sdRevisionSourceLabels = { publish: _sdT('Published'), restore: _sdT('Restored'), 'import': _sdT('Imported'), ai: _sdT('AI'), bundle: _sdT('Release bundle'), replace: _sdT('Find and Replace') };
         }
         return _sdRevisionSourceLabels[source] || source;
     }

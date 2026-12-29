@@ -38,6 +38,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_signup.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_hours.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_hours_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_report.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 
 $user = validate_user();
 
@@ -103,6 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // A new programme: its name and form, then its Set-up.
     if ($vp === null) {
+        pg_form_saved_once_open('volunteer_programme_add');
         $vp_new_name = pg_waiting_text($_POST['name'] ?? '', 150);
         $vp_new_page = (int) ($_POST['page_id'] ?? 0);
         $vp_new_id = (($vp_new_name !== '') && (($vp_new_page === 0) || isset($vp_forms[$vp_new_page]))) ? pg_volunteer_programme_create($vp_new_name, $vp_new_page, (int) $user['id']) : 0;
@@ -116,6 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         log_activity('volunteer programme "' . $vp_new_name . '" was created');
+        pg_form_saved_once_remember('volunteer_programme_add', $vp_self . '?id=' . $vp_new_id . '&view=setup', 'edit_volunteer_programme');
         go($vp_self . '?id=' . $vp_new_id . '&view=setup');
     }
 
@@ -123,6 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // The board: anyone who sees the programme runs its shifts.
     if (isset($_POST['submit_shift_add'])) {
+        pg_form_saved_once_open('volunteer_shift_add');
         $vp_shift_input = pg_volunteer_shift_input($_POST, $vp['roles']);
 
         if (!$vp_shift_input['errors']) {
@@ -135,7 +139,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $liveform->add_warning(h($vp_past));
             }
 
-            go($vp_self . '?id=' . $vp_id . '&view=shifts&week=' . pg_volunteer_week_monday(substr($vp_shift_input['shift']['start'], 0, 10)));
+            $vp_added_week = $vp_self . '?id=' . $vp_id . '&view=shifts&week=' . pg_volunteer_week_monday(substr($vp_shift_input['shift']['start'], 0, 10));
+            pg_form_saved_once_remember('volunteer_shift_add', $vp_added_week, 'edit_volunteer_programme');
+            go($vp_added_week);
         }
 
         foreach ($vp_shift_input['errors'] as $vp_error) {

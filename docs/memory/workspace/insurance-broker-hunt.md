@@ -33,10 +33,12 @@ module: comment_mail_subject
 - Three offers side by side with a button to accept one: today the message thread, or one ERP quote an insurer.
 - A customer's own policies on the site from an imported table: the Data widget's "own rows" are those a person added.
 - An instalment plan on an invoice; a claim's papers as one PDF; more than one file in one message.
-- A hand-over of customers: a contact has no responsible person, so a person column of the table is given anew by a file with the key.
+- A hand-over of customers: the hand-over screen moves open tasks and visits; a contact has no responsible person, so the table's person column is given anew by a file with the key.
 
-## What was not walked?
-- The outside expert as a guest and the opt-out from marketing mail (read in memory only); the hand-over screen and an ERP quote accepted by phone.
+## What did the second walk find? (2026-12-29, no fault)
+- Expert as a guest: a one-time link by phone reads and writes, adds no file (by design), opens in no second browser and in no panel page; closed after its end.
+- Opt-out: opening the link changes nothing; after switching off, a commercial campaign leaves the person out.
+- Quote accepted by phone: signed by touch, "Accepted" with the signer's name in the panel, the bell rings.
 
 ---
 Related: [[comment-email-subject-names-record]], [[law-office-hunt]], [[personal-data-hunt]], [[workflow-table-import-values]]

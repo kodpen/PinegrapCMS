@@ -30,11 +30,11 @@ $root = dirname(__DIR__, 2) . '/pinegrap';
 $stub = sys_get_temp_dir() . '/pg_read_doors_' . getmypid();
 mkdir($stub . '/includes/fn', 0700, true);
 file_put_contents($stub . '/includes/designer_access.php', '<?php require_once ' . var_export($root . '/includes/designer_access.php', true) . ';');
-foreach (array('includes/designer_collab.php', 'includes/fn/designer_library.php', 'includes/fn/widgets_list_search.php') as $file) {
+foreach (array('includes/designer_collab.php', 'includes/fn/designer_library.php', 'includes/fn/record_edit.php', 'includes/fn/widgets_list_search.php') as $file) {
 	file_put_contents($stub . '/' . $file, "<?php\n");
 }
 register_shutdown_function(function () use ($stub) {
-	foreach (array('includes/designer_access.php', 'includes/designer_collab.php', 'includes/fn/designer_library.php', 'includes/fn/widgets_list_search.php') as $file) {
+	foreach (array('includes/designer_access.php', 'includes/designer_collab.php', 'includes/fn/designer_library.php', 'includes/fn/record_edit.php', 'includes/fn/widgets_list_search.php') as $file) {
 		@unlink($stub . '/' . $file);
 	}
 	@rmdir($stub . '/includes/fn');

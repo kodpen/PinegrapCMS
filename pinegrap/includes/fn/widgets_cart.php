@@ -4103,9 +4103,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     $total_str      = number_format($total_dollars, 2, '.', '');
     $tws_dollars    = $total_with_surcharge_cents / 100;
     $tws_str        = number_format($tws_dollars, 2, '.', '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
     $totals_hidden_html =
         '<input type="hidden" name="total" value="' . h($total_str) . '">'
-      . '<input type="hidden" name="total_with_surcharge" value="' . h($tws_str) . '">';
+      . '<input type="hidden" name="total_with_surcharge" value="' . h($tws_str) . '">'
+      . pg_checkout_cards_shown_field($order_id, $gc_disc_cents, $_eo_lf);
     if ($_eo_lf) {
         // Pre-seed session so prepare_amount() never sees empty even if
         // POST roundtrip somehow strips the value. add_fields_to_session

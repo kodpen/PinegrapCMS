@@ -17,6 +17,27 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * A reserved event with its day and hour as one line of plain text:
+ * "Entry 10:00, Saturday 6 February 2027 10:00 - 10:30". Pure but for the
+ * site's translation of the event's name.
+ *
+ * @param array|false|null $event get_calendar_event()
+ * @return string '' for no event
+ */
+function pg_reserved_event_text($event)
+{
+    $name = is_array($event) ? trim((string) ($event['name'] ?? '')) : '';
+
+    if ($name === '') {
+        return '';
+    }
+
+    $when = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) ($event['date_and_time_range'] ?? '')), ENT_QUOTES, 'UTF-8')));
+
+    return pg_tr_data_text($name) . (($when !== '') ? ', ' . $when : '');
+}
+
+/**
  * The event, day and hour each reserved line holds, as one line of text:
  * "2 × Adult: Entry 10:00, Saturday 6 February 2027 10:00 - 10:30". In the
  * page's language, an event's and a product's name through the site's
@@ -31,18 +52,16 @@ function pg_reserved_event_lines(array $items)
     $lines = array();
 
     foreach ($items as $item) {
-        $event = $item['calendar_event'] ?? null;
+        $event = pg_reserved_event_text($item['calendar_event'] ?? null);
 
-        if (!is_array($event) || (trim((string) ($event['name'] ?? '')) === '')) {
+        if ($event === '') {
             continue;
         }
 
         $title = trim((string) ($item['title'] ?? ''));
-        $when = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) ($event['date_and_time_range'] ?? '')), ENT_QUOTES, 'UTF-8')));
         $lines[] = (int) $item['quantity'] . ' × '
             . (($title !== '') ? pg_tr_data_text($title) . ': ' : '')
-            . pg_tr_data_text(trim((string) $event['name']))
-            . (($when !== '') ? ', ' . $when : '');
+            . $event;
     }
 
     return $lines;

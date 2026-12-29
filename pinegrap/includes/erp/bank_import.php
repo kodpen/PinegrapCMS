@@ -1945,9 +1945,9 @@ function erp_bank_name_fold($text)
 {
     $text = pg_list_search_fold(preg_replace('/\s+/u', ' ', trim((string) $text)));
 
-    // The circumflex of â, î and û goes too: banks never write it, so a
-    // name such as "Kâğıt" was never found in "KAGIT".
-    $text = strtr($text, array('ş' => 's', 'ç' => 'c', 'ğ' => 'g', 'ö' => 'o', 'ü' => 'u', 'â' => 'a', 'î' => 'i', 'û' => 'u'));
+    // A bank writes its capitals without the marks of any language: "Kâğıt"
+    // stands there as "KAGIT", "Société Générale" as "SOCIETE GENERALE".
+    $text = pg_transliterate_to_ascii($text);
     $text = preg_replace(array('/(?<!\p{L})(\p{L})\.(?=\p{L}(?!\p{L}))/u', '/(?<=\p{L})\./u', '/ {2,}/'), array('$1', ' ', ' '), $text);
 
     return trim((string) $text);

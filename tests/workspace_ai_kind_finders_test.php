@@ -5,7 +5,7 @@
  * Tests for the way an assistant finds a record search_records does not read:
  * the tool named for its kind (ws_ai_kind_finders(),
  * includes/workspace/ai_everyday_words.php), told only to who may change the
- * kind, and an address of the 404 log searched, marked as read and told by
+ * kind, the ids it gives noted as read, and an address of the 404 log searched, marked as read and told by
  * read_report (includes/workspace/report_ai.php, report_ai_lists.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -90,6 +90,93 @@ function test_workspace_ai_kind_finders_leave_no_kind_in_a_circle()
 
 	preg_match_all('/read_module (\w+)/', implode(' ', ws_ai_kind_finders()), $modules);
 	pg_assert_same(array(), array_values(array_diff($modules[1], array_keys(ws_ai_module_reads_catalogue()))));
+}
+
+// What notes the ids a kind's finder gives: a read_module answer, run through
+// what the tool runs it through, or the function that reads. A list is the
+// answer's rows; a kind with a tag of its own is noted under it.
+function workspace_ai_kind_finders_notes()
+{
+	$rows = array('data' => array(array('id' => 7), array('id' => 9)));
+	$parts = array('time' => array(array('id' => 7), array('id' => 9))) + $rows;
+
+	return array(
+		'redirect'       => 'ws_report_ai_seen_addresses',
+		'erp_make'       => $rows,
+		'plan_item'      => $rows,
+		'flow_state'     => 'ws_flow_ai_read',
+		'keeper_rhythm'  => 'ws_keeper_rhythm_listed',
+		'mail_state'     => 'ws_mail_ai_list',
+		'own_plan'       => 'ws_ai_own_plans_tool_run',
+		// The finder is the message's: read_channel, search_messages, decisions.
+		'message_mark'   => $rows,
+		'message_task'   => $rows,
+		'approval'       => $rows,
+		'message_file'   => 'ws_ai_file_tool_run',
+		'task_note_edit' => $parts,
+		'task_time'      => $parts,
+		'task_restore'   => $rows,
+		'board_column'   => $rows,
+		'board_field'    => array('fields' => $rows['data']),
+		'board_statuses' => array('channel' => '<#channel:7>'),
+		'note_keep'      => 'ws_ai_nk_seen',
+		'note_group'     => 'ws_ai_nk_seen',
+		'group_members'  => 'ws_ai_content_rows',
+	);
+}
+
+// The ids a finder gives are noted as read, or the change it was read for is
+// refused as a guess however often it is read.
+function test_workspace_ai_kind_finders_note_what_they_give()
+{
+	$notes = workspace_ai_kind_finders_notes();
+	$kinds = workspace_ai_kind_finders_kinds();
+	pg_assert_same(array(), array_values(array_diff(array_keys(ws_ai_kind_finders()), array_keys($notes))), 'a new kind says here what notes its ids');
+	pg_assert_same(array(), array_values(array_diff(array_keys($notes), array_keys(ws_ai_kind_finders()))), 'and one that is gone does not');
+
+	foreach (ws_ai_kind_finders() as $kind => $finder) {
+		$module = preg_match('/read_module (\w+)/', $finder, $named) ? $named[1] : '';
+		pg_assert_same($module !== '', is_array($notes[$kind]), $kind . ': ' . $finder);
+
+		if ($module === '') {
+			$source = '';
+
+			foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
+				$code = (string) file_get_contents($file);
+
+				if (preg_match('/^function ' . $notes[$kind] . '\(.*?^}/ms', $code, $found)) {
+					$source = $found[0];
+				}
+			}
+
+			$note = ($notes[$kind] === 'ws_ai_content_rows') ? "'" . $kind . "'" : "'" . $kind . "', ";
+			pg_assert_contains('ws_ai_seen_record($state, ' . $note, $source, $kind . ' in ' . $notes[$kind]);
+			continue;
+		}
+
+		$state = array();
+		ws_ai_pk_seen($state, array('kind' => $module, 'read' => $notes[$kind]));
+		$tag = ($kind === 'approval') ? 'message' : ((string) $kinds[$kind]['tag'] ?: $kind);
+		$seen = $state['seen'] ?? array();
+		pg_assert_true(in_array($tag . ':7', $seen, true), $kind . ' is not noted by read_module ' . $module);
+		pg_assert_same(false, in_array($tag . ':8', $seen, true), $kind . ': an id not given is not');
+	}
+}
+
+// A make is noted from a list, from one read by its id and from a list's one
+// record; another kind's rows with the same ids note no make.
+function test_workspace_ai_kind_finders_makes_read()
+{
+	$state = array();
+	ws_ai_pk_seen($state, array('kind' => 'makes', 'read' => array('data' => array(array('id' => 7), array('id' => 0), 'x'))));
+	ws_ai_pk_seen($state, array('kind' => 'makes', 'read' => array('id' => 9, 'used' => array(array('product_id' => 5)))));
+	ws_ai_pk_seen($state, array('kind' => 'makes', 'read' => array('data' => array('id' => 11, 'status' => 'active'))));
+	ws_ai_pk_seen($state, array('kind' => 'stock_moves', 'read' => array('data' => array(array('id' => 12, 'make_id' => 13)))));
+	pg_assert_same(array('erp_make:7', 'erp_make:9', 'erp_make:11'), $state['seen'] ?? array());
+
+	$state = array();
+	ws_ai_pk_seen($state, array('error' => 'x'));
+	pg_assert_same(array(), $state, 'a refused read notes nothing');
 }
 
 function test_workspace_ai_kind_finders_refusals_name_the_way_out()

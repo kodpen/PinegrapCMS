@@ -29,6 +29,16 @@ function checkout_reserved_events_test_items()
 	);
 }
 
+function test_reserved_event_text()
+{
+	$items = checkout_reserved_events_test_items();
+
+	pg_assert_same('Entry 10:00, Saturday 6 February 2027 10:00 - 10:30', pg_reserved_event_text($items[0]['calendar_event']));
+	pg_assert_same('Entry 10:00', pg_reserved_event_text(array('name' => ' Entry 10:00 ')), 'no date');
+	pg_assert_same('', pg_reserved_event_text(array()));
+	pg_assert_same('', pg_reserved_event_text(false), 'an event that was deleted');
+}
+
 function test_checkout_reserved_events_above_a_checkout_that_does_not_name_them()
 {
 	$html = pg_checkout_reserved_events_html(checkout_reserved_events_test_items(), '{"text":"^^__item_name^^"}');

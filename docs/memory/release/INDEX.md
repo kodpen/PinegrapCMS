@@ -45,6 +45,7 @@
 - upgrade-changelog-rules.md: changelog.txt format (English, only plan-driven major features as [NEW], one [FIX]/[SECURITY]/[SCHEME] line per version); the detail goes to docs/memory.
 - upgrade-database-privileges.md: The upgrade screen's "Database privileges" line: how SHOW GRANTS is read (name patterns such as shop\_%, several grants, roles, PUBLIC, partial_revokes) and what a server really lets a user do
 - upgrade-gap-languages-table.md: A site from before 2026.4.6 serves its pages between the new files and the upgrade steps though site_languages is not there; why pg_tr_ready() says yes then; when a failed read stays a fault (#20898)
+- upgrade-large-shop-figures.md: How long the update from 2026.4.10 to 2026.11.0 takes on a large shop, its longest statements, what a 30/60/120 s server limit, a closed tab and a second press do, and opcache behind PHP-FPM
 - upgrade-log-line.md: The Site Log's line of an update made from the upgrade screen: one per update, with the version it started from, also when a proxy cuts its last request (#21039)
 - upgrade-runner-behavior.md: How the upgrade runner reacts to failing statements, locks and fatals, and how the install screen runs one version per request, with heavy-table preflight.
 - upgrade-runner-hunt.md: Bug hunt of the upgrade runner (2026-12-19, #16849): includes/migrations/runner.php, versions.php and the install screen's upgrade endpoint; what was fixed, what read clean, what was left

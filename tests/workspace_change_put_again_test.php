@@ -35,7 +35,7 @@ function workspace_change_put_again_run($scenario)
 
 	foreach (array(
 		'changes.php'                  => array('ws_change_apply'),
-		'site_keeper_apply.php'        => array('ws_keeper_write_refused', 'ws_keeper_leave'),
+		'site_keeper_apply.php'        => array('ws_keeper_write_refused', 'ws_keeper_why_whose', 'ws_keeper_leave'),
 		'assist_picture_languages.php' => array('ws_assist_pl_left', 'ws_assist_pl_ids'),
 	) as $file => $names) {
 		foreach ($names as $name) {

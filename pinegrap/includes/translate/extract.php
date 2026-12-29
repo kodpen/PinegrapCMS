@@ -943,7 +943,7 @@ function pg_tr_extract_all($deadline = 0, $from = 0)
  * those of a shared component or a menu no page references, and those of a
  * calendar event that is over (pg_tr_calendar_events_prune()), of an album or a
  * photo no gallery shows (pg_tr_gallery_prune()) or of a deleted
- * product's pictures (pg_tr_product_pictures_prune()). They kept
+ * product's pictures and form (pg_tr_product_pictures_prune()). They kept
  * the texts in the site's counts and among the pending texts sent to the
  * engines. The strings and their translations stay, as source texts always
  * do: a page restored from the bin has its texts back, translations and all,

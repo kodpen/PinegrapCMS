@@ -499,10 +499,12 @@ function ws_mend_own(array $row, $texts)
  * @param array $pages    page id => rows of ws_mend_own()
  * @param array $names    page id => page name
  * @param int   $left_out elements whose words are not the page's own
+ * @param int[] $others   pages known to be of another hand: by number and figures
  * @return array
  */
-function ws_mend_told(array $pages, array $names, $left_out)
+function ws_mend_told(array $pages, array $names, $left_out, array $others = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
     $out = array();
     $percent = function ($share) {
         return round((float) $share * 100, 1) . ' %';
@@ -510,6 +512,7 @@ function ws_mend_told(array $pages, array $names, $left_out)
 
     foreach ($pages as $page_id => $rows) {
         $elements = array();
+        $bare = in_array((int) $page_id, $others, true);
 
         foreach ($rows as $row) {
             $elements[] = array_filter(array(
@@ -518,8 +521,8 @@ function ws_mend_told(array $pages, array $names, $left_out)
                 'device'  => $row['device'],
                 'part'    => $row['area'],
                 'is'      => ($row['role'] === 'title') ? 'heading' : $row['role'],
-                'address' => $row['url'],
-                'label'   => $row['label'],
+                'address' => $bare ? '' : $row['url'],
+                'label'   => $bare ? '' : $row['label'],
                 'page_views'    => (int) $row['views'],
                 'share'         => $percent($row['share']),
                 'earlier_weeks' => ($row['why'] === 'always') ? 'always so' : $percent($row['before']),
@@ -528,10 +531,10 @@ function ws_mend_told(array $pages, array $names, $left_out)
             });
         }
 
-        $out[] = array('page_id' => (int) $page_id, 'page_name' => (string) ($names[$page_id] ?? ''), 'elements' => $elements);
+        $out[] = array('page_id' => (int) $page_id) + ($bare ? array() : array('page_name' => (string) ($names[$page_id] ?? ''))) + array('elements' => $elements);
     }
 
-    return array(
+    return (array_intersect($others, array_keys($pages)) ? array('words_left_out' => WS_KEEPER_WORDS_LEFT_OUT) : array()) + array(
         'pages'    => $out,
         'left_out' => (int) $left_out,
         'causes'   => array_map(function ($cause) {
@@ -579,10 +582,11 @@ function ws_mend_tools($tool, $duty)
  * the labels of its form's fields. '' for a page without a design, which the
  * page tools cannot mend.
  *
- * @param int $page_id
+ * @param int  $page_id
+ * @param bool $own     without the components: their words are not asked about
  * @return string ws_mend_texts()
  */
-function ws_mend_page_texts($page_id)
+function ws_mend_page_texts($page_id, $own = false)
 {
     $trees = array((string) pg_page_tree_json((int) $page_id));
 
@@ -590,7 +594,7 @@ function ws_mend_page_texts($page_id)
         return '';
     }
 
-    $ask = pg_sw_tree_shared_ids($trees[0]);
+    $ask = $own ? array() : pg_sw_tree_shared_ids($trees[0]);
     $seen = array();
 
     // Components are drawn eight deep at most (_expand_shared_refs()).
@@ -641,6 +645,8 @@ function ws_mend_tool_read($job, $today)
     $duty = ws_mend_job_duty($job);
     $kept = ws_mend_lines_kept(ws_keeper_lines(ws_site_keeper(), (string) ($duty['key'] ?? '')));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+    $asked = ws_keeper_words_asked($job);
     $mends = ws_keeper_mends();
     $given = array();
     $settings = ws_mend_settings(json_decode(pg_config_text(WS_MEND_SETTINGS), true));
@@ -659,7 +665,7 @@ function ws_mend_tool_read($job, $today)
             continue;
         }
 
-        $texts = ws_mend_page_texts($page_id);
+        $texts = ws_mend_page_texts($page_id, $asked);
         $own = array();
 
         foreach ($rows as $row) {
@@ -689,7 +695,7 @@ function ws_mend_tool_read($job, $today)
         return $config;
     });
 
-    return ws_mend_told($pages, $names, $left_out);
+    return ws_mend_told($pages, $names, $left_out, $asked ? ws_keeper_words_foreign('page', array_keys($pages)) : array());
 }
 
 // ---- Naming a cause --------------------------------------------------------

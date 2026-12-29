@@ -319,7 +319,9 @@ function erp_auto_receipt_back_locked($order_id, $reported)
         $cash_ids[] = (int) $posted['cash_id'];
         log_activity(pg_log_lang(array(
             'string' => 'Money of order (#{var:1}) went back to the buyer: {var:2} was taken out of {var:3} automatically, payment #{var:4}.',
-            'vars' => array((string) $order['order_number'], erp_money_out_currency($amount, strtoupper(trim((string) $receipt['currency']))),
+            'vars' => array((string) $order['order_number'], pg_staff_lang(function () use ($amount, $receipt) {
+                    return erp_money_out_currency($amount, strtoupper(trim((string) $receipt['currency'])));
+                }),
                 erp_auto_receipt_back_till_name($receipt), (int) $posted['cash_id']),
         )));
     }

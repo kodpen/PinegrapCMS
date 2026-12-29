@@ -388,6 +388,11 @@ if (!$_POST) {
     if (function_exists('pg_tr_owner_auto_saved') && ((int) ($_POST['page_id'] ?? 0) > 0)) {
         pg_tr_owner_auto_saved('form', (int) $_POST['page_id'], (int) $user['id']);
     }
+
+    // A product form's goes with its product.
+    if (function_exists('pg_tr_owner_auto_saved') && ($form_type === 'product')) {
+        pg_tr_owner_auto_saved('product', (int) ($_POST['product_id'] ?? 0), (int) $user['id']);
+    }
     
     $liveform->add_notice(pg_field_form_saved_notice(lang('The field has been created.'), $invalid_email_address, $invalid_trigger));
     pg_field_form_option_notices($liveform);

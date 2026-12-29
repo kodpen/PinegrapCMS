@@ -111,6 +111,7 @@ function erp_order_refund_lines($order_id)
                 $events, (array) erp_order_refund_align($invoice_lines, $order_lines)),
             'left_out' => $left_out,
             'step' => $step,
+            'codes' => erp_line_product_codes($invoice_lines),
         );
     }
 
@@ -123,7 +124,7 @@ function erp_order_refund_lines($order_id)
 
     return array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
         'lines' => erp_order_refund_lines_events(erp_order_refund_order_lines($built['lines'], $charged, $given, $step), $events),
-        'left_out' => $left_out, 'step' => $step);
+        'left_out' => $left_out, 'step' => $step, 'codes' => erp_line_product_codes($order_lines));
 }
 
 /**
@@ -757,15 +758,18 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
         $fraction = erp_order_refund_fraction($refund_line);
         $remaining = $fraction ? erp_quantity_out($refund_line['remaining_qty']) : (int) floor((float) $refund_line['remaining_qty'] + 0.00001);
         $refund_prices[$line_id] = erp_order_refund_line_prices($refund_line, 200, (int) ($source['step'] ?? 1));
+        // Sizes of one product share their name: the code tells them apart.
+        $code = (string) ($source['codes'][(int) ($refund_line['product_id'] ?? 0)] ?? '');
+        $code_shown = erp_line_code_shown($code, $refund_line['description']);
         $refund_rows .= '
                                     <tr>
-                                        <td class="text-break">' . h((string) $refund_line['description']) . (((string) ($refund_line['event'] ?? '') !== '') ? '<div class="small fg-secondary">' . h((string) $refund_line['event']) . '</div>' : '') . '
+                                        <td class="text-break">' . h((string) $refund_line['description']) . erp_line_code_html($code, $refund_line['description']) . (((string) ($refund_line['event'] ?? '') !== '') ? '<div class="small fg-secondary">' . h((string) $refund_line['event']) . '</div>' : '') . '
                                             <div class="small fg-secondary sm:d-none">' . lang('Refundable') . ': ' . h(erp_quantity_text($refund_line['remaining_qty'])) . '</div>
                                             ' . (((float) $refund_line['returned_qty'] > 0) ? '<div class="small fg-secondary">' . lang(array('string' => '{var:1} of {var:2} already returned', 'vars' => array(h(erp_quantity_text($refund_line['returned_qty'])), h(erp_quantity_text($refund_line['quantity']))))) . '</div>' : '') . '
                                             ' . (((int) $refund_line['line_total'] < 0) ? '<div class="small fg-secondary">' . lang('Left empty or at 0, it comes back with the goods in proportion.') . '</div>' : '') . '
                                         </td>
                                         <td class="text-end text-nowrap d-none sm:d-table-cell">' . h(erp_quantity_text($refund_line['remaining_qty'])) . '</td>
-                                        <td style="width:6.5rem"><input type="' . ($fraction ? 'text' : 'number') . '" class="form-control form-control-sm text-end" name="refund_qty[' . $line_id . ']" data-refund-line="' . $line_id . '"' . (((int) $refund_line['line_total'] < 0) ? ' data-refund-credit="1"' : '') . ' min="0" max="' . $remaining . '" step="' . ($fraction ? 'any' : '1') . '" value="0" inputmode="' . ($fraction ? 'decimal' : 'numeric') . '" aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => (string) $refund_line['description'] . (((string) ($refund_line['event'] ?? '') !== '') ? ' – ' . $refund_line['event'] : '')))) . '"></td>
+                                        <td style="width:6.5rem"><input type="' . ($fraction ? 'text' : 'number') . '" class="form-control form-control-sm text-end" name="refund_qty[' . $line_id . ']" data-refund-line="' . $line_id . '"' . (((int) $refund_line['line_total'] < 0) ? ' data-refund-credit="1"' : '') . ' min="0" max="' . $remaining . '" step="' . ($fraction ? 'any' : '1') . '" value="0" inputmode="' . ($fraction ? 'decimal' : 'numeric') . '" aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => (string) $refund_line['description'] . (($code_shown !== '') ? ' (' . $code_shown . ')' : '') . (((string) ($refund_line['event'] ?? '') !== '') ? ' – ' . $refund_line['event'] : '')))) . '"></td>
                                         <td class="text-end text-nowrap" data-refund-line-total="' . $line_id . '">-</td>
                                     </tr>';
     }

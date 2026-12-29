@@ -46,7 +46,7 @@ function test_product_form_layout_numbers_the_forms()
 {
 	pg_assert_contains('Health form (2 of 2)', _pfl_printed('text box', 0), 'the number of the form');
 
-	foreach (array('includes/templates/product_form.php', 'get_order_preview.php', 'get_express_order.php') as $file) {
+	foreach (array('includes/templates/product_form.php', 'get_order_preview.php', 'get_express_order.php', 'get_shopping_cart.php') as $file) {
 		$code = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_same(0, preg_match("/quantity_number \\. ' of '|^\\s*of\\s*$/m", $code), $file . ' writes "of" in the page\'s language');

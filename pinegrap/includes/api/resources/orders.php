@@ -1007,6 +1007,8 @@ function api_order_full($id, $owner = null) {
 
 	$correctable = api_order_answers_correctable($id, array_keys($answers));
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
+
 	$components = pg_pick_pack_bundle_components(array_column($item_rows, 'id'));
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');

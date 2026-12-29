@@ -1645,7 +1645,7 @@ function pg_referral_mail_reward($contact_id, $amount, $days)
         // and order follow the language as the words do.
         list($subject, $body) = pg_outside_mail_lang(array('contact_id' => (int) $contact_id, 'user_id' => (int) $row['user_id'], 'email' => $to), function () use ($customer, $amount, $balance, $days, $account_url, $from_name) {
             $money = function ($minor) {
-                return pg_order_log_money((int) $minor);
+                return pg_order_base_money_text((int) $minor);
             };
 
             if (($account_url !== '') && pg_auto_campaign_translated()) {

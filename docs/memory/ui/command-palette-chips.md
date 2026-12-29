@@ -9,7 +9,7 @@ description: Which screens and settings the panel's Ctrl+K box offers a viewer (
 
 ## Where is the list of screen chips?
 - `pg_panel_search_screens()` (`includes/fn/panel_screens.php`): gate, main-menu group, English label (a `lang()` key), icon, address, keys; `pg_panel_search_screen_action()` draws a chip, the settings chips sit between the list's two parts. The gates: `pg_panel_search_viewer_gates($user)` there reads the rights, calls `pg_panel_search_chip_gates()` and adds `content_review`. The guide's panel topic reads the same list (#10725, `api/agent-guide-panel.md`), less the rows marked `more`.
-- A new screen of the main menu gets its row there, with its menu name and its menu row's gate. Before, 24 screens of 2026.11.0 (Returns, Subscriptions, Automation flows …) stood in the menu alone and typing their name found nothing. Old list screens (Key Codes, Containers, Commissions …) still have none.
+- The main menu's own names come from the menu, no list by hand: `ui/command-palette-menu-names.md`. A row here is for a better label or more search words.
 
 ## How is a chip named and found?
 - By the menu's name in its own key, not a shared short one: the states list is `lang('States/Provinces')` ("Eyaletler/İller"), the zones list `lang('Shipping Zones')` ("Nakliye Bölgeleri"); the shared `States`/`Zones` keys ("Şehirler", "Bölgeler") stay for other screens.

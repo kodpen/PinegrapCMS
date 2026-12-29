@@ -11,7 +11,7 @@ module: booking_contact
 - The number is kept as typed, in any country's form; `pg_phone_call_address()` makes the link. A box that holds no address or no number is refused, not dropped.
 
 ## What does the booking page say?
-- Once neither a cancel nor a move is open (`pg_booking_change_closed()`): "This booking can no longer be changed online. To change or cancel it, get in touch with us.", then the name, the number that dials, the address that writes with the service and day as subject, and the site. Without number and address the name and the site stay.
+- Once neither a cancel nor a move is open (`pg_booking_change_closed()`): "This booking can no longer be changed online. To change or cancel it, get in touch with us.", then the name, the number that dials, the address that writes with the service and day as subject (month as a word: the shop's order may be the other one), and the site. Without number and address the name and the site stay.
 - The same block follows the words about a paid deposit and stands on the card of a dead or ended link.
 - Before, the page said "Please contact us" and gave no way to: with a 24-hour window that was every reminder's link, so a customer who could not come did not come.
 

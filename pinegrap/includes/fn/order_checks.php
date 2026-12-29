@@ -8,8 +8,8 @@
  * read the order from the visitor's session, so $order_id is that order.
  *
  * Asked in this order, as what one changes the next finds: the lines, the
- * total (by the caller), the minimum, the page's own code, the offers and the
- * customer's maximum, the stock.
+ * total (by the caller) and what the cards give, the minimum, the page's own
+ * code, the offers and the customer's maximum, the stock.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -21,6 +21,92 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+/**
+ * The hidden field in which a checkout page tells what its gift cards and
+ * store credit give, as its totals show it. Kept in the session too, for a
+ * page whose form does not post it (a custom layout's own form), and on the
+ * form, so a page drawn again does not post what it showed before.
+ *
+ * @param int   $order_id
+ * @param float $cents  in the order's currency
+ * @param liveform|null $liveform
+ * @return string
+ */
+function pg_checkout_cards_shown_field($order_id, $cents, $liveform = null)
+{
+    $cents = (int) round($cents);
+    $_SESSION['ecommerce']['gift_card_discount_shown'] = array('order_id' => (int) $order_id, 'cents' => $cents);
+
+    $amount = number_format($cents / 100, 2, '.', '');
+
+    if ($liveform) {
+        $liveform->assign_field_value('gift_card_discount_shown', $amount);
+    }
+
+    return '<input type="hidden" name="gift_card_discount_shown" value="' . $amount . '">';
+}
+
+/**
+ * What the gift cards and store credit gave on the page the shopper saw.
+ * Pure.
+ *
+ * @param mixed      $posted    the page's field
+ * @param array|null $kept      what the server drew last: order_id, cents
+ * @param int        $order_id
+ * @return int|null  null when neither tells
+ */
+function pg_checkout_cards_shown_read($posted, $kept, $order_id)
+{
+    if (is_string($posted) && preg_match('/^\d{1,12}(\.\d+)?$/D', $posted)) {
+        return (int) round((float) $posted * 100);
+    }
+
+    return (is_array($kept) && ((int) ($kept['order_id'] ?? 0) === (int) $order_id)) ? (int) ($kept['cents'] ?? 0) : null;
+}
+
+/**
+ * Whether the cards would give more than the page showed. Pure.
+ *
+ * @param float    $cents
+ * @param int|null $shown  pg_checkout_cards_shown_read()
+ * @return bool
+ */
+function pg_checkout_cards_over_shown($cents, $shown)
+{
+    return ($shown !== null) && ((int) round($cents) > $shown);
+}
+
+/**
+ * Sends the order back when its gift cards and store credit have to give more
+ * than the page showed: the total due stays the same while they cover it, so
+ * it does not tell. What the page posted only decides whether to ask again.
+ *
+ * @param int      $order_id
+ * @param float    $cents           what they give now
+ * @param mixed    $posted          the page's gift_card_discount_shown
+ * @param liveform $liveform
+ * @param string   $reference_code  for the log
+ * @return void
+ */
+function pg_checkout_cards_check($order_id, $cents, $posted, $liveform, $reference_code)
+{
+    $shown = pg_checkout_cards_shown_read($posted, $_SESSION['ecommerce']['gift_card_discount_shown'] ?? null, $order_id);
+
+    if (!pg_checkout_cards_over_shown($cents, $shown)) {
+        return;
+    }
+
+    // The page the shopper goes back to shows the new figure; one that draws
+    // its own totals tells it nowhere, so it is taken as shown from here on.
+    pg_checkout_cards_shown_field($order_id, $cents);
+
+    $liveform->mark_error('total', lang('Sorry, the order was not accepted, because the total has changed. Can you please review the new total and submit the order again? This might happen if a cost has changed since you last reviewed the order.'));
+    log_activity(pg_log_lang(array(
+        'string' => 'Order (id: {var:1}, reference code: {var:2}) was not accepted because its gift cards and store credit had to give more ({var:3}) than the page showed the customer ({var:4}), for example when the tax came in with the address. The customer was asked to review the new total and submit the order again.',
+        'vars' => array($order_id, $reference_code, pg_order_log_money($cents), pg_order_log_money($shown))
+    )));
 }
 
 /**
