@@ -245,6 +245,9 @@ if (!$_POST) {
 
     validate_token_field();
 
+    // The form draws no list: a layout posted as one would be saved "Array".
+    pg_request_refuse_lists(new liveform('edit_form_item_view'), 'edit_form_item_view.php?page_id=' . (int) $page['id'] . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
+
     // Update the layout for the collection that is set in the style.
     create_or_update_page_type_record('form item view', array(
         'page_id' => $page['id'],

@@ -474,8 +474,10 @@ if (!$_POST) {
     validate_token_field();
 
     // The form draws no list: a field posted as one is refused before it
-    // reaches the session.
-    pg_request_refuse_lists($liveform, 'edit_field.php?id=' . $id . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
+    // reaches the session. Told on the list of fields: this screen drops a
+    // message that comes with no typed values.
+    $liveform_view_fields = new liveform('view_fields');
+    pg_request_refuse_lists($liveform_view_fields, $pg_back_arrow_url);
     
     // if field was selected for deletion
     if (($_POST['submit_delete'] ?? '') == 'Delete') {

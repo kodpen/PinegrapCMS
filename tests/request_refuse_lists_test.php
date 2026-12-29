@@ -33,6 +33,9 @@ function pg_test_refuse_lists_screens()
 		}
 	}
 
+	// Told elsewhere (test_request_refuse_lists_told_elsewhere()).
+	unset($screens['edit_field.php']);
+
 	$screens['edit_comment.php'] = 'includes/forms/comment_form.php';
 	$screens['add_gift_card.php'] = 'includes/forms/gift_card_form.php';
 
@@ -70,9 +73,7 @@ function test_request_refuse_lists_record_screens()
 {
 	foreach (pg_test_refuse_lists_screens() as $screen => $form) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
-		// The last token check is the save's: Edit Field has one more, for the
-		// answers of a field its form no longer holds.
-		$token = strrpos($source, 'validate_token_field();');
+		$token = strpos($source, 'validate_token_field();');
 		$call = strpos($source, "pg_request_refuse_lists(\$liveform, '" . $screen, (int) $token);
 
 		pg_assert_true(($token !== false) && ($call !== false), $screen . ' refuses a list');
@@ -113,5 +114,25 @@ function test_request_refuse_lists_product_groups()
 		pg_assert_true($call !== false, $screen . ' refuses a list');
 		pg_assert_true(strpos($source, $lists . ');', $token) !== false, $screen . ' names the lists it draws');
 		pg_assert_true($call < strpos($source, '$_POST[', $token), $screen . ' checks before a field is read');
+	}
+}
+
+// Edit Field drops a message that comes with no typed values, so its refusal
+// is told on the list of fields; Edit Form Item View keeps no form of its own
+// while it saves.
+function test_request_refuse_lists_told_elsewhere()
+{
+	foreach (array(
+		'edit_field.php' => 'pg_request_refuse_lists($liveform_view_fields, $pg_back_arrow_url);',
+		'edit_form_item_view.php' => "pg_request_refuse_lists(new liveform('edit_form_item_view'), 'edit_form_item_view.php?page_id=",
+	) as $screen => $call) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		// The save's token check: Edit Field has one more, for the answers of
+		// a field its form no longer holds.
+		$token = (int) strrpos($source, 'validate_token_field();');
+		$at = strpos($source, $call, $token);
+
+		pg_assert_true($at !== false, $screen . ' refuses a list');
+		pg_assert_true($at < strpos($source, "\$_POST['", $token), $screen . ' checks before a field is read');
 	}
 }
