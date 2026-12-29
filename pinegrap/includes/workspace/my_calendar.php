@@ -149,6 +149,28 @@ function ws_my_calendar_task_item($row, $people, $today)
 }
 
 /**
+ * A coming copy of a repeating task as an item of its day: open, never late,
+ * with the hour every copy is due. Pure.
+ *
+ * @param array  $row    the series' newest task (ws_tasks row)
+ * @param int[]  $people the copy's assignees
+ * @param string $due    Y-m-d, the copy's day
+ * @param string $repeat the rule in words
+ * @return array
+ */
+function ws_my_calendar_copy_item($row, $people, $due, $repeat)
+{
+    return array(
+        'status'   => 'todo',
+        'open'     => true,
+        'overdue'  => false,
+        'due_date' => (string) $due,
+        'upcoming' => true,
+        'repeat'   => (string) $repeat,
+    ) + ws_my_calendar_task_item($row, $people, (string) $due);
+}
+
+/**
  * Everything My calendar draws for the reader.
  *
  * @param array  $viewer ws_viewer()
@@ -247,20 +269,7 @@ function ws_my_calendar($viewer, $view, $anchor = '', $site_calendars = false)
                 continue;
             }
 
-            $days[$copy['due']]['tasks'][] = array(
-                'id'       => (int) $row['id'],
-                'number'   => ws_task_number((int) $row['id']),
-                'title'    => (string) $row['title'],
-                'status'   => 'todo',
-                'priority' => (string) $row['priority'],
-                'open'     => true,
-                'overdue'  => false,
-                'due_date' => $copy['due'],
-                'time'     => '',
-                'people'   => $people,
-                'upcoming' => true,
-                'repeat'   => ws_recurrence_label($projection['series']),
-            );
+            $days[$copy['due']]['tasks'][] = ws_my_calendar_copy_item($row, $people, $copy['due'], ws_recurrence_label($projection['series']));
         }
     }
 
