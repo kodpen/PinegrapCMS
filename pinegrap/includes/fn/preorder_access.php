@@ -447,9 +447,11 @@ function pg_preorder_open_mail(array $order, array $lines, $user_id)
 
         // Only the account an order was placed with opens its order page.
         $page = ((string) ($order['type'] ?? '') !== 'local') ? (string) get_page_type_url('view order') : '';
-        $order_url = ($page === '') ? '' : URL_SCHEME . HOSTNAME_SETTING . $page . '?id=' . (int) $order['id'];
 
-        $mail = pg_order_mail_lang($order, function () use ($order, $lines, $user_id, $customer, $from_name, $order_url) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+
+        $mail = pg_order_mail_lang($order, function () use ($order, $lines, $user_id, $customer, $from_name, $page) {
+            $order_url = ($page === '') ? '' : URL_SCHEME . HOSTNAME_SETTING . pg_confirm_address_path($page) . '?id=' . (int) $order['id'];
             $files = array();
 
             foreach ($lines as $line) {
@@ -464,7 +466,7 @@ function pg_preorder_open_mail(array $order, array $lines, $user_id)
                 $files[(int) $line['private_folder'] . '|' . $line['name']] = array(
                     'name'  => $row[0]['name'],
                     'until' => pg_order_access_bought_until($row[0]),
-                    'url'   => ($page_name !== '') ? URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($page_name) : $order_url,
+                    'url'   => ($page_name !== '') ? URL_SCHEME . HOSTNAME_SETTING . pg_confirm_address_path(PATH . encode_url_path($page_name)) : $order_url,
                 );
             }
 
