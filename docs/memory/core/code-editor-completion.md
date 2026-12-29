@@ -18,9 +18,7 @@ description: Code editor completion (pg_code_editor.js): css/js sources inside a
 
 ## What when it is asked before the text is parsed as far as the cursor?
 - `docs/memory/core/code-editor-parse-limit.md`: the slots finish the parse first and ask the sources on a renewed state, so `context.state` is not always the view's.
+- Its test: `tests/code_editor_parse_test.php`, on a clock of its own.
 
 ## How is it tested?
 - `tests/code_editor_completion_test.php` runs the facade's language and completion blocks under Node on the bundle (a fake `document.body.style` gives the engine's CSS property list). The list and swatch drawing need a real view: checked once in Chromium.
-- An ask before the parse reached the cursor: `tests/code_editor_parse_test.php`, on a clock of its own.
-
-Related: docs/memory/core/code-editor-parse-limit.md, docs/memory/core/code-editor-facade-and-bundle.md
