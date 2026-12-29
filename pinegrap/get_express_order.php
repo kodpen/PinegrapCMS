@@ -3070,11 +3070,11 @@ function get_express_order_content($properties) {
             $output_applied_gift_cards = '';
             
             // If gift cards are enabled and there is at least one applied gift card, then output them.
-            if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0) && !empty($gift_card_discount)) {
+            if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
                 $output_applied_gift_cards =
                     '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                        <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) ($_SESSION['ecommerce']['order_id'] ?? 0)), (int) round($gift_card_discount * 100))) . '</div>
+                        <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) ($_SESSION['ecommerce']['order_id'] ?? 0)))) . '</div>
                         <div class="data">
                         <ul style="margin-top: 0em">';
                 
@@ -3097,11 +3097,6 @@ function get_express_order_content($properties) {
                         $amount = $remaining_redemption_amount;
                     }
                     
-                    // The order takes nothing from this card: it is not listed.
-                    if (round($amount) <= 0) {
-                        continue;
-                    }
-
                     $remaining_balance = $applied_gift_card['old_balance'] - $amount;
 
                     $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
@@ -5216,48 +5211,47 @@ function get_express_order_content($properties) {
                     $total -= $gift_card_discount;
 
                     $gift_card_discount_info = prepare_price_for_output($gift_card_discount * 100, false, $discounted_price = '', 'html');
-
-                    // set the amount that needs to be redeemed from all gift cards
-                    $required_redemption_amount = $gift_card_discount;
-                    
-                    // initialize a variable for tracking the amount that will be redeemed so far
-                    $current_redemption_amount = 0;
-                    
-                    // Loop through the applied gift cards to prepare info for each one.
-                    foreach ($applied_gift_cards as $key => $gift_card) {
-
-                        $remaining_redemption_amount = $required_redemption_amount - $current_redemption_amount;
-                        
-                        // if the balance of this applied gift card is less than or equal to the remaining redemption amount, then redeem the full balance of the gift card
-                        if ($gift_card['old_balance'] <= $remaining_redemption_amount) {
-                            $gift_card['amount'] = $gift_card['old_balance'];
-                            
-                        // else the balance of this applied gift card is greater than the remaining redemption amount, so just redeem the remaining redemption amount
-                        } else {
-                            $gift_card['amount'] = $remaining_redemption_amount;
-                        }
-
-                        $gift_card['amount_info'] = prepare_price_for_output($gift_card['amount'] * 100, false, $discounted_price = '', 'html');
-                        
-                        $gift_card['remaining_balance'] = $gift_card['old_balance'] - $gift_card['amount'];
-
-                        $gift_card['remaining_balance_info'] = prepare_price_for_output($gift_card['remaining_balance'] * 100, false, $discounted_price = '', 'html');
-
-                        $gift_card['protected_code'] = pg_credit_applied_name($gift_card, $store_credit_ids);
-
-                        $gift_card['remove_url'] = PATH . SOFTWARE_DIRECTORY . '/remove_gift_card_from_order.php?applied_gift_card_id=' . $gift_card['id'] . '&send_to=' . urlencode(REQUEST_URL) . '&token=' . $_SESSION['software']['token'];
-                        
-                        $current_redemption_amount += $gift_card['amount'];
-
-                        $applied_gift_cards[$key] = $gift_card;
-
-                    }
-                    
                 }
 
-                // Only the cards the order takes an amount from are listed.
-                require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
-                $applied_gift_cards = pg_credit_rows_taken($applied_gift_cards);
+                // Every applied card is listed with its Remove link, also one the order
+                // takes nothing from: another shipping method can make it pay.
+                // Set the amount that needs to be redeemed from all gift cards
+                $required_redemption_amount = $gift_card_discount;
+
+                // initialize a variable for tracking the amount that will be redeemed so far
+                $current_redemption_amount = 0;
+
+                // Loop through the applied gift cards to prepare info for each one.
+                foreach ($applied_gift_cards as $key => $gift_card) {
+
+                    $remaining_redemption_amount = $required_redemption_amount - $current_redemption_amount;
+
+                    // if the balance of this applied gift card is less than or equal to the remaining redemption amount, then redeem the full balance of the gift card
+                    if ($gift_card['old_balance'] <= $remaining_redemption_amount) {
+                        $gift_card['amount'] = $gift_card['old_balance'];
+                        
+                    // else the balance of this applied gift card is greater than the remaining redemption amount, so just redeem the remaining redemption amount
+                    } else {
+                        $gift_card['amount'] = $remaining_redemption_amount;
+                    }
+
+                    $gift_card['amount_info'] = (round($gift_card['amount'] * 100) > 0)
+                        ? prepare_price_for_output($gift_card['amount'] * 100, false, $discounted_price = '', 'html')
+                        : '';
+
+                    $gift_card['remaining_balance'] = $gift_card['old_balance'] - $gift_card['amount'];
+
+                    $gift_card['remaining_balance_info'] = prepare_price_for_output($gift_card['remaining_balance'] * 100, false, $discounted_price = '', 'html');
+
+                    $gift_card['protected_code'] = pg_credit_applied_name($gift_card, $store_credit_ids);
+
+                    $gift_card['remove_url'] = PATH . SOFTWARE_DIRECTORY . '/remove_gift_card_from_order.php?applied_gift_card_id=' . $gift_card['id'] . '&send_to=' . urlencode(REQUEST_URL) . '&token=' . $_SESSION['software']['token'];
+
+                    $current_redemption_amount += $gift_card['amount'];
+
+                    $applied_gift_cards[$key] = $gift_card;
+
+                }
 
             }
 
@@ -6199,7 +6193,7 @@ function get_express_order_content($properties) {
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
         $gift_card_fields = pg_credit_layout_fields((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (float) $gift_card_discount * 100,
-            function ($minor) { return prepare_price_for_output($minor, false, $discounted_price = '', 'html'); });
+            function ($minor) { return prepare_price_for_output($minor, false, $discounted_price = '', 'html'); }, true);
 
         $content = render_layout(array(
             'page_id' => $page_id,

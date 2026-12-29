@@ -163,11 +163,11 @@ function pg_sw_list_checkout_rows($data)
     $remove_base = isset($data['remove_base']) ? (string)$data['remove_base'] : '';
     $remove_tail = isset($data['remove_tail']) ? (string)$data['remove_tail'] : '';
     foreach ($get('gift_cards') as $g) {
-        // The order takes nothing from this card.
-        if ((int)$g['amount'] <= 0) continue;
         $out['checkout.gift_cards'][0][] = array(
             '__gift_card_code'       => !empty($g['credit']) ? lang('Store credit') : ($g['givex'] ? protect_givex_gift_card_code($g['code']) : protect_gift_card_code($g['code'])),
-            '__gift_card_amount'     => $fmt($g['amount']),
+            // A card the order takes nothing from stays listed with its Remove link:
+            // another shipping method can make it pay.
+            '__gift_card_amount'     => ((int)$g['amount'] > 0) ? $fmt($g['amount']) : '',
             '__gift_card_balance'    => $fmt($g['left']),
             '__gift_card_remove_url' => ($remove_base === '') ? '' : $remove_base . (int)$g['id'] . $remove_tail,
         );

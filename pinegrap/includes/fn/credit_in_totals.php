@@ -51,7 +51,7 @@ function pg_credit_discount_split($cards, $paid)
 
 /**
  * The cards an open order takes an amount from: a card applied after the
- * total was covered gives nothing and is not listed. Pure.
+ * total was covered gives nothing. Pure.
  *
  * @param array $cards pg_credit_applied_cards()
  * @param int   $paid  the discount, minor units
@@ -75,7 +75,7 @@ function pg_credit_cards_paying($cards, $paid)
 }
 
 /**
- * The rows of a checkout's applied cards that list an amount, as
+ * The rows of Order Preview's applied cards that list an amount, as
  * pg_credit_cards_paying() for rows whose amount is worked out already. Pure.
  *
  * @param array $rows rows with amount (currency units); one without it gives
@@ -183,17 +183,19 @@ function pg_credit_order_totals_lines($order_id, $paid)
  * @param int       $order_id
  * @param int|float $paid  minor units
  * @param callable  $money minor units => HTML
+ * @param bool      $every the page lists every applied card, also one that
+ *                         gives nothing (Express Order)
  * @return array store_credit_info, plain_gift_card_info, gift_card_label,
  *               applied_gift_cards_label
  */
-function pg_credit_layout_fields($order_id, $paid, $money)
+function pg_credit_layout_fields($order_id, $paid, $money, $every = false)
 {
     $cards = pg_credit_applied_cards($order_id);
     $fields = array(
         'store_credit_info'        => '',
         'plain_gift_card_info'     => '',
         'gift_card_label'          => lang('Gift Card'),
-        'applied_gift_cards_label' => pg_credit_applied_heading($cards, (int) round($paid)),
+        'applied_gift_cards_label' => pg_credit_applied_heading($cards, $every ? null : (int) round($paid)),
     );
 
     foreach (pg_credit_totals_lines($cards, (int) round($paid)) as $line) {
@@ -212,9 +214,9 @@ function pg_credit_layout_fields($order_id, $paid, $money)
  * The heading over the list of an order's applied cards. Pure but for lang().
  *
  * @param array    $cards pg_credit_applied_cards()
- * @param int|null $paid  an open order's discount, minor units: only the
- *                        cards that pay count; null for a placed order, whose
- *                        cards all paid
+ * @param int|null $paid  the discount, minor units, where only the cards that
+ *                        pay are listed (Order Preview); null where every
+ *                        applied card is: Express Order, a placed order
  * @return string
  */
 function pg_credit_applied_heading($cards, $paid = null)
