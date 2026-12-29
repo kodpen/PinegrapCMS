@@ -71,7 +71,7 @@ function _ai_change_fields_load()
 
 	// The kinds are written out: the real list reads the database.
 	eval('namespace pg_test_change_fields;
-		class S { public static $refuse = array(); public static $asked = array(); public static $checks = 0; public static $gate = array(); public static $open = false; public static $level = "propose"; }
+		class S { public static $refuse = array(); public static $asked = array(); public static $checks = 0; public static $gate = array(); public static $open = false; public static $level = "propose"; public static $trial = 0; public static $kept = array(); }
 		function ws_change_types() { return array(
 			"product" => array("label" => "Product", "tag" => "product", "actions" => array("update", "create"), "required" => array("name"), "fields" => array(
 				"name" => array("text", 100, "SKU", "name"), "short_description" => array("long", 100, "Product Name", "short_description"),
@@ -104,15 +104,17 @@ function _ai_change_fields_load()
 		function ws_off_sale_told() { return array(); }
 		function ws_ai_viewer() { return null; }
 		function ws_booking_move_half() { return ""; }
-		function ws_assist_job() { return array("id" => 1, "actor_id" => 1); }
+		function ws_assist_job() { return array("id" => 1, "actor_id" => 1, "trial" => S::$trial); }
 		function ws_assist_making_names() { return array(); }
 		function ws_assist_tr_propose_refusal() { return ""; }
-		function ws_assist_change_refusal() { return ""; }
+		function ws_assist_trial_keep($row, $job, $change, $place = 0) { S::$kept[] = array($change["fields"], $place); }
 		function ws_assist_held() { return array(); }
 		function ws_assist_log() {}
 		function ws_assist_told_keep() {}
 		function ws_assist_gate($job, $type, $action, $id, $fields) { S::$gate[] = $fields; return (in_array("price", $fields, true) && !S::$open) ? "off" : S::$level; }
 		' . _ai_change_fields_source('ai.php', 'ws_ai_propose_change') . _ai_change_fields_source('assist_jobs.php', 'ws_assist_tool_run')
+		. _ai_change_fields_source('assist_jobs.php', 'ws_assist_change_refusal') . _ai_change_fields_source('assist_jobs.php', 'ws_assist_change_key')
+		. _ai_change_fields_source('assist_trial.php', 'ws_assist_trial_propose')
 		. _ai_change_fields_source('assist_words.php', 'ws_assist_words_note'));
 }
 
@@ -400,4 +402,37 @@ function test_ai_change_fields_new_record_lone_bad_value()
 	list($told) = _ai_change_fields_on('product', array('price' => 5), $state, 'create');
 	pg_assert_contains('no card stands for it until the rest is given', $told['note']);
 	pg_assert_false(strpos($told["note"], 'saying that you propose it'), "it is not called proposed");
+}
+
+// A new record written field by field is one change of the job's limit, in a
+// run and in its trial.
+function test_ai_change_fields_new_record_is_one_change_of_the_limit()
+{
+	_ai_change_fields_load();
+	$row = array('requested_by' => 1, 'channel_id' => 0, 'assist_job_id' => 1);
+
+	foreach (array('a run' => 0, 'a trial' => 1) as $case => $trial) {
+		\pg_test_change_fields\S::$trial = $trial;
+		\pg_test_change_fields\S::$level = 'propose';
+		\pg_test_change_fields\S::$open = true;
+		$state = array('changes_max' => 1);
+		$call = function ($args) use ($row, &$state) {
+			return \pg_test_change_fields\ws_assist_tool_run($row, $state, 'propose_change', $args);
+		};
+
+		foreach (array('name' => 'MUG-1', 'brand' => 'K', 'price' => 1250) as $field => $value) {
+			$told = $call(array('type' => 'product', 'action' => 'create', 'field' => $field, 'value' => $value));
+			pg_assert_true(!empty($told['ok']), $case . ', ' . $field . ': ' . json_encode($told));
+		}
+
+		$list = $trial ? $state['trial_changes'] : $state['proposals']['changes'];
+		pg_assert_same(array('name' => 'MUG-1', 'brand' => 'K', 'price' => 1250), $list['product:create:new']['fields'], $case);
+		pg_assert_same(1, count($list), $case);
+		$told = $call(array('type' => 'product', 'action' => 'update', 'id' => 5, 'field' => 'brand', 'value' => 'L'));
+		pg_assert_contains('limit of 1 changes', $told['error'] ?? '', $case . ', a second change');
+	}
+
+	\pg_test_change_fields\S::$trial = 0;
+	\pg_test_change_fields\S::$open = false;
+	\pg_test_change_fields\S::$kept = array();
 }

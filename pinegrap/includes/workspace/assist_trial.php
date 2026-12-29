@@ -319,8 +319,8 @@ function ws_assist_trial_refused($lines)
  * would make for no record of the list has a row of its own.
  * Pure but for lang().
  *
- * @param array[]  $items     ws_assist_items (id, position, record_type, record_id, title, status, note)
- * @param array[]  $changes   ws_ai_changes (id, record_type, record_id, fields)
+ * @param array[]  $items     ws_assist_items (id, position, record_type, record_id, title, status, note, request_id)
+ * @param array[]  $changes   ws_ai_changes (id, request_id, record_type, action, record_id, fields)
  * @param array[]  $lines     the log's lines (kind, item, values)
  * @param callable $item_type a change's kind => its item's kind
  * @param array|null $reader  sees, closed: whose words are told; null for all
@@ -332,8 +332,31 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = nu
     $asked = array();
     $makes = array();
     $listed = array_map('intval', array_column((array) $items, 'id'));
+    // The record of the list each request was about.
+    $asked_of = array();
+    $new = array();
+
+    foreach ((array) $items as $item) {
+        if ((int) ($item['request_id'] ?? 0) > 0) {
+            $asked_of[(int) $item['request_id']] = (string) $item['record_type'] . ':' . (int) $item['record_id'];
+        }
+    }
 
     foreach ((array) $changes as $change) {
+        // A new record is one change, however many fields it has: of the
+        // record its turn was about, else on a row of its own.
+        if (((string) ($change['action'] ?? '') === 'create') && ((int) $change['record_id'] === 0)) {
+            $about = $asked_of[(int) ($change['request_id'] ?? 0)] ?? '';
+
+            if ($about !== '') {
+                $by_record[$about][] = array((int) $change['id'], 1);
+            } else {
+                $new[] = $change;
+            }
+
+            continue;
+        }
+
         // A proposal of several fields counts each.
         $fields = json_decode((string) ($change['fields'] ?? ''), true);
         $by_record[call_user_func($item_type, (string) $change['record_type']) . ':' . (int) $change['record_id']][] = array((int) $change['id'], max(1, is_array($fields) ? count($fields) : 1));
@@ -393,6 +416,12 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = nu
         }
 
         $rows[] = $row;
+    }
+
+    // Named by its kind: no record says who may read its name.
+    foreach ($new as $change) {
+        $rows[] = array('title' => (string) (ws_change_types()[(string) $change['record_type']]['label'] ?? ''), 'state' => 'ok', 'change' => (int) $change['id'],
+            'text' => lang(array('string' => 'It would propose {var:1} change{suffix:1}.', 'vars' => 1, 'suffix' => '')));
     }
 
     // Named by the job's own words, which may speak of any record it read.
@@ -508,10 +537,10 @@ function ws_assist_trial_args($trial, $args)
 function ws_assist_trial_propose($row, &$state, $job, $args)
 {
     $type = strtolower(trim((string) ($args['type'] ?? '')));
-    $action = strtolower(trim((string) ($args['action'] ?? 'update')));
     $trial = (array) ($state['trial_changes'] ?? array());
     $args = ws_assist_trial_args($trial, $args);
-    $over =ws_assist_change_refusal($trial, $type . ':' . $action . ':' . (int) ($args['id'] ?? 0), (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
+    $key = ws_assist_change_key($trial, $args, (string) ($state['new_last'][$type] ?? ''));
+    $over = ws_assist_change_refusal($trial, $key, (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
 
     if ($over !== '') {
         if (empty($state['limit_logged'])) {
@@ -538,9 +567,16 @@ function ws_assist_trial_propose($row, &$state, $job, $args)
         return $proposed;
     }
 
+    $placed = array();
+
     foreach ($after as $key => $change) {
+        // Its place among the new records of its kind, which have no id.
+        $kind = ($change['type'] ?? '') . ':' . ($change['action'] ?? '');
+        $place = $placed[$kind] ?? 0;
+        $placed[$kind] = $place + 1;
+
         if (!isset($trial[$key]) || ($trial[$key] !== $change)) {
-            ws_assist_trial_keep($row, $job, $change);
+            ws_assist_trial_keep($row, $job, $change, $place);
         }
     }
 
@@ -562,8 +598,9 @@ function ws_assist_trial_propose($row, &$state, $job, $args)
  * @param array $row    the request
  * @param array $job
  * @param array $change the proposal as the conversation keeps it
+ * @param int   $place  of a new record, how many of its kind stand before it
  */
-function ws_assist_trial_keep($row, $job, $change)
+function ws_assist_trial_keep($row, $job, $change, $place = 0)
 {
     $checked = ws_changes_input(array(ws_ai_change_out($change)), (int) $row['requested_by'], (int) $row['channel_id']);
 
@@ -576,13 +613,18 @@ function ws_assist_trial_keep($row, $job, $change)
     $snapshot = ($one['snapshot'] !== null) ? json_encode($one['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
     $name = ws_assist_work_name($one['type'], $one['fields']);
-    $kept = 0;
+    $same = array();
 
     foreach ((array) db_items("SELECT id, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'
         AND record_type = '" . e((string) $one['type']) . "' AND action = '" . e((string) $one['action']) . "' AND record_id = '" . (int) $one['record_id'] . "' ORDER BY id") as $before) {
         // A second new task beside the first is one of its own.
-        $kept = (($kept === 0) && (ws_assist_work_name($one['type'], $before['fields']) === $name)) ? (int) $before['id'] : $kept;
+        if (ws_assist_work_name($one['type'], $before['fields']) === $name) {
+            $same[] = (int) $before['id'];
+        }
     }
+
+    // So is a second new record of a kind that is not known by its words.
+    $kept = $same[(($name === '') && ((string) $one['action'] === 'create')) ? (int) $place : 0] ?? 0;
 
     if ($kept > 0) {
         db_q("UPDATE ws_ai_changes SET fields = ?, reason = ?, snapshot = ? WHERE id = ? AND status = 'stale'", array($fields, (string) $one['reason'], $snapshot, $kept));
@@ -969,7 +1011,7 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
     $items = ws_assist_api_items_as_read($viewer, (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position"));
-    $changes = (array) db_items("SELECT id, record_type, record_id, status, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
+    $changes = (array) db_items("SELECT id, request_id, record_type, action, record_id, status, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
     $lines = ws_assist_log_lines((string) $job['log']);
     $open = in_array((string) $job['status'], array('queued', 'running'), true);
     $item_type = function_exists('ws_assist_item_type') ? 'ws_assist_item_type' : 'strval';
