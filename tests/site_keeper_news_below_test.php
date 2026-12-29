@@ -173,3 +173,12 @@ function test_site_keeper_news_below_an_http_article_of_an_https_feed()
 	$entry = ws_keeper_feed_entries($text)[0];
 	pg_assert_same(array(ws_keeper_news_entry_mark($entry)), array_values(ws_keeper_news_told_marks($text, array('https://a.example/1'))), 'an article that names it so has told it');
 }
+
+function test_site_keeper_news_below_a_listed_host_named_as_http_is_not_asked_for_again()
+{
+	$feed = 'https://feeds.a.example/rss';
+	$text = '<rss><channel><item><title>T</title><link>http://www.b.example/1</link></item></channel></rss>';
+	pg_assert_same('', ws_keeper_news_names($text, $feed, array($feed, 'https://www.b.example/'))['away'], 'listed as https, read over https');
+	pg_assert_same('www.b.example', ws_keeper_news_names($text, $feed, array($feed))['away'], 'not listed');
+	pg_assert_same('www.b.example', ws_keeper_news_names($text, $feed, array($feed, 'https://www.b.example/news/'))['away'], 'another part of the host is listed');
+}

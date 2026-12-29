@@ -94,7 +94,7 @@ function ws_keeper_news_names($text, $feed, $urls)
             $hosts[] = (string) parse_url($entry['url'], PHP_URL_HOST);
         }
 
-        $opens = $opens || (ws_assist_outside_address_match($entry['url'], $urls) !== '');
+        $opens = $opens || (ws_assist_outside_address_match(ws_assist_outside_safer($entry['url'], $urls), $urls) !== '');
     }
 
     return array('named' => array_map('strval', array_keys($named)), 'away' => ($named || $opens || !$hosts) ? '' : $hosts[0]);

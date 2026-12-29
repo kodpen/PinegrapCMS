@@ -26,7 +26,7 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 - Architect (2026-12-28), for this duty alone: one the listed feed itself names, by the site's own last reading of it, on the feed's host and port (http listed may be read over https), no climbing path. `ws_keeper_news_named_by($duty, $url)` answers with the feed; its marks (`named`) are renewed at each reading of the feed.
 - One an https feed names as http on its own host is told and asked as https (`ws_assist_outside_safer()`, #23374).
 - A redirect of it is followed anywhere on that host and port, never down to http; it counts as read under the address the feed names, and where it led gives no right. Other jobs keep "the listed address or under it".
-- A feed whose articles all lie on a host that is not listed: the duty's row names that host, to be listed (`away`).
+- A feed whose articles all lie on a host that is not listed: the duty's row names that host, to be listed (`away`). An `http` article of a host listed as `https` counts as listed, as the run asks it so.
 
 ## How is a matter not told twice?
 - A run that wrote of an entry and then failed: the entry's address stands in the article (`ws_keeper_news_told()`), so that entry is seen and the others come again.
