@@ -300,3 +300,51 @@ JS
 	pg_assert_same(array('failed', '123', false, 'failed', '123', false, 'unknown', '123', false), $out[0], 'the barcode box');
 	pg_assert_same(array('terms', 'terms', '', 'terms', 'terms', '', 'terms', 'terms', '', ''), $out[1], 'the note under the lines');
 }
+
+// Express checkout: the plans of a card that could not be read. Both copies
+// of the script, the one of the payment box and the one of the bound part.
+function test_request_failure_checkout_plans_of_the_card_before_go()
+{
+	$source = request_failure_source('includes/fn/widgets_express_order.php');
+	$first = request_failure_part($source, "'function fetchInst(inp){var", "\n");
+	$second = request_failure_part($source, "'function fetchInst(inp){'\n", ".   '}'\n");
+
+	foreach (array('bound part' => $first, 'payment box' => $second) as $copy => $code) {
+		$code = eval('return ' . $code . ';');
+		$out = request_failure_run(<<<'JS'
+var window = {}, next, sent = 0, apiUrl = '/a', lastBin = '', aborter = null;
+var document = { addEventListener: function () {} };
+function fetch() { sent++; return next(); }
+var parts = {}, form = { parentNode: { querySelector: function (s) { return parts[s] || null; } }, querySelector: function () { return null; } };
+var block = { closest: function () { return form; }, querySelector: function (s) { return (parts[s] = parts[s] || { style: {}, innerHTML: '', textContent: '', value: '6' }); } };
+function blockFor() { return block; } function currentPriceCents() { return 10000; }
+function render(b, data) { b.__pgEoInstData = data; block.querySelector('.pg-eo-installment-list').innerHTML = 'plans'; block.querySelector('.pg-eo-installment-status').textContent = ''; }
+JS
+			. "\n" . _eo_installment_sync_js() . "\n" . $code . "\n" . <<<'JS'
+var plans = { status: 'success', installments: [{ number: 1, total: '100', increase: '0' }, { number: 6, total: '120', increase: '20' }] };
+function good() { return Promise.resolve({ ok: true, json: function () { return Promise.resolve(plans); } }); }
+function down() { return Promise.reject(new TypeError('Failed to fetch')); }
+function refused() { return Promise.resolve({ ok: false, json: function () { return Promise.resolve({ status: 'error' }); } }); }
+function wait() { return new Promise(function (done) { setTimeout(done, 5); }); }
+var total = parts['.pg-eo-total-formatted'] = { textContent: '', setAttribute: function () {} };
+(async function () {
+	var out = [];
+	for (var way of [down, refused]) {
+		next = good; block.querySelector('.pg-eo-installment-input').value = '6'; fetchInst({ value: '552879', closest: function () { return form; } }); await wait(); syncTotals(block);
+		next = way; fetchInst({ value: '454671', closest: function () { return form; } }); await wait();
+		var asked = sent; fetchInst({ value: '454671', closest: function () { return form; } }); await wait();
+		out.push([parts['.pg-eo-installment-status'].textContent, parts['.pg-eo-installment-list'].innerHTML, parts['.pg-eo-installment-input'].value, total.textContent, sent - asked]);
+	}
+	console.log(JSON.stringify(out));
+})();
+JS
+		);
+
+		if ($out === null) {
+			return;
+		}
+
+		$row = array(lang('Could not load installments.'), '', '1', '100.00', 1);
+		pg_assert_same(array($row, $row), $out, $copy);
+	}
+}
