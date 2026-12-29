@@ -237,8 +237,7 @@ function test_email_carries_cc()
 	$source = workspace_mail_send_test_source('includes/fn/mail.php');
 
 	pg_assert_contains("\$cc = isset(\$properties['cc']) ? \$properties['cc'] : '';", $source, 'read');
-	pg_assert_contains('$mail->addCC($ccAddr);', $source, 'a list');
-	pg_assert_contains('$mail->addCC($cc);', $source, 'one address');
+	pg_assert_contains("pg_mail_add_people(\$mail, 'addCC', \$cc, '', \$left_out);", $source, 'a list or one address');
 	pg_assert_contains("pg_log_lang(array('string' => 'CC'))", $source, 'in the log of a mail that could not be sent');
 	pg_assert_contains("'cc'          => \$addresses(\$mail->getCcAddresses()),", workspace_mail_send_test_source('includes/fn/mail_transport.php'), 'a provider\'s API reads it');
 }
