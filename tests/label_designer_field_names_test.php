@@ -107,7 +107,7 @@ function test_label_designer_head_names_the_kind_and_the_field()
 		'[Text]' . $dash . '[SKU]',
 		'[Text]' . $dash . '[Attributes]',
 		'[Text]' . $dash . '[Price]',
-		'[Text]' . $dash . '[Unit price]',
+		'[Text]' . $dash . '[Unit price (e.g. per kg)]',
 		'[Text]' . $dash . '[Content]',
 		'[Barcode]',
 		'[Rectangle]',

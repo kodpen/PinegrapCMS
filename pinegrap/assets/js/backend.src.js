@@ -11472,7 +11472,7 @@ function bindPageRenameRedirect(ids) {
             case 'attributes': return pgLang('Attributes');
             case 'product_image': return pgLang('Product Image');
             case 'price': return pgLang('Price');
-            case 'unit_price': return pgLang('Unit price');
+            case 'unit_price': return pgLang('Unit price (e.g. per kg)');
             case 'content': return pgLang('Content');
         }
         return '';
