@@ -91,6 +91,12 @@ $tables = array(
         . ' cost_shipping INTEGER, cost_other INTEGER, net INTEGER, margin, state, basis DEFAULT \'\', stale INTEGER DEFAULT 0, computed_at',
 );
 
+// A site whose refunded returns keep how many of their units never left.
+if (isset($shop['unsent'])) {
+    $tables['order_returns'] .= ', refund_amount INTEGER DEFAULT 1';
+    $tables['order_return_items'] .= ', unsent_quantity INTEGER DEFAULT NULL';
+}
+
 // A site that has the mark "Paid on the customer's behalf", and expenses.
 if (isset($shop['marked'])) {
     $tables['products'] .= ', on_behalf INTEGER DEFAULT 0';

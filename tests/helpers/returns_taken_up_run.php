@@ -130,7 +130,7 @@ function shop(array $return = array(), array $items = array(11 => 1), $status = 
 	db::$con->exec("CREATE TABLE orders (id INT, order_number TEXT, status TEXT)");
 	db::$con->exec("CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT)");
 	db::$con->exec("CREATE TABLE products (id INT, short_description TEXT)");
-	db::$con->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT, exchange_product_id INT NOT NULL DEFAULT 0)");
+	db::$con->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, unsent_quantity INT, pieces TEXT, exchange_product_id INT NOT NULL DEFAULT 0)");
 	db::$con->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, status TEXT, reason TEXT DEFAULT 'changed_mind', customer_note TEXT DEFAULT '',
 		decision_note TEXT DEFAULT '', carrier TEXT DEFAULT '', carrier_code TEXT DEFAULT '', tracking_number TEXT DEFAULT '', source TEXT DEFAULT 'customer',
 		requested_by INT DEFAULT 7, decided_by INT DEFAULT 1, requested_at INT DEFAULT 0, decided_at INT DEFAULT 0, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0,

@@ -237,13 +237,15 @@ function pg_return_stock_lines(array $return)
  * kept: which parts it held is not guessed); 'cancelled' (the order's cancel
  * put its goods back already); 'final' (a set received before its parts were
  * kept, into a stock without locations: no row and no move says how many of
- * each). A set none of whose parts tracks stock is asked what the buyer kept.
+ * each); 'unsent' (its goods never left the shop, and the refund settled their
+ * stock: return_refund_unsent.php). A set none of whose parts tracks stock is
+ * asked what the buyer kept.
  *
  * A set with rows of its own is read from them, contents included: the
  * order's copy of them may be gone (a marketplace that dropped the line).
  *
  * @param array $items      order_item_id, quantity, name, fit_quantity,
- *                          fit_location_id
+ *                          fit_location_id, unsent_quantity
  * @param array $orders     order line id => product_id, stock_returned, stock_taken
  * @param array $contents   order line id => the parts of a set as sold:
  *                          product_id, quantity (in one set), stock_returned,
@@ -383,6 +385,8 @@ function pg_return_stock_lines_of(array $items, array $orders, array $contents, 
 
         if (!$set && $product && ((int) $product['bundle'] === 1)) {
             $line['state'] = 'bundle';
+        } elseif (($line['state'] === 'ask') && !$line['said'] && ($quantity > 0) && ((int) ($item['unsent_quantity'] ?? 0) >= $quantity)) {
+            $line['state'] = 'unsent';
         } elseif (($line['state'] === 'ask') && ($said === null) && $cancelled) {
             $line['state'] = 'cancelled';
         } elseif (($line['state'] === 'ask') && ($said !== null) && $set && !$own && !$kept) {
@@ -420,6 +424,8 @@ function pg_return_stock_state_text(array $line)
             return lang('This is a set and the order does not say which products it held, so nothing is put into stock here. Add the parts on their own product screens.');
         case 'cancelled':
             return lang('The order was cancelled and its goods are back in stock already.');
+        case 'unsent':
+            return lang('These goods had not left the shop when they were refunded, so there is nothing to put into stock here.');
         case 'final':
             return lang('How many of each part went into stock was not kept. Correct it on the parts\' own product screens.');
         case 'none':
@@ -464,7 +470,8 @@ function pg_return_stock_seen(array $lines)
  * The units of order lines whose return says where they went, in stock or
  * not, or was refunded without them: a cancel or a deletion of the order never
  * puts them back as well. A return whose goods went back to the customer no
- * longer counts.
+ * longer counts. Of one refunded without its goods, the units that had not
+ * left the shop are not among them: they are here.
  *
  * @param int[] $order_ids
  * @return array order line id => units of the line
@@ -478,7 +485,11 @@ function pg_return_stock_settled(array $order_ids)
         return $settled;
     }
 
-    foreach (db_items("SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS units
+    $units = pg_schema_has('order_return_items', 'unsent_quantity')
+        ? "order_return_items.quantity - (CASE WHEN order_return_items.fit_quantity IS NULL THEN COALESCE(order_return_items.unsent_quantity, 0) ELSE 0 END)"
+        : "order_return_items.quantity";
+
+    foreach (db_items("SELECT order_return_items.order_item_id, SUM(" . $units . ") AS units
         FROM order_return_items
         INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
         WHERE (order_returns.order_id IN (" . implode(',', $ids) . ")) AND (order_returns.status != 'given_back')

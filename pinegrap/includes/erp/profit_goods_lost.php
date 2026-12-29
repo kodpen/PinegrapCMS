@@ -219,7 +219,8 @@ function erp_profit_goods_lost_kept(array $invoices)
  * The returned units of orders without an invoice that never left the shop:
  * erp_profit_order_lines() takes them off the cost of goods, so no sale holds
  * their cost. A unit the order screen refunded with no return is not one of
- * them. A set by its parts.
+ * them, nor one a return refunded without its goods says had never left: the
+ * lost goods do not name it (pg_return_goods_not_back()). A set by its parts.
  *
  * @param array $orders orders rows: id, refunded_amount
  * @return array 'o' and the order's id => product id => units
@@ -244,12 +245,17 @@ function erp_profit_goods_lost_unsent(array $orders)
     }
 
     $back = array();
+    $stayed = !pg_return_unsent_ready() ? array() : array_column((array) db_items("SELECT order_return_items.order_item_id, SUM(COALESCE(order_return_items.unsent_quantity, 0)) AS units
+        FROM order_return_items
+        INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
+        WHERE order_returns.order_id IN (" . implode(',', array_map('intval', array_keys($unsent))) . ") AND order_returns.refunded_at > 0 AND order_returns.received_at = 0
+        GROUP BY order_return_items.order_item_id"), 'units', 'order_item_id');
 
     foreach (pg_orders_units_refunded(array_map('intval', array_keys($unsent))) as $order_id => $lines) {
         foreach ($lines as $line_id => $units) {
             // The units that left are the first a return brings back.
-            $back[$line_id] = min((int) ($unsent[$order_id][$line_id] ?? 0),
-                max(0, $units['returned'] - (int) ($sent[$order_id][$line_id]['sent'] ?? 0)));
+            $back[$line_id] = max(0, min((int) ($unsent[$order_id][$line_id] ?? 0),
+                max((int) ($units['unsent'] ?? 0), $units['returned'] - (int) ($sent[$order_id][$line_id]['sent'] ?? 0))) - (int) ($stayed[$line_id] ?? 0));
         }
     }
 
