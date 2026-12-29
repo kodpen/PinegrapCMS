@@ -58,7 +58,7 @@ function test_update_told_shows_the_newest_version_first()
 	pg_assert_same(array('2026.11.0', '2026.4.10', '2026.4.9', '-'), array_map('strval', array_keys($shown['changes'])));
 	pg_assert_same(array('old 1', 'old 2'), $shown['changes']['2026.4.10'], 'in the order the steps said them');
 	pg_assert_same(5, $shown['count']);
-	pg_assert_same(array('todo' => array(), 'room' => array(), 'changes' => array(), 'count' => 0), pg_install_told_shown(array()));
+	pg_assert_same(array('todo' => array(), 'room' => array(), 'refused' => array(), 'changes' => array(), 'count' => 0), pg_install_told_shown(array()));
 }
 
 function test_update_told_keeps_one_update_in_its_file()
@@ -214,6 +214,7 @@ foreach (array(
 	array("state" => "failed", "errno" => 1064, "error" => "syntax"),
 	array("state" => "aborted"),
 	array("state" => "deferred"),
+	array("state" => "too_wide"),
 	array("state" => "converted"),
 ) as $answer) {
 	$install_runner["told"] = array();
@@ -228,5 +229,31 @@ echo json_encode($out);');
 
 	$room = array(array('orders', 'room'));
 
-	pg_assert_same(array($room, $room, $room, array(), array(array('aborted orders', 'do')), array(), array()), $out);
+	pg_assert_same(array($room, $room, $room, array(array('orders', 'refused')), array(array('aborted orders', 'do')),
+		array(array('deferred orders', 'tell')), array(array('too_wide orders', 'tell')), array()), $out, 'a failure is open, a table left by design is a line of its own in the folded list');
+}
+
+function test_update_told_refused_table_reads_unlike_a_full_disk()
+{
+	$shown = pg_install_told_shown(pg_install_told_join(null, array('2026.4.8' => array(array('orders', 'room'), array('contacts', 'refused')))));
+	$html = pg_install_ui_told_todo($shown);
+
+	pg_assert_same(2, substr_count($html, '<li>'));
+	pg_assert_same(2, substr_count($html, 'href="../database_engine.php"'));
+	pg_assert_same(array(), $shown['changes']);
+
+	$moved = pg_install_told_still($shown, function ($table) {
+		return ($table === 'orders') ? 'myisam' : 'innodb';
+	});
+
+	pg_assert_same(array(array('orders'), array()), array($moved['room'], $moved['refused']));
+}
+
+// One line for a whole group named a table that failed and one left by
+// design alike.
+function test_update_told_step_joins_no_tables_left_behind()
+{
+	$step = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.4.8.php');
+
+	pg_assert_same(false, strpos($step, 'left on MyISAM: {var:2}'));
 }

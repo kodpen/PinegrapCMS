@@ -5,7 +5,7 @@ description: Table engines since 2026.4.8 (InnoDB, MyISAM left over the limits),
 
 ## Which engine is a table on?
 - InnoDB for the tables the software creates: 2026.4.8 steps 8.10-8.14 convert the groups of `pg_innodb_table_groups()` (`includes/fn/innodb.php`) through `pg_innodb_convert_table()`; `visitors`, `user` and `files` moved earlier (2026.3.6, 2026.4.4). `tests/innodb_test.php` compares that list with the starter dumps and the migrations, so a forgotten table fails the test.
-- The upgrade leaves a table on MyISAM when it is over 250,000 rows or 128 MB (`upgrade_2026_4_8_innodb_limits()`: no upgrade request copies a table that big), when its widest row does not fit InnoDB (state `too_wide`), when an earlier attempt did not finish, or when the disk had no room (MySQL 1114, 1021).
+- The upgrade leaves a table on MyISAM when it is over 250,000 rows or 128 MB (`upgrade_2026_4_8_innodb_limits()`: no upgrade request copies a table that big), when its widest row does not fit InnoDB (state `too_wide`), when an earlier attempt did not finish, or when the move failed (no room: MySQL 1114, 1021).
 - The finished update names the last two under "To do after this update" (`platform/update-screen-notes.md`). The operator moves it from the Database Engine screen (`database_engine.php`) when the site is quiet. So any table may still be MyISAM.
 
 ## What does that mean for a write over several tables?

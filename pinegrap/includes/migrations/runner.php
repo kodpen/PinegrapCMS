@@ -1009,9 +1009,10 @@ function install_set_engine($table, $engine) {
 
 }
 
-// What the finished screen says openly about a table that stayed on MyISAM: a sentence of
-// the kind 'do', or the table's name of the kind 'room' (includes/install/told.php joins
-// those names into one line).
+// What the finished screen says about a table that stayed on MyISAM: openly a sentence of
+// the kind 'do', or the table's name of the kind 'room' or 'refused'
+// (includes/install/told.php joins the names of a kind into one line). A sentence of the
+// kind 'tell' goes to the folded list.
 function install_tell_left($text, $kind) {
 
 	global $install_runner;
@@ -1029,8 +1030,9 @@ function install_tell_left($text, $kind) {
 // so a table that could not be moved is a note and never stops the version. Returns the
 // result of the conversion, so the step can decide to pause on 'running' and 'busy'.
 //
-// A table that stayed for want of room, or whose copy was cut (a server that stops on a
-// full disk leaves that behind), is told openly: only the operator can move it afterwards.
+// A table whose move failed, or whose copy was cut (a server that stops on a full disk
+// leaves that behind), is told openly: only the operator can move it afterwards. One left
+// by design - over the size limits, too wide - is a line of the folded list with its reason.
 function install_move_to_innodb($table, $options = array()) {
 
 	global $install_runner;
@@ -1063,10 +1065,16 @@ function install_move_to_innodb($table, $options = array()) {
 
 			install_tell_left($text, 'do');
 
-		} elseif (($result['state'] == 'failed')
-			&& (in_array((int) $result['errno'], array(1021, 1114), true) || (function_exists('pg_restore_disk_error') && pg_restore_disk_error($result['error'])))) {
+		} elseif ($result['state'] == 'failed') {
 
-			install_tell_left($table, 'room');
+			$no_room = in_array((int) $result['errno'], array(1021, 1114), true)
+				|| (function_exists('pg_restore_disk_error') && pg_restore_disk_error($result['error']));
+
+			install_tell_left($table, $no_room ? 'room' : 'refused');
+
+		} elseif (($result['state'] != 'running') && ($result['state'] != 'busy')) {
+
+			install_tell_left($text, 'tell');
 
 		}
 

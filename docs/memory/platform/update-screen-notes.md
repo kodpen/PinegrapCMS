@@ -14,12 +14,12 @@ description: What the Update screen shows of the steps' notes after an update th
 - A to-do tells the operator to do, check or enter something, or says what was not done and what to do about it. "Can now … under Settings" and "off until switched on" are none. In doubt it stays unmarked.
 - `tell` is for what an owner can notice or use on a site that runs already, in a short sentence without the name of a table or function. A new table or column, an index, and a feature the changelog names by itself are `work`. Every sentence is translated into each language of the panel, so 2026.11.0 stays under 150.
 - Both go through `lang()` with their Turkish; the test refuses one that does not. Where only some sites are concerned the step asks: a repeating invoice still on an earlier day, click counting that is on.
-- A released version's file is not touched: its notes count as `tell`.
+- A released version's notes count as `tell`; its file is not touched for a kind.
 
-## How does the screen say that a table stayed on MyISAM for want of room?
-- One open line under "To do after this update" names every such table and links to the Database Engine screen, where Convert moves it once there is room. Before #23590 the name stood only in the log and in the folded list ("left on MyISAM: orders").
-- `install_move_to_innodb()` tells it with `install_tell_left()`: kind `room` (the text is the table's name) on MySQL 1114, 1021 or a disk error by its text; kind `do` with its own sentence for a table whose copy was cut. One over the size limits or too wide is not told.
-- `pg_install_told_still()` drops a table that is on InnoDB by now: a paused version runs its step again and may have moved it.
+## How does the screen say that a table stayed on MyISAM?
+- A move that failed is open under "To do after this update", one line a reason with every table and a link to the Database Engine screen: no room on the disk (MySQL 1114, 1021, a disk error by its text), or the server refused it (any other error; its number is in the PHP log). A copy that was cut stands there with its own sentence.
+- One left by design (over the size limits, too wide) is a line of its own in the folded list with its reason. Before #23590 one folded line a group named both kinds alike.
+- `install_move_to_innodb()` tells it with `install_tell_left()`; for the kinds `room` and `refused` the text is the table's name. `pg_install_told_still()` drops a table that is on InnoDB by now: a paused version runs its step again.
 
 ## How do the notes come together?
 - `includes/install/told.php`. The screen applies one version per request and a paused version runs again, so each request joins what it said into `data/temp/upgrade_notes.json`, each text once. The first request of the next update starts the file anew.
