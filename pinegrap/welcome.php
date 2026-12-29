@@ -743,6 +743,14 @@ if ($user['role'] < 2) {
         return merged;
     }
 
+    // The cards stand in the new order on the screen, but it is not kept.
+    function pg_widget_order_failed(message) {
+        window.pgToast({
+            message: message || lang("The change could not be saved. Check the connection and try again."),
+            variant: "danger"
+        });
+    }
+
     function pg_save_widget_order(order, message_text) {
 
         $.ajax({
@@ -754,7 +762,15 @@ if ($user['role'] < 2) {
                 message_text: message_text,
                 widgets: order
             }),
-            type: "POST"
+            type: "POST",
+            success: function(response) {
+                if (!response || response.status !== "success") {
+                    pg_widget_order_failed(response && response.message);
+                }
+            },
+            error: function() {
+                pg_widget_order_failed();
+            }
         });
     }
 

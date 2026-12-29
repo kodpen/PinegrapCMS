@@ -151,3 +151,26 @@ JS
 	pg_assert_same(array(array('not loaded'), '#319', true, 1), $out[0], 'the list could not be read');
 	pg_assert_same(array(array(), 'Subject', false, 0), $out[1], 'the list was read');
 }
+
+// The cards of the older dashboard: an order that is not kept is said.
+function test_request_failure_dashboard_order_says_it_is_not_kept()
+{
+	$source = request_failure_source('welcome.php');
+	$end = "\n        });\n    }\n";
+	$code = request_failure_part($source, '    function pg_save_widget_order(', $end);
+
+	if (strpos($source, '    function pg_widget_order_failed(') !== false) {
+		$code .= request_failure_part($source, '    function pg_widget_order_failed(', $end);
+	}
+
+	$out = request_failure_run('var window = globalThis, said = [], sent = null, software_token = "t", $ = { ajax: function (s) { sent = s; } };'
+		. 'function lang(t) { return t; } window.pgToast = function (t) { said.push(t.message); };' . "\n" . $code . "\n"
+		. 'function none() {} pg_save_widget_order([1], ""); (sent.success || none)({ status: "success" }); (sent.success || none)({ status: "error", message: "no" }); (sent.success || none)("<html>"); (sent.error || none)({}); console.log(JSON.stringify(said));');
+
+	if ($out === null) {
+		return;
+	}
+
+	$line = 'The change could not be saved. Check the connection and try again.';
+	pg_assert_same(array('no', $line, $line), $out);
+}
