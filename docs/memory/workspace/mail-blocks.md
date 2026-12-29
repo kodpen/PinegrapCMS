@@ -19,7 +19,7 @@ description: A mailbox's block list (IB4, IB4b): Block sender under a mail, who 
 - Each block and each Allow again writes a Site Log line (`ws_mail_block_log_line()`).
 
 ## Where is the list?
-- The Mailboxes card (Site Settings › Mailboxes) lists "Blocked senders" under the boxes (`ws_mail_blocks_html()`), newest first, at most 500. Allow again is a submit button `ws_mail_allow` (value the block id) of the pane's form, handled by `mailboxes.save.php` through `ws_mail_block_allow()`; the card is behind the settings right.
+- The Mailboxes card (Site Settings › E-mail › Mailboxes) lists "Blocked senders" under the boxes (`ws_mail_blocks_html()`), newest first, at most 500. Allow again is a submit button `ws_mail_allow` (value the block id) of the pane's form, handled by `mailboxes.save.php` through `ws_mail_block_allow()`; the card is behind the settings right.
 
 ## How long is a blocked mail kept?
 - `ws_mail_block_sweep()` in `workspace_recurring_job.php`, before `ws_mail_eml_sweep()`, deletes items with `blocked_at > 0` older than `WS_MAIL_BLOCK_DAYS` (30), row and `.eml` together, 500 a run; a row whose `.eml` will not go waits. The `.eml` sweep skips blocked items.
