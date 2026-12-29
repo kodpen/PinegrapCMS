@@ -487,6 +487,7 @@
 - event-tickets-waiting-list.md: Event tickets TK4: a cancelled order's places back (tickets on), taken again on restore; the waiting list of a full date in stock_notify (11.0.248), its line, request, send and the product/event split [decision: here]
 - event-tickets.md: Event tickets, start here: QR ticket per place, door check-in, places back on cancel, waiting list; which file holds what, T1 to T15 with PRs, decisions, left out [decision: decisions-made-product-64.md, decisions-made-schema-25.md, decisions-made-schema-29.md, decisions-made-schema-30.md]
 - event-visitors-by-kind.md: The report Visitors by kind (Calendars): pieces sold, refunded and people checked in by kind for a month of visits, which month a piece counts in, a series, the rights, CSV and API
+- examination-centre-hunt.md: Bug hunt of an examination centre (2026-12-29): dates in two halls, a school's order for its pupils, admission papers, two markers, results at one hour, certificates; fixed, read clean, left
 - exchange-rates-update.md: Update Exchange Rates (button and scheduled job) writes one Site Log line with the count, and a success notice only when a rate was written
 - explorer-handlers-hunt.md: The bug hunt of the File Manager's short link and folder settings handlers (2026-12-10, #14815): the two faults fixed, what was read clean, what was left open
 - express-order-bundle-part-forms.md: Both Express Orders ask the product forms of a set's parts: where each form is drawn, how often, which posted field is taken, how an answer keeps its part, what it costs
@@ -1057,6 +1058,7 @@
 - pick-pack.md: Pick and pack start file: shelf address, Orders › Pick waves, Orders › Pack barcode check, label on a checked pack, Short…, Packing card, API; K1-K16 with PRs [decision: decisions-made-product-90.md]
 - pick-waves-hunt.md: Bug hunt of Orders › Pick waves (2026-12-18): a bundle counted as one unit (single-item wave, drawer, Units columns) fixed; what read clean, what was left
 - place-packs.md: Country place packs (includes/geo/places/<CC>.json): the file format, how a pack is found and matched, which forms suggest from it, how to add a country [decision: decisions-made-product-147.md, decisions-made-product-17.md]
+- practice-forms-recall-hunt.md: Bug hunt of a dental practice (2026-12-29): one health form followed through every screen as each colleague, the half-yearly recall campaign, a dentist who leaves; fixed, clean, left
 - practice-two-months-hunt.md: Bug hunt of a small physiotherapy and dental practice's two months (2026-12-24): intake form, one address for a family, reminders, an ill practitioner, recall, a patient's data; fixed, clean, left
 - preorder-classic-pages.md: The pre-order note on the classic shop pages, catalog to receipt and order page (#20020): where it stands, preorder_label in a layout file, the chosen variant, the converter, the mails
 - preorder-file-opens-on-its-day.md: When a file bought as a pre-order (e-book, audio, software: private folder access) opens, from which day its days of access count, what the buyer reads before it, and the one mail on the day [decision: decisions-made-schema-93.md]
@@ -1511,6 +1513,7 @@
 - tax-rate-changed-hunt.md: Bug hunt of a shop whose tax rate goes from 18 to 20 mid-month (PR #18554, 2026-12-23): marketplaces told of the new tax, the counter sale asks before a moved total; what read clean, what was left
 - tax-report-exchanges.md: How the Tax Report takes back the tax of goods exchanged for others: as a return of the first order, line by line, on the day the exchange order was made; a cancelled exchange counts nothing
 - tax-report-orders.md: The Tax Report (Commerce, tax_report.php): tax charged and given back over the orders by country, tax name and rate, for GST and QST returns; which orders, which day a refund stands on, CSV, speed
+- tax-row-placed-order.md: "When a placed order's receipt, order page, e-mail, print and the panel's View Order draw the tax row (the order held tax, or the shop charges tax), and why an ERP invoice cannot follow yet (#23234)"
 - tax-zone-commission-reward-boxes.md: Rate, commission and whole-number boxes read as their columns store them: tax zone rate, commission, reward points and goal, Site Settings whole numbers (pg_parse_whole_number())
 - tax-zones-hunt.md: Bug hunt of the tax zone screens, the EU rates, the One-Stop Shop Report, the cart's tax estimate and a product's tax class and rate (2026-12-11): four faults fixed, what read clean
 - tennis-club-year-hunt.md: Bug hunt of a tennis club's year (2026-12-28): courts by the hour, a called-off hour, memberships, the bar, the month's money; no product change; what read clean, what was left [decision: decisions-made-product-444.md]

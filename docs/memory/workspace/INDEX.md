@@ -714,6 +714,7 @@
 - job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself [decision: decisions-made-product-435.md, decisions-made-product-449.md, decisions-made-product-451.md]
 - job-outside-words-switch.md: After words from outside, what a job writes or publishes for people outside the team waits for a person unless the box's own switch (outside_texts) lets it; what the switch is and who turns it on
 - job-post-with-cover.md: A job (the Site keeper's too) makes a post with its cover in one change: a cover that fails, the text first, two posts in one run, the alt text, what Undo takes (#22576)
+- keeper-asks-on-screen.md: "Run now" and "Tell the keeper" on the Site keeper's screen: when they are offered, why the answer says only that it started, one token for one press
 - keeper-digest-duty.md: The Site keeper's ready duty "Daily digest": whose the day's digest is, a missed day, the subjects it leaves out and names, its own part and who may not read it [decision: here]
 - keeper-duty-worth.md: What a duty of the Site keeper is worth (site_keeper_worth.php): the figures of the summary, when a duty brought nothing for four weeks, "Close this duty?" in the mail and on the screen
 - keeper-kept-screen.md: "Permission" and "Report" on the Site keeper's screen (site_keeper_kept.php): what is allowed and by whom, its history, "Remove the keeper", when the summary goes and who gets it
