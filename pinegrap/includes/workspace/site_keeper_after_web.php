@@ -331,6 +331,11 @@ function ws_keeper_after_web_files($value)
     $ids = array();
 
     foreach (is_array($value) ? $value : array($value) as $one) {
+        // A canvas is no file yet.
+        if (is_array($one) && !empty($one['canvas'])) {
+            return false;
+        }
+
         $one = is_array($one) ? ($one['file'] ?? ($one['id'] ?? null)) : $one;
 
         if (is_string($one) && preg_match('/^[mp][1-9]\d*$/D', $one)) {
@@ -576,8 +581,8 @@ function ws_keeper_after_web_lists($duty, $job, $change)
         $text .= is_string($value) ? $value . "\n" : '';
     });
     // The words in a picture are the article's, in every language.
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
-    $pictures = ws_assist_pl_shown((int) $job['id'], $fields);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pictures.php');
+    $pictures = ws_keeper_pictures_shown((int) $job['id'], $fields);
     array_walk_recursive($pictures, function ($value) use (&$text) {
         $text .= $value . "\n";
     });
