@@ -253,7 +253,7 @@ function test_workspace_editor_written_mark_keys()
 function test_workspace_editor_written_drop_lands_where_dropped()
 {
 	$bind = workspace_editor_highlight_test_function('bindSurface');
-	pg_assert_contains("dropCaret(surface, event);\n                command('insertText'", $bind, 'the caret moves to the drop point first');
+	pg_assert_contains("dropCaret(surface, event);\n                pastePlain(", $bind, 'the caret moves to the drop point first');
 	pg_assert_contains('if (surface.wsDragging) {', $bind, 'a drag from the box itself');
 	pg_assert_contains("surface.addEventListener('dragstart'", $bind, 'the drag start is seen');
 
