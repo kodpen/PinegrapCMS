@@ -239,3 +239,20 @@ function test_share_link_board_api_shows_the_switch()
 	pg_assert_same(0, $present['message_id']);
 	pg_assert_same(array_keys(ws_api_share_link_schema()), array_keys($present));
 }
+
+// Upright paper is as narrow as a phone: the phone's picker, one column at a
+// time, must not reach it, and the columns wrap where a screen would scroll.
+function test_share_link_board_prints_every_column()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/workspace_guest.css');
+	$picker = (int) strpos($css, '.pg-sb-cols:has(.pg-sb-col:target)');
+	$before = substr($css, 0, $picker);
+	pg_assert_contains('@media screen and (max-width: 767.98px)', substr($before, (int) strrpos($before, '@media'), 60), 'the picker is for a screen');
+
+	$print = strrpos($css, '@media print');
+	pg_assert_true($print !== false, 'a print block');
+	$block = substr($css, (int) $print);
+	pg_assert_contains('grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr))', $block, 'columns wrap');
+	pg_assert_contains('overflow: visible', $block, 'nothing scrolls away');
+	pg_assert_contains('break-inside: avoid', $block, 'a card stays whole');
+}

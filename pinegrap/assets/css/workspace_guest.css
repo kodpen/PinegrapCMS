@@ -2212,7 +2212,7 @@ body.pg-guest:has(> .pg-sb) {
 .pg-sb-tone-rose { --pg-sb-tone: var(--pg-tone-rose); }
 .pg-sb-tone-violet { --pg-sb-tone: var(--pg-tone-violet); }
 
-@media (max-width: 767.98px) {
+@media screen and (max-width: 767.98px) {
   .pg-sb-ends-wide {
     display: none;
   }
@@ -2299,6 +2299,26 @@ body.pg-guest:has(> .pg-sb) {
 
   .pg-sb-pick-item > .pg-sb-count {
     margin-inline-start: auto;
+  }
+}
+
+/* On paper the whole board is handed over: every column, in rows of as many
+   as fit, where a screen scrolls sideways or a phone shows one at a time. */
+@media print {
+  .pg-sb-cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: .75rem;
+    overflow: visible;
+  }
+
+  .pg-sb-col {
+    width: auto;
+    min-width: 0;
+  }
+
+  .pg-sb-card {
+    break-inside: avoid;
   }
 }
 
