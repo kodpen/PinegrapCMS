@@ -200,7 +200,7 @@
     "Kept in each record": "Conservé dans chaque enregistrement",
     "Kept in the mailbox itself": "Conservés dans la boîte mail elle-même",
     "Kept in the mailbox itself, its mail is in no channel: the people chosen here read and answer it on the E-mails screen.": "Conservés dans la boîte mail elle-même, ses e-mails ne sont dans aucun canal : les personnes choisies ici les lisent et y répondent sur l’écran E-mails.",
-    "Kept in the mailbox itself, the people chosen here read it on the E-mails screen.": "Conservés dans la boîte mail elle-même, les personnes choisies ici les lisent sur l’écran E-mails.",
+    "Kept in the mailbox itself, the people chosen here read it on the Incoming e-mail screen.": "Conservés dans la boîte mail elle-même, les personnes choisies ici les lisent sur l’écran E-mails entrants.",
     "Kept in the notes when the status becomes Cancelled.": "Conservé dans les notes quand le statut devient Annulé.",
     "Kept in {var:1}; movements at their booked base value, the opening figure left out.": "Tenu en {var:1} ; mouvements à leur valeur de base comptabilisée, sans le chiffre d’ouverture.",
     "Kept on {var:1}": "Conservé le {var:1}",

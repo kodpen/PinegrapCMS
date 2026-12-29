@@ -1260,7 +1260,7 @@
     "OneNote answered with an error ({var:1}).": "OneNote bir hatayla yanıt verdi ({var:1}).",
     "OneNote could not be reached. Try again.": "OneNote'a ulaşılamadı. Yeniden deneyin.",
     "OneNote is busy and asks to wait {var:1} second{suffix:1}. Try again then.": "OneNote meşgul ve {var:1} saniye beklenmesini istiyor. O zaman yeniden deneyin.",
-    "OneNote is not set up on this site. An administrator sets up the Microsoft application under Settings › Connections.": "OneNote bu sitede kurulu değil. Bir yönetici Microsoft uygulamasını Ayarlar › Bağlantılar altında kurar.",
+    "OneNote is not set up on this site. An administrator sets up the Microsoft application under System tools › Connections.": "OneNote bu sitede kurulu değil. Bir yönetici Microsoft uygulamasını Sistem Araçları › Bağlantılar altında kurar.",
     "Online": "Çevrimiçi",
     "Online Badge": "Çevrimiçi Rozeti",
     "Online Consultation": "Online Görüşme",

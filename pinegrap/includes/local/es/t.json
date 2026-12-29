@@ -14040,7 +14040,7 @@
     "This mailbox": "Este buzón",
     "This mailbox already has a rule for that.": "Este buzón ya tiene una regla para eso.",
     "This mailbox is not a support box that is switched on.": "Este buzón no es un buzón de soporte activado.",
-    "This mailbox is read and answered on the E-mails screen.": "Este buzón se lee y se responde en la pantalla Correos.",
+    "This mailbox is read and answered on the Incoming e-mail screen.": "Este buzón se lee y se responde en la pantalla Correo entrante.",
     "This maker could not be found. The shop may have closed.": "No se pudo encontrar a este creador. Puede que la tienda haya cerrado.",
     "This makes {var:1} new record{suffix:1} at once. Go on?": "Esto crea {var:1} registro{suffix:1} nuevo{suffix:1} a la vez. ¿Continuar?",
     "This many days after they were deleted, these leave the bin for good: folders, pages, files, page styles, short links, products and product groups, workflow tables and their rows, and tasks (a page with submitted forms and a task with time on an invoice stay). At least {var:1} and at most {var:2} days. A shorter period deletes nothing when you save it; it holds from the next cleanup.": "Tantos días después de eliminarse, salen de la papelera para siempre: carpetas, páginas, archivos, estilos de página, enlaces cortos, productos y grupos de productos, tablas de flujo y sus filas, y tareas (una página con formularios enviados y una tarea con tiempo en una factura se quedan). Al menos {var:1} y como máximo {var:2} días. Un periodo más corto no elimina nada al guardarlo; vale desde la próxima limpieza.",

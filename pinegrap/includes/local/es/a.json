@@ -2108,7 +2108,7 @@
     "A magazine of long reads about culture, ideas, travel, food, homes and wellbeing, published a few stories at a time.": "Una revista de lecturas largas sobre cultura, ideas, viajes, comida, hogares y bienestar, que publica unas pocas historias cada vez.",
     "A mail when the site is silent": "Un correo cuando el sitio no da señales",
     "A mailbox could not be read, so the mail sent to it does not reach its channel. The reason is on the Mailboxes card of Workspace Settings.": "No se pudo leer un buzón, así que el correo enviado a él no llega a su canal. El motivo está en la tarjeta Buzones de la configuración del espacio de trabajo.",
-    "A mailbox could not be read, so the mail sent to it does not reach its channel. The reason is under Site Settings › Mailboxes.": "No se pudo leer un buzón, así que el correo enviado a él no llega a su canal. El motivo está en Configuración del sitio › Buzones.",
+    "A mailbox could not be read, so the mail sent to it does not reach its channel. The reason is under Site Settings › E-mail › Mailboxes.": "No se pudo leer un buzón, así que el correo enviado a él no llega a su canal. El motivo está en Configuración del sitio › Correo electrónico › Buzones.",
     "A mailbox has at most {var:1} routes.": "Un buzón tiene como máximo {var:1} rutas.",
     "A mailbox is waiting for its last step": "Un buzón espera su último paso",
     "A mailbox keeps at most {var:1} rules.": "Un buzón conserva como máximo {var:1} reglas.",

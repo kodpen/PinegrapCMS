@@ -14018,7 +14018,7 @@
     "This mailbox": "Dieses Postfach",
     "This mailbox already has a rule for that.": "Dieses Postfach hat dafür bereits eine Regel.",
     "This mailbox is not a support box that is switched on.": "Dieses Postfach ist kein eingeschaltetes Support-Postfach.",
-    "This mailbox is read and answered on the E-mails screen.": "Dieses Postfach wird in der Ansicht „E-Mails“ gelesen und beantwortet.",
+    "This mailbox is read and answered on the Incoming e-mail screen.": "Dieses Postfach wird in der Ansicht „Eingehende E-Mail“ gelesen und beantwortet.",
     "This maker could not be found. The shop may have closed.": "Dieser Hersteller wurde nicht gefunden. Möglicherweise wurde der Shop geschlossen.",
     "This makes {var:1} new record{suffix:1} at once. Go on?": "Dies erstellt {var:1} neue Datensätze auf einmal. Fortfahren?",
     "This many days after they were deleted, these leave the bin for good: folders, pages, files, page styles, short links, products and product groups, workflow tables and their rows, and tasks (a page with submitted forms and a task with time on an invoice stay). At least {var:1} and at most {var:2} days. A shorter period deletes nothing when you save it; it holds from the next cleanup.": "So viele Tage nach dem Löschen verlassen diese den Papierkorb endgültig: Ordner, Seiten, Dateien, Seitenstile, Kurzlinks, Produkte und Produktgruppen, Workflow-Tabellen und ihre Zeilen sowie Aufgaben (eine Seite mit eingesandten Formularen und eine Aufgabe mit Zeit auf einer Rechnung bleiben). Mindestens {var:1} und höchstens {var:2} Tage. Ein kürzerer Zeitraum löscht beim Speichern nichts; er gilt ab der nächsten Bereinigung.",

@@ -640,7 +640,7 @@ function ws_mail_room_fields_html($prefix, $box, $options, $ready, $people, $dep
                             . '<label class="pg-seg-item" for="' . $prefix . 'kept_in"><input class="visually-hidden" type="radio" name="kept_in" value="channel" id="' . $prefix . 'kept_in"' . ($room ? '' : ' checked') . '>' . h(lang('A channel')) . '</label>'
                             . '<label class="pg-seg-item" for="' . $prefix . 'kept_in_mailbox"><input class="visually-hidden" type="radio" name="kept_in" value="mailbox" id="' . $prefix . 'kept_in_mailbox"' . ($room ? ' checked' : '') . '>' . h(lang('The mailbox itself')) . '</label>'
                         . '</span>
-                        <div class="pg-field-help">' . h(lang('Kept in the mailbox itself, the people chosen here read it on the E-mails screen.')) . '</div>
+                        <div class="pg-field-help">' . h(lang('Kept in the mailbox itself, the people chosen here read it on the Incoming e-mail screen.')) . '</div>
                     </fieldset>
                 </div>' . $channel;
 

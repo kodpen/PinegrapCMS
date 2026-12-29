@@ -1251,7 +1251,7 @@
     "OneNote answered with an error ({var:1}).": "OneNote a répondu par une erreur ({var:1}).",
     "OneNote could not be reached. Try again.": "OneNote est injoignable. Réessayez.",
     "OneNote is busy and asks to wait {var:1} second{suffix:1}. Try again then.": "OneNote est occupé et demande d’attendre {var:1} secondes. Réessayez ensuite.",
-    "OneNote is not set up on this site. An administrator sets up the Microsoft application under Settings › Connections.": "OneNote n’est pas configuré sur ce site. Un administrateur configure l’application Microsoft sous Paramètres › Connexions.",
+    "OneNote is not set up on this site. An administrator sets up the Microsoft application under System tools › Connections.": "OneNote n’est pas configuré sur ce site. Un administrateur configure l’application Microsoft sous Outils système › Connexions.",
     "Online": "En ligne",
     "Online Badge": "Badge En ligne",
     "Online Consultation": "Consultation en ligne",

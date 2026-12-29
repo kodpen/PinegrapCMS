@@ -134,3 +134,19 @@ function test_panel_place_names_repair_software()
 
 	pg_assert_same(array(), panel_place_names_test_holders(array('Settings, Jobs')));
 }
+
+// Connections is a system tool, the mailboxes are a card of the E-mail
+// settings, and their mail is read on the Incoming e-mail screen.
+function test_panel_place_names_connections_and_mailboxes()
+{
+	panel_place_names_test_texts(array(
+		array('includes/workspace/notes_onenote.php', 'OneNote is not set up on this site. An administrator sets up the Microsoft application under System tools › Connections.', 'Sistem Araçları › Bağlantılar'),
+		array('includes/fn/github_links.php', 'GitHub no longer accepts the connected account. Connect it again under System tools › Connections.', 'Sistem Araçları › Bağlantılar'),
+		array('includes/fn/system_status.php', 'A mailbox could not be read, so the mail sent to it does not reach its channel. The reason is under Site Settings › E-mail › Mailboxes.', 'Site Ayarları › E-posta › E-posta kutuları'),
+		array('connections.php', 'Mailboxes read their e-mail through an account connected for them; which account a mailbox uses is chosen in its form in Site Settings › E-mail › Mailboxes.', 'Site Ayarları › E-posta › E-posta kutuları'),
+		array('includes/workspace/actions.php', 'This mailbox is read and answered on the Incoming e-mail screen.', 'Gelen e-posta ekranında'),
+		array('includes/workspace/mail_room.php', 'Kept in the mailbox itself, the people chosen here read it on the Incoming e-mail screen.', 'Gelen e-posta ekranında'),
+	));
+
+	pg_assert_same(array(), panel_place_names_test_holders(array(' Settings › Connections', 'Site Settings › Mailboxes', 'to the E-mails screen')));
+}

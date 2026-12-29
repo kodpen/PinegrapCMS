@@ -2105,7 +2105,7 @@
     "A magazine of long reads about culture, ideas, travel, food, homes and wellbeing, published a few stories at a time.": "Ein Magazin mit langen Lesestücken über Kultur, Ideen, Reisen, Essen, Wohnen und Wohlbefinden, veröffentlicht in wenigen Geschichten auf einmal.",
     "A mail when the site is silent": "E-Mail, wenn die Website schweigt",
     "A mailbox could not be read, so the mail sent to it does not reach its channel. The reason is on the Mailboxes card of Workspace Settings.": "Ein Postfach konnte nicht gelesen werden, daher erreicht die daran gesendete Post ihren Kanal nicht. Der Grund steht auf der Karte Postfächer in den Arbeitsbereich-Einstellungen.",
-    "A mailbox could not be read, so the mail sent to it does not reach its channel. The reason is under Site Settings › Mailboxes.": "Ein Postfach konnte nicht gelesen werden, daher erreicht die daran gesendete Post ihren Kanal nicht. Der Grund steht unter Website-Einstellungen › Postfächer.",
+    "A mailbox could not be read, so the mail sent to it does not reach its channel. The reason is under Site Settings › E-mail › Mailboxes.": "Ein Postfach konnte nicht gelesen werden, daher erreicht die daran gesendete Post ihren Kanal nicht. Der Grund steht unter Website-Einstellungen › E-Mail › Postfächer.",
     "A mailbox has at most {var:1} routes.": "Ein Postfach hat höchstens {var:1} Routen.",
     "A mailbox is waiting for its last step": "Ein Postfach wartet auf seinen letzten Schritt",
     "A mailbox keeps at most {var:1} rules.": "Ein Postfach hat höchstens {var:1} Regeln.",

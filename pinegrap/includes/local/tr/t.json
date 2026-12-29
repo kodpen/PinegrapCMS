@@ -14269,7 +14269,7 @@
     "This mailbox": "Bu e-posta kutusu",
     "This mailbox already has a rule for that.": "Bu e-posta kutusunda bunun için zaten bir kural var.",
     "This mailbox is not a support box that is switched on.": "Bu posta kutusu açık bir destek kutusu değil.",
-    "This mailbox is read and answered on the E-mails screen.": "Bu e-posta kutusu E-postalar ekranında okunur ve yanıtlanır.",
+    "This mailbox is read and answered on the Incoming e-mail screen.": "Bu e-posta kutusu Gelen e-posta ekranında okunur ve yanıtlanır.",
     "This maker could not be found. The shop may have closed.": "Bu üretici bulunamadı. Dükkân kapanmış olabilir.",
     "This makes {var:1} new record{suffix:1} at once. Go on?": "Bu işlem bir kerede {var:1} yeni kayıt oluşturur. Devam edilsin mi?",
     "This many days after they were deleted, these leave the bin for good: folders, pages, files, page styles, short links, products and product groups, workflow tables and their rows, and tasks (a page with submitted forms and a task with time on an invoice stay). At least {var:1} and at most {var:2} days. A shorter period deletes nothing when you save it; it holds from the next cleanup.": "Şunlar silindikten bu kadar gün sonra kutudan kalıcı olarak çıkar: klasörler, sayfalar, dosyalar, sayfa stilleri, kısa bağlantılar, ürünler ve ürün grupları, iş akışı tabloları ve satırları, görevler (gönderilmiş formu olan sayfa ve faturaya işlenmiş süresi olan görev kalır). En az {var:1}, en çok {var:2} gün. Daha kısa bir süre, kaydettiğinizde hiçbir şey silmez; bir sonraki temizlikten itibaren geçerli olur.",

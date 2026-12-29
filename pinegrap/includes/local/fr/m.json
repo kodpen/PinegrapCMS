@@ -132,7 +132,7 @@
     "Mailbox": "Boîte mail",
     "Mailboxes": "Boîtes mail",
     "Mailboxes read incoming e-mail: the mail sent to a mailbox's address is brought in here, read and answered.": "Les boîtes mail lisent les e-mails entrants : les e-mails envoyés à l’adresse d’une boîte arrivent ici, où ils sont lus et reçoivent une réponse.",
-    "Mailboxes read their e-mail through an account connected for them; which account a mailbox uses is chosen in its form in Site Settings › Mailboxes.": "Les boîtes mail lisent leurs e-mails par un compte connecté pour elles ; le compte utilisé se choisit dans leur formulaire, dans Paramètres du site › Boîtes mail.",
+    "Mailboxes read their e-mail through an account connected for them; which account a mailbox uses is chosen in its form in Site Settings › E-mail › Mailboxes.": "Les boîtes mail lisent leurs e-mails par un compte connecté pour elles ; le compte utilisé se choisit dans leur formulaire, dans Paramètres du site › E-mail › Boîtes mail.",
     "Mailchimp can keep a list in step with the site's customers, orders and products. It is set up on Mailchimp's page of Connections.": "Mailchimp peut tenir une liste à jour avec les clients, commandes et produits du site. Il se configure sur la page Mailchimp de Connexions.",
     "Mailchimp could not be reached. Nothing was saved; try again in a few minutes.": "Impossible de joindre Mailchimp. Rien n’a été enregistré ; réessayez dans quelques minutes.",
     "Mailing List": "Liste de diffusion",

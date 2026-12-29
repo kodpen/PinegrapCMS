@@ -2124,7 +2124,7 @@
     "A magazine of long reads about culture, ideas, travel, food, homes and wellbeing, published a few stories at a time.": "Kültür, fikirler, seyahat, yemek, ev ve iyi yaşam üzerine uzun okumalar sunan, birkaç yazıyı bir arada yayımlayan bir dergi.",
     "A mail when the site is silent": "Site sessiz kalınca e-posta",
     "A mailbox could not be read, so the mail sent to it does not reach its channel. The reason is on the Mailboxes card of Workspace Settings.": "Bir e-posta kutusu okunamadı; ona gönderilen e-postalar kanalına ulaşmıyor. Nedeni Çalışma Alanı Ayarları'ndaki E-posta kutuları kartında.",
-    "A mailbox could not be read, so the mail sent to it does not reach its channel. The reason is under Site Settings › Mailboxes.": "Bir e-posta kutusu okunamadı; ona gönderilen e-postalar kanalına ulaşmıyor. Nedeni Site Ayarları › E-posta kutuları altında.",
+    "A mailbox could not be read, so the mail sent to it does not reach its channel. The reason is under Site Settings › E-mail › Mailboxes.": "Bir e-posta kutusu okunamadı; ona gönderilen e-postalar kanalına ulaşmıyor. Nedeni Site Ayarları › E-posta › E-posta kutuları altında.",
     "A mailbox has at most {var:1} routes.": "Bir e-posta kutusunun en çok {var:1} yönlendirmesi olabilir.",
     "A mailbox is waiting for its last step": "Bir posta kutusu son adımını bekliyor",
     "A mailbox keeps at most {var:1} rules.": "Bir e-posta kutusu en fazla {var:1} kural tutar.",
