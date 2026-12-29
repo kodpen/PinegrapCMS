@@ -1055,6 +1055,7 @@ function ws_palette_js_strings()
         'pal_placeholder' => lang('Search channels, messages, tasks, notes… # a record, @ a person, / a command'),
         'pal_everywhere'  => lang('Everywhere'),
         'pal_here'        => ws_js_template('Only in #{var:1}', 1),
+        'pal_here_direct' => lang('Only in this conversation'),
         'pal_all_kinds'   => lang('All'),
         'pal_recent'      => lang('Recent searches'),
         'pal_clear_recent' => lang('Forget the recent searches'),

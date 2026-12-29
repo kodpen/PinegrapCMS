@@ -45189,6 +45189,8 @@
                 return {
                     id: app.channel.id,
                     name: app.channel.name,
+                    // A conversation of two people has no channel name to print.
+                    direct: !!app.channel.direct,
                     canPost: !!app.channel.can_post && !app.era,
                     openChannel: function (channelId, messageId) { app.open(channelId, messageId || 0); },
                     insert: function (text) {

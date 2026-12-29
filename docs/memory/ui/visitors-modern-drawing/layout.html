@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Visitors, the new layout: six tabs in place of thirteen sections on one page; the Overview tab</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../look-sheet/sheet.css">
+<link rel="stylesheet" href="drawing.css">
+</head>
+<body>
+<div class="stage">
+<div class="cap"><b>Ziyaretçiler: yeni düzen, Genel bakış sekmesi</b>On üç bölüm alt alta tek sayfa yerine altı sekme. Her sekme kendi adresinde açılır ve yalnız kendi bölümlerini yükler. İçerik 1280 px, ortada; parçalar rapor ekranı referansının parçalarıdır.</div>
+<div class="screen">
+  <aside class="menu">
+    <div class="logo"><i></i><span class="sk" style="width:92px"></span></div>
+    <div class="mi"><i></i><span class="sk" style="width:74px"></span></div>
+    <div class="mi"><i></i><span class="sk" style="width:104px"></span></div>
+    <div class="mi"><i></i><span class="sk" style="width:62px"></span></div>
+    <span class="sk mh"></span>
+    <div class="mi"><i></i><span class="sk" style="width:88px"></span></div>
+    <div class="mi on"><i></i><span class="sk" style="width:70px"></span></div>
+    <div class="mi"><i></i><span class="sk" style="width:112px"></span></div>
+    <div class="mi"><i></i><span class="sk" style="width:80px"></span></div>
+    <span class="sk mh"></span>
+    <div class="mi"><i></i><span class="sk" style="width:96px"></span></div>
+    <div class="mi"><i></i><span class="sk" style="width:66px"></span></div>
+  </aside>
+  <div class="main">
+    <div class="top"><span class="sk s"></span><span class="sp"></span><span class="sk c"></span><span class="sk c"></span></div>
+    <div class="content">
+      <div class="wrap">
+        <span class="pin" style="top:61px">1</span><span class="pin" style="top:61px;left:auto;right:-30px">2</span><span class="pin" style="top:120px">3</span><span class="pin" style="top:286px">4</span><span class="pin" style="top:430px">5</span><span class="pin" style="top:692px">6</span>
+        <div class="phead" style="margin-top:0"><h1 class="disp">Ziyaretçiler</h1><span class="sp"></span><button class="btn quiet"><i class="bi bi-bookmark"></i>Kayıtlı raporlar</button></div>
+        <div class="strip one">
+          <span class="seg"><span class="on">Genel bakış</span><span>Ziyaretçiler</span><span>İçerik</span><span>Arama</span><span>Dönüşümler</span><span>Deneyim</span></span>
+          <span class="sp"></span>
+          <div class="in pd"><i class="bi bi-calendar3"></i><b>Son 30 gün</b><span class="num">30 Kas – 29 Ara 2026</span><span class="end"><i class="bi bi-chevron-down"></i></span></div>
+        </div>
+        <section class="pcard alerts">
+          <div class="arow"><span class="tile t-amber"><i class="bi bi-exclamation-triangle"></i></span><b>Dikkat isteyenler</b><em>3</em><span class="sp"></span><span class="lnk">Tümünü göster</span></div>
+          <div class="arow"><span class="st t-rose">Düşüş</span><span>“SEO başlangıç rehberi” giriş sayfası ziyaretlerinin %76'sını kaybetti: önceki dönemde 101, şimdi 24.</span><span class="sp"></span><span class="lnk">Kaydı aç</span></div>
+          <div class="arow"><span class="st t-rose">Düşüş</span><span>“Stok sayımı ipuçları” giriş sayfası ziyaretlerinin %52'sini kaybetti: önceki dönemde 290, şimdi 140.</span><span class="sp"></span><span class="lnk">Kaydı aç</span></div>
+          <div class="arow"><span class="st t-amber">Hız</span><span>“Ürün ayrıntısı” sayfası mobilde yavaşladı: en büyük içerik 2,4 sn yerine 3,9 sn.</span><span class="sp"></span><span class="lnk">Deneyim sekmesinde aç</span></div>
+        </section>
+        <div class="figs">
+          <section class="pcard fig"><div class="k"><span class="tile t-blue"><i class="bi bi-people"></i></span>Ziyaretçi</div><div class="v num">4.586</div><div class="d"><span class="up"><i class="bi bi-arrow-up-short"></i>%12,0</span>önceki 30 güne göre</div></section>
+          <section class="pcard fig"><div class="k"><span class="tile t-violet"><i class="bi bi-eye"></i></span>Sayfa gösterimi</div><div class="v num">10.244</div><div class="d"><span class="up down"><i class="bi bi-arrow-down-short"></i>%4,1</span>önceki 30 güne göre</div></section>
+          <section class="pcard fig"><div class="k"><span class="tile t-teal"><i class="bi bi-bullseye"></i></span>Dönüşüm oranı</div><div class="v num">%2,2</div><div class="d"><span class="up"><i class="bi bi-arrow-up-short"></i>%8,3</span>önceki 30 güne göre</div></section>
+          <section class="pcard fig"><div class="k"><span class="tile t-amber"><i class="bi bi-google"></i></span>Google tıklaması</div><div class="v num">1.412</div><div class="d"><span class="up"><i class="bi bi-arrow-up-short"></i>%25,4</span>önceki 30 güne göre</div></section>
+        </div>
+        <section class="pcard ch">
+          <div class="hd"><b>Trafik</b><small>günlük ziyaretçi</small><span class="sp"></span><span class="lg"><i></i>Bu dönem</span><span class="lg prev"><i></i>Önceki dönem</span><span class="seg" style="margin-left:8px"><span class="on">Ziyaretçi</span><span>Sayfa gösterimi</span><span>Yeni oturum</span></span></div>
+          <div class="plot" id="plot"></div>
+        </section>
+        <div class="two">
+          <section class="pcard bars">
+            <div class="hd"><b>Kaynaklar</b><small>ziyaret · 30 gün</small><span class="sp" style="flex:1"></span><span class="lnk">Ziyaretçiler sekmesinde aç</span></div>
+            <div class="brow"><span>Organik arama</span><span class="tr"><b style="width:100%"></b></span><span class="v num">2.340</span><span class="p num">%51,0</span></div>
+            <div class="brow"><span>Doğrudan</span><span class="tr"><b style="width:52%"></b></span><span class="v num">1.215</span><span class="p num">%26,5</span></div>
+            <div class="brow"><span>Yönlendiren siteler</span><span class="tr"><b style="width:24%"></b></span><span class="v num">560</span><span class="p num">%12,2</span></div>
+            <div class="brow"><span>Sosyal</span><span class="tr"><b style="width:14%"></b></span><span class="v num">331</span><span class="p num">%7,2</span></div>
+            <div class="brow"><span>Yapay zekâ asistanları</span><span class="tr"><b style="width:6%"></b></span><span class="v num">140</span><span class="p num">%3,1</span></div>
+          </section>
+          <section class="pcard list">
+            <div class="hd"><b>İçerik hareketleri</b><small>gösterim · önceki 30 güne göre</small><span class="sp" style="flex:1"></span><span class="lnk">İçerik sekmesinde aç</span></div>
+            <div class="lrow first"><span class="nm"><b>Beden ölçüsü tablosu nasıl hazırlanır</b><small>Makale · Blog</small></span><span class="v">1.257</span><span class="c"><span class="up"><i class="bi bi-arrow-up-short"></i>%48</span></span></div>
+            <div class="lrow"><span class="nm"><b>Kablosuz kulaklık</b><small>Ürün</small></span><span class="v">412</span><span class="c"><span class="up"><i class="bi bi-arrow-up-short"></i>%35</span></span></div>
+            <div class="lrow"><span class="nm"><b>SEO başlangıç rehberi</b><small>Makale · Blog</small></span><span class="v">96</span><span class="c"><span class="up down"><i class="bi bi-arrow-down-short"></i>%76</span></span></div>
+            <div class="lrow"><span class="nm"><b>Deri cüzdan</b><small>Ürün</small></span><span class="v">61</span><span class="c"><span class="up down"><i class="bi bi-arrow-down-short"></i>%44</span></span></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="ruler"><span style="width:250px">menü 250</span><span style="flex:1">boş</span><span class="on" style="width:1276px">içerik 1280 · sekmeler ve dönem tek satırda, her sekmede aynı yerde</span><span style="flex:1">boş</span></div>
+
+<div class="parts">
+  <div class="part">
+    <div class="cap"><b>Değişiklikler</b>Numara, ekrandaki işaretin numarasıdır.</div>
+    <section class="pcard chg"><ol>
+      <li><span class="n">1</span><span><b>Sekmeler.</b> Bugün: on üç bölüm tek sayfada alt alta, menüde bölüm bağlantıları. Olur: altı sekmeli segment; her sekmenin kendi adresi var, yalnız kendi bölümleri yüklenir. Menüdeki bağlantılar sekmelere gider, eski bölüm adresleri doğru sekmeyi açar. <em>Adım 2.</em></span></li>
+      <li><span class="n">2</span><span><b>Dönem.</b> Bugün: üst çubukta tarihler ve dönem seçimi. Olur: sekmelerle aynı satırda tek alan. Hazır dönemler, özel aralık ve “Önceki dönemle karşılaştır” alanın menüsündedir; sekme değişince dönem korunur. Başlığın altında tek kontrol satırı vardır, filtreler üst üste dizilmez. <em>Adım 2.</em></span></li>
+      <li><span class="n">3</span><span><b>Dikkat isteyenler.</b> Bugün: “Uyarılar” bölümü, her uyarı tam genişlikte bir satır. Olur: tek kartta kısa satırlar, başında durum etiketi, sonunda ilgili kaydı ya da sekmeyi açan bağlantı; üçten fazlası “Tümünü göster”in ardında. Kurallar ve eşikler aynı kalır. <em>Adım 2.</em></span></li>
+      <li><span class="n">4</span><span><b>Özet sayılar.</b> Bugün: Trafik'te dört, Dönüşümler'de altı kutu ayrı bölümlerde. Olur: dört ana sayı tek sırada, rapor ekranının sayı kartıyla; değişim okla ve “önceki 30 güne göre” sözüyle. Öbür sayılar kendi sekmelerinde kalır. <em>Adım 2.</em></span></li>
+      <li><span class="n">5</span><span><b>Trafik grafiği.</b> Bugün: iki çizgi ve altında gösterge. Olur: rapor ekranının grafiği; bu dönem dolu çizgi, önceki dönem kesik çizgi, ölçü segmentle seçilir. <em>Adım 2.</em></span></li>
+      <li><span class="n">6</span><span><b>Öne çıkanlar.</b> Yeni: “Kaynaklar” ilk beşi çubuklarla, “İçerik hareketleri” en çok yükselen ve düşen ikişer kayıt. Her kartın bağlantısı kendi sekmesini açar. <em>Adım 2; İçerik hareketleri adım 3 inince dolar.</em></span></li>
+      <li><span class="n">–</span><span><b>Değişmeyen.</b> Bölümlerin sayıları, kuralları ve izinleri; “Kayıtlı raporlar”; telefon genişliğinde tek sütun.</span></li>
+    </ol></section>
+  </div>
+  <div class="part">
+    <div class="cap"><b>Hangi bölüm hangi sekmede</b>Bugünkü on üç bölümün hepsi yerini korur; hiçbiri kalkmaz.</div>
+    <section class="pcard map">
+      <div class="r"><b>Genel bakış</b><span>Uyarılar; dört ana sayı; Trafik grafiği; Kaynaklar ve İçerik hareketleri özetleri</span></div>
+      <div class="r"><b>Ziyaretçiler</b><span>Trafik, Kaynaklar, Yerler ve Cihazlar</span></div>
+      <div class="r"><b>İçerik</b><span>Sayfalar, Makaleler, Ürünler, Giriş sayfaları; yükselenler ve düşenler</span></div>
+      <div class="r"><b>Arama</b><span>Google Arama, Sayfalar ve Google, Site Araması, Yapay Zekâ Görünürlüğü</span></div>
+      <div class="r"><b>Dönüşümler</b><span>Dönüşümler, Kurtarılan sepetler</span></div>
+      <div class="r"><b>Deneyim</b><span>Tıklamalar ve kaydırma, Sayfa Hızı</span></div>
+    </section>
+  </div>
+  <div class="part" style="width:300px">
+    <div class="cap"><b>Dönem menüsü (açık)</b>Alana basınca açılır; seçim bütün sekmelerde geçerlidir.</div>
+    <div class="in pd focus" style="width:300px;margin-bottom:8px"><i class="bi bi-calendar3"></i><b>Son 30 gün</b><span class="num">30 Kas – 29 Ara 2026</span><span class="end" style="margin-left:auto"><i class="bi bi-chevron-up"></i></span></div>
+    <div class="pmenu">
+      <div class="r">Bugün</div>
+      <div class="r">Son 7 gün</div>
+      <div class="r on">Son 30 gün<i class="bi bi-check2 ok"></i></div>
+      <div class="r">Son 90 gün</div>
+      <div class="r"><i class="bi bi-calendar-range"></i>Özel aralık<small>tarih seç</small></div>
+      <hr>
+      <div class="r">Önceki dönemle karşılaştır<span class="sw on"></span></div>
+    </div>
+  </div>
+  <div class="part" style="width:264px">
+    <div class="cap"><b>Bugün</b>Ekranın bugünkü hâli, baştan sona: 1440 px genişlikte 7.507 px uzunluğunda tek sayfa.</div>
+    <section class="pcard today"><img src="../visitors-screen-look/wide-light.webp" alt=""></section>
+  </div>
+</div>
+</div>
+<script src="drawing.js"></script>
+<script>
+pgSheetPlot('plot', { width: 1238, height: 176, max: 240, ticks: [0, 60, 120, 180, 240],
+  cur: [132, 121, 148, 156, 170, 149, 118, 126, 141, 160, 158, 177, 190, 139, 146, 162, 171, 168, 188, 204, 151, 149, 166, 175, 172, 196, 212, 158, 201, 184],
+  prv: [120, 116, 128, 133, 149, 151, 109, 112, 130, 138, 141, 152, 166, 118, 124, 139, 142, 155, 163, 176, 131, 134, 144, 157, 151, 168, 181, 142, 170, 161],
+  days: ['30 Kas', '5 Ara', '10 Ara', '15 Ara', '20 Ara', '25 Ara', '29 Ara'], at: [0, 5, 10, 15, 20, 25, 29] });
+</script>
+</body>
+</html>

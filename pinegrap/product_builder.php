@@ -5854,7 +5854,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                             <label class="form-label" for="submit_form_custom_form_page_id">' . lang('Custom Form') . '</label>
                                                             ' . pg_picker_field('page_custom_form', 'submit_form_custom_form_page_id', $v('submit_form_custom_form_page_id'), array('value_attributes' => array('class' => 'collapse-if-selected', 'data-bs-target' => '#submit_form_custom_form_page_row', 'onchange' => 'product_submit_form_update_custom_form_fields()'), 'describedby' => 'submit_form_custom_form_page_id_help')) . '
                                                             <div class="form-text" id="submit_form_custom_form_page_id_help">' . lang('The form the record belongs to.') . '</div>
-                                                            <script>product_submit_form_update_custom_form_fields();</script>
+                                                            <script>
+                                                                var pg_submit_form_fields_missing_text = "' . escape_javascript(lang('The fields of the custom form could not be loaded. The ones stored here are kept; reload the page to change them.')) . '";
+                                                                product_submit_form_update_custom_form_fields();
+                                                            </script>
                                                             <div class="collapse popover fade bs-popover-bottom p-0 mb-3 w-100" id="submit_form_custom_form_page_row">
                                                                 <div class="popover-arrow" style="position: absolute; left: 0px; transform: translate(59px, 0px);"></div>
                                                                 <div class="popover-body">

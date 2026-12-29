@@ -20,6 +20,9 @@ description: Bug hunts of the Workspace search box (Ctrl+K, palette.php; #13658,
 ## What was found after the hunts? (#17646)
 - The # record kinds matched with a plain `LIKE`, so "yildiz" missed a contact named "Yıldız": every kind's names now go through `ws_ref_search_like_sql()` (`workspace-text-fold.md`).
 
+## What did the walk over every screen fix? (#23487)
+- The scope chip of a direct message read "Only in #": the row has no name. `here()` (workspace.js) says `direct`, and the chip reads "Only in this conversation" (`pal_here_direct`).
+
 ## What read clean?
 - Access: every group asks the function its own screen asks; decisions and files keep a row only when `ws_can_read_channel()` passes, leave the mailbox and the rows deleted for oneself out; "Only in #channel" refuses an unreadable channel and reads its discussions.
 - Second hunt: the escaping of every group's LIKE pattern (`escape_like()` in `ws_text_like_sql()`, notes, `ws_ref_search()`), locked notes, the API's search and its scopes, `ws_message_search()` with the rows deleted for oneself.

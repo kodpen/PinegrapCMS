@@ -79,6 +79,7 @@ function field(row, name) { return row[name]; }
 function trimNumber(text) { return String(Number(text)); }
 function recalc() {}
 function markBarcode() {}
+function termsNotRead() {}
 function placeProduct(product) { placed.push(product.rate); }
 JS;
 
@@ -90,6 +91,7 @@ JS;
 
 	file_put_contents($file, $stubs . "\nvar rateRequest = 0, zoneRequest = 0;\n"
 		. erp_typed_rate_test_function('accountParam')
+		. erp_typed_rate_test_function('answerOf')
 		. erp_typed_rate_test_function('scan')
 		. erp_typed_rate_test_function('zoneRows')
 		. erp_typed_rate_test_function('refreshZoneRates')

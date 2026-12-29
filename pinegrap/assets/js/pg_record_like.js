@@ -110,18 +110,30 @@
         if (form.getAttribute('aria-busy') === 'true') return true;
         form.setAttribute('aria-busy', 'true');
 
+        var answered = false;
+
+        function release() {
+            form.removeAttribute('aria-busy');
+        }
+
+        function goPlain() {
+            release();
+            plain(form);
+        }
+
         window.fetch(form.getAttribute('action'), {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'X-Requested-With': 'XMLHttpRequest' },
             body: new FormData(form)
         }).then(function (response) {
+            answered = true;
             return response.json().then(function (data) {
                 if (!response.ok || !data || data.error) throw new Error('refused');
                 return data;
             });
         }).then(function (data) {
-            form.removeAttribute('aria-busy');
+            release();
             var focused = document.activeElement;
             apply(id, data);
             // A control the design puts away with the like passes the focus
@@ -131,8 +143,12 @@
                 if (control) control.focus();
             }
         })['catch'](function () {
-            form.removeAttribute('aria-busy');
-            plain(form);
+            // Without a connection the browser's own error page would come
+            // in place of this one: pg_send_once.js finds that out and says it.
+            if (answered || typeof window.CustomEvent !== 'function'
+                || window.dispatchEvent(new CustomEvent('pg-send-lost', { cancelable: true, detail: { stay: release, go: goPlain } }))) {
+                goPlain();
+            }
         });
 
         return true;

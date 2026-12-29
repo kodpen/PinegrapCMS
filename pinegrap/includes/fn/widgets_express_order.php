@@ -606,7 +606,19 @@ function _eo_legal_kvkk_tokens($kvkk)
 // server checks - stay in the base currency.
 function _eo_installment_sync_js()
 {
-    return 'function syncTotals(block){'
+    // The plans did not come: those of the card before go, with the one
+    // chosen of them, and the same card may ask again (lastBin).
+    return 'function instFailed(block){'
+        .   'lastBin="";'
+        .   'var hidden=block.querySelector(".pg-eo-installment-input");if(hidden)hidden.value="1";'
+        .   'syncTotals(block);block.__pgEoInstData=null;'
+        .   'block.querySelector(".pg-eo-installment-list").innerHTML="";'
+        .   'block.querySelector(".pg-eo-installment-meta").style.display="none";'
+        .   'block.querySelector(".pg-eo-installment-status").textContent=' . json_encode(lang('Could not load installments.')) . ';'
+        . '}'
+        // An error page is no answer about the card.
+        . 'function instAnswer(r){if(!r.ok)throw new Error("refused");return r.json();}'
+        . 'function syncTotals(block){'
         .   'var data=block.__pgEoInstData;if(!data||!data.installments)return;'
         .   'var hidden=block.querySelector(".pg-eo-installment-input");var n=parseInt(hidden?hidden.value:"1",10)||1;'
         .   'var plan=null;data.installments.forEach(function(o){if(o.number===n)plan=o;});if(!plan)return;'
@@ -4282,7 +4294,7 @@ function _eo_render_installment_box($lf)
           // server-side, but updating the UI is the proper UX fix).
           . _eo_installment_sync_js()
           . 'var lastBin="",aborter=null;'
-          . 'function fetchInst(inp){var bin=(inp.value||"").replace(/[^0-9]/g,"").slice(0,6);var block=blockFor(inp);if(!block)return;if(bin.length<6){var s=block.querySelector(".pg-eo-installment-status");if(s)s.textContent=' . json_encode(lang('Enter your card number to view installment options.')) . ';block.querySelector(".pg-eo-installment-list").innerHTML="";block.querySelector(".pg-eo-installment-meta").style.display="none";lastBin="";return;}if(bin===lastBin)return;lastBin=bin;var price=(currentPriceCents(inp.closest("form"))/100).toFixed(2);if(aborter)aborter.abort();aborter=new AbortController();block.querySelector(".pg-eo-installment-status").textContent=' . json_encode(lang('Loading installment options…')) . ';var body=JSON.stringify({action:"eo_get_installments",card:bin,price:price});fetch(apiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:body,signal:aborter.signal,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(d){render(block,d);}).catch(function(e){if(e.name==="AbortError")return;var s=block.querySelector(".pg-eo-installment-status");if(s)s.textContent=' . json_encode(lang('Could not load installments.')) . ';});}'
+          . 'function fetchInst(inp){var bin=(inp.value||"").replace(/[^0-9]/g,"").slice(0,6);var block=blockFor(inp);if(!block)return;if(bin.length<6){var s=block.querySelector(".pg-eo-installment-status");if(s)s.textContent=' . json_encode(lang('Enter your card number to view installment options.')) . ';block.querySelector(".pg-eo-installment-list").innerHTML="";block.querySelector(".pg-eo-installment-meta").style.display="none";lastBin="";return;}if(bin===lastBin)return;lastBin=bin;var price=(currentPriceCents(inp.closest("form"))/100).toFixed(2);if(aborter)aborter.abort();aborter=new AbortController();block.querySelector(".pg-eo-installment-status").textContent=' . json_encode(lang('Loading installment options…')) . ';var body=JSON.stringify({action:"eo_get_installments",card:bin,price:price});fetch(apiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:body,signal:aborter.signal,credentials:"same-origin"}).then(instAnswer).then(function(d){render(block,d);}).catch(function(e){if(e.name==="AbortError")return;instFailed(block);});}'
           . 'var debTimer=null;'
           . 'document.addEventListener("input",function(e){var t=e.target;if(!t||t.id!=="card_number")return;clearTimeout(debTimer);debTimer=setTimeout(function(){fetchInst(t);},250);});'
           // Radio change → update hidden installment + re-sync sidebar totals.
@@ -4497,11 +4509,9 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '', $offline_
                   // access-control gate returns "Invalid login".
                   .     'var body=JSON.stringify({action:"eo_get_installments",card:bin,price:price});'
                   .     'fetch(apiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:body,signal:aborter.signal,credentials:"same-origin"})'
-                  .       '.then(function(r){return r.json();})'
+                  .       '.then(instAnswer)'
                   .       '.then(function(d){render(block,d);})'
-                  .       '.catch(function(e){if(e.name==="AbortError")return;'
-                  .         'var s=block.querySelector(".pg-eo-installment-status");'
-                  .         'if(s)s.textContent=' . json_encode(lang('Could not load installments.')) . ';});'
+                  .       '.catch(function(e){if(e.name==="AbortError")return;instFailed(block);});'
                   .   '}'
                   // Wire input handler + radio change.
                   .   'var debTimer=null;'

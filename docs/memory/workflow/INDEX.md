@@ -485,6 +485,7 @@
 - decisions-made-product-461.md: Decisions made, product part 461 (2026-12-28): a cut keeper's run goes on by itself, assistant work first in cron, a kept part returned later, a counter's pre-order, Done before a booking's end
 - decisions-made-product-462.md: Decisions made, product part 462 (2026-12-28 and 29): the marks of assistants and agents, a freed place of an oversold event date, the stock of pieces refunded before they were sent
 - decisions-made-product-463.md: Decisions made, product part 463 (2026-12-28 and 29): Pinegrap AI reaches the internet through the gateway, an advisor counted apart, the keeper as a coordinator of agents kept as a direction
+- decisions-made-product-464.md: Decisions made, product part 464 (2026-12-29, owner): Visitors counts clicks by article and product, the click table's two columns, the screen in six tabs, no stacked rows of filters
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)
 - decisions-made-product-48.md: Decisions list, product part 48 (2026-11-12 on): Legacy to Bootstrap helper (#8967), the picker's list of everything (#9070), designer canvas samples (#9076), WhatsApp marketing consent (#9087)
 - decisions-made-product-49.md: Decisions list, product part 49 (2026-11-13 on): a customer's WhatsApp message and SMS land in a channel and are answered as an e-mail is (#9151); the image editor's phone rows approved (#8863)

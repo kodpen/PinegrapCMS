@@ -545,6 +545,7 @@
 - professional-chamber-hunt.md: Bug hunt along a professional chamber of 900 members (2026-12-29): the register from Excel, the application, the yearly certificate, dues, credits, the public register, an objection, an erasure
 - push-disabled-account.md: The device push queue drops a disabled or deleted account's queued rows and browsers instead of waking them (pg_push_account_wakeable())
 - put-back-whole-hunt.md: Bug hunt (2026-12-29) of what does not come back whole when a record is put back: bins, archives, undo, reopened orders and documents, things switched on again; what was fixed, what read clean
+- put-back-whole-second-hunt.md: Bug hunt (2026-12-29) of what does not come back whole when it is put back, second half: collection items, content changes, trials, offers, popups, campaigns, stock, users, actions, channels, settings
 - qr-code-generator.md: QR code generation via includes/fn/qr.php (pg_qr_matrix, pg_qr_svg), its limits, forbidden library paths, and why secret QRs are inline SVG only.
 - qr-code-picture.md: A QR code read in a picture already on the page (PgQrScan.picture): an image element, a canvas or a file in, text and corners out; large photos, a picture of another site, a broken picture
 - qr-code-scanner.md: The camera scanner (PgQrScan) of Ticket check-in and the volunteer check-in: one call for a screen, own reader on iPhone and Firefox, when the camera is let go, what a missing camera says

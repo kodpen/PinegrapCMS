@@ -125,6 +125,7 @@
         var list = tick.closest('[data-pg-pick-list]');
         var row = tick.closest('[data-pg-pick-row]');
         var on = tick.checked;
+        var refused = '';
         var body = new URLSearchParams();
         body.set('ajax', '1');
         body.set('id', list.getAttribute('data-pg-pick-id'));
@@ -146,12 +147,14 @@
 
             return fetch(list.getAttribute('data-pg-pick-url'), { method: 'POST', credentials: 'same-origin', body: body, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                 .then(function (response) {
-                    return response.json();
+                    // A page instead of an answer (a server error, the sign-in).
+                    return response.json().catch(function () { return {}; });
                 });
         })
             .then(function (answer) {
-                if (!answer.ok) {
-                    throw new Error(answer.message || '');
+                if (!answer || !answer.ok) {
+                    refused = (answer && answer.message) || '';
+                    throw new Error('refused');
                 }
                 return answer;
             })
@@ -168,11 +171,12 @@
                 }
                 tick.disabled = false;
                 tick.focus();
-            }, function (error) {
+            }, function () {
                 tick.checked = !on;
                 tick.disabled = false;
                 if (typeof window.pgToast === 'function') {
-                    window.pgToast({ message: error.message, variant: 'danger' });
+                    // What the server said, never the browser's own English.
+                    window.pgToast({ message: refused || window.pgLang('The change could not be saved. Check the connection and try again.'), variant: 'danger' });
                 }
             });
     }
