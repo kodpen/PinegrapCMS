@@ -351,6 +351,7 @@
 - country-names-display.md: Country names on screen through pg_geo_country_label() and pg_geo_sort_by_label() in the current language; the starter dumps' corrected country rows (#2522) [decision: decisions-made-product-20.md]
 - country-names-in-addresses.md: The order view's address blocks and the address book name the stored country code in the site language; the country tokens keep the code
 - courier-firm-hunt.md: Bug hunt of a small courier firm (2026-12-29, #23159): the pickup asked on the site, the riders' day, tracking by a code, a firm's month; what was fixed, read clean, left
+- courier-practice-coop-unwalked-hunt.md: Bug hunt (2026-12-29) of what the courier, locksmith, practice and cooperative walks left: a signature at the door, a paid link, van stock, booking questions, a recall, a board member
 - course-blocks.md: The course blocks on the site: pg_course.js, course_action.php (view and the "Mark as done" press), the checks in order, quiz score, rates
 - course-certificate.md: The course certificate (certificate.php): the member's printable page, the public code check and its rate, refusals in order, and the course.completed event for webhooks and flows (#10487)
 - course-changed-half-way-hunt.md: Bug hunt (2026-12-23) of a course changed while its students are half-way: lessons added, removed, re-ordered, unpublished, another quiz or product; what was fixed, read clean, left
