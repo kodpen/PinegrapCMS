@@ -371,7 +371,14 @@ if (!$_POST) {
         // the columns this category's save changed.
         $pg_settings_audit_before = pg_audit_fetch('config');
 
+        $pg_settings_refused_before = pg_db_refused();
+
         include(PG_FUNCTIONS_DIR . '/includes/settings/' . $pg_settings_key . '.save.php');
+
+        // What was written beside the refused setting stays in the audit trail.
+        if (pg_settings_mark_refused($liveform, $pg_settings_refused_before)) {
+            pg_audit_record('update', 'config', 0, $pg_settings_audit_before, $pg_settings_key);
+        }
     }
 
     // The Site Log line names the category in the panel language; the key

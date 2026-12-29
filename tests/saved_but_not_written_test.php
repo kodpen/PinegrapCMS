@@ -161,3 +161,17 @@ function test_saved_but_not_written_order_tax_number_is_told()
 	pg_assert_true(strpos($save, 'pg_order_tax_write(') < strpos($save, 'pg_audit('), 'before it is recorded as made');
 }
 
+function test_saved_but_not_written_settings_are_told()
+{
+	foreach (array('screen.php', 'fragment.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/' . $file);
+		$before = strpos($source, '$pg_settings_refused_before = pg_db_refused();');
+		$include = strpos($source, ".save.php');");
+		$told = strpos($source, 'pg_settings_mark_refused($liveform, $pg_settings_refused_before)');
+
+		pg_assert_true(($before !== false) && ($before < $include) && ($include < $told), $file . ' tells a refused write of a save module');
+	}
+
+	pg_assert_contains("!validate_time(trim((string) post_value('ecommerce_end_of_day_time')))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/commerce.save.php'), 'an end of day that is no time is not midnight');
+}
+
