@@ -231,7 +231,7 @@ description: Generated from the module field of the memory files: each includes/
 - `comment_likes`: [[comment-likes]]
 - `comment_list`: [[comment-list-paging]]
 - `comment_list_edit`: [[comment-list-paging]], [[comments-list-answer-count]], [[list-table-quick-edit-comments]]
-- `comment_mail_subject`: [[comment-email-subject-names-record]]
+- `comment_mail_subject`: [[comment-email-subject-names-record]], [[insurance-broker-hunt]]
 - `comment_own`: [[comment-likes-own-hunt]], [[comment-own-edit]]
 - `comment_record_threads`: [[comment-record-threads]]
 - `comment_stars`: [[comment-star-required]]
