@@ -16,6 +16,6 @@ module: event_checkins_moved
 - A ticket entered only on a day that left the series: it reads as entered on the past date that took the number, and moving the series back does not bring the old day again.
 
 ## Tests?
-- `tests/event_checkins_moved_test.php`. Tried on MariaDB with Edit Event and the door at 390 and 1440 px (2026-12-29).
+- `tests/event_checkins_moved_test.php`. Tried on MariaDB with Edit Event and the door at 390 and 1440 px, and with the move over the API and MCP (2026-12-29).
 
 Related: [[event-tickets-series]], [[event-tickets-check-in]], [[event-changed-after-sale-hunt]]
