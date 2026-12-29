@@ -197,3 +197,21 @@ function test_site_forms_sent_lists_are_refused_before_a_field_is_read()
 	pg_assert_same(0, preg_match('/\(string\) \$_POST\[.passwordless.\]/', _site_forms_sent_source('passkey.php')), 'a list is no passwordless sign-in');
 	pg_assert_same(0, preg_match('/\? \(string\) \$_POST\[.action.\]/', _site_forms_sent_source('order_return.php')), 'nor a move on a return');
 }
+
+// The quick add of an order form asks the piece limit with the product's id,
+// so its row, found or not, holds every value the branch reads.
+function test_site_forms_sent_the_quick_add_row_holds_what_is_read()
+{
+	$source = _site_forms_sent_source('order_form.php');
+	$branch = substr($source, (int) strpos($source, "case 'drop-down selection':"));
+	$query = substr($branch, 0, (int) strpos($branch, 'FROM products'));
+	$row = substr($branch, (int) strpos($branch, '?: array('), 400);
+
+	preg_match_all('/\$product\[\'(\w+)\'\]/', $branch, $read);
+	pg_assert_true(in_array('id', $read[1], true), 'the id is read');
+
+	foreach (array_unique($read[1]) as $column) {
+		pg_assert_true(preg_match('/(products\.|AS )' . $column . '\b/', $query) === 1, $column . ' is selected');
+		pg_assert_contains("'" . $column . "' =>", $row, $column . ' stands in the row of a product not found');
+	}
+}

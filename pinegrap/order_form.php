@@ -554,6 +554,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
             // get information about product
             $query =
                 "SELECT
+                    products.id,
                     products.name,
                     products.enabled,
                     products.short_description,
@@ -575,7 +576,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
             // No row when the id names no product of the page's enabled group (unknown, empty,
             // posted as an array, or a product the page does not offer): the product then counts
             // as not available, without reading a row that is not there.
-            $product = mysqli_fetch_assoc($result) ?: array('name' => '', 'enabled' => 0, 'short_description' => '', 'selection_type' => '', 'price' => 0, 'default_quantity' => 0, 'inventory' => 0, 'inventory_quantity' => 0, 'backorder' => 0);
+            $product = mysqli_fetch_assoc($result) ?: array('id' => 0, 'name' => '', 'enabled' => 0, 'short_description' => '', 'selection_type' => '', 'price' => 0, 'default_quantity' => 0, 'inventory' => 0, 'inventory_quantity' => 0, 'backorder' => 0);
             
             // If product is enabled and there are not any inventory issues,
             // then allow product to be added.
@@ -693,7 +694,11 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                 
             // else the product is not available, so add error and forward user back to previous page
             } else {
-                $liveform->mark_error('product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_tr_data_text(pg_product_store_name($product['short_description'], $product['name']))))), false);
+                // A product the page does not offer has no name to tell.
+                $product_label = pg_tr_data_text(pg_product_store_name($product['short_description'], $product['name']));
+                $liveform->mark_error('product_id', ($product_label !== '')
+                    ? lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($product_label)))
+                    : lang('Sorry, the item is not currently available.'), false);
                 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
                 exit();
             }
