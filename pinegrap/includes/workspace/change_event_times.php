@@ -18,8 +18,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * A change's fields with the start and end an all-day event is stored with,
- * the one the change leaves out too: an end sent as a day alone reads as its
+ * A change's fields with the times its event is stored with. A new event
+ * sent without an end lasts an hour, as a plan item of the Work Calendar
+ * does: the event screen takes no event that ends as it starts. An all-day
+ * event gets its start and end, the one the change leaves out too: an end sent as a day alone reads as its
  * first minute, and an event ending there is over before its day begins. The
  * times stand in the change itself, so its card, its check against the
  * stored event, the event's rooms and an Undo all know them. A time the
@@ -38,7 +40,7 @@ function ws_change_event_times_fill($action, $record, $list)
 
     if (!array_intersect_key($sent, array('start_time' => 1, 'end_time' => 1, 'all_day' => 1))
         || empty($sent['all_day'] ?? (int) ($record['all_day'] ?? 0))) {
-        return $list;
+        return ($action === 'create') ? ws_change_event_times_hour($sent, $list) : $list;
     }
 
     $start = (string) ($sent['start_time'] ?? ($record['start_time'] ?? ''));
@@ -84,4 +86,41 @@ function ws_change_event_times_fill($action, $record, $list)
     array_splice($out, ($place === false) ? count($out) : $place + 1, 0, $added);
 
     return $out;
+}
+
+/**
+ * A new event's fields with an end an hour after its start when it was sent
+ * without one, on the card for the person who applies it. Pure.
+ *
+ * @param array   $sent name => value
+ * @param array[] $list name, from, to
+ * @return array[]
+ */
+function ws_change_event_times_hour($sent, $list)
+{
+    $starts_at = strtotime((string) ($sent['start_time'] ?? ''));
+
+    if (($starts_at === false) || ((string) ($sent['end_time'] ?? '') !== '')) {
+        return $list;
+    }
+
+    $list = array_values(array_filter((array) $list, function ($item) {
+        return $item['name'] !== 'end_time';
+    }));
+    $place = (int) array_search('start_time', array_column($list, 'name'), true);
+    array_splice($list, $place + 1, 0, array(array('name' => 'end_time', 'from' => null, 'to' => ws_change_event_hour_on($sent['start_time']))));
+
+    return $list;
+}
+
+/**
+ * The end of an event that names none: an hour on, on the clock (an hour the
+ * clocks skip is not an end before the start). Pure.
+ *
+ * @param string $start Y-m-d H:i:s
+ * @return string
+ */
+function ws_change_event_hour_on($start)
+{
+    return gmdate('Y-m-d H:i:s', (int) strtotime($start . ' UTC') + 3600);
 }

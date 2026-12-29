@@ -517,6 +517,11 @@ function erp_api_accounts_transactions($params)
 function erp_api_accounts_create($params)
 {
     $owner = erp_api_owner();
+    $country_refusal = erp_account_country_refusal((string) ($params['country_code'] ?? ''));
+
+    if ($country_refusal !== '') {
+        api_fail_validation($country_refusal, 'country_code');
+    }
 
     // Checked by the rules of the account's country (erp_tax_number_check()):
     // a Turkish VKN/TCKN by its digits, any other number as written.
@@ -866,6 +871,11 @@ function erp_api_accounts_update($params)
 
         if ($name === 'country_code') {
             $value = strtoupper($value);
+            $country_refusal = erp_account_country_refusal($value, (string) ($account['country_code'] ?? ''));
+
+            if ($country_refusal !== '') {
+                api_fail_validation($country_refusal, 'country_code');
+            }
         }
 
         $data[$name] = $value;

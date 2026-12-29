@@ -881,7 +881,7 @@ function ws_change_types()
         'calendar_event' => array(
             'label'    => lang('Calendar Event'),
             'area'     => 'calendar', 'hint' => 'on the site\'s calendars',
-            'guide'    => 'A new one needs start_time and calendar_ids too. Visitors see it only with published true: when you leave that out, say that it is not on the site yet. Repeats and reservations are set on the event\'s own screen',
+            'guide'    => 'A new one needs start_time and calendar_ids too, and without end_time it lasts an hour. Visitors see it only with published true: when you leave that out, say that it is not on the site yet. Repeats and reservations are set on the event\'s own screen',
             'right'    => 'calendars',
             'tag'      => 'calendar_event',
             'table'    => 'calendar_events',
@@ -3936,6 +3936,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 
             if (($start !== '') && ($end !== '') && ($end < $start)) {
                 return lang('An event cannot end before it starts.');
+            }
+
+            // Nor as it starts: the event's own screen could not save it. A
+            // change of something else leaves an old event's times alone.
+            if (($start !== '') && ($end === $start) && (isset($values['end_time']) || (($action === 'update') && isset($values['start_time'])))) {
+                return lang('Please enter an end date & time that is after the start date & time.');
             }
 
             foreach ((array) ($values['calendar_ids'] ?? array()) as $calendar_id) {
@@ -10869,9 +10875,10 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         }
     }
 
-    // An event without an end ends when it starts.
+    // One without an end that no card filled in (a list of new events).
     if (isset($set['start_time']) && !isset($set['end_time']) && ($action === 'create')) {
-        $set['end_time'] = $set['start_time'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_event_times.php');
+        $set['end_time'] = ws_change_event_hour_on($set['start_time']);
     }
 
     if ($action === 'create') {

@@ -75,6 +75,7 @@ function erp_shared_prices_ready() { return true; }
 function erp_price_lists_ready() { return true; }
 function erp_account_address_max() { return 255; }
 function erp_account_address_too_long($address) { return strlen($address) > 255; }
+function erp_account_country_refusal($code, $stored = '') { return (($code === 'UK') && ($stored !== 'UK')) ? 'no such country' : ''; }
 function erp_default_country_code() { return 'TR'; }
 function erp_tax_number_check($number, $country) { return (strlen($number) === 10) ? array('error' => '', 'value' => $number) : array('error' => 'a wrong tax number', 'value' => ''); }
 function erp_account_by_tax_number($number, $except, $active) { return (($number === '1111111114') && ($except !== 7)) ? array('id' => 7) : null; }

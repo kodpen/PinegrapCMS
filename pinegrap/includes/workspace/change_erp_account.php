@@ -291,12 +291,25 @@ function ws_change_ea_refusal($viewer, $action, $record, $values)
 {
     $given = array_intersect(ws_change_ea_fields(), array_keys((array) $values));
 
-    if (!in_array($action, array('create', 'update'), true) || (empty($given) && ($action !== 'create'))) {
+    if (!in_array($action, array('create', 'update'), true)
+        || (empty($given) && ($action !== 'create') && !array_key_exists('country_code', (array) $values))) {
         return '';
     }
 
     if (!ws_change_ea_load()) {
         return lang('The ERP module is off.');
+    }
+
+    // Only the change's own country: one its contact's card fills in is the
+    // card's, read as the account screen reads it.
+    $refusal = erp_account_country_refusal((string) ($values['country_code'] ?? ''), is_array($record) ? (string) ($record['country_code'] ?? '') : '');
+
+    if ($refusal !== '') {
+        return $refusal;
+    }
+
+    if (empty($given) && ($action !== 'create')) {
+        return '';
     }
 
     $id = is_array($record) ? (int) $record['id'] : 0;

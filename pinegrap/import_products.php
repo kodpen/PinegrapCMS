@@ -555,6 +555,10 @@ if (!$_POST) {
         }
     }
 
+    // The minimum, maximum and default quantity columns, by position: a row
+    // the product screen would refuse for them is left out and named.
+    $quantity_positions = array_flip(array_intersect($column_names, pg_products_import_quantity_columns()));
+
     // The products on file by GTIN, before the import adds any: a new row with
     // the GTIN of one is often that product under a code the shop changed. The
     // ones added before an import was cut off are not among them.
@@ -918,7 +922,7 @@ if (!$_POST) {
                     contact_group_id,
                     image_name,
                     enabled,
-                    address_name" . ($bin_ready ? ', recycled' : '') . (isset($customs_positions['hs_code']) ? ', hs_code' : '') . (array_intersect($column_names, pg_products_import_content_columns()) ? ', content_amount, content_unit' : '') . ($number_positions ? ', ' . implode(', ', array_keys($number_positions)) : '') . "
+                    address_name" . ($bin_ready ? ', recycled' : '') . (isset($customs_positions['hs_code']) ? ', hs_code' : '') . (array_intersect($column_names, pg_products_import_content_columns()) ? ', content_amount, content_unit' : '') . ($number_positions ? ', ' . implode(', ', array_keys($number_positions)) : '') . ($quantity_positions ? ', ' . implode(', ', pg_products_import_quantity_columns()) : '') . "
                 FROM products
                 WHERE name = ?";
             $result = db_q($query, array((string) $row[$name_key])) or output_error('Query failed.');
@@ -960,6 +964,13 @@ if (!$_POST) {
 
                     if ($bundle_part_refusal !== '') {
                         $rows_left_alone[] = array($row_number, $row[$name_key] . ': ' . $bundle_part_refusal);
+                        continue;
+                    }
+
+                    $quantities_problem = pg_products_import_quantities_problem($row, $quantity_positions, $row_2);
+
+                    if ($quantities_problem !== '') {
+                        $rows_left_alone[] = array($row_number, $row[$name_key] . ': ' . $quantities_problem);
                         continue;
                     }
 
@@ -1332,6 +1343,13 @@ if (!$_POST) {
 
                 if (pg_products_import_contact_group_refused($user['role'], pg_products_import_row_value($row, $contact_group_position), '', $contact_group_may)) {
                     $rows_contact_group_denied[] = $row_label;
+                    continue;
+                }
+
+                $quantities_problem = pg_products_import_quantities_problem($row, $quantity_positions);
+
+                if ($quantities_problem !== '') {
+                    $rows_left_alone[] = array($row_number, $row[$name_key] . ': ' . $quantities_problem);
                     continue;
                 }
 

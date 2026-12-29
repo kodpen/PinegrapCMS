@@ -97,3 +97,41 @@ function test_workspace_change_event_times_filled_before_the_checks()
 	pg_assert_true($fill < strpos($body, 'ws_change_does_something('), 'before the change is found empty');
 	pg_assert_true($fill < strpos($body, 'ws_change_check('), 'before it is checked');
 }
+
+// The event screen takes no event that ends as it starts, so one sent
+// without an end gets an hour, on its card.
+function test_workspace_change_event_times_no_end_is_an_hour_on()
+{
+	pg_assert_same(array(
+		'start_time' => array(null, '2027-06-02 23:30:00'),
+		'end_time' => array(null, '2027-06-03 00:30:00'),
+		'location' => array(null, 'Hall'),
+	), workspace_change_event_times_test_filled('create', null, array('start_time' => '2027-06-02 23:30:00', 'location' => 'Hall')), 'late in the evening: the next day');
+	pg_assert_same(array('name' => array(null, 'Fair')), workspace_change_event_times_test_filled('create', null, array('name' => 'Fair')), 'without a start there is no end');
+
+	$zero = array('start_time' => '2027-06-02 09:00:00', 'end_time' => '2027-06-02 09:00:00', 'all_day' => '0', 'name' => 'Feast');
+	pg_assert_same(array('name' => array('Feast', 'Fair')), workspace_change_event_times_test_filled('update', $zero, array('name' => 'Fair')), 'an old event keeps its times');
+}
+
+function test_workspace_change_event_times_end_as_it_starts_is_refused()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$check = pg_test_function_source('ws_change_check');
+	$start = strpos($check, "case 'calendar_event':");
+	$times = substr($check, $start, strpos($check, "foreach ((array) (\$values['calendar_ids']", $start) - $start);
+	$times = substr($times, strpos($times, '$start = '));
+	$refused = function ($action, $record, $values) use ($times) {
+		return (string) eval($times . "\nreturn '';") !== '';
+	};
+	$event = array('start_time' => '2027-06-02 09:00:00', 'end_time' => '2027-06-02 11:00:00');
+	$zero = array('end_time' => '2027-06-02 09:00:00') + $event;
+	$on = array('calendar_ids' => array(1));
+
+	pg_assert_true($refused('create', null, $zero + $on), 'a new one');
+	pg_assert_false($refused('create', null, $event + $on), 'one with a length');
+	pg_assert_false($refused('create', null, array('start_time' => '2027-06-02 09:00:00') + $on), 'one that is given its hour as it is written');
+	pg_assert_true($refused('update', $event, array('end_time' => '2027-06-02 09:00:00')), 'its end moved to its start');
+	pg_assert_true($refused('update', $event, array('start_time' => '2027-06-02 11:00:00')), 'its start moved to its end');
+	pg_assert_false($refused('update', $zero, array('name' => 'Fair')), 'another change of an old one');
+	pg_assert_false($refused('update', $zero, array('end_time' => '2027-06-02 10:00:00')), 'which can be given a length');
+}
