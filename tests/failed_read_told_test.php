@@ -30,9 +30,9 @@ function fail(error) { said.push(error.message); }
 function t(key) { return key; }
 function wait() { return new Promise(function (go) { setImmediate(function () { setImmediate(go); }); }); }
 function El(name, text) { this.name = name || ''; this.text = text || ''; this.kids = []; this.on = {}; this.children = []; var self = this; this.classList = { add: function () {}, remove: function () {}, toggle: function () {} }; }
-El.prototype = { appendChild: function (kid) { this.kids.push(kid); return kid; }, setAttribute: function () {}, removeAttribute: function () {}, addEventListener: function (n, run) { this.on[n] = run; }, insertAdjacentHTML: function () {}, querySelector: function () { return null; } };
+El.prototype = { appendChild: function (kid) { this.kids.push(kid); kid.parentNode = this; return kid; }, setAttribute: function () {}, removeAttribute: function () {}, addEventListener: function (n, run) { this.on[n] = run; }, insertAdjacentHTML: function () {}, querySelector: function () { return null; } };
 function el(tag, name, text) { return new El(name, text); }
-function clear(node) { node.kids = []; return node; }
+function clear(node) { node.kids.forEach(function (kid) { kid.parentNode = null; }); node.kids = []; return node; }
 function words(node) { return node.text + node.kids.map(words).join('|'); }
 var lost = new Error('no answer');
 process.on('unhandledRejection', function (error) { out.push('unhandled ' + error.message); });
@@ -366,5 +366,85 @@ JS
 
 	if ($out !== null) {
 		pg_assert_same(array('clipUploadError', 'uploadError'), $out);
+	}
+}
+
+// The drawers of workspace.js: one node for each id, as offcanvas() keeps it.
+function failed_read_drawers()
+{
+	return <<<'JS'
+var drawers = {}, footer = el(), CFG = { urls: {} }, BOOT = { channels: [{ id: 1, name: 'one', joined: 1 }, { id: 2, name: 'two', joined: 1 }] };
+function offcanvas(id) { var body = el(), kept = drawers[id] = drawers[id] || { body: body, querySelector: function (what) { return (what === '.drawer-body') ? kept.body : ((what === '.drawer-footer') ? footer : el()); } }; return kept; }
+function showOffcanvas() {} function hideOffcanvas() {} function icon() { return el(); } function toast() {} function save() { return Promise.resolve(); }
+function skeleton() { return el('', '', 'waits'); }
+function button(name, text) { return el('', name, text); }
+function nextId(id) { return id; } function formRow() { return el(); } var made;
+function select(items, value) { made = el(); made.value = value; return made; }
+function check() { return { box: el(), node: el() }; }
+JS
+		. "\n" . failed_read_part('workspace.js', 'function listFailed(box, error) {', "\n    }\n");
+}
+
+function test_failed_read_workspace_lists_say_why_they_are_empty()
+{
+	$out = failed_read_run(failed_read_drawers()
+		. failed_read_part('workspace.js', 'function openInbox(onChange) {', "\n    }\n")
+		. failed_read_part('workspace.js', 'function scheduledMessagesList(', "\n    }\n")
+		. 'var app = {' . failed_read_part('workspace.js', "showArchived: function () {", "\n        },") . failed_read_part('workspace.js', "showAudit: function () {", "\n        },") . '};', <<<'JS'
+var box = el();
+openInbox(); scheduledMessagesList(box, 1); app.showArchived(); app.showAudit();
+asked.forEach(function (one) { one.no(lost); });
+await wait();
+out.push(words(drawers['ws-inbox'].body), words(box), words(drawers['ws-archived'].body), words(drawers['ws-audit'].body));
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('no answer', 'no answer', 'no answer', 'audit_help|no answer'), $out);
+	}
+}
+
+// Opened twice while the line is slow: each channel once.
+function test_failed_read_workspace_lists_opened_twice_are_drawn_once()
+{
+	$out = failed_read_run(failed_read_drawers()
+		. 'var app = {' . failed_read_part('workspace.js', "showArchived: function () {", "\n        },") . failed_read_part('workspace.js', "showAudit: function () {", "\n        },") . '};', <<<'JS'
+app.showArchived(); app.showArchived(); app.showAudit(); app.showAudit();
+asked.forEach(function (one) { one.yes({ archived: [], channels: [] }); });
+await wait();
+out.push(words(drawers['ws-archived'].body), words(drawers['ws-audit'].body));
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('no_archived', 'audit_help|no_private_channels'), $out);
+	}
+}
+
+function test_failed_read_a_meeting_is_handed_to_the_channel_shown()
+{
+	$out = failed_read_run(failed_read_drawers() . failed_read_part('workspace.js', 'function meetingTransfer(note) {', "\n        }\n"), <<<'JS'
+var none = { decisions: [], actions: [], seen: 'x' };
+meetingTransfer({ id: 5 });
+await wait();
+made.value = 2;
+made.on.change();
+var body = drawers['ws-meeting-transfer'].body, list = body.kids[2];
+asked[1].no(lost);
+await wait();
+out.push(asked[1].data.channel_id, words(list));
+asked[0].yes(none);
+await wait();
+out.push(words(list));
+list.kids[1].on.click();
+out.push(asked[2].data.channel_id, words(list));
+asked[2].yes(none);
+await wait();
+out.push(words(list));
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(2, 'no answer|meeting_transfer_again', 'no answer|meeting_transfer_again', 2, 'waits', 'meeting_transfer_none'), $out);
 	}
 }
