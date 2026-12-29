@@ -160,7 +160,7 @@ function erp_webhook_events()
         'erp.quote_template.deleted' => 'An ERP sales quote template was deleted. Carries id, name and scope (personal or site)',
         'erp.stock_count.applied' => 'An ERP stock count was applied: the store\'s stock of the products on it was set to what was counted, keeping what orders hold and what was sold or received after each product was counted. Carries line_count and changed (the products whose stock moved)',
         'erp.purchase_order.created' => 'An ERP purchase order to a supplier was written and took its number',
-        'erp.purchase_order.changed' => 'An open or sent ERP purchase order was changed: its supplier, dates, lines, prices or total',
+        'erp.purchase_order.changed' => 'An ERP purchase order was changed: its supplier, dates, lines, prices or total, or the expected day alone once part of the goods has come in',
         'erp.purchase_order.sent' => 'An ERP purchase order went to the supplier (e-mailed, or marked sent by hand); only the first time',
         'erp.purchase_order.received' => 'Everything on an ERP purchase order came in: the purchase invoices made from it carry every line in full',
         'erp.purchase_order.cancelled' => 'An ERP purchase order was cancelled',
@@ -1755,7 +1755,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpPurchaseOrder',
             'summary' => 'Change a purchase order',
-            'description' => 'Changes only the fields sent; lines, when sent, replace every line: send each line that stays with its key. The number stays. Only an open or sent order can be changed; one whose goods have started to come in, one received in full and a cancelled one answer 409 purchase_order_not_editable. PATCH is accepted beside POST. Announced as erp.purchase_order.changed.',
+            'description' => 'Changes only the fields sent; lines, when sent, replace every line: send each line that stays with its key. The number stays. An open or sent order takes every change. Once part of the goods has come in, only expected_date can be changed, sent on its own; any other field then, and any change of an order received in full or cancelled, answers 409 purchase_order_not_editable. PATCH is accepted beside POST. Announced as erp.purchase_order.changed.',
             'details' => $line_prices,
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
