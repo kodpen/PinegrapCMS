@@ -11,6 +11,7 @@ module: designer_ai_reach
 ## How does it start?
 - Pinegrap AI: the talk's tool `ask_page_design` (page_id, words), offered only in a talk (`ws_ai_tools()`). Claude: `POST /workspace/claude/requests/{id}/page-design`, told in the routine's instructions (`claude.php`).
 - Both call `pg_design_ai_reach_start()`: `pg_design_ai_ask()` with scope Page and the talk's own line (its third argument `$line`), so no new line is written and the request runs as one over the API with no Studio open: same tools, operations, checks and allowance.
+- `pg_design_ai_reach_check()` holds what is refused before anything is written; the start and the API's rehearsal both ask it.
 - The design request is a second `ws_ai_requests` row on the same `message_id` and `channel_id`: the talk's work list and Stop (`ws_talk_open_requests()`) reach it. The talk's request answers one short sentence; the design request's answer is the next line.
 
 ## How is the card drawn?

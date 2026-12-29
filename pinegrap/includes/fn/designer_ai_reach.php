@@ -47,6 +47,30 @@ function pg_design_ai_reach_refusal($may_design, $page_id, $page_found)
 }
 
 /**
+ * What pg_design_ai_reach_start() checks before it writes anything, so a
+ * rehearsal refuses what the start would.
+ *
+ * @param array $row     ws_ai_requests: the talk's request
+ * @param int   $page_id
+ * @return array error ('' when the page's change may be asked), asker
+ */
+function pg_design_ai_reach_check($row, $page_id)
+{
+    $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
+
+    if (!ws_channel_is_assistant_talk($channel) || ((int) ($row['message_id'] ?? 0) <= 0) || ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0)
+        || pg_design_ai_is_design_request($row)) {
+        return array('error' => lang('A page is changed this way only from a talk with an assistant.'), 'asker' => null);
+    }
+
+    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $config = $asker ? pg_design_ai_editor_config($asker) : array();
+    $page = ((int) $page_id > 0) ? pg_design_ai_page((int) $page_id) : null;
+
+    return array('error' => pg_design_ai_reach_refusal(!empty($config['enabled']), (int) $page_id, (bool) $page), 'asker' => $asker);
+}
+
+/**
  * Starts the Studio's request for a page from a request of the person's
  * talk: the asker's words on the page, with scope Page, on the talk's line
  * that asked. The request runs as one asked over the API with no Studio
@@ -63,21 +87,13 @@ function pg_design_ai_reach_start($row, $page_id, $words)
         return array('ok' => false, 'error' => $error, 'request_id' => 0);
     };
 
-    $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
+    $checked = pg_design_ai_reach_check($row, $page_id);
 
-    if (!ws_channel_is_assistant_talk($channel) || ((int) ($row['message_id'] ?? 0) <= 0) || ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0)
-        || pg_design_ai_is_design_request($row)) {
-        return $fail(lang('A page is changed this way only from a talk with an assistant.'));
+    if ($checked['error'] !== '') {
+        return $fail($checked['error']);
     }
 
-    $asker = ws_ai_viewer((int) $row['requested_by']);
-    $config = $asker ? pg_design_ai_editor_config($asker) : array();
-    $page = ((int) $page_id > 0) ? pg_design_ai_page((int) $page_id) : null;
-    $refused = pg_design_ai_reach_refusal(!empty($config['enabled']), (int) $page_id, (bool) $page);
-
-    if ($refused !== '') {
-        return $fail($refused);
-    }
+    $asker = $checked['asker'];
 
     $asked = pg_design_ai_ask($asker, array(
         'page_id' => (int) $page_id,
