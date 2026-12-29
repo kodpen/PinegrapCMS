@@ -8927,6 +8927,7 @@
     "Answered by e-mail": "E-posta ile yanıtlandı",
     "Answered for {var:1}": "{var:1} için yanıtladı",
     "Answered on": "Yanıtlandığı zaman",
+    "Answered on {var:1}": "{var:1} tarihinde yanıtlandı",
     "Answered through {var:1}, for {var:2}": "{var:1} aracıyla, {var:2} için yanıtladı",
     "Answered today": "Bugün yanıtlanan",
     "Answered {var:1}": "{var:1} tarihinde yanıtlandı",

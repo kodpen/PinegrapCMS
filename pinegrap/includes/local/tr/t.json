@@ -4727,6 +4727,7 @@
     "The customer sent the form “{var:1}”.": "Müşteri “{var:1}” formunu gönderdi.",
     "The customer signs below, on this screen or a tablet showing it. The quote is then accepted, and the signature is printed on it.": "Müşteri aşağıya, bu ekranda ya da bu ekranı gösteren bir tablette imza atar. Teklif kabul edilir ve imza teklife basılır.",
     "The customer spends store credit at checkout when signed in. Every issue and void is kept in the audit trail.": "Müşteri mağaza kredisini oturum açıkken ödeme adımında harcar. Her verme ve geçersiz kılma denetim kaydında tutulur.",
+    "The customer stated a withdrawal from the order online": "Müşteri siparişten çevrim içi cayma bildirdi",
     "The customer still has to confirm this payment at their bank. Nothing was charged.": "Müşterinin bu ödemeyi bankasında onaylaması gerekiyor. Tahsilat yapılmadı.",
     "The customer still pays": "Müşterinin ödeyeceği",
     "The customer token has expired. Renew it with the refresh token.": "Müşteri jetonunun süresi doldu. Yenileme jetonuyla yenileyin.",

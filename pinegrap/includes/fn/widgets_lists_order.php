@@ -31,6 +31,10 @@
 //   order.returns    the order's return requests, what the returns part
 //                    draws;
 //   order.return_lines     a return's products, keyed by ^^__return_id^^;
+//   order.withdrawals the withdrawals the customer stated online, what the
+//                    withdrawals part draws;
+//   order.withdrawal_lines a withdrawal's products, keyed by
+//                    ^^__withdrawal_id^^;
 //   order.return_deliveries the deliveries a return may still be asked
 //                    for, one request form each (the return form part);
 //   order.return_delivery_lines a delivery's products with what may go
@@ -1037,6 +1041,33 @@ function pg_sw_list_order_return_rows($returns, $form)
             '__return_can_withdraw'       => !empty($return['can_withdraw']) ? '1' : '',
             '__return_label_url'          => $label,
             '__return_has_label'          => ($label !== '') ? '1' : '',
+        );
+    }
+    return $out;
+}
+
+// The rows of the withdrawals lists: array('order.withdrawals' => array(0 =>
+// rows), 'order.withdrawal_lines' => array(withdrawal id => rows)). $told:
+// pg_withdrawals_told(), whose words the classic order view writes too, raw:
+// the pass escapes them once; the reason keeps its line breaks as HTML.
+function pg_sw_list_order_withdrawal_rows($told)
+{
+    $out = array('order.withdrawals' => array(), 'order.withdrawal_lines' => array());
+    foreach ((array)$told as $row) {
+        $id = (int)$row['id'];
+        foreach ($row['lines'] as $line) {
+            $out['order.withdrawal_lines'][$id][] = array('__withdrawal_line_name' => (string)$line['name'], '__withdrawal_line_qty' => (string)(int)$line['quantity']);
+        }
+        $out['order.withdrawals'][0][] = array(
+            '__withdrawal_id'           => (string)$id,
+            '__withdrawal_title'        => (string)$row['title'],
+            '__withdrawal_stated'       => (string)$row['stated'],
+            '__withdrawal_status'       => (string)$row['status'],
+            '__withdrawal_status_label' => (string)$row['status_label'],
+            '__withdrawal_has_lines'    => $row['lines'] ? '1' : '',
+            '__withdrawal_reason'       => (string)$row['reason'],
+            '__withdrawal_reason_html'  => nl2br(h((string)$row['reason'])),
+            '__withdrawal_answered'     => (string)$row['answered'],
         );
     }
     return $out;

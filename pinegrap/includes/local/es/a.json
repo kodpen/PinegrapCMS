@@ -8844,6 +8844,7 @@
     "Answered by e-mail": "Respondida por correo",
     "Answered for {var:1}": "Respondió por {var:1}",
     "Answered on": "Respondido el",
+    "Answered on {var:1}": "Respondido el {var:1}",
     "Answered through {var:1}, for {var:2}": "Respondió mediante {var:1}, por {var:2}",
     "Answered today": "Respondidas hoy",
     "Answered {var:1}": "Respondido el {var:1}",
