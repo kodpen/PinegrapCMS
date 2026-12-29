@@ -147,6 +147,18 @@ function test_panel_print_page_board_words_are_whole()
 	pg_assert_contains('.ws-pane-board .ws-cb-meta > .ws-cb-due { flex: 0 1 auto; }', $block);
 }
 
+// The panes of the flow editor float over its canvas: on paper they covered
+// the boxes.
+function test_panel_print_page_flow_panes_do_not_cover_boxes()
+{
+	$block = panel_print_page_block();
+	$hidden = substr($block, 0, (int) strpos($block, 'display: none !important'));
+
+	foreach (array('.wsf-strip', '.wsf-palette', '.wsf-side', '.wsf-setup', '.wsf-plus') as $part) {
+		pg_assert_contains($part . ',', $hidden, $part);
+	}
+}
+
 // What a list or a conversation leaves off the paper is said on it.
 function test_panel_print_page_says_what_is_missing()
 {
