@@ -70,12 +70,15 @@
     // One request: the head as a line of JSON and the bytes after it
     // (pg_image_editor_binary_body()), or the JSON alone. Answers
     // { code, r } (r null for an answer that is no JSON); rejects only when
-    // no answer came.
-    function send(head, bytes) {
+    // no answer came, with lost or the upload's own words: the browser's are
+    // English ones for programmers.
+    function send(head, bytes, lost) {
         return X.post(head, '', bytes).then(function (res) {
             return res.json().catch(function () { return null; }).then(function (r) {
                 return { code: res.status, r: r };
             });
+        }, function () {
+            throw new Error(lost || t('uploadError'));
         });
     }
 
@@ -111,7 +114,7 @@
         var max = Number(cfg.animationLimit) || 0, key, show;
 
         if (!M.uploadChunked(file.size, Number(cfg.uploadPart) || 0)) {
-            return send(head, file).then(function (a) { return done(a, fallback); });
+            return send(head, file, fallback).then(function (a) { return done(a, fallback); });
         }
 
         if (!M.uploadFits(file.size, max)) {
@@ -123,7 +126,7 @@
 
         return this.uploadOpen(key, kind, file).then(function (up) {
             return self.uploadParts(up, file, show).then(function () {
-                return send(Object.assign({}, head, { upload: up.id }));
+                return send(Object.assign({}, head, { upload: up.id }), undefined, fallback);
             }).then(function (a) {
                 // Taken or refused, the upload is not picked up again.
                 stored(key, null);

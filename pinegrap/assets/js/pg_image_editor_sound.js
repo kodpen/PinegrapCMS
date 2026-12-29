@@ -593,6 +593,11 @@
             return;
         }
 
+        // Picked again after a failure: the file is fetched again.
+        if (this.soundBufs[f.url] && (this.soundBufs[f.url].state === 'error')) {
+            delete this.soundBufs[f.url];
+        }
+
         this.soundNotice = t('soundLoading');
         this.render();
         this.soundLoad(f.url).then(function (entry) {

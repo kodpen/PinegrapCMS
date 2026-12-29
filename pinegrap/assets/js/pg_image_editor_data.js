@@ -19,6 +19,9 @@
 
     var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, t = X.t, el = X.el, section = X.section, find = X.find;
 
+    // How long the stage waits before it asks again for rows that did not come.
+    var DATA_AGAIN_MS = 5000;
+
     // A chevron to the left: the picker's Back.
     X.icons.chevl = X.icons.chevl || 'M14.5 6.5L9 12l5.5 5.5';
 
@@ -235,9 +238,19 @@
     // ---- reading ----
 
     // The rows of a table read once for this reader (action data_rows),
-    // handed to dataRead(); then(read) when given.
+    // handed to dataRead(); then(read) when given. A read that failed is no
+    // refusal: then(null), nothing is kept, and the stage, which asks at
+    // every drawing, may ask again only after DATA_AGAIN_MS.
     Editor.prototype.dataLoad = function (table, then) {
         var self = this, key = String(table);
+
+        function missed() {
+            setTimeout(function () { delete self.dataAsked[key]; }, DATA_AGAIN_MS);
+
+            if (then && !self.finished) {
+                then(null);
+            }
+        }
 
         if (!X.config().api || this.dataAsked[key]) {
             return;
@@ -245,7 +258,12 @@
 
         this.dataAsked[key] = true;
         this.request({ action: 'data_rows', table: Number(table) }).then(function (r) {
-            var read = (r && (r.status === 'success') && r.read) ? r.read : { state: 'refused' };
+            var read = r && (r.status === 'success') && r.read;
+
+            if (!read) {
+                missed();
+                return;
+            }
 
             if (!self.finished) {
                 self.dataRead(table, read);
@@ -255,9 +273,7 @@
                     then(read);
                 }
             }
-        }, function () {
-            delete self.dataAsked[key];
-        });
+        }, missed);
     };
 
     // The tables this reader may read (action data_tables), once:
@@ -420,7 +436,7 @@
             cards.textContent = '';
 
             if (!read || (read.state === 'refused')) {
-                cards.appendChild(el('p', { class: 'pgie-note', text: t('dataRefused') }));
+                cards.appendChild(el('p', { class: 'pgie-note', text: t(read ? 'dataRefused' : 'dataTablesError') }));
                 return;
             }
 
