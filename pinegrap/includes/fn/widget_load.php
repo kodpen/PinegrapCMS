@@ -71,8 +71,10 @@ function pg_widget_load($family)
         'tag_cloud' => array('/includes/fn/widgets_tag_cloud.php'),
         'wishlist' => array('/includes/fn/widgets_wishlist.php'),
         // What the design templates name while their pages are put together
-        // (_pg_tpl_include()): the starters and the default layouts.
+        // (_pg_tpl_include()): the sample prices, the starters and the
+        // default layouts.
         'template' => array(
+            '/includes/fn/design_template_prices.php',
             '/includes/fn/widgets_comments.php',
             '/includes/fn/widgets_order_preview.php',
             '/includes/fn/widgets_starters.php',

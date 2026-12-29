@@ -315,7 +315,7 @@ function ws_mcp_agent_identity($server, $server_id = 0, $catalogue = null)
     return array(
         'avatar'    => function_exists('pg_initials_avatar_url')
             ? pg_initials_avatar_url($initials, 'contact', $seed)
-            : PATH . SOFTWARE_DIRECTORY . '/assets/images/ws-ai.svg',
+            : ws_agent_face(array())['avatar'],
         'icon'      => $icon,
         'initials'  => $initials,
         'tone'      => function_exists('pg_avatar_tone') ? pg_avatar_tone($initials, $seed) : 0,
@@ -325,14 +325,20 @@ function ws_mcp_agent_identity($server, $server_id = 0, $catalogue = null)
 }
 
 /**
- * The picture, letters and tone of an MCP identity (ws_mcp_agent_identity()),
- * the fields a sender brief draws its Avatar from.
+ * The face of an MCP server: the hexagon of an agent without a picture for
+ * one that answers on its own (mcp_agent.php), else the picture, letters
+ * and tone of its identity (ws_mcp_agent_identity()). Pure.
  *
  * @param array $identity
- * @return array avatar, initials, tone
+ * @param bool  $agent
+ * @return array avatar, and avatar_kind, or initials and tone
  */
-function ws_mcp_agent_face($identity)
+function ws_mcp_agent_face($identity, $agent = false)
 {
+    if ($agent) {
+        return ws_agent_face(array());
+    }
+
     return array(
         'avatar'   => (string) ($identity['avatar'] ?? ''),
         'initials' => (string) ($identity['initials'] ?? ''),

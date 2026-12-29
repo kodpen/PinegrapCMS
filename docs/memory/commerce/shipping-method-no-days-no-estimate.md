@@ -16,6 +16,7 @@ module: order_completion, returns
 ## What of a preparation time, a requested date, a carrier's date?
 - A product's preparation time gives the ship date, as does the day of an address with only pre-orders; the delivery date stays empty.
 - A Requested Arrival Date stays the delivery date and the ship date is counted back from it (`order-ship-date-shipping-day.md`): picking needs that day.
+- Goods on back order: neither date, whatever the method (`back-order-no-estimate.md`).
 - `get_delivery_date()` still counts 0 days: an empty answer there refuses the method for every requested date. The day USPS or FedEx answers is shown at checkout as before.
 
 ## Can the buyer still ask for a return?

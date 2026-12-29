@@ -23,7 +23,7 @@ description: Bug hunt of 2026.11.0 over New Year (2026-12-28): what landed since
 - Read in the code: booking slots and closed days, preorder dates, access and membership end days, tax exemptions, guest links, volunteer hours and certificates, the Site keeper's day, week and month, the automatic backup's name.
 
 ## What was left?
-- #22734: a design template's footer keeps the year it was opened in. Architect (2026-12-28): left on purpose for the version after 2026.11.0.
+- #22734: a design template's footer kept the year it was opened in; a page made since prints the year of the day it is read (`designer/copyright-year.md`).
 - #22752: the Site keeper's list of runs names a day of last year without its year.
 - "Today" for a person in another time zone: not looked into here.
 - Not tried: a real payment around midnight, a subscription's renewal at a provider, a real assistant's answer after midnight, the Coming up card and the planning board's conflicts on a screen.

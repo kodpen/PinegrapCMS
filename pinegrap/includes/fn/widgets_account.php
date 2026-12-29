@@ -693,7 +693,7 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     // the country decides which posts (pg_sa_state_script()).
     pg_sa_state_list_fit($tree, 'business_state');
     $place = _pg_acct_states();
-    pg_sa_address_labels($tree, 'business_', $values['business_country']);
+    pg_sa_address_labels($tree, 'business_', $values['business_country'], array_intersect_key(pg_profile_text_fields(), array('company' => true)));
     pg_address_phone_errors_tree_mark($tree, $lf);
     pg_bi_fit_tax_number($tree, (string)pg_erp_store_country());
     $fill = $values;

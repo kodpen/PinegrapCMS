@@ -289,6 +289,7 @@ function _test_dl_prices($language, $code, $symbol)
 {
 	$script = <<<'PHP'
 require PG_FUNCTIONS_DIR . '/functions.php';
+pg_widget_load('template');
 include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-dealership/parts.php';
 $out = array();
 foreach ($vehicles as $key => $v) $out[$key] = array($v['price'], $v['price_label']);

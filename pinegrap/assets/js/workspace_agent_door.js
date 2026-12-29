@@ -36,10 +36,10 @@
     function title(item) {
         var node = el("span", "ws-door-title");
 
-        if (item.picture) {
-            var picture = el("img", "ws-door-picture");
+        if (item.face && item.face.avatar) {
+            var picture = el("img", "ws-door-picture" + (item.face.avatar_kind === "agent" ? " ws-hexagon-cut" : ""));
 
-            picture.src = item.picture;
+            picture.src = item.face.avatar;
             picture.alt = "";
             picture.addEventListener("error", function () { picture.remove(); });
             node.appendChild(picture);

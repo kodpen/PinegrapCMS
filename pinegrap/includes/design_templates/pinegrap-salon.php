@@ -178,15 +178,14 @@ $salon_css = implode("\n", array(
 ));
 
 // The price of a treatment booked online, in minor units of the site's base
-// currency; the dollar's figure for a currency without its own.
-$online_price = function ($key) use ($online_prices, $shop_currency) {
-    $prices = $online_prices[$key];
-    return 100 * (isset($prices[$shop_currency]) ? $prices[$shop_currency] : $prices['USD']);
+// currency: the price list's amount.
+$online_price = function ($key) use ($services) {
+    return 100 * pg_design_template_price($services[$key]['prices']);
 };
 
 return array(
     'name'        => lang('Beauty Salon'),
-    'version'     => '1.5.16',
+    'version'     => '1.5.17',
     // Switched on at the first Publish where they are off: the forms the
     // booking and contact pages are, the shop the gift cards are sold in,
     // and the map of the contact page.

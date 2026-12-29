@@ -2225,7 +2225,7 @@ function ws_mcp_agent_answer_view($request, $body)
             'presence' => 'offline',
             'app'      => true,
             'mcp'      => $alias,
-        ) + ws_mcp_agent_face(ws_mcp_agent_identity($server, (int) $request['mcp_server_id'])),
+        ) + ws_mcp_agent_face(array(), true),
         'text'   => $split['text'],
     );
 }

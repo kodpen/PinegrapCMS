@@ -148,12 +148,13 @@ function pg_supplier_feed_drop_brake($matched, $dropped)
 /**
  * The buy price a record gives its item, followed or not: net of VAT when
  * the feed's prices include it (the record's VAT, else the product's own
- * rate), held under half or over ten times the item's last one.
+ * rate, else the rate the shop's price holds), held under half or over ten
+ * times the item's last one.
  *
  * @param array      $item    buy_price
- * @param array|null $product tax_rate; null when the item has no live product
+ * @param array|null $product taxable, tax_rate, selection_type, tax_class; null when the item has no live product
  * @param array      $values  buy (null when not read), vat
- * @param array      $context vat_included, currency (the feed's)
+ * @param array      $context vat_included, currency (the feed's), tax
  * @return array buy (net, null for none), item (columns to write, the
  *               currency with a new buy price), held (bool)
  */
@@ -173,9 +174,7 @@ function pg_supplier_feed_item_buy($item, $product, $values, $context)
             $vat = (float) $product['tax_rate'];
         }
 
-        if ($vat !== null) {
-            $buy = pg_supplier_feed_net_of_vat($buy, $vat);
-        }
+        $buy = pg_supplier_feed_net_of_vat($buy, $vat ?? pg_supplier_feed_tax_percent($context['tax'] ?? null, $product));
     }
 
     $out['buy'] = (int) $buy;
@@ -204,7 +203,7 @@ function pg_supplier_feed_item_buy($item, $product, $values, $context)
  * What one record does to its product, nothing written (F6, F7, F13).
  *
  * The buy price is made net of VAT when the feed's prices include it (the
- * record's VAT, else the product's own rate). A held buy price leaves the
+ * record's VAT, else as pg_supplier_feed_item_buy() says). A held buy price leaves the
  * last one and the product's price alone. The price follows only with a saved
  * rule, a rate and "Price from the feed" on. Stock is set only on a tracked
  * product. Stock 0 closes: a tracked product gets stock 0, an untracked one
@@ -212,10 +211,11 @@ function pg_supplier_feed_item_buy($item, $product, $values, $context)
  * person's off stays off.
  *
  * @param array $item    buy_price, held_price, stock, follow_price, closed_by_feed
- * @param array $product price, inventory, inventory_quantity, enabled, tax_rate
+ * @param array $product price, inventory, inventory_quantity, enabled,
+ *                       taxable, tax_rate, selection_type, tax_class
  * @param array $values  buy (null when not read), stock, vat
  * @param array $context rule (null for none), rate, vat_included,
- *                       step (the home currency's smallest unit)
+ *                       step (the home currency's smallest unit), tax
  * @return array price (int or null), stock (int or null), enable (0, 1 or
  *               null), item (columns to write), outcome ('', 'changed',
  *               'closed', 'reopened'), held (bool)
@@ -227,7 +227,8 @@ function pg_supplier_feed_plan_item($item, $product, $values, $context)
     $out = array('price' => null, 'stock' => null, 'enable' => null, 'item' => $kept['item'], 'outcome' => '', 'held' => $kept['held']);
 
     if (($buy !== null) && !$kept['held'] && !empty($item['follow_price']) && is_array($context['rule'])) {
-        $price = pg_supplier_feed_price($buy, $context['rule'], $context['rate'], $context['step']);
+        $price = pg_supplier_feed_price($buy, $context['rule'], $context['rate'], $context['step'],
+            pg_supplier_feed_tax_percent($context['tax'] ?? null, $product));
 
         if (($price > 0) && ($price !== (int) $product['price'])) {
             $out['price'] = $price;
@@ -530,10 +531,12 @@ function pg_supplier_feed_pull_start($feed, $mapping, $kind, $drop_ok)
 
 /**
  * What prices are worked out with: the saved rule (null until one is saved,
- * so no price is written before), the rate of the feed's currency.
+ * so no price is written before), the rate of the feed's currency, and the
+ * shop's own tax where its prices hold it.
  *
  * @param array $feed
- * @return array rules, rate, vat_included, step, currency
+ * @return array rules, rate, vat_included, step, currency, tax
+ *               (pg_shop_own_tax_state(), null while the tax is added at the checkout)
  */
 function pg_supplier_feed_context($feed)
 {
@@ -555,6 +558,7 @@ function pg_supplier_feed_context($feed)
         'vat_included'  => !empty($feed['vat_included']),
         'step'          => pg_shop_money_step(),
         'currency'      => ($currency !== '') ? $currency : $home,
+        'tax'           => (pg_tax_switched_on() && pg_prices_include_tax()) ? pg_shop_own_tax_state() : null,
     );
 }
 
@@ -721,7 +725,7 @@ function pg_supplier_feed_drop_sql($feed_id, $started)
  * The live products of these ids.
  *
  * @param array $ids
- * @return array id => price, inventory, inventory_quantity, enabled, tax_rate, bundle
+ * @return array id => price, inventory, inventory_quantity, enabled, taxable, tax_rate, selection_type, bundle, tax_class
  */
 function pg_supplier_feed_products_of($ids)
 {
@@ -734,7 +738,7 @@ function pg_supplier_feed_products_of($ids)
 
     $bundle = (function_exists('pg_bundles_ready') && pg_bundles_ready()) ? 'bundle' : '0 AS bundle';
 
-    foreach ((array) db_items("SELECT id, name, price, inventory, inventory_quantity, enabled, tax_rate, " . $bundle . "
+    foreach ((array) db_items("SELECT id, name, price, inventory, inventory_quantity, enabled, taxable, tax_rate, selection_type, " . $bundle . pg_shop_tax_class_sql() . "
         FROM products WHERE id IN ('" . implode("', '", $ids) . "')" . pg_catalog_bin_live_sql('products')) as $product) {
         $products[(int) $product['id']] = $product;
     }

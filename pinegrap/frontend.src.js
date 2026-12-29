@@ -3378,7 +3378,7 @@ var software = {
         add(properties.zip_code_id, 'zip');
 
         return function(country) {
-            var form = software_$.inArray(country, config.codes) !== -1 ? 'tr' : (country === 'GB' ? 'gb' : 'other');
+            var form = software_$.inArray(country, config.codes) !== -1 ? 'tr' : (software_$.inArray(country, ['GB', 'JE', 'GG', 'IM']) !== -1 ? 'gb' : 'other');
 
             software_$.each(items, function(index, item) {
                 item.node.nodeValue = item.before + (config.words[item.slot][form] || item.own) + item.after;
