@@ -381,7 +381,7 @@
 - assistant-studio-made-cards.md: What an assistant makes from the Page Design Studio's Assistant tab (canvas, video, document, live page): where file and card stand, who draws, Claude's routes
 - assistant-studio-own-plans.md: "Read my plans" in the Page Design Studio's Assistant tab: where its switch and its sign stand, when read_my_plans is given there, who sees a proposal that may hold a plan's words
 - assistant-studio-records.md: Records read and proposed from the Page Design Studio's Assistant tab: the tools load_tools brings there, what each list costs, where a record's card stands, which button does what
-- assistant-subscription-moves.md: The change kind subscription: an assistant proposes a skip, its take back, pause, resume or cancel of a customer's subscription; the day it names, its scopes, always asked, the history's name
+- assistant-subscription-moves.md: The change kind subscription: an assistant proposes a skip, its take back, pause, resume, cancel or other goods; the day or amount it names, its scopes, always asked
 - assistant-table-row-cells.md: The cells of a table row an assistant proposes (table_row): how a column and a value are written, what the card and the decision show, what the press writes, why a refusal is worded as it is
 - assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered [decision: here]
 - assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, the queue of a talk [decision: here]
