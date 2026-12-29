@@ -206,3 +206,42 @@ JS
 	pg_assert_same(array($line, $line, $line, 'The wave is closed.'), $out[0]);
 	pg_assert_same(array_fill(0, 4, array(false, false)), $out[1], 'the tick goes back and can be pressed again');
 }
+
+// A chat opened by its address or from a name: a list that did not come is
+// neither an empty place nor "this conversation could not be found".
+function test_request_failure_chat_that_could_not_be_opened_says_so()
+{
+	$source = request_failure_source('assets/js/chat_backend.src.js');
+	$code = '';
+
+	foreach (array('renderEmptyTalk', 'openById', 'openWithUser', 'alertRequestFailed') as $name) {
+		$code .= request_failure_part($source, '    function ' . $name . '(', "\n    }\n") . "\n";
+	}
+
+	$out = request_failure_run(<<<'JS'
+var shown, asked = '', next, hasTalk = true, frame = {}, state = { conversation: null };
+var window = { alert: function (t) { shown = 'alert ' + t; }, location: {} };
+var STR = { choose_conversation: 'choose', conversation_missing: 'missing', request_failed: 'failed' };
+var panel = { textContent: '', appendChild: function (n) { shown = n; } }, root = { classList: { remove: function () {} } };
+function el(tag, name, text) { return text; }
+function openConversationView(talk) { shown = 'talk ' + talk.id; }
+function api(action, data, done, fail) { if (next) { done(next); } else if (fail) { fail(); } }
+JS
+		. "\n" . $code . "\n" . <<<'JS'
+var out = [];
+function run(call, answer, open) { shown = ''; next = answer; state.conversation = open || null; call(); out.push(shown); }
+run(function () { openById(9); }, null);
+run(function () { openById(9); }, { status: 'error', message: 'signed out' });
+run(function () { openById(9); }, {});
+run(function () { openById(9); }, null, { id: 4 });
+run(function () { openWithUser({ id: 9 }); }, null);
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('failed', 'signed out', 'failed', '', 'alert failed'), $out);
+}

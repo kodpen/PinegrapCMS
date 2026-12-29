@@ -1626,7 +1626,7 @@ function pgChatMount(options) {
                 peer_read_id: data.peer_read_id || 0,
                 messages: data.messages || []
             });
-        });
+        }, alertRequestFailed);
     }
 
     function openConversationView(conversation) {
@@ -3029,8 +3029,16 @@ function pgChatMount(options) {
             return;
         }
 
+        // The list did not come: the talk asked for may well be there.
+        function notRead(response) {
+            if (!state.conversation) {
+                renderEmptyTalk((response && response.message) || STR.request_failed);
+            }
+        }
+
         api('chat_bootstrap', {}, function (response) {
             if (response.status !== 'success') {
+                notRead(response);
                 return;
             }
 
@@ -3062,6 +3070,8 @@ function pgChatMount(options) {
             if (!state.conversation) {
                 renderEmptyTalk(STR.conversation_missing);
             }
+        }, function () {
+            notRead(null);
         });
     }
 
