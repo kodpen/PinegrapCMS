@@ -205,6 +205,7 @@
 - api-product-bundles.md: Product bundles in the external API: the bundle block on Product, the bundle fields POST /products/{id} writes, what it refuses, the price batch and inventory answers for a bundle
 - api-product-fields.md: Product fields POST and PATCH /products take beside name, price and stock (shipping cost, quantities, messages, market prices, slug, rate class): what each refuses and which setting it needs
 - api-product-question-answer.md: POST /comments/{id}/answer writes, changes or removes the staff answer to a product question through the comment screen's save (comments:write, dry_run); refusals, the asker's mail
+- api-read-sent-back.md: What a GET of the API answers can go back in the PATCH of the same field; the 'blank' parameter flag, a value the record already has, what stays refused and why, and the test that compares every pair
 - api-record-numbers.md: The Site API and MCP give the number beside every id of an order, invoice, quote, purchase order and receipt (order_number beside order_id); who gets it, how a page reads it, a new field's rule
 - api-refund-through-service.md: POST /orders/{id}/refund with method service: money of an order that stays, given back through its payment service as View Order does; repeats, no clear answer, the sign-in gate
 - api-refusals-report.md: Refused calls report: the Refused calls card of Application Access and GET /reports/api-refusals, read from api_request_log by route, error code and application with each code's guide section
