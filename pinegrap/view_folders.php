@@ -10582,7 +10582,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             case 'catalog_rename': return [{ type: 'explorer_catalog_rename', item_kind: op.kind, item_id: op.id, name: op.name }];
             case 'catalog_enable': return [{ type: 'explorer_catalog_enable', items: op.items, enabled: op.enabled, exact: !!op.exact }];
-            case 'catalog_field': return [{ type: 'explorer_catalog_quick_edit', item_id: op.id, field: op.field, value: op.value }];
+            case 'catalog_field': return [{ type: 'explorer_catalog_quick_edit', item_id: op.id, field: op.field, value: op.value, was: op.was }];
 
             case 'restore': return [{ type: 'explorer_recycle_restore', items: op.items }];
             case 'bin': return [{ type: 'explorer_recycle_delete', items: op.items }];
@@ -12916,13 +12916,20 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         startCellEdit(element, original, quickEditShown(item, field), (field !== 'short_description'), quickEditLabel(field), function (value, restore) {
 
-            api({ type: 'explorer_catalog_quick_edit', item_id: item.id, field: field, value: value }, function (response) {
+            api({ type: 'explorer_catalog_quick_edit', item_id: item.id, field: field, value: value, was: original }, function (response) {
 
-                if (response.status !== 'success') { toast(response.message || L.request_failed, false); restore(); return; }
+                if (response.status !== 'success') {
+                    toast(response.message || L.request_failed, false);
+                    restore();
+
+                    // The row holds another value than the list shows.
+                    if (response.moved) { reload(); }
+                    return;
+                }
 
                 var entry = pushUndo({
-                    undo: { type: 'catalog_field', id: item.id, field: field, value: original },
-                    redo: { type: 'catalog_field', id: item.id, field: field, value: value }
+                    undo: { type: 'catalog_field', id: item.id, field: field, value: original, was: value },
+                    redo: { type: 'catalog_field', id: item.id, field: field, value: value, was: original }
                 });
 
                 // A new price that subscriptions follow: the server's own

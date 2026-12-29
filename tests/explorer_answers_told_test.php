@@ -182,7 +182,7 @@ function test_explorer_operation_requests()
 			{ type: 'catalog_rename', kind: 'group', id: 4, name: 'x' },
 			{ type: 'catalog_enable', items: i, enabled: true },
 			{ type: 'catalog_enable', items: i, enabled: false, exact: true },
-			{ type: 'catalog_field', id: 1, field: 'price', value: '5' },
+			{ type: 'catalog_field', id: 1, field: 'price', value: '5', was: '4' },
 			{ type: 'catalog_restore', items: i }, { type: 'catalog_recycle', items: i },
 			{ type: 'restore', items: i }, { type: 'bin', items: i },
 			{ type: 'rename', kind: 'file', id: 9, name: 'y' }, { type: 'rename', kind: 'file', id: 9, name: 'z', redirect: true }, { type: 'unknown' }, null
@@ -203,7 +203,7 @@ function test_explorer_operation_requests()
 		array(array('type' => 'explorer_catalog_rename', 'item_kind' => 'group', 'item_id' => 4, 'name' => 'x')),
 		array(array('type' => 'explorer_catalog_enable', 'items' => $i, 'enabled' => true, 'exact' => false)),
 		array(array('type' => 'explorer_catalog_enable', 'items' => $i, 'enabled' => false, 'exact' => true)),
-		array(array('type' => 'explorer_catalog_quick_edit', 'item_id' => 1, 'field' => 'price', 'value' => '5')),
+		array(array('type' => 'explorer_catalog_quick_edit', 'item_id' => 1, 'field' => 'price', 'value' => '5', 'was' => '4')),
 		array(array('type' => 'explorer_catalog_restore', 'items' => $i)),
 		array(array('type' => 'explorer_catalog_recycle', 'items' => $i)),
 		array(array('type' => 'explorer_recycle_restore', 'items' => $i)),
