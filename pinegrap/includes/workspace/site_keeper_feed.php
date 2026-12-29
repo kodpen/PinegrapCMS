@@ -27,9 +27,11 @@ define('WS_KEEPER_FEED_TEXT', 1000);
  * The entries of a feed in the order it gives them. Pure.
  *
  * @param string $text the body, as ws_assist_outside_fetch() gives it
+ * @param int    $from how many of them are passed over
+ * @param int    $most how many are read
  * @return array[]|null id, title, url ('' for none), at (unix, 0 for none), text; null for no feed
  */
-function ws_keeper_feed_entries($text)
+function ws_keeper_feed_entries($text, $from = 0, $most = WS_KEEPER_FEED_ENTRIES)
 {
     $text = (string) $text;
 
@@ -41,7 +43,7 @@ function ws_keeper_feed_entries($text)
     preg_match_all('#<(item|entry)(?:\s[^>]*)?>(.*?)</\1\s*>#is', $text, $found, PREG_SET_ORDER);
     $out = array();
 
-    foreach (array_slice((array) $found, 0, WS_KEEPER_FEED_ENTRIES) as $one) {
+    foreach (array_slice((array) $found, $from, $most) as $one) {
         // An entry taken over from another feed names that feed inside.
         $entry = (string) preg_replace('#<source(?:\s[^>]*)?>.*?</source\s*>#is', '', $one[2]);
         $first = function ($names) use ($entry) {

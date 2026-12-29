@@ -324,7 +324,7 @@ function ws_keeper_job_is($job) { return true; }
 function ws_keeper_job_duty($job) { return array('key' => 'a', 'ready' => $GLOBALS['ready'], 'web' => array('https://a.example/feed.xml')); }
 function ws_keeper_servers($servers, $duty) { return $servers; }
 function ws_assist_log($id, $kind, $values) { $GLOBALS['last'] = $values['refused'] ?? 'read'; }
-function ws_assist_config_change($id, $change) { $change(array()); }
+function ws_assist_config_change($id, $change) { $GLOBALS['changed'] = $change(array()); }
 function db_value($sql) { return ''; }
 require $pg_dir . '/includes/fn/ai_prompts.php';
 $load = function ($file, $drop) use ($pg_dir) { eval(preg_replace('/^<\?php|^\s*require_once\([^;]*;$/m', '', preg_replace('/^function (?:' . $drop . ')\(.*?^}/ms', '', (string) file_get_contents($pg_dir . '/includes/workspace/' . $file)))); };
@@ -332,11 +332,11 @@ $load('assist_outside.php', 'ws_assist_outside_job_servers'); $load('site_keeper
 function ws_source_pictures_told($job, $read) { return array(); }
 // The reading call itself has its own test: here, what reaches it.
 function ws_keeper_source_read($job, $duty, $read) { return array('source' => $read['url']); }
-$feed = '<rss><item><title>P</title><link>https://a.example/p/12</link></item><item><title>D</title><link>https://a.example/p/down</link></item><item><title>O</title><link>https://a.example/p/port</link></item><item><title>U</title><link>https://a.example/p/up</link></item><item><title>S</title><link>https://a.example/2026/storm</link></item><item><title>M</title><link>https://a.example/2026/moved</link></item><item><title>C</title><link>https://cdn.example/9</link></item></rss>';
+$feed = '<rss><item><title>P</title><link>https://a.example/p/12</link></item><item><title>D</title><link>https://a.example/p/down</link></item><item><title>O</title><link>https://a.example/p/port</link></item><item><title>U</title><link>https://a.example/p/up</link></item><item><title>S</title><link>https://a.example/2026/storm</link></item><item><title>M</title><link>https://a.example/2026/moved</link></item><item><title>C</title><link>https://cdn.example/9</link></item><item><title>H</title><link>http://a.example/2026/plain</link></item></rss>';
 $duty = ws_keeper_job_duty(array());
 $rows['ws_site_keeper_news_a'] = ws_keeper_news_pack(ws_keeper_news_look(array(), $duty['web'], 'none', 1000, function () use ($feed) { return array('ok' => true, 'text' => $feed, 'refused' => ''); }, function () { return 0; })['kept']);
 $page = array('body' => '<p>A storm.</p>');
-$web = array('https://a.example/2026/storm' => $page, 'https://a.example/2026/other' => $page, 'https://cdn.example/9' => $page, 'https://evil.example/' => $page,
+$web = array('https://a.example/2026/storm' => $page, 'https://a.example/2026/plain' => $page, 'http://a.example/2026/plain' => $page, 'https://a.example/2026/other' => $page, 'https://cdn.example/9' => $page, 'https://evil.example/' => $page,
 	'https://a.example/p/12' => array('status' => 301, 'headers' => array('location' => 'https://a.example/2026/title')), 'https://a.example/2026/title' => $page, 'http://a.example/2026/title' => $page, 'https://a.example:8443/x' => $page,
 	'https://a.example/p/down' => array('status' => 301, 'headers' => array('location' => 'http://a.example/2026/title')), 'https://a.example/p/port' => array('status' => 301, 'headers' => array('location' => 'https://a.example:8443/x')),
 	'https://a.example/p/up' => array('status' => 301, 'headers' => array('location' => 'https://a.example/x/../admin')),
@@ -345,6 +345,8 @@ $try = function ($url) { $GLOBALS['last'] = ''; $GLOBALS['asked'] = array(); $st
 foreach (array('named' => 'https://a.example/2026/storm', 'not named' => 'https://a.example/2026/other', 'climbs' => 'https://a.example/2026/../2026/storm', 'another host' => 'https://cdn.example/9', 'moved elsewhere' => 'https://a.example/2026/moved') as $what => $url) { $out[$what] = $try($url); }
 foreach (array('on the same host' => '12', 'down to http' => 'down', 'to another port' => 'port', 'to a climbing path' => 'up') as $what => $p) { $out[$what] = $try('https://a.example/p/' . $p); }
 $state = array(); $out['read under'] = ws_assist_outside_run(array('id' => 5), $state, array('source' => 'web', 'address' => 'https://a.example/p/12'))['source']; $out['where it led'] = $try('https://a.example/2026/title');
+foreach (array('http', 'https') as $scheme) { $out['written as http, asked as ' . $scheme] = array_merge($try($scheme . '://a.example/2026/plain'), $asked); }
+ws_assist_outside_links_keep(5, array('http://a.example/feed.xml/1', 'http://b.example/feed.xml/1'), array('https://a.example/feed.xml')); $out['kept for another job'] = $changed['outside_named'] === array(ws_assist_outside_link_mark('https://a.example/feed.xml/1'));
 $back = array('http://c.example/1' => 'https://c.example/1', 'https://c.example/1' => 'http://c.example/2');
 $out['https and down again'] = ws_assist_outside_fetch('http://c.example/1', array('http://c.example/'), function ($url) use ($back) { return isset($back[$url]) ? array('status' => 301, 'headers' => array('location' => $back[$url])) : array('status' => 200, 'headers' => array('content-type' => 'text/plain'), 'body' => 'x'); }, ws_keeper_news_may('http://c.example/1'))['refused'];
 $ready = 'blog'; $out['another duty'] = $try('https://a.example/2026/storm'); $ready = 'news';
@@ -371,6 +373,9 @@ PHP
 		'to a climbing path'   => array('redirect_out', 1),
 		'read under'           => 'https://a.example/p/12',
 		'where it led'         => array('not_listed', 0),
+		'written as http, asked as http'  => array('read', 1, 'https://a.example/2026/plain'),
+		'written as http, asked as https' => array('read', 1, 'https://a.example/2026/plain'),
+		'kept for another job' => true,
 		'https and down again' => 'redirect_out',
 		'another duty'    => array('not_listed', 0),
 		'named by the run\'s own read of the feed' => array('read', 1),

@@ -33,6 +33,9 @@ define('WS_KEEPER_NEWS_MARKS', 400);
 define('WS_KEEPER_NEWS_LOOKED', 300);
 define('WS_KEEPER_NEWS_MARK', 6);
 
+/** Entries looked at below those a look reads: they are only counted, and with those read each has room for its mark. */
+define('WS_KEEPER_NEWS_BELOW', 300);
+
 /** Entries of one feed that wait to be read. Of more the oldest fall off, and the next run's record says how many. */
 define('WS_KEEPER_NEWS_WAITING', 50);
 
@@ -83,8 +86,10 @@ function ws_keeper_news_names($text, $feed, $urls)
     $opens = false;
 
     foreach ((array) ws_keeper_feed_entries($text) as $entry) {
-        if (ws_keeper_news_on_host($entry['url'], $feed)) {
-            $named[ws_keeper_news_address_mark($entry['url'])] = 1;
+        $asked = ws_assist_outside_safer($entry['url'], array($feed));
+
+        if (ws_keeper_news_on_host($asked, $feed)) {
+            $named[ws_keeper_news_address_mark($asked)] = 1;
         } elseif ($entry['url'] !== '') {
             $hosts[] = (string) parse_url($entry['url'], PHP_URL_HOST);
         }
@@ -172,15 +177,17 @@ function ws_keeper_news_named_by($duty, $url)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
     $sources = ws_keeper_news_kept(ws_keeper_text_now(WS_KEEPER_NEWS_ROW . $duty['key']))['sources'];
-    // One the feed names as http may be read over https, never the other way round.
-    $marks = array(ws_keeper_news_address_mark($url));
-
-    if (strpos($url, 'https://') === 0) {
-        $marks[] = ws_keeper_news_address_mark('http://' . substr($url, 8));
-    }
 
     foreach ($duty['web'] as $feed) {
-        if (array_intersect($marks, $sources[$feed]['named'] ?? array()) && ws_keeper_news_on_host($url, $feed)) {
+        // One an http feed names as http may be read over https; one of an https feed is never read over http.
+        $asked = ws_assist_outside_safer($url, array($feed));
+        $marks = array(ws_keeper_news_address_mark($asked));
+
+        if (strpos($asked, 'https://') === 0) {
+            $marks[] = ws_keeper_news_address_mark('http://' . substr($asked, 8));
+        }
+
+        if (array_intersect($marks, $sources[$feed]['named'] ?? array()) && ws_keeper_news_on_host($asked, $feed)) {
             return $feed;
         }
     }
@@ -240,14 +247,7 @@ function ws_keeper_news_marks($text, $since)
     $marks = array();
 
     if ($entries !== null) {
-        foreach ($entries as $entry) {
-            if (($since <= 0) || ($entry['at'] <= 0) || ($entry['at'] >= $since - WS_KEEPER_NEWS_OLD)) {
-                $marks[ws_keeper_news_entry_mark($entry)] = 1;
-            }
-        }
-
-        // As the keys of an array a mark of digits would be a number.
-        return array_map('strval', array_keys($marks));
+        return ws_keeper_news_entry_marks($entries, $since);
     }
 
     foreach (explode("\n", (string) $text) as $line) {
@@ -266,13 +266,51 @@ function ws_keeper_news_marks($text, $since)
 }
 
 /**
+ * The marks of a feed's entries, without those too old to be news. Pure.
+ *
+ * @param array[] $entries ws_keeper_feed_entries()
+ * @param int     $since   when the address was read before, 0 for never
+ * @return string[]
+ */
+function ws_keeper_news_entry_marks($entries, $since)
+{
+    $marks = array();
+
+    foreach ($entries as $entry) {
+        if (($since <= 0) || ($entry['at'] <= 0) || ($entry['at'] >= $since - WS_KEEPER_NEWS_OLD)) {
+            $marks[ws_keeper_news_entry_mark($entry)] = 1;
+        }
+    }
+
+    // As the keys of an array a mark of digits would be a number.
+    return array_map('strval', array_keys($marks));
+}
+
+/**
+ * The entries of a feed below those a look reads. No run is given them, so
+ * they are counted and never wait. Pure.
+ *
+ * @param string $text
+ * @param int    $since when the address was read before, 0 for never
+ * @return array marks and next (string[] both, without those too old to be news): of the entries looked at,
+ *               and of the one after them
+ */
+function ws_keeper_news_below($text, $since)
+{
+    $entries = (array) ws_keeper_feed_entries($text, WS_KEEPER_FEED_ENTRIES, WS_KEEPER_NEWS_BELOW + 1);
+
+    return array('marks' => ws_keeper_news_entry_marks(array_slice($entries, 0, WS_KEEPER_NEWS_BELOW), $since), 'next' => ws_keeper_news_entry_marks(array_slice($entries, WS_KEEPER_NEWS_BELOW), $since));
+}
+
+/**
  * What is kept of a duty, read from its row. Pure.
  *
  * @param string $stored
  * @return array first, looked, found, began (unix; the look that started a run, 0 for none), sources (address =>
  *               at, known (it was read once), bad (why it could not be read), marks, wait: marks
  *               no run was given yet, a feed's longest waiting first; feed (it was one), fell: entries
- *               that waited and fell off, not told yet; good: when it was read well last; turn: when a run read it
+ *               that waited and fell off or stood below those a look reads, not told yet; more: still more of
+ *               them may stand further down than was counted; good: when it was read well last; turn: when a run read it
  *               last, or since when something waits there, 0 where nothing does; held: a run
  *               read it and was not given all that waited; named and away: ws_keeper_news_names())
  */
@@ -287,7 +325,7 @@ function ws_keeper_news_kept($stored)
 
     foreach (is_array($set['sources'] ?? null) ? $set['sources'] : array() as $url => $one) {
         $out['sources'][(string) $url] = array('at' => (int) ($one['at'] ?? 0), 'known' => !empty($one['known']), 'bad' => (string) ($one['bad'] ?? ''), 'marks' => $split($one['marks'] ?? ''), 'wait' => $split($one['wait'] ?? ''),
-            'named' => (is_string($one['named'] ?? null) && ($one['named'] !== '')) ? str_split($one['named'], WS_KEEPER_NEWS_NAMED) : array(), 'away' => (string) ($one['away'] ?? ''), 'feed' => !empty($one['feed']), 'fell' => (int) ($one['fell'] ?? 0), 'good' => (int) ($one['good'] ?? 0), 'turn' => (int) ($one['turn'] ?? 0), 'held' => !empty($one['held']));
+            'named' => (is_string($one['named'] ?? null) && ($one['named'] !== '')) ? str_split($one['named'], WS_KEEPER_NEWS_NAMED) : array(), 'away' => (string) ($one['away'] ?? ''), 'feed' => !empty($one['feed']), 'fell' => (int) ($one['fell'] ?? 0), 'more' => !empty($one['more']), 'good' => (int) ($one['good'] ?? 0), 'turn' => (int) ($one['turn'] ?? 0), 'held' => !empty($one['held']));
     }
 
     return $out;
@@ -338,11 +376,12 @@ function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $given 
     $sources = array();
 
     foreach ($urls as $url) {
-        $one = $kept['sources'][$url] ?? array('at' => 0, 'known' => false, 'bad' => '', 'marks' => array(), 'wait' => array(), 'named' => array(), 'away' => '', 'feed' => false, 'fell' => 0, 'good' => 0, 'turn' => 0, 'held' => false);
+        $one = $kept['sources'][$url] ?? array('at' => 0, 'known' => false, 'bad' => '', 'marks' => array(), 'wait' => array(), 'named' => array(), 'away' => '', 'feed' => false, 'fell' => 0, 'more' => false, 'good' => 0, 'turn' => 0, 'held' => false);
         $seen = ($before === 'well') ? array_values(array_intersect($one['wait'], (array) ($given[$url] ?? array()))) : array();
         $one['marks'] = ws_keeper_news_joined($seen, $one['marks']);
         $one['wait'] = array_values(array_diff($one['wait'], $seen));
         $one['fell'] = max(0, $one['fell'] - (int) ($said[$url] ?? 0));
+        $one['more'] = $one['more'] && !isset($said[$url]);
         $one['turn'] = isset($given[$url]) ? (int) $now : $one['turn'];
         $one['held'] = $one['wait'] && ($seen || $one['held']);
         $sources[$url] = $one;
@@ -368,6 +407,7 @@ function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $given 
         $since = ($one['good'] > 0) ? $one['good'] : $one['at'];
         $marks = $answer['ok'] ? ws_keeper_news_marks($answer['text'], $one['known'] ? $since : 0) : array();
         $entries = $answer['ok'] ? ws_keeper_feed_entries($answer['text']) : null;
+        $below = $entries ? ws_keeper_news_below($answer['text'], $one['known'] ? $since : 0) : array('marks' => array(), 'next' => array());
         // A feed that answers once with a page or without an entry drops nothing yet: the site may be at work there.
         $pause = $answer['ok'] && $one['feed'] && $one['wait'] && !$entries && ($one['bad'] === '');
         $one['marks'] = $told ? ws_keeper_news_joined(ws_keeper_news_told_marks($answer['ok'] ? $answer['text'] : '', $told), $one['marks']) : $one['marks'];
@@ -380,11 +420,12 @@ function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $given 
         }
 
         if ($answer['ok'] && !$one['known']) {
-            $one['marks'] = $marks;
+            $one['marks'] = ws_keeper_news_joined($marks, $below['marks']);
             $one['known'] = ($one['bad'] === '');
         } elseif ($answer['ok'] && ($one['bad'] === '')) {
-            $one = ws_keeper_news_queued($one, $marks, $entries);
-            $one['marks'] = ws_keeper_news_joined(array_values(array_intersect($marks, $one['marks'])), $one['marks']);
+            $one = ws_keeper_news_queued($one, $marks, $entries, $below);
+            // What stands there now goes first, so that it is not met anew once the marks are full.
+            $one['marks'] = ws_keeper_news_joined(array_merge(array_values(array_intersect($marks, $one['marks'])), $below['marks']), $one['marks']);
             $fresh = !empty($one['wait']);
         }
 
@@ -404,20 +445,23 @@ function ws_keeper_news_look($kept, $urls, $before, $now, $read, $spent, $given 
 /**
  * A source with what waits there now: what waited before and still stands
  * there, whatever its age, then what is new, of a feed the oldest first. An
- * entry that left the feed meanwhile, or falls off a full list, is counted.
- * Pure.
+ * entry that left the feed meanwhile, falls off a full list or stands below
+ * those a look reads is counted. Pure.
  *
  * @param array        $one     a source of ws_keeper_news_kept()
  * @param string[]     $marks   ws_keeper_news_marks() of what stands there now
  * @param array[]|null $entries ws_keeper_feed_entries()
+ * @param array        $below   ws_keeper_news_below()
  * @return array the source
  */
-function ws_keeper_news_queued($one, $marks, $entries)
+function ws_keeper_news_queued($one, $marks, $entries, $below)
 {
     $waited = array_values(array_diff($one['wait'], $one['marks']));
     $stands = ($entries === null) ? $marks : array_map('ws_keeper_news_entry_mark', ws_keeper_news_oldest_first($entries));
     $stay = array_values(array_intersect($waited, $stands));
     $new = array_values(array_unique(array_diff(array_intersect(($entries === null) ? array_slice($marks, 0, WS_KEEPER_NEWS_LOOKED) : $stands, $marks), $one['marks'], $stay)));
+    // One that waited and slid down there is among those that left.
+    $unread = array_values(array_diff($below['marks'], $one['marks'], $one['wait'], $marks));
     $one['wait'] = array_merge($stay, $new);
     // Lines of a page change all the time: they are missed only where a run was told of some and not of these.
     $one['fell'] += ($one['feed'] || $one['held']) ? count($waited) - count($stay) : 0;
@@ -429,6 +473,11 @@ function ws_keeper_news_queued($one, $marks, $entries)
         $one['wait'] = array_slice($one['wait'], count($over));
         $one['marks'] = ws_keeper_news_joined($over, $one['marks']);
         $one['fell'] += count($over);
+    }
+
+    if ($unread) {
+        $one['fell'] += count($unread);
+        $one['more'] = $one['more'] || array_diff($below['next'], $one['marks'], $below['marks'], $marks);
     }
 
     return $one;
@@ -617,7 +666,8 @@ function ws_keeper_news_told($texts)
 function ws_keeper_news_told_marks($text, $told)
 {
     return array_map('ws_keeper_news_entry_mark', array_filter((array) ws_keeper_feed_entries($text), function ($entry) use ($told) {
-        return ($entry['url'] !== '') && in_array($entry['url'], $told, true);
+        // A run was told the address it may ask (ws_assist_outside_safer()).
+        return ($entry['url'] !== '') && array_intersect(array($entry['url'], (string) preg_replace('#^http:#', 'https:', $entry['url'])), $told);
     }));
 }
 
@@ -673,6 +723,11 @@ function ws_keeper_news_said($kept, $urls, $now)
             $lines[] = lang(array('string' => 'Could not be read: {var:1} ({var:2})', 'vars' => array(ws_assist_outside_address_label($url), $why[$bad] ?? lang('may not be read'))));
         } elseif ((string) ($kept['sources'][$url]['away'] ?? '') !== '') {
             $lines[] = lang(array('string' => '{var:1}: its articles lie on {var:2}. List that address too, and they are read.', 'vars' => array(ws_assist_outside_address_label($url), $kept['sources'][$url]['away'])));
+        }
+
+        // Until a run's record names them.
+        if ((int) ($kept['sources'][$url]['fell'] ?? 0) > 0) {
+            $lines[] = ws_assist_outside_address_label($url) . ': ' . ws_assist_record_unread_words($kept['sources'][$url]['fell'], !empty($kept['sources'][$url]['more']));
         }
     }
 
