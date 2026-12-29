@@ -2034,6 +2034,17 @@ const StyleDesigner = (function () {
         return on;
     }
 
+    // A checkout widget's settings as its panel shows them: a choice nobody
+    // made in the panel yet is the open page's own (list_all_pages, `stored`),
+    // which the site goes on following. The widget's settings stay as they are.
+    function _swStoredCfg(kind, cfg) {
+        var active = _pgActivePage() || {}, pageId = parseInt(active.page_id, 10) || 0, shown = {};
+        (_allPagesCache || []).forEach(function (p) {
+            if (pageId > 0 && parseInt(p.page_id, 10) === pageId && p.stored && p.stored[kind]) Object.assign(shown, p.stored[kind]);
+        });
+        return Object.assign(shown, cfg || {});
+    }
+
     function _fetchAllPages(cb, force) {
         if (_allPagesCache && !force) { if (cb) cb(_allPagesCache); return; }
         // One request at a time: a panel draws several pickers, each asking
@@ -49565,24 +49576,25 @@ const StyleDesigner = (function () {
             // row as the classic page stored it.
             if (_isShippingAddress) {
                 if (!_allPagesCache) _fetchAllPages(function () { renderProperties(); });
+                var _saCfg = _swStoredCfg('shipping_address_and_arrival', _cfg);
                 var _saHint = function (t) { return '<div style="font-size:.66rem;color:#888;margin-top:3px">' + t + '</div>'; };
                 systemSection += sect('bi-truck', _sdT('Shipping Address Settings'),
                     row(_sdT('Next page'),
                         '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="next_page_id" data-sw-cfg-kind="page">' +
-                            _swPageOptions(_cfg.next_page_id, _allPagesCache, { none: _sdT('— The page\'s own setting —') }) +
+                            _swPageOptions(_saCfg.next_page_id, _allPagesCache, { none: _sdT('— The page\'s own setting —') }) +
                         '</select>' +
                         _saHint(esc(_sdT('Where the visitor goes once the address is saved: the shipping method page.')))
                     ) +
                     row(_sdT('Address type'),
                         '<label class="sd-prop-switch">' +
-                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="address_type" data-sw-cfg-kind="bool"' + (_cfg.address_type ? ' checked' : '') + '>' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="address_type" data-sw-cfg-kind="bool"' + (_saCfg.address_type ? ' checked' : '') + '>' +
                             '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                         '</label>' +
                         _saHint(_sdT('While on, the residential / business radios (name: <code>address_type</code>) are drawn and required.'))
                     ) +
                     row(_sdT('Address type help page'),
                         '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="address_type_page_id" data-sw-cfg-kind="page">' +
-                            _swPageOptions(_cfg.address_type_page_id, _allPagesCache, { none: _sdT('— None —') }) +
+                            _swPageOptions(_saCfg.address_type_page_id, _allPagesCache, { none: _sdT('— None —') }) +
                         '</select>' +
                         _saHint(esc(_swLinkHint('shipping_address_and_arrival', '__address_type_url')))
                     ) +
@@ -49597,23 +49609,24 @@ const StyleDesigner = (function () {
             // the classic page stored it.
             if (_isBillingInfo) {
                 if (!_allPagesCache) _fetchAllPages(function () { renderProperties(); });
+                var _biCfg = _swStoredCfg('billing_information', _cfg);
                 var _biHint = function (t) { return '<div style="font-size:.66rem;color:#888;margin-top:3px">' + t + '</div>'; };
                 var _biSwitch = function (key) {
                     return '<label class="sd-prop-switch">' +
-                        '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="' + key + '" data-sw-cfg-kind="bool"' + (_cfg[key] ? ' checked' : '') + '>' +
+                        '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="' + key + '" data-sw-cfg-kind="bool"' + (_biCfg[key] ? ' checked' : '') + '>' +
                         '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                     '</label>';
                 };
                 var _biField = function (n) {
                     return row(_sdT('Custom field {var}', String(n)),
-                        '<input type="text" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="custom_field_' + n + '_label" maxlength="255" value="' + esc(_cfg['custom_field_' + n + '_label'] || '') + '" placeholder="' + esc(_sdT('Label (empty: no field)')) + '">' +
+                        '<input type="text" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="custom_field_' + n + '_label" maxlength="255" value="' + esc(_biCfg['custom_field_' + n + '_label'] || '') + '" placeholder="' + esc(_sdT('Label (empty: no field)')) + '">' +
                         '<div class="d-flex align-items-center gap-3 mt-1">' + _biSwitch('custom_field_' + n + '_required') + '<span style="font-size:.7rem">' + esc(_sdT('Required')) + '</span></div>' +
                         _biHint(esc(_sdT('Elements bound to "{var}" show this text.', _swBindLabel('billing_information', '__custom_field_' + n + '_label')))));
                 };
                 systemSection += sect('bi-receipt', _sdT('Billing Information Settings'),
                     row(_sdT('Next page'),
                         '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="next_page_id" data-sw-cfg-kind="page">' +
-                            _swPageOptions(_cfg.next_page_id, _allPagesCache, { none: _sdT('— The page\'s own setting —') }) +
+                            _swPageOptions(_biCfg.next_page_id, _allPagesCache, { none: _sdT('— The page\'s own setting —') }) +
                         '</select>' +
                         _biHint(esc(_sdT('Where the visitor goes once the billing details are saved: the order preview page.')))
                     ) +
@@ -49701,10 +49714,15 @@ const StyleDesigner = (function () {
             // the row as the classic page stored it.
             if (_isOrderPreview) {
                 if (!_allPagesCache) _fetchAllPages(function () { renderProperties(); });
+                var _opCfg = _swStoredCfg('order_preview', _cfg);
                 var _opHint = function (t) { return '<div style="font-size:.66rem;color:#888;margin-top:3px">' + t + '</div>'; };
+                // A page of the classic type may send its receipt as plain text,
+                // which no page of the list stands for.
+                var _opPlain = (_cfg.order_receipt_email_page_id === undefined && _opCfg.receipt_plain_text)
+                    ? '<option value="" selected>' + esc(_sdT('— A plain text e-mail —')) + '</option>' : '';
                 var _opPage = function (key, none, hint) {
                     return '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="' + key + '" data-sw-cfg-kind="page">' +
-                            _swPageOptions(_cfg[key], _allPagesCache, { none: none }) +
+                            _swPageOptions(_opCfg[key], _allPagesCache, { none: none }) + (key === 'order_receipt_email_page_id' ? _opPlain : '') +
                         '</select>' + _opHint(esc(hint));
                 };
                 systemSection += sect('bi-bag-check', _sdT('Order Preview Settings'),
@@ -49718,11 +49736,11 @@ const StyleDesigner = (function () {
                         _sdT('A page drawn and sent to the billing e-mail address when the order is placed.'))) +
                     row(_sdT('Offline payment'),
                         '<label class="sd-prop-switch">' +
-                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="offline_payment_always_allowed" data-sw-cfg-kind="bool"' + (_cfg.offline_payment_always_allowed ? ' checked' : '') + '>' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="offline_payment_always_allowed" data-sw-cfg-kind="bool"' + (_opCfg.offline_payment_always_allowed ? ' checked' : '') + '>' +
                             '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                         '</label>' +
-                        _opHint(esc(_sdT('While on, every order may be paid offline; otherwise only an order that allows it.'))) +
-                        '<input type="text" class="form-control form-control-sm mt-1" data-sw-id="' + sid + '" data-sw-cfg="offline_payment_label" maxlength="255" value="' + esc(_cfg.offline_payment_label || '') + '" placeholder="' + esc(_sdT('Offline Payment')) + '">' +
+                        _opHint(esc(_sdT('While on, every order may be paid offline. While off, "Only on specific orders" in Site Settings › Ecommerce › Payment methods decides: with that box off every order may, with it on only an order staff allowed it for.'))) +
+                        '<input type="text" class="form-control form-control-sm mt-1" data-sw-id="' + sid + '" data-sw-cfg="offline_payment_label" maxlength="255" value="' + esc(_opCfg.offline_payment_label || '') + '" placeholder="' + esc(_sdT('Offline Payment')) + '">' +
                         _opHint(esc(_sdT('Elements bound to "{var}" show this text.', _swBindLabel('order_preview', '__offline_payment_label'))))) +
                     row(_sdT('Controls'),
                         _opHint(_sdT('The form reads its controls by name: {var}.', '<code>payment_method, card_number, expiration, card_verification_number, threedsecure, gift_card_code, submit_apply_gift_card, terms, submit_purchase_now</code>')))
@@ -49735,8 +49753,9 @@ const StyleDesigner = (function () {
             // page stored it.
             if (_isOrderForm) {
                 if (!_allPagesCache) _fetchAllPages(function () { renderProperties(); });
+                var _ofCfg = _swStoredCfg('order_form', _cfg);
                 var _ofHint = function (t) { return '<div style="font-size:.66rem;color:#888;margin-top:3px">' + t + '</div>'; };
-                var _ofGroup = parseInt(_cfg.product_group_id || 0, 10) || 0;
+                var _ofGroup = parseInt(_ofCfg.product_group_id || 0, 10) || 0;
                 var _ofGroupOpts = '<option value="0">' + esc(_sdT('— The page\'s own setting —')) + '</option>';
                 if (_productGroupsCache) {
                     var _ofByParent = {};
@@ -49753,14 +49772,14 @@ const StyleDesigner = (function () {
                 } else {
                     _fetchProductGroups(function () { renderProperties(); });
                 }
-                var _ofLayout = (_cfg.product_layout === 'drop-down selection') ? 'drop-down selection' : 'list';
+                var _ofLayout = (_ofCfg.product_layout === 'drop-down selection') ? 'drop-down selection' : 'list';
                 var _ofPage = function (key, hint) {
                     return '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="' + key + '" data-sw-cfg-kind="page">' +
-                            _swPageOptions(_cfg[key], _allPagesCache, { none: _sdT('— The page\'s own setting —') }) +
+                            _swPageOptions(_ofCfg[key], _allPagesCache, { none: _sdT('— The page\'s own setting —') }) +
                         '</select>' + _ofHint(esc(hint));
                 };
                 var _ofText = function (key, placeholder, hint) {
-                    return '<input type="text" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="' + key + '" maxlength="50" value="' + esc(_cfg[key] || '') + '" placeholder="' + esc(placeholder) + '">' + _ofHint(esc(hint));
+                    return '<input type="text" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="' + key + '" maxlength="50" value="' + esc(_ofCfg[key] || '') + '" placeholder="' + esc(placeholder) + '">' + _ofHint(esc(hint));
                 };
                 systemSection += sect('bi-cart-plus', _sdT('Order Form Settings'),
                     row(_sdT('Product group'),
@@ -49782,7 +49801,7 @@ const StyleDesigner = (function () {
                         _sdT('Where the skip button takes the visitor, nothing added.'))) +
                     row(_sdT('Order by a list of codes'),
                         '<label class="sd-prop-switch">' +
-                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="order_list" data-sw-cfg-kind="bool"' + (_cfg.order_list ? ' checked' : '') + '>' +
+                            '<input type="checkbox" class="sd-sw-inp" data-sw-id="' + sid + '" data-sw-cfg="order_list" data-sw-cfg-kind="bool"' + (_ofCfg.order_list ? ' checked' : '') + '>' +
                             '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                         '</label>' +
                         _ofHint(esc(_sdT('A box under the form on the site takes a pasted list, one code and quantity a line, and reads it back before it goes into the cart. It finds every product the visitor may buy in the shop, not only those of this form\'s group.')))) +

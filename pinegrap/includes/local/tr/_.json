@@ -4394,6 +4394,7 @@
     "İşbaşı user name": "İşbaşı kullanıcı adı",
     "İşbaşı will not take the invoice until these are on the account card: {var:1}. A document already issued keeps the copy it was written with, so the invoice has to be raised again after the card is filled in.": "İşbaşı, şu alanlar cari kartında dolu olmadan faturayı almıyor: {var:1}. Kesilmiş bir belge yazıldığı andaki kopyayı taşır; kartı doldurduktan sonra faturanın yeniden kesilmesi gerekir.",
     "İşbaşı would not delete the draft: {var:1}": "İşbaşı taslağı silmedi: {var:1}",
+    "— A plain text e-mail —": "— Düz metin bir e-posta —",
     "— Add a font from the Design panel first —": "— Önce Design panelinden font ekleyin —",
     "— Add an answer —": "— Bir yanıt ekle —",
     "— All forms —": "— Tüm formlar —",
