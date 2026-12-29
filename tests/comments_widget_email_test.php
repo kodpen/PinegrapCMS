@@ -1130,8 +1130,8 @@ function comments_widget_email_test_fold($body, $var)
 function test_comments_widget_email_mail_functions_folded_back()
 {
 	$frozen = array(
-		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', '2eb30106356a97a24ac4dc10989bf1b2926b5968', 6320),
-		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', 'ebce907c5f1f29396aa11888e7d5d93a46d81664', 9726),
+		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', 'c47690a605f5e59a9a15d3849898f81670377ad5', 6337),
+		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', 'f35eb900eab3885e83e581a6c2a778998b92139b', 9743),
 	);
 
 	foreach ($frozen as $fn => $want) {
@@ -1291,7 +1291,7 @@ function test_comments_widget_email_mail_wiring()
 	pg_assert_same(2, substr_count($mail, "array('email_sent' => true, 'comment_id' => (int) \$comment_id)"), 'the submitter and watcher e-mails name the comment');
 	pg_assert_same(2, substr_count($mail, "return '<div class=\"comment\">"), 'both still build the fixed markup');
 	pg_assert_contains("pg_comment_view_query('?r=' . \$reference_code, \$comment_id) . '#c-' . \$comment_id", $mail, 'the submitter\'s View or Reply link, unchanged');
-	pg_assert_contains("URL_SCHEME . HOSTNAME_SETTING . PATH . \$page_name . \$query_string . '#c-' . \$comment_id", $mail, 'the watchers\' View or Reply link, unchanged');
+	pg_assert_contains("URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(\$page_name) . \$query_string . '#c-' . \$comment_id", $mail, 'the watchers\' View or Reply link');
 	pg_assert_false(strpos(comments_widget_email_test_php_body('send_comment_email_to_administrators'), 'get_page_content('), 'the administrators\' e-mail draws no page');
 
 	$widgets = comments_widget_email_test_source('includes/fn/widget_helpers.php');

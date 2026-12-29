@@ -108,7 +108,7 @@ function test_comment_links_add_comment_wiring()
 	$source = comment_links_test_source('add_comment.php');
 
 	pg_assert_contains('$query_string = pg_comment_view_query(get_query_string_for_page_url($page_type, $item_id, $item_type), $comment_id);', $source, 'the administrators\' link');
-	pg_assert_contains("URL_SCHEME . HOSTNAME_SETTING . PATH . get_page_name(\$page_id) . \$query_string . '#c-' . \$comment_id", $source, 'still on the configured host');
+	pg_assert_contains("URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(get_page_name(\$page_id)) . \$query_string . '#c-' . \$comment_id", $source, 'still on the configured host');
 	pg_assert_contains("header('Location: ' . URL_SCHEME . HOSTNAME . pg_comment_return_url(pg_safe_redirect_path(\$send_to), \$comment_id, (\$row[0] > 0)) . '#c-' . \$comment_id);", $source, 'the redirect after a post');
 	pg_assert_same(0, substr_count($source, 'comments=all'), 'no address is put together by hand');
 	pg_assert_same(3, substr_count($source, 'URL_SCHEME . HOSTNAME_SETTING . PATH'), 'add_comment.php mail links');

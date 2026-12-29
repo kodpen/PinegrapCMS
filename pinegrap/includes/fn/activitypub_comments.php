@@ -406,7 +406,7 @@ function pg_ap_reply_stored($comment_id, $thread, $page, $settings, $name, $text
     $page_id = (int) $thread['page_id'];
     $item_type = (string) $thread['item_type'];
     $item_id = (int) $thread['item_id'];
-    $page_url = URL_SCHEME . HOSTNAME_SETTING . PATH . get_page_name($page_id)
+    $page_url = URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(get_page_name($page_id))
         . pg_comment_view_query(get_query_string_for_page_url($page['page_type'], $item_id, $item_type), $comment_id) . '#c-' . $comment_id;
 
     if ($published === '1') {
