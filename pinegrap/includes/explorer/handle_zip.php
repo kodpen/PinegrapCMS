@@ -415,6 +415,11 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
 
     $message = (($extracted == 1) ? lang(array('string' => '{var:1} file was extracted', 'vars' => 1)) : lang(array('string' => '{var:1} files were extracted', 'vars' => $extracted)));
 
+    // A sentence about the blocked or the renamed files comes after it.
+    if ((count($blocked) > 0) || (count($renamed) > 0)) {
+        $message .= '.';
+    }
+
     if (count($blocked) > 0) {
         $message .= ' ' . lang(array('string' => '{var:1} file(s) were not extracted because their type is not allowed on a web site.', 'vars' => count($blocked)));
         log_activity(lang(array('string' => '{var:1} file(s) were blocked while extracting {var:2}', 'vars' => array(count($blocked), $file['name']))), $_SESSION['sessionusername']);
