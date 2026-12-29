@@ -303,6 +303,9 @@ function ws_keeper_wake_brief($job, &$told)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $posts = ws_keeper_posts_brief($job, $duty, time()) . ws_keeper_after_web_said($duty);
+    // The titles of its earlier articles, given before any tool is called.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
+    ws_keeper_facts_shown_keep((int) $job['id'], array('shown' => array(), 'named' => ws_keeper_facts_in_text($posts)));
     $told = ws_keeper_told_add($told, ws_keeper_wake_said(array('note' => '', 'page' => '', 'common' => ''), $woke, '', $day, $news, $settings) . $posts . "\n" . ($config['instruction'] ?? '') . "\n" . date('Y-m-d'), true);
 
     return ws_keeper_wake_said(ws_keeper_wake_given($job), $woke, $stood, $day, $news, $settings, date('Y-m-d H:i', (int) $job['created_at'])) . $posts . ws_keeper_services_brief($job, $duty);
@@ -583,6 +586,12 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
     }
 
     $given = is_array($result) && empty($result['error']);
+
+    if ($given) {
+        // The words of a known other hand: left out of a list, a mark on the run that opened them.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+        $result = ws_keeper_whose_words_given(ws_assist_job($job_id), $name, (array) $args, $result);
+    }
 
     // A draft of somebody else on the subject stops nothing, and is named.
     if ($given) {
