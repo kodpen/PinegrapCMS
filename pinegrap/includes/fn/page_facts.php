@@ -31,6 +31,10 @@
 // A value of the page's record bound to an element outside a widget is
 // printed: the stored body keeps a placeholder (pg_page_record_bind_props())
 // that every request fills, escaped, once the widgets are drawn.
+//
+// The year of a copyright line is renewed by the same pass: the text keeps
+// it as a marked year (pg_year_live()) and the page prints the year of the
+// day it is read.
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
@@ -409,8 +413,48 @@ function pg_page_shop_values_for($html)
     return array();
 }
 
-// The page conditions of a drawn page decided for this visit, then the
-// record's values filled in; the facts are read only when the page holds a
+// $text with the {{year}} of a copyright line (© {{year}}, © 2019–{{year}})
+// as a marked year, which pg_year_live() renews: digits in an element that
+// names them, so every reader of the stored text sees a year. Any other
+// {{year}} is left for the caller to fill as plain digits. $text is a text
+// printed as markup.
+function pg_year_mark($text, $year)
+{
+    $text = (string)$text;
+    if (strpos($text, '{{year}}') === false) return $text;
+    $out = preg_replace('/((?:©|&copy;)(?:\s|&nbsp;)*(?:(?:19|20)\d{2}\s*(?:[–—-]|&[nm]dash;)\s*)?)\{\{year\}\}/iu',
+        '$1<span data-pg-year="' . (int)$year . '">' . (int)$year . '</span>', $text);
+    return is_string($out) ? $out : $text;
+}
+
+// $html with every marked year brought to $year (this year in the site's
+// time zone when null). A marked year lives while its words hold the year
+// its attribute names, the last one when they hold it twice; words that do
+// not are what a person typed over it and stay as they are.
+// $keep: a text of the design or a drawing that is stored; the mark stays
+// and names the new year. Without it (a page being answered) the mark goes,
+// with its element when that carries nothing else.
+function pg_year_live($html, $keep = true, $year = null)
+{
+    $html = (string)$html;
+    if (strpos($html, 'data-pg-year') === false) return $html;
+    $year = ($year === null) ? date('Y') : (string)(int)$year;
+    $out = preg_replace_callback('/<span\b([^<>]*?)\sdata-pg-year=(["\'])(\d{4})\2([^<>]*)>((?:[^<]++|<(?!\/?span\b))*+)<\/span>/i', function ($m) use ($keep, $year) {
+        $words = $m[5];
+        $lives = preg_match_all('/<[^>]*>(*SKIP)(*FAIL)|(?<!\d)' . $m[3] . '(?!\d)/', $words, $hits, PREG_OFFSET_CAPTURE);
+        if ($lives) {
+            $last = end($hits[0]);
+            $words = substr_replace($words, $year, $last[1], 4);
+        }
+        $rest = $m[1] . $m[4];
+        if ($lives && $keep) return '<span' . $m[1] . ' data-pg-year="' . $year . '"' . $m[4] . '>' . $words . '</span>';
+        return (trim($rest) === '') ? $words : '<span' . $rest . '>' . $words . '</span>';
+    }, $html);
+    return is_string($out) ? $out : $html;
+}
+
+// The page conditions of a drawn page decided for this visit, the marked
+// years renewed, then the record's values filled in; the facts are read only when the page holds a
 // condition, the audience values (page_audience.php) only those its
 // conditions name.
 function pg_page_facts_apply($html, $email = false)
@@ -419,6 +463,7 @@ function pg_page_facts_apply($html, $email = false)
     if (strpos($html, '<!--pg-pf:') !== false) {
         $html = pg_page_facts_resolve($html, pg_page_fact_values($email) + pg_page_shop_values_for($html) + pg_audience_values_for($html, $background));
     }
+    $html = pg_year_live($html, false);
     $nonce = pg_page_record_pass_open() ? pg_page_record_nonce() : null;
     // An e-mail prints a chosen option's text where a reader reads it.
     if ($email && strpos($html, '{pg-rv') !== false) {

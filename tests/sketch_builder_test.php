@@ -386,7 +386,7 @@ JS
 		array('P5', '/shop/p5'),
 		array('P6', '/shop/p6'),
 	)), $out['header'], 'a new header: the brand, then at most six pages with a name and an address');
-	pg_assert_same(array(null, 'footer', array('Fish &lt;Co&gt;', '&copy; 2026 Fish &lt;Co&gt;'), 6), $out['footer'], 'a new footer: the name, the year, the same links');
+	pg_assert_same(array(null, 'footer', array('Fish &lt;Co&gt;', '&copy; <span data-pg-year="2026">2026</span> Fish &lt;Co&gt;'), 6), $out['footer'], 'a new footer: the name, the year, the same links');
 	pg_assert_same(array('Our &lt;menu&gt;', 'Fresh daily'), $out['intro'], 'the intro: the title and the description of "Page details"');
 	pg_assert_same(array('Features', 'Features'), $out['features'], 'no typed word: the kind\'s name is the heading and the name');
 	pg_assert_same(array('Fast', 'Fresh 2', 'Fresh 3', 'Fresh 4'), $out['cols'], 'a copied column takes its number in its heading');
