@@ -54167,6 +54167,9 @@ html.pg-light-draw .pg-health-flow-bloom {
       font-style: italic;
       color: var(--pg-fg-2);
     }
+    .pg-paper-note[data-pg-note]::before {
+      content: attr(data-pg-note);
+    }
     .card,
     .pg-card,
     .pg-list-table {

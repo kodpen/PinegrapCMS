@@ -174,7 +174,10 @@ function test_panel_print_page_says_what_is_missing()
 	pg_assert_contains("'older_on_paper'", panel_print_page_source('includes/workspace/screen.php'));
 
 	require_once dirname(__DIR__) . '/pinegrap/includes/fn/site_log_list.php';
-	pg_assert_contains('pg-paper-note', pg_site_log_list_description(str_repeat("A long line of a message.\n", 20), false, 'a'));
+	$folded = pg_site_log_list_description(str_repeat("A long line of a message.\n", 20), false, 'a');
+	pg_assert_contains('class="pg-paper-note" data-pg-note="', $folded);
+	pg_assert_true(strpos(strip_tags($folded), 'before printing') === false, "the row's search does not read the note");
+	pg_assert_contains('.pg-paper-note[data-pg-note]::before { content: attr(data-pg-note);', $block);
 	pg_assert_contains('.pg-log-msg:not(.pg-log-clip) + .pg-paper-note { display: none !important; }', panel_print_page_source('view_log.php'), 'nor one that is unfolded');
 	pg_assert_true(strpos(pg_site_log_list_description('Short.', false, 'b'), 'pg-paper-note') === false, 'a short message carries no note');
 }
