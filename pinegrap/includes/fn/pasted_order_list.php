@@ -144,9 +144,13 @@ function pg_pasted_list_readings($line)
  */
 function pg_pasted_list_keys($code)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/isbn.php');
+    $bare = pg_list_search_bare(pg_list_search_code($code));
+
     return array(
         'written' => pg_list_search_fold(pg_list_search_bare(trim((string) $code))),
-        'bare' => pg_list_search_bare(pg_list_search_code($code)),
+        // A ten-digit ISBN is the 978 number of the same book.
+        'bare' => ((strlen($bare) === 10) && (pg_isbn_twin($bare) !== '')) ? pg_isbn_twin($bare) : $bare,
     );
 }
 
@@ -164,6 +168,7 @@ function pg_pasted_list_codes_sql(array $codes, $charset = null, $barcodes = fal
 {
     $charset = ($charset === null) ? pg_list_search_connection_charset() : (string) $charset;
     $written = $bare = $long = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/isbn.php');
 
     foreach ($codes as $code) {
         $written["'" . e($code) . "'"] = true;
@@ -171,6 +176,10 @@ function pg_pasted_list_codes_sql(array $codes, $charset = null, $barcodes = fal
 
         if ($key !== '') {
             $bare["'" . e($key) . "'"] = true;
+
+            if (pg_isbn_twin($key) !== '') {
+                $bare["'" . pg_isbn_twin($key) . "'"] = true;
+            }
         }
 
         // A UPC is the EAN with a 0 in front.
