@@ -92,6 +92,8 @@ function ws_keeper_picture_glyph($layer)
  */
 function ws_keeper_picture_tabler($layer)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_tabler.php');
+
     if (!ws_canvas_tabler_is($layer) || !preg_match('/^<path d="([^"]*)"/', (string) $layer['markup'], $m)) {
         return '';
     }

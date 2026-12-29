@@ -345,6 +345,8 @@ function ws_assist_pl_io($what, $value)
     }
 
     if ($what === 'sum') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
         return ws_assist_picture_sum((int) $value);
     }
 
