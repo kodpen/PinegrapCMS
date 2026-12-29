@@ -8208,13 +8208,19 @@ function ws_api_change_refused($result, $change = null)
  * An OAuth connection is a device row too and passes ws_api_person_only(),
  * so it could otherwise apply the card it wrote itself and write the record
  * with the Workspace's scopes and no write scope of its kind; another
- * connection is no more the person than the one that proposed. A change an
- * assistant proposed keeps ws_api_person_only() alone.
+ * connection is no more the person than the one that proposed. What the Site
+ * keeper proposes is decided the same way, whatever its kind. A change a
+ * person's own assistant proposed keeps ws_api_person_only() alone.
  *
  * @param array $change ws_ai_changes row
  */
 function ws_api_proposal_decision_gate($change)
 {
+    // The Site keeper asks a person: every card of its, a page and a text alike.
+    if (pg_user_id_is_keeper($change['requested_by'] ?? 0)) {
+        ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can apply or set aside this change; an application key or an OAuth connection cannot.'));
+    }
+
     // A field asked every time is a person's press too (agent_tiers.php), one
     // somebody allowed an assistant for good as well.
     if (ws_change_row_asks_always($change) || ws_agent_undo_asked($change)) {
