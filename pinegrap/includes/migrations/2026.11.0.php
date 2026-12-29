@@ -16542,7 +16542,7 @@ function upgrade_2026_11_0_waited_columns() {
 
 	}
 
-	install_note(lang('Orders, contacts, form options and verified addresses hold longer texts, and an order total may be above 21,474,836.47. No record is changed.'));
+	install_note(lang('Orders, contacts, form options and verified addresses hold longer texts, and the sum columns of an order have room for more than 21,474,836.47. No record is changed.'));
 
 }
 
