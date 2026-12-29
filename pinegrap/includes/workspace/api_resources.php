@@ -6049,7 +6049,7 @@ function ws_api_tasks_list($params)
 }
 
 /**
- * The filters of GET /workspace/tasks the Board has too: label, field, column,
+ * The filters of GET /workspace/tasks the Board has too: department, channel, label, field, column,
  * search, priority, parent and the due date range, as ws_tasks_list() reads
  * them. A column the owner may not read answers as one that is not there.
  *
@@ -6059,7 +6059,9 @@ function ws_api_tasks_list($params)
  */
 function ws_api_tasks_list_narrow($viewer, $params)
 {
-    $filters = array();
+    // Under these keys they narrow every scope: ws_tasks_list() reads
+    // department_id and channel_id only for the scope of that name.
+    $filters = array('in_department' => (int) ($params['department_id'] ?? 0), 'in_channel' => (int) ($params['channel_id'] ?? 0));
 
     foreach (array('from', 'to') as $key) {
         if ((string) ($params[$key] ?? '') !== '') {
@@ -6273,6 +6275,26 @@ function ws_api_task_input($params)
 }
 
 /**
+ * What a write says of the refs it left out for their type. Pure but for the
+ * translation.
+ *
+ * @param array $params
+ * @return string[] one sentence, or none
+ */
+function ws_api_task_refs_left_out($params)
+{
+    $unknown = array();
+
+    foreach (array_values((array) ($params['refs'] ?? array())) as $index => $ref) {
+        if (!is_array($ref) || !in_array(($ref['type'] ?? ''), ws_task_ref_kinds(), true)) {
+            $unknown[] = 'refs[' . $index . ']';
+        }
+    }
+
+    return $unknown ? array(lang(array('string' => 'Not added, as the type is not one a task can name: {var:1}.', 'vars' => implode(', ', $unknown)))) : array();
+}
+
+/**
  * The board check of a write: its warnings as sentences, or a 422 for a clash
  * with leave the owner may not override.
  *
@@ -6299,6 +6321,11 @@ function ws_api_tasks_create($params)
 {
     $viewer = ws_api_viewer();
     $data = ws_api_task_input($params);
+    $left_out = ws_api_task_refs_left_out($params);
+
+    if ($left_out) {
+        api_answer_warnings($left_out);
+    }
 
     if (empty($data['assignees'])) {
         $data['assignees'] = empty($data['department_id']) ? array((int) $viewer['id']) : array();
@@ -6530,6 +6557,11 @@ function ws_api_tasks_update($params)
     $viewer = ws_api_viewer();
     $task = ws_api_task_or_404($viewer, $params['id']);
     $data = ws_api_task_input($params);
+    $left_out = ws_api_task_refs_left_out($params);
+
+    if ($left_out) {
+        api_answer_warnings($left_out);
+    }
 
     $after = array_merge($task, $data);
     $after['start_date'] = array_key_exists('start_date', $data) ? (ws_date_or_null($data['start_date']) ?: null) : $task['start_date'];

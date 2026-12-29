@@ -2377,7 +2377,7 @@ function ws_api_routes()
                 array('name' => 'department_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
                 array('name' => 'channel_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
                 array('name' => 'ref_type', 'in' => 'query', 'type' => 'enum', 'values' => ws_record_type_keys()),
-                array('name' => 'ref_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
+                array('name' => 'ref_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'With ref_type; one without the other is not read.'),
                 array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime'),
                 array('name' => 'delegate', 'in' => 'query', 'type' => 'string', 'max_length' => 32, 'description' => 'Handed to an assistant: any, none, ai, claude, or mcp:<server id> for an MCP server\'s alias.'),
                 array('name' => 'agent_channels', 'in' => 'query', 'type' => 'enum', 'values' => array('include', 'only'), 'description' => 'include adds the tasks of agent channels; only lists theirs alone.'),

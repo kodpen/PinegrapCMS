@@ -2099,6 +2099,13 @@ function ws_tasks_filters_sql($filters)
             AND r.ref_type = '" . e($filters['ref_type']) . "' AND r.ref_id = '" . (int) $filters['ref_id'] . "'";
     }
 
+    // Beside another scope than their own.
+    foreach (array('in_department' => 't.department_id', 'in_channel' => 't.channel_id') as $key => $column) {
+        if ((int) ($filters[$key] ?? 0) > 0) {
+            $where[] = $column . " = '" . (int) $filters[$key] . "'";
+        }
+    }
+
     if (!empty($filters['updated_since'])) {
         $where[] = "t.updated_at >= '" . (int) $filters['updated_since'] . "'";
     }
@@ -2184,7 +2191,9 @@ function ws_tasks_filters_sql($filters)
  * @param array $viewer
  * @param array $filters scope (mine | created | department | channel | all),
  *                       status (open | done | all | a status), department_id,
- *                       channel_id, from, to (due date range), ref_type, ref_id,
+ *                       channel_id (each read by its own scope;
+ *                       in_department and in_channel narrow any scope),
+ *                       from, to (due date range), ref_type, ref_id,
  *                       updated_since, delegate (any | none | an assistant's
  *                       key), limit, agent_channels ('' | include |
  *                       only; only the readers that pass it leave agent

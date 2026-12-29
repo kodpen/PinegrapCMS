@@ -101,3 +101,29 @@ function test_api_answer_declared_parts_that_may_be_null()
 	pg_assert_same('WorkspacePersonalPlanMail?', ws_api_personal_plan_schema()['mail']);
 	pg_assert_same(array('conversation_id' => 'integer', 'subject' => 'string'), ws_api_personal_plan_mail_schema());
 }
+
+// department_id and channel_id were read only by the scope of their name:
+// beside mine, created or all they were dropped without a word.
+function test_api_answer_declared_the_task_list_narrows_every_scope()
+{
+	pg_assert_same(
+		array("t.department_id = '4'", "t.channel_id = '9'"),
+		ws_tasks_filters_sql(array('status' => 'all', 'in_department' => 4, 'in_channel' => 9))['where']
+	);
+	pg_assert_same(array(), ws_tasks_filters_sql(array('status' => 'all', 'department_id' => 4, 'channel_id' => 9))['where'], 'the Board keeps its own reading');
+
+	$filters = ws_api_tasks_list_narrow(array('id' => 1), array('department_id' => 4, 'channel_id' => 9));
+	pg_assert_same(4, $filters['in_department']);
+	pg_assert_same(9, $filters['in_channel']);
+}
+
+function test_api_answer_declared_a_ref_left_out_is_told()
+{
+	pg_assert_same(array(), ws_api_task_refs_left_out(array()));
+	pg_assert_same(array(), ws_api_task_refs_left_out(array('refs' => null)));
+	pg_assert_same(array(), ws_api_task_refs_left_out(array('refs' => array(array('type' => 'order', 'id' => 1)))));
+
+	$told = ws_api_task_refs_left_out(array('refs' => array(array('type' => 'order', 'id' => 1), array('type' => 'nothing', 'id' => 2), 'x')));
+	pg_assert_same(1, count($told));
+	pg_assert_contains('refs[1], refs[2]', $told[0]);
+}
