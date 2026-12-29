@@ -325,6 +325,12 @@ function ws_keeper_start_waits($graph, $now, $person = false)
         return '';
     }
 
+    // Whoever wrote the line knows of it, so nobody is mailed; what else is
+    // asked below would be told as the reason.
+    if (!WS_SITE_KEEPER_OPEN) {
+        return lang('The Site keeper is not open on this site yet.');
+    }
+
     // Files or tables change under it: its next time comes by itself.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
 

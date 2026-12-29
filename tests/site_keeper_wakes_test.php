@@ -25,15 +25,16 @@ require_once(__DIR__ . '/helpers/php_run.php');
  * duty "a", whose flow is 8 and whose start box is row 1.
  *
  * @param string $script fills $out
+ * @param bool   $open   WS_SITE_KEEPER_OPEN
  * @return mixed $out, null where PHP cannot be started again
  */
-function site_keeper_wakes_test_run($script)
+function site_keeper_wakes_test_run($script, $open = true)
 {
 	if (!extension_loaded('pdo_sqlite')) {
 		return null;
 	}
 
-	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
+	$ran = pg_test_php_run('define("WS_SITE_KEEPER_OPEN", ' . ($open ? 'true' : 'false') . '); define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 define('TIMEZONE', 'Europe/Berlin'); date_default_timezone_set('Europe/Berlin');
 $noon = mktime(12, 0, 0, 3, 11, 2026);
 $pdo = pg_test_sqlite();
@@ -334,7 +335,7 @@ PHP
 // minutes at most on one that has it.
 function test_site_keeper_look_is_made_every_ten_minutes()
 {
-	$out = site_keeper_wakes_test_run(<<<'PHP'
+	$script = <<<'PHP'
 $config = array(); $sent = array();
 $pdo->exec("CREATE TABLE ws_site_keepers (id INTEGER PRIMARY KEY, living INTEGER, state TEXT, allowed_at INTEGER)");
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
@@ -343,26 +344,30 @@ $look = str_replace(array('<?php', 'require_once(PG_FUNCTIONS_DIR'), array('', '
 function ws_keeper_permission($keeper) { return array('trial_until' => 77); }
 function ws_keeper_tools_look($keeper, $now) {}
 function ws_keeper_seen_look($keeper, $now) {}
-function pg_keeper_beat($now) {}
+$beats = 0;
+function pg_keeper_beat($now) { $GLOBALS['beats']++; }
 function ws_keeper_trial_mail($keeper, $actor, $until, $now) { $GLOBALS['sent'][] = array('trial', $actor === PG_SITE_KEEPER_ID, $until); }
 function ws_keeper_summary_send($keeper, $actor, $until, $now) { $GLOBALS['sent'][] = array('summary', $actor === PG_SITE_KEEPER_ID, $until); }
 function ws_keeper_watch_mail($keeper, $now) { }
 eval($look);
 foreach (array(0, 60, 599, 600, 660, -3600) as $later) { $out['looked'][] = ws_site_keeper_look($now + $later); }
 $out['sent'] = array_slice($sent, 0, 2);
+$out['beats'] = $beats;
 define('WORKSPACE_ENABLED', true);
 $out['works'][] = pg_site_keeper_works();
 foreach (array("INSERT INTO ws_site_keepers VALUES (1, NULL, 'ended', 5)", "INSERT INTO ws_site_keepers VALUES (2, 1, 'set_up', 0)", "UPDATE ws_site_keepers SET allowed_at = 5", "UPDATE ws_site_keepers SET state = 'paused' WHERE id = 2") as $sql) { db($sql); $out['works'][] = pg_site_keeper_works(); }
-PHP
-	);
+PHP;
+	$out = site_keeper_wakes_test_run($script);
+	$shut = site_keeper_wakes_test_run($script, false);
 
-	if ($out === null) {
+	if (($out === null) || ($shut === null)) {
 		return;
 	}
 
 	pg_assert_same(array(true, false, false, true, false, true), $out['looked'], 'a clock set back holds nothing up');
 	pg_assert_same(array(array('trial', true, 77), array('summary', true, 77)), $out['sent']);
 	pg_assert_same(array(false, false, false, true, false), $out['works'], 'none, ended, not allowed, at work, paused');
+	pg_assert_same(array($out['looked'], array(), $out['beats']), array($shut['looked'], $shut['sent'], $shut['beats']), 'one whose line says false mails nothing, and the site is still heard of');
 }
 
 // A flow that starts at a time and was started by an event has the event's

@@ -704,6 +704,42 @@ PHP;
 	pg_assert_same(array(array('failed', 'stopped'), 3), array_slice($out['spent'], 1), 'a refusal for the tokens is told as before');
 }
 
+// A site whose line says false hears nothing of its keeper's standstill: no
+// reason but the line itself would be true.
+function test_site_keeper_shut_by_its_line_mails_no_other_reason()
+{
+	$out = site_keeper_allowance_test_run('
+		$licence = "expired"; quota(1000, 1000, $noon + 5 * 86400);
+		$ask = function ($at, $person = false) { return ws_keeper_start_waits(graph(45000), $at, $person); };
+		$out["said"] = array_values(array_unique(array($ask($noon), $ask($noon + 86400), $ask($noon + 2 * 86400), $ask($noon, true))));
+		// An assistant that may not be the keeper is told of as well.
+		keeper(array("assistant" => "model:9")); $out["unfit"] = $ask($noon + 3 * 86400);
+		$out["mails"] = $mails;', false);
+
+	if ($out !== null) {
+		$shut = 'The Site keeper is not open on this site yet.';
+		pg_assert_same(array('said' => array($shut), 'unfit' => $shut, 'mails' => array()), $out);
+	}
+
+	// Its channel is no reason either, and is asked before the start is.
+	pg_assert_contains("WS_SITE_KEEPER_OPEN && ((\$viewer['report_channel'] ?? 0) <= 0)", pg_test_function_source('ws_flow_anchor_start'));
+}
+
+// A subscription that really is not valid is told of once a day where the
+// line says true.
+function test_site_keeper_open_by_its_line_mails_that_the_subscription_ended()
+{
+	$out = site_keeper_allowance_test_run('
+		$licence = "expired"; quota(10000000, 0, $noon + 5 * 86400);
+		$ask = function ($at) { return array(ws_keeper_start_waits(graph(45000), $at), count($GLOBALS["mails"])); };
+		$out = array($ask($noon), $ask($noon + 60), $ask($noon + 86400), $mails[0]);');
+
+	if ($out !== null) {
+		$said = 'The subscription is not valid now, so the Site keeper starts no duty.';
+		pg_assert_same(array(array($said, 1), array($said, 1), array($said, 2), 'Shop: The subscription is not valid now, so no duty starts'), $out);
+	}
+}
+
 // A site that wrote WS_SITE_KEEPER_OPEN as false before it updated, with a
 // keeper that was allowed earlier: no duty starts by its rhythm, by a wake or
 // by a person's press, and no request that would use tokens is written.
@@ -734,6 +770,8 @@ function test_site_keeper_shut_by_its_line_starts_nothing()
 		$count = function ($table) { return (int) db_value("SELECT COUNT(*) FROM " . $table); };
 		$out["wake"] = ws_site_keeper_wakes_run(array("id" => PG_SITE_KEEPER_ID), time());
 		$out["left"] = db_value("SELECT status FROM ws_site_keeper_wakes");
+		// Looked at and put off, so it does not count as one nobody looked at.
+		$out["later"] = db_value("SELECT due_at FROM ws_site_keeper_wakes") > time();
 		$out["rhythm"] = (start(false, "sched:1") === "");
 		$out["press"] = (start(true, "hand:1") === "");
 		$out["runs"] = $count("ws_flow_runs"); $out["requests"] = $count("ws_ai_requests");
@@ -746,7 +784,7 @@ function test_site_keeper_shut_by_its_line_starts_nothing()
 		return;
 	}
 
-	pg_assert_same(array('wake' => 0, 'left' => 'waiting', 'rhythm' => false, 'press' => false, 'runs' => 0, 'requests' => 0, 'tokens' => 0), $shut);
-	pg_assert_same(array('wake' => 1, 'left' => 'taken', 'rhythm' => true, 'press' => true, 'runs' => 3, 'requests' => 3, 'tokens' => 1500), $open, 'the same site with the line true');
+	pg_assert_same(array('wake' => 0, 'left' => 'waiting', 'later' => true, 'rhythm' => false, 'press' => false, 'runs' => 0, 'requests' => 0, 'tokens' => 0), $shut);
+	pg_assert_same(array('wake' => 1, 'left' => 'taken', 'later' => false, 'rhythm' => true, 'press' => true, 'runs' => 3, 'requests' => 3, 'tokens' => 1500), $open, 'the same site with the line true');
 	pg_assert_contains('ws_keeper_start_waits($graph, time(), ', pg_test_function_source('ws_flow_anchor_start'), 'each start of a duty asks');
 }
