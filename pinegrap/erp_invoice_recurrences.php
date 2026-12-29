@@ -34,6 +34,7 @@ $periods = erp_expense_recurring_periods();
 $modes = erp_invoice_recurring_modes();
 $output_rows = '';
 $recurrences = erp_invoice_recurrences(!$show_stopped);
+$recurrences_count = (count($recurrences) < 500) ? count($recurrences) : erp_invoice_recurrences_count(!$show_stopped);
 
 // The invoice screens' back arrow returns here, to the same view.
 $output_send_to = '&send_to=' . urlencode(REQUEST_URL);
@@ -66,7 +67,7 @@ $output_list = '';
 if ($output_rows === '') {
     // Nothing running, but stopped repeats exist: point to the view that
     // shows them instead of saying there are none.
-    $output_empty = (!$show_stopped && !empty(erp_invoice_recurrences(false)))
+    $output_empty = (!$show_stopped && (erp_invoice_recurrences_count(false) > 0))
         ? lang('No invoice repeats right now. Choose "All" to see the stopped ones.')
         : lang('No invoice repeats yet. Open an issued invoice typed in the ERP and use "Repeat this invoice".');
     $output_list = '<div class="ws-empty py-7"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . $output_empty . '</div>';
@@ -87,7 +88,7 @@ pg_page_shell([
 ]) . '
 <main id="content" class="container-fluid">
     ' . pg_screen_toolbar(array(
-        'grow'   => '<span class="pg-text-meta">' . h(lang(array('string' => '{var:1} repeating invoice(s)', 'vars' => array(count($recurrences))))) . '</span>',
+        'grow'   => '<span class="pg-text-meta">' . h(lang(array('string' => '{var:1} repeating invoice(s)', 'vars' => array(pg_format_number($recurrences_count, 0))))) . '</span>',
         'search' => pg_filter_select('all', array('' => lang('Running'), '1' => lang('All')), $show_stopped ? '1' : '', array('label' => lang('Show'), 'icon' => 'funnel', 'action' => 'erp_invoice_recurrences.php')),
     )) . '
     <div class="row">
@@ -115,7 +116,8 @@ pg_page_shell([
                         <tbody>' . $output_rows . '</tbody>
                     </table>
                 </div>
-                <div class="form-text px-5 pb-5">' . lang('The total is what the next invoice comes to at today\'s tax rates; a stopped one shows its source invoice\'s. A day in a locked period is skipped; anything else that stands in the way is retried the next day.') . '</div>') . '
+                <div class="form-text px-5 pb-5">' . lang('The total is what the next invoice comes to at today\'s tax rates; a stopped one shows its source invoice\'s. A day in a locked period is skipped; anything else that stands in the way is retried the next day.')
+                    . (($recurrences_count > count($recurrences)) ? ' ' . h(lang(array('string' => 'The first {var:1} of {var:2} are listed, by the date of their next invoice.', 'vars' => array(pg_format_number(count($recurrences), 0), pg_format_number($recurrences_count, 0))))) : '') . '</div>') . '
             </div>
         </div>
     </div>

@@ -1,0 +1,92 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Runs the reads that used to stop at the first N rows over an in-memory
+ * database holding more than N, and prints what each gave as JSON after
+ * @@RESULT@@. The functions are taken from their files; what they call beside
+ * the database is stood in for here.
+ *
+ * Not a test file: tests/first_n_rows_test.php runs it as a process of its own.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+namespace PgFirstRows;
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+date_default_timezone_set('UTC');
+define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+define('WORKSPACE_ENABLED', true);
+require __DIR__ . '/sqlite.php';
+
+$con = \pg_test_sqlite(array('IF' => function ($if, $then, $else) { return $if ? $then : $else; }));
+
+// MySQL compares a number with a quoted number as numbers, SQLite does not.
+function db_items($sql) { return $GLOBALS['con']->query(preg_replace("/(=|>|<) '(\d+)'/", '$1 $2', $sql))->fetchAll(\PDO::FETCH_ASSOC); }
+function db_values($sql) { return array_map(function ($row) { return reset($row); }, db_items($sql)); }
+function db_value($sql) { $rows = db_items($sql); return $rows ? reset($rows[0]) : ''; }
+function escape($value) { return str_replace("'", "''", (string) $value); }
+// A name in a string is looked for among the functions here.
+function function_exists($name) { return \function_exists(__NAMESPACE__ . '\\' . $name); }
+function array_map($does, $list) { return \array_map((is_string($does) && function_exists($does)) ? __NAMESPACE__ . '\\' . $does : $does, $list); }
+function e($value) { return escape($value); }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
+function lang($text)
+{
+	$out = is_array($text) ? $text['string'] : $text;
+
+	foreach (is_array($text) ? (array) ($text['vars'] ?? array()) : array() as $index => $value) {
+		$out = str_replace('{var:' . ($index + 1) . '}', (string) $value, $out);
+	}
+
+	return $out;
+}
+
+// Fills a table with $count rows, each what $row gives for its number.
+function fill($table, $count, $row)
+{
+	$GLOBALS['con']->beginTransaction();
+
+	for ($i = 1; $i <= $count; $i++) {
+		$values = $row($i);
+		$GLOBALS['con']->prepare('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($values)) . ') VALUES (' . implode(', ', array_fill(0, count($values), '?')) . ')')->execute(array_values($values));
+	}
+
+	$GLOBALS['con']->commit();
+}
+
+// Reads some functions of a file into this namespace.
+function take($path, array $names)
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $path . '.php'));
+
+	foreach ($names as $name) {
+		if (preg_match('/^function ' . $name . '\(.*?^\}/ms', $source, $function)) {
+			eval('namespace PgFirstRows; ' . preg_replace('/^\s*require_once.*$/m', '', $function[0]));
+		}
+	}
+}
+
+$out = array();
+
+// The repeating invoices: 520 run, 10 stopped; the last 20 are due later.
+function erp_invoice_recurring_ready() { return true; }
+function erp_invoice_recurrences_today($rows) { return $rows; }
+take('erp/invoice_recurring', array('erp_invoice_recurrences', 'erp_invoice_recurrences_count'));
+$con->exec('CREATE TABLE erp_accounts (id INT, title TEXT)');
+$con->exec('CREATE TABLE erp_invoice_recurrences (id INT, account_id INT, source_invoice_id INT, last_invoice_id INT, status TEXT, next_date TEXT)');
+$con->exec('CREATE TABLE erp_invoices (id INT, account_id INT, direction TEXT, doc_type TEXT, full_number TEXT, issue_date TEXT, due_date TEXT, currency TEXT, exchange_rate REAL, grand_total INT, paid_total INT, status TEXT, order_id INT, parent_invoice_id INT)');
+fill('erp_invoice_recurrences', 530, function ($i) {
+	return array('id' => $i, 'account_id' => 1, 'status' => ($i <= 520) ? 'active' : 'stopped', 'next_date' => ($i <= 500) ? '2027-01-10' : '2027-03-01');
+});
+$out['repeats'] = array(count(erp_invoice_recurrences(true)), count(erp_invoice_recurrences(true, 0)), count(erp_invoice_recurrences(true, 0, '2027-02-01')), erp_invoice_recurrences_count(true), erp_invoice_recurrences_count(false));
+
+echo '@@RESULT@@' . json_encode($out);

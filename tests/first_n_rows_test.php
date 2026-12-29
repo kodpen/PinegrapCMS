@@ -1,0 +1,48 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the reads that stopped at the first N rows and said nothing: a sum
+ * over a cut list, a job that never came back for the rest, a choice whose
+ * list was cut. Each runs over an in-memory database holding more than N rows
+ * (tests/helpers/first_n_rows_run.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function first_n_rows_test_run($key)
+{
+	static $run = null;
+
+	if ($run === null) {
+		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/first_n_rows_run.php') . ' 2>&1');
+		$parts = explode('@@RESULT@@', $output);
+		$run = (count($parts) === 2) ? json_decode($parts[1], true) : null;
+
+		pg_assert_true(is_array($run), 'the reads ran: ' . substr($output, 0, 600));
+	}
+
+	return $run[$key];
+}
+
+function test_first_n_rows_the_forecast_adds_every_repeating_invoice()
+{
+	pg_assert_same(array(500, 520, 500, 520, 530), first_n_rows_test_run('repeats'), 'the list draws 500; all of them, those due by a day and both counts are whole');
+
+	$source = pg_test_function_source('erp_cash_forecast_items');
+	pg_assert_contains('erp_invoice_recurrences(true, 0, $last)', $source, 'the forecast reads every repeat due by its last day');
+}
+
+function test_first_n_rows_the_repeats_screen_says_how_many_of_how_many()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_invoice_recurrences.php');
+	pg_assert_contains('$recurrences_count > count($recurrences)', $source, 'a cut list says so');
+	pg_assert_contains("array(pg_format_number(\$recurrences_count, 0))", $source, 'the toolbar gives the whole count');
+}
