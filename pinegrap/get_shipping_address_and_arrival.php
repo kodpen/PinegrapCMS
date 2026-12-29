@@ -319,9 +319,8 @@ function get_shipping_address_and_arrival($properties) {
     // get countries for country selection
     $countries = db_items("SELECT name, code, zip_code_required AS zip FROM countries ORDER BY name", 'code');
 
-    foreach ($countries as $country) {
-        $country_options[$country['name']] = $country['code'];
-    }
+    // Named and ordered in the site's language, as on the billing page.
+    $country_options += pg_geo_country_select_values($countries);
 
     $states = pg_state_rows();
 
@@ -558,7 +557,7 @@ function get_shipping_address_and_arrival($properties) {
                         "state_code": "' . escape_javascript($verified_shipping_address['state_code']) . '",
                         "zip_code": "' . escape_javascript($verified_shipping_address['zip_code']) . '",
                         "country_code": "' . escape_javascript($verified_shipping_address['country_code']) . '",
-                        "country_name": "' . escape_javascript($verified_shipping_address['country_name']) . '"
+                        "country_name": "' . escape_javascript(pg_geo_country_label($verified_shipping_address['country_name'], $verified_shipping_address['country_code'])) . '"
                     };' . "\n";
                 
                 $count++;
@@ -577,10 +576,13 @@ function get_shipping_address_and_arrival($properties) {
             
             $countries = array();
             
-            // loop through the countries in order to add them to array
+            // Named and ordered in the site's language, like the address's own list.
             while ($row = mysqli_fetch_assoc($result)) {
+                $row['label'] = pg_geo_country_label($row['name'], $row['code']);
                 $countries[] = $row;
             }
+
+            $countries = pg_geo_sort_by_label($countries);
             
             $output_verified_country_options = '';
             
@@ -593,7 +595,7 @@ function get_shipping_address_and_arrival($properties) {
                     $selected = ' selected="selected"';
                 }
                 
-                $output_verified_country_options .= '<option value="' . $country['id'] . '"' . $selected . '>' . h($country['name']) . '</option>';
+                $output_verified_country_options .= '<option value="' . $country['id'] . '"' . $selected . '>' . h($country['label']) . '</option>';
             }
             
             $output_shipping_address =

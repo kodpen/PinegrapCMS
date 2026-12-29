@@ -154,9 +154,8 @@ function get_affiliate_sign_up_form_screen_content($properties)
         db_items("SELECT name, code, zip_code_required AS zip FROM countries ORDER BY name",
             'code');
 
-    foreach ($countries as $country) {
-        $country_options[$country['name']] = $country['code'];
-    }
+    // Named and ordered in the site's language, as on the billing page.
+    $country_options += pg_geo_country_select_values($countries);
 
     $states = pg_state_rows();
 
