@@ -30,6 +30,7 @@ function api_storefront_cart_schema() {
 		'id'                    => 'integer',
 		'cart_token'            => 'string?',
 		'cart_token_expires_at' => 'datetime?',
+		'cart_token_expires_at_unix' => 'integer?',
 		'currency'              => 'string',
 		'lines' => array(array(
 			'id'              => 'integer',

@@ -93,3 +93,11 @@ function test_api_answer_declared_a_refusal_of_a_handler_is_in_the_document()
 	pg_assert_true($read > 700, 'the handlers are found: ' . $read);
 	pg_assert_same(array(), $missing, 'every refusal is declared (also_answers)');
 }
+
+function test_api_answer_declared_parts_that_may_be_null()
+{
+	pg_assert_same('integer?', api_storefront_cart_schema()['cart_token_expires_at_unix']);
+	pg_assert_same('WorkspaceScreenLastFill?', ws_api_screen_schema()['last_fill']);
+	pg_assert_same('WorkspacePersonalPlanMail?', ws_api_personal_plan_schema()['mail']);
+	pg_assert_same(array('conversation_id' => 'integer', 'subject' => 'string'), ws_api_personal_plan_mail_schema());
+}
