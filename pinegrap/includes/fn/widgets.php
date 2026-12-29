@@ -5290,7 +5290,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
                 "SELECT page_name FROM page WHERE page_id = '" . (int)$login_page_id . "' LIMIT 1"
             );
             if ($login_page_name !== '') {
-                $login_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($login_page_name);
+                $login_url = _pg_sw_page_base() . encode_url_path($login_page_name);
                 go($login_url);
                 return '';
             }

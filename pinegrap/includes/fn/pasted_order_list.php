@@ -433,7 +433,7 @@ function pg_pasted_list_line_text(array $line, array $products)
 
         case 'several':
             return lang(array('string' => 'More than one product has this code: {var:1}. Add the one you mean by itself.', 'vars' => array(implode(', ', array_map(function ($id) use ($products) {
-                return pg_product_pair_name($products[$id]['name'], $products[$id]['short_description']);
+                return pg_product_pair_name($products[$id]['name'], pg_tr_data_text((string) $products[$id]['short_description']));
             }, array_slice($line['ids'], 0, 5))))));
 
         case 'ways':

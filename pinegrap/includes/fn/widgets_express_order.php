@@ -819,6 +819,7 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
         '^^__item_remove_url^^'           => h($remove_url),
         // The accessible name of the row's remove link (_eo_name_remove_link()).
         '^^__item_remove_label^^'         => h(pg_sw_remove_label($title)),
+        '^^__item_label_name^^'           => h(pg_tr_data_text($title)),
         '^^__item_form_html^^'            => $extra_html,
         '^^__item_form_data_html^^'       => $form_part,
         '^^__item_gift_card_html^^'       => $gc_part,
@@ -1211,7 +1212,7 @@ function _eo_name_remove_link(&$node)
         $attrs[] = $attr;
     }
     $attrs[] = array('name' => 'aria-label', 'value' => ($words === '' || $words === lang('Remove'))
-        ? '^^__item_remove_label^^' : $words . ': ^^__item_short_description^^');
+        ? '^^__item_remove_label^^' : pg_tr_data_text($words) . ': ^^__item_label_name^^');
     $node['props']['_attrs'] = $attrs;
 }
 

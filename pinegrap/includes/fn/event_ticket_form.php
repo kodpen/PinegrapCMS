@@ -73,7 +73,7 @@ function pg_event_ticket_form_rows(array $kinds, array $products, $spots, array 
             'product_id' => $id,
             'places'     => $kind['places'],
             'kind_left'  => $kind_left,
-            'title'      => ($title !== '') ? $title : trim((string) ($product['name'] ?? '')),
+            'title'      => (string) pg_tr_data_text(($title !== '') ? $title : trim((string) ($product['name'] ?? ''))),
             'state'      => (($places === 0) || ($kind_left === 0)) ? 'full' : (($stock === 0) ? 'out' : 'open'),
             'most'       => $limits ? min($limits) : null,
             'product'    => $product);

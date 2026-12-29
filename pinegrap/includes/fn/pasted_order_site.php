@@ -70,7 +70,7 @@ function pg_pasted_site_refusal(array $product, $quantity)
     $stock = pg_cart_add_stock_refusal($product, $quantity);
 
     if ($stock === 'unavailable') {
-        return lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(pg_product_store_name($product['short_description'], $product['name']))));
+        return lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(pg_tr_data_text(pg_product_store_name($product['short_description'], $product['name'])))));
     }
 
     $pieces = pg_line_quantity_refusal_text($product, $quantity, 'cart');

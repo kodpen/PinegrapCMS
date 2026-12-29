@@ -71,6 +71,7 @@ function db_items($sql)
 	return array();
 }
 function db($sql) { return true; }
+function pg_tr_data_text($text) { return $text; }
 function pg_product_store_name($title, $code) { return ($title !== '') ? $title : $code; }
 function pg_preorder_wanted_refusal($product_id, $wanted) { return ''; }
 

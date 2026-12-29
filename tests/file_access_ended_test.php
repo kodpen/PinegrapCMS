@@ -110,6 +110,7 @@ function db_value($query) {
 	if (strpos($query, 'FROM stock_locations') !== false) { return $site['locations'] ? 2 : 0; }
 	return (strpos($query, 'folder_access_control_type') !== false) ? 'public' : 0;
 }
+function pg_tr_data_text($text) { return $text; }
 require PG_FUNCTIONS_DIR . '/includes/authentication.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/lang_files.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/lang.php';

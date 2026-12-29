@@ -662,7 +662,7 @@ if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('ad
         $lf->mark_error('quick_add_product_id', lang('The item that you selected could not be found. Please select a different item to add.'));
     } elseif (($qa_product['enabled'] != 1)
               || (($qa_product['inventory'] == 1) && ($qa_product['inventory_quantity'] <= 0) && ($qa_product['backorder'] != 1))) {
-        $lf->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($qa_product['short_description'], $qa_product['name'])))), false);
+        $lf->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_tr_data_text(pg_product_store_name($qa_product['short_description'], $qa_product['name']))))), false);
     } else {
         // A shippable product on a multi-recipient site has to say who it is
         // for; everywhere else the question does not exist.
@@ -772,7 +772,7 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
                         require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
                         $_save_date = ((int)$_save_line['calendar_event_id'] === 0) ? pg_event_ticket_only_refusal($_save_line['product_id'], $_save_unavailable) : '';
                         $lf->mark_error('save_item_id', ($_save_date !== '') ? pg_event_ticket_only_html($_save_date)
-                            : lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($_save_unavailable))), false);
+                            : lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_tr_data_text($_save_unavailable)))), false);
                     } else {
                         pg_cart_restore_line($_save_iid);
                         $lf->add_notice(lang('Item restored to cart.'));
