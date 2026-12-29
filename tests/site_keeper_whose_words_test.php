@@ -478,6 +478,8 @@ function test_site_keeper_whose_words_of_components()
 function test_site_keeper_whose_words_of_what_a_page_tool_places()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+	// Another test's pages leave the highest id handed out; this one names its ids.
+	_pg_dai_id_floor(-1);
 	$tree = pg_design_ai_tree(array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array(
 		array('type' => 'semantic', '_id' => 'sd_2', 'props' => array('tag' => 'p', 'text' => 'Own text'), 'children' => array()))));
 	$text = array('type' => 'semantic', '_id' => 'sd_9', 'props' => array('tag' => 'h2', 'text' => 'A', '_open' => array(array('id' => 'of_title01', 'kind' => 'shown', 'label' => 'Words of a field'))), 'children' => array());

@@ -3372,7 +3372,14 @@
                 ctx.fieldDrawer = answer.field_drawer;
                 newFieldsDraw(ctx, {});
             }
-        }).catch(function () {});
+        }).catch(function (error) {
+            // A channel's required fields would go unseen: the place of the
+            // fields says that they could not be read.
+            if ((ctx.fieldChannel === channel) && document.body.contains(ctx.fieldsBox)) {
+                ctx.h.clear(ctx.fieldsBox);
+                ctx.fieldsBox.appendChild(ctx.h.el('div', 'small fg-danger', (error && error.message) ? error.message : ctx.h.t('error_generic')));
+            }
+        });
     }
 
     // The values as the controls hold them, a text box or a switch as it
