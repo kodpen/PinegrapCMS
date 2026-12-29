@@ -1157,7 +1157,7 @@ function ws_keeper_look_why_said($why)
     $said = array(
         'maintenance' => lang('the site is in maintenance mode'),
         'shut'        => lang('visitors sign in to read it'),
-        'keyless'     => lang('this site has no encryption key of its own, so nothing published here can be checked; an administrator sets one in Settings, Accounts and sign-in, Encryption key'),
+        'keyless'     => lang('this site has no encryption key of its own, so nothing published here can be checked; an administrator sets one in Site Settings › Accounts and sign-in › Encryption key'),
         'door'        => lang('the server asks for a password before the site'),
         'stranger'    => lang('something else answered in the place of the site: a cache or a maintenance page before it, or another site under its name'),
         'steps'       => lang('the page is filled by what its visitor does or by a record'),

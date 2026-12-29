@@ -17623,6 +17623,7 @@
     "this channel's": "celle de ce canal",
     "this job did not make the draft": "cette tâche n’a pas créé le brouillon",
     "this page": "cette page",
+    "this site has no encryption key of its own, so nothing published here can be checked; an administrator sets one in Site Settings › Accounts and sign-in › Encryption key": "ce site n’a pas sa propre clé de chiffrement, rien de ce qui est publié ici ne peut donc être vérifié ; un administrateur la définit dans Paramètres du site › Comptes et connexion › Clé de chiffrement",
     "this window": "cette fenêtre",
     "thread_id is not a discussion: send a channel as channel_id.": "thread_id n’est pas une discussion : envoyez un canal comme channel_id.",
     "through the guest link": "par le lien d’invité",
