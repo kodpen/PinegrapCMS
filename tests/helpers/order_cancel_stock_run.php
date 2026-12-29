@@ -271,7 +271,11 @@ function refund_returns($order_id, array $returns)
 			db("UPDATE order_items SET shipped_quantity = " . $units . ", show_shipped_quantity = 1 WHERE id = " . ($order_id * 100 + $line));
 		}
 
-		$out[] = array(array_column(pg_return_load($id)['items'], 'unsent_quantity'), $offer, $given);
+		// Before PHP 8.1 PDO reads a number of SQLite as text; NULL stays NULL.
+		$kept = array_map(function ($units) {
+			return ($units === null) ? null : (int) $units;
+		}, array_column(pg_return_load($id)['items'], 'unsent_quantity'));
+		$out[] = array($kept, $offer, $given);
 	}
 
 	return $out;
