@@ -1786,6 +1786,8 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $values)
     $tried = (array) json_decode((string) $before['config'], true);
     $config += array_filter(array('outside_words' => (!empty($tried['outside_words']) || $woken
         || ws_outside_words_start($run, ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $list ? (string) (ws_assist_sources($actor)[$config['source']]['type'] ?? 'none') : '')) ? 1 : 0));
+    // A service the try before asked counts for this one too.
+    $config += array_intersect_key($tried, array('service_asked' => true));
     // Those of the try before were a listed web page's alone, or not.
     $config += (!empty($config['outside_words']) && (empty($tried['outside_words']) || !empty($tried['outside_else']))) ? array('outside_else' => 1) : array();
 

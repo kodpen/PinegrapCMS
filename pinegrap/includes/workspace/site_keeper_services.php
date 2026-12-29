@@ -85,7 +85,7 @@ function ws_keeper_services_html($duty)
 
     foreach ($duty['mcp'] as $server) {
         $rows .= ws_keeper_allow_switch_html('ws-keeper-may-' . $duty['key'] . '-service-' . $server['id'], 'amber', 'bi-plug', $server['name'],
-            lang('This service receives what the run knows: the records it read and what it read from outside. Ticked: this duty puts nothing on the site by itself, each of its articles waits for a person\'s approval. Not ticked: this duty does not use the service.'),
+            lang('This service receives what the run knows: the records it read and what it read from outside. Ticked: this duty publishes no page and no article by itself, each waits for a person\'s approval; everything else it may do goes on. Not ticked: this duty does not use the service.'),
             in_array($server['id'], $duty['services'], true), ' data-service="' . (int) $server['id'] . '"', true);
     }
 
@@ -107,6 +107,33 @@ function ws_keeper_services_wait($duty)
     return array_values(array_column(array_filter($duty['mcp'], function ($server) use ($duty) {
         return !in_array($server['id'], $duty['services'], true);
     }), 'name'));
+}
+
+/**
+ * Whether a run has had a connected service: one ticked as it began, or one
+ * it asked since. It holds for the whole run, whatever the tick is now. Pure.
+ *
+ * @param array $job ws_assist_jobs, as it is kept now
+ * @return bool
+ */
+function ws_keeper_services_had($job)
+{
+    $config = json_decode((string) ($job['config'] ?? ''), true);
+
+    return !is_array($config) || !empty($config['mcp']) || !empty($config['service_asked']);
+}
+
+/**
+ * Notes on a run that it asks a connected service, before the service is asked.
+ *
+ * @param array $job
+ * @return bool false: it could not be noted, so the service is not asked
+ */
+function ws_keeper_services_asks($job)
+{
+    return ws_assist_config_change((int) $job['id'], function ($config) {
+        return array('service_asked' => 1) + $config;
+    });
 }
 
 /**

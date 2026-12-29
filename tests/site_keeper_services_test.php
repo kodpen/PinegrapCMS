@@ -118,7 +118,7 @@ function test_site_keeper_services_each_has_its_own_switch()
 	pg_assert_same(1, preg_match('/ checked data-service="3"/', $html));
 	pg_assert_same(1, substr_count($html, ' checked'), 'the other is off');
 	pg_assert_contains('Sky &lt;b&gt;', $html);
-	pg_assert_contains(h(lang('This service receives what the run knows: the records it read and what it read from outside. Ticked: this duty puts nothing on the site by itself, each of its articles waits for a person\'s approval. Not ticked: this duty does not use the service.')), $html);
+	pg_assert_contains(h(lang('This service receives what the run knows: the records it read and what it read from outside. Ticked: this duty publishes no page and no article by itself, each waits for a person\'s approval; everything else it may do goes on. Not ticked: this duty does not use the service.')), $html);
 	pg_assert_same('', ws_keeper_services_html(ws_keeper_duty(array('key' => 'a'))));
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/site_keeper.js');
@@ -151,7 +151,7 @@ function test_site_keeper_services_a_run_is_told_at_its_start()
  * What stands between a publication and the site (ws_keeper_held_more()), the
  * rest of the guard answering "go on" unless $world says otherwise.
  */
-function site_keeper_services_test_held($change, $duty, $world = array(), $last = false)
+function site_keeper_services_test_held($change, $duty, $world = array(), $last = false, $config = array())
 {
 	if (!function_exists('PgKeeperServicesHeld\ws_keeper_held_more')) {
 		eval('namespace PgKeeperServicesHeld; class S { public static $w; } ' . pg_test_function_source('ws_keeper_held_more') . '
@@ -167,7 +167,7 @@ function site_keeper_services_test_held($change, $duty, $world = array(), $last 
 
 	\PgKeeperServicesHeld\S::$w = $world + array('own' => '', 'before' => '', 'publish' => '', 'held' => '');
 
-	return \PgKeeperServicesHeld\ws_keeper_held_more(array('id' => 7, 'node_id' => 'n'), $change, $duty, 1000, $last);
+	return \PgKeeperServicesHeld\ws_keeper_held_more(array('id' => 7, 'node_id' => 'n', 'config' => json_encode((object) $config)), $change, $duty, 1000, $last);
 }
 
 function site_keeper_services_test_change($type, $action, $values)
@@ -226,6 +226,31 @@ function test_site_keeper_services_the_tick_counts_as_it_is_now()
 	}
 
 	pg_assert_contains('ws_keeper_write_refused($change)', pg_test_function_source('ws_change_apply'), 'the last look, on every road');
+}
+
+// A run that had a service keeps to that until it ends, whatever becomes of
+// the tick; the next one goes by the tick.
+function test_site_keeper_services_a_run_that_had_one_waits()
+{
+	$none = array('outside_texts' => true, 'after_web' => true, 'services' => array()) + ws_keeper_duty(site_keeper_services_test_duty());
+
+	foreach (array(
+		'a page'               => site_keeper_services_test_change('page_publish', 'update', array('published' => true)),
+		'a draft of a post'    => site_keeper_services_test_change('form', 'update', array('complete' => 1)),
+		'a post made complete' => site_keeper_services_test_change('record_new', 'create', array('title' => 'New', 'complete' => true)),
+	) as $what => $change) {
+		foreach (array(false, true) as $last) {
+			pg_assert_same('service', site_keeper_services_test_held($change, $none, array(), $last, array('mcp' => array(3))), $what . ', given as the run began');
+			pg_assert_same('service', site_keeper_services_test_held($change, $none, array(), $last, array('mcp' => array(), 'service_asked' => 1)), $what . ', asked since');
+			pg_assert_same('', site_keeper_services_test_held($change, $none, array(), $last, array('mcp' => array())), $what . ', a run without one');
+		}
+	}
+
+	pg_assert_true(ws_keeper_services_had(array('config' => '')), 'a run that cannot be read');
+
+	$asks = pg_test_function_source('ws_assist_outside_mcp_run');
+	pg_assert_true(strpos($asks, 'ws_keeper_services_asks($job)') < strpos($asks, 'ws_mcp_connection('), 'noted before the service is asked');
+	pg_assert_contains("array_intersect_key(\$tried, array('service_asked' => true))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php'), 'the try after it');
 }
 
 function test_site_keeper_services_the_run_knows_that_it_waits()

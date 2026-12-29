@@ -374,9 +374,11 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second.php');
     $why = ws_keeper_own_held($job, $change) ?: ws_keeper_before_held($change);
 
-    // A connected service of the duty: neither the second check nor the end
-    // of the quiet hours lets its publication out.
-    if (($why === '') && !empty($duty['services']) && ws_keeper_change_publishes($change)) {
+    // A connected service of the duty, or one this run was given: neither the
+    // second check nor the end of the quiet hours lets its publication out.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+
+    if (($why === '') && ws_keeper_change_publishes($change) && (!empty($duty['services']) || ws_keeper_services_had($job))) {
         return 'service';
     }
 
