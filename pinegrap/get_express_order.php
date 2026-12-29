@@ -2429,6 +2429,10 @@ function get_express_order_content($properties) {
                     </tr>';
             }
             
+            // The amounts above are decimals: their sum is made whole before it is
+            // asked whether anything is due.
+            $grand_total = pg_amount_whole($grand_total);
+
             $output_gift_card_discount = '';
             $gift_card_discount = 0;
             
@@ -2472,7 +2476,7 @@ function get_express_order_content($properties) {
                         $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                     
                     // update the grand total
-                    $grand_total = $grand_total - $gift_card_discount;
+                    $grand_total = pg_amount_whole($grand_total - $gift_card_discount);
                     
                     require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
 
@@ -5166,6 +5170,10 @@ function get_express_order_content($properties) {
                     prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html'));
             }
 
+            // The amounts above are decimals: their sum is made whole before it is
+            // asked whether anything is due.
+            $total = pg_amount_whole($total);
+
             // If gift cards are enabled then get applied gift cards
             // and prepare to output gift card discount.
             if (ECOMMERCE_GIFT_CARD) {
@@ -5208,7 +5216,7 @@ function get_express_order_content($properties) {
                         $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                     
                     // update the grand total
-                    $total -= $gift_card_discount;
+                    $total = pg_amount_whole($total - $gift_card_discount);
 
                     $gift_card_discount_info = prepare_price_for_output($gift_card_discount * 100, false, $discounted_price = '', 'html');
                 }
