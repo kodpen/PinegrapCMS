@@ -71,6 +71,10 @@ line(5, 1, 4, 1, 31);
 db::$con->exec("UPDATE event_tickets SET state = 'used' WHERE order_item_id IN (2, 5)");
 $out['march'] = report('2030-03');
 $out['april'] = report('2030-04');
+db::$con->exec('UPDATE order_items SET piece_places = 5 WHERE product_id = 2');
+$out['kept size'] = report('2030-03')[0];
+db::$con->exec('UPDATE order_items SET piece_places = NULL');
+$out['no size'] = report('2030-03')[0];
 $out['one event'] = report('2030-03', 2);
 $out['not allowed'] = report('2030-03', 0, array(1));
 

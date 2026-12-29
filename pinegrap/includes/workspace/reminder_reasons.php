@@ -36,14 +36,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_reminder_reasons($rows, $orders, $now)
 {
-    $unpaid = array_column(erp_overdue_unpaid_documents($rows, $orders), 'id');
+    $unpaid = array_map('erp_overdue_row_key', erp_overdue_unpaid_documents($rows, $orders));
     $cancelled = erp_overdue_cancelled_orders($orders);
     $reasons = array('covered' => array(), 'paid' => array(), 'cancelled' => array(), 'later' => array());
 
     foreach ($rows as $row) {
         if (isset($row['money_left']) && ((int) $row['money_left'] <= 0)) {
             $reasons['covered'][erp_fx_money_currency($row)][] = $row;
-        } elseif (!in_array($row['id'], $unpaid)) {
+        } elseif (!in_array(erp_overdue_row_key($row), $unpaid, true)) {
             $reasons['paid'][0][] = $row;
         } elseif (isset($cancelled[(int) ($row['order_id'] ?? 0)])) {
             $reasons['cancelled'][0][] = $row;
@@ -78,6 +78,7 @@ function ws_reminder_reason_text($reason, $orders)
     foreach (array_slice($reason['rows'], 0, 5) as $row) {
         $number = ((string) $row['full_number'] !== '') ? (string) $row['full_number'] : '#' . (int) $row['id'];
         $order = in_array($reason['kind'], array('paid', 'cancelled'), true) ? (string) ($orders[(int) $row['order_id']] ?? '') : '';
+        $number = (erp_overdue_row_key($row) < 0) ? lang(array('string' => '{var:1} (opening balance)', 'vars' => $number)) : $number;
         $numbers[] = ($order !== '') ? lang(array('string' => '{var:1} (order {var:2})', 'vars' => array($number, $order))) : $number;
     }
 
@@ -130,12 +131,12 @@ function ws_reminder_reason_text($reason, $orders)
 function ws_reminder_reasons_read($account_id, $candidates, $now, $names_orders)
 {
     $rows = array_merge(...array_values($candidates));
-    $ids = array_column($rows, 'id');
+    $ids = array_map('erp_overdue_row_key', $rows);
     $aged = array();
 
     // Overdue and in no list of the run: a counter sale its order says is paid.
     foreach (erp_aging_invoices('sales', date('Y-m-d', $now), array('account_id' => (int) $account_id)) as $row) {
-        if (((int) $row['days'] > 0) && !in_array($row['id'], $ids)) {
+        if (((int) $row['days'] > 0) && !in_array(erp_overdue_row_key($row), $ids, true)) {
             $aged[] = $row;
         }
     }

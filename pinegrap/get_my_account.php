@@ -279,6 +279,7 @@ function get_my_account($properties) {
         // currency has not reached yet reads in the old one.
         $charged_sql = pg_order_charged_ready() ? ",
                 charged_currency" : "";
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
 
         // The site orders and the counter sales made to the member: the
         // user_id of a counter sale is the cashier.
@@ -296,6 +297,7 @@ function get_my_account($properties) {
                 order_date,
                 status,
                 (total / 100) AS total" . $charged_sql . "
+                " . pg_order_exchange_to_pay_sql() . "
             FROM orders
             WHERE
                 " . $own_orders_sql . "
@@ -337,6 +339,12 @@ function get_my_account($properties) {
             foreach ($complete_orders as $key => $order) {
 
                 $order['total_info'] = pg_order_total_html($order);
+                $to_pay = pg_order_exchange_to_pay_text($order);
+
+                // Under the total, inside the text every layout prints.
+                if ($to_pay !== '') {
+                    $order['total_info'] .= '<br><small>' . h($to_pay) . '</small>';
+                }
 
                 if ($view_url) {
                     $order['view_url'] = $view_url . '?id=' . $order['id'];

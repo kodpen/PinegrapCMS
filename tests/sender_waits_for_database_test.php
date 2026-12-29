@@ -83,12 +83,12 @@ function test_sender_waits_accountant_pack()
 
 function test_sender_waits_overdue_customer_mails()
 {
-	_sender_waits_check('includes/erp/notify.php', '$sent = email(array(', 'SET customer_notified_at');
+	_sender_waits_check('includes/erp/notify.php', '$sent = email(array(', "erp_overdue_stamp('customer_notified_at'");
 }
 
 function test_sender_waits_overdue_digest()
 {
-	_sender_waits_check('includes/erp/notify.php', "\$result['email'] = (bool) email(array(", 'SET overdue_notified_at');
+	_sender_waits_check('includes/erp/notify.php', "\$result['email'] = (bool) email(array(", "erp_overdue_stamp('overdue_notified_at'");
 }
 
 // The model's answer may take longer than the database keeps an idle

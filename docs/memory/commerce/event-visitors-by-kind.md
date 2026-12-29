@@ -15,7 +15,7 @@ module: event_visitors
 ## What counts as sold, refunded, come?
 - Sold: the pieces of placed orders that are not cancelled, refunded ones among them; a date taken off the calendar still counts while its orders stand.
 - Refunded: what the returns and refunds by lines say (`pg_calendar_event_returned_sql()`), never the order's status.
-- People: tickets checked in times the places a piece of the kind takes now, one person where it takes none, as the door says.
+- People: tickets checked in times the places a piece took at its sale, else those the kind takes now, one person where it takes none, as the door says.
 
 ## Whose events?
 - Those this person may check in (`pg_check_in_day_allowed()`): all for roles 0-2, else the calendars they manage.

@@ -46,6 +46,7 @@ function erp_fx_enabled() { return false; }
 function erp_fx_money_currency($row, $fx_on = null) { return (string) $row['currency']; }
 function erp_home_unit() { return 1; }
 function erp_aging_open_base($open, $total, $total_base, $step = 1) { return (int) round($total_base * $open / $total); }
+function erp_overdue_orders($rows) { return array(); }
 function erp_aging_invoices($direction, $today)
 {
 	global $open_invoices;

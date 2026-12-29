@@ -210,6 +210,22 @@ function pg_event_ticket_piece_places($event_id, $product_id)
 }
 
 /**
+ * The places a ticket stands for: those a piece of its order line took when
+ * it was sold, else what its kind takes now.
+ *
+ * @param array $ticket order_item_id (0 or left out for a sample),
+ *                      calendar_event_id, product_id
+ * @return int
+ */
+function pg_event_ticket_sold_places(array $ticket)
+{
+    $id = (int) ($ticket['order_item_id'] ?? 0);
+    $sold = (($id > 0) && pg_schema_has('order_items', 'piece_places')) ? db_value("SELECT piece_places FROM order_items WHERE id = '" . $id . "'") : null;
+
+    return is_numeric($sold) ? (int) $sold : pg_event_ticket_piece_places($ticket['calendar_event_id'], $ticket['product_id']);
+}
+
+/**
  * Order lines with piece_places: the places a piece of each line's kind takes
  * now (pg_event_ticket_piece_places()).
  *
@@ -228,8 +244,8 @@ function pg_reservation_lines_with_places(array $lines)
 }
 
 /**
- * The places one piece of an order line takes, as SQL over order_items: 1 for
- * an event without rows.
+ * The places one piece of an order line takes, as SQL over order_items: those
+ * kept at the sale, else its kind's; 1 for an event without rows.
  *
  * @param int $event_id
  * @return string
@@ -242,7 +258,9 @@ function pg_event_ticket_places_sql($event_id)
         $case .= ' WHEN ' . $kind['product_id'] . ' THEN ' . $kind['places'];
     }
 
-    return ($case === '') ? '1' : '(CASE order_items.product_id' . $case . ' ELSE 1 END)';
+    $now = ($case === '') ? '1' : '(CASE order_items.product_id' . $case . ' ELSE 1 END)';
+
+    return pg_schema_has('order_items', 'piece_places') ? 'COALESCE(order_items.piece_places, ' . $now . ')' : $now;
 }
 
 /**

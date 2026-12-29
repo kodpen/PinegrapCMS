@@ -583,9 +583,10 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
  * An order that is paid (erp_overdue_unpaid_documents()) owes nothing from
  * the day its payment came, though its invoice waits for the receipt. The
  * invoice of a cancelled order earns no fee: its whole amount is off on the
- * due date. An
- * order paid at the door owes nothing before it is delivered: its whole amount
- * is off on the due date and owed again from that day. As reductions they also
+ * due date. An exchange order owes its unpaid difference
+ * (erp_exchange_invoice_reductions()). An order paid at the door owes nothing
+ * before it is delivered: its whole amount is off on the due date and owed
+ * again from that day. As reductions they also
  * keep the invoice from taking a share of the money the account holds
  * (erp_held_money_cover()).
  *
@@ -597,8 +598,10 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
 function erp_late_fee_order_facts($invoices, $orders, $owed_from)
 {
     $paid_at = array_column((array) $orders, 'paid_at', 'id');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
     $unpaid = array_column(erp_overdue_unpaid_documents($invoices, $orders), 'id', 'id');
     $cancelled = erp_overdue_cancelled_orders($orders);
+    $asked = erp_exchange_orders_asked($orders);
 
     foreach ($invoices as $key => $invoice) {
         $order_id = (int) $invoice['order_id'];
@@ -610,6 +613,9 @@ function erp_late_fee_order_facts($invoices, $orders, $owed_from)
 
         if (!isset($unpaid[$invoice['id']])) {
             $invoices[$key]['reductions'][] = array('date' => date('Y-m-d', (int) $paid_at[$order_id]), 'amount' => (int) $invoice['grand_total']);
+        } elseif (isset($asked[$order_id])) {
+            $invoices[$key]['reductions'] = array_merge($invoice['reductions'],
+                erp_exchange_invoice_reductions((int) $invoice['grand_total'], $asked[$order_id], date('Y-m-d', (int) $paid_at[$order_id]), $invoice['reductions']));
         }
 
         if (isset($owed_from[$order_id]) && ($owed_from[$order_id] > (string) $invoice['effective_due'])) {
