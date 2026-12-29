@@ -94,6 +94,25 @@ function test_api_answer_declared_a_refusal_of_a_handler_is_in_the_document()
 	pg_assert_same(array(), $missing, 'every refusal is declared (also_answers)');
 }
 
+function test_api_answer_declared_a_customer_reads_back_what_was_written()
+{
+	$present = api_customer_present(array(
+		'id' => '7', 'member_id' => null, 'salutation' => 'Ms.', 'first_name' => 'Ada', 'last_name' => null, 'title' => 'Buyer',
+		'email_address' => null, 'company' => null, 'mobile_phone' => null, 'business_phone' => null, 'home_phone' => null,
+		'business_address_1' => 'Road 1', 'business_address_2' => 'Flat 2', 'business_city' => null, 'business_state' => null,
+		'business_zip_code' => null, 'business_country' => null, 'lead_source' => '',
+	));
+
+	pg_assert_same('Ms.', $present['salutation']);
+	pg_assert_same('Buyer', $present['title']);
+	pg_assert_same('Flat 2', $present['address']['line_2']);
+	pg_assert_same(array_keys(api_customer_schema()['address']), array_keys($present['address']));
+
+	foreach (array('salutation', 'title', 'business_address_2') as $column) {
+		pg_assert_contains('contacts.' . $column, api_customer_select());
+	}
+}
+
 function test_api_answer_declared_parts_that_may_be_null()
 {
 	pg_assert_same('integer?', api_storefront_cart_schema()['cart_token_expires_at_unix']);
