@@ -121,6 +121,18 @@ function test_api_answer_declared_parts_that_may_be_null()
 	pg_assert_same(array('conversation_id' => 'integer', 'subject' => 'string'), ws_api_personal_plan_mail_schema());
 }
 
+function test_api_answer_declared_the_error_names_its_docs_and_record()
+{
+	foreach (api_schema() as $route) {
+		if ($route['id'] === 'products.get') {
+			$responses = api_openapi_responses($route);
+			$error = $responses['404']['content']['application/json']['schema']['properties']['error']['properties'];
+			pg_assert_same('string', $error['docs']['type']);
+			pg_assert_same('integer', $error['id']['type']);
+		}
+	}
+}
+
 // department_id and channel_id were read only by the scope of their name:
 // beside mine, created or all they were dropped without a word.
 function test_api_answer_declared_the_task_list_narrows_every_scope()
