@@ -10,4 +10,7 @@ description: Work calendar side cards at laptop width (#5189): ws_minutes_label(
 ## How is a "who carries the work" row laid out?
 - `.ws-extreme` (`workspace.js`, side cards of the calendar): icon, avatar, then one column with the label, the name and the task count (`small.ws-extreme-count`). The count used to sit beside the name and left it 59-69 px, cut with an ellipsis; the name now wraps (`overflow-wrap: anywhere`) and is never cut.
 
+## When does the side column stand beside the grid?
+- By the width of the row that holds both, not only by the window: the open Assistant column takes its share of the same window, and the side column was a quarter of what was left. At 1280 px a figure box had 16 px inside and "18" read as "1" above "8" (#23251).
+
 Test: `tests/workspace_calendar_side_test.php`.
