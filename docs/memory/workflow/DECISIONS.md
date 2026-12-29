@@ -1239,7 +1239,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-45.md: Does the api2 server stay open? (owner, 2026-11-11, #8755)
 - decisions-made-product-450.md: Does "Send a problem report to Kodpen" start on at installation? (owner, 2026-12-28)
 - decisions-made-product-450.md: Does the credit limit count orders that wait for their invoice? (architect, 2026-12-28, #22929)
-- decisions-made-product-450.md: How does a marketplace order's line get its share of a discount? (architect, 2026-12-28, #22926)
+- decisions-made-product-450.md: How does a marketplace order's line get its share of a discount? (architect, 2026-12-28 and 2026-12-29, #22926)
 - decisions-made-product-451.md: Which posts may the keeper read as the site's own? (architect, 2026-12-28)
 - decisions-made-product-451.md: How does a published article get its translations? (architect, 2026-12-28)
 - decisions-made-product-451.md: Does a cover carry its words in each language? (architect, 2026-12-28)
@@ -1257,6 +1257,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-461.md: Can a kept part of a returned set be returned later? (owner, 2026-12-28, agent channel poll 630, message 12520)
 - decisions-made-product-461.md: Does a pre-order sold at the counter wait for its goods? (owner, 2026-12-28, agent channel poll 634, message 12587)
 - decisions-made-product-461.md: Does Done before a booking's end free its room? (owner, 2026-12-28, agent channel poll 635, message 12588)
+- decisions-made-product-461.md: When are the kept part's return, the counter's pre-order and the early Done built?
 - decisions-made-product-462.md: Which picture has an assistant or an agent? (owner, 2026-12-29)
 - decisions-made-product-462.md: Who gets a place that comes back on an oversold event date? (architect, 2026-12-28, issue 23055)
 - decisions-made-product-462.md: What becomes of the stock of pieces refunded before they were sent? (architect, 2026-12-28, issue 23075)
@@ -1269,7 +1270,27 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-464.md: How is the Visitors menu's flyout put together?
 - decisions-made-product-464.md: When do the plan's steps start?
 - decisions-made-product-464.md: May filters stand in rows one under another?
-- decisions-made-product-465.md: Is the "Powered by Google Translate" line drawn, and where does its switch start?
+- decisions-made-product-465.md: Is an invoice typed in the ERP refused over the credit limit for orders that wait for their invoice? (#22929)
+- decisions-made-product-465.md: Which words in an answer to a marketing SMS take the customer off the list? (#23421)
+- decisions-made-product-465.md: Is the "powered by Google Translate" line drawn? (#23513)
+- decisions-made-product-466.md: Which columns are added for the open issues?
+- decisions-made-product-466.md: Which text columns are widened? (#23482)
+- decisions-made-product-466.md: Are the orders' sums widened? (#23482)
+- decisions-made-product-466.md: Does an order's line keep the places one unit takes? (#23114)
+- decisions-made-product-467.md: Does the invoice of a paid order without a receipt weigh on the credit limit? (#23287)
+- decisions-made-product-467.md: What happens to the open invoice of a cancelled order? (#23123)
+- decisions-made-product-467.md: How is a payment to a customer shown that no money on account covers? (#23182)
+- decisions-made-product-467.md: Where does Return an Invoice lead for goods not sent yet? (#23163)
+- decisions-made-product-467.md: What of the document that charged no tax? (#23224)
+- decisions-made-product-468.md: How is shipping's VAT shared over an order's lines? (#23376)
+- decisions-made-product-468.md: Are units that wait on a delivery note? (#23164)
+- decisions-made-product-468.md: What does an address with back-ordered goods show for its delivery? (#23406)
+- decisions-made-product-468.md: How do Jersey, Guernsey and the Isle of Man start on a new site? (#23225)
+- decisions-made-product-468.md: In which units does a new site for the United States start? (#23211)
+- decisions-made-product-469.md: Can a shelf label carry the price per kilo or litre? (#23392)
+- decisions-made-product-469.md: Which year does a design's copyright line print? (#22734)
+- decisions-made-product-469.md: What does the API say of a customer's group and of a group on both sides of a campaign? (#23498)
+- decisions-made-product-469.md: When do the ready designs' three shop issues start? (#22784, #22785, #22895)
 - decisions-made-product-47.md: Does WhatsApp become a message channel, and how far at first? (owner, 2026-11-12, #8950)
 - decisions-made-product-47.md: Are WhatsApp templates designed in the panel, and can a message carry an offer code? (owner, 2026-11-12, #8950)
 - decisions-made-product-47.md: Is the campaigns area made anew as one messages area? (owner, 2026-11-12, #8961)
@@ -2167,6 +2188,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/booking-deposit-late-payment.md: A booking deposit paid after its hold ran out (#10378): booked again under the staff lock while free, else an open request, deposit awaiting refund, honest widget text
 - commerce/booking-deposit-refund-no-cancel.md: A booking request whose deposit awaits a refund cannot be cancelled by the customer (#16100, #16117): manage page and My bookings show a sentence instead, a posted cancel is refused
 - commerce/booking-deposits-hunt.md: The bug hunt of booking deposits (2026-12-17): what it fixed (a late deposit's request confirmed without its slot), what read clean, what was left
+- commerce/booking-done-frees-time.md: A booking marked Done before its end frees its room, device and staff member when "Free the remaining time" is on, as it is on a first opening; kept as slot_at NULL on the done row (#22991)
 - commerce/booking-meeting-link.md: Start file of the meeting link: a staff member's "Book a time with <name>" page book_with.php and Workspace screen My meeting link; decisions, PRs, files, left out
 - commerce/booking-message-names-person.md: Two people booked under one e-mail address or phone number (a parent, two children): the built-in booking texts name whose visit it is, only then; a text the owner wrote is never touched
 - commerce/booking-services-offered.md: Which services a visitor may ask the booking widget for: those a widget draws on a page the visitor may open; what counts as a page, what holders and links keep
@@ -2192,7 +2214,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/counter-sale-buyer-phone.md: Create Order keeps the picked customer's phone on the counter sale's order (Orders list finds it by number); which senders (SMS surveys, flow SMS boxes, ad platforms) leave a counter sale out
 - commerce/counter-sale-cash-rounding.md: A cash payment is rounded to the smallest coin of the currency it is paid in: which payments and refunds, the one list of rules with its sources, what the ERP writes, the switch
 - commerce/counter-sale-pasted-list.md: Create Order takes a pasted list of codes and quantities (#19418): the window behind "Paste a list", which codes it reads, what a line answers, the order the products go in
-- commerce/counter-sale-preorder.md: Create Order and POST /orders refuse a product whose pre-order day is still to come (2026.11.0 only): why, who asks, what stays sold, what replaces it (#23006)
+- commerce/counter-sale-preorder.md: A pre-order sold at the counter waits for its hand-over; stock that comes in is kept for it first, staff press Hand over the goods on View Order
 - commerce/counter-sale-required-product.md: Create Order adds the product another product requires (a bottle or keg deposit) as its own line, says which product asks for it, and the order's history says who took it off (#20629)
 - commerce/counter-sale-tax-exempt.md: The "Tax-Exempt" switch of the counter sale and tax_exempt of POST /orders: when it is offered, whose exemption it is, the one function that answers whether a contact is exempt (#19880)
 - commerce/counter-sale-whole-units.md: Create Order, the counter sale and POST /orders in a shop whose currency has no decimals (JPY, KRW, CLP, ISK, VND): prices, tax, total and payment parts in whole units (#19751)
@@ -2992,7 +3014,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-return-screen.md: Which invoice the return screen opens for (erp_return_refusal(): issued invoices only) and how it writes quantities and fits a phone (PR #5708), event tickets and goods not sent.
 - erp/erp-shared-prices.md: An ERP account using another account's prices (price_account_id, 11.0.235): one hop checked at the save, where the pointer is followed, retail in public
 - erp/erp-shipping-vat-sent-lines.md: Which lines of an order share the shipping's VAT: those with a recipient, not the gift card, download or donation beside them; from which order on, and where the mark is made (#23376)
-- erp/erp-stock-count-held-units.md: Which orders' pieces a stock count keeps beside the stock (paid and to send, waiting for their payment, without a shipping address), who reads them, and why a counter sale holds none
+- erp/erp-stock-count-held-units.md: Which orders' pieces a stock count keeps beside the stock (paid and to send, waiting for their payment, without a shipping address), who reads them, and what a counter sale holds
 - erp/erp-stock-count-scan-stock.md: A stock count line keeps the shelf at its last scan (scan_stock = stock + units of orders not sent yet), so an apply keeps later sales and sells no held unit twice (#13161, #19307)
 - erp/erp-stock-count-value.md: The Value column of a stock count and its missing, more and net totals: at which cost, how a product without a cost is named, in which currency and decimals, who sees it
 - erp/erp-stock-measure-notice.md: A document line in square metres, kilograms or another measure moves a stock counted in pieces one for one; what the document says of it and of a purchase's cost, and where (#20743)
@@ -3530,7 +3552,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/architect-weighs-owner-proposal.md: Working rule (2026-11-29): the architect weighs a way the owner proposes before drawing it and says plainly where it is unsound or will cost later; no automatic yes
 - workflow/architect-work-is-a-plan-step.md: Work the architect hands on is a plan step the free-work list shows or a bug issue, never only a coordinator named in the agent channel; how a step line is written and checked
 - workflow/architect.md: The architect: decides technical questions, asks the owner schema and product-behaviour ones by a channel poll, records his answer with its channel message; supplies coordinators on request
-- workflow/bug-hunt.md: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); fixes in its own PR, facts in the topic folder
+- workflow/bug-hunt.md: A bug hunt (owner 2026-11-15; stopped since 2026-12-29): in a place no plan step or issue fills, in an area the coordinator picks itself; fixes in its own PR, facts in the topic folder
 - workflow/ci-workflows.md: GitHub Actions workflows: what each runs and when, the PHP versions of the checks (8.6 and 7.1), action versions (major tags, node24) and how to bump them, the Node line
 - workflow/coordinator-limits.md: Coordinator rules: model and effort, the limit guard, a new worker for a decided draft, the session depth limit of 8, archiving done workers and old coordinators
 - workflow/coordinator-no-plans.md: Design template work: no new template is made (owner 2026-12-23), the shipped ones are updated, their second round is done; low priority; bug issues are work like plan steps
@@ -3538,7 +3560,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27)
 - workflow/coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task
 - workflow/coordinator-workers.md: How many workers a coordinator keeps: 20 working (since 2026-12-22; 12, 10 and 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota
-- workflow/coordinators-running.md: Who gives out work: every running coordinator keeps 20 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel
+- workflow/coordinators-running.md: Who gives out work: every running coordinator keeps 20 workers, plan steps then the open issues, hunts stopped, a file an open PR holds is left alone, work kept apart in the agent channel
 - workflow/design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest
 - workflow/design-work-session.md: Who draws a screen's sheet or drawing (owner 2026-11-30: the session the owner assigns, on Fable 5.2 or stronger); which sheets are drawn, what a designer sheet shows, the cost
 - workflow/designer-faults-first.md: Owner 2026-11-26: the Page Design Studio's faults come first; its open bug issues are given out ahead of plan steps
@@ -3559,6 +3581,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/human-tester-task-item.md: How the human tester's task description and its items are written (owner, 2026-12-21): what the area is, steps and the expected result, the 8,000-character limit, wording
 - workflow/human-tester-task-list.md: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated task an area, at most two an evening, how a task is made, who adds an item, what stays out
 - workflow/human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices and hours, a list that needs two accounts
+- workflow/hunts-stopped.md: Bug hunts are stopped since 2026-12-29 until the owner says otherwise; their places go to rounds that close the open issues, one issue per worker and PR
 - workflow/issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18
 - workflow/keeper-publishing-chain-prs.md: Until KP4 of the plan site-keeper-publishes-alone has landed, a PR of that chain may start from the head of the ready PR it stands on: the conditions, what the merger checks, why
 - workflow/large-files-proposal.md: The no-growth arrangement for the very large files: the files listed, the 50-line warning figure, where a new feature goes instead, the seams LF3 to LF5 built
@@ -3569,6 +3592,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/memory-long-lines.md: The memory index tool refuses a memory line over 500 characters that a branch adds or rewrites; old lines pass; the base from pre_push, CI (PR base or push before) or merge-base; no base
 - workflow/memory-names-no-agent.md: Memory never names a coordinator, an agent or a session by its name, number or @handle: it says "the coordinators", "a coordinator", "the architect", "the merging session"; owner 2026-12-04
 - workflow/merge-review.md: Rule (2026-10-25): the merging session reviews each PR once, fixes only blocking findings, digs deeper for access, payments, SQL, schema; an architect decision counts as the owner's
+- workflow/merger-is-coordinator.md: Since 2026-12-29 the merging is done by a coordinator the owner named, not by a session of its own: what binds it as a merger and as a coordinator, and who takes over
 - workflow/merger-takeover.md: A coordinator takes the merging over when the merging session cannot be reached (owner, 2026-12-13): when, the one channel message that claims it, what it does meanwhile, the hand-back
 - workflow/merger-wake.md: How the merging session wakes: its waiter merge_train.php --wait (#11186), restarted within the cache hour, and an hourly routine that starts it again; GitHub events are not relied on
 - workflow/new-check-read-by-train.md: Before a check on pull requests is added or changed, read how the merge train counts its runs: one failed run left on the head commit keeps a PR out (screen check, 2026-11-29, 17 PRs)

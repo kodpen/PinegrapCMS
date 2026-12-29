@@ -35,7 +35,7 @@
 - architect.md: The architect: decides technical questions, asks the owner schema and product-behaviour ones by a channel poll, records his answer with its channel message; supplies coordinators on request [decision: decisions-made-panel-4.md, decisions-made-schema.md]
 - auto-memory-off.md: Claude Code's auto memory (MEMORY.md) is off for this repository (2026-11-23, #11186): memory lives in docs/memory; what it cost
 - branch-guards.md: tools/check_pr.php (#1878): fails a trailer, a wrong author or committer, a changelog.txt or config.php change; warns above 1,000 product lines; asks a Screen check where markup is added
-- bug-hunt.md: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); fixes in its own PR, facts in the topic folder [decision: here]
+- bug-hunt.md: A bug hunt (owner 2026-11-15; stopped since 2026-12-29): in a place no plan step or issue fills, in an area the coordinator picks itself; fixes in its own PR, facts in the topic folder [decision: here]
 - ci-changed-files.md: On a worker's pull request PHPStan, PHP compatibility and the syntax pass read only the PHP files it changes, unit tests run on PHP 8.6 alone; a merge train and a push check everything
 - ci-landing-checked.md: A landing on development skips the PHP, install and Docker checks its merge train passed on the same commit (tools/ci_landing_checked.php); when everything still runs
 - ci-outdated-runs.md: A newer push cancels the CI runs of a pull request's older push; what readers make of a cancelled run; when the merging session cancels a middle train's runs
@@ -53,7 +53,7 @@
 - coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task [decision: here]
 - coordinator-workers.md: How many workers a coordinator keeps: 20 working (since 2026-12-22; 12, 10 and 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota [decision: here]
 - coordinator.md: Coordinator session: one per account, keeps its worker sessions on free plan steps, looks at them every 30 minutes, writes no code, merges nothing; questions go to the architect [decision: decisions-made-workspace-14.md]
-- coordinators-running.md: Who gives out work: every running coordinator keeps 20 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel [decision: here]
+- coordinators-running.md: Who gives out work: every running coordinator keeps 20 workers, plan steps then the open issues, hunts stopped, a file an open PR holds is left alone, work kept apart in the agent channel [decision: here]
 - decisions-made-access.md: Decisions list, access part: System Info behind a switch, public test_secure_mode.php, guest order linking, backup, dashboard and role 3 gates, secrets on screen, TLS escape flag, escape_url().
 - decisions-made-customers.md: Decisions list, customer data (owner, 2026-10-28): marketing boxes stay ticked, İYS never narrows sending, export unchanged, review order and photos, merge re-points all but consent_log
 - decisions-made-data.md: Decisions list, data part: starter dumps, tracking_company, secret_key*, order_items.tax, tracking_code, fixing a released migration, MySQL 5.7, ERP schema approval.
@@ -486,7 +486,11 @@
 - decisions-made-product-462.md: Decisions made, product part 462 (2026-12-28 and 29): the marks of assistants and agents, a freed place of an oversold event date, the stock of pieces refunded before they were sent
 - decisions-made-product-463.md: Decisions made, product part 463 (2026-12-28 and 29): Pinegrap AI reaches the internet through the gateway, an advisor counted apart, the keeper as a coordinator of agents kept as a direction
 - decisions-made-product-464.md: Decisions made, product part 464 (2026-12-29, owner): Visitors counts clicks by article and product, the click table's two columns, the screen in six tabs, no stacked rows of filters
-- decisions-made-product-465.md: Decisions made, product part 465 (2026-12-29, owner): the "Powered by Google Translate" line is drawn, off at first on running sites, on for new ones
+- decisions-made-product-465.md: Decisions made, product part 465 (2026-12-29, owner): the credit limit's warning is enough in the ERP; ARRET, BAJA and STOPP are stop words on every site; the Google Translate line is drawn
+- decisions-made-product-466.md: Decisions made, product part 466 (2026-12-29, owner): 2026.11.0's schema gets eight columns the open issues wait for, wider text columns and the orders' sums as bigint
+- decisions-made-product-467.md: Decisions made, product part 467 (2026-12-29, architect): open issues of invoices and credit: a paid order's invoice, a cancelled order's invoice, an unexplained payment, a return before sending
+- decisions-made-product-468.md: Decisions made, product part 468 (2026-12-29, architect): shipping's VAT over the shipped lines, waiting units on no delivery note, back-order estimate, Channel Islands, US units on a new site
+- decisions-made-product-469.md: Decisions made, product part 469 (2026-12-29, architect): unit price on a shelf label, a design's copyright year, two API answers, the ready designs' three shop issues start now
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)
 - decisions-made-product-48.md: Decisions list, product part 48 (2026-11-12 on): Legacy to Bootstrap helper (#8967), the picker's list of everything (#9070), designer canvas samples (#9076), WhatsApp marketing consent (#9087)
 - decisions-made-product-49.md: Decisions list, product part 49 (2026-11-13 on): a customer's WhatsApp message and SMS land in a channel and are answered as an e-mail is (#9151); the image editor's phone rows approved (#8863)
@@ -825,6 +829,7 @@
 - human-tester-task-item.md: How the human tester's task description and its items are written (owner, 2026-12-21): what the area is, steps and the expected result, the 8,000-character limit, wording [decision: here]
 - human-tester-task-list.md: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated task an area, at most two an evening, how a task is made, who adds an item, what stays out [decision: here]
 - human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices and hours, a list that needs two accounts [decision: here]
+- hunts-stopped.md: Bug hunts are stopped since 2026-12-29 until the owner says otherwise; their places go to rounds that close the open issues, one issue per worker and PR [decision: decisions-made-product-467.md, decisions-made-product-468.md, decisions-made-product-469.md]
 - install-check-filter.md: When install-check.yml runs its six-database matrix (#1985): the changes job, the paths it reads, always on merge trains and pushes, why plain git, a skipped job blocks nothing
 - issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18 [decision: here]
 - keeper-publishing-chain-prs.md: Until KP4 of the plan site-keeper-publishes-alone has landed, a PR of that chain may start from the head of the ready PR it stands on: the conditions, what the merger checks, why [decision: decisions-made-product-442.md, decisions-made-product-446.md]
@@ -853,6 +858,7 @@
 - merge-train-wait.md: tools/merge_train.php --wait (#11186), the merging session's waiter: what it reads, when it exits, the --since key, its interval and timeout, failed gh calls, its GitHub calls
 - merge-train.md: Working rule (2026-10-25) for the merging session: one merger, one train at a time, 30-minute windows, rules-only PRs alone, the ready label, one merge commit per PR, one CI run
 - merge-trains-december-hunt.md: Hunt of 2026-12-28 on what the merge trains of 26-28 December joined: how 767 landed PRs were compared with development for lines lost, doubled or back at a seam, what read clean, no fault
+- merger-is-coordinator.md: Since 2026-12-29 the merging is done by a coordinator the owner named, not by a session of its own: what binds it as a merger and as a coordinator, and who takes over [decision: here]
 - merger-takeover.md: A coordinator takes the merging over when the merging session cannot be reached (owner, 2026-12-13): when, the one channel message that claims it, what it does meanwhile, the hand-back [decision: here]
 - merger-wake.md: How the merging session wakes: its waiter merge_train.php --wait (#11186), restarted within the cache hour, and an hourly routine that starts it again; GitHub events are not relied on [decision: here]
 - new-check-read-by-train.md: Before a check on pull requests is added or changed, read how the merge train counts its runs: one failed run left on the head commit keeps a PR out (screen check, 2026-11-29, 17 PRs) [decision: here]
