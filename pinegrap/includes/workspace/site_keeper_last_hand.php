@@ -174,7 +174,8 @@ function ws_keeper_words_in($value, $text)
  * The texts another hand left in a record. Pure.
  *
  * @param string  $kind
- * @param array[] $events  at, rank (within one second), id, own, fields ('*' for all it holds)
+ * @param array[] $events  at, rank (within one second), id, own, fields ('*' for all it holds),
+ *                          replaced (what a draft that went live was written over)
  * @param array   $row     what it holds now: column => value
  * @return string[] its columns, none where every text is the site's own
  */
@@ -198,6 +199,7 @@ function ws_keeper_words_marked($kind, $events, $row)
         $fields = array_fill_keys($event['fields'], true);
 
         if (!$event['own']) {
+            $marks = array_diff_key($marks, array_flip($event['replaced'] ?? array()));
             $marks += isset($fields['*']) ? $held : array_intersect_key($fields, $held);
             continue;
         }
@@ -381,6 +383,22 @@ function ws_keeper_words_designed($id, $place, $since, $until)
 }
 
 /**
+ * Do a page's versions show that what a draft was written over has not come
+ * back since? Where the versions of that time are gone, they do not.
+ *
+ * @param int $id
+ * @param int $at when the draft went live
+ * @return bool
+ */
+function ws_keeper_words_live_still($id, $at)
+{
+    $kept = pg_schema_has('page_revisions', 'source') ? db_item("SELECT MIN(created_at) AS oldest, SUM(CASE WHEN source = 'restore' AND created_at >= '" . (int) $at . "' THEN 1 ELSE 0 END) AS back
+        FROM page_revisions WHERE page_id = '" . (int) $id . "'") : null;
+
+    return $kept && ((int) $kept['oldest'] > 0) && ((int) $kept['oldest'] <= $at) && ((int) $kept['back'] === 0);
+}
+
+/**
  * What one record was made of, as ws_keeper_words_marked() reads it.
  *
  * @param string $kind
@@ -431,7 +449,7 @@ function ws_keeper_words_events($kind, $id, $place, $row, $until = null)
         $at = array('at' => (int) $line['created_at'], 'id' => (int) $line['id']);
         $marks = ws_keeper_words_fed($kind, array($from)) ? array('*')
             : ws_keeper_words_marked($kind, ws_keeper_words_events($kind, $from, ws_keeper_words_places($kind, array($from))[$from] ?? 0, $row, $at), $row);
-        $events[] = array('at' => $at['at'], 'rank' => 1, 'id' => $at['id'], 'own' => false, 'fields' => $marks);
+        $events[] = array('at' => $at['at'], 'rank' => 1, 'id' => $at['id'], 'own' => false, 'fields' => $marks, 'replaced' => (($from > $id) && ws_keeper_words_live_still($id, $at['at'])) ? array('page_text') : array());
     }
 
     // A save in the designer leaves no line of its own.

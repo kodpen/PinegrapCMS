@@ -214,7 +214,9 @@ function ws_keeper_pages_by_apps($ids)
 function ws_keeper_site_rows($rows)
 {
     $records = ws_keeper_site_texts(array_column($rows, 'form'));
-    $pages = ws_keeper_pages_by_apps(array_column($rows, 'page_id'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+    $pages = array_column($rows, 'page_id');
+    $pages = ws_keeper_pages_by_apps($pages) + array_fill_keys(ws_keeper_words_foreign('page', $pages), true);
     $out = array();
 
     foreach ($rows as $row) {

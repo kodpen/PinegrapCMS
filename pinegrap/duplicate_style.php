@@ -204,6 +204,7 @@ if ($style['layout'] === 'visual_designer' && pg_multi_page_design_ready()) {
         // What the page keeps outside its row: its form, its tag cloud
         // keywords, the texts of its regions and its page type's settings.
         if ($new_page_id > 0) {
+            pg_audit_copied('page', $new_page_id, (int) $src_page['page_id']);
             pg_page_copy_own_form_widgets($new_page_id, $user['id'], $form_copies);
             pg_page_copy_designed_form($src_page['page_id'], $new_page_id, $src_page['page_type'], $user['id']);
             update_tag_cloud_keywords_for_page($new_page_id, $src_page['page_search'], $src_page['page_search_keywords'], 0, '');

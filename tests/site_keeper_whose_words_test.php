@@ -248,7 +248,7 @@ function test_site_keeper_whose_words_of_a_copy()
 {
 	pg_assert_same(1, preg_match('/' . WS_KEEPER_WORDS_NONE . '/', pg_audit_json(array('copied_from' => 7))), 'the line of a copy brings no words itself');
 
-	foreach (array('includes/fn/ecommerce.php', 'duplicate_products.php', 'duplicate_page_f.php') as $file) {
+	foreach (array('includes/fn/ecommerce.php', 'duplicate_products.php', 'duplicate_page_f.php', 'duplicate_style.php', 'includes/fn/page_copy_parts.php') as $file) {
 		pg_assert_contains('pg_audit_copied(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }

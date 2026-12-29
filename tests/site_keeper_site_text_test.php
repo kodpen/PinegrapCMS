@@ -215,6 +215,22 @@ echo json_encode(array(array_keys(ws_keeper_site_texts(range(1, 10))), array_key
 	}
 }
 
+// A page in the list of what the site says is asked who wrote it last, beside the older question.
+function test_site_keeper_site_text_leaves_out_pages_of_another_hand()
+{
+	$read = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+function pg_audit_ready() { return true; }
+function db_values($sql) { return array(3); }
+function ws_keeper_words_foreign($kind, $ids) { return ($kind === "page") ? array_intersect($ids, array(2)) : array(); }
+$source = preg_replace("~require_once\\([^;]*\\);~", "", substr(file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_site_text.php"), 5));
+eval(preg_replace("~function ws_keeper_site_texts\\b~", "function ws_keeper_site_texts(\$ids) { return array(2 => true); } function ws_keeper_site_texts_kept", $source));
+$page = function ($id) { return array("kind" => "page", "page_id" => $id, "form" => 0, "title" => "P" . $id); };
+echo json_encode(array_column(ws_keeper_site_rows(array($page(1), $page(2), $page(3), array("kind" => "record", "page_id" => 2, "form" => 2, "title" => "R2"))), "title"));
+');
+	pg_assert_same(array('P1', 'R2'), $read, 'another hand\'s (2), one an application changed at any time (3)');
+}
+
 // Set for one reading, and gone after it whatever became of it.
 function test_site_keeper_site_text_narrows_one_reading()
 {

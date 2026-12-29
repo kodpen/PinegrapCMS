@@ -364,6 +364,21 @@ function ws_keeper_words_judged($name, $args, $result, $foreign, $texts, $writte
 }
 
 /**
+ * Is it asked whose words a run of the Site keeper is told? Only of one that
+ * may still write by itself.
+ *
+ * @param array $job ws_assist_jobs row
+ * @return bool
+ */
+function ws_keeper_words_asked($job)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+
+    return ws_keeper_run_clean($job) || ws_keeper_after_web_open($job);
+}
+
+/**
  * The answer as a run of the Site keeper is given it. Only a run that may
  * still write by itself is looked at: any other waits for a person.
  *
@@ -379,10 +394,7 @@ function ws_keeper_whose_words_given($job, $name, $args, $result)
         return $result;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
-
-    if (!ws_keeper_run_clean($job) && !ws_keeper_after_web_open($job)) {
+    if (!ws_keeper_words_asked($job)) {
         return $result;
     }
 
