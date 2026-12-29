@@ -310,15 +310,16 @@ window.pgLicenseKeyMask = function () {
 // Folds text for the panel's live filters: lowercase, the marks of every
 // alphabet off (with the dot that toLowerCase() leaves on a capital İ, i +
 // U+0307), so "ist" finds "İstanbul", "cerez" finds "Çerez", "reznik" finds
-// "Řezník" and "αννα" finds "Άννα". String() first: a stray number must not stop a filter.
+// "Řezník", "coeur" finds "Cœur" and "αννα" finds "Άννα". String() first: a stray number must not stop a filter.
 window.pgFoldTR = function (s) {
     s = String(s).toLowerCase();
     // The marks off (NFD), then composed again so that a Korean syllable,
     // which NFD takes apart, is one letter as before.
     s = s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC') : s;
 
-    // The dotless i is no letter with a mark.
-    return s.replace(/\u0131/g, 'i');
+    // Letters that carry their mark in themselves: ı, ł, đ, ø, œ, æ, ß.
+    return s.replace(/\u0131/g, 'i').replace(/\u0142/g, 'l').replace(/\u0111/g, 'd').replace(/\u00f8/g, 'o')
+        .replace(/\u0153/g, 'oe').replace(/\u00e6/g, 'ae').replace(/\u00df/g, 'ss');
 };
 
 // The line a search box shows when a request fails (assets/js/
