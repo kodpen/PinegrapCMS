@@ -670,7 +670,8 @@ function pg_supplier_feed_draft_item($feed, &$state, $draft, $product_id)
 
 /**
  * A draft's buy price net of VAT when the feed's prices include it (the
- * record's VAT; a draft has no rate of its own yet). Null when not read.
+ * record's VAT, else the rate the shop's price holds: a draft has no rate of
+ * its own yet). Null when not read.
  *
  * @param array $value
  * @param array $context
@@ -680,8 +681,8 @@ function pg_supplier_feed_draft_buy($value, $context)
 {
     $buy = isset($value['buy']) ? $value['buy'] : null;
 
-    if (($buy !== null) && !empty($context['vat_included']) && (($value['vat'] ?? null) !== null)) {
-        $buy = pg_supplier_feed_net_of_vat($buy, $value['vat']);
+    if (($buy !== null) && !empty($context['vat_included'])) {
+        $buy = pg_supplier_feed_net_of_vat($buy, $value['vat'] ?? pg_supplier_feed_tax_percent($context['tax'] ?? null, null));
     }
 
     return ($buy === null) ? null : (int) $buy;
@@ -704,7 +705,8 @@ function pg_supplier_feed_draft_price($buy, $value, $context)
 
     $rule = pg_supplier_feed_rule_pick($context['rules'], $value['category'], $value['brand']);
 
-    return is_array($rule) ? max(0, (int) pg_supplier_feed_price($buy, $rule, $context['rate'], $context['step'])) : 0;
+    return is_array($rule) ? max(0, (int) pg_supplier_feed_price($buy, $rule, $context['rate'], $context['step'],
+        pg_supplier_feed_tax_percent($context['tax'] ?? null, null))) : 0;
 }
 
 /**

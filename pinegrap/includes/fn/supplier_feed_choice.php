@@ -316,9 +316,10 @@ function pg_supplier_feed_rule_candidates($rules)
  * @param float $new_rate home currency per unit now
  * @param int   $current  the product's price
  * @param int   $step     the home currency's smallest unit in hundredths
+ * @param float $tax      percent the price holds as tax
  * @return int|null the new price, null to leave it
  */
-function pg_supplier_feed_reprice($buy, $rules, $old_rate, $new_rate, $current, $step = 1)
+function pg_supplier_feed_reprice($buy, $rules, $old_rate, $new_rate, $current, $step = 1, $tax = 0.0)
 {
     if (((int) $buy <= 0) || ((float) $new_rate <= 0)) {
         return null;
@@ -328,12 +329,12 @@ function pg_supplier_feed_reprice($buy, $rules, $old_rate, $new_rate, $current, 
     $matching = array();
 
     foreach (pg_supplier_feed_rule_candidates($rules) as $rule) {
-        $price = pg_supplier_feed_price($buy, $rule, $new_rate, $step);
+        $price = pg_supplier_feed_price($buy, $rule, $new_rate, $step, $tax);
         $all[$price] = true;
 
         if (((float) $old_rate > 0)
-            && ((pg_supplier_feed_price($buy, $rule, $old_rate, $step) === (int) $current)
-                || (pg_supplier_feed_price($buy, $rule, $old_rate) === (int) $current))) {
+            && ((pg_supplier_feed_price($buy, $rule, $old_rate, $step, $tax) === (int) $current)
+                || (pg_supplier_feed_price($buy, $rule, $old_rate, 1, $tax) === (int) $current))) {
             $matching[$price] = true;
         }
     }
@@ -545,7 +546,8 @@ function pg_supplier_feed_reprice_feed($feed, $old_rate, $after, $deadline, &$re
                 continue;
             }
 
-            $price = pg_supplier_feed_reprice((int) $item['buy_price'], $context['rules'], $old_rate, $context['rate'], (int) $product['price'], $context['step']);
+            $price = pg_supplier_feed_reprice((int) $item['buy_price'], $context['rules'], $old_rate, $context['rate'], (int) $product['price'], $context['step'],
+                pg_supplier_feed_tax_percent($context['tax'], $product));
 
             if (($price !== null) && api_products_set_price((int) $item['product_id'], $price, 'supplier')) {
                 $repriced++;

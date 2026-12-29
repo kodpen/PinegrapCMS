@@ -1,0 +1,105 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a supplier feed's selling price in a shop whose prices hold their
+ * tax: the margin and the minimum margin are kept on the amount without tax,
+ * in the pull, the draft, the reprice after a new exchange rate and the test
+ * pull, and a shop that adds its tax at the checkout is priced as before.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_sync.php');
+
+// A shop in Germany: 19 %, no list of rates in use.
+function supplier_feed_tax_inside_context($values = array())
+{
+	$rule = array('margin' => 30, 'fixed' => 0, 'rounding' => 'none', 'floor_margin' => 10);
+
+	return $values + array(
+		'rules'        => $rule,
+		'rule'         => $rule,
+		'rate'         => 1.0,
+		'vat_included' => false,
+		'step'         => 1,
+		'currency'     => 'EUR',
+		'home'         => 'EUR',
+		'tax'          => array('country' => 'DE', 'zone_rate' => '19.000', 'list_country' => '', 'date' => '2026-12-01'),
+	);
+}
+
+function supplier_feed_tax_inside_product($values = array())
+{
+	return $values + array('id' => 1, 'name' => 'A-1', 'price' => 1, 'inventory' => 1, 'inventory_quantity' => 5, 'enabled' => 1,
+		'taxable' => '1', 'tax_rate' => null, 'tax_class' => 'standard');
+}
+
+function supplier_feed_tax_inside_plan($product, $buy, $context = array(), $vat = null)
+{
+	$item = array('buy_price' => 0, 'held_price' => 0, 'stock' => 5, 'follow_price' => 1, 'closed_by_feed' => 0);
+
+	return pg_supplier_feed_plan_item($item, supplier_feed_tax_inside_product($product), array('buy' => $buy, 'stock' => 5, 'vat' => $vat), supplier_feed_tax_inside_context($context));
+}
+
+function test_supplier_feed_tax_inside_pull_keeps_the_margin_without_tax()
+{
+	pg_assert_same(15470, supplier_feed_tax_inside_plan(array(), 10000)['price'], '100,00 + 30 % = 130,00, with 19 % 154,70');
+	pg_assert_same(13910, supplier_feed_tax_inside_plan(array('tax_rate' => '7.000'), 10000)['price'], 'the product\'s own 7 %');
+	pg_assert_same(13000, supplier_feed_tax_inside_plan(array('taxable' => '0'), 10000)['price'], 'sold without tax');
+	pg_assert_same(13000, supplier_feed_tax_inside_plan(array(), 10000, array('tax' => null))['price'], 'the tax is added at the checkout');
+
+	$no_zone = array('country' => 'DE', 'zone_rate' => false, 'list_country' => '', 'date' => '2026-12-01');
+	pg_assert_same(13000, supplier_feed_tax_inside_plan(array('tax_rate' => '7.000'), 10000, array('tax' => $no_zone))['price'], 'a shop in no tax zone charges none');
+}
+
+function test_supplier_feed_tax_inside_floor_and_ending()
+{
+	$low = array('margin' => 0, 'fixed' => 500, 'rounding' => '90', 'floor_margin' => 10);
+
+	pg_assert_same(array('price' => 13090, 'floor' => true), pg_supplier_feed_price_parts(10000, $low, 1, 1, 19.0), 'the floor is 110,00 without tax, 130,90 with it');
+	pg_assert_same(array('price' => 12490, 'floor' => false), pg_supplier_feed_price_parts(10000, array('floor_margin' => 0) + $low, 1, 1, 19.0), '105,00 + 19 % = 124,95: the ending is on the price the buyer sees');
+	pg_assert_same(261800, pg_supplier_feed_price(200000, array('margin' => 0, 'floor_margin' => 10), 1, 100, 19.0), 'a whole amount stays where the currency has no decimals');
+	pg_assert_same(11000, pg_supplier_feed_price(10000, array('margin' => 0, 'floor_margin' => 10), 1), 'without a tax: as before');
+}
+
+function test_supplier_feed_tax_inside_buy_price_with_vat()
+{
+	$with_vat = array('vat_included' => true);
+
+	$plan = supplier_feed_tax_inside_plan(array(), 11900, $with_vat);
+	pg_assert_same(10000, $plan['item']['buy_price'], 'no VAT field and no own rate: the shop\'s rate is in it');
+	pg_assert_same(15470, $plan['price'], 'the tax is not counted twice');
+
+	pg_assert_same(10000, supplier_feed_tax_inside_plan(array(), 10700, $with_vat, 7.0)['item']['buy_price'], 'the record\'s VAT first');
+	pg_assert_same(10000, supplier_feed_tax_inside_plan(array('tax_rate' => '7.000'), 10700, $with_vat)['item']['buy_price'], 'then the product\'s own rate');
+	pg_assert_same(11900, supplier_feed_tax_inside_plan(array(), 11900, $with_vat + array('tax' => null))['item']['buy_price'], 'the tax added at the checkout: as read, as before');
+
+	$context = supplier_feed_tax_inside_context($with_vat);
+	pg_assert_same(10000, pg_supplier_feed_draft_buy(array('buy' => 11900, 'vat' => null), $context), 'a draft');
+	pg_assert_same(10000, pg_supplier_feed_draft_buy(array('buy' => 10700, 'vat' => 7.0), $context), 'a draft with the record\'s VAT');
+}
+
+function test_supplier_feed_tax_inside_draft_reprice_and_test_pull_agree()
+{
+	$context = supplier_feed_tax_inside_context();
+
+	pg_assert_same(15470, pg_supplier_feed_draft_price(10000, array('category' => '', 'brand' => ''), $context), 'the draft');
+
+	$rules = $context['rules'] + array('specific' => array(array('category' => 'Lampen', 'margin' => 60)));
+	pg_assert_same(17017, pg_supplier_feed_reprice(10000, $rules, 1.0, 1.1, 15470, 1, 19.0), 'the rule that gave the old price with tax is found again');
+
+	$diff = pg_supplier_feed_test_diff(
+		array(array('sku' => 'A-1', 'price' => '100,00', 'stock' => '5'), array('sku' => 'NEW', 'price' => '100,00', 'stock' => '5')),
+		array('supplier_key' => 'sku', 'buy_price' => 'price', 'stock' => 'stock'), array('a-1' => 1), array(),
+		array(1 => supplier_feed_tax_inside_product(array('tax_rate' => '7.000'))), array(), $context);
+	pg_assert_same(13910, $diff['changed']['rows'][0]['price'], 'the test pull, at the product\'s own rate');
+	pg_assert_same(15470, $diff['added']['rows'][0]['price'], 'a record that becomes a draft');
+}

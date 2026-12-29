@@ -12,9 +12,15 @@ module: supplier_feed
 - `pg_supplier_feed_net_of_vat($amount, $vat_percent)` for a feed whose prices include VAT.
 
 ## How is the selling price worked out?
-- `pg_supplier_feed_price($buy, $rule, $rate, $step = 1)`, pure; every amount is in hundredths, whatever the currency: (buy net of VAT × (1 + margin %) + fixed) × rate. `fixed` is in the feed's currency; `rate` is home currency per unit of the feed's currency (1 for the same). 0 when there is no buy price or rate.
+- `pg_supplier_feed_price($buy, $rule, $rate, $step = 1, $tax = 0.0)`, pure; every amount is in hundredths, whatever the currency: (buy net of VAT × (1 + margin %) + fixed) × rate. `fixed` is in the feed's currency; `rate` is home currency per unit of the feed's currency (1 for the same). 0 when there is no buy price or rate.
 - Rounding: `none`, `whole` (nearest whole unit, half up), `90` / `99` (nearest price ending in ,90 or ,99, a tie goes up, never 0 or below). In a shop whose currency has no decimals (`$step` 100) every choice gives the same whole amount: `supplier-feed-whole-units.md`.
 - Floor: buy × (1 + `floor_margin` %) at the same rate. A rounded price under it becomes the first price at or above the floor that has the rounding's ending. `pg_supplier_feed_price_parts()` also says whether the floor lifted it (the test pull's "Floor" pill).
+
+## What does the rule do in a shop whose prices include tax?
+- Margin, fixed amount and minimum margin work on amounts without tax; the product's tax is put into the price and the floor before the rounding, so 100.00 at 30 % is 154.70 at 19 %, and ,90 is the ending the buyer sees. Without it (the setting is on by itself in new shops of 2026.11.0) the 30 % was a margin of 9 %.
+- The rate: `pg_supplier_feed_tax_percent($context['tax'], $product)`: the shop's own rate, the product's own or its class's, 0 for one sold without tax. `$context['tax']` is null while the tax is added at the checkout: the price is then the one without tax, as before.
+- Pull, draft, reprice after a new exchange rate and test pull all hand it on. Turning the setting on or off moves the prices at the next pull.
+- Test: `tests/supplier_feed_tax_inside_test.php`.
 
 ## Which rule applies?
 - `pg_supplier_feed_rule_pick($rules, $category, $brand)` on the feed's `rules` JSON: `margin`, `fixed`, `rounding`, `floor_margin`, `specific` (a list of rules with `category` and/or `brand`).
