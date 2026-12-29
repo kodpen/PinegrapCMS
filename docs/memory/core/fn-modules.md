@@ -68,7 +68,7 @@ description: Generated from the module field of the memory files: each includes/
 - `api_refusals`: [[api-refusals-report]]
 - `app_mail_send`: [[app-mail-send]], [[app-mail-send-screen]], [[app-mail-send-seen]]
 - `appearance_settings_fold`: [[settings-appearance]]
-- `application_decisions`: [[application-review-decisions]], [[submitter-email-access]]
+- `application_decisions`: [[application-review-decisions]], [[submitter-email-access]], [[trade-fair-organiser-hunt]]
 - `application_jurors`: [[application-jurors-hunt]], [[application-review-correction-link]], [[application-review-jurors]]
 - `application_lists`: [[application-lists-paged]]
 - `application_my_reviews`: [[application-review-my-reviews]], [[form-photo-small-copies]], [[my-reviews-hunt]], [[photo-contest-hunt]]
