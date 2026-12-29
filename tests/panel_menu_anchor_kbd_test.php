@@ -48,3 +48,14 @@ function test_panel_search_key_hint_is_not_faded()
 	pg_assert_true($rules !== '', 'the key hint has a rule');
 	pg_assert_false(strpos($rules, 'opacity') !== false, 'the key hint is not faded');
 }
+
+// The field is named by the words it shows; a label of its own ("Search")
+// differed from the seen "Search..." (WCAG 2.5.3).
+function test_panel_search_field_is_named_by_its_text()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
+
+	pg_assert_same(1, preg_match('/<button type="button" class="pg-searchbar-field[^>]*>/', $source, $match), 'the field is a button');
+	pg_assert_false(strpos($match[0], 'aria-label') !== false, 'it has no name beside its text');
+	pg_assert_contains('<span class="pg-searchbar-text">\' . lang(\'Search...\') . \'</span>', $source, 'its text is translated');
+}

@@ -22,3 +22,4 @@ Tests: `tests/returns_commission_names_test.php`; the three e-mail campaign list
 
 ## How does a toolbar filter say what it filters?
 - Each select or search box sits in an `input-group` behind a `<label class="input-group-text" for=…>` with an icon, the field's name as `title` and a `visually-hidden` span, like `pg_filter_select()` with `'icon'`. The "every value" choice names what it covers ("All categories", "All areas"), never a bare "All": two bare "All"s on one panel read the same. A placeholder alone is no label (#4076, PR #4307: `view_waf_log.php`, `view_performance_log.php`; `tests/screen_labels_visible_test.php`).
+- The hidden span is what keeps the label valid: Bootstrap's tooltip gives an element without text an `aria-label`, and a `<label>` may not have one (axe `aria-prohibited-attr`; `tests/output_test.php`).

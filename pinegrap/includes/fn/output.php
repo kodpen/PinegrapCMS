@@ -1405,9 +1405,11 @@ function pg_filter_select($name, $options, $current, $opts = array())
 
     $select = '<select id="' . h($id) . '" name="' . h($name) . '" class="form-control form-control-sm w-auto" onchange="this.form.submit()" aria-label="' . h($label) . '">' . $items . '</select>';
 
+    // The label holds its text beside the icon: the tooltip gives an element
+    // without text an aria-label, which a <label> may not have.
     if ($icon !== '') {
         $select = '<div class="input-group input-group-sm w-auto flex-nowrap">'
-            . '<label class="input-group-text" for="' . h($id) . '" title="' . h($label) . '"><i class="bi bi-' . h($icon) . '" aria-hidden="true"></i></label>'
+            . '<label class="input-group-text" for="' . h($id) . '" title="' . h($label) . '"><i class="bi bi-' . h($icon) . '" aria-hidden="true"></i><span class="visually-hidden">' . h($label) . '</span></label>'
             . $select . '</div>';
     }
 
@@ -3457,7 +3459,7 @@ function output_header($properties = false)
     if (empty($properties['hide_menu'])) {
         $output_header_search = '
                 <div class="pg-searchbar pg-search-enable d-none">
-                    <button type="button" class="pg-searchbar-field no-popover" data-pg-search-open aria-haspopup="dialog" aria-label="' . lang('Search') . '">
+                    <button type="button" class="pg-searchbar-field no-popover" data-pg-search-open aria-haspopup="dialog">
                         <span class="bi bi-search pg-searchbar-icon" aria-hidden="true"></span>
                         <span class="pg-searchbar-text">' . lang('Search...') . '</span>
                         <span class="pg-searchbar-kbd" aria-hidden="true"><span data-pg-mod>Ctrl</span>+K</span>
