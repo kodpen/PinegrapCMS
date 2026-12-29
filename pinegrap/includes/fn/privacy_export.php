@@ -1155,11 +1155,12 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     // The statements of withdrawal from the person's orders, and those the
     // person made for somebody else's, as the erasure finds them.
     if (pg_schema_has('order_withdrawals') && pg_schema_has('order_withdrawal_items')) {
-        $sections['withdrawals'] = _pg_privacy_export_select("SELECT * FROM order_withdrawals WHERE " . _pg_privacy_export_any(array(
+        $withdrawal_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('order_id', $order_ids),
             _pg_privacy_export_in('user_id', $user_ids),
-            _pg_privacy_export_in('email', $emails),
-        )) . " ORDER BY id", array_merge($order_ids, $user_ids, $emails));
+            pg_privacy_address_where('order_withdrawals', 'email', $emails, $meant),
+        ));
+        $sections['withdrawals'] = _pg_privacy_export_select("SELECT * FROM order_withdrawals WHERE " . $withdrawal_where . " ORDER BY id", ($withdrawal_where !== '') ? array(1) : array());
         $statement_ids = _pg_privacy_export_column($sections['withdrawals']['rows'], 'id');
         $stated = array();
 
