@@ -13,9 +13,9 @@ Sandbox with the ERP, screens at 1440 and 390 px, mails read from a file; Decemb
 - The site in German with EUR prices; the day at the counter; Duplicate for next month; API and MCP lists.
 
 ## What was mended?
-- View Return, "Record the refund": an amount smaller than the returned goods issued a return invoice for all of them without a word; it warns now (`erp/erp-return-refund-hand-off.md`).
+- "Record the refund" of a return: an amount smaller than the returned goods issued a return invoice for all of them without a word; it warns now (`erp/erp-return-refund-hand-off.md`).
 - The tickets mail counted every ticket and named only the kinds' own; it names each one it counts (`event-ticket-kinds-site.md`).
-- "Change the date" at the counter: "Not enough left" stood without the figure of the kind (`counter-sale-event-date.md`).
+- "Choose a date" at the counter: "Not enough left" stood beside the places of the whole boat, not what is left of the kind (`counter-sale-event-date.md`).
 - A required radio button or check box of a product form had no star in the cart, so the buyer learnt of it by a refusal; "(1 of 2)" stood in English in the order preview.
 - "Close this day" was silent about a course that began a day earlier (`calendar-close-a-day.md`).
 
