@@ -1,27 +1,18 @@
 ---
 name: product-field-row-width
-description: Create/Edit Product: how many fields share a row follows the width of the row by min-width steps, not only the window, so the open Assistant column cuts no chosen value
+description: Create/Edit Product: the fields share a row by the shared width rule of every add and edit screen (pg-measure-edit); the page's own styles hold no copy of it
 ---
 
 ## Why does a field of Create or Edit Product take more than its span?
 - `md:col-3` and the other spans ask the window's width. The form is the left of two columns and the open Assistant column takes its share of the same window: the "Unit" list of "Content" was 58 px wide at 1440 px and "ml" read as "m"; the prices, the sizes and the quantities had the same fault (issue #23050, PR #23062).
-- `pg_pb_render_styles()` (`product_builder.php`) adds steps by the width of the row itself. The spans are unchanged where the row has room.
+- The steps by the width of the row and the floors of `pg-field-span-N` are the shared rule in `backend.src.css`, with its table and its reason in docs/memory/ui/look-field-row-width.md. The product screen has it by its body class `pg-measure-edit` (`product_builder.php`), as every add and edit screen has.
+- `pg_pb_render_styles()` held a copy of the rule from before the shared one; it is gone. Do not write a width step there: change the shared rule.
+- `tests/product_screen_card_width_test.php` pins that the screen carries the class and that its styles hold no step of their own; `tests/look_field_widths_test.php` pins the steps and the floors.
 
-| Span | Half of the row under | Whole row under |
-|---|---|---|
-| 3 | 39rem | 19.5rem |
-| 4 | 36rem | 24rem |
-| 6 | (its span) | 26rem |
+## Which widths are still the product screen's own?
+- The table "Variants to Create" folds by its card, a container query in `pg_pb_render_styles()` (docs/memory/ui/product-variant-table-width.md).
 
-- A field alone in its row (`pg-field-span-N`) has the room and is only capped: its control has a floor, 10rem for 3, 11rem for 4, 12rem for 6.
-- `tests/product_screen_card_width_test.php` pins the steps and the floors. A new field needs only its span class.
-
-## How does a rule follow the row's width without a container query?
-- `min-width: min(50%, (39rem - 100%) * 999)`: a percentage is of the row, so the second value is negative (no floor) from 39rem and huge under it. `max()` joins the steps.
+## Why halves and not a floor in rem?
 - A floor in rem was tried first: it broke a readable row of four at 1440 px into three and one. Halves keep the rows even.
-- No container query on the cards: containment can hold a maximized (fixed) text editor inside its card. This is the reason by the CSS rules, not a fault that was seen.
 
-## Is the same cause on other panel screens?
-- The spans of look A ask the window everywhere (docs/memory/ui/look-field-widths.md). The steps above are the product screen's alone.
-
-Related: docs/memory/ui/product-variant-table-width.md, docs/memory/ui/look-field-widths.md
+Related: docs/memory/ui/look-field-row-width.md, docs/memory/ui/product-variant-table-width.md, docs/memory/ui/look-field-widths.md
