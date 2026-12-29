@@ -6,7 +6,7 @@ module: visitor_records
 
 ## What does a record's row show?
 - Its title as the record page prints it (the form's title fields in order, rich text as plain text, `pg_visitor_record_title()`), linked to its own address; under it the form's name in the quieter line (`.pg-visitors-cell-note`, the dashboard row's `meta`). Untitled: its address name. Owner decision: `workflow/decisions-made-product-158.md`; the whole of it in `record-pages-measured-today.md`.
-- A record deleted since: named by its address (`/blog/my-post`, `/blog-post?r=ab12`), linked to it, no form line. In the Content section a user (role 3) gets no such row (`visitors-content.md`).
+- A record deleted since: named by its address (`/blog/my-post`, `/blog-post?r=ab12`), linked to it, no form line. A user (role 3) gets no such row (`visitor-records-named-everywhere.md`).
 
 ## Which lists rank records among the pages?
 - Visitors "Most viewed pages" (`includes/visitors/content.php`): one read of the content rollup holds pages (`item_type = ''`) and records (`item_type = 'form'`), grouped per record and per page, largest first. The separate "Form entries" list is gone.

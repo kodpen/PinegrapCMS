@@ -173,6 +173,14 @@ function api_top_content_schema() {
 
 function api_reports_top_content($params) {
 
+	api_reports_top_content_for(api_reads_for(), $params);
+
+}
+
+// The same for the person whose rights it is read with: the owner is told a
+// record by name as the panel tells them (pg_visitor_records_told_sql()).
+function api_reports_top_content_for($owner, $params) {
+
 	$window = api_visitors_window($params, 400);
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 10;
@@ -182,7 +190,9 @@ function api_reports_top_content($params) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
 
 	// Records rank among the pages; the page drawing them is left out.
-	foreach (pg_visitor_record_top_content($window['first'], $window['last'], $limit) as $row) {
+	$told = pg_visitor_records_told_sql($window['first'], $window['last'], $owner);
+
+	foreach (pg_visitor_record_top_content($window['first'], $window['last'], $limit, $told) as $row) {
 
 		$out[] = api_top_content_present($row);
 
@@ -558,6 +568,14 @@ function api_search_report_schema() {
 // side that does not know them.
 function api_reports_pages($params) {
 
+	api_reports_pages_for(api_reads_for(), $params);
+
+}
+
+// The same for the person whose rights it is read with: a record the owner is
+// not told by name has no row and is not in total.
+function api_reports_pages_for($owner, $params) {
+
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_pages.php');
 
 	$window = api_visitors_window($params, 400);
@@ -577,7 +595,7 @@ function api_reports_pages($params) {
 
 	$linked = pg_gsc_schema_ready() && pg_gsc_linked();
 
-	$answer = pg_visitor_pages($window['first'], $window['last'], $linked);
+	$answer = pg_visitor_pages($window['first'], $window['last'], $linked, $owner);
 
 	$all = ($page_id > 0) ? api_reports_pages_of($answer['rows'], $page_id, pg_visitor_pages_records(array())) : $answer['rows'];
 

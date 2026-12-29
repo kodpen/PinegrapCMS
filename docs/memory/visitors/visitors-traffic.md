@@ -13,7 +13,7 @@ description: The traffic section of visitors.php (includes/visitors/traffic.php)
 - A one-day period ending now draws no hours after the present one (null, not 0: `pg_visitors_traffic_cut()`); the dashed yesterday is drawn whole.
 
 ## What is in the tooltip?
-- `pg_visitors_chart()` takes `notes`, one text per label, shown as the tooltip footer by `pg_visitors.src.js`. Hour grain: `pg_visitor_top_content_by_hour()`; day, week and month: `pg_visitor_top_content()` per bucket, the bucket cut to the period (`pg_visitors_traffic_ranges()`). Past 62 buckets no note is read (one rollup query a bucket).
+- `pg_visitors_chart()` takes `notes`, one text per label, shown as the tooltip footer by `pg_visitors.src.js`. Hour grain: `pg_visitor_top_content_by_hour()`; day, week and month: `pg_visitor_top_content()` per bucket, the bucket cut to the period (`pg_visitors_traffic_ranges()`). Past 62 buckets no note is read (one rollup query a bucket). Which records are named: `visitor-records-named-everywhere.md`.
 
 ## What does it show with no data?
 - Tiles at 0 and, instead of a line, "Nothing in this period."; while `pg_visitor_backfill_state()` is not done the empty text says the figures are still being built, and with data a note at the heading says the history is still being added to the line.
