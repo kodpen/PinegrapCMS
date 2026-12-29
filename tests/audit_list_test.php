@@ -108,6 +108,9 @@ function test_audit_list_row()
 	$html = pg_list_row_html(pg_audit_list_row($line, array(), array()));
 	pg_assert_false(strpos($html, 'edit_page.php') !== false, 'a deleted record has no Open link');
 
+	$one = array('before_json' => '{"page_name":"a"}') + $line;
+	pg_assert_contains('>1 field<', pg_list_row_html(pg_audit_list_row($one, array(), array())), 'one changed field is one field');
+
 	$line['before_json'] = null;
 	$line['after_json'] = null;
 	pg_assert_false(strpos(pg_list_row_html(pg_audit_list_row($line, array(), array())), 'data-pg-audit-line') !== false, 'no fold without a change');

@@ -119,18 +119,27 @@ function test_booking_settings_lone_angle_bracket_kept()
 	pg_assert_same('Hiscript>x', pg_booking_settings_plain("Hi\x01script>x", 100));
 }
 
-// The deposit picker lists the products a service's deposit already names
-// beside the first 2000: one past them was drawn as "No product", and the
-// pane's Save was refused with "Choose the product" on a product it could
-// not choose.
-function test_booking_settings_deposit_products_keep_named()
+// The deposit's product is searched among every product: a list of the first
+// 2000 by name left the later ones out and said nothing. The box posts under
+// its name from the drawer, which stands outside the settings form.
+function test_booking_settings_deposit_product_is_searched()
 {
-	$listed = array(3 => 'Apple', 1 => 'Banana');
-	$named = array(9 => 'Zucchini deposit', 1 => 'Banana');
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.php');
 
-	pg_assert_same(array(3 => 'Apple', 1 => 'Banana', 9 => 'Zucchini deposit'), pg_booking_settings_deposit_merge($listed, $named));
-	pg_assert_same(array(2 => 'apple', 3 => 'Banana'), pg_booking_settings_deposit_merge(array(3 => 'Banana'), array(2 => 'apple')), 'by name, any case');
-	pg_assert_same(array(), pg_booking_settings_deposit_merge(array(), array()));
+	pg_assert_contains("pg_picker_product_field(\$name . '[deposit_product]', (\$product_id > 0) ? \$product_id : '', \$product_id, array(", $pane, 'the product picker, with the stored product kept');
+	pg_assert_contains("'value_attributes' => array('form' => \$booking_form)", $pane, 'joined to the settings form');
+	pg_assert_contains('$booking_deposit_on) ? pg_picker_script()', $pane, 'the script comes with it');
+	pg_assert_same(false, strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_settings.php'), 'LIMIT 2000'), 'no first products by name');
+
+	$view = pg_picker_field_view(pg_picker_kinds()['product'], 7, array('state' => 'binned', 'text' => 'DEP-7', 'detail' => 'Deposit'));
+	$field = pg_picker_field_markup('product', 'booking_service[3][deposit_product]', 7, $view, array('id' => 'booking_service_3_deposit_product', 'browse' => false, 'value_attributes' => array('form' => 'pg_settings_page_form')));
+	pg_assert_contains('name="booking_service[3][deposit_product]" value="7" form="pg_settings_page_form"', $field, 'posts the id under the name it had');
+	pg_assert_contains('id="booking_service_3_deposit_product"', $field, 'the label names the text box');
+	pg_assert_contains('is-danger', $field, 'a deleted product is marked');
+
+	// A cleared box is no product; a deposit without one is refused.
+	pg_assert_same(0, pg_booking_deposit_clean(0, '', 35000)['values']['deposit_product_id']);
+	pg_assert_same('deposit_product', pg_booking_deposit_clean(1000, '', 35000)['error']);
 }
 
 // The Reminders box as posted: a figure that is no whole number from 1 to

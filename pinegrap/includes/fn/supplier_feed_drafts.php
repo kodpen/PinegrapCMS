@@ -555,6 +555,8 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
             continue;
         }
 
+        pg_audit_brought('products', array($id));
+
         if ($value['barcode'] !== '') {
             pg_assign_product_barcode($id, $value['barcode']);
         }
@@ -616,6 +618,8 @@ function pg_supplier_feed_draft_set($feed, $mapping, $model, $drafts, $user_id)
     }
 
     $made = pg_catalog_variant_set_create($set, $user_id, array('submit_form' => array(), 'barcode_auto' => false, 'price_source' => 'supplier'));
+    pg_audit_brought('product_groups', array($made['group_id'] ?? 0));
+    pg_audit_brought('products', (array) ($made['product_ids'] ?? array()));
 
     return pg_supplier_feed_draft_set_ids($made, count($drafts));
 }
@@ -824,12 +828,14 @@ function pg_supplier_feed_picture_fetch($feed, $url)
         return array('ok' => false, 'name' => '', 'reason' => $refusal);
     }
 
+    $was = pg_audit_as_brought(true);
     $stored = pg_file_store_upload($temp, $name, (int) $answer['received'], array(
         'folder'         => (int) db_value("SELECT folder_id FROM folder WHERE folder_parent = '0' ORDER BY folder_id LIMIT 1"),
         'description'    => '',
         'image_settings' => function_exists('pg_image_settings') ? pg_image_settings() : array(),
         'file_max'       => $max,
     ));
+    pg_audit_as_brought($was);
 
     @unlink($temp);
 

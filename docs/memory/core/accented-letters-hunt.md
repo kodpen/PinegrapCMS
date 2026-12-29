@@ -25,7 +25,7 @@ description: Bug hunt of French and Spanish letters in what they pass through (2
 ## What is left?
 - The heading "Date de fin d'adhésion" is not known to the contact import; the result names it.
 - "coeur" does not find "cœur" in the site's full-text index of pages (`pg_search_index_match()`).
-- SMS stop words have no ARRET or BAJA (issue #23421). A field called "Prénom" is `pr_nom` in a template (issue #23422).
+- A field called "Prénom" is `pr_nom` in a template (issue #23422).
 - Not tried: the sheet of barcodes, shipping labels, a file uploaded in a browser.
 
 Related: docs/memory/core/text-file-code-pages.md, docs/memory/data/slug-generation.md, docs/memory/data/name-search-without-marks.md, docs/memory/core/turkish-letters-hunt.md

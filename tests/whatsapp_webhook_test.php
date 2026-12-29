@@ -91,6 +91,7 @@ function test_whatsapp_inbox_stop_word()
 
 	pg_assert_true(pg_whatsapp_inbox_stops($text), 'a stop word alone from a number stops marketing');
 	pg_assert_true(pg_whatsapp_inbox_stops(array('body' => 'stop') + $text), 'any case');
+	pg_assert_true(pg_whatsapp_inbox_stops(array('body' => 'Arrêt') + $text), 'a French customer\'s word, its mark ignored');
 	pg_assert_true(!pg_whatsapp_inbox_stops(array('body' => 'Stop sending me the bill twice') + $text), 'a sentence is no stop word');
 	pg_assert_true(!pg_whatsapp_inbox_stops(array('from' => '', 'from_user_id' => 'TR.1349') + $text), 'a username without a number has no consent to refuse');
 	pg_assert_true(!pg_whatsapp_inbox_stops(array('kind' => 'image') + $text), 'a caption is not a message of its own');

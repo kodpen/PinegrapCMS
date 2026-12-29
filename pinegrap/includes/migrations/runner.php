@@ -2413,36 +2413,122 @@ function install_table_size($table) {
 
 }
 
-// The free space an upgrade that rebuilds the orders table asks for: 350 MB for the files
-// and what the updater writes, and three times the table for the moment its new copy stands
-// beside the old one. MariaDB sorts the copy's indexes in temporary files as well; the two
-// took 2.7 times the table at 500,000 orders. Pure.
-function install_free_space_needed($orders_bytes) {
+// How many times its size a table that the upgrade rewrites needs free. InnoDB: the new copy
+// stands beside the old one and MariaDB sorts its indexes in temporary files as well; the two
+// took 2.7 times the table at 500,000 orders. Any other engine: the table is moved to InnoDB
+// on the way, where it is larger, and is rebuilt after that. Pure.
+function install_free_space_factor($engine) {
 
-	return (350 * 1048576) + (3 * max(0, (float) $orders_bytes));
+	return (strcasecmp((string) $engine, 'InnoDB') == 0) ? 3 : 6;
 
 }
 
-// The line of the checks that says so; $free is false where the server does not tell it.
-function install_free_space_check($orders_bytes, $free) {
+// The free space the upgrade asks for: 350 MB for the files and what the updater writes, and
+// the largest need of the tables it rewrites. They are rewritten one after the other, so the
+// needs do not add up. $tables: install_table_size() of each; null when a size could not be
+// read, and then no sum is known (null). Pure.
+function install_free_space_needed($tables) {
 
-	$needed = install_free_space_needed($orders_bytes);
+	if ($tables === null) {
 
-	$value = lang(array('string' => '{var:1} needed', 'vars' => install_size_label($needed)));
-
-	if ($free === false) {
-
-		return array('label' => lang('Free space'), 'value' => $value, 'state' => 'info', 'detail' => lang('This server does not say how much space is free. Check it in your hosting panel before you start.'));
+		return null;
 
 	}
 
-	$short = ((float) $free < $needed);
+	$largest = 0;
+
+	foreach ($tables as $table) {
+
+		$largest = max($largest, install_free_space_factor($table['engine']) * (float) $table['bytes']);
+
+	}
+
+	return (350 * 1048576) + $largest;
+
+}
+
+// The sizes of the large tables the upgrade rewrites; null when one of them cannot be read.
+// A table that is not there needs nothing.
+function install_free_space_tables() {
+
+	$tables = array();
+
+	foreach (array('orders', 'order_items', 'contacts') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			continue;
+
+		}
+
+		$size = install_table_size($table);
+
+		// a damaged table is listed without an engine and a size
+		if (empty($size['engine'])) {
+
+			return null;
+
+		}
+
+		$tables[$table] = $size;
+
+	}
+
+	return $tables;
+
+}
+
+// The line of the checks that says so, never an error: the database may stand on another
+// disk. $free is false where the server does not tell it.
+function install_free_space_check($tables, $free) {
+
+	$needed = install_free_space_needed($tables);
+
+	$value = array();
+
+	$detail = array();
+
+	$state = 'ok';
+
+	if ($needed === null) {
+
+		$state = 'info';
+
+		$detail[] = lang('The size of the tables could not be read. Have at least 350 MB free, and on top of it six times the size of the largest of these tables: orders, order items, contacts.');
+
+	} else {
+
+		$value[] = lang(array('string' => '{var:1} needed', 'vars' => install_size_label($needed)));
+
+	}
+
+	if ($free === false) {
+
+		$state = 'info';
+
+		$detail[] = lang('This server does not say how much space is free. Check it in your hosting panel before you start.');
+
+	} else {
+
+		$value[] = lang(array('string' => '{var:1} free', 'vars' => install_size_label($free)));
+
+		if (($needed !== null) && ((float) $free < $needed)) {
+
+			$state = 'warning';
+
+			$detail[] = lang('The update makes new copies of large tables and may stop when the disk is full. Make room first.');
+
+		}
+
+	}
+
+	$detail[] = lang('This is for a site and a database on the same disk.');
 
 	return array(
 		'label' => lang('Free space'),
-		'value' => $value . ' · ' . lang(array('string' => '{var:1} free', 'vars' => install_size_label($free))),
-		'state' => $short ? 'warning' : 'ok',
-		'detail' => $short ? lang('The update makes a new copy of the orders table and may stop when the disk is full. Make room first.') : ''
+		'value' => (count($value) > 0) ? implode(' · ', $value) : lang('could not be checked'),
+		'state' => $state,
+		'detail' => implode(' ', $detail)
 	);
 
 }
@@ -2744,9 +2830,7 @@ function install_preflight_checks($versions, $from_key) {
 
 	if (in_array('2026.11.0', $pending, true)) {
 
-		$orders = install_table_size('orders');
-
-		$checks[] = install_free_space_check(isset($orders['bytes']) ? $orders['bytes'] : 0, $free);
+		$checks[] = install_free_space_check(install_free_space_tables(), $free);
 
 	}
 

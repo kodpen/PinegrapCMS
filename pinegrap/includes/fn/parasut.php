@@ -995,7 +995,9 @@ function _parasut_token_cache_write($cache, $owner = null)
 
     $temporary = PARASUT_TOKEN_CACHE . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
 
+    // A full disk leaves the bytes that fitted, a part of the token with them.
     if (file_put_contents($temporary, json_encode($cache), LOCK_EX) === false) {
+        @unlink($temporary);
         return;
     }
 

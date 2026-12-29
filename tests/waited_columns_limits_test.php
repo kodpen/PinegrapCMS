@@ -98,24 +98,72 @@ function test_waited_columns_limits_choice()
     pg_assert_same(array(255, false), waited_limits_run(array(), $code));
 }
 
-function test_waited_columns_limits_free_space()
+// The free space functions of the runner, with a size a table answers.
+function waited_limits_free_space_run($cases)
 {
     $runner = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/migrations/runner.php');
-    pg_assert_true(preg_match('/^function install_free_space_needed\(.*?^\}/ms', $runner, $needed) === 1);
-    pg_assert_true(preg_match('/^function install_free_space_check\(.*?^\}/ms', $runner, $check) === 1);
+    $code = 'function install_size_label($bytes) { return round($bytes / 1048576) . " MB"; }
+        function install_table_exists($table) { global $sizes; return array_key_exists($table, $sizes); }
+        function install_table_size($table) { global $sizes; return isset($sizes[$table]) ? $sizes[$table] : array(); } ';
 
-    $code = 'function install_size_label($bytes) { return round($bytes / 1048576) . " MB"; } ' . $needed[0] . $check[0] . '
+    foreach (array('install_free_space_factor', 'install_free_space_needed', 'install_free_space_tables', 'install_free_space_check') as $name) {
+        pg_assert_true(preg_match('/^function ' . $name . '\(.*?^\}/ms', $runner, $found) === 1, $name);
+        $code .= $found[0] . "\n";
+    }
+
+    return waited_limits_run(array(), $code . '
         $out = array();
-        foreach (array(array(0, 400 * 1048576), array(1000 * 1048576, 3000 * 1048576), array(1000 * 1048576, 3350 * 1048576), array(0, false)) as $case) {
-            $line = install_free_space_check($case[0], $case[1]);
-            $out[] = array($line["state"], $line["value"], $line["detail"] !== "");
+        foreach (json_decode(' . var_export(json_encode($cases), true) . ', true) as $case) {
+            $sizes = array();
+            foreach ($case[0] as $table => $size) {
+                $sizes[$table] = ($size === null) ? null : array("rows" => 1, "bytes" => $size[0] * 1048576, "engine" => $size[1]);
+            }
+            $line = install_free_space_check(install_free_space_tables(), ($case[1] === false) ? false : $case[1] * 1048576);
+            $out[] = array($line["state"], $line["value"], $line["detail"]);
         }
-        echo json_encode($out);';
+        echo json_encode($out);');
+}
 
-    pg_assert_same(array(
-        array('ok', '350 MB needed · 400 MB free', false),
-        array('warning', '3350 MB needed · 3000 MB free', true),
-        array('ok', '3350 MB needed · 3350 MB free', false),
-        array('info', '350 MB needed', true),
-    ), waited_limits_run(array(), $code));
+function test_waited_columns_limits_free_space_sum()
+{
+    $innodb = array('orders' => array(100, 'InnoDB'), 'order_items' => array(50, 'InnoDB'), 'contacts' => array(20, 'InnoDB'));
+    $cases = array(
+        'InnoDB, three times'            => array($innodb, 9000, '650 MB needed'),
+        'MyISAM, six times'              => array(array('orders' => array(100, 'MyISAM')) + $innodb, 9000, '950 MB needed'),
+        'another engine is copied too'   => array(array('orders' => array(100, 'Aria')) + $innodb, 9000, '950 MB needed'),
+        'the largest need, not size'     => array(array('order_items' => array(60, 'MyISAM')) + $innodb, 9000, '710 MB needed'),
+        'contacts may be the largest'    => array(array('contacts' => array(500, 'InnoDB')) + $innodb, 9000, '1850 MB needed'),
+        'a table that is not there'      => array(array('orders' => array(100, 'InnoDB')), 9000, '650 MB needed'),
+        'empty tables: the files alone'  => array(array('orders' => array(0, 'InnoDB')), 9000, '350 MB needed'),
+    );
+    $lines = waited_limits_free_space_run(array_values($cases));
+
+    foreach (array_keys($cases) as $place => $name) {
+        pg_assert_same($cases[$name][2] . ' · 9000 MB free', $lines[$place][1], $name);
+        pg_assert_same('ok', $lines[$place][0], $name);
+    }
+}
+
+function test_waited_columns_limits_free_space_line()
+{
+    $tables = array('orders' => array(100, 'MyISAM'), 'order_items' => array(10, 'InnoDB'), 'contacts' => array(10, 'InnoDB'));
+    $lines = waited_limits_free_space_run(array(
+        array($tables, 949),
+        array($tables, 950),
+        array($tables, false),
+        array(array('order_items' => null) + $tables, 949),
+        array(array('contacts' => array(0, '')) + $tables, false),
+    ));
+
+    pg_assert_same(array('warning', 'ok', 'info', 'info', 'info'), array_column($lines, 0), 'too little is a warning, never an error');
+    pg_assert_same('950 MB needed', $lines[2][1], 'the free space is not told');
+
+    foreach ($lines as $line) {
+        pg_assert_contains('on the same disk', $line[2], 'the sum is for one disk');
+    }
+
+    foreach (array(3, 4) as $place) {
+        pg_assert_false(strpos($lines[$place][1], 'needed') !== false, 'a size that cannot be read: no figure');
+        pg_assert_contains('six times', $lines[$place][2], 'the rule in words');
+    }
 }

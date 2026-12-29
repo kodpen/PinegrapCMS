@@ -135,6 +135,21 @@ function pg_stock_notify_product_back($row)
 }
 
 /**
+ * Waits until no other request of the address is being kept: whether it waits
+ * already and how many it has are read before the row is written, so two that
+ * met kept the address twice and mailed it twice. pg_turn_give() ends it.
+ *
+ * @param string $email pg_stock_notify_email()
+ * @return string
+ */
+function pg_stock_notify_turn($email)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+
+    return pg_turn_take('stock_notify:' . mb_strtolower($email));
+}
+
+/**
  * The address a request keeps: trimmed, a valid address on one line, within
  * the column's 100 characters.
  *
@@ -431,6 +446,7 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
     $already_id = 0;
     $waiting = 0;
     $number = $typed ? array('reachable' => ($phone !== ''), 'already' => false, 'waiting' => 0) : null;
+    $turn = '';
 
     if (($email !== '') && ($product_id > 0)) {
         $product = db_item("SELECT enabled, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder FROM products WHERE id = '" . $product_id . "' LIMIT 1");
@@ -440,6 +456,8 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
         if ($product && pg_catalog_product_closed($product_id)) {
             $product = null;
         }
+
+        $turn = pg_stock_notify_turn($email);
 
         // The address typed, or the account's own requests whatever address
         // it typed then.
@@ -478,6 +496,10 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
         db("INSERT INTO stock_notify (product_id, email_address, user_id, phone, created_at, sent_at)
             VALUES ('" . $product_id . "', '" . e($email) . "', '" . $user_id . "', '" . e($phone) . "', UNIX_TIMESTAMP(), 0)");
         $already_id = (int) mysqli_insert_id(db::$con);
+    }
+
+    if ($turn !== '') {
+        pg_turn_give($turn);
     }
 
     // The device asked from waits for the row, a new one or the one already
@@ -1624,6 +1646,7 @@ function pg_stock_notify_event_request($event_id, $recurrence, $email, $user_id,
     $date = 0;
     $already = false;
     $waiting = 0;
+    $turn = '';
 
     if (($email !== '') && ($event_id > 0)) {
         $event = get_calendar_event($event_id, max(0, (int) $recurrence));
@@ -1638,6 +1661,7 @@ function pg_stock_notify_event_request($event_id, $recurrence, $email, $user_id,
         }
 
         if ($state === 'full') {
+            $turn = pg_stock_notify_turn($email);
             $already = db_value(
                 "SELECT id FROM stock_notify
                 WHERE " . pg_stock_notify_waiting_where('event', $event_id, $date) . " AND (product_id = '" . $kind . "')
@@ -1653,6 +1677,10 @@ function pg_stock_notify_event_request($event_id, $recurrence, $email, $user_id,
     if ($status === 'added') {
         db("INSERT INTO stock_notify (product_id, calendar_event_id, recurrence_number, email_address, user_id, phone, created_at, sent_at)
             VALUES ('" . $kind . "', '" . $event_id . "', '" . $date . "', '" . e($email) . "', '" . $user_id . "', '', UNIX_TIMESTAMP(), 0)");
+    }
+
+    if ($turn !== '') {
+        pg_turn_give($turn);
     }
 
     return $status;

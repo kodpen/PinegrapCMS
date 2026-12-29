@@ -15,6 +15,8 @@ module: designer_library_io
 - Style: CSS escapes are read first (`\64 ata:`); a `url()` address runs to its own quote, so `)` or the other quote inside it hides nothing.
 - An address field (`pg_library_address_key()`: `href`, `src`, `srcset`, `action`, `poster`, `url`, `link`…) is checked whatever its text; any other string only when it starts with `javascript:`, `vbscript:` or `livescript:`, holds a tag, or holds `url(`. "Learn javascript: basics" passes.
 
+- A rule's text may nest rules and hold braces or `;` in a string or `url()` (`pg_library_css_body_ok()`, #23539); a string, bracket, brace or comment left open and `</style` are refused.
+
 ## How is a refusal worded?
 - `pg_library_import_message($error, $file, $item, $detail)`, the drawing's words: "“photo.json” is not a library file.", "“old-kit.json” holds a script in the item “Promo banner”.", "… holds an event attribute (onclick) in the item …", "… holds an address that is not allowed (javascript:) in the item …", "“big-kit.json” is larger than 1 MB.", "“new-kit.json” was made by a newer Pinegrap. Update this site, then import it."
 - The window's title is "This file was not imported", then the reason, then "Nothing was added to the library." and Close.

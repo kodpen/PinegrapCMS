@@ -9,12 +9,13 @@ module: address_lengths
 - `upgrade_2026_11_0_widen_columns()` widens a table's columns in one ALTER, reading collation, NULL, default and comment from the table; a column already wide, or of another type, is passed. The address lines' step uses it too.
 - None of the widened columns is in an index, so MySQL's old 767-byte limit does not come up.
 
-## How long does it take, and how much disk? (tried, 2026-12-29: 500,000 orders in 1,180 MB, 1,500,000 order lines in 551 MB, 500,000 contacts in 748 MB, 4 cores, buffer pool 128 MB)
+## How long does the step take, and how much disk? (tried, 2026-12-29: 500,000 orders in 1,180 MB, 1,500,000 order lines in 551 MB, 500,000 contacts in 748 MB, 4 cores, buffer pool 128 MB)
 - MariaDB 10.11: 31.4 s (orders 19.1, contacts 10.4, verified addresses 1.7, form options at once). MySQL 8.0: 37.9 s, two passes.
 - `order_items.piece_places` is added instantly on both. A server without the instant ADD copies the table: 16.3 s and its own size once more.
 - A second run: no ALTER, 0.01 s at most, definitions and creation times unchanged.
 - Extra disk while orders is rebuilt: MariaDB 3,110 MB (the new copy, and the server's temporary sort files), MySQL 1,144 MB. So at most 2.7 times the table.
-- The upgrade screen's "Free space" line asks 350 MB plus three times the orders table (`install_free_space_needed()`), with a warning when less is free. The temporary files may be on another disk of the database server; the line reads the site's.
+- A table that is still MyISAM needs more: it becomes InnoDB on the way, larger, and is rebuilt. An update from 2026.3.1 (200,503 orders, 97 MB in MyISAM, 601,251 lines, one shared disk) stood still at 0 MB free with 350 MB, and used 837 MB at its peak (tried, 2026-12-29).
+- So the upgrade screen's "Free space" line asks 350 MB plus the largest need among `orders`, `order_items` and `contacts`: 3 times a table in InnoDB, 6 times one in any other engine (`install_free_space_needed()`). Too little is a warning, never a refusal: the database may be on another disk. A size that cannot be read gives no figure, the rule in words. The files' own refusal is `pg_update_disk_enough()`.
 
 ## How does a form know which limit holds?
 - The files land before the upgrade runs, so a limit is read from the live column: `pg_schema_text_length($table, $column, $before, $wide)` (`includes/fn/core.php`), behind `pg_contact_company_length()`, `pg_contact_postcode_length()`, `pg_tax_number_length()`, `pg_verified_address_line_length()` (`address_lengths.php`) and `pg_cf_choice_lengths()` (`custom_form.php`). A new writer asks these, never a number.

@@ -52,6 +52,11 @@ define('WS_NOTE_IMPORT_ENTRIES_MAX', 50000);
 define('WS_NOTE_IMPORT_FILES_BYTES', 536870912);
 
 /**
+ * How many bytes of a note file are read to know whose export it is from.
+ */
+define('WS_NOTE_IMPORT_HEAD_BYTES', 4096);
+
+/**
  * How long a stage nobody came back for is kept, and how long one batch
  * writes before it answers (seconds).
  */
@@ -297,6 +302,7 @@ function ws_note_import_save($stage)
 
     if (@file_put_contents($temp, $json) === false) {
         ws_note_import_log_failure('writing stage.json');
+        @unlink($temp);
 
         return false;
     }
@@ -662,6 +668,9 @@ function ws_note_import_stage($viewer, $files, $token = '', $encoding = '')
         // A Google Takeout of Keep notes is laid out as an upload of
         // Markdown files (notes_keep.php); any other zip is read as it is.
         $keep = ws_note_keep_stage($dir, $archive, $entries);
+        $entries = ws_note_import_mark_files($entries, function ($entry) use ($archive) {
+            return (string) $archive->getFromIndex((int) $entry[3], WS_NOTE_IMPORT_HEAD_BYTES);
+        });
         $archive->close();
 
         if ($keep['keep']) {
@@ -710,6 +719,50 @@ function ws_note_import_stage($viewer, $files, $token = '', $encoding = '')
     }
 
     return array('ok' => true, 'error' => '', 'token' => $token, 'warnings' => $warnings);
+}
+
+/**
+ * Marks the attachments of our own export (attachments/<note id>/, see
+ * ws_note_export_vault()) as files, so a .txt or .md kept with a note comes
+ * back as its file and not as a note. Only for an id the upload holds the
+ * note of: another app's attachments/2024/ stays what it is. Pure but for
+ * the reads.
+ *
+ * @param array[]  $entries name, size, time, index in the zip
+ * @param callable $read    the start of an entry
+ * @return array[] with a fifth value, true, on those files
+ */
+function ws_note_import_mark_files($entries, $read)
+{
+    $pattern = '~(?:^|/)attachments/([0-9]{1,10})/[^/]+$~';
+    $wanted = array();
+
+    foreach ($entries as $key => $entry) {
+        if (ws_note_import_is_note($entry[0]) && preg_match($pattern, $entry[0], $match)) {
+            $wanted[(int) $match[1]][] = $key;
+        }
+    }
+
+    foreach ($entries as $entry) {
+        if (empty($wanted)) {
+            break;
+        }
+
+        if (!preg_match('/\.md$/i', $entry[0]) || !ws_note_import_is_note($entry[0]) || preg_match($pattern, $entry[0])) {
+            continue;
+        }
+
+        $head = ws_note_import_front_matter(str_replace("\r\n", "\n", $read($entry)));
+        $id = (int) ($head['meta']['pinegrap_note'] ?? 0);
+
+        foreach ($wanted[$id] ?? array() as $key) {
+            $entries[$key][4] = true;
+        }
+
+        unset($wanted[$id]);
+    }
+
+    return $entries;
 }
 
 /**
