@@ -54,6 +54,8 @@ function pg_rec_new_control($field, $kind = '')
         return 'choice';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+
     $control = pg_rec_edit_control($field, $kind);
 
     // Only the controls the window draws: a kind the in-place controls gain
@@ -237,6 +239,8 @@ function pg_rec_new_refusals($asked, $values, $title, $address)
             continue;
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+
         $refusal = pg_rec_edit_value_refusal(array('label' => $label) + $field, $value);
 
         if ($refusal !== '') {
@@ -359,6 +363,8 @@ function pg_rec_new_form($user, $form, $io)
     if (!$row) {
         return array('status' => 'missing', 'message' => lang('This collection could not be found.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
 
     if (!pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || $io['folder_edit']((int) $row['folder_id'], (int) $row['page_id']))) {
         return array('status' => 'denied', 'message' => lang('Access denied.'));
@@ -637,6 +643,7 @@ function pg_rec_new_form_row($form)
 function pg_rec_new_fields($form)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
 
     $form = (int) $form;
     $kinds = pg_coll_field_kinds($form);

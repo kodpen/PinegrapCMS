@@ -202,6 +202,8 @@ function pg_rec_content_read($user, $req, $io)
     $only = (int) ($req['form'] ?? 0);
     $offset = max(0, (int) ($req['offset'] ?? 0));
     $may = function ($form) use ($user, $io) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+
         $role = (int) ($user['role'] ?? 3);
 
         return pg_rec_edit_may($user, ($role <= 2) || (!empty($user['manage_forms']) && $io['folder_edit']((int) $form['folder_id'], (int) $form['form_page_id'])));
