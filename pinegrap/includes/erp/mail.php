@@ -122,7 +122,9 @@ function erp_mail_invoice($invoice_id)
 
     if (((string) $row['doc_type'] === 'invoice') && ((int) $row['order_id'] > 0)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
-        $row['exchange_asked'] = erp_exchange_orders_asked(erp_overdue_orders(array($row)))[(int) $row['order_id']] ?? null;
+        $orders = erp_overdue_orders(array($row));
+        $row['exchange_asked'] = erp_exchange_orders_asked($orders)[(int) $row['order_id']] ?? null;
+        $row['order_paid'] = (bool) erp_storefront_paid_ids(array($row), $orders);
     }
 
     return $row;
@@ -454,14 +456,20 @@ function erp_mail_invoice_attachments($invoice, $rehearse = false)
  * overdue reminders count it. A return credits the invoice without a
  * payment, so leaving it out asked the customer for goods they had sent back.
  * On the invoice of an exchange order it is at most the difference its buyer
- * still owes.
+ * still owes; on that of a paid order it is nothing, though the invoice waits
+ * for the receipt, as My Invoices says (erp_storefront_paid_ids()).
  *
  * @param array $invoice  grand_total, paid_total, returned_total (kurus),
- *                        exchange_asked (erp_exchange_orders_asked()) or none
+ *                        exchange_asked (erp_exchange_orders_asked()) or none,
+ *                        order_paid or none
  * @return int  kurus, never below 0
  */
 function erp_mail_invoice_amount_due($invoice)
 {
+    if (!empty($invoice['order_paid'])) {
+        return 0;
+    }
+
     $open = max(0, (int) $invoice['grand_total'] - (int) $invoice['paid_total'] - (int) ($invoice['returned_total'] ?? 0));
 
     return isset($invoice['exchange_asked']) ? min($open, (int) $invoice['exchange_asked']) : $open;
@@ -492,7 +500,7 @@ function erp_mail_invoice_held_rows($rows, $currency)
  */
 function erp_mail_invoice_held($invoice)
 {
-    if (((string) $invoice['doc_type'] !== 'invoice') || (erp_mail_invoice_amount_due($invoice) <= 0) || erp_storefront_paid_ids(array($invoice))) {
+    if (((string) $invoice['doc_type'] !== 'invoice') || (erp_mail_invoice_amount_due($invoice) <= 0)) {
         return array();
     }
 
@@ -593,6 +601,9 @@ function erp_mail_invoice_html($invoice, $message)
         if ($date($invoice['due_date']) !== '') {
             $rows[] = array(lang('Due Date'), $date($invoice['due_date']));
         }
+    } elseif (!empty($invoice['order_paid']) && ((int) ($invoice['returned_total'] ?? 0) < (int) $invoice['grand_total'])) {
+        // Goods all given back read as returned, not as paid.
+        $rows[] = array(lang('Status'), lang('Paid'));
     }
 
     $output_rows = '';
