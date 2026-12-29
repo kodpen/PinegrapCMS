@@ -720,8 +720,8 @@ function pg_accounting_sync_quickbooks_read(array $context, $entity, $id)
 }
 
 /**
- * Voids an Invoice or a Payment, or deletes a CreditMemo, with its current
- * SyncToken.
+ * Voids an Invoice or a Payment, or deletes a CreditMemo, a RefundReceipt or
+ * a Purchase, with its current SyncToken.
  *
  * @param array  $context
  * @param string $entity Invoice, Payment, CreditMemo
@@ -739,7 +739,7 @@ function pg_accounting_sync_quickbooks_void(array $context, $entity, $id, $key)
 
     $body = array('Id' => (string) $id, 'SyncToken' => $read['record']['sync_token']);
     $operations = array('Invoice' => 'operation=void', 'Payment' => 'operation=update&include=void', 'CreditMemo' => 'operation=delete',
-        'RefundReceipt' => 'operation=delete');
+        'RefundReceipt' => 'operation=delete', 'Purchase' => 'operation=delete');
 
     if ($entity === 'Payment') {
         $body['sparse'] = true;
@@ -1305,7 +1305,8 @@ function pg_accounting_sync_quickbooks_erp_document(array $context, array $row, 
 
 /**
  * A payment: an order's is the SalesReceipt itself (ERP off); an ERP
- * receipt of an invoice is a Payment, voided when the receipt is cancelled.
+ * receipt of an invoice is a Payment, voided when the receipt is cancelled;
+ * money paid back on an order is an expense linked to its CreditMemo.
  *
  * @param array $context
  * @param array $row
@@ -1323,9 +1324,15 @@ function pg_accounting_sync_quickbooks_payment_row(array $context, array $row)
         return pg_accounting_sync_xero_refused(lang('The receipt is gone.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_payout.php');
+
     $sent = pg_accounting_sync_quickbooks_id_valid($row['remote_id']);
 
     if ((int) db_value("SELECT COUNT(*) FROM erp_cash_transactions WHERE doc_type = 'cancel' AND doc_id = '" . (int) $receipt['id'] . "'") > 0) {
+        if (pg_accounting_sync_quickbooks_payout_made($row) !== '') {
+            return pg_accounting_sync_quickbooks_payout_void($context, $row);
+        }
+
         return $sent ? pg_accounting_sync_quickbooks_void($context, 'Payment', $row['remote_id'], pg_accounting_sync_key($row, 'void')) : array('ok' => true);
     }
 
@@ -1349,6 +1356,11 @@ function pg_accounting_sync_quickbooks_payment_row(array $context, array $row)
         }
 
         $invoices[] = array('id' => (string) $paired['remote_id'], 'amount' => $settled['amount']);
+    }
+
+    // Money paid back on an order names no document: it pays the credit memo.
+    if (($invoices === array()) && ($receipt['direction'] === 'out') && ((int) $receipt['order_id'] > 0)) {
+        return pg_accounting_sync_quickbooks_payout($context, $row, $receipt);
     }
 
     if ($invoices === array()) {

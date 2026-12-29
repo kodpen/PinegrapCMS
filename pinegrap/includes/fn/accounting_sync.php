@@ -117,7 +117,8 @@ function pg_accounting_sync_quickbooks_target(array $state, $connected)
 /**
  * The row an ERP event writes. A sales invoice issued is a sale and a return
  * invoice a refund; a proforma, a purchase invoice or a draft writes
- * nothing. A receipt is a payment when it was named for an invoice. Whether
+ * nothing. A receipt is a payment when it was named for an invoice, and
+ * money paid out that names none may be an order's refund (payout). Whether
  * the service has the invoice a payment or a return names is read when the
  * row is written. A
  * cancellation puts the record's row back in the queue, so its driver voids
@@ -127,7 +128,8 @@ function pg_accounting_sync_quickbooks_target(array $state, $connected)
  * @param array  $payload erp_event_invoice()'s or erp_event_receipt()'s
  * @return array|null kind, local_table, local_id, again (a cancellation),
  *                    invoice_id (a payment's invoice, a return's invoice, 0
- *                    otherwise); null when the event writes nothing
+ *                    otherwise), payout (true for money out that names no
+ *                    invoice); null when the event writes nothing
  */
 function pg_accounting_sync_erp_event_row($event, array $payload)
 {
@@ -163,7 +165,8 @@ function pg_accounting_sync_erp_event_row($event, array $payload)
         $invoice_id = (int) ($payload['invoice_id'] ?? 0);
 
         if ($invoice_id <= 0) {
-            return null;
+            return ((string) ($payload['direction'] ?? '') !== 'payment') ? null
+                : array('kind' => 'payment', 'local_table' => 'erp_cash_transactions', 'local_id' => $id, 'again' => false, 'invoice_id' => 0, 'payout' => true);
         }
 
         return array('kind' => 'payment', 'local_table' => 'erp_cash_transactions', 'local_id' => $id, 'again' => false, 'invoice_id' => $invoice_id);
@@ -950,7 +953,10 @@ function pg_accounting_sync_order_paid($order_id)
  * An ERP event's row, while the ERP module is the source (erp_event()). A
  * payment or a return is written only for an invoice the service has a row
  * for, so a purchase invoice's payment and the payment or return of an
- * invoice issued before the connection write nothing. Inside a ledger
+ * invoice issued before the connection write nothing. Money paid back on an
+ * order is written when the service has a row for the order's invoice, and a
+ * return issued puts back those that waited for it
+ * (includes/fn/accounting_sync_payout.php). Inside a ledger
  * transaction the row rolls back with the receipt or invoice it follows.
  *
  * @param string $event
@@ -985,7 +991,15 @@ function pg_accounting_sync_erp_event($event, array $payload)
         return 0;
     }
 
-    return pg_accounting_sync_write($target, $row['kind'], $row['local_table'], $row['local_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_payout.php');
+
+    if (!empty($row['payout'])) {
+        return pg_accounting_sync_payout_event($target, $row['local_id']);
+    }
+
+    $written = pg_accounting_sync_write($target, $row['kind'], $row['local_table'], $row['local_id']);
+
+    return $written + (($row['kind'] === 'refund') ? pg_accounting_sync_payouts_of_return($target, (int) ($payload['order_id'] ?? 0)) : 0);
 }
 
 /**
@@ -994,14 +1008,17 @@ function pg_accounting_sync_erp_event($event, array $payload)
  * row, whichever screen recorded it (Refund on View Order, a return's
  * refund, a refund as store credit). Reads on from the last refund it read,
  * kept in a file; without the file it reads from the first, and the unique
- * key keeps a refund to one row.
+ * key keeps a refund to one row. With the module on, the ERP's payments of
+ * before they were sent are listed instead, once.
  *
  * @return int rows written
  */
 function pg_accounting_sync_queue_refunds()
 {
     if (pg_accounting_sync_erp_on()) {
-        return 0;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_payout.php');
+
+        return pg_accounting_sync_queue_payouts();
     }
 
     $target = pg_accounting_sync_target();

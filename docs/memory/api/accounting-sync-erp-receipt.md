@@ -6,7 +6,7 @@ module: accounting_sync_xero, accounting_sync_quickbooks
 
 ## Which invoices does a receipt pay?
 - Every settlement of the receipt: `erp_settlements` through `erp_account_transactions` (doc_type collection or payment, doc_id the receipt), oldest first, those of an amount (`pg_accounting_sync_receipt_settlements()`, shared by both drivers). Until #16955 only the first was read (`ORDER BY s.id LIMIT 1`), so the other invoices stayed open in the service.
-- Every invoice must be in the service first, else the row waits 15 minutes and nothing is sent. None of an amount: the row fails ("The receipt settles no invoice.").
+- Every invoice must be in the service first, else the row waits 15 minutes and nothing is sent. None of an amount: the row fails ("The receipt settles no invoice."), but for money paid back on an order (`accounting-sync-refund-payout.md`).
 
 ## What does QuickBooks get?
 - One Payment: a `Line` per Invoice (`LinkedTxn`, the amount settled; two settlements of one invoice are one line), TotalAmt their sum, requestid `create` (`pg_accounting_sync_quickbooks_payment()`).

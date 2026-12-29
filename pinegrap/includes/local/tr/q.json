@@ -203,6 +203,8 @@
     "QuickBooks did not say which company was connected. Connect it again and choose the company the site's sales go to.": "QuickBooks hangi şirketin bağlandığını bildirmedi. Yeniden bağlayın ve sitenin satışlarının gideceği şirketi seçin.",
     "QuickBooks gave no id.": "QuickBooks bir kimlik vermedi.",
     "QuickBooks gave no record.": "QuickBooks bir kayıt vermedi.",
+    "QuickBooks has more than one accounts receivable account in the credit note's currency, so the refund's payment was not sent.": "QuickBooks'ta iade faturasının para biriminde birden fazla alacak hesabı (Accounts receivable) var, bu yüzden iadenin ödemesi gönderilmedi.",
+    "QuickBooks has no accounts receivable account in the credit note's currency, so the refund's payment was not sent.": "QuickBooks'ta iade faturasının para biriminde alacak hesabı (Accounts receivable) yok, bu yüzden iadenin ödemesi gönderilmedi.",
     "QuickBooks is not connected to this company.": "QuickBooks bu şirkete bağlı değil.",
     "QuickBooks keeps the site's books. Disconnect QuickBooks first, then choose the Xero organisation here.": "Sitenin defterlerini QuickBooks tutuyor. Önce QuickBooks bağlantısını kesin, sonra Xero kuruluşunu burada seçin.",
     "QuickBooks keeps the site's books. Disconnect QuickBooks first, then connect Xero again.": "Sitenin defterlerini QuickBooks tutuyor. Önce QuickBooks bağlantısını kesin, ardından Xero'yu yeniden bağlayın.",
