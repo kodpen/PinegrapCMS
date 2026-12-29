@@ -24,6 +24,7 @@ class PageNode {
         this.value = '';
         this.text = '';
         this.disabled = false;
+        this.selection = [0, 0];
     }
 
     get firstChild() { return this.children[0] || null; }
@@ -66,11 +67,12 @@ class PageNode {
 
     fire(name, event) { (this.handlers[name] || []).forEach((handler) => handler(Object.assign({ preventDefault() {} }, event))); }
 
-    focus() {}
+    // A node of a hidden dialog takes no focus, unless it is kept visible.
+    focus() { if (!document.hidden) { document.activeElement = this; } }
 
-    select() {}
+    select() { this.selection = [0, this.value.length]; }
 
-    setSelectionRange() {}
+    setSelectionRange(start, end) { this.selection = [start, end]; }
 
     all(name) {
         return this.children.reduce((found, child) => found.concat(child.classList.contains(name) ? [child] : [], child.all(name)), []);
@@ -79,6 +81,8 @@ class PageNode {
 
 var document = {
     body: new PageNode('body'),
+    activeElement: null,
+    hidden: false,
     createElement: (tag) => new PageNode(tag),
     createDocumentFragment: () => new PageNode('#fragment'),
     createTextNode: (text) => { const node = new PageNode('#text'); node.text = String(text); return node; }
@@ -94,6 +98,17 @@ var window = {
         }
     }
 };
+
+// A letter typed by the person: it replaces the selection of the node that
+// has the focus, and is lost where none has.
+function letters(typed) {
+    const node = document.activeElement;
+
+    if (node) {
+        node.value = node.value.slice(0, node.selection[0]) + typed + node.value.slice(node.selection[1]);
+        node.selection = [node.selection[0] + typed.length, node.selection[0] + typed.length];
+    }
+}
 
 // A window over a source whose answers the test gives: page.type() writes
 // and searches at once, page.answer() settles a request (the last one, or
