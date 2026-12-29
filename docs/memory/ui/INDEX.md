@@ -436,6 +436,7 @@
 - erp-settings-intros-ease-round.md: Ease round ES9 of ERP Settings and Site Settings › Accounting (#15033): the ERP cards' intros and the providers' lines behind "How does this work?", Use Paraşüt, the screen's Save buttons in look A [decision: here]
 - event-form-without-calendar.md: Create and Edit Calendar Event when the person has no calendar to post to: the empty state in place of the form, who is offered Create Calendar, what a refused save keeps
 - event-without-a-page.md: A calendar on the site with no page for a single event: the event's name is text on every calendar, and Edit Calendar Event says how to give it a page and that nobody can reserve until then (#21529)
+- every-form-sent-hunt.md: How a program sends every form of the panel (unchanged, one field at a time, empty, twice, a deleted id) and holds the rows against it; what the walk mended and did not reach
 - every-screen-opened-hunt.md: How a program opens every panel screen, Workspace view and site page once and reads the PHP, database and console logs (walk of 2026-12-29); what it mended, what is no fault
 - experiments-screen.md: The Experiments results screen (experiments.php, PX5 #6255): list, per-variant figures, lift, the z-test as a sentence, the daily-rate SVG, buttons posted to the sheet
 - explorer-access-drawers.md: File Manager access drawers (folder and commerce) list only rights holders, add users by search, save changed rows, None deletes the row; end date layout, inherit note
@@ -1268,6 +1269,7 @@
 - report-table-rows.md: Order, visitor and shipping report tables: group names and Grand Total as row headers, detail rows and product names as links, percent figures through '{var:1}%' (Search Console too), named yes marks
 - report-view-country-names.md: The report screens name a country level's places by the site's countries list (#9718): where, which levels, what keeps the stored code
 - report-view.md: The report screens' shared view (report_view.php, pg_report_view.js): figures and a chart over the table, the chart per level, its data keys and bundles; order (#8709) and visitor (#8764) reports [decision: decisions-made-panel-5.md, decisions-made-panel-8.md]
+- request-fails-second-half-hunt.md: Bug hunt of background requests that fail or answer late in the Workspace's scripts, the image editor, the assistant, Day close and the classic checkout: what was mended, read clean and left
 - request-fails-silent-hunt.md: Bug hunt of background requests that fail while the screen does not say so (2026-12-29, PR #23486); the nine places mended, the pg-send-lost event, what read clean, what was left
 - required-boxes-and-seo-counter.md: Boxes the server refuses blank carry required (Delete in the same form gets formnovalidate); the SEO character counter is the field's description and says count, target and state in words
 - return-key-default-button.md: Return in a drawer form or a Site Settings category saves through a hidden first submit button; Enter in the guided tour leaves a focused Skip or Back button alone
