@@ -111,3 +111,14 @@ function test_second_language_forms_a_label_with_an_ending_is_found()
 	pg_assert_same(null, pg_tr_ended_text('*', $lookup));
 	pg_assert_contains('pg_tr_ended_text($value', pg_test_function_source('pg_tr_db_text'), 'the page\'s pass asks');
 }
+
+function test_second_language_forms_quote_and_withdrawal_pages_translate_names()
+{
+	$quote = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cart_quotes.php');
+	pg_assert_contains("=> pg_tr_data_text(pg_cart_quote_product_name(", $quote, 'a product on the quote\'s page');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_told.php');
+	$words = pg_test_function_source('pg_order_view_told_event_words');
+	pg_assert_contains("pg_tr_data_text((string) \$event['name'])", $words, 'a reserved event\'s name');
+	pg_assert_contains("pg_tr_data_text(trim((string) (\$event['location']", $words, 'and its place');
+}
