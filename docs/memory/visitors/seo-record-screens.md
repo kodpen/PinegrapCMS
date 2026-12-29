@@ -25,7 +25,7 @@ module: seo_record
 
 ## What does the dashboard SEO health card count?
 - The average is over the scored pages and the scored records (`pg_seo_site_score()`, also the SEO score tile's); the line under it reads "average score of N pages and records" while a record is scored.
-- A row "Records" after the Pages filters, the count of scored records, linking to Submitted Forms narrowed to their forms (`pg_seo_record_list_url()`: `advanced_filters=false&custom_form=<ids>`).
+- A row "Records" after the Pages filters, the count of scored records, linking to Submitted Forms narrowed to their forms (`pg_form_pages_list_url()`: every filter set, from the oldest change on).
 
 ## What does Visitors "Pages and Google" show?
 - A record's row shows the record's own score (`pg_visitor_pages_with_record_scores()`, scores read in one query by `pg_seo_record_scores()`), linked to `edit_submitted_form.php?id=…`; never the drawing page's score. `GET /reports/pages` carries the same score.

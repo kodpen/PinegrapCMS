@@ -113,3 +113,28 @@ function test_recent_changes_open_the_calendar()
 	pg_assert_contains("\$_GET['id']", pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar.php'));
 	pg_assert_same(0, preg_match("~_(GET|REQUEST)\['id'\]~", pg_test_read_source(PG_FUNCTIONS_DIR . '/calendars.php')));
 }
+
+// Submitted Forms keeps its form, search, dates and other filters: a link to
+// a form's submissions sets each, by the last change, which every one has.
+function test_links_to_a_forms_submissions_set_every_filter()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+	$now = mktime(14, 0, 0, 12, 29, 2026);
+	parse_str((string) parse_url(pg_form_pages_list_url(array('9', 3, 9, 0), mktime(9, 0, 0, 5, 4, 2024), $now), PHP_URL_QUERY), $query);
+	pg_assert_same(array(
+		'advanced_filters' => 'false', 'custom_form' => '3,9', 'query' => '', 'date_type' => 'last modified', 'unread' => '0',
+		'payment' => 'any', 'answered' => 'any', 'recent' => '0', 'sender' => 'any',
+		'start_month' => '05', 'start_day' => '04', 'start_year' => '2024', 'stop_month' => '12', 'stop_day' => '29', 'stop_year' => '2026',
+	), $query);
+
+	pg_assert_contains("\$list_url = PATH . SOFTWARE_DIRECTORY . '/' . pg_form_pages_list_url(array(\$page_id),", pg_test_read_source(PG_FUNCTIONS_DIR . '/add_submitted_form.php'), 'the submission just saved');
+	pg_assert_contains("'forms_url' => ", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php'), 'the pages the bin keeps for their submissions');
+	pg_assert_contains('window.location.href = response.forms_url;', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php'), 'Open Forms');
+	pg_assert_contains('pg_form_pages_list_url($records[\'forms\'],', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/seo.php'), 'the SEO card\'s records');
+}
+
+// A product just made: a kept view (out of stock, no picture) hid it.
+function test_a_new_product_lands_on_all_products()
+{
+	pg_assert_contains("go(PATH . SOFTWARE_DIRECTORY . '/view_products.php?mode=products&filter=all_products');", pg_test_read_source(PG_FUNCTIONS_DIR . '/add_product.php'));
+}

@@ -13537,17 +13537,16 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     }
 
     // The answer of a permanent delete. A page refused for its submitted
-    // forms offers the Forms screen, filtered to that form when there is one,
-    // where those submissions are deleted before the page can go.
+    // forms offers the Forms screen on those submissions, where they are
+    // deleted before the page can go.
     function binDeleteToast(response, fallback) {
-        var formPages = response.forms_page_ids || [];
         var action = liveThemeAction(response);
 
-        if (formPages.length > 0) {
+        if (response.forms_url) {
             action = {
                 label: L.open_forms,
                 run: function () {
-                    window.location.href = 'view_submitted_forms.php?custom_form=' + encodeURIComponent(formPages.length === 1 ? String(formPages[0]) : '[All]');
+                    window.location.href = response.forms_url;
                 }
             };
         }

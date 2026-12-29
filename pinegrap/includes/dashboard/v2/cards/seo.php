@@ -120,11 +120,12 @@ function pg_dashboard_v2_card_seo($user, $period, $compare)
     $record_count = count($records['rows']);
 
     if ($record_count > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
         $rows[] = array(
             'text'  => lang('Records'),
             'title' => lang('Blog posts and collection records with an SEO score'),
             'value' => pg_format_number($record_count, 0),
-            'url'   => $base . pg_seo_record_list_url($records['forms']),
+            'url'   => $base . pg_form_pages_list_url($records['forms'], pg_form_oldest_change(time()), time()),
         );
     }
 
