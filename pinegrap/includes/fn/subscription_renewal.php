@@ -3231,14 +3231,16 @@ function pg_subscription_price_notice_plan($row, $item, $product_price, $notice_
 /**
  * The told price changes the row has not been charged yet, oldest first. A
  * notice whose date has come and whose amount the row holds was charged, and
- * everything told before it is settled. Pure.
+ * everything told before it is settled. A change of the goods settles it too,
+ * and holds its amount for the charge it was said with until that day. Pure.
  *
  * @param int|string $charged the amount the row holds
  * @param array      $notices pg_subscription_price_notices()
  * @param string     $today   Y-m-d
  * @return array list of amount (int), detail (Y-m-d), reason when the notice
  *               names one (pg_subscription_notice_parts()), and stands for
- *               one kept through a change of the goods by the shop
+ *               one told or kept by a change of the goods by the shop, or
+ *               held by the change itself
  */
 function pg_subscription_price_open_notices($charged, array $notices, $today)
 {
@@ -3253,6 +3255,10 @@ function pg_subscription_price_open_notices($charged, array $notices, $today)
         }
 
         if (($date <= (string) $today) && ($amount === (int) $charged)) {
+            if (preg_match('/; holds ([0-9]{4}-[0-9]{2}-[0-9]{2})$/', (string) $notice['detail'], $match) && ($match[1] > (string) $today)) {
+                $open[] = array('amount' => $amount, 'detail' => $match[1], 'stands' => true);
+            }
+
             break;
         }
 
@@ -3268,7 +3274,8 @@ function pg_subscription_price_open_notices($charged, array $notices, $today)
  * come. Until then each decrease told before it is charged from its own
  * date, whatever was told after it; an increase told before it is dropped,
  * so the customer pays the lower amount until the later date, but for one
- * the shop's change of the goods kept (stands) below the last amount. Pure.
+ * the shop's change of the goods told or kept (stands) below the last
+ * amount. Pure.
  *
  * @param int|string $charged the amount the row holds
  * @param array      $open    pg_subscription_price_open_notices()
@@ -3291,8 +3298,9 @@ function pg_subscription_price_on($charged, array $open, $date)
 }
 
 /**
- * The last day a told decrease, or an amount a change of the goods kept
- * (stands), must have to itself before $amount, a higher one, may start. Pure.
+ * The last day a told decrease, or an amount a change of the goods told or
+ * kept (stands), must have to itself before $amount, a higher one, may start.
+ * Pure.
  *
  * @param int|string $charged the amount the row holds
  * @param array      $notices pg_subscription_price_notices()

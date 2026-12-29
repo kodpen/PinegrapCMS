@@ -162,7 +162,7 @@ function test_subscription_change_writes_the_shown_amount_under_the_lock()
 
 	pg_assert_same(array('done', 3000), array($result['result'], $result['amount']));
 	pg_assert_same(array('lock', array('line_answers' => '[]', 'product_id' => 45, 'quantity' => 2, 'amount' => 3000),
-		array(7, 3000, date('Y-m-d', SUBSCRIPTION_CHANGE_NOW) . '; customer; 1 × #44 → 2 × #45'), 'unlock'), array_slice($made, 0, 4));
+		array(7, 3000, date('Y-m-d', SUBSCRIPTION_CHANGE_NOW) . '; customer; 1 × #44 → 2 × #45; holds ' . date('Y-m-d', subscription_change_test_row()['next_charge_at'])), 'unlock'), array_slice($made, 0, 4));
 }
 
 function test_subscription_change_writes_nothing_it_did_not_show()
@@ -213,6 +213,12 @@ function test_subscription_change_history_detail()
 
 	$detail = pg_subscription_change_detail('2027-01-15', array('price' => 1500), 'customer', '1 × #44 → 2 × #45');
 	pg_assert_same('1 × #44 → 2 × #45', pg_subscription_change_detail_parts('changed', $detail)['lines']);
+
+	// The day its amount is held for is no part of the goods, and is never cut off.
+	$detail = pg_subscription_change_detail('2027-01-15', array('price' => 1500), str_repeat('ş', 300), str_repeat('9', 200), '2027-01-20');
+	pg_assert_same(array(255, '; holds 2027-01-20'), array(mb_strlen($detail), substr($detail, -18)));
+	$detail = pg_subscription_change_detail('2027-01-15', array('price' => 1500), 'customer', '1 × #44 → 2 × #45', '2027-01-20');
+	pg_assert_same(array('who' => 'customer', 'lines' => '1 × #44 → 2 × #45'), pg_subscription_change_detail_parts('changed', $detail));
 	pg_assert_same('2027-01-15', pg_subscription_notice_parts($detail)['date'], 'the price functions read the day');
 }
 
@@ -324,7 +330,7 @@ function test_subscription_change_by_the_shop_tells_a_rise_first()
 	$soon = subscription_change_test_row();
 	$later = subscription_change_test_row(array('next_charge_at' => SUBSCRIPTION_CHANGE_NOW + 20 * 86400));
 
-	$at_once = array('until' => 3000, 'from' => 0, 'reason' => '', 'steps' => array(), 'ends' => false);
+	$at_once = array('until' => 3000, 'from' => 0, 'reason' => '', 'steps' => array(), 'ends' => false, 'holds' => date('Y-m-d', $soon['next_charge_at']));
 	pg_assert_same(array('amount' => 3000, 'charged' => 3000) + $at_once, pg_subscription_change_effect($soon, 3000, false, SUBSCRIPTION_CHANGE_NOW), 'the customer');
 	pg_assert_same(array('amount' => 900, 'charged' => 900, 'until' => 900) + $at_once, pg_subscription_change_effect($soon, 900, true, SUBSCRIPTION_CHANGE_NOW), 'less counts at once');
 
@@ -348,7 +354,7 @@ function test_subscription_change_by_the_shop_writes_the_goods_and_the_notice()
 	pg_assert_same('done', $result['result']);
 	pg_assert_same(array(45, 2, 1200), array($made[1]['product_id'], $made[1]['quantity'], $made[1]['amount']), 'the goods at once, the amount as it was');
 	pg_assert_same(1200, $made[2][1], 'its own event');
-	pg_assert_same(array('notice' => array(3000, date('Y-m-d', $result['effect']['from']))), $made[3]);
+	pg_assert_same(array('notice' => array(3000, date('Y-m-d', $result['effect']['from']) . '; stands')), $made[3]);
 	pg_assert_same(array('mail' => array(7, 55, 'changed', 'active', 'active')), $made[5], 'one mail');
 
 	$set(array('mails' => function () { return false; }), $made);
@@ -382,9 +388,8 @@ function test_subscription_change_shop_answers_keep_what_is_not_given()
 }
 
 
-// A change written through the stand-ins, with what is charged on each charge
-// day of the next months read back from the events, as the renewal reads it.
-function subscription_change_test_charges($row, $amount, $who = 'operator: ayse (#5)')
+// The row after a change written through the stand-ins, its events in told.
+function subscription_change_test_changed($row, $amount, $who = 'operator: ayse (#5)')
 {
 	$made = array();
 	$now = SUBSCRIPTION_CHANGE_NOW;
@@ -402,7 +407,20 @@ function subscription_change_test_charges($row, $amount, $who = 'operator: ayse 
 		}
 	}
 
-	$after = array('amount' => $made[1]['amount']) + $row;
+	return array('amount' => $made[1]['amount'], 'told' => $events) + $row;
+}
+
+// What is charged on each charge day of the next months, read from the events
+// as the renewal reads it.
+function subscription_change_test_charges($row, $amount, $who = 'operator: ayse (#5)')
+{
+	return subscription_change_test_months(subscription_change_test_changed($row, $amount, $who));
+}
+
+function subscription_change_test_months($row)
+{
+	$after = $row;
+	$events = $row['told'];
 	$charges = array();
 	$at = $row['next_charge_at'];
 	$left = pg_subscription_renewal_payments_left($row, $row, $row['renewed_count']);
@@ -468,6 +486,52 @@ function test_subscription_change_by_the_shop_keeps_what_was_told()
 	// Skipped meanwhile, a told rise is not charged before its day.
 	$effect = pg_subscription_change_effect(subscription_change_test_told_row(array(2500)), 3000, true, SUBSCRIPTION_CHANGE_NOW);
 	pg_assert_same(array(2000, 2500), array($effect['charged'], $effect['until']));
+}
+
+// What a change said of the next charge holds through what comes after it.
+function test_subscription_change_holds_its_day_through_a_later_change()
+{
+	$told = subscription_change_test_told_row(array(1500), array('next_charge_at' => SUBSCRIPTION_CHANGE_NOW + 20 * 86400));
+	$told['told'][0]['detail'] = date('Y-m-d', $told['next_charge_at']);
+	$none = array('told' => array()) + $told;
+	$changed = function ($row, array $steps, $who = 'operator: ayse (#5)') {
+		foreach ($steps as $amount) {
+			$row = subscription_change_test_changed($row, $amount, $who);
+		}
+
+		return $row;
+	};
+	$priced = function ($row, $price) {
+		$plan = pg_subscription_price_notice_plan($row, array('price' => (string) $price, 'quantity' => '1', 'tax_total' => '0') + $row, $price, $row['told'][0]['amount'], SUBSCRIPTION_CHANGE_NOW, 'USD', $row['told']);
+		pg_assert_same($price, $plan['amount'] ?? null);
+
+		return array('told' => array_merge(array($plan), $row['told'])) + $row;
+	};
+
+	pg_assert_same(array(1500, 3000, 3500, 3500), subscription_change_test_months($priced($changed($told, array(3000)), 3500)), 'the new goods grow dearer');
+	pg_assert_same(array(1500, 3000, 3000, 3000), subscription_change_test_months($changed($told, array(1500, 3000))), 'goods at the told amount, then dearer ones');
+	pg_assert_same(array(1500, 3000, 3000, 3000), subscription_change_test_months($changed($told, array(6000, 3000))));
+	pg_assert_same(array(1500), subscription_change_test_months($changed(array('recurring_number_of_payments' => 2) + $told, array(6000, 3000))), 'said to stay to the end, one payment left');
+	pg_assert_same(array(1000, 3000, 3000, 3000), subscription_change_test_months($changed($none, array(1000, 3000))), 'cheaper goods, then dearer ones');
+	pg_assert_same(array(3000, 3500, 3500, 3500), subscription_change_test_months($priced($changed($none, array(3000)), 3500)), 'a rise the change told, then a dearer price');
+	pg_assert_same(array(2500, 2500, 2500, 2500), subscription_change_test_months($priced($changed($none, array(3000)), 2500)), 'a lower price counts instead of it');
+	pg_assert_same(array(1000, 1200, 1200, 1200), subscription_change_test_months($priced($changed($none, array(1000)), 1200)));
+	pg_assert_same(array(1500, 1800, 1800, 1800), subscription_change_test_months($priced($changed($none, array(1500), 'customer'), 1800)), 'the amount the customer agreed to');
+
+	// Three changes and two price runs: said once, 15.00 is what that day takes.
+	$row = $priced($changed($priced($changed($told, array(3000)), 3500), array(6000)), 6500);
+	pg_assert_same(array(1500, 2800, 2800, 2800), subscription_change_test_months($changed($row, array(2800))));
+	$row = $priced($changed($priced($changed($none, array(1000)), 1200), array(3000)), 3300);
+	pg_assert_same(array(1000, 1200, 3000, 3300), subscription_change_test_months($changed($row, array(4000))));
+
+	// Lower still counts at once, and the customer always agrees by saving.
+	pg_assert_same(array(900, 900, 900, 900), subscription_change_test_months($changed($told, array(3000, 900))));
+	pg_assert_same(array(800, 800, 800, 800), subscription_change_test_months($priced($changed($none, array(1000)), 800)));
+	pg_assert_same(array(6000, 6000, 6000, 6000), subscription_change_test_months($changed($none, array(3000, 6000), 'customer')));
+
+	// Nothing is held any more once the day has come.
+	$row = $changed($none, array(1000));
+	pg_assert_same(array(), pg_subscription_price_open_notices(1000, $row['told'], date('Y-m-d', $row['next_charge_at'])));
 }
 
 function test_subscription_change_says_what_was_told()

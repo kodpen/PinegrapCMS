@@ -609,19 +609,20 @@ function pg_subscription_change_set($id, $user_id, array $asked, array $shown, $
         }
 
         $event_id = (int) call_user_func($io['event'], $id, $same ? 0 : $effect['charged'], pg_subscription_change_detail(date('Y-m-d', $now), $quote['today'] ?? null, $who,
-            $same ? '' : (int) $row['change_quantity'] . ' × #' . (int) $row['change_product_id'] . ' → ' . $quantity . ' × #' . $product_id));
+            $same ? '' : (int) $row['change_quantity'] . ' × #' . (int) $row['change_product_id'] . ' → ' . $quantity . ' × #' . $product_id, $same ? '' : $effect['holds']));
 
         $notice_id = 0;
 
         // The change's own event has settled every notice before it: what the
         // customer was told and keeps is written again behind it, then the
-        // new amount, told as every price rise is.
+        // new amount, told as every price rise is. Each stands on its day
+        // whatever the price does after it.
         foreach ($same ? array() : $effect['steps'] as $step) {
             call_user_func($io['notice'], $id, $step['amount'], pg_subscription_notice_detail($step['date'], $step['reason'] ?? '', $quote['today'] ?? null) . '; stands');
         }
 
         if (!$same && ($effect['from'] > 0)) {
-            $notice_id = (int) call_user_func($io['notice'], $id, $effect['amount'], pg_subscription_notice_detail(date('Y-m-d', $effect['from']), $effect['reason'], $quote['today'] ?? null));
+            $notice_id = (int) call_user_func($io['notice'], $id, $effect['amount'], pg_subscription_notice_detail(date('Y-m-d', $effect['from']), $effect['reason'], $quote['today'] ?? null) . '; stands');
         }
     } finally {
         call_user_func($io['unlock'], $id);
@@ -674,22 +675,27 @@ function pg_subscription_change_told($row, $now)
  *               on), until (what the charges take before the first later
  *               amount), from (when a waiting amount begins, 0 for none
  *               waiting), reason (why, when it was told before), steps (the
- *               told amounts that stand before it: amount, date and reason)
- *               and ends (true when the last payment comes before a rise
- *               could begin, so the amount stays)
+ *               told amounts that stand before it: amount, date and
+ *               reason), ends (true when the last payment comes before a
+ *               rise could begin, so the amount stays) and holds (Y-m-d of
+ *               the next charge when it is said to take charged, so no later
+ *               rise begins on it; '' otherwise)
  */
 function pg_subscription_change_effect($row, $amount, $by_shop, $now = null, $same = false)
 {
     $now = ($now === null) ? time() : (int) $now;
     $amount = (int) $amount;
     $charged = (int) ($row['amount'] ?? 0);
-    $effect = array('amount' => $amount, 'charged' => $amount, 'until' => $amount, 'from' => 0, 'reason' => '', 'steps' => array(), 'ends' => false);
+    $effect = array('amount' => $amount, 'charged' => $amount, 'until' => $amount, 'from' => 0, 'reason' => '', 'steps' => array(), 'ends' => false, 'holds' => '');
+    $today = date('Y-m-d', $now);
+    $next = max(date('Y-m-d', (int) $row['next_charge_at']), $today);
 
     if (!$by_shop && !$same) {
+        $effect['holds'] = ($next > $today) ? $next : '';
+
         return $effect;
     }
 
-    $next = max(date('Y-m-d', (int) $row['next_charge_at']), date('Y-m-d', $now));
     $due = null;
     $steps = array();
 
@@ -704,7 +710,7 @@ function pg_subscription_change_effect($row, $amount, $by_shop, $now = null, $sa
     }
 
     $charged = $same ? $charged : min($charged, $amount);
-    $held = $due['date'] ?? '';
+    $held = max($due['date'] ?? '', pg_subscription_price_decrease_until($row['amount'] ?? 0, (array) ($row['told'] ?? array()), $amount, $today));
 
     // Less than now is what the row holds at once; more waits for its day,
     // as the next charge may be moved before it.
@@ -747,6 +753,8 @@ function pg_subscription_change_effect($row, $amount, $by_shop, $now = null, $sa
     // One that begins with the next charge is what that one takes.
     if ($kept && ($kept[0]['date'] <= $next)) {
         $effect['until'] = $kept[0]['amount'];
+    } elseif (!$same && ($next > $today) && (($effect['from'] <= 0) || (date('Y-m-d', $effect['from']) > $next))) {
+        $effect['holds'] = $next;
     }
 
     $effect['steps'] = $kept;
@@ -886,9 +894,11 @@ function pg_subscription_change_write($row, array $fields, $now)
  *                          the answers alone
  * @param string     $who
  * @param string     $lines '' for a change of the answers alone
+ * @param string     $holds the day its amount is held for, Y-m-d, '' for none
+ *                          (pg_subscription_change_effect())
  * @return string
  */
-function pg_subscription_change_detail($day, $today, $who, $lines)
+function pg_subscription_change_detail($day, $today, $who, $lines, $holds = '')
 {
     $state = $today['vat'] ?? ($today['exemption'] ?? null);
     $reason = '';
@@ -898,7 +908,9 @@ function pg_subscription_change_detail($day, $today, $who, $lines)
         $reason = empty($state['exemption']) ? 'vat_ended' : 'exemption_ended';
     }
 
-    return mb_substr(pg_subscription_notice_detail($day, $reason, $today) . '; ' . mb_substr(str_replace('; ', ', ', (string) $who), 0, 150) . (($lines !== '') ? '; ' . $lines : ''), 0, 255);
+    $holds = ($holds !== '') ? '; holds ' . $holds : '';
+
+    return mb_substr(pg_subscription_notice_detail($day, $reason, $today) . '; ' . mb_substr(str_replace('; ', ', ', (string) $who), 0, 150) . (($lines !== '') ? '; ' . $lines : ''), 0, 255 - strlen($holds)) . $holds;
 }
 
 /**
@@ -911,7 +923,8 @@ function pg_subscription_change_detail($day, $today, $who, $lines)
  */
 function pg_subscription_change_detail_parts($kind, $detail)
 {
-    $parts = explode('; ', (string) $detail, 3);
+    // The day it holds is for the price functions.
+    $parts = explode('; ', (string) preg_replace('/; holds [0-9-]{10}$/', '', (string) $detail), 3);
 
     return (((string) $kind === 'changed') && isset($parts[1])) ? array('who' => $parts[1], 'lines' => $parts[2] ?? '') : null;
 }
