@@ -4877,7 +4877,7 @@ function api_schema() {
 			'returns' => 'Subscription',
 			'summary' => 'Take back a skipped delivery',
 			'description' => 'The delivery of skipped_date is made after all and charged on that day again. Only while that day is still ahead and nothing was charged since. actions holds unskip while it is possible. dry_run answers the new next_charge_at. 409 subscription_move_refused with the reason; 404 for a subscription that is not this customer\'s. Announced as subscription.skip_taken_back.',
-			'details' => 'The move is the one the customer makes in My Account, written to the subscription\'s history under this application\'s name. A customer whose own skip is taken back is e-mailed where a campaign profile with the action Subscription Changed is on; a skip the shop made is taken back without one. The delivery may then be skipped again.',
+			'details' => 'The move is the one the customer makes in My Account, written to the subscription\'s history under this application\'s name. A customer whose own skip is taken back is e-mailed where a campaign profile with the action Subscription Changed is on, and so is one whom a mail about a change of goods or price told the later day while a skip of the shop stood; any other skip of the shop is taken back without a mail. The delivery may then be skipped again.',
 			'params'  => array(
 				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),

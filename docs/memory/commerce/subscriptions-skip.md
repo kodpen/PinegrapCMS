@@ -10,7 +10,8 @@ module: subscription_skip
 - A price change told for the date left out stays told and is charged at the first charge after it, with no second notice.
 - An amount told for a day stays with that day and does not move with the charge, so the question before a skip and its take back names the new day and what it takes (`pg_subscription_skip_amount_text()`).
 - A skip sends no mail, as pause and resume. The new date stands on the screens.
-- Architect (2026-12-28): when someone else moves the day a customer was told, the customer is told. A skip the customer made and staff, the assistant or the API take back sends the `subscription_updated` mail with both days (`charge_moved`, `pg_subscription_skip_is_customers()`; one that names nobody counts as the customer's). A skip of the shop's own: none.
+- Architect (2026-12-28): when someone else moves the day a customer was told, the customer is told. A skip the customer made and staff, the assistant or the API take back sends the `subscription_updated` mail with both days (`charge_moved`, `pg_subscription_skip_is_customers()`; one that names nobody counts as the customer's).
+- The shop's own skip taken back sends that mail only when a `changed` or `price_notice` event was written while it stood (`skip_told`, `pg_subscription_skip_customer_heard()`): its mail named the later day, and nobody is charged earlier than they were told without a word. The mail names both days and the amount.
 - Before that press both days are named, and that the shop has to tell the customer where no profile is on (`pg_subscription_skip_back_shop_question()`).
 
 ## When is it offered?
