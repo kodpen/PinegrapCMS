@@ -161,14 +161,16 @@ function pg_catalog_child_groups_sql($parent_id, $columns, $and = '')
  * row per group a product sits in. With the listing's filter conditions it
  * reads the products that meet them, which is what the product list shows in
  * those groups; without a filter it feeds the cards' price ranges alone and
- * leaves out the donations, so the type is read only with a filter. The table
- * is named `products`, as the conditions expect. Pure.
+ * leaves out the donations, unless the list reads them for its sets
+ * (_pg_catalog_range_rows()); the type is read where donations may be among
+ * the rows. The table is named `products`, as the conditions expect. Pure.
  *
  * @param array  $subtree    card's group id => ids of its tree (_pg_catalog_group_subtree_ids())
  * @param string $filter_sql the product list's filters, ' AND …', or ''
+ * @param bool   $donations  read the donations without a filter too
  * @return string SQL
  */
-function pg_catalog_card_products_sql($subtree, $filter_sql = '')
+function pg_catalog_card_products_sql($subtree, $filter_sql = '', $donations = false)
 {
     $group_ids = array();
     foreach ((array)$subtree as $ids) {
@@ -176,12 +178,12 @@ function pg_catalog_card_products_sql($subtree, $filter_sql = '')
     }
 
     return "SELECT xref.product_group AS gid, products.id AS pid, products.price AS price"
-        . (($filter_sql !== '') ? ', products.selection_type AS selection_type' : '') . "
+        . (($filter_sql !== '' || $donations) ? ', products.selection_type AS selection_type' : '') . "
         FROM products_groups_xref xref
         INNER JOIN products ON products.id = xref.product
         WHERE xref.product_group IN (" . ($group_ids ? implode(',', array_keys($group_ids)) : '0') . ")
           AND products.enabled = 1
-          " . (($filter_sql !== '') ? $filter_sql : "AND products.selection_type != 'donation'");
+          " . (($filter_sql !== '' || $donations) ? $filter_sql : "AND products.selection_type != 'donation'");
 }
 
 /**
@@ -2106,6 +2108,21 @@ function _pg_catalog_return_url($url)
     return substr($url, 0, $q_pos) . ($kept ? '?' . implode('&', $kept) : '') . $hash;
 }
 
+// The products a group card's price range is made of: donations are left out,
+// their amount is the visitor's to choose. With $sets_only a group holding
+// nothing but donations keeps them, and its range is that of the suggested
+// amounts.
+function _pg_catalog_range_rows($rows, $sets_only) {
+    $priced = array();
+    foreach ($rows as $row) {
+        if (($row['selection_type'] ?? '') !== 'donation') $priced[(int)$row['gid']] = true;
+    }
+
+    return array_values(array_filter($rows, function ($row) use ($priced, $sets_only) {
+        return ($row['selection_type'] ?? '') !== 'donation' || ($sets_only && !isset($priced[(int)$row['gid']]));
+    }));
+}
+
 // One page of a list whose $set_count variant sets stand before its products,
 // $limit items from the item $from on: how many sets and how many products it
 // draws, and the product it goes on from. Pure.
@@ -2771,7 +2788,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // shared with the RSS/JSON-LD feed — see _pg_catalog_group_subtree_ids()
         // for why it walks the table in PHP instead of a recursive SQL CTE.
         $_pg_subtree = $children ? _pg_catalog_group_subtree_ids(array_column($children, 'id')) : array();
-        $_pg_pp_rows = $_pg_subtree ? db_items(pg_catalog_card_products_sql($_pg_subtree, $extra_conditions)) : array();
+        $_pg_pp_rows = $_pg_subtree ? db_items(pg_catalog_card_products_sql($_pg_subtree, $extra_conditions, $_pg_sets_only)) : array();
         $_pg_pp_rows = is_array($_pg_pp_rows) ? $_pg_pp_rows : array();
         if ($_pg_choice) $_pg_pp_rows = pg_catalog_choice_group_rows($_pg_choice, $children, $_pg_pp_rows);
         if ($children && $extra_conditions !== '') {
@@ -3684,6 +3701,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             //      "₺269.96 - ₺299.95" where a raw-price query reads "₺299.95".
             //   3. Donations— excluded from ranges; a "pay what you want" row
             //      would otherwise drag every range down to its floor.
+            //      Beside the products of a list, a set of donations alone
+            //      keeps them, as the donation cards there show their amount.
             // While a filter is on, the range is that of the matching products.
             $_pg_grp_price = array();   // gid => [min, max, count, discounted, original]
             if ($_pg_subtree) {
@@ -3691,8 +3710,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 pg_unit_price_products(array_column($_pg_pp_rows, 'pid'));
                 $_pg_sets = array_column($children, 'display_type', 'id');
                 $_pg_prod_by_group = array();   // gid => [pid => original price cents]
-                foreach ($_pg_pp_rows as $_pg_pp) {
-                    if (isset($_pg_pp['selection_type']) && $_pg_pp['selection_type'] === 'donation') continue;
+                foreach (_pg_catalog_range_rows($_pg_pp_rows, $_pg_sets_only) as $_pg_pp) {
                     $_pg_prod_by_group[(int)$_pg_pp['gid']][(int)$_pg_pp['pid']] = (int)$_pg_pp['price'];
                 }
 

@@ -32,6 +32,28 @@ function test_variant_sets_page_parts()
 	pg_assert_same(array(0, 0, 0), $parts(2, 2, 0), 'nothing left under the limit');
 }
 
+// A set of donations beside the donation cards says its suggested amounts; a
+// list that opens its groups leaves donations out of every range.
+function test_variant_sets_donation_range()
+{
+	$row  = function ($group, $product, $type) {
+		return array('gid' => (string) $group, 'pid' => (string) $product, 'selection_type' => $type);
+	};
+	$rows = array($row(1, 11, 'donation'), $row(1, 12, 'donation'), $row(2, 21, 'checkbox'), $row(2, 22, 'donation'));
+	$pids = function ($sets_only) use ($rows) {
+		return array_column(_pg_catalog_range_rows($rows, $sets_only), 'pid');
+	};
+
+	pg_assert_same(array('21'), $pids(false), 'donations are left out of a range');
+	pg_assert_same(array('11', '12', '21'), $pids(true), 'donations alone keep theirs, beside a price they do not');
+	pg_assert_same(array(), _pg_catalog_range_rows(array(), true), 'no product');
+
+	pg_assert_contains("selection_type != 'donation'", pg_catalog_card_products_sql(array(1 => array(1))), 'the other lists do not read donations');
+	$sql = pg_catalog_card_products_sql(array(1 => array(1)), '', true);
+	pg_assert_same(false, strpos($sql, "!= 'donation'"), 'a list of sets reads them');
+	pg_assert_contains('AS selection_type', $sql, 'with their type');
+}
+
 // Only the new choice reads sets; 'none' stays a list of products.
 function test_variant_sets_list_source()
 {

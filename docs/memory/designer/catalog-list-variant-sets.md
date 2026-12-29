@@ -8,6 +8,7 @@ module: widgets_catalog
 - "Group navigation" has "None (products and variant sets)" (`variant_sets`) beside "None (products only)" (`none`). The list draws its group's products and, before them, every variant set directly in the group (a product group with `display_type` `select`); category groups (`browse`) are not drawn and nothing opens in place.
 - `none` means what it always did, and no setting of a running site is changed: only a site made from a ready design afterwards gets the new value.
 - A set's card is the group card of any list: the set's own name, picture and price range, its link the page where a variant is picked, no Add to Cart and no heart.
+- A set of donations alone shows the range of its suggested amounts, as the donation cards beside it do; under `drill_down` and `page` donations stay out of every range, so its card has no price (`_pg_catalog_range_rows()`).
 - `drill_down` could not do it: it draws the categories too and reads the last part of the page's address.
 
 ## How is a set counted?
