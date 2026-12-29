@@ -3589,6 +3589,7 @@ function get_express_order_content($properties) {
             // The tax boxes' widths, and a signed-in customer's own number and office.
             pg_vat_tax_boxes_prepare($form);
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
             $output_express_order =
                 '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/express_order.php" method="post"' . ($pg_form_has_file ? ' enctype="multipart/form-data"' : '') . ' style="margin: 0px 0px 15px 0px">
                     ' . get_token_field() . '
@@ -3851,6 +3852,7 @@ function get_express_order_content($properties) {
                     '</div>
                     ' . $system . '
                     <input type="hidden" name="total" value="' . h($grand_total) . '">
+                    ' . pg_checkout_cards_shown_field((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $gift_card_discount * 100, $form) . '
                 </form>
                 <div class="cart_link" style="font-size: 90%">
                     ' . lang(array('string' => 'This {var:1} has been saved. To retrieve this {var:1} at a later time, please use this link:', 'vars' => h($shopping_cart_label))) . '<br />
@@ -6108,6 +6110,8 @@ function get_express_order_content($properties) {
             // forward the user back to review the new total.
             $form->set('total', $total);
             $system .= '<input type="hidden" name="total">';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
+            $system .= pg_checkout_cards_shown_field((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $gift_card_discount * 100, $form);
 
             // If there are shippable items, then prepare data that will allow us to dynamically
             // update shipping and total when a method is selected.
