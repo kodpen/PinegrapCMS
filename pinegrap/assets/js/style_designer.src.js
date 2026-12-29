@@ -9302,7 +9302,10 @@ const StyleDesigner = (function () {
         '.sd-issue-badge:hover { background:#ffd866; }',
         '.sd-wrap.sd-has-issue { box-shadow:inset 0 0 0 1px rgba(240,192,64,.55); }',
         '.sd-wrap.sd-has-issue.sd-selected { box-shadow:inset 0 0 0 1px rgba(13,110,253,.7); }',
-        '.sd-wrap.sd-selected:where(:not([data-sd-self])) { box-shadow:inset 0 0 0 1px rgba(13,110,253,.7); background:rgba(13,110,253,.02); z-index:10; }',
+        '.sd-wrap.sd-selected:where(:not([data-sd-self])) { box-shadow:inset 0 0 0 1px rgba(13,110,253,.7); z-index:10; }',
+        // The wash only on a wrapper: a part of a table is its own wrapper,
+        // and a wash would take its own colour away (a dark table's cell).
+        '.sd-wrap.sd-selected:where(:not([data-sd-self], thead, tbody, tfoot, tr, th, td)) { background:rgba(13,110,253,.02); }',
         '.sd-wrap.sd-selected[data-sd-self] { outline:1px solid rgba(13,110,253,.7); outline-offset:-1px; }',
         // An element inside the words of a text (a <span> in a paragraph) is
         // picked by itself (_sdTextInnerClick()): outlined on hover, marked
@@ -9431,6 +9434,8 @@ const StyleDesigner = (function () {
         // What a comment e-mail page's System region prints (_sdAppendSystemRegionEmailNote())
         '.sd-region-email-note { display:block; padding:4px 8px 0; color:#6366f1; font-size:11px; line-height:1.4; text-align:center; }',
         'html[data-bs-theme="dark"] .sd-region-email-note { color:#a5b4fc; }',
+        // The element being dragged; a wrapper without a box fades its element.
+        '.sd-wrap.sd-dragging, .sd-wrap:is(.sd-fx-flat, .sd-part-bare).sd-dragging > ' + _SD_FX_EL + ' { filter:opacity(.45) !important; }',
         // Drop active on parent
         // Drop indicators — tripled selector boosts specificity so semantic-wrap rules
         // (.sd-shared-wrap, .sd-custom-html-wrap, .sd-custom-php-wrap) with their own
@@ -10097,8 +10102,12 @@ const StyleDesigner = (function () {
         '.sd-ghost { pointer-events:none !important; user-select:none; position:relative; }',
         // A part placed outside its widget (buildNodeEl()): dashed in the
         // widget colour; faded when the page draws nothing for it.
+        // What the editor fades is faded by a filter, here and below, never
+        // by "opacity": the page's own opacity stays readable beside it, and
+        // the contrast check (_sdContrastIssues()) counts opacity as the
+        // page's. A switched-off element is left out of the check whole.
         '.sd-wrap.sd-part:not(.sd-selected) { outline:1px dashed rgba(99,102,241,.6); outline-offset:2px; }',
-        '.sd-wrap.sd-part-off { opacity:.45; }',
+        '.sd-wrap.sd-part-off { filter:opacity(.45); }',
         '.sd-ghost::after { content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(135deg, rgba(99,102,241,.07) 0 6px, transparent 6px 14px); }',
         // A sample row of a table draws the hatch on its cells: a box after
         // the <tr> is one more column to the table (a month grid's eighth).
@@ -10148,7 +10157,7 @@ const StyleDesigner = (function () {
         // the site draws nothing for is faded under an amber band.
         '.sd-loop-area.sd-list-area { min-height:44px; outline-color:rgba(8,145,178,.7); background:rgba(8,145,178,.04); }',
         '.sd-list-area > .sd-loop-band, .sd-list-band-row .sd-loop-band-cell { background:#0891b2; }',
-        '.sd-list-area.sd-list-off > :not(.sd-loop-band) { opacity:.45; }',
+        '.sd-list-area.sd-list-off > :not(.sd-loop-band) { filter:opacity(.45); }',
         // A list in a <ul>/<ol> draws its frame inside the list's padding:
         // its rows' bullets would hang outside the frame, so they are drawn
         // inside it (canvas only; the site's <li> keep their bullets).
@@ -10176,7 +10185,7 @@ const StyleDesigner = (function () {
         // be cut to a letter or two, so it is left out; the element's
         // condition shows in the right panel.
         '.sd-list-td .sd-chip-row { display:none !important; }',
-        'td.sd-list-td.sd-list-off > :not(.sd-list-cell-band), th.sd-list-td.sd-list-off > :not(.sd-list-cell-band) { opacity:.45; }',
+        'td.sd-list-td.sd-list-off > :not(.sd-list-cell-band), th.sd-list-td.sd-list-off > :not(.sd-list-cell-band) { filter:opacity(.45); }',
         'table:has(> thead > tr > .sd-list-td, > tbody > tr > .sd-list-td) { table-layout:fixed; width:100%; }',
         // ─── Feature switched off in the options panel ───────────────────────
         // Catalog search / filter elements whose feature is toggled off. They
@@ -10215,8 +10224,8 @@ const StyleDesigner = (function () {
         // drawn at 55 % while the form is not being tried (board C3 line 2;
         // the part 'formtry' marks them, fade()). Its chip keeps full colour
         // where it stands in the row or one box down.
-        '.sd-wrap.sd-cf-rule-fade > :not(.sd-tb):not(.sd-chip-row):not(:has(> .sd-chip-row)) { opacity:.55; }',
-        '.sd-wrap.sd-cf-rule-fade > .sd-wrap:has(> .sd-chip-row) > :not(.sd-tb):not(.sd-chip-row) { opacity:.55; }',
+        '.sd-wrap.sd-cf-rule-fade > :not(.sd-tb):not(.sd-chip-row):not(:has(> .sd-chip-row)) { filter:opacity(.55); }',
+        '.sd-wrap.sd-cf-rule-fade > .sd-wrap:has(> .sd-chip-row) > :not(.sd-tb):not(.sd-chip-row) { filter:opacity(.55); }',
         '.sd-chip-off { background:#64748b; letter-spacing:.02em; text-transform:uppercase; }',
         // A placed row over a short element (_sdChipRowSpot()): a dot on its
         // corner, the chips' text in the dot's title.
@@ -16706,10 +16715,10 @@ const StyleDesigner = (function () {
                 _lastDragData = dragData; _lastDragDataTime = Date.now();
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData('text/plain', node._id);
-                wrapper.style.opacity = '0.45';
+                wrapper.classList.add('sd-dragging');
             });
             dragHandle.addEventListener('dragend', function () {
-                wrapper.style.opacity = '';
+                wrapper.classList.remove('sd-dragging');
                 _clearAlignGuides();
                 // Defer the dragData clear by a tick so a racing `drop` event
                 // (Firefox / deeply-nested target) still sees the data.
@@ -19358,11 +19367,11 @@ const StyleDesigner = (function () {
                     _lastDragData = dragData; _lastDragDataTime = Date.now();
                     e.dataTransfer.effectAllowed = 'move';
                     e.dataTransfer.setData('text/plain', node.type);
-                    wrapper.style.opacity = '0.45';
+                    wrapper.classList.add('sd-dragging');
                 });
                 dragHandle.addEventListener('dragend', function(e) {
                     e.stopPropagation();
-                    wrapper.style.opacity = '';
+                    wrapper.classList.remove('sd-dragging');
                     _clearAlignGuides();
                     // Defer dragData clear so a racing `drop` (Firefox / deeply
                     // nested target) still sees the payload.
@@ -114121,7 +114130,17 @@ const StyleDesigner = (function () {
     // and elements a switched-off feature drops from the page.
     var _SD_CANVAS_AUDIT_SKIP = '.sd-tb, .sd-persistent-note, .sd-issue-badge, .sd-chip-row, .sd-region-ph, .sd-system-template-band, ' +
         '.sd-system-empty-hint, .sd-system-placeholder, .sd-section-binding-hint, .sd-loop-band, .sd-loop-band-row, ' +
-        '.sd-loop-empty-cell, .sd-dz, .sd-img-placeholder, .sd-drag-ghost, .sd-ghost, .sd-align-guide, .sd-binding-off, .sd-editor-ph';
+        '.sd-loop-empty-cell, .sd-dz, .sd-img-placeholder, .sd-drag-ghost, .sd-ghost, .sd-align-guide, .sd-binding-off, .sd-editor-ph, ' +
+        '.sd-list-cell-band, .sd-ghost-note, .sd-cf-try-note, .sd-legacy-band, .sd-region-email-note, .sd-shared-placeholder, .sd-custom-php-placeholder';
+
+    // The colours the editor washes a part of the page in: a repeated row's
+    // cells, the selection, an open drop target.
+    var _SD_EDITOR_TINTS = [[99, 102, 241, 0.04], [99, 102, 241, 0.14], [99, 102, 241, 0.08], [13, 110, 253, 0.02], [13, 110, 253, 0.04], [8, 145, 178, 0.04]];
+    function _sdEditorTint(c) {
+        return !!c && _SD_EDITOR_TINTS.some(function (t) {
+            return t[0] === c[0] && t[1] === c[1] && t[2] === c[2] && Math.abs(t[3] - c[3]) < 0.005;
+        });
+    }
 
     // An editor box around an element: its background (the selection tint,
     // the loop area's) and its display are the editor's, not the page's.
@@ -114220,13 +114239,13 @@ const StyleDesigner = (function () {
             ignore: _sdCanvasEditorBox,
             // The canvas grid overlay is the body's background image.
             noImage: function (el) { return el === body && body.classList.contains('sd-grid-overlay'); },
-            // The editor tints the cells of a repeated table row; under the
-            // tint is the table's own colour (Bootstrap's --bs-table-bg).
+            // Under the editor's tint is the table's own colour (Bootstrap's
+            // --bs-table-bg on a cell), or nothing; a background the page
+            // itself keeps over the tint counts.
             background: function (el, cs) {
-                if ((el.tagName === 'TD' || el.tagName === 'TH') && el.parentElement && el.parentElement.classList.contains('sd-loop-tr')) {
-                    return PgContrast.parse(cs.getPropertyValue('--bs-table-bg')) || [0, 0, 0, 0];
-                }
-                return undefined;
+                if (!_sdEditorTint(PgContrast.parse(cs.backgroundColor))) return undefined;
+                var cell = el.tagName === 'TD' || el.tagName === 'TH';
+                return (cell && PgContrast.parse(cs.getPropertyValue('--bs-table-bg'))) || [0, 0, 0, 0];
             }
         };
         var cache = (typeof WeakMap === 'function') ? new WeakMap() : null;
