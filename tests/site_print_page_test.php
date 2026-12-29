@@ -154,3 +154,22 @@ function test_site_print_page_quote_is_a_document()
 	pg_assert_true((bool) preg_match('/^@media print .*\.pg-cart-quote \.btn,[^{}]*\{\s*display: none !important;/s', $print), 'no buttons');
 	pg_assert_true((bool) preg_match('/\$title = h\(lang\(\'Sales quote\'\)[^;]*\$quote\[\'full_number\'\]/', (string) file_get_contents($root . 'erp_quote.php')), 'the number names the file');
 }
+
+// Both stylesheets hide every .btn. A design that draws the events of a
+// calendar's list as buttons printed the days with no event under them.
+function test_site_print_page_keeps_the_events_of_a_calendar()
+{
+	$folder = dirname(__DIR__) . '/pinegrap/assets/css/';
+
+	foreach (array('themes/base.css', 'site_print.css') as $name) {
+		$css = (string) file_get_contents($folder . $name);
+		$css = preg_replace('/\s+/', ' ', preg_replace('~/\*.*?\*/~s', '', substr($css, $name === 'site_print.css' ? 0 : (int) strpos($css, '@media print'))));
+
+		pg_assert_true((bool) preg_match('/\.software_calendar \.upcoming a\.btn \{[^{}]*display: inline !important;/', $css), $name . ' prints the event');
+	}
+
+	// What is told apart is the markup of the list, so its names stay.
+	$list = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/calendar.php');
+	pg_assert_contains('<div class="upcoming">', $list);
+	pg_assert_contains('<div class="software_calendar">', $list);
+}

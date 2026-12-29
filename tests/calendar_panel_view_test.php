@@ -176,3 +176,15 @@ function test_calendar_every_view_links_the_occurrence()
 	pg_assert_same(3, substr_count($body, '$recurring_query_string = pg_calendar_occurrence_query($event[\'recurrence_number\']);'));
 	pg_assert_same(0, substr_count($body, '$recurring_query_string = \'&recurrence_number=\''));
 }
+
+// A theme that moves the spans of a calendar's list (the starter's moves them
+// by 26 pixels) moved the dot twice, over the first letters of the event.
+function test_calendar_site_dot_is_moved_once()
+{
+	foreach (array(true, false) as $available) {
+		$icon = pg_calendar_availability_icon($available, false);
+
+		pg_assert_same(1, substr_count($icon, 'position: relative'), 'the pair is what a theme places');
+		pg_assert_true((bool) preg_match('/<span style="position: static;[^"]*" aria-hidden="true">/', $icon), 'the dot keeps its place in the pair');
+	}
+}
