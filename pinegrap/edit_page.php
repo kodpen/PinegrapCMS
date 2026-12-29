@@ -1333,7 +1333,7 @@ if (!$_POST) {
             $liveform->mark_error('', pg_page_form_submissions_text(pg_folder_holds_binned_row($current_page_folder, pg_recycle_bin_folder_id())));
             
             // forward user to edit page screen
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['id'] . $pages_filter_query . '&send_to=' . urlencode($_POST['send_to']));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['id'] . $pages_filter_query . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
             exit();
         }
         
@@ -1564,7 +1564,7 @@ if (!$_POST) {
         if ($name == '') {
             $liveform->add_fields_to_session();
             $liveform->mark_error('name', lang('The page must have a name. Please type in a name for the page.'));
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['id'] . $pages_filter_query . '&send_to=' . urlencode($_POST['send_to']));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['id'] . $pages_filter_query . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
             exit();
         }
 
@@ -2004,7 +2004,7 @@ if (!$_POST) {
         // As the same settings saved through the API or in the Workspace.
         pg_announce('page.updated', array('id' => (int) $page_id, 'name' => (string) ($page_binned ? $current_shown_name : $name)));
 
-        $send_to = $_POST['send_to'];
+        $send_to = $_POST['send_to'] ?? '';
         
         // If there is not a send to value
         if ((isset($send_to) == FALSE) || ($send_to == '')) {

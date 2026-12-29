@@ -203,3 +203,18 @@ function test_ad_region_form_autoplay_text()
 	pg_assert_same(lang('On'), pg_ad_region_form_autoplay_text(true, ''), 'on without an interval');
 	pg_assert_same(lang('On') . ' (12 ' . lang('seconds') . ')', pg_ad_region_form_autoplay_text(true, '012'), 'on with an interval');
 }
+
+// A blank interval is stored as 0, and 0 is refused: the edit form draws it
+// as the blank box it was, or every later save of the region is refused.
+function test_ad_region_form_stored_blank_interval()
+{
+	$row = array('name' => 'top', 'display_type' => 'dynamic', 'transition_type' => 'slide', 'transition_duration' => '0', 'slideshow' => '1', 'slideshow_interval' => '0', 'slideshow_continuous' => '1');
+	$fields = pg_ad_region_form_stored($row, true);
+
+	pg_assert_same('', $fields['slideshow_interval'], 'a stored 0 is a blank box');
+	pg_assert_same(array(), pg_ad_region_behavior_errors(array('slideshow' => '1') + $fields), 'the region saves unchanged');
+	pg_assert_same('0', pg_ad_region_behavior_values(array('slideshow' => '1') + $fields)[4], 'and is stored as it was');
+
+	$fields = pg_ad_region_form_stored(array('slideshow_interval' => '7') + $row, true);
+	pg_assert_same('7', $fields['slideshow_interval'], 'a chosen interval stays');
+}

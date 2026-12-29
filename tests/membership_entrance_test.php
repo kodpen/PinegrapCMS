@@ -81,3 +81,12 @@ function test_membership_confirmation_sends_a_signed_out_visitor_to_the_entrance
 	pg_assert_same('/pinegrap/membership_entrance.php', pg_membership_confirmation_entrance_path('/pinegrap', 'https://evil.example/x'), 'another site is dropped');
 	pg_assert_same('/pinegrap/membership_entrance.php', pg_membership_confirmation_entrance_path('/pinegrap', array('/a')), 'an array is no destination');
 }
+
+// A post that is neither of the screen's forms (a program's, or one whose
+// marker is missing) went through every branch and left a blank page.
+function test_membership_entrance_post_of_neither_form_goes_back()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/membership_entrance.php');
+
+	pg_assert_same(1, preg_match('~\} else \{\s+header\(\'Location: \' \. URL_SCHEME \. HOSTNAME \. PATH \. SOFTWARE_DIRECTORY \. \'/membership_entrance\.php\' \. \$query_string\);\s+exit\(\);\s+\}\s+\}\s*$~', $source), 'the last branch sends the visitor back');
+}

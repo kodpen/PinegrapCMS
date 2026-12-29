@@ -113,6 +113,10 @@ if (!$_POST) {
 
 } else {
     validate_token_field();
+
+    // The form draws no list: a field posted as one is refused before it
+    // reaches the session.
+    pg_request_refuse_lists($liveform, 'edit_calendar_event_location.php?id=' . $id);
     
     // if calendar event location was selected for delete
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
