@@ -185,6 +185,35 @@ function test_order_proofs_what_was_sent_waits_for_nobody()
 	pg_assert_same(array(0, 1, 2), $run['stamp'], 'a version and an answer move the order\'s stamp');
 }
 
+// "Still to come for the person" of Erase personal data: a proof the order
+// shows as "Closed" waits for nobody's answer.
+function test_order_proofs_closed_are_not_to_come_on_the_erase_screen()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = _order_proofs_run();
+	$named = array();
+
+	foreach ($run['erase screen'] as $story => $told) {
+		$named[$story] = ($told[0] !== '');
+		pg_assert_same($told[1], $named[$story], $story . ': named as long as its page takes an answer');
+	}
+
+	pg_assert_same(array(
+		'refunded whole',
+		'a counter sale returned',
+		'a deposit of a booking that is over',
+		'a deposit kept of a cancelled booking',
+		'a deposit kept of a no-show',
+		'a deposit of a booking marked done',
+	), array_keys($named, false, true), 'goods sent keep theirs open, as a reprint may need one');
+	pg_assert_same('#1031 1', $run['erase screen']['nothing yet'][0]);
+	pg_assert_same(array(array(), array()), array_slice($run['erase screen of others'], 0, 2), 'no cancelled order, no line');
+	pg_assert_same(array('#1032', '#1033'), array_column($run['erase screen of others'][2], 'text'), 'a row an order');
+}
+
 function test_order_proofs_product_mark()
 {
 	$read = function ($path) { return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path)); };

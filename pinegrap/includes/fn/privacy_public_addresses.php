@@ -154,10 +154,7 @@ function pg_privacy_coming(array $open, array $scope, $now)
         $coming[] = array('kind' => 'approvals', 'text' => (string) $row['title'], 'count' => 1, 'url' => '');
     }
 
-    foreach ($open['proofs'] ? db_items("SELECT p.order_id, o.order_number, COUNT(*) AS proofs FROM order_item_proofs p INNER JOIN orders o ON o.id = p.order_id
-        WHERE p.status = 'sent' AND o.status NOT IN ('incomplete', 'cancelled', 'canceled') AND " . _pg_privacy_export_in('p.order_item_id', $open['proofs']) . " GROUP BY p.order_id, o.order_number ORDER BY p.order_id") : array() as $row) {
-        $coming[] = array('kind' => 'proofs', 'text' => '#' . (int) $row['order_number'], 'count' => (int) $row['proofs'], 'url' => 'view_order.php?id=' . (int) $row['order_id']);
-    }
+    $coming = array_merge($coming, pg_privacy_coming_proofs($open['proofs']));
 
     $where = pg_schema_has('subscriptions', 'user_id') ? pg_privacy_erase_where(pg_privacy_erase_tables()['subscriptions']['find'], $scope, 'subscriptions') : '';
 
@@ -181,6 +178,38 @@ function pg_privacy_coming(array $open, array $scope, $now)
         LEFT JOIN erp_invoices i ON i.id = r.source_invoice_id ORDER BY r.id") : array() as $row) {
         $coming[] = array('kind' => 'invoice_repeats', 'text' => ((string) $row['full_number'] !== '') ? (string) $row['full_number'] : '#' . (int) $row['source_invoice_id'],
             'count' => 1, 'url' => 'edit_erp_invoice.php?id=' . (int) $row['source_invoice_id']);
+    }
+
+    return $coming;
+}
+
+/**
+ * The proofs that still wait for the person's answer, a row an order: sent,
+ * and their page still takes an answer. The rules are those of the page
+ * (pg_order_proof_order_open(), pg_order_proof_line_closed()).
+ *
+ * @param int[] $line_ids  order lines with a proof
+ * @return array[]  as pg_privacy_coming()
+ */
+function pg_privacy_coming_proofs(array $line_ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    if (!$line_ids || !pg_order_proofs_ready()) {
+        return array();
+    }
+
+    $coming = array();
+
+    foreach (db_items("SELECT p.order_id, o.order_number, COUNT(*) AS proofs FROM order_item_proofs p
+        INNER JOIN orders o ON o.id = p.order_id
+        INNER JOIN order_items i ON i.id = p.order_item_id
+        WHERE p.status = 'sent' AND o.status NOT IN ('incomplete', 'cancelled', 'canceled')" . pg_order_item_active_sql('i') . "
+            AND " . _pg_privacy_export_in('p.order_item_id', $line_ids) . "
+            AND NOT " . pg_order_proof_line_given_back_sql('i') . "
+            AND NOT " . pg_order_proof_booking_over_sql('i') . "
+        GROUP BY p.order_id, o.order_number ORDER BY p.order_id") as $row) {
+        $coming[] = array('kind' => 'proofs', 'text' => '#' . (int) $row['order_number'], 'count' => (int) $row['proofs'], 'url' => 'view_order.php?id=' . (int) $row['order_id']);
     }
 
     return $coming;
