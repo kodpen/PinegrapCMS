@@ -1970,7 +1970,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
             foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
             $html = _pg_sw_fill_tokens($html, pg_sw_escape_token_values(array(
                 '__invoice_number'       => (string)$d['full_number'],
-                '__invoice_kind'         => $is_return ? lang('Return') : (isset($goods_titles[(int)$d['id']]) ? erp_india_title_name($goods_titles[(int)$d['id']]) : lang('Invoice')),
+                '__invoice_kind'         => $is_return ? lang('Return') : (!empty($d['opening']) ? lang('Opening balance') : (isset($goods_titles[(int)$d['id']]) ? erp_india_title_name($goods_titles[(int)$d['id']]) : lang('Invoice'))),
                 '__invoice_date'         => erp_document_date((string)$d['issue_date']),
                 '__invoice_due_date'     => $is_return ? '' : erp_document_date((string)$d['effective_due']),
                 '__invoice_total'        => erp_money_out_currency((int)$d['grand_total'], (string)$d['currency']),
@@ -1980,7 +1980,8 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
                     : $status_text[$state],
                 '__invoice_overdue_days' => ($state === 'overdue') ? (string)(int)$d['days'] : '',
                 '__invoice_order_number' => ((int)$d['order_id'] > 0) ? (string)$d['order_number'] : '',
-                '__invoice_pdf_url'      => $endpoint . '?id=' . (int)$d['id'],
+                // An old document has no page here: the statement names it.
+                '__invoice_pdf_url'      => $endpoint . (!empty($d['opening']) ? '?statement=1&download=1' : '?id=' . (int)$d['id']),
                 '__invoice_hours_url'    => $has_hours ? $endpoint . '?id=' . (int)$d['id'] . '&hours=1' : '',
             )));
             $rows .= pg_sw_uniquify_row_ids(pg_sw_sweep_tokens($html), $widget_id, (int)$d['id']);

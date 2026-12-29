@@ -53,6 +53,9 @@ $questions = 0;
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_value($sql) { $GLOBALS['questions']++; return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 function erp_aging_invoices() { return array(); }
+function erp_aging_as_of($day) { return $day; }
+// No opening balance is kept in lines here.
+function pg_schema_has($table, $column = null) { return false; }
 function erp_aging_due_sql($alias) { return $alias . '.due_date'; }
 function erp_overdue_orders() { return array(); }
 function erp_overdue_unpaid_documents() { return array(); }

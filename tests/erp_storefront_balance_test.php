@@ -51,6 +51,9 @@ function escape($value) { return addslashes((string) $value); }
 function erp_base_currency() { return 'USD'; }
 function erp_fx_enabled() { return $GLOBALS['fx_on']; }
 function erp_aging_invoices() { return array(); }
+function erp_aging_as_of($day) { return $day; }
+// No opening balance is kept in lines here.
+function pg_schema_has($table, $column = null) { return false; }
 function erp_held_money() { return array(); }
 function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 
