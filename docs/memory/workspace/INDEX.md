@@ -639,6 +639,7 @@
 - data-site-rows.md: data_rows.php's read side (#15956): the endpoint's order of checks, the table token and its binding, start, list and mine, which columns a site page reads, the limits by address [decision: here]
 - data-site-script-hunt.md: Bug hunt (2026-12-17) of pg_data.js on a site page against data_rows.php on a sandbox: the scenarios run, what was fixed, what read clean
 - data-site-script.md: pg_data.js (#15998), a site page's script for data_rows.php: PGData.table(id) and its calls, the token kept and started again, an add's key and its one resend, how refusals reach the page
+- data-site-typed-figures.md: A Data table's Site access › Advanced: typed Lowest, Highest and Fixed values take a decimal comma, how the box shows them and how a visitor's refusal names the limit (#23268)
 - data-site-writes-hunt.md: Bug hunt of data_rows.php's writes (add, update, delete): one_of on a list, an add's limits raced, a delete whose bin copy failed; what read clean
 - data-site-writes.md: data_rows.php's write side (#15977): add, update, delete from a site page; columns written, fixed values, checks, limits, row scope, the spent token, an add's key, events off
 - data-tables-api.md: Data tables in the API and MCP with the Workspace off: the data module, what it merges (34 routes, row events, objects), the channel parts refused (403), its scope row and ceiling [decision: here]
