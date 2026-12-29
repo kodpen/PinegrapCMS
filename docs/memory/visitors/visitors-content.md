@@ -4,7 +4,7 @@ description: The content section of visitors.php: most viewed pages with records
 ---
 
 ## What does the section show?
-- `includes/visitors/content.php`, `pg_visitors_section_content()`, anchor `#content`.
+- `includes/visitors/content.php`, `pg_visitors_section_content()`, anchor `#content_section` (`pg_visitors_anchor()`; `#content` is the `<main>` of the screen).
 - Up to ten rows each: pages with the records (blog posts, collection records) ranked among them by views, products and product groups (only with `ECOMMERCE`); a kind with no view in the period is left out. Name linked to the site address, views and, with comparing on, the earlier views and the change. A record's row: `visitor-record-rows.md`.
 - Landing pages, full width: visits, forms submitted, orders completed (only with `ECOMMERCE`), the earlier visits and the change; every name of the home page is one "Homepage" row; a record's address is named by its title (`pg_visitors_content_landing_records()`).
 - Nothing at all in the period: one empty line under the heading.

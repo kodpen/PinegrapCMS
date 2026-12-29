@@ -23,7 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards.php');
 function test_dashboard_v2_cards_has_the_thirty_ids()
 {
 	$ids = array('launch', 'firstweek', 'starthere', 'ai', 'goals', 'pipeline', 'queue', 'activity', 'flows', 'pins', 'notes', 'mail',
-		'content', 'comments', 'files', 'seo', 'forms', 'visitors', 'visitmap', 'engagement', 'gsearch', 'ga', 'sitesearch', 'notfound', 'chats',
+		'content', 'comments', 'files', 'seo', 'forms', 'visitors', 'moves', 'visitmap', 'engagement', 'gsearch', 'ga', 'sitesearch', 'notfound', 'chats',
 		'firewall', 'team', 'mytasks', 'waiting', 'week', 'calendars', 'bookings',
 		'shop', 'salesmap', 'ops', 'orders', 'offers', 'recovery', 'fx', 'packing', 'customers', 'markets', 'perf', 'subs');
 
