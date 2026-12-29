@@ -12,8 +12,11 @@ module: order_made_forms, order_completion
 ## Where is it shown, and to whom?
 - `includes/fn/order_made_forms.php` holds every reader; before the upgrade it reads and writes nothing, and orders complete as before.
 - View Order: "Submitted form: <reference code>" in the line's grey line, the first ten of a line, then "and N more". For the manager role and above, or Manage Forms with edit rights on the form's folder. One read an order, whatever its number of lines.
-- Edit Submitted Form: "Made by order" in Summary, for who may open orders.
+- Edit Submitted Form: "Made by order" in Summary, for who may open orders. Where the line has answers, a sentence under it says the order keeps its own copy (#23155): a name corrected in the record alone stayed as it was on the ticket and in the check-in list. The other way round: `order-line-answers-edit.md`.
 - GET /orders/{id}: `items[].made_submissions` (`id`, `form_id`), needs forms:read, forms of the owner's folders only. A submission: `made_by_order_id`, `made_by_order_item_id`, null without orders:read.
+
+## What stands in a record when nobody answered the product's form?
+- A counter sale or an API order: a `^^field^^` of the product's form is empty in the record, its comments and the e-mailed page (#23155, `pg_order_product_forms_unanswered()`); it stood there as `^^first_name^^`. The search for the record to update still sees the answers as given.
 
 ## What does a deletion, a second completion or a copy do?
 - A deleted order, or a line a marketplace drops, sets its records' column to 0 before the lines go (`pg_order_made_forms_forget()`): the database may give a deleted line's id to a new line. The records stay. A new place that deletes lines of a completed order calls it too.
