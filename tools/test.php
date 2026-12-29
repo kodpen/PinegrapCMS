@@ -333,7 +333,14 @@ function pg_test_parts_run($side_by_side, $filter, $folder, $files, $repository)
 				// The code is told once: the first time it has ended.
 				$codes[$part] = $status['exitcode'];
 				proc_close($process);
-				$free[] = $trees[$part];
+
+				// Taken away while others still run, a copy costs the run no time.
+				if ($next < $parts) {
+					$free[] = $trees[$part];
+				} else {
+					pg_test_folder_remove($trees[$part]);
+				}
+
 				unset($running[$part], $trees[$part]);
 			}
 		}
