@@ -1141,14 +1141,53 @@ function ws_recurrence_moved_rule($series, $before, $task, $following)
         $days = array();
     }
 
-    $end = (string) ($series['end_date'] ?? '');
-
     return array(
         'frequency' => (string) $series['frequency'],
         'interval'  => max(1, (int) $series['interval_count']),
         'weekdays'  => $days,
-        'end_date'  => (($end !== '') && ($end !== '0000-00-00')) ? $end : '',
+        'end_date'  => ws_recurrence_moved_end($series, ws_recurrence_base_date($before), ws_task_occurrence_date($task), !empty($days)),
     );
+}
+
+/**
+ * The last day of a series whose newest copy moves with the copies after it,
+ * so that as many copies follow as before: kept where it was, a move a day on
+ * takes the last copy past it and may end the series. Moving the last day by
+ * the same days is not enough where a month is short, so the copies left are
+ * counted there. A series kept on chosen weekdays does not move with its
+ * copy, so its last day stays. Pure.
+ *
+ * @param array  $series
+ * @param string $from   Y-m-d, the day of the rule the copy stood for
+ * @param string $to     Y-m-d, its new day
+ * @param bool   $stays  the days of the rule stay as they are
+ * @return string Y-m-d, '' without an end
+ */
+function ws_recurrence_moved_end($series, $from, $to, $stays)
+{
+    $end = (string) ($series['end_date'] ?? '');
+
+    if (($end === '') || ($end === '0000-00-00')) {
+        return '';
+    }
+
+    if ($stays || ((string) $from === '') || ((string) $to === '')) {
+        return $end;
+    }
+
+    $frequency = (string) $series['frequency'];
+
+    // Days and weeks are all of one length: the last day moves as the copy.
+    if (!in_array($frequency, array('monthly', 'yearly'), true)) {
+        return gmdate('Y-m-d', strtotime($end . ' 12:00:00 UTC') + strtotime($to . ' 12:00:00 UTC') - strtotime($from . ' 12:00:00 UTC'));
+    }
+
+    $date = (string) $from;
+    $k = 0;
+
+    for ($left = 0; ($date = ws_recurrence_next($series, $date, $k)) <= $end; $left++);
+
+    return pg_repeat_date((string) $to, $frequency, max(1, (int) $series['interval_count']), $left);
 }
 
 /**
