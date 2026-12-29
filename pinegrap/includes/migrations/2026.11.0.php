@@ -10635,8 +10635,8 @@ function upgrade_2026_11_0_ws_direct_chat_move() {
 // pg_site_metric_units() in product_builder.php). ecommerce_metric_units is 1
 // for kilograms and centimetres, 0 for pounds and inches; the product columns
 // keep pounds and inches either way. A running site keeps 0, what its panel
-// showed so far; a new installation writes 1 as one of its last steps
-// (pg_install_owed_step()).
+// showed so far; a new installation writes the units of its country as one of
+// its last steps (pg_install_owed_step()).
 function upgrade_2026_11_0_metric_units() {
 
 	install_add_column('config', 'ecommerce_metric_units', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0");
