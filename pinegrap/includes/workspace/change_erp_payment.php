@@ -154,7 +154,7 @@ function ws_erp_payment_waiting_note($order, $way = 'tool')
         return $note . 'This turn changes no order: say that the payment is recorded on the order\'s screen.';
     }
 
-    return $note . 'Told that it was paid, propose it at once ' . (($way === 'answer') ? 'among the changes of your answer' : 'with propose_change') . ': type order, the id in order_waiting, action paid, no field for the whole. For a part of it amount in minor units, and cash_account_id once the person named it.';
+    return $note . 'Told that it was paid, propose it at once ' . (($way === 'answer') ? 'among the changes of your answer' : 'with propose_change') . ': type order, the id in order_waiting, action paid, no field for the whole. For a part of it, the rest after one or a till the person named, amount in minor units and cash_account_id, once it is named.';
 }
 
 /**

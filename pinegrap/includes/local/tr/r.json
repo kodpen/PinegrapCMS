@@ -826,6 +826,7 @@
     "Record the money a carrier or a payment service collected, from the list it sends.": "Kargo firmasının ya da ödeme hizmetinin tahsil ettiği parayı, gönderdiği listeden kaydedin.",
     "Record the payment": "Ödemeyi kaydet",
     "Record the payment all the same?": "Ödeme yine de kaydedilsin mi?",
+    "Record the payment as a receipt": "Ödemeyi tahsilat olarak kaydet",
     "Record the refund": "Geri ödemeyi kaydet",
     "Record the refund all the same?": "Para iadesi yine de kaydedilsin mi?",
     "Record the refused return on {{record_title}}": "Reddedilen iadeyi kaydedin: {{record_title}}",
