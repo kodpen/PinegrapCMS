@@ -191,7 +191,7 @@ function pg_test_tree_skips($place, $is_folder)
 		return false;
 	}
 
-	if (!in_array($matches[1], array('files', 'layouts', 'backups'), true)) {
+	if (!in_array($matches[1], array('files', 'layouts', 'backups', 'temp'), true)) {
 		return $is_folder;
 	}
 
