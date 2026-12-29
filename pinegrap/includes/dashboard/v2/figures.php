@@ -197,6 +197,7 @@ function pg_dashboard_v2_figure_url($key, $url, $midnight, $now)
 
     // The week the figure counts: today and the six days before it.
     if ((string) $key === 'subscribers') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
         return pg_dashboard_v2_counted_list_url($url, pg_dashboard_days_back($midnight, 6), $now);
     }
 
