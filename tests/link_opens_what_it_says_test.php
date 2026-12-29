@@ -154,3 +154,25 @@ function test_create_page_reads_what_its_links_send()
 	pg_assert_contains('add_page.php?preset_type=custom+form', $designer);
 	pg_assert_contains("\$_GET['preset_type']", $screen);
 }
+
+// After Import ZIP File the user lands in the folder the import filed its
+// items in: the page list's search box reads nothing from the address, so
+// "?query=<tag>" showed every page.
+function test_import_zip_ends_in_the_folder_it_made()
+{
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/import_zip.php');
+
+	pg_assert_true(strpos($screen, 'view_pages.php?query=') === false, 'a parameter the page list does not read');
+	pg_assert_contains("(\$folder_id ? '/view_folders.php?folder=' . (int) \$folder_id : '/view_pages.php')", $screen);
+}
+
+// Stock history refuses everyone while e-commerce is off, and the E-Commerce
+// settings stay open then.
+function test_stock_history_is_offered_only_where_it_opens()
+{
+	$tab = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
+	$link = strpos($tab, 'href="view_stock_moves.php"');
+
+	pg_assert_true($link !== false);
+	pg_assert_contains('pg_stock_moves_user_may($user)', substr($tab, $link - 200, 200));
+}
