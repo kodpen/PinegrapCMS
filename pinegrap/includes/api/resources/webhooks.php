@@ -141,9 +141,27 @@ function api_webhooks_list($params) {
 
 // Every event that can be subscribed to, with what it carries: for an
 // application's own event chooser. GET /webhooks keeps its list of names.
+// With event it is that one alone.
 function api_webhooks_events($params) {
 
-	api_ok(array('data' => api_webhook_event_rows(api_webhook_events(), api_webhook_event_modules(), api_webhook_event_payloads())));
+	$event = isset($params['event']) ? trim((string)$params['event']) : '';
+
+	$events = api_webhook_events_asked(api_webhook_events(), $event);
+
+	if (empty($events)) {
+
+		api_fail_validation(lang(array('string' => 'Unknown event: {var:1}', 'vars' => $event)), 'event');
+
+	}
+
+	api_ok(array('data' => api_webhook_event_rows($events, api_webhook_event_modules(), api_webhook_event_payloads())));
+
+}
+
+// The events a read asks for: all of them, or the named one.
+function api_webhook_events_asked($events, $event) {
+
+	return ($event === '') ? $events : array_intersect_key($events, array($event => true));
 
 }
 

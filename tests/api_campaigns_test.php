@@ -255,3 +255,15 @@ function test_api_campaigns_a_group_in_both_lists_is_named()
 	pg_assert_true(strpos($create, 'api_answer_warnings(') < strpos($create, 'api_dry_run_stop('), 'said in the rehearsal too');
 	pg_assert_same('string[]', api_campaign_schema()['warnings'], 'declared');
 }
+
+// A campaign's read answers bcc: null for one made by hand, so the empty value
+// goes back in its update; only an address is refused there.
+function test_api_campaigns_an_empty_blind_copy_is_taken_on_every_campaign()
+{
+	pg_assert_true(api_campaign_takes_bcc('manual', ''), 'null and the empty text');
+	pg_assert_true(api_campaign_takes_bcc('manual', null));
+	pg_assert_false(api_campaign_takes_bcc('manual', 'copy@example.com'), 'an address');
+	pg_assert_true(api_campaign_takes_bcc('automatic', 'copy@example.com'));
+
+	pg_assert_contains('!api_campaign_takes_bcc((string)$row[\'type\'], $params[\'bcc\'])', pg_test_function_source('api_campaigns_update'));
+}

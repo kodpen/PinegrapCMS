@@ -1012,7 +1012,7 @@ function api_schema() {
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
-			'returns' => array('product_group' => 'ProductGroup', 'added_ids' => 'integer[]', 'removed_ids' => 'integer[]', 'measures' => array('weight' => 'number?', 'length' => 'number?', 'width' => 'number?', 'height' => 'number?', 'weight_unit' => 'string', 'dimension_unit' => 'string'), 'warnings' => 'string[]'),
+			'returns' => array('product_group' => 'ProductGroup', 'added_ids' => 'integer[]', 'removed_ids' => 'integer[]', 'measures' => 'VariantSetMeasures?', 'warnings' => 'string[]'),
 			'summary' => 'Add variants or options to a variant set, or take variants out',
 			'description' => 'id is the set\'s product group. A new variant has one option of every attribute the set varies on, by word or id; an option the shop lacks is made. It takes over what the set\'s variants have alike. One taken out leaves the set only: the product, its stock, orders and listings stay. A clash with a variant of the set is refused by its SKU; a refusal changes nothing. At most 250 variants.',
 			'details' => 'A new option goes last in its attribute. An attribute the set does not vary on is refused; the attributes of a set are changed on the product screen. A variant without a price is priced by the price rules the set keeps, while more than half of its variants still follow them; otherwise it needs a price. What the variants of the set differ in (weight, tax rate, a custom form and the like) is not guessed: warnings names it, and weight, length, width and height can be sent for all the new variants. A variant that says nothing of its stock is out of stock when every variant of the set keeps one. It is on sale when the variants of the set are, has their shipping zones and shows the set\'s pictures without images of its own. A variant taken out can still be bought at its own address while it is on sale; at least one variant stays. measures gives the weight and sizes the new variants got, null when none was added. A group that is no variant set is 422, one in the Recycle Bin 409 already_recycled.',
@@ -4480,8 +4480,10 @@ function api_schema() {
 			'handler' => 'api_webhooks_events',
 			'returns' => array('data' => 'WebhookEvent[]'),
 			'summary' => 'The events and what each carries',
-			'description' => 'Every event that can be subscribed to, with its description, its module (empty for the core, erp or workspace), the fields of its data (name, type, nullable, description) and one sample of its data, for an application\'s own event chooser. An event whose fields are not written yet has an empty list and a null sample. GET /webhooks keeps its list of names.',
-			'params'  => array()
+			'description' => 'Every event that can be subscribed to, with its description, its module (empty for the core, erp or workspace), the fields of its data (name, type, nullable, description) and one sample of its data, for an application\'s own event chooser. An event whose fields are not written yet has an empty list and a null sample. The whole answer is several hundred kilobytes: take a name from GET /webhooks, its list of names, and ask for that event.',
+			'params'  => array(
+				array('name' => 'event', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'One event by its name; an unknown one is refused with 422. Left out: every event.')
+			)
 		),
 
 		array(
@@ -6340,7 +6342,7 @@ function api_schema() {
 				array('name' => 'name',       'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'parent_id',  'in' => 'body', 'type' => 'int', 'min' => 0),
 				array('name' => 'page_id',    'in' => 'body', 'type' => 'int', 'min' => 0),
-				array('name' => 'url',        'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'url',        'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The url the item answers, sent back, keeps its link; with page_id 0 beside it a page link becomes that fixed address.'),
 				array('name' => 'new_window', 'in' => 'body', 'type' => 'bool'),
 				array('name' => 'security',   'in' => 'body', 'type' => 'bool'),
 				array('name' => 'class',      'in' => 'body', 'type' => 'string', 'max_length' => 255),
