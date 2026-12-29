@@ -235,6 +235,21 @@ function ws_event_minutes_on($event, $date, $day_minutes)
 }
 
 /**
+ * The hour a task is due on a day ("HH:MM"), '' on any other day and for a
+ * task without an hour. Pure.
+ *
+ * @param array  $task a ws_tasks row
+ * @param string $date Y-m-d
+ * @return string
+ */
+function ws_task_due_hour($task, $date)
+{
+    $due = (string) ($task['due_date'] ?? '');
+
+    return (($due !== '') && ($due === (string) $date)) ? substr((string) ($task['due_time'] ?? ''), 0, 5) : '';
+}
+
+/**
  * The window a task sits in: [start, due], the due day alone when there is no
  * start, the start day alone when there is no due date. Null when the task
  * has no date at all - it is not on the board.
@@ -555,6 +570,7 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
                 $cells[$date]['tasks'][] = array(
                     'id'       => (int) ($task['id'] ?? 0),
                     'title'    => (string) $task['title'],
+                    'time'     => ws_task_due_hour($task, $date),
                     'minutes'  => $share,
                     'status'   => (string) ($task['status'] ?? 'todo'),
                     'priority' => (string) ($task['priority'] ?? 'normal'),
@@ -604,6 +620,7 @@ function ws_plan_tasks_told($tasks, $seen)
 
         $tasks[$index] = array(
             'title'         => lang('A task you cannot see'),
+            'time'          => '',
             'status'        => 'todo',
             'priority'      => 'normal',
             'estimated'     => true,
