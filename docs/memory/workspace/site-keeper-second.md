@@ -5,7 +5,7 @@ description: The Site keeper's second check before a write (site_keeper_second.p
 
 ## Which changes are checked a second time?
 - All of tier 3 and every kind but the team's own (`team` and `room` of `ws_outside_texts_kinds()`) and `stock` (`ws_keeper_second_needed()`): a new kind is checked until somebody names it.
-- Asked last, after the guard's other questions (`ws_keeper_held_why()`, from `ws_keeper_held_more()`), so a change the site refuses costs no check. Where `WS_SITE_KEEPER_ALONE` is named false nothing is written by itself and nothing is checked.
+- Asked last, after the guard's other questions (`ws_keeper_held_why()`, from `ws_keeper_held_more()`), so a change the site refuses costs no check. While `WS_SITE_KEEPER_ALONE` is false nothing is written by itself and nothing is checked.
 
 ## What does the check see?
 - It is a review of the box's "Second pair of eyes" (`workspace-flows-assist-second.md`): the same request and card, with a hand-over (`ws_keeper_second_text()`) and an answer by item of its own (`site-keeper-second-control.md`).

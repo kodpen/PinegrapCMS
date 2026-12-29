@@ -9,7 +9,7 @@ description: The Site keeper's run without a person: what it applies by itself, 
 - What is held stays a proposal with the reason on its card ("Not applied yet: …") and in the job's record (`why` is `keeper_<code>`).
 
 ## What holds a change?
-- The job, its run or the keeper was stopped; the permission does not hold it any more; its assistant's test holds no more; the trial week runs; `WS_SITE_KEEPER_ALONE` is named false (then every change is a proposal).
+- The job, its run or the keeper was stopped; the permission does not hold it any more; its assistant's test holds no more; the trial week runs; `WS_SITE_KEEPER_ALONE` is false (every change is then a plain proposal).
 - The run did not open the record, or a field it writes moved since it was opened. The marks are kept per field as a tool opens it (`ws_keeper_call_kept()`, `keeper_read` of the job's config): `from` of the change is read at the answer, which is too late.
 - The page is open in somebody's editor (`designer_page_lock`).
 - A person replaced what the keeper wrote there last, an Undo included: it never writes that field again by itself until a person applies one of its proposals (`ws_keeper_replaced()`, snapshot's `keeper.wrote`). So does a "Dismiss" (`site-keeper-dismissed.md`).
