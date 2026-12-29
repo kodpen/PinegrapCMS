@@ -251,7 +251,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
                         pg_list_sort_menu('view_products.php', $view['sort_columns'], $view['sort_levels'], $view['sort_default']),
                         '<form id="search_form" action="view_products.php" method="get" class="search_form">
                             <div class="input-group input-group-sm">
-                                <label class="input-group-text" title="' . h(lang('Products shown')) . '" for="filter_select"><i class="bi bi-eye" aria-hidden="true"></i></label>
+                                <label class="input-group-text" title="' . h(lang('Products shown')) . '" for="filter_select"><i class="bi bi-eye" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Products shown')) . '</span></label>
                                 <select id="filter_select" aria-label="' . h(lang('Products shown')) . '" name="filter" class="form-control" title="' . lang('Products shown') . '" onchange="submit_form(\'search_form\')">' . $output_filter_options . '</select>
                             </div>
                         </form>',

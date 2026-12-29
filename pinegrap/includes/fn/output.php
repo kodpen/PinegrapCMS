@@ -1407,7 +1407,7 @@ function pg_filter_select($name, $options, $current, $opts = array())
 
     if ($icon !== '') {
         $select = '<div class="input-group input-group-sm w-auto flex-nowrap">'
-            . '<label class="input-group-text" for="' . h($id) . '" title="' . h($label) . '"><i class="bi bi-' . h($icon) . '" aria-hidden="true"></i></label>'
+            . '<label class="input-group-text" for="' . h($id) . '" title="' . h($label) . '"><i class="bi bi-' . h($icon) . '" aria-hidden="true"></i><span class="visually-hidden">' . h($label) . '</span></label>'
             . $select . '</div>';
     }
 
