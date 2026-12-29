@@ -9,14 +9,14 @@ module: a11y
 - What each check reads and leaves alone: `accessibility-report-check-rules.md`.
 
 ## Where are the findings kept?
-- In `seo_issue`, `entity_type = 'page'`, codes starting `a11y_`; no column or table of its own. `pg_seo_store_issues(..., 'a11y')` replaces only those rows, never those measured in the editor (`designer/editor-a11y-measurements.md`); other scopes never do.
+- In `seo_issue`, `entity_type = 'page'`, codes starting `a11y_`; no column or table of its own. `pg_seo_store_issues(..., 'a11y')` replaces only those rows, never those measured in the editor (`designer/editor-a11y-measurements.md`).
 - Not SEO findings: `pg_seo_load_issues()` (category `seo`), `seo.php`'s flag map and `GET /seo/issues` leave them out; category `a11y` reads them.
 - A deleted page loses them with its other `seo_issue` rows; a page the structure pass finds unrenderable too (`pg_seo_forget_findings()`).
 - The checklist, findings, cut note, PDF, statement and dashboard tile (`pg_a11y_figure_sql()`, #16242) read only pages the report covers now (`pg_a11y_page_scope_sql()` over `pg_a11y_covered_page_ids()`): a binned, private or archived page was listed until the next full pass ended. `GET /seo/issues?category=a11y` (type page or none) keeps to them too (`api_seo_issues_a11y_scope_sql()`, #13219).
 
 ## How does the pass run?
 - `seo_a11y_job.php`, dispatcher job `seo_a11y_job` (heavy lane, daily), opt-in like every dispatched job. Pages: `pg_render_pass_scope('a11y')` (`background-render.md`); classic pages are read, never changed. Rendered by `pg_seo_render_page()`.
-- A run stops after `SEO_ANALYZE_TIME_BUDGET` (120 s) or the time `job.php` has left; keeps its place in `data/temp/seo_a11y.json` after every page; a lost file restarts the pass. Only a finished pass records its run and `seo_a11y_job_done` ("Last full check"); an unfinished one is due again in a minute (`scheduled-job-resume.md`). At the end the findings of pages no longer in the report are deleted.
+- A run stops after `SEO_ANALYZE_TIME_BUDGET` (120 s) or the time `job.php` has left; keeps its place in `data/temp/seo_a11y.json` around each page; a lost file restarts the pass. Only a finished pass records its run and `seo_a11y_job_done` ("Last full check"); an unfinished one is due again in a minute (`scheduled-job-resume.md`). At the end the findings of pages no longer in the report are deleted.
 - A page whose render fails keeps its earlier findings; the run logs how many failed (job and Check Pages Now alike), the button's notice names them.
 - The state file also adds up the pass's checked and failed pages; a finished pass keeps them in `config_text` `a11y_last_pass` (JSON, no schema). The PDF and the statement read it through `pg_a11y_pass_record()`: "M of N published pages checked" when some could not be rendered, never the whole scope as checked (#5853). With no record yet the scope stands in.
 

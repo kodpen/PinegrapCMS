@@ -2526,6 +2526,7 @@
     "The access token's system user has no access to this WhatsApp Business account or number.": "Erişim anahtarının sistem kullanıcısının bu WhatsApp Business hesabına ya da numarasına erişimi yok.",
     "The access you bought was refunded.": "Satın aldığınız erişimin ücreti iade edildi.",
     "The accessibility check did not run.": "Erişilebilirlik denetimi çalışmadı.",
+    "The accessibility check ended while it rendered the page {var:1}. The page was left out and the check goes on.": "Erişilebilirlik denetimi {var:1} sayfası oluşturulurken sona erdi. Sayfa atlandı, denetim sürüyor.",
     "The accessibility check needs the software upgrade and the PHP DOM extension.": "Erişilebilirlik denetimi için yazılım güncellemesi ve PHP DOM eklentisi gerekir.",
     "The accessibility checks run on the page once it is saved.": "Erişilebilirlik denetimleri sayfa kaydedildikten sonra çalışır.",
     "The account \"{var:1}\" was not saved: its address is longer than {var:2} characters. Shorten the address.": "\"{var:1}\" carisi kaydedilmedi: adresi {var:2} karakterden uzun. Adresi kısaltın.",
