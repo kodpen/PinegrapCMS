@@ -17,8 +17,7 @@ description: Bug hunt of a small physiotherapy and dental practice's two months 
 - An erasure cancels the coming bookings, and the agenda opens after it.
 
 ## What does the product not have?
-- A room or a device two staff members share; a visit made longer than its service; a course of visits paid at once and counted down.
-- A list or a contact group rule of who came for a service and has nothing booked since. Edit Contact lists no bookings.
+- A visit made longer than its service; a course of visits paid at once and counted down.
 - A form's answers tied to a booking: they meet only in the contact.
 - The built-in booking texts and the template's subject do not name the person: two children's messages differ by the time alone. The field `^^name^^` / `^^booking_name^^` can be added.
 
