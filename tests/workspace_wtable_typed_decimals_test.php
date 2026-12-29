@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calc.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_query.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
 
 function ws_wtable_typed_decimals_test_check($typed, $decimals)
@@ -53,6 +54,24 @@ function test_workspace_wtable_typed_decimals_kept()
 
 	pg_assert_same('not_number', ws_wtable_typed_decimals_test_check('<10', 0)['error'], 'no figure');
 	pg_assert_same(3, ws_wtable_cell_check(array('type' => 'number', 'options' => array('decimals' => 0)), 2.6)['value'], 'the API and flows round as before');
+}
+
+function test_workspace_wtable_typed_decimals_money()
+{
+	$money = array('type' => 'money', 'options' => array('decimals' => 2));
+	$own = ws_calc_decimal_comma();
+	ws_calc_decimal_comma(true);
+
+	try {
+		foreach (array('12,345' => 'decimals_over', '0,005' => 'decimals_over', '12,34' => 1234, '1.250,50' => 125050, '1,255' => 'decimals_over') as $typed => $expected) {
+			$check = ws_wtable_cell_check($money, ws_wtable_screen_cell_from_form($money, $typed));
+			pg_assert_same($expected, $check['ok'] ? $check['value'] : $check['error'], $typed);
+		}
+
+		pg_assert_same('1235', ws_wtable_query_screen_value($money, '12,346'), 'a filter still compares');
+	} finally {
+		ws_calc_decimal_comma($own);
+	}
 }
 
 function test_workspace_wtable_typed_decimals_worded()

@@ -53,7 +53,7 @@ function test_workspace_wtable_screen_money_from_form_rounds()
 		pg_assert_same(1250, ws_wtable_screen_cell_from_form($column, '12.50'));
 		pg_assert_same(1250, ws_wtable_screen_cell_from_form($column, '12,5'), 'a lone comma before one digit is a decimal');
 		pg_assert_same(29, ws_wtable_screen_cell_from_form($column, '0.29'), 'rounded, not cut to 28');
-		pg_assert_same(1001, ws_wtable_screen_cell_from_form($column, '10.005'), 'a third decimal rounds');
+		pg_assert_same('decimals_over', ws_wtable_cell_check($column, ws_wtable_screen_cell_from_form($column, '10.005'))['error'], 'a third decimal is refused, never rounded');
 		pg_assert_same(null, ws_wtable_screen_cell_from_form($column, '  '), 'empty empties the cell');
 		pg_assert_same('twelve', ws_wtable_screen_cell_from_form($column, 'twelve'), 'left for the store to refuse');
 

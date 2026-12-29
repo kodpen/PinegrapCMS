@@ -529,9 +529,8 @@ function ws_wtable_screen_column_saved_text($result)
 
 /**
  * A cell as typed into its field, for the store's check: money and numbers
- * read the site's way (ws_wtable_screen_figure()), money to minor units
- * (rounded, never cut), a date and time from the picker's
- * text, a ticked box, a record link from kind:id, a list one item a line
+ * read the site's way (ws_wtable_screen_figure()), money to minor units,
+ * a date and time from the picker's text, a ticked box, a record link from kind:id, a list one item a line
  * (numbers the site's way). What cannot be read is handed over as typed,
  * so that the store refuses it with its own code; a figure with more
  * decimals than its column keeps as array('decimals_over' => figure).
@@ -567,7 +566,13 @@ function ws_wtable_screen_cell_from_form($column, $raw)
                 return $raw;
             }
 
-            $minor = round($amount * pow(10, isset($options['decimals']) ? (int) $options['decimals'] : 2));
+            $places = isset($options['decimals']) ? (int) $options['decimals'] : 2;
+
+            if (abs($amount - round($amount, $places)) > 1e-9) {
+                return array('decimals_over' => $amount);
+            }
+
+            $minor = round($amount * pow(10, $places));
 
             // Too large for an integer: the store answers out_of_range.
             return (abs($minor) < 1e15) ? (int) $minor : $minor;

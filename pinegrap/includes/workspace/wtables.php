@@ -509,6 +509,10 @@ function ws_wtable_cell_check($column, $value)
                 return $fail('currency_other');
             }
 
+            if (is_array($value) && isset($value['decimals_over'])) {
+                return $fail('decimals_over');
+            }
+
             if (!ws_wtable_is_whole($value)) {
                 return $fail('not_minor_units');
             }
