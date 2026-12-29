@@ -64218,7 +64218,8 @@ const StyleDesigner = (function () {
 
         h += row(_sdT('Button Style'),
             '<select class="form-control form-control-sm" data-btn-display>' +
-            [['',_sdT('No styling')],['btn',_sdT('Button')],['btn-link',_sdT('Link style')]].map(function(o) {
+            // The component is always a .btn, so it has no plain look to offer.
+            (isSemantic ? [['',_sdT('No styling')]] : []).concat([['btn',_sdT('Button')],['btn-link',_sdT('Link style')]]).map(function(o) {
                 return '<option value="' + o[0] + '"' + (o[0] === displayStyle ? ' selected' : '') + '>' + o[1] + '</option>';
             }).join('') + '</select>'
         );
@@ -64243,7 +64244,8 @@ const StyleDesigner = (function () {
                 _sdNormalizeBtnVariant(n.props);
                 currentVariant = n.props.variant || 'primary';
                 isOutlined = !!(n.props.outline);
-                h += row(_sdT('Variant'), sel('variant', [['',_sdT('None')],['primary',_sdT('Primary')],['secondary',_sdT('Secondary')],['success',_sdT('Success')],['danger',_sdT('Danger')],['warning',_sdT('Warning')],['info',_sdT('Info')],['light',_sdT('Light')],['dark',_sdT('Dark')]], currentVariant));
+                // No "None": the component without a variant is drawn as primary.
+                h += row(_sdT('Variant'), sel('variant', [['primary',_sdT('Primary')],['secondary',_sdT('Secondary')],['success',_sdT('Success')],['danger',_sdT('Danger')],['warning',_sdT('Warning')],['info',_sdT('Info')],['light',_sdT('Light')],['dark',_sdT('Dark')]], currentVariant));
                 h += row(_sdT('Outlined'), sw('outline', isOutlined));
             }
         }
