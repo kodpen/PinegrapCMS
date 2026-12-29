@@ -211,21 +211,19 @@ function ws_mcp_boot()
  * One server as the @ picker draws it.
  *
  * @param array $server ws_mcp_servers row
- * @return array alias, name, agent, avatar, initials, tone, icon
+ * @return array alias, name, agent, icon, and its face (ws_mcp_agent_face())
  */
 function ws_mcp_boot_entry($server)
 {
     $identity = ws_mcp_agent_identity($server);
+    $agent = function_exists('ws_mcp_agent_mode') && ws_mcp_agent_mode($server);
 
     return array(
         'alias'  => (string) $server['alias'],
         'name'   => (string) $server['name'],
-        'agent'  => function_exists('ws_mcp_agent_mode') && ws_mcp_agent_mode($server),
-        'avatar' => $identity['avatar'],
-        'initials' => (string) ($identity['initials'] ?? ''),
-        'tone'   => (int) ($identity['tone'] ?? 0),
+        'agent'  => $agent,
         'icon'   => $identity['icon'],
-    );
+    ) + ws_mcp_agent_face($identity, $agent);
 }
 
 /**

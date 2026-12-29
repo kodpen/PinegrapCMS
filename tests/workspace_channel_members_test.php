@@ -17,6 +17,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 // A channel-agent row as ws_channel_agent_shape() gives it.
@@ -107,7 +111,7 @@ function test_workspace_channel_members_js()
 	pg_assert_contains('function memberFaces(node, channel, total)', $source);
 	pg_assert_contains("var rest = Math.max(0, channel.members.length - 4) + Math.max(0, agents.length - 4);", $source, 'one "+N" for the people and agents past the faces');
 	pg_assert_true(substr_count($source, 'memberFaces(') >= 3, 'the head draws and redraws the faces');
-	pg_assert_contains("'avatar avatar-subtle ws-agent-face '", $source, 'an agent\'s face is its own shape');
+	pg_assert_contains('face: agent.face || null,', $source, 'an agent\'s row carries the face the server names');
 	pg_assert_contains("window.PGWsChannelAgents.mount(panes.people, channel, {});", $source, 'Agents in this channel sits in the People and agents tab of Channel settings');
 
 	$texts = ws_channel_agents_js_strings();

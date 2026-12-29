@@ -45,6 +45,13 @@ function ws_chip_html($ref)
     $title_attr = ' title="' . h(implode(' · ', array_filter(array_map('strval', array($ref['label'], $ref['meta'], $ref['status'])), 'strlen'))) . '"';
     $data = ' data-ws-ref="' . h($ref['type'] . ':' . $ref['id']) . '"';
 
+    // An agent's hexagon is named, not drawn: the panel's script puts it in
+    // the icon's place (chipFace()), and the same text in a mail, a download
+    // or a document keeps the icon, with no picture's address to load.
+    if (!empty($ref['face']['avatar'])) {
+        $data .= ' data-ws-face="' . h($ref['face']['avatar']) . '" data-ws-face-kind="' . h($ref['face']['avatar_kind'] ?? 'ai') . '"';
+    }
+
     if ($ref['url'] !== '') {
         return '<a class="' . $class . '" href="' . h($ref['url']) . '"' . $title_attr . $data . '>' . $icon . '<span>' . h($ref['label']) . '</span></a>';
     }

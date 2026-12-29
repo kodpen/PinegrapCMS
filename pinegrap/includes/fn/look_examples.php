@@ -864,7 +864,7 @@ function pg_look_examples_talk_samples($now)
     $images = $base . 'assets/images/';
     $assistants = pg_assistant_panel_assistants(array(
         'ai'     => array('avatar' => $images . 'pinegrap-ai-static.svg'),
-        'claude' => array('avatar' => $images . 'ws-assistant.svg'),
+        'claude' => array('avatar' => $base . pg_agent_mark_file('assistant', 'claude', 26), 'avatar_kind' => 'mark'),
     ));
     $line = function ($id, $mine, $text, $ago) use ($now) {
         return ws_talk_line(array('id' => $id, 'mine' => $mine, 'html' => '<p>' . h($text) . '</p>', 'time' => pg_short_time_text($now - $ago, 'time'), 'timestamp' => $now - $ago), '', $now, 'panel');

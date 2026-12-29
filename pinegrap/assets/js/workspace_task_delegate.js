@@ -665,9 +665,9 @@
         if (task.delegate_name) {
             var tag = h.el('span', 'ws-task-delegate-tag ms-3');
 
-            // A registry agent shows its own picture, as on its messages.
+            // A registry agent shows its face, as on its messages.
             if (task.delegate_avatar && isAgentKey(task.delegate)) {
-                var holder = h.avatar({ avatar: task.delegate_avatar, name: task.delegate_name }, '1rem');
+                var holder = h.avatar({ avatar: task.delegate_avatar, avatar_kind: task.delegate_avatar_kind, name: task.delegate_name }, '1rem');
                 holder.classList.add('me-1');
                 tag.appendChild(holder);
             } else {

@@ -164,7 +164,7 @@ function ws_assistant_agent_of($key, $server)
  * Pinegrap AI is. Each has the name and picture it is shown with and the
  * application it writes through.
  *
- * @return array key => key, name, handle, icon, avatar, app_id (server_id for an alias)
+ * @return array key => key, name, handle, icon, avatar, avatar_kind or ai (ws_agent_face()), app_id (server_id for an alias)
  */
 function ws_assistants()
 {
@@ -188,9 +188,8 @@ function ws_assistants()
             'name'   => 'Pinegrap AI',
             'handle' => '@ai',
             'icon'   => 'bi-cpu',
-            'avatar' => PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai-static.svg',
             'app_id' => (int) $ai['app_id'],
-        );
+        ) + ws_agent_face(array('kind' => 'ai'));
     }
 
     $claude = ws_claude_config();
@@ -201,9 +200,8 @@ function ws_assistants()
             'name'   => 'Claude',
             'handle' => '@Claude',
             'icon'   => 'bi-stars',
-            'avatar' => PATH . SOFTWARE_DIRECTORY . '/assets/images/ws-assistant.svg',
             'app_id' => (int) $claude['app_id'],
-        );
+        ) + ws_agent_face(array('kind' => 'claude'));
     }
 
     // An MCP server's alias: Pinegrap AI answers with that server's tools,
@@ -229,12 +227,9 @@ function ws_assistants()
                 'name'      => '@' . $server['alias'],
                 'handle'    => '@' . $server['alias'],
                 'icon'      => $identity['icon'],
-                'avatar'    => $identity['avatar'],
-                'initials'  => (string) ($identity['initials'] ?? ''),
-                'tone'      => (int) ($identity['tone'] ?? 0),
                 'app_id'    => $agent ? 0 : (int) $ai['app_id'],
                 'server_id' => (int) $server['id'],
-            );
+            ) + ws_mcp_agent_face($identity, $agent);
         }
     }
 
@@ -283,16 +278,18 @@ function ws_task_drawer_offers($assistant, $agent_problem)
 }
 
 /**
- * The picture a task row and a Board card show beside the name of the agent
- * holding a task: a registry agent's own, '' for any other assistant, which
- * keeps its icon.
+ * The face a task row and a Board card show beside the name of the agent
+ * holding a task: a registry agent's; empty for any other assistant,
+ * which keeps its icon.
  *
  * @param string $key
- * @return string
+ * @return array delegate_avatar, delegate_avatar_kind
  */
-function ws_task_holder_avatar($key)
+function ws_task_holder_face($key)
 {
-    return ws_assistant_is_agent($key) ? ws_assistant_avatar($key) : '';
+    $face = ws_assistant_is_agent($key) ? ws_agent_face_of_key($key) : array();
+
+    return array('delegate_avatar' => (string) ($face['avatar'] ?? ''), 'delegate_avatar_kind' => (string) ($face['avatar_kind'] ?? ''));
 }
 
 /**
@@ -348,64 +345,33 @@ function ws_assistant_name($key)
 }
 
 /**
- * The picture an assistant is shown with, also for one whose connection has
- * been switched off since.
+ * The face of an assistant as avatar() draws it: its picture and how it is
+ * drawn (ws_agent_face()), or the letters and tone of an MCP server's alias
+ * that Pinegrap AI answers for (ws_mcp_agent_face()), also for one whose
+ * connection has been switched off since.
  *
  * @param string $key
- * @return string
- */
-function ws_assistant_avatar($key)
-{
-    $assistant = ws_assistant($key);
-
-    if ($assistant) {
-        return $assistant['avatar'];
-    }
-
-    if (function_exists('ws_proposal_agent_parse') && ws_proposal_agent_parse($key)) {
-        return ws_proposal_avatar($key);
-    }
-
-    // An MCP server's alias, also one switched off or deleted since: the
-    // picture it has everywhere (mcp_catalogue.php).
-    $server_id = ws_assistant_mcp_id($key);
-
-    if (($server_id > 0) && function_exists('ws_mcp_agent_identity_for_id')) {
-        return ws_mcp_agent_identity_for_id($server_id)['avatar'];
-    }
-
-    // Pinegrap AI's own picture, Claude's, else the one every other agent
-    // has.
-    if ($key === 'ai') {
-        return PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai-static.svg';
-    }
-
-    return PATH . SOFTWARE_DIRECTORY . '/assets/images/' . ((ws_assistant_agent($key) === 'claude') ? 'ws-assistant.svg' : 'ws-ai.svg');
-}
-
-/**
- * The picture of an assistant with the letters and tone its Avatar draws
- * (an MCP server's alias carries both, mcp_catalogue.php), also for one
- * whose connection has been switched off since.
- *
- * @param string $key
- * @return array avatar, and initials and tone where it has letters
+ * @return array avatar, and avatar_kind, ai, or initials and tone
  */
 function ws_assistant_face($key)
 {
     $assistant = ws_assistant($key);
 
     if ($assistant) {
-        return array_intersect_key($assistant, array('avatar' => 1, 'initials' => 1, 'tone' => 1));
+        return array_intersect_key($assistant, array('avatar' => 1, 'avatar_kind' => 1, 'ai' => 1, 'initials' => 1, 'tone' => 1));
+    }
+
+    if (function_exists('ws_proposal_agent_parse') && ws_proposal_agent_parse($key)) {
+        return ws_proposal_face($key);
     }
 
     $server_id = ws_assistant_mcp_id($key);
 
     if (($server_id > 0) && function_exists('ws_mcp_agent_identity_for_id') && function_exists('ws_mcp_agent_face')) {
-        return ws_mcp_agent_face(ws_mcp_agent_identity_for_id($server_id));
+        return ws_mcp_agent_face(ws_mcp_agent_identity_for_id($server_id), ws_assistant_agent($key) === 'mcp');
     }
 
-    return array('avatar' => ws_assistant_avatar($key));
+    return ws_agent_face_of_key($key);
 }
 
 /**
@@ -1272,10 +1238,9 @@ function ws_task_delegation_detail($viewer, $task)
             'name'    => $assistant['name'],
             'title'   => $server ? (string) $server['name'] : '',
             'icon'    => $assistant['icon'],
-            'avatar'  => $assistant['avatar'],
             'ready'   => $ready,
             'connect' => $connect,
-        );
+        ) + ws_assistant_face($key);
     }
 
     $rows = (array) db_items("SELECT * FROM ws_ai_requests
@@ -1346,7 +1311,7 @@ function ws_task_delegation_detail($viewer, $task)
         $runs[] = array(
             'id'          => (int) $row['id'],
             'agent'       => $agent,
-            'assistant'   => array('name' => ws_assistant_name($key), 'avatar' => ws_assistant_avatar($key), 'app' => true),
+            'assistant'   => array('name' => ws_assistant_name($key), 'app' => true) + ws_assistant_face($key),
             // An application's proposal: asked_by is the person its cards
             // wait for, not somebody who asked for it.
             'proposal'    => ws_task_run_is_proposal($row),
