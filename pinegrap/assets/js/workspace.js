@@ -35264,7 +35264,7 @@
     }
 
     function saLabelled(label, node, help) {
-        var wrap = el('div', 'ws-sa-field');
+        var wrap = el('div', 'mb-2');
         var caption = el('label', 'pg-field-label', label);
         var field = labelTarget(node);
 
@@ -39189,7 +39189,7 @@
         var head = el('div', 'd-flex align-items-center justify-content-between');
         var title = el('div', 'ws-record-title mb-0', t('qe_title'));
         var toggle = button('pg-button pg-button-ghost pg-button-sm', open ? t('close') : t('qe_edit'), open ? 'bi-chevron-up' : 'bi-pencil-square');
-        var form = el('div', 'ws-qe-form mt-3' + (open ? '' : ' d-none'));
+        var form = el('div', 'mt-3' + (open ? '' : ' d-none'));
         var fields = data.fields.slice();
         var short = data.short || [];
         var inputs = {};
