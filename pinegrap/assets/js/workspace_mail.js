@@ -2745,7 +2745,36 @@
         }
     }
 
+    // Mails without an answer, by what they were (workspace_send_key.js).
+    var sendKeys = window.PGWsSendKey ? window.PGWsSendKey.keeper() : null;
+
+    // The line failed: whether the server took the mail is not known. The
+    // browser's own words for it are not for people.
+    function noAnswer(h) {
+        var error = new Error(h.t('error_no_answer'));
+
+        error.lost = true;
+
+        return error;
+    }
+
+    // A mail whose answer was lost is sent again as the same mail, by itself
+    // once and at the next Send: the customer gets one.
     function formPost(h, action, fields, files) {
+        if (!sendKeys || !window.PGWsSendKey.takes(action)) {
+            return formPostOnce(h, action, fields, files);
+        }
+
+        var sign = action + ' ' + JSON.stringify([fields, files.map(function (file) {
+            return [file.name, file.size, file.lastModified, file.type];
+        })]);
+
+        return sendKeys.send(sign, function (key) {
+            return formPostOnce(h, action, Object.assign({}, fields, { send_key: key }), files);
+        });
+    }
+
+    function formPostOnce(h, action, fields, files) {
         var form = new FormData();
 
         form.append('action', action);
@@ -2760,12 +2789,12 @@
             form.set('token', h.cfg.token);
 
             return fetch(h.cfg.api_url, { method: 'POST', credentials: 'same-origin', body: form }).then(function (response) {
-                return response.json().catch(function () {
-                    throw new Error(h.t('error_generic'));
+                return response.json().catch(function (error) {
+                    // Cut off half way, or a gateway that gave up waiting.
+                    throw (!(error instanceof SyntaxError) || (response.status === 502) || (response.status === 504)) ? noAnswer(h) : new Error(h.t('error_generic'));
                 });
             }, function () {
-                // The browser's own words for a failed line are not for people.
-                throw new Error(h.t('error_no_answer'));
+                throw noAnswer(h);
             }).then(function (json) {
                 if (!json || json.status !== 'success') {
                     var error = new Error((json && json.message) ? json.message : h.t('error_generic'));
@@ -2773,6 +2802,8 @@
                     error.field = json ? json.field : '';
                     error.code = (json && json.code) ? json.code : '';
                     error.seen = (json && json.seen) ? json.seen : 0;
+                    // The first request still runs: its answer is not known yet.
+                    error.lost = (error.code === 'still_running');
                     throw error;
                 }
 
