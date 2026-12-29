@@ -550,3 +550,8 @@ function test_panel_shared_keys_tour_button_begins_the_tour()
 	panel_shared_keys_senses('Start (the tour)', array('tr' => 'Başla', 'de' => 'Starten', 'es' => 'Empezar', 'fr' => 'Commencer'));
 	panel_shared_keys_only_with_sense(array('assets/js/style_designer_tour.js'), 'Start', 'the tour');
 }
+
+function test_panel_shared_keys_the_colour_black_is_no_font_weight()
+{
+	panel_shared_keys_only_with_sense(array('includes/fn/office.php', 'includes/fn/look_examples.php'), 'Black', 'colour');
+}

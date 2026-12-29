@@ -1347,7 +1347,7 @@ function pg_look_examples_attribute_patterns($p)
         'title'   => lang('Option samples'),
         'classes' => array('.pg-option-samples', '.pg-option-sample', '.pg-option-sample-color', '.pg-option-sample-button', '.pg-text-meta'),
         'html'    => '<div class="pg-look-stack">'
-            . '<div>' . pg_product_attribute_samples(PG_ATTRIBUTE_KIND_COLOR, array($option(lang('Red'), 'D32F2F'), $option(lang('White'), 'FFFFFF'), $option(lang('Black'), '101010'), $option(lang('Black and white'), '101010', 'FFFFFF'), $option(lang('No color yet')), $option(lang('Blue'), '1565C0'))) . '</div>'
+            . '<div>' . pg_product_attribute_samples(PG_ATTRIBUTE_KIND_COLOR, array($option(lang('Red'), 'D32F2F'), $option(lang('White'), 'FFFFFF'), $option((lang(array('string' => 'Black (colour)', 'if_known' => true)) ?? lang('Black')), '101010'), $option(lang('Black and white'), '101010', 'FFFFFF'), $option(lang('No color yet')), $option(lang('Blue'), '1565C0'))) . '</div>'
             . '<div>' . pg_product_attribute_samples(PG_ATTRIBUTE_KIND_BUTTON, array($option('S'), $option('M'), $option('L'))) . '</div>'
             . '</div><p class="pg-text-meta">' . h(lang('From All Product Attributes: the first options as the site draws them, then how many more. A swatch is its picture in a 24 px square; an option without its color or picture is a button with its label.')) . '</p>',
     );
