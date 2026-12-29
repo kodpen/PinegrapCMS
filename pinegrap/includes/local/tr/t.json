@@ -11783,6 +11783,7 @@
     "The topics you started, the most recently active first.": "Açtığınız konular, en son hareket görenler önce.",
     "The topics you started, the topics you follow and your latest replies.": "Açtığınız konular, takip ettiğiniz konular ve son yanıtlarınız.",
     "The topics, guides and reports waiting for the moderators.": "Moderatörleri bekleyen konular, rehberler ve şikâyetler.",
+    "The total is more than one order can hold (at most {var:1}). Lower a quantity or split it into more than one order.": "Toplam, tek bir siparişin tutabileceğinden fazla (en çok {var:1}). Bir adedi azaltın ya da birden fazla siparişe bölün.",
     "The total is too large in the home currency.": "Toplam, ana para biriminde çok büyük.",
     "The total is what the next invoice comes to at today's tax rates; a stopped one shows its source invoice's. A day in a locked period is skipped; anything else that stands in the way is retried the next day.": "Tutar, bir sonraki faturanın bugünkü vergi oranlarıyla tutarıdır; durdurulmuş olanda kaynak faturanınki görünür. Kilitli döneme düşen gün atlanır; başka bir engel varsa ertesi gün yeniden denenir.",
     "The total of the order has changed. Show the new one to the shopper and ask again.": "Siparişin toplamı değişti. Yeni toplamı alıcıya gösterip yeniden sorun.",

@@ -57,6 +57,7 @@ function test_storefront_confirm_refuses_and_leaves_the_order_open()
 		'warning'        => '409 order_refused total 100',
 		'higher'         => '409 total_changed total total 101',
 		'lower'          => '409 total_changed total total 99',
+		'past the top'   => '409 order_refused total 2147483648',
 		'shipping'       => '409 checkout_incomplete shipping_method_id total 100',
 		'card in use'    => '409 order_refused total 100',
 		'no method'      => '422 method',
