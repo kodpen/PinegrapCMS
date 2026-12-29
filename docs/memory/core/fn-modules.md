@@ -877,7 +877,7 @@ description: Generated from the module field of the memory files: each includes/
 - `page_clicks_count`: [[page-clicks]], [[page-clicks-by-record]]
 - `page_code_names`: [[checkout-page-code-variables]]
 - `page_copy_parts`: [[copied-pages-links]], [[designed-form-answers-kept]], [[live-home-page-redesigned-hunt]], [[record-copy-hunt]], [[school-term-hunt]]
-- `page_facts`: [[display-conditions-hunt]], [[page-conditions]], [[visit-conditions-panel]]
+- `page_facts`: [[copyright-year]], [[display-conditions-hunt]], [[page-conditions]], [[visit-conditions-panel]]
 - `page_home`: [[page-home-claim-hunt]], [[single-home-page]]
 - `page_list`: [[page-list-hunt]], [[page-list-large-site]], [[page-list-paging]], [[pages-list-draft-folder]]
 - `page_messages_redraw`: [[page-messages-redraw-step]]

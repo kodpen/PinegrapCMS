@@ -458,7 +458,7 @@
 - decisions-made-product-430.md: Decisions made, product part 430 (2026-12-28): on a site with Content rules a message's file and a private channel's task count as private material in a person's own talk too
 - decisions-made-product-431.md: Decisions made, product part 431 (2026-12-28): the keeper's publishing after reading the web, a bank statement line's currency, a marked product on the return form, a mailing list's text
 - decisions-made-product-432.md: Decisions made, product part 432 (2026-12-28): the keeper's publishing and the site switch for jobs that cannot be undone, a person's statement box, an empty publish date, a removed event date
-- decisions-made-product-433.md: Decisions made, product part 433 (2026-12-28): the year in a site's copyright line (a field in the version after 2026.11.0); what a person's Dismiss of a Site keeper's change holds
+- decisions-made-product-433.md: Decisions made, product part 433 (2026-12-28): the year in a site's copyright line (the year of the day a page is read); what a person's Dismiss of a Site keeper's change holds
 - decisions-made-product-434.md: Decisions made, product part 434 (2026-12-28): an assistant's change on a record in the Recycle Bin; what an exchange order still owes, on the order list and in flows; a paid order's invoice e-mail
 - decisions-made-product-435.md: Decisions made, product part 435 (2026-12-28): which reads leave the Site keeper's right to publish after reading the web standing; a receipt that pays an exchange order's difference
 - decisions-made-product-436.md: Decisions made, product part 436 (2026-12-28): the Site keeper's right to publish after reading the web and the site's switch; how it knows other articles; a published title in its mail

@@ -1180,7 +1180,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-432.md: Who ticks a required box that is a person's statement? (architect, 2026-12-28)
 - decisions-made-product-432.md: Which publish date has an article the keeper publishes? (architect, 2026-12-28)
 - decisions-made-product-432.md: Does a removed date of an event close a customer's own cancel? (architect, 2026-12-28, #22721)
-- decisions-made-product-433.md: How does a site's copyright line get the current year? (architect, 2026-12-28, #22734)
+- decisions-made-product-433.md: How does a site's copyright line get the current year? (architect, 2026-12-29, #22734)
 - decisions-made-product-433.md: Does the update renew the year on pages already saved?
 - decisions-made-product-433.md: Do a kept page and an exported page follow the year?
 - decisions-made-product-433.md: What does a person's Dismiss of a Site keeper's change hold? (architect, 2026-12-28, #22743)
@@ -3109,7 +3109,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue and automatic messages by send time (#18850): the 300 ms limit, keyset bounds per branch, measured batches, what is still slow
 - platform/messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it
 - platform/new-site-closed-to-search.md: A new site starts open to visitors and closed to search engines (robots.txt "Disallow: /") until "Go live"; the installer's last step search_closed, which starts get it, who never does
-- platform/new-version-new-year-hunt.md: Bug hunt of 2026.11.0 over New Year (2026-12-28): what landed since 22 December, played from 29 December to 5 January on a moved clock; fixed, read clean, left
 - platform/not-found-log-slash-variants.md: 404 log and a trailing or doubled slash: slash variants of live addresses stay out; an old address under a live page is recorded when no item has its name (#15094)
 - platform/notification-channels.md: Chat notification channels (includes/fn/notify_channels.php): Slack, Teams and Telegram targets, the pure builders, the settings card and the Test button
 - platform/office-direction.md: Where Office files stand in the product (owner 2026-11-28): the own types (note, table, canvas) are the centre, Office files the way in and out; in-place editing is not grown further
