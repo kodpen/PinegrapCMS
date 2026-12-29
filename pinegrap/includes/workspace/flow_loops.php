@@ -312,7 +312,9 @@ function ws_flow_loop_of($loops, $node_id)
  * from outside its body; bad_config for a list or a gathered value that is
  * not one value; bad_reference for a box outside a loop reading a box of its
  * body or an item; loop_size, a warning, for loops whose items can pass the
- * run's box limit (ws_flow_loop_size_warnings()). Pure.
+ * run's box limit (ws_flow_loop_size_warnings()); loop_effects, a warning,
+ * for loops that can open more tasks, approvals, e-mails and posts than a
+ * run may (ws_flow_loop_effects_warnings()). Pure.
  *
  * @param array $graph ws_flow_graph_normalize()
  * @param array $nodes node id => box
@@ -469,7 +471,7 @@ function ws_flow_loop_problems($graph, $nodes, $names = null)
         }
     }
 
-    return array_merge($problems, ws_flow_loop_size_warnings($nodes, $loops, $name));
+    return array_merge($problems, ws_flow_loop_size_warnings($nodes, $loops, $name), ws_flow_loop_effects_warnings($nodes, $loops, $name));
 }
 
 /**
@@ -544,7 +546,8 @@ function ws_flow_loop_pure_of($nodes, $loops)
 /**
  * The most items a For each box can take: a count typed as a whole number
  * in Repeat N times mode is that number (at most WS_FLOW_LOOP_ITEMS_MAX);
- * the rows a Read rows box listed are at most its limit; another list, or a
+ * the rows a Read rows box listed, and the records a Find records box did,
+ * are at most its limit; another list, or a
  * count read from a value, may be as long as the cap. Pure.
  *
  * @param array $config the For each box's settings
@@ -560,9 +563,17 @@ function ws_flow_loop_items_most($config, $nodes = array())
     }
 
     if ((($config['mode'] ?? 'list') !== 'count') && (trim((string) ($config['path'] ?? '')) === '')
-        && preg_match('/^\s*\{\{node\.([A-Za-z0-9_]+)\.rows\}\}\s*$/', (string) ($config['list'] ?? ''), $match)
-        && (($nodes[$match[1]]['kind'] ?? '') === 'rows_get')) {
-        return (int) ws_step_rows_get_normalize($nodes[$match[1]]['config'] ?? array())['limit'];
+        && preg_match('/^\s*\{\{node\.([A-Za-z0-9_]+)\.(rows|list)\}\}\s*$/', (string) ($config['list'] ?? ''), $match)) {
+        $read = $nodes[$match[1]] ?? array();
+        $from = (string) ($read['kind'] ?? '') . '.' . $match[2];
+
+        if ($from === 'rows_get.rows') {
+            return (int) ws_step_rows_get_normalize($read['config'] ?? array())['limit'];
+        }
+
+        if ($from === 'records_find.list') {
+            return (int) ws_step_records_find_normalize($read['config'] ?? array())['limit'];
+        }
     }
 
     return WS_FLOW_LOOP_ITEMS_MAX;
@@ -643,6 +654,55 @@ function ws_flow_loop_size_warnings($nodes, $loops, $name)
                 'vars'   => array($name($id), $loop['runs'], $loop['items'], $loop['boxes'], $limit),
             )), true);
         }
+    }
+
+    return $warnings;
+}
+
+/**
+ * A warning on each loop of a graph that opens tasks, asks for approvals,
+ * sends e-mails or writes posts, when all loops together can pass the
+ * WS_FLOW_LOOP_EFFECTS_MAX a run may. A warning, as for the run's box limit:
+ * an item past it fails alone and the run still ends as done, so its author
+ * would otherwise find the missing work by chance. Pure.
+ *
+ * @param array    $nodes node id => box
+ * @param array    $loops ws_flow_loops()
+ * @param callable $name  a box's name by its id
+ * @return array[] ws_flow_problem(), warning true
+ */
+function ws_flow_loop_effects_warnings($nodes, $loops, $name)
+{
+    $kinds = ws_flow_loop_effect_kinds();
+    $counted = array();
+    $most = array();
+
+    foreach ($loops as $id => $loop) {
+        $boxes = 0;
+
+        foreach ($loop['body'] as $box) {
+            if (!isset($counted[$box]) && in_array((string) ($nodes[$box]['kind'] ?? ''), $kinds, true)) {
+                $counted[$box] = true;
+                $boxes++;
+            }
+        }
+
+        if ($boxes > 0) {
+            $most[(string) $id] = $boxes * ws_flow_loop_items_most($nodes[$id]['config'] ?? array(), $nodes);
+        }
+    }
+
+    if (array_sum($most) <= WS_FLOW_LOOP_EFFECTS_MAX) {
+        return array();
+    }
+
+    $warnings = array();
+
+    foreach ($most as $id => $opened) {
+        $warnings[] = ws_flow_problem('loop_effects', (string) $id, null, lang(array(
+            'string' => 'The loop of {var:1} can open {var:2} tasks, approvals, e-mails or posts, and the loops of a run open at most {var:3}: the items after that fail. Read fewer rows at a time, or split the work into several flows.',
+            'vars'   => array($name($id), $opened, WS_FLOW_LOOP_EFFECTS_MAX),
+        )), true);
     }
 
     return $warnings;

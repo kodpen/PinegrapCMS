@@ -1498,7 +1498,8 @@ function ws_flow_starts_on_join($graph)
  * A reference to a box that may not have run when the reader runs (a branch
  * of a condition, a step's done) is a warning, skippable_reference with
  * warning true, which does not stop publishing: the value is then empty;
- * so is loop_size, a loop whose items can pass the run's box limit.
+ * so are loop_size and loop_effects, a loop whose items can pass the run's box
+ * limit or what the loops of a run may open.
  * Notes are never checked. A kind of record a start box names is checked by
  * ws_flow_problems(), which knows the site's records.
  *

@@ -301,6 +301,9 @@ function test_workspace_flow_loops_size_warning()
 	pg_assert_same(50, ws_flow_loop_items_most(array('mode' => 'list', 'list' => '{{node.read.rows}}', 'path' => 'x'), $read), 'a list inside the rows');
 	pg_assert_same(50, ws_flow_loop_items_most(array('mode' => 'list', 'list' => '{{node.other.rows}}'), $read), 'another box');
 	pg_assert_same(50, ws_flow_loop_items_most(array('mode' => 'list', 'list' => '{{node.gone.rows}}'), $read), 'no such box');
+	$find = array('find' => array('kind' => 'records_find', 'config' => array('limit' => 10)));
+	pg_assert_same(10, ws_flow_loop_items_most(array('mode' => 'list', 'list' => '{{node.find.list}}'), $find), 'the records a Find records box listed');
+	pg_assert_same(50, ws_flow_loop_items_most(array('mode' => 'list', 'list' => '{{node.find.rows}}'), $find), 'no list of that box');
 	pg_assert_same(array(), $warnings($repeat('5')), 'five rounds of 9 boxes');
 	$found = $warnings($repeat('40'));
 	pg_assert_same(1, count($found), 'forty rounds of 9 boxes');
@@ -976,4 +979,38 @@ function test_workspace_flow_loops_box_try_empty_list_value()
 
 	$each['config']['path'] = 'data.items';
 	pg_assert_same('The run chosen gave no value for the list.', ws_flow_loop_try($graph, $each, array('webhook_1' => array('body' => '')), true)['said'], 'a path in an empty value');
+}
+
+// The loops of a run open at most 20 tasks, approvals, e-mails or posts: a
+// graph whose lists can hold more is told so before it runs.
+function test_workspace_flow_loops_effects_warning()
+{
+	$warnings = function ($limit, $kinds) {
+		$nodes = array(
+			'read' => array('id' => 'read', 'kind' => 'rows_get', 'config' => array('table_id' => 1, 'limit' => $limit)),
+			'each' => array('id' => 'each', 'kind' => 'for_each', 'config' => array('mode' => 'list', 'list' => '{{node.read.rows}}')),
+		);
+		$body = array();
+
+		foreach ($kinds as $index => $kind) {
+			$nodes['box_' . $index] = array('id' => 'box_' . $index, 'kind' => $kind, 'config' => array());
+			$body[] = 'box_' . $index;
+		}
+
+		return ws_flow_loop_effects_warnings($nodes, array('each' => array('end' => 'end', 'each' => array_slice($body, 0, 1), 'body' => $body)), function ($id) {
+			return $id;
+		});
+	};
+
+	pg_assert_same(20, WS_FLOW_LOOP_EFFECTS_MAX);
+
+	$found = $warnings(50, array('task_open'));
+	pg_assert_same(1, count($found), 'a task for each of 50 rows');
+	pg_assert_same(array('loop_effects', 'each', true), array($found[0]['code'], $found[0]['node'], !empty($found[0]['warning'])));
+	pg_assert_contains('can open 50 tasks', $found[0]['text']);
+	pg_assert_contains('at most 20', $found[0]['text']);
+
+	pg_assert_same(array(), $warnings(20, array('task_open')), 'twenty rows fit');
+	pg_assert_same(1, count($warnings(11, array('task_open', 'email'))), 'two such boxes for each row');
+	pg_assert_same(array(), $warnings(50, array('notify', 'row_set')), 'boxes the limit does not count');
 }
