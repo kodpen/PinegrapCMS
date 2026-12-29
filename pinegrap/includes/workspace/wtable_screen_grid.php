@@ -650,7 +650,7 @@ function ws_wtable_grid_totals_html($columns, $rows, $can_write)
 
     foreach (ws_wtable_rows_totals($columns, $rows) as $column_id => $totals) {
         foreach ($names as $key => $label) {
-            $texts[(string) $column_id][$key] = ws_wtable_query_total_text($columns[$column_id], $totals[$key]);
+            $texts[(string) $column_id][$key] = ws_wtable_query_total_text($columns[$column_id], ($key === 'avg') ? ws_wtable_average_short($columns[$column_id], $totals[$key]) : $totals[$key]);
         }
     }
 
