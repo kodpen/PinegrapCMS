@@ -162,10 +162,11 @@ function test_api_withdrawals_who_may()
 function test_api_withdrawals_export_finds_what_the_erasure_finds()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
-	$at = strpos($source, "\$sections['withdrawals'] = ");
+	$at = strpos($source, '$withdrawal_where = ');
 	$query = substr($source, $at, strpos($source, ';', $at) - $at);
 
 	foreach (array_keys(pg_privacy_erase_tables()['order_withdrawals']['find']) as $column) {
-		pg_assert_contains("_pg_privacy_export_in('" . $column . "', ", $query);
+		// An address may be shared: the persons chosen are asked with it.
+		pg_assert_contains(($column === 'email') ? "pg_privacy_address_where('order_withdrawals', 'email', \$emails, \$meant)" : "_pg_privacy_export_in('" . $column . "', ", $query);
 	}
 }
