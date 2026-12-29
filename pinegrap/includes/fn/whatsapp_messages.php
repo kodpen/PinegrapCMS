@@ -163,7 +163,7 @@ function pg_whatsapp_message_field_labels()
         'place'           => lang('Queue place'),
         'number'          => lang('Queue number'),
         'ahead'           => lang('People ahead'),
-        'desk'            => lang('Desk'),
+        'desk'            => (lang(array('string' => 'Desk (of a queue)', 'if_known' => true)) ?? lang('Desk')),
         'link'            => lang('Link to the number\'s page'),
         'programme'       => lang('Volunteer programme'),
         'shift'           => lang('Shift day and time'),

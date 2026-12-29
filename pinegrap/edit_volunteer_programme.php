@@ -512,7 +512,7 @@ if ($vp_person !== null) {
                 ' . (($documents !== '') ? '<div class="pg-card-inner mb-5">' . $documents . '</div>' : '<p class="pg-text-meta mb-5">' . h(lang('No documents yet.')) . '</p>') . '
                 <h6 class="pg-field-label">' . h(lang('Shifts')) . '</h6>
                 ' . (($shifts !== '') ? '<div class="pg-card-inner mb-5">' . $shifts . '</div>' : '<p class="pg-text-meta mb-5">' . h(lang('No shifts yet.')) . '</p>') . '
-                <h6 class="pg-field-label">' . h(lang('Hours')) . '</h6>
+                <h6 class="pg-field-label">' . h((lang(array('string' => 'Hours (worked)', 'if_known' => true)) ?? lang('Hours'))) . '</h6>
                 <p class="pg-text-2 mb-0">' . h(lang(array('string' => '{var:1} approved hours this year', 'vars' => array($vp_hours_text($vp_person['year_minutes']))))) . (($vp_person['show_up'] !== null) ? ' · ' . h(lang(array('string' => 'show-up rate {var:1}%', 'vars' => array($vp_person['show_up'])))) : '') . '</p>
             </div>
             ' . (($buttons !== '') ? '<div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>' . $buttons . '</div>' : '') . '
@@ -602,7 +602,7 @@ echo pg_page_shell(array(
         'secondary' => ($vp_view === 'shifts') ? array_merge($vp_board_bar['secondary'], array($vp_state_button)) : array(),
         'grow' => $vp_board_bar['grow'] ?? '',
         'search' => $vp_board_bar['search'] ?? '',
-        'view' => '<span class="pg-seg" role="group" aria-label="' . h(lang('Programme')) . '">' . $vp_tab('shifts', lang('Shifts')) . $vp_tab('applications', lang('Applicants'), count($vp_applied)) . $vp_tab('volunteers', lang('Volunteers'), count($vp_volunteers)) . $vp_tab('hours', lang('Hours')) . $vp_tab('report', lang('Report')) . ($vp_staff ? $vp_tab('setup', lang('Set-up')) : '') . '</span>',
+        'view' => '<span class="pg-seg" role="group" aria-label="' . h(lang('Programme')) . '">' . $vp_tab('shifts', lang('Shifts')) . $vp_tab('applications', lang('Applicants'), count($vp_applied)) . $vp_tab('volunteers', lang('Volunteers'), count($vp_volunteers)) . $vp_tab('hours', (lang(array('string' => 'Hours (worked)', 'if_known' => true)) ?? lang('Hours'))) . $vp_tab('report', lang('Report')) . ($vp_staff ? $vp_tab('setup', lang('Set-up')) : '') . '</span>',
     )) . '
     <form id="vp_state_form" action="edit_volunteer_programme.php" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $vp_id . '"><input type="hidden" name="view" value="' . $vp_view . '"><input type="hidden" name="week" value="' . $vp_monday . '"></form>
     ' . (($vp_view === 'setup') ? $vp_setup_html : (($vp_view === 'shifts') ? $vp_board_html : (($vp_view === 'hours') ? $vp_hours_html : (($vp_view === 'report') ? $vp_report_html : $vp_lists_html)))) . '
