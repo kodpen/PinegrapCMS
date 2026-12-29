@@ -483,6 +483,10 @@ pg_place_liveform_fix($liveform, '');
 // A text longer than its column would lose its end in the database.
 pg_address_liveform_lengths($liveform);
 
+// A country or a state the form does not offer comes back to be chosen.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_places.php');
+pg_address_liveform_places($liveform);
+
 // save the values that were originally entered by the customer, because if the address is verified, then they will be converted to all uppercase
 // if billing is the same as shipping then we don't want to save all uppercase values for billing information
 $first_name_with_case_preserved = $liveform->get_field_value('first_name');
@@ -516,7 +520,7 @@ $query = "UPDATE ship_tos SET
             arrival_date = ?,
             complete = '0'
          WHERE id = ?";
-$result = db_q($query, array((string) ($liveform->get_field_value('salutation')), (string) ($liveform->get_field_value('first_name')), (string) ($liveform->get_field_value('last_name')), (string) ($liveform->get_field_value('company')), (string) ($liveform->get_field_value('address_1')), (string) ($liveform->get_field_value('address_2')), (string) ($liveform->get_field_value('city')), (string) ($liveform->get_field_value('state')), (string) ($liveform->get_field_value('zip_code')), (string) ($liveform->get_field_value('country')), (string) ($liveform->get_field_value('address_type')), (string) $address_verified, (string) ($liveform->get_field_value('phone_number')), (string) $arrival_date_id, (string) $arrival_date_code, (string) $arrival_date, (string) ($_POST['ship_to_id'] ?? ''))) or output_error('Query failed.');
+$result = db_q($query, array((string) ($liveform->get_field_value('salutation')), (string) ($liveform->get_field_value('first_name')), (string) ($liveform->get_field_value('last_name')), (string) ($liveform->get_field_value('company')), (string) ($liveform->get_field_value('address_1')), (string) ($liveform->get_field_value('address_2')), (string) ($liveform->get_field_value('city')), (string) ($liveform->get_field_value('state')), (string) ($liveform->get_field_value('zip_code')), (string) ($liveform->get_field_value('country')), $liveform->check_field_error('address_type') ? '' : (string) ($liveform->get_field_value('address_type')), (string) $address_verified, (string) ($liveform->get_field_value('phone_number')), (string) $arrival_date_id, (string) $arrival_date_code, ((string) $arrival_date !== '') ? (string) $arrival_date : '0000-00-00', (string) ($_POST['ship_to_id'] ?? ''))) or output_error('Query failed.');
 
 // The optional district, written apart: the value is free text and the
 // query above binds its values by placeholder.

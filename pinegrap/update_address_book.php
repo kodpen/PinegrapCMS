@@ -69,6 +69,12 @@ if (!$_POST) {
     $pg_address_id = (int) ($_POST['id'] ?? 0);
     $pg_address_ok = pg_address_book_check($liveform, $pg_controls, $user_id, $pg_address_id, $address_type);
 
+    // A country, a state or an address type the form does not offer comes
+    // back to be chosen.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_places.php');
+    pg_address_liveform_places($liveform);
+    $pg_address_ok = $pg_address_ok && !$liveform->check_form_errors();
+
     // get update address book page, if one exists
     // (a page in the Recycle Bin keeps its type and is not counted)
     // A visitor kept off the site's pages (maintenance mode) comes back to
