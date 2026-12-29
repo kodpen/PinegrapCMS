@@ -20,4 +20,4 @@ description: Bug hunt of the external API customers resource, 2026-12-05, #13610
 - The user-role row rule on every route, the create's group choice, refusal of rule-filled groups, delete refusals (account, ERP) and its three deletes as the screens do, lead source check, e-mail check, cursor and keyset paging, include_count, wishlist, consents (cookie rows left out), subscription moves and their dry runs, allow-mail refusal, the buyer's name and card digits only with orders:read.
 
 ## What was left?
-- `address_2`, `salutation`, `title` and `description` are written but not in the Customer answer, so a client cannot read them back.
+- `description` and `contact_group_id` are written but not in the Customer answer, so a client cannot read them back: the description may be a staff note, so whether it is answered is a question first. `salutation`, `title` and `address.line_2` are answered since #23489.

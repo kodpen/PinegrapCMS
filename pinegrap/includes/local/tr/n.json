@@ -3766,6 +3766,7 @@
     "Not accepted": "Onaylanmadı",
     "Not added yet": "Henüz eklenmedi",
     "Not added yet.": "Henüz eklenmedi.",
+    "Not added, as the type is not one a task can name: {var:1}.": "Eklenmedi, türü bir görevin gösterebileceği türlerden değil: {var:1}.",
     "Not added:": "Eklenmedi:",
     "Not allowed": "İzin yok",
     "Not allowed in an e-mail address: {var:1}": "E-posta adresinde kullanılamaz: {var:1}",

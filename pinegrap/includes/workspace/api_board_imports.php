@@ -38,6 +38,7 @@ function ws_board_import_api_routes()
             'id'          => 'workspace.board_imports.create',
             'method'      => 'POST',
             'path'        => '/workspace/board-imports',
+            'also_answers' => array('413' => 'file_too_large: the export is larger than the site accepts.'),
             'scope'       => 'workspace:write',
             'handler'     => 'ws_api_board_imports_create',
             'dry_run'     => true,
