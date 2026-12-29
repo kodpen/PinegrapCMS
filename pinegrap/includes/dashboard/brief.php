@@ -644,10 +644,10 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         // the nominative ("5 onay bekleyen yorum").
         $greeting_comments_one = (((int) $sig['comments']) === 1);
         $greeting_comments_suffix = $greeting_comments_one ? '' : 's';
-        $greeting_comments_link = $greeting_link('view_comments.php', lang(array(
+        $greeting_comments_link = $greeting_link('view_comments.php?verified=&questions=', lang(array(
             'string' => '{var:1} waiting comment{suffix:1}', 'vars' => pg_format_number($sig['comments'], 0),
             'suffix' => $greeting_comments_suffix)));
-        $greeting_comments_there = $greeting_link('view_comments.php', lang(array(
+        $greeting_comments_there = $greeting_link('view_comments.php?verified=&questions=', lang(array(
             'string' => '{var:1} comment{suffix:1} waiting for approval', 'vars' => pg_format_number($sig['comments'], 0),
             'suffix' => $greeting_comments_suffix)));
 
@@ -1171,7 +1171,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
 
         $greeting_features[] =
             h(lang('The comments waiting for approval turn up on the dashboard now, newest first.'))
-            . $greeting_ask('view_comments.php', lang('Want to go through them?'));
+            . $greeting_ask('view_comments.php?verified=&questions=', lang('Want to go through them?'));
     }
 
     // Manager and above, which is what settings_pane.php asks for
