@@ -159,6 +159,42 @@ function pg_import_cell_number($text, $thousands)
 }
 
 /**
+ * A negative number or amount of a file with its minus in front, as
+ * pg_import_cell_number() reads one: (200,00), 200,00-, 200,00 - and the
+ * typographic minus (U+2212), with a currency inside or beside, are how
+ * statements and accounting programs write it. A second sign, "(-5)", and
+ * brackets about anything but one figure, "(212) 555 11 22", are left as
+ * they are, and so is 50.- or 50,-, a price without cents. Only for a file's
+ * cells: a number typed on a screen is read as the browser reads it, which
+ * knows none of these. Pure.
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_import_cell_minus($text)
+{
+    $text = trim(str_replace("\u{2212}", '-', (string) $text));
+    $currency = '(?:[A-Z]{3}|TL|\x{20BA}|\$|\x{20AC}|\x{00A3})';
+    $figure = "([.,]?[0-9](?:[0-9.,\\s'\x{2019}]*[0-9])?)";
+
+    if (!preg_match('/^(' . $currency . '?)\s*\(\s*(' . $currency . '?)\s*' . $figure . '\s*(' . $currency . '?)\s*\)\s*(' . $currency . '?)$/u', $text, $parts)
+        && !preg_match('/^(' . $currency . '?)\s*()' . $figure . '\s*(?:-\s*()(' . $currency . '?)|(' . $currency . ')\s*-)$/u', $text, $parts)) {
+        return $text;
+    }
+
+    $figure = $parts[3];
+    unset($parts[0], $parts[3]);
+    $named = array_values(array_filter($parts, 'strlen'));
+
+    if (count($named) > 1) {
+        return $text;
+    }
+
+    // Nothing is not below zero: 0,00- is 0,00.
+    return (preg_match('/[1-9]/', $figure) ? '-' : '') . $figure . ($named ? ' ' . $named[0] : '');
+}
+
+/**
  * The text a cell writes over a stored one: the stored text itself when the
  * two differ in their line ends alone, since a spreadsheet or a text editor
  * turns CRLF into LF, or back, when it saves a file. Pure.
