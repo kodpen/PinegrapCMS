@@ -185,3 +185,33 @@ PHP
 	pg_assert_same(array('waited', array('added', 'already'), '1'), $answers['product'] ?? null, 'a product: one request, one mail');
 	pg_assert_same(array('waited', array('added', 'already'), '1'), $answers['event'] ?? null, 'the date of an event');
 }
+
+function test_two_clears_of_a_channel()
+{
+	$answers = two_saves_one_list_test_run(<<<'PHP'
+function ws_row_ahead($kind, $id) { return false; }
+function log_activity($text, $user = '') {}
+function waf_table_has_column($table, $column) { return true; }
+function ws_channel_is_assistant_talk($channel) { return false; }
+function ws_can_post_channel($viewer, $channel) { return true; }
+function ws_file_group_counted_sql() { return ''; }
+function ws_can_change_channel_kind($viewer, $channel) { return true; }
+function ws_message_system($channel_id, $body) { db("INSERT INTO ws_messages (channel_id, sender_kind, body) VALUES ($channel_id, 'system', 'line')"); return test_insert_id(); }
+$pdo->exec("CREATE TABLE ws_channels (id INTEGER PRIMARY KEY, era_floor INT DEFAULT 0, pinned_message_id INT DEFAULT 0)");
+$pdo->exec("CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, channel_id INT, sender_kind TEXT DEFAULT 'user', body TEXT, created_at INT DEFAULT 1, deleted_at INT DEFAULT 0)");
+$pdo->exec("CREATE TABLE ws_channel_eras (id INTEGER PRIMARY KEY, channel_id INT, number INT, title TEXT, first_message_id INT, last_message_id INT, message_count INT, started_at INT, ended_at INT, cleared_by INT)");
+$pdo->exec("CREATE TABLE ws_channel_members (channel_id INT, user_id INT, last_read_id INT)");
+$pdo->exec("INSERT INTO ws_channels (id) VALUES (3)");
+$pdo->exec("INSERT INTO ws_messages (channel_id, body) VALUES (3, 'a'), (3, 'b')");
+eval(str_replace("mysqli_affected_rows(db::\$con)", '1', substr(test_list_rows_source('includes/workspace/eras.php'), 5)));
+$said = array();
+// What follows the numbered version asks for the rest of the Workspace.
+$clear = function () use (&$said) { try { $done = ws_channel_clear(array('id' => 6), array('id' => 3, 'kind' => 'public', 'name' => 'Launch')); $said[] = $done['error'] ?? ''; } catch (Error $rest) { $said[] = $rest->getMessage(); } };
+echo json_encode(array(test_at_once('/^INSERT INTO ws_channel_eras/', $clear, $clear), db_values('SELECT number FROM ws_channel_eras'), $said));
+PHP
+	);
+
+	if ($answers !== null) {
+		pg_assert_same(array('waited', array('1')), array_slice($answers, 0, 2), 'one version of one number: ' . json_encode($answers));
+	}
+}
