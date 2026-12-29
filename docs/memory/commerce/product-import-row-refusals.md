@@ -22,7 +22,6 @@ description: Product import rows left out and why each list says so (too large, 
 
 ## What happens to a row whose product is in the Recycle Bin?
 - The product lookup reads `recycled` when the bin's upgrade step has run (`pg_catalog_bin_ready()`); a binned product's row is left out and listed ("…because their product is in the Recycle Bin"), whether Update Existing Products is on or off. It still holds its code (`pg_product_name_holder()`), so the row cannot create a new one.
-- Before (#4718, PR #4917) the import updated the binned product and counted it.
 
 ## How does an update find its product?
 - `UPDATE products … WHERE id = <the id the name lookup found>`, never by name (that changed every row of it).
