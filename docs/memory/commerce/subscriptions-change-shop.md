@@ -17,6 +17,7 @@ module: subscription_change_shop
 - What a change says of the next charge holds too: its event ends in `; holds <day>`, and a rise after it, by another change or by the price, waits for the charge behind that day (symptom before: 15.00 told, then two changes, and 30.00 taken on the told day).
 - A set number of payments that ends before the notice's day keeps the old amount to the end (`ends`; in the API `amount_stays`).
 - Customer, staff and assistant in one cycle, with skips, told rises, an exemption and a set: what was told is what was charged at three renewals. A skip taken back leaves a told day where it is. (confirmed 1, 2026-12-28)
+- A told day whose charge was skipped moves to the next charge with the shop's change.
 
 ## What if something changed while the page was open?
 - `pg_subscription_change_state()` is a mark of the goods, the answers, the amount, what was told, the charge day and what the change does. The panel form, My Account and the API post it back; another one now is refused as a moved amount. An assistant's card keeps the mark of the subscription it was made from (`from_goods`) and is out of date with another.

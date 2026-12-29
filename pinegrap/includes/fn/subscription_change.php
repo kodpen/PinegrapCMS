@@ -702,6 +702,12 @@ function pg_subscription_change_effect($row, $amount, $by_shop, $now = null, $sa
     foreach (pg_subscription_change_told($row, $now) as $change) {
         $change['amount'] = $same ? $change['amount'] : min($change['amount'], $amount);
 
+        // The charge it was told for was skipped: the next one takes it, and
+        // it is told for that day, or a later rise would begin on it.
+        if (!$same && ($next > $today) && ($change['date'] < $next)) {
+            $change['date'] = $next;
+        }
+
         if ($change['date'] <= $next) {
             $due = $change;
         } else {
@@ -711,6 +717,15 @@ function pg_subscription_change_effect($row, $amount, $by_shop, $now = null, $sa
 
     $charged = $same ? $charged : min($charged, $amount);
     $held = max($due['date'] ?? '', pg_subscription_price_decrease_until($row['amount'] ?? 0, (array) ($row['told'] ?? array()), $amount, $today));
+
+    // Told last to stay as it is: no change of the amount, and still said for
+    // that day.
+    $open = pg_subscription_price_open_notices($row['amount'] ?? 0, (array) ($row['told'] ?? array()), $today);
+    $said = $open ? end($open) : null;
+
+    if ($said && ($said['amount'] < $amount)) {
+        $held = max($held, $said['detail'], $next);
+    }
 
     // Less than now is what the row holds at once; more waits for its day,
     // as the next charge may be moved before it.

@@ -524,6 +524,27 @@ function test_subscription_change_holds_its_day_through_a_later_change()
 	$row = $priced($changed($priced($changed($none, array(1000)), 1200), array(3000)), 3300);
 	pg_assert_same(array(1000, 1200, 3000, 3300), subscription_change_test_months($changed($row, array(4000))));
 
+	// A rise told and then taken back by a second notice: today's amount was
+	// said for that day.
+	$back = array('told' => array(array('amount' => 2000) + $told['told'][0], array('amount' => 2500) + $told['told'][0])) + $told;
+	pg_assert_same(array(2000, 3000, 3000, 3000), subscription_change_test_months($changed($back, array(3000))), 'told to stay, then dearer goods');
+	pg_assert_same(array(1800, 1800, 1800, 1800), subscription_change_test_months($changed($back, array(1800))));
+
+	// The day it was told for is skipped: it goes with the charge the change names.
+	$skipped = function ($amount) use ($told) {
+		$row = array('next_charge_at' => SUBSCRIPTION_CHANGE_NOW + 50 * 86400) + $told;
+		$row['told'][0]['amount'] = $amount;
+
+		return $row;
+	};
+	$row = $changed($skipped(2500), array(2500));
+	pg_assert_same(date('Y-m-d', $row['next_charge_at']) . '; stands', $row['told'][0]['detail']);
+	pg_assert_same(array(2500, 3000, 3000, 3000), subscription_change_test_months($priced($row, 3000)), 'goods at the told amount, then a dearer price');
+	pg_assert_same(array(2500, 3000, 3500, 3500), subscription_change_test_months($priced($changed($skipped(2500), array(3000)), 3500)), 'dearer goods, then a dearer price');
+	pg_assert_same(array(1500, 3000, 3000, 3000), subscription_change_test_months($changed($skipped(1500), array(1500, 3000))), 'a decrease');
+	$effect = pg_subscription_change_effect($skipped(2500), 2000, true, SUBSCRIPTION_CHANGE_NOW, true);
+	pg_assert_same(date('Y-m-d', SUBSCRIPTION_CHANGE_NOW + 20 * 86400), date('Y-m-d', $effect['from']), 'the answers alone move no day');
+
 	// Lower still counts at once, and the customer always agrees by saving.
 	pg_assert_same(array(900, 900, 900, 900), subscription_change_test_months($changed($told, array(3000, 900))));
 	pg_assert_same(array(800, 800, 800, 800), subscription_change_test_months($priced($changed($none, array(1000)), 800)));
