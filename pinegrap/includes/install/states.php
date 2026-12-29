@@ -259,6 +259,21 @@ function pg_install_ui_rollback_run($args)
 </script>';
 }
 
+// How many versions the upgrade applies, or applied with $done. One has a text
+// of its own, as its verb is another.
+function pg_install_ui_versions_count($count, $done = false)
+{
+    $count = (int) $count;
+
+    if ($count === 1) {
+        return $done ? lang('1 version was applied') : lang('1 version is applied');
+    }
+
+    return $done
+        ? lang(array('string' => '{var:1} versions were applied', 'vars' => $count))
+        : lang(array('string' => '{var:1} versions are applied', 'vars' => $count));
+}
+
 // The upgrade state. $args: from, to, count (versions applied), versions
 // and checks (rows of pg_install_ui_upgrade_row()), backup (true when the
 // server can write one), touches (a version changes the database), changes
@@ -301,7 +316,7 @@ function pg_install_ui_upgrade($args, $hidden)
 
     $body = '<div class="pg-install-upgrade-versions">'
         . '<span class="pg-pill">' . h($args['from']) . '</span><i class="bi bi-arrow-right" aria-hidden="true"></i><span class="pg-pill pg-tone-blue">' . h($args['to']) . '</span>'
-        . '<span class="pg-text-meta">' . h(lang(array('string' => '{var:1} versions are applied', 'vars' => (int) $args['count']))) . '</span>'
+        . '<span class="pg-text-meta">' . h(pg_install_ui_versions_count($args['count'])) . '</span>'
         . '</div>'
         . '<ul class="pg-install-check-list" aria-label="' . h(lang('Software upgrade')) . '">' . $args['versions'] . '</ul>'
         . '<div class="pg-install-group" id="pg_upgrade_preflight">'
