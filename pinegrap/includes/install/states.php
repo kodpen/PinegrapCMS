@@ -351,6 +351,7 @@ function pg_install_ui_upgrade($args, $hidden)
     $foot = '<div class="pg-install-foot" id="pg_upgrade_actions">'
         . '<a class="pg-button pg-button-quiet" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/') . '"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Give up')) . '</a>'
         . '</div>'
+        . pg_install_ui_watch()
         . '<div id="pg_upgrade_run"></div>'
         . $args['rollback']
         . '<div class="pg-install-group" id="pg_upgrade_reinstall">'
@@ -440,5 +441,32 @@ function pg_install_ui_reinstall($hidden, $fields)
             . '<div>' . h(lang('The installation permanently deletes everything that belongs to it: pages, files, styles and products.')) . '</div>'
             . '<div class="pg-install-reinstall-check">' . $fields . '<label for="reinstall_software">' . h(lang('Reinstall anyway and delete the data')) . '</label></div>'
             . '<div class="pg-field-help pg-field-error d-none" id="pg_reinstall_message" role="alert">' . h(lang('Please verify that you want to reinstall.')) . '</div>')
+        . '</div>';
+}
+
+/**
+ * The three notices, hidden until the page's script (pg_upgrade_watch())
+ * shows the one that was answered.
+ *
+ * @return string
+ */
+function pg_install_ui_watch()
+{
+    $way_out = '<div class="mt-1">' . h(lang('Make room there: delete old backups and files you no longer need, or ask your hosting company for more space. Then open this page again and press "Follow the upgrade". Nothing is lost.')) . '</div>';
+    $long = lang('One step has been running for some minutes. A large table can take that long.');
+
+    $notice = function ($state, $tone, $icon, $title, $body) {
+        return '<div class="d-none" data-state="' . $state . '">'
+            . pg_install_ui_notice($tone, $icon, '<b>' . h($title) . '</b>' . $body)
+            . '</div>';
+    };
+
+    return '<div id="pg_upgrade_watch" role="status">'
+        . $notice('full', 'warning', 'bi-exclamation-triangle-fill', lang('The disk of the server is full'),
+            '<div class="mt-1">' . h(lang('One step has been running for some minutes and may be waiting for room.')) . '</div>' . $way_out)
+        . $notice('maybe', 'warning', 'bi-exclamation-triangle', lang('This step takes long; the disk of the server may be full'),
+            '<div class="mt-1">' . h($long) . ' ' . h(lang('The free space could not be read here, so check it if nothing moves.')) . '</div>' . $way_out)
+        . $notice('slow', 'primary', 'bi-hourglass-split', lang('This step takes long'),
+            '<div class="mt-1">' . h($long) . ' ' . h(lang('There is room on the disk.')) . '</div>')
         . '</div>';
 }

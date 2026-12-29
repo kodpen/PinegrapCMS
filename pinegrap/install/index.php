@@ -271,6 +271,18 @@ if ((isset($_REQUEST['install_action'])) && ($_REQUEST['install_action'] == 'pro
 
 }
 
+// Whether the step at work stands still, asked beside the running upgrade. Answered here, before
+// the first connection of this screen reads a table: the step may hold any of them locked.
+if ((isset($_POST['install_action'])) && ($_POST['install_action'] === 'upgrade_watch')) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/install/upgrade_watch.php');
+
+	pg_install_watch_answer($_POST['token'] ?? '');
+
+	exit();
+
+}
+
 // The translation function reads SOFTWARE_LANGUAGE, and that constant is normally set by the site
 // itself.  The install screen runs before a site exists, so we set it here.  Without this the whole
 // install screen is always in English.
@@ -387,6 +399,7 @@ require_once(dirname(__FILE__) . '/../includes/install/summary.php');
 require_once(dirname(__FILE__) . '/../includes/install/run.php');
 require_once(dirname(__FILE__) . '/../includes/install/states.php');
 require_once(dirname(__FILE__) . '/../includes/install/told.php');
+require_once(dirname(__FILE__) . '/../includes/install/upgrade_watch.php');
 
 // The firewall's functions, which the sign-in throttle counts with: the unlock form below
 // goes through pg_login_throttle_guard() and pg_login_record_failure() like the sign-in
@@ -2539,6 +2552,13 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 						? pg_install_dashboard_note(db_value("SELECT notes_widget_data FROM dashboard LIMIT 1"))
 						: '';
 
+					// On a demonstration site this screen is open to anyone, and nothing runs there.
+					if ($install_demo == false) {
+
+						pg_install_watch_allow(install_lock_name());
+
+					}
+
 					$output_upgrade = pg_install_ui_upgrade(array(
 						'from' => $database_version,
 						'to' => $software_version,
@@ -3554,6 +3574,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		// another run held the lock at the last answer
 		var pg_upgrade_behind = false;
 
+		var pg_upgrade_watch_timer = null;
+
+		// the message of the last run that is already in the list
+		var pg_upgrade_last_told = "";
+
 		var pg_upgrade_success_html = ' . json_encode(pg_install_ui_upgrade_done()) . ';
 
 		function pg_upgrade_seconds() {
@@ -3579,6 +3604,35 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				pg_upgrade_say_time();
 				pg_upgrade_clock = setInterval(pg_upgrade_say_time, 1000);
 			}
+			clearTimeout(pg_upgrade_watch_timer);
+			pg_upgrade_say_watch("");
+			if (running) { pg_upgrade_watch_timer = setTimeout(pg_upgrade_watch, 3000); }
+		}
+
+		// Beside the run, twice a minute: whether one statement has been at work for minutes, and
+		// whether the disk is full. Only a notice comes of it, the run itself is left alone.
+		function pg_upgrade_watch() {
+			$.ajax({
+				url: pg_install_address,
+				type: "POST",
+				dataType: "json",
+				timeout: 25000,
+				data: { install_action: "upgrade_watch", token: $("input[name=token]").val() }
+			}).done(function(answer) {
+				if (pg_upgrade_active) { pg_upgrade_say_watch((answer && answer.state) || ""); }
+			}).fail(function(xhr) {
+				// a session that may no longer ask cannot tell when the step moves on
+				if (xhr.status === 403) { pg_upgrade_say_watch(""); }
+			}).always(function() {
+				clearTimeout(pg_upgrade_watch_timer);
+				if (pg_upgrade_active) { pg_upgrade_watch_timer = setTimeout(pg_upgrade_watch, 30000); }
+			});
+		}
+
+		function pg_upgrade_say_watch(state) {
+			$("#pg_upgrade_watch").children().each(function() {
+				$(this).toggleClass("d-none", $(this).attr("data-state") !== state);
+			});
 		}
 
 		// Beside the line of what runs: the time gone by and, with several versions, their share.
@@ -3625,6 +3679,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_seen_steps = {};
 			pg_install_notes = {};
 			$("#pg_run_console").empty();
+			pg_upgrade_last_told = "";
 			$("#pg_run_result").empty();
 			$("#pg_run_now").text("' . escape_javascript(lang('Please Wait')) . '");
 			pg_upgrade_behind = false;
@@ -3674,12 +3729,16 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		function pg_upgrade_answer(answer) {
 			if ((!answer) || (typeof answer !== "object")) { pg_upgrade_failed(null, "empty"); return; }
 			pg_upgrade_asked_at = 0;
+			// an answer of the run itself: the step went on
+			if (!answer.locked) { pg_upgrade_say_watch(""); }
 			pg_upgrade_failures = 0;
 			if (answer.session) { pg_upgrade_session_lost(answer.error); return; }
 			if (answer.notes) {
 				$.each(answer.notes, function(version, notes) { pg_install_notes[version] = notes; });
 			}
-			if ((answer.last) && (answer.last.message)) {
+			// told once: while another run holds the lock, every answer brings it again
+			if ((answer.last) && (answer.last.message) && (pg_upgrade_last_told !== answer.last.message)) {
+				pg_upgrade_last_told = answer.last.message;
 				pg_upgrade_add_line("' . escape_javascript(lang('The last run stopped at')) . ' " + answer.last.version,
 					answer.last.message + (answer.last.statement ? " — " + answer.last.statement : ""), "warning");
 			}
