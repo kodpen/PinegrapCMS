@@ -443,6 +443,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_subscription_line();      // 11.0.454
 	upgrade_2026_11_0_page_messages_redraw();   // 11.0.455
 	upgrade_2026_11_0_erp_opening_lines();      // 11.0.456
+	upgrade_2026_11_0_page_click_records();     // 11.0.458
 	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
@@ -8060,6 +8061,11 @@ function upgrade_2026_11_0_auto_dialog_daily() {
 // sum into one. idx_kind_day_page serves the period's page list, which reads
 // the views and depth rows only, and the sweep kind by kind; idx_page_day
 // one page's figures. No visitor data and no backfill.
+//
+// A page that shows one record (a collection's record, a product, a product
+// group) has the same rows once more for the record, item_type and item_id
+// beside the page id; the page's own rows hold '' and 0. idx_item_kind_day
+// serves one record's figures, and the page's own rows without the records'.
 function upgrade_2026_11_0_page_click_daily() {
 
 	install_create_table('page_click_daily', "CREATE TABLE page_click_daily (
@@ -8075,9 +8081,12 @@ function upgrade_2026_11_0_page_click_daily() {
 		label    VARCHAR(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		hits     INT UNSIGNED NOT NULL DEFAULT 0,
 		elements SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		item_type VARCHAR(20) NOT NULL DEFAULT '',
+		item_id  INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_kind_day_page (kind, day, page_id),
-		KEY idx_page_day (page_id, day)
+		KEY idx_page_day (page_id, day),
+		KEY idx_item_kind_day (item_type, item_id, kind, day, page_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note(lang('The site can count which links visitors click and how far they scroll. It stays off until you switch it on in Features.'));
@@ -16449,6 +16458,39 @@ function upgrade_2026_11_0_erp_opening_lines() {
 		install_drop_index('erp_settlements', 'uniq_pair_day');
 
 	}
+
+}
+
+// 11.0.458 - The clicks and the scroll depth by record: page_click_daily
+// takes item_type and item_id at its end and one key on them, as the table's
+// own step (11.0.224) makes it. The rows there are pages' own and hold ''
+// and 0, the columns' defaults, so none is written. The columns go in at once
+// where the server can; the key is one statement built over the table, so it
+// waits for the next pass once this one's budget is spent.
+function upgrade_2026_11_0_page_click_records() {
+
+	if (!install_table_exists('page_click_daily')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'page_click_daily')));
+
+		return;
+
+	}
+
+	install_add_columns('page_click_daily', array(
+		'item_type' => "VARCHAR(20) NOT NULL DEFAULT ''",
+		'item_id' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	));
+
+	if (install_pass_spent() && !install_index_exists('page_click_daily', 'idx_item_kind_day')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'page_click_daily.idx_item_kind_day')));
+
+	}
+
+	install_add_index('page_click_daily', 'idx_item_kind_day', 'INDEX idx_item_kind_day (item_type, item_id, kind, day, page_id)');
+
+	install_note(lang('With Clicks and scrolling on, each article, product and product group is counted by itself too, from the update on. What was counted before stays with its page.'));
 
 }
 
