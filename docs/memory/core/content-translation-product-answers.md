@@ -1,6 +1,6 @@
 ---
 name: content-translation-product-answers
-description: How a product's texts reach a page drawn in another language after it is drawn: variant data in the page, get_product refreshes with pg_lang, pg_tr_product_fields(), pg_tr_shop_items() for the products bought together
+description: How a product's texts reach a translated page after it is drawn: variant data, get_product with pg_lang (pg_tr_product_fields()), products bought together (pg_tr_shop_items())
 ---
 
 ## Which product texts does a translated page get after it is drawn?
