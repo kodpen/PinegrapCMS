@@ -30,9 +30,9 @@ function pg_test_old_parcel_days($zone, $runs = 1)
 	return pg_test_migration_step_run('$zone = ' . var_export($zone, true) . '; $runs = ' . (int) $runs . ';' . <<<'PHP'
 
 date_default_timezone_set('UTC');
-@$pdo->sqliteCreateFunction('TO_DAYS', function ($day) { return (int) (strtotime($day . ' UTC') / 86400) + 719528; });
-@$pdo->sqliteCreateFunction('UNIX_TIMESTAMP', function ($day) { return strtotime($day . ' UTC'); });
-@$pdo->sqliteCreateFunction('LEAST', function ($a, $b) { return min($a, $b); });
+pg_test_sqlite_function($pdo, 'TO_DAYS', function ($day) { return (int) (strtotime($day . ' UTC') / 86400) + 719528; });
+pg_test_sqlite_function($pdo, 'UNIX_TIMESTAMP', function ($day) { return strtotime($day . ' UTC'); });
+pg_test_sqlite_function($pdo, 'LEAST', function ($a, $b) { return min($a, $b); });
 $pdo->exec('CREATE TABLE config (timezone TEXT)');
 $pdo->prepare('INSERT INTO config VALUES (?)')->execute(array($zone));
 $pdo->exec('CREATE TABLE ship_tos (id INTEGER, ship_date TEXT)');
