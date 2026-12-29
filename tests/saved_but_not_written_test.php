@@ -189,3 +189,24 @@ function test_saved_but_not_written_attribute_is_all_or_nothing()
 	pg_assert_true(!in_array(false, $at, true) && ($at === $sorted), 'the options are written in one transaction that ends in a refusal or a save');
 }
 
+function test_saved_but_not_written_answer_stays_when_the_new_is_refused()
+{
+	$functions = array('pg_submitted_form_answer_rows', 'pg_submitted_form_answer_rows_delete', 'pg_submitted_form_save_value', 'pg_submitted_form_set_upload', 'pg_submitted_form_remove_upload');
+	$around = '
+		class form_stand_in { function get_field_value($id) { return array("a", "b"); } function assign_field_value() {} }
+		function prepare_form_data_for_input($value, $type) { return $value; }
+		function pg_record_files_owned() { return array(); }
+		function pg_record_files_delete() { return array(); }
+		function pg_record_old_file_keep() {}
+		$field = array("id" => 5, "name" => "size", "type" => "check box", "wysiwyg" => 0);';
+
+	saved_but_not_written_test_same(array('error', array()), saved_but_not_written_test_run($functions, '/^INSERT INTO form_data/', $around . '$answer = pg_submitted_form_set_upload(3, $field, 9);'), 'a refused file leaves the one there');
+	saved_but_not_written_test_same(array(null, array('INSERT INTO form_data')), saved_but_not_written_test_run($functions, '/^$/', $around . '$answer = pg_submitted_form_save_value(new form_stand_in, 3, $field);'), 'two values are one statement');
+
+	foreach (array('edit_submitted_form.php', 'includes/fn/record_edit.php', 'includes/fn/application_jurors.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same(0, preg_match_all('/DELETE FROM form_data\s+WHERE\s+\(?form_id = (\?|\'")/', $source), $file . ' empties no answer before the new one is written');
+		pg_assert_true((strpos($source, 'pg_submitted_form_answer_rows(') !== false) && (strpos($source, 'pg_submitted_form_answer_rows(') < strpos($source, 'pg_submitted_form_answer_rows_delete($replaced_rows)')), $file . ' takes the old rows away after it');
+	}
+}
