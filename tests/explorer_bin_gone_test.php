@@ -54,6 +54,7 @@ function explorer_bin_gone_run($items, $do = 'delete')
 		function pg_page_edit_access($page, $folder) { return check_edit_access($folder); }
 		function pg_explorer_refused_files($items, $user, $held) { return array(); }
 		function pg_files_refusals() { return array(); }
+		function pg_folders_right_refused_ids() { return array(); }
 		function db_items($sql) { return array(); }
 		function pg_recycle_item_types() { return array("folder", "page", "file", "short_link", "style"); }
 		function pg_recycle_style_ready() { return true; }
@@ -146,6 +147,23 @@ function test_explorer_bin_takes_a_file_after_a_page()
 		$answer = explorer_bin_gone_run($items);
 		pg_assert_same(array('success', 2), array($answer['status'], $answer['binned']), 'whatever the order');
 	}
+}
+
+// Restored in another tab, or deleted for good: "0 item(s) were restored"
+// was told as a success, and one missing among others was not told at all.
+function test_explorer_bin_restore_tells_the_items_that_are_gone()
+{
+	$answer = explorer_bin_gone_run(array(array('kind' => 'file', 'id' => 5), array('kind' => 'page', 'id' => 8), array('kind' => 'style', 'id' => 3), array('kind' => 'short_link', 'id' => 4)), 'restore');
+
+	pg_assert_same(array('error', 0, 4), array($answer['status'], $answer['restored'], $answer['gone']));
+	pg_assert_same('4 of the selected rows were no longer in this list, so nothing was done to them.', $answer['message']);
+
+	$answer = explorer_bin_gone_run(array(array('kind' => 'file', 'id' => 7)), 'restore');
+	pg_assert_same(0, $answer['gone'], 'inside a folder of the bin it is there, and refused by name');
+	pg_assert_contains('n7 is inside a folder in the Recycle Bin', $answer['message']);
+
+	pg_assert_contains("pushUndo({ undo: { type: 'bin', items: moved }, redo: { type: 'restore', items: moved } })",
+		(string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php'), 'an undo bins only what came back');
 }
 
 // The screen takes back only what this delete moved: an item somebody else
