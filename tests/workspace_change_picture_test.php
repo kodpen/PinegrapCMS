@@ -191,11 +191,11 @@ $pdo = pg_test_sqlite();
 foreach (array(
 	"CREATE TABLE page (page_id INT, page_folder INT, page_name TEXT)",
 	"CREATE TABLE custom_form_pages (page_id INT, form_name TEXT)",
-	"CREATE TABLE form_fields (id INT, page_id INT, name TEXT, label TEXT, type TEXT, wysiwyg INT, contact_field TEXT, rss_field TEXT, office_use_only INT, sort_order INT)",
+	"CREATE TABLE form_fields (id INT, page_id INT, name TEXT, label TEXT, type TEXT, wysiwyg INT, contact_field TEXT, rss_field TEXT, office_use_only INT, sort_order INT, multiple INT)",
 	"CREATE TABLE forms (id INT, page_id INT)",
 	"INSERT INTO page VALUES (7, 1, 'blog-form')",
 	"INSERT INTO custom_form_pages VALUES (7, 'Blog')",
-	"INSERT INTO form_fields VALUES (1, 7, 'cover_image', '<b>Cover &amp; picture</b>:', 'file upload', 0, '', '', 0, 1), (2, 7, 'plan', '', 'file upload', 0, '', '', 0, 2)",
+	"INSERT INTO form_fields VALUES (1, 7, 'cover_image', '<b>Cover &amp; picture</b>:', 'file upload', 0, '', '', 0, 1, 0), (2, 7, 'plan', '', 'file upload', 0, '', '', 0, 2, 0)",
 	"INSERT INTO forms VALUES (12, 7)",
 ) as $sql) { $pdo->exec($sql); }
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }

@@ -131,7 +131,7 @@ function ws_change_form_given($record, $values)
         $field = $record['__answer_kinds'][$name] ?? null;
 
         if ($field && ((string) ($record['__answers'][$name] ?? '') !== (string) $answer)) {
-            $given[(string) $field['id']] = (string) $answer;
+            $given[(string) $field['id']] = (!empty($field['several']) && ((string) $answer !== '')) ? array_values(array_filter(explode("\n", (string) $answer), 'strlen')) : (string) $answer;
         }
     }
 

@@ -4,8 +4,8 @@
  *
  * Workspace - the answers of a form's record a change gives beside its texts:
  * a date, a time and a date and time, read in the site's time zone and kept as
- * the form keeps them, and a choice of one answer, held to its field's
- * options; each refused by the field's name. And what a record gets that the
+ * the form keeps them, and a choice of one answer or of several, held to its
+ * field's options; each refused by the field's name. And what a record gets that the
  * Site keeper publishes, so that its page shows it: the Status the page asks
  * for, and this moment in a date it holds a record back to and that is empty.
  *
@@ -23,16 +23,18 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * Is this a field of a stored record or a new submission that a change's
- * answers fill: a text, a date, a time, or a choice of one answer? Pure.
+ * answers fill: a text, a date, a time, or a choice of one answer or of
+ * several? Pure.
  *
- * @param array $field form_fields row: type, multiple
+ * @param array $field form_fields row: type, multiple, and the options of a
+ *                     choice of several (ws_answer_fields_optioned())
  * @return bool
  */
 function ws_answer_fills($field)
 {
     $type = (string) ($field['type'] ?? '');
 
-    return in_array($type, array('text box', 'text area', 'email address'), true) || ws_answer_is_date($type) || ws_answer_is_choice($field);
+    return in_array($type, array('text box', 'text area', 'email address'), true) || ws_answer_is_date($type) || ws_answer_is_choice($field) || ws_answer_is_several($field);
 }
 
 /**
@@ -49,8 +51,175 @@ function ws_answer_is_choice($field)
 }
 
 /**
- * The options of a form's choice fields of one answer, but for a field that
- * points at other records: its choices are asked of its kind.
+ * A choice of several answers: check boxes, or a pick list that takes more
+ * than one? A single box is a person's own statement and is none. Pure.
+ *
+ * @param array $field type, multiple, options
+ * @return bool
+ */
+function ws_answer_is_several($field)
+{
+    $type = (string) ($field['type'] ?? '');
+
+    return (($type === 'check box') || (($type === 'pick list') && !empty($field['multiple']))) && (count((array) ($field['options'] ?? array())) > 1);
+}
+
+/**
+ * Fields with the options of their choices of several, by which such a field
+ * is told from a single box.
+ *
+ * @param array[] $fields form_fields rows: id, type, multiple
+ * @param int     $form_id
+ * @return array[]
+ */
+function ws_answer_fields_optioned($fields, $form_id)
+{
+    $options = null;
+
+    foreach ((array) $fields as $at => $field) {
+        if (((string) $field['type'] === 'check box') || (((string) $field['type'] === 'pick list') && !empty($field['multiple']))) {
+            $options = $options ?? ws_answer_options($form_id);
+            $fields[$at]['options'] = $options[(int) $field['id']] ?? array();
+        }
+    }
+
+    return $fields;
+}
+
+/**
+ * The answers of a choice of several, as a change carries them: one a line.
+ * Pure.
+ *
+ * @param string $answer
+ * @return string[]
+ */
+function ws_answer_lines($answer)
+{
+    return array_values(array_filter(array_map('trim', explode("\n", (string) $answer)), 'strlen'));
+}
+
+/**
+ * What was given for a choice of several, one a line in the form's order: a
+ * list, or a text with its answers on lines, between "|" or between commas,
+ * where an option may hold a comma itself. Pure.
+ *
+ * @param string[] $options
+ * @param mixed    $answer
+ * @return string|null null when one of them is no option
+ */
+function ws_answer_several_text($options, $answer)
+{
+    $by_name = array();
+
+    foreach ($options as $option) {
+        $by_name += array(mb_strtolower(trim((string) $option), 'UTF-8') => (string) $option);
+    }
+
+    $read = function ($parts) use ($by_name, $options) {
+        $found = array();
+
+        foreach ($parts as $part) {
+            $part = is_scalar($part) ? mb_strtolower(trim((string) $part), 'UTF-8') : null;
+
+            if ($part === '') {
+                continue;
+            }
+
+            if (($part === null) || !isset($by_name[$part])) {
+                return null;
+            }
+
+            $found[] = $by_name[$part];
+        }
+
+        return implode("\n", array_unique(array_intersect($options, $found)));
+    };
+
+    if (is_array($answer)) {
+        return $read($answer);
+    }
+
+    $text = $read(array($answer)) ?? $read(preg_split('/[\r\n|]+/', (string) $answer));
+
+    if ($text !== null) {
+        return $text;
+    }
+
+    // Between commas: the longest option that starts at each part. The spaces
+    // beside a comma tell nothing, so "1,5 kg" is found as it is written.
+    $close = function ($text) {
+        return mb_strtolower(trim((string) preg_replace('/\s*,\s*/', ',', (string) $text)), 'UTF-8');
+    };
+    $by_close = array();
+
+    foreach ($options as $option) {
+        $by_close += array($close($option) => (string) $option);
+    }
+
+    $parts = explode(',', $close($answer));
+    $found = array();
+
+    while ($parts) {
+        for ($length = count($parts); $length > 1; $length--) {
+            if (isset($by_close[implode(',', array_slice($parts, 0, $length))])) {
+                break;
+            }
+        }
+
+        $part = implode(',', array_splice($parts, 0, $length));
+        $found[] = $by_close[$part] ?? $part;
+    }
+
+    return $read($found);
+}
+
+/**
+ * Answers with those of the choices of several as a change carries them
+ * (ws_answer_several_text()); one that is no option is refused with the
+ * options, unless the record holds just that answer already.
+ *
+ * @param mixed      $answers field name => answer, as given
+ * @param int        $form_id
+ * @param array|null $record  ws_change_record() of a stored record
+ * @return array answers, error
+ */
+function ws_answers_several($answers, $form_id, $record = null)
+{
+    if (!is_array($answers) || ((int) $form_id <= 0)) {
+        return array('answers' => $answers, 'error' => '');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+
+    foreach (ws_answer_fields_optioned((array) pg_submitted_form_fields((int) $form_id), $form_id) as $field) {
+        $name = (string) $field['name'];
+
+        if (($answers[$name] ?? null) === null || !ws_answer_is_several($field)) {
+            continue;
+        }
+
+        if (is_string($answers[$name]) && ($answers[$name] === ($record['__answers'][$name] ?? null))) {
+            continue;
+        }
+
+        $text = ws_answer_several_text($field['options'], $answers[$name]);
+
+        if ($text === null) {
+            return array('answers' => $answers, 'error' => ws_answer_choice_refusal($field['options'], "\n", $name));
+        }
+
+        // The answers it has already, in the order they are stored.
+        $kept = ws_answer_lines($record['__answers'][$name] ?? '');
+        $same = $kept && (array_diff($kept, ws_answer_lines($text)) === array_diff(ws_answer_lines($text), $kept));
+        $answers[$name] = $same ? implode("\n", $kept) : $text;
+    }
+
+    return array('answers' => $answers, 'error' => '');
+}
+
+/**
+ * The options of a form's choice fields, but for a field that points at other
+ * records: its choices are asked of its kind.
  *
  * @param int $form_id
  * @return array field id => values
@@ -61,7 +230,7 @@ function ws_answer_options($form_id)
     $kinds = pg_coll_field_kinds((int) $form_id);
 
     foreach ((array) db_items("SELECT f.id, o.value FROM form_fields f INNER JOIN form_field_options o ON o.form_field_id = f.id
-        WHERE f.page_id = '" . (int) $form_id . "' AND (f.type = 'radio button' OR (f.type = 'pick list' AND f.multiple = '0')) ORDER BY o.sort_order, o.id") as $row) {
+        WHERE f.page_id = '" . (int) $form_id . "' AND f.type IN ('radio button', 'pick list', 'check box') ORDER BY o.sort_order, o.id") as $row) {
         if ((string) ($kinds[(int) $row['id']]['kind'] ?? '') === '') {
             $out[(int) $row['id']][] = (string) $row['value'];
         }
@@ -77,11 +246,12 @@ function ws_answer_options($form_id)
  * @param array|null $options the field's values, null where they are not known here
  * @param string     $answer
  * @param string     $name
+ * @param bool       $several takes several answers, one a line
  * @return string
  */
-function ws_answer_choice_refusal($options, $answer, $name)
+function ws_answer_choice_refusal($options, $answer, $name, $several = false)
 {
-    if (!$options || ((string) $answer === '') || in_array((string) $answer, $options, true)) {
+    if (!$options || ((string) $answer === '') || ($several ? !array_diff(ws_answer_lines($answer), $options) : in_array((string) $answer, $options, true))) {
         return '';
     }
 
