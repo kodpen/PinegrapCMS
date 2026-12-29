@@ -1064,7 +1064,7 @@ description: Generated from the module field of the memory files: each includes/
 - `report_view`: [[look-report-erp-screens]], [[look-report-screens]], [[report-line-date-names]], [[report-line-empty-days]], [[report-period-text]], [[report-screens-look-review]], [[report-view]], [[report-view-country-names]], [[seasonal-shop-hunt]], [[shipping-report-no-date]]
 - `request_scheme`: [[get-file-error-page-language]], [[proxy-https-trust]], [[refused-form-reason]], [[secure-mode-proxy-offer]], [[secure-mode-test-hunt]], [[visitor-blocks-cookies-hunt]]
 - `reseal`: [[encryption-key-reseal-erp-signatures]], [[encryption-key-reseal-registry]], [[encryption-key-reseal-wrong-key]]
-- `reservation_spots`: [[event-refunded-places-read]], [[event-reservations-hunt]], [[order-places-taken]], [[oversold-place-covers-order]], [[paid-order-stock-gone]], [[reservation-spots-write]]
+- `reservation_spots`: [[event-places-restore-note]], [[event-refunded-places-read]], [[event-reservations-hunt]], [[order-places-taken]], [[oversold-place-covers-order]], [[paid-order-stock-gone]], [[reservation-spots-write]]
 - `restore_campaigns`: [[restore-campaigns-sent-again]]
 - `return_address`: [[return-address-send-to]]
 - `return_customer`: [[api-storefront-customer-addresses-returns]]

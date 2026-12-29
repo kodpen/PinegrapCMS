@@ -464,6 +464,7 @@
 - event-date-back-notice.md: Unremove of a cancelled date offers "Notify the people who reserved": who held a place when it was cancelled, what the e-mail says of their reservation now, why nobody gets it twice
 - event-day-door-hunt.md: Bug hunt of an event's day at its door (#19207): two phones, a lost connection, a guest without a code, a wrong check-in, the numbers and the survey
 - event-page-head.md: The head of a designed event page: canonical address, title and description per event and date; 404 for a date that is not there, noindex for the bare page (#20674)
+- event-places-restore-note.md: How a restored order knows whether its cancel gave the event places back: the config_text note event_places_back_<order id>, older orders without it, and the bound on a date's free places
 - event-refunded-places-read.md: One read of the units of an event's order lines that refunds took (pg_calendar_event_returned_sql()): returns and the order screen's refunds by lines, who reads it, which refunds free no place
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
 - event-ticket-changes-api.md: The API writes on an order reservation (move to another date, fewer pieces), what they ask, a call sent twice, a dry run, and the events reservation moved, reduced and day closed [decision: here]
@@ -1236,6 +1237,7 @@
 - products-variant-model.md: products/product_groups access and price units, the no-separate-variant-table model and its xref tables, external API field source, and the no per-row queries list rule. [decision: decisions-made-product-26.md]
 - public-swimming-pool-hunt.md: Bug hunt of a public swimming pool's year: day tickets by age, hour slots, a card of ten entries, a season ticket, lessons, a closed day, the gate; fixed, read clean, left [decision: decisions-made-product-362.md]
 - queue-places-hunt.md: Bug hunt of Calendars › Queue places and desks (2026-12-08, #14341): one fault fixed (removed keys given again), one bug issue (#14342), what read clean
+- race-dues-stands-unwalked-hunt.md: Bug hunt (2026-12-29) of what the race, on-account, home visit, apartment block and fair hunts left unwalked: nine lines walked in the browser at 1440 and 390, four faults fixed, two left as issues
 - rate-jumps-overnight-hunt.md: Bug hunt of a night in which the exchange rate jumps (2026-12-24): the rates job, a rate set by hand, open carts, orders and the ERP; what was fixed, what read clean, what is left
 - recording-studio-hunt.md: Bug hunt over a recording studio let by the hour (2026-12-28, #23092): nights, technicians, bought hours, a shared bill, a mix by link; three fixed, what held, what is missing
 - recurring-calendar-days.md: Recurring start dates are counted in calendar days with pg_calendar_days_later(), never time() + 86400 * N, so a clock change does not shift the date
