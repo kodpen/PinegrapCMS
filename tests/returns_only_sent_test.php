@@ -46,6 +46,16 @@ function test_returns_only_sent_customer_is_offered_what_left()
 	pg_assert_same(array('36 of 60 sent', '0 of 4 sent', ''), returns_only_sent_test_run('told'), 'they are told');
 }
 
+// A pre-order sold at the counter: a unit that was not handed over cannot
+// come back, whoever records it.
+function test_returns_only_sent_counter_preorder()
+{
+	foreach (array('counter' => 36, 'counter_none' => 0, 'counter_all' => 60) as $story => $box) {
+		$left = returns_only_sent_test_left($box, 4, 2);
+		pg_assert_same(array($left, $left), returns_only_sent_test_run($story), $story);
+	}
+}
+
 function test_returns_only_sent_the_server_refuses_more()
 {
 	pg_assert_same(array(false, 'Box: at most 36 can be returned. So far 36 of 60 were sent.', 0), returns_only_sent_test_run('ask_40'));

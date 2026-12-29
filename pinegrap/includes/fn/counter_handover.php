@@ -1,0 +1,226 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * A pre-order sold at the counter waits for its hand-over.
+ *
+ * A counter sale (orders.type 'local') hands its goods over as it is paid,
+ * but those of a running pre-order are not here yet. Such a line is written
+ * at the sale with a shipped quantity of 0 that counts as typed
+ * (order_items.show_shipped_quantity), beside the day it was sold with. From
+ * then on it reads like a site's line: its units are still to send, goods
+ * that come in are kept for it, and "Hand over" on the order raises the
+ * shipped quantity. A counter line without that mark was handed over with
+ * its sale, one sold before the mark was written too.
+ *
+ * Loaded with require_once where it is needed.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * A condition on an order line and its order: a counter sale's pre-order that
+ * was not handed over whole. Never NULL. For MySQL and SQLite both.
+ *
+ * @param string    $line  the order_items row's name in the query, trusted SQL
+ * @param string    $order the orders row's
+ * @param bool|null $ready null reads pg_order_item_preorder_ready()
+ * @return string
+ */
+function pg_counter_line_waits_sql($line = 'order_items', $order = 'orders', $ready = null)
+{
+    if (!(($ready === null) ? pg_order_item_preorder_ready() : $ready)) {
+        return '(1 = 0)';
+    }
+
+    return "(" . $order . ".type = 'local' AND " . $line . ".preorder_date IS NOT NULL AND " . $line . ".show_shipped_quantity = 1 AND "
+        . $line . ".shipped_quantity < " . $line . ".quantity)";
+}
+
+/**
+ * Marks a counter sale's line that was just stored as a pre-order
+ * (pg_preorder_line_store()) as not handed over. Only goods wait: a download,
+ * a membership or an event ticket is given by its own rules
+ * (pg_return_counter_goods()).
+ *
+ * @param int $order_item_id
+ * @return void
+ */
+function pg_counter_line_wait($order_item_id)
+{
+    db("UPDATE order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        LEFT JOIN products ON products.id = order_items.product_id
+        SET order_items.show_shipped_quantity = 1, order_items.shipped_quantity = 0
+        WHERE order_items.id = '" . (int) $order_item_id . "'
+            AND orders.type = 'local'
+            AND order_items.ship_to_id = 0
+            AND order_items.calendar_event_id = 0
+            AND order_items.preorder_date IS NOT NULL
+            AND " . pg_return_counter_goods_sql(defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true)));
+}
+
+/**
+ * The lines that still wait for their hand-over: how many units are in the
+ * shop and how many are not. A line with nothing left is not in the answer.
+ * Pure.
+ *
+ * @param array $lines   rows of id and what the caller needs of them
+ * @param array $units   pg_units_to_send() of the order
+ * @param array $waiting pg_pack_lines_waiting()
+ * @return array line id => the row with ready (units to hand over now) and
+ *               waits (units not in the shop)
+ */
+function pg_counter_handover_of(array $lines, array $units, array $waiting)
+{
+    $out = array();
+
+    foreach ($lines as $line) {
+        $id = (int) $line['id'];
+        $left = (int) ($units[$id]['to_send'] ?? 0);
+        $waits = min($left, (int) ($waiting[$id] ?? 0));
+
+        if ($left > 0) {
+            $out[$id] = array('ready' => $left - $waits, 'waits' => $waits) + $line;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * pg_counter_handover_of() of a stored order. Nothing for an order that is
+ * not a counter sale, is cancelled or was handed over.
+ *
+ * @param int $order_id
+ * @return array line id => id, name, shipped_quantity, ready, waits, pills
+ *               (HTML: what View Order says of the line)
+ */
+function pg_counter_handover_lines($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+
+    $order_id = (int) $order_id;
+    $lines = (array) db_items(
+        "SELECT order_items.id, order_items.shipped_quantity, order_items.product_name, " . pg_order_line_title_sql() . " AS title
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . $order_id . "' AND " . pg_counter_line_waits_sql() . pg_order_item_active_sql() . "
+        ORDER BY order_items.id");
+
+    if (!$lines) {
+        return array();
+    }
+
+    $units = pg_orders_units_to_send(array($order_id))[$order_id] ?? array();
+    $states = pg_pack_line_states(array(), array($order_id));
+    $out = pg_counter_handover_of($lines, $units, pg_pack_lines_waiting($states, $units));
+
+    foreach ($out as $id => $line) {
+        $own = array_filter($states, function ($state) use ($id) {
+            return $state['item_id'] === $id;
+        });
+        $out[$id]['name'] = (trim((string) $line['title']) !== '') ? trim((string) $line['title']) : (string) $line['product_name'];
+        $out[$id]['pills'] = pg_pack_text_pills(pg_counter_handover_texts($line, pg_pack_state_texts(pg_pack_states_sum($own))));
+    }
+
+    return $out;
+}
+
+/**
+ * What View Order says of such a line: what is here to be handed over, and
+ * what is not in the shop. Pure.
+ *
+ * @param array $line  ready, waits
+ * @param array $texts pg_pack_state_texts() of the line
+ * @return array kind => plain text
+ */
+function pg_counter_handover_texts(array $line, array $texts)
+{
+    return (($line['ready'] > 0) ? array('ready' => lang(array('string' => 'To hand over: {var:1}', 'vars' => array($line['ready'])))) : array())
+        + array_intersect_key($texts, array('waits' => true));
+}
+
+/**
+ * "Hand over" under a line of View Order.
+ *
+ * @param array|null $line a line of pg_counter_handover_lines()
+ * @return string HTML, '' for a line with nothing here to hand over
+ */
+function pg_counter_handover_button($line)
+{
+    if (empty($line['ready'])) {
+        return '';
+    }
+
+    return '<a class="pg-button pg-button-quiet pg-button-sm pg-print-none mt-4 me-2" href="hand_over_goods.php?order_item_id=' . (int) $line['id'] . '&amp;send_to=' . urlencode(pg_send_to_url('')) . '"'
+        . ' aria-label="' . h(lang('Hand over the goods') . ': ' . $line['name']) . '"><i class="bi bi-bag-check" aria-hidden="true"></i>' . h(lang('Hand over the goods')) . '</a>';
+}
+
+/**
+ * The line a hand-over is asked for.
+ *
+ * @param int $order_item_id
+ * @return array|null order (id, order_number), line (of
+ *                    pg_counter_handover_lines(), null when nothing of it is
+ *                    left); null when there is no such line
+ */
+function pg_counter_handover_read($order_item_id)
+{
+    $order = db_item("SELECT orders.id, orders.order_number FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE order_items.id = '" . (int) $order_item_id . "' AND orders.type = 'local'");
+
+    return $order ? array('order' => $order, 'line' => pg_counter_handover_lines($order['id'])[(int) $order_item_id] ?? null) : null;
+}
+
+/**
+ * Hands units of a line over: they count as sent from now on. The line must
+ * still stand where the screen read it, so two people at two tills hand a
+ * unit over once.
+ *
+ * @param int    $order_item_id
+ * @param int    $units
+ * @param int    $was      the shipped quantity the screen read
+ * @param string $log_user
+ * @return string '' when it was done, else why not, plain text
+ */
+function pg_counter_hand_over($order_item_id, $units, $was, $log_user)
+{
+    $order_item_id = (int) $order_item_id;
+    $units = (int) $units;
+    $read = pg_counter_handover_read($order_item_id);
+    $line = $read['line'] ?? null;
+
+    if (!$line || ((int) $line['shipped_quantity'] !== (int) $was)) {
+        return lang('The order changed since the page was opened. Nothing was handed over; look at the line again.');
+    }
+
+    if (($units < 1) || ($units > $line['ready'])) {
+        return lang(array('string' => 'Only {var:1} can be handed over now.', 'vars' => array($line['ready'])));
+    }
+
+    db("UPDATE order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        SET order_items.shipped_quantity = order_items.shipped_quantity + " . $units . "
+        WHERE order_items.id = '" . $order_item_id . "' AND orders.status IN ('complete', 'exported')
+            AND order_items.shipped_quantity = '" . (int) $was . "' AND " . pg_counter_line_waits_sql());
+
+    if ((int) mysqli_affected_rows(db::$con) !== 1) {
+        return lang('The order changed since the page was opened. Nothing was handed over; look at the line again.');
+    }
+
+    $number = (string) $read['order']['order_number'];
+    log_activity(lang(array('string' => 'Order #{var:1}: {var:2} of {var:3} handed over at the counter.', 'vars' => array($number, $units, $line['name']))), $log_user);
+    pg_audit('update', 'order', (int) $read['order']['id'], array('shipped_quantity' => (int) $was), array('shipped_quantity' => (int) $was + $units), $number);
+
+    return '';
+}

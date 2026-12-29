@@ -1186,7 +1186,7 @@ if (((string) $invoice['direction'] === 'sales') && !$is_return && !$is_cancelle
 
     $waybill_read = (($output_waybill_button === '') && ($output_waybill_card === '') && !$erp_readonly) ? erp_waybill_data_from_invoice($invoice_id, 0, false) : null;
 
-    if (($waybill_read !== null) && (($waybill_read['code'] ?? '') === 'proof_waits')) {
+    if (($waybill_read !== null) && in_array($waybill_read['code'] ?? '', array('proof_waits', 'goods_wait'), true)) {
         $output_waybill_card = erp_waybill_invoice_card('', $waybill_read['error']);
     } elseif (($waybill_read !== null) && (($waybill_read['code'] ?? '') !== 'no_goods')) {
         $output_waybill_button = '<a class="pg-button pg-button-ghost" href="add_erp_waybill.php?invoice_id=' . $invoice_id . '"><i class="bi bi-truck" aria-hidden="true"></i>' . lang('Issue the Delivery Note') . '</a>';

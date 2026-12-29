@@ -1,10 +1,27 @@
 ---
 name: counter-sale-preorder
-description: A pre-order sold at the counter waits for its hand-over; stock that comes in is kept for it first
-module: preorder
+description: A pre-order sold at the counter waits for its hand-over; stock that comes in is kept for it first, staff press Hand over the goods on View Order
+module: counter_handover
 ---
 
 ## May a pre-order be sold at the counter?
-- Yes, since #23006. The line waits like the site's: among the units to send and held, served first by goods that come in, until staff say "Handed over" on View Order. Owner (2026-12-28), `workflow/decisions-made-product-461.md`.
+- Yes (#23006, PR #23557), by the till and `POST /orders`. Owner (2026-12-28): it is sold and waits for its hand-over (`workflow/decisions-made-product-461.md`).
+- Before, the line counted as handed over at the sale: goods that came in went on sale and nobody was told.
 
-Related: docs/memory/commerce/product-preorder.md, docs/memory/commerce/counter-sale-overview.md
+## Which counter line waits?
+- One with a pre-order day whose `show_shipped_quantity` is 1 and `shipped_quantity` is below its quantity: `pg_counter_line_waits_sql()` / `pg_counter_line_wait()` (`includes/fn/counter_handover.php`), read by every other place.
+- The mark is written at the sale, for goods only (no access, ticket, service). Lines sold before that have none and stay handed over.
+- A counter line on plain back order, with no pre-order day, stays handed over.
+
+## What happens when the goods come in?
+- They are set aside for the waiting orders, oldest first (`arrived-goods-waiting-orders.md`): `stock_taken` rises, the stock on sale does not. The notice and the log name the counter's orders too.
+- View Order says how many can be handed over and how many are still on pre-order. "Hand over the goods" (`hand_over_goods.php`) writes `shipped_quantity`, in parts too, never more than was set aside. A form opened before another hand-over changes nothing (its hidden `was`).
+
+## What do the other screens say?
+- The receipt shows the pre-order while a unit waits. A return takes what was handed over ("1 of 3 sent"); a cancelled sale gives back what was set aside, nothing for units that never came.
+- Pick list and packing slip hold no counter sale: it has no recipient. Its one delivery note waits until all of it is in the shop (`erp/erp-waybill-goods-not-in-shop.md`).
+- The buyer gets no message when the goods come in: the core sends none for a counter sale. The order list has no filter for goods to hand over.
+
+Tests: `tests/counter_handover_test.php`, `tests/counter_sale_preorder_test.php`.
+
+Related: docs/memory/commerce/product-preorder.md, docs/memory/commerce/counter-sale-overview.md, docs/memory/commerce/units-to-send.md

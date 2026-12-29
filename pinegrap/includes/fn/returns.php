@@ -1549,6 +1549,7 @@ function pg_return_counter_goods($product, $shipping_on)
  * @return array order item id => id, ship_to_id (0 without a delivery),
  *               product_id, name, code,
  *               quantity, price, shipped_quantity, held, gift_card,
+ *               counter_waits (a counter pre-order not all handed over),
  *               returnable (0 on a gift card line; without $staff at most
  *               what was sent), exempt (pg_withdrawal_line_exempt(), read
  *               without $staff alone), sent, refunded, limited
@@ -1565,6 +1566,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
     $ship_to_id = (int) $ship_to_id;
 
     $rows = db_items(
@@ -1576,6 +1578,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
             order_items.quantity,
             order_items.price,
             order_items.shipped_quantity,
+            " . pg_counter_line_waits_sql() . " AS counter_waits,
             " . pg_order_line_title_sql() . " AS short_description,
             products.gift_card,
             EXISTS (SELECT 1 FROM gift_cards WHERE gift_cards.order_item_id = order_items.id) AS card_issued,
@@ -1630,6 +1633,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false, $with
             'held'             => $line_held,
             'withdrawn'        => isset($withdrawn[$id]),
             'gift_card'        => $gift_card,
+            'counter_waits'    => ((int) $row['counter_waits'] === 1),
             'returnable'       => pg_return_returnable($row['quantity'], $line_held, $gift_card),
             'exempt'           => array_key_exists('withdrawal_exempt', $row) ? pg_withdrawal_line_exempt($row) : '',
         );

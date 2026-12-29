@@ -83,7 +83,7 @@ function test_stock_waiting_read_runs()
 
 	$db = new PDO('sqlite::memory:');
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number INT, status TEXT, type TEXT, order_date INT, stock_location_id INT DEFAULT 0)');
-	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, stock_taken INT, saved_for_later INT DEFAULT 0)');
+	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, stock_taken INT, saved_for_later INT DEFAULT 0, preorder_date TEXT, show_shipped_quantity INT DEFAULT 0, shipped_quantity INT DEFAULT 0)');
 	$db->exec('CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_id INT, order_item_id INT, product_id INT, quantity INT, stock_taken INT)');
 
 	foreach (array("1, 101, 'complete', 'online', 500", "2, 102, 'exported', 'online', 500", "3, 103, 'complete', 'local', 500", "4, 104, 'cancelled', 'online', 500", "5, 105, 'complete', 'online', 50") as $order) {
@@ -97,7 +97,13 @@ function test_stock_waiting_read_runs()
 
 	$db->exec('INSERT INTO order_item_components VALUES (1, 1, 10, 4, 3, 1), (2, 1, 10, 5, 1, 2)');
 
-	$sql = pg_stock_waiting_sql(array(4, '5', 0), 100, ' AND (oi.saved_for_later = 0)', true, true);
+	// Counter lines: a pre-order that waits, one handed over, one sold before
+	// the hand-over was kept, and a waiting mark on a line that is no pre-order.
+	foreach (array("11,3,0,4,5,1,'2030-01-01',1,0", "12,3,0,4,5,0,'2030-01-01',1,5", "13,3,0,4,5,0,'2030-01-01',0,0", '14,3,0,4,5,0,NULL,1,0') as $item) {
+		$db->exec('INSERT INTO order_items (id, order_id, ship_to_id, product_id, quantity, stock_taken, preorder_date, show_shipped_quantity, shipped_quantity) VALUES (' . $item . ')');
+	}
+
+	$sql = pg_stock_waiting_sql(array(4, '5', 0), 100, ' AND (oi.saved_for_later = 0)', true, true, pg_counter_line_waits_sql('oi', 'o', true));
 	$result = $db->query($sql);
 	$rows = $result ? $result->fetchAll(PDO::FETCH_ASSOC) : array();
 	$seen = array();
@@ -107,8 +113,8 @@ function test_stock_waiting_read_runs()
 	}
 
 	sort($seen);
-	pg_assert_same(array('order_item_components 1: 1/6', 'order_items 1: 2/7', 'order_items 2: 0/3'), $seen,
-		'counter sales, cancelled, old, saved, unrecorded, full lines and lines with no delivery are out; a bundle waits on its component');
+	pg_assert_same(array('order_item_components 1: 1/6', 'order_items 11: 1/5', 'order_items 1: 2/7', 'order_items 2: 0/3'), $seen,
+		'a counter pre-order waits; other counter sales, cancelled, old, saved, unrecorded, full lines and lines with no delivery are out; a bundle waits on its component');
 }
 
 function test_stock_waiting_is_said_with_both_figures()

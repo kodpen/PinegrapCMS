@@ -396,7 +396,7 @@ function test_erp_waybill_units_held()
 	pg_assert_same(null, erp_waybill_units_held($items, array(1 => array('known' => false), 2 => array('known' => false)), null));
 
 	$held = erp_waybill_units_held($items, array(1 => array('known' => false, 'proof_waits' => true)), null);
-	pg_assert_same(array('names' => array('Printed shirt'), 'ships' => true), $held);
+	pg_assert_same(array('names' => array('Printed shirt'), 'ships' => true, 'absent' => array()), $held);
 	pg_assert_contains('Ship it all the same', erp_waybill_units_held_text($held));
 
 	pg_assert_same(null, erp_waybill_units_held($items, array(1 => array('known' => true, 'sent' => 1, 'to_send' => 1, 'proof_waits' => true), 2 => array('known' => false)), null), 'sent all the same, with a reason');
@@ -446,4 +446,62 @@ function test_erp_waybill_units_card_of_a_held_address()
 	// An order whose units are not known: the waiting line holds its address.
 	$read = _erp_waybill_units_addresses($lines, array(), array(), array(1), 200);
 	pg_assert_same(array(12, 11), $read['missing']);
+}
+
+// Goods that are not in the shop, on pre-order or on back order: three of
+// five came, the note lists those; the rest goes on the next one once it has
+// come.
+function test_erp_waybill_units_goods_not_in_the_shop()
+{
+	$items = _erp_waybill_units_items(array(1 => array(5, 'Novel', 5)));
+	$units = pg_units_to_send(array('type' => '', 'order_date' => 99900000), array(
+		array('id' => 1, 'quantity' => 5, 'shipped_quantity' => 0, 'show_shipped_quantity' => 0),
+	), 100000000, 90);
+	$line = function ($quantity, $product_id, $description) {
+		return array('product_id' => $product_id, 'description' => $description, 'quantity' => (float) $quantity, 'unit_code' => 'C62');
+	};
+
+	$units[1]['stock_waits'] = 2;
+	$state = erp_waybill_units_state($items, $units, array());
+	pg_assert_same(array(3), array_column($state['lines'], 'quantity'));
+	pg_assert_same(array(false, array(), array('p5' => 'Novel')), array($state['held'], $state['waits'], $state['absent']));
+	pg_assert_contains('not in the shop yet: Novel', erp_waybill_units_waits_text($state));
+	pg_assert_same('', erp_waybill_units_refusal($state, array($line(3, 5, 'Novel')))['code']);
+	$refusal = erp_waybill_units_refusal($state, array($line(4, 5, 'Novel')));
+	pg_assert_same(array('goods_wait', 'lines[0][quantity]'), array($refusal['code'], $refusal['field']));
+	pg_assert_contains('At most 3', $refusal['error']);
+	pg_assert_same('goods_wait', erp_waybill_units_refusal($state, array($line(1, 0, 'Goods as ordered')))['code'], 'it would stand for all of them');
+
+	// The three left on a note and are out; the two still wait.
+	$first = _erp_waybill_units_note(1, array(array(5, 'Novel', 3)));
+	$units[1] = array('sent' => 3, 'to_send' => 2) + $units[1];
+	$state = erp_waybill_units_state($items, $units, array($first));
+	pg_assert_same(array(true, array()), array($state['held'], $state['lines']));
+	$held = erp_waybill_units_held($items, $units, $state);
+	pg_assert_same('goods_wait', erp_waybill_units_held_code($held));
+	pg_assert_contains('Novel is not in the shop', erp_waybill_units_held_text($held));
+	pg_assert_same('goods_wait', erp_waybill_units_refusal($state, array($line(2, 5, 'Novel')))['code']);
+
+	// They came.
+	unset($units[1]['stock_waits']);
+	$state = erp_waybill_units_state($items, $units, array($first));
+	pg_assert_same(array(2), array_column($state['lines'], 'quantity'));
+
+	// A proof that waits is told before the stock.
+	$units[1] = array('stock_waits' => 2, 'proof_waits' => true) + $units[1];
+	$state = erp_waybill_units_state($items, $units, array($first));
+	pg_assert_same('proof_waits', erp_waybill_units_refusal($state, array($line(2, 5, 'Novel')))['code']);
+
+	// A counter sale takes one note, so it waits with the whole of it.
+	$held = erp_waybill_units_held($items, array(1 => array('known' => false, 'counter' => true, 'stock_waits' => 1)), null);
+	pg_assert_same(array('Novel'), $held['absent']);
+	pg_assert_same('goods_wait', erp_waybill_units_held_code($held));
+}
+
+// The API answers goods that are not in the shop with a code of their own.
+function test_erp_waybill_units_api_code_of_goods_not_in_the_shop()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_stock.php');
+	pg_assert_same(3, substr_count($source, "'goods_not_in_shop'"), 'the address, the lines in a rehearsal, and the writer');
+	pg_assert_contains('goods_not_in_shop', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api.php'));
 }

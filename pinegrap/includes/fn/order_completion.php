@@ -1855,6 +1855,12 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         // today's product; read before the line takes stock.
         $preorder_date = pg_preorder_line_store($product['order_item_id'] ?? 0, $product['product_id'], $preorder_today);
 
+        // Goods of a pre-order are not handed over with a counter sale.
+        if (($preorder_date !== '') && ((string) ($order['type'] ?? '') === 'local')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
+            pg_counter_line_wait($product['order_item_id']);
+        }
+
         // Stock and a calendar event's spots.
         pg_order_complete_line_stock($product, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
 

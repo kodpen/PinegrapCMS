@@ -1549,7 +1549,8 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
  *                Its codes, no_goods also for goods all given back before
  *                they were sent, nothing_left: the open notes hold all, and
  *                proof_waits: goods are left, and the buyer has not approved
- *                their proof (erp_waybill_units_held())
+ *                their proof; goods_wait: they are not in the shop yet
+ *                (erp_waybill_units_held())
  */
 function erp_waybill_order_address($order_id, $ship_to_id = 0)
 {
@@ -1572,7 +1573,7 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
         // Goods without an address have no shipment on the order screen.
         $held['ships'] = $held['ships'] && ($delivery['recipient'] !== null);
 
-        return array('code' => 'proof_waits', 'error' => erp_waybill_units_held_text($held)) + $delivery;
+        return array('code' => erp_waybill_units_held_code($held), 'error' => erp_waybill_units_held_text($held)) + $delivery;
     };
 
     $delivery = array('units' => null) + erp_waybill_order_deliveries($items, (array) db_items("SELECT * FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC"), $ship_to_id);
