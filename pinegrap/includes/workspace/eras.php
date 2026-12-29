@@ -722,9 +722,17 @@ function ws_channel_clear($viewer, $channel, $title = '')
     }
 
     $channel_id = (int) $channel['id'];
+
+    // Two clears that met kept the same messages as two versions of one
+    // number: the second waits, and finds nothing left to clear.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+    $turn = pg_turn_take('ws_channel_eras:' . $channel_id);
+    ws_channel_floor_forget();
     $span = ws_channel_clear_span($channel_id);
 
     if ($span === null) {
+        pg_turn_give($turn);
+
         return $fail(ws_channel_clear_nothing());
     }
 
@@ -742,6 +750,7 @@ function ws_channel_clear($viewer, $channel, $title = '')
 
     db("UPDATE ws_channels SET era_floor = '" . $last_id . "' WHERE id = '" . $channel_id . "'");
     ws_channel_floor_forget();
+    pg_turn_give($turn);
 
     // What waited for an agent there cannot be answered any more.
     ws_agent_requests_freeze($channel_id, $last_id);

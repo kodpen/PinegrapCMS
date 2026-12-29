@@ -40,6 +40,7 @@ function saved_but_not_written_test_run($functions, $refuse, $script)
 	}
 
 	return pg_test_php_run('
+		define("PG_FUNCTIONS_DIR", $pg_dir);
 		class db { public static $con; }
 		$GLOBALS["refuse"] = ' . var_export($refuse, true) . ';
 		$GLOBALS["written"] = array();

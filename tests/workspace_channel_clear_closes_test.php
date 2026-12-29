@@ -34,8 +34,9 @@ function workspace_channel_clear_closes_test_run($scenario)
 
 	$world = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
-$pdo = new PDO('sqlite::memory:');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+// The named locks of the database server, always free.
+$free = function () { return 1; };
+$pdo = pg_test_sqlite(array('GET_LOCK' => $free, 'RELEASE_LOCK' => $free));
 $affected = 0;
 $queries = 0;
 $settled = array();
@@ -122,7 +123,7 @@ $channel = array('id' => 3, 'kind' => 'public', 'name' => 'Launch');
 
 PHP;
 
-	$result = pg_test_php_run($world . $scenario);
+	$result = pg_test_php_run('require ' . var_export(__DIR__ . '/helpers/sqlite.php', true) . ";\n" . $world . $scenario);
 
 	if (is_array($result) && isset($result['error'])) {
 		pg_assert_same('', $result['error'], 'the scenario ran');
