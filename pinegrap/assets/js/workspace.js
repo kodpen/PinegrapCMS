@@ -4812,7 +4812,7 @@
 
     // How a name's marked letters are written with two (ö as oe): the pairs
     // of pg_name_search_rules(), all languages at once.
-    var NAME_PAIRS = { ae: 'äæ', oe: 'öø', ue: 'ü', ss: 'ß', aa: 'å', th: 'þ' };
+    var NAME_PAIRS = { ae: 'äæ', oe: 'öøœ', ue: 'ü', ss: 'ß', aa: 'å', th: 'þ' };
 
     // The marked letters of the given pairs written with two.
     function namePairs(text, pairs) {
