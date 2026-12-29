@@ -34765,6 +34765,16 @@ const StyleDesigner = (function () {
             });
         }
 
+        // The components of a shared_component list answer; null when it was
+        // not read, which is not an empty list.
+        function _sharedListRead(xhr) {
+            try {
+                var resp = JSON.parse(xhr.responseText);
+                if (resp && resp.status === 'success') return resp.items || [];
+            } catch (e) {}
+            return null;
+        }
+
         function loadSharedTab() {
             var listEl = document.getElementById('sd-shared-list');
             if (!listEl) return;
@@ -34779,11 +34789,18 @@ const StyleDesigner = (function () {
             xhr.setRequestHeader('Content-Type', 'application/json');
             xhr.onreadystatechange = function () {
                 if (xhr.readyState !== 4) return;
-                var allItems = [];
-                try {
-                    var resp = JSON.parse(xhr.responseText);
-                    if (resp && resp.status === 'success') allItems = resp.items || [];
-                } catch (e) {}
+                var allItems = _sharedListRead(xhr);
+                if (!allItems) {
+                    listEl.innerHTML = '<div class="sd-shared-tab-empty">' +
+                        '<span class="bi bi-exclamation-circle me-1" style="color:#e05c5c"></span>' + esc(_sdT('The list could not be loaded.')) +
+                        '<button type="button" class="sd-shared-refresh-btn bi bi-arrow-clockwise" id="sd-shared-refresh" title="' + esc(_sdT('Refresh')) + '" aria-label="' + esc(_sdT('Refresh')) + '"></button>' +
+                        '</div>';
+                    var againBtn = document.getElementById('sd-shared-refresh');
+                    if (againBtn) againBtn.addEventListener('click', function () { loadSharedTab(); });
+                    if (_sdPalSearchAsked && !document.getElementById('sd-system-new-items')) loadSystemTab();
+                    _sdPalSearchDrawn('shared');
+                    return;
+                }
 
                 // Filter: the "Ortak" tab shows ONLY regular shared components.
                 // System widgets (rows with system_region_config / is_system_widget=1)
@@ -34992,9 +35009,6 @@ const StyleDesigner = (function () {
                 // Fetch usage stats (fire-and-forget) — on success, patch badges
                 // in place. Avoids a full re-render just to update counts.
                 if (items.length) _fetchSharedUsage(function () { _applySharedUsageBadges(); });
-            };
-            xhr.onerror = function () {
-                if (msgEl) { msgEl.innerHTML = '<span class="bi bi-exclamation-circle me-1" style="color:#e05c5c"></span>' + esc(_sdT('It could not be loaded.')); }
             };
             xhr.send(JSON.stringify({ action: 'shared_component', sub_action: 'list', token: token }));
         }
@@ -35610,22 +35624,23 @@ const StyleDesigner = (function () {
             xhr.setRequestHeader('Content-Type', 'application/json');
             xhr.onreadystatechange = function () {
                 if (xhr.readyState !== 4) return;
-                try {
-                    var resp = JSON.parse(xhr.responseText);
-                    if (resp && resp.status === 'success' && Array.isArray(resp.items)) {
-                        _systemWidgetItems = resp.items.filter(function (it) {
-                            return it && (it.is_system_widget == 1 || it.is_system_widget === '1' ||
-                                          (it.system_region_config && ('' + it.system_region_config).trim()));
-                        });
-                        // Warm cache with system_region_config so isInsideSystemWidget() works
-                        _systemWidgetItems.forEach(function (it) {
-                            var sid = parseInt(it.id, 10);
-                            if (!sid) return;
-                            if (!_sharedCache[sid]) _sharedCache[sid] = { name: it.name || '', tree: null };
-                            _sharedCache[sid].system_region_config = it.system_region_config || null;
-                        });
-                    }
-                } catch (e) {}
+                var all = _sharedListRead(xhr);
+                if (all) {
+                    _systemWidgetItems = all.filter(function (it) {
+                        return it && (it.is_system_widget == 1 || it.is_system_widget === '1' ||
+                                      (it.system_region_config && ('' + it.system_region_config).trim()));
+                    });
+                    // Warm cache with system_region_config so isInsideSystemWidget() works
+                    _systemWidgetItems.forEach(function (it) {
+                        var sid = parseInt(it.id, 10);
+                        if (!sid) return;
+                        if (!_sharedCache[sid]) _sharedCache[sid] = { name: it.name || '', tree: null };
+                        _sharedCache[sid].system_region_config = it.system_region_config || null;
+                    });
+                } else {
+                    // The widgets read before stay in the list.
+                    sdToast(esc(_sdT('The list could not be loaded.')), 'error');
+                }
                 loadSystemTab();
             };
             xhr.send(JSON.stringify({ action: 'shared_component', sub_action: 'list', token: token }));

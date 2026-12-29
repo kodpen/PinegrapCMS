@@ -479,3 +479,45 @@ JS
 		array(',,', str_replace('{n}', '2', $lost)),
 	), $out);
 }
+
+// The palette's Shared and System tabs: a list that was not read is not an empty one.
+function test_request_failure_designer_palette_is_not_drawn_empty()
+{
+	$source = request_failure_source('assets/js/style_designer.src.js');
+	$read = request_failure_part($source, "        function _sharedListRead(xhr) {", "\n        }\n");
+	$out = request_failure_run($read . <<<'JS'
+console.log(JSON.stringify(['', '<p>sign in</p>', '{"status":"error","message":"x"}', '{"status":"success"}', '{"status":"success","items":[{"id":1}]}'].map(function (t) { return _sharedListRead({ responseText: t }); })));
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(null, null, null, array(), array(array('id' => 1))), $out);
+	}
+
+	$shared = request_failure_part($source, "        function loadSharedTab() {", "\n        }\n");
+	$system = request_failure_part($source, "        function _refreshSystemTabFromServer() {", "\n        }\n");
+	$tools = <<<'JS'
+var body, sent = 0, said = [], again = null, path = '/', _systemWidgetItems = [{ id: 7, is_system_widget: 1 }], _systemTabFetched = false, _sdPalSearchAsked = false, _sharedCache = {};
+var list = { innerHTML: '' };
+var document = { getElementById: function (id) { return id === 'sd-shared-list' ? list : id === 'sd-shared-refresh' && list.innerHTML.indexOf('id="sd-shared-refresh"') > 0 ? { addEventListener: function (t, f) { again = f; } } : null; } };
+function XMLHttpRequest() { this.open = this.setRequestHeader = function () {}; this.send = function () { sent++; this.readyState = 4; this.responseText = body; this.onreadystatechange(); }; }
+function esc(t) { return String(t); } function _sdT(t) { return t; }
+function sdToast(text, tone) { said.push(tone + ': ' + text); } function loadSystemTab() { said.push('drawn'); } function _sdPalSearchDrawn() {}
+JS;
+	$out = request_failure_run($tools . "\n" . $read . $shared . $system . <<<'JS'
+var out = [];
+['', '<p>sign in</p>', '{"status":"error"}'].forEach(function (t) {
+	body = t; list.innerHTML = ''; again = null; said = [];
+	loadSharedTab(); var before = sent; if (again) { again(); }
+	_refreshSystemTabFromServer();
+	out.push([list.innerHTML.indexOf('The list could not be loaded.') > 0, list.innerHTML.indexOf('no shared component') > 0, sent - before, _systemWidgetItems.length, said.join()]);
+});
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($out !== null) {
+		$failed = array(true, false, 2, 1, 'error: The list could not be loaded.,drawn');
+		pg_assert_same(array($failed, $failed, $failed), $out);
+	}
+}
