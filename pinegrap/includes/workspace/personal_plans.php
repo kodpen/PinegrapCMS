@@ -618,7 +618,10 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
     }
 
     // The new people first, then the ones who left: a refused write leaves the
-    // plan with the people it had.
+    // plan with the people it had. Two saves of one plan do it one after the
+    // other: each would take the people of the other away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+    $turn = pg_turn_take('ws_personal_plan_people:' . $plan_id);
     $people = ($clean['visibility'] === 'people') ? array_map('intval', $people) : array();
 
     if ($people) {
@@ -628,6 +631,7 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
     }
 
     db("DELETE FROM ws_personal_plan_people WHERE (plan_id = '" . $plan_id . "')" . ($people ? " AND (user_id NOT IN (" . implode(', ', $people) . "))" : ''));
+    pg_turn_give($turn);
 
     return array('ok' => true, 'plan' => ws_personal_plan_for_reader($user_id, ws_personal_plan($user_id, $plan_id), $viewer));
 }

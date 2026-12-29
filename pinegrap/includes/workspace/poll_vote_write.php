@@ -8,9 +8,11 @@
  * answer counted the person twice; and a vote that read the poll open could
  * be stored after the closing had counted. The votes of a poll are written
  * one after the other, each on a poll read again, and the closing waits for
- * the one being written before it counts.
+ * the one being written before it counts. A change of the poll holds the
+ * votes back too: an option was taken out while somebody voted for it, and
+ * the vote stood on no option.
  *
- * Loaded by ws_poll_vote(), ws_guest_vote() and ws_poll_close()
+ * Loaded by ws_poll_vote(), ws_guest_vote(), ws_poll_edit() and ws_poll_close()
  * (require_once), not by bootstrap.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -92,7 +94,11 @@ function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other
     $poll = $settled ? null : db_item("SELECT * FROM ws_polls WHERE id = '" . $poll_id . "'");
     $late = $settled ? '' : ws_poll_vote_late($poll, time());
 
-    if ($late === '') {
+    // The options were read before the vote had its turn.
+    $gone = !$settled && ($late === '') && (bool) array_diff(array_map('intval', $chosen),
+        array_map('intval', (array) db_values("SELECT id FROM ws_poll_options WHERE poll_id = '" . $poll_id . "'")));
+
+    if (($late === '') && !$gone) {
         // Tables from before guests could vote have no guest_id.
         $guest = ($guest_id > 0) || (function_exists('ws_guest_votes_ready') && ws_guest_votes_ready());
 
@@ -116,11 +122,41 @@ function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other
         db_value("SELECT RELEASE_LOCK('" . $lock . "')");
     }
 
+    if ($gone) {
+        return array('ok' => false, 'error' => lang('That option is no longer in the poll.'), 'field' => 'option_ids');
+    }
+
     if ($late === 'withdrawn') {
         return array('ok' => false, 'error' => ws_poll_withdrawn_text($poll), 'field' => 'withdrawn_at');
     }
 
     return array('ok' => $late === '', 'error' => ($late === '') ? '' : lang('The poll is closed.'), 'field' => ($late === '') ? '' : 'closes_at');
+}
+
+/**
+ * Waits for the vote being written and holds the later ones back until
+ * ws_poll_votes_release().
+ *
+ * @param int $poll_id
+ * @return string the lock, '' when it was not given in time
+ */
+function ws_poll_votes_hold($poll_id)
+{
+    $lock = e(ws_poll_vote_lock_name(defined('DB_DATABASE') ? DB_DATABASE : '', $poll_id));
+
+    return ((int) db_value("SELECT GET_LOCK('" . $lock . "', " . WS_POLL_VOTE_LOCK_WAIT . ")") === 1) ? $lock : '';
+}
+
+/**
+ * Lets the votes held back be written.
+ *
+ * @param string $lock what ws_poll_votes_hold() answered
+ */
+function ws_poll_votes_release($lock)
+{
+    if ($lock !== '') {
+        db_value("SELECT RELEASE_LOCK('" . $lock . "')");
+    }
 }
 
 /**
@@ -131,9 +167,5 @@ function ws_poll_vote_write($poll_id, $user_id, $guest_id, array $chosen, $other
  */
 function ws_poll_votes_wait($poll_id)
 {
-    $lock = e(ws_poll_vote_lock_name(defined('DB_DATABASE') ? DB_DATABASE : '', $poll_id));
-
-    if ((int) db_value("SELECT GET_LOCK('" . $lock . "', " . WS_POLL_VOTE_LOCK_WAIT . ")") === 1) {
-        db_value("SELECT RELEASE_LOCK('" . $lock . "')");
-    }
+    ws_poll_votes_release(ws_poll_votes_hold($poll_id));
 }

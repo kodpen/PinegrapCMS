@@ -1255,6 +1255,11 @@ if (!$_POST) {
         }
     }
 
+    // Two saves of one view run one after the other: each would take the
+    // browse fields of the other away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+    $turn = pg_turn_take('form_list_view_browse_fields:' . (int) $page['id']);
+
     // The old filters go after the new ones are written: a list left without
     // its filters shows every submission.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
@@ -1313,6 +1318,7 @@ if (!$_POST) {
     // The browse fields that are not active any more go last.
     $query = "DELETE FROM form_list_view_browse_fields WHERE (page_id = ?)" . ($browse_fields ? " AND (form_field_id NOT IN (" . implode(', ', $browse_fields) . "))" : '');
     $result = db_q($query, array((string) $page['id'])) or output_error('Query failed.');
+    pg_turn_give($turn);
 
     // update last modified for page
     $query =
