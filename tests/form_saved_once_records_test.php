@@ -44,6 +44,18 @@ function test_form_saved_once_a_programme_its_shifts_a_place_and_a_count_are_mad
 	form_saved_once_records_check('erp_stock_counts.php', 'erp_stock_counts', 'erp_stock_count_create(', 'erp_stock_counts.php');
 }
 
+// The link is shown once, so the person who never saw it is told how to get one.
+function test_form_saved_once_a_cart_quote_is_made_once_and_says_how_to_get_a_link()
+{
+	form_saved_once_records_check('add_cart_quote.php', 'add_cart_quote', 'pg_cart_quote_create(', 'add_cart_quote.php');
+
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_cart_quote.php');
+	$find = strpos($source, 'pg_form_saved_once_find(');
+
+	pg_assert_true(($find !== false) && ($find < strpos($source, 'pg_form_saved_once_open(')), 'the word on the link is left before the screen changes');
+	pg_assert_contains("/view_cart_quotes.php?id=' . (int) \$result['id']", $source, 'the second sending opens the first quote');
+}
+
 function test_booking_service_of_the_same_drawn_form_is_known()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_settings.php');
