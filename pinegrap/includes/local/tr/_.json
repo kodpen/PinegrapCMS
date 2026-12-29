@@ -3626,6 +3626,7 @@
     "{var:1} was refunded on this order after you opened this screen, so this refund was not made. Check what is left and refund again if it is still due.": "Siz bu ekranı açtıktan sonra bu siparişte {var:1} iade edildi, bu yüzden bu iade yapılmadı. Kalan tutara bakın; hâlâ gerekiyorsa yeniden iade edin.",
     "{var:1} was refunded to the card, and return invoices cover {var:2}. Choose the lines that came back.": "Karta {var:1} iade edildi, iade faturaları {var:2} tutarını karşılıyor. Geri gelen kalemleri seçin.",
     "{var:1} was refunded, and return invoices cover {var:2}. Choose the lines that came back.": "{var:1} iade edildi, iade faturaları {var:2} tutarını karşılıyor. Geri gelen kalemleri seçin.",
+    "{var:1} was refunded, but the goods are worth {var:2}. Issued with whole pieces, the return invoice leaves the store owing the customer {var:3}. To credit only what was refunded, lower the quantity: 0.5 is half of one piece.": "{var:1} iade edildi, ancak ürünlerin değeri {var:2}. İade faturası tam adetle kesilirse mağaza müşteriye {var:3} borçlu görünür. Yalnızca iade edileni alacak yazmak için miktarı düşürün: bir adedin yarısı 0,5'tir.",
     "{var:1} was removed from your address book.": "{var:1} adres defterinizden kaldırıldı.",
     "{var:1} was removed, and its connections were ended.": "{var:1} kaldırıldı ve bağlantıları sonlandırıldı.",
     "{var:1} was renamed to {var:2}": "{var:1} adı {var:2} olarak değiştirildi",

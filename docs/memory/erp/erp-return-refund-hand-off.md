@@ -1,6 +1,7 @@
 ---
 name: erp-return-refund-hand-off
-description: View Return and View Order hand the refunded quantities to Return an Invoice through the session under a key (refund=…): reload, Back, a lost session, the old qty[…] address
+description: View Return and View Order hand the refunded quantities to Return an Invoice through the session under a key (refund=…): reload, Back, a lost session, the old qty[…] address, the warning when less money than the goods' worth went back
+module: return_refund_less
 ---
 
 ## How do the refunded quantities reach the return invoice?
@@ -11,10 +12,14 @@ description: View Return and View Order hand the refunded quantities to Return a
 - The refund is a post that ends in a redirect, so neither asks for it again. The quantities stay in the session after the form is drawn, and the key travels through the form, so a reload, Back and a refused save all show the refunded quantities again.
 - Each refund has its own key: two refunds of one invoice in two tabs do not mix. The last `ERP_RETURN_HAND_OFFS_KEPT` are kept.
 
+## What if less was given back than the goods are worth?
+- The quantities are still whole pieces, and the screen warns: what was refunded, what the goods are worth, what the store would owe, and that 0.5 is half of one piece (`pg_return_refund_less_text()`, `includes/fn/return_refund_less.php`; the worth is `suggested` of `pg_return_refund_plan()`, read before the refund).
+- Before, a course left after two of its four days (216.50 of 433.00 given back) got a return invoice of 433.00 with nothing said, and View Order's "Record the refund" then asked for the whole 433.00.
+
 ## What if the session no longer has them?
 - The lines open empty with a warning, never with everything left on the invoice: that would credit goods whose money was not given back.
 
 ## Does an address with qty[…] still work?
 - Yes, it is read as before. An address with neither opens with everything still returnable.
 
-Tests: `tests/erp_long_documents_test.php`.
+Tests: `tests/erp_long_documents_test.php`, `tests/return_refund_less_test.php`.
