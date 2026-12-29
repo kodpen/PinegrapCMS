@@ -10,6 +10,7 @@ module: person_records, erp_account_list
 
 ## Where does it stand?
 - Under the balance on the contact's "Linked records", on the counter sale's "Ledger account" card and in the quick look of an account; in ERP > Accounts a pill "Deposit held" beside "owes you / you owe", with the sentence as its title and in hidden text.
+- In the accountant's pack: "Account balances" has four more columns (the deposits held, those left with suppliers, what is owed each way without them) and the Summary the same sums, only when an account holds one at the period's end (`erp_accountant_balances()`). An account whose deposit equals its debt has a zero balance and is listed.
 - Edit Account, Aging and the statement have lines of their own (`erp-held-deposit-readers.md`).
 - Not yet: an account's card and `#` row in the Workspace (`ws_erp_balance_out()`). The assistant reads `held_deposits` by itself.
 
