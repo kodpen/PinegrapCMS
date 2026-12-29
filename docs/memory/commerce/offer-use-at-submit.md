@@ -11,7 +11,7 @@ module: ecommerce
 - Then `apply_offers_to_cart()` takes it off and the shopper is sent back with the notice "An offer on your order has ended or reached its usage limit, so it was removed and the total has changed…".
 
 ## Why?
-- The cart worked the discount out when it was last viewed, and `submit_order()` charged it without asking again. Two checkouts with the last use of a code (in total or per customer) both completed; a cart opened before the end date was completed with the discount after it; a single-use key code went into two orders. 
+- The cart worked the discount out when it was last viewed, and `submit_order()` charged it without asking again. Two checkouts with the last use of a code (in total or per customer) both completed; a cart opened before the end date was completed with the discount after it; a single-use key code went into two orders.
 
 ## What does the shopper read before the submit?
 - A cart or checkout page opened after the offer's last day (or its key code's) says "The offer … has ended, so it was removed from your order", once, as for an expired gift card (`includes/fn/cart_ended_notices.php`, `data/start-and-end-times-hunt.md`).
