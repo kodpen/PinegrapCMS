@@ -291,6 +291,19 @@ function test_site_keeper_shown_the_second_check_reads_the_changed_texts_alone()
 	$list = array('fields' => json_encode(array(array('name' => 'ids', 'from' => array(3, 4), 'to' => array(3, 5)), array('name' => 'answers', 'from' => array('a' => 'x'), 'to' => array()))));
 	pg_assert_same(array(3, 5), ws_keeper_second_fields($list)['ids']['to'], 'a list is whole');
 	pg_assert_same(array('a' => 'x'), ws_keeper_second_fields($list)['answers']['from'], 'and so is what is emptied');
+
+	$prices = function ($to) {
+		$field = ws_keeper_second_fields(array('fields' => json_encode(array(array('name' => 'market_prices', 'from' => array(3 => 1000, 4 => 2000), 'to' => $to)))))['market_prices'];
+
+		return array($field['from'], $field['to']);
+	};
+	pg_assert_same(array(array(3 => 1000), array(3 => null)), $prices(array(4 => 2000)), 'a part taken away is said');
+	pg_assert_same(array(array(3 => 1000, 4 => 2000), array(4 => 2100, 3 => null)), $prices(array(4 => 2100)), 'beside one that changed');
+	pg_assert_same(array(array(3 => 1000, 4 => 2000), array(3 => null, 4 => null)), $prices(array()), 'and all of them');
+
+	$gone = array('id' => 9, 'record_type' => 'record_translation', 'action' => 'update', 'record_id' => 8,
+		'fields' => json_encode(array(array('name' => 'de', 'from' => array(11 => 'Tee', 15 => 'Langsamer Zahler'), 'to' => array(11 => 'Tee')))));
+	pg_assert_same(array('de'), \PgKeeperShownTest\ws_keeper_second_hidden($gone), 'a text that is not given, taken away');
 }
 
 // The texts a translation is written by come for the fields the page draws,

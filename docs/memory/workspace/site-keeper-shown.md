@@ -22,7 +22,7 @@ description: The Site keeper is given a form record visitors read (an article, a
 
 ## What of the second check?
 - It gets those fields as "changed" without their text, of a new contact too, and such a change waits for a person: `unseen`, before a verdict is looked at (`ws_keeper_held_why()`).
-- The check is shown what the keeper itself is given, a translation's texts included. A change of a form record keeps every answer before and after, one of a translation every text by its id: `ws_keeper_second_fields()` leaves those that differ, so an unchanged one is neither shown nor taken for a change.
+- The check is shown what the keeper itself is given, a translation's texts included. A change of a form record keeps every answer before and after, one of a translation every text by its id: `ws_keeper_second_fields()` leaves those that differ, one taken away with null after it (a market's price), so an unchanged one is neither shown nor taken for a change.
 - The duty of the job goes along, so it is shown the text of that duty's own draft. Such a change gets there only with the duty's switch for words from outside; without it `own` holds it before.
 
 ## What was tried?

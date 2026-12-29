@@ -230,7 +230,8 @@ function ws_keeper_second_ask($job, $row)
 /**
  * The fields of a stored change by name, of a value with parts (the answers of
  * a form record, the texts of a translation by their ids, both kept whole
- * before and after) only those that differ. A list is no value with parts. Pure.
+ * before and after) only those that differ, one taken away with null after it.
+ * A list is no value with parts. Pure.
  *
  * @param array $change ws_ai_changes row
  * @return array name => name, from, to
@@ -240,11 +241,14 @@ function ws_keeper_second_fields($change)
     $fields = array();
 
     foreach ((array) json_decode((string) $change['fields'], true) as $field) {
-        if (is_array($field['to'] ?? null) && is_array($field['from'] ?? null) && $field['to'] && (key($field['to']) !== 0)) {
+        if (is_array($field['to'] ?? null) && is_array($field['from'] ?? null) && (key($field['to']) !== 0) && (key($field['from']) !== 0)) {
             $from = $field['from'];
+            $gone = array_map(function () {
+                return null;
+            }, array_diff_key($from, $field['to']));
             $field['to'] = array_filter($field['to'], function ($value, $part) use ($from) {
                 return !array_key_exists($part, $from) || ($from[$part] !== $value);
-            }, ARRAY_FILTER_USE_BOTH);
+            }, ARRAY_FILTER_USE_BOTH) + $gone;
             $field['from'] = array_intersect_key($from, $field['to']);
         }
 
