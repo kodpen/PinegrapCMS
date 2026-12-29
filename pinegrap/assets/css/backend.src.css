@@ -22384,9 +22384,6 @@ html[data-bs-theme="dark"] :is(.pg-assistant-foot .ws-qs-host, .pg-assistant-log
   font-size: .75rem;
   color: var(--pg-fg-2);
 }
-.ws-sa-field .form-label {
-  color: var(--pg-fg-2);
-}
 .ws-sa-picker {
   position: relative;
 }
@@ -28556,12 +28553,6 @@ button.ws-tf-pick[aria-expanded="true"] {
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
-}
-.ws-qe-form .ws-sa-field {
-  margin-bottom: .5rem;
-}
-.ws-qe-form .ws-sa-field .form-label {
-  margin-bottom: .15rem;
 }
 .ws-side-card .card-body {
   padding: .75rem;
