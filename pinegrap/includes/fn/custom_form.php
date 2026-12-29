@@ -2050,8 +2050,8 @@ function pg_cf_write_form_settings($page_id, $settings, $old_fields, $new_fields
         $set['awaits_reply'] = (string)pg_cf_awaits_reply_value($settings['awaits_reply']);
     }
     if (array_key_exists('confirmation_message', $settings)) {
-        $msg = trim((string)$settings['confirmation_message']);
-        if ($msg !== '') $set['confirmation_message'] = $msg;
+        // Emptied: pg_cf_confirmation_message_or_default() thanks instead.
+        $set['confirmation_message'] = trim((string)$settings['confirmation_message']);
     }
     // Where the visitor lands after submitting: a page, or the message.
     // custom_form.php reads confirmation_type; the page id alone is not

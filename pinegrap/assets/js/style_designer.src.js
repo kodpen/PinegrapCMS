@@ -5934,6 +5934,12 @@ const StyleDesigner = (function () {
         return String(fs.notify_email || '').trim() === '' && !parseInt(fs.confirm_email || 0, 10) && !_cfMail().any(p || _pgActivePage());
     }
 
+    // The subject a form's e-mail gets when none is typed: the form's name
+    // (pg_cf_form_mail_subject()).
+    function _cfMailSubjectEmpty(fs) {
+        return String((fs || {}).form_name || '').trim() || _sdT('The form\'s name');
+    }
+
     // Notification addresses the column cannot hold: the save leaves the
     // stored ones as they are (pg_cf_notify_email_columns()).
     function _cfNotifyTooLong(fs) {
@@ -50756,7 +50762,7 @@ const StyleDesigner = (function () {
                         ) +
                         _cfMail().partHtml(_cfActive, row) +
                         row(_sdT('Notification subject'),
-                            '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="notify_subject" value="' + esc(_cfFS.notify_subject || '') + '" maxlength="255" placeholder="' + esc(_sdT('New form submission')) + '">'
+                            '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="notify_subject" value="' + esc(_cfFS.notify_subject || '') + '" maxlength="255" placeholder="' + esc(_cfMailSubjectEmpty(_cfFS)) + '">'
                         ) +
                         // A page sent as the e-mail (HTML) instead of the plain
                         // list of fields; its Form Item View widget of this form
@@ -50772,7 +50778,7 @@ const StyleDesigner = (function () {
                                 '<label class="" for="sd-sw-cf-confirm-email" style="font-size:.72rem">' + esc(_sdT('Send a copy to the sender as well')) + '</label>' +
                             '</div>' +
                             (_cfFS.confirm_email
-                                ? '<input type="text" class="form-control form-control-sm mt-1 sd-cf-s" data-s="confirm_subject" value="' + esc(_cfFS.confirm_subject || '') + '" maxlength="255" placeholder="' + esc(_sdT('We received your message')) + '">' +
+                                ? '<input type="text" class="form-control form-control-sm mt-1 sd-cf-s" data-s="confirm_subject" value="' + esc(_cfFS.confirm_subject || '') + '" maxlength="255" placeholder="' + esc(_cfMailSubjectEmpty(_cfFS)) + '">' +
                                   '<select class="form-control form-control-sm mt-1 sd-cf-sn no-popover" data-s="confirm_page_id" title="' + esc(_sdT('Page sent as the e-mail')) + '" aria-label="' + esc(_sdT('Page sent as the e-mail')) + '">' +
                                       _swPageOptions(_cfFS.confirm_page_id, _allPagesCache, { none: _sdT('— Plain text: the list of fields —') }) +
                                   '</select>'
@@ -50786,7 +50792,7 @@ const StyleDesigner = (function () {
                                 esc(_sdT('A page with a Form Item View widget of this form (access: submitter only) shows the visitor the answers they just sent.')) + '</div>'
                         ) +
                         row(_sdT('Message after submission'),
-                            '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="confirmation_message" value="' + esc(_cfFS.confirmation_message || '') + '" maxlength="255" placeholder="' + esc(_sdT('Thank you. Your message reached us.')) + '">'
+                            '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="confirmation_message" value="' + esc(_cfFS.confirmation_message || '') + '" maxlength="255" placeholder="' + esc(_sdT('Thank you. Your message has been received.')) + '">'
                         ) +
                         row(_sdT('If User has already submitted form in the past, then show'),
                             '<select class="form-control form-control-sm sd-cf-s" data-s="return_type" aria-label="' + esc(_sdT('If User has already submitted form in the past, then show')) + '">' +
