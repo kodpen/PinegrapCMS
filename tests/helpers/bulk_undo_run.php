@@ -56,6 +56,15 @@ function ws_task_whole_back($viewer, $id, $before)
 	return array('ok' => true, 'error' => '');
 }
 
+// What the rule of a made record reads (change_made_undo.php).
+define('WS_AGENT_UNDO_WRITE_SECONDS', 5);
+function ws_task_live_sql() { return '1 = 1'; }
+function pg_schema_has($table, $column = '') { return in_array($table, array('ws_task_notes'), true) && ($column === ''); }
+function ws_person_name($id) { return 'Person ' . $id; }
+function ws_change_record($type, $id) { return ws_task($id) ?: null; }
+function ws_change_check() { return ''; }
+function ws_change_write($viewer, $type, $action, $record) { db("DELETE FROM task WHERE id = '" . (int) $record['id'] . "'"); return array('ok' => ($action === 'delete'), 'error' => ''); }
+
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
 
 if ($does === 'sweep') {

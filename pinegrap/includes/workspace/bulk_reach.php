@@ -362,3 +362,66 @@ function ws_bulk_outcome($progress, $create = false)
 
     return $create ? lang('nothing was made') : lang('nothing was changed');
 }
+
+/**
+ * A field's value as a bulk change keeps it to tell whether somebody changed
+ * it since. Pure.
+ *
+ * @param mixed $value ws_change_current_value()
+ * @return string
+ */
+function ws_bulk_was_mark($value)
+{
+    return md5((string) json_encode($value, JSON_PARTIAL_OUTPUT_ON_ERROR));
+}
+
+/**
+ * What each record held when a value was proposed for it.
+ *
+ * @param array $spec checked by ws_bulk_input(), of the operation values
+ * @param int[] $ids  the records it reaches
+ * @return array record id => ws_bulk_was_mark()
+ */
+function ws_bulk_was($spec, $ids)
+{
+    $field = ws_change_field(ws_change_types()[$spec['type']], $spec['field']);
+    $was = array();
+
+    foreach ($ids as $id) {
+        $record = ws_change_record($spec['type'], (int) $id);
+
+        if ($record !== null) {
+            $was[(int) $id] = ws_bulk_was_mark(ws_change_current_value($field, $record));
+        }
+    }
+
+    return $was;
+}
+
+/**
+ * How many of the records a card named are not reached any more as it is
+ * applied: deleted, in a Recycle Bin, or not empty any more. A card for every
+ * record, a group or a search names none and takes what it reaches. Pure.
+ *
+ * @param array $spec
+ * @param int   $matched as the card said
+ * @param int   $found   as it is applied
+ * @return int
+ */
+function ws_bulk_gone($spec, $matched, $found)
+{
+    return in_array((string) ($spec['scope'] ?? ''), array('ids', 'values'), true) ? max(0, $matched - $found) : 0;
+}
+
+/**
+ * Those said beside the counts of the card, '' for none. Pure but for lang().
+ *
+ * @param array $state gone
+ * @return string
+ */
+function ws_bulk_gone_text($state)
+{
+    $gone = (int) ($state['gone'] ?? 0);
+
+    return ($gone > 0) ? lang(array('string' => '{var:1} of the records on the card could no longer be reached when it was applied: deleted, in the Recycle Bin or filled in since.', 'vars' => $gone)) : '';
+}

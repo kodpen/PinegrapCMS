@@ -316,4 +316,29 @@ $out['late'] = array(
 	'delete less' => $late(array('type' => 'contact', 'action' => 'delete', 'scope' => 'all'), -1),
 );
 
+// Records of a card changed, deleted or filled in between the proposal and Apply.
+$between = function ($bulk, $sql) use ($asker) {
+	db("DELETE FROM products");
+	db("INSERT INTO products (id, name, brand, price, keywords) VALUES (1, 'A', '', 1000, ''), (2, 'B', '', 2000, ''), (3, 'C', '', 3000, '')");
+	$checked = ws_bulk_input($asker, $bulk + array('type' => 'product', 'action' => 'update'));
+	db("INSERT INTO ws_ai_changes (fields, snapshot, status, decided_at) VALUES ('" . e(json_encode($checked['spec'])) . "', '" . e(json_encode(array('matched' => $checked['matched'], 'sample' => $checked['sample']))) . "', 'applying', 1)");
+	$id = (int) db_value('SELECT MAX(id) FROM ws_ai_changes');
+	db($sql);
+	$started = ws_bulk_start($asker, db_item('SELECT * FROM ws_ai_changes WHERE id = ' . $id));
+	$row = db_item('SELECT * FROM ws_ai_changes WHERE id = ' . $id);
+
+	return array('ok' => $started['ok'], 'status' => $row['status'], 'brands' => implode('|', db_values('SELECT brand FROM products ORDER BY id'))) + (array) ws_bulk_present($row)['progress'];
+};
+$own = array('operation' => 'values', 'field' => 'brand', 'values' => array(1 => 'X', 2 => 'Y', 3 => 'Z'));
+$out['between'] = array(
+	'untouched'   => $between($own, "UPDATE products SET price = 5 WHERE id = 2"),
+	'written'     => $between($own, "UPDATE products SET brand = 'Mine' WHERE id = 2"),
+	'same'        => $between($own, "UPDATE products SET brand = 'Y' WHERE id = 2"),
+	'gone'        => $between($own, 'DELETE FROM products WHERE id = 2'),
+	'ids gone'    => $between(array('scope' => 'ids', 'ids' => array(1, 2, 3), 'operation' => 'set', 'field' => 'brand', 'value' => 'X'), 'DELETE FROM products WHERE id < 3'),
+	'all gone'    => $between(array('scope' => 'ids', 'ids' => array(1, 2), 'operation' => 'set', 'field' => 'brand', 'value' => 'X'), 'DELETE FROM products'),
+	'filled'      => $between(array('scope' => 'ids', 'ids' => array(1, 2, 3), 'operation' => 'set', 'field' => 'brand', 'value' => 'X', 'only_empty' => 'brand'), "UPDATE products SET brand = 'Mine' WHERE id = 2"),
+	'every one'   => $between(array('scope' => 'all', 'operation' => 'set', 'field' => 'brand', 'value' => 'X'), 'DELETE FROM products WHERE id = 2'),
+);
+
 print json_encode($out);

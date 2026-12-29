@@ -208,6 +208,14 @@ function ws_bulk_table_rows($table)
     $units = array();
     $unit_unknown = '';
 
+    // Beside a column of codes "Name" is what the product is called.
+    $keys = array_map('ws_bulk_header_key', (array) ($table[0] ?? array()));
+
+    if (in_array('name', $keys, true) && array_intersect($keys, array_diff(array_keys($known, 'name', true), array('name')))
+        && !array_intersect($keys, array_keys($known, 'short_description', true))) {
+        $known['name'] = 'short_description';
+    }
+
     foreach ($table[0] ?? array() as $position => $cell) {
         $key = ws_bulk_header_key($cell);
 
@@ -230,6 +238,8 @@ function ws_bulk_table_rows($table)
     }
 
     $header = !empty($columns);
+    // Without a header the first row is a product.
+    $ignored = $header ? $ignored : array();
 
     // Only of a header: a list without one may start with such a name.
     if ($header && ($unit_unknown !== '')) {
