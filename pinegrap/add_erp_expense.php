@@ -591,17 +591,25 @@ if (!$_POST) {
         var decimals = (smallestUnit() === 100 && value % 100 === 0) ? 0 : (thousandths() ? 3 : 2);
         return (value / 100).toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     }
-    // Half away from zero, as round() does on the server.
-    function round(value) {
-        return value < 0 ? -Math.round(-value) : Math.round(value);
+    // A rate at the three decimals it is kept with, and the tax at it, as
+    // erp_apply_rate() works it out.
+    function keptRate(percent) {
+        return Math.round(percent * 1000) / 1000;
+    }
+    function taxAt(units, percent) {
+        return Math.round(units * Math.round(percent * 1000) / 100000);
     }
     // The net and the tax as erp_expense_figures() works them out: in whole
     // units of a currency without decimals, unless a figure typed is not whole.
     function figures(amount, included, percent, typed, unit) {
         if (amount % unit !== 0 || (typed !== null && typed % unit !== 0)) { unit = 1; }
         if (typed !== null) { return [included ? amount - typed : amount, typed]; }
-        if (!included) { return [amount, round(amount / unit * percent / 100) * unit]; }
-        var net = round(amount / unit * 100 / (100 + percent)) * unit;
+        var units = amount / unit;
+        if (!included) { return [amount, taxAt(units, percent) * unit]; }
+        // The net whose own tax comes to the total, as erp_split_gross().
+        var near = Math.round(units * 100 / (100 + percent));
+        var fits = [near, near - 1, near + 1].filter(function (net) { return net + taxAt(net, percent) === units; });
+        var net = (fits.length ? fits[0] : near) * unit;
         return [net, amount - net];
     }
     function preview() {
@@ -612,7 +620,7 @@ if (!$_POST) {
         var included = form.includes_tax.checked;
         var allTax = form.tax_only.checked;
         var net, tax;
-        if (amount === null || !(amount > 0) || !(percent >= 0 && percent < 100) || (allTax && !(percent > 0)) || (typed !== null && !(typed >= 0))) {
+        if (amount === null || !(amount > 0) || !(percent >= 0 && percent < 100) || (allTax && !(keptRate(percent) > 0)) || (typed !== null && !(typed >= 0))) {
             form.querySelectorAll("#erp_expense_preview b").forEach(function (b) { b.textContent = "—"; });
             return;
         }
