@@ -60873,6 +60873,7 @@ const StyleDesigner = (function () {
             ['has_discount',            _sdT('There is a discount')],
             ['has_applied_offers',      _sdT('Offers were applied to the order')],
             ['has_tax',                 _sdT('There is tax')],
+            ['shows_tax',               _sdT('The shop charges tax, or the order held tax')],
             ['has_shipping_cost',       _sdT('There is a shipping cost')],
             ['has_surcharge',           _sdT('There is a card surcharge')],
             ['has_new_account',         _sdT('The order just opened an account for the buyer')],
@@ -85554,7 +85555,7 @@ const StyleDesigner = (function () {
                                     createNode('semantic', { tag: 'div', cssClass: 'card-body' }, [
                                         totalRow(_sdT('Subtotal'),  '__order_subtotal',  ''),
                                         totalRow(_sdT('Discount'),     '__order_discount',  'text-success', 'has_discount'),
-                                        totalRow(_sdTaxWord(_sdT('Tax (VAT)')), '__order_tax',       ''),
+                                        totalRow(_sdTaxWord(_sdT('Tax (VAT)')), '__order_tax',      '', 'shows_tax'),
                                         totalRow(_sdT('Shipping'),       '__order_shipping',  ''),
                                         totalRow(_sdT('Card surcharge'),'__order_surcharge','', 'has_surcharge'),
                                         createNode('semantic', { tag: 'hr', cssClass: 'my-2' }),

@@ -9638,6 +9638,35 @@ function pg_ov_stamp_surcharge_row(&$node)
     unset($child);
 }
 
+// Order view trees saved before the starter's tax row carried shows_tax printed
+// "Tax (VAT) 0,00" in a shop that charges none. The outermost node that holds
+// the tax's amount and no other figure, with no eo_visible_if of its own, gets
+// shows_tax where it is a line of one label and that amount
+// (pg_ov_gift_card_row_from() reads the same line). A table's cell, or an
+// amount whose label stands beside it, is left alone: without it the cells
+// would shift or the label would stand over nothing.
+function pg_ov_stamp_tax_row(&$node)
+{
+    if (!is_array($node)) return;
+    if (isset($node['props']['_bindings']['eo_visible_if']) && (string)$node['props']['_bindings']['eo_visible_if'] !== '') {
+        return;
+    }
+    $marks = _pg_op_subtree_marks($node);
+    if (!isset($marks['tokens']['__order_tax'])) return;
+    if (count($marks['tokens']) === 1) {
+        $tag = isset($node['props']['tag']) ? strtolower((string)$node['props']['tag']) : '';
+        if ($tag === 'td' || $tag === 'th' || pg_ov_gift_card_row_from($node) === null) return;
+        if (!isset($node['props']['_bindings']) || !is_array($node['props']['_bindings'])) $node['props']['_bindings'] = array();
+        $node['props']['_bindings']['eo_visible_if'] = 'shows_tax';
+        return;
+    }
+    if (empty($node['children']) || !is_array($node['children'])) return;
+    foreach ($node['children'] as &$child) {
+        pg_ov_stamp_tax_row($child);
+    }
+    unset($child);
+}
+
 // The text bindings (tokens) and control names in a node's subtree.
 function _pg_op_subtree_marks($node)
 {
@@ -10764,6 +10793,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'has_proofs'               => !empty($_ov_proof_rows['order.proofs'][0]),
         'has_withdrawals'          => !empty($_ov_withdrawal_rows['order.withdrawals'][0]),
         'has_tax'                  => (int)$order['tax']       > 0,
+        // The starter's tax row: 0 too while the shop charges tax.
+        'shows_tax'                => pg_order_view_period_tax_shown(pg_tax_switched_on(), (int)$order['tax']),
         'has_shipping_cost'        => (int)$order['shipping']  > 0,
         'has_surcharge'            => (int)$order['surcharge'] > 0,
         // Cancellation gates
@@ -10883,6 +10914,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // The button says which document it opens: the order's ERP invoice where
     // the buyer can open one, else the summary.
     pg_order_summary_button_stamp($tree_decoded, $can_print_invoice ? pg_order_customer_invoice_url((int)$order['id']) : '');
+    pg_ov_stamp_tax_row($tree_decoded);
     pg_ov_stamp_payment_card($tree_decoded);
     pg_ov_stamp_tracking_block($tree_decoded);
     pg_ov_stamp_surcharge_row($tree_decoded);
