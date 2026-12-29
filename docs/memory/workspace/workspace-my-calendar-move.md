@@ -18,7 +18,7 @@ description: My calendar's drag (CM3): which plans and tasks lift, ws_personal_p
 - "This one" or "This and the following", under the drawer's question (`repeat_change_q`), before anything is saved; the answer goes as `mode` to the plan's own save (`workspace-personal-plan-repeat.md`).
 
 ## What does Undo do?
-- The saved notice ("The plan is saved." / "The task was saved.") holds Undo for 8 seconds. A plan's Undo is the move back that the action answered (`undo`: the saved plan, the days back, the old hour), so a time moved alone stays a plan of its own back at its old place. A task's Undo moves it back to its old due day and time.
+- The saved notice ("The plan is saved." / "The task was saved.") holds Undo for 8 seconds. A plan's Undo is the move back that the action answered (`undo`: the saved plan, the days back, the old hour), so a time moved alone stays a plan of its own back at its old place. A series that kept its day of the month gets it back (`undo.repeat_day`, `personal-plan-month-end-cut.md`). A task's Undo moves it back to its old due day and time.
 
 ## Where is it built?
 - `assets/js/workspace_my_calendar_move.js` (`window.PGWsMyCalendarMove`, in the workspace bundle before `workspace_my_calendar.js`): `kit(h, s, reload, dayMenu)` gives `lift()`, `menu()`, `target()`. Drop places carry `data-ws-date`; classes `.ws-mycal-movable`, `.ws-mycal-dragging`, `.ws-mycal-drop` in `backend.src.css`.
