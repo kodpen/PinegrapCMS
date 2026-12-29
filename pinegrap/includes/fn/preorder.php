@@ -859,18 +859,13 @@ function pg_preorder_line_day_sql($parts = null)
  * whose product is not out yet, so there is nothing to pick or to put a
  * carrier label on. An address with one line that ships now does not wait.
  *
- * With $left a line sent in full, or given back before it was sent, is not
- * asked: what is left of the address waits for its day.
- *
  * @param  string    $today   YYYY-MM-DD in the site's time zone.
  * @param  string    $active  pg_order_item_active_sql() or ''.
  * @param  string    $address the address's id in the query, trusted SQL
  * @param  bool|null $parts   as pg_preorder_line_waits_sql()
- * @param  string    $left    pg_order_line_left_sql('order_items'), or '' to
- *                            ask every line
  * @return string
  */
-function pg_preorder_address_waits_sql($today, $active, $address = 'ship_tos.id', $parts = null, $left = '')
+function pg_preorder_address_waits_sql($today, $active, $address = 'ship_tos.id', $parts = null)
 {
     $lines = "SELECT 1 FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id
@@ -878,7 +873,7 @@ function pg_preorder_address_waits_sql($today, $active, $address = 'ship_tos.id'
     $waits = pg_preorder_line_waits_sql($today, $parts);
 
     return "(EXISTS (" . $lines . " AND " . $waits . ")
-            AND NOT EXISTS (" . $lines . " AND NOT " . $waits . (($left !== '') ? " AND " . $left : '') . "))";
+            AND NOT EXISTS (" . $lines . " AND NOT " . $waits . "))";
 }
 
 /**
