@@ -124,3 +124,27 @@ JS
 		pg_assert_same(array(array('Two'), array('two'), array(array('new'), 'typed')), $out);
 	}
 }
+
+function test_moved_on_save_of_a_task_leaves_the_next_form_open()
+{
+	$out = moved_on_run(moved_on_drawer(), <<<'JS'
+var told = [];
+drawer.open(0, {}, function (id, made) { told.push(['first', id, made]); });
+drawer.fields.title.value = 'A'; drawer.save();
+drawer.open(0, {}, function () { told.push('second'); });
+drawer.fields.title.value = 'B';
+asked[0].yes({ task_id: 7 }); await wait();
+out.push([hidden, drawer.fields.title.value, told.slice(), said.slice()]);
+drawer.save(); drawer.open(3, null, null); asked[2].yes({ task: { id: 3, title: 'Three' } }); await wait();
+asked[1].yes({ needs_confirm: true, check: { items: [] } }); await wait();
+out.push([asked[3].data.title, asked[3].data.force]);
+asked[3].yes({ task_id: 8 }); await wait();
+out.push([hidden, told.length, drawer.task.title]);
+hidden = 0; drawer.save(); asked[4].yes({ task_id: 3 }); await wait(); out.push(hidden);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array(0, 'B', array(array('first', 7, true)), array('task_created')), array('B', 1), array(0, 2, 'Three'), 1), $out);
+	}
+}

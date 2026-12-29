@@ -11743,7 +11743,7 @@
 
             var save = button('pg-button pg-button-fill pg-button-sm', task ? t('save') : t('create_task'), 'bi-check2');
             save.disabled = !editable;
-            save.addEventListener('click', function () { self.save(false); });
+            save.addEventListener('click', function () { self.save(); });
 
             var cancel = button('pg-button pg-button-ghost pg-button-sm', t('cancel'));
             cancel.setAttribute('data-bs-dismiss', 'drawer');
@@ -11870,9 +11870,13 @@
             }).catch(function () {});
         },
 
-        save: function (force) {
+        save: function () {
             var self = this;
             var data = self.values();
+            var fields = self.fields;
+            var made = !self.task;
+            var onSaved = self.onSaved;
+            var defaults = self.defaults;
 
             if (data.title === '') {
                 self.fields.title.focus();
@@ -11880,13 +11884,21 @@
                 return;
             }
 
-            data.force = force ? 1 : 0;
-
             if (self.valuesStart) {
                 data.was = self.valuesStart;
             }
 
-            api('ws_task_save', data).then(function (result) {
+            // The drawer may hold another form by the time the answer comes:
+            // that one is not closed, and its opener is told nothing.
+            var here = function () { return self.fields === fields; };
+
+            var send = function (force) {
+                data.force = force ? 1 : 0;
+
+                return api('ws_task_save', data).then(answered).catch(refused);
+            };
+
+            var answered = function (result) {
                 if (result.needs_confirm) {
                     var hard = result.check.hard;
 
@@ -11897,21 +11909,21 @@
 
                     ask(t('save_despite'), t('save_anyway'), true, warningList(result.check)).then(function (yes) {
                         if (yes) {
-                            self.save(true);
+                            send(true);
                         }
                     });
                     return;
                 }
 
-                hideOffcanvas(self.node);
+                if (here()) {
+                    hideOffcanvas(self.node);
+                }
 
                 // A cleared due date took the reminder with it
                 // (ws_task_reminder_clears_with_due()): the line says so.
                 // An opener that marks its onSaved with saysMade says "created"
                 // itself, once it knows whether its list shows the task.
-                var made = !self.task;
-
-                if (!made || !self.onSaved || !self.onSaved.saysMade) {
+                if (!made || !onSaved || !onSaved.saysMade) {
                     toast(made
                         ? t('task_created')
                         : (result.reminder_cleared ? t('task_saved') + ' ' + t('remind_removed_with_due') : t('task_saved')), 'success');
@@ -11920,17 +11932,24 @@
                 // A duplicate's task field values are written once the copy
                 // is made, on its own write path (task_fields.php), unless
                 // New task's part "Fields" sent them with the task.
-                var copied = (!self.task && !data.field_values && self.defaults && self.defaults.fields) ? self.defaults.fields : null;
+                var copied = (made && !data.field_values && defaults && defaults.fields) ? defaults.fields : null;
                 var after = (copied && Object.keys(copied).length && result.task_id)
                     ? api('ws_task_field_value', { task_id: result.task_id, values: JSON.stringify(copied) }).catch(fail)
                     : Promise.resolve();
 
                 after.then(function () {
-                    if (self.onSaved) {
-                        self.onSaved(result.task_id, made);
+                    if (onSaved) {
+                        onSaved(result.task_id, made);
                     }
                 });
-            }).catch(function (error) {
+            };
+
+            var refused = function (error) {
+                if (!here()) {
+                    fail(error);
+                    return;
+                }
+
                 // A channel field's refusal stands under its control.
                 if (error && error.field && (String(error.field).indexOf('tf-') === 0) && self.fieldRefused && self.fieldRefused(String(error.field), error.message)) {
                     return;
@@ -11945,7 +11964,9 @@
                         field.focus();
                     }
                 }
-            });
+            };
+
+            send(false);
         },
 
         // The work box: how far the checklist has got, the task's own list
