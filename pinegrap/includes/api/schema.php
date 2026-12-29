@@ -4480,8 +4480,10 @@ function api_schema() {
 			'handler' => 'api_webhooks_events',
 			'returns' => array('data' => 'WebhookEvent[]'),
 			'summary' => 'The events and what each carries',
-			'description' => 'Every event that can be subscribed to, with its description, its module (empty for the core, erp or workspace), the fields of its data (name, type, nullable, description) and one sample of its data, for an application\'s own event chooser. An event whose fields are not written yet has an empty list and a null sample. GET /webhooks keeps its list of names.',
-			'params'  => array()
+			'description' => 'Every event that can be subscribed to, with its description, its module (empty for the core, erp or workspace), the fields of its data (name, type, nullable, description) and one sample of its data, for an application\'s own event chooser. An event whose fields are not written yet has an empty list and a null sample. The whole answer is several hundred kilobytes: take a name from GET /webhooks, its list of names, and ask for that event.',
+			'params'  => array(
+				array('name' => 'event', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'One event by its name; an unknown one is refused with 422. Left out: every event.')
+			)
 		),
 
 		array(
