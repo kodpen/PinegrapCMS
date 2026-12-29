@@ -9,6 +9,9 @@ description: An agent sets Animate keys on a canvas layer or group (GO10): key, 
 - A time lands on 10 ms and a key within 5 ms of `t` is the one meant, as in the editor. The values, their limits and the eases: `ws_canvas_key_limits()`, `ws_canvas_key_eases()` in `includes/workspace/canvas_keys.php`.
 - Refused (422 on `operations`): `key` for a value out of range, a `t` outside 0 to `motion.duration`, both or neither of `layer` and `group`; `key_none` for no key at `t`; `key_group` for a group not on the open scene; `locked` for a locked layer or a group holding one; `still` for a redaction.
 
+## How is the animation made longer?
+- `{"op":"scene","action":"duration","duration":10000}` (1000 to 60000 ms) on the edit route, on a canvas of one scene too (`ws_canvas_board_scene()`): it sets `motion.duration`. A key past the length is refused, and the refusal, the tools' texts and both routes name that action (#23214): before, an assistant could answer that the length was fixed.
+
 ## Where is it kept?
 - As the editor keeps it, no second format: a layer's keys in `anim.keys` beside `in`, `loop`, `out` (`ui/image-editor-keyframes.md`); a group's in `gfx[gid].keys` on every member, beside its opacity (`ui/image-editor-groups-look.md`). An `anim` or `gfx` left empty goes.
 - The editor does this in JavaScript only; `canvas_keys.php` is its PHP twin, and the test runs the same steps through `pg_image_editor_model.js` in Node for the same layers.
