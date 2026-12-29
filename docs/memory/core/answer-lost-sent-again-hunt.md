@@ -12,7 +12,7 @@ module: form_saved_once, form_reply, auth, volunteer_programmes, feedback_sends
 - E-mails screen: a new mail, a mail answer, a WhatsApp and an SMS answer went out twice. They now carry a `send_key` (`workspace/panel-write-sent-again.md`).
 - ERP: an invoice, quote, purchase order, receipt or statement mailed from its own screen went out twice; a cheque was entered twice, with its movements; an account was opened twice, from its form and from the quick window; a scanned line of a stock count was added twice.
 - The reply on a submitted form was mailed twice.
-- A stock transfer moved its units twice (#23312).
+- A stock transfer moved its units twice (#23312); a visitor notification reached every subscriber twice (#23311).
 - Two requests at one moment made two members (and two contacts), two volunteer applications, two survey rows: check and insert now lie inside one named lock.
 
 ## Which way does a form take that ends on its own screen?
@@ -31,6 +31,6 @@ module: form_saved_once, form_reply, auth, volunteer_programmes, feedback_sends
 - A quiz and an application are site forms: `designer/custom-form-sent-once.md`. An event's place goes to the cart, where adding again is a normal act (`platform/visitor-slow-connection-hunt.md`).
 
 ## What was left?
-- Issues: a visitor notification (#23311), a cart quote (#23313), a batch of key codes (#23314), a forwarded message, "Remind me" and a new flow (#23315), a booking service, a volunteer programme and its shifts, a queue place and a stock count (#23316).
+- Issues: a cart quote (#23313), a batch of key codes (#23314), a forwarded message, "Remind me" and a new flow (#23315), a booking service, a volunteer programme and its shifts, a queue place and a stock count (#23316).
 - Harmless twice: the accountant pack, a campaign's test mail.
 - Not seen to fail: `stock_notify.php` looks for a waiting row and then inserts without a lock; two requests at one moment could leave two rows and two mails.

@@ -163,6 +163,17 @@ function test_form_saved_once_a_stock_transfer_moves_once()
 	form_saved_once_test_answered('view_stock_moves.php', 'stock_transfer', 'pg_stock_transfer');
 }
 
+function test_form_saved_once_a_visitor_notification_goes_out_once()
+{
+	form_saved_once_test_answered('messages_notifications.php', 'site_push', 'pg_site_push_message_send');
+
+	// The script fills the browser's address in some time after the page is
+	// drawn: news sent before and after that is the same news.
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/messages_notifications.php');
+	$drop = strpos($source, "unset(\$_POST['endpoint'])");
+	pg_assert_true(($drop !== false) && ($drop < strpos($source, 'pg_form_saved_once_answer(')), 'the address of a test is no part of the news');
+}
+
 function test_form_saved_once_a_submission_reply_goes_out_once()
 {
 	form_saved_once_test_answered('edit_submitted_form.php', 'form_reply', 'pg_form_reply_send', 'includes/fn/form_reply.php');
