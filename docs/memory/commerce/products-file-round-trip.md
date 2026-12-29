@@ -17,6 +17,7 @@ description: Products file round trip: fixed headings win over custom field labe
 ## What happens to a cell longer than Excel holds?
 - The Catalog Manager's `.xlsx` (`pg_products_export_sheet()`) passes each value through `pg_products_export_cell_cut()`: over 32,767 characters, counted as `pg_list_excel_text()` counts (bytes that are no UTF-8 replaced first, then letters), it is cut to 32,767 characters ending with `PG_PRODUCTS_FILE_CUT_MARK` (`[Pinegrap: cut at 32767 characters]`, a constant, never translated).
 - The CSV is never cut.
+- A value that itself starts with an apostrophe and a formula sign gets one apostrophe more in the `.xlsx`, as in the CSV: the import takes one off (#23527).
 - Import Products empties every cell carrying the mark (`pg_products_import_cut_positions()`, name column excluded) before the row is written: that field is left as stored, empty on a new product. A submit form field (`sfc_`/`sfu_`) with the mark keeps its stored row (left out of the DELETE). The result's warning names each "row (name): heading" and points to the CSV.
 - Symptom fixed (#13965, PR #14007): a full description over 32,767 characters made Excel repair the workbook.
 - Architect (2026-12-06): cut with one fixed mark shared by export and import; the import never writes a marked value and names it; CSV whole. Why: nothing is shortened without a line saying so.

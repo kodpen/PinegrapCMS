@@ -34,8 +34,8 @@ function test_import_unused_named_screens_read_the_header_separator()
 		pg_assert_true(strpos($source, 'pg_csv_read_separator($handle)') !== false, $file . ' reads the separator');
 		pg_assert_same(0, preg_match('/fgetcsv\([^;]*?,\s*[\'"],[\'"]/', $source), $file . ' has no fgetcsv() with a fixed comma');
 		// Import Submitted Forms reads its rows without a length cap
-		// (pg_submitted_form_import_row()), Import Campaign Profiles too.
-		pg_assert_true(preg_match_all('/(fgetcsv\(\$handle, (100000|0)|pg_submitted_form_import_row\(\$handle|pg_products_import_read_row\(\$handle|pg_list_run_form_rows\(\$handle|pg_product_run_rows\(\$handle), \$separator/', $source) >= 2, $file . ' reads header and rows with $separator');
+		// (pg_csv_row_read()), Import Campaign Profiles too.
+		pg_assert_true(preg_match_all('/(fgetcsv\(\$handle, (100000|0)|pg_csv_row_read\(\$handle|pg_products_import_read_row\(\$handle|pg_list_run_form_rows\(\$handle|pg_product_run_rows\(\$handle), \$separator/', $source) >= 2, $file . ' reads header and rows with $separator');
 	}
 }
 

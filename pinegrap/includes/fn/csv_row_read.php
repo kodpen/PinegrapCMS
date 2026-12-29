@@ -41,6 +41,9 @@ function pg_csv_row_read($handle, $separator, $width = 0)
     $row = fgetcsv($handle, 0, $separator, '"', '\\');
     $end = ftell($handle);
 
+    // PHP before 7.4 answers false, not a row, for a quote open to the file's
+    // end, which a cell closing on a backslash is to the backslash escape: the
+    // text is looked at all the same.
     if (($start === false) || ($end === false) || ($end <= $start)) {
         return $row;
     }
@@ -57,7 +60,6 @@ function pg_csv_row_read($handle, $separator, $width = 0)
 
     // The two ways differ only where a quote follows a backslash. Where every
     // cell is quoted, so is the first one of the next row.
-    // PHP 7.1 answers false for a last line whose quote it finds open.
     $escaped = (strpos($text, '\\"') === false)
         || (is_array($row) && (($width === 0) || (count($row) === $width)) && in_array($next, array('"', "\r", "\n", false), true) && pg_csv_row_read_whole($text, $separator, true));
 

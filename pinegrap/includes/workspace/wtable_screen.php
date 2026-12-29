@@ -1097,6 +1097,29 @@ function ws_wtable_export_csv($sheet)
 }
 
 /**
+ * A sheet of ws_wtable_export_sheet() as a workbook holds it: no guard, as a
+ * text cell never runs, but a text that itself starts with an apostrophe and
+ * a formula sign takes one apostrophe more, because the import takes one off.
+ * Pure.
+ *
+ * @param array $sheet headings, rows
+ * @return array headings, rows
+ */
+function ws_wtable_export_workbook_sheet($sheet)
+{
+    $keep = function ($value) {
+        return (is_string($value) && (pg_csv_formula_unguard($value) !== $value)) ? "'" . $value : $value;
+    };
+
+    return array(
+        'headings' => array_map($keep, (array) $sheet['headings']),
+        'rows'     => array_map(function ($line) use ($keep) {
+            return array_map($keep, (array) $line);
+        }, (array) $sheet['rows']),
+    );
+}
+
+/**
  * The Download entries of the table's "⋯": Excel and CSV of every row, and
  * while a filter or sort is on, both again with the screen's query, which
  * download only what the filter shows, in its order. Pure but for lang().
@@ -1163,9 +1186,10 @@ function ws_wtable_export_write($viewer, $table, $format, $query)
         return false;
     }
 
+    $book = ($format === 'csv') ? null : ws_wtable_export_workbook_sheet($sheet);
     $written = ($format === 'csv')
         ? (@file_put_contents($path, ws_wtable_export_csv($sheet)) !== false)
-        : pg_xlsx_write_plain($sheet['headings'], $sheet['rows'], $path, (string) $table['name']);
+        : pg_xlsx_write_plain($book['headings'], $book['rows'], $path, (string) $table['name']);
 
     if (!$written) {
         @unlink($path);
