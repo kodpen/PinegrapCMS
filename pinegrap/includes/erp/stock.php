@@ -1952,9 +1952,10 @@ function erp_stock_shortage_rows(array $moves, array $changed)
  * @param array  $rows        erp_stock_shortage_rows()
  * @param string $place       the stock location the goods left, '' without locations
  * @param string $counts_url  the Stock counts screen
+ * @param bool   $make        the goods were made here: a make was undone
  * @return array  HTML, empty when nothing was short
  */
-function erp_stock_shortage_texts(array $rows, $place, $counts_url)
+function erp_stock_shortage_texts(array $rows, $place, $counts_url, $make = false)
 {
     if (!$rows) {
         return array();
@@ -1975,7 +1976,9 @@ function erp_stock_shortage_texts(array $rows, $place, $counts_url)
                 'vars' => array($row['name'], $missing, $asked, $taken))));
     }
 
-    $texts[] = h(lang('If you enter these goods again on a new invoice, the stock will be too high by the missing pieces. Correct it with a stock count.'))
+    $texts[] = h($make
+        ? lang('If you enter this make again, the stock will be too high by the missing pieces. Correct it with a stock count.')
+        : lang('If you enter these goods again on a new invoice, the stock will be too high by the missing pieces. Correct it with a stock count.'))
         . ' <a href="' . h($counts_url) . '">' . h(lang('Stock counts')) . '</a>';
 
     return $texts;
