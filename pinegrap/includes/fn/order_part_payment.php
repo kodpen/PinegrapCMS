@@ -227,6 +227,39 @@ function pg_order_cancel_received(array $order)
 }
 
 /**
+ * Whether a cancelled counter sale has nothing left to give back though the
+ * books name no money of it: it was invoiced and never paid in full, and the
+ * deposit pays another invoice by now or its receipt was cancelled. Such a
+ * sale names no payment method, so without this its whole total would read as
+ * owed. A transfer's mark (orders.paid_at) says it, and pg_refund_elsewhere()
+ * asks there. Pure.
+ *
+ * @return string SQL over the query's orders row: 1 or 0
+ */
+function pg_order_cancel_nothing_left_sql()
+{
+    return "(CASE WHEN (orders.type = 'local') AND (orders.paid_at = 0)
+            AND EXISTS (SELECT 1 FROM erp_invoices sale_bill WHERE (sale_bill.order_id = orders.id) AND (sale_bill.direction = 'sales') AND (sale_bill.doc_type = 'invoice'))
+            AND (" . pg_order_cancel_received_sql() . ' IS NULL) THEN 1 ELSE 0 END)';
+}
+
+/**
+ * pg_order_cancel_nothing_left_sql() of one order.
+ *
+ * @param array $order the orders row: id, paid_at, type (absent: looked up)
+ * @return bool
+ */
+function pg_order_cancel_nothing_left(array $order)
+{
+    if (((int) ($order['id'] ?? 0) <= 0) || ((string) ($order['type'] ?? 'local') !== 'local')
+        || ((int) ($order['paid_at'] ?? 0) > 0) || !pg_order_cancel_received_ready()) {
+        return false;
+    }
+
+    return (int) db_value('SELECT ' . pg_order_cancel_nothing_left_sql() . " FROM orders WHERE orders.id = '" . (int) $order['id'] . "'") === 1;
+}
+
+/**
  * What came in of an order, over the query's orders row: a cancelled one's
  * receipts count off its invoice too (pg_order_cancel_received_sql()). Pure.
  *

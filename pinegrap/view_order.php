@@ -696,6 +696,7 @@ if (!$_POST) {
             'rounding' => $counter_rounding,
             'receipts' => $counter_receipts,
             'total' => $total_cents,
+            'returned' => pg_order_erp_returned($id),
             'cancelled' => ($status == 'cancelled'),
             'paid_now' => ((int) $order_paid_at > 0),
         ));
@@ -2580,6 +2581,11 @@ if (!$_POST) {
     }
 
     if (in_array($refund_state, array('manual_required', 'failed', 'pending'), true)) {
+        // A counter sale's deposit that pays another sale by now, or whose
+        // receipt was cancelled.
+        if (($refund_owed['total'] <= 0) && pg_order_cancel_nothing_left($head_order)) {
+            $refund_instructions = '<div class="small">' . lang('Nothing is left to give back: the money pays another invoice, or its receipt was cancelled.') . '</div>';
+        }
 
         // A customer's order may get what it owes as store credit instead
         // (pg_credit_refund_cancelled_order()), the site's bonus on top of

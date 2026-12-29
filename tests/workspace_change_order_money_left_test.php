@@ -47,6 +47,7 @@ function pg_refund_attempts_ready() { return true; }
 function pg_refund_attempt_open($id) { return $GLOBALS['attempt'] ?? null; }
 function pg_refund_attempt_held_text($order, $attempt) { return 'Attempt ' . $attempt['id'] . ' got no clear answer: settle it first.'; }
 function pg_order_cancel_refund_owed($order) { return $GLOBALS['owed'] + array('payment' => 0, 'gift_card' => 0); }
+function pg_order_cancel_nothing_left($order) { return $GLOBALS['moved'] ?? false; }
 function pg_order_cancel_parts_of($order) { return array('gift_card' => $GLOBALS['owed']['gift_card'], 'store_credit' => 0, 'closed' => 0, 'provider' => 0); }
 function pg_order_refund_way(array $order) { return empty($order['booking_deposit']) ? (string) ($order['payment_method'] ?? '') : ''; }
 function pg_payment_provider_name($order) { return $GLOBALS['provider'] ?? ''; }
@@ -118,6 +119,8 @@ function test_order_money_left_names_the_way_the_money_goes_back()
 	pg_assert_contains('Give the amount back to the customer.', $lines[1]);
 	pg_assert_contains('Give the amount back to the customer.', $lines[3], 'a deposit paid on arrival');
 	pg_assert_contains('(A & B)', $lines[2][0], 'plain text, no entity');
+	$moved = _wcom_run('$GLOBALS["moved"] = true; $GLOBALS["owed"]["payment"] = 0; return ws_order_money_left(array("payment_method" => "") + $GLOBALS["order"])["lines"];');
+	pg_assert_same(array('Nothing is left to give back: the money pays another invoice, or its receipt was cancelled.'), $moved, 'the deposit pays another sale');
 	pg_assert_same('The answer of A & B: Not <allowed>', $lines[2][1]);
 }
 

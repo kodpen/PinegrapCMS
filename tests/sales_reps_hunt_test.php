@@ -196,6 +196,6 @@ function test_sales_reps_counter_sale_paid_by_offline_payment()
 	pg_assert_same(null, pg_counter_sale_payment_pill(1000, 1000, 'complete', true), 'recorded in full');
 
 	$source = pg_test_function_source('pg_order_list_row_states');
-	pg_assert_contains("(int) (\$row['paid_at'] ?? 0) > 0)", $source, 'the list hands the stamp over');
+	pg_assert_contains("(int) (\$row['paid_at'] ?? 0) > 0, \$returned[", $source, 'the list hands the stamp over');
 	pg_assert_true(strpos($source, "\$row['part_payment']") < strpos($source, '$owed = '), 'the counter sale\'s pill is laid over the transfer\'s');
 }
