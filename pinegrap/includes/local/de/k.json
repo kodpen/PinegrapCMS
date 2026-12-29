@@ -430,7 +430,7 @@
     "key and secret": "Schlüssel und Secret",
     "key code": "Schlüsselcode",
     "key code ({var:1}) was changed on the key code list: {var:2} from \"{var:3}\" to \"{var:4}\"": "Schlüsselcode ({var:1}) wurde in der Schlüsselcode-Liste geändert: {var:2} von „{var:3}“ zu „{var:4}“",
-    "key code ({var:1}) was created because a custom form, that grants an offer, was submitted": "Schlüsselcode ({var:1}) wurde erstellt, weil ein benutzerdefiniertes Formular, das eine Aktion gewährt, abgesendet wurde",
+    "key code ({var:1}) was created because a custom form, that grants an offer, was submitted": "Schlüsselcode ({var:1}) wurde erstellt, weil ein eigenes Formular, das eine Aktion gewährt, abgesendet wurde",
     "key code ({var:1}) was deleted": "Schlüsselcode ({var:1}) wurde gelöscht",
     "key code ({var:1}) was modified": "Schlüsselcode ({var:1}) wurde geändert",
     "key codes": "Schlüsselcodes",
