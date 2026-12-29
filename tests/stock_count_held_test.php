@@ -118,3 +118,12 @@ function test_stock_count_leaves_the_units_of_an_unpaid_order()
 	pg_assert_same(3, erp_stock_count_target(10, $kept, 3), 'another of three placed in between is taken off once');
 	pg_assert_same(5, erp_stock_count_target(9, $kept, 6), 'a missing piece is still found');
 }
+
+function test_stock_count_held_set_parts_in_a_parcel_that_left()
+{
+	$row = array('product_id' => 82, 'order_id' => 5, 'order_item_id' => 1, 'per_unit' => 2, 'taken' => 6, 'paying' => 0);
+	$units = array(5 => array(1 => array('sent' => 2, 'to_send' => 1)));
+
+	pg_assert_same(2, pg_stock_count_held_of(array($row), $units)[82]['sending']);
+	pg_assert_same(0, pg_stock_count_held_of(array($row), $units, array(1 => array(82 => 2)))[82]['sending']);
+}
