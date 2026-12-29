@@ -10,10 +10,10 @@ description: The connected services (MCP servers) of a Site keeper's duty: a per
 
 ## Does a duty with a ticked service publish by itself?
 - No. Architect (2026-12-29): the mark of the service on the duty holds its publication, whether the run called it or not, as an order of calls is no guard. The publication waits as a card that says "This duty uses a connected service, so a person puts this on the site." (`service` of `ws_keeper_held_more()`).
-- It is asked of a page and of an article put on the site (`ws_keeper_change_publishes()`), before the write and again right at it, with the permission read anew: a tick given while something waits (the second check, the quiet hours) holds that too. Neither the second check nor the end of the quiet hours lets it out.
+- It holds what is new to visitors: a page or an article put on the site, an answer to a comment, a comment let through (`ws_keeper_services_hold()`). It is asked before the write and again right at it, with the permission read anew: a tick given while something waits (the second check, the quiet hours) holds that too. Neither the second check nor the end of the quiet hours lets it out.
 - A tick taken away gives the right back to the next run: a run that was given a service as it began, or asked one since (`service_asked` on its job), waits to its end (`ws_keeper_services_had()`).
 - No other right of the duty passes it: "Publishes after reading the web" and the switch for words from outside do not.
-- Everything else the duty may do goes on as before: drafts, changes of what is on the site already, comments. A service without its tick changes nothing.
+- Everything else the duty may do goes on as before: drafts, changes of what is on the site already, a comment hidden or deleted. A service without its tick changes nothing.
 - The run is told at its start that what it publishes waits (`ws_keeper_services_brief()`), and the service's row says it on the step "Permission".
 
 ## What becomes of a service without its tick?

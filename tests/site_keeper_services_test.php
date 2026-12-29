@@ -118,7 +118,7 @@ function test_site_keeper_services_each_has_its_own_switch()
 	pg_assert_same(1, preg_match('/ checked data-service="3"/', $html));
 	pg_assert_same(1, substr_count($html, ' checked'), 'the other is off');
 	pg_assert_contains('Sky &lt;b&gt;', $html);
-	pg_assert_contains(h(lang('This service receives what the run knows: the records it read and what it read from outside. Ticked: this duty publishes no page and no article by itself, each waits for a person\'s approval; everything else it may do goes on. Not ticked: this duty does not use the service.')), $html);
+	pg_assert_contains(h(lang('This service receives what the run knows: the records it read and what it read from outside. Ticked: this duty publishes no page, no article and no comment by itself, each waits for a person\'s approval; everything else it may do goes on. Not ticked: this duty does not use the service.')), $html);
 	pg_assert_same('', ws_keeper_services_html(ws_keeper_duty(array('key' => 'a'))));
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/site_keeper.js');
@@ -193,6 +193,8 @@ function test_site_keeper_services_what_such_a_duty_publishes_waits()
 		'a page'               => site_keeper_services_test_change('page_publish', 'update', array('published' => true)),
 		'a draft of a post'    => site_keeper_services_test_change('form', 'update', array('complete' => 1)),
 		'a post made complete' => site_keeper_services_test_change('record_new', 'create', array('title' => 'New', 'complete' => true)),
+		'an answer to a comment' => site_keeper_services_test_change('comment', 'update', array('reply' => 'Thank you.')),
+		'a comment let through'  => site_keeper_services_test_change('comment', 'update', array('published' => true)),
 	) as $what => $change) {
 		foreach (array(false, true) as $last) {
 			pg_assert_same('service', site_keeper_services_test_held($change, $ticked, array(), $last), $what . ', a clean check');
@@ -203,13 +205,18 @@ function test_site_keeper_services_what_such_a_duty_publishes_waits()
 
 		foreach (array('day' => array('publish' => 'day'), 'quiet' => array('held' => 'quiet'), 'second' => array('held' => 'second'), 'second_waits' => array('held' => 'second_waits')) as $why => $world) {
 			pg_assert_same('service', site_keeper_services_test_held($change, $ticked, $world), $what . ': no hour and no check lets it out, ' . $why);
-			pg_assert_same($why, site_keeper_services_test_held($change, $none, $world), $what . ' as before, ' . $why);
+			// The day's number counts pages and articles alone.
+			$before = (($change['record_type'] === 'comment') && ($why === 'day')) ? '' : $why;
+			pg_assert_same($before, site_keeper_services_test_held($change, $none, $world), $what . ' as before, ' . $why);
 		}
 
 		pg_assert_same('links', site_keeper_services_test_held($change, $ticked, array('before' => 'links')), 'a fault of the article is said first');
 	}
 
 	pg_assert_same('', site_keeper_services_test_held(site_keeper_services_test_change('record_new', 'create', array('title' => 'New')), $ticked), 'a draft is written as before');
+	pg_assert_same('', site_keeper_services_test_held(site_keeper_services_test_change('comment', 'update', array('published' => false)), $ticked), 'a comment hidden as before');
+	pg_assert_same('', site_keeper_services_test_held(site_keeper_services_test_change('comment', 'delete', array()), $ticked), 'a comment deleted as before');
+	pg_assert_same('', site_keeper_services_test_held(site_keeper_services_test_change('page_text', 'update', array('words' => 'New')), $ticked), 'a text that is on the site already');
 	pg_assert_true(ws_keeper_why_said('service') !== '', 'the card says why');
 }
 
@@ -238,6 +245,8 @@ function test_site_keeper_services_a_run_that_had_one_waits()
 		'a page'               => site_keeper_services_test_change('page_publish', 'update', array('published' => true)),
 		'a draft of a post'    => site_keeper_services_test_change('form', 'update', array('complete' => 1)),
 		'a post made complete' => site_keeper_services_test_change('record_new', 'create', array('title' => 'New', 'complete' => true)),
+		'an answer to a comment' => site_keeper_services_test_change('comment', 'update', array('reply' => 'Thank you.')),
+		'a comment let through'  => site_keeper_services_test_change('comment', 'update', array('published' => true)),
 	) as $what => $change) {
 		foreach (array(false, true) as $last) {
 			pg_assert_same('service', site_keeper_services_test_held($change, $none, array(), $last, array('mcp' => array(3))), $what . ', given as the run began');
@@ -258,4 +267,5 @@ function test_site_keeper_services_the_run_knows_that_it_waits()
 	$duty = array('services' => array(2, 3), 'publish' => true) + ws_keeper_duty(site_keeper_services_test_duty());
 	pg_assert_contains('waits for a person', ws_keeper_services_brief(array('id' => 0), $duty));
 	pg_assert_same('', ws_keeper_services_brief(array('id' => 0), array('publish' => false) + $duty), 'a duty that publishes nothing');
+	pg_assert_contains('waits for a person', ws_keeper_services_brief(array('id' => 0), array('publish' => false, 'areas' => array('comments' => 'apply')) + $duty), 'a duty that answers comments');
 }

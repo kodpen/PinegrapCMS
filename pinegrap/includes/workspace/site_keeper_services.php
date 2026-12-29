@@ -85,7 +85,7 @@ function ws_keeper_services_html($duty)
 
     foreach ($duty['mcp'] as $server) {
         $rows .= ws_keeper_allow_switch_html('ws-keeper-may-' . $duty['key'] . '-service-' . $server['id'], 'amber', 'bi-plug', $server['name'],
-            lang('This service receives what the run knows: the records it read and what it read from outside. Ticked: this duty publishes no page and no article by itself, each waits for a person\'s approval; everything else it may do goes on. Not ticked: this duty does not use the service.'),
+            lang('This service receives what the run knows: the records it read and what it read from outside. Ticked: this duty publishes no page, no article and no comment by itself, each waits for a person\'s approval; everything else it may do goes on. Not ticked: this duty does not use the service.'),
             in_array($server['id'], $duty['services'], true), ' data-service="' . (int) $server['id'] . '"', true);
     }
 
@@ -107,6 +107,26 @@ function ws_keeper_services_wait($duty)
     return array_values(array_column(array_filter($duty['mcp'], function ($server) use ($duty) {
         return !in_array($server['id'], $duty['services'], true);
     }), 'name'));
+}
+
+/**
+ * Does a change put something new before visitors, which a duty with a
+ * connected service leaves to a person: a page, a post, an answer to a comment
+ * or a comment let through? Pure.
+ *
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_services_hold($change)
+{
+    if (((string) $change['record_type'] !== 'comment') || ((string) $change['action'] === 'delete')) {
+        return ws_keeper_change_publishes($change);
+    }
+
+    $fields = json_decode((string) ($change['fields'] ?? ''), true);
+    $values = array_column(is_array($fields) ? $fields : array(), 'to', 'name');
+
+    return (trim((string) ($values['reply'] ?? '')) !== '') || !in_array($values['published'] ?? false, array(false, 0, '0', '', 'false'), true);
 }
 
 /**
@@ -149,7 +169,7 @@ function ws_keeper_services_brief($job, $duty)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
     $names = ws_keeper_services_wait($duty);
-    $waits = ($duty && $duty['services'] && ws_keeper_duty_publishes($duty))
+    $waits = ($duty && $duty['services'] && (ws_keeper_duty_publishes($duty) || (($duty['areas']['comments'] ?? '') === 'apply')))
         ? "\n\n" . 'This duty uses a connected service, so what you propose to put on the site waits for a person: propose it once as usual, and say in your answer that it waits.' : '';
 
     if (!$names) {
