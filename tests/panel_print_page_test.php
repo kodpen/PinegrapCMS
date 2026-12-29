@@ -130,6 +130,23 @@ function test_panel_print_page_lets_a_tall_card_break()
 	}
 }
 
+// The task board: a due date, a title and a figure's name are printed whole,
+// a card stays in one piece, and what is only typed or pressed is left out.
+function test_panel_print_page_board_words_are_whole()
+{
+	$block = panel_print_page_block();
+	$hidden = substr($block, 0, (int) strpos($block, 'display: none !important'));
+
+	foreach (array('.ws-cb-line', '.ws-cb-add-col', '.ws-news') as $part) {
+		pg_assert_contains($part . ',', $hidden, $part);
+	}
+
+	pg_assert_contains('.ws-cal-day, .ws-cb-card, .ws-msg { break-inside: avoid; }', $block);
+	pg_assert_contains('.ws-pane-board :is(.ws-cb-title, .ws-cb-meta > .ws-cb-due, .ws-cb-due-text), .ws-cb-figure-label { overflow: visible; max-width: none; -webkit-line-clamp: none; line-clamp: none; white-space: normal; }', $block);
+	pg_assert_contains(':is(.ws-cal-span, .ws-legend-swatch,', $block, 'the legend keeps its colours');
+	pg_assert_contains('.ws-pane-board .ws-cb-meta > .ws-cb-due { flex: 0 1 auto; }', $block);
+}
+
 // A portrait page is narrower than the phone width, where a list is drawn as
 // cards: the print block makes it a table again.
 function test_panel_print_page_lists_stay_tables()

@@ -54053,6 +54053,9 @@ html.pg-light-draw .pg-health-flow-bloom {
     .cke_bottom,
     .ws-nb-tabs,
     .ws-composer,
+    .ws-news,
+    .ws-cb-line,
+    .ws-cb-add-col,
     .ws-channels-toggle,
     .ws-board-add,
     .ws-mt-group-toggle > .bi,
@@ -54319,13 +54322,26 @@ html.pg-light-draw .pg-health-flow-bloom {
     }
     /* A bar's fill or a switch's state is its colour alone, and a browser
        leaves backgrounds off the paper unless told otherwise. */
-    :is(.ws-cal-span, .ws-board-bar, .ws-board-bar span, .progress, .progress-bar, .switch, .switch input, .check, .radio) {
+    :is(.ws-cal-span, .ws-legend-swatch, .ws-board-bar, .ws-board-bar span, .progress, .progress-bar, .switch, .switch input, .check, .radio) {
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
     .ws-cal-day,
+    .ws-cb-card,
     .ws-msg {
       break-inside: avoid;
+    }
+    /* A card's title, due date and a figure's name in full. */
+    .ws-pane-board :is(.ws-cb-title, .ws-cb-meta > .ws-cb-due, .ws-cb-due-text),
+    .ws-cb-figure-label {
+      overflow: visible;
+      max-width: none;
+      -webkit-line-clamp: none;
+      line-clamp: none;
+      white-space: normal;
+    }
+    .ws-pane-board .ws-cb-meta > .ws-cb-due {
+      flex: 0 1 auto;
     }
     /* The week's 24 hours and its head on one sheet, upright and across. */
     .ws-mycal-hours {
