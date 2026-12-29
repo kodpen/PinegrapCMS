@@ -49,6 +49,13 @@ function test_api_order_answers_a_correction_is_written_and_told()
 	pg_assert_same(array(array('update', 'order', 1, array('line_answers' => array('CUP (2/3): Text' => 'Ayse')), array('line_answers' => array('CUP (2/3): Text' => 'Ayşe 🎂')), '1001')), State::$audit);
 	pg_assert_same('clerk', State::$log[0][1]);
 	pg_assert_same(1, count(State::$log), 'one line, the API\'s');
+	pg_assert_same(null, $body['subscription_id'], 'an order of no subscription');
+
+	State::$subscription = 7;
+	$body = call(array(array(1, 'Ayşe')))[1];
+	pg_assert_same(7, $body['subscription_id'], 'its next orders keep the earlier answer');
+	pg_assert_contains('#7', $body['subscription_notice']);
+	pg_assert_same(null, call(array(array(1, 'Ayşe')))[1]['subscription_id'], 'the same call again corrects nothing');
 }
 
 function test_api_order_answers_the_same_call_twice_changes_nothing()
@@ -185,6 +192,8 @@ function test_api_order_answers_a_dry_run_checks_and_writes_nothing()
 	list($status, $body) = call(array(array(1, 'Ayşe'), array(2, 'Front')), array(array(1, 'Ayse')));
 
 	pg_assert_same(array(200, 1, array(1)), array($status, $body['detail']['changed'], $body['detail']['field_ids']));
+	State::$subscription = 7;
+	pg_assert_same(7, call(array(array(1, 'Ayşe')))[1]['detail']['subscription_id']);
 	pg_assert_same('409 answer_changed answers_was', code(call(array(array(1, 'Ayşe')), array(array(1, 'Other')))));
 	pg_assert_same('422 validation_failed answers', code(call(array(array(1, '')))));
 	pg_assert_same(array('Ayse'), stored(1));

@@ -18,6 +18,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(__FILE__) . '/customers.php');
+require_once(dirname(__FILE__) . '/orders.php');
 
 // The rows an owner with the user role (3) reaches: the subscriptions of the
 // customers in its contact groups, the rule of the customers routes
@@ -164,6 +165,36 @@ function api_subscriptions_get($params) {
 
 	$row = pg_subscription_rows_addresses(array($row))[0];
 
-	api_ok(api_subscription_present($row, api_subscription_order_data_shown(api_current_scopes())));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_answers.php');
+
+	$order_data = api_subscription_order_data_shown(api_current_scopes());
+
+	api_ok(api_subscription_present($row, $order_data) + array(
+		'answers' => api_subscription_answers($order_data ? pg_subscription_answers_rows($row['id']) : array(), $order_data)
+	));
+
+}
+
+// The product form answers the next order carries, as an order's line gives
+// its own; null for a key that reads no order data. $rows:
+// pg_subscription_answers_rows(), all of one line.
+function api_subscription_answers($rows, $order_data) {
+
+	if ($order_data !== true) {
+
+		return null;
+
+	}
+
+	$lines = array_values(api_order_item_answers_present($rows, api_order_answers_base()));
+
+	return isset($lines[0]) ? $lines[0] : array();
+
+}
+
+// One subscription read alone: the list's fields and its answers.
+function api_subscription_detail_schema() {
+
+	return api_subscription_schema() + array('answers' => 'OrderAnswer[]?');
 
 }

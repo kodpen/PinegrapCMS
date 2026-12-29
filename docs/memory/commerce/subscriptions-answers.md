@@ -1,6 +1,7 @@
 ---
 name: subscriptions-answers
 description: The product form answers a subscription's next order carries, as the shop sees them: the subscription's page, GET /subscriptions/{id}, and the notice after a corrected order
+module: subscription_answers
 ---
 
 ## Where does the shop read what a subscription holds now?
