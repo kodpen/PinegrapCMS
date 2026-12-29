@@ -622,7 +622,8 @@ function pg_product_search_sql($query, $alias = 'products', $where = 'panel', $m
  * The condition of the products a code names as a whole, its signs aside: a
  * scan or a typed code that must be one product, never a part of another
  * one's code. The ID / SKU, MPN, GTIN and barcodes; a UPC is the EAN with a
- * 0 in front, and a ten-digit ISBN is the 978 number of the same book. Pure apart from e() when the last two arguments are given.
+ * 0 in front, and a ten-digit ISBN is the 978 number of the same book. Pure
+ * apart from e() when the last two arguments are given.
  *
  * @param string      $query    as typed; '' matches no product
  * @param string      $alias
