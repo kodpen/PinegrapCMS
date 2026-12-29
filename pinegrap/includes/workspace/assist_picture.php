@@ -737,12 +737,13 @@ function ws_assist_picture_put($job_id, $id, $user, $until, $shape = 'many')
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+    ws_assist_pl_drew_note($job_id, $id, $source['drew'] ?? array());
     $seen = $one['put'] ?? null;
     $name = ws_assist_picture_put_before($seen, $folder['folder'], $source['sum']);
 
     if ($name === '') {
-        $made = $photo ? ws_assist_picture_fetched($one, $folder['folder'], $user, $until) : ws_talk_picture_copied($source['file'], $folder['folder'], $user, function ($doc) use ($folder, $user) {
-            return ws_assist_pl_ground($doc, (int) $folder['folder'], $user);
+        $made = $photo ? ws_assist_picture_fetched($one, $folder['folder'], $user, $until) : ws_talk_picture_copied($source['file'], $folder['folder'], $user, function ($doc) use ($job_id, $folder, $user) {
+            return ws_assist_pl_ground($doc, (int) $folder['folder'], $user, ws_assist_picture_list($job_id));
         });
 
         if (isset($made['error'])) {
@@ -889,7 +890,8 @@ function ws_assist_picture_fetched($one, $folder, $user, $until)
  *
  * @param array $one
  * @param array $user
- * @return array error, or file (id, name, folder), sum
+ * @return array error, or file (id, name, folder), sum, drew (the files of 3D
+ *               drawings kept at their full size just now)
  */
 function ws_assist_picture_made($one, $user)
 {
@@ -906,7 +908,7 @@ function ws_assist_picture_made($one, $user)
     // A 3D drawing whose full size was not there in time.
     if (strpos((string) db_value("SELECT doc_json FROM file_versions WHERE file_id = '" . (int) $file['id'] . "' ORDER BY version_no DESC LIMIT 1"), '"drawing3d"') !== false) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
-        ws_assist_drawing_settle($file, $user);
+        $drew = ws_assist_drawing_settle($file, $user);
     }
 
     $path = pg_file_local_copy((int) $file['id']);
@@ -915,7 +917,7 @@ function ws_assist_picture_made($one, $user)
         return array('error' => lang('A file of this change is no longer a picture that can be read.'));
     }
 
-    return array('file' => $file, 'sum' => (string) sha1_file($path));
+    return array('file' => $file, 'sum' => (string) sha1_file($path), 'drew' => $drew ?? array());
 }
 
 /**
@@ -979,6 +981,11 @@ function ws_assist_pictures_take_back($viewer, $files, $beside = array())
 
     foreach ((array) $files as $id => $bytes) {
         $file = db_item("SELECT * FROM files WHERE id = '" . (int) $id . "' LIMIT 1");
+
+        // A picture gone already leaves the files under its words.
+        if (!empty($beside[$id]) && (!$file || pg_folder_binned((int) $file['folder']))) {
+            $moved = array_merge($moved, ws_assist_pictures_take_back($viewer, $beside[$id]));
+        }
 
         if (!is_array($file) || ($bytes === '') || (ws_assist_picture_sum((int) $id) !== $bytes) || pg_folder_binned((int) $file['folder']) || ws_assist_picture_on_site($file)) {
             continue;

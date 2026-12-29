@@ -8,8 +8,8 @@
  * record they are written to the site's translation store as the assistant's,
  * where a text has no translation yet. The site then draws each language's
  * picture itself (includes/fn/picture_server_draw.php), so the public copy
- * takes the pictures under its words along: the server reads only what every
- * visitor may open.
+ * takes the pictures the job drew under its words along: the server reads
+ * only what every visitor may open.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -151,7 +151,7 @@ function ws_assist_pl_of($doc, $value, $before = array())
     $read = ws_assist_pl_read($value, $texts, $languages, (array) $before, 'pg_tr_keep_terms');
     $told = array_filter(array('words_missing' => $read['missing'], 'words_refused' => $read['refused']));
 
-    return array('words' => $read['words'], 'told' => $told + ($told ? array('words_note' => 'These texts of the picture have no words in the languages named, whose pages show the picture as it is until they do. Give them with edit_canvas: made, version, operations "[]" and words_in.'
+    return array('words' => $read['words'], 'told' => $told + ($told ? array('words_note' => 'These texts of the picture have no words in the languages named, whose pages show the picture as it is until they do. Give them with edit_canvas (made, version, operations "[]" and words_in) before the picture is put on a record: later they no longer reach it.'
         . ($read['refused'] ? ' One is refused when it is empty, too long or lost a number or a placeholder of the text.' : '')) : array()));
 }
 
@@ -196,9 +196,33 @@ function ws_assist_pl_edit($job, $config, $actor, $args, $edit)
         });
     }
 
-    ws_assist_pl_unseen((int) $job['id'], $id);
+    $waiting = ws_assist_pl_waiting((int) $job['id'], $id);
+    ws_assist_pl_unseen((int) $job['id'], $waiting);
+
+    // Words enter the store as a change is applied, and none waits any more.
+    if (!$waiting && $given && ws_assist_pl_stands($target['one']['put'] ?? null)) {
+        return ($alone ? array('ok' => false, 'made' => $id, 'version' => $target['version']) : $answer) + array('words_late' => $id . ' was put on its record before these words were given, so they do not reach it: '
+            . 'its pages in the other languages keep the words they have, or show the picture as it was drawn. Do not say that the words were added. They are used only if ' . $id . ' is put on a record again.');
+    }
 
     return ($alone ? array('ok' => true, 'made' => $id, 'version' => $target['version']) : $answer) + $words['told'];
+}
+
+/**
+ * Whether the file put for a picture is still where it was put.
+ *
+ * @param array|null $put ws_assist_picture_put_before()
+ * @return bool
+ */
+function ws_assist_pl_stands($put)
+{
+    if (!is_array($put)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
+    return ws_assist_picture_put_before($put, (int) ($put['folder'] ?? 0), (string) ($put['sum'] ?? '')) !== '';
 }
 
 /**
@@ -236,26 +260,141 @@ function ws_assist_pl_put($file_id, $words, $user_id)
 }
 
 /**
+ * The picture files a job drew itself: its designs and pictures, and the
+ * pixels of the 3D drawings it laid into them. One taken from a source is
+ * none of them. Pure.
+ *
+ * @param array[] $made ws_assist_made_done()
+ * @return array pictures (file id => file id), drew (file id => the bytes'
+ *               SHA-1 as they were kept)
+ */
+function ws_assist_pl_drew($made)
+{
+    $out = array('pictures' => array(), 'drew' => array());
+
+    foreach ((array) $made as $one) {
+        if (empty($one['from']) && in_array((string) ($one['kind'] ?? ''), array('picture', 'design'), true)) {
+            $out['pictures'][(int) $one['file_id']] = (int) $one['file_id'];
+            $out['drew'] += (array) ($one['drew'] ?? array());
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Whether every picture a document names, in whatever layer, scene or place,
+ * is one every visitor may open or one the job drew itself. A picture the job
+ * drew is asked the same of its own document: what it was drawn from counts,
+ * and one whose document is not to be read counts as somebody else's. Pure
+ * but for $io.
+ *
+ * @param object   $doc  decoded as objects
+ * @param array    $drew ws_assist_pl_drew()
+ * @param callable $io   ws_assist_pl_io(): ($what, $value)
+ * @param int[]    $seen the pictures asked about above it
+ * @return bool
+ */
+function ws_assist_pl_own($doc, $drew, $io, $seen = array())
+{
+    foreach (array_unique(ws_assist_making_sources(json_decode((string) json_encode($doc), true))) as $src) {
+        if (($src === '') || (strncmp($src, 'data:', 5) === 0)) {
+            continue;
+        }
+
+        $id = (int) $io('file', $src);
+
+        if (($id > 0) && $io('open', $id)) {
+            continue;
+        }
+
+        if (($id > 0) && isset($drew['drew'][$id]) && ((string) $drew['drew'][$id] !== '') && ($io('sum', $id) === $drew['drew'][$id])) {
+            continue;
+        }
+
+        $under = (($id > 0) && isset($drew['pictures'][$id]) && !in_array($id, $seen, true)) ? $io('doc', $id) : null;
+
+        if (!$under || !ws_assist_pl_own($under, $drew, $io, array_merge($seen, array($id)))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * What ws_assist_pl_own() asks of a file: its id by a layer's address (0 for
+ * none of this site's), whether every visitor may open it, what it holds, and
+ * its document as long as the job was the last to change it and its picture
+ * is drawn.
+ *
+ * @param string $what  file, open, sum, doc
+ * @param mixed  $value
+ * @return mixed
+ */
+function ws_assist_pl_io($what, $value)
+{
+    if ($what === 'file') {
+        $name = pg_picture_tr_url_name($value, PATH, pg_picture_tr_hosts());
+
+        return ($name !== '') ? (int) db_value("SELECT id FROM files WHERE name = '" . e($name) . "' LIMIT 1") : 0;
+    }
+
+    if ($what === 'open') {
+        return pg_file_open_to_everyone((int) $value);
+    }
+
+    if ($what === 'sum') {
+        return ws_assist_picture_sum((int) $value);
+    }
+
+    $doc = ws_canvas_open_doc((int) $value);
+    $newest = $doc ? pg_file_versions_newest((int) $value) : null;
+
+    return ($newest && ((string) $newest['source'] === 'agent') && !ws_canvas_doc_pending($doc, $newest['source'])) ? $doc : null;
+}
+
+/**
+ * Whether a layer is seen on the picture: not hidden, not wholly clear, and
+ * on the board at least in part. Pure.
+ *
+ * @param mixed      $layer decoded as an object
+ * @param array|null $board pg_picture_tr_board()
+ * @return bool
+ */
+function ws_assist_pl_layer_shows($layer, $board)
+{
+    $layer = is_object($layer) ? get_object_vars($layer) : array();
+
+    return $layer && empty($layer['hidden']) && (!is_numeric($layer['opacity'] ?? null) || ((float) $layer['opacity'] > 0)) && pg_picture_tr_layer_on_board($layer, $board);
+}
+
+/**
  * Copies the pictures under a public picture's words beside it, where a
  * visitor may not open them: the server draws the other languages from them.
- * What they show stands in the public picture already.
+ * A picture goes public only where the job made it itself and the cover shows
+ * it. With any other closed picture in the document nothing is copied, and
+ * every language shows the picture as it was drawn.
  *
- * @param object $doc    the picture's document; the layers name the copies then
- * @param int    $folder the public picture's
- * @param array  $user   who the flow runs for
+ * @param object  $doc    the picture's document; the layers name the copies then
+ * @param int     $folder the public picture's
+ * @param array   $user   who the flow runs for
+ * @param array[] $made   the job's made things (ws_assist_made_done())
  * @return int[] the copies' file ids
  */
-function ws_assist_pl_ground($doc, $folder, $user)
+function ws_assist_pl_ground($doc, $folder, $user, $made)
 {
     $copies = array();
     $names = array();
 
-    if (!ws_assist_pl_languages()['drawn'] || !pg_picture_tr_doc_words($doc)) {
+    if (!ws_assist_pl_languages()['drawn'] || !pg_picture_tr_doc_words($doc) || !ws_assist_pl_own($doc, ws_assist_pl_drew($made), 'ws_assist_pl_io')) {
         return $copies;
     }
 
+    $board = pg_picture_tr_board(json_decode((string) json_encode($doc), true));
+
     foreach ((array) ($doc->layers ?? array()) as $layer) {
-        $src = (is_object($layer) && is_string($layer->src ?? null)) ? $layer->src : '';
+        $src = (ws_assist_pl_layer_shows($layer, $board) && is_string($layer->src ?? null)) ? $layer->src : '';
         $name = ($src !== '') ? pg_picture_tr_url_name($src, PATH, pg_picture_tr_hosts()) : '';
 
         if ($name === '') {
@@ -286,6 +425,84 @@ function ws_assist_pl_ground($doc, $folder, $user)
     }
 
     return $copies;
+}
+
+/**
+ * Notes the files of the 3D drawings a job kept for one of its pictures, with
+ * what they hold.
+ *
+ * @param int    $job_id
+ * @param string $id    m1
+ * @param int[]  $files
+ */
+function ws_assist_pl_drew_note($job_id, $id, $files)
+{
+    $sums = ws_assist_pl_drew_sums($files);
+
+    if (!$sums) {
+        return;
+    }
+
+    ws_assist_config_change((int) $job_id, function ($config) use ($id, $sums) {
+        foreach ((array) ($config['made'] ?? array()) as $at => $one) {
+            if ((string) ($one['id'] ?? '') === (string) $id) {
+                $config['made'][$at]['drew'] = $sums + (array) ($one['drew'] ?? array());
+            }
+        }
+
+        return $config;
+    });
+}
+
+/**
+ * @param int[] $files
+ * @return array file id => the bytes' SHA-1
+ */
+function ws_assist_pl_drew_sums($files)
+{
+    $sums = array();
+
+    if ($files) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+    }
+
+    foreach ((array) $files as $file_id) {
+        $sums[(int) $file_id] = ws_assist_picture_sum((int) $file_id);
+    }
+
+    return array_filter($sums, 'strlen');
+}
+
+/**
+ * The pictures put for a change that was refused after all, or undone, moved
+ * to the Recycle Bin with the copies under their words. One without copies
+ * stays noted for the next press, and one the site shows stays.
+ *
+ * @param array $viewer
+ * @param array $change ws_ai_changes row; its fields name the job's pictures
+ * @return string[] the names of those moved
+ */
+function ws_assist_pl_left($viewer, $change)
+{
+    $ids = ((int) ($change['assist_job_id'] ?? 0) > 0) ? ws_assist_pl_ids(json_decode((string) $change['fields'], true)) : array();
+
+    if (!$ids) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
+    $files = array();
+    $beside = array();
+
+    foreach (array_intersect_key(ws_assist_picture_list((int) $change['assist_job_id']), array_flip($ids)) as $one) {
+        if (!empty($one['put']['beside'])) {
+            $files[(int) $one['put']['id']] = (string) ($one['put']['bytes'] ?? '');
+            $beside[(int) $one['put']['id']] = (array) $one['put']['beside'];
+        }
+    }
+
+    return $files ? ws_assist_pictures_take_back($viewer, $files, $beside) : array();
 }
 
 /**
@@ -371,13 +588,13 @@ function ws_assist_pl_record($record_id)
 }
 
 /**
- * Takes back what the second check said of the waiting changes that put a
- * picture, now that the picture is another one: they are asked about again.
+ * The waiting changes that put a picture of a job.
  *
  * @param int    $job_id
  * @param string $id m1
+ * @return array change id => true
  */
-function ws_assist_pl_unseen($job_id, $id)
+function ws_assist_pl_waiting($job_id, $id)
 {
     $changes = array();
 
@@ -387,6 +604,18 @@ function ws_assist_pl_unseen($job_id, $id)
         }
     }
 
+    return $changes;
+}
+
+/**
+ * Takes back what the second check said of the waiting changes that put a
+ * picture, now that the picture is another one: they are asked about again.
+ *
+ * @param int   $job_id
+ * @param array $changes ws_assist_pl_waiting()
+ */
+function ws_assist_pl_unseen($job_id, $changes)
+{
     if ($changes) {
         ws_assist_config_change((int) $job_id, function ($config) use ($changes) {
             if (isset($config['second_seen'])) {

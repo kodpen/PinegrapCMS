@@ -7293,7 +7293,17 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $pictures = (isset($covers['error']) || ($pictures === null)) ? $covers : array('said' => $pictures['said'] . "\n" . $covers['said']) + $covers;
     }
 
+    // Nothing is written: what was copied into a public folder for it goes too.
+    $unlaid = function () use ($viewer, $check) {
+        if ((int) ($check['change']['assist_job_id'] ?? 0) > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+            ws_assist_pl_left($viewer, $check['change']);
+        }
+    };
+
     if (isset($pictures['error'])) {
+        $unlaid();
+
         if ((int) ($change['chain_id'] ?? 0) > 0) {
             $release('failed', $pictures['error']);
         } else {
@@ -7332,6 +7342,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $refused = ws_keeper_write_refused($change);
 
         if ($refused !== '') {
+            $unlaid();
+
             return $fail($refused);
         }
     }
@@ -7390,6 +7402,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
             db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($check['change']['fields'], (int) $change['id']));
         }
 
+        $unlaid();
         $release('failed', $done['error']);
 
         return $fail($done['error']);

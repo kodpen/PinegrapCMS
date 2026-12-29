@@ -110,7 +110,7 @@ function ws_channel($id) { return array('id' => $id); }
 foreach (array('ws_changes_ready', 'ws_agent_undo_ready', 'ws_change_place_open', 'ws_change_allowed', 'ws_enabled', 'ws_can_read_channel', 'ws_can_post_channel') as $yes) { eval('function ' . $yes . '() { return true; }'); }
 foreach (array('ws_bulk_work_row_is', 'ws_change_erased', 'ws_agent_undo_asked', 'ws_agent_undo_texts', 'ws_change_decision_named') as $no) { eval('function ' . $no . '() { return false; }'); }
 foreach (array('ws_ai_tw_undone', 'ws_agent_undo_always', 'ws_bulk_work_types', 'ws_assist_design_undo_ids', 'ws_change_site_after', 'ws_change_notice_lines', 'ws_pr_alts_back') as $none) { eval('function ' . $none . '() { return array(); }'); }
-foreach (array('ws_change_open_load', 'ws_change_site_before', 'ws_change_new_decided', 'ws_assist_pn_load', 'ws_change_log') as $quiet) { eval('function ' . $quiet . '() { }'); }
+foreach (array('ws_change_open_load', 'ws_change_site_before', 'ws_change_new_decided', 'ws_assist_pn_load', 'ws_change_log', 'ws_assist_pl_left') as $quiet) { eval('function ' . $quiet . '() { }'); }
 eval($code);
 $viewer = array('id' => 5, 'role' => 0);
 PHP

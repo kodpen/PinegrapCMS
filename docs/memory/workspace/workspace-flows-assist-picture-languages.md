@@ -13,9 +13,14 @@ description: The words of a job's picture in the site's other languages (words_i
 - The server draws each language as for any picture (`core/picture-text-auto-server.md`), queued by the record's save when a page shows those records translated, else by the first visit in that language. Until then the page shows the picture as it was drawn.
 - A cover a person draws or places (`ws_talk_picture_copy()`, `change_cover.php`) goes the old way: nothing here is asked.
 
-## Why are the pictures under the words copied too?
-- The server reads a layer only when every visitor may open its file (`pg_picture_tr_server_picture()`), and a 3D drawing or photo of a job lies in the job's own folder: no language was drawn (0 of 2 on a sandbox, 2 of 2 with the copy).
-- `ws_assist_pl_ground()` copies them into the public picture's folder and lets the copy's layers name them; only pictures the job itself may open. What they show stands in the public picture already. Undo moves them to the Recycle Bin with the cover (`put.beside`).
+## Which pictures under the words are copied too?
+- The server reads a layer only when every visitor may open its file (`pg_picture_tr_server_picture()`), so `ws_assist_pl_ground()` copies pictures into the public one's folder and its layers name the copies.
+- The rule: a picture goes public only where the job made it itself and the cover shows it. With any other closed picture in the document, or in that of a picture it was drawn from (`ws_assist_pl_own()`), nothing is copied: every language shows the cover as drawn.
+- A 3D drawing's file is no made thing: `made[].drew` notes it with its SHA-1.
+- An undone change, or one refused after its cover was put, moves cover and copies (`put.beside`) to the Recycle Bin (`ws_assist_pl_left()`).
+
+## Words given after the cover was put?
+- They enter the store only as a change is applied: with none waiting `edit_canvas` answers `words_late`, and `ok` false when words were all it was given.
 
 ## What about right to left?
 - No picture is drawn in such a language. A site that has one tells the assistant to put no words in a picture for a record or a page, and offers no `words_in` for a new one.
@@ -28,7 +33,7 @@ description: The words of a job's picture in the site's other languages (words_i
 - A channel's cards load `assist_picture_card.php` and nothing of this file: a function the card calls lives in the card's file, or the whole channel answers 500. A script that had loaded both did not show it.
 
 ## What was tried?
-- Sandbox, PHP 8.3 with Imagick, German and French, the 3D service's stand-in (confirmed 1, 2026-12-28): a plain and a 3D cover, a new record published, each language's page with its own cover, Undo; the second check's text held the words as drawn, in German and in French, for the new record and for its publication. Not tried: a real model, words inside drawn SVG art (they are art, no text layer).
+- Sandbox, PHP 8.3 with Imagick, German and French, the 3D service's stand-in (confirmed 1, 2026-12-28): a plain and a 3D cover, a new record published, each language's page with its own cover, Undo; the second check's text held the words in every language. Not tried: a real model, words inside drawn SVG art (they are art, no text layer).
 
 Tests: `tests/workspace_assist_picture_languages_test.php`.
 Related: docs/memory/workspace/job-post-with-cover.md, docs/memory/workspace/workspace-flows-assist-picture.md, docs/memory/workspace/content-abilities-today.md

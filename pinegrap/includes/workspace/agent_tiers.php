@@ -1268,6 +1268,13 @@ function ws_agent_change_undo($viewer, $change_id, $reverse = null)
         return $fail($done['error']);
     }
 
+    // A picture its job put, with the copies under its words, where nothing on
+    // the site shows it any more.
+    if ((int) ($change['assist_job_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+        ws_assist_pl_left($viewer, $change);
+    }
+
     // Changes that still wait for the record taken away here.
     ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
 
