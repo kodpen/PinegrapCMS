@@ -14,13 +14,13 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(__DIR__ . '/sqlite.php');
+
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 
 $ready = true;
 $installed = true;
-$pdo = new PDO('sqlite::memory:');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->sqliteCreateFunction('CONCAT', function () { return implode('', func_get_args()); });
+$pdo = pg_test_sqlite(array('CONCAT' => function () { return implode('', func_get_args()); }));
 
 function pg_schema_has($table, $column = '') { global $ready; return $ready || ($table !== 'subscriptions'); }
 function pg_subscriptions_ready() { global $installed; return $installed; }
