@@ -61,6 +61,20 @@ function test_sms_inbox_stop_words_as_sent()
 	}
 }
 
+// French, Spanish and German customers' words count on every site, with or
+// without their marks, typed as one letter or as a letter and a combining
+// mark. A sentence that only holds one of the words stays a question.
+function test_sms_inbox_stop_words_languages()
+{
+	foreach (array('ARRET', 'arret', 'ARRÊT', 'arrêt', "ARRE\u{0302}T", ' Arrêt. ', 'BAJA', 'Baja', '«baja»', 'STOPP', 'stopp', ' Stopp! ', "STOPP\u{200B}") as $text) {
+		pg_assert_true(pg_sms_is_stop_word($text), json_encode($text));
+	}
+
+	foreach (array('Arrêt de bus ?', 'arrêter', 'baja el precio', 'bajar', 'Stopp die Lieferung', 'Où est ma commande ?') as $text) {
+		pg_assert_false(pg_sms_is_stop_word($text), $text);
+	}
+}
+
 function test_sms_inbox_twilio_signature()
 {
 	// Twilio's rule: the address, then each field's name and value with the
