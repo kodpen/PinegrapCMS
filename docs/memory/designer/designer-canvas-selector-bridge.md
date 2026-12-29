@@ -6,6 +6,7 @@ description: Canvas selector bridge for designs on their own framework: rules re
 ## What is the bridge for?
 - On a design that does not use the bundled Bootstrap (`_sdFxFlatOn()`), wrappers are see-through (`display:contents`). The design's own child, sibling and position selectors (`.navbar > .container`, `li:first-child`, `.btn + .btn`) would miss the elements, so `_sdBridgeSheets()` rewrites them in the canvas copy of its stylesheets to also step over one wrapper level and a loop area.
 - Only the canvas copy changes. The rule keeps its place in the cascade and its specificity (the added parts sit in `:where()`); a rewrite the browser rejects leaves the rule as it was.
+- A shared component's wrapper is see-through there too (`sd-part-bare`), several levels deep: a bridged selector gets an alternative through them.
 - The bundled Bootstrap design uses hand-written imitation rules instead (`_SD_BX`, designer-canvas-style-designer.md).
 
 ## Which rules are bridged?

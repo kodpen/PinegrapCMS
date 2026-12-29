@@ -203,9 +203,9 @@ if ($_POST) {
         $liveform_target->add_warning($picture_warning);
     }
 
-    // The list keeps its Variant Sets view for the session, where a product
-    // without variants is not listed.
-    go(PATH . SOFTWARE_DIRECTORY . '/view_products.php?mode=products');
+    // The list keeps its Variant Sets view and its filter for the session,
+    // which may not list the new product.
+    go(PATH . SOFTWARE_DIRECTORY . '/view_products.php?mode=products&filter=all_products');
 }
 
 

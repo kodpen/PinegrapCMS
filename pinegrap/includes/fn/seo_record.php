@@ -760,28 +760,6 @@ function pg_seo_record_screen_shows(array $page_ids)
 }
 
 /**
- * The Submitted Forms list narrowed to the given forms (the dashboard's
- * Records row): their page ids, joined with commas, as the form picklist
- * keeps a pick of several pages. Pure.
- *
- * @param array $page_ids  form page ids
- * @return string  address relative to the panel folder
- */
-function pg_seo_record_list_url(array $page_ids)
-{
-    $ids = array_values(array_unique(array_filter(array_map('intval', $page_ids), function ($id) {
-        return $id > 0;
-    })));
-    sort($ids, SORT_NUMERIC);
-
-    if (!$ids) {
-        return 'view_submitted_forms.php';
-    }
-
-    return 'view_submitted_forms.php?advanced_filters=false&custom_form=' . rawurlencode(implode(',', $ids));
-}
-
-/**
  * The stored audit of one record, or null when it has none (never audited,
  * not public, or before the upgrade step).
  *

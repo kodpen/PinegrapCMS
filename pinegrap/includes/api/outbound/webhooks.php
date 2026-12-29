@@ -268,7 +268,7 @@ function api_webhook_core_events() {
 		// not a start.
 		'experiment.started'   => 'A page experiment was started for the first time',
 		'experiment.ended'     => 'A page experiment was ended, with or without a winner',
-		'page.updated'         => 'A page was changed through the API',
+		'page.updated'         => 'A page was changed',
 		// Prototype review (includes/fn/prototype_events.php): a guest's answer on
 		// a prototype share link, through the viewer only. The guest's name,
 		// note and words follow as data, with no tag or markup.

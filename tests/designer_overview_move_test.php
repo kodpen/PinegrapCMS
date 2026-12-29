@@ -363,3 +363,36 @@ test_designer_overview_move_window_moves();
 test_designer_overview_move_rights_of_landing_parent();
 test_designer_overview_move_window_search();
 test_designer_overview_move_wiring();
+
+// Alt+Up and Alt+Down outside the Overview move the selected element too;
+// a text, an open window and the Prototype view keep the keys, and with
+// nothing selected the key is taken but nothing moves.
+function test_designer_overview_move_alt_from_anywhere()
+{
+	$r = designer_overview_move_run('style_designer.src.js', array('_sdAltMoveKey'), <<<'JS'
+var moved = [], selectedNode = { type: 'semantic' }, _sdProto = null, over = false;
+var document = { querySelector: function () { return over ? {} : null; } };
+function _sdTreeKeyMove(n, dir) { moved.push(dir); }
+function K(key, m) { moved = []; var t = _sdAltMoveKey(Object.assign({ key: key, altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, defaultPrevented: false }, m || {})); return [t].concat(moved); }
+console.log(JSON.stringify([K('ArrowUp'), K('ArrowDown')]));
+console.log(JSON.stringify([K('ArrowUp', { altKey: false }), K('ArrowUp', { ctrlKey: true }), K('ArrowUp', { shiftKey: true }), K('ArrowLeft'), K('ArrowUp', { defaultPrevented: true })]));
+over = true; var a = K('ArrowUp'); over = false; _sdProto = { open: true }; var b = K('ArrowUp'); _sdProto = null;
+console.log(JSON.stringify([a, b]));
+selectedNode = null; a = K('ArrowUp'); selectedNode = { type: 'root' };
+console.log(JSON.stringify([a, K('ArrowDown')]));
+JS
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(true, 'up'), array(true, 'down')), $r[0], 'the selected element moves');
+	pg_assert_same(array(array(false), array(false), array(false), array(false), array(false)), $r[1], 'other keys, and one a control took, are left alone');
+	pg_assert_same(array(array(false), array(false)), $r[2], 'an open window and the Prototype view keep theirs');
+	pg_assert_same(array(array(true), array(true)), $r[3], 'nothing selected: taken, nothing moves');
+
+	$js = designer_overview_move_js('style_designer.src.js');
+	pg_assert_contains('if (!isInput && _sdAltMoveKey(e)) { e.preventDefault(); return; }', $js, 'on the canvas');
+	pg_assert_contains('if (!_sdKeyTyped(e) && _sdAltMoveKey(e)) { e.preventDefault(); return; }', $js, 'and in the editor around it');
+}

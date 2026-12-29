@@ -25,4 +25,4 @@ description: How the Visitors overview is drawn: reference pictures, frames and 
 
 ## How are the charts and the menu calmer?
 - Every chart is `pg_visitors_chart()`: level x labels skipped to fit, no x grid or axis lines, five y ticks, points on hover only beyond 14 labels, the first solid line on a light area. Conversions: forms and orders on one axis, revenue in the tooltip. Speed: LCP in s over a dashed good limit, INP, CLS and views in the tooltip.
-- The Visitors flyout lists the sections as `.pg-menu-anchor` (`includes/fn/output.php`, `backend.src.css`): no icon tile, 0.8125rem, muted, on a thin line down from Overview's tile (owner, 2026-11-04: they read as menu screens).
+- The Visitors flyout lists the sections as `.pg-menu-anchor` (`includes/fn/output.php`, `backend.src.css`): no icon tile, 0.8125rem, muted, on a thin line down from Overview's tile (owner, 2026-11-04: they read as menu screens). Each is `min-height: 1.5rem`: text and padding alone gave 23.95px, and links right under each other need 24px each (WCAG 2.5.8).

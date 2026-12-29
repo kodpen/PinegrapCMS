@@ -2913,6 +2913,9 @@ body:not(.toolbar) .software-content > #footer {
 #menu .menu-body .pg-menu-panel-body > a.pg-menu-anchor {
   --bs-link-opacity: 0.72;
   position: relative;
+  /* The links stand right under each other, so each is a whole pointer
+     target by itself: 24px (WCAG 2.5.8). Text and padding give 23.95px. */
+  min-height: 1.5rem;
   margin-bottom: 0;
   padding: 0.2rem 0.625rem 0.2rem calc(0.625rem + var(--pg-menu-tile) + 0.5rem);
   font-size: 0.8125rem;
@@ -3877,9 +3880,10 @@ body:not(.toolbar) .software-content > #footer {
   padding: 1px 6px;
   border-radius: var(--pg-radius-sm);
   background: var(--pg-tint-strong);
+  /* Takes the field's own quiet ink at full strength: faded it reads under
+     4.5:1 in both themes. */
   font-size: 0.6875rem;
   line-height: 1.4;
-  opacity: 0.75;
 }
 /* 1400px is where a centred field stops costing the heading its title. Below
    it the compact button in the right cluster is the search. */

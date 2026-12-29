@@ -66,6 +66,9 @@ $pdo->exec("CREATE TABLE marketplace_sync_queue (id INTEGER PRIMARY KEY AUTOINCR
 	priority INT DEFAULT 5, status TEXT DEFAULT 'waiting', attempts INT DEFAULT 0, run_after INT DEFAULT 0, remote_task_id TEXT DEFAULT '',
 	last_error TEXT DEFAULT '', created_timestamp INT DEFAULT 0, updated_timestamp INT DEFAULT 0)");
 
+// The job looks here first for imports a stopped run left; none is.
+$pdo->exec("CREATE TABLE marketplace_order_map (id INTEGER PRIMARY KEY, order_id INT, status TEXT, updated_timestamp INT)");
+
 $pdo->exec("CREATE TABLE dual (x INT)");
 $pdo->exec("INSERT INTO dual VALUES (1)");
 

@@ -1104,7 +1104,8 @@ function pg_privacy_request_input(array $request, array $choice = array())
  * @return array  mode, status (ok | not_found | empty | refused | self |
  *                choose | request | link | invoice), people (pg_privacy_people(), none
  *                when the address is not shared), choice, left (records left
- *                out as they name nobody), lists (pg_privacy_request_gather_lists()),
+ *                out as they name nobody), accounts_left (ERP
+ *                accounts left out, pg_privacy_person_accounts()), lists (pg_privacy_request_gather_lists()),
  *                raw and own (what the lists were made of: the answer names
  *                them again in the person's language),
  *                unsure_forms (pg_privacy_unsure_forms()), names_left (for
@@ -1140,7 +1141,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         $dry['order_places'] = pg_privacy_places_count($dry);
         $dry['status'] = ($dry['status'] === 'unticked') ? 'not_found' : $dry['status'];
 
-        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
+        return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'accounts_left' => count($dry['scope']['left_account_ids'] ?? array()), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array(), 'order_places' => $dry['order_places']), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
             'to_invoice' => $dry['to_invoice'] ?? array(),
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
@@ -1166,7 +1167,9 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
             $out['places'] = pg_privacy_places_field($places, 'export');
         }
 
-        $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0)), array());
+        $collected = pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0));
+        $document = pg_privacy_export_document($found['person'], $collected, array());
+        $out['accounts_left'] = (int) ($collected['accounts_left'] ?? 0);
         $out['unsure_forms'] = $document['unsure_forms'] ?? array();
         $out['raw'] = array('counts' => pg_privacy_export_counts($document));
         $out['lists'] = pg_privacy_request_gather_lists($mode, $out['raw']);
@@ -1202,7 +1205,7 @@ function pg_privacy_request_gather_line($gathered)
     }
 
     if ($records === 0) {
-        return lang('No record of this person');
+        return !empty($gathered['accounts_left']) ? lang('Nothing was found that is surely this person\'s.') : lang('No record of this person');
     }
 
     if ($sections === 1) {
@@ -1278,9 +1281,13 @@ function pg_privacy_request_link_links(array $rows, $now)
  * @param string $name   the person's name, '' for none
  * @param string $site
  * @param array  $lists  pg_privacy_request_gather_lists()
+ * @param int    $left   ERP accounts left out (pg_privacy_person_accounts()):
+ *                       with one, the text does not say that nothing is kept
+ *                       and asks for another name; never their number, which
+ *                       is for staff: they may be somebody else's
  * @return string
  */
-function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
+function pg_privacy_request_answer_text($kind, $name, $site, array $lists, $left = 0)
 {
     $lines = function ($list) {
         $out = array();
@@ -1297,6 +1304,7 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
     $kept = (array) ($lists['kept'] ?? array());
     $shared = (array) ($lists['shared'] ?? array());
     $answered = (array) ($lists['answered'] ?? array());
+    $again = ((int) $left > 0) ? lang('If you have used another name or a company name with us, please write it to us and we will look again.') : '';
     $parts = array(($name !== '') ? lang(array('string' => 'Hello {var:1},', 'vars' => array($name))) : lang('Hello,'));
 
     switch ($kind) {
@@ -1305,14 +1313,21 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
                 $parts[] = lang('You asked which personal data we keep about you. We keep these records:');
                 $parts[] = $lines($found);
                 $parts[] = lang('We keep them for the purposes and periods in our privacy notice. A copy of the records themselves is linked at the end of this e-mail.');
+
+                if ($again !== '') {
+                    $parts[] = $again;
+                }
             } else {
-                $parts[] = lang('You asked which personal data we keep about you.') . ' ' . lang('We keep no personal data about you.');
+                $parts[] = lang('You asked which personal data we keep about you.') . ' '
+                    . (($again !== '') ? lang('We found no record that we can tell is yours.') . ' ' . $again : lang('We keep no personal data about you.'));
             }
             break;
 
         case 'erasure':
             if (!$deleted && !$kept && !$shared && !$answered) {
-                $parts[] = lang('You asked us to erase your personal data. We keep no personal data about you, so there was nothing to erase.');
+                $parts[] = ($again !== '')
+                    ? lang('You asked us to erase your personal data.') . ' ' . lang('We found no record that we can tell is yours, so nothing was erased.') . ' ' . $again
+                    : lang('You asked us to erase your personal data. We keep no personal data about you, so there was nothing to erase.');
                 break;
             }
 
@@ -1330,6 +1345,10 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
 
             if ($answered) {
                 $parts[] = lang('What you wrote on a public page and other people answered keeps its place with their answers; your name, texts and files in it have been removed.');
+            }
+
+            if ($again !== '') {
+                $parts[] = $again;
             }
             break;
 
@@ -1550,7 +1569,7 @@ function pg_privacy_request_answer_box(array $request, $gathered, $draft, $langu
             $lists = pg_privacy_request_gather_lists($gathered['mode'], $gathered['raw'], (int) ($gathered['own'] ?? 0));
         }
 
-        return pg_privacy_request_answer_text((string) $request['kind'], (string) $request['name'], pg_privacy_request_site(), $lists);
+        return pg_privacy_request_answer_text((string) $request['kind'], (string) $request['name'], pg_privacy_request_site(), $lists, (int) ($gathered['accounts_left'] ?? 0));
     });
     $text = ((string) $draft !== '') ? (string) $draft : $made;
 
@@ -1635,6 +1654,11 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
 
     $left = pg_privacy_address_left_text(is_array($gathered) ? (int) ($gathered['left'] ?? 0) : 0);
     $left = ($left !== '') ? '<div class="alert theme-warning small py-3">' . h($left) . '</div>' : '';
+
+    if (is_array($gathered) && !empty($gathered['accounts_left'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
+        $left .= '<div class="alert theme-warning small py-3">' . h(pg_privacy_accounts_left_text($gathered['accounts_left'])) . '</div>';
+    }
 
     // An erasure under way, and the sections that cannot run: said where the
     // answer is written, as the gather step is folded by then.

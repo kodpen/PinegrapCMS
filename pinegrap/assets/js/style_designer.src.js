@@ -90,19 +90,48 @@ const StyleDesigner = (function () {
         var f = (typeof software_money_format !== 'undefined') ? software_money_format : null;
         return (f && f.base && f.base.symbol) ? f.base.symbol : _sdCurrencySymbol();
     }
-    // As pg_money_placed() writes it. symbol: another one than the visitor's.
-    function _sdMoney(amount, symbol) {
+    // The shop's own currency's code, as a subscription's amount carries it.
+    function _sdBaseCurrencyCode() {
+        var f = (typeof software_money_format !== 'undefined') ? software_money_format : null;
+        return (f && f.base && f.base.code) ? f.base.code : 'USD';
+    }
+    // As pg_money_placed() writes it, with the currency's decimals (none in
+    // yen, three in dinars). symbol: another one than the visitor's. An amount
+    // given with one is a stored price, whose fraction shows where the
+    // currency has none, as pg_money_decimals() has it; sample: it is not,
+    // and is rounded to a whole amount as one without a symbol is.
+    function _sdMoney(amount, symbol, sample) {
         var f = (typeof software_money_format !== 'undefined' && software_money_format)
             ? software_money_format : { decimal: '.', thousands: ',', symbol: '$' };
         var n = Number(amount) || 0;
-        var parts = Math.abs(n).toFixed(2).split('.');
-        parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, f.thousands);
         var sym = symbol || f.symbol || '';
+        var figure = _sdMoneyFigure(n, f, (symbol && f.base && f.base.symbol === symbol) ? f.base.decimals : f.decimals, !!symbol && !sample);
         var place = (sym && f.sign) || '-¤1';
         if (place !== '-¤1') sym = sym.trim();
         return place.replace(/[-¤1]/g, function (c) {
-            return c === '1' ? parts[0] + f.decimal + parts[1] : (c === '-' ? (n < 0 ? '-' : '') : sym);
+            return c === '1' ? figure : (c === '-' ? (n < 0 ? '-' : '') : sym);
         });
+    }
+    function _sdMoneyFigure(n, f, decimals, real) {
+        var places = (decimals === undefined || decimals === null) ? 2 : decimals;
+        if (places === 0 && real && Math.round(n * 100) % 100 !== 0) places = 2;
+        // A third decimal is always 0 (pg_money_figure()).
+        var parts = (places === 3 ? Math.abs(n).toFixed(2) + '0' : Math.abs(n).toFixed(places)).split('.');
+        return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, f.thousands) + (parts[1] ? f.decimal + parts[1] : '');
+    }
+
+    // An amount in a value printed as HTML, kept on one line.
+    /* @pg-site-output */
+    function _sdMoneyNowrap(amount) {
+        return '<span style="white-space: nowrap">' + String(_sdMoney(amount)).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</span>';
+    }
+
+    // An amount named by its code, in the shop's currency: "149.00 USD", as
+    // a subscription's is written (pg_subscription_customer_view_rows()).
+    function _sdMoneyCoded(amount) {
+        var f = (typeof software_money_format !== 'undefined' && software_money_format)
+            ? software_money_format : { decimal: '.', thousands: ',' };
+        return _sdMoneyFigure(Number(amount) || 0, f, f.base ? f.base.decimals : 2) + ' ' + _sdBaseCurrencyCode();
     }
 
     // A stored number with the marks of the pages' language, its decimals as
@@ -7553,6 +7582,9 @@ const StyleDesigner = (function () {
             // M — the "Move…" window for the selection.
             if (!isInput && _sdMoveKey(e)) { e.preventDefault(); return; }
 
+            // Alt+Up, Alt+Down — the selected element among its siblings.
+            if (!isInput && _sdAltMoveKey(e)) { e.preventDefault(); return; }
+
             // S — Select similar for the one selected element.
             if (!isInput && _sdSimKey(e)) { e.preventDefault(); return; }
 
@@ -9092,12 +9124,23 @@ const StyleDesigner = (function () {
     // The size goes on the element; one with a col-* class of its own is
     // left to that class, which comes later in Bootstrap and wins on the page
     // (this selector is more specific than it).
+    // From a see-through shared component (sd-part-bare) to the wrappers of
+    // the elements it puts on the page: straight in its inner holder, or in
+    // the root's own div of a component that keeps several.
+    var _SD_PART_AT = [' > :where(.sd-shared-inner) > ', ' > :where(.sd-shared-inner) > :where([data-sd-type="root"]) > :where(:not(.sd-tb)) > '];
+    // One rule for the columns a component draws in `row` (`.row`).
+    function _sdPartColRule(row, not, decl) {
+        return _SD_PART_AT.map(function (at) {
+            return row + ' > .sd-part-bare' + at + '.sd-wrap[data-sd-type="col"]' + not;
+        }).join(', ') + ' { ' + decl + ' }';
+    }
     function _sdRowColsCss() {
         var sizes = [['auto', 'auto'], ['1', '100%'], ['2', '50%'], ['3', '33.33333333%'], ['4', '25%'], ['5', '20%'], ['6', '16.66666667%']];
         return _sdBreakpointCss(function (bp) {
             return sizes.map(function (s) {
                 return '.row-cols' + bp + '-' + s[0] + ' > .sd-wrap:not([data-sd-type="col"]) > :not([class*="col-"])' + _SD_FX_EL +
-                    ' { flex:0 0 auto; width:' + s[1] + '; }';
+                    ' { flex:0 0 auto; width:' + s[1] + '; } ' +
+                    _sdPartColRule('.row-cols' + bp + '-' + s[0], ':not([class*="col-"])', 'flex:0 0 auto; width:' + s[1] + ';');
             }).join(' ');
         });
     }
@@ -9106,6 +9149,73 @@ const StyleDesigner = (function () {
     // or system widget's frame goes on its child there.
     var _SD_PART_BOXLESS = ['.btn-group', '.btn-group-vertical', '.input-group', '.nav', '.navbar-nav', '.list-group',
         '.accordion', '.progress', '.ratio', '.carousel', '.carousel-inner', '.placeholder-glow', '.placeholder-wave'];
+    // The wrappers that are the page's element itself: a column, a summary,
+    // a part of a table. Any other element is inside its wrapper.
+    var _SD_PART_SELF = ':is([data-sd-type="col"], [data-sd-self], thead, tbody, tfoot, tr, th, td)';
+    var _SD_PART_ELS = _SD_PART_AT.reduce(function (out, at) {
+        out.push(at + '.sd-wrap' + _SD_PART_SELF, at + '.sd-wrap:not(' + _SD_PART_SELF + '):not([data-sd-type="root"]) > ' + _SD_FX_EL);
+        return out;
+    }, []);
+    // One rule for those elements: `prefix.sd-wrap.sd-part-bare state { decl }`.
+    function _sdPartElsRule(states, decl, prefix) {
+        var sel = [];
+        states.forEach(function (st) {
+            _SD_PART_ELS.forEach(function (e) { sel.push((prefix || '') + '.sd-wrap.sd-part-bare' + st + e); });
+        });
+        return sel.join(', ') + ' { ' + decl + ' }';
+    }
+    // The canvas rules that look for a wrapper directly under its parent
+    // (`.row > .sd-wrap`, `.list-group > .sd-wrap + .sd-wrap`) also find the
+    // wrapper a see-through shared component holds there: each such selector
+    // is followed by the same one through the component. What is added is
+    // :where(), so the weight stays; a position test (:last-child) is asked
+    // of the component, which is the parent's child.
+    function _sdPartTwinCss(css) {
+        return css.replace(/(^|[{}])([^{}]*[>+~] \.sd-wrap[^{}]*)(?=\{)/g, function (all, open, list) {
+            if (/^\s*@/.test(list)) return all;
+            var sels = _sdSelSplitList(list);
+            if (!sels) return all;
+            var twins = [];
+            sels.forEach(function (sel) { twins = twins.concat(_sdPartTwins(sel)); });
+            return twins.length ? open + sels.concat(twins).join(', ') + ' ' : all;
+        });
+    }
+    // Put on the canvas once a component there is see-through, so a page
+    // without one matches no selector more.
+    function _sdPartTwinSheet() {
+        var st = canvasDoc.getElementById('sd-canvas-css');
+        if (!st || st._sdTwins) return;
+        st._sdTwins = true;
+        st.textContent = _sdPartTwinCss(st.textContent);
+    }
+
+    function _sdPartTwins(sel) {
+        var out = [], re = /[>+~] \.sd-wrap(?![\w-])/g, m;
+        // The frames of those elements themselves need no twin; the rules of a
+        // component's column do, for a component inside a component.
+        if (sel.indexOf('.sd-wrap.sd-part-bare') !== -1) return out;
+        var held = sel.indexOf('.sd-part-bare') !== -1;
+        while ((m = re.exec(sel))) {
+            if (!held && /(sd-shared-inner|sd-cf-rule-fade|body)[^\s>+~]*\s*$/.test(sel.slice(0, m.index))) continue;
+            // The wrapper's compound: up to the next space, comma or the
+            // bracket it stands in.
+            var from = m.index + 2, i = from, depth = 0;
+            for (; i < sel.length; i++) {
+                var ch = sel.charAt(i);
+                if (ch === '(' || ch === '[') depth++;
+                else if (ch === ')' || ch === ']') { if (--depth < 0) break; }
+                else if (depth === 0 && /[\s,>+~]/.test(ch)) break;
+            }
+            var own = sel.slice(from, i);
+            if (/^\.sd-wrap(\.[\w-]+)*(\.sd-shared-wrap|\.sd-ws-part|\[data-sd-type="root"\])/.test(own)) continue;
+            var place = '';
+            own = own.replace(/:not\(:(?:first|last|only)-child\)|:(?:first|last|only)-child/g, function (p) { place += p; return ''; });
+            _SD_PART_AT.forEach(function (at) {
+                out.push(sel.slice(0, from) + ':where(.sd-part-bare)' + place + at + own + sel.slice(i));
+            });
+        }
+        return out;
+    }
     // One rule for every boxless parent: `prefix parent suffix { decl }`.
     function _sdPartBoxless(suffix, decl, prefix) {
         return _SD_PART_BOXLESS.map(function (c) { return (prefix || '') + c + suffix; }).join(', ') + ' { ' + decl + ' }';
@@ -9119,7 +9229,7 @@ const StyleDesigner = (function () {
             sel.push('.sd-wrap.sd-shared-wrap' + st);
             _SD_PART_BOXLESS.forEach(function (c) { sel.push(c + ' > .sd-wrap.sd-shared-wrap' + st + ' > :not(.sd-tb)'); });
         });
-        return sel.join(', ') + ' { ' + decl + ' }';
+        return sel.join(', ') + ' { ' + decl + ' } ' + _sdPartElsRule(states, decl);
     }
     // A responsive offcanvas ("Below LG" in Offcanvas Options) carries
     // `offcanvas` beside `offcanvas-lg`, and Bootstrap's `offcanvas` rule
@@ -9214,7 +9324,10 @@ const StyleDesigner = (function () {
         '.sd-issue-badge:hover { background:#ffd866; }',
         '.sd-wrap.sd-has-issue { box-shadow:inset 0 0 0 1px rgba(240,192,64,.55); }',
         '.sd-wrap.sd-has-issue.sd-selected { box-shadow:inset 0 0 0 1px rgba(13,110,253,.7); }',
-        '.sd-wrap.sd-selected:where(:not([data-sd-self])) { box-shadow:inset 0 0 0 1px rgba(13,110,253,.7); background:rgba(13,110,253,.02); z-index:10; }',
+        '.sd-wrap.sd-selected:where(:not([data-sd-self])) { box-shadow:inset 0 0 0 1px rgba(13,110,253,.7); z-index:10; }',
+        // The wash only on a wrapper: a part of a table is its own wrapper,
+        // and a wash would take its own colour away (a dark table's cell).
+        '.sd-wrap.sd-selected:where(:not([data-sd-self], thead, tbody, tfoot, tr, th, td)) { background:rgba(13,110,253,.02); }',
         '.sd-wrap.sd-selected[data-sd-self] { outline:1px solid rgba(13,110,253,.7); outline-offset:-1px; }',
         // An element inside the words of a text (a <span> in a paragraph) is
         // picked by itself (_sdTextInnerClick()): outlined on hover, marked
@@ -9343,17 +9456,19 @@ const StyleDesigner = (function () {
         // What a comment e-mail page's System region prints (_sdAppendSystemRegionEmailNote())
         '.sd-region-email-note { display:block; padding:4px 8px 0; color:#6366f1; font-size:11px; line-height:1.4; text-align:center; }',
         'html[data-bs-theme="dark"] .sd-region-email-note { color:#a5b4fc; }',
+        // The element being dragged; a wrapper without a box fades its element.
+        '.sd-wrap.sd-dragging, .sd-wrap:is(.sd-fx-flat, .sd-part-bare).sd-dragging > ' + _SD_FX_EL + ' { filter:opacity(.45) !important; }',
         // Drop active on parent
-        // Drop indicators — doubled selector boosts specificity so semantic-wrap rules
+        // Drop indicators — tripled selector boosts specificity so semantic-wrap rules
         // (.sd-shared-wrap, .sd-custom-html-wrap, .sd-custom-php-wrap) with their own
         // !important box-shadows don't hide the drop feedback.
-        '.sd-drop-hl.sd-drop-hl { box-shadow:inset 0 0 0 2px #0d6efd !important; background:rgba(13,110,253,.04) !important; }',
+        '.sd-drop-hl.sd-drop-hl.sd-drop-hl { box-shadow:inset 0 0 0 2px #0d6efd !important; background:rgba(13,110,253,.04) !important; }',
         // Sibling insertion-line indicators (vertical stack: top/bottom bars)
-        '.sd-insert-before.sd-insert-before { box-shadow:0 -2px 0 0 #0d6efd !important; }',
-        '.sd-insert-after.sd-insert-after  { box-shadow:0  2px 0 0 #0d6efd !important; }',
+        '.sd-insert-before.sd-insert-before.sd-insert-before { box-shadow:0 -2px 0 0 #0d6efd !important; }',
+        '.sd-insert-after.sd-insert-after.sd-insert-after  { box-shadow:0  2px 0 0 #0d6efd !important; }',
         // Horizontal insertion indicators (inline siblings inside a/button/.nav-link/.btn): left/right bars
-        '.sd-insert-before-x.sd-insert-before-x { box-shadow:-2px 0 0 0 #0d6efd !important; }',
-        '.sd-insert-after-x.sd-insert-after-x  { box-shadow: 2px 0 0 0 #0d6efd !important; }',
+        '.sd-insert-before-x.sd-insert-before-x.sd-insert-before-x { box-shadow:-2px 0 0 0 #0d6efd !important; }',
+        '.sd-insert-after-x.sd-insert-after-x.sd-insert-after-x  { box-shadow: 2px 0 0 0 #0d6efd !important; }',
         // Let the icon behave inline like a span, rather than taking the full
         // width: on the baseline and with no vertical margin, as the icon
         // sits on the page's text line (middle-aligned with the content
@@ -9582,6 +9697,15 @@ const StyleDesigner = (function () {
         // 768px drew at three quarters of the row). With zero specificity
         // (:where()) the element's own col-* class still wins, as on the page.
         _SD_BX + ':where(.row > .sd-wrap:not([data-sd-type="col"]) > ' + _SD_FX_EL + ') { flex-shrink:0; width:100%; max-width:100%; }',
+        // A shared component whose element is a table row: its cells take what
+        // Bootstrap gives `.table > :not(caption) > * > *`.
+        _SD_BX + _SD_PART_AT.map(function (at) { return '.table > :not(caption) > .sd-part-bare' + at + 'tr > *'; }).join(', ') +
+            ' { padding:.5rem; color:var(--bs-table-color-state, var(--bs-table-color-type, var(--bs-table-color))); background-color:var(--bs-table-bg); ' +
+            'border-bottom-width:var(--bs-border-width); box-shadow:inset 0 0 0 9999px var(--bs-table-bg-state, var(--bs-table-bg-type, var(--bs-table-accent-bg))); }',
+        // A shared component whose element is a column: the column is the
+        // row's child on the page, and takes what Bootstrap gives `.row > *`.
+        _SD_BX + _sdPartColRule('.row', '', 'padding:0 calc(var(--bs-gutter-x) * .5); margin-top:var(--bs-gutter-y);'),
+        _SD_BX + ':where(' + _sdPartColRule('.row', '', '').split(' {')[0] + ') { flex-shrink:0; width:100%; max-width:100%; }',
         _SD_BX + _sdRowColsCss(),
         // sd-wrap has no box when display:contents, so its toolbar would render in free space and
         // its selection outline would disappear. Hide the toolbar, and transfer outlines to the
@@ -9885,10 +10009,26 @@ const StyleDesigner = (function () {
         // component its tag inside its top left corner; a system widget's
         // tag stays for the pointer. The Q2 frames above still apply.
         'body.sd-parts-lit .sd-wrap.sd-shared-wrap::after { content:""; position:absolute; inset:0; z-index:30; pointer-events:none; border-radius:2px; background:rgba(var(--sd-part),.06); box-shadow:inset 0 0 0 1px rgba(var(--sd-part),.55); }',
-        'body.sd-parts-lit .sd-wrap.sd-shared-wrap:not(.sd-system-wrap):not(.sd-selected):not(:hover) > .sd-tb { display:flex !important; top:0 !important; left:0 !important; right:auto !important; border-radius:0 0 4px 0 !important; background:rgb(var(--sd-part)) !important; }',
-        'body.sd-parts-lit .sd-wrap.sd-shared-wrap:not(.sd-system-wrap):not(.sd-selected):not(:hover) > .sd-tb > .sd-tb-name.sd-part-tag { display:flex !important; }',
+        'body.sd-parts-lit .sd-wrap.sd-shared-wrap:not(.sd-system-wrap):not(.sd-part-bare):not(.sd-selected):not(:hover) > .sd-tb { display:flex !important; top:0 !important; left:0 !important; right:auto !important; border-radius:0 0 4px 0 !important; background:rgb(var(--sd-part)) !important; }',
+        'body.sd-parts-lit .sd-wrap.sd-shared-wrap:not(.sd-system-wrap):not(.sd-part-bare):not(.sd-selected):not(:hover) > .sd-tb > .sd-tb-name.sd-part-tag { display:flex !important; }',
         _sdPartBoxless(' > .sd-wrap.sd-shared-wrap::after', 'display:none !important;'),
-        _sdPartBoxless(' > .sd-wrap.sd-shared-wrap > :not(.sd-tb)', 'outline:1px solid rgba(var(--sd-part),.55) !important; outline-offset:-1px !important; background-color:rgba(var(--sd-part),.06);', 'body.sd-parts-lit '),
+        _sdPartBoxless(' > .sd-wrap.sd-shared-wrap > :not(.sd-tb)', 'outline:1px solid rgba(var(--sd-part),.55) !important; outline-offset:-1px !important; box-shadow:inset 0 0 0 9999px rgba(var(--sd-part),.06);', 'body.sd-parts-lit '),
+        // A shared component whose element is laid out by the parent it stands
+        // in (_sdPartBareWants(): a column of a row, an item of a flex box or
+        // a grid, a word in a line) has no box: the page prints the element
+        // there with nothing round it. The frames, the wash and the drop
+        // marks go on the element; the tag is placed at it
+        // (_sdPlaceChromeOf()) while it shows.
+        '.sd-wrap.sd-shared-wrap.sd-part-bare:not(.d-none):not(.sd-state-off), .sd-part-bare > .sd-shared-inner, ' +
+            '.sd-part-bare > .sd-shared-inner > .sd-wrap[data-sd-type="root"], .sd-part-bare > .sd-shared-inner > .sd-wrap[data-sd-type="root"] > :not(.sd-tb) { display:contents !important; }',
+        '.sd-wrap.sd-shared-wrap.sd-part-bare.sd-part-bare::before, .sd-wrap.sd-shared-wrap.sd-part-bare.sd-part-bare::after { display:none !important; }',
+        '.sd-wrap.sd-part-bare:not(.sd-selected):not(.sd-part-hov) > .sd-tb { display:none !important; }',
+        _sdPartElsRule([''], 'outline:1px solid rgba(var(--sd-part),.55) !important; outline-offset:-1px !important; box-shadow:inset 0 0 0 9999px rgba(var(--sd-part),.06);', 'body.sd-parts-lit '),
+        _sdPartElsRule(['.sd-drop-hl'], 'box-shadow:inset 0 0 0 2px #0d6efd !important;'),
+        _sdPartElsRule(['.sd-insert-before'], 'box-shadow:0 -2px 0 0 #0d6efd !important;'),
+        _sdPartElsRule(['.sd-insert-after'], 'box-shadow:0 2px 0 0 #0d6efd !important;'),
+        _sdPartElsRule(['.sd-insert-before-x'], 'box-shadow:-2px 0 0 0 #0d6efd !important;'),
+        _sdPartElsRule(['.sd-insert-after-x'], 'box-shadow:2px 0 0 0 #0d6efd !important;'),
         // A selected place: the elements of the component open per place
         // (_sdCoOutline()); the one typed in place.
         '.sd-co-open-el { outline:1px dashed rgba(16,185,129,.85) !important; outline-offset:1px; }',
@@ -9984,8 +10124,12 @@ const StyleDesigner = (function () {
         '.sd-ghost { pointer-events:none !important; user-select:none; position:relative; }',
         // A part placed outside its widget (buildNodeEl()): dashed in the
         // widget colour; faded when the page draws nothing for it.
+        // What the editor fades is faded by a filter, here and below, never
+        // by "opacity": the page's own opacity stays readable beside it, and
+        // the contrast check (_sdContrastIssues()) counts opacity as the
+        // page's. A switched-off element is left out of the check whole.
         '.sd-wrap.sd-part:not(.sd-selected) { outline:1px dashed rgba(99,102,241,.6); outline-offset:2px; }',
-        '.sd-wrap.sd-part-off { opacity:.45; }',
+        '.sd-wrap.sd-part-off { filter:opacity(.45); }',
         '.sd-ghost::after { content:""; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(135deg, rgba(99,102,241,.07) 0 6px, transparent 6px 14px); }',
         // A sample row of a table draws the hatch on its cells: a box after
         // the <tr> is one more column to the table (a month grid's eighth).
@@ -10035,7 +10179,7 @@ const StyleDesigner = (function () {
         // the site draws nothing for is faded under an amber band.
         '.sd-loop-area.sd-list-area { min-height:44px; outline-color:rgba(8,145,178,.7); background:rgba(8,145,178,.04); }',
         '.sd-list-area > .sd-loop-band, .sd-list-band-row .sd-loop-band-cell { background:#0891b2; }',
-        '.sd-list-area.sd-list-off > :not(.sd-loop-band) { opacity:.45; }',
+        '.sd-list-area.sd-list-off > :not(.sd-loop-band) { filter:opacity(.45); }',
         // A list in a <ul>/<ol> draws its frame inside the list's padding:
         // its rows' bullets would hang outside the frame, so they are drawn
         // inside it (canvas only; the site's <li> keep their bullets).
@@ -10063,7 +10207,7 @@ const StyleDesigner = (function () {
         // be cut to a letter or two, so it is left out; the element's
         // condition shows in the right panel.
         '.sd-list-td .sd-chip-row { display:none !important; }',
-        'td.sd-list-td.sd-list-off > :not(.sd-list-cell-band), th.sd-list-td.sd-list-off > :not(.sd-list-cell-band) { opacity:.45; }',
+        'td.sd-list-td.sd-list-off > :not(.sd-list-cell-band), th.sd-list-td.sd-list-off > :not(.sd-list-cell-band) { filter:opacity(.45); }',
         'table:has(> thead > tr > .sd-list-td, > tbody > tr > .sd-list-td) { table-layout:fixed; width:100%; }',
         // ─── Feature switched off in the options panel ───────────────────────
         // Catalog search / filter elements whose feature is toggled off. They
@@ -10102,8 +10246,8 @@ const StyleDesigner = (function () {
         // drawn at 55 % while the form is not being tried (board C3 line 2;
         // the part 'formtry' marks them, fade()). Its chip keeps full colour
         // where it stands in the row or one box down.
-        '.sd-wrap.sd-cf-rule-fade > :not(.sd-tb):not(.sd-chip-row):not(:has(> .sd-chip-row)) { opacity:.55; }',
-        '.sd-wrap.sd-cf-rule-fade > .sd-wrap:has(> .sd-chip-row) > :not(.sd-tb):not(.sd-chip-row) { opacity:.55; }',
+        '.sd-wrap.sd-cf-rule-fade > :not(.sd-tb):not(.sd-chip-row):not(:has(> .sd-chip-row)) { filter:opacity(.55); }',
+        '.sd-wrap.sd-cf-rule-fade > .sd-wrap:has(> .sd-chip-row) > :not(.sd-tb):not(.sd-chip-row) { filter:opacity(.55); }',
         '.sd-chip-off { background:#64748b; letter-spacing:.02em; text-transform:uppercase; }',
         // A placed row over a short element (_sdChipRowSpot()): a dot on its
         // corner, the chips' text in the dot's title.
@@ -10217,11 +10361,11 @@ const StyleDesigner = (function () {
         '.sd-wrap.sd-fx-flat.sd-hov.sd-hov:hover > ' + _SD_FX_EL + ' { outline:1px solid rgba(13,110,253,.35); outline-offset:-1px; }',
         '.sd-wrap.sd-fx-flat.sd-has-issue > ' + _SD_FX_EL + ' { outline:1px solid rgba(240,192,64,.7); outline-offset:-1px; }',
         '.sd-wrap.sd-fx-flat.sd-selected > ' + _SD_FX_EL + ' { outline:1px solid rgba(13,110,253,.7) !important; outline-offset:-1px !important; }',
-        '.sd-wrap.sd-fx-flat.sd-drop-hl > ' + _SD_FX_EL + ' { box-shadow:inset 0 0 0 2px #0d6efd !important; }',
-        '.sd-wrap.sd-fx-flat.sd-insert-before > ' + _SD_FX_EL + ' { box-shadow:0 -2px 0 0 #0d6efd !important; }',
-        '.sd-wrap.sd-fx-flat.sd-insert-after > ' + _SD_FX_EL + ' { box-shadow:0 2px 0 0 #0d6efd !important; }',
-        '.sd-wrap.sd-fx-flat.sd-insert-before-x > ' + _SD_FX_EL + ' { box-shadow:-2px 0 0 0 #0d6efd !important; }',
-        '.sd-wrap.sd-fx-flat.sd-insert-after-x > ' + _SD_FX_EL + ' { box-shadow:2px 0 0 0 #0d6efd !important; }',
+        '.sd-wrap:is(.sd-fx-flat, .sd-mark-in).sd-drop-hl > ' + _SD_FX_EL + ' { box-shadow:inset 0 0 0 2px #0d6efd !important; }',
+        '.sd-wrap:is(.sd-fx-flat, .sd-mark-in).sd-insert-before > ' + _SD_FX_EL + ' { box-shadow:0 -2px 0 0 #0d6efd !important; }',
+        '.sd-wrap:is(.sd-fx-flat, .sd-mark-in).sd-insert-after > ' + _SD_FX_EL + ' { box-shadow:0 2px 0 0 #0d6efd !important; }',
+        '.sd-wrap:is(.sd-fx-flat, .sd-mark-in).sd-insert-before-x > ' + _SD_FX_EL + ' { box-shadow:-2px 0 0 0 #0d6efd !important; }',
+        '.sd-wrap:is(.sd-fx-flat, .sd-mark-in).sd-insert-after-x > ' + _SD_FX_EL + ' { box-shadow:2px 0 0 0 #0d6efd !important; }',
         '.sd-wrap.sd-fx-flat.sd-binding-off > ' + _SD_FX_EL + ' { opacity:.42; filter:grayscale(1); }',
         '.sd-wrap.sd-fx-flat.sd-binding-off.sd-selected > ' + _SD_FX_EL + ' { opacity:.75; filter:none; }',
         '.sd-wrap.sd-fx-flat.sd-binding-off::after { display:none; }',
@@ -14150,10 +14294,54 @@ const StyleDesigner = (function () {
     function _sdWrapEl(w) {
         // A summary is its own wrapper (_sdSelfWrapped()).
         if (w && w.hasAttribute && w.hasAttribute('data-sd-self')) return w;
+        if (w && w.classList && w.classList.contains('sd-part-bare')) return _sdPartEls(w)[0] || null;
         for (var c = w ? w.firstElementChild : null; c; c = c.nextElementSibling) {
             if (!c.matches(_SD_FX_CHROME)) return c;
         }
         return null;
+    }
+
+    // The page's elements a shared component's wrapper holds, past its inner
+    // holder and the root of a component of several elements. Empty while the component is only a placeholder.
+    function _sdPartEls(w) {
+        var inner = w.querySelector(':scope > .sd-shared-inner');
+        var top = inner ? inner.querySelector(':scope > .sd-wrap') : null;
+        if (!top) return [];
+        var wraps = top.getAttribute('data-sd-type') === 'root'
+            ? Array.prototype.slice.call(top.querySelectorAll(':scope > :not(.sd-tb) > .sd-wrap')) : [top];
+        return wraps.map(function (x) {
+            return x.matches(_SD_PART_SELF) ? x : _sdWrapEl(x);
+        }).filter(Boolean);
+    }
+
+    // Whether a shared component's wrapper stands between its element and the
+    // layout that places it on the page (sd-part-bare): the parent lays its
+    // children out itself (a row, a flex box, a grid, a table), styles its
+    // direct children (a button group, an accordion), or the element runs in
+    // the line, floats or is placed absolutely. In a plain run of blocks the
+    // box changes nothing and stays: it holds the part's frame and tag.
+    function _sdPartBareWants(w, win) {
+        if (w.style.display) return false;
+        var el = _sdPartEls(w)[0], p = el ? _sdLayoutParent(w) : null;
+        if (!p) return false;
+        // No wrapper has a box there (_sdFxFlatOn()).
+        if (_sdFxFlatOn()) return true;
+        if (/flex|grid|table(?!-cell|-caption)/.test(win.getComputedStyle(p).display)) return true;
+        if (p.matches(_SD_PART_BOXLESS.join(', '))) return true;
+        var cs = win.getComputedStyle(el);
+        return cs.display.indexOf('inline') === 0 || cs.position === 'absolute' || cs.cssFloat !== 'none';
+    }
+
+    // Sets sd-part-bare where it is wanted. A component inside another one is
+    // measured again once the outer one is out of its way.
+    function _sdPartBarePass(win) {
+        var parts = Array.prototype.slice.call(canvasDoc.querySelectorAll('div.sd-shared-wrap:not(.sd-system-wrap)'));
+        for (var turn = 0; parts.length && turn < 4; turn++) {
+            var flip = parts.filter(function (w) { return _sdPartBareWants(w, win) !== w.classList.contains('sd-part-bare'); });
+            if (!flip.length) return;
+            _sdPartTwinSheet();
+            flip.forEach(function (w) { w.classList.toggle('sd-part-bare'); });
+        }
     }
 
     // The nearest ancestor that draws a box; display:contents ones are
@@ -14170,6 +14358,17 @@ const StyleDesigner = (function () {
     function _sdBoxRect(w) {
         var r = w.getBoundingClientRect();
         if (r.width || r.height) return r;
+        // A shared component of several elements stands for all of them.
+        if (w.classList.contains('sd-part-bare')) {
+            var rs = _sdPartEls(w).map(function (e) { return e.getBoundingClientRect(); })
+                .filter(function (b) { return b.width || b.height; });
+            if (rs.length) {
+                var l = Math.min.apply(null, rs.map(function (b) { return b.left; })), t = Math.min.apply(null, rs.map(function (b) { return b.top; }));
+                return new w.ownerDocument.defaultView.DOMRect(l, t,
+                    Math.max.apply(null, rs.map(function (b) { return b.right; })) - l,
+                    Math.max.apply(null, rs.map(function (b) { return b.bottom; })) - t);
+            }
+        }
         var el = _sdWrapEl(w);
         return el ? el.getBoundingClientRect() : r;
     }
@@ -14226,7 +14425,7 @@ const StyleDesigner = (function () {
             }
             var el = flat ? _sdWrapEl(w) : w;
             if (!el) return;
-            var er = el.getBoundingClientRect();
+            var er = _sdBoxRect(w);
             if (!er.width && !er.height) return;
             parts.forEach(function (p) {
                 if (win.getComputedStyle(p).display === 'none') return;
@@ -14557,6 +14756,7 @@ const StyleDesigner = (function () {
         var win = canvasDoc.defaultView;
         if (!win) return;
         _sdBridgeSheets();
+        _sdPartBarePass(win);
         // An inline wrapper around an element its classes turn into a block
         // (span.d-block.ratio, a.d-block, a.btn.w-100) kept the tag's inline
         // display and shrank around it: a 16:9 picture frame came out zero
@@ -14650,6 +14850,7 @@ const StyleDesigner = (function () {
                         // stays positioned: script does not place those. The
                         // element is then placed by that wrapper, inside the
                         // widget, as before this pass.
+                        if (p.classList.contains('sd-part-bare')) continue;
                         if (p.classList.contains('sd-binding-off') || p.classList.contains('sd-shared-wrap')) break;
                         if (unposWraps.indexOf(p) === -1) unposWraps.push(p);
                         continue;
@@ -14830,6 +15031,9 @@ const StyleDesigner = (function () {
     // rewrite the browser rejects leaves the rule as it was.
 
     var _SD_BR_WRAP = 'div.sd-wrap:not([data-sd-type="col"])';
+    // Not the wrapper right inside a see-through shared component: its place
+    // is the component's.
+    var _SD_BR_NOT_PART = ':not(:where(.sd-part-bare > .sd-shared-inner) > *)';
     // Appended to every compound: a wrapper, a piece of editor chrome or a
     // canvas-only holder is never one of the page's elements. They all carry
     // an `sd-` class; the page elements that do too are a ghost record, a
@@ -15274,8 +15478,17 @@ const StyleDesigner = (function () {
         }
         return {
             plain: base,
-            u: base + struct.join('') + (struct.length ? ':not(:where(' + _SD_BR_WRAP + ') > *)' : ''),
-            w: ':where(' + _SD_BR_WRAP + ')' + structW + ' > ' + base,
+            u: base + struct.join('') + (struct.length ? ':not(:where(' + _SD_BR_WRAP + ') > *)' + _SD_BR_NOT_PART : ''),
+            w: ':where(' + _SD_BR_WRAP + ')' + structW + (struct.length ? _SD_BR_NOT_PART : '') + ' > ' + base,
+            // The same through a see-through shared component, whose place
+            // among its siblings is the element's: an element that is its own
+            // wrapper (a column) and one inside its wrapper, alone in the
+            // component or in its root.
+            part: _SD_PART_AT.reduce(function (out, at) {
+                var head = ':where(.sd-part-bare)' + structW + at;
+                out.push(head + base, head + ':where(' + _SD_BR_WRAP + ') > ' + base);
+                return out;
+            }, []),
             hasStruct: struct.length > 0,
             pe: pe
         };
@@ -15299,11 +15512,11 @@ const StyleDesigner = (function () {
             var comb = i ? toks[i - 1].v : '';
             var alts;
             if (!comb) {
-                alts = cp.hasStruct ? [cp.u, cp.w] : [cp.plain];
+                alts = cp.hasStruct ? [cp.u, cp.w].concat(cp.part) : [cp.plain];
             } else if (comb === ' ') {
-                alts = cp.hasStruct ? [ctx + ' ' + cp.u, ctx + ' ' + cp.w] : [ctx + ' ' + cp.plain];
+                alts = (cp.hasStruct ? [cp.u, cp.w].concat(cp.part) : [cp.plain]).map(function (a) { return ctx + ' ' + a; });
             } else if (comb === '>') {
-                alts = [ctx + ' > ' + cp.u, ctx + ' > ' + cp.w];
+                alts = [cp.u, cp.w].concat(childCount <= 3 ? cp.part : []).map(function (a) { return ctx + ' > ' + a; });
                 // A loop area renders its records straight into this parent
                 // (a .row, mostly): its records are children here too.
                 if (childCount <= 2 && last) {
@@ -15311,7 +15524,11 @@ const StyleDesigner = (function () {
                     alts.push(ctx + ' > ' + W + ' > ' + LA + ' > ' + cp.w);
                 }
             } else if (comb === '+' || comb === '~') {
-                alts = [ctx + ' ' + comb + ' ' + cp.u, W + ':has(> :is(' + ctx + ')) ' + comb + ' ' + cp.w];
+                // Either neighbour may be the element of a shared component.
+                var beside = W + ':has(> :is(' + ctx + '), ' + _SD_PART_AT.map(function (at) {
+                    return at.trim() + ' :is(' + ctx + '), ' + at.trim() + ' ' + W + ' > :is(' + ctx + ')';
+                }).join(', ') + ') ' + comb + ' ';
+                alts = [ctx + ' ' + comb + ' ' + cp.u].concat([cp.w].concat(cp.part).map(function (a) { return beside + a; }));
             } else {
                 return null;
             }
@@ -16520,10 +16737,10 @@ const StyleDesigner = (function () {
                 _lastDragData = dragData; _lastDragDataTime = Date.now();
                 e.dataTransfer.effectAllowed = 'move';
                 e.dataTransfer.setData('text/plain', node._id);
-                wrapper.style.opacity = '0.45';
+                wrapper.classList.add('sd-dragging');
             });
             dragHandle.addEventListener('dragend', function () {
-                wrapper.style.opacity = '';
+                wrapper.classList.remove('sd-dragging');
                 _clearAlignGuides();
                 // Defer the dragData clear by a tick so a racing `drop` event
                 // (Firefox / deeply-nested target) still sees the data.
@@ -18148,7 +18365,7 @@ const StyleDesigner = (function () {
     var SD_LIST_SAMPLE_ROWS = {
         // An earlier order of the member, cancelled.
         'account.orders': [
-            { __order_id: '1038', __order_no: '12301', __order_total: '₺150,00', __order_status: 'cancelled', __order_is_cancelled: '1', __order_url: '/order?id=1038' }
+            { __order_id: '1038', __order_no: '12301', __order_total: _sdMoney(150), __order_status: 'cancelled', __order_is_cancelled: '1', __order_url: '/order?id=1038' }
         ],
         // A second upcoming booking still to be confirmed; a past one.
         'account.upcoming_bookings': [
@@ -18164,7 +18381,7 @@ const StyleDesigner = (function () {
         // A paused subscription beside the active one; a used store credit
         // card beside the open one, and a second order that spent it.
         'account.subscriptions': [
-            { __subscription_id: '7', __subscription_product: _sdT('Coffee of the month'), __subscription_quantity: _sdT('Quantity:') + ' 2', __subscription_amount: '89,00 TRY',
+            { __subscription_id: '7', __subscription_product: _sdT('Coffee of the month'), __subscription_quantity: _sdT('Quantity:') + ' 2', __subscription_amount: _sdMoneyCoded(89),
               __subscription_status: 'paused', __subscription_status_label: _sdT('Paused'), __subscription_tone: 'secondary',
               __subscription_next: _sdT('Next charge:') + ' 01.12.2026', __subscription_price: '', __subscription_card: '',
               __subscription_event: _sdT('Last event:') + ' ' + _sdT('Paused') + ' (02.11.2026)', __subscription_confirm_url: '',
@@ -18174,11 +18391,11 @@ const StyleDesigner = (function () {
         ],
         'account.store_credit': [
             { __credit_id: '5', __credit_kind_label: _sdT('Refund'), __credit_reason: '', __credit_state: 'used',
-              __credit_state_label: _sdT('Used'), __credit_tone: 'secondary', __credit_balance: '₺0,00', __credit_amount: '₺40,00',
+              __credit_state_label: _sdT('Used'), __credit_tone: 'secondary', __credit_balance: _sdMoney(0), __credit_amount: _sdMoney(40),
               __credit_last_day: '', __credit_has_uses: '' }
         ],
         'account.store_credit_uses': [
-            { __credit_use_order_no: '12301', __credit_use_order_url: '/order?id=1038', __credit_use_date: '14.10.2026', __credit_use_amount: '₺15,00' }
+            { __credit_use_order_no: '12301', __credit_use_order_url: '/order?id=1038', __credit_use_date: '14.10.2026', __credit_use_amount: _sdMoney(15) }
         ],
         // An order whose tickets were all used, beside the preview's valid one.
         'account.tickets': [
@@ -18193,7 +18410,7 @@ const StyleDesigner = (function () {
         ],
         // A reward taken back, beside the preview's kept one.
         'account.referrals': [
-            { __referral_friend: 'M. Y.', __referral_date: '02.10.2026', __referral_amount: '₺50,00', __referral_state: 'taken_back',
+            { __referral_friend: 'M. Y.', __referral_date: '02.10.2026', __referral_amount: _sdMoney(50), __referral_state: 'taken_back',
               __referral_state_label: _sdT('Taken back'), __referral_tone: 'secondary' }
         ],
         // A waitlist place after the preview's signed shift.
@@ -18221,14 +18438,14 @@ const StyleDesigner = (function () {
         // mug, no product form.
         'checkout.lines': [
             { __line_key: '2', __line_title_html: _sdT('Ceramic Mug'), __line_name: 'PRD-1002', __line_qty: '1',
-              __line_price_html: '<span style="white-space: nowrap">₺150,00</span>', __line_has_price: '1',
-              __line_amount_html: '<span style="white-space: nowrap">₺150,00</span>', __line_forms_html: '', __line_has_forms: '' }
+              __line_price_html: _sdMoneyNowrap(150), __line_has_price: '1',
+              __line_amount_html: _sdMoneyNowrap(150), __line_forms_html: '', __line_has_forms: '' }
         ],
         // The checkout's gift cards after the first (_SD_LIST_ROW_PREVIEWS):
         // 25 + 40 + 10 make the sample order's gift card discount.
         'checkout.gift_cards': [
-            { __gift_card_code: '************5678', __gift_card_amount: '₺40,00', __gift_card_balance: '₺0,00', __gift_card_remove_url: '#' },
-            { __gift_card_code: '************9012', __gift_card_amount: '₺10,00', __gift_card_balance: '₺90,00', __gift_card_remove_url: '#' }
+            { __gift_card_code: '************5678', __gift_card_amount: _sdMoney(40), __gift_card_balance: _sdMoney(0), __gift_card_remove_url: '#' },
+            { __gift_card_code: '************9012', __gift_card_amount: _sdMoney(10), __gift_card_balance: _sdMoney(90), __gift_card_remove_url: '#' }
         ],
         // The second line of the sample order again: an item that may go to
         // the address, under the card's restricted one. Its amount is read when
@@ -18240,7 +18457,7 @@ const StyleDesigner = (function () {
             { __offer_code: 'SHIP500', __offer_text: _sdT('Free shipping over 500') }
         ],
         'checkout.periods': [
-            { __period_name: _sdT('Yearly'), __period_subtotal: '₺499,00', __period_tax: '₺99,80', __period_total: '₺598,80' }
+            { __period_name: _sdT('Yearly'), __period_subtotal: _sdMoney(499), __period_tax: _sdMoney(99.8), __period_total: _sdMoney(598.8) }
         ],
         'order.steps': [
             { __step_kind: 'paid', __step_label: _sdT('Payment Received'), __step_date: '20.10.2026 10:05' },
@@ -19172,11 +19389,11 @@ const StyleDesigner = (function () {
                     _lastDragData = dragData; _lastDragDataTime = Date.now();
                     e.dataTransfer.effectAllowed = 'move';
                     e.dataTransfer.setData('text/plain', node.type);
-                    wrapper.style.opacity = '0.45';
+                    wrapper.classList.add('sd-dragging');
                 });
                 dragHandle.addEventListener('dragend', function(e) {
                     e.stopPropagation();
-                    wrapper.style.opacity = '';
+                    wrapper.classList.remove('sd-dragging');
                     _clearAlignGuides();
                     // Defer dragData clear so a racing `drop` (Firefox / deeply
                     // nested target) still sees the payload.
@@ -20545,16 +20762,16 @@ const StyleDesigner = (function () {
         '__item_summary': _sdT('A sample product description — short and clear.'),
         '__cart_section_label': _sdT('Cart'),
         '__currency_symbol': _sdCurrencySymbol(),
-        '__currency_code': 'USD',
+        '__currency_code': _sdBaseCurrencyCode(),
         '__order_number': 'PG-12345',
         '__order_status': _sdT('Completed'),
         '__shipping_method_name': _sdT('Standard Shipping'),
         '__add_button_label': _sdT('Continue'),
         '__back_label': _sdT('Back'),
         '__code': '',
-        '__product_line': _sdT('Sample Product Name') + ' ($45.00)',
-        '__product_lines_html': '<ul><li>' + _sdT('Sample Product Name') + ' ($45.00)</li></ul>',
-        '__product_choice_options': '<option selected>' + _sdT('Sample Product Name') + ' ($45.00)</option>',
+        '__product_line': _sdT('Sample Product Name') + ' (' + _sdMoney(45) + ')',
+        '__product_lines_html': '<ul><li>' + _sdT('Sample Product Name') + ' (' + _sdMoney(45) + ')</li></ul>',
+        '__product_choice_options': '<option selected>' + _sdT('Sample Product Name') + ' (' + _sdMoney(45) + ')</option>',
         '__keywords_html': '<a href="#">' + _sdT('Linen') + '</a>\n<a href="#">' + _sdT('Relaxed fit') + '</a>',
         '__folder_name': _sdT('Documents'),
         '__album_name': _sdT('Photo Gallery'),
@@ -22796,7 +23013,7 @@ const StyleDesigner = (function () {
     // is kept in (the base), whatever currency was picked on the site.
     function _sdOrderSampleMoney(region) {
         var symbol = (region === 'order_view') ? _sdBaseCurrencySymbol() : '';
-        return function (amount) { return _sdMoney(amount, symbol); };
+        return function (amount) { return _sdMoney(amount, symbol, true); };
     }
 
     // The two addresses, as lines: [first, last, company, line 1, line 2,
@@ -22857,7 +23074,7 @@ const StyleDesigner = (function () {
             __item_booking: '',
             __order_po_number: 'PO-7781', __order_custom_field_1_label: _sdT('Tax office'), __order_custom_field_1: _sdT('Springfield'),
             __order_custom_field_2_label: _sdT('Tax number'), __order_custom_field_2: '1234567890',
-            __order_gift_card_discount: money(0), __order_currency: 'TRY', __order_paid_date: stamp,
+            __order_gift_card_discount: money(0), __order_currency: _sdBaseCurrencyCode(), __order_paid_date: stamp,
             __order_cancelled_date: stamp, __order_cancellation_reason: _sdT('Ordered by mistake'),
             __order_refund_status: _sdT('Not refunded'), __order_refunded_amount: money(0), __order_refunded_date: stamp,
             __order_is_tax_exempt: '',
@@ -23078,13 +23295,13 @@ const StyleDesigner = (function () {
             __username: 'alex', username: 'alex', __user_username: 'alex', __user_badge_class: 'software_badge', account_id: '3',
             __email: email, __email_address: email, email_address: email, __user_email: email,
             __user_name: full, __user_first_name: bill[0], __user_initials: initials, __display_name: full,
-            __store_credit_balance: '₺35,00',
+            __store_credit_balance: _sdMoney(35),
             // The sentences of the lists that hold only the newest rows.
             __orders_note: _sdT('Showing the newest {var:1} of {var:2} orders. An older one opens from the link in its e-mail; if you no longer have it, please contact us.', ['50', '180']),
             __subscriptions_note: _sdT('Every subscription that can still charge you is listed. Of the cancelled and ended ones, the newest {var:1} of {var:2} are shown; for an older one, please contact us.', ['50', '180']),
             __tickets_note: _sdT('Showing the newest {var:1} of {var:2} orders with tickets. Older tickets open from the link in their e-mail; if you no longer have it, please contact us.', ['50', '180']),
             // The referral programme: a smallest order set, one reward kept.
-            __referral_reward: '₺50,00', __referral_smallest: '₺250,00', __referral_count: '1', __referral_earned: '₺50,00',
+            __referral_reward: _sdMoney(50), __referral_smallest: _sdMoney(250), __referral_count: '1', __referral_earned: _sdMoney(50),
             __referral_whatsapp_url: '#', __referral_email_url: '#', __referral_x_url: '#', __referral_facebook_url: '#',
             full_name: full, first_name: bill[0], last_name: bill[1],
             __user_badge: _sdT('Gold member'), member_id: 'M-1042', member: '1',
@@ -24781,9 +24998,17 @@ const StyleDesigner = (function () {
             if (m !== mark && cl.contains(m)) cl.remove(m);
         }
         if (mark) {
-            if (!cl.contains(mark)) cl.add(mark);
+            if (!cl.contains(mark)) {
+                cl.add(mark);
+                // A wrapper without a box (an item of a flex row or a grid)
+                // shows no line of its own: its element shows it.
+                var win = el.ownerDocument && el.ownerDocument.defaultView;
+                if (win && win.getComputedStyle(el).display === 'contents') cl.add('sd-mark-in');
+                else if (cl.contains('sd-mark-in')) cl.remove('sd-mark-in');
+            }
             _sdDropMarkEl = el;
         } else {
+            if (cl.contains('sd-mark-in')) cl.remove('sd-mark-in');
             el._sdDropZone = null;
             if (_sdDropMarkEl === el) _sdDropMarkEl = null;
         }
@@ -42923,6 +43148,19 @@ const StyleDesigner = (function () {
         return true;
     }
 
+    // Alt+Up and Alt+Down with the focus outside a text: the selected
+    // element goes before the sibling above or after the one below, as from
+    // its Overview row. True when the key is the editor's, with nothing
+    // selected too, so no other part of the panel acts on it; a window that
+    // is open, the Prototype view and a control with the same keys of its
+    // own keep theirs.
+    function _sdAltMoveKey(e) {
+        if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return false;
+        if (e.defaultPrevented || (_sdProto && _sdProto.open) || document.querySelector('dialog[open], .modal.show, .sd-note-overlay')) return false;
+        if (selectedNode && selectedNode.type !== 'root') _sdTreeKeyMove(selectedNode, e.key === 'ArrowUp' ? 'up' : 'down');
+        return true;
+    }
+
     // ── Select similar ──────────────────────────────────────────────────────
     // "Select similar" chooses every element like the selected one (the
     // `similar` part, run on the first press). _sdSim holds the ids the
@@ -57463,7 +57701,7 @@ const StyleDesigner = (function () {
     // _apply_catalog_item_view_bindings()); '' for another section.
     /* @pg-site-output */
     function _sdCatalogDetailSectionHtml(section) {
-        var line = esc(_sdT('Sample Product Name')) + ' ($45.00)';
+        var line = esc(_sdT('Sample Product Name') + ' (' + _sdMoney(45) + ')');
         if (section === 'group_tree') return _sdCatalogGroupTreeHtml(SD_CATALOG_GROUPS_SAMPLE, SD_CATALOG_ACTIVE_GROUP, 0);
         if (section === 'keywords') return '<a href="#">' + esc(_sdT('Linen')) + '</a>\n<a href="#">' + esc(_sdT('Relaxed fit')) + '</a>';
         if (section === 'product_lines') return '<ul><li>' + line + '</li><li>' + line + '</li></ul>';
@@ -59406,7 +59644,7 @@ const StyleDesigner = (function () {
                         + _sdAccountSubscriptionAddressHtml(r.__subscription_product) };
             }));
         }
-        if (section === 'store_credit_convert') return _sdAccountCreditConvertHtml('120', '₺12,00');
+        if (section === 'store_credit_convert') return _sdAccountCreditConvertHtml('120', _sdMoney(12));
         if (section === 'tickets') return _sdAccountTicketsHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.tickets']));
         if (section === 'requests') return _sdAccountRequestsHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.requests']));
         if (section === 'volunteering') return _sdAccountVolunteeringHtml([_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.volunteering']));
@@ -59424,7 +59662,7 @@ const StyleDesigner = (function () {
                 return { order_number: u.__credit_use_order_no, view_url: u.__credit_use_order_url, date_info: u.__credit_use_date, amount_info: u.__credit_use_amount };
             };
             var uses = [use(_SD_LIST_ROW_PREVIEWS)].concat(SD_LIST_SAMPLE_ROWS['account.store_credit_uses'].map(use));
-            return _sdAccountStoreCreditHtml('₺35,00', _sdAccountCreditConvertHtml('120', '₺12,00'), [_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.store_credit']).map(function (c, i) {
+            return _sdAccountStoreCreditHtml(_sdMoney(35), _sdAccountCreditConvertHtml('120', _sdMoney(12)), [_SD_LIST_ROW_PREVIEWS].concat(SD_LIST_SAMPLE_ROWS['account.store_credit']).map(function (c, i) {
                 return { kind_label: c.__credit_kind_label, state: c.__credit_state, state_label: c.__credit_state_label, reason: c.__credit_reason,
                     balance_info: c.__credit_balance, amount_info: c.__credit_amount, last_day_info: c.__credit_last_day, uses: i === 0 ? uses : [] };
             }));
@@ -81031,15 +81269,15 @@ const StyleDesigner = (function () {
         __offer_action_url:    '#',
         __offer_action_label:  _sdT('More Info'),
         __gift_card_code:      '************1234',
-        __gift_card_amount:    '₺25,00',
-        __gift_card_balance:   '₺50,00',
+        __gift_card_amount:    _sdMoney(25),
+        __gift_card_balance:   _sdMoney(50),
         __gift_card_remove_url: '#',
         __ship_to_heading:     '1',
         __ship_to_person:      _sdT('Sam Carter'),
         __ship_to_address:     _sdT('Cooper Studio, Harbour Road 12, Portland, Oregon, 97201, United States'),
         __ship_to_arrival:     _sdT('Standard delivery'),
         __ship_to_method:      _sdT('Standard Shipping'),
-        __ship_to_cost_html:   '<span style="white-space: nowrap">₺49,90</span>',
+        __ship_to_cost_html:   _sdMoneyNowrap(49.9),
         __ship_to_has_cost:    '1',
         __ship_to_update_url:  '#',
         __ship_to_form_html:   '<dl class="row mb-0"><dt class="col-sm-4">' + _sdT('Door code') + '</dt><dd class="col-sm-8">4210</dd></dl>',
@@ -81048,9 +81286,9 @@ const StyleDesigner = (function () {
         __line_title_html:     _sdT('Linen Shirt'),
         __line_name:           'PRD-1001',
         __line_qty:            '2',
-        __line_price_html:     '<span style="white-space: nowrap">₺450,00</span>',
+        __line_price_html:     _sdMoneyNowrap(450),
         __line_has_price:      '1',
-        __line_amount_html:    '<span style="white-space: nowrap">₺900,00</span>',
+        __line_amount_html:    _sdMoneyNowrap(900),
         __line_stock_html:     '',
         __line_has_stock_note: '',
         __line_preorder_label: '',
@@ -81064,9 +81302,9 @@ const StyleDesigner = (function () {
         __line_card_email:     _sdT('sample@example.com'),
         __line_card_from:      _sdT('Alex Morgan'),
         __period_name:         _sdT('Monthly'),
-        __period_subtotal:     '₺49,90',
-        __period_tax:          '₺9,98',
-        __period_total:        '₺59,88',
+        __period_subtotal:     _sdMoney(49.9),
+        __period_tax:          _sdMoney(9.98),
+        __period_total:        _sdMoney(59.88),
         __recipient_index:     '1',
         __value_text:  _sdT('Example'),
         __value_param: 'example',
@@ -81081,7 +81319,7 @@ const StyleDesigner = (function () {
         __related_short_description: _sdT('Example product'),
         __related_url: '#',
         __related_image_url: '',
-        __related_price: '99.90',
+        __related_price: _sdMoney(99.9),
         __related_original_price: '',
         __related_reference_price: '',
         __related_reference_label: '',
@@ -81091,10 +81329,10 @@ const StyleDesigner = (function () {
         __bundle_item_url: '#',
         __bundle_item_image_url: '',
         __qty_break_quantity: '10',
-        __qty_break_price: '9.00',
-        __qty_break_label: _sdT('10 or more: each for 9.00'),
+        __qty_break_price: _sdMoney(9),
+        __qty_break_label: _sdT('{var:1} or more: each for {var:2}', ['10', _sdMoney(9)]),
         __product_line_name: _sdT('Sample Product Name'),
-        __product_line_price_html: '$45.00',
+        __product_line_price_html: _sdMoney(45),
         __product_line_stock: '',
         __product_line_preorder: '',
         __keyword_text: _sdT('Linen'),
@@ -81139,7 +81377,7 @@ const StyleDesigner = (function () {
         __booking_ics_url:      '#',
         __subscription_id:           '8',
         __subscription_product:      _sdT('Weekly flower box'),
-        __subscription_amount:       '149,00 TRY',
+        __subscription_amount:       _sdMoneyCoded(149),
         __subscription_status:       'active',
         __subscription_status_label: _sdT('Active'),
         __subscription_tone:         'success',
@@ -81158,14 +81396,14 @@ const StyleDesigner = (function () {
         __credit_state:       'open',
         __credit_state_label: _sdT('Open'),
         __credit_tone:        'success',
-        __credit_balance:     '₺35,00',
-        __credit_amount:      '₺50,00',
+        __credit_balance:     _sdMoney(35),
+        __credit_amount:      _sdMoney(50),
         __credit_last_day:    '31.12.2026',
         __credit_has_uses:    '1',
         __credit_use_order_no:  '12345',
         __credit_use_order_url: '/order?id=1042',
         __credit_use_date:      '20.10.2026',
-        __credit_use_amount:    '₺15,00',
+        __credit_use_amount:    _sdMoney(15),
         __tickets_order_no:     '12340',
         __tickets_order_date:   '18.11.2026',
         __tickets_events:       _sdT('Jazz night'),
@@ -81184,7 +81422,7 @@ const StyleDesigner = (function () {
         __request_url:         '#',
         __referral_friend:      'A. K.',
         __referral_date:        '18.11.2026',
-        __referral_amount:      '₺50,00',
+        __referral_amount:      _sdMoney(50),
         __referral_state:       'rewarded',
         __referral_state_label: _sdT('Rewarded'),
         __referral_tone:        'success',
@@ -81558,12 +81796,12 @@ const StyleDesigner = (function () {
                         sem('div', 'small text-body-secondary', _sdT('Quantity'), {}, [
                             text('span', '', _sdT('Quantity'), '1', '__item_qty'),
                             sem('span', '', _sdT('Times'), { text: ' × ' }),
-                            text('del', 'me-1', _sdT('Original unit price'), '₺129,90', '__item_original_price', '__item_original_price'),
-                            text('span', '', _sdT('Unit price'), '₺99,90', '__item_price')
+                            text('del', 'me-1', _sdT('Original unit price'), _sdMoney(129.9), '__item_original_price', '__item_original_price'),
+                            text('span', '', _sdT('Unit price'), _sdMoney(99.9), '__item_price')
                         ]),
                         text('div', 'small text-body-secondary', _sdT('Contents of the bundle as it was sold'), _sdT('Contents of the bundle as it was sold'), '__item_contents', '__item_contents')
                     ]),
-                    text('div', 'fw-semibold text-nowrap', _sdT('Row total'), '₺99,90', '__item_total')
+                    text('div', 'fw-semibold text-nowrap', _sdT('Row total'), _sdMoney(99.9), '__item_total')
                 ])
             ])]);
         };
@@ -81607,7 +81845,7 @@ const StyleDesigner = (function () {
                         sem('span', 'text-body-secondary', _sdT('Quantity'), {}, [
                             text('span', '', _sdT('Quantity'), '1', '__item_qty'),
                             sem('span', '', _sdT('Times'), { text: ' × ' }),
-                            text('span', '', _sdT('Unit price'), '₺99,90', '__item_price')
+                            text('span', '', _sdT('Unit price'), _sdMoney(99.9), '__item_price')
                         ])
                     ]),
                     sem('a', 'btn btn-sm btn-link text-body-secondary', _sdT('Remove from cart URL'),
@@ -81641,7 +81879,7 @@ const StyleDesigner = (function () {
                     sem('span', 'badge text-bg-secondary ms-2', _sdT('Cancelled'), { text: _sdT('Cancelled'),
                         _bindings: { show_if: '__order_is_cancelled' }, _bindParams: { show_if: { op: 'not_empty' } } })
                 ]),
-                text('span', '', _sdT('Grand total'), '₺99,90', '__order_total')
+                text('span', '', _sdT('Grand total'), _sdMoney(99.9), '__order_total')
             ])
         ])]);
     }
@@ -81693,12 +81931,12 @@ const StyleDesigner = (function () {
                         text('span', 'fw-semibold', _sdT('Gift card code (masked)'), '************1234', '__gift_card_code'),
                         sem('span', 'text-body-secondary ms-2', _sdT('Remaining Balance'), {}, [
                             sem('span', '', _sdT('Remaining Balance'), { text: _sdT('Remaining Balance') + ': ' }),
-                            text('span', '', _sdT('Remaining Balance'), '₺50,00', '__gift_card_balance')
+                            text('span', '', _sdT('Remaining Balance'), _sdMoney(50), '__gift_card_balance')
                         ])
                     ]),
                     sem('span', '', _sdT('Amount taken from the card'), {}, [
                         sem('span', '', '-', { text: '-' }),
-                        text('span', '', _sdT('Amount taken from the card'), '₺25,00', '__gift_card_amount'),
+                        text('span', '', _sdT('Amount taken from the card'), _sdMoney(25), '__gift_card_amount'),
                         sem('a', 'ms-2', _sdT('Remove'), { text: _sdT('Remove'), href: '#', _bindings: { href: '__gift_card_remove_url' } })
                     ])
                 ])
@@ -81941,7 +82179,7 @@ const StyleDesigner = (function () {
                 sem('h2', 'h6 mb-2', _sdT('Heading'), { text: _sdT('Quantity prices') }),
                 createNode('semantic', { tag: 'ul', cssClass: (bs ? 'list-group mb-0 ' : '') + 'pg-field-value', customName: _sdT('Quantity prices') }, [
                     createNode('loop_area', { source: source }, [
-                        sem('li', 'list-group-item small', _sdT('Quantity price'), { text: _sdT('10 or more: each for 9.00'),
+                        sem('li', 'list-group-item small', _sdT('Quantity price'), { text: _sdT('{var:1} or more: each for {var:2}', ['10', _sdMoney(9)]),
                             _bindings: { text: '__qty_break_label' } })
                     ])
                 ])
@@ -89750,6 +89988,20 @@ const StyleDesigner = (function () {
         return ['pre', 'textarea', 'code'].indexOf(String(node.props.tag || '').toLowerCase()) === -1;
     }
 
+    function _sdInlineTagged(c) {
+        return !!(c && c.type === 'semantic' && _SD_INLINE_WRAP_TAGS.indexOf(String(c.props.tag || '').toLowerCase()) !== -1);
+    }
+
+    // Whether a shared component puts only inline elements on the page.
+    function _sdSharedRunsInline(c) {
+        if (!c || c.type !== 'shared_ref') return false;
+        var held = _sharedCache[parseInt((c.props && c.props.sharedId) || 0, 10)];
+        var top = held && held.tree;
+        if (!top) return false;
+        var els = top.type === 'root' ? (top.children || []) : [top];
+        return els.length > 0 && els.every(function (x) { return _sdIsPhrasing(x) || _sdInlineTagged(x); });
+    }
+
     // Where the canvas draws a space between two children: entry i is true
     // when child i and the inline child written before it are kept apart by
     // the line break _sdEmitKidsRuns() writes between them, which the
@@ -89777,7 +90029,8 @@ const StyleDesigner = (function () {
             // An inline element of other parts (a label, a button) is
             // written on lines of its own, never joined: a space on each
             // side where it stands between inline neighbours.
-            var inl = c && c.type === 'semantic' && _SD_INLINE_WRAP_TAGS.indexOf(String(c.props.tag || '').toLowerCase()) !== -1;
+            // So is a shared component's element.
+            var inl = _sdInlineTagged(c) || _sdSharedRunsInline(c);
             if (inl && prev !== null) gaps[i] = true;
             prev = inl ? true : null;
         });
@@ -109513,7 +109766,8 @@ const StyleDesigner = (function () {
                     ['Delete',              _sdT('Delete the selected element')],
                     ['Ctrl+F',              _sdT('Find & Replace')],
                     ['N',                   _sdT('Add / edit a note on the selected element')],
-                    ['M',                   _sdT('Move the selected element to another place')]
+                    ['M',                   _sdT('Move the selected element to another place')],
+                    ['Alt+↑  /  Alt+↓',     _sdT('Move the element up / down among its siblings')]
                 ]},
                 { title: _sdT('View & Preview'), rows: [
                     ['Ctrl+Shift+P',        _sdT('Command palette')],
@@ -109535,7 +109789,6 @@ const StyleDesigner = (function () {
                 { title: _sdT('Overview rows'), rows: [
                     ['↑  /  ↓',             _sdT('Go to the row above / below')],
                     ['←  /  →',             _sdT('Close / open the row')],
-                    ['Alt+↑  /  Alt+↓',     _sdT('Move the element up / down among its siblings')],
                     ['Alt+←  /  Alt+→',     _sdT('Move the element one level out / in')],
                     ['Ctrl+X, Ctrl+V',      _sdT('Cut the element, then put it after another row')]
                 ]},
@@ -113909,7 +114162,17 @@ const StyleDesigner = (function () {
     // and elements a switched-off feature drops from the page.
     var _SD_CANVAS_AUDIT_SKIP = '.sd-tb, .sd-persistent-note, .sd-issue-badge, .sd-chip-row, .sd-region-ph, .sd-system-template-band, ' +
         '.sd-system-empty-hint, .sd-system-placeholder, .sd-section-binding-hint, .sd-loop-band, .sd-loop-band-row, ' +
-        '.sd-loop-empty-cell, .sd-dz, .sd-img-placeholder, .sd-drag-ghost, .sd-ghost, .sd-align-guide, .sd-binding-off, .sd-editor-ph';
+        '.sd-loop-empty-cell, .sd-dz, .sd-img-placeholder, .sd-drag-ghost, .sd-ghost, .sd-align-guide, .sd-binding-off, .sd-editor-ph, ' +
+        '.sd-list-cell-band, .sd-ghost-note, .sd-cf-try-note, .sd-legacy-band, .sd-region-email-note, .sd-shared-placeholder, .sd-custom-php-placeholder';
+
+    // The colours the editor washes a part of the page in: a repeated row's
+    // cells, the selection, an open drop target.
+    var _SD_EDITOR_TINTS = [[99, 102, 241, 0.04], [99, 102, 241, 0.14], [99, 102, 241, 0.08], [13, 110, 253, 0.02], [13, 110, 253, 0.04], [8, 145, 178, 0.04]];
+    function _sdEditorTint(c) {
+        return !!c && _SD_EDITOR_TINTS.some(function (t) {
+            return t[0] === c[0] && t[1] === c[1] && t[2] === c[2] && Math.abs(t[3] - c[3]) < 0.005;
+        });
+    }
 
     // An editor box around an element: its background (the selection tint,
     // the loop area's) and its display are the editor's, not the page's.
@@ -114008,13 +114271,13 @@ const StyleDesigner = (function () {
             ignore: _sdCanvasEditorBox,
             // The canvas grid overlay is the body's background image.
             noImage: function (el) { return el === body && body.classList.contains('sd-grid-overlay'); },
-            // The editor tints the cells of a repeated table row; under the
-            // tint is the table's own colour (Bootstrap's --bs-table-bg).
+            // Under the editor's tint is the table's own colour (Bootstrap's
+            // --bs-table-bg on a cell), or nothing; a background the page
+            // itself keeps over the tint counts.
             background: function (el, cs) {
-                if ((el.tagName === 'TD' || el.tagName === 'TH') && el.parentElement && el.parentElement.classList.contains('sd-loop-tr')) {
-                    return PgContrast.parse(cs.getPropertyValue('--bs-table-bg')) || [0, 0, 0, 0];
-                }
-                return undefined;
+                if (!_sdEditorTint(PgContrast.parse(cs.backgroundColor))) return undefined;
+                var cell = el.tagName === 'TD' || el.tagName === 'TH';
+                return (cell && PgContrast.parse(cs.getPropertyValue('--bs-table-bg'))) || [0, 0, 0, 0];
             }
         };
         var cache = (typeof WeakMap === 'function') ? new WeakMap() : null;
@@ -115099,6 +115362,9 @@ const StyleDesigner = (function () {
                 e.preventDefault();
                 return;
             }
+            // Alt+Up, Alt+Down — the selected element among its siblings, as
+            // from the canvas.
+            if (!_sdKeyTyped(e) && _sdAltMoveKey(e)) { e.preventDefault(); return; }
             // S — Select similar, as from the canvas.
             if (!e.target.isContentEditable && !(e.target.closest && e.target.closest('dialog, .sd-note-overlay')) && _sdSimKey(e)) {
                 e.preventDefault();

@@ -143,3 +143,16 @@ function test_product_import_run_is_its_owners()
 	pg_assert_true(($right !== false) && ($right < strpos($source, "pg_list_run_notes('products'")) && ($right < strpos($source, "pg_list_run_answer('products'")), 'by whoever opens the address');
 	pg_assert_true(strpos($source, 'validate_token_field();') < strpos($source, "pg_list_run_answer('products'"), 'and the form\'s token');
 }
+
+function test_product_run_long_cells()
+{
+	$names = array(0 => 'name', 1 => 'title', 2 => 'gtin', 3 => 'image_name', 5 => 'weight');
+	$heads = array('Product ID', 'Web Browser Title', 'gtin', 'image_name', 'Unread', 'weight');
+	$lengths = array('name' => 100, 'title' => 255, 'gtin' => 50, 'image_name' => 100);
+
+	pg_assert_same(array(), pg_product_run_long_cells(array('A', str_repeat('ş', 255), str_repeat('1', 50)), $names, $heads, $lengths), 'characters, not bytes, and a missing cell');
+	pg_assert_same(array('Web Browser Title (255)', 'gtin (50)'),
+		pg_product_run_long_cells(array('A', str_repeat('a', 256), str_repeat('1', 51)), $names, $heads, $lengths));
+	pg_assert_same(array(), pg_product_run_long_cells(array(str_repeat('a', 101), '', '', 'https://example.com/' . str_repeat('a', 100), str_repeat('a', 999), str_repeat('1', 300)), $names, $heads, $lengths),
+		'the name and a picture address have readers of their own');
+}

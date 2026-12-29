@@ -336,9 +336,9 @@ function test_product_form_uploads_keep_writes_the_new_answer_before_the_old_goe
 function test_product_form_uploads_cart_action_text_answer_takes_a_file_it_replaces()
 {
 	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/cart_action.php');
-	$upsert = strpos($src, 'Upsert: DELETE then INSERT');
+	$upsert = strpos($src, 'The new rows go in first and the old ones after them');
 	pg_assert_true($upsert !== false, 'the text answer upsert is missing');
-	$part = substr($src, $upsert, 1200);
+	$part = substr($src, $upsert, 2200);
 	$remove = strpos($part, 'pg_pfu_remove_files_where(');
 	$delete = strpos($part, 'DELETE FROM form_data');
 

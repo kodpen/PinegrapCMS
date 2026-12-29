@@ -960,12 +960,30 @@ function ws_task_create_check($viewer, $data)
 }
 
 /**
+ * When a task was finished and by whom, for the status it gets: a task made
+ * as done is finished the moment it is made, or the lists and figures of
+ * finished work, which count from this time, never show it. Pure.
+ *
+ * @param string $status
+ * @param int    $user_id
+ * @param int    $now
+ * @return int[] completed_at, completed_by
+ */
+function ws_task_finished_fields($status, $user_id, $now)
+{
+    $done = ($status === 'done');
+
+    return array('completed_at' => $done ? (int) $now : 0, 'completed_by' => $done ? (int) $user_id : 0);
+}
+
+/**
  * Creates a task.
  *
  * @param array $viewer
  * @param array $data    title, description, status, priority, start_date, due_date,
  *                       estimate_minutes, department_id, channel_id, source_message_id,
- *                       assignees (ids), refs (tokens), app_id (the application
+ *                       assignees (ids), refs (tokens), stage_id (the column of its channel's
+ *                       board, of the task's status), app_id (the application
  *                       that creates it, 0 for a person; left out: the request's)
  * @return array ok, error, field, task_id
  */
@@ -981,12 +999,13 @@ function ws_task_create($viewer, $data)
     $clean = $check['clean'];
     $assignees = $clean['assignees'] ?? array();
     $now = time();
+    $finished = ws_task_finished_fields((string) ($clean['status'] ?? 'todo'), (int) $viewer['id'], $now);
     $date = function ($value) {
         return ($value === null) ? 'NULL' : "'" . e($value) . "'";
     };
 
     db("INSERT INTO ws_tasks (title, description, channel_id, source_message_id, creator_id, department_id,
-            status, priority, start_date, due_date, estimate_minutes, created_at, updated_at)
+            status, priority, start_date, due_date, estimate_minutes, completed_at, completed_by, created_at, updated_at)
         VALUES (
             '" . e($clean['title']) . "',
             '" . e($clean['description'] ?? '') . "',
@@ -999,6 +1018,8 @@ function ws_task_create($viewer, $data)
             " . $date($clean['start_date'] ?? null) . ",
             " . $date($clean['due_date'] ?? null) . ",
             '" . (int) ($clean['estimate_minutes'] ?? 0) . "',
+            '" . $finished['completed_at'] . "',
+            '" . $finished['completed_by'] . "',
             '" . $now . "',
             '" . $now . "')");
 
@@ -1595,11 +1616,12 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
 
     $now = time();
     $done = ($status === 'done');
+    $finished = ws_task_finished_fields($status, (int) $viewer['id'], $now);
 
     db("UPDATE ws_tasks SET
             status = '" . e($status) . "',
-            completed_at = '" . ($done ? $now : 0) . "',
-            completed_by = '" . ($done ? (int) $viewer['id'] : 0) . "',
+            completed_at = '" . $finished['completed_at'] . "',
+            completed_by = '" . $finished['completed_by'] . "',
             " . (ws_channel_stages_ready() ? "stage_id = '" . (int) $stage_id . "'," : '') . "
             " . (ws_board_place_ready() ? "board_position = 0," : '') . "
             updated_at = '" . $now . "'

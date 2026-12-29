@@ -94,3 +94,30 @@ function test_designer_drop_mark_written_on_change_only()
 
 	pg_assert_same(array(1, 1, array('sd-drop-hl'), array(), null, array('sd-insert-after')), $answer, 'one write per change, replaced on the same element, cleared with its zone');
 }
+
+// A wrapper without a box (an item of a flex row or a grid on the canvas)
+// draws no line itself: it hands the mark to its element, and takes it back
+// with the mark. A component's own "no shadow" rule must not win either.
+function test_designer_drop_mark_shows_without_a_box()
+{
+	$answer = designer_drop_mark_test_run(
+		'function display(el, d) { el.ownerDocument = { defaultView: { getComputedStyle: function () { return { display: d }; } } }; }'
+		. 'display(inner, "contents"); display(outer, "block");'
+		. '_sdSetDropMark(inner, "sd-insert-before"); var a = inner.classList.list();'
+		. '_sdSetDropMark(outer, "sd-insert-after");',
+		'[a, inner.classList.list(), outer.classList.list()]'
+	);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('sd-insert-before', 'sd-mark-in'), array(), array('sd-insert-after')), $answer, 'the element of a wrapper without a box shows the mark');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+
+	foreach (array('sd-drop-hl', 'sd-insert-before', 'sd-insert-after', 'sd-insert-before-x', 'sd-insert-after-x') as $mark) {
+		pg_assert_true(strpos($source, "'.sd-wrap:is(.sd-fx-flat, .sd-mark-in).$mark > ' + _SD_FX_EL") !== false, "$mark is drawn on the element");
+		pg_assert_true(strpos($source, "'.$mark.$mark.$mark ") !== false, "$mark outweighs .sd-wrap.sd-shared-wrap");
+	}
+}

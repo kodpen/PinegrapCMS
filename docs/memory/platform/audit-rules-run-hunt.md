@@ -16,6 +16,6 @@ description: Bug hunt of the audit rule registry (includes/fn/audit_rules.php, t
 ## What read clean?
 - Registry rows: every concept names a check, no code in two concepts per scope, every a11y criterion known (`tests/audit_rules_test.php`).
 - Who may press: managers and up, a disabled account refused (`pg_user_row_runs_manager_tools()` on the session's account read again); token checked first; the Pages list filter carried back only as a plain name.
-- A page that fails: caught by `pg_background_render()`, counted, the place kept after every page; the notices for done, unfinished and an empty queue.
+- A page that fails: caught by `pg_background_render()`, counted, the place kept around each page; the notices for done, unfinished and an empty queue.
 
 Tests: `tests/audit_rules_test.php`.

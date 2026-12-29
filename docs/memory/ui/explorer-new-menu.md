@@ -5,6 +5,7 @@ description: File Manager New menu rows named one way (New File, New Page, New P
 
 ## What are the New menu's rows?
 - In this order, in Title Case: "New Folder", "Upload Files or Folders", "New File", "New Spreadsheet", "New Document", "New Image", "New Presentation", "New Page" (the designed page, `new_visual_page`, for a designer), "New Page (Legacy)" (the classic page screen, `add_page.php`, in its place for a designer; plain "New Page" for whoever has only that one). "Create Backup" and "Short Link" stay as they were.
+- "New Page (Legacy)" sends the folder on screen and where to return: the Create Page screen opens on that folder, Cancel goes back to it (`ui/link-target-params-hunt.md`).
 - Before #12793 the rows were named three ways: "Create File", "Add Page", "Add Page (Legacy)". The right-click New submenu reads the same `L` texts.
 - In the catalog the rows keep what they open: "New Product Group" and "New Product". Which row shows where (catalog, backups, short links, flat views) is `updateCreateLinks()` in `view_folders.php`; the tour's New step names the rows (`ui/explorer-tour-texts.md`).
 

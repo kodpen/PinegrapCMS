@@ -11,7 +11,7 @@ description: Board columns in Flows (start filter "A task comes to a column", th
 
 ## Which column does a Task box open its task in?
 - "Task" and "Open a task without waiting" keep `stage_id` (0: the first "To do" column). The field "Column" lists the open columns (To do, In progress, Waiting) of the channel: the flow's home for "Task", the box's channel for the other; it shows only on a board with own columns.
-- At run time `ws_task_stage_new_fields()` gives the column's status, the task is made in it and `ws_task_stage_place()` writes `stage_id` with no event, as a template's task. A column gone since, or a Done or Cancelled one, opens the task in the first "To do" column (`ws_channel_stage_for_new_task()`).
+- At run time `ws_task_stage_new_fields()` gives the column's status, and `stage_id` goes to `ws_task_create()`, which writes it before `workspace.task.created` is told, so the event names the column; a scheduled action and a template do the same (#23480). A column gone since, or a Done or Cancelled one, opens the task in the first "To do" column (`ws_channel_stage_for_new_task()`).
 
 ## Where does a column's rule line stand?
 - `ws_board_rule_events()` includes `workspace.task.column_changed`; `ws_board_rule_start()` gives `stage`, `ws_board_rule_column()` turns it into `stage:<id>`, the own column's key on the board. A flow waiting for any column has no line. `ws_board_rule_when()` says "When a task comes to the column “Review”".

@@ -4623,7 +4623,8 @@ function pg_designer_page_insert_defaults($c_extra)
  *
  * Returns array('ok' => bool, 'page_id' => int, 'errors' => [...], 'warnings' => [...],
  * 'draft' => bool), with 'revision_no' (the revision written, 0 for none)
- * when the save wrote, 'publish_at' / 'unpublish_at' (datetime-local
+ * when the save wrote, 'page_name', 'created' and 'changed' (for the caller's
+ * page.created or page.updated: a bulk door announces none), 'publish_at' / 'unpublish_at' (datetime-local
  * text) when the save decided the page's times, and 'renamed' (what
  * pg_short_link_page_renamed() did) when the save gave the page a new name.
  * On error nothing is written for this page.
@@ -5287,7 +5288,11 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
     // read it back by the row's own id: a MAX() taken here could already be
     // another save's number.
     $result = array('ok' => true, 'page_id' => $page_id, 'errors' => array(), 'warnings' => $warnings, 'draft' => ($draft_return > 0),
-                    'revision_no' => (int)$revision_no);
+                    'revision_no' => (int)$revision_no,
+                    // For the event of the door the save came through:
+                    // page.created, page.updated, or none for a page that
+                    // was stored as sent.
+                    'page_name' => $name, 'created' => $page_created, 'changed' => $changed);
     // The short link a rename added or removed, for the editor to say.
     if ($renamed_links !== null) {
         $result['renamed'] = $renamed_links;

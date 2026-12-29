@@ -175,6 +175,7 @@ if (!isset($_POST['submit'])) {
     // column would be cut to another address, and the member could no longer
     // sign in with the one typed.
     pg_member_text_lengths($liveform, array('first_name' => 'first_name', 'last_name' => 'last_name', 'email' => 'email_address'));
+    pg_aff_text_lengths($liveform);
 
     // The address becomes the account's e-mail, which signs in like a
     // username: it must not be another account's e-mail or username, or the
@@ -388,7 +389,7 @@ if (!isset($_POST['submit'])) {
                 (string) $liveform->get_field_value('fax_number'),
                 (string) $liveform->get_field_value('email_address'),
                 (string) $liveform->get_field_value('affiliate_name'),
-                (string) $liveform->get_field_value('affiliate_name'),
+                pg_aff_company($liveform->get_field_value('affiliate_name'), '', ''),
                 (string) $liveform->get_field_value('affiliate_website'),
                 (string) $affiliate_approved,
                 (string) $liveform->get_field_value('affiliate_code'),

@@ -311,6 +311,13 @@ function test_dashboard_v2_chip_url_resets_the_kept_filters()
 	pg_assert_same('27', $forms['start_day'] ?? null, 'forms from');
 
 	pg_assert_same('view_comments.php', pg_dashboard_v2_chip_url('view_comments.php', $since, $now));
+
+	$chips = pg_dashboard_v2_chip_list();
+	parse_str((string) parse_url(pg_dashboard_v2_chip_url($chips['subscribers']['url'], $since, $now), PHP_URL_QUERY), $contacts);
+	pg_assert_same(array(
+		'filter' => 'my_subscribers', 'advanced_filters' => 'false', 'contact_group' => '', 'query' => '',
+		'start_month' => '11', 'start_day' => '27', 'start_year' => '2026', 'stop_month' => '11', 'stop_day' => '29', 'stop_year' => '2026',
+	), $contacts, 'the subscribers since the sign-in, of every group and with no search');
 }
 
 // The Orders today tile, and the Orders shortcut that shows its number, open
@@ -327,6 +334,9 @@ function test_dashboard_v2_figure_url_opens_the_counted_day()
 		array($orders['start_month'] ?? '', $orders['start_day'] ?? '', $orders['start_year'] ?? '', $orders['stop_month'] ?? '', $orders['stop_day'] ?? '', $orders['stop_year'] ?? ''), 'today');
 
 	pg_assert_same('view_visitor_report.php?ready=visitors_over_time&p=today', pg_dashboard_v2_figure_url('visits', 'view_visitor_report.php?ready=visitors_over_time&p=today', $midnight, $now));
+	$figures = pg_dashboard_v2_figures();
+	parse_str((string) parse_url(pg_dashboard_v2_figure_url('subscribers', $figures['subscribers']['url'], $midnight, $now), PHP_URL_QUERY), $week);
+	pg_assert_same(array('23', '29', ''), array($week['start_day'] ?? null, $week['stop_day'] ?? null, $week['contact_group'] ?? null), 'New subscribers opens the week it counts');
 	pg_assert_same('view_pages.php', pg_dashboard_v2_figure_url('seo', 'view_pages.php', $midnight, $now));
 }
 

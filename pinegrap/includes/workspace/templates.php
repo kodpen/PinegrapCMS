@@ -1459,6 +1459,9 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
             break;
         }
 
+        // A new task stands in the first "To do" column with 0: only another
+        // one is named.
+        $data['stage_id'] = ws_template_task_stage_id($body['tasks'][$index]['column'] ?? null, $body['columns'] ?? array(), $stages);
         $created = ws_task_create($viewer, $data);
 
         if (!$created['ok']) {
@@ -1467,13 +1470,6 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
         }
 
         $made[] = (int) $created['task_id'];
-        $stage_id = ws_template_task_stage_id($body['tasks'][$index]['column'] ?? null, $body['columns'] ?? array(), $stages);
-
-        // A new task stands in the first "To do" column with 0: only another
-        // one is written, with no event, as /task places a task.
-        if ($stage_id > 0) {
-            db_q("UPDATE ws_tasks SET stage_id = ? WHERE id = ? AND status = 'todo'", array($stage_id, (int) $created['task_id']));
-        }
 
         $label_ids = ws_template_label_ids($body['tasks'][$index]['labels'] ?? array(), $offered);
 

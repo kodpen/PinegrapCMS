@@ -309,6 +309,7 @@ function test_widget_condition_eval_timeline_sample_rows()
 	}
 	$timeline = json_decode(json_encode(pg_sw_part_order_timeline()), true);
 	$stubs = "function _sdT(s) { return s; }\nvar _sdListSample = null;\n"
+		. "function _sdMoney(n) { return String(n); }\nvar _sdMoneyNowrap = _sdMoney, _sdMoneyCoded = _sdMoney;\n"
 		. "function _displayValueForBinding(prop, token) { if (_sdListSample && token in _sdListSample) return _sdListSample[token]; return { __step_kind: 'created' }[token] || ''; }\n";
 	$script = 'var timeline = ' . json_encode($timeline) . ";\n"
 		. "var drawn = function () { var out = []; (function walk(n, on) {\n"

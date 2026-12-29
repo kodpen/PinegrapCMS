@@ -257,6 +257,8 @@ function test_workspace_side_unread_keys_leave_busy_places_alone()
 
 	pg_assert_contains("window.pgUI.anyOpen('dialog') || window.pgUI.anyOpen('drawer')", $busy);
 	pg_assert_contains(".wsf-app:not(.d-none)", $busy, 'the Flows editor');
+	pg_assert_contains("#sd-canvas-iframe", $busy, 'the Page Design Studio');
+	pg_assert_contains(".cm-editor, .CodeMirror", $busy, 'a code editor');
 	pg_assert_contains("(tag === 'SELECT')", $busy);
 	pg_assert_contains('target.selectionStart !== target.selectionEnd', $busy);
 	pg_assert_contains("event.ctrlKey || event.metaKey", workspace_side_unread_test_source(), 'Ctrl and Cmd are the page\'s');
