@@ -151,7 +151,8 @@ function test_submitted_form_list_row()
 	pg_assert_contains('[' . lang('No Name') . ']', $row['cells']['contact']['html'], 'a contact without a name');
 	pg_assert_contains('edit_contact.php?id=4', $row['cells']['contact']['html']);
 	pg_assert_same('', $row['cells']['user']['html'], 'no user');
-	pg_assert_contains('[' . lang('Unknown') . ']', $row['cells']['submitted']['html']);
+	pg_assert_false(strpos($row['cells']['submitted']['html'], lang('Unknown')), 'a visitor without an account sent it');
+	pg_assert_contains(lang(array('string' => 'by {var:1}', 'vars' => array('ed'))), $row['cells']['last_modified']['html']);
 
 	$row = pg_submitted_form_list_row(array(
 		'id' => '3', 'complete' => '0', 'form_name' => 'F', 'reference_code' => '',
@@ -172,6 +173,32 @@ function test_submitted_form_list_row()
 	), true);
 
 	pg_assert_same('', $row['cells']['contact']['html'], 'no contact, contacts access');
+}
+
+function test_submitted_form_person_names_an_account_only()
+{
+	pg_assert_same('ed', pg_submitted_form_person('4', 'ed'));
+	pg_assert_same('', pg_submitted_form_person('0', null), 'a visitor without an account sent or paid it');
+	pg_assert_same('', pg_submitted_form_person(null, ''), 'a row read without the id');
+	pg_assert_same(lang(array('string' => 'Deleted user #{var:1}', 'vars' => 7)), pg_submitted_form_person('7', null), 'the account was deleted since');
+	pg_assert_same(lang(array('string' => 'Deleted user #{var:1}', 'vars' => 7)), pg_submitted_form_person('7', ''));
+}
+
+function test_submitted_form_list_row_names_no_unknown_editor()
+{
+	$record = array(
+		'id' => '8', 'complete' => '1', 'form_name' => 'F', 'reference_code' => '', 'contact_id' => null, 'contact_name' => null,
+		'submitted_user_id' => '0', 'submitted_username' => null, 'submitted_timestamp' => time(),
+		'last_modified_user_id' => '0', 'last_modified_username' => null, 'last_modified_timestamp' => time(),
+	);
+	$time = get_relative_time(array('timestamp' => time()));
+	$cells = pg_submitted_form_list_row($record, false)['cells'];
+
+	pg_assert_same($time, $cells['submitted']['html'], 'the time alone');
+	pg_assert_same($time, $cells['last_modified']['html'], 'the time alone');
+
+	$cells = pg_submitted_form_list_row(array('last_modified_user_id' => '7') + $record, false)['cells'];
+	pg_assert_contains(h(pg_submitted_form_person('7', null)), $cells['last_modified']['html']);
 }
 
 function test_submitted_form_list_labels_tell_forms_apart()

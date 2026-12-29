@@ -25,6 +25,9 @@ module: form_saved_once, form_reply, auth, volunteer_programmes, feedback_sends
 - Workspace: a note from a message finds the first note.
 - Site: two sign-ups and two applications at one moment, after the fix.
 
+- Site forms by a visitor (with and without a fee) and by staff, one with a photo: the second press says "This form was received already, so nothing was sent again.", one record.
+- To try a form with a file, cut the connection in a proxy: `route.fetch()` drops the file's contents.
+
 ## What was only read and looks clean?
 - A counter sale (#22872), store credit (`find`/`keep`), Edit Booking, a guest's booking (`pg_booking_confirm_repeats()`), an event's notice, a flow's "Run" (`start_token`), an invoice of a task's hours, a scheduled message, a mail resent, order proof, a survey's answer (it updates its row), a new user (the username is taken).
 - A quiz and an application are site forms: `designer/custom-form-sent-once.md`. An event's place goes to the cart, where adding again is a normal act (`platform/visitor-slow-connection-hunt.md`).
