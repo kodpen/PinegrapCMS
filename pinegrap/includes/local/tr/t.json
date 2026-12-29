@@ -12897,6 +12897,7 @@
     "These are the columns the last statement of this bank account was taken in with. Look at the lines below before you take them in.": "Bunlar, bu banka hesabının son ekstresi içe alınırken seçilen sütunlar. Satırları içe almadan önce aşağıdaki önizlemeye bakın.",
     "These are the entries of an earlier day: the last of them still run.": "Bunlar önceki bir günün girişleri: sonuncuları hâlâ sürüyor.",
     "These are the {var:1} test keys, which let every answer through. Enter the keys of a widget made for this site's domain.": "Bunlar {var:1} test anahtarları; her yanıtı geçirirler. Bu sitenin alan adı için oluşturulmuş bir bileşenin anahtarlarını girin.",
+    "These are too many changes for one second check.": "Bunlar tek bir ikinci denetim için çok fazla değişiklik.",
     "These are your \"I am away\" days: the automatic answer to e-mails and your stand-in follow them.": "Bunlar \"Uzaktayım\" günleriniz: e-postalara verilen otomatik yanıt ve vekiliniz bu günlere uyar.",
     "These areas were drawn for {var:1} columns and {var:2} rows at {var:3}. {var:4} has {var:5} by {var:6}: draw them here for {var:4} and up.": "Bu alanlar {var:3} boyutunda {var:1} sütun ve {var:2} satır için çizildi. {var:4} boyutunda {var:5} × {var:6} var: {var:4} ve üstü için onları burada çizin.",
     "These articles may answer your question:": "Bu makaleler sorunuzu yanıtlayabilir:",

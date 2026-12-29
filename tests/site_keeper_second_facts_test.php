@@ -170,6 +170,7 @@ function ws_keeper_design_changes($job, $ids) { return array(); }
 function ws_content_rules() { return ''; }
 function ws_keeper_second_items($changes) { return array('items' => $changes); }
 function ws_keeper_second_items_keep() { return true; }
+function ws_keeper_second_answer_fits() { return true; }
 function ws_keeper_names_text() { return ''; }
 function ws_keeper_second_text($duty, $voice, $opened, $changes, $known = null) { return 'asked with ' . count((array) $known); }
 function ws_assist_second_ids($note) { return array(1, 2); }

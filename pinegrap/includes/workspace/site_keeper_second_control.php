@@ -31,6 +31,9 @@ define('WS_KEEPER_SECOND_CONTROL_CHARS', 1200);
 /** Characters it keeps of any other text of the change. */
 define('WS_KEEPER_SECOND_CONTROL_SHORT', 200);
 
+/** Characters of an answer's fields, under the cut of ws_ai_deliver(). */
+define('WS_KEEPER_SECOND_SAID_CHARS', 3850);
+
 /**
  * The changes of a call and the added text, each under a code of its own, in
  * any order.
@@ -253,14 +256,53 @@ function ws_keeper_second_answer_tool($tool)
 }
 
 /**
- * The fields of the answer as the text the request hands on. Pure.
+ * The fields of the answer as the text the request hands on. An answer of a
+ * request is cut at 3,900 characters (ws_ai_deliver()), and half a list says
+ * nothing of any item: a suitable item stands without a reason, and the
+ * others' reasons grow shorter, all alike, until the whole list fits. Pure.
  *
  * @param mixed $items the answer tool's
  * @return string
  */
 function ws_keeper_second_said($items)
 {
-    return (string) json_encode(array('items' => is_array($items) ? array_values($items) : array()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    $items = is_array($items) ? array_values($items) : array();
+
+    for ($most = WS_ASSIST_SECOND_REASON_MAX; $most >= 0; $most -= 10) {
+        $said = (string) json_encode(array('items' => array_map(function ($item) use ($most) {
+            if (!is_array($item)) {
+                return $item;
+            }
+
+            $kept = array('item' => $item['item'] ?? '', 'suitable' => $item['suitable'] ?? null);
+            $reason = is_scalar($item['reason'] ?? null) ? trim((string) $item['reason']) : '';
+
+            if (($most === 0) || ($reason === '') || in_array($kept['suitable'], array(true, 'true'), true)) {
+                return $kept;
+            }
+
+            return $kept + array('reason' => (mb_strlen($reason) > $most) ? rtrim(mb_substr($reason, 0, $most - 1)) . '…' : $reason);
+        }, $items)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+        if (mb_strlen($said) <= WS_KEEPER_SECOND_SAID_CHARS) {
+            break;
+        }
+    }
+
+    return $said;
+}
+
+/**
+ * Can an answer name every item of a call, though without a reason? Pure.
+ *
+ * @param string[] $codes of the items
+ * @return bool
+ */
+function ws_keeper_second_answer_fits($codes)
+{
+    return mb_strlen(ws_keeper_second_said(array_map(function ($code) {
+        return array('item' => (string) $code, 'suitable' => false);
+    }, (array) $codes))) <= WS_KEEPER_SECOND_SAID_CHARS;
 }
 
 /**

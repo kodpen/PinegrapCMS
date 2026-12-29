@@ -433,6 +433,11 @@ function ws_keeper_second_start($row, $job)
     }
 
     $items = ws_keeper_second_items($changes);
+
+    if (!ws_keeper_second_answer_fits(array_keys($items['items']))) {
+        return array('ok' => false, 'error' => lang('These are too many changes for one second check.'), 'state' => null);
+    }
+
     $text = ($duty && $changes) ? ws_keeper_second_text($duty, ws_content_rules(), $opened, $items['items'], $given['facts'],
         ws_keeper_names_text(array_column(ws_keeper_facts_jobs($job, $rows), 'config'))) : '';
 
