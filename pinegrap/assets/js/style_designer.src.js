@@ -18056,6 +18056,20 @@ const StyleDesigner = (function () {
         return !!c && (' ' + String(c) + ' ').indexOf(' ' + cls + ' ') !== -1;
     }
 
+    // Whether a catalog widget's `tree` draws its own search form. The server
+    // then leaves out the ready-made box (_render_system_widget_catalog_listing())
+    // and with it the box's width and label.
+    function _swOwnSearchForm(tree) {
+        var found = false;
+        (function walk(n) {
+            if (found || !n || typeof n !== 'object') return;
+            var b = (n.props && n.props._bindings) || {};
+            if (b.action === 'search_form' || b.action === 'submit_search' || b.value === 'search_query') { found = true; return; }
+            if (Array.isArray(n.children)) n.children.forEach(walk);
+        })(tree);
+        return found;
+    }
+
     // Whether `tree` holds an element marked "Hide when empty".
     function _sdTreeHasHideEmpty(tree) {
         var found = false;
@@ -48666,6 +48680,7 @@ const StyleDesigner = (function () {
                 var _maxResRaw = (_cfg.max_results != null) ? parseInt(_cfg.max_results, 10) : 0;
                 var _maxResVal = (_maxResRaw > 0) ? _maxResRaw : '';
                 var _searchOn   = !!_cfg.search_enabled;
+                var _searchOwn  = _searchOn && _isCatalogListing && _swOwnSearchForm(cached && cached.tree);
                 var _searchFlds = Array.isArray(_cfg.search_fields) ? _cfg.search_fields.map(String) : [];
                 var _searchWidth = ['full', 'half', 'quarter', 'auto'].indexOf(_cfg.search_width) !== -1 ? _cfg.search_width : 'full';
                 var _searchLbl  = (typeof _cfg.search_label === 'string') ? _cfg.search_label : '';
@@ -48859,7 +48874,8 @@ const StyleDesigner = (function () {
                             '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                         '</label>'
                     ) +
-                    (_searchOn ? row(_sdT('Search box width'),
+                    (_searchOwn ? '<div class="sd-prop-row"><div style="font-size:.66rem;color:#888">' + esc(_sdT('The design draws its own search form: its width and its text are set on that form.')) + '</div></div>' : '') +
+                    (_searchOn && !_searchOwn ? row(_sdT('Search box width'),
                         '<select class="form-control form-control-sm" id="sd-sw-search-width" data-sw-id="' + sid + '">' +
                             '<option value="full"'    + (_searchWidth === 'full'    ? ' selected' : '') + '>' + esc(_sdT('Full (w-100)')) + '</option>' +
                             '<option value="half"'    + (_searchWidth === 'half'    ? ' selected' : '') + '>' + esc(_sdT('Half (w-50)')) + '</option>' +
@@ -48867,7 +48883,7 @@ const StyleDesigner = (function () {
                             '<option value="auto"'    + (_searchWidth === 'auto'    ? ' selected' : '') + '>' + esc(_sdT('Automatic (w-auto)')) + '</option>' +
                         '</select>'
                     ) : '') +
-                    (_searchOn ? row(_sdT('Search label'),
+                    (_searchOn && !_searchOwn ? row(_sdT('Search label'),
                         '<input type="text" class="form-control form-control-sm" id="sd-sw-search-label" data-sw-id="' + sid + '" value="' + esc(_searchLbl) + '" maxlength="100" placeholder="' + esc(_sdT('Search...')) + '">'
                     ) : '') +
                     _searchFieldsHtml +

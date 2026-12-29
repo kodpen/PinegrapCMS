@@ -5019,6 +5019,7 @@
     "The design could not be read": "Tasarım okunamadı",
     "The design could not be saved, so it was kept.": "Tasarım kaydedilemedi, bu yüzden korundu.",
     "The design could not be saved. Please try again.": "Tasarım kaydedilemedi. Lütfen tekrar deneyin.",
+    "The design draws its own search form: its width and its text are set on that form.": "Tasarım kendi arama formunu çiziyor: genişliği ve yazısı o formda ayarlanır.",
     "The design file could not be opened.": "Tasarım dosyası açılamadı.",
     "The design file was deleted successfully.": "Tasarım dosyası başarıyla silindi.",
     "The design file was edited successfully.": "Tasarım dosyası başarıyla düzenlendi.",
