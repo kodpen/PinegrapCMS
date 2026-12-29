@@ -2063,20 +2063,22 @@
         }
     }
 
-    // The computer's file chooser, the file then added as "Add a file" adds it.
+    // The computer's file chooser; the files picked are added one after
+    // another, so each is tagged before the next is sent, and one that fails
+    // leaves the others going.
     function chooseFile(ctx) {
         var input = ctx.h.el('input');
 
         input.type = 'file';
+        input.multiple = true;
         input.hidden = true;
         input.addEventListener('change', function () {
-            var file = input.files && input.files[0];
+            var files = Array.prototype.slice.call(input.files || []);
 
             input.remove();
-
-            if (file) {
-                uploadFile(ctx, file);
-            }
+            files.reduce(function (chain, file) {
+                return chain.then(function () { return uploadFile(ctx, file); });
+            }, Promise.resolve());
         });
         ctx.body.appendChild(input);
         input.click();
@@ -2668,7 +2670,8 @@
     // Sent as the channel's writing box sends a file, with the task's tag for
     // words; then tagged at the end of the description as it is stored by
     // then (workspace_task_cover.js), also when another task was opened
-    // meanwhile: the file is in the channel already.
+    // meanwhile: the file is in the channel already. The promise it returns
+    // ends when the file is done with, sent or not.
     function uploadFile(ctx, file) {
         var h = ctx.h;
         var task = ctx.task;
@@ -2676,7 +2679,7 @@
 
         if (max && (file.size > max)) {
             h.toast(file.name + ': ' + h.t('file_too_large', Math.floor(max / 1048576)), 'danger');
-            return;
+            return Promise.resolve();
         }
 
         var request = null;
@@ -2689,7 +2692,7 @@
         request = h.apiUpload('ws_attach', { task_id: task.id, channel_id: task.channel.id, name: file.name, body: '<#task:' + task.id + '>' }, file, file.name, function (loaded, total) {
             card.progress(loaded, total);
         });
-        request.done.then(function (data) {
+        return request.done.then(function (data) {
             card.remove();
 
             if (!data.file_id) {
@@ -2725,6 +2728,11 @@
             if (error && error.aborted) {
                 h.toast(h.t('upload_cancelled'), 'secondary');
             } else {
+                // Named: several may have been picked at once.
+                if (error && error.message) {
+                    error.message = file.name + ': ' + error.message;
+                }
+
                 h.fail(error);
             }
         });
