@@ -109,7 +109,8 @@ function ws_change_undo_name() { return 'x'; }
 function ws_change_maker($change) { return 'Someone'; }
 function ws_assist_job($id) { return array('id' => $id, 'channel_id' => 4, 'actor_id' => $GLOBALS['actor'] ?? 0); }
 function ws_assist_config_change($id, $change) { $GLOBALS['steps'][] = json_encode($change(array('keeper' => array('opened' => array('order:1')), 'v' => 1))); return true; }
-function ws_site_keeper_carries_remove($job, $by, $now) { $GLOBALS['steps'][] = 'no wake for ' . $job . ' by ' . $by; return 1; }
+function ws_keeper_chain_waiting($job) { return array($job); }
+function ws_site_keeper_waiting_remove($ids, $by, $now) { $GLOBALS['steps'][] = 'no wake for ' . implode(',', $ids) . ' by ' . $by; return 1; }
 function ws_channel($id) { return array('id' => $id); }
 foreach (array('ws_changes_ready', 'ws_agent_undo_ready', 'ws_change_place_open', 'ws_change_allowed', 'ws_enabled', 'ws_can_read_channel', 'ws_can_post_channel') as $yes) { eval('function ' . $yes . '() { return true; }'); }
 foreach (array('ws_bulk_work_row_is', 'ws_change_erased', 'ws_agent_undo_asked', 'ws_agent_undo_texts', 'ws_change_decision_named') as $no) { eval('function ' . $no . '() { return false; }'); }

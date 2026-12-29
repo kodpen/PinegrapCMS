@@ -494,7 +494,7 @@ function ws_assist_site_stop_all($by, &$carries = 0)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
-    $carries = ws_site_keeper_carries_remove(0, (int) $by, time());
+    $carries = ws_site_keeper_waiting_remove(ws_site_keeper_carries_waiting(), (int) $by, time());
 
     return $stopped;
 }

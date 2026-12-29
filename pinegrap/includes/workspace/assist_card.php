@@ -1955,14 +1955,14 @@ function ws_assist_undo_run($viewer, $job_id)
         return array('ok' => false, 'error' => lang('Nothing of this run can be undone any more.'), 'done' => 0, 'failed' => 0, 'text' => '');
     }
 
-    // A run of the Site keeper that a person undid is not gone on with, nor
-    // one that still works when a ceiling cuts it later.
+    // Nothing goes on with a run of the Site keeper that a person undid, nor
+    // with the runs that carried it on, also when one of them still works.
     if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_carry_on.php');
         ws_assist_config_change((int) $job['id'], function ($config) {
             return array('keeper' => array('undone' => true) + (array) ($config['keeper'] ?? array())) + (array) $config;
         });
-        ws_site_keeper_carries_remove((int) $job['id'], (int) $viewer['id'], $now);
+        ws_site_keeper_waiting_remove(ws_keeper_chain_waiting((int) $job['id']), (int) $viewer['id'], $now);
     }
 
     return array('ok' => true, 'error' => '', 'done' => $done, 'failed' => count($reasons), 'text' => ws_assist_undo_run_text($done, $reasons, $drafts));

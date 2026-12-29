@@ -511,20 +511,18 @@ function ws_site_keeper_wakes_drop($keeper_id, $keys, $by, $now)
 }
 
 /**
- * Takes away the waiting wakes that would go on with a run that was cut
- * (ws_site_keeper_wake_carries()), as a person stopped the work or undid that
- * run. The wakes a run set itself stay.
+ * Takes waiting wakes away as a person ended the work they go on with.
  *
- * @param int $job_id the run they go on with, 0 for every one
- * @param int $by     the person
- * @param int $now
+ * @param int[] $ids ws_site_keeper_carries_waiting() or ws_keeper_chain_waiting()
+ * @param int   $by  the person
+ * @param int   $now
  * @return int how many
  */
-function ws_site_keeper_carries_remove($job_id, $by, $now)
+function ws_site_keeper_waiting_remove($ids, $by, $now)
 {
     $removed = 0;
 
-    foreach (ws_site_keeper_carries_waiting($job_id) as $id) {
+    foreach ($ids as $id) {
         db("UPDATE ws_site_keeper_wakes SET status = 'removed', living = NULL, ended_at = '" . (int) $now . "', ended_by = '" . (int) $by . "' WHERE id = '" . (int) $id . "' AND status = 'waiting'");
         $removed += ((int) mysqli_affected_rows(db::$con) === 1) ? 1 : 0;
     }
@@ -533,14 +531,14 @@ function ws_site_keeper_carries_remove($job_id, $by, $now)
 }
 
 /**
- * The waiting wakes that would go on with a run that was cut.
+ * The waiting wakes of the site's own (ws_site_keeper_wake_carries()), which
+ * would go on with a run that was cut.
  *
- * @param int $job_id the run they go on with, 0 for every one
  * @return int[]
  */
-function ws_site_keeper_carries_waiting($job_id = 0)
+function ws_site_keeper_carries_waiting()
 {
-    $rows = ws_site_keeper_wakes_ready() ? (array) db_items("SELECT id, duty, matter FROM ws_site_keeper_wakes WHERE status = 'waiting'" . (((int) $job_id > 0) ? " AND job_id = '" . (int) $job_id . "'" : '')) : array();
+    $rows = ws_site_keeper_wakes_ready() ? (array) db_items("SELECT id, duty, matter FROM ws_site_keeper_wakes WHERE status = 'waiting'") : array();
 
     return array_map('intval', array_column(array_filter($rows, 'ws_site_keeper_wake_carries'), 'id'));
 }

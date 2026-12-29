@@ -6,12 +6,12 @@ description: When the site does not go on with a Site keeper's run a ceiling cut
 ## When is a cut run not gone on with?
 - `ws_keeper_carry_may()`, asked as the wake is written and again as it starts; a waiting wake it refuses is removed.
 - A person stopped it: any `stopped` line of the log with why `person`, whatever ceiling its last turn passes before or after.
-- A person pressed "Undo this run", also while it still worked (`config.keeper.undone`).
+- A person pressed "Undo this run" on it or on a run it goes on with, also while it still worked (`config.keeper.undone`).
 - The site's "Changes a day" are used up, for a duty that proposes or changes something (`ws_keeper_changes_left()`). A duty that only looks is gone on with.
 - The duty's words are not those the run was told (`config.keeper_run.words`, a mark of the text; a run without one counts as told).
 
 ## What does "Stop all" do to a run that waits to go on?
-- Site Settings' "Stop all" is the only Stop of a run by the clock. After the jobs `ws_assist_site_stop_all()` removes every waiting wake of the site's (`ws_site_keeper_carries_remove()`); the wakes a run set itself stay.
+- Site Settings' "Stop all" is the only Stop of a run by the clock. After the jobs `ws_assist_site_stop_all()` removes every waiting wake of the site's (`ws_site_keeper_waiting_remove()`); the wakes a run set itself stay.
 - The button is there while such a wake waits, though no job is open; with no job stopped the notice says that the Site keeper does not go on with the run.
 - Symptom before: the next run started about five minutes after "Stop all".
 
@@ -21,7 +21,9 @@ description: When the site does not go on with a Site keeper's run a ceiling cut
 
 ## What does "Undo this run" do to the list?
 - The same as other words: `ws_keeper_pass()` ends at the undone run (`ws_keeper_run_of_list()`), so the next run at the duty's own time opens its records again, and is not measured by it.
-- A later run that had carried the undone one on keeps its own wake and its own records: undoing one run stops no other, "Stop all" does. The run after it opens the undone one's records again.
+- Undoing any run of a carried chain ends the carrying, so that no run makes again at once what the person took back: every waiting wake that goes on with the chain goes, whichever run set it (`ws_keeper_chain_waiting()`), and a run of it still at work gets none when it is cut (`ws_keeper_chain_undone()`).
+- That holds for a wake a run set itself for within the hour; one set for later is for a matter of its own and stays, but no longer goes on with the list.
+- The duty's own next time stays. Its run is told what the runs after the undone one did, and may be carried on again.
 - Symptom before: the records whose changes a person took back were passed over until the list had gone round.
 
 ## Is a record done that was opened with no change left?

@@ -59,6 +59,13 @@ function ws_keeper_carry_on($job, $answered, $now)
         return false;
     }
 
+    // A run of its chain was undone while it worked: its own wake goes too.
+    if (ws_keeper_chain_undone(ws_assist_job((int) $job['id']))) {
+        ws_site_keeper_waiting_remove(ws_keeper_chain_waiting((int) $job['id']), PG_SITE_KEEPER_ID, $now);
+
+        return false;
+    }
+
     $why = (string) (ws_keeper_job_cut($job['id'])['why'] ?? '');
     $matter = ws_site_keeper_wake_matter($duty['key'], WS_SITE_KEEPER_WAKE_CARRY);
 
@@ -108,8 +115,91 @@ function ws_keeper_carry_on($job, $answered, $now)
 }
 
 /**
- * May a run that was cut be gone on with now? Not after a person stopped or
- * undid it, not once the duty's words are others than it was told, and not while the
+ * A run and those before it that it goes on with, the newest first: each was
+ * woken by a wake the one before had left for the list.
+ *
+ * @param array|null $job ws_assist_jobs row
+ * @return array[] job id => its row
+ */
+function ws_keeper_carry_chain($job)
+{
+    $chain = array();
+
+    while ($job && !isset($chain[(int) $job['id']]) && (count($chain) < WS_KEEPER_PASS_RUNS)) {
+        $chain[(int) $job['id']] = $job;
+        $run = (array) (json_decode((string) ($job['config'] ?? ''), true)['keeper_run'] ?? array());
+        $woke = empty($run['in_list']) ? null : ws_site_keeper_wake_of((int) $job['run_id']);
+        $job = $woke ? ws_assist_job($woke['job_id']) : null;
+    }
+
+    return $chain;
+}
+
+/**
+ * Whether a person undid a run or one it goes on with: what they took back is
+ * not made again before the duty's own time.
+ *
+ * @param array|null $job ws_assist_jobs row, read anew
+ * @return bool
+ */
+function ws_keeper_chain_undone($job)
+{
+    foreach (ws_keeper_carry_chain($job) as $run) {
+        if (!empty(json_decode((string) ($run['config'] ?? ''), true)['keeper']['undone'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a wake goes on with the duty's list: the site's own, and one that a
+ * run going through the list had set itself for within the hour. A later one
+ * and that of an article are for one matter.
+ *
+ * @param array      $wake ws_site_keeper_wakes row: duty, matter, note, due_at, created_at
+ * @param array|null $job  ws_assist_jobs row of the run that set it
+ * @return bool
+ */
+function ws_keeper_wake_goes_on($wake, $job)
+{
+    if (!$job || ws_site_keeper_wake_carries($wake)) {
+        return (bool) $job;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
+
+    return ((int) $wake['due_at'] <= (int) $wake['created_at'] + WS_KEEPER_CARRY_NEAR) && (ws_keeper_article_of($wake) === 0)
+        && ws_keeper_goes_through($job, true) && (ws_keeper_order_of($job) === '');
+}
+
+/**
+ * The waiting wakes that go on with the chain a run is in, whichever run of it
+ * set them.
+ *
+ * @param int $job_id
+ * @return int[]
+ */
+function ws_keeper_chain_waiting($job_id)
+{
+    $out = array();
+
+    foreach (ws_site_keeper_wakes_ready() ? (array) db_items("SELECT id, duty, matter, note, job_id, due_at, created_at FROM ws_site_keeper_wakes WHERE status = 'waiting'") : array() as $wake) {
+        $set_by = ws_assist_job((int) $wake['job_id']);
+
+        if (ws_keeper_wake_goes_on($wake, $set_by) && isset(ws_keeper_carry_chain($set_by)[(int) $job_id])) {
+            $out[] = (int) $wake['id'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * May a run that was cut be gone on with now? Not after a person stopped it, or
+ * undid it or one it goes on with, not once the duty's words are others than it was told, and not while the
  * site's changes of the day are used up for a duty that changes something.
  * Asked as the wake is written and again as it starts.
  *
@@ -126,9 +216,9 @@ function ws_keeper_carry_may($job, $duty)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
 
     // Read anew: a Stop or an undo may have come while the job was settled.
-    $now = (array) db_item("SELECT log, config FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'");
+    $now = (array) ws_assist_job((int) $job['id']);
 
-    if (!empty(json_decode((string) ($now['config'] ?? ''), true)['keeper']['undone'])) {
+    if (ws_keeper_chain_undone($now)) {
         return false;
     }
 

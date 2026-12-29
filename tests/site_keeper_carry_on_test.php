@@ -300,9 +300,9 @@ $undone = array('config' => json_encode(array('keeper_run' => array('wake' => 'a
 $out['undone'] = array(ends('steps', 'at:1:5', $undone), rows());
 $out['by a ceiling alone'] = ends('steps', 'at:1:5', array('log' => json_encode(array($ceiling('steps')))));
 $id = $jobs; ws_site_keeper_wake_set($keeper, 'a', array('id' => $id, 'run_id' => 0), array('at' => date('Y-m-d H:i', $now + 7200), 'matter' => 'order 3', 'note' => 'x'), false, $now);
-$out['another run'] = ws_site_keeper_carries_remove($id + 1, 5, $now);
+$out['another run'] = count(ws_keeper_chain_waiting($id + 1));
 $out['waiting'] = count(ws_site_keeper_carries_waiting());
-$out['removed'] = array(ws_site_keeper_carries_remove(0, 5, $now), rows('status, living, ended_by'), ws_site_keeper_carries_remove(0, 5, $now), count(ws_site_keeper_carries_waiting()));
+$out['removed'] = array(ws_site_keeper_waiting_remove(ws_site_keeper_carries_waiting(), 5, $now), rows('status, living, ended_by'), ws_site_keeper_waiting_remove(ws_site_keeper_carries_waiting(), 5, $now), count(ws_site_keeper_carries_waiting()));
 // Stopped between the cut and the wake: asked again as it starts.
 fresh(); ends('steps'); db("UPDATE ws_assist_jobs SET log = '" . json_encode(array($ceiling('steps'), $stopped)) . "' WHERE id = $jobs");
 $now += 400; $out['at its start'] = array(ws_site_keeper_wakes_run($actor, $now), rows());
@@ -320,7 +320,7 @@ PHP
 	pg_assert_same(array(0, array('removed')), $out['at its start']);
 
 	$stop = pg_test_function_source('ws_assist_site_stop_all');
-	pg_assert_true(strpos($stop, 'ws_site_keeper_carries_remove(0,') > strrpos($stop, 'ws_assist_job_stop('), 'after the jobs, so that none writes one behind it');
+	pg_assert_true(strpos($stop, 'ws_site_keeper_waiting_remove(') > strrpos($stop, 'ws_assist_job_stop('), 'after the jobs, so that none writes one behind it');
 }
 
 // With the site's changes of the day used up a run could only look.
@@ -376,15 +376,32 @@ PHP
 function test_site_keeper_carry_on_an_undone_run_ends_the_list()
 {
 	$out = site_keeper_carry_on_test_run(<<<'PHP'
-$undo = function ($id) { $config = json_decode(db_value("SELECT config FROM ws_assist_jobs WHERE id = $id"), true); $config['keeper']['undone'] = 1; db_q('UPDATE ws_assist_jobs SET config = ? WHERE id = ?', array(json_encode($config), $id)); ws_site_keeper_carries_remove($id, 5, $GLOBALS['now']); };
+$undo = function ($id) { $config = json_decode(db_value("SELECT config FROM ws_assist_jobs WHERE id = $id"), true); $config['keeper']['undone'] = 1; db_q('UPDATE ws_assist_jobs SET config = ? WHERE id = ?', array(json_encode($config), $id)); ws_site_keeper_waiting_remove(ws_keeper_chain_waiting($id), 5, $GLOBALS['now']); };
 $last = function () { return (int) db_value('SELECT MAX(id) FROM ws_assist_jobs'); };
 works('at:1:5', 25, 'cut'); $undo($last()); $now += 400;
 $out['the wake'] = array(ws_site_keeper_wakes_run($actor, $now), rows());
 $out['next'] = works('at:1:6', 25, 'cut')[0]; $first = $last(); $now += 400;
 $out['then on'] = array(ws_site_keeper_wakes_run($actor, $now), works('wake:' . db_value("SELECT MAX(id) FROM ws_site_keeper_wakes"), 25, 'cut')[0]);
-// The first is undone after the second carried it on and was cut too.
+// The first is undone after the second carried it on and was cut too: the
+// second one's wake goes, and only what the second did is done.
 $undo($first); $now += 400;
-$out['the second waits'] = array(ws_site_keeper_wakes_run($actor, $now), works('wake:' . db_value("SELECT MAX(id) FROM ws_site_keeper_wakes"), 25, 'cut')[0]);
+$out['the chain'] = array(ws_site_keeper_wakes_run($actor, $now), array_slice(rows(), 1));
+$out['its own time'] = works('at:1:7', 25, 'cut')[0]; $now += 400; $out['anew'] = ws_site_keeper_wakes_run($actor, $now);
+// Undone while the run that carries it on still works, cut afterwards.
+$undo($last()); $id = ++$jobs; $run = db_item('SELECT * FROM ws_flow_runs ORDER BY id DESC LIMIT 1');
+db_q("INSERT INTO ws_assist_jobs (id, flow_id, node_id, actor_id, run_id, status, config) VALUES (?, 8, 'd_a', 900, ?, 'running', ?)", array($id, $run['id'], json_encode(array('keeper_run' => array('wake' => $run['start_key'], 'in_list' => true, 'words' => md5($text))))));
+$cut = 'steps'; $out['at work'] = array(ws_keeper_carry_on(ws_assist_job($id), true, $now), count(array_keys(rows(), 'waiting')));
+$run = ws_assist_job($id); $run['id'] = ++$jobs; $config = json_decode($run['config'], true); $config['keeper'] = array('more' => true); $run['config'] = json_encode($config);
+db_q('INSERT INTO ws_assist_jobs (id, flow_id, node_id, actor_id, run_id, status, config) VALUES (?, 8, ?, 900, ?, ?, ?)', array($run['id'], $run['node_id'], $run['run_id'], $run['status'], $run['config']));
+ws_site_keeper_wake_set($keeper, 'a', $run, array('at' => date('Y-m-d H:i', $now + 360), 'matter' => 'the rest', 'note' => 'x'), false, $now); $cut = '';
+$out['its own at work'] = array(count(array_keys(rows(), 'waiting')), ws_keeper_carry_on($run, true, $now), count(array_keys(rows(), 'waiting')));
+// The wakes the runs set themselves: one to go on goes, one for a matter stays.
+foreach (array('near' => 360, 'later' => 7200) as $kind => $after) {
+	db("UPDATE ws_flow_runs SET status = 'done'"); fresh(); db('DELETE FROM ws_assist_jobs'); works('at:1:2' . $after, 25, 'cut'); $first = $last(); $now += 400; ws_site_keeper_wakes_run($actor, $now);
+	works('wake:' . db_value('SELECT MAX(id) FROM ws_site_keeper_wakes'), 25, 'own', 'order 3', $after); $undo($first); $out[$kind] = rows();
+}
+$now += 7300; ws_site_keeper_wakes_run($actor, $now);
+$out['its one matter'] = ws_keeper_run_config(db_item('SELECT * FROM ws_flow_runs ORDER BY id DESC LIMIT 1'), array('id' => 900), 'd_a', $keeper)['keeper_run']['in_list'] ?? false;
 PHP
 	);
 
@@ -395,7 +412,12 @@ PHP
 	pg_assert_same(array(0, array('removed')), $out['the wake']);
 	pg_assert_same('order:1', $out['next'], 'what the undone run opened is not done');
 	pg_assert_same(array(1, 'order:11'), $out['then on'], 'a run after an undone one moved on with the same records');
-	pg_assert_same(array(1, 'order:1'), $out['the second waits'], 'the second run counts, the undone one before it does not');
+	pg_assert_same(array(0, array('ran', 'removed')), $out['the chain'], 'whichever run of the chain is undone');
+	pg_assert_same(array('order:1', 1), array($out['its own time'], $out['anew']), 'the undone run\'s records are open again, and the duty\'s own run is carried on');
+	pg_assert_same(array(false, 0), $out['at work']);
+	pg_assert_same(array(1, false, 0), $out['its own at work']);
+	pg_assert_same(array(array('taken', 'removed'), array('taken', 'waiting')), array($out['near'], $out['later']));
+	pg_assert_same(false, $out['its one matter'], 'it does not go on with the list');
 }
 
 function test_site_keeper_carry_on_a_turn_is_told_what_is_left()
