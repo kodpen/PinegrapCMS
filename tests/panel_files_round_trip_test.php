@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_excel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/jobs.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_redirects.php');
 
 foreach (array('PG_MCP_ENTRY', 'PG_API_PANEL', 'PG_ERP_ENTRY') as $panel_files_gate) {
 	defined($panel_files_gate) || define($panel_files_gate, true);
@@ -196,4 +197,20 @@ function test_panel_files_erp_accounts_csv_keeps_a_backslash_before_a_quote()
 	$read = erp_import_read($path, ';');
 	unlink($path);
 	pg_assert_same(array('Example', 'C:\\"dir" x', 'Customer'), $read['rows'][0]['cells']);
+}
+
+function test_panel_files_short_links_csv_keeps_a_backslash_before_a_quote()
+{
+	$links = array();
+
+	foreach (array('https://example.com/?q=C:\\"dir" x', 'https://example.com/?q=a\\', 'https://example.com/?q=a,b"c') as $index => $url) {
+		$links[] = array('name' => 'link-' . $index, 'destination_type' => 'url', 'url' => $url, 'redirect_code' => 302, 'link_mode' => 'permanent', 'expires_at' => 0);
+	}
+
+	$rows = pg_short_link_csv_rows(pg_short_link_csv($links));
+
+	foreach ($links as $index => $link) {
+		pg_assert_same($link['url'], $rows[$index]['to']);
+		pg_assert_same('302', $rows[$index]['code']);
+	}
 }
