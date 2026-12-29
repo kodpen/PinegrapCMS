@@ -9209,6 +9209,7 @@
     "The product ID \"{var:1}\" is also in line {var:2}, so this line was not imported.": "\"{var:1}\" ürün kodu {var:2}. satırda da var, bu yüzden bu satır içe aktarılmadı.",
     "The product already has these pictures; leave the row out.": "Bu görseller üründe zaten var; satırı çıkarın.",
     "The product and product group screens open on this folder when an image is uploaded. It can still be changed while uploading.": "Ürün ve ürün grubu ekranlarında görsel yüklenirken bu klasör seçili gelir. Yükleme sırasında değiştirilebilir.",
+    "The product attribute could not be saved; nothing was changed. Please try again.": "Ürün özelliği kaydedilemedi; hiçbir şey değiştirilmedi. Lütfen tekrar deneyin.",
     "The product attribute has been created.": "Ürün özelliği oluşturuldu.",
     "The product attribute has been deleted.": "Ürün özelliği silindi.",
     "The product attribute has been saved.": "Ürün özelliği kaydedildi.",

@@ -175,3 +175,17 @@ function test_saved_but_not_written_settings_are_told()
 	pg_assert_contains("!validate_time(trim((string) post_value('ecommerce_end_of_day_time')))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/commerce.save.php'), 'an end of day that is no time is not midnight');
 }
 
+function test_saved_but_not_written_attribute_is_all_or_nothing()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product_attribute.php');
+	$at = array();
+
+	foreach (array('$refused_before = pg_db_refused();', 'START TRANSACTION', 'pg_product_attribute_settings_write(', '(pg_db_refused() === $refused_before) && db_q("COMMIT")', 'if (!$attribute_saved) {') as $part) {
+		$at[] = strpos($source, $part);
+	}
+
+	$sorted = $at;
+	sort($sorted);
+	pg_assert_true(!in_array(false, $at, true) && ($at === $sorted), 'the options are written in one transaction that ends in a refusal or a save');
+}
+
