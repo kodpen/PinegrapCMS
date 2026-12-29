@@ -1,6 +1,6 @@
 ---
 name: classic-store-pages-language
-description: Classic store pages and checkout steps (cart, express order, receipt, order preview, shipping, billing) print every visitor text through lang(); {var:n} keys (PR #4472, #4795)
+description: Classic store pages and checkout steps print every visitor text through lang(); {var:n} keys; "(1 of 2)" and the star of a required choice in the starter content's own layouts
 ---
 
 ## Which pages, and what changed?
@@ -18,3 +18,8 @@ description: Classic store pages and checkout steps (cart, express order, receip
 
 ## What keeps it this way?
 - `tests/site_language_texts_test.php` reads the six files' string literals and fails on any text between tags that is not a `lang()` call, plus fixed button values and the payment-method error.
+
+## And the starter content's own layouts?
+- `data/backups/english_default/layouts/` holds copies of the older markup for its cart, express order, order preview, donation, quote and receipt pages; a change to a built-in layout does not reach them. The "(1 of 2)" of a line's forms and gift cards goes through `lang(' of ')` there too, and a required radio button or check box of a product form has its star (#23371).
+- A layout a running site holds is its own and is not changed. Test: `tests/product_form_layout_test.php` reads every starter layout.
+- Still English there: "Page 1 of 3" of the starter's list layouts, and other fixed words.
