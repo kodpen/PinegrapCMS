@@ -975,9 +975,11 @@ function pg_order_history_next_page_form($page_id)
  *                               (pg_order_stock_returned_units())
  * @param bool|string $refunded  its money went back in full, or why it is refused
  *                               (pg_order_restore_refused())
+ * @param int    $subscriptions_stopped pg_order_subscriptions_stopped_count()
+ * @param string $preorder_over  pg_preorder_restore_over_text()
  * @return string
  */
-function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false, $subscriptions_stopped = 0)
+function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false, $subscriptions_stopped = 0, $preorder_over = '')
 {
     if ((string) $status !== 'cancelled') {
         return '';
@@ -1004,6 +1006,9 @@ function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = 
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
     $confirm = trim($confirm . ' ' . pg_order_subscriptions_not_restarted_text($subscriptions_stopped));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+    $confirm = trim($confirm . ' ' . pg_preorder_restore_notice($preorder_over));
 
     return '<button type="submit" name="submit_restore_order" value="restore" class="btn my-1 btn-solid theme-warning" data-confirm-content="' . h($confirm) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span></button>';
 }

@@ -24,6 +24,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
 
 /**
  * The addresses of an order that take delivery notes, with the open notes of
@@ -39,15 +40,19 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
  *                           with their lines (erp_waybill_units_notes())
  * @param array $units       pg_units_to_send() of the order; none where they
  *                           are not known: an address then takes one note
+ * @param array $waits       erp_waybill_addresses_preorder(): the addresses whose
+ *                           goods are on pre-order and not out yet
  * @return array several (bool: it has rows), rows (ship_to_id, title, place,
  *               lines, waybills: rows, waybill: the first or null, units:
  *               erp_waybill_units_state() or null, held:
- *               erp_waybill_units_held() or null), missing (ship_tos.id[]
- *               with goods on no note, those that can be written first), sent (how many of the notes went out
+ *               erp_waybill_units_held() or null, preorder: the day its goods
+ *               ship from or ''), missing (ship_tos.id[] with goods on no
+ *               note: those that can go now, those on pre-order, those that
+ *               wait for a proof), sent (how many of the notes went out
  *               as an e-document), waybill (the one note of an order without
  *               rows)
  */
-function erp_waybill_addresses(array $items, array $recipients, array $waybills, array $units = array())
+function erp_waybill_addresses(array $items, array $recipients, array $waybills, array $units = array(), array $waits = array())
 {
     $read = array('several' => false, 'rows' => array(), 'missing' => array(), 'sent' => 0, 'waybill' => erp_waybill_address_note($waybills, 0));
 
@@ -64,6 +69,7 @@ function erp_waybill_addresses(array $items, array $recipients, array $waybills,
     }
 
     $waiting = array();
+    $later = array();
 
     foreach ($recipients as $recipient) {
         $ship_to_id = (int) $recipient['id'];
@@ -96,10 +102,13 @@ function erp_waybill_addresses(array $items, array $recipients, array $waybills,
             'waybill' => $own ? $own[0] : null,
             'units' => $state,
             'held' => $held,
+            'preorder' => $left ? (string) ($waits[$ship_to_id] ?? '') : '',
         );
 
         if ($held !== null) {
             $waiting[] = $ship_to_id;
+        } elseif ($left && isset($waits[$ship_to_id])) {
+            $later[] = $ship_to_id;
         } elseif ($left) {
             $read['missing'][] = $ship_to_id;
         }
@@ -109,7 +118,7 @@ function erp_waybill_addresses(array $items, array $recipients, array $waybills,
         }
     }
 
-    $read['missing'] = array_merge($read['missing'], $waiting);
+    $read['missing'] = array_merge($read['missing'], $later, $waiting);
     $one = (count($read['rows']) < 2);
 
     // One address on one note, or on none yet.
@@ -135,6 +144,39 @@ function erp_waybill_addresses_read($order_id)
     $order_id = (int) $order_id;
 
     return erp_waybill_addresses_read_many(array($order_id))[$order_id];
+}
+
+/**
+ * The addresses of these orders that wait for their goods as a whole: every
+ * line with units still to send is a pre-order not out yet. To Ship leaves
+ * the same addresses out (pg_preorder_address_waits_sql()).
+ *
+ * @param array $order_ids
+ * @return array  ship_tos.id => the latest day (Y-m-d) its goods ship from
+ */
+function erp_waybill_addresses_preorder(array $order_ids)
+{
+    $order_ids = array_filter(array_map('intval', $order_ids));
+
+    if (!$order_ids || !pg_preorder_address_ready()) {
+        return array();
+    }
+
+    $today = pg_preorder_today();
+    $active = pg_order_item_active_sql();
+    $days = array();
+
+    foreach ((array) db_items("SELECT order_items.ship_to_id, MAX(" . pg_preorder_line_day_sql() . ") AS day
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id IN (" . implode(', ', $order_ids) . ") AND order_items.ship_to_id > 0" . $active . "
+            AND " . pg_preorder_line_waits_sql($today) . "
+            AND " . pg_preorder_address_waits_sql($today, $active, 'order_items.ship_to_id') . "
+        GROUP BY order_items.ship_to_id") as $row) {
+        $days[(int) $row['ship_to_id']] = substr((string) $row['day'], 0, 10);
+    }
+
+    return $days;
 }
 
 /**
@@ -185,6 +227,7 @@ function erp_waybill_addresses_read_many(array $order_ids)
         ORDER BY order_items.id ASC") : array();
 
     $units = erp_waybill_units_of_orders($several);
+    $waits = erp_waybill_addresses_preorder($several);
 
     $lined = array();
 
@@ -202,7 +245,8 @@ function erp_waybill_addresses_read_many(array $order_ids)
             $is_several ? ($items[$order_id] ?? array()) : array(),
             $is_several ? $recipients[$order_id] : array(),
             $lined[$order_id] ?? ($waybills[$order_id] ?? array()),
-            $units[$order_id] ?? array()
+            $units[$order_id] ?? array(),
+            $waits
         );
     }
 
@@ -539,6 +583,10 @@ function erp_waybill_addresses_step(array $step, array $read, $open)
             ? lang(array('string' => 'Each address takes a note of its own, with its goods and the carrier recorded for it. Next: {var:1}.', 'vars' => erp_waybill_addresses_name($read, $next)))
             : '';
 
+        if (($row['preorder'] ?? '') !== '') {
+            $step['reason'] = trim($step['reason'] . ' ' . erp_waybill_addresses_preorder_text($row) . '.');
+        }
+
         if ($row['units'] !== null && $row['waybills']) {
             $step['reason'] = trim($step['reason'] . ' ' . lang(array('string' => 'Units on no note yet: {var:1}. The next note lists {var:2}.', 'vars' => array(erp_quantity_text($row['units']['left']), erp_quantity_text($row['units']['offered'])))));
         }
@@ -563,7 +611,22 @@ function erp_waybill_addresses_step(array $step, array $read, $open)
  */
 function erp_waybill_addresses_none_label(array $row)
 {
-    return (($row['held'] ?? null) !== null) ? lang('Waiting for proof approval') : lang('No delivery note yet');
+    if (($row['held'] ?? null) !== null) {
+        return lang('Waiting for proof approval');
+    }
+
+    return (($row['preorder'] ?? '') !== '') ? erp_waybill_addresses_preorder_text($row) : lang('No delivery note yet');
+}
+
+/**
+ * "Pre-order, ships from ..." of an address that waits for its goods. Pure.
+ *
+ * @param array $row  a row of erp_waybill_addresses() with its preorder day
+ * @return string  plain text
+ */
+function erp_waybill_addresses_preorder_text(array $row)
+{
+    return (string) lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text($row['preorder']))));
 }
 
 /**
@@ -755,7 +818,7 @@ function erp_waybill_address_choices(array $read, $url)
 
         $part = erp_waybill_addresses_part($row);
         $held = (($row['held'] ?? null) !== null);
-        $about = implode(' · ', array_filter(array($held ? '' : lang(array('string' => 'Lines: {var:1}', 'vars' => (string) $row['lines'])), $part), 'strlen'));
+        $about = implode(' · ', array_filter(array($held ? '' : lang(array('string' => 'Lines: {var:1}', 'vars' => (string) $row['lines'])), $part, (!$held && (($row['preorder'] ?? '') !== '')) ? erp_waybill_addresses_preorder_text($row) : ''), 'strlen'));
         $output .= '
             ' . ($held ? '<div class="list-group-item d-flex align-items-center gap-5">'
                 : '<a class="list-group-item list-group-item-action d-flex align-items-center gap-5" href="' . h($url . '&ship_to_id=' . $row['ship_to_id']) . '">') . '

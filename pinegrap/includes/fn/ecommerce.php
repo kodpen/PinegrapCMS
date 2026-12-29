@@ -16570,6 +16570,10 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
         return false;
     }
 
+    // Read before the order's own units count as sold again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+    $preorder_over = pg_preorder_restore_over_text($order_id);
+
     // One statement, guarded by the status: a cancel landing between a status
     // write and a later clearing lost its date, reason and refund flag.
     db(pg_order_restore_sql($order_id, $status, $has_cancel_columns, _orders_has_refund_columns()));
@@ -16650,6 +16654,10 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     pg_order_state_mails_restored($order_id, $cancelled_order['cancelled_at'] ?? 0);
 
     log_activity(pg_log_lang(array('string' => 'Restored cancelled order #{var:1} to {var:2}.', 'vars' => array(pg_order_log_number($cancelled_order), pg_order_log_status($status)))));
+
+    if ($preorder_over !== '') {
+        log_activity(pg_log_lang(array('string' => 'Order #{var:1}: restored over the pre-order limit: {var:2}.', 'vars' => array(pg_order_log_number($cancelled_order), $preorder_over))));
+    }
 
     return true;
 }

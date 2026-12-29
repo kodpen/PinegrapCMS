@@ -2858,6 +2858,7 @@
     "Order #{var:1}: its payment was not refunded by itself. {var:2}": "#{var:1} numaralı sipariş: ödemesi kendiliğinden iade edilmedi. {var:2}",
     "Order #{var:1}: its shipment or delivery was taken back, so {var:2} waiting e-mail(s) to the customer were withdrawn.": "Sipariş #{var:1}: gönderimi veya teslimatı geri alındı, bu yüzden müşteriye gidecek {var:2} bekleyen e-posta geri çekildi.",
     "Order #{var:1}: refunded, you no longer have a reservation.": "Sipariş #{var:1}: iade edildi, artık rezervasyonunuz yok.",
+    "Order #{var:1}: restored over the pre-order limit: {var:2}.": "Sipariş #{var:1}: ön sipariş sınırı aşılarak geri alındı: {var:2}.",
     "Order #{var:1}: stock put back: {var:2} units.": "Sipariş #{var:1}: stoğa geri konan: {var:2} adet.",
     "Order #{var:1}: subscription {var:2} it started was cancelled with it.": "Sipariş #{var:1}: başlattığı {var:2} numaralı abonelik onunla birlikte iptal edildi.",
     "Order #{var:1}: the one-use key code {var:2} can be used again.": "Sipariş #{var:1}: tek kullanımlık {var:2} anahtar kodu yeniden kullanılabilir.",
