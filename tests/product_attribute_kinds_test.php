@@ -449,10 +449,11 @@ function test_product_attribute_kinds_site_before_the_upgrade()
 
 function test_product_attribute_kinds_option_rows_keep_a_picture()
 {
-	$sql = pg_product_options_statements(5, array(array('attribute_id' => 7, 'option_id' => 71, 'image_name' => "lit's.jpg"), array('attribute_id' => 1, 'option_id' => 10)));
+	$light = array('attribute_id' => 7, 'option_id' => 71);
+	$red = array('attribute_id' => 1, 'option_id' => 10);
 
-	pg_assert_contains('sort_order, image_name)', $sql[1]);
-	pg_assert_false(strpos($sql[2], 'image_name'), 'a row without one is written as before');
+	pg_assert_contains("sort_order, image_name) VALUES ('5', '7', '71', '1', 'lit\\'s.jpg'), ('5', '1', '10', '2', '')", pg_product_options_statements(5, array($light + array('image_name' => "lit's.jpg"), $red), array())[0]);
+	pg_assert_false(strpos(implode(pg_product_options_statements(5, array($light, $red), array($red))), 'image_name'), 'a shop without pictures is not asked for one');
 
 	$writer = pg_test_function_source('pg_product_options_screen_write');
 	pg_assert_contains('array_merge($pairs, $kept_after)', $writer, 'a save of the product screen writes the views back beside the rest');

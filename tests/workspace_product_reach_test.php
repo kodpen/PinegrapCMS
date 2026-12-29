@@ -131,13 +131,19 @@ function test_workspace_product_reach_writer_statements()
 	pg_assert_contains("image_name = 'a.jpg'", $images[0]);
 	pg_assert_contains("DELETE FROM products_images_xref WHERE product = '7'", $images[1]);
 	pg_assert_contains("'7', 'b\\'.png'", $images[2]);
+
+	$images = pg_product_images_statements(7, array('a.jpg', "b'.png"), array(), 31);
+	pg_assert_contains("'7', 'b\\'.png', '1', ''", $images[0], 'with row ids the new gallery goes in first');
+	pg_assert_contains("image_name = 'a.jpg'", $images[1]);
+	pg_assert_contains("DELETE FROM products_images_xref WHERE product = '7' AND id <= '31'", $images[2]);
 	pg_assert_contains("image_name = ''", pg_product_images_statements(7, array())[0], 'no picture left');
 
-	$options = pg_product_options_statements(7, array(array('attribute_id' => 2, 'option_id' => 9), array('attribute_id' => 1, 'option_id' => 4)));
+	$options = pg_product_options_statements(7, array(array('attribute_id' => 2, 'option_id' => 9), array('attribute_id' => 1, 'option_id' => 4)), array(array('attribute_id' => 1, 'option_id' => 4), array('attribute_id' => 2, 'option_id' => 8)));
 
-	pg_assert_same(3, count($options));
-	pg_assert_contains("'7', '2', '9', '1'", $options[1]);
-	pg_assert_contains("'7', '1', '4', '2'", $options[2]);
+	pg_assert_same(3, count($options), 'the missing one, the one that stays, the one no longer named');
+	pg_assert_contains("('7', '2', '9', '1')", $options[0]);
+	pg_assert_contains("SET sort_order = '2' WHERE product_id = '7' AND (attribute_id, option_id) = (1, 4)", $options[1]);
+	pg_assert_contains("DELETE FROM products_attributes_xref WHERE product_id = '7' AND (attribute_id, option_id) = (2, 8)", $options[2]);
 }
 
 // The API's update writes them through the same functions.

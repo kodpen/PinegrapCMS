@@ -1064,32 +1064,24 @@ if (!$_POST) {
         $several_locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
         $several_ids = pg_product_attribute_several_ids(true);
 
-        db("DELETE FROM product_groups_attributes_xref WHERE product_group_id = '" . $id . "'");
+        // The list comes from the attributes part of the form: without it, or
+        // cut short, the stored one stays.
+        $attributes = decode_json($_POST['attributes'] ?? '');
 
-        // If there are attributes to save, then save them.
-        if ($_POST['attributes'] ?? '') {
-            $attributes = decode_json($_POST['attributes'] ?? '');
-
-            $sort_order = 0;
+        if (is_array($attributes)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_parts.php');
+            $rows = array();
 
             foreach ($attributes as $attribute) {
-                if (in_array((int) $attribute['id'], $several_ids, true)) {
-                    continue;
+                if (!in_array((int) $attribute['id'], $several_ids, true)) {
+                    $rows[] = array('attribute_id' => (int) $attribute['id'], 'default_option_id' => (int) $attribute['default_option_id'], 'sort_order' => count($rows) + 1);
                 }
+            }
 
-                $sort_order++;
-                
-                db(
-                    "INSERT INTO product_groups_attributes_xref (
-                        product_group_id,
-                        attribute_id,
-                        default_option_id,
-                        sort_order)
-                    VALUES (
-                        '" . $id . "',
-                        '" . e($attribute['id']) . "',
-                        '" . e($attribute['default_option_id']) . "',
-                        '$sort_order')");
+            $held = (array) db_items("SELECT attribute_id FROM product_groups_attributes_xref WHERE product_group_id = '" . $id . "'");
+
+            foreach (pg_attribute_rows_statements('product_groups_attributes_xref', 'product_group_id', $id, array('attribute_id'), $rows, $held) as $sql) {
+                db($sql);
             }
         }
 

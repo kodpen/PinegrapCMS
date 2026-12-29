@@ -961,14 +961,6 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                     FROM products_groups_xref
                     WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')
                     LIMIT 1")));
-
-                db(
-                    "DELETE FROM products_groups_xref
-                    WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')");
-
-                if (mysqli_affected_rows(db::$con) > 0) {
-                    $listing_groups[$source_id] = $source_id;
-                }
             }
 
             $undo_steps = array_merge($undo_steps, pg_explorer_catalog_product_paste_undo($mode, $item_id, $source_id, $target_id, ($exists > 0), $listing_left));
@@ -991,7 +983,20 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 db(
                     "INSERT INTO products_groups_xref (product, product_group, sort_order, featured, featured_sort_order, new_date)
                     VALUES ('" . e($item_id) . "', '" . e($target_id) . "', '" . e($listing['sort_order']) . "', '" . e($listing['featured']) . "', '" . e($listing['featured_sort_order']) . "', '" . e($listing['new_date']) . "')");
+            }
 
+            // It leaves the group it was cut from once it is in the other.
+            if ($listing_left !== null) {
+                db(
+                    "DELETE FROM products_groups_xref
+                    WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')");
+
+                if (mysqli_affected_rows(db::$con) > 0) {
+                    $listing_groups[$source_id] = $source_id;
+                }
+            }
+
+            if ($exists == 0) {
                 // A variant added to a set gets the set's form.
                 pg_variant_set_form_joined($target_id, array($item_id));
 
