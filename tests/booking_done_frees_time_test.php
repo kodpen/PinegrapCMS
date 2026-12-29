@@ -74,7 +74,7 @@ function test_booking_done_freed_in_the_audit_trail()
 	pg_assert_same(1, pg_booking_agenda_audit_fields(array('slot_at' => null) + $row)['time_freed']);
 }
 
-function test_booking_done_switch_is_off_until_chosen()
+function test_booking_done_switch_is_on_until_switched_off()
 {
 	$booking = booking_done_frees_time_test_row();
 	$html = pg_booking_free_rest_html($booking, 5000, false);
@@ -82,4 +82,7 @@ function test_booking_done_switch_is_off_until_chosen()
 	pg_assert_contains('name="free_rest"', $html);
 	pg_assert_false(strpos($html, ' checked') !== false);
 	pg_assert_contains(' checked', pg_booking_free_rest_html($booking, 5000, true));
+	pg_assert_contains('name="free_rest_shown" value="1"', $html);
+	pg_assert_contains("empty(\$liveform->get_field_value('free_rest_shown')) || !empty(\$liveform->get_field_value('free_rest'))",
+		(string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php'), 'on at a first opening, as it was left after a refused save');
 }

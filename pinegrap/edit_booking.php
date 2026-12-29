@@ -863,11 +863,12 @@ $cancel_field = in_array('cancelled', $status_options, true) && ($booking['statu
         . '</div>'
     : '';
 
-// A booking marked done before its end keeps its time taken unless the switch
-// is on; it shows only while Done is the chosen status.
+// The switch that frees the remaining time of a booking marked done before its
+// end is on until it is switched off; it shows only while Done is the chosen
+// status, and a save that was refused shows it as it was left.
 $free_field = (in_array('done', $status_options, true) && pg_booking_rest_can_be_freed($booking, 'done', $booking_now))
     ? '<div id="booking_free_rest"' . (($liveform->get_field_value('status') === 'done') ? '' : ' hidden') . '>'
-        . pg_booking_free_rest_html($booking, $booking_now, !empty($liveform->get_field_value('free_rest')))
+        . pg_booking_free_rest_html($booking, $booking_now, empty($liveform->get_field_value('free_rest_shown')) || !empty($liveform->get_field_value('free_rest')))
         . '</div>'
     : '';
 

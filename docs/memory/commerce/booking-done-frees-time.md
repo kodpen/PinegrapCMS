@@ -1,11 +1,11 @@
 ---
 name: booking-done-frees-time
-description: A booking marked Done before its end frees its room, device and staff member only when "Free the remaining time" is ticked; kept as slot_at NULL on the done row (#22991)
+description: A booking marked Done before its end frees its room, device and staff member when "Free the remaining time" is on, as it is on a first opening; kept as slot_at NULL on the done row (#22991)
 module: bookings, booking_agenda
 ---
 
 ## What happens when Done is set before the booking's end?
-- Owner (2026-12-28, polls 634 and 635): asked each time. Edit Booking shows the switch "Free the remaining time" while Done is the chosen status and the end is still ahead, unticked.
+- Owner (2026-12-28, poll 635, `docs/memory/workflow/decisions-made-product-461.md`): asked each time. Edit Booking shows the switch "Free the remaining time" while Done is the chosen status and the end is still ahead, ticked; after a refused save it is as it was left (hidden field `free_rest_shown`).
 - Ticked: the room or device and the staff member's time are free from that moment, for New booking, the booking page, the meeting link, a move and the select "Room or device". Not ticked, all stays taken until the end, as before.
 - The booked times, the price, the order and the invoice stay as they were.
 - The symptom before: a bike brought back at 20:10 of a booking until 22:00 was offered to nobody until 22:00; the way round was No-show or Cancelled, wrong in the customer's record.
@@ -22,6 +22,9 @@ module: bookings, booking_agenda
 
 ## What does the API do?
 - `POST /bookings/{id}/status` takes `free_rest` (false by default: as before). With another status it is 422 on `free_rest`; once the booking has ended it frees nothing (`time_freed` false). A Booking carries `time_freed`.
+
+## And Done through the assistant?
+- It neither asks nor frees: `ai_agenda_kinds.php` calls `pg_booking_agenda_status_write()` without `$free_rest`, so the time stays taken until the end.
 
 Test: `tests/booking_done_frees_time_test.php`.
 

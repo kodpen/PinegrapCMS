@@ -1250,7 +1250,8 @@ function pg_booking_free_rest_html($booking, $now, $on)
     $end = (int) $booking['end_at'];
     $until = pg_booking_agenda_time($end, date('Y-m-d', $end) !== date('Y-m-d', (int) $now));
 
-    return '<div class="pg-card-inner mt-5"><div class="pg-card-inner-row">
+    // An unchecked box posts nothing; the hidden field says the switch was there.
+    return '<input type="hidden" name="free_rest_shown" value="1"><div class="pg-card-inner mt-5"><div class="pg-card-inner-row">
             <span class="pg-icon-tile pg-tone-green" aria-hidden="true"><i class="bi bi-calendar-check"></i></span>
             <div class="flex-grow-1 min-w-0">
                 <label class="pg-list-row-title d-block" for="free_rest">' . h(lang('Free the remaining time')) . '</label>
