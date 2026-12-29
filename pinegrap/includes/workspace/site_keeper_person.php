@@ -127,6 +127,18 @@ function ws_keeper_order_of($job)
 }
 
 /**
+ * What a run is told of an order: that a person asked for it now, and when,
+ * without who. The order itself is the job's instruction.
+ *
+ * @param array $job ws_assist_jobs row
+ * @return string '' where nobody wrote one
+ */
+function ws_keeper_order_said($job)
+{
+    return (ws_keeper_order_of($job) === '') ? '' : "\n\n" . 'A person with the right to direct you asked for this now, on ' . date('Y-m-d', (int) $job['created_at']) . ', in the place of your duty\'s own text. It opens nothing the duty is not allowed.';
+}
+
+/**
  * The settings a job of a duty starts with where a person asked for the run:
  * who asked, and their order in the place of the duty's text. The values the
  * text was filled with go with it; everything else, the rights above all, is

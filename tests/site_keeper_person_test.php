@@ -63,6 +63,7 @@ $works = true; $out['press again while it works'] = $ask('', 't2'); $works = fal
 $out['asked'] = array_slice($asked, 3, 2);
 $pdo->exec("INSERT INTO ws_flow_runs (flow_id, start_key, context) VALUES (8, 'at:1:5', '{\"trigger\":\"schedule\"}')");
 foreach (array(1, 2, 5, 99) as $id) { $job = array('actor_id' => PG_SITE_KEEPER_ID, 'run_id' => $id); $out['of'][] = array(ws_keeper_asked_by($job), ws_keeper_order_of($job), ws_keeper_person_mark(ws_keeper_asked_by($job))); }
+foreach (array(1, 2, 5) as $id) { $out['told apart'][] = ws_keeper_order_said(array('actor_id' => PG_SITE_KEEPER_ID, 'run_id' => $id, 'created_at' => mktime(8, 30, 0, 3, 11, 2026))); }
 $out['a person\'s flow'] = ws_keeper_asked_by(array('actor_id' => 5, 'run_id' => 1));
 echo json_encode($out);
 PHP
@@ -75,7 +76,9 @@ PHP
 		'another press at the same moment' => 'This duty is at work already. Try again when it has ended.', 'ended' => 'The run could not be started.',
 		'press' => array(1, 1, 2, 3, 4), 'press again while it works' => 2,
 		'asked' => array(array(true, 5, ''), array(true, 5, 'Look at order 501')),
-		'of' => array(array(5, '', 'person:5'), array(5, 'Look at order 501', 'person:5'), array(0, '', ''), array(0, '', '')), 'a person\'s flow' => 0,
+		'of' => array(array(5, '', 'person:5'), array(5, 'Look at order 501', 'person:5'), array(0, '', ''), array(0, '', '')),
+		'told apart' => array('', "\n\n" . 'A person with the right to direct you asked for this now, on 2026-03-11, in the place of your duty\'s own text. It opens nothing the duty is not allowed.', ''),
+		'a person\'s flow' => 0,
 	), $out);
 }
 
@@ -107,6 +110,11 @@ function test_site_keeper_person_order_is_the_jobs_instruction()
 
 	$start = pg_test_function_source('ws_assist_job_start');
 	pg_assert_true(strpos($start, 'ws_keeper_box_told($action,') < strpos($start, 'ws_step_assist_normalize($action)'), 'before the settings are read');
+
+	foreach (array('assist_jobs', 'assist_claude') as $file) {
+		pg_assert_contains('ws_keeper_order_said($job) . ws_keeper_wake_brief($job,', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'), $file . ' tells the run of the order');
+	}
+
 	pg_assert_contains('ws_keeper_person_mark(ws_keeper_asked_by($job))', pg_test_function_source('ws_assist_request_mark'));
 
 	foreach (array('ws_assist_request_add', 'ws_assist_second_request') as $name) {
