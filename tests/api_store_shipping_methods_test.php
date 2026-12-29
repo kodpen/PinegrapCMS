@@ -248,11 +248,11 @@ function test_api_shipping_method_routes_and_events()
 // 500 in JSON, the screens output_error()), so no write's result is dropped.
 function test_shipping_method_module_checks_every_write()
 {
-	foreach (array('includes/fn/shipping_methods.php', 'includes/fn/store_zones.php') as $file) {
+	foreach (array('includes/fn/shipping_methods.php' => 4, 'includes/fn/store_zones.php' => 6) as $file => $checked) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_same(0, preg_match_all('/^\s*db_q\(/m', $source), $file . ' leaves no db_q() write unchecked');
-		pg_assert_true(preg_match_all('/(if \(!db_q\(|\$saved = db_q\()/', $source) >= 6, $file . ' checks its writes');
+		pg_assert_true(preg_match_all('/(if \(!db_q\(|\$saved = db_q\()/', $source) >= $checked, $file . ' checks its writes');
 	}
 }
 

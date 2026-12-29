@@ -327,10 +327,8 @@ function pg_market_save(array $values, $market_id = 0)
         return array('ok' => false, 'id' => $market_id, 'error' => lang('The market could not be saved.'));
     }
 
-    db_q("DELETE FROM market_countries WHERE market_id = ?", array($market_id));
-
-    foreach ($values['countries'] as $country_id) {
-        db_q("INSERT IGNORE INTO market_countries (market_id, country_id) VALUES (?, ?)", array($market_id, (int) $country_id));
+    if (!pg_store_links_write('market_countries', 'market_id', $market_id, 'country_id', array_map('intval', $values['countries']))) {
+        return array('ok' => false, 'id' => $market_id, 'error' => lang('The countries of the market could not be saved. Please try again.'));
     }
 
     return array('ok' => true, 'id' => $market_id, 'error' => '');
@@ -366,9 +364,12 @@ function pg_market_delete($market_id)
         return array('ok' => false, 'error' => lang('Orders were priced in this market, so it cannot be deleted. Switch it off instead.'));
     }
 
-    db_q("DELETE FROM market_countries WHERE market_id = ?", array($market_id));
+    // One statement: a market the database keeps does not lose its countries.
+    if (!db_q("DELETE markets, market_countries FROM markets LEFT JOIN market_countries ON market_countries.market_id = markets.id WHERE markets.id = ?", array($market_id))) {
+        return array('ok' => false, 'error' => lang('The market could not be deleted. Please try again.'));
+    }
+
     pg_market_prices_delete_market($market_id);
-    db_q("DELETE FROM markets WHERE id = ?", array($market_id));
 
     return array('ok' => true, 'error' => '');
 }
