@@ -362,3 +362,150 @@ function test_js_errors_pick()
 	}, array_values(pg_js_error_pick($entries, 10))));
 	pg_assert_same(array(), pg_js_error_pick($entries, 0));
 }
+
+// The two sentences a browser says when it puts a resize off to the next
+// frame are no fault; an error thrown inside an observer's function is.
+function test_js_errors_resize_observer_notice_is_no_record()
+{
+	$report = function ($message, $more = array()) {
+		return pg_js_error_record($more + array(
+			'kind'    => 'error',
+			'message' => $message,
+			'file'    => 'https://s.test/pinegrap/workspace.php?channel=2',
+			'line'    => 0,
+			'column'  => 0,
+			'stack'   => '',
+			'screen'  => '/pinegrap/workspace.php',
+		), '/pinegrap', 's.test');
+	};
+
+	pg_assert_same(false, $report('ResizeObserver loop completed with undelivered notifications.'), 'today\'s sentence');
+	pg_assert_same(false, $report('ResizeObserver loop limit exceeded'), 'the older sentence');
+
+	foreach (array(
+		"Uncaught TypeError: Failed to execute 'observe' on 'ResizeObserver': parameter 1 is not of type 'Element'.",
+		'Uncaught ReferenceError: ResizeObserver is not defined',
+		'Uncaught Error: ResizeObserver loop limit exceeded in pgChart',
+		'Uncaught Error: ResizeObserver loop limit exceeded',
+	) as $message) {
+		pg_assert_true(is_array($report($message, array('line' => 5))), 'a fault: ' . $message);
+	}
+}
+
+// Notices recorded before they were left out are not listed; the rest is.
+function test_js_errors_read_leaves_recorded_notices_out()
+{
+	$file = sys_get_temp_dir() . '/pg_js_errors_notice_test_' . getmypid() . '.json';
+	$record = array('k' => 'error', 'm' => 'TypeError: a', 's' => 'workspace.php', 'fn' => '', 'ln' => '0', 'sc' => 'workspace.php');
+
+	pg_js_error_store(array('m' => 'ResizeObserver loop completed with undelivered notifications.') + $record, $file);
+	pg_js_error_store(array('m' => 'ResizeObserver loop limit exceeded') + $record, $file);
+	pg_js_error_store($record, $file);
+
+	$entries = pg_js_error_read($file);
+	@unlink($file);
+
+	pg_assert_same(array('TypeError: a'), array_column($entries, 'm'));
+}
+
+// One fault takes three of a session's ten places, not all of them.
+function test_js_errors_repeating_fault_leaves_places()
+{
+	$sent = array();
+	$ask = function ($name) use (&$sent) {
+		$allowed = pg_js_error_same_allows($sent, 'signature ' . $name);
+
+		if ($allowed) {
+			$sent['signature ' . $name] = ($sent['signature ' . $name] ?? 0) + 1;
+		}
+
+		return $allowed;
+	};
+
+	pg_assert_same(array(true, true, true, false), array($ask('a'), $ask('a'), $ask('a'), $ask('a')), 'the fourth of the same');
+	pg_assert_true($ask('b'), 'another fault');
+	pg_assert_true(pg_js_error_same_allows(null, 'x'), 'none sent yet');
+}
+
+// The collector: what is not recorded is answered before the session's
+// places are looked at, so it takes none.
+function test_js_errors_collector_counts_only_what_it_records()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/js_error_report.php');
+	$record = strpos($source, '$record = pg_js_error_record(');
+	$left = strpos($source, 'if ($record === false)');
+	$count = strpos($source, "\$_SESSION['software']['js_error_sends'] = ");
+
+	pg_assert_true(($record !== false) && ($left !== false) && ($count !== false), 'the three steps are there');
+	pg_assert_true(($record < $left) && ($left < $count), 'recorded or not is known before a place is taken');
+}
+
+// The panel's listener itself, run in Node over several page loads of one
+// browser session: which reports are posted.
+function test_js_errors_listener_sends()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$at = strpos($js, "(function () {\n    var limit = 10, storageKey = 'pg_js_error_sends'");
+	pg_assert_true($at !== false, 'the listener is there');
+	$end = strpos($js, "\n})();\n", (int) $at);
+	$listener = substr($js, (int) $at, (int) $end + 6 - (int) $at);
+
+	$script = 'const source = ' . json_encode($listener) . ';' . <<<'JS'
+
+function session() {
+    const kept = {}, posted = [];
+    let handlers;
+    const storage = { getItem: (k) => (k in kept ? kept[k] : null), setItem: (k, v) => { kept[k] = String(v); } };
+
+    return {
+        posted: posted,
+        load() {
+            handlers = {};
+            const window = {
+                sessionStorage: storage,
+                location: { pathname: '/pinegrap/workspace.php' },
+                addEventListener: (name, handler) => { handlers[name] = handler; },
+                fetch: (url, options) => { posted.push(JSON.parse(options.body).message); return Promise.resolve(); }
+            };
+            new Function('window', 'software_backend_user', 'software_token', 'path', 'software_directory', source)(window, true, 't', '/', 'pinegrap');
+        },
+        error(message, query) {
+            handlers.error({ message: message, filename: 'https://s.test/pinegrap/workspace.php' + (query || ''), lineno: 4, colno: 1, error: null });
+        }
+    };
+}
+
+const out = {};
+let s = session();
+
+for (let i = 0; i < 12; i++) {
+    s.load();
+    s.error('ResizeObserver loop completed with undelivered notifications.', '?channel=' + i);
+    s.error('ResizeObserver loop limit exceeded', '?channel=' + i);
+}
+s.error('Uncaught Error: ResizeObserver loop limit exceeded');
+out.notices = s.posted;
+
+s = session();
+s.load();
+for (let i = 1; i <= 11; i++) { s.error('Uncaught Error: fault ' + i); }
+out.eleven = s.posted;
+
+s = session();
+for (let i = 0; i < 12; i++) { s.load(); s.error('Uncaught Error: again', '?channel=' + i); }
+s.error('Uncaught Error: another');
+out.again = s.posted;
+
+console.log(JSON.stringify(out));
+JS;
+
+	$file = tempnam(sys_get_temp_dir(), 'pgjse');
+	file_put_contents($file, $script);
+	$out = json_decode((string) shell_exec('node ' . escapeshellarg($file) . ' 2>&1'), true);
+	unlink($file);
+
+	pg_assert_true(is_array($out), 'the listener runs');
+	pg_assert_same(array('Uncaught Error: ResizeObserver loop limit exceeded'), $out['notices'], 'a notice is neither sent nor counted');
+	pg_assert_same(10, count($out['eleven']), 'the eleventh fault is held back');
+	pg_assert_same(array('Uncaught Error: again', 'Uncaught Error: again', 'Uncaught Error: again', 'Uncaught Error: another'), $out['again'], 'a repeating fault leaves places');
+}

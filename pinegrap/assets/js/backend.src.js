@@ -92,11 +92,16 @@ window.pgTokenFetch = function (body) {
 // Panel script errors and unhandled promise rejections go to
 // js_error_report.php, which counts them per signature for Site Log
 // (includes/fn/js_errors.php). At most ten a browser session (the server
-// holds the same cap) and the same fault once a page. "Script error." with
-// no file is a script of another origin the browser tells nothing about, and
-// a browser extension's error is not the panel's: neither is sent.
+// holds the same cap), the same fault once a page and three times a session,
+// so one that comes back on every page leaves places for another. "Script
+// error." with no file is a script of another origin the browser tells
+// nothing about, a browser extension's error is not the panel's, and the two
+// "ResizeObserver loop" sentences are the browser's word that it put a resize
+// off to the next frame: none of them is sent.
 (function () {
     var limit = 10, storageKey = 'pg_js_error_sends', memoryCount = 0, seen = {};
+    var sameLimit = 3, sameKey = 'pg_js_error_same', memorySame = {};
+    var browserNotice = /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)\.?$/;
 
     function sentCount() {
         try {
@@ -114,6 +119,23 @@ window.pgTokenFetch = function (body) {
         } catch (e) {}
     }
 
+    // How often each fault was sent in this browser session.
+    function sentSame() {
+        try {
+            return JSON.parse(window.sessionStorage.getItem(sameKey)) || {};
+        } catch (e) {
+            return memorySame;
+        }
+    }
+
+    function countSame(same) {
+        memorySame = same;
+
+        try {
+            window.sessionStorage.setItem(sameKey, JSON.stringify(same));
+        } catch (e) {}
+    }
+
     // A text's length in UTF-8 bytes, as the collector counts the body.
     function jsonBytes(text) {
         try {
@@ -123,7 +145,7 @@ window.pgTokenFetch = function (body) {
         }
     }
 
-        function send(kind, message, file, line, column, stack) {
+    function send(kind, message, file, line, column, stack) {
         if (typeof software_backend_user === 'undefined' || !software_backend_user
             || typeof software_token === 'undefined' || !software_token || !window.fetch
             || typeof path === 'undefined' || typeof software_directory === 'undefined') {
@@ -133,20 +155,23 @@ window.pgTokenFetch = function (body) {
         message = String(message || '').slice(0, 500);
         file = String(file || '').slice(0, 300);
 
-        if (!message || (/^(Uncaught )?Script error\.?$/i.test(message) && !file)
+        if (!message || browserNotice.test(message) || (/^(Uncaught )?Script error\.?$/i.test(message) && !file)
             || /^(chrome|moz|safari|safari-web)-extension:/i.test(file)) {
             return;
         }
 
         var signature = kind + '|' + message + '|' + file + '|' + line;
         var count = sentCount();
+        var same = sentSame(), fault = kind + '|' + message + '|' + file.split('?')[0];
 
-        if (seen[signature] || count >= limit) {
+        if (seen[signature] || count >= limit || (same[fault] || 0) >= sameLimit) {
             return;
         }
 
         seen[signature] = true;
         countSend(count + 1);
+        same[fault] = (same[fault] || 0) + 1;
+        countSame(same);
 
         try {
             var report = {

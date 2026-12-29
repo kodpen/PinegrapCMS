@@ -54,6 +54,34 @@ function pg_js_error_cap_allows($sent, $limit = 10)
 }
 
 /**
+ * Whether a session may send one more report of the same signature: three of
+ * its ten places at most, so a fault that comes back on every page does not
+ * hide the next one. The browser holds the same number (backend.src.js).
+ *
+ * @param mixed  $sent       signature => reports taken in this session
+ * @param string $signature  from pg_js_error_signature()
+ * @return bool
+ */
+function pg_js_error_same_allows($sent, $signature)
+{
+    return pg_js_error_cap_allows((is_array($sent) && isset($sent[$signature])) ? $sent[$signature] : 0, 3);
+}
+
+/**
+ * Whether a message is the browser's own notice that it put a resize off to
+ * the next frame, which it raises as an "error" event though nothing failed.
+ * The two sentences alone, whole: an error thrown inside an observer's
+ * function names ResizeObserver too and is a fault.
+ *
+ * @param mixed $message
+ * @return bool
+ */
+function pg_js_error_is_browser_notice($message)
+{
+    return preg_match('/^ResizeObserver loop (?:completed with undelivered notifications|limit exceeded)\.?$/D', pg_js_error_clean_text($message)) === 1;
+}
+
+/**
  * The largest request body the collector reads. A real report is well under
  * two kilobytes: a message, a script address and a few stack lines.
  *
@@ -271,7 +299,7 @@ function pg_js_error_record($data, $software_path, $host)
     $kind = (isset($data['kind']) && ($data['kind'] === 'rejection')) ? 'rejection' : 'error';
     $message = pg_js_error_fold_message(isset($data['message']) ? $data['message'] : '');
 
-    if ($message === '') {
+    if (($message === '') || pg_js_error_is_browser_notice($data['message'])) {
         return false;
     }
 
@@ -463,7 +491,9 @@ function pg_js_error_store(array $record, $file = null)
 }
 
 /**
- * The counted signatures, most seen first, the newest first among equals.
+ * The counted signatures, most seen first, the newest first among equals. A
+ * browser's notice counted before the collector left them out is passed over;
+ * it leaves the file with its thirty days.
  *
  * @param string|null $file
  * @return array
@@ -500,7 +530,7 @@ function pg_js_error_read($file = null)
     $entries = array();
 
     foreach ($store['entries'] as $entry) {
-        if (is_array($entry) && isset($entry['m'], $entry['n'], $entry['l'])) {
+        if (is_array($entry) && isset($entry['m'], $entry['n'], $entry['l']) && !pg_js_error_is_browser_notice($entry['m'])) {
             $entries[] = $entry;
         }
     }
