@@ -1636,7 +1636,7 @@ function erp_api_routes()
             'handler' => 'erp_api_quote_templates_save',
             'dry_run' => true,
             'returns' => 'ErpQuoteTemplate',
-            'status' => 201,
+            'status' => array(201, 200),
             'summary' => 'Save a sales quote template',
             'description' => 'Keeps quote lines under a name, the way the quote screen\'s "Save as template" does. A template keeps its lines and the currency their prices are in, never an account, dates or notes; empty lines are dropped. A template of the same name in the same scope (the owner\'s own for personal) is written over and answers 200; a new one answers 201. personal is seen and changed by the owner alone; site is seen by everyone with the ERP right and changed by anyone who may write quotes.',
             'details' => 'Announced as erp.quote_template.saved. ' . $line_prices,

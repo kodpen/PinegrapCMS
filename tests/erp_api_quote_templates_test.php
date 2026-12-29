@@ -102,7 +102,7 @@ function test_erp_api_quote_template_writes_can_be_rehearsed()
 	}
 
 	// The save answers 201 for a new template, so the route declares it.
-	pg_assert_same(201, $routes['erp.quote_templates.save']['status'] ?? 0, 'a new template answers 201');
+	pg_assert_same(array(201, 200), $routes['erp.quote_templates.save']['status'] ?? 0, 'a new template answers 201, a saved one 200');
 	pg_assert_same('ErpQuoteTemplate', $routes['erp.quote_templates.get']['returns'] ?? '', 'one template');
 }
 

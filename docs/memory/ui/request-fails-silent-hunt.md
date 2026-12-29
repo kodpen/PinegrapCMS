@@ -27,9 +27,8 @@ description: Bug hunt of background requests that fail while the screen does not
 - Site: shipping methods, delivery date, inline region save, booking, wishlist, site chat, passkeys, course, article vote.
 
 ## What was left?
-- Classic `check_installment()` (`frontend.src.js`, custom layouts only) keeps the plans of the card before on a failed answer.
 - Previews of an import and counts beside a filter say nothing when they fail; nothing is written there.
-- Not read: the `workspace*.js` sources in detail, the image editor, `pg_assistant_*.js`, `pg_day_close.js`.
+- The Workspace, the image editor, the assistant, Day close and the classic checkout: docs/memory/ui/request-fails-second-half-hunt.md.
 
 ## How is it tried?
 - `tests/request_failure_said_test.php` runs the source functions in Node with failing requests; on a sandbox Playwright's `route.abort()` and `route.fulfill()` (500, a sign-in page, a refusal in JSON).

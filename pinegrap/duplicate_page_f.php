@@ -145,9 +145,29 @@ function pg_duplicate_page_take_back($page_id, $user) {
     db("DELETE FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'");
 }
 
+/**
+ * The person a caller copies a page for, when it names one: a designer or an
+ * administrator, who edits every folder and page type. Anybody else gives
+ * null, and the signed-in panel user is asked instead. Pure.
+ *
+ * @param mixed $person array id, role
+ * @return array|null id, role
+ */
+function pg_duplicate_page_person($person) {
+
+    if (!is_array($person) || ((int) ($person['id'] ?? 0) <= 0) || !isset($person['role']) || ((int) $person['role'] > 1)) {
+        return null;
+    }
+
+    return array('id' => (int) $person['id'], 'role' => (int) $person['role']);
+}
+
 function duplicate_page($request) {
 
-    $user = validate_user();
+    // A designer or administrator the caller has checked (an API request has
+    // no panel session to ask), or else whoever is signed in to the panel.
+    $person = pg_duplicate_page_person($request['person'] ?? null);
+    $user = $person ? $person : validate_user();
 
     // if the user has a user role and has create pages turned off, then output error
     if (($user['role'] == '3') && ($user['create_pages'] == FALSE)) {
@@ -214,7 +234,7 @@ function duplicate_page($request) {
     $page_tree_json = $multi_page_design ? (string) $row['page_tree_json'] : '';
     $page_tree_code = $multi_page_design ? (string) $row['page_tree_code'] : '';
 
-    if (pg_page_edit_access($page_id, $page_folder) == false) {
+    if (!$person && (pg_page_edit_access($page_id, $page_folder) == false)) {
         log_activity(lang('access denied because user does not have access to modify folder'));
         output_error(lang('Access denied.'));
     }

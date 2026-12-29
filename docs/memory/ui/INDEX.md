@@ -344,7 +344,7 @@
 - dashboard-v2-salesmap-world.md: The Sales map card's world map when the home country has no region map: countries that sold shaded in four steps, tips, links, unknown countries [decision: here]
 - dashboard-v2-security-team-cards.md: New dashboard Security and Team cards (firewall, team, mytasks, waiting, week, calendars): data sources, failed sign-ins, the task tick, the Overloaded part, the firewall turn-on link
 - dashboard-v2-seo-card.md: New dashboard SEO health card (DG7): staff only, the average score of the scored pages and records with its bar, a row per Pages filter with a count, a Records row, the Pages screen's shared read
-- dashboard-v2-seo-tile.md: The new dashboard greeting card's "Average SEO score" tile: the SEO health card's pages and records through pg_seo_site_score(), "–" and "No page is scored yet" while none is scored, critical under 30
+- dashboard-v2-seo-tile.md: The new dashboard greeting card's "Average SEO score" tile: the SEO health card's pages and records through pg_seo_site_score(), "–" while none is scored, the critical pages under 30 it opens
 - dashboard-v2-share.md: New dashboard role defaults and lock (#4975, removal #6393): Share with the team, dashboard_role_default and its remove, which layout a person sees, why the lock skips roles 0-1
 - dashboard-v2-shop-cards-hunt.md: Bug hunt of the new dashboard's shop cards (Ecommerce Summary, Sales Map, Orders, Offers, Exchange rates, Marketplaces, 2026-12-20): what was fixed, what read clean, what was left
 - dashboard-v2-shop-cards.md: The new dashboard's shop cards (shop, salesmap, orders, offers, fx): where each reads its data, the widget queries they share, money as plain text, the map drawing
@@ -436,6 +436,7 @@
 - erp-settings-intros-ease-round.md: Ease round ES9 of ERP Settings and Site Settings › Accounting (#15033): the ERP cards' intros and the providers' lines behind "How does this work?", Use Paraşüt, the screen's Save buttons in look A [decision: here]
 - event-form-without-calendar.md: Create and Edit Calendar Event when the person has no calendar to post to: the empty state in place of the form, who is offered Create Calendar, what a refused save keeps
 - event-without-a-page.md: A calendar on the site with no page for a single event: the event's name is text on every calendar, and Edit Calendar Event says how to give it a page and that nobody can reserve until then (#21529)
+- every-form-sent-hunt.md: How a program sends every form of the panel (unchanged, one field at a time, empty, twice, a deleted id) and holds the rows against it; what the walk mended and did not reach
 - every-screen-opened-hunt.md: How a program opens every panel screen, Workspace view and site page once and reads the PHP, database and console logs (walk of 2026-12-29); what it mended, what is no fault
 - experiments-screen.md: The Experiments results screen (experiments.php, PX5 #6255): list, per-variant figures, lift, the z-test as a sentence, the daily-rate SVG, buttons posted to the sheet
 - explorer-access-drawers.md: File Manager access drawers (folder and commerce) list only rights holders, add users by search, save changed rows, None deletes the row; end date layout, inherit note
@@ -886,6 +887,7 @@
 - list-view-export-printed.md: Export this view to Excel on a list printed whole: the session ticket, the second GET heard in pg_list_table_printed(), the 20,000-id limit, refusals, the screens test
 - list-view-export-values-commerce.md: Typed number, money and date cells of the commerce lists in Excel view exports (VX4): the one-currency rule of orders and subscriptions, the cells that stay text
 - list-view-export-values-rest.md: Typed number, money and date cells of the lists outside commerce and ERP in the Excel view export (VX6, #14448): server lists, the when cell, the lists printed whole, the cells that stay text
+- lists-against-database-hunt.md: Bug hunt of every panel list held against the database by a program (2026-12-29): filter, sort, count, page, totals, export; how it was walked, what was fixed, what read clean, what was left
 - live-filter-status.md: Live filters that say what they found (API applications, Workspace MCP tools, marketplace picker and category search): hidden status region, empty line, Enter in the MCP tool filter
 - live-theme-delete-other-screens.md: Which file deletes besides the File Manager keep the site's live theme (Edit Theme, All Design Files, Clean Up, the External API, a Workspace change), and how each says so
 - liveform-alert-markup.md: The alert around liveform's errors, warnings and notices: Bootstrap 6 alert component in the panel (PG_PANEL_OUTPUT), Bootstrap 5 markup on sites, the v5 fallback rule
@@ -1267,6 +1269,8 @@
 - report-table-rows.md: Order, visitor and shipping report tables: group names and Grand Total as row headers, detail rows and product names as links, percent figures through '{var:1}%' (Search Console too), named yes marks
 - report-view-country-names.md: The report screens name a country level's places by the site's countries list (#9718): where, which levels, what keeps the stored code
 - report-view.md: The report screens' shared view (report_view.php, pg_report_view.js): figures and a chart over the table, the chart per level, its data keys and bundles; order (#8709) and visitor (#8764) reports [decision: decisions-made-panel-5.md, decisions-made-panel-8.md]
+- reports-against-records-hunt.md: Bug hunt (2026-12-29, #23521) of the report screens outside the dashboard, held against the records they count - what was fixed, what read clean, what was left and what was not read
+- request-fails-second-half-hunt.md: Bug hunt of background requests that fail or answer late in the Workspace's scripts, the image editor, the assistant, Day close and the classic checkout: what was mended, read clean and left
 - request-fails-silent-hunt.md: Bug hunt of background requests that fail while the screen does not say so (2026-12-29, PR #23486); the nine places mended, the pg-send-lost event, what read clean, what was left
 - required-boxes-and-seo-counter.md: Boxes the server refuses blank carry required (Delete in the same form gets formnovalidate); the SEO character counter is the field's description and says count, target and state in words
 - return-key-default-button.md: Return in a drawer form or a Site Settings category saves through a hidden first submit button; Enter in the guided tour leaves a focused Skip or Back button alone

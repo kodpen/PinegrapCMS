@@ -140,6 +140,10 @@ function pg_order_page_list_status_sql($status, $refund_known, $paid_known, $sho
         case 'any':
             return '';
 
+        // What the dashboard's figures and cards count.
+        case 'placed':
+            return "AND (orders.status != 'incomplete')";
+
         case 'incomplete':
         case 'complete':
         case 'exported':

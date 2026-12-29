@@ -978,6 +978,25 @@ function pg_field_form_option_line($option, $target_values)
 }
 
 /**
+ * A pick list's first choice for the choices text. One stored with neither a
+ * label nor a value (the starter products' size and colour lists) is what
+ * keeps the first real choice from being chosen for the customer. A blank line
+ * is no choice when it is read back, so it is written with a label.
+ *
+ * @param array $option  label, value and the rest of the choice
+ * @return array
+ */
+function pg_field_form_first_choice_named($option)
+{
+    if ((trim((string) $option['label']) === '') && (trim((string) $option['value']) === '')) {
+        $option['label'] = lang('-Select-');
+        $option['value'] = '';
+    }
+
+    return $option;
+}
+
+/**
  * The stored choices of a field as the choices text, one line per choice,
  * each line starting with a new line as the edit screen always printed it.
  *
@@ -1022,6 +1041,10 @@ function pg_field_form_options_text($field_id, $type)
             while ($target = mysqli_fetch_assoc($targets)) {
                 $target_values[] = $target['value'];
             }
+        }
+
+        if (($type == 'pick list') && ($text === '')) {
+            $option = pg_field_form_first_choice_named($option);
         }
 
         $text .= "\n" . pg_field_form_option_line($option, $target_values);

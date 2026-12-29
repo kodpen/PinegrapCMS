@@ -96,6 +96,10 @@ if (!$_POST) {
 // Otherwise the form was just submitted, so process form.
 } else {
     validate_token_field();
+
+    // The form draws no list: a field posted as one is refused before it
+    // reaches the session.
+    pg_request_refuse_lists($liveform, 'add_email_campaign_profile.php');
     
     $liveform->add_fields_to_session();
 

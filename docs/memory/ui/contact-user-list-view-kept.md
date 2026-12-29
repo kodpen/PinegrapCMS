@@ -20,6 +20,6 @@ module: contact_list
 
 ## How do Create and Import keep the view?
 - Create and Import on both lists send `send_to=` + `h(urlencode(REQUEST_URL))`. The view select submits a hidden `filter` and its own (`?filter=a&filter=b`) and sort links add `sort=…`, so an unencoded address was cut at the first `&` and Create/Import/back arrow returned to the old view.
-- The period arrows (`pg_period_nav()`, `includes/fn/output.php`) still drop `filter`.
+- The period arrows (`pg_period_nav()`, `includes/fn/output.php`) carry `filter` too.
 
 Test: `tests/contact_user_list_view_kept_test.php`.

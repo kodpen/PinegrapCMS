@@ -610,7 +610,7 @@ function pg_grev_page_save($decision, $liveform)
                 'string' => 'Google found {var:1}: rated {var:2} from {var:3} ratings, {var:4} reviews to show.',
                 'vars'   => array(
                     h($result['place']['name']),
-                    number_format((float) $result['place']['rating'], 1),
+                    pg_format_number($result['place']['rating'], 1),
                     (int) $result['place']['count'],
                     count($result['place']['reviews'])))));
         } else {

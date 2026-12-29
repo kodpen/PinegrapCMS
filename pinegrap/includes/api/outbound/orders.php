@@ -1593,7 +1593,32 @@ function mp_order_write($account, $package, $map_id) {
 
 	}
 
+	// A line sold while its product's pre-order runs keeps the day the goods
+	// come, read before the line takes stock: without it the order is offered
+	// to pick and pack as goods in the shop. A package that already left waits
+	// for nothing.
+	if ($proof_open) {
+
+		$preorder_today = pg_preorder_today();
+
+		foreach ($matched as $entry) {
+
+			pg_preorder_line_store($entry['order_item_id'], (int)$entry['product']['id'], $preorder_today);
+
+		}
+
+	}
+
 	mp_order_take_stock($matched, (string)$order_number);
+
+	// The pages everybody sees, when the sale reached a pre-order's limit.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_sale.php');
+
+	pg_page_cache_order_sold($order_id, array_map(function ($entry) {
+
+		return array('product_id' => (int)$entry['product']['id'], 'quantity' => max(1, (int)$entry['line']['quantity']));
+
+	}, $matched));
 
 	// The buyer's contact becomes a customer (first and last touch of the
 	// visitor journey) when visits were tied to it on the site, at the

@@ -460,6 +460,7 @@
 - board-trello-import-hunt.md: Hunt of the Workspace board's Trello import (plan workspace-board-depth BD6): what it fixed, what read clean, what was left
 - board-view-hunt.md: The bug hunt of a channel's Board view (columns, cards, covers, task drawer; 2026-12-11): two keyboard faults fixed, issue #14997 opened, what read clean
 - building-site-hunt.md: Bug hunt of a small construction firm's house extension over five months (2026-12-25, #20440), from the request and the quote to the hand-over: four faults fixed, what read clean, what was left
+- bulk-cards-unread-hunt.md: Bug hunt of the bulk cards not read before (reach, product files and lines, variant sets) and of the Undo of a bulk card: what was tried, mended, read clean and left (#23520)
 - calendar-feed-hunt.md: Bug hunt of the calendar subscription address and the calendars it reads (2026-12-16): plan items read for the person, not the site; what read clean
 - calendar-later-days.md: An item with hours over several days on the Work Calendar and My calendar (plan item, booking, own iCal calendar, site event): first, last and continues, no time on the later days, one row in the List
 - calendar-sync-hunt.md: Bug hunts of calendar sync (2026-12-01, 2026-12-22): tasks, plans and bookings written to a person's Google or Outlook calendar, iCal addresses; what was fixed, read clean and left

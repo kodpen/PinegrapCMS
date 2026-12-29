@@ -537,7 +537,7 @@ function test_dashboard_v2_shop_url_opens_a_screen_the_person_may_open()
 // (the Operations Desk's unshipped filter, a sales map region).
 function test_dashboard_v2_orders_card_opens_a_fresh_list()
 {
-	pg_assert_same('view_orders.php?reset=true&type=any', pg_dashboard_v2_orders_url());
+	pg_assert_same('view_orders.php?reset=true&status=placed&type=any', pg_dashboard_v2_orders_url(), 'the cancelled orders the card lists too');
 }
 
 // A sales map region opens a fresh view of the list: its own filters only,

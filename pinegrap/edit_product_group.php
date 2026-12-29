@@ -636,6 +636,9 @@ if (!$_POST) {
 } else {
     validate_token_field();
 
+    // Only these lists are drawn: any other field posted as a list is refused.
+    pg_request_refuse_lists($liveform, 'edit_product_group.php?id=' . $id . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')), array('products' => 1, 'selected_images' => 1));
+
     // Where a refused save opens the form again, with the address it goes
     // back to.
     $form_url = PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . $id
@@ -743,7 +746,7 @@ if (!$_POST) {
 
             db("DELETE FROM product_groups_attributes_xref WHERE product_group_id = '" . $id . "'");
             
-            log_activity(lang(array('string' => '{var:1} ({var:2}) was deleted', 'vars' => array(lang('product group'), $_POST['name']))), $_SESSION['sessionusername']);
+            log_activity(lang(array('string' => '{var:1} ({var:2}) was deleted', 'vars' => array(lang('product group'), $_POST['name'] ?? ''))), $_SESSION['sessionusername']);
             $product_group_notice = lang('The product group has been deleted.');
 
         // else, output an error stating that the product group cannot be deleted because it is the root product group
@@ -791,10 +794,10 @@ if (!$_POST) {
             exit();
         }
         
-        $_POST['name'] = trim((string) $_POST['name']);
+        $_POST['name'] = trim((string) ($_POST['name'] ?? ''));
 
         // If parent_id is blank, require it when selectable groups exist
-        if (!$_POST['parent_id']) {
+        if (empty($_POST['parent_id'])) {
             $available_parent_options = get_product_group_options(0, 0, $id, 0, array(), FALSE, 'text', false, true, false);
             if ($available_parent_options !== '') {
                 $liveform->mark_error('parent_id', lang(array('string' => '{var:1} is required', 'vars' => array(lang('Parent Product Group')))) . '.');
@@ -918,10 +921,10 @@ if (!$_POST) {
             ($seo_analysis_current == 1)
             &&
             (
-                (trim($title) != trim($_POST['title']))
-                || (trim($meta_description) != trim($_POST['meta_description']))
-                || (trim($full_description) != trim(prepare_rich_text_editor_content_for_input($_POST['full_description'])))
-                || (trim($details) != trim(prepare_rich_text_editor_content_for_input($_POST['details'])))
+                (trim($title) != trim($_POST['title'] ?? ''))
+                || (trim($meta_description) != trim($_POST['meta_description'] ?? ''))
+                || (trim($full_description) != trim(prepare_rich_text_editor_content_for_input($_POST['full_description'] ?? '')))
+                || (trim($details) != trim(prepare_rich_text_editor_content_for_input($_POST['details'] ?? '')))
                 || (trim($current_keywords) != trim($_POST['keywords'] ?? ''))
                 || (trim($current_short_description) != trim($_POST['short_description'] ?? ''))
             )
@@ -968,8 +971,8 @@ if (!$_POST) {
                 enabled = '" . (($status_change !== '') ? (int) ($status_change === 'enabled') : (int) $old_enabled) . "',
                 parent_id = '" . e($_POST['parent_id'] ?? '') . "',
                 short_description = '" . e($_POST['short_description'] ?? '') . "',
-                full_description = '" . e(prepare_rich_text_editor_content_for_input($_POST['full_description'])) . "',
-                details = '" . e(prepare_rich_text_editor_content_for_input($_POST['details'])) . "',
+                full_description = '" . e(prepare_rich_text_editor_content_for_input($_POST['full_description'] ?? '')) . "',
+                details = '" . e(prepare_rich_text_editor_content_for_input($_POST['details'] ?? '')) . "',
                 code = '" . e($_POST['code'] ?? '') . "',
                 keywords = '" . e($_POST['keywords'] ?? '') . "',
                 $sql_imagename

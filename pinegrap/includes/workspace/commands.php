@@ -5955,6 +5955,11 @@ function ws_command_product_bulk($viewer, $channel, $text, $options)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_sources.php');
 
+    // Refused before it is cut: the rows past the cut would be lost unsaid.
+    if (mb_strlen((string) $text) > WS_BULK_TEXT_MAX) {
+        return array('type' => 'error', 'error' => lang(array('string' => 'The list is too long to read: at most {var:1} characters at a time. Bring it in with the product import (import_products.php).', 'vars' => WS_BULK_TEXT_MAX)));
+    }
+
     // Laid out before the database is asked anything.
     $laid = ws_bulk_table_rows(ws_bulk_text_table($text));
 

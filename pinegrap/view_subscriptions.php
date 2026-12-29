@@ -34,6 +34,11 @@ pg_shop_part_refuse('subscriptions');
 $liveform = new liveform('view_subscriptions');
 $subscription_id = is_scalar($_GET['id'] ?? null) ? max(0, (int) $_GET['id']) : 0;
 
+// The filtered list the row was opened from: its page, its forms and their
+// reloads keep it, so the back arrow returns to that view.
+$send_to_query = pg_subscription_send_to_query();
+$list_url = pg_send_to_list_url(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php');
+
 // Another delivery address, from the row page.
 if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['action'] ?? '') === 'address')) {
     validate_token_field();
@@ -50,7 +55,7 @@ if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['action'] ?? '') === 'ad
     // A row that is gone has no page to show the error on.
     $exists = pg_subscriptions_ready() && (pg_subscription_address_row($subscription_id) !== null);
 
-    go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php' . ($exists ? '?id=' . $subscription_id : ''));
+    go($exists ? PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php?id=' . $subscription_id . $send_to_query : $list_url);
 }
 
 // Pause, resume, skip, take a skip back or cancel at the end of the period, from the row page.
@@ -73,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $liveform->add_notice(h($settled['text']));
         }
 
-        go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php?id=' . $subscription_id);
+        go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php?id=' . $subscription_id . $send_to_query);
     }
 
     $result = pg_subscription_operator_action($user, $subscription_id, $action, null, $_POST['day'] ?? null);
@@ -97,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $liveform->mark_error('_error', h($result['reason']));
     }
 
-    go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php' . (($subscription_id > 0) ? '?id=' . $subscription_id : ''));
+    go(($subscription_id > 0) ? PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php?id=' . $subscription_id . $send_to_query : $list_url);
 }
 
 $ready = pg_subscriptions_ready();
@@ -251,7 +256,7 @@ if ($subscription_id > 0) {
     foreach ($actions as $action) {
         $button = $buttons[$action];
         $form = '
-                <form action="view_subscriptions.php?id=' . (int) $row['id'] . '" method="post" class="d-inline-block disable_shortcut">
+                <form action="view_subscriptions.php?id=' . (int) $row['id'] . h($send_to_query) . '" method="post" class="d-inline-block disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . (int) $row['id'] . '">
                     <input type="hidden" name="action" value="' . h($action) . '">' . ((pg_subscription_skip_shown_day($row, $action) !== '') ? '
@@ -272,7 +277,7 @@ if ($subscription_id > 0) {
     if (is_array($changed) && (pg_subscription_change_refusal($changed) === '')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
         $output_secondary .= '
-                <a class="pg-button pg-button-quiet" href="' . h(pg_subscription_change_shop_url($row['id'])) . '"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>' . h(lang('Change product or quantity')) . '</a>';
+                <a class="pg-button pg-button-quiet" href="' . h(pg_subscription_change_shop_url($row['id']) . $send_to_query) . '"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>' . h(lang('Change product or quantity')) . '</a>';
     }
 
     $output_address = '';
@@ -317,9 +322,9 @@ if ($subscription_id > 0) {
     $output_held = pg_subscription_settle_html($user, $row['id'], $liveform->check_field_error('payment_number') ? (string) $liveform->get_field_value('payment_number') : null);
 
     $title = lang('Subscription') . ' #' . (int) $row['id'];
-    $breadcrumb[] = array('label' => lang('Subscriptions'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_subscriptions.php');
+    $breadcrumb[] = array('label' => lang('Subscriptions'), 'url' => $list_url);
     $breadcrumb[] = array('label' => $title);
-    $cancel_url = 'view_subscriptions.php';
+    $cancel_url = pg_send_to_url('view_subscriptions.php');
     $cancel_title = lang('Subscriptions');
 
     $output_content = '
@@ -406,7 +411,7 @@ if ($subscription_id > 0) {
         $list_rows[] = array(
             'id' => $id,
             'cells' => array(
-                'subscription' => pg_list_cell('<a href="view_subscriptions.php?id=' . $id . '" data-pg-open aria-label="' . h(lang('Subscription') . ' #' . $id) . '">#' . $id . '</a>', 'align-middle', array('data-pg-sort-value' => $id)),
+                'subscription' => pg_list_cell('<a href="' . h('view_subscriptions.php?id=' . $id . '&send_to=' . urlencode(REQUEST_URL)) . '" data-pg-open aria-label="' . h(lang('Subscription') . ' #' . $id) . '">#' . $id . '</a>', 'align-middle', array('data-pg-sort-value' => $id)),
                 'customer' => pg_list_cell($output_customer($row)),
                 'product' => pg_list_cell(pg_subscription_operator_product_html($row)),
                 'amount' => $amount,

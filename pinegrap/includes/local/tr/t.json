@@ -7219,6 +7219,7 @@
     "The list is empty until the collection has an item.": "Koleksiyonda bir öğe olana kadar liste boştur.",
     "The list is long and goes on by itself. What is given stays given if you leave this screen.": "Liste uzun, kendiliğinden devam ediyor. Bu ekrandan ayrılırsanız devredilenler devredilmiş kalır.",
     "The list is not the one that was read back, so it was read again. Check it, then add it to the cart.": "Liste, kontrol edilen listeyle aynı olmadığı için yeniden okundu. Kontrol edin, sonra sepete ekleyin.",
+    "The list is too long to read: at most {var:1} characters at a time. Bring it in with the product import (import_products.php).": "Liste okunamayacak kadar uzun: bir seferde en çok {var:1} karakter. Ürün içe aktarma ile alın (import_products.php).",
     "The list keeps the first {var:1} values: the rest pass {var:2} KB.": "Liste ilk {var:1} değeri tutuyor: geri kalanı {var:2} KB'ı aşıyor.",
     "The list of allowed IP addresses can be at most {var:1} characters long. Use a range (CIDR) to cover several addresses.": "İzin verilen IP adresleri listesi en fazla {var:1} karakter olabilir. Birden çok adresi kapsamak için bir aralık (CIDR) kullanın.",
     "The list of hours could not be read. Try again later.": "Saat listesi okunamadı. Daha sonra yeniden deneyin.",

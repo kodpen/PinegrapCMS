@@ -13646,7 +13646,7 @@
     "This component could not be drawn here. Its name opens it.": "Este componente no se pudo dibujar aquí. Su nombre lo abre.",
     "This condition is already in the offer.": "Esta condición ya está en la oferta.",
     "This condition type is not available.": "Este tipo de condición no está disponible.",
-    "This confirms that your withdrawal from order #{var:1} reached us. Keep this e-mail: it is your receipt.": "Confirmamos que hemos recibido su desistimiento del pedido #{var:1}. Conserve este correo: es su acuse de recibo.",
+    "This confirms that your withdrawal from order #{var:1} reached us. Keep this e-mail: it is your receipt.": "Confirmamos que hemos recibido su desistimiento del pedido n.º {var:1}. Conserve este correo: es su acuse de recibo.",
     "This connection answers as @claude in the channel. For another agent that answers under its own name, use the Workspace agents row.": "Esta conexión responde como @claude en el canal. Para otro agente que responda con su propio nombre, use la fila Agentes del espacio de trabajo.",
     "This connection works in another company of {var:1} than before. The customer and supplier cards kept from the earlier one ({var:2}) were set aside, so no invoice is put on them. Read the cards again on the Account sync screen.": "Esta conexión trabaja en otra empresa de {var:1} que antes. Las fichas de clientes y proveedores guardadas de la anterior ({var:2}) se apartaron, así que ninguna factura se pone en ellas. Vuelva a leer las fichas en la pantalla Sincronización de cuentas.",
     "This consultation could not be found, or it is not yours to see.": "No se pudo encontrar esta consulta, o no tiene acceso a ella.",

@@ -528,6 +528,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     $statuses = array();
 
     $statuses[] = array('label' => lang('All statuses'), 'value' => 'any');
+    $statuses[] = array('label' => lang('All but incomplete'), 'value' => 'placed');
     $statuses[] = array('label' => lang('Incomplete'), 'value' => 'incomplete');
     $statuses[] = array('label' => lang('Complete'), 'value' => 'complete');
     $statuses[] = array('label' => lang('Exported'), 'value' => 'exported');

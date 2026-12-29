@@ -236,7 +236,7 @@ function pg_subscription_address_shop_dialog($row, $state, $token)
 
     return '
             <dialog class="dialog dialog-lg" id="subscription_address_dialog" aria-labelledby="subscription_address_title">
-                <form action="view_subscriptions.php?id=' . $id . '" method="post" class="d-contents disable_shortcut">
+                <form action="view_subscriptions.php?id=' . $id . h(pg_subscription_send_to_query()) . '" method="post" class="d-contents disable_shortcut">
                     ' . $token . '
                     <input type="hidden" name="id" value="' . $id . '">
                     <input type="hidden" name="action" value="address">

@@ -617,7 +617,7 @@ function ws_flow_event_outputs()
         $value('start_at', 'text', lang('The reserved start')), $value('end_at', 'text', lang('The reserved end')), $start_text, $end_text);
     // A walk-in queue number (pg_waiting_event_payload()).
     $queue = array($value('number', 'text', lang('Queue number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
-        $value('desk_name', 'text', lang('Desk')), $coded('state', 'queue_state', lang('Status')), $value('name', 'text', lang('Name')),
+        $value('desk_name', 'text', (lang(array('string' => 'Desk (of a queue)', 'if_known' => true)) ?? lang('Desk'))), $coded('state', 'queue_state', lang('Status')), $value('name', 'text', lang('Name')),
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));
 

@@ -4337,7 +4337,7 @@ function pg_office_view_strings()
         'highlight_darkYellow'=> lang('Dark yellow'),
         'highlight_darkGray'=> lang('Dark grey'),
         'highlight_lightGray'=> lang('Light grey'),
-        'highlight_black'   => lang('Black'),
+        'highlight_black'   => (lang(array('string' => 'Black (colour)', 'if_known' => true)) ?? lang('Black')),
         'doc_format_select' => lang('Select text in a paragraph to format it.'),
         'doc_link'          => lang('Link'),
         'doc_link_address'  => lang('Address'),

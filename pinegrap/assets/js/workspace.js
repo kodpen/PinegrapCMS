@@ -11347,8 +11347,11 @@
         open: function (taskId, defaults, onSaved) {
             var self = this;
 
+            // Only the task asked for last is drawn: a late answer would take
+            // the place of another task, or of a new one being typed.
+            var asked = self.asked = (self.asked || 0) + 1;
+
             self.build();
-            self.onSaved = onSaved || null;
 
             if (taskId) {
                 api('ws_task_get', { task_id: taskId }).then(function (data) {
@@ -11363,10 +11366,16 @@
                         window.PGWsMyTasks.read(taskId);
                     }
 
+                    if (asked !== self.asked) {
+                        return;
+                    }
+
+                    self.onSaved = onSaved || null;
                     self.render(data.task, {});
                     showOffcanvas(self.node);
                 }).catch(fail);
             } else {
+                self.onSaved = onSaved || null;
                 self.render(null, defaults || {});
                 showOffcanvas(self.node);
             }
@@ -11734,7 +11743,7 @@
 
             var save = button('pg-button pg-button-fill pg-button-sm', task ? t('save') : t('create_task'), 'bi-check2');
             save.disabled = !editable;
-            save.addEventListener('click', function () { self.save(false); });
+            save.addEventListener('click', function () { self.save(); });
 
             var cancel = button('pg-button pg-button-ghost pg-button-sm', t('cancel'));
             cancel.setAttribute('data-bs-dismiss', 'drawer');
@@ -11861,9 +11870,13 @@
             }).catch(function () {});
         },
 
-        save: function (force) {
+        save: function () {
             var self = this;
             var data = self.values();
+            var fields = self.fields;
+            var made = !self.task;
+            var onSaved = self.onSaved;
+            var defaults = self.defaults;
 
             if (data.title === '') {
                 self.fields.title.focus();
@@ -11871,13 +11884,21 @@
                 return;
             }
 
-            data.force = force ? 1 : 0;
-
             if (self.valuesStart) {
                 data.was = self.valuesStart;
             }
 
-            api('ws_task_save', data).then(function (result) {
+            // The drawer may hold another form by the time the answer comes:
+            // that one is not closed, and its opener is told nothing.
+            var here = function () { return self.fields === fields; };
+
+            var send = function (force) {
+                data.force = force ? 1 : 0;
+
+                return api('ws_task_save', data).then(answered).catch(refused);
+            };
+
+            var answered = function (result) {
                 if (result.needs_confirm) {
                     var hard = result.check.hard;
 
@@ -11888,21 +11909,21 @@
 
                     ask(t('save_despite'), t('save_anyway'), true, warningList(result.check)).then(function (yes) {
                         if (yes) {
-                            self.save(true);
+                            send(true);
                         }
                     });
                     return;
                 }
 
-                hideOffcanvas(self.node);
+                if (here()) {
+                    hideOffcanvas(self.node);
+                }
 
                 // A cleared due date took the reminder with it
                 // (ws_task_reminder_clears_with_due()): the line says so.
                 // An opener that marks its onSaved with saysMade says "created"
                 // itself, once it knows whether its list shows the task.
-                var made = !self.task;
-
-                if (!made || !self.onSaved || !self.onSaved.saysMade) {
+                if (!made || !onSaved || !onSaved.saysMade) {
                     toast(made
                         ? t('task_created')
                         : (result.reminder_cleared ? t('task_saved') + ' ' + t('remind_removed_with_due') : t('task_saved')), 'success');
@@ -11911,17 +11932,24 @@
                 // A duplicate's task field values are written once the copy
                 // is made, on its own write path (task_fields.php), unless
                 // New task's part "Fields" sent them with the task.
-                var copied = (!self.task && !data.field_values && self.defaults && self.defaults.fields) ? self.defaults.fields : null;
+                var copied = (made && !data.field_values && defaults && defaults.fields) ? defaults.fields : null;
                 var after = (copied && Object.keys(copied).length && result.task_id)
                     ? api('ws_task_field_value', { task_id: result.task_id, values: JSON.stringify(copied) }).catch(fail)
                     : Promise.resolve();
 
                 after.then(function () {
-                    if (self.onSaved) {
-                        self.onSaved(result.task_id, made);
+                    if (onSaved) {
+                        onSaved(result.task_id, made);
                     }
                 });
-            }).catch(function (error) {
+            };
+
+            var refused = function (error) {
+                if (!here()) {
+                    fail(error);
+                    return;
+                }
+
                 // A channel field's refusal stands under its control.
                 if (error && error.field && (String(error.field).indexOf('tf-') === 0) && self.fieldRefused && self.fieldRefused(String(error.field), error.message)) {
                     return;
@@ -11936,7 +11964,9 @@
                         field.focus();
                     }
                 }
-            });
+            };
+
+            send(false);
         },
 
         // The work box: how far the checklist has got, the task's own list
@@ -16798,7 +16828,14 @@
             showOffcanvas(node);
         },
 
-        reloadChannels: function (openId) {
+        // The list again, and the channel something was changed in, drawn
+        // anew only while it is still the one open: the person may have gone
+        // to another channel before the answer came.
+        reloadHere: function (channelId) {
+            this.reloadChannels(channelId, true);
+        },
+
+        reloadChannels: function (openId, onlyHere) {
             var self = this;
 
             api('ws_channels').then(function (data) {
@@ -16807,7 +16844,7 @@
                 BOOT.threads = data.threads || BOOT.threads || [];
                 self.drawSide();
 
-                if (openId) {
+                if (openId && (!onlyHere || (self.channel && (self.channel.id === openId) && (!self.openAsked || (self.openAsked === openId))))) {
                     self.open(openId, 0);
                 }
             }).catch(fail);
@@ -17961,10 +17998,15 @@
             // answer for the one pressed before it may come after it.
             var opening = self.opening = (self.opening || 0) + 1;
 
+            // The channel on its way, 0 once it came or did not.
+            self.openAsked = channelId;
+
             api('ws_channel_open', { channel_id: channelId, message_id: messageId || 0, era_id: eraId || 0, keep_unread: keepUnread ? 1 : 0 }).then(function (data) {
                 if (opening !== self.opening) {
                     return;
                 }
+
+                self.openAsked = 0;
 
                 // A discussion asked for as a channel: its channel, with the
                 // discussion beside it.
@@ -17990,6 +18032,9 @@
                 // Another channel: a discussion of the one before closes.
                 if (self.threadView && self.threadView.channel && (self.threadView.channel.thread || {}).channel_id !== channelId) {
                     self.closeThread();
+                } else if (self.threadView && self.channel && (self.channel.id !== data.channel.id)) {
+                    // Nor does one still on its way open beside this one.
+                    self.threadView.drop();
                 }
 
                 self.view = 'channel';
@@ -18136,6 +18181,7 @@
                     return;
                 }
 
+                self.openAsked = 0;
                 fail(error);
 
                 // No answer: the channel on the screen stays, and goes on.
@@ -18221,7 +18267,7 @@
 
                             api('ws_guest_end', { channel_id: channel.id }).then(function () {
                                 toast(t('guest_ended_toast'), 'success');
-                                self.reloadChannels(channel.id);
+                                self.reloadHere(channel.id);
                             }).catch(fail);
                         });
                     });
@@ -18311,7 +18357,7 @@
                         var chosen = fields.value();
 
                         api('ws_share_relink', { channel_id: channel.id, guest_id: guest.id, mode: chosen.mode, duration: chosen.duration }).then(function (result) {
-                            self.reloadChannels(channel.id);
+                            self.reloadHere(channel.id);
                             guestLinkShow(result.url, result.qr || '');
                         }).catch(fail);
                     });
@@ -18329,7 +18375,7 @@
 
                             api('ws_share_end', { channel_id: channel.id, guest_id: guest.id }).then(function () {
                                 toast(t('share_ended_toast'), 'success');
-                                self.reloadChannels(channel.id);
+                                self.reloadHere(channel.id);
                             }).catch(fail);
                         });
                     });
@@ -18344,7 +18390,7 @@
                 var add = button('pg-button pg-button-fill pg-button-sm', t('share_add'), 'bi-plus-lg');
                 add.addEventListener('click', function () {
                     hideOffcanvas(node);
-                    shareForm(channel, function () { self.reloadChannels(channel.id); });
+                    shareForm(channel, function () { self.reloadHere(channel.id); });
                 });
                 footer.appendChild(add);
             } else {
@@ -18366,7 +18412,7 @@
                 var chosen = fields.value();
 
                 api('ws_guest_relink', { channel_id: channel.id, mode: chosen.mode, duration: chosen.duration }).then(function (result) {
-                    self.reloadChannels(channel.id);
+                    self.reloadHere(channel.id);
                     guestLinkShow(result.url, result.qr || '');
                 }).catch(fail);
             });
@@ -18719,7 +18765,7 @@
                 joinBar.appendChild(el('span', 'flex-grow-1', t('not_joined')));
                 var join = button('pg-button pg-button-fill pg-button-sm', t('join'));
                 join.addEventListener('click', function () {
-                    api('ws_channel_join', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                    api('ws_channel_join', { channel_id: channel.id }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                 });
                 joinBar.appendChild(join);
                 card.appendChild(joinBar);
@@ -19224,7 +19270,7 @@
             if (channel.joined) {
                 [['all', t('notify_all')], ['mentions', t('notify_mentions')], ['none', t('notify_none')]].forEach(function (option) {
                     item(option[1], option[0] === 'none' ? 'bi-bell-slash' : 'bi-bell', function () {
-                        api('ws_channel_notify', { channel_id: channel.id, notify: option[0] }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                        api('ws_channel_notify', { channel_id: channel.id, notify: option[0] }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                     }, '', channel.notify === option[0], true);
                 });
                 divider();
@@ -19267,7 +19313,7 @@
 
                     asked.then(function (yes) {
                         if (yes) {
-                            api('ws_channel_claude', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_claude', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 }, '', !!channel.claude.allowed);
@@ -19281,7 +19327,7 @@
 
                     asked.then(function (yes) {
                         if (yes) {
-                            api('ws_channel_ai', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_ai', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 }, '', !!channel.ai.allowed);
@@ -19298,7 +19344,7 @@
 
                     asked.then(function (yes) {
                         if (yes) {
-                            api('ws_channel_voice', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_voice', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 }, '', !!channel.voice.allowed);
@@ -19309,7 +19355,7 @@
                 item(t('make_private'), 'bi-lock', function () {
                     ask(((channel.members || []).length === 1) ? t('make_private_confirm_one') : t('make_private_confirm', (channel.members || []).length), t('make_private'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_make_private', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_make_private', { channel_id: channel.id }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 });
@@ -19319,7 +19365,7 @@
                 item(t('make_public'), 'bi-unlock', function () {
                     ask(t('make_public_confirm'), t('make_public'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_make_public', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_make_public', { channel_id: channel.id }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 });
@@ -19333,7 +19379,7 @@
             if (window.PGWsTemplates && CFG.templates && CFG.templates.ready && !self.era && (channel.kind === 'public' || channel.kind === 'private')) {
                 if (channel.can_post && !channel.archived) {
                     item(t('tpl_apply'), 'bi-layout-text-window', function () {
-                        window.PGWsTemplates.applyDialog(channel, { api: api, toast: toast, fail: fail, done: function () { self.reloadChannels(channel.id); } });
+                        window.PGWsTemplates.applyDialog(channel, { api: api, toast: toast, fail: fail, done: function () { self.reloadHere(channel.id); } });
                     });
                 }
 
@@ -19350,7 +19396,7 @@
                     if (channel.shares && channel.shares.guests.length) {
                         self.shareManage(channel);
                     } else {
-                        shareForm(channel, function () { self.reloadChannels(channel.id); });
+                        shareForm(channel, function () { self.reloadHere(channel.id); });
                     }
                 });
             }
@@ -19374,13 +19420,13 @@
                     if (channel.archived) {
                         window.PGWsChannelBack.bring(channel).then(function (done) {
                             if (done) {
-                                self.reloadChannels(channel.id);
+                                self.reloadHere(channel.id);
                             }
                         }).catch(fail);
                         return;
                     }
 
-                    api('ws_channel_archive', { channel_id: channel.id, archive: 1 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                    api('ws_channel_archive', { channel_id: channel.id, archive: 1 }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                 });
             }
 
@@ -19389,9 +19435,12 @@
                     ask(channel.kind === 'private' ? t('leave_private_confirm') : t('leave_confirm'), t('leave_channel'), true).then(function (yes) {
                         if (yes) {
                             api('ws_channel_leave', { channel_id: channel.id }).then(function (result) {
-                                self.channel = null;
+                                if (self.channel && (self.channel.id === channel.id)) {
+                                    self.channel = null;
+                                    self.drawEmptyCenter();
+                                }
+
                                 self.reloadChannels(0);
-                                self.drawEmptyCenter();
                                 staysOn(result.stays_on);
                             }).catch(fail);
                         }
@@ -27210,25 +27259,45 @@
 
             // The list as it now stands, so the next draw does not jump back.
             var position = {};
+            var place = function (places) {
+                BOOT.channels.forEach(function (item) {
+                    if (places[item.id] !== undefined) {
+                        item.sort = places[item.id];
+                    }
+                });
+                BOOT.channels.sort(function (a, b) {
+                    return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((a.sort || 9999) - (b.sort || 9999)) || byName(a.name, b.name);
+                });
+            };
+            var mine = self.orderAsked = (self.orderAsked || 0) + 1;
+
+            // The places the server keeps, until the last order is answered.
+            if (!self.orderKept) {
+                self.orderKept = {};
+                BOOT.channels.forEach(function (item) { self.orderKept[item.id] = item.sort || 0; });
+            }
 
             ids.forEach(function (id, index) { position[id] = index + 1; });
-            BOOT.channels.forEach(function (item) {
-                if (position[item.id]) {
-                    item.sort = position[item.id];
+            place(position);
+
+            api('ws_channel_order', { ids: ids }).then(function () {
+                self.orderKept = (mine === self.orderAsked) ? null : position;
+            }).catch(function (error) {
+                fail(error);
+
+                if (mine === self.orderAsked) {
+                    place(self.orderKept);
+                    self.orderKept = null;
+                    self.drawSide();
                 }
             });
-            BOOT.channels.sort(function (a, b) {
-                return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((a.sort || 9999) - (b.sort || 9999)) || byName(a.name, b.name);
-            });
-
-            api('ws_channel_order', { ids: ids }).catch(fail);
         },
 
         // A channel in the sidebar: open it, how loud it is, leave it.
         channelActions: function (channel) {
             var self = this;
             var items = [{ header: '#' + channel.name }];
-            var reload = function () { self.reloadChannels(self.channel ? self.channel.id : 0); };
+            var reload = function () { self.reloadHere(self.channel ? self.channel.id : 0); };
             var mayManage = channel.owner || BOOT.me.rights.staff;
 
             items.push({ icon: 'bi-box-arrow-in-right', label: t('open_channel'), action: function () { self.open(channel.id, 0); } });
@@ -33433,8 +33502,12 @@
                     var save = button('pg-button pg-button-fill pg-button-sm', t('save'), 'bi-check2');
                     save.addEventListener('click', function () {
                         api('ws_channel_summary', { channel_id: channel.id, summary: rich ? rich.value() : area.value }).then(function (data) {
-                            self.channel = data.channel;
-                            self.drawCenter();
+                            // Another channel may be open by now.
+                            if (self.channel && (self.channel.id === channel.id)) {
+                                self.channel = data.channel;
+                                self.drawCenter();
+                            }
+
                             toast(t('summary_saved'), 'success');
                         }).catch(fail);
                     });
@@ -34383,8 +34456,13 @@
             }
         });
 
+        // Only the discussion asked for last is drawn: a late answer would
+        // take its place, and what was typed in it.
+        var asked = 0;
+
         view.load = function (threadId, messageId) {
             var self = this;
+            var mine = ++asked;
 
             self.stop();
             self.reply = null;
@@ -34402,6 +34480,10 @@
             self.newRead = {};
 
             api('ws_channel_open', { channel_id: threadId, message_id: messageId || 0, as_thread: 1 }).then(function (data) {
+                if (mine !== asked) {
+                    return;
+                }
+
                 self.channel = data.channel;
                 self.about = data.about || null;
                 self.messages = data.messages;
@@ -34456,12 +34538,20 @@
                 main.syncAddress();
                 self.schedule();
             }).catch(function (error) {
+                if (mine !== asked) {
+                    return;
+                }
+
                 fail(error);
                 self.close();
             });
         };
 
+        // A discussion on its way is not wanted any more.
+        view.drop = function () { asked++; };
+
         view.close = function () {
+            this.drop();
             this.stop();
             this.channel = null;
             this.messages = [];
@@ -42007,6 +42097,7 @@
             var view = node.querySelector('.ws-nb-versions-view');
             var footer = node.querySelector('.dialog-footer');
             var chosen = null;
+            var asked = 0;
 
             view.appendChild(el('div', 'small fg-secondary', t('notes_version_pick')));
 
@@ -42020,10 +42111,12 @@
             footer.appendChild(restore);
 
             restore.addEventListener('click', function () {
+                var picked = chosen;
+
                 // By its id: somebody else's change drawn meanwhile makes
                 // the open note another object.
                 var here = function () {
-                    return chosen && field && current && current.id === note.id && editable();
+                    return picked && field && current && current.id === note.id && editable();
                 };
 
                 if (!here()) {
@@ -42038,14 +42131,14 @@
                         return null;
                     }
 
-                    field.rich.setMarkup(chosen.body || '', chosen.labels || {}, true);
-                    current.titleInput.value = chosen.title || '';
+                    field.rich.setMarkup(picked.body || '', picked.labels || {}, true);
+                    current.titleInput.value = picked.title || '';
 
                     if (head) {
                         head.setName(current.titleInput.value.trim() || t('notes_untitled'));
                     }
 
-                    current.putBack = chosen.id;
+                    current.putBack = picked.id;
                     dirty = true;
                     pgUI.dialog.hide(node);
 
@@ -42088,7 +42181,18 @@
 
                         item.classList.add('active');
 
+                        // Until the picked version is read, none can be put
+                        // back; a late answer of another one is not drawn.
+                        var mine = ++asked;
+
+                        chosen = null;
+                        restore.disabled = true;
+
                         api('ws_note_get', { note_id: note.id, version: version.id }).then(function (got) {
+                            if (mine !== asked) {
+                                return;
+                            }
+
                             chosen = got.version;
                             clear(view);
 
@@ -42101,7 +42205,12 @@
                             chipMenus(html);
                             view.appendChild(html);
                             restore.disabled = false;
-                        }).catch(fail);
+                        }).catch(function (error) {
+                            if (mine === asked) {
+                                clear(view);
+                                fail(error);
+                            }
+                        });
                     });
 
                     list.appendChild(item);

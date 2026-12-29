@@ -276,6 +276,26 @@ function ws_api_canvas_words_returns()
 }
 
 /**
+ * One key of a layer's motion; a layer that does not move has null for keys.
+ *
+ * @return array
+ */
+function ws_api_canvas_key_schema()
+{
+    return array('t' => 'integer', 'x' => 'number', 'y' => 'number', 'scale' => 'number', 'rot' => 'number', 'opacity' => 'number', 'ease' => 'string');
+}
+
+/**
+ * The part of its film a video layer shows; null on every other layer.
+ *
+ * @return array
+ */
+function ws_api_canvas_clip_schema()
+{
+    return array('start' => 'number', 'from' => 'number', 'to' => 'number', 'speed' => 'number', 'sound' => 'boolean', 'muted' => 'boolean');
+}
+
+/**
  * The canvas as the routes answer it, declared inline.
  *
  * @return array
@@ -309,9 +329,9 @@ function ws_api_canvas_returns()
             'tabler' => 'string?',
             'data'   => 'object?',
             'credit' => 'string?',
-            'keys'   => array(array('t' => 'integer', 'x' => 'number', 'y' => 'number', 'scale' => 'number', 'rot' => 'number', 'opacity' => 'number', 'ease' => 'string')),
+            'keys'   => 'WorkspaceCanvasKey[]?',
             'attached' => 'string?',
-            'clip'     => array('start' => 'number', 'from' => 'number', 'to' => 'number', 'speed' => 'number', 'sound' => 'boolean', 'muted' => 'boolean'),
+            'clip'     => 'WorkspaceCanvasClip?',
             'drawing3d' => 'object?',
         )),
         'groups'     => array(array(

@@ -448,7 +448,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         && waf_table_has_column('banned_ip_addresses', 'list_type'));
 
     // With the columns the old entries go after the new ones are written, so a
-    // refused write leaves the lists the site had.
+    // refused write leaves the lists the site had. Only those from before the
+    // first new one go: two saves at once, each deleting all but its own,
+    // would leave no address at all.
     if (!$waf_ip_columns_ready) {
         $query = "TRUNCATE banned_ip_addresses";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -517,7 +519,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     }
 
     if ($waf_ip_columns_ready) {
-        $query = "DELETE FROM banned_ip_addresses WHERE (source = 'manual')" . ($written_ids ? " AND (id NOT IN (" . implode(', ', $written_ids) . "))" : '');
+        $query = "DELETE FROM banned_ip_addresses WHERE (source = 'manual')" . ($written_ids ? " AND (id < " . $written_ids[0] . ")" : '');
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
     }
 

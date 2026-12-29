@@ -78,7 +78,9 @@ function test_studio_claude_drawing3d_routes()
 	$source = pg_test_function_source('ws_api_claude_picture');
 	pg_assert_contains("'drawing'", $source);
 	pg_assert_contains('pg_picture_drawing_3d_draw($row, $asker, $page', $source);
-	pg_assert_true(strpos($source, "'drawing');\n    }\n\n    api_dry_run_stop(") !== false, 'refused elsewhere before the rehearsal\'s stop');
+	$refused = strpos($source, "elsewhere it is laid on a canvas.'), 'drawing');");
+	$stop    = strpos($source, "api_dry_run_stop('drawn'");
+	pg_assert_true($refused !== false && $stop !== false && $refused < $stop, 'refused elsewhere before the rehearsal\'s stop');
 }
 
 // The gate the three routes share asks for the page and the right to change

@@ -1565,7 +1565,7 @@
     "Your portfolio, your CV and a few words about your work. We answer every application within two weeks.": "Su portafolio, su currículum y unas palabras sobre su trabajo. Respondemos a todas las solicitudes en un plazo de dos semanas.",
     "Your post": "Su publicación",
     "Your pre-order is out": "Su preventa ya ha salido",
-    "Your pre-order is out: order #{var:1}": "Su preventa ya ha salido: pedido #{var:1}",
+    "Your pre-order is out: order #{var:1}": "Su preventa ya ha salido: pedido n.º {var:1}",
     "Your prescription": "Su receta",
     "Your prescription or its number": "Su receta o su número",
     "Your prescription requests": "Sus solicitudes de recetas",

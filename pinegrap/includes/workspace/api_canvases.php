@@ -238,6 +238,36 @@ function ws_api_canvas_one_drawing_params($id)
 }
 
 /**
+ * A canvas's drawing; a canvas that is a live page alone has null for it.
+ *
+ * @return array
+ */
+function ws_api_canvas_drawing_part_schema()
+{
+    return array(
+        'artboard' => array('width' => 'integer', 'height' => 'integer', 'background' => 'string'),
+        'picture'  => 'string',
+        'layers'   => 'integer',
+        'version'  => 'integer',
+        'warnings' => 'string[]',
+    );
+}
+
+/**
+ * A canvas's live page; a canvas that is a drawing alone has null for it.
+ *
+ * @return array
+ */
+function ws_api_canvas_page_part_schema()
+{
+    return array(
+        'size'      => 'integer',
+        'version'   => 'integer',
+        'libraries' => 'string[]',
+    );
+}
+
+/**
  * The canvas as the routes answer it, declared inline.
  *
  * @return array
@@ -249,18 +279,8 @@ function ws_api_canvas_one_returns()
         'name'       => 'string',
         'channel_id' => 'integer',
         'parts'      => array(
-            'drawing' => array(
-                'artboard' => array('width' => 'integer', 'height' => 'integer', 'background' => 'string'),
-                'picture'  => 'string',
-                'layers'   => 'integer',
-                'version'  => 'integer',
-                'warnings' => 'string[]',
-            ),
-            'page'    => array(
-                'size'      => 'integer',
-                'version'   => 'integer',
-                'libraries' => array('string'),
-            ),
+            'drawing' => 'WorkspaceCanvasDrawingPart?',
+            'page'    => 'WorkspaceCanvasPagePart?',
             'data'    => array(array(
                 'id'        => 'integer',
                 'name'      => 'string',

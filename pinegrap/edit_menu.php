@@ -153,7 +153,7 @@ if (!$_POST) {
         log_activity(lang(array('string'=>'menu ({var:1}) was deleted','vars'=>$menu_name)), $_SESSION['sessionusername']);
         
         // if the user came from the pages tab, then forward user back to page
-        if ($_POST['from'] == 'pages') {
+        if (($_POST['from'] ?? '') == 'pages') {
             header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_POST['send_to'] ?? '')));
             $liveform->remove_form();
         // else the user came from the design tab, so prepare notice and forward user to view menus screen
@@ -176,7 +176,7 @@ if (!$_POST) {
         
         // if there is an error, forward user back to edit menu screen
         if ($liveform->check_form_errors() == true) {
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_menu.php?id=' . $id . '&from=' . urlencode($_POST['from']) . '&send_to=' . urlencode($_POST['send_to']));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_menu.php?id=' . $id . '&from=' . urlencode($_POST['from'] ?? '') . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
             exit();
         }
         
@@ -189,7 +189,7 @@ if (!$_POST) {
         $liveform_view_menu_items->add_notice(lang('The menu has been saved.'));
         
         // forward user to view menu items screen
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_menu_items.php?id=' . $id . '&from=' . urlencode($_POST['from']) . '&send_to=' . urlencode($_POST['send_to']));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_menu_items.php?id=' . $id . '&from=' . urlencode($_POST['from'] ?? '') . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
         
         
     }

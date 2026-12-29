@@ -175,6 +175,8 @@ function test_assistant_picture_claude_route()
 	pg_assert_contains('ws_talk_picture_draw(', $handler, 'in a talk, into its folder');
 	pg_assert_contains('pg_design_ai_picture_draw(', $handler, 'in the Studio, for the page');
 	pg_assert_true(strpos($handler, 'api_dry_run_stop(') < strpos($handler, 'ws_talk_picture_draw('), 'nothing drawn on a dry run');
+	pg_assert_true(strpos($handler, 'ws_api_claude_picture_refusal(') < strpos($handler, 'api_dry_run_stop('), 'a rehearsal refuses the place the drawing would');
+	pg_assert_true(strpos($handler, 'pg_design_ai_tools_allowed(') < strpos($handler, 'api_dry_run_stop('), 'and the page');
 	pg_assert_contains('/workspace/claude/requests/{id}/picture', ws_claude_instructions_text_for_test());
 }
 

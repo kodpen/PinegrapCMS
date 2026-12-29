@@ -16,4 +16,4 @@ description: Bug hunt of the external API's Workspace discussions, scheduled mes
 - Note versions: `saved_at` parses the list's `d.m.Y H:i` in the same zone it was written in.
 
 ## What was left?
-- `GET /workspace/channels/{id}/threads` always answers `has_more` false and has no cursor: a channel with more discussions than `limit` cannot be paged. Paging is a feature, not part of this hunt.
+- `GET /workspace/channels/{id}/threads` always answers `has_more` false and has no cursor (its description says so, as the approvals' does: raise `limit`). Paging is a feature, not part of this hunt.

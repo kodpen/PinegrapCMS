@@ -154,7 +154,7 @@ function pg_dashboard_v2_figure($key, $user)
         'value' => $shape['value'],
         'note'  => $shape['note'],
         'tone'  => $shape['tone'],
-        'url'   => pg_dashboard_v2_figure_url($key, $figures[$key]['url'], strtotime(date('Y-m-d', $now)), $now),
+        'url'   => isset($shape['url']) ? $shape['url'] : pg_dashboard_v2_figure_url($key, $figures[$key]['url'], strtotime(date('Y-m-d', $now)), $now),
     );
 }
 
@@ -209,8 +209,8 @@ function pg_dashboard_v2_figure_url($key, $url, $midnight, $now)
  * list's date range and every other filter of the list reset, since the
  * orders and forms lists keep their filters in the session and one left by
  * an earlier visit (the Next up card's Ship or Reply row, a form or type
- * chosen by hand) would hide counted rows. Orders: every type and the
- * list's default statuses. Forms: what visitors sent on every form
+ * chosen by hand) would hide counted rows. Orders: every type and
+ * every status but the carts, as the figures count. Forms: what visitors sent on every form
  * (pg_form_visitor_list_url()). Contacts: the subscribers of every group,
  * with no search. Other lists are returned as they are. Pure.
  *
@@ -238,7 +238,7 @@ function pg_dashboard_v2_counted_list_url($url, $start, $now)
         return (string) $url;
     }
 
-    return pg_dashboard_list_url($url, array('reset' => 'true', 'type' => 'any'), (int) $start, (int) $now);
+    return pg_dashboard_list_url($url, array('reset' => 'true', 'status' => 'placed', 'type' => 'any'), (int) $start, (int) $now);
 }
 
 /**
@@ -273,7 +273,8 @@ function pg_dashboard_v2_figure_compare($today, $yesterday)
  *
  * @param string $key
  * @param array  $raw
- * @return array|null value (null: nothing to count yet), note, tone; null
+ * @return array|null value (null: nothing to count yet), note, tone, and url
+ *                    when the note's own rows are the list to open; null
  *                    for an unknown key
  */
 function pg_dashboard_v2_figure_shape($key, $raw)
@@ -322,7 +323,8 @@ function pg_dashboard_v2_figure_shape($key, $raw)
             } else {
                 $tone = ($n('average') >= 80) ? 'good' : 'plain';
             }
-            return $out($n('average'), $note, $tone);
+            // The critical pages the note counts are the list the tile opens.
+            return $out($n('average'), $note, $tone) + (($critical > 0) ? array('url' => 'view_pages.php?filter=seo_critical') : array());
 
         case 'a11y':
             if ($n('issues') === 0) {
@@ -473,10 +475,11 @@ function pg_dashboard_v2_figure_raw($key, $user)
 
         case 'seo':
             // The SEO health card's pages and records, so tile and card
-            // agree; average is null while nothing is scored.
+            // agree; average is null while nothing is scored. Critical counts
+            // the pages alone: it is said as pages and opens the Pages list.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
             $site = pg_seo_site_score();
-            return array('average' => $site['score']['average'], 'critical' => $site['score']['critical']);
+            return array('average' => $site['score']['average'], 'critical' => pg_seo_pages_average($site['pages'])['critical']);
 
         case 'a11y':
             // The pages the report covers now, as the report counts.

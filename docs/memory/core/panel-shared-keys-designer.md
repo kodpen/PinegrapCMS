@@ -15,6 +15,7 @@ module: designer
 - `Frequency (of payments)` Ödeme sıklığı: the payment widgets' parts are drawn twice, so the PHP twins (`widgets_cart.php`, `widgets_lists_cart.php`, `widgets_order_form.php`, `widgets_parts.php`) ask the same key with `if_known`.
 - `Visit (to the site)`, `First visit (to the site)`, `Returning (visitor)` in Preview as; `Passes (a check)` Yeterli in the style guide.
 - `Scale (size)` Ölçek, `Origin (of a transform)` Merkez, `Centre (position)` Orta, `Cover (fill the box)` Kapla, `Point (of an arrow)` Uç, `Points (which way)` Yön.
+- `Classes (CSS)`, `Start (the tour)` (#23508).
 - Left on the shared word, which is right there: an address's State, a link target's Parent, the entrance animation Scale.
 
 ## Which words of the ready-made sections are split?

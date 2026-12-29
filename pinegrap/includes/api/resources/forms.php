@@ -126,6 +126,7 @@ function api_form_present($row, $fields = null, $facts = null) {
 		'url'     => URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($row['page_name']),
 		'title'   => isset($row['page_title']) ? (string)$row['page_title'] : '',
 		'field_count'      => (int)$row['field_count'],
+		'takes_submissions' => !empty($row['takes_submissions']),
 		'submission_count' => isset($row['submission_count']) ? (int)$row['submission_count'] : 0,
 		'last_submission_at' => (isset($row['last_submission']) && (int)$row['last_submission'] > 0)
 			? api_time($row['last_submission'])
@@ -973,7 +974,7 @@ function api_forms_list_for($owner, $params) {
 
 	$out = array();
 
-	foreach (api_form_rows_with_names($rows, $owner) as $row) {
+	foreach (api_form_rows_taking(api_form_rows_with_names($rows, $owner)) as $row) {
 
 		$out[] = api_form_present($row);
 
@@ -1112,6 +1113,25 @@ function api_form_rows_with_names($rows, $owner) {
 
 }
 
+// Marks the listed pages POST /forms/{id}/submissions takes: fields may stand
+// on a page that is no form (any more), whose type was changed.
+function api_form_rows_taking($rows) {
+
+	$ids = implode(',', array_map('intval', array_column($rows, 'page_id')));
+
+	$taking = array_column(api_rows("SELECT page.page_id FROM page
+		WHERE page.page_id IN (" . $ids . ") AND " . pg_form_page_sql('page')), 'page_id', 'page_id');
+
+	foreach ($rows as $index => $row) {
+
+		$rows[$index]['takes_submissions'] = isset($taking[(int)$row['page_id']]);
+
+	}
+
+	return $rows;
+
+}
+
 // One form, with its fields.
 function api_forms_get($params) {
 
@@ -1150,7 +1170,7 @@ function api_forms_get_for($owner, $params) {
 
 	}
 
-	$row = api_form_rows_with_names(array($row), $owner)[0];
+	$row = api_form_rows_taking(api_form_rows_with_names(array($row), $owner))[0];
 
 	$fields = api_form_fields_present($id);
 
@@ -4016,6 +4036,7 @@ function api_form_schema() {
 		'url'                => 'string',
 		'title'              => 'string',
 		'field_count'        => 'integer',
+		'takes_submissions'  => 'boolean',
 		'submission_count'   => 'integer',
 		'last_submission_at' => 'datetime?',
 		'form_name'          => 'string',

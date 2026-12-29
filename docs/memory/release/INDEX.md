@@ -55,3 +55,4 @@
 - upgrade-test-from-tag.md: Testing the open version as a real upgrade: install the last release from its git tag, upgrade it with today's files, compare the schema with a fresh install
 - version-cut-language-packs.md: A version, beta or final, is cut only when every offered panel language has no missing text: the count before the cut, who tops a pack up and when, why a top-up needs no quiet hour [decision: here]
 - version-numbering.md: Version numbers from 2026.11.0 on are year.month.patch (calendar versioning): what each part means, which number an open version takes, why three parts and no leading zero, step labels.
+- wide-saves-29-december-walk.md: The wide changes of 29 December 2026 to how things are saved, tried together before 2026.11.0: what was compared between the old code and the new, what broke, how to repeat it

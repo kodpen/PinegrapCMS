@@ -95,12 +95,12 @@ function pg_menu_item_form_cards($liveform, $form = array())
                             </div>
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Classes') . '
+                                    ' . (lang(array('string' => 'Classes (CSS)', 'if_known' => true)) ?? lang('Classes')) . '
                                 </h2>
                                 <div class="card-body pt-0">
                                     <div class="row">
                                         <div class="col-12 my-3">
-                                            <label for="item_class" class="form-label">' . lang('Classes') . '</label>
+                                            <label for="item_class" class="form-label">' . (lang(array('string' => 'Classes (CSS)', 'if_known' => true)) ?? lang('Classes')) . '</label>
                                             <div class="input-group input-group-sm d-flex flex-wrap border rounded-4 border-2">
                                                 <div class="input-group-text bg-reset border-0">&lt;li class="</div>
                                                 ' . $liveform->output_field(array(

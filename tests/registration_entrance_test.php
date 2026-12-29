@@ -162,3 +162,12 @@ function test_registration_entrance_kvkk_on_the_register_form_of_a_custom_layout
 	$widget = '<form><input name="email"><input type="password" name="password"><button class="btn" type="submit">Sign up</button></form>';
 	pg_assert_contains('</div><button class="btn" type="submit">', pg_legal_kvkk_signup_html($widget, array(), '', 'I consent'), 'a form without the copy: its first submit control');
 }
+
+// A post that is neither of the screen's forms (a program's, or one whose
+// marker is missing) went through every branch and left a blank page.
+function test_registration_entrance_post_of_neither_form_goes_back()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/registration_entrance.php');
+
+	pg_assert_same(1, preg_match('~\} else \{\s+header\(\'Location: \' \. URL_SCHEME \. HOSTNAME \. PATH \. SOFTWARE_DIRECTORY \. \'/registration_entrance\.php\' \. \$query_string\);\s+exit\(\);\s+\}\s+\}\s*$~', $source), 'the last branch sends the visitor back');
+}

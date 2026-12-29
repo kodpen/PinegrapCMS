@@ -264,6 +264,10 @@ $save = function () use ($block) {
 $read = function () { return db_values("SELECT ip_address || ' ' || list_type || ' ' || source FROM banned_ip_addresses ORDER BY id"); };
 $out = test_kept('banned_ip_addresses', 1, $start, $save, $read);
 $out['lost'] = array_values(array_diff($out['start'], $out['refused']));
+$start();
+$test_before_delete = $save;
+$save();
+$out['twice'] = $read();
 echo json_encode($out);
 PHP
 	);
@@ -274,6 +278,7 @@ PHP
 
 	pg_assert_true(!isset($answer['error']), json_encode($answer));
 	pg_assert_same(array('198.51.100.9 block auto', '203.0.113.9 block manual', '203.0.113.7 block manual', '2001:DB8::1 allow manual'), $answer['saved'] ?? null, 'the lists as typed, a ban of its own left alone');
+	pg_assert_same($answer['saved'] ?? null, $answer['twice'] ?? null, 'two saves side by side leave the lists whole');
 	pg_assert_same(array(array(), 'Query failed.'), array($answer['lost'] ?? null, $answer['said'] ?? ''), 'a refused address leaves every address there was');
 }
 
@@ -334,4 +339,67 @@ PHP
 	pg_assert_true(!isset($answers['error']), json_encode($answers));
 	pg_assert_same(array($longer, $longer), array($answers[0]['saved'] ?? null, $answers[0]['refused'] ?? null), 'the row the user has is made longer, no row is taken off');
 	_test_list_kept_assert($answers[1] ?? $answers, array_merge($longer = array('4 70 1 2029-01-01', '4 71 2 ', '5 70 1 2029-01-01'), array('6 70 1 2030-01-01')), 'a user without one gets it');
+}
+
+// A second save of the same list runs in between: $test_before_delete is called
+// once, before the first save takes the old rows away.
+function test_list_kept_when_two_saves_run_side_by_side()
+{
+	$answers = _test_list_kept_run(<<<'PHP'
+$pdo->exec('CREATE TABLE offer_conditions (id INTEGER PRIMARY KEY AUTOINCREMENT, offer_id INT, type TEXT)');
+$pdo->exec('CREATE TABLE links (offer_id INT, product_id INT)');
+$pdo->exec('CREATE TABLE form_field_options (id INTEGER PRIMARY KEY AUTOINCREMENT, form_field_id INT, label TEXT)');
+$pdo->exec('CREATE TABLE target_options (id INTEGER PRIMARY KEY AUTOINCREMENT, trigger_form_field_id INT, trigger_option_id INT, value TEXT)');
+db("INSERT INTO offer_conditions (offer_id, type) VALUES (6, 'old'), (7, 'other')");
+db('INSERT INTO links VALUES (6, 1), (6, 9), (7, 1)');
+db("INSERT INTO form_field_options (form_field_id, label) VALUES (6, 'old'), (7, 'other')");
+db("INSERT INTO target_options (trigger_form_field_id, trigger_option_id, value) VALUES (6, 1, 'old'), (7, 2, 'other')");
+$rows = function ($who) { return pg_list_rows_replace('offer_conditions', 'offer_id', 6, array(array('type' => $who . '1'), array('type' => $who . '2'))); };
+$links = function ($who) { return pg_list_links_replace('links', 'offer_id', 6, 'product_id', array(1, ($who === 'a') ? 11 : 22)); };
+$apart = function ($who) { return pg_list_links_replace('links', 'offer_id', 6, 'product_id', array(($who === 'a') ? 33 : 44)); };
+$choices = function ($who) { return pg_form_field_choices_replace(6, array(array('row' => array('label' => $who), 'targets' => array($who . 'x'))), array()); };
+$out = array();
+foreach (array('conditions' => $rows, 'links' => $links, 'apart' => $apart, 'choices' => $choices) as $name => $save) {
+	$test_before_delete = function () use ($save, &$out, $name) { $out[$name][] = $save('b'); };
+	$out[$name][] = $save('a');
+}
+$out['rows'] = db_values('SELECT type FROM offer_conditions ORDER BY id');
+$out['products'] = db_values('SELECT DISTINCT product_id FROM links WHERE offer_id = 6 ORDER BY 1');
+$out['labels'] = db_values('SELECT o.label || t.value FROM form_field_options o JOIN target_options t ON t.trigger_option_id = o.id ORDER BY o.id');
+$out['targets'] = (int) db_value('SELECT COUNT(*) FROM target_options');
+echo json_encode($out);
+PHP
+	);
+
+	if ($answers === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($answers['error']), json_encode($answers));
+
+	foreach (array('conditions', 'links', 'apart', 'choices') as $name) {
+		pg_assert_same(array(true, true), $answers[$name] ?? null, $name . ': both saves went through');
+	}
+
+	pg_assert_same(array('other', 'b1', 'b2'), $answers['rows'] ?? null, 'the list written last stands whole');
+	pg_assert_same(array(44), array_map('intval', $answers['products'] ?? array()), 'the links written last stand');
+	pg_assert_same(array('otherother', 'bbx'), $answers['labels'] ?? null, 'the choices written last, with what they show');
+	pg_assert_same(2, $answers['targets'] ?? null, 'nothing is left of the choices before them');
+}
+
+function test_list_kept_a_link_that_stands_twice_is_written_once()
+{
+	$answers = _test_list_kept_run(<<<'PHP'
+$pdo->exec('CREATE TABLE links (offer_id INT, product_id INT)');
+db('INSERT INTO links VALUES (6, 1), (6, 1), (6, 1), (6, 2), (6, 3), (6, 3), (7, 1), (7, 1)');
+$done = pg_list_links_replace('links', 'offer_id', 6, 'product_id', array(1, 2));
+echo json_encode(array($done, db_values("SELECT offer_id || ' ' || product_id FROM links ORDER BY 1")));
+PHP
+	);
+
+	if ($answers === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, array('6 1', '6 2', '7 1', '7 1')), $answers, 'the link once, another record as it was');
 }
