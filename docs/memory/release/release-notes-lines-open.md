@@ -6,6 +6,9 @@ description: Sentences the open version's release notes must carry, collected by
 ## How is this list used?
 - The session that writes the release notes takes each line, reads the PR that caused it (the PR's body holds the tried wording) and drops a line whose PR did not land. A line on consent or access says the rule and what to do, never how the fault worked.
 
+## What does an owner read before the update, and when it was cut?
+- `release-notes-lines-update.md`: free space, a bar that stays, the way out by hand.
+
 ## What does an owner do after the update?
 - Take a new backup. Keep the `ENCRYPTION_KEY` line of `data/config`; a site that pressed "Reset Encryption Key" on a beta since the consent log came reads the sentence of that PR.
 - After a restore on another server look at Site Settings › E-Commerce's two switches (returns, cancel) and at what was written by hand in `data/config`. A restore over a standing site needs room for a second set of its files.
