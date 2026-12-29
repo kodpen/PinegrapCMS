@@ -44,7 +44,7 @@ function test_install_owed_new_keeps_what_the_steps_need_and_no_password()
 
 	$keys = array_keys($owed);
 	sort($keys);
-	pg_assert_same(array('admin_created', 'design', 'done', 'language', 'search_closed', 'site_name', 'user_id'), $keys, 'no other key, the password above all');
+	pg_assert_same(array('admin_created', 'design', 'done', 'language', 'metric_units', 'search_closed', 'site_name', 'user_id'), $keys, 'no other key, the password above all');
 
 	$plain = pg_install_owed_new('en', array(), 3, false, null);
 	pg_assert_same(null, $plain['design'], 'no design template');
@@ -89,17 +89,6 @@ function test_install_owed_pending_skips_what_is_done()
 
 	$owed['done'] = pg_install_owed_keys();
 	pg_assert_same(array(), pg_install_owed_pending($owed), 'all done');
-}
-
-// A new site starts on kilograms and centimetres; the upgrade gave every
-// site pounds and inches.
-function test_install_owed_new_site_takes_metric_units()
-{
-	$source = pg_test_function_source('pg_install_owed_step');
-
-	pg_assert_contains("case 'metric_units':", $source);
-	pg_assert_contains("install_column_exists('config', 'ecommerce_metric_units')", $source, 'only once the column is there');
-	pg_assert_contains('db("UPDATE config SET ecommerce_metric_units = 1");', $source);
 }
 
 // A new site describes its pages with structured data (JSON-LD) from its

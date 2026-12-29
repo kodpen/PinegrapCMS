@@ -440,6 +440,14 @@ function pg_install_search_closed_write()
     return array(lang('Closed to search engines until "Go live"'), lang('Site Settings › SEO › Search engines'), 'ok');
 }
 
+// Whether a new site in this country (ISO code) starts in kilograms and
+// centimetres: every country but the United States and Liberia, where goods
+// are weighed in pounds. Pure.
+function pg_install_metric_country($country)
+{
+    return !in_array((string) $country, array('US', 'LR'), true);
+}
+
 // The refusal of the password typed for the administrator the installer
 // creates, '' when it is accepted: the strong password rule and its message,
 // for a new site and for a restored backup alike, whatever the backup's own
