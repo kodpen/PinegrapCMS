@@ -20,5 +20,6 @@ module: prototype_review_mails
 - It reads links with `approval` 1, `answer_by` tomorrow, an address, not revoked, no bundle (at most 500); skips expired ones; mails when `pg_proto_answer_by_reminder_due()` holds.
 - Undecided pages (`pg_proto_undecided_pages()`): the design's draft pages the link shows (`pg_proto_link_page_shown()`) with no standing verdict or one given to an earlier draft ("Changed since your last review"). Approve and Request changes on the current draft both count as decided.
 - A date set or changed after that day's pass gets no reminder.
+- The reminder's "Answer by" day (subject and body) and the receipt's day are written as the site writes dates (`prepare_form_data_for_output()`), never as `YYYY-MM-DD` (#23522).
 
 Related: docs/memory/designer/prototype-approval-review.md, docs/memory/designer/prototype-approval-fingerprints.md, docs/memory/designer/prototype-approval.md
