@@ -54108,13 +54108,18 @@ html.pg-light-draw .pg-health-flow-bloom {
     body > dialog,
     .pg-assistant,
     .toast-container,
+    #pg_live_polite,
+    #pg_live_assertive,
     .tooltip {
       display: none !important;
     }
-    /* The rail and the top bar are not printed; nor is the room they take. */
+    /* The rail and the top bar are not printed; nor is the room they take. A
+       flex column keeps the margin under its last card at the foot of a sheet
+       and carries it over to an empty one; a block drops it there. */
     .software-container,
-    .software-container.expanded {
-      display: block;
+    .software-container.expanded,
+    .software-content {
+      display: block !important;
     }
     html,
     body,
