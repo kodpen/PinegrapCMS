@@ -1221,6 +1221,32 @@ function pg_geo_sort_by_label(array $rows, $label_key = 'label')
 }
 
 /**
+ * The choices of a site page's country select, label => code, named and
+ * ordered in the page's language (pg_geo_country_label()). Two rows that
+ * share a label (a duplicate code in the data) keep both choices.
+ *
+ * @param array $countries rows of name, code
+ * @return array
+ */
+function pg_geo_country_select_values(array $countries)
+{
+    $rows = array();
+
+    foreach ($countries as $country) {
+        $rows[] = array('code' => $country['code'], 'label' => pg_geo_country_label($country['name'], $country['code']));
+    }
+
+    $values = array();
+
+    foreach (pg_geo_sort_by_label($rows) as $row) {
+        $label = isset($values[$row['label']]) ? $row['label'] . ' (' . $row['code'] . ')' : $row['label'];
+        $values[$label] = $row['code'];
+    }
+
+    return $values;
+}
+
+/**
  * The labels of a state pick list: "Country: State" with the country named
  * in the current language (pg_geo_country_label()) while states of more
  * than one country exist, else the state name alone. With countries the
