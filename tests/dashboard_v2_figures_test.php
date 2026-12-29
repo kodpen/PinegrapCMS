@@ -328,6 +328,7 @@ function test_dashboard_v2_figure_url_opens_the_counted_day()
 	$now = mktime(14, 0, 0, 11, 29, 2026);
 
 	parse_str((string) parse_url(pg_dashboard_v2_figure_url('orders', 'view_orders.php', $midnight, $now), PHP_URL_QUERY), $orders);
+	pg_assert_same('placed', $orders['status'] ?? null, 'the cancelled orders the figure counts are listed too');
 	pg_assert_same('true', $orders['reset'] ?? null, 'reset');
 	pg_assert_same('any', $orders['type'] ?? null, 'type');
 	pg_assert_same(array('11', '29', '2026', '11', '29', '2026'),

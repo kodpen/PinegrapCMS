@@ -209,8 +209,8 @@ function pg_dashboard_v2_figure_url($key, $url, $midnight, $now)
  * list's date range and every other filter of the list reset, since the
  * orders and forms lists keep their filters in the session and one left by
  * an earlier visit (the Next up card's Ship or Reply row, a form or type
- * chosen by hand) would hide counted rows. Orders: every type and the
- * list's default statuses. Forms: what visitors sent on every form
+ * chosen by hand) would hide counted rows. Orders: every type and
+ * every status but the carts, as the figures count. Forms: what visitors sent on every form
  * (pg_form_visitor_list_url()). Contacts: the subscribers of every group,
  * with no search. Other lists are returned as they are. Pure.
  *
@@ -238,7 +238,7 @@ function pg_dashboard_v2_counted_list_url($url, $start, $now)
         return (string) $url;
     }
 
-    return pg_dashboard_list_url($url, array('reset' => 'true', 'type' => 'any'), (int) $start, (int) $now);
+    return pg_dashboard_list_url($url, array('reset' => 'true', 'status' => 'placed', 'type' => 'any'), (int) $start, (int) $now);
 }
 
 /**
