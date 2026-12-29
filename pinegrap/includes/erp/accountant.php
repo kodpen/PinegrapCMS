@@ -397,6 +397,73 @@ function erp_accountant_business_then($to)
 }
 
 /**
+ * The sheet of the account balances and what it adds up to. A deposit that is
+ * to be given back is part of its account's balance, so each kind has a column
+ * and a sum of its own, when the books have any. Pure but for lang().
+ *
+ * @param array  $accounts  rows of id, title, tax_number, tax_office and
+ *                          balance, debit less credit in the base currency
+ * @param array  $held      erp_held_deposit_by_account()
+ * @param string $base      the base currency's code
+ * @param string $tax_label erp_tax_id_label()
+ * @return array sheet, receivable, payable, held (deposits the shop holds) and
+ *               left (deposits it left with suppliers)
+ */
+function erp_accountant_balances(array $accounts, array $held, $base, $tax_label)
+{
+    $answer = array('receivable' => 0, 'payable' => 0, 'held' => 0, 'left' => 0);
+
+    foreach ($held as $position) {
+        $answer['held'] += max(0, -(int) $position);
+        $answer['left'] += max(0, (int) $position);
+    }
+
+    $rows = array();
+
+    foreach ($accounts as $account) {
+        $balance = (int) $account['balance'];
+        $position = (int) ($held[(int) $account['id']] ?? 0);
+        $answer['receivable'] += max(0, $balance);
+        $answer['payable'] += max(0, -$balance);
+        $row = array(
+            (string) $account['title'],
+            (string) $account['tax_number'],
+            (string) $account['tax_office'],
+            ($balance > 0) ? $balance : '',
+            ($balance < 0) ? -$balance : '',
+        );
+
+        if ($answer['held'] !== 0) {
+            $row[] = ($position < 0) ? -$position : '';
+        }
+
+        if ($answer['left'] !== 0) {
+            $row[] = ($position > 0) ? $position : '';
+        }
+
+        $rows[] = $row;
+    }
+
+    $columns = array(
+        array('label' => lang('Account'), 'type' => 'text', 'width' => 34),
+        array('label' => $tax_label, 'type' => 'text', 'width' => 14),
+        array('label' => lang('Tax office'), 'type' => 'text', 'width' => 18),
+        array('label' => lang(array('string' => 'Debit balance ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 18),
+        array('label' => lang(array('string' => 'Credit balance ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 18),
+    );
+
+    if ($answer['held'] !== 0) {
+        $columns[] = array('label' => lang(array('string' => 'Deposit held in it ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 20);
+    }
+
+    if ($answer['left'] !== 0) {
+        $columns[] = array('label' => lang(array('string' => 'Deposit left with the supplier in it ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 24);
+    }
+
+    return $answer + array('sheet' => array('title' => lang('Account balances'), 'columns' => $columns, 'rows' => $rows));
+}
+
+/**
  * Everything the pack says, as sheets, and the documents it carries.
  *
  * @param string $from
@@ -828,42 +895,18 @@ function erp_accountant_collect($from, $to, $options = array())
     }
 
     // Who owes what when the period ends, from the ledger as it stood then.
-    $balance_rows = array();
-    $receivable = 0;
-    $payable = 0;
-
-    foreach ((array) db_items("SELECT a.id, a.title, a.kind, a.tax_number, a.tax_office,
+    $held = erp_held_deposit_by_account($to);
+    $balances = erp_accountant_balances((array) db_items("SELECT a.id, a.title, a.kind, a.tax_number, a.tax_office,
             SUM(IF(t.direction = 'debit', t.amount_base, -t.amount_base)) AS balance
         FROM erp_account_transactions t
         INNER JOIN erp_accounts a ON a.id = t.account_id
         WHERE t.doc_date <= '" . escape($to) . "'
         GROUP BY a.id, a.title, a.kind, a.tax_number, a.tax_office
-        HAVING balance <> 0
-        ORDER BY a.title ASC") as $account) {
-        $balance = (int) $account['balance'];
-
-        if ($balance > 0) {
-            $receivable += $balance;
-        } else {
-            $payable += -$balance;
-        }
-
-        $balance_rows[] = array(
-            (string) $account['title'],
-            (string) $account['tax_number'],
-            (string) $account['tax_office'],
-            ($balance > 0) ? $balance : '',
-            ($balance < 0) ? -$balance : '',
-        );
-    }
-
-    $sheets['balances'] = array('title' => lang('Account balances'), 'columns' => array(
-        array('label' => lang('Account'), 'type' => 'text', 'width' => 34),
-        array('label' => erp_tax_id_label(), 'type' => 'text', 'width' => 14),
-        array('label' => lang('Tax office'), 'type' => 'text', 'width' => 18),
-        array('label' => lang(array('string' => 'Debit balance ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 18),
-        array('label' => lang(array('string' => 'Credit balance ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 18),
-    ), 'rows' => $balance_rows);
+        HAVING balance <> 0" . ($held ? ' OR a.id IN (' . implode(',', array_keys($held)) . ')' : '') . "
+        ORDER BY a.title ASC"), $held, $base, erp_tax_id_label());
+    $receivable = $balances['receivable'];
+    $payable = $balances['payable'];
+    $sheets['balances'] = $balances['sheet'];
 
     $stock_value = 0;
     $stock_closed = 0;
@@ -1026,6 +1069,14 @@ function erp_accountant_collect($from, $to, $options = array())
     $summary_rows[] = $heading(lang(array('string' => 'At {var:1}', 'vars' => prepare_form_data_for_output($to, 'date', false))));
     $summary_rows[] = array(lang('Receivables'), $money($receivable));
     $summary_rows[] = array(lang('Payables'), $money($payable));
+
+    if ($balances['held'] !== 0) {
+        $summary_rows[] = array(lang('Deposits held, counted in the balances'), $money($balances['held']));
+    }
+
+    if ($balances['left'] !== 0) {
+        $summary_rows[] = array(lang('Deposits left with suppliers, counted in the balances'), $money($balances['left']));
+    }
 
     if (isset($sheets['stock'])) {
         $summary_rows[] = array(lang('Stock value (when the pack was prepared)'), $money($stock_value));

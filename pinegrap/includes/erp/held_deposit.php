@@ -178,6 +178,37 @@ function erp_held_deposit_position($account_id, $currency = '', $as_of = '', $lo
 }
 
 /**
+ * What each account holds as deposits, as erp_held_deposit_position() gives it
+ * for one, for a list of all the accounts.
+ *
+ * @param string $as_of  Y-m-d, '' for now
+ * @return array  account id => debit less credit, base currency; none at 0
+ */
+function erp_held_deposit_by_account($as_of = '')
+{
+    if (!erp_held_deposit_ready()) {
+        return array();
+    }
+
+    $account_ids = array_column((array) db_items("SELECT DISTINCT t.account_id FROM erp_account_transactions t WHERE t.held_deposit > 0"
+        . (((string) $as_of !== '') ? " AND t.doc_date <= '" . escape($as_of) . "'" : '')), 'account_id');
+    $unit = pg_currency_minor_step(erp_base_currency());
+    $positions = array();
+
+    foreach (array_chunk($account_ids, 500) as $chunk) {
+        foreach (erp_held_deposit_read($chunk) as $account_id => $read) {
+            $base = erp_held_deposit_worth($read[0], $read[1], $unit, $as_of)['base'];
+
+            if ($base !== 0) {
+                $positions[(int) $account_id] = $base;
+            }
+        }
+    }
+
+    return $positions;
+}
+
+/**
  * Whether an account has, or had, a deposit in a currency.
  *
  * @param int    $account_id

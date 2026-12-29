@@ -107,3 +107,39 @@ function test_erp_accountant_package_may_download()
 	pg_assert_true(erp_accountant_package_is_monthly($monthly), 'marked monthly');
 	pg_assert_false(erp_accountant_package_is_monthly($old), 'old row');
 }
+
+// A deposit that is to be given back stands in its account's balance: the
+// sheet and the Summary say how much of the balances it is, each kind by
+// itself. Without a deposit the sheet has its five columns.
+function test_erp_accountant_balances_name_the_deposits()
+{
+	$account = function ($id, $balance) {
+		return array('id' => $id, 'title' => 'Account ' . $id, 'tax_number' => '', 'tax_office' => '', 'balance' => $balance);
+	};
+	$sums = function ($answer) {
+		return array($answer['receivable'], $answer['payable'], $answer['held'], $answer['left']);
+	};
+
+	$plain = erp_accountant_balances(array($account(1, 5000), $account(2, -700)), array(), 'EUR', 'VAT ID');
+	pg_assert_same(array(5000, 700, 0, 0), $sums($plain));
+	pg_assert_same(array(5, array('Account 2', '', '', '', 700)), array(count($plain['sheet']['columns']), $plain['sheet']['rows'][1]));
+
+	// Account 2 owes 100.00 beside its deposit, account 3 owes as much as it left.
+	$held = erp_accountant_balances(array($account(1, 5000), $account(2, -15000), $account(3, 0)), array(2 => -25000, 3 => -4000), 'EUR', 'VAT ID');
+	pg_assert_same(array(5000, 15000, 29000, 0), $sums($held));
+	pg_assert_same(6, count($held['sheet']['columns']));
+	pg_assert_same(array(array('', 5000, '', ''), array('', '', 15000, 25000), array('', '', '', 4000)), array_map(function ($row) {
+		return array_slice($row, 2);
+	}, $held['sheet']['rows']));
+
+	$both = erp_accountant_balances(array($account(1, 9000), $account(2, -300)), array(1 => 9000, 2 => -300), 'EUR', 'VAT ID');
+	pg_assert_same(array(9000, 300, 300, 9000), $sums($both));
+	pg_assert_same(array(array('', 9000, '', '', 9000), array('', '', 300, 300, '')), array_map(function ($row) {
+		return array_slice($row, 2);
+	}, $both['sheet']['rows']));
+	pg_assert_same(7, count($both['sheet']['columns']));
+
+	$source = erp_accountant_pack_bugs_source('includes/erp/accountant.php');
+	pg_assert_contains('erp_held_deposit_by_account($to)', $source, 'the deposits as they stood when the period ended');
+	pg_assert_contains("lang('Deposits held, counted in the balances')", $source, 'the Summary says it too');
+}

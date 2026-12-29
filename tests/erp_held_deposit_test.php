@@ -226,6 +226,26 @@ function test_erp_held_deposit_stands_beside_a_bare_balance()
 	pg_assert_same(array(), $gone, 'none once it went back');
 }
 
+// All the accounts at once: each as the reading of one gives it, on its day.
+function test_erp_held_deposit_by_account_gives_each_position()
+{
+	$run = erp_held_deposit_test_answers('$answers["none"] = erp_held_deposit_by_account();
+		$one = deposit(3, 250000, 20); deposit(4, 90000, 5); $answers["both"] = erp_held_deposit_by_account();
+		$answers["each"] = array(3 => erp_held_deposit_position(3), 4 => erp_held_deposit_position(4));
+		$answers["then"] = erp_held_deposit_by_account(day(10));
+		back($one, 250000); $answers["gone"] = erp_held_deposit_by_account();');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $run['none']);
+	pg_assert_same(array('3' => -250000, '4' => -90000), $run['both']);
+	pg_assert_same($run['each'], $run['both']);
+	pg_assert_same(array('3' => -250000), $run['then'], 'only what was held by that day');
+	pg_assert_same(array('4' => -90000), $run['gone']);
+}
+
 // Given back in part and then whole; a wrong movement is cancelled first.
 function test_erp_held_deposit_goes_back_in_parts()
 {
