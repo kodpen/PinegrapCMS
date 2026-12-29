@@ -1789,15 +1789,23 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     // yet: the sale's own dates are a plan the product's day has moved away
     // from.
     $not_out = array('day' => '', 'all' => false);
+    $back = array('waits' => false, 'all' => false);
     $part_sent = ($told === 0) && pg_ship_to_part_sent($order_id, $ship_to_id);
 
     if (($told === 0) && ($part_sent || (!$has_left && ($shipped_quantity <= 0)))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
         $not_out = pg_preorder_address_wait($ship_to_id, $today);
         $dates = pg_return_dates_not_out($dates, $not_out['day']);
+
+        // Goods on back order have no day: they cannot have come before today.
+        if (pg_schema_has('order_items', 'stock_taken')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+            $back = pg_pack_back_order_wait(pg_pack_line_states(array($ship_to_id)));
+            $not_out['all'] = $not_out['all'] || $back['all'];
+        }
     }
 
-    $waits = ($told === 0) && (($rich && pg_delivery_told_on_road($rows, $today)) || $part_sent);
+    $waits = ($told === 0) && (($rich && pg_delivery_told_on_road($rows, $today)) || $part_sent || $back['waits']);
     $window = pg_return_window($waits ? pg_return_dates_part_sent($dates, $today) : $dates, $today);
 
     return array(
