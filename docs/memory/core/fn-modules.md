@@ -1346,7 +1346,7 @@ description: Generated from the module field of the memory files: each includes/
 - `visitor_insights`: [[page-vitals-hunt]], [[visitors-ai-section]], [[visitors-speed-section]]
 - `visitor_pages`: [[visit-without-page]], [[visitor-pages-hunt]], [[visitors-pages]], [[visitors-pages-window]]
 - `visitor_partitions`: [[visitor-partitions-hunt]], [[visitor-pmax-overflow-move]]
-- `visitor_periods`: [[visitors-late-sections]], [[visitors-screen]]
+- `visitor_periods`: [[visitors-late-sections]], [[visitors-screen]], [[visitors-tabs]]
 - `visitor_record_landing`: [[record-landing-page]]
 - `visitor_records`: [[visitor-record-rows]], [[visitor-records-hunt]]
 - `visitor_report`: [[visitor-report-filters-and-form]], [[visitor-report-hunt]]
