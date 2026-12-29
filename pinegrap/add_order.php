@@ -142,10 +142,11 @@ if ($request === 'search_products') {
 
 /* ---------------------------------------------------------
    GET: customer search  (?request=search_customers&q=...)
-   Contacts by name, company, e-mail or phone, and tax number with the ERP on,
-   each with the ERP account it is linked to; and, with the ERP on, accounts that have no contact of their
-   own. The sale is billed to whichever is picked. The contacts are those a
-   sale of this operator may be made to (pg_local_order_contact_scope_sql()).
+   Contacts by name, company, e-mail or phone and, with the ERP on, by tax
+   number and by the ERP account they are linked to, which the row names; and,
+   with the ERP on, accounts that have no contact of their own. The sale is
+   billed to whichever is picked. The contacts are those a sale of this
+   operator may be made to (pg_local_order_contact_scope_sql()).
    --------------------------------------------------------- */
 if ($request === 'search_customers') {
     $q = is_string($_GET['q'] ?? null) ? trim($_GET['q']) : '';
@@ -166,10 +167,15 @@ if ($request === 'search_customers') {
             OR c.company LIKE '%" . $like . "%'
             OR c.email_address LIKE '%" . $like . "%'"
         . pg_email_search_or_sql(array('c.email_address'), $q) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $q)
-        . ($erp_tables ? erp_tax_number_search_or_sql('c.tax_number', $q) . local_sale_account_number_or_sql('c.id', $q) : '') . ")" . pg_local_order_contact_scope_sql($user, 'c.id') . "
+        . ($erp_tables ? erp_tax_number_search_or_sql('c.tax_number', $q) . local_sale_account_or_sql('c.id', $q) : '') . ")" . pg_local_order_contact_scope_sql($user, 'c.id') . "
          ORDER BY c.last_name, c.first_name
          LIMIT 10"
     );
+    $titles = array();
+    $account_ids = array_filter(array_map('intval', array_column((array) $contacts, 'account_id')));
+    if ($account_ids) {
+        $titles = array_column((array) db_items("SELECT id, title FROM erp_accounts WHERE id IN (" . implode(', ', $account_ids) . ")"), 'title', 'id');
+    }
     foreach ((array) $contacts as $row) {
         $name = pg_contact_heading_name($row);
         $results[] = array(
@@ -177,7 +183,7 @@ if ($request === 'search_customers') {
             'contact_id' => (int) $row['id'],
             'account_id' => (int) $row['account_id'],
             'label' => ($name !== '') ? $name : ('#' . (int) $row['id']),
-            'sub' => trim(implode(' · ', array_filter(array_diff(array(trim((string) $row['company']), trim((string) $row['email_address']), pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $q), trim((string) $row['business_state'])), array($name))))),
+            'sub' => local_sale_contact_row_sub($row, $name, $titles[(int) $row['account_id']] ?? '', $q),
         );
     }
 

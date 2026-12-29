@@ -1483,18 +1483,50 @@ function local_sale_quick_account($user, $data)
 
 /**
  * The condition, to append to a search of contacts, that finds a contact by
- * the tax number of the ERP account it is linked to: its own card may hold
- * none. '' for a text that is no tax number.
+ * the ERP account it is linked to: by the title, e-mail address or phone
+ * number of an active customer account, by the tax number of any. Its own
+ * card may hold none of them.
  *
  * @param string $column  the contact id column of the caller's query
  * @param string $text    what was typed
  * @return string
  */
-function local_sale_account_number_or_sql($column, $text)
+function local_sale_account_or_sql($column, $text)
 {
-    $number = erp_tax_number_search_or_sql('a.tax_number', $text);
+    $like = escape(escape_like(mb_substr((string) $text, 0, 100)));
 
-    return ($number === '') ? '' : (' OR ' . $column . ' IN (SELECT a.contact_id FROM erp_accounts a WHERE a.contact_id > 0 AND (1 = 0' . $number . '))');
+    return " OR " . $column . " IN (SELECT a.contact_id FROM erp_accounts a WHERE a.contact_id > 0 AND ("
+        . "(a.status = 'active' AND a.kind IN ('customer', 'both') AND (a.title LIKE '%" . $like . "%' OR a.email LIKE '%" . $like . "%'"
+        . pg_email_search_or_sql(array('a.email'), $text) . pg_phone_search_or_sql(array('a.phone'), $text) . "))"
+        . erp_tax_number_search_or_sql('a.tax_number', $text) . "))";
+}
+
+/**
+ * The second line of a contact in the customer search: company, e-mail
+ * address, phone and state of the card, then the account the sale is billed
+ * to. What the row already says is left out. Pure.
+ *
+ * @param array  $row      the contact
+ * @param string $name     the first line
+ * @param string $account  the account's title, '' for none
+ * @param string $text     what was typed
+ * @return string
+ */
+function local_sale_contact_row_sub($row, $name, $account, $text)
+{
+    $parts = array_diff(array(
+        trim((string) $row['company']),
+        trim((string) $row['email_address']),
+        pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $text),
+        trim((string) $row['business_state']),
+    ), array($name, ''));
+    $account = trim((string) $account);
+
+    if (($account !== '') && ($account !== $name) && !in_array($account, $parts, true)) {
+        $parts[] = lang('Ledger account') . ': ' . $account;
+    }
+
+    return implode(' · ', $parts);
 }
 
 /**
