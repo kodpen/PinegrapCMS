@@ -2339,6 +2339,7 @@
     "The Sign up button of an event fills this in.": "El botón Inscribirse de un evento rellena esto.",
     "The Site": "El sitio",
     "The Site Settings have been saved.": "Se guardó la Configuración del sitio.",
+    "The Site keeper can remember the times at which it asks to be woken once more.": "El cuidador del sitio puede recordar las horas a las que pide que se le despierte una vez más.",
     "The Site keeper changed the site by itself": "El cuidador del sitio cambió el sitio por sí mismo",
     "The Site keeper could not be saved. Try again.": "No se pudo guardar el cuidador del sitio. Vuelva a intentarlo.",
     "The Site keeper could not finish: {var:1}.": "El cuidador del sitio no pudo terminar: {var:1}.",

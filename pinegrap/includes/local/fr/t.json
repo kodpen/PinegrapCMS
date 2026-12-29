@@ -2339,6 +2339,7 @@
     "The Sign up button of an event fills this in.": "Le bouton S’inscrire d’un événement remplit ce champ.",
     "The Site": "Le terrain",
     "The Site Settings have been saved.": "Les Paramètres du site ont été enregistrés.",
+    "The Site keeper can remember the times at which it asks to be woken once more.": "Le Gardien du site peut retenir les heures auxquelles il demande à être réveillé une fois de plus.",
     "The Site keeper changed the site by itself": "Le Gardien du site a modifié le site de lui-même",
     "The Site keeper could not be saved. Try again.": "Impossible d’enregistrer le Gardien du site. Réessayez.",
     "The Site keeper could not finish: {var:1}.": "Le Gardien du site n’a pas pu terminer : {var:1}.",

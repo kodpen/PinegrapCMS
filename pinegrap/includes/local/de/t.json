@@ -2333,6 +2333,7 @@
     "The Sign up button of an event fills this in.": "Die Schaltfläche „Anmelden“ einer Veranstaltung füllt dies aus.",
     "The Site": "Das Grundstück",
     "The Site Settings have been saved.": "Die Website-Einstellungen wurden gespeichert.",
+    "The Site keeper can remember the times at which it asks to be woken once more.": "Der Website-Betreuer kann sich die Zeiten merken, zu denen er noch einmal geweckt werden möchte.",
     "The Site keeper changed the site by itself": "Der Website-Betreuer hat die Website von selbst geändert",
     "The Site keeper could not be saved. Try again.": "Der Website-Betreuer konnte nicht gespeichert werden. Versuchen Sie es erneut.",
     "The Site keeper could not finish: {var:1}.": "Der Website-Betreuer konnte nicht abschließen: {var:1}.",

@@ -16314,7 +16314,7 @@ function upgrade_2026_11_0_ws_site_keeper_wakes() {
 		KEY idx_due (status, due_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note(lang('The Site keeper can keep the times it asks to be woken at once more.'));
+	install_note(lang('The Site keeper can remember the times at which it asks to be woken once more.'));
 
 }
 
