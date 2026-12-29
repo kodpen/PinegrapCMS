@@ -37443,10 +37443,15 @@
                     // Work on a day off is named as such: its load is the
                     // grid's internal marker, not a percentage.
                     var away = (item.type === 'leave') || item.day_off;
-                    row.appendChild(el('span', 'ws-load ' + (away ? 'ws-load-away' : 'ws-load-over'), item.type === 'leave' ? t('away') : (item.day_off ? t('not_workday') : t('percent', item.load))));
+                    row.appendChild(el('span', 'ws-load flex-shrink-0 text-nowrap ' + (away ? 'ws-load-away' : 'ws-load-over'), item.type === 'leave' ? t('away') : (item.day_off ? t('not_workday') : t('percent', item.load))));
                     var text = el('div');
                     text.appendChild(el('div', 'fw-semibold', item.name + ' · ' + item.day));
-                    text.appendChild(el('small', 'fg-secondary', item.tasks.map(function (task) { return task.title; }).join(', ')));
+                    // What meets on the day: its plan items with their hour,
+                    // then its tasks.
+                    var names = item.events.map(function (event) {
+                        return (event.time ? window.PGWsDates.clock(event.time) + ' ' : '') + event.title;
+                    }).concat(item.tasks.map(function (task) { return task.title; }));
+                    text.appendChild(el('small', 'fg-secondary', names.join(', ')));
                     row.appendChild(text);
                     body.appendChild(row);
                 });
