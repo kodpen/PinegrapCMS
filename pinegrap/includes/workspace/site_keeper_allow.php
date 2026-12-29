@@ -85,7 +85,7 @@ function ws_keeper_allow_html($viewer, $keeper)
  */
 function ws_keeper_allow_waits_html($alone)
 {
-    return $alone ? '' : '<div class="alert theme-primary small py-3 mb-0">' . h(lang('For now it changes nothing by itself: whatever it would change waits for you on a card.')) . '</div>';
+    return $alone ? '' : '<div class="alert theme-primary small py-3 mb-0">' . h(lang('For now it changes nothing by itself: whatever it would change waits for you on a card.') . ' ' . lang('That holds where a duty says “without asking you” too.')) . '</div>';
 }
 
 /**

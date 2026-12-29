@@ -235,6 +235,11 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     $allowed = $keeper ? ws_keeper_gate_allows($duty, $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
 
+    // Publishing a page that the permission does not name is no proposal either.
+    if ($keeper && $facts['publishes'] && empty($config['publish']) && !$publishes) {
+        $allowed = ws_assist_level_min($allowed, 'read');
+    }
+
     // Undone by people in two runs of the duty (site_keeper_lesson.php).
     if ($duty && $change) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');

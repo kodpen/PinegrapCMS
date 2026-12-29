@@ -126,7 +126,8 @@ function ws_keeper_acts_alone($keeper)
 /**
  * The level a job of the keeper has: what the permission allows, held by
  * what every job is held by. A change the permission allows at once and the
- * site's settings hold back is not done, as nobody is asked. Pure.
+ * site's settings hold back is not done where the keeper acts alone, as nobody
+ * is asked; until then it waits for a person on its card. Pure.
  *
  * @param string $allowed ws_keeper_allows()
  * @param string $answer  ws_assist_gate_answer()
@@ -135,7 +136,7 @@ function ws_keeper_acts_alone($keeper)
  */
 function ws_keeper_gate_level($allowed, $answer, $alone)
 {
-    if (($allowed === 'apply') && ($answer === 'propose')) {
+    if ($alone && ($allowed === 'apply') && ($answer === 'propose')) {
         return 'read';
     }
 

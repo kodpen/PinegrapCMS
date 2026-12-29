@@ -104,6 +104,13 @@ function site_keeper_gate_test_done()
 	return WS_SITE_KEEPER_ALONE ? 'apply' : 'propose';
 }
 
+// What the permission allows and the site's settings hold back: a person is
+// asked while the keeper changes nothing by itself, and nobody after that.
+function site_keeper_gate_test_held()
+{
+	return WS_SITE_KEEPER_ALONE ? 'read' : 'propose';
+}
+
 function test_site_keeper_gate_a_duty_is_found_by_its_box()
 {
 	$plan = ws_keeper_plan(array('v' => 1, 'assistant' => 'ai', 'duties' => array(site_keeper_gate_test_duty(), site_keeper_gate_test_duty(array('key' => 'b', 'can' => false)))));
@@ -246,7 +253,7 @@ function test_site_keeper_gate_does_what_is_named_alone()
 	pg_assert_same('read', site_keeper_gate_test_ask($duty, 'page_publish', 'update', array('live')), 'publishing unnamed');
 	$publisher = site_keeper_gate_test_duty(array('publish' => true, 'outside_texts' => true));
 	pg_assert_same($done, site_keeper_gate_test_ask($publisher, 'page_publish', 'update', array('live')), 'and named');
-	pg_assert_same('read', site_keeper_gate_test_ask($publisher, 'page_publish', 'update', array('live'), array('outside' => true)), 'but not once words from outside were read, whatever is named');
+	pg_assert_same(site_keeper_gate_test_held(), site_keeper_gate_test_ask($publisher, 'page_publish', 'update', array('live'), array('outside' => true)), 'but not once words from outside were read, whatever is named');
 	pg_assert_same('off', site_keeper_gate_test_ask(null, 'page', 'update', array('title')), 'no duty does nothing');
 	pg_assert_same('propose', site_keeper_gate_test_ask(site_keeper_gate_test_duty(array('areas' => array('page_info' => 'propose'))), 'page', 'update', array('title')), 'a card only where the plan says so');
 }
@@ -255,8 +262,8 @@ function test_site_keeper_gate_the_sites_settings_only_lower()
 {
 	$duty = site_keeper_gate_test_duty(array('tier3' => array('product.update.price')));
 
-	pg_assert_same('read', site_keeper_gate_test_ask($duty, 'page', 'update', array('title'), array('ceiling' => 'propose')), 'no card in the place of what it may do');
-	pg_assert_same('read', site_keeper_gate_test_ask($duty, 'product', 'update', array('price'), array('tier3' => false)), 'nor for what cannot be undone');
+	pg_assert_same(site_keeper_gate_test_held(), site_keeper_gate_test_ask($duty, 'page', 'update', array('title'), array('ceiling' => 'propose')), 'no card in the place of what it may do');
+	pg_assert_same(site_keeper_gate_test_held(), site_keeper_gate_test_ask($duty, 'product', 'update', array('price'), array('tier3' => false)), 'nor for what cannot be undone');
 	pg_assert_same('read', site_keeper_gate_test_ask($duty, 'page', 'update', array('title'), array('never' => array(array('type' => 'page', 'id' => 7)))), 'a record nobody touches');
 	pg_assert_same('off', site_keeper_gate_test_ask(site_keeper_gate_test_duty(array('areas' => array())), 'page', 'read', array(), array('ceiling' => 'apply')), 'and never raise');
 
@@ -271,6 +278,7 @@ function test_site_keeper_gate_the_sites_settings_only_lower()
 
 	pg_assert_same('apply', ws_keeper_gate_level('apply', 'apply', true), 'at once when it acts alone');
 	pg_assert_same('propose', ws_keeper_gate_level('apply', 'apply', false), 'a card until then');
+	pg_assert_same(array('read', 'propose', 'read'), array(ws_keeper_gate_level('apply', 'propose', true), ws_keeper_gate_level('apply', 'propose', false), ws_keeper_gate_level('apply', 'read', false)), 'what the site holds back waits for a person where one is asked');
 	pg_assert_contains(', ws_keeper_acts_alone(ws_site_keeper()));', pg_test_function_source('ws_assist_gate'), 'its switch and the yes decide which');
 	pg_assert_same(array(WS_SITE_KEEPER_ALONE, false, false), array_map(function ($permission) {
 		return ws_keeper_acts_alone(array('permission' => array('v' => WS_KEEPER_PERMISSION_VERSION) + $permission));
@@ -304,7 +312,8 @@ function test_site_keeper_gate_its_own_record_is_published_whatever_the_switch_s
 		'a deletion'                      => array($placed, 'page', 'delete', array(), $own),
 		'the site lets nobody apply'      => array($placed, 'form', 'update', array('complete'), array('ceiling' => 'propose') + $own),
 	) as $what => $asked) {
-		pg_assert_same('read', site_keeper_gate_test_ask($asked[0], $asked[1], $asked[2], $asked[3], $asked[4]), $what);
+		$never = in_array($what, array('another collection', 'the publication not allowed', 'a deletion'), true);
+		pg_assert_same($never ? 'read' : site_keeper_gate_test_held(), site_keeper_gate_test_ask($asked[0], $asked[1], $asked[2], $asked[3], $asked[4]), $what);
 	}
 
 	pg_assert_same('propose', site_keeper_gate_test_ask($placed, 'form', 'update', array('complete'), $own, null, 5), 'a person\'s job still asks');
