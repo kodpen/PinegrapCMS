@@ -29,7 +29,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/save_bar.php');
 
 // Each of these is one value: one sent as an array counts as not given.
-pg_request_single_values(array('id', 'product', 'quantity', 'amount', 'day'));
+pg_request_single_values(array('id', 'product', 'quantity', 'amount', 'day', 'state'));
 
 $id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
 $product_id = is_scalar($_REQUEST['product'] ?? null) ? (int) $_REQUEST['product'] : 0;
@@ -80,7 +80,7 @@ if ($record === null) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
-$form = pg_subscription_line_ready() ? pg_subscription_change_form($id, $product_id, $quantity) : null;
+$form = pg_subscription_line_ready() ? pg_subscription_change_form($id, $product_id, $quantity, true) : null;
 
 if (!$form || !$form['products']) {
     $row = pg_subscription_line_ready() ? call_user_func(pg_subscription_change_io()['read'], $id) : null;
@@ -105,7 +105,7 @@ if ($form['refusal'] !== '') {
     $output_effect = '<p class="fg-secondary mb-0">' . h((count($form['products']) > 1)
         ? lang('Choose another product or quantity to see what it costs.') : lang('Choose another quantity to see what it costs.')) . '</p>';
 } else {
-    $effect = pg_subscription_change_effect($form['row'], $form['amount'], true);
+    $effect = $form['effect'];
     $words = pg_subscription_change_shop_words($form['row'], $effect, $form['quantity'] . ' × ' . $form['products'][$form['product']]);
     $output_effect = '<p class="fw-semibold text-break mb-2">' . h($words[0]) . '</p><p class="mb-2">' . h($words[1]) . '</p>' . (($form['leaves'] !== '') ? '<p class="mb-2">' . h($form['leaves']) . '</p>' : '') . '
                         <p class="fg-secondary mb-0">' . h(pg_subscription_change_shop_mail_text($effect['from'] > 0)) . '</p>';
@@ -163,7 +163,8 @@ echo
                 <input type="hidden" name="product" value="' . (int) $form['product'] . '">
                 <input type="hidden" name="quantity" value="' . (int) $form['quantity'] . '">
                 <input type="hidden" name="amount" value="' . (int) $form['amount'] . '">
-                <input type="hidden" name="day" value="' . h($form['day']) . '">' . (($output_form !== '') ? '
+                <input type="hidden" name="day" value="' . h($form['day']) . '">
+                <input type="hidden" name="state" value="' . h($form['state']) . '">' . (($output_form !== '') ? '
                 <div class="card pg-card mb-7">
                     <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Form')) . '</h2>
                     <div class="card-body">' . $output_form . '

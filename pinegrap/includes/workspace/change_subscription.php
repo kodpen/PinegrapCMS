@@ -180,6 +180,23 @@ function ws_subscription_change_plan($row, $values)
 }
 
 /**
+ * A mark of what a subscription renews, at what amount and what its customer
+ * was told, for a proposed change of the goods: with another one now, the
+ * card was looked at before something else changed.
+ *
+ * @param int $id
+ * @return string '' for one that is gone
+ */
+function ws_subscription_change_mark($id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+
+    $row = (((int) $id > 0) && pg_subscriptions_ready() && pg_subscription_line_ready()) ? call_user_func(pg_subscription_change_io()['read'], (int) $id) : null;
+
+    return is_array($row) ? pg_subscription_change_state($row) : '';
+}
+
+/**
  * An amount as a change of a subscription names it: "81.16 USD". Pure.
  *
  * @param int    $amount   minor units
@@ -277,7 +294,15 @@ function ws_change_write_subscription($viewer, $action, $record, $values)
     $user = array('id' => (int) $viewer['id'], 'username' => (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'"));
 
     if ($move === 'change') {
-        $saved = pg_subscription_change_posted(null, $id, ws_subscription_change_plan(array('id' => $id), (array) $values)['plan']['post'], pg_subscription_operator_detail($user));
+        // The plan the write goes by is checked itself: the one of the check
+        // above may be older.
+        $asked = ws_subscription_change_plan(array('id' => $id), (array) $values);
+
+        if ($asked['refusal'] !== '') {
+            return array('ok' => false, 'error' => $asked['refusal'], 'id' => $id);
+        }
+
+        $saved = pg_subscription_change_posted(null, $id, $asked['plan']['post'], pg_subscription_operator_detail($user));
         $done = array('result' => $saved['result'], 'reason' => implode(' ', $saved['errors']));
     } else {
         $done = pg_subscription_operator_action($user, $id, $move, null, (string) ($values['date'] ?? ''));

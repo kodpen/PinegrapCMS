@@ -2209,6 +2209,7 @@
     "It works while nobody is signed in, so it has to pass its test first.": "Kimse oturum açmamışken çalışır, bu yüzden önce testini geçmesi gerekir.",
     "It would ask: \"{var:1}\"": "Soru sorardı: \"{var:1}\"",
     "It would cost {var:1}, but the last payment comes before a higher amount may be charged: {var:2} stays.": "Tutarı {var:1} olurdu, ancak son ödeme daha yüksek tutar alınabilecek günden önce: {var:2} olarak kalır.",
+    "It would cost {var:1}, but the last payment comes before that amount may be charged.": "Tutarı {var:1} olurdu, ancak son ödeme bu tutar alınabilmeden önce geliyor.",
     "It would fail.": "Başarısız olurdu.",
     "It would fail: {var:1}": "Başarısız olurdu: {var:1}",
     "It would go on to {var:1}; nothing is sent in a trial.": "Sırada {var:1} gelirdi; denemede hiçbir şey gönderilmez.",

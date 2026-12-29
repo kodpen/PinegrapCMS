@@ -51,13 +51,31 @@ function pg_subscription_change_shop_words($row, array $effect, $goods)
         return (string) get_absolute_time(array('timestamp' => (int) $time, 'type' => 'date', 'format' => 'plain_text'));
     };
     $next = (int) $row['next_charge_at'];
-    $words = array(lang(array('string' => '{var:1} from the renewal of {var:2} on.', 'vars' => array($goods, $day($next)))));
+    $words = array(pg_subscription_change_after_resume($row)
+        ? lang(array('string' => '{var:1} from the first renewal after the subscription is resumed.', 'vars' => array($goods)))
+        : lang(array('string' => '{var:1} from the renewal of {var:2} on.', 'vars' => array($goods, $day($next)))));
 
-    if ($effect['ends']) {
-        $words[] = lang(array('string' => 'It would cost {var:1}, but the last payment comes before a higher amount may be charged: {var:2} stays.', 'vars' => array($money($effect['amount']), $money($effect['charged']))));
+    // Told before for a day after the next charge.
+    $list = array();
+
+    foreach ($effect['steps'] as $step) {
+        if ($step['date'] > date('Y-m-d', $next)) {
+            $list[] = lang(array('string' => '{var:1} from {var:2} on', 'vars' => array($money($step['amount']), $day((int) strtotime($step['date'])))));
+        }
+    }
+
+    if ($list) {
+        if ($effect['from'] > 0) {
+            $list[] = lang(array('string' => '{var:1} from {var:2} on', 'vars' => array($money($effect['amount']), $day($effect['from']))));
+        }
+
+        $words[] = lang(array('string' => 'What the customer was told before stands, so {var:1} is charged first, then: {var:2}.', 'vars' => array($money($effect['until']), implode(', ', $list))))
+            . ($effect['ends'] ? ' ' . lang(array('string' => 'It would cost {var:1}, but the last payment comes before that amount may be charged.', 'vars' => array($money($effect['amount'])))) : '');
+    } elseif ($effect['ends']) {
+        $words[] = lang(array('string' => 'It would cost {var:1}, but the last payment comes before a higher amount may be charged: {var:2} stays.', 'vars' => array($money($effect['amount']), $money($effect['until']))));
     } elseif ($effect['from'] > $next) {
         $words[] = lang(array('string' => 'The amount goes up, so the customer is told two weeks ahead: {var:1} is charged until then, and {var:2} from {var:3} on.',
-            'vars' => array($money($effect['charged']), $money($effect['amount']), $day($effect['from']))));
+            'vars' => array($money($effect['until']), $money($effect['amount']), $day($effect['from']))));
     } elseif ((int) $effect['amount'] === (int) $row['amount']) {
         $words[] = lang(array('string' => 'The amount stays {var:1}.', 'vars' => array($money($row['amount']))));
     } else {
@@ -221,6 +239,7 @@ function pg_subscription_change_shop_plan($id, $product_id, $quantity, $given = 
     $fields = pg_subscription_change_fields($product);
     $pieces = $fields ? pg_product_form_pieces($product['form_quantity_type'], $quantity, 0) : 0;
     $filled = pg_subscription_change_shop_answers($fields, pg_subscription_change_answers_dealt(pg_subscription_change_answers_now($row), $fields), (array) $given, $id, $pieces);
+    $effect = pg_subscription_change_effect($row, (int) $quote['amount'], true, null, $same);
     $plan = array(
         'result'   => ($same && !$given) ? 'same' : '',
         'errors'   => $filled['errors'],
@@ -228,8 +247,9 @@ function pg_subscription_change_shop_plan($id, $product_id, $quantity, $given = 
         'product'  => $product,
         'quantity' => $quantity,
         'same'     => $same,
-        'effect'   => pg_subscription_change_effect($row, (int) $quote['amount'], !$same),
-        'post'     => array('product' => $product_id, 'quantity' => $quantity, 'amount' => (int) $quote['amount'], 'day' => date('Y-m-d', (int) $row['next_charge_at'])) + $filled['post'],
+        'effect'   => $effect,
+        'post'     => array('product' => $product_id, 'quantity' => $quantity, 'amount' => (int) $quote['amount'], 'day' => date('Y-m-d', (int) $row['next_charge_at']),
+            'state' => pg_subscription_change_state($row, $effect)) + $filled['post'],
     );
 
     if (!$plan['errors'] && $fields && ($plan['result'] === '')) {

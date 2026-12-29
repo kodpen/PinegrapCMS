@@ -107,7 +107,25 @@ function test_workspace_change_subscription_change_names_the_amount()
 		pg_assert_contains($name, ws_subscription_refusal($row, array('move' => 'pause', $name => '2')));
 	}
 
-	pg_assert_contains('pg_subscription_change_posted(null, ', pg_test_function_source('ws_change_write_subscription'), 'the screen\'s own write');
+	$write = pg_test_function_source('ws_change_write_subscription');
+	pg_assert_contains('pg_subscription_change_posted(null, ', $write, 'the screen\'s own write');
+	pg_assert_same(1, substr_count($write, 'ws_subscription_change_plan('), 'the plan posted is the one whose amount was compared');
+	pg_assert_true(strpos($write, "if (\$asked['refusal'] !== '')") < strpos($write, "\$asked['plan']['post']"), 'and a refused one is never posted');
+}
+
+// A card of other goods is out of date once the subscription is another one
+// than it was made from; a card of another move, or one kept without the
+// mark, is not compared.
+function test_workspace_change_subscription_card_of_changed_goods_is_out_of_date()
+{
+	$item = array('name' => 'move', 'from' => '', 'to' => 'change');
+
+	pg_assert_same('', ws_change_item_kept('subscription', $item, array('id' => 0))['from_goods']);
+	pg_assert_true(ws_change_item_moved('subscription', $item + array('from_goods' => 'a mark'), array('id' => 0)));
+	pg_assert_false(ws_change_item_moved('subscription', $item + array('from_goods' => ''), array('id' => 0)));
+	pg_assert_false(ws_change_item_moved('subscription', $item, array('id' => 0)));
+	pg_assert_false(isset(ws_change_item_kept('subscription', array('to' => 'pause') + $item, array('id' => 0))['from_goods']));
+	pg_assert_contains('pg_subscription_change_state(', pg_test_function_source('ws_subscription_change_mark'));
 }
 
 // Only a move the subscription still takes is explained on its card.

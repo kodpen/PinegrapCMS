@@ -19,7 +19,7 @@ description: GET /customers/{id}/subscriptions, the pause/resume/skip/unskip/can
 - History detail `api: <application name> (#<app id>)` (`api_subscription_move_detail()`).
 
 ## How are the product and the quantity changed?
-- `GET …/choices` and `POST …/change`: `commerce/subscriptions-change-shop.md`. `api_customers_subscriptions_change()` gives 422 for what cannot be chosen, 409 `subscription_move_refused` for the state or a moved amount.
+- `GET …/choices` and `POST …/change`: `commerce/subscriptions-change-shop.md`. `api_customers_subscriptions_change()` gives 422 for what cannot be chosen, 409 `subscription_move_refused` for its status, or when `amount`, `date` or `state` is no longer what the dry run said.
 
 ## Tested?
 - `tests/api_customer_subscriptions_test.php`.

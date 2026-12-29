@@ -649,6 +649,7 @@
     "New address": "Yeni adres",
     "New admission application: ^^programme^^": "Yeni ön kayıt başvurusu: ^^programme^^",
     "New amount": "Yeni tutar",
+    "New amount from the first renewal after you resume it: {var:1}": "Sürdürdükten sonraki ilk yenilemeden itibaren yeni tutar: {var:1}",
     "New amount from {var:1}: {var:2}": "{var:1} tarihinden itibaren yeni tutar: {var:2}",
     "New amount: {var:1} (now {var:2}).": "Yeni tutar: {var:1} (şimdi {var:2}).",
     "New amount: {var:1}. The customer is told its date at least {var:2} days before it is charged.": "Yeni tutar: {var:1}. Tarihi, tahsil edilmeden en az {var:2} gün önce müşteriye bildirilir.",

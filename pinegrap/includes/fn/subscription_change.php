@@ -453,6 +453,19 @@ function pg_subscription_change_is_same($row, $product_id, $quantity)
     return ((int) $row['change_product_id'] === (int) $product_id) && ((int) $row['change_quantity'] === (int) $quantity);
 }
 
+/**
+ * Whether the day of the next charge has passed while the subscription is
+ * paused, so no day can be named for it before it is resumed. Pure.
+ *
+ * @param array    $row
+ * @param int|null $now null is the current time
+ * @return bool
+ */
+function pg_subscription_change_after_resume($row, $now = null)
+{
+    return ((string) ($row['status'] ?? '') === 'paused') && ((int) $row['next_charge_at'] <= pg_subscription_renewal_day_end(($now === null) ? time() : (int) $now));
+}
+
 /* ---------------------------------------------------------------------------
    Writing it
    --------------------------------------------------------------------------- */
@@ -466,10 +479,12 @@ function pg_subscription_change_io()
 {
     return array(
         'read' => function ($id) {
-            return db_item("SELECT s.*, " . pg_subscription_change_facts_sql() . "
+            $row = db_item("SELECT s.*, " . pg_subscription_change_facts_sql() . "
                 FROM subscriptions AS s
                 LEFT JOIN order_items AS oi ON (oi.id = s.order_item_id) AND (oi.order_id = s.order_id)
                 WHERE s.id = '" . (int) $id . "'");
+
+            return is_array($row) ? array('told' => pg_subscription_own_notices($row, pg_subscription_price_notices($id))) + $row : $row;
         },
         'product' => function ($row, $product_id) {
             return pg_subscription_change_products($row, $product_id)[(int) $product_id] ?? null;
@@ -489,8 +504,8 @@ function pg_subscription_change_io()
 
 /**
  * Changes a subscription from its next charge on. Everything is checked and
- * priced again under the renewal's lock, and only the amount and the charge
- * day the customer was shown are written.
+ * priced again under the renewal's lock, and only what was shown is written:
+ * another change, a price told or a renewal meanwhile refuses it.
  *
  * @param int        $id
  * @param int|null   $user_id the signed-in customer; null where the caller
@@ -498,8 +513,10 @@ function pg_subscription_change_io()
  * @param array      $asked   product_id, quantity and answers
  *                            (pg_subscription_line_answers()), null to leave
  *                            the answers as they are
- * @param array      $shown   amount (minor units) and day (Y-m-d of the next
- *                            charge) the change was agreed to with
+ * @param array      $shown   amount (minor units), day (Y-m-d of the next
+ *                            charge) and state
+ *                            (pg_subscription_change_state()) the change was
+ *                            agreed to with
  * @param string     $who     for the history: customer, or who of the shop,
  *                            whose dearer goods are told first
  * @param array|null $io      stand-ins for tests; null for the database
@@ -561,7 +578,10 @@ function pg_subscription_change_set($id, $user_id, array $asked, array $shown, $
             return $refused('gone');
         }
 
-        if (((int) $quote['amount'] !== (int) ($shown['amount'] ?? 0)) || (date('Y-m-d', (int) $row['next_charge_at']) !== (string) ($shown['day'] ?? ''))) {
+        $effect = pg_subscription_change_effect($row, (int) $quote['amount'], $who !== 'customer', $now, $same);
+
+        if (((int) $quote['amount'] !== (int) ($shown['amount'] ?? 0)) || (date('Y-m-d', (int) $row['next_charge_at']) !== (string) ($shown['day'] ?? ''))
+            || !hash_equals(pg_subscription_change_state($row, $effect), (string) ($shown['state'] ?? ''))) {
             return $refused('amount');
         }
 
@@ -580,8 +600,6 @@ function pg_subscription_change_set($id, $user_id, array $asked, array $shown, $
             return $refused('gone');
         }
 
-        $effect = pg_subscription_change_effect($row, (int) $quote['amount'], !$same && ($who !== 'customer'), $now);
-
         if (!$same) {
             $fields += array('product_id' => $product_id, 'quantity' => $quantity, 'amount' => $effect['charged']);
         }
@@ -593,10 +611,18 @@ function pg_subscription_change_set($id, $user_id, array $asked, array $shown, $
         $event_id = (int) call_user_func($io['event'], $id, $same ? 0 : $effect['charged'], pg_subscription_change_detail(date('Y-m-d', $now), $quote['today'] ?? null, $who,
             $same ? '' : (int) $row['change_quantity'] . ' × #' . (int) $row['change_product_id'] . ' → ' . $quantity . ' × #' . $product_id));
 
-        // Told as every price rise is; the change's own event before it has
-        // settled what was told for the old goods.
-        $notice_id = ($effect['from'] > 0)
-            ? (int) call_user_func($io['notice'], $id, $effect['amount'], pg_subscription_notice_detail(date('Y-m-d', $effect['from']), '', $quote['today'] ?? null)) : 0;
+        $notice_id = 0;
+
+        // The change's own event has settled every notice before it: what the
+        // customer was told and keeps is written again behind it, then the
+        // new amount, told as every price rise is.
+        foreach ($same ? array() : $effect['steps'] as $step) {
+            call_user_func($io['notice'], $id, $step['amount'], pg_subscription_notice_detail($step['date'], $step['reason'] ?? '', $quote['today'] ?? null) . '; stands');
+        }
+
+        if (!$same && ($effect['from'] > 0)) {
+            $notice_id = (int) call_user_func($io['notice'], $id, $effect['amount'], pg_subscription_notice_detail(date('Y-m-d', $effect['from']), $effect['reason'], $quote['today'] ?? null));
+        }
     } finally {
         call_user_func($io['unlock'], $id);
     }
@@ -611,33 +637,147 @@ function pg_subscription_change_set($id, $user_id, array $asked, array $shown, $
 }
 
 /**
+ * The price changes a customer was told and that no charge has taken yet, as
+ * far as a payment is left for them. Pure.
+ *
+ * @param array $row the row with its facts and told, the notices it can be
+ *                   charged by (pg_subscription_price_notices())
+ * @param int   $now
+ * @return array list by date (pg_subscription_price_changes())
+ */
+function pg_subscription_change_told($row, $now)
+{
+    return array_values(array_filter(
+        pg_subscription_price_changes($row['amount'] ?? 0, (array) ($row['told'] ?? array()), date('Y-m-d', (int) $now)),
+        function ($change) use ($row) {
+            return pg_subscription_price_reached($row, $row, (int) strtotime($change['date']));
+        }
+    ));
+}
+
+/**
  * What a change of the goods does to the amount. The customer agrees to the
  * new amount by saving, so it is charged from the next charge on. The shop
  * cannot agree for the customer: goods that cost more go out at once, the new
  * amount is told and waits as every price rise does; an equal or a lower one
- * counts at once.
+ * counts at once. An amount the customer was told before stands on its own
+ * day, a rise and a decrease alike, unless the new amount is lower; the new
+ * one begins a charge after it. The answers alone move no amount: what was
+ * told is said as it is.
  *
- * @param array    $row     the row with its facts, before the change
+ * @param array    $row     the row with its facts and told, before the change
  * @param int      $amount  the new amount, pg_subscription_change_quote()
  * @param bool     $by_shop
  * @param int|null $now     null is the current time
- * @return array amount (the new one), charged (what the row charges until
- *               the new one counts), from (when a waiting amount begins, 0
- *               for none waiting) and ends (true when the last payment comes
- *               before a rise could begin, so the amount stays)
+ * @param bool     $same    the answers alone change
+ * @return array amount (the new one), charged (what the row holds from now
+ *               on), until (what the charges take before the first later
+ *               amount), from (when a waiting amount begins, 0 for none
+ *               waiting), reason (why, when it was told before), steps (the
+ *               told amounts that stand before it: amount, date and reason)
+ *               and ends (true when the last payment comes before a rise
+ *               could begin, so the amount stays)
  */
-function pg_subscription_change_effect($row, $amount, $by_shop, $now = null)
+function pg_subscription_change_effect($row, $amount, $by_shop, $now = null, $same = false)
 {
+    $now = ($now === null) ? time() : (int) $now;
+    $amount = (int) $amount;
     $charged = (int) ($row['amount'] ?? 0);
+    $effect = array('amount' => $amount, 'charged' => $amount, 'until' => $amount, 'from' => 0, 'reason' => '', 'steps' => array(), 'ends' => false);
 
-    if (!$by_shop || ((int) $amount <= $charged)) {
-        return array('amount' => (int) $amount, 'charged' => (int) $amount, 'from' => 0, 'ends' => false);
+    if (!$by_shop && !$same) {
+        return $effect;
     }
 
-    $from = pg_subscription_price_effective_at($row, $row, ($now === null) ? time() : (int) $now);
-    $reached = ($from > 0) && pg_subscription_price_reached($row, $row, $from);
+    $next = max(date('Y-m-d', (int) $row['next_charge_at']), date('Y-m-d', $now));
+    $due = null;
+    $steps = array();
 
-    return array('amount' => (int) $amount, 'charged' => $charged, 'from' => $reached ? $from : 0, 'ends' => !$reached);
+    foreach (pg_subscription_change_told($row, $now) as $change) {
+        $change['amount'] = $same ? $change['amount'] : min($change['amount'], $amount);
+
+        if ($change['date'] <= $next) {
+            $due = $change;
+        } else {
+            $steps[] = $change;
+        }
+    }
+
+    $charged = $same ? $charged : min($charged, $amount);
+    $held = $due['date'] ?? '';
+
+    // Less than now is what the row holds at once; more waits for its day,
+    // as the next charge may be moved before it.
+    if ($due && !$same && ($due['amount'] <= $charged)) {
+        $charged = $due['amount'];
+        $due = null;
+    }
+
+    $before = $charged;
+    $kept = array();
+
+    foreach (array_merge($due ? array($due) : array(), $steps) as $step) {
+        if ($step['amount'] !== $before) {
+            $kept[] = $step;
+            $before = $step['amount'];
+            $held = max($held, $step['date']);
+        }
+    }
+
+    $effect['charged'] = $charged;
+    $last = $kept ? end($kept) : null;
+
+    if ($last && ($same || ($last['amount'] === $amount))) {
+        // Told before, so it needs no other notice.
+        array_pop($kept);
+        $effect = array('amount' => $last['amount'], 'from' => (int) strtotime($last['date']), 'reason' => $last['reason'] ?? '') + $effect;
+    } elseif (!$same && ($before < $amount)) {
+        $from = pg_subscription_price_effective_at($row, $row, $now);
+
+        if (($from > 0) && ($held >= date('Y-m-d', $from))) {
+            $from = pg_subscription_price_series_after($row, $row, strtotime($held . ' 23:59:59'));
+        }
+
+        $effect['ends'] = ($from <= 0) || !pg_subscription_price_reached($row, $row, $from);
+        $effect['from'] = $effect['ends'] ? 0 : $from;
+    }
+
+    $effect['until'] = $charged;
+
+    // One that begins with the next charge is what that one takes.
+    if ($kept && ($kept[0]['date'] <= $next)) {
+        $effect['until'] = $kept[0]['amount'];
+    }
+
+    $effect['steps'] = $kept;
+
+    return $effect;
+}
+
+/**
+ * A mark of everything a change was looked at with: the goods, their answers,
+ * the amount, what the customer was told, the day of the next charge, and
+ * what the change was said to do. Pure.
+ *
+ * @param array      $row    the row with its facts and told
+ * @param array|null $effect pg_subscription_change_effect(); null for the
+ *                           subscription alone
+ * @return string
+ */
+function pg_subscription_change_state($row, $effect = null)
+{
+    if ($effect !== null) {
+        $effect['from'] = ($effect['from'] > 0) ? date('Y-m-d', $effect['from']) : '';
+        ksort($effect);
+    }
+
+    return substr(hash('sha256', serialize(array(
+        (int) $row['change_product_id'], (int) $row['change_quantity'], (string) ($row['line_answers'] ?? ''), (int) $row['amount'],
+        array_map(function ($notice) {
+            return array((int) $notice['amount'], (string) $notice['detail']);
+        }, (array) ($row['told'] ?? array())),
+        date('Y-m-d', (int) $row['next_charge_at']), $effect,
+    ))), 0, 24);
 }
 
 /**
@@ -656,21 +796,25 @@ function pg_subscription_change_mails()
  * the shop changed to goods that cost more. Its sentence goes to the end of
  * a text that does not name it, so no customer misses a rise.
  *
- * @param array  $row   the subscriptions row after the change, with vat_id
+ * @param array  $row   the subscriptions row after the change, with its
+ *                      facts, told and vat_id
  * @param string $moved Y-m-d, the day told before when the shop took the
  *                      customer's skip back
  * @return array fields of a campaign profile
  */
 function pg_subscription_change_mail_fields($row, $moved = '')
 {
-    $told = pg_subscription_price_pending($row);
-    $fields = pg_subscription_price_mail_fields($row, $told ? array('amount' => $told['amount'], 'detail' => $told['date']) : null);
+    $told = pg_subscription_change_told($row, time());
+    $last = $told ? end($told) : null;
+    $fields = pg_subscription_price_mail_fields($row, $last ? array('amount' => $last['amount'], 'detail' => $last['date']) : null);
 
-    if ($told) {
-        $fields[2]['data'] = trim(lang(array(
+    // Each day a told amount begins on: one kept from before stands before
+    // the new one.
+    foreach ($told as $change) {
+        $fields[2]['data'] = trim($fields[2]['data'] . ' ' . lang(array(
             'string' => 'New amount from {var:1}: {var:2}',
-            'vars'   => array(prepare_form_data_for_output($told['date'], 'date'), $fields[0]['data']),
-        )) . '. ' . pg_subscription_notice_reason_text($told['reason'] ?? '', $row['vat_id'] ?? ''));
+            'vars'   => array(prepare_form_data_for_output($change['date'], 'date'), trim(pg_money_figure($change['amount'] / 100, (string) $row['currency']) . ' ' . (string) $row['currency'])),
+        )) . '. ' . pg_subscription_notice_reason_text($change['reason'] ?? '', $row['vat_id'] ?? ''));
     }
 
     if ((string) $moved !== '') {
@@ -681,17 +825,22 @@ function pg_subscription_change_mail_fields($row, $moved = '')
 }
 
 /**
- * What the next charge of a subscription takes: its amount, or the one a
- * price notice told for a day not after it.
+ * What the next charge of a subscription takes: its amount, or the one told
+ * for a day not after it. Pure but for the clock.
  *
- * @param array $row the subscriptions row as it stands
+ * @param array $row the subscriptions row as it stands, with its facts and
+ *                   told
  * @return int minor units
  */
 function pg_subscription_change_due($row)
 {
-    $told = pg_subscription_price_pending($row);
+    $amount = (int) $row['amount'];
 
-    return ($told && ((string) $told['date'] <= date('Y-m-d', (int) $row['next_charge_at']))) ? (int) $told['amount'] : (int) $row['amount'];
+    foreach (pg_subscription_change_told($row, time()) as $change) {
+        $amount = ($change['date'] <= date('Y-m-d', (int) $row['next_charge_at'])) ? $change['amount'] : $amount;
+    }
+
+    return $amount;
 }
 
 /**

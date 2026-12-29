@@ -75,19 +75,22 @@ function pg_subscription_change_account_rows(array $rows, array $asked)
 /**
  * What the open form shows.
  *
- * @param int $id         a subscription of the signed-in customer
- * @param int $product_id the product looked at, 0 for the one renewed now
- * @param int $quantity
+ * @param int  $id         a subscription of the signed-in customer
+ * @param int  $product_id the product looked at, 0 for the one renewed now
+ * @param int  $quantity
+ * @param bool $by_shop    drawn for the shop, whose dearer goods wait
  * @return array|null products (id => name), product (the chosen one's id),
  *                    quantity, refusal (words, '' when it can
  *                    be saved), summary (what is charged and from when),
  *                    lines (the lines under it), blocks (the product's form,
  *                    _pg_cart_item_form_blocks()), saves (whether there is
- *                    anything to save), amount, day, same (the line renewed
- *                    now) and row; null when the row
- *                    cannot be changed
+ *                    anything to save), amount, day, state
+ *                    (pg_subscription_change_state()), effect
+ *                    (pg_subscription_change_effect()), same (the line
+ *                    renewed now) and row; null when the row cannot be
+ *                    changed
  */
-function pg_subscription_change_form($id, $product_id, $quantity)
+function pg_subscription_change_form($id, $product_id, $quantity, $by_shop = false)
 {
     $row = call_user_func(pg_subscription_change_io()['read'], (int) $id);
 
@@ -110,7 +113,7 @@ function pg_subscription_change_form($id, $product_id, $quantity)
     $quote = null;
 
     if ($code === '') {
-        $quote = $same ? array('amount' => (int) $row['amount'], 'told' => pg_subscription_price_pending($row)) : pg_subscription_change_quote($row, $product_id, $quantity);
+        $quote = $same ? array('amount' => (int) $row['amount']) : pg_subscription_change_quote($row, $product_id, $quantity);
         $code = ($quote === null) ? 'gone' : '';
     }
 
@@ -127,6 +130,7 @@ function pg_subscription_change_form($id, $product_id, $quantity)
         'saves'    => false,
         'amount'   => 0,
         'day'      => date('Y-m-d', (int) $row['next_charge_at']),
+        'state'    => '',
     );
 
     if ($code !== '') {
@@ -138,6 +142,8 @@ function pg_subscription_change_form($id, $product_id, $quantity)
     $form['saves'] = !$same || $form['blocks'];
     $form['same'] = $same;
     $form['row'] = $row;
+    $form['effect'] = pg_subscription_change_effect($row, $form['amount'], $by_shop, null, $same);
+    $form['state'] = pg_subscription_change_state($row, $form['effect']);
     list($form['summary'], $form['lines']) = pg_subscription_change_words($row, $form['products'][$product_id], $quantity, $quote, $same);
     $form['leaves'] = pg_subscription_change_leaves_text($row, $product_id);
 
@@ -177,11 +183,11 @@ function pg_subscription_change_leaves_text($row, $product_id)
  * What the form says of the amount. Pure but for the site's number and date
  * form and the words.
  *
- * @param array  $row
+ * @param array  $row      with its facts and told
  * @param string $name     the product
  * @param int    $quantity
  * @param array  $quote    pg_subscription_change_quote(); for the line renewed
- *                         now its amount and told, pg_subscription_price_pending()
+ *                         now its amount
  * @param bool   $same     it is the line renewed now
  * @return array the summary and the lines under it, plain text
  */
@@ -190,14 +196,20 @@ function pg_subscription_change_words($row, $name, $quantity, $quote, $same)
     $money = function ($amount) use ($row) {
         return trim(pg_money_figure((int) $amount / 100, (string) $row['currency']) . ' ' . (string) $row['currency']);
     };
+    $day = function ($time) {
+        return _pg_sw_short_date((int) $time, pg_sw_default_date_format('date'));
+    };
     $line = (int) $quantity . ' × ' . $name;
+    $told = pg_subscription_change_told($row, time());
 
-    // Its own answers alone: an increase told before stays told.
-    if ($same && !empty($quote['told'])) {
-        return array($line . ': ' . lang(array(
-            'string' => 'New amount from {var:1}: {var:2}',
-            'vars'   => array(_pg_sw_short_date((int) strtotime($quote['told']['date']), pg_sw_default_date_format('date')), $money($quote['told']['amount'])),
-        )), array(lang(array('string' => 'Until then you go on with what you have now. The amount now: {var:1}', 'vars' => array($money($quote['amount']))))));
+    // Its own answers alone: an amount told before stays told.
+    if ($same && $told) {
+        $from = array_map(function ($change) use ($money, $day) {
+            return lang(array('string' => 'New amount from {var:1}: {var:2}', 'vars' => array($day(strtotime($change['date'])), $money($change['amount']))));
+        }, $told);
+
+        return array($line . ': ' . array_shift($from),
+            array_merge(array(lang(array('string' => 'Until then you go on with what you have now. The amount now: {var:1}', 'vars' => array($money($quote['amount']))))), $from));
     }
 
     if ($same) {
@@ -211,12 +223,17 @@ function pg_subscription_change_words($row, $name, $quantity, $quote, $same)
     }
 
     $lines[] = lang(array('string' => 'Until then you go on with what you have now. The amount now: {var:1}', 'vars' => array($money($row['amount']))));
+
+    // The customer agrees to another amount than the one they were told.
+    foreach ($told as $change) {
+        $lines[] = lang(array('string' => 'Without this change it would be {var:1} from {var:2} on.', 'vars' => array($money($change['amount']), $day(strtotime($change['date'])))));
+    }
+
     $lines[] = lang('No discount code and no offer counts for a subscription\'s renewals, and no shipping is added.');
 
-    return array($line . ': ' . lang(array(
-        'string' => 'New amount from {var:1}: {var:2}',
-        'vars'   => array(_pg_sw_short_date((int) $row['next_charge_at'], pg_sw_default_date_format('date')), $money($quote['amount'])),
-    )), $lines);
+    return array($line . ': ' . (pg_subscription_change_after_resume($row)
+        ? lang(array('string' => 'New amount from the first renewal after you resume it: {var:1}', 'vars' => array($money($quote['amount']))))
+        : lang(array('string' => 'New amount from {var:1}: {var:2}', 'vars' => array($day($row['next_charge_at']), $money($quote['amount']))))), $lines);
 }
 
 /**
@@ -233,6 +250,13 @@ function pg_subscription_change_words($row, $name, $quantity, $quote, $same)
  */
 function pg_subscription_change_done_text($row, $name, $quantity, $due)
 {
+    if (pg_subscription_change_after_resume($row)) {
+        return lang(array(
+            'string' => 'Your subscription is changed. From the first renewal after you resume it you get {var:1}, and {var:2} is charged then.',
+            'vars'   => array((int) $quantity . ' × ' . $name, trim(pg_money_figure((int) $due / 100, (string) $row['currency']) . ' ' . (string) $row['currency'])),
+        ));
+    }
+
     return lang(array(
         'string' => 'Your subscription is changed. From {var:1} on you get {var:2}, and {var:3} is charged that day.',
         'vars'   => array(
@@ -442,8 +466,8 @@ function pg_subscription_change_answers_posted(array $fields, array $options, $i
  *
  * @param int   $user_id the signed-in customer
  * @param int   $id      the subscription
- * @param array $post    product, quantity, amount and day as the page showed
- *                       them, and the product's form
+ * @param array $post    product, quantity, amount, day and state as the page
+ *                       showed them, and the product's form
  * @return array done, texts (what to tell, plain text) and again: whether the
  *               form is shown again
  */
@@ -467,8 +491,8 @@ function pg_subscription_change_customer($user_id, $id, array $post)
  *
  * @param int|null $user_id the signed-in customer, null for the shop
  * @param int      $id      the subscription
- * @param array    $post    product, quantity, amount and day as the page
- *                          showed them, and the product's form
+ * @param array    $post    product, quantity, amount, day and state as the
+ *                          page showed them, and the product's form
  * @param string   $who     pg_subscription_change_set()
  * @return array result (done, answers or a refusal's code), errors (plain
  *               text) and again (whether the form is shown again); when done
@@ -526,7 +550,8 @@ function pg_subscription_change_posted($user_id, $id, array $post, $who)
     }
 
     $result = pg_subscription_change_set($id, $user_id, array('product_id' => (int) $product['id'], 'quantity' => $quantity, 'answers' => $answers),
-        array('amount' => $number('amount'), 'day' => is_string($post['day'] ?? null) ? $post['day'] : ''), $who, $io);
+        array('amount' => $number('amount'), 'day' => is_string($post['day'] ?? null) ? $post['day'] : '',
+            'state' => is_string($post['state'] ?? null) ? $post['state'] : ''), $who, $io);
 
     if ($result['result'] !== 'done') {
         return $answer($result['result'], $result['product']);
@@ -618,7 +643,7 @@ function pg_subscription_change_account_html($change, $id, $product, $action_url
 
     $html .= '<form method="post" action="' . h($action_url) . '">'
         . $hidden('token', $token) . $hidden('id', (int) $id) . $hidden('action', 'change') . $hidden('send_to', $send_to)
-        . $hidden('product', $form['product']) . $hidden('quantity', $form['quantity']) . $hidden('amount', $form['amount']) . $hidden('day', $form['day'])
+        . $hidden('product', $form['product']) . $hidden('quantity', $form['quantity']) . $hidden('amount', $form['amount']) . $hidden('day', $form['day']) . $hidden('state', $form['state'])
         . '<p class="fw-semibold text-break mb-1">' . h($form['summary']) . '</p>';
 
     foreach ($form['lines'] as $line) {

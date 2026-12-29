@@ -419,9 +419,11 @@ function pg_subscription_renewal_next_at($created_at, $period, $now)
  *                            tax_total, tax_rate; today:
  *                            pg_subscription_price_today(), with last, the
  *                            last renewal order's line)
- * @return array|null price, quantity, subtotal, tax, total, and rate when the
- *                    line's tax rate is known; null when the line cannot
- *                    carry the amount
+ * @return array|null price, quantity, subtotal, tax, total, rate when the
+ *                    line's tax rate is known, and discount when no unit
+ *                    price of that quantity comes to the amount
+ *                    (pg_subscription_figures_of_net()); null when the line
+ *                    cannot carry the amount
  */
 function pg_subscription_renewal_figures($subscription, $item)
 {
@@ -452,17 +454,20 @@ function pg_subscription_renewal_figures($subscription, $item)
         // The amount is another than the line's: the unit price moves with it
         // and the tax keeps the line's rate.
         if (($line_total > 0) && ($amount > 0) && ($amount !== $line_total)) {
+            if ($quantity > 1) {
+                return pg_subscription_figures_of_net($amount, $price * $quantity * $amount / $line_total, $quantity, pg_currency_minor_step((string) ($subscription['currency'] ?? '')));
+            }
+
             $price = (int) round($price * $amount / $line_total);
 
-            if ($price * $quantity > $amount) {
-                $price = intdiv($amount, $quantity);
+            if ($price > $amount) {
+                $price = $amount;
             }
 
             // In whole units of the money, as the amount is: half a yen
             // cannot be written. A line too cheap for that keeps its price.
             $step = pg_money_step_kept(pg_currency_minor_step((string) ($subscription['currency'] ?? '')), array($amount));
-            $most = intdiv($amount, $quantity);
-            $whole = min((int) pg_round_to_step($price, $step), $most - $most % $step);
+            $whole = min((int) pg_round_to_step($price, $step), $amount - $amount % $step);
             $price = ($whole > 0) ? $whole : $price;
         }
     }
@@ -483,32 +488,55 @@ function pg_subscription_renewal_figures($subscription, $item)
 }
 
 /**
+ * A renewal's figures of several pieces from what they come to without tax:
+ * the lowest unit price that covers it, and what the pieces come to above it
+ * as the order's discount. So price, discount and tax add up to the amount
+ * to the last unit, and the tax never takes a rounding rest. Pure.
+ *
+ * @param int       $amount   minor units, what is charged
+ * @param int|float $net      the amount without its tax; the amount itself
+ *                            where the prices hold their tax
+ * @param int       $quantity
+ * @param int       $step     the smallest unit of the money, in hundredths
+ * @return array pg_subscription_renewal_figures(), with discount when it is
+ *               not 0
+ */
+function pg_subscription_figures_of_net($amount, $net, $quantity, $step)
+{
+    // An amount in fractions of a unit, charged before amounts were whole,
+    // keeps them.
+    $step = max(1, (int) pg_money_step_kept($step, array($amount)));
+    $net = min((int) $amount, max($step, (int) pg_round_to_step((int) round($net), $step)));
+    $price = intdiv($net + $quantity * $step - 1, $quantity * $step) * $step;
+    $figures = array(
+        'price'    => $price,
+        'quantity' => $quantity,
+        'subtotal' => $price * $quantity,
+        'tax'      => $amount - $net,
+        'total'    => $amount,
+    );
+
+    return ($figures['subtotal'] > $net) ? $figures + array('discount' => $figures['subtotal'] - $net) : $figures;
+}
+
+/**
  * The figures of a renewal whose first order's prices hold their tax: the
- * amount is the unit price times the quantity, the tax is worked out of it
- * and adds nothing. Null when the amount is no unit price. Pure.
+ * amount is the unit price times the quantity, less the discount of a rest
+ * (pg_subscription_figures_of_net()); the tax is worked out of it and adds
+ * nothing. Pure.
  *
  * @param int   $amount   minor units
  * @param int   $quantity
  * @param float $rate     percent
  * @param int   $step     the smallest unit of the money, in hundredths
- * @return array|null pg_subscription_renewal_figures()
+ * @return array pg_subscription_renewal_figures()
  */
 function pg_subscription_figures_tax_inside($amount, $quantity, $rate, $step)
 {
-    if (intdiv($amount, $quantity) <= 0) {
-        return null;
-    }
-
-    // An amount in fractions of a unit, charged before amounts were whole,
-    // keeps them.
     return array(
-        'price'    => intdiv($amount, $quantity),
-        'quantity' => $quantity,
-        'subtotal' => $amount,
-        'tax'      => pg_tax_inside($amount, $rate, pg_money_step_kept($step, array($amount))),
-        'total'    => $amount,
-        'rate'     => (float) $rate,
-    );
+        'tax'  => pg_tax_inside($amount, $rate, pg_money_step_kept($step, array($amount))),
+        'rate' => (float) $rate,
+    ) + pg_subscription_figures_of_net($amount, $amount, $quantity, $step);
 }
 
 /**
@@ -564,8 +592,14 @@ function pg_subscription_renewal_known_figures($amount, $item)
         return pg_subscription_figures_tax_inside($amount, $quantity, $rate, (int) ($today['step'] ?? 1));
     }
 
+    $step = max(1, (int) ($today['step'] ?? 1));
+
+    if (($quantity > 1) && (($price <= 0) || ($price % $step !== 0))) {
+        return array('rate' => $rate) + pg_subscription_figures_of_net($amount, ($price > 0) ? $price * $quantity : $amount / (1 + $rate / 100), $quantity, $step);
+    }
+
     if ($price <= 0) {
-        $price = min((int) round($amount / (1 + $rate / 100) / $quantity), intdiv($amount, $quantity));
+        $price = min((int) round($amount / (1 + $rate / 100)), $amount);
     }
 
     if ($price <= 0) {
@@ -573,7 +607,6 @@ function pg_subscription_renewal_known_figures($amount, $item)
     }
 
     // In whole units of the money: half a yen cannot be written.
-    $step = max(1, (int) ($today['step'] ?? 1));
     $most = intdiv($amount, $quantity);
     $price = min((int) pg_round_to_step($price, $step), $most - $most % $step);
 
@@ -1271,7 +1304,7 @@ function pg_subscription_renewal_line_rate($item, $figures)
         return (float) $item['tax_rate'];
     }
 
-    return pg_tax_line_rate(pg_line_amount_without_tax($item['include_tax'] ?? 0, (int) $figures['subtotal'], (int) $figures['tax']), (int) $figures['tax']);
+    return pg_tax_line_rate(pg_line_amount_without_tax($item['include_tax'] ?? 0, (int) $figures['subtotal'] - (int) ($figures['discount'] ?? 0), (int) $figures['tax']), (int) $figures['tax']);
 }
 
 /**
@@ -1631,7 +1664,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
     $values = array(
         'payment_method'          => (string) $order['payment_method'],
         'subtotal'                => $figures['subtotal'],
-        'discount'                => 0,
+        'discount'                => $figures['discount'] ?? 0,
         'tax'                     => $figures['tax'],
         'shipping'                => 0,
         'gift_card_discount'      => 0,
@@ -2553,6 +2586,7 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
             if ($action === 'subscription_updated') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
 
+                $row += (array) call_user_func(pg_subscription_change_io()['read'], (int) $row['id']);
                 $shown = array('amount' => pg_subscription_change_due($row)) + $row;
             }
 
@@ -3182,6 +3216,11 @@ function pg_subscription_price_notice_plan($row, $item, $product_price, $notice_
     // told decrease stays and is charged.
     $rise = ($told > $charged) || (pg_subscription_price_decrease_until($charged, $notices, $told, $today) !== '');
 
+    // Nor is one that a change of the goods kept: the amount that could not
+    // begin any more was said there.
+    $open = pg_subscription_price_open_notices($charged, $notices, $today);
+    $rise = $rise && ($open ? empty(end($open)['stands']) : true);
+
     if (!$rise && !pg_subscription_price_reached($row, $item, $at)) {
         return null;
     }
@@ -3197,8 +3236,9 @@ function pg_subscription_price_notice_plan($row, $item, $product_price, $notice_
  * @param int|string $charged the amount the row holds
  * @param array      $notices pg_subscription_price_notices()
  * @param string     $today   Y-m-d
- * @return array list of amount (int), detail (Y-m-d), and reason when the
- *               notice names one (pg_subscription_notice_parts())
+ * @return array list of amount (int), detail (Y-m-d), reason when the notice
+ *               names one (pg_subscription_notice_parts()), and stands for
+ *               one kept through a change of the goods by the shop
  */
 function pg_subscription_price_open_notices($charged, array $notices, $today)
 {
@@ -3216,7 +3256,8 @@ function pg_subscription_price_open_notices($charged, array $notices, $today)
             break;
         }
 
-        $open[] = array('amount' => $amount, 'detail' => $date) + (($reason !== '') ? array('reason' => $reason) : array());
+        $open[] = array('amount' => $amount, 'detail' => $date) + (($reason !== '') ? array('reason' => $reason) : array())
+            + (((explode('; ', (string) $notice['detail'], 2)[1] ?? '') === 'stands') ? array('stands' => true) : array());
     }
 
     return array_reverse($open);
@@ -3226,7 +3267,8 @@ function pg_subscription_price_open_notices($charged, array $notices, $today)
  * What a subscription costs on a day: the change told last once its date has
  * come. Until then each decrease told before it is charged from its own
  * date, whatever was told after it; an increase told before it is dropped,
- * so the customer pays the lower amount until the later date. Pure.
+ * so the customer pays the lower amount until the later date, but for one
+ * the shop's change of the goods kept (stands) below the last amount. Pure.
  *
  * @param int|string $charged the amount the row holds
  * @param array      $open    pg_subscription_price_open_notices()
@@ -3239,7 +3281,8 @@ function pg_subscription_price_on($charged, array $open, $date)
     $last = count($open) - 1;
 
     foreach ($open as $index => $notice) {
-        if (($notice['detail'] <= (string) $date) && (($index === $last) || ($notice['amount'] < $amount))) {
+        if (($notice['detail'] <= (string) $date) && (($index === $last) || ($notice['amount'] < $amount)
+            || (!empty($notice['stands']) && ($notice['amount'] <= $open[$last]['amount'])))) {
             $amount = $notice['amount'];
         }
     }
@@ -3248,21 +3291,21 @@ function pg_subscription_price_on($charged, array $open, $date)
 }
 
 /**
- * The last day a told decrease must have to itself before $amount, a higher
- * one, may start. Pure.
+ * The last day a told decrease, or an amount a change of the goods kept
+ * (stands), must have to itself before $amount, a higher one, may start. Pure.
  *
  * @param int|string $charged the amount the row holds
  * @param array      $notices pg_subscription_price_notices()
  * @param int        $amount  the new amount, minor units
  * @param string     $today   Y-m-d
- * @return string Y-m-d, '' when no told decrease waits below the amount
+ * @return string Y-m-d, '' when nothing of these waits below the amount
  */
 function pg_subscription_price_decrease_until($charged, array $notices, $amount, $today)
 {
     $until = '';
 
     foreach (pg_subscription_price_open_notices($charged, $notices, $today) as $notice) {
-        if (($notice['amount'] < (int) $charged) && ($notice['amount'] < (int) $amount) && ($notice['detail'] > $until)) {
+        if ((($notice['amount'] < (int) $charged) || !empty($notice['stands'])) && ($notice['amount'] < (int) $amount) && ($notice['detail'] > $until)) {
             $until = $notice['detail'];
         }
     }
@@ -3309,14 +3352,31 @@ function pg_subscription_price_due($row, $notices, $now, $base = null)
  */
 function pg_subscription_price_next_change($charged, array $notices, $today)
 {
+    return pg_subscription_price_changes($charged, $notices, $today)[0] ?? null;
+}
+
+/**
+ * Every price change told but not charged yet, of the notices given: each
+ * date the amount becomes another. Pure.
+ *
+ * @param int|string $charged the amount the row holds
+ * @param array      $notices pg_subscription_price_notices()
+ * @param string     $today   Y-m-d
+ * @return array list by date, each as pg_subscription_price_next_change()
+ */
+function pg_subscription_price_changes($charged, array $notices, $today)
+{
     $open = pg_subscription_price_open_notices($charged, $notices, $today);
     $dates = array_unique(array_column($open, 'detail'));
     sort($dates);
+    $changes = array();
+    $amount = (int) $charged;
 
     foreach ($dates as $date) {
+        $before = $amount;
         $amount = pg_subscription_price_on($charged, $open, $date);
 
-        if ($amount !== (int) $charged) {
+        if ($amount !== $before) {
             $change = array('amount' => $amount, 'date' => $date);
 
             foreach ($open as $notice) {
@@ -3325,11 +3385,11 @@ function pg_subscription_price_next_change($charged, array $notices, $today)
                 }
             }
 
-            return $change;
+            $changes[] = $change;
         }
     }
 
-    return null;
+    return $changes;
 }
 
 /**

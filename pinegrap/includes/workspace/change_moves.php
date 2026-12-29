@@ -228,6 +228,12 @@ function ws_change_item_kept($type, $item, $record)
         $item['from_booking'] = ws_booking_move_state($record);
     }
 
+    // What a subscription renewed, and at what amount, when other goods were
+    // proposed for it.
+    if (((string) $type === 'subscription') && ($item['name'] === 'move') && ($item['to'] === 'change')) {
+        $item['from_goods'] = ws_subscription_change_mark((int) ($record['id'] ?? 0));
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     // A task's repeat, whom it is with, when it was deleted.
@@ -268,6 +274,10 @@ function ws_change_item_moved($type, $item, $record)
 
     if (isset($item['from_booking'])) {
         return ws_booking_move_state($record) !== (string) $item['from_booking'];
+    }
+
+    if (isset($item['from_goods'])) {
+        return ws_subscription_change_mark((int) ($record['id'] ?? 0)) !== (string) $item['from_goods'];
     }
 
     if (isset($item['from_state'])) {

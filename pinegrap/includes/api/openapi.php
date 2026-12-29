@@ -1232,6 +1232,7 @@ function api_openapi_objects()
         'SubscriptionChoice' => 'api_subscription_choice_schema',
         'SubscriptionChoiceField' => 'api_subscription_choice_field_schema',
         'SubscriptionChange' => 'api_subscription_change_schema',
+        'SubscriptionToldAmount' => 'api_subscription_told_amount_schema',
         'CustomerCredit'    => 'api_customer_credit_schema',
         'StoreCreditCard'   => 'api_store_credit_card_schema',
         'User'              => 'api_user_schema',

@@ -1348,9 +1348,10 @@ function api_customers_subscriptions_change($params) {
 
 	$seen = api_subscription_change_present($plan, true);
 
-	// Another amount or day than the caller looked at is a question to ask
-	// again, never a change.
-	if ((isset($params['amount']) && ((int)$params['amount'] !== (int)($seen['new_amount'] ?? $seen['amount'])))
+	// Another amount, day or subscription than the caller looked at is a
+	// question to ask again, never a change.
+	if ((isset($params['state']) && ((string)$params['state'] !== '') && ((string)$params['state'] !== $plan['post']['state']))
+		|| (isset($params['amount']) && ((int)$params['amount'] !== (int)($seen['new_amount'] ?? $seen['amount'])))
 		|| (isset($params['date']) && ((string)$params['date'] !== '') && ((string)$params['date'] !== $plan['post']['day']))) {
 
 		api_subscription_change_refuse('amount', array(pg_subscription_change_refusal_text('amount')));
@@ -1411,11 +1412,15 @@ function api_subscription_change_present($plan, $changed) {
 		'quantity'        => (int)$plan['quantity'],
 		'changed'         => (bool)$changed,
 		'next_charge_at'  => api_time($plan['row']['next_charge_at']),
-		'amount'          => (int)$effect['charged'],
+		'amount'          => (int)$effect['until'],
 		'currency'        => (string)$plan['row']['currency'],
 		'new_amount'      => ($effect['from'] > 0) ? (int)$effect['amount'] : null,
 		'new_amount_date' => ($effect['from'] > 0) ? date('Y-m-d', $effect['from']) : null,
-		'amount_stays'    => (bool)$effect['ends']
+		'amount_stays'    => (bool)$effect['ends'],
+		'told_before'     => array_map(function($step) {
+			return array('amount' => (int)$step['amount'], 'date' => (string)$step['date']);
+		}, $effect['steps']),
+		'state'           => (string)$plan['post']['state']
 	);
 
 }
@@ -1433,7 +1438,18 @@ function api_subscription_change_schema() {
 		'currency'        => 'string',
 		'new_amount'      => 'integer?',
 		'new_amount_date' => 'date?',
-		'amount_stays'    => 'boolean'
+		'amount_stays'    => 'boolean',
+		'told_before'     => 'SubscriptionToldAmount[]',
+		'state'           => 'string'
+	);
+
+}
+
+function api_subscription_told_amount_schema() {
+
+	return array(
+		'amount' => 'integer',
+		'date'   => 'date'
 	);
 
 }

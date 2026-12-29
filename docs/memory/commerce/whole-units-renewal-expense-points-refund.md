@@ -11,6 +11,7 @@ module: subscription_renewal, store_credit_points, order_currency, returns
 ## A renewal's line split from its amount?
 - With today's price known, `pg_subscription_renewal_known_figures()` was whole already.
 - Without it, `pg_subscription_renewal_figures()` moves the first order's line to the amount: 2,370 yen at 10% was 2,154.45 and 215.55, it is 2,154 and 216. The total stays.
+- Several pieces: the unit price is the lowest one that covers the amount without its tax, and what they come to above it is the order's discount (`pg_subscription_figures_of_net()`): 10.00 over 3 pieces is 3 x 3.34 less 0.02, tax 0. Before, the rest stood as tax on a tax-exempt order, 100 yen over 150 pieces had a price of 0, and an amount smaller than the pieces held the renewal back. The ERP invoice of such an order adds up.
 
 ## An expense's VAT?
 - `erp_expense_figures(…, $step)`: 1,999 yen with 10% in it is 1,817 and 182. A tax typed from the receipt stands; it may differ from the rate's by two yen at least, as by two cents elsewhere.

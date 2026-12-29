@@ -12,14 +12,14 @@ description: The change kind subscription: an assistant proposes a skip, its tak
 - `product_id`, `quantity` and `amount`, for change alone: `amount` is text, "81.16 USD". Without it, or with another one, the answer names the right one (`ws_subscription_change_plan()`). Answers of the product's form are carried over; one that is missing sends the person to the Subscriptions screen.
 
 ## Why does a skip name its day and a change its amount?
-- A card may wait past a charge. The next delivery is then another one, so the press is refused with the new day instead of leaving out a delivery nobody asked about. A price can move in the same way.
+- A card may wait past a charge. The next delivery is then another one, so the press is refused with the new day instead of leaving out a delivery nobody asked about. A price can move in the same way. A card of a change is also out of date once the goods, the answers, the amount or what was told is another than when it was proposed (`from_goods`).
 
 ## Who applies it?
 - A person with the shop's right (`ecommerce`), every time: classed asks in `ws_talk_leave_kinds()`, `ask_always`, every field tier 3, no undo. The card and its dialog say what the press does, in the Subscriptions screen's own sentences (`ws_subscription_warning()`, called from `ws_change_card_warning()`, so the assistant is told them too as it proposes).
 - `customers:read` and `customers:write` for the application (`ws_ai_store_scopes()`).
 
 ## What does the press run?
-- `pg_subscription_operator_action()`, the Subscriptions screen's own function: the same rules, lock, mail on a cancel, webhooks and history. A change runs `pg_subscription_change_posted()` (`commerce/subscriptions-change-shop.md`).
+- `pg_subscription_operator_action()`, the Subscriptions screen's own function: the same rules, lock, mail on a cancel, webhooks and history. A change is planned once, and that plan, compared with the amount of the card, runs through `pg_subscription_change_posted()` (`commerce/subscriptions-change-shop.md`).
 - The history reads "operator: <username> (#id)". A Workspace viewer carries no username, so the writer reads it.
 
 Tests: `tests/workspace_change_subscription_test.php`.

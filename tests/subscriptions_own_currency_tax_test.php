@@ -85,7 +85,7 @@ function subscriptions_own_currency_days(array $over, array $days, $base = 'EUR'
 			$row['renewed_count']++;
 			$include = $first['item']['include_tax'] ?? 0;
 			$last += array('include_tax' => $include);
-			pg_assert_same($figures['total'], $figures['subtotal'] + pg_order_tax_added($include, $figures['tax']), 'the order adds up');
+			pg_assert_same($figures['total'], $figures['subtotal'] - ($figures['discount'] ?? 0) + pg_order_tax_added($include, $figures['tax']), 'the order adds up');
 			pg_assert_same($figures['subtotal'], $figures['price'] * $figures['quantity'], 'and its line');
 			$out['charged'][] = date('m-d', $now) . ' ' . $figures['price'] . 'x' . $figures['quantity'] . '+' . $figures['tax'] . '=' . $figures['total'] . ' at ' . (float) $line_rate
 				. ($written['tax_exempt'] ? ' ' . $written['vat_id'] : '');
@@ -352,7 +352,7 @@ function test_own_currency_split_of_a_told_amount_in_whole_yen()
 	foreach (array(1, 3) as $quantity) {
 		$over = array('currency' => 'JPY', 'price' => '199900', 'quantity' => (string) $quantity, 'tax_total' => (string) (20000 * $quantity), 'tax_rate' => '10.000', 'amount' => (string) (219900 * $quantity));
 		$run = subscriptions_own_currency_days($over, array('2027-01-05' => array('rate' => 8), '2027-01-25' => array('rate' => 12), '2027-02-01' => array()));
-		pg_assert_same(array(($quantity === 1) ? '02-01 192800x1+23100=215900 at 12' : '02-01 192800x3+69300=647700 at 12'), $run['charged']);
+		pg_assert_same(array(($quantity === 1) ? '02-01 192800x1+23100=215900 at 12' : '02-01 192800x3+69400=647700 at 12'), $run['charged']);
 	}
 
 	$figures = array('price' => 1928, 'quantity' => 1, 'subtotal' => 1928, 'tax' => 231, 'total' => 2159, 'rate' => 12.0);
