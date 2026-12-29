@@ -543,7 +543,7 @@ function pg_event_tickets_page_event($event_id, $recurrence_number)
         'name'  => trim((string) $event['name']),
         'when'  => pg_event_ticket_when($event, pg_sw_default_date_format('date'),
             (defined('TIME_FORMAT') && (TIME_FORMAT == 'twelve_hours')) ? 'g:i A' : 'H:i'),
-        'place' => trim(html_entity_decode(strip_tags((string) $event['location']), ENT_QUOTES, 'UTF-8')),
+        'place' => trim(html_entity_decode(pg_text_without_tags($event['location']), ENT_QUOTES, 'UTF-8')),
         'over'  => pg_event_ticket_event_over($event, time()),
         'event' => $event,
     );

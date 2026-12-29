@@ -777,7 +777,7 @@ function pg_calendar_event_notice_text($value)
         $value = ($found !== null) ? (string) $found['text'] : $value;
     }
 
-    return trim(html_entity_decode(strip_tags($value), ENT_QUOTES, 'UTF-8'));
+    return trim(html_entity_decode(pg_text_without_tags($value), ENT_QUOTES, 'UTF-8'));
 }
 
 /**

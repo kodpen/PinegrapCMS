@@ -201,6 +201,8 @@ function test_calendar_day_close_a_name_loads_no_whole_language()
 	pg_assert_same(0, substr_count($read, 'pg_tr_data_text('));
 	pg_assert_contains('pg_tr_lookup(', $read);
 	pg_assert_same('Tea & cake', pg_calendar_event_notice_text(' <b>Tea</b> &amp; cake '));
+	// The mail about a moved event named "Wreath <3 & tea" as "Wreath".
+	pg_assert_same('Wreath <3 & tea', pg_calendar_event_notice_text('Wreath <3 & <b>tea</b>'), 'a "<" that opens no tag stays');
 }
 
 function test_calendar_day_close_endpoint_refuses_in_json()

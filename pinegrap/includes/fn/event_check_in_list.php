@@ -766,7 +766,7 @@ function pg_check_in_pick_outside(array $pick)
         'label'  => (string) $event['name'],
         'detail' => pg_check_in_detail_join(array(
             pg_check_in_event_date($event),
-            strip_tags((string) $event['location']),
+            pg_text_without_tags($event['location']),
             $gone ? lang('Not on the calendar') : (pg_check_in_date_ended($event, time()) ? lang('Ended') : ''),
         )),
     );
