@@ -867,7 +867,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'has_gift_card' => ((int) $invoice['gift_card_total'] !== 0),
     );
 
-    return array(
+    $data = array(
         'seller' => $seller,
         'account' => $account,
         'invoice' => $document,
@@ -888,6 +888,8 @@ function erp_invoice_document_data($invoice_id, $source = null)
         'paper' => erp_paper_size(),
         'generated_at' => erp_document_date(date('Y-m-d H:i:s'), 'date and time'),
     );
+
+    return (!is_array($source) && erp_no_tax_charged($invoice)) ? erp_document_data_without_tax($data) : $data;
 }
 
 /**

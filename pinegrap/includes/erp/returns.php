@@ -957,6 +957,8 @@ function erp_invoice_return($data)
             erp_home_allocation_read($parent_id, (int) $totals['grand_total'], $exchange_rate)['base']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
     $ok = erp_query("INSERT INTO erp_invoices SET
             direction = '" . escape($parent['direction']) . "',
             doc_type = 'return',
@@ -976,7 +978,7 @@ function erp_invoice_return($data)
             exchange_rate_source = '" . escape((string) ($parent['exchange_rate_source'] ?? '')) . "',
             subtotal = '" . (int) $totals['subtotal'] . "',
             discount_total = '" . (int) $totals['discount_total'] . "',
-            tax_total = '" . (int) $totals['tax_total'] . "'," . erp_tax2_total_sql($totals) . "
+            tax_total = '" . (int) $totals['tax_total'] . "'," . erp_tax2_total_sql($totals) . erp_no_tax_charged_sql(erp_no_tax_charged($parent)) . "
             withholding_total = '" . (int) $totals['withholding_total'] . "',
             grand_total = '" . (int) $totals['grand_total'] . "',
             grand_total_base = '" . $grand_total_base . "',
@@ -1010,8 +1012,6 @@ function erp_invoice_return($data)
         erp_tx_rollback();
         return $fail($error);
     }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
 
     // The names of the sold lines' taxes, and what the returns before this
     // one gave back of each.
