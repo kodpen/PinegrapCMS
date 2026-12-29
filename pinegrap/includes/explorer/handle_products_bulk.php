@@ -551,7 +551,10 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+
     $product_ids = array();
+    $gone = 0;
 
     foreach ($items as $item) {
 
@@ -570,11 +573,13 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
 
         if ($product_row) {
             $product_ids[$item_id] = $product_row;
+        } else {
+            $gone++;
         }
     }
 
     if (count($product_ids) == 0) {
-        respond(array('status' => 'error', 'message' => lang('Sorry, we could not accept your request.')));
+        respond(array('status' => 'error', 'message' => ($gone > 0) ? pg_bulk_result_gone_sentence($gone) : lang('Sorry, we could not accept your request.')));
     }
 
     // What the panel asked for, read once.
@@ -1146,6 +1151,10 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         $message .= ' ' . $sentence;
     }
 
+    if ($gone > 0) {
+        $message .= ' ' . pg_bulk_result_gone_sentence($gone);
+    }
+
     $stock_forgotten = pg_stock_closed_forgotten_text();
 
     if ($stock_forgotten !== '') {
@@ -1177,7 +1186,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     }
 
     respond(array(
-        'status' => pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large, count($set_refusals), count($left)),
+        'status' => pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large, count($set_refusals), count($left) + $gone),
         'request' => $type,
         'updated' => $updated,
         'price_skipped' => $price_skipped,
