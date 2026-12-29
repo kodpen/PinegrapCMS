@@ -11,6 +11,7 @@ module: repeat_date
 
 ## Why the fifth argument, the day?
 - The ERP steps from its last date, not from the first one, so that date may already be cut to a short month's end. It passes the day it keeps (`day_of_month`): 28 February with day 31 goes on to 31 March.
+- A personal plan cut on a short month's last day passes its `repeat_day` (`workspace/personal-plan-month-end-cut.md`).
 
 ## What does an unknown frequency do?
 - Monthly, as task series always read it; `ws_personal_plan_repeat_day()` turns it into yearly first, as plans always did. The saves let none through.
