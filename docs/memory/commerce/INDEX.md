@@ -349,6 +349,7 @@
 - countries-hunt.md: Bug hunt of the Countries list (All Countries, Create / Edit Country, the states screens) and where a country is read elsewhere (2026-12-18): what was fixed, what read clean, what was left
 - country-names-display.md: Country names on screen through pg_geo_country_label() and pg_geo_sort_by_label() in the current language; the starter dumps' corrected country rows (#2522) [decision: decisions-made-product-20.md]
 - country-names-in-addresses.md: The order view's address blocks and the address book name the stored country code in the site language; the country tokens keep the code
+- courier-firm-hunt.md: Bug hunt of a small courier firm (2026-12-29, #23159): the pickup asked on the site, the riders' day, tracking by a code, a firm's month; what was fixed, read clean, left
 - course-blocks.md: The course blocks on the site: pg_course.js, course_action.php (view and the "Mark as done" press), the checks in order, quiz score, rates
 - course-certificate.md: The course certificate (certificate.php): the member's printable page, the public code check and its rate, refusals in order, and the course.completed event for webhooks and flows (#10487)
 - course-changed-half-way-hunt.md: Bug hunt (2026-12-23) of a course changed while its students are half-way: lessons added, removed, re-ordered, unpublished, another quiz or product; what was fixed, read clean, left
@@ -422,7 +423,9 @@
 - delivery-tower-scorecard.md: Carrier Scorecard screen (view_carrier_scorecard.php, DT4): month and 12-month figures per carrier and province, Excel, the arrival check, the carrier order rule
 - delivery-tower-segments.md: The link segments "Problems" / "Carrier scorecard" under the head of Delivery problems and the Carrier scorecard (DT5b): who sees which, how they are drawn [decision: here]
 - delivery-tower.md: Delivery tower overview (carrier times, problem parcels, Delivery problems, Carrier Scorecard, label chooser): what binds it, its files, each feature's PR [decision: decisions-made-product-90.md]
+- dental-practice-hunt.md: Bug hunt of a small dental practice (2026-12-29): visits with a dentist and a chair, a treatment accepted in parts, instalments, a crown from the lab, the recall; fixed, clean, left
 - dog-boarding-hunt.md: Bug hunt of a dog boarding house over the holidays (2026-12-28, #22790): nights sold as event dates, a dog's form used again, a stay over New Year, one ended early, the waiting list [decision: decisions-made-product-443.md]
+- driving-range-hunt.md: Bug hunt of a golf driving range's season (2026-12-28, #23154): bays, members' prices, lessons, lent clubs, a company evening, the month; two faults fixed, what was left
 - driving-school-hunt.md: Bug hunt of a driving school (2026-12-24): lessons by appointment, a learner under age, the theory course, a colleague who takes over; what it fixed, what read clean, what was left
 - duplicate-product-copy-parts.md: What pg_product_copy_parts() adds to a product copy after its row and fields: a running pre-order, the order form fields' upload folder, file rule, pattern and translation switch [decision: here]
 - duplicate-products-hunt.md: Bug hunt of bulk Duplicate Products (2026-12-18): copy address from its own description, code free of barcodes, a set member copy leaves the set on a clash [decision: decisions-made-product-26.md, decisions-made-product-297.md]
