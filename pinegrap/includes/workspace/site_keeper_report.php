@@ -646,11 +646,7 @@ function ws_keeper_matter_mail($lines, $duty, $trial, $seen = '', $keeper = null
     $made = ($keeper && !empty($lines['made'])) ? ws_keeper_made_read($lines['made'], $keeper, (string) ($lines['from']['duty'] ?? '')) : array();
     $run = (int) ($lines['from']['run'] ?? 0);
     $pages = array_map('intval', (array) ($lines['pages'] ?? array()));
-
-    if ($pages) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
-    }
-
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
     $called = $pages ? ws_keeper_pages_called($pages) : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_changed_told.php');
     $changed = ws_keeper_changes_lines((array) ($lines['changes'] ?? array()));
