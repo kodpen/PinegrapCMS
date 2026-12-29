@@ -158,6 +158,11 @@ function test_form_saved_once_a_stock_count_scan_counts_once()
 	form_saved_once_test_answered('erp_stock_count.php', 'erp_stock_count_scan', 'erp_stock_count_scan');
 }
 
+function test_form_saved_once_a_submission_reply_goes_out_once()
+{
+	form_saved_once_test_answered('edit_submitted_form.php', 'form_reply', 'pg_form_reply_send', 'includes/fn/form_reply.php');
+}
+
 function test_form_saved_once_store_credit_is_issued_once()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_staff.php');

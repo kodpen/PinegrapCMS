@@ -797,21 +797,28 @@ if (!$_POST) {
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 
         $reply_message = is_string($_POST['reply_message'] ?? null) ? $_POST['reply_message'] : '';
 
-        // A colleague answered after this screen was opened: their reply is
-        // shown and the text stays; the next press sends it.
-        $reply_newer = pg_form_reply_newer(pg_form_reply_rows($id), $_POST['reply_seen'] ?? null, (int) $user['id']);
+        // Sent once more after the first answer was lost: one e-mail, one
+        // reply in the thread.
+        $reply_error = pg_form_saved_once_answer('form_reply', function () use ($id, $user, $reply_message) {
+            // A colleague answered after this screen was opened: their reply is
+            // shown and the text stays; the next press sends it.
+            $reply_newer = pg_form_reply_newer(pg_form_reply_rows($id), $_POST['reply_seen'] ?? null, (int) $user['id']);
 
-        if ($reply_newer !== null) {
-            $reply_error = lang(array('string' => '{var:1} has already answered this submission. Read that reply below; press Send reply again to send yours too.', 'vars' => array(pg_form_reply_who($reply_newer))));
-        } elseif (pg_form_reply_request_newer(pg_form_reply_request($id), $_POST['request_seen'] ?? null)) {
-            // The same for an answer sent from the submission's support request.
-            $reply_error = lang('The support request of this submission has already been answered. Press Send reply again to send yours too.');
-        } else {
-            $reply_error = pg_form_reply_send($id, (int) $user['id'], $reply_message);
-        }
+            if ($reply_newer !== null) {
+                $error = lang(array('string' => '{var:1} has already answered this submission. Read that reply below; press Send reply again to send yours too.', 'vars' => array(pg_form_reply_who($reply_newer))));
+            } elseif (pg_form_reply_request_newer(pg_form_reply_request($id), $_POST['request_seen'] ?? null)) {
+                // The same for an answer sent from the submission's support request.
+                $error = lang('The support request of this submission has already been answered. Press Send reply again to send yours too.');
+            } else {
+                $error = pg_form_reply_send($id, (int) $user['id'], $reply_message);
+            }
+
+            return array('success' => ($error === ''), 'error' => $error);
+        })['error'];
 
         if ($reply_error === '') {
             $liveform->add_notice(h(lang('The reply was sent.')));
