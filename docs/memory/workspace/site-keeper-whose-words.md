@@ -4,13 +4,13 @@ description: Which titles a Site keeper's run is given: a record known to be ano
 ---
 
 ## What is the rule?
-- Architect (2026-12-28): one rule for a list and for an opened record. A record known to come from another hand is told by its number and figures in a list, and a run that opens it waits for a person. An unknown one counts as the site's own.
+- Architect (2026-12-28): one rule for a list and an opened record. A record known to be another hand's is told by its number and figures in a list, and a run that opens it waits for a person. An unknown one counts as the site's own.
 - Every reading of the site's own lists asks who wrote last: the content list (`ws_keeper_site_rows()`), a duty's own earlier articles, the pages to be mended.
 - It holds for a run that may still write by itself (`ws_keeper_words_asked()`); any other gets the answer as it is.
 - The publication does not wait for a list; the answer says so (`WS_KEEPER_WORDS_LEFT_OUT`). A run that waits says which record made it wait, on the change's card and in its log.
 
 ## Who is a known other hand?
-`ws_keeper_words_foreign()` in `site_keeper_last_hand.php`, for the kinds of `ws_keeper_words_kinds()`. The last hand that wrote a text decides: staff who write it anew make it the site's. Each free text waits for its own edit; a name, an address or a code goes with any of them. A designer's save counts when it holds words the version before had not (`ws_keeper_words_anew()`), Find and Replace never.
+`ws_keeper_words_foreign()` in `site_keeper_last_hand.php`, for the kinds of `ws_keeper_words_kinds()`. The last hand that wrote a text decides: staff who write it anew make it the site's. Each free text waits for its own edit; a name, an address or a code goes with any of them. A designer's save counts when it holds a word no older version had (`ws_keeper_words_anew()`), Find and Replace never; nor where the versions of that time are gone.
 - a line of the audit trail of an application or of a person who is not the site's hand; numbers, dates or a yes and no alone do not count (`WS_KEEPER_WORDS_NONE`)
 - what an assistant that knew words from outside wrote with no person's yes; the site importer's list; a supplier feed's rows (not dismissed); a file sent in with a form
 - a copy of such a record, whoever made it, `copied_from` in its line; a page takes the mark of the draft that went live on it, whoever published; its older mark ends then, unless an older version was put back since (`ws_keeper_words_live_still()`). A page's text has one mark.
@@ -20,7 +20,7 @@ A form's record: `site-keeper-site-text.md`.
 Who may edit the record in the panel (`ws_keeper_words_staff()`): a role below 3, or role 3 with the right on it, as the rights stand today. Of a deleted account the rights in its deletion line count; with no such line its words are the site's own.
 
 ## What is not seen?
-- Texts from before this version, and those an import, a feed or an application brought without a line, count as the site's own; the permission step says so. So do lines the trail no longer keeps. Behind it: the second check (`site-keeper-second-door.md`).
+- Texts from before this version, and those an import, a feed or an application brought without a line, count as the site's own; the permission step says so. Behind it: `site-keeper-second-door.md`.
 - A run that opens an article with `read_record` and then writes a new one waits, also for the keeper's own article.
 
 ## Where does it stand?

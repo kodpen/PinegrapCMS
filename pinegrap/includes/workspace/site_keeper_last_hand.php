@@ -305,7 +305,7 @@ function ws_keeper_words_unasked_columns($entry)
  * older version put back takes back what was written after it. Pure.
  *
  * @param array[] $versions tree_hash, source, created_at; oldest first
- * @return array[] each with the version before it (before)
+ * @return array[]
  */
 function ws_keeper_words_saves($versions)
 {
@@ -318,7 +318,7 @@ function ws_keeper_words_saves($versions)
         if ((string) $version['source'] === 'publish') {
             if (($at > 0) && ($version['tree_hash'] !== $versions[$at - 1]['tree_hash'])
                 && !($next && in_array($next['source'], array('restore', 'bundle'), true) && (($next['created_at'] - $version['created_at']) <= 60))) {
-                $wrote[$at] = $version + array('before' => $versions[$at - 1]);
+                $wrote[$at] = $version;
             }
         } elseif (!in_array((string) $version['source'], array('ai', 'replace'), true)) {
             $back = array_search($version['tree_hash'], array_column(array_slice($versions, 0, $at), 'tree_hash'), true);
@@ -330,24 +330,43 @@ function ws_keeper_words_saves($versions)
 }
 
 /**
- * Has a page's layout words the one before it had not? Another colour or
- * order, a block taken away or letters made bold bring none. Pure.
+ * The letters of a page's texts in one run, as ws_keeper_words_anew() looks
+ * words up in them. Pure.
  *
  * @param array|null $tree
- * @param array|null $before
+ * @return string
+ */
+function ws_keeper_words_letters($tree)
+{
+    return (string) preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '', mb_strtolower(implode(' ', ws_keeper_words_texts($tree)), 'UTF-8'));
+}
+
+/**
+ * The texts of a page's layout. Pure.
+ *
+ * @param array|null $tree
+ * @return string[]
+ */
+function ws_keeper_words_texts($tree)
+{
+    return array_map(function ($text) {
+        return implode('', $text['runs']);
+    }, is_array($tree) ? pg_tree_search_texts($tree) : array());
+}
+
+/**
+ * Has a page's layout a word that stood in none of its versions before?
+ * Another colour or order, a word taken away, blocks joined or letters made
+ * bold bring none. Pure.
+ *
+ * @param array|null $tree
+ * @param string     $stood ws_keeper_words_letters() of the versions before
  * @return bool
  */
-function ws_keeper_words_anew($tree, $before)
+function ws_keeper_words_anew($tree, $stood)
 {
-    $texts = function ($tree) {
-        return array_map(function ($text) {
-            return (string) preg_replace('/\s+/u', '', implode('', $text['runs']));
-        }, is_array($tree) ? pg_tree_search_texts($tree) : array());
-    };
-    $stood = implode("\n", $texts($before));
-
-    foreach ($texts($tree) as $text) {
-        if (ws_keeper_words_in($text, true) && ($text !== '') && (strpos($stood, $text) === false)) {
+    foreach (preg_split('/[^\p{L}\p{M}\p{N}]+/u', mb_strtolower(implode(' ', ws_keeper_words_texts($tree)), 'UTF-8'), -1, PREG_SPLIT_NO_EMPTY) ?: array() as $word) {
+        if ((preg_match('/\p{L}/u', $word) === 1) && (strpos($stood, $word) === false)) {
             return true;
         }
     }
@@ -357,7 +376,8 @@ function ws_keeper_words_anew($tree, $before)
 
 /**
  * When the site's own hand last wrote a page's text in the designer, of the
- * saves since another hand wrote it: the only ones whose layouts are read.
+ * saves since another hand wrote it: only where there is one are the layouts
+ * read. Where the versions of that time are gone, no word is known to be new.
  *
  * @param int      $id
  * @param int      $place its folder
@@ -367,19 +387,34 @@ function ws_keeper_words_anew($tree, $before)
  */
 function ws_keeper_words_designed($id, $place, $since, $until)
 {
-    $tree = function ($version) use ($id) {
-        return json_decode((string) db_value("SELECT page_tree_json FROM page_revisions WHERE page_id = '" . (int) $id . "' AND revision_no = '" . (int) $version['revision_no'] . "'"), true);
-    };
-    $saves = pg_schema_has('page_revisions', 'source') ? ws_keeper_words_saves((array) db_items("SELECT revision_no, user_id, tree_hash, source, created_at FROM page_revisions
-        WHERE page_id = '" . (int) $id . "'" . (($until !== null) ? " AND created_at <= '" . (int) $until . "'" : '') . " ORDER BY revision_no")) : array();
+    $versions = pg_schema_has('page_revisions', 'source') ? (array) db_items("SELECT revision_no, user_id, tree_hash, source, created_at FROM page_revisions
+        WHERE page_id = '" . (int) $id . "'" . (($until !== null) ? " AND created_at <= '" . (int) $until . "'" : '') . " ORDER BY revision_no") : array();
+    $saves = array_column(array_filter(ws_keeper_words_saves($versions), function ($save) use ($place, $since) {
+        return ((int) $save['created_at'] >= $since) && ws_keeper_words_hand('page', $place, array('source' => 'panel', 'user_id' => $save['user_id']));
+    }), 'created_at', 'revision_no');
 
-    foreach (array_reverse($saves) as $save) {
-        if (((int) $save['created_at'] >= $since) && ws_keeper_words_hand('page', $place, array('source' => 'panel', 'user_id' => $save['user_id'])) && ws_keeper_words_anew($tree($save), $tree($save['before']))) {
-            return (int) $save['created_at'];
-        }
+    if (!$saves || (((int) $versions[0]['revision_no'] !== 1) && ((int) $versions[0]['created_at'] > $since))) {
+        return 0;
     }
 
-    return 0;
+    $stood = array();
+    $wrote = 0;
+
+    foreach ($versions as $version) {
+        if (((int) $version['revision_no'] > max(array_keys($saves))) || isset($stood[$version['tree_hash']])) {
+            continue;
+        }
+
+        $tree = json_decode((string) db_value("SELECT page_tree_json FROM page_revisions WHERE page_id = '" . (int) $id . "' AND revision_no = '" . (int) $version['revision_no'] . "'"), true);
+
+        if (isset($saves[$version['revision_no']]) && ws_keeper_words_anew($tree, implode("\n", $stood))) {
+            $wrote = (int) $version['created_at'];
+        }
+
+        $stood[$version['tree_hash']] = ws_keeper_words_letters($tree);
+    }
+
+    return $wrote;
 }
 
 /**

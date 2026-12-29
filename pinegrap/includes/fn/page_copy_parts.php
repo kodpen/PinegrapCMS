@@ -476,9 +476,10 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
  */
 function pg_page_copy_onto_live($draft_page_id, $live_page_id, $user_id)
 {
+    // First: the layout is on the page already, should a later step fail.
+    pg_audit_copied('page', $live_page_id, $draft_page_id);
     pg_page_copy_design_files($draft_page_id, $live_page_id);
     pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id);
-    pg_audit_copied('page', $live_page_id, $draft_page_id);
 }
 
 /**

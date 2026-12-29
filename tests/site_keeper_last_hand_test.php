@@ -112,7 +112,7 @@ function test_site_keeper_last_hand_asks_for_words_of_its_own()
 		}, $texts));
 	};
 	$anew = function ($now, $before) use ($tree) {
-		return ws_keeper_words_anew($tree($now, 'blue'), $tree($before));
+		return ws_keeper_words_anew($tree($now, 'blue'), ws_keeper_words_letters($tree($before)));
 	};
 
 	pg_assert_true(count(pg_tree_search_texts($tree(array('A red lamp')))) === 1, 'the sample holds a text');
@@ -121,9 +121,11 @@ function test_site_keeper_last_hand_asks_for_words_of_its_own()
 	pg_assert_false($anew(array('A table'), array('A red lamp', 'A table')), 'a block taken away');
 	pg_assert_false($anew(array('A <strong>red</strong>  lamp'), array('A red lamp')), 'bold letters');
 	pg_assert_false($anew(array('A red lamp', '2026'), array('A red lamp')), 'a figure');
+	pg_assert_false($anew(array('A red lamp'), array('A red big lamp')), 'a word taken out');
+	pg_assert_false($anew(array('A red lamp A table.'), array('A red lamp', 'A table')), 'two blocks joined, a full stop');
 	pg_assert_true($anew(array('A blue lamp', 'A table'), array('A red lamp', 'A table')));
 	pg_assert_true($anew(array('A red lamp', 'A chair'), array('A red lamp')));
-	pg_assert_false(ws_keeper_words_anew(null, null), 'a layout that cannot be read');
+	pg_assert_false(ws_keeper_words_anew(null, ws_keeper_words_letters(null)), 'a layout that cannot be read');
 }
 
 // The whole walk on a database: who wrote, copies, an import, a feed, a
@@ -181,7 +183,7 @@ $pdo->exec("INSERT INTO supplier_feed_items VALUES (14, 0), (15, 1)"); $line(14,
 $journal = $pdo->prepare("INSERT INTO ws_ai_changes (record_type, record_id, action, fields, status, decided_at, applied_by_kind, assist_job_id) VALUES (\'product\', ?, \'update\', \'[{\"name\":\"description\"}]\', \'applied\', 150, ?, ?)");
 $journal->execute(array(16, "assist", 2)); $journal->execute(array(17, "assist", 1)); $journal->execute(array(18, "user", 2));
 $journal->execute(array(19, "assist", 2)); $at = 200; $line(19, "panel", 1, $words);
-$pdo->exec("INSERT INTO page VALUES (1, 5, \'About\'), (2, 5, \'About\'), (3, 6, \'About\'), (4, 5, \'About\'), (5, 5, \'About\'), (6, 5, \'About\'), (7, 5, \'About\'), (8, 5, \'About\'), (9, 5, \'About\'), (10, 5, \'About\'), (11, 5, \'About\'), (12, 5, \'About\'), (13, 5, \'About\'), (14, 5, \'About\')");
+$pdo->exec("INSERT INTO page VALUES (1, 5, \'About\'), (2, 5, \'About\'), (3, 6, \'About\'), (4, 5, \'About\'), (5, 5, \'About\'), (6, 5, \'About\'), (7, 5, \'About\'), (8, 5, \'About\'), (9, 5, \'About\'), (10, 5, \'About\'), (11, 5, \'About\'), (12, 5, \'About\'), (13, 5, \'About\'), (14, 5, \'About\'), (15, 5, \'About\'), (16, 5, \'About\'), (17, 5, \'About\')");
 $line(9, "api", 1, array("page_text" => "changed"), "update", "page"); $line(9, "api", 1, array("copied_from" => 10), "update", "page");
 foreach (array(11, 13) as $id) { $line($id, "api", 1, array("page_text" => "changed"), "update", "page"); $line($id, "panel", 1, array("copied_from" => $id + 1), "update", "page"); }
 $line(1, "api", 1, array("page_text" => "changed"), "update", "page"); $line(2, "api", 1, array("page_text" => "changed"), "update", "page"); $line(3, "panel", 9, array("page_title" => "About"), "update", "page");
@@ -192,13 +194,17 @@ $pdo->exec("INSERT INTO page_revisions VALUES (2, 1, \'a\', \'publish\', 1, 90, 
 	(11, 1, \'a\', \'publish\', 1, 90, \'{}\'),
 	(11, 2, \'b\', \'bundle\', 1, 300, \'{}\'),
 	(11, 3, \'a\', \'restore\', 1, 900, \'{}\'),
-	(13, 7, \'c\', \'publish\', 1, 900, \'{}\')");
+	(13, 7, \'c\', \'publish\', 1, 900, \'{}\'),
+	(15, 1, \'a\', \'publish\', 1, 90, \'{\"t\":\"Red\"}\'), (15, 2, \'b\', \'publish\', 1, 900, \'{}\'), (15, 3, \'c\', \'publish\', 1, 950, \'{\"t\":\"Red\",\"c\":1}\'),
+	(16, 4, \'b\', \'publish\', 1, 900, \'{}\'), (16, 5, \'a\', \'publish\', 1, 950, \'{\"t\":\"Red\"}\'),
+	(17, 1, \'a\', \'publish\', 1, 90, \'{\"t\":\"Red\"}\'), (17, 2, \'b\', \'publish\', 1, 900, \'{}\'), (17, 3, \'c\', \'publish\', 1, 950, \'{\"t\":\"Blue\"}\')");
+foreach (array(15, 16, 17) as $id) { $line($id, "api", 1, array("page_text" => "changed"), "update", "page"); }
 $line(4, "api", 1, array("page_text" => "changed"), "update", "page");
 $line(8, "api", 1, array("page_text" => "changed"), "update", "page");
 $line(5, "job", 0, array("copied_from" => 8), "update", "page"); $line(6, "panel", 1, array("copied_from" => 7), "update", "page"); $line(7, "api", 1, array("page_text" => "changed"), "update", "page"); $line(8, "panel", 1, array("copied_from" => 5), "update", "page");
 $pdo->exec("INSERT INTO files VALUES (1, \'a.pdf\', 5, 0, 1), (2, \'b.pdf\', 5, 1, 0), (3, \'c.pdf\', 5, 0, 8), (4, \'d.pdf\', 5, 0, 9), (5, \'e.pdf\', 5, 0, 66)");
 $sorted = function ($ids) { sort($ids); return $ids; };
-$out = array("product" => $sorted(ws_keeper_words_foreign("product", array_merge(range(1, 20), array(99)))), "page" => $sorted(ws_keeper_words_foreign("page", range(1, 14))), "file" => $sorted(ws_keeper_words_foreign("file", array(1, 2, 3, 4, 5))), "none" => ws_keeper_words_foreign("elsewhere", array(1)));
+$out = array("product" => $sorted(ws_keeper_words_foreign("product", array_merge(range(1, 20), array(99)))), "page" => $sorted(ws_keeper_words_foreign("page", range(1, 17))), "file" => $sorted(ws_keeper_words_foreign("file", array(1, 2, 3, 4, 5))), "none" => ws_keeper_words_foreign("elsewhere", array(1)));
 $line(1, "panel", 1, array("full_description" => "Words"), "create", "calendar_event"); $line(2, "api", 1, array("full_description" => "Words"), "create", "calendar_event");
 $line(3, "panel", 1, array("full_description" => "Words"), "create", "calendar_event"); $line(3, "panel", 1, array("copied_from" => 1), "update", "calendar_event");
 $line(5, "panel", 1, array("full_description" => "Words"), "create", "calendar_event"); $line(5, "panel", 1, array("copied_from" => 4), "update", "calendar_event");
@@ -211,7 +217,7 @@ echo json_encode($out);
 	}
 
 	pg_assert_same(array(1, 4, 7, 8, 11, 13, 14, 16), $read['product'], 'an application (1), a member (4), a visitor (7), a copy of one (8), an import (11) that writes on (13), a feed (14), an assistant that knew words from outside (16)');
-	pg_assert_same(array(1, 3, 4, 5, 7, 8, 11, 13), $read['page'], 'a designer\'s save writes the text anew (2), not one with the same words (4); somebody with no right in the folder (3); a draft that went live on an older page (5), not what was written on it afterwards (6); one of the site\'s own is that, though an application published it (9), but not once it was taken back (11) or where the versions of that time are gone (13)');
+	pg_assert_same(array(1, 3, 4, 5, 7, 8, 11, 13, 15, 16), $read['page'], 'a designer\'s save writes the text anew (2), not one with the same words (4); somebody with no right in the folder (3); a draft that went live on an older page (5), not what was written on it afterwards (6); one of the site\'s own is that, though an application published it (9), but not once it was taken back (11) or where the versions of that time are gone (13); words taken out and put back are not new (15), nor known to be where older versions are gone (16), other words are (17)');
 	pg_assert_same(array(2, 3), $read['file'], 'sent in, or by a member');
 	pg_assert_same(array(), $read['none']);
 	pg_assert_same(array(1, 3), $read['signed'], 'a copy is signed where its original is');
