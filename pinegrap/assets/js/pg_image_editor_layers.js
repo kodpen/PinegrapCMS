@@ -1174,7 +1174,7 @@
     // clipboard holding an address of the site takes the item it names
     // (dropAddress()), any other text (a file's path too) fetches nothing.
     Editor.prototype.onPaste = function (e) {
-        var self = this, data = e.clipboardData, files = [], items, choice, i;
+        var data = e.clipboardData, files = [], items, choice, i;
 
         if (!this.ready || this.saving || this.confirmBox || (e.target.tagName === 'SELECT')
             || M.typesIn({ tag: e.target.tagName, type: e.target.type, editable: e.target.isContentEditable })) {
@@ -1207,7 +1207,7 @@
 
         if (choice.action === 'files') {
             e.preventDefault();
-            files.forEach(function (f) { self.importFile(f); });
+            this.dropFiles(files, null);
         } else if (choice.action === 'layers') {
             e.preventDefault();
             this.toSelect();
@@ -1226,7 +1226,9 @@
 
     // A picture file's pixels as the canvas keeps them: a promise of
     // { src, w, h }, src a data: address; one larger than 2000 px is kept at
-    // that size, one in another type than PNG or JPEG as a PNG.
+    // that size, one in another type than PNG or JPEG as a PNG. A JPEG stays
+    // a JPEG: a photo as a PNG weighs several times as much, and a board of
+    // photos was more than a server takes.
     Editor.prototype.readPicture = function (file) {
         return new Promise(function (resolve, reject) {
             var reader = new FileReader();
@@ -1245,7 +1247,7 @@
                         canvas.width = Math.round(w * k);
                         canvas.height = Math.round(h * k);
                         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-                        src = canvas.toDataURL('image/png');
+                        src = canvas.toDataURL(/^data:image\/jpeg;/.test(src) ? 'image/jpeg' : 'image/png', 0.92);
                     }
 
                     resolve({ src: src, w: w, h: h });

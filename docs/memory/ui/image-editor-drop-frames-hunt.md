@@ -21,6 +21,7 @@ module: image_editor
 
 ## What does the Image tool say about a picture it cannot open?
 - `pickPictures()` says `importBroken` ("{name} cannot be opened as a picture.") as Import, a drop and a paste do; before, an iPhone's HEIC added nothing in silence.
+- A HEIC photo is told what to do with it on every way in (`importSays()`, `M.heicFile()` by type or name, the sentence of `pg_image_heic_refusal()`, #23087). Browsers but Safari give it no type, so Import said only what it takes ("pictures") and the Image tool nothing at all.
 
 ## What read clean?
 - `includes/fn/image_editor_drop.php` (the address's name, kind, gates and refusals), `M.dropAddress()` and `dropUrl()`, `dropFiles()` with a frame noted and forgotten, `dropSiteFile()`, the drop sign and its frame outline, `setBoard()` and the board's handles, the sticker part's Files list.

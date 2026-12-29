@@ -9417,7 +9417,7 @@ function ws_api_task_time_delete($params)
     }
 
     if ((int) $entry['invoice_id'] > 0) {
-        api_fail_validation(lang('This time is on an invoice draft. Undo the tie on the channel\'s Summary tab first.'), 'entry_id');
+        api_fail_validation(ws_task_time_hold_error($entry), 'entry_id');
     }
 
     api_dry_run_stop('deleted', 'workspace_task_time', array('id' => (int) $entry['id']));

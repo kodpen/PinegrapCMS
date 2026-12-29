@@ -35846,9 +35846,11 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-calc-preview {
     margin-top: .75rem;
 }
-/* Workspace: an edited file's earlier versions, the text window */
+/* Workspace: an edited file's earlier versions, on a line of its own under
+   the file (beside a picture it stood half the feed away), the text window */
 .ws-file-versions {
-    display: inline-flex;
+    display: flex;
+    width: fit-content;
     align-items: center;
     gap: .3rem;
     margin-top: .3rem;

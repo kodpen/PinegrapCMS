@@ -14219,6 +14219,13 @@
         return /^image\//.test(type) ? 'picture' : '';
     }
 
+    // Whether a file ({ type, name }) is a phone's HEIC photo, which only
+    // Safari opens; elsewhere it often comes without a type, so the name
+    // counts too.
+    function heicFile(f) {
+        return /^image\/hei[cf]/i.test((f && f.type) || '') || /\.hei[cf]$/i.test((f && f.name) || '');
+    }
+
     // What a paste on the canvas does with the clipboard's files (each
     // { type, name }) and the layers copied with Ctrl+C: 'files' hands every
     // file to Import in the clipboard's order, each with its kind ('' for one
@@ -14894,7 +14901,7 @@
 
     var CLIP = {
         CLIP_SPEEDS: CLIP_SPEEDS, CLIP_TYPES: CLIP_TYPES, CLIP_MIN: CLIP_MIN, clipLayer: clipLayer, clipSpan: clipSpan, clipAt: clipAt,
-        clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetached: clipDetached, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType, importKind: importKind, pasteChoice: pasteChoice, dropTakes: dropTakes, dropPlace: dropPlace, dropAddress: dropAddress,
+        clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetached: clipDetached, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType, importKind: importKind, heicFile: heicFile, pasteChoice: pasteChoice, dropTakes: dropTakes, dropPlace: dropPlace, dropAddress: dropAddress,
         clipRowKey: clipRowKey, clipRow: clipRow, clipRipple: clipRipple, clipTrim: clipTrim, clipMove: clipMove, clipSplit: clipSplit, clipSplitPick: clipSplitPick, clipLength: clipLength, clipPictureLength: clipPictureLength,
         clipApply: clipApply, clipPart: clipPart, clipJoins: clipJoins, clipMotionNeed: clipMotionNeed, CLIP_STRIP_MAX: CLIP_STRIP_MAX, clipStripTimes: clipStripTimes,
         clipFramesAt: clipFramesAt, CLIP_FX: CLIP_FX, clipFx: clipFx, clipFxOn: clipFxOn, clipFxColor: clipFxColor, clipFxBlur: clipFxBlur,

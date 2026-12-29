@@ -104,6 +104,7 @@ function pg_image_editor_strings_core()
         // Save leaves the canvas open: the line over the stage says it.
         'saved'          => lang('Saved'),
         'saveError'      => lang('The image could not be saved.'),
+        'saveTooLarge'   => lang('This is larger than the server takes, so nothing was saved. Take out some pictures or use smaller ones, then try again.'),
         // A new canvas sent before anything was put on it.
         'canvasEmpty'    => lang('The canvas is empty. Add something to it first.'),
         'done'           => lang('Done'),
@@ -3723,6 +3724,7 @@ function pg_image_editor_strings_artboard()
         'importSite'        => lang('From the site'),
         'importError'       => lang('This file cannot be imported.'),
         'importRefused'     => lang('{name} cannot be imported: Import takes pictures, SVG drawings, MP4 or WebM videos and sounds.'),
+        'importHeic'        => pg_image_heic_refusal('{name}'),
         'importBroken'      => lang('{name} cannot be opened as a picture.'),
         // The sign over the window while a file is dragged over it.
         'dropLayer'         => lang('Drop to add as a layer'),
