@@ -12,6 +12,10 @@
  * found through its twin (pg_tr_address_twins()) and its translations go to
  * the text as it is stored now (pg_tr_addresses_hand_over()).
  *
+ * A site that moved to a new Hostname writes the new address into its texts:
+ * such a text is found, and handed over, under the address the site had
+ * before (pg_tr_moved_spellings()).
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -239,10 +243,138 @@ function pg_tr_find_inline($text, $formats, $lookup, $path = null)
 }
 
 /**
+ * The site's host name and the one it had before, or null for a site that
+ * never moved or came back to its own address. Pure.
+ *
+ * @param string $host   config.hostname
+ * @param string $record pg_address_move_record() of the last move
+ * @return array|null array(host, earlier host), lower case
+ */
+function pg_tr_moved_hosts_of($host, $record)
+{
+    $host = strtolower((string) $host);
+    $before = explode('|', (string) $record)[0];
+
+    return (($host === '') || ($before === '') || ($before === $host)) ? null : array($host, $before);
+}
+
+/**
+ * pg_tr_moved_hosts_of() of this site.
+ *
+ * @return array|null
+ */
+function pg_tr_moved_hosts()
+{
+    if (!defined('HOSTNAME_SETTING') || !function_exists('pg_config_text')) {
+        return null;
+    }
+
+    return pg_tr_moved_hosts_of(HOSTNAME_SETTING, pg_config_text('site_address_before'));
+}
+
+/**
+ * A text with one host name in place of another. Another host that only
+ * begins or ends like it, and the same one on another port, stay. Pure.
+ *
+ * @param string $text
+ * @param string $from
+ * @param string $to
+ * @param bool   $words  outside addresses too ("info@host", a link's words)
+ * @param bool   $scheme whether http and https change places in the addresses
+ * @return string
+ */
+function pg_tr_host_changed($text, $from, $to, $words, $scheme)
+{
+    // The same end of a host as pg_address_move_text() reads.
+    $pattern = '~(?:(https?):)?(//)' . preg_quote($from, '~') . '(?![A-Za-z0-9-]|:[0-9]|\.[A-Za-z0-9])'
+        . ($words ? '|(?<![A-Za-z0-9./-])' . preg_quote($from, '~') . '(?![A-Za-z0-9-]|:[0-9]|\.[A-Za-z0-9])' : '') . '~i';
+
+    $changed = preg_replace_callback($pattern, function ($m) use ($to, $scheme) {
+        $name = isset($m[1]) ? $m[1] : '';
+
+        if ($scheme && ($name !== '')) {
+            $name = (strtolower($name) === 'http') ? 'https' : 'http';
+        }
+
+        return (($name === '') ? '' : $name . ':') . (isset($m[2]) ? $m[2] : '') . $to;
+    }, (string) $text);
+
+    return ($changed === null) ? (string) $text : $changed;
+}
+
+/**
+ * The spellings a text that names the site's own address may have had before
+ * the site moved: the earlier host in its addresses alone or in its words
+ * too, with the same scheme or the other one. Empty for every other text.
+ *
+ * @param string     $text  normalised text
+ * @param array|null $hosts pg_tr_moved_hosts()
+ * @return array of array(text, from, to, words, scheme)
+ */
+function pg_tr_moved_spellings($text, $hosts)
+{
+    if (!$hosts || (stripos((string) $text, $hosts[0]) === false)) {
+        return array();
+    }
+
+    $spellings = array();
+
+    foreach (array(false, true) as $scheme) {
+        foreach (array(false, true) as $words) {
+            $spelling = pg_tr_host_changed($text, $hosts[0], $hosts[1], $words, $scheme);
+
+            if ($spelling !== (string) $text) {
+                $spellings += array($spelling => array('text' => $spelling, 'from' => $hosts[1], 'to' => $hosts[0], 'words' => $words, 'scheme' => $scheme));
+            }
+        }
+    }
+
+    return array_values($spellings);
+}
+
+/**
+ * The translation of a text under one of its earlier spellings, with the
+ * address changed the way the text's own was.
+ *
+ * @param string $translated
+ * @param array  $spelling one of pg_tr_moved_spellings()
+ * @return string
+ */
+function pg_tr_moved_translation($translated, $spelling)
+{
+    return pg_tr_host_changed($translated, $spelling['from'], $spelling['to'], $spelling['words'], $spelling['scheme']);
+}
+
+/**
+ * The translation a text had before the site moved, or null.
+ *
+ * @param string     $text
+ * @param array|null $hosts  pg_tr_moved_hosts()
+ * @param callable   $lookup spelling => array(translation, format) or null
+ * @return array|null array(translation, format)
+ */
+function pg_tr_moved_find($text, $hosts, $lookup)
+{
+    foreach (pg_tr_moved_spellings($text, $hosts) as $spelling) {
+        $found = call_user_func($lookup, $spelling['text']);
+
+        if ($found !== null) {
+            $found[0] = pg_tr_moved_translation((string) $found[0], $spelling);
+
+            return $found;
+        }
+    }
+
+    return null;
+}
+
+/**
  * Gives the translations of texts stored with encoded addresses to the texts
  * as extraction stores them now, with their engine, state and reviewer, so
- * the next run does not send them out again. Called once the uses are
- * written; asks nothing when no text has an address with another spelling.
+ * the next run does not send them out again; those of a text that named the
+ * address the site had before it moved go to the text that names the new one.
+ * Called once the uses are written; asks nothing when no text has an address
+ * with another spelling.
  *
  * @param array $strings hash => array(text, format)
  * @param array $ids     hash => string id
@@ -250,9 +382,18 @@ function pg_tr_find_inline($text, $formats, $lookup, $path = null)
 function pg_tr_addresses_hand_over($strings, $ids)
 {
     $wanted = array();
+    $hosts = $strings ? pg_tr_moved_hosts() : null;
 
     foreach ($strings as $hash => $row) {
-        if (($row[1] !== 'inline') || empty($ids[$hash])) {
+        if (empty($ids[$hash])) {
+            continue;
+        }
+
+        foreach (pg_tr_moved_spellings($row[0], $hosts) as $spelling) {
+            $wanted[pg_tr_hash($spelling['text'], $row[1])][] = array('id' => (int) $ids[$hash], 'text' => $row[0], 'moved' => $spelling);
+        }
+
+        if ($row[1] !== 'inline') {
             continue;
         }
 
@@ -322,7 +463,8 @@ function pg_tr_addresses_hand_over($strings, $ids)
  * one that was not taken over stays.
  *
  * @param array $pairs   of array(id, text, old), old a translations row with
- *                       'used'
+ *                       'used'; 'moved' names the earlier spelling
+ *                       (pg_tr_moved_spellings()) a site's move left behind
  * @param array $current "string id|language" => status of the new texts' own
  * @return array write => translations rows, drop => array(string id, language)
  */
@@ -340,7 +482,8 @@ function pg_tr_addresses_hand_over_plan($pairs, $current)
         if ($taken) {
             $row = array_diff_key($old, array('used' => 1));
             $row['string_id'] = $pair['id'];
-            $row['text'] = pg_tr_addresses_from($pair['text'], (string) $old['text']);
+            $translated = isset($pair['moved']) ? pg_tr_moved_translation($old['text'], $pair['moved']) : (string) $old['text'];
+            $row['text'] = pg_tr_addresses_from($pair['text'], $translated);
             $write[$key] = $row;
             $current[$key] = $old['status'];
         }

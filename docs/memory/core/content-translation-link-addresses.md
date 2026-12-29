@@ -16,10 +16,13 @@ module: translate
 - The drawn translation takes a link's address from the page's own tag (`pg_tr_addresses_from()`), before the tag's other attributes are put back. An address the translator chose stays; a `{path}` it starts with is resolved.
 - The three writers of uses (`pg_tr_store_segments()`, `pg_tr_store_owner_segments()`, `pg_tr_store_owner_type()`) end with `pg_tr_addresses_hand_over()`: the encoded text's translations go to the new text with engine, state, reviewer and dates, so nothing is sent to an engine again. A reviewed one replaces an engine's, never another reviewed one. The old row is deleted once nothing uses its text, or a cleared translation would come back with the next scan.
 
+## What when the site moves to a new Hostname?
+- Find & Replace writes the new address into a paragraph, so its text changed and a reviewed translation was no longer drawn (#23106). `pg_tr_moved_spellings()` now asks for the text under the host in `site_address_before` (links alone or words too, http and https); the scan hands the translation over with the new address in it. Only the last move is known.
+
 ## What to watch?
 - A new writer of `translation_uses` for stored HTML calls `pg_tr_addresses_hand_over()` after its uses.
 - `pg_dom_html()` still encodes: any code that compares its output with a stored string meets the same trap.
 - A text that mixes `{path}` links with a literal `/page` link is not found on a finished page: the twins change all addresses of the site alike.
 
 ## Where is it tested?
-`tests/translate_link_address_test.php`, with a stand-in serializer that encodes on every libxml. Tried on a sandbox with libxml 2.9.14 (PHP 8.3), English to German and French.
+`tests/translate_link_address_test.php`, with a stand-in serializer that encodes on every libxml. The move: `tests/translate_moved_address_test.php`. Tried on a sandbox with libxml 2.9.14 (PHP 8.3), English to German and French.

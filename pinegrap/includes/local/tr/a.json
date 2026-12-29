@@ -9745,6 +9745,7 @@
     "As it should read, with the currency.": "Görünmesi gerektiği gibi, para birimiyle.",
     "As it shows on the phone": "Telefondaki görünüm",
     "As long as the course is online. A bought course has no end date.": "Kurs yayında olduğu sürece. Satın alınan bir kursun bitiş tarihi yoktur.",
+    "As long as {var:1} points to this server, the pages open there too and visitors stay on it. To send them to the new address, switch on \"{var:2}\" in Site Settings › SEO.": "{var:1} bu sunucuyu gösterdiği sürece sayfalar orada da açılır ve ziyaretçiler orada kalır. Onları yeni adrese göndermek için Site Ayarları › SEO bölümünde \"{var:2}\" seçeneğini açın.",
     "As many as fit": "Sığdığı kadar",
     "As members read it, for example Head Coach or Cycle Instructor.": "Üyelerin okuyacağı şekilde, örneğin Baş Antrenör ya da Bisiklet Eğitmeni.",
     "As of": "Tarih itibarıyla",
