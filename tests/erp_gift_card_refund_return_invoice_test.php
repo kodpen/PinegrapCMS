@@ -46,6 +46,7 @@ $flow = file_get_contents($pg_dir . '/includes/erp/order_flow.php');
 preg_match_all('/^function (\w+)\(.*?^\}/ms', $flow, $all);
 foreach ($all[0] as $i => $body) {
 	if ($all[1][$i] === 'erp_order_flow_money') { $body = "function erp_order_flow_money() { return array('refunds' => array(), 'receipts' => array(), 'owed' => 0, 'in' => 0, 'currency' => 'CAD', 'guessed' => false); }"; }
+	if ($all[1][$i] === 'erp_order_flow_refund_uncovered') { $body = 'function erp_order_flow_refund_uncovered($order_id, $refunded, $returned) { return max(0, $refunded - $returned); }'; }
 	eval($body);
 }
 $order = $pdo->query("SELECT id, status, refunded_amount, " . erp_order_flow_gift_refunded_sql(true) . " AS refunded_gift_card FROM orders WHERE id = 9")->fetch(PDO::FETCH_ASSOC);
