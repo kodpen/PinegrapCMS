@@ -287,7 +287,7 @@ function pg_order_paid_mail_memberships(array $order, $to)
 /**
  * The address the mail's link opens, '' for no link: only an order of an
  * account that still exists can be opened, by signing in to it. The receipt
- * mail's rule for its order button.
+ * mail's rule for its order button. The page is the one of the language held.
  *
  * @param array $order orders row: id
  * @return string
@@ -302,7 +302,13 @@ function pg_order_paid_mail_url(array $order)
 
     $page = (string) get_page_type_url('view order');
 
-    return ($page === '') ? '' : URL_SCHEME . HOSTNAME_SETTING . $page . '?id=' . (int) $order['id'];
+    if ($page === '') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+
+    return URL_SCHEME . HOSTNAME_SETTING . pg_confirm_address_path($page) . '?id=' . (int) $order['id'];
 }
 
 /**

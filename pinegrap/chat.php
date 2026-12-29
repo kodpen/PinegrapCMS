@@ -2150,6 +2150,7 @@ function pg_chat_panel_strings()
         'search' => lang('Search a person or a conversation'),
         'new_conversation' => lang('New conversation'),
         'choose_conversation' => lang('Choose a conversation or start one.'),
+        'conversation_missing' => lang('This conversation could not be found, or it is not yours to read.'),
         'no_match' => lang('No results found.'),
         'online_users' => lang('Online Users'),
         'conversations' => lang('Conversations'),

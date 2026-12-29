@@ -102,7 +102,9 @@ function get_forgot_password($properties = array()) {
                 'system' => $system));
         }
 
-        $output = $form->prepare($output);
+        require_once(PG_FUNCTIONS_DIR . '/includes/sign_in_fragment.php');
+
+        $output = $form->prepare($output) . pg_sign_in_fragment_script();
 
     }
 

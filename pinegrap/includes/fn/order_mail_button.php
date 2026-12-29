@@ -370,13 +370,15 @@ function pg_sign_in_refused_page($folder_id)
 function pg_order_sign_in_return($send_to, $else = '')
 {
     $send_to = (string) $send_to;
+    // After a refused password the address carries its "#..." already.
+    $asked = explode('#', $send_to, 2)[0];
     $notes = pg_sign_in_refused_notes();
 
-    if (($send_to === '') || !isset($notes[$send_to]) || !empty($notes[$send_to]['used'])) {
+    if (($asked === '') || !isset($notes[$asked]) || !empty($notes[$asked]['used'])) {
         return '';
     }
 
-    $_SESSION['software']['sign_in_refused'][$send_to]['else'] = (string) $else;
+    $_SESSION['software']['sign_in_refused'][$asked]['else'] = (string) $else;
 
     return pg_local_return_address($send_to);
 }
@@ -388,13 +390,17 @@ function pg_order_sign_in_return($send_to, $else = '')
  * sign-in only; one still closed is kept for the order that may open it
  * (pg_order_access_way_back()).
  *
+ * The note is kept by the address the server saw, so a "#..." the sign-in
+ * page added (pg_sign_in_fragment_script()) is no part of its key.
+ *
  * @param mixed $send_to the posted return address
  * @param int   $user_id the account just signed in
  * @return mixed $send_to, or the widget's next page
  */
 function pg_sign_in_landing($send_to, $user_id)
 {
-    $note = is_string($send_to) ? (pg_sign_in_refused_notes()[$send_to] ?? null) : null;
+    $asked = is_string($send_to) ? explode('#', $send_to, 2)[0] : '';
+    $note = pg_sign_in_refused_notes()[$asked] ?? null;
     $else = is_array($note) ? (string) ($note['else'] ?? '') : '';
     $folder_id = is_array($note) ? (int) ($note['folder'] ?? 0) : 0;
 
@@ -403,12 +409,12 @@ function pg_sign_in_landing($send_to, $user_id)
     }
 
     if (($folder_id <= 0) || pg_sign_in_opens($folder_id, $user_id)) {
-        unset($_SESSION['software']['sign_in_refused'][$send_to]);
+        unset($_SESSION['software']['sign_in_refused'][$asked]);
 
         return $send_to;
     }
 
-    $_SESSION['software']['sign_in_refused'][$send_to]['used'] = true;
+    $_SESSION['software']['sign_in_refused'][$asked]['used'] = true;
 
     if ($else === '') {
         return $send_to;

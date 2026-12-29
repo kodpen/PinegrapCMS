@@ -765,7 +765,7 @@ function send_comment_email_to_custom_form_submitter($comment_id)
 
                 </div>
 
-                <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . get_page_name($page_id) . pg_comment_view_query('?r=' . $reference_code, $comment_id) . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
+                <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(get_page_name($page_id)) . pg_comment_view_query('?r=' . $reference_code, $comment_id) . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
         });
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // Drawn as the site's own page, not in the request's language.
@@ -962,7 +962,7 @@ function send_comment_email_to_watchers($comment_id)
 
                 </div>
 
-                <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . $page_name . $query_string . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
+                <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($page_name) . $query_string . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
         });
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // Drawn as the site's own page, not in the request's language.

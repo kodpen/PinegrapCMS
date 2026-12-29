@@ -770,6 +770,8 @@ function pg_membership_activation_contact_columns(array $row)
 function pg_membership_activation_confirmed_mail($email, $user_id, $contact_id, $language = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
 
     list($subject, $body) = pg_outside_mail_lang(array('contact_id' => $contact_id, 'user_id' => $user_id, 'email' => $email, 'language' => (string) $language), function () {
         $site = (ORGANIZATION_NAME !== '') ? ORGANIZATION_NAME : HOSTNAME_SETTING;
@@ -777,7 +779,7 @@ function pg_membership_activation_confirmed_mail($email, $user_id, $contact_id, 
         return array(
             lang(array('string' => 'Your membership at {var:1}', 'vars' => array($site))),
             lang(array('string' => 'Your membership at {var:1} is confirmed and belongs to your account now.', 'vars' => array($site)))
-                . "\n\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . "\n");
+                . "\n\n" . pg_email_confirmation_page_url(PATH) . "\n");
     });
 
     email(array(
