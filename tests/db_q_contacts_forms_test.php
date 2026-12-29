@@ -138,7 +138,8 @@ function db_q_contacts_forms_test_files()
 		'includes/forms/contact_form.php' => 16,
 		'import_contacts.php' => 4,
 		'add_field.php' => 2,
-		'includes/forms/field_form.php' => 10,
+		'includes/forms/field_form.php' => 8,
+		'includes/fn/list_rows_replace.php' => 6,   // writes the choices of field_form.php
 		'delete_fields.php' => 6,
 		'includes/fn/submitted_form_writes.php' => 7,
 		'import_submitted_forms.php' => 5,
