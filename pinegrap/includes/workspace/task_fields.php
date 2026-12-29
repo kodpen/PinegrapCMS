@@ -676,6 +676,8 @@ function ws_task_field_error_text($error, $name = '')
             return lang('Send the task fields as an object of values by field id.');
         case 'not_person':
             return lang(array('string' => 'The field "{var:1}" takes a member of the team.', 'vars' => $name));
+        case 'decimals_over':
+            return lang(array('string' => 'The number in the field "{var:1}" has more decimals than the field keeps: round it, or raise the field\'s Decimals.', 'vars' => $name));
         case 'too_long':
         case 'not_text':
         case 'not_number':

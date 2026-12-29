@@ -473,6 +473,12 @@ function ws_wtable_cell_check($column, $value)
             return $ok($value);
 
         case 'number':
+            // A typed figure with more decimals than the column keeps
+            // (ws_wtable_screen_cell_from_form()).
+            if (is_array($value) && isset($value['decimals_over'])) {
+                return $fail('decimals_over');
+            }
+
             if (is_string($value)) {
                 $value = trim($value);
 
