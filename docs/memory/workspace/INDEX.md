@@ -695,6 +695,7 @@
 - flow-whatsapp-box-hunt.md: Bug hunt of the flow Send a WhatsApp message box (2026-12-19): a run's reason that named SMS, the fallback e-mail blamed on a missing address; what read clean, what was left
 - flow-write-post-box-hunt.md: Bug hunt of the flow box "Write a post" (kind write_post, flow_post_box.php), 2026-12-28: what was looked at, what was fixed, what was left
 - flows-a-year-hunt.md: Bug hunt of automation flows after a year in use (2026-12-23): starts that were lost, people and records gone, failures by the hundred, what is kept; what was fixed, read clean, left
+- food-laboratory-hunt.md: Bug hunt of a laboratory testing food and water (2026-12-29, #23240): results typed or imported into a Data table, small figures, quote, invoice, reports; what was fixed, what read clean, what is left
 - football-tournament-hunt.md: Bug hunt of a two-day football tournament (2026-12-29, #23189): two volunteers typing into one Data table row, the calendar day by the hour, standings on the site; fixed, clean, limits
 - form-card-file-and-signature.md: The card of a tagged form submission and {{form_fields}}: when "(file attached)" and "(signed)" are written, when a field is left out, how a date or a time is written
 - forward-quick-edit-hunt.md: Bug hunt (2026-12-22) of messages chosen together (forward.php) and the record drawer's quick edit (quick_edit.php): eight faults fixed, what read clean, what was left
