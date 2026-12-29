@@ -1,6 +1,6 @@
 ---
 name: api-storefront-trial-application
-description: tools/storefront_trial_app.php, a small shop front on another host that pays a storefront API order with Stripe's own card fields in test mode; what to set first, how it is started, the four walks of a round and what to look at after each
+description: tools/storefront_trial_app.php, a shop front on another host that pays a storefront API order with Stripe's card fields in test mode; its setup, its start and a round's four walks
 ---
 
 ## What is it?
