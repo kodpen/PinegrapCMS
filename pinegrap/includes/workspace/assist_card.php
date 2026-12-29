@@ -187,6 +187,24 @@ function ws_assist_card_number($number)
 }
 
 /**
+ * That the site's changes of the day are used up, in the one sentence every
+ * place says it with: a job's card and record, the Site keeper's report and
+ * "This week". Pure but for lang() and the setting.
+ *
+ * @param int|null $day "Changes a day" as it was then, null for the setting now
+ * @return string
+ */
+function ws_assist_day_used_said($day = null)
+{
+    if ($day === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site.php');
+        $day = ws_assist_site_settings()['changes_day'];
+    }
+
+    return lang(array('string' => 'The site\'s changes of the day are used up ({var:1}, Site Settings, Assistant jobs in flows). It goes on tomorrow.', 'vars' => ws_assist_card_number((int) $day)));
+}
+
+/**
  * Why a job ended before its list did, from its last stopped line: a
  * person's Stop, the time, the change limit, the tokens, the run. Pure but
  * for lang().
@@ -199,11 +217,13 @@ function ws_assist_card_stop_reason($log, $name = '')
 {
     $why = '';
     $of = '';
+    $day = null;
 
     foreach ((array) $log as $line) {
         if ((string) ($line['kind'] ?? '') === 'stopped') {
             $why = (string) ($line['values']['why'] ?? '');
             $of = (string) ($line['values']['of'] ?? '');
+            $day = $line['values']['day'] ?? null;
         }
     }
 
@@ -215,7 +235,7 @@ function ws_assist_card_stop_reason($log, $name = '')
             return lang('The job\'s time ran out.');
 
         case 'changes':
-            return lang('The job reached its limit of changes.');
+            return ($of === 'day') ? ws_assist_day_used_said($day) : lang('The job reached its limit of changes.');
 
         case 'made':
             return lang('The job reached its limit of made things.');

@@ -920,12 +920,14 @@ function ws_assist_rn_tool_args($args)
  * @param array $row   the request
  * @param array $state the conversation
  * @param array $calls ws_assist_rn_tool_args()
+ * @param bool  $over  by reference, set when the limit of changes refused it
  * @return string
  */
-function ws_assist_rn_refusal($row, $state, $calls)
+function ws_assist_rn_refusal($row, $state, $calls, &$over = false)
 {
     $key = $calls[0]['type'] . ':create:new';
     $out = array();
+    unset($state['changes_over']);
 
     foreach ($calls as $call) {
         $out = ws_assist_picture_within((int) $row['assist_job_id'], function () use ($row, &$state, $call) {
@@ -933,6 +935,8 @@ function ws_assist_rn_refusal($row, $state, $calls)
         });
 
         if (!empty($out['error'])) {
+            $over = $over || isset($state['changes_over']);
+
             return (string) $out['error'];
         }
     }
@@ -1035,7 +1039,13 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
     }
 
     $ready = ws_assist_rn_ready($row, $state, $job, $config, $args);
-    $out = isset($ready['error']) ? $ready : null;
+    $out = isset($ready['error']) ? array('error' => $ready['error']) : null;
+
+    // Without the line the run would end as one that had nothing to do.
+    if (!empty($ready['over']) && empty($state['limit_logged'])) {
+        $state['limit_logged'] = 1;
+        ws_assist_log((int) $job['id'], 'stopped', array('why' => 'changes'));
+    }
 
     // A turn of a list works on its record in hand; the new record is the
     // turn's own while it is proposed.
@@ -1231,6 +1241,19 @@ function ws_assist_rn_files_kept($files, $refusal)
 }
 
 /**
+ * What a new record past the job's limit of changes is refused with: the
+ * job's own words, as no other values would pass. Pure.
+ *
+ * @param array $state the conversation
+ * @param array $list  its changes
+ * @return array error, over
+ */
+function ws_assist_rn_over($state, $list)
+{
+    return array('error' => ws_assist_change_refusal($list, 'record_new:create:more', min(ws_ai_changes_count($list), (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT))), 'over' => true);
+}
+
+/**
  * The propose_change calls of a propose_record, checked as a whole before a
  * field is proposed (ws_assist_rn_tool_run()).
  *
@@ -1239,7 +1262,7 @@ function ws_assist_rn_files_kept($files, $refusal)
  * @param array $job
  * @param array $config
  * @param array $args
- * @return array error, or calls, left (upload field => why it is left out),
+ * @return array error (over with it when the limit of changes refused it), or calls, left (upload field => why it is left out),
  *               outside (the field the permission does not reach), first
  */
 function ws_assist_rn_ready($row, &$state, $job, $config, $args)
@@ -1271,6 +1294,7 @@ function ws_assist_rn_ready($row, &$state, $job, $config, $args)
     $outside = ws_assist_rn_outside_field($job, $calls);
     $first = (string) $calls[0]['field'];
     $left = array();
+    $over = false;
 
     if ($outside !== '') {
         // Run alone, the field is refused and logged as any other.
@@ -1299,7 +1323,7 @@ function ws_assist_rn_ready($row, &$state, $job, $config, $args)
         if ($files !== false) {
             $sent = $calls[$files];
             unset($calls[$files], $list[$key]['fields']['files']);
-            $kept = ws_assist_rn_files_kept(ws_assist_rn_files_read($sent['value']), function ($given) use ($row, &$state, $job, $list, $calls, $sent) {
+            $kept = ws_assist_rn_files_kept(ws_assist_rn_files_read($sent['value']), function ($given) use ($row, &$state, $job, $list, $calls, $sent, &$over) {
                 if ($given) {
                     $read = ws_assist_picture_args($row, $state, $job, array('value' => $given) + $sent);
 
@@ -1313,10 +1337,14 @@ function ws_assist_rn_ready($row, &$state, $job, $config, $args)
                 $probe = $state;
                 $probe['proposals']['changes'] = $list;
 
-                return ws_assist_rn_refusal($row, $probe, $calls);
+                return ws_assist_rn_refusal($row, $probe, $calls, $over);
             });
 
             if ($kept['error'] !== '') {
+                if ($over) {
+                    return ws_assist_rn_over($state, $list);
+                }
+
                 return array('error' => $kept['error'] . ' Nothing of it was proposed: correct this and call propose_record again with every value.');
             }
 
@@ -1339,9 +1367,13 @@ function ws_assist_rn_ready($row, &$state, $job, $config, $args)
 
         $probe = $state;
         $probe['proposals']['changes'] = $list;
-        $refusal = ws_assist_rn_refusal($row, $probe, $calls);
+        $refusal = ws_assist_rn_refusal($row, $probe, $calls, $over);
 
         if ($refusal !== '') {
+            if ($over) {
+                return ws_assist_rn_over($state, $list);
+            }
+
             return array('error' => $refusal . ' Nothing of it was proposed: correct this and call propose_record again with every value.');
         }
     }

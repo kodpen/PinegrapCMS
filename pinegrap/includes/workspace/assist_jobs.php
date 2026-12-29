@@ -877,13 +877,55 @@ function ws_assist_changes_day_sql($since)
  */
 function ws_assist_changes_cap($box, $proposed)
 {
+    return ws_assist_changes_cap_of($box, $proposed, ws_assist_changes_day_left());
+}
+
+/**
+ * What the site's "Changes a day" has left today, below zero when a person
+ * lowered it since.
+ *
+ * @return int
+ */
+function ws_assist_changes_day_left()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site.php');
     $day = (int) ws_assist_site_settings()['changes_day'];
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
     $used = (int) db_value(ws_assist_changes_day_sql(strtotime('today'))) + ws_assist_design_count(0, '', strtotime('today'))
         + ws_assist_bulk_more("c.assist_job_id > 0 AND c.created_at >= '" . strtotime('today') . "' AND COALESCE(j.trial, 0) = 0");
 
-    return ws_assist_changes_cap_of($box, $proposed, $day - $used);
+    return $day - $used;
+}
+
+/**
+ * Which limit of changes stopped a job, for its line "stopped": the site's
+ * day when that left it less than its box allows, with the figure of the
+ * setting. A site that allows no change at all has no tomorrow to go on, so
+ * it is told as the job's own limit. Pure.
+ *
+ * @param int $box the box's "Most changes"
+ * @param int $cap ws_assist_changes_cap()
+ * @param int $day the site's "Changes a day"
+ * @return array of and day, empty for the box's own limit
+ */
+function ws_assist_changes_stop($box, $cap, $day)
+{
+    return (((int) $cap < (int) $box) && ((int) $day > 0)) ? array('of' => 'day', 'day' => (int) $day) : array();
+}
+
+/**
+ * ws_assist_changes_stop() of a job, read as it stops.
+ *
+ * @param int $job_id
+ * @return array
+ */
+function ws_assist_changes_stop_now($job_id)
+{
+    $config = json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), true);
+    $box = (int) (is_array($config) ? ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT) : WS_ASSIST_CHANGES_DEFAULT);
+
+    return ws_assist_changes_stop($box, ws_assist_changes_cap($box, ws_assist_proposed_count($job_id)), (int) ws_assist_site_settings()['changes_day']);
 }
 
 /**
@@ -1523,7 +1565,10 @@ function ws_assist_config_change($job_id, $change)
 function ws_assist_log($job_id, $kind, $values = array(), $item = 0)
 {
     $now = time();
-    $line = array('t' => $now, 'kind' => (string) $kind, 'values' => (array) $values, 'tokens' => 0, 'item' => (int) $item);
+    // Every way of changing something meets the limit by itself; which of the
+    // two it was is told apart here, for all of them.
+    $values = ((string) $kind === 'stopped') && (($values['why'] ?? '') === 'changes') ? (array) $values + ws_assist_changes_stop_now($job_id) : (array) $values;
+    $line = array('t' => $now, 'kind' => (string) $kind, 'values' => $values, 'tokens' => 0, 'item' => (int) $item);
 
     // Added in one statement, so two decisions at once both keep theirs.
     db_q("UPDATE ws_assist_jobs SET log = CONCAT(COALESCE(log, ''), ?), updated_at = ? WHERE id = ?", array(ws_assist_log_line($line), $now, (int) $job_id));

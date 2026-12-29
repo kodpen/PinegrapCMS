@@ -10641,6 +10641,7 @@
     "The site's address answered with HTTP {var:1}.": "Die Adresse der Website antwortete mit HTTP {var:1}.",
     "The site's application API is switched off; an administrator switches it on first:": "Die Anwendungs-API der Website ist ausgeschaltet; ein Administrator schaltet sie zuerst ein:",
     "The site's certificate needs renewing: {{result}}": "Das Zertifikat der Website muss erneuert werden: {{result}}",
+    "The site's changes of the day are used up ({var:1}, Site Settings, Assistant jobs in flows). It goes on tomorrow.": "Die Änderungen der Website für heute sind aufgebraucht ({var:1}, Website-Einstellungen, Assistentenaufträge in Abläufen). Morgen geht es weiter.",
     "The site's connection to the service ended: connect it again in the Workspace settings.": "Die Verbindung der Website zum Dienst ist beendet: Verbinden Sie sie erneut in den Einstellungen des Arbeitsbereichs.",
     "The site's connection to the service ended: connect it again under Site Settings › Assistants and agents › MCP servers.": "Die Verbindung der Website zum Dienst ist beendet: Verbinden Sie sie erneut unter Website-Einstellungen › Assistenten und Agenten › MCP-Server.",
     "The site's default": "Die Vorgabe der Website",
