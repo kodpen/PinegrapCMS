@@ -392,7 +392,8 @@ function pg_field_form_validate_type($liveform, $type, $form_type)
 /**
  * Marks the error of a required pick list, radio button or check box with no
  * choice: the page draws nothing to pick or tick, so nobody could send the
- * form, or buy the product.
+ * form, or buy the product. So is a choice longer than its column: a consent
+ * sentence without its end, or an e-mail address without its own.
  *
  * @param liveform $liveform
  * @param array    $post type, required, options
@@ -405,6 +406,38 @@ function pg_field_form_validate_choices($liveform, $post)
     if (!empty($post['required']) && pg_cf_type_has_options($type) && !pg_field_form_option_lines($options)) {
         $liveform->mark_error('options', lang('A required field needs at least one choice under "Value Options". For a single check box, write the text next to the box.'));
     }
+
+    $too_long = pg_cf_type_has_options($type) ? pg_field_form_long_choice(pg_field_form_option_lines($options)) : '';
+
+    if ($too_long !== '') {
+        $liveform->mark_error('options', $too_long);
+    }
+}
+
+/**
+ * What is wrong with the first choice that does not fit its row, '' when all
+ * do: form_field_options keeps 255 characters of a label and a value, and 100
+ * of the e-mail addresses. Pure but for lang().
+ *
+ * @param array $options pg_field_form_option_lines()
+ * @return string
+ */
+function pg_field_form_long_choice($options)
+{
+    foreach ($options as $option) {
+        $name = ($option['label'] !== '') ? $option['label'] : $option['value'];
+        $name = pg_name_too_long($name, 60) ? mb_substr($name, 0, 60, 'UTF-8') . '…' : $name;
+
+        if (pg_name_too_long($option['label'], 255) || pg_name_too_long($option['value'], 255)) {
+            return lang(array('string' => 'The choice "{var:1}" is longer than {var:2} characters. Put the long text in a field of the type Information and keep the choice short.', 'vars' => array($name, 255)));
+        }
+
+        if (pg_name_too_long($option['email_address'], 100)) {
+            return lang(array('string' => 'The e-mail addresses of the choice "{var:1}" are longer than {var:2} characters together. Remove one, or use one address that reaches several people.', 'vars' => array($name, 100)));
+        }
+    }
+
+    return '';
 }
 
 /**

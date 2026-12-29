@@ -442,3 +442,13 @@ class Pg_Field_Form_Marks
 		$this->marks[$name] = $message;
 	}
 }
+
+function test_field_form_long_choice()
+{
+	$mails = 'service.istanbul@example.com, service.ankara@example.com, service.izmir@example.com';
+
+	pg_assert_same('', pg_field_form_long_choice(pg_field_form_option_lines(str_repeat('ş', 255) . "\nCars|cars ^^" . $mails . '^^')), 'what fits');
+	pg_assert_contains('100', pg_field_form_long_choice(pg_field_form_option_lines("Bikes\nCars|cars ^^" . $mails . ', service.bursa@example.com^^')), 'the last address would lose its end');
+	pg_assert_contains(str_repeat('ş', 60) . '…', pg_field_form_long_choice(pg_field_form_option_lines(str_repeat('ş', 256) . '|yes')), 'a long label');
+	pg_assert_contains('Yes', pg_field_form_long_choice(pg_field_form_option_lines('Yes|' . str_repeat('y', 256))), 'a long value');
+}
