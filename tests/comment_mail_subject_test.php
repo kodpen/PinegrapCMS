@@ -198,3 +198,22 @@ function test_comment_admin_mail_senders_name_the_thread()
 		pg_assert_same($times, substr_count($source, 'pg_comment_admin_mail_about($thread)'), $file . ': the text');
 	}
 }
+
+// A date in the subject is written as the e-mail's text writes it: a bare
+// token would read 10/1/2027 beside a text that says 10.01.2027.
+function test_comment_mail_subject_writes_a_date_as_the_text_does()
+{
+	$date = '%%' . pg_sw_default_date_format('date') . '%%';
+	$clock = '%%' . pg_sw_default_date_format('date and time') . '%%';
+	$types = array('arrival' => 'date', 'starts at' => 'date and time', 'subject' => 'text box');
+
+	pg_assert_same(
+		'A new message[[: ^^arrival^^' . $date . '||: ^^subject^^]]',
+		pg_comment_mail_subject_dated(pg_comment_mail_subject('A new message', 'arrival', 'subject'), $types),
+		'a date field of the record'
+	);
+	pg_assert_same('^^starts at^^' . $clock, pg_comment_mail_subject_dated('^^starts at^^', $types), 'a date with its time');
+	pg_assert_same('^^arrival^^%%Y%%', pg_comment_mail_subject_dated('^^arrival^^%%Y%%', $types), 'a format of the site\'s own stays');
+	pg_assert_same('^^subject^^ ^^other^^', pg_comment_mail_subject_dated('^^subject^^ ^^other^^', $types), 'no date');
+	pg_assert_same('Hello', pg_comment_mail_subject_dated('Hello', array()), 'no field');
+}
