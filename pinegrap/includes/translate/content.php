@@ -2565,6 +2565,11 @@ function pg_tr_seed_keys(array $rows, $wording)
         $entries = array_merge($entries, array_values($texts));
     }
 
+    if (isset($rows['config']['']['ecommerce_tax_exempt_label'])) {
+        // The wording sites installed before 2026.11.0 hold.
+        $entries[] = array('string' => 'Check this box if you are exempt from sales tax.');
+    }
+
     $keys = array();
 
     foreach ($entries as $entry) {

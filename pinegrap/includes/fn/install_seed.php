@@ -40,7 +40,7 @@ function pg_install_seed_rows()
                 'organization_name' => array('string' => 'Our Organization'),
                 'member_id_label' => array('string' => 'Member ID'),
                 'opt_in_label' => array('string' => 'Send me offers'),
-                'ecommerce_tax_exempt_label' => array('string' => 'Check this box if you are exempt from sales tax.'),
+                'ecommerce_tax_exempt_label' => array('string' => 'Check this box if you are exempt from tax.'),
                 'ecommerce_product_restriction_message' => array('string' => 'We\'re sorry. The item you have selected cannot be shipped to the destination you selected. You will need to remove the item to complete your order.'),
                 'ecommerce_no_shipping_methods_message' => array('string' => 'We\'re sorry. We currently do not have a way to ship this item to the destination you requested. You will need to remove the item to complete your order.'),
                 'membership_expiration_warning_email_subject' => array('string' => 'Your membership will expire on'),
