@@ -531,7 +531,7 @@ function api_schema() {
 				array('name' => 'recurring_schedule_editable_by_customer', 'in' => 'body', 'type' => 'bool', 'description' => 'The customer may choose the schedule.'),
 				array('name' => 'start_days', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'Days until the first payment: the free trial.'),
 				array('name' => 'number_of_payments', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => '0: until it is cancelled.'),
-				array('name' => 'payment_period', 'in' => 'body', 'type' => 'enum', 'values' => array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly')),
+				array('name' => 'payment_period', 'in' => 'body', 'type' => 'enum', 'values' => array('Monthly', 'Weekly', 'Every Two Weeks', 'Twice every Month', 'Every Four Weeks', 'Quarterly', 'Twice every Year', 'Yearly'), 'blank' => true, 'description' => 'Empty on a product that never had one; that is taken back, but does not clear a chosen period.'),
 				array('name' => 'gift_card', 'in' => 'body', 'type' => 'bool', 'description' => 'Email Gift Card: worth the price paid.'),
 				array('name' => 'gift_card_email_subject', 'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'gift_card_email_format', 'in' => 'body', 'type' => 'enum', 'values' => array('plain_text', 'html')),
@@ -5163,7 +5163,7 @@ function api_schema() {
 				array('name' => 'badge',         'in' => 'body', 'type' => 'bool', 'description' => 'Show a badge next to the username.'),
 				array('name' => 'badge_label',   'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The badge text; empty for the site\'s default.'),
 				array('name' => 'reward_points', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295),
-				array('name' => 'permissions',   'in' => 'body', 'type' => 'object', 'description' => 'For the user role only (the other roles hold every right by their role; 422 otherwise): the rights as GET /users names them, each true or false, and page_types, the list of page types the account may give a page (replacing the stored list). A right or page type of a module switched off on this site is refused with 422, and so is a manage_workspace_ right given without manage_workspace. Rights left out keep their value.'),
+				array('name' => 'permissions',   'in' => 'body', 'type' => 'object', 'description' => 'For the user role only (the other roles hold every right by their role; 422 otherwise): the rights as GET /users names them, each true or false, and page_types, the list of page types the account may give a page (replacing the stored list). A right or page type of a module switched off on this site is refused with 422, unless it is sent with the value GET answers, and so is a manage_workspace_ right given without manage_workspace. Rights left out keep their value.'),
 				array('name' => 'disabled',      'in' => 'body', 'type' => 'bool', 'description' => 'true switches the account off, false back on: the screen\'s Account enabled switch.')
 			)
 		),
@@ -7783,7 +7783,7 @@ function api_schema() {
 				array('name' => 'transition_type',     'in' => 'body', 'type' => 'enum', 'values' => array('slide', 'fade'), 'description' => 'How a dynamic region moves between ads.'),
 				array('name' => 'transition_duration', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 9999, 'nullable' => true, 'description' => 'Milliseconds a transition takes; null for the default.'),
 				array('name' => 'autoplay',            'in' => 'body', 'type' => 'bool', 'description' => 'A dynamic region moves to the next ad by itself.'),
-				array('name' => 'interval',            'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 999, 'nullable' => true, 'description' => 'Seconds between two ads with autoplay; null for the default.'),
+				array('name' => 'interval',            'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999, 'nullable' => true, 'description' => 'Seconds between two ads with autoplay; null or 0, as the answer gives it, for the default.'),
 				array('name' => 'continuous',          'in' => 'body', 'type' => 'bool', 'description' => 'Autoplay starts again from the first ad after the last. true when left out.')
 			)
 		),
@@ -7806,7 +7806,7 @@ function api_schema() {
 				array('name' => 'transition_type',     'in' => 'body', 'type' => 'enum', 'values' => array('slide', 'fade'), 'description' => 'How a dynamic region moves between ads.'),
 				array('name' => 'transition_duration', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 9999, 'nullable' => true, 'description' => 'Milliseconds a transition takes; null for the default.'),
 				array('name' => 'autoplay',            'in' => 'body', 'type' => 'bool', 'description' => 'A dynamic region moves to the next ad by itself.'),
-				array('name' => 'interval',            'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 999, 'nullable' => true, 'description' => 'Seconds between two ads with autoplay; null for the default.'),
+				array('name' => 'interval',            'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999, 'nullable' => true, 'description' => 'Seconds between two ads with autoplay; null or 0, as the answer gives it, for the default.'),
 				array('name' => 'continuous',          'in' => 'body', 'type' => 'bool', 'description' => 'Autoplay starts again from the first ad after the last.')
 			)
 		),
