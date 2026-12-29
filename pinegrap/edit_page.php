@@ -1763,6 +1763,11 @@ if (!$_POST) {
                 // if new page type has a table for properties, create record in page type table
                 if (check_for_page_type_properties($_POST['type']) == true) {
                     create_or_update_page_type_record($_POST['type'], $properties);
+
+                    // Translate on save: a form's title, button and messages go to the engine.
+                    if (($_POST['type'] == 'custom form') && function_exists('pg_tr_owner_auto_saved')) {
+                        pg_tr_owner_auto_saved('form', (int) $_POST['id'], (int) $user['id']);
+                    }
                 }
                 
                 // A layout edited for the old type is not drawn for the new one.

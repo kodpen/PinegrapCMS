@@ -83,3 +83,11 @@ function test_form_page_texts_already_answered_message_is_offered()
 	pg_assert_same('You have answered already.', $found['texts'][9]['return_message'] ?? null, 'what a member who answered reads');
 	pg_assert_same('Thank you.', $found['texts'][9]['confirmation_message'] ?? null);
 }
+
+function test_form_page_texts_saved_settings_go_to_the_engine()
+{
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_page.php');
+	$written = strpos($screen, 'create_or_update_page_type_record($_POST[\'type\'], $properties);');
+	$sent = strpos($screen, "pg_tr_owner_auto_saved('form', (int) \$_POST['id']");
+	pg_assert_true(($written !== false) && ($sent !== false) && ($written < $sent), '"Translate on save" reads the settings after they are written');
+}
