@@ -85,7 +85,7 @@ function pg_calendar_event_back_keep($event_id, $number, $places)
     $lines = array();
 
     foreach (pg_calendar_event_back_rows($event_id, $number, null) as $row) {
-        if (pg_calendar_event_back_state($row)['places'] > 0) {
+        if (pg_calendar_event_back_state($row)['state'] === 'held') {
             $lines[] = (int) $row['id'];
         }
     }
@@ -124,7 +124,8 @@ function pg_calendar_event_back_forget($event_id, $number = null)
  * @param int|null   $number   null for every date
  * @param int[]|null $lines
  * @return array rows of id, order_id, order_number, status, refund_status,
- *               quantity, returned, recurrence_number, email, language and
+ *               quantity, returned, piece_places (the places one piece
+ *               takes), recurrence_number, email, language and
  *               what pg_calendar_event_text_contacts() adds
  */
 function pg_calendar_event_back_rows($event_id, $number, $lines)
@@ -144,6 +145,8 @@ function pg_calendar_event_back_rows($event_id, $number, $lines)
         $where = '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     $counter = pg_schema_has('orders', 'type');
     $rows = (array) db_items(
         "SELECT
@@ -154,6 +157,7 @@ function pg_calendar_event_back_rows($event_id, $number, $lines)
             orders.refund_status,
             order_items.quantity,
             " . pg_calendar_event_returned_sql() . " AS returned,
+            " . pg_event_ticket_places_sql($event_id) . " AS piece_places,
             order_items.recurrence_number,
             orders.legal_acceptance,
             " . ($counter ? "IF(orders.type <=> 'local', contacts.email_address, user.user_email)" : "user.user_email") . " AS owner_email
@@ -181,7 +185,7 @@ function pg_calendar_event_back_rows($event_id, $number, $lines)
 /**
  * What an order line's reservation is now. Pure.
  *
- * @param array $row status, refund_status, quantity, returned
+ * @param array $row status, refund_status, quantity, returned, piece_places
  * @return array state ('held', 'refunded' or 'cancelled': its order was
  *               cancelled and no refund of it is recorded) and places
  */
@@ -191,9 +195,9 @@ function pg_calendar_event_back_state(array $row)
         return array('state' => ((string) $row['refund_status'] === 'refunded') ? 'refunded' : 'cancelled', 'places' => 0);
     }
 
-    $places = max(0, (int) $row['quantity'] - (int) $row['returned']);
+    $pieces = max(0, (int) $row['quantity'] - (int) $row['returned']);
 
-    return array('state' => ($places > 0) ? 'held' : 'refunded', 'places' => $places);
+    return array('state' => ($pieces > 0) ? 'held' : 'refunded', 'places' => $pieces * max(0, (int) ($row['piece_places'] ?? 1)));
 }
 
 /**
@@ -252,7 +256,7 @@ function pg_calendar_event_back_people(array $rows, array $other = array())
         $now = pg_calendar_event_back_state($row);
         $was = $people[$key]['orders'][$order_id] ?? array('number' => (string) $row['order_number'], 'state' => $now['state'], 'places' => 0);
         $was['places'] += $now['places'];
-        $was['state'] = ($was['places'] > 0) ? 'held' : $was['state'];
+        $was['state'] = ($now['state'] === 'held') ? 'held' : $was['state'];
         $people[$key]['orders'][$order_id] = $was;
     }
 
@@ -287,7 +291,7 @@ function pg_calendar_event_back_found($event_id, $number)
 
     if ($kept === null) {
         $rows = array_filter($rows, function ($row) {
-            return pg_calendar_event_back_state($row)['places'] > 0;
+            return pg_calendar_event_back_state($row)['state'] === 'held';
         });
     }
 
@@ -301,7 +305,7 @@ function pg_calendar_event_back_found($event_id, $number)
     foreach ($side['shared'] ? array() : pg_calendar_event_back_rows($event_id, null, null) as $row) {
         $date = (int) $row['recurrence_number'];
 
-        if (($date !== (int) $number) && (pg_calendar_event_text_key($row) !== '') && (pg_calendar_event_back_state($row)['places'] > 0)
+        if (($date !== (int) $number) && (pg_calendar_event_text_key($row) !== '') && (pg_calendar_event_back_state($row)['state'] === 'held')
             && (($side['windows'][$date][1] ?? 0) >= time())) {
             $other[pg_calendar_event_text_key($row)][$date] = $date;
         }
@@ -323,7 +327,7 @@ function pg_calendar_event_back_lines(array $orders)
 
     foreach ($orders as $order) {
         if ($order['state'] === 'held') {
-            $lines[] = lang(array('string' => 'Order #{var:1}: your reservation still stands. Places: {var:2}.', 'vars' => array($order['number'], $order['places'])));
+            $lines[] = lang(array('string' => 'Order #{var:1}: your reservation still stands. Places: {var:2}.', 'vars' => array($order['number'], max(1, (int) $order['places']))));
         } elseif ($order['state'] === 'refunded') {
             $lines[] = lang(array('string' => 'Order #{var:1}: refunded, you no longer have a reservation.', 'vars' => array($order['number'])));
         } else {

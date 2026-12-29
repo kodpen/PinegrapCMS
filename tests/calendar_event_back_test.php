@@ -46,6 +46,9 @@ function test_calendar_event_back_state_of_a_line()
 	pg_assert_same('held 2', $state(array()));
 	pg_assert_same('held 1', $state(array('returned' => 1)));
 	pg_assert_same('refunded 0', $state(array('returned' => 2)));
+	pg_assert_same('held 10', $state(array('quantity' => 1, 'piece_places' => 10)), 'a school group of ten is one piece');
+	pg_assert_same('refunded 0', $state(array('quantity' => 1, 'returned' => 1, 'piece_places' => 10)));
+	pg_assert_same('held 0', $state(array('quantity' => 1, 'piece_places' => 0)), 'a kind that takes no place still stands');
 	pg_assert_same('refunded 0', $state(array('status' => 'cancelled', 'refund_status' => 'refunded')));
 	// No refund is claimed that nobody made.
 	pg_assert_same('cancelled 0', $state(array('status' => 'cancelled')));
@@ -69,6 +72,11 @@ function test_calendar_event_back_one_message_an_address()
 	pg_assert_same(array(5), $found['people'][0]['other']);
 	pg_assert_same(array('number' => '1010', 'state' => 'held', 'places' => 1), $found['people'][0]['orders'][10]);
 	pg_assert_same('cancelled', $found['people'][0]['orders'][12]['state']);
+}
+
+function test_calendar_event_back_rows_read_the_places_of_a_piece()
+{
+	pg_assert_contains('pg_event_ticket_places_sql($event_id) . " AS piece_places', pg_test_function_source('pg_calendar_event_back_rows'));
 }
 
 function test_calendar_event_back_message()
