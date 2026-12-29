@@ -51,6 +51,7 @@ function ws_keeper_carry_on($job, $answered, $now)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
     $keeper = ws_site_keeper();
     $duty = $keeper ? ws_keeper_job_duty($job) : null;
 
@@ -62,8 +63,11 @@ function ws_keeper_carry_on($job, $answered, $now)
     $matter = ws_site_keeper_wake_matter($duty['key'], WS_SITE_KEEPER_WAKE_CARRY);
 
     $more = !empty(json_decode((string) $job['config'], true)['keeper']['more']);
-    $own = $more && db_value("SELECT id FROM ws_site_keeper_wakes WHERE job_id = '" . (int) $job['id'] . "' AND matter <> '" . e($matter) . "' AND status = 'waiting'
-        AND due_at <= '" . ((int) $now + WS_KEEPER_CARRY_NEAR) . "' LIMIT 1");
+    // The wake of an article the run wrote goes on with nothing of the list.
+    $own = $more && array_filter((array) db_items("SELECT duty, matter, note FROM ws_site_keeper_wakes WHERE job_id = '" . (int) $job['id'] . "' AND matter <> '" . e($matter) . "' AND status = 'waiting'
+        AND due_at <= '" . ((int) $now + WS_KEEPER_CARRY_NEAR) . "'"), function ($wake) {
+            return ws_keeper_article_of($wake) === 0;
+        });
 
     if ($own || ($why === '')) {
         if ($own || ($answered && !$more)) {

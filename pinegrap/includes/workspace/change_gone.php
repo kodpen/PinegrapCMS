@@ -253,7 +253,8 @@ function ws_change_tags_of($name, $value)
 /**
  * Of these tags, those whose record was deleted for good: its row is not
  * there, and the tag resolves to a deleted record (a contact merged into
- * another resolves to that one). A record in a Recycle Bin, one of a feature
+ * another resolves to that one). An archived label is gone too: it is never
+ * put on a task anew. A record in a Recycle Bin, one of a feature
  * that is off and one the reader may not see are not gone, and a read that
  * fails tells nothing gone.
  *
@@ -278,9 +279,10 @@ function ws_change_tags_gone($viewer, $refs)
     foreach ($asked as $kind => $of) {
         list($table, $key) = $tables[$kind];
         // The 0 tells a read that found none from one that failed. The row of
-        // a deleted message stays.
+        // a deleted message stays, and so does an archived label's.
+        $live = array('message' => ' AND deleted_at = 0', 'labels' => ' AND archived_at = 0');
         $there = array_map('intval', db_values("SELECT 0 UNION ALL SELECT " . $key . " FROM " . $table . "
-            WHERE " . $key . " IN (" . implode(',', array_keys($of)) . ")" . (($kind === 'message') ? " AND deleted_at = 0" : '')));
+            WHERE " . $key . " IN (" . implode(',', array_keys($of)) . ")" . ($live[$kind] ?? '')));
 
         if ($there) {
             $away = array_merge($away, array_values(array_diff_key($of, array_flip($there))));
@@ -339,7 +341,7 @@ function ws_change_tags_words($refs, $names = array())
  */
 function ws_change_tags_out($words)
 {
-    return lang(array('string' => 'Left out of the task, as it was deleted: {var:1}', 'vars' => $words));
+    return lang(array('string' => 'Left out of the task, as it was deleted or archived: {var:1}', 'vars' => $words));
 }
 
 /**
@@ -435,7 +437,8 @@ function ws_change_tags_names($viewer, $change, $item)
 
 /**
  * A change to a task without the tags, labels and blocking tasks that are
- * gone. One the task holds already is none this change adds.
+ * gone. One the task holds already, an archived label too, is none this change
+ * adds.
  *
  * @param array      $viewer
  * @param array      $change ws_ai_changes
@@ -492,7 +495,7 @@ function ws_change_tags_left($viewer, $change, $record, $fields, $values)
     }
 
     if (($record !== null) && !$out['values']) {
-        $out['error'] = lang(array('string' => 'What this change adds was deleted: {var:1}', 'vars' => $out['words']));
+        $out['error'] = lang(array('string' => 'What this change adds was deleted or archived: {var:1}', 'vars' => $out['words']));
     }
 
     return $out;
@@ -500,8 +503,9 @@ function ws_change_tags_left($viewer, $change, $record, $fields, $values)
 
 /**
  * The cards of proposed tasks that name a record, a label or a blocking task
- * deleted since: what Apply leaves out, and once applied what was left out. One that would add nothing
- * else offers Dismiss alone, as a change whose record is gone.
+ * deleted since, or a label archived since: what Apply leaves out, and once
+ * applied what was left out. One that would add nothing else offers Dismiss
+ * alone, as a change whose record is gone.
  *
  * @param array   $viewer
  * @param array[] $rows   ws_ai_changes
@@ -572,7 +576,7 @@ function ws_change_tags_told($viewer, $rows, $out)
         }
 
         if ($mine) {
-            $words[$id] = lang(array('string' => 'Deleted since this was proposed, so Apply leaves it out: {var:1}', 'vars' => ws_change_tags_words(array_values(array_unique($mine)), $names)));
+            $words[$id] = lang(array('string' => 'Deleted or archived since this was proposed, so Apply leaves it out: {var:1}', 'vars' => ws_change_tags_words(array_values(array_unique($mine)), $names)));
         }
     }
 

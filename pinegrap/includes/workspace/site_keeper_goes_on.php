@@ -147,7 +147,8 @@ function ws_keeper_goes_through($job, $timed)
 /**
  * Whether the run of a single wake goes on with its duty's list: the site's
  * own wake for a run that was cut, and one that a run going through the list
- * had set, unless the list came to its end since. Asked as its job is written.
+ * had set, unless the list came to its end since. Never the wake of an
+ * article: its run publishes that one. Asked as its job is written.
  *
  * @param array  $run     ws_flow_runs row
  * @param string $node_id the box, which names the duty
@@ -159,6 +160,12 @@ function ws_keeper_wake_in_list($run, $node_id)
 
     if (!$woke || $woke['carries']) {
         return (bool) $woke;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
+
+    if (ws_keeper_article_run(array('run_id' => (int) $run['id'])) > 0) {
+        return false;
     }
 
     $set_by = ws_assist_job($woke['job_id']);

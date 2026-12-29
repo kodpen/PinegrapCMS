@@ -18,6 +18,7 @@ description: The site carries on a Site keeper's run that a ceiling cut (site_ke
 - Due within an hour, that wake is the one that goes on and the site writes none beside it. A later one is taken for another matter, and a cut run gets the site's as well.
 - The site cannot tell why a wake was set. One for another matter leaves the list open for one run more, which begins in the middle: harmless.
 - Such a run still counts as the last look at the site (`ws_keeper_last_look()`), or a duty that sets a wake every day would be told ever older changes.
+- The wake of an article (`ws_keeper_article_of()`) is neither: its run closes no list, and a cut run is carried on beside it.
 
 ## How many follow one another?
 - The assistant's and the site's together, by the limit "chain" (10): the site's end after ten, the tool refuses after eleven. Then the duty's own time goes on where the list stood.

@@ -59,8 +59,8 @@ function pg_order_proof_panel_data($order_id)
         $files[(int) $file['id']] = array('name' => (string) $file['name'], 'title' => (trim((string) $file['description']) !== '') ? (string) $file['description'] : (string) $file['name']);
     }
 
-    foreach (($user_ids !== '') ? (array) db_items("SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name FROM user LEFT JOIN contacts ON contacts.id = user.user_contact WHERE user.user_id IN (" . $user_ids . ")") : array() as $person) {
-        $people[(int) $person['user_id']] = pg_user_display_name($person['first_name'], $person['last_name'], $person['user_username']);
+    foreach (($user_ids !== '') ? (array) db_items("SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name, contacts.business_country FROM user LEFT JOIN contacts ON contacts.id = user.user_contact WHERE user.user_id IN (" . $user_ids . ")") : array() as $person) {
+        $people[(int) $person['user_id']] = pg_user_display_name($person['first_name'], $person['last_name'], $person['user_username'], $person['business_country']);
     }
 
     $data[$order_id] = array(
@@ -587,8 +587,8 @@ function pg_order_proof_panel_approve($order_id, $order_item_id, $newest, $note,
         return pg_order_proof_refused($changed);
     }
 
-    $person = db_item("SELECT user.user_username, contacts.first_name, contacts.last_name FROM user LEFT JOIN contacts ON contacts.id = user.user_contact WHERE user.user_id = '" . (int) $user['id'] . "'");
-    $name = $person ? pg_user_display_name($person['first_name'], $person['last_name'], $person['user_username']) : '';
+    $person = db_item("SELECT user.user_username, contacts.first_name, contacts.last_name, contacts.business_country FROM user LEFT JOIN contacts ON contacts.id = user.user_contact WHERE user.user_id = '" . (int) $user['id'] . "'");
+    $name = $person ? pg_user_display_name($person['first_name'], $person['last_name'], $person['user_username'], $person['business_country']) : '';
     $answer = pg_order_proof_answer($newest, 'approved', $name, $note, (int) $user['id']);
 
     if ($answer['ok']) {

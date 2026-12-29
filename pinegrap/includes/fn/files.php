@@ -3064,10 +3064,11 @@ function pg_design_files_bin_where($bin_folder_ids = null)
 
 // The name a panel user is shown by beside a change: the first and last name
 // of the user's contact (user.user_contact), else the username, as the
-// Workspace writes a person.
-function pg_user_display_name($first_name, $last_name, $username)
+// Workspace writes a person. $country is that contact's business_country,
+// which says whether the family name stands first; '' takes the site's.
+function pg_user_display_name($first_name, $last_name, $username, $country = '')
 {
-    $name = pg_person_name($first_name, $last_name);
+    $name = pg_person_name($first_name, $last_name, $country);
 
     return ($name !== '') ? $name : (string) $username;
 }

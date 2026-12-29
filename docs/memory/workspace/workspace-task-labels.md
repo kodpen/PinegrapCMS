@@ -19,7 +19,7 @@ description: Task labels: ws_labels and ws_task_labels, team and channel labels,
 - A task moved to another channel drops the old channel's own labels (`ws_task_labels_kept_in()`, announced as `workspace.task.labels_changed`); labels sent with the move are checked against the new channel (#13476). Before, every later label change was refused.
 
 ## What does archiving do?
-- `archived_at` > 0: the label stays on its tasks and leaves the pickers; it may stay on a task but is never put on anew (`label_archived`). Bringing it back counts against the limit and is refused while an active label of the place has its name. Labels are never deleted.
+- `archived_at` > 0: the label stays on its tasks and leaves the pickers; it may stay on a task but is never put on anew (`label_archived`); a proposed task leaves it out. Bringing it back counts against the limit and is refused while an active label of the place has its name. Labels are never deleted.
 
 ## Where do labels show?
 - `labels` on `ws_task_brief()` (so `ws_task_detail()` and the lists), read for a whole page in one query by `ws_task_labels_map()` (`_ws_labels` in `ws_tasks_list()`), team labels first, each by position.

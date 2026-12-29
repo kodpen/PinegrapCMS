@@ -171,7 +171,8 @@ StyleDesigner.definePart('bands', function (K) {
     function _bdPlace() {
         var host = S.host, g = host.geo(), el = host.el;
         S.g = g;
-        if (!g || g.w <= 0 || g.h <= 0 || !el.isConnected) { S.layer.hidden = true; return; }
+        // An element the canvas hides has no box to draw round.
+        if (!g || g.w <= 0 || g.h <= 0 || !el.isConnected || !el.getClientRects().length) { S.layer.hidden = true; return; }
         // `g.k` scales the canvas' rectangles; a margin or padding read in
         // CSS pixels needs `g.z`, which differs where the browser answers
         // rectangles already zoomed (Chromium at a canvas zoom).

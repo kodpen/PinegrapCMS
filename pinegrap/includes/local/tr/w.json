@@ -1979,6 +1979,7 @@
     "What this account still holds, one kind at a time. Each row opens the record.": "Bu hesapta duranlar, tür tür. Her satır kaydı açar.",
     "What this application can do": "Bu uygulama neler yapabilir",
     "What this box is": "Bu kutu ne",
+    "What this change adds was deleted or archived: {var:1}": "Bu değişikliğin ekleyeceği kayıt silindi veya arşivlendi: {var:1}",
     "What this change adds was deleted: {var:1}": "Bu değişikliğin ekleyeceği kayıt silindi: {var:1}",
     "What this contact booked, the ones ahead first.": "Bu kişinin randevuları, önce önümüzdekiler.",
     "What this duty published was taken back, so it is paused until you let it go on.": "Bu görevin yayımladığı geri alındı; siz devam ettirene kadar duraklatıldı.",

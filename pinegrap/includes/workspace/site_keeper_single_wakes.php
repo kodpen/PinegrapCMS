@@ -400,9 +400,18 @@ function ws_site_keeper_wakes_run($viewer, $now)
     $flows = ws_site_keeper_live_flows();
     $made = 0;
 
-    foreach ((array) db_items("SELECT id, duty FROM ws_site_keeper_wakes WHERE keeper_id = '" . (int) $keeper['id'] . "' AND status = 'waiting' AND due_at <= '" . (int) $now . "' ORDER BY due_at, id LIMIT 10") as $wake) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
+
+    foreach ((array) db_items("SELECT id, duty, matter, note, job_id FROM ws_site_keeper_wakes WHERE keeper_id = '" . (int) $keeper['id'] . "' AND status = 'waiting' AND due_at <= '" . (int) $now . "' ORDER BY due_at, id LIMIT 10") as $wake) {
         $flow = $flows[(string) $wake['duty']] ?? null;
         $until = $flow ? ws_site_keeper_start_until($flow, $now) : (int) $now + WS_SITE_KEEPER_SPENT_LOOK;
+        // The site's own wake for an article waits for the hour that takes it.
+        $until = ($until > (int) $now) ? $until : ws_keeper_article_until($wake, $now);
+
+        if ($until < 0) {
+            db("UPDATE ws_site_keeper_wakes SET status = 'removed', living = NULL, ended_at = '" . (int) $now . "' WHERE id = '" . (int) $wake['id'] . "' AND status = 'waiting'");
+            continue;
+        }
 
         // A duty that is paused by itself is looked at again; the wakes of
         // one that was taken away ended with it (ws_site_keeper_wakes_drop()).
@@ -524,9 +533,12 @@ function ws_site_keeper_wakes_waiting($viewer, $names)
         return $out;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
+
     foreach ((array) db_items("SELECT w.* FROM ws_site_keeper_wakes w INNER JOIN ws_site_keepers k ON k.id = w.keeper_id AND k.living = 1 WHERE w.status = 'waiting' ORDER BY w.due_at, w.id LIMIT 200") as $row) {
-        $out[] = array('id' => (int) $row['id'], 'duty' => (string) $row['duty'], 'name' => (string) ($names[$row['duty']] ?? ''), 'due_at' => (int) $row['due_at'], 'note' => (string) $row['note'],
-            'outside' => ((int) $row['outside'] === 1), 'chain' => (int) $row['chain'], 'set_at' => (int) $row['created_at'], 'carries' => ws_site_keeper_wake_carries($row));
+        $out[] = array('id' => (int) $row['id'], 'duty' => (string) $row['duty'], 'name' => (string) ($names[$row['duty']] ?? ''), 'due_at' => (int) $row['due_at'],
+            'note' => (ws_keeper_article_of($row) > 0) ? lang('To publish the article it wrote, once the second check has read it.') : (string) $row['note'], 'outside' => ((int) $row['outside'] === 1), 'chain' => (int) $row['chain'], 'set_at' => (int) $row['created_at'],
+            'carries' => ws_site_keeper_wake_carries($row));
     }
 
     return $out;

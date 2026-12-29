@@ -399,7 +399,7 @@
 - customer-value-one-customer.md: Customers Report: a customer who orders without an e-mail address and gives one later is counted once; which address such an order joins, two addresses, merged contacts [decision: here]
 - customer-value-report-screen.md: Customers Report screen (view_customer_report.php, Reports menu): periods, tiles, months, cohorts, groups, top customers, who sees names, states before data (#10020)
 - customer-value-report.md: Customers Report (customer value: repeat purchase, value per customer, cohorts, customer groups) as built: its parts, the decisions that bind it, what was left out, each feature U1-U15 with its PR [decision: here]
-- customer-value-return-invoices.md: What comes off a customer's order in the Customers Report, Total spent, Mailchimp, the rhythm, Lead sources and cart recovery: refunds, or goods credited on a return invoice of an unpaid order
+- customer-value-return-invoices.md: What comes off an order's worth in the Customers Report, Total spent, Mailchimp, cart recovery and Net Total on View Order: refunds, or goods credited on return invoices, whichever is more
 - customer-value-summary.md: Customer value summary (config_text customer_values): what counts, the customer key, the rebuild in the general job, the summary shape, the measurements
 - dance-school-hunt.md: Bug hunt of a dance school's new term (2026-12-28): two children of one parent, monthly fees, a full class, the show, class photographs; fixed, read clean, left
 - days-ahead-by-calendar.md: A price notice's days, the exemption check, the booking horizon and a survey follow-up's due date are counted in calendar days, never now + days * 86400

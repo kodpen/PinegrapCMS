@@ -72,7 +72,7 @@ function ws_keeper_one_line($text, $most) { return (string) $text; }
 function ws_keeper_line_refusal($line, $text, $names) { return ''; }
 function ws_keeper_permission($keeper) { return array('rev' => 1); }
 function pg_user_id_is_keeper($id) { return (int) $id === 900; }
-foreach (array('site_keeper_single_wakes', 'site_keeper_goes_on', 'site_keeper_run', 'site_keeper_carry_on') as $file) {
+foreach (array('site_keeper_single_wakes', 'site_keeper_article_wake', 'site_keeper_goes_on', 'site_keeper_run', 'site_keeper_carry_on') as $file) {
 	eval(preg_replace('/^\s*require_once\(.*\);$/m', '', str_replace(array('<?php', 'mysqli_affected_rows(db::$con)'), array('', '$GLOBALS["changed"]'), (string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'))));
 }
 $keeper = array('id' => 3, 'state' => 'set_up'); $actor = array('id' => 900); $jobs = 0;
@@ -252,6 +252,33 @@ PHP
 	pg_assert_same(array('own', 'site'), $out['next week']);
 	pg_assert_same(array(0, 5), array(count($out['beside']), count($out['anew'])), 'the open list costs one run that finds nothing left');
 	pg_assert_same(false, $out['later']);
+}
+
+function test_site_keeper_carry_on_an_article_s_wake_is_no_part_of_the_list()
+{
+	$out = site_keeper_carry_on_test_run(<<<'PHP'
+function article($job, $id) { db_q("INSERT INTO ws_site_keeper_wakes (keeper_id, duty, matter, living, note, due_at, status, job_id, created_at) VALUES (3, 'a', ?, 1, ?, ?, 'waiting', ?, ?)", array(ws_keeper_article_matter('a', $id), 'form:' . $id, $GLOBALS['now'] + 300, $job, $GLOBALS['now'])); }
+$carries = function () { return count(array_filter(db_items("SELECT * FROM ws_site_keeper_wakes WHERE status = 'waiting'"), 'ws_site_keeper_wake_carries')); };
+// Cut, with a wake for next week and the wake of an article it wrote.
+db_q("INSERT INTO ws_assist_jobs (id, flow_id, node_id, actor_id, run_id, status, config) VALUES (100, 8, 'd_a', 900, 0, 'running', '{\"keeper_run\":{\"wake\":\"at:1:9\"}}')", array());
+ws_site_keeper_wake_run(ws_assist_job(100), array('at' => date('Y-m-d H:i', $now + 7 * 86400), 'matter' => 'x', 'note' => 'y'), $now);
+article(100, 41); $cut = 'steps'; ws_keeper_carry_on(ws_assist_job(100), true, $now); $out['carried on'] = $carries();
+// A run ends early with a wake of its own for the rest; the article's wake comes first.
+fresh(); db('DELETE FROM ws_assist_jobs'); $cut = ''; $jobs = 0;
+works('at:1:31', 25, 'own', 'the rest', 3600); article(1, 42); db_q("INSERT INTO ws_flow_runs (flow_id, start_key, status) VALUES (8, ?, 'running')", array('wake:' . db_value('SELECT MAX(id) FROM ws_site_keeper_wakes')));
+$run = db_item("SELECT * FROM ws_flow_runs ORDER BY id DESC LIMIT 1"); $out['the run'] = strpos($run['start_key'], 'wake:');
+$out['article'] = ws_keeper_article_run(array('run_id' => $run['id']));
+$out['in the list'] = ws_keeper_run_config($run, array('id' => 900), 'd_a', $keeper)['keeper_run']['in_list'] ?? false;
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(1, $out['carried on'], 'a run that was cut goes on beside the wake of its article');
+	pg_assert_same(array(0, 42), array($out['the run'], $out['article']));
+	pg_assert_same(false, $out['in the list'], 'the run that publishes an article closes no list');
 }
 
 function test_site_keeper_carry_on_a_turn_is_told_what_is_left()

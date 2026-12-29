@@ -81,7 +81,7 @@ $pdo->exec("CREATE TABLE user (user_id INTEGER, user_role INTEGER, user_username
 $pdo->exec("INSERT INTO user (user_id, user_role, user_username) VALUES (1, 0, 'ada'), (5, 3, 'ben'), (6, 3, 'cem'), (8, 3, 'eda')");
 $pdo->exec("CREATE TABLE opened (user_id INTEGER, contact_id INTEGER)");
 $pdo->exec("INSERT INTO opened VALUES (6, 70)");
-$pdo->exec("CREATE TABLE contacts (id INTEGER, first_name TEXT, last_name TEXT, image TEXT, file_id INTEGER)");
+$pdo->exec("CREATE TABLE contacts (id INTEGER, first_name TEXT, last_name TEXT, business_country TEXT, image TEXT, file_id INTEGER)");
 $pdo->exec("INSERT INTO contacts (id) VALUES (70), (77)");
 $pdo->exec("CREATE TABLE ws_profiles (user_id INTEGER, excluded INTEGER, day_minutes INTEGER, workdays INTEGER, title TEXT)");
 $pdo->exec("CREATE TABLE files (id INTEGER, name TEXT, timestamp INTEGER)");
