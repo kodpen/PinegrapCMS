@@ -1,0 +1,370 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests what the Workspace, the assistant's talk and the image editor do
+ * with a read or a write that got no answer: the person is told in the
+ * product's own words, a failure is not kept in the place of the answer, and
+ * the next try asks the server again.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// An api() answered by the test when it wants to, and elements that keep
+// what was drawn in them.
+function failed_read_ground()
+{
+	return <<<'JS'
+var asked = [], said = [], out = [];
+function api(action, data) { return new Promise(function (yes, no) { asked.push({ action: action, data: data, yes: yes, no: no }); }); }
+function fail(error) { said.push(error.message); }
+function t(key) { return key; }
+function wait() { return new Promise(function (go) { setImmediate(function () { setImmediate(go); }); }); }
+function El(name, text) { this.name = name || ''; this.text = text || ''; this.kids = []; this.on = {}; this.children = []; var self = this; this.classList = { add: function () {}, remove: function () {}, toggle: function () {} }; }
+El.prototype = { appendChild: function (kid) { this.kids.push(kid); return kid; }, setAttribute: function () {}, removeAttribute: function () {}, addEventListener: function (n, run) { this.on[n] = run; }, insertAdjacentHTML: function () {}, querySelector: function () { return null; } };
+function el(tag, name, text) { return new El(name, text); }
+function clear(node) { node.kids = []; return node; }
+function words(node) { return node.text + node.kids.map(words).join('|'); }
+var lost = new Error('no answer');
+process.on('unhandledRejection', function (error) { out.push('unhandled ' + error.message); });
+JS;
+}
+
+// Runs $body (an async function's body that fills out) after the ground and
+// $code; what it prints as JSON, or null when Node is not here.
+function failed_read_run($code, $body)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgfailed');
+	file_put_contents($file, failed_read_ground() . "\n" . $code . "\n;(async function () {\n" . $body . "\nawait wait();\nconsole.log(JSON.stringify(out));\nprocess.exit(0);\n})();");
+	$lines = array();
+	$status = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $status);
+	unlink($file);
+
+	if ($status === 127) {
+		return null;
+	}
+
+	$out = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($out), substr(implode("\n", $lines), 0, 800));
+
+	return $out;
+}
+
+// The part of a script from $from up to and with the first $to after it.
+function failed_read_part($file, $from, $to)
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+	$start = strpos($source, $from);
+	pg_assert_true($start !== false, $from);
+	$end = strpos($source, $to, $start);
+	pg_assert_true($end !== false, $to);
+
+	return substr($source, $start, $end - $start + strlen($to)) . "\n";
+}
+
+// One method of the image editor.
+function failed_read_method($file, $name)
+{
+	return failed_read_part($file, 'Editor.prototype.' . $name . ' = function', "\n    };");
+}
+
+function test_failed_read_new_task_says_that_its_fields_did_not_come()
+{
+	$out = failed_read_run('var window = { PGWsTaskFields: {} }, document = { body: { contains: function () { return true; } } }; function newFieldsDraw() {}'
+		. failed_read_part('workspace_task_read.js', 'function newFieldsLoad(', "\n    }\n"), <<<'JS'
+var ctx = { drawer: { fields: { channel: { value: '1' } } }, h: { api: api, clear: clear, el: el, t: t }, fieldsBox: el('div') };
+newFieldsLoad(ctx, null);
+asked[0].no(lost);
+await wait();
+out.push(words(ctx.fieldsBox));
+newFieldsLoad(ctx, null);
+ctx.fieldChannel = 2;
+asked[1].no(lost);
+await wait();
+out.push(words(ctx.fieldsBox));
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('no answer', ''), $out, 'the first says it, a channel left meanwhile says nothing');
+	}
+}
+
+function test_failed_read_flow_variable_not_kept_is_told()
+{
+	$out = failed_read_run('var state = { flow: { id: 1, variables: [] } }, K = { api: api, fail: fail, ask: function () { return Promise.resolve(true); } }, drawn = 0; function field() { return el(); } function variableShown(kind, value) { return value; } function variableTyped(kind, value) { return value; } function announce() {} function draw() { drawn++; }'
+		. failed_read_part('workspace_flow.js', 'function correct(item, stored) {', "\n        }\n"), <<<'JS'
+correct({ name: 'count' }, { kind: 'number', value: '3' });
+await wait();
+asked[0].no(lost);
+await wait();
+out.push(said, drawn);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array('no answer'), 0), $out);
+	}
+}
+
+function test_failed_read_saved_replies_are_asked_again_soon()
+{
+	$out = failed_read_run('var clock = 1000000; Date.now = function () { return clock; }; function conversationOf() { return 0; }'
+		. failed_read_part('workspace_replies.js', 'var KEEP_MS', 'var cache = {};')
+		. failed_read_part('workspace_replies.js', 'function cached(', "\n    }\n"), <<<'JS'
+cached(1, api, null, 0);
+asked[0].no(lost);
+await wait();
+out.push(cached(1, api, null, 0), asked.length);
+clock += 6000;
+cached(1, api, null, 0);
+out.push(asked.length);
+asked[1].yes({ items: ['hello'] });
+await wait();
+out.push(cached(1, api, null, 0));
+clock += 61000;
+cached(1, api, null, 0);
+asked[2].no(lost);
+await wait();
+out.push(cached(1, api, null, 0), asked.length);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array(), 1, 2, array('hello'), array('hello'), 3), $out, 'not at every key, soon again, and what was read stands');
+	}
+}
+
+function test_failed_read_saved_replies_drawer_does_not_load_for_ever()
+{
+	$out = failed_read_run('var body = el(), channelId = 1, h = { api: api, fail: fail, clear: clear }, footer = el();'
+		. failed_read_part('workspace_replies.js', 'function list() {', "\n        }\n"), <<<'JS'
+list();
+asked[0].no(lost);
+await wait();
+out.push(words(body));
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('no answer'), $out);
+	}
+}
+
+function test_failed_read_of_a_difference_does_not_say_the_change_is_gone()
+{
+	$out = failed_read_run('var document = {}; function keepChoices() {} function node() { var parts = {}; return { setAttribute: function () {}, querySelector: function (name) { parts[name] = parts[name] || el(); if (name === ".drawer-header") { parts[name].querySelector = function () { return name2 = name2 || el(); }; } return parts[name]; } }; } var name2 = null, diff = null;'
+		. failed_read_part('workspace_assist.js', 'function loadDiff() {', "\n    }\n")
+		. failed_read_part('workspace_assist.js', 'function fillDiff(answer) {', "\n    }\n"), <<<'JS'
+var h = { api: api, el: el, t: t };
+diff = { change: 1, node: node(), h: h };
+loadDiff();
+asked[0].no(lost);
+await wait();
+out.push(words(diff.node.querySelector('.drawer-body')));
+diff = { change: 2, node: node(), h: h };
+loadDiff();
+asked[1].yes({});
+await wait();
+out.push(words(diff.node.querySelector('.drawer-body')));
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('no answer', 'assist_gone'), $out);
+	}
+}
+
+function test_failed_read_mail_list_keeps_the_answer_asked_for_last()
+{
+	$out = failed_read_run('var listNode = { innerHTML: "first" }, lineNode = {}, current = 5, w = t, root = { querySelector: function (name) { return (name === ".ws-mail-list") ? listNode : lineNode; } }, window = { location: { search: "?view=open" } }, document = { createTextNode: function (text) { return el("", "", text); } }, h = { api: api, fail: fail, el: el }; function badge() {} function button() { return { getAttribute: function () { return "0"; }, setAttribute: function () {}, removeAttribute: function () {}, appendChild: function (kid) { return el(); } }; }'
+		. failed_read_part('workspace_mail.js', "        // After a change made in the pane (status, holder", "h.fail(error);\n            });\n        }\n")
+		. failed_read_part('workspace_mail.js', 'function check(button) {', "h.fail(error);\n            });\n        }\n"), <<<'JS'
+refresh();
+refresh();
+asked[1].yes({ list: 'open again' });
+await wait();
+asked[0].yes({ list: 'closed' });
+await wait();
+out.push(listNode.innerHTML);
+check(button());
+refresh();
+asked[3].yes({ list: 'held' });
+await wait();
+asked[2].yes({ list: 'read before', html: '' });
+await wait();
+out.push(listNode.innerHTML, asked.length, asked[4].action);
+asked[4].yes({ list: 'held and new' });
+await wait();
+out.push(listNode.innerHTML);
+check(button());
+asked[5].yes({ list: 'checked', html: '' });
+await wait();
+out.push(listNode.innerHTML, asked.length);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('open again', 'held', 5, 'ws_mail_rows', 'held and new', 'checked', 6), $out);
+	}
+}
+
+function test_failed_read_of_the_earlier_talk_is_told_under_its_button()
+{
+	$out = failed_read_run('var words2 = { failed: "failed" }, assistant = { key: "a" }, lines = [{ id: 9 }], earlier = true, earlierSay = "", drawn = [], sent = []; function send(data) { var one = { done: function (run) { one.yes = run; return one; }, fail: function (run) { one.no = run; return one; } }; sent.push(one); return one; } function draw() { drawn.push(earlierSay); } function designsNow(all) { return all; } function merge(a, b) { return a.concat(b); } function takeQuestions() {}'
+		. str_replace('words.failed', 'words2.failed', failed_read_part('pg_assistant_talk.js', 'function showEarlier() {', "\n        }\n")), <<<'JS'
+showEarlier();
+if (sent[0].no) { sent[0].no(); }
+showEarlier();
+sent[1].yes({ status: 'error' });
+showEarlier();
+sent[2].yes({ status: 'success', data: { lines: [{ id: 1 }], earlier: false } });
+out.push(drawn, lines.length);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array('failed', 'failed', ''), 2), $out);
+	}
+}
+
+function test_failed_read_of_a_data_layer_is_no_refusal()
+{
+	$out = failed_read_run('var DATA_AGAIN_MS = 1, X = { config: function () { return { api: "x" }; } }; function Editor() { this.dataAsked = {}; this.dataReads = {}; this.panels = 0; } Editor.prototype.request = function (data) { return api(data.action, data); }; Editor.prototype.dataRead = function (table, read) { this.dataReads[String(table)] = read; }; Editor.prototype.renderPanel = function () { this.panels++; };'
+		. failed_read_method('pg_image_editor_data.js', 'dataLoad'), <<<'JS'
+var e = new Editor(), got = [];
+e.dataLoad(4, function (read) { got.push(read); });
+asked[0].yes(null);
+await wait();
+e.dataLoad(4);
+out.push(got.slice(), Object.keys(e.dataReads), asked.length);
+await new Promise(function (go) { setTimeout(go, 20); });
+e.dataLoad(4, function (read) { got.push(read); });
+asked[1].no(lost);
+await wait();
+out.push(got.length);
+await new Promise(function (go) { setTimeout(go, 20); });
+e.dataLoad(4);
+asked[2].yes({ status: 'success', read: { state: 'refused' } });
+await wait();
+out.push(e.dataReads['4']);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array(null), array(), 1, 2, array('state' => 'refused')), $out);
+	}
+}
+
+function test_failed_read_of_a_clip_is_fetched_again_when_it_is_picked_again()
+{
+	$out = failed_read_run('var fetched = 0, fetch = function () { fetched++; return Promise.reject(lost); }, M = { soundSrcOk: function () { return true; } }, X = { video: { message: function () { return "clip failed"; } } }; function origin() { return ""; } function Editor() { this.clipSources = {}; this.clipFailed = {}; } Editor.prototype.showMessage = function (text, bad) { if (bad) { said.push(text); } }; Editor.prototype.renderPanel = function () {};'
+		. ((strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_clip.js'), 'clipAgain = function') !== false) ? failed_read_method('pg_image_editor_clip.js', 'clipAgain') : '')
+		. failed_read_method('pg_image_editor_clip.js', 'clipSource')
+		. failed_read_method('pg_image_editor_clip.js', 'clipOpened')
+		. failed_read_method('pg_image_editor_clip.js', 'clipAdd'), <<<'JS'
+var e = new Editor();
+await e.clipAdd({ url: 'a.mp4' });
+await wait();
+e.clipSource('a.mp4').then(null, function () {});
+await wait();
+out.push(fetched, said.length);
+await e.clipAdd({ url: 'a.mp4' });
+await wait();
+out.push(fetched, said.length);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(1, 1, 2, 2), $out, 'the stage does not fetch it again by itself, a press does');
+	}
+}
+
+function test_failed_read_of_a_sound_is_fetched_again_when_it_is_picked_again()
+{
+	$out = failed_read_run('var fetched = 0, fetch = function () { fetched++; return Promise.reject(lost); }, window = { fetch: fetch }, M = { soundSrcOk: function () { return true; }, SOUND_MAX: 9 }; function origin() { return ""; } function Editor() { this.soundBufs = {}; this.soundStamp = 0; } Editor.prototype.soundContext = function () { return {}; }; Editor.prototype.sounds = function () { return []; }; Editor.prototype.render = Editor.prototype.soundStop = function () {};'
+		. failed_read_method('pg_image_editor_sound.js', 'soundLoad')
+		. failed_read_method('pg_image_editor_sound.js', 'addSound'), <<<'JS'
+var e = new Editor();
+e.addSound({ url: 'a.mp3' });
+await wait(); await wait();
+out.push(fetched, e.soundNotice);
+e.addSound({ url: 'a.mp3' });
+await wait(); await wait();
+out.push(fetched);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(1, 'soundError', 2), $out);
+	}
+}
+
+function test_failed_read_of_a_photos_base_is_not_kept()
+{
+	$out = failed_read_run('var X = { post: function (data) { return api(data.action, data); } }; function Editor() { this.langFileId = 3; }'
+		. failed_read_method('pg_image_editor_artboard.js', 'langBaseImage'), <<<'JS'
+var e = new Editor();
+e.langBaseImage({ base: 7 }).then(null, function (error) { out.push(error.message); });
+e.langBaseImage({ base: 7 }).then(null, function () {});
+out.push(asked.length);
+asked[0].no(lost);
+await wait();
+e.langBaseImage({ base: 7 }).then(null, function () {});
+out.push(asked.length);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(1, 'no answer', 2), $out);
+	}
+}
+
+function test_failed_read_save_as_template_is_told()
+{
+	$out = failed_read_run('var made = null; function el(tag, attrs) { made = attrs; return made; } var item ='
+		. str_replace('Editor.menuItems.push(Object.assign(', '', failed_read_part('pg_image_editor_artboard.js', "Editor.menuItems.push(Object.assign(function () {\n        var self = this, on = !this.canvasTemplate;", "        } });\n    }")) . ';', <<<'JS'
+var e = { canvasTemplate: false, opts: { fileId: 3 }, saveMode: 'replace', toggleSaveMenu: function () {}, request: function (data) { return api(data.action, data); }, showMessage: function (text) { said.push(text); } };
+item.call(e);
+made.onclick();
+asked[0].no(lost);
+await wait();
+out.push(said, e.canvasTemplate);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array('saveError'), false), $out);
+	}
+}
+
+function test_failed_read_upload_is_told_in_the_products_words()
+{
+	$out = failed_read_run('var posts = 0, X = { config: function () { return {}; }, post: function () { posts++; return Promise.reject(new Error("Failed to fetch")); } }, M = { uploadChunked: function () { return false; } }; function Editor() {}'
+		. failed_read_part('pg_image_editor_upload.js', 'function send(', "\n    }\n")
+		. failed_read_part('pg_image_editor_upload.js', 'function done(', "\n    }\n")
+		. failed_read_method('pg_image_editor_upload.js', 'uploadSend'), <<<'JS'
+var e = new Editor();
+await e.uploadSend({ size: 1 }, 'video', {}, { error: 'clipUploadError' }).then(null, function (error) { out.push(error.message); });
+await e.uploadSend({ size: 1 }, 'file', {}).then(null, function (error) { out.push(error.message); });
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('clipUploadError', 'uploadError'), $out);
+	}
+}
