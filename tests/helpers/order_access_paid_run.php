@@ -158,7 +158,7 @@ function source($path)
 	return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path));
 }
 
-foreach (array('order_line_title', 'preorder', 'preorder_access', 'order_gift_cards_paid', 'order_access_paid', 'order_membership_back', 'order_completion') as $module) {
+foreach (array('order_line_title', 'preorder', 'preorder_access', 'order_gift_cards_paid', 'order_access_paid', 'order_membership_back', 'folder_right_write', 'order_completion') as $module) {
 	eval('namespace PgOrderAccessPaid; ' . preg_replace(array('/^<\?php/', '/^\s*require_once.*$/m'), '', source('includes/fn/' . $module . '.php')));
 }
 

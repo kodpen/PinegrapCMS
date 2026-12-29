@@ -3190,26 +3190,10 @@ function pg_order_complete_line_folder_access(array $line, $user_id)
     // A product that only sets the start page names no folder: a row for
     // folder 0 opened nothing and listed the buyer under My Private Users.
     if (($private_folder > 0) && pg_order_folder_access_extends($rights, $expiration_date) && !pg_order_folder_access_closed($private_folder)) {
-        // The row is replaced, not updated: there may be none.
-        db(
-            "DELETE FROM aclfolder
-            WHERE
-                (aclfolder_user = '$user_id')
-                AND (aclfolder_folder = '$private_folder')");
-
         $new_expiration_date = $line['private_days'] ? pg_order_extended_until(pg_order_folder_access_running_end($rights, $expiration_date), $line['private_days'], $line['quantity'], date('Y-m-d')) : '';
 
-        db(
-            "INSERT INTO aclfolder (
-                aclfolder_user,
-                aclfolder_folder,
-                aclfolder_rights,
-                expiration_date)
-            VALUES (
-                '$user_id',
-                '$private_folder',
-                '1',
-                '" . e($new_expiration_date) . "')");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_right_write.php');
+        pg_folder_right_write($user_id, $private_folder, 1, $new_expiration_date) or output_error('Query failed.');
     }
 
     if ($line['send_to_page']) {
@@ -5663,24 +5647,8 @@ function pg_order_complete_private_access($user_id)
         return;
     }
 
-    // The old row goes, so the new one is the only one.
-    db_q(
-        "DELETE FROM aclfolder
-        WHERE
-            (aclfolder_user = ?)
-            AND (aclfolder_folder = ?)",
-        array((string) $user_id, (string) ECOMMERCE_PRIVATE_FOLDER_ID)) or output_error('Query failed.');
-
-    db_q(
-        "INSERT INTO aclfolder (
-            aclfolder_user,
-            aclfolder_folder,
-            aclfolder_rights)
-        VALUES (
-            ?,
-            ?,
-            '1')",
-        array((string) $user_id, (string) ECOMMERCE_PRIVATE_FOLDER_ID)) or output_error('Query failed.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_right_write.php');
+    pg_folder_right_write($user_id, ECOMMERCE_PRIVATE_FOLDER_ID, 1) or output_error('Query failed.');
 }
 
 /**

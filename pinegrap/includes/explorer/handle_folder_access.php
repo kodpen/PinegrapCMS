@@ -321,18 +321,17 @@ function pg_explorer_handle_folder_access_set($type, $request, $user)
             ? db_values("SELECT user_id FROM user WHERE (user_role = '3') AND (user_id IN (" . implode(',', array_map('intval', array_keys($entries))) . "))")
             : array();
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_right_write.php');
+
         foreach ((array) $basic_ids as $target_user_id) {
 
             $entry = $entries[(int) $target_user_id];
 
-            // One row per user and folder: the old one goes, a right comes
-            // back as a new row, and None leaves none.
-            db("DELETE FROM aclfolder WHERE (aclfolder_user = '" . e($target_user_id) . "') AND (aclfolder_folder = '" . e($folder_id) . "')");
-
+            // One row per user and folder, and None leaves none.
             if ($entry['rights'] > 0) {
-                db(
-                    "INSERT INTO aclfolder (aclfolder_user, aclfolder_folder, aclfolder_rights, expiration_date)
-                    VALUES ('" . e($target_user_id) . "', '" . e($folder_id) . "', '" . e($entry['rights']) . "', '" . e($entry['expiration_date']) . "')");
+                pg_folder_right_write($target_user_id, $folder_id, $entry['rights'], $entry['expiration_date']) or output_error('Query failed.');
+            } else {
+                db("DELETE FROM aclfolder WHERE (aclfolder_user = '" . e($target_user_id) . "') AND (aclfolder_folder = '" . e($folder_id) . "')");
             }
         }
 

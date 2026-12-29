@@ -48,13 +48,27 @@ function db_item($sql)
 
 function db($sql)
 {
-	if (preg_match("/DELETE FROM aclfolder.*aclfolder_folder = '(\d+)'/s", $sql, $match)) {
-		unset($GLOBALS['preorder_run_acl'][(int) $match[1]]);
-	} elseif (preg_match("/INSERT INTO aclfolder.*VALUES \(\s*'7',\s*'(\d+)',\s*'1',\s*'([\d-]*)'\)/s", $sql, $match)) {
-		$GLOBALS['preorder_run_acl'][(int) $match[1]] = $match[2];
+	throw new Exception('Unexpected query: ' . $sql);
+}
+
+function db_value($sql)
+{
+	return (strpos($sql, 'SELECT COUNT(*) FROM aclfolder') === 0) ? (int) (bool) db_item($sql) : db($sql);
+}
+
+function db_q($sql, $values)
+{
+	if (strpos($sql, 'INSERT INTO aclfolder ') === 0) {
+		list(, $folder, , $end) = $values;
+	} elseif (preg_match("/^UPDATE aclfolder .*aclfolder_folder = '(\d+)'/s", $sql, $match)) {
+		list($folder, $end) = array($match[1], $values[1]);
 	} else {
-		throw new Exception('Unexpected query: ' . $sql);
+		return db($sql);
 	}
+
+	$GLOBALS['preorder_run_acl'][(int) $folder] = $end;
+
+	return true;
 }
 
 // Whether the upgrade has added order_items.access_from.
