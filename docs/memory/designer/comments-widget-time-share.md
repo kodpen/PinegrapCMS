@@ -7,6 +7,9 @@ module: widgets_comments
 ## What does the Time option do?
 The comments widget's Display section has **Time**: *Date* (default) or *How long ago*. It sets option `time` (`date`/`ago`) in `pg_comments_widget_options()`. It fills the `__comment_time` token; `__comment_date` and `__comment_datetime` are unchanged.
 
+## Why does Time change nothing on a shipped design?
+The shipped designs and the first starter bind `__comment_date`, which the option leaves alone. The Display section then says so under Time and names the value to bind (`_sdCommentsTimeUnused()`, #23525): a layout with a comment date and no `__comment_time`.
+
 ## How is the short time written?
 `pg_comments_widget_short_time($seconds, $date, $words)`: under 60 s "now", under an hour "{n} min", under a day "{n} h", under a week "{n} d", from a week on the date (`get_absolute_time` type date). The words come from `pg_comments_widget_time_words()` (`lang('now')`, `lang('{var:1} min')`, `lang('{var:1} h')`, `lang('{var:1} d')`).
 

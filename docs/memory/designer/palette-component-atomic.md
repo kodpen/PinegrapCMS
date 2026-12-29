@@ -11,6 +11,7 @@ description: Palette components explode into a node tree; only btn, badge (atomi
 ## How is a button edited?
 - Both models are edited from one panel: `propsButtonLinkOptions()` serves `component`/`btn` and semantic `<a>`/`<button>`; component branch reads props, semantic branch reads `cssClass`. Do not write two panels.
 - Variant / Outline / Size rows sit behind `displayStyle === 'btn'`: without `.btn`, `btn-sm` does nothing, so the row is not drawn.
+- "No styling" and Variant "None" are offered only for a semantic button, whose class is its look: the `btn` component always draws `btn-<variant>`, Primary when none is stored, so there they changed nothing (#23525).
 - **The palette's Button item produces semantic** (`<a class="btn btn-primary">`, `createFromPalette()` `ctype === 'btn'`); `component`/`btn` nodes come from ready-made trees: palette components and blocks (card, pricing, hero...), system widget layouts, the navbar's add-button action.
 
 ## Can a component button hold children?
