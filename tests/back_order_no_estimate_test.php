@@ -106,3 +106,73 @@ function test_back_order_dates_are_worked_out_after_the_lines_took_the_stock()
 
 	pg_assert_true(($lines !== false) && ($dates > $lines));
 }
+
+/**
+ * The two dates an order for one unit of a pre-order (27 February, placed on
+ * 29 December) stores, with $stock pieces in the shop before its line takes
+ * one: the functions' own source, where the database and get_ship_date() are
+ * stand-ins.
+ */
+function _back_order_preorder_dates($stock)
+{
+	static $loaded = false;
+
+	if (!$loaded) {
+		$code = '';
+		foreach (array('order_completion' => array('pg_order_complete_preorder_days', 'pg_order_complete_ship_dates'), 'preorder' => array('pg_preorder_address_days')) as $module => $names) {
+			require_once(dirname(__DIR__) . '/pinegrap/includes/fn/' . $module . '.php');
+			$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/' . $module . '.php');
+			foreach ($names as $name) {
+				$start = strpos($source, 'function ' . $name . '(');
+				$code .= substr($source, $start, strpos($source, "\n}\n", $start) - $start + 3);
+			}
+		}
+
+		eval('namespace PgBackOrderPreorder;
+			const ECOMMERCE_SHIPPING = true;
+			class Stub { public static $stock = 0; public static $stored = null; }
+			function e($value) { return addslashes((string) $value); }
+			function db_items($sql) {
+				if (strpos($sql, "FROM ship_tos") !== false) {
+					return array(array("id" => "5", "ship_to_name" => "myself", "country" => "DE", "country_id" => "", "arrival_date" => "0000-00-00", "shipping_method_id" => "7", "handle_days" => "0", "base_transit_days" => "7", "adjust_transit" => "0", "transit_on_sunday" => "1", "transit_on_saturday" => "1"));
+				}
+				return (strpos($sql, "products.inventory") !== false) ? array(array("inventory" => "1", "inventory_quantity" => (string) Stub::$stock, "preorder" => "1", "preorder_date" => "2027-02-27")) : array();
+			}
+			function db($sql) { return 0; }
+			function db_q($sql, $values = array()) { Stub::$stored = $values; return true; }
+			function pg_schema_has($table, $column) { return true; }
+			function pg_product_preorder_ready() { return true; }
+			function pg_preorder_select_sql($table, $more) { return ""; }
+			function pg_stock_web_sql($table, $which) { return "products.inventory_quantity"; }
+			function pg_order_item_active_sql() { return ""; }
+			function pg_preorder_today() { return "2026-12-29"; }
+			function pg_pack_back_order_addresses(array $ids) { return array(); }
+			function get_ship_date($request) { return array("status" => "success", "ship_date" => max("2026-12-29", $request["from"])); }
+			' . preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $code));
+		$loaded = true;
+	}
+
+	\PgBackOrderPreorder\Stub::$stock = $stock;
+	$days = \PgBackOrderPreorder\pg_order_complete_preorder_days(1);
+	\PgBackOrderPreorder\Stub::$stock = max(0, $stock - 1); // the line takes its unit
+	\PgBackOrderPreorder\pg_order_complete_ship_dates(1, (int) strtotime('2026-12-29 10:00:00'), '', 0, $days);
+
+	return array_slice(\PgBackOrderPreorder\Stub::$stored, 0, 2);
+}
+
+function test_back_order_last_piece_of_a_preorder_that_came_in_ships_now()
+{
+	pg_assert_same(array('2026-12-29', '2027-01-05'), _back_order_preorder_dates(1), 'the last piece is the buyer\'s');
+	pg_assert_same(array('2026-12-29', '2027-01-05'), _back_order_preorder_dates(2), 'one is left');
+	pg_assert_same(array('2027-02-27', '2027-03-06'), _back_order_preorder_dates(0), 'none here: the pre-order\'s day');
+}
+
+// The days are read before the lines take the stock, and are the ones used.
+function test_back_order_preorder_days_are_read_before_the_lines_took_the_stock()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/order_completion.php');
+	$read = strpos($source, '    $preorder_days = pg_order_complete_preorder_days($order_id);');
+
+	pg_assert_true(($read !== false) && ($read < strpos($source, '$collected = pg_order_complete_lines(')));
+	pg_assert_contains("\$user_id, \$preorder_days);", $source);
+}

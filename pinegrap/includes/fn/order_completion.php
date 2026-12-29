@@ -1602,6 +1602,10 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         pg_order_complete_campaigns($contact_id, $order_id);
     }
 
+    // The day each address's pre-orders come in, before the lines take the
+    // stock: the buyer of the last piece in the shop does not wait for it.
+    $preorder_days = pg_order_complete_preorder_days($order_id);
+
     // What each line does, and the reward points and contact groups the
     // lines collect. The lines' e-mails (gift cards, form answers, the
     // product's page) speak the receipt's language.
@@ -1634,7 +1638,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // Each recipient's ship and delivery dates, and the address book of an
     // account auto-registration created or found. After the lines: what they
     // took from the stock tells which address has goods on back order.
-    pg_order_complete_ship_dates($order_id, $values['order_date'], $context['auto_registration'], $user_id);
+    pg_order_complete_ship_dates($order_id, $values['order_date'], $context['auto_registration'], $user_id, $preorder_days);
 
     $contact_groups = $collected['contact_groups'];
 
@@ -2613,6 +2617,27 @@ function pg_order_method_knows_no_time(array $method, $transit_days)
 }
 
 /**
+ * pg_preorder_address_days() of every address of an order being placed.
+ *
+ * @param int $order_id its lines have not taken stock yet
+ * @return array ship_tos.id => first, last
+ */
+function pg_order_complete_preorder_days($order_id)
+{
+    $days = array();
+
+    if (!ECOMMERCE_SHIPPING || ((int) $order_id <= 0)) {
+        return $days;
+    }
+
+    foreach ((array) db_items("SELECT id FROM ship_tos WHERE order_id = '" . (int) $order_id . "'") as $ship_to) {
+        $days[(int) $ship_to['id']] = pg_preorder_address_days($ship_to['id']);
+    }
+
+    return $days;
+}
+
+/**
  * Writes each recipient's ship and estimated delivery dates, and, for an
  * order whose customer auto-registration created ('new') or found
  * ('existing') an account, adds the recipients to that account's address
@@ -2628,9 +2653,11 @@ function pg_order_method_knows_no_time(array $method, $transit_days)
  * @param int    $order_date        unix time the order was placed
  * @param string $auto_registration '', 'new' or 'existing'
  * @param int    $user_id           the account auto-registration used
+ * @param array  $preorder_days     pg_order_complete_preorder_days(), read
+ *                                  before the lines took their stock
  * @return void
  */
-function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration, $user_id)
+function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration, $user_id, array $preorder_days)
 {
     $order_id = (int) $order_id;
 
@@ -2769,7 +2796,7 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
 
             // The address ships from the day its first goods are there, and
             // the delivery is over when its last pre-order has come.
-            $preorder_days = pg_preorder_address_days($ship_to['id']);
+            $waits = $preorder_days[(int) $ship_to['id']] ?? array('first' => '', 'last' => '');
 
             // Goods on back order have no day yet, so the address has none.
             if (isset($back_orders[(int) $ship_to['id']])) {
@@ -2777,7 +2804,7 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
             }
 
             // Nobody said how long anything takes: neither date is stored.
-            if ($knows_no_time && ((int) $preparation_time === 0) && ($preorder_days['first'] === '')) {
+            if ($knows_no_time && ((int) $preparation_time === 0) && ($waits['first'] === '')) {
                 continue;
             }
 
@@ -2786,7 +2813,7 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
             $response = get_ship_date(array(
                 'preparation_time' => $preparation_time,
                 'shipping_method' => array('id' => $ship_to['shipping_method_id']),
-                'from' => $preorder_days['first']));
+                'from' => $waits['first']));
 
             if ($response['status'] == 'error') {
                 continue;
@@ -2795,11 +2822,11 @@ function pg_order_complete_ship_dates($order_id, $order_date, $auto_registration
             $ship_date = $response['ship_date'];
             $complete_date = $ship_date;
 
-            if ($preorder_days['last'] !== $preorder_days['first']) {
+            if ($waits['last'] !== $waits['first']) {
                 $complete_date = get_ship_date(array(
                     'preparation_time' => $preparation_time,
                     'shipping_method' => array('id' => $ship_to['shipping_method_id']),
-                    'from' => $preorder_days['last']))['ship_date'] ?? $ship_date;
+                    'from' => $waits['last']))['ship_date'] ?? $ship_date;
             }
 
         // A requested arrival date: work back from it by the transit time,
