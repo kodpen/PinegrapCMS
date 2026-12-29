@@ -11347,8 +11347,11 @@
         open: function (taskId, defaults, onSaved) {
             var self = this;
 
+            // Only the task asked for last is drawn: a late answer would take
+            // the place of another task, or of a new one being typed.
+            var asked = self.asked = (self.asked || 0) + 1;
+
             self.build();
-            self.onSaved = onSaved || null;
 
             if (taskId) {
                 api('ws_task_get', { task_id: taskId }).then(function (data) {
@@ -11363,10 +11366,16 @@
                         window.PGWsMyTasks.read(taskId);
                     }
 
+                    if (asked !== self.asked) {
+                        return;
+                    }
+
+                    self.onSaved = onSaved || null;
                     self.render(data.task, {});
                     showOffcanvas(self.node);
                 }).catch(fail);
             } else {
+                self.onSaved = onSaved || null;
                 self.render(null, defaults || {});
                 showOffcanvas(self.node);
             }
