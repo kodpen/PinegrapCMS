@@ -17,7 +17,7 @@ module: translate
 
 ## What do Google's rules ask, and what is not done?
 - Attribution page of Cloud Translation: "powered by Google Translate" near the result, a link to `http://translate.google.com`, the name unchanged. The official badge is a picture; the line is text, as nothing is loaded from Google.
-- They also ask that Google's warranty disclaimer be available on the site. The software does not print it; the site's owner puts it on a page.
+- They also ask that Google's warranty disclaimer be available on the site. The software does not print it: the help line under the switch tells the administrator to put it on the site's own terms page, and links to Google's page with the wording (`https://docs.cloud.google.com/translate/attribution`, heading "Disclaimer").
 
 ## What does an update do?
 - Step 11.0.459 (`upgrade_2026_11_0_translation_attribution()`) turns the switch off once on a running site and keeps `config_text` `translation_attribution_start` = `off`; with the mark there it does nothing, so the administrator's later choice stays.
