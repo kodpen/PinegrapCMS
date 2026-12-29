@@ -132,3 +132,17 @@ function test_workspace_rounder_lists_my_tasks_one_line()
 	pg_assert_contains("@container ws-bar (max-width: 84rem) {\n    .ws-bar-tasks:has(> .ws-bar-agents:not(.d-none)) .ws-bar-views-seg {\n      display: none;", $rule, 'earlier beside the Agent channels switch');
 	pg_assert_contains(".ws-bar-list.ws-bar-tasks > .ws-bar-search {\n    min-width: 4rem;", $css, 'on a phone the search leaves the line its other parts at a doubled text');
 }
+
+// From 576 px the Decision Timeline's bar goes on to a second row when its
+// choices would not fit whole beside the open Assistant column; the shared
+// rule's one row squeezed them to "All ch…". The search gives way first.
+function test_workspace_rounder_lists_timeline_bar_wraps()
+{
+	$css = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$rule = preg_match('/\n@media \(min-width: 576px\) \{\n  \.pg-toolbar\.ws-bar\.ws-bar-tl \{.*?\n\}\n/s', $css, $match) ? $match[0] : '';
+
+	pg_assert_true($rule !== '', 'the bar of the Decision Timeline has its own rule from 576 px');
+	pg_assert_contains(".pg-toolbar.ws-bar.ws-bar-tl {\n    flex-wrap: wrap;", $rule, 'no choice is squeezed, the line wraps');
+	pg_assert_contains(".ws-bar-tl > .ws-bar-search {\n    flex: 99 1 6rem;", $rule, 'the search gives way before the line wraps');
+	pg_assert_contains('max-width: 230px;', $rule, 'and is never wider than on the other screens');
+}

@@ -33710,6 +33710,25 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     padding: .55rem .65rem;
   }
 }
+/* From 576 px the Decision Timeline's bar takes a second row when its
+   choices do not fit whole, as beside the open Assistant column: they are
+   never squeezed until "All channels" cannot be read. The search gives way
+   first, down to 6rem; what goes on to the second row stands at its end. */
+@media (min-width: 576px) {
+  .pg-toolbar.ws-bar.ws-bar-tl {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .ws-bar-tl > .ws-bar-search {
+    flex: 99 1 6rem;
+    width: auto;
+    min-width: 0;
+    max-width: 230px;
+  }
+  .ws-bar-tl > .ws-bar-search > input {
+    width: 100%;
+  }
+}
 /* The Decision Timeline in the rounder look (board T5): under 576 px the
    search takes the free width (.ws-bar-list) and "Filter" follows it as a
    round icon button of the touch size, a pill while it carries a count. */
