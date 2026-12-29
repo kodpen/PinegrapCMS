@@ -1,6 +1,6 @@
 ---
 name: erp-return-screen
-description: Which invoice the return screen opens for (erp_return_refusal(): issued invoices only) and how it writes quantities and fits a phone (PR #5708).
+description: Which invoice the return screen opens for (erp_return_refusal(): issued invoices only) and how it writes quantities and fits a phone (PR #5708), event tickets and goods not sent.
 ---
 
 ## Which invoices take a return?
@@ -22,5 +22,10 @@ description: Which invoice the return screen opens for (erp_return_refusal(): is
 ## What does it say of an order's event tickets?
 - Opened from an invoice whose order still holds valid tickets, it names how many and links to "Record a Return" on the order (`pg_return_erp_tickets_note()`, `includes/fn/return_tickets.php`): a return written here corrects the invoice alone, the tickets stay valid and their places taken. Before (#22781) nothing said so, and a school that came with fewer pupils kept its tickets and seats.
 - Not after a refund or a return on the order (`back_order`, `refund` in the address): its tickets were dealt with there. The link shows only to who may open the shop's orders.
+
+## What does it say of goods the order did not send yet?
+- Architect (2026-12-29): the return of goods not sent is written on the order. A return invoice changes nothing there, so the units would still be picked, packed and counted against a pre-order limit, and the buyer would get the money and the goods (#23163).
+- `includes/erp/return_unsent.php`: the screen counts them (`pg_orders_units_to_send()`, which stays as it is and reads no return invoice), says so and links to "Record a Return". Their quantity opens empty, or at what has left; shipping and surcharge lines open empty too. The form still takes a typed quantity: goods handed over with nothing recorded read as not sent.
+- Not after a refund or a return on the order, not for a cancelled order, a service or a download, nor an order older than 90 days with nothing recorded.
 
 Related: docs/memory/erp/erp-return-documents.md, docs/memory/erp/erp-number-input-and-display.md

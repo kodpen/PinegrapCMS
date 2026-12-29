@@ -811,6 +811,7 @@
     "Goods lost this month": "Mercancía perdida este mes",
     "Goods made and used": "Mercancías elaboradas y usadas",
     "Goods not received in full yet": "Mercancías aún no recibidas por completo",
+    "Goods of this invoice's order not sent yet: {var:1}. A return written here corrects the invoice alone: they would still be picked and sent. To give them back, record the return on the order; its return invoice follows from there.": "Artículos del pedido de esta factura aún sin enviar: {var:1}. Una devolución escrita aquí corrige solo la factura: los artículos se prepararían y enviarían igualmente. Para devolverlos, registre la devolución en el pedido; su factura de devolución sale de allí.",
     "Goods of your order #{var:1} are sent to you again": "Se le envía de nuevo mercancía de su pedido n.º {var:1}",
     "Goods received": "Mercancías recibidas",
     "Goods received back": "Mercancías devueltas recibidas",
