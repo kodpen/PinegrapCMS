@@ -104,3 +104,28 @@ function test_mail_page_failure_leaves_out_one_ended_profile()
 	pg_assert_true(($drawn !== false) && ($drawn < strpos($source, "get_page_content(\$recurring_profile['recurring_profile_disabled_email_page_id']")), 'the e-mail draws its page this way');
 	pg_assert_same(1, preg_match('/if \(\$body === null\) \{\s*continue;/', substr($source, (int) $drawn, $send - (int) $drawn)), 'the job goes on with the next profile');
 }
+
+// The page is drawn after the card was charged and the order written: an
+// error there left out the later steps and stopped the renewals after it.
+function test_mail_page_failure_never_ends_an_order()
+{
+	foreach (array(
+		'pg_order_complete_receipt'           => 1,
+		'pg_order_complete_line_gift_cards'   => 1,
+		'pg_order_complete_line_form_create'  => 2,
+		'pg_order_complete_line_email_page'   => 1,
+		'pg_order_complete_rewards'           => 1,
+	) as $name => $pages) {
+		$source = _mail_page_failed_source('includes/fn/order_completion.php', $name);
+
+		pg_assert_same($pages, substr_count($source, 'get_page_content('), $name . '() draws its pages');
+		pg_assert_same($pages, preg_match_all('/pg_mail_page_body\((?:(?!pg_mail_page_body\().)*?get_page_content\(/s', $source), $name . '() draws each of them this way');
+		pg_assert_true((strpos($source, '$body === null') !== false) || (strpos($source, '$body !== null') !== false), $name . '() looks whether it was drawn');
+	}
+
+	// The buyer still gets a receipt and the recipient the card's code.
+	$receipt = _mail_page_failed_source('includes/fn/order_completion.php', 'pg_order_complete_receipt');
+	pg_assert_same(1, preg_match('/if \(\$body === null\) \{\s*\$format = \'plain_text\';/', $receipt), 'the receipt goes out as plain text');
+	$cards = _mail_page_failed_source('includes/fn/order_completion.php', 'pg_order_complete_line_gift_cards');
+	pg_assert_same(1, preg_match('/if \(\$body === null\) \{\s*\$line = pg_order_gift_card_email_line\(\$line, false\);/', $cards), 'the gift card goes out as plain text');
+}
