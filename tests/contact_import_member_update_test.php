@@ -56,6 +56,21 @@ function test_contact_import_member_skip_sentence()
 	pg_assert_same('', pg_contact_import_member_skip_sentence('end', 'M-1'), 'the end date has its own sentence');
 }
 
+function test_contact_import_names_a_member_id_repeated_in_the_file()
+{
+	$again = pg_contact_import_member_again_sentence(' 00007 ', 8, 903);
+
+	pg_assert_contains('"00007"', $again, 'the member id as written, with its zeros');
+	pg_assert_contains('8', $again, 'the line that had it first');
+	pg_assert_same('', pg_contact_import_member_again_sentence('00007', 0, 8), 'the first row of the file for this contact');
+	pg_assert_same('', pg_contact_import_member_again_sentence('00007', 8, 8), 'the same row, done over after a cut');
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/import_contacts.php');
+	pg_assert_contains("\$note('=', 'member_lines', \$contact_id, \$line)", $screen, 'a new contact keeps its line');
+	pg_assert_contains("\$note('=', 'member_lines', \$known_id, \$line)", $screen, 'a corrected one keeps its line');
+	pg_assert_contains('$name_row($line, $again, true)', $screen, 'named before the changed values');
+}
+
 function test_contact_import_update_values_writes_filled_cells_only()
 {
 	$names = array(0 => 'first_name', 1 => 'member_id', 2 => 'mobile_phone', 3 => 'company', 4 => 'opt_in', 5 => 'expiration_date', 7 => 'home_phone');

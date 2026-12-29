@@ -7,7 +7,7 @@ module: contact_import
 ## What does the mode "Update the contacts whose member ID matches" do?
 - Owner (2026-12-24): a third import mode, off at first; without it an import is as before. For sites that keep their members in another program and import the same list again.
 - `pg_contact_import_member_action()` (pure) decides a row: no member ID or no match makes a new contact; one match updates it; several matches, a contact the user may not edit, a member ID that cannot be read whole (shortened by the spreadsheet, longer than the column) or an unreadable end date skip the row, and the result names it.
-- The member ID is compared as sign-in and renewals compare it, by the column's collation. A member ID repeated in the file matches the contact its first row made.
+- The member ID is compared as sign-in and renewals compare it, by the column's collation. A member ID repeated in the file matches the contact its first row made or corrected: it is written over it, and the result names the row and the earlier line among the skipped ones (`pg_contact_import_member_again_sentence()`, #23279). Before, one ID given to two people replaced the first without a word.
 - The result counts updated, created and skipped; the skipped rows are listed first. A file without a Member ID column makes new contacts and a warning says so.
 
 ## What does an update write?

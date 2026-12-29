@@ -375,7 +375,8 @@ if (!$_POST) {
         pg_list_run_note($run, $change);
     };
 
-    // A row changed or skipped, with its reason; $skipped for the second.
+    // A row changed or skipped, with its reason; $skipped for the second and
+    // for a row written over an earlier one: these are listed first.
     $name_row = function ($line, $reason, $skipped = false) use ($note) {
         $note('>', 'problems', $skipped ? array($line, $reason, true) : array($line, $reason));
     };
@@ -474,6 +475,8 @@ if (!$_POST) {
         'contacts' => array(),
         'opted_in' => array(),
         'opted_out_on_file' => 0,
+        // The first line of the file that stood for a contact, by its id.
+        'member_lines' => array(),
         // Rows whose Opt In cell said neither yes nor no.
         'silent' => 0,
         // Contacts created and not yet in the audit trail: written in
@@ -621,6 +624,15 @@ if (!$_POST) {
                         $row_address = $written['after']['email_address'];
                         $note('+', 'updated');
 
+                        $first_line = $run['totals']['member_lines'][$known_id] ?? 0;
+                        $again = pg_contact_import_member_again_sentence($row[$member_id_key] ?? '', $first_line, $line);
+
+                        if ($again !== '') {
+                            $name_row($line, $again, true);
+                        } elseif (!$first_line) {
+                            $note('=', 'member_lines', $known_id, $line);
+                        }
+
                         if (($written['before']['opt_in'] === '1') && ($written['after']['opt_in'] !== '1')) {
                             if (isset($run['totals']['contacts'][$known_id])) {
                                 $note('-', 'opted_in', $known_id);
@@ -692,6 +704,10 @@ if (!$_POST) {
                 $note('=', 'contacts', $contact_id, 1);
                 $note('>', 'audit', $contact_id);
                 $note('+', 'created');
+
+                if ($updates_members) {
+                    $note('=', 'member_lines', $contact_id, $line);
+                }
 
                 // One that an earlier try wrote may be opted out by now.
                 if ($run['made'] && ($row_opt_in['values']['opt_in'] === '1')) {
