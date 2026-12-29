@@ -23,7 +23,7 @@ description: How the Workspace draws an agent's face: a hexagon, its uploaded pi
 
 ## Where does the small mark before a message's model come from?
 - `ws_message_payload()` sends `model_mark` beside `model`: the mark's address at `WS_MODEL_MARK_SIZE` (18), '' for a deleted message, no model or a name nobody knows. `ws_model_mark()` names it from the model's own name, never from the assistant's provider: an OpenRouter answer by `anthropic/claude-…` has Claude's mark.
-- Every message the panel draws (first page, live updates, older ones, threads) comes from that one builder. JavaScript puts `img.ws-msg-model-mark` inside `ws-msg-model`; its negative block margin keeps the line's height.
+- Every message the panel draws (first page, live updates, older ones, threads) comes from that one builder. JavaScript puts `img.ws-msg-model-mark` inside `ws-msg-model`; its negative block margins keep the line's height, and a name longer than the column is cut with an ellipsis, not wrapped.
 - Only a line that names a model has it: a model assistant's answer. An application agent's reported model stands on its card, not on its messages; the guest page joins role and model in one text without a mark.
 
 ## Who has no hexagon?

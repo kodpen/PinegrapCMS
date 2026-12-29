@@ -20929,6 +20929,17 @@
             if (message.model) {
                 var wrote = el('span', 'ws-msg-model', message.model);
 
+                // Its mark, a decoration: the text says the model.
+                if (message.model_mark) {
+                    var modelMark = el('img', 'ws-msg-model-mark');
+
+                    modelMark.alt = '';
+                    modelMark.width = 18;
+                    modelMark.height = 18;
+                    modelMark.src = message.model_mark;
+                    wrote.insertBefore(modelMark, wrote.firstChild);
+                }
+
                 wrote.title = message.model;
                 meta.appendChild(wrote);
             }
