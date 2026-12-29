@@ -418,6 +418,8 @@ function pg_withdrawal_delivery_html(array $statement, $ship_to_id, array $deliv
     if (!$quantities) {
         if (($ship_to_id === 0) && $unpaid) {
             $why = pg_return_unpaid_text();
+        } elseif ($delivery['unsent']) {
+            return pg_withdrawal_unsent_html($title, $delivery['unsent'], $names);
         } elseif (($ship_to_id > 0) && !$delivery['sent']) {
             $why = lang('Not sent yet, so there is nothing to come back. Do not send these goods; refund them on the order\'s screen, or cancel the order when the buyer keeps nothing of it.');
         } else {
@@ -466,7 +468,23 @@ function pg_withdrawal_delivery_html(array $statement, $ship_to_id, array $deliv
                         <input type="hidden" name="ship_to_id" value="' . (int) $ship_to_id . '">' . $fields . '
                         <p class="form-text">' . h($does) . '</p>
                         <button type="submit" name="action" value="return" class="pg-button ' . ($first ? 'pg-button-fill' : 'pg-button-quiet') . '"><i class="bi bi-arrow-return-left" aria-hidden="true"></i>' . h(lang('Open the return')) . '</button>
-                    </form>');
+                    </form>') . ($delivery['unsent'] ? pg_withdrawal_unsent_html($title, $delivery['unsent'], $names) : '');
+}
+
+/**
+ * The pieces of a statement that never left the shop, of an address other
+ * goods left for: what to do with them, as no return can.
+ *
+ * @param string $title  the delivery's
+ * @param array  $unsent order line id => pieces
+ * @param array  $names  pg_withdrawal_line_names()
+ * @return string HTML
+ */
+function pg_withdrawal_unsent_html($title, array $unsent, array $names)
+{
+    return pg_withdrawal_card_html($title, '
+                    <p class="mb-5">' . implode('<br>', array_map('h', pg_withdrawal_lines_text($unsent, $names))) . '</p>
+                    <p class="form-text mt-0 mb-0">' . h(lang('Not sent yet, so there is nothing to come back. Do not send these goods; refund them on the order\'s screen, then mark the statement as handled.')) . '</p>');
 }
 
 /**

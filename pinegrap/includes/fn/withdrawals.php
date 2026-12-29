@@ -1209,6 +1209,17 @@ function pg_withdrawal_pieces_left($id)
         return array();
     }
 
+    return _pg_withdrawal_lines_less_returned($statement);
+}
+
+/**
+ * The pieces a statement names, less those a return opened from it holds.
+ *
+ * @param array $statement pg_withdrawal_load()
+ * @return array order line id => pieces
+ */
+function _pg_withdrawal_lines_less_returned(array $statement)
+{
     $left = $statement['lines'];
 
     foreach ((array) db_items(
@@ -1216,7 +1227,7 @@ function pg_withdrawal_pieces_left($id)
             order_return_items.order_item_id, order_return_items.quantity
         FROM order_returns
         INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
-        WHERE order_returns.withdrawal_id = '" . (int) $id . "' AND order_returns.order_id = '" . (int) $statement['order_id'] . "'") as $row) {
+        WHERE order_returns.withdrawal_id = '" . (int) $statement['id'] . "' AND order_returns.order_id = '" . (int) $statement['order_id'] . "'") as $row) {
         if (isset($left[(int) $row['order_item_id']]) && pg_return_holds_goods($row)) {
             $left[(int) $row['order_item_id']] = max(0, $left[(int) $row['order_item_id']] - (int) $row['quantity']);
         }
@@ -1227,18 +1238,36 @@ function pg_withdrawal_pieces_left($id)
 
 /**
  * The lines a return opened from a statement may take: at most the pieces the
- * statement names and no return of it holds.
+ * statement names and no return of it holds, without those that never left
+ * the shop. Of a line sent in part the pieces that stayed are the ones
+ * withdrawn first, by the earliest statement; a line nobody recorded the
+ * sending of (sent null) is not cut.
  *
  * @param array $lines pg_return_order_lines()'s, read without the statement
  * @param int   $id
- * @return array the same lines, returnable cut
+ * @return array the same lines, returnable cut, with unsent (the pieces of
+ *               the statement that were not sent)
  */
 function pg_withdrawal_return_lines(array $lines, $id)
 {
     $left = pg_withdrawal_pieces_left($id);
+    $before = array();
+
+    if ($left && array_filter($lines, function ($line) { return isset($line['sent']) && ((int) $line['sent'] < (int) $line['quantity']); })) {
+        foreach (pg_withdrawals_of_order(pg_withdrawal_load($id)['order_id']) as $other_id => $other) {
+            if (($other_id < (int) $id) && ((string) $other['status'] !== 'refused')) {
+                foreach (_pg_withdrawal_lines_less_returned($other) as $item_id => $pieces) {
+                    $before[$item_id] = ($before[$item_id] ?? 0) + $pieces;
+                }
+            }
+        }
+    }
 
     foreach ($lines as $item_id => $line) {
-        $lines[$item_id]['returnable'] = min((int) $line['returnable'], $left[$item_id] ?? 0);
+        $stated = $left[$item_id] ?? 0;
+        $unsent = isset($line['sent']) ? min($stated, max(0, (int) $line['quantity'] - (int) $line['sent'] - ($before[$item_id] ?? 0))) : 0;
+        $lines[$item_id]['unsent'] = $unsent;
+        $lines[$item_id]['returnable'] = min((int) $line['returnable'], $stated - $unsent);
     }
 
     return $lines;

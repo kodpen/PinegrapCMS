@@ -89,6 +89,7 @@ $standing = pg_withdrawal_standing($statement);
 $status = (string) $statement['status'];
 $waits = ($status === 'received');
 $money_due = pg_withdrawals_money_due(array($statement))[$id];
+$money_waits = $money_due['waits'] && (!$waits || pg_withdrawal_goods_awaited($standing));
 $order = db_item("SELECT order_number, order_date FROM orders WHERE id = '" . (int) $statement['order_id'] . "'");
 $order_number = (string) ($order['order_number'] ?? $statement['order_id']);
 $sources = array(
@@ -118,7 +119,7 @@ foreach ($standing['returns'] as $return_id) {
 
 $output_status = $kv(array(
     lang('Stated on') => h(pg_withdrawal_time_text($statement['submitted_at'])),
-    lang('Money due by') => ($money_due['day'] === '') ? '' : h(pg_return_day_text($money_due['day'])) . ($money_due['waits'] ? '<span class="pg-kv-note">' . h(lang('It may wait until the goods are back or the buyer shows they were sent.')) . '</span>' : ''),
+    lang('Money due by') => ($money_due['day'] === '') ? '' : h(pg_return_day_text($money_due['day'])) . ($money_waits ? '<span class="pg-kv-note">' . h(lang('It may wait until the goods are back or the buyer shows they were sent.')) . '</span>' : ''),
     lang('Confirmation to the buyer') => ((int) $statement['receipt_sent_at'] > 0) ? h(lang(array('string' => 'Sent {var:1}', 'vars' => array(pg_return_time_text($statement['receipt_sent_at']))))) : h(lang('Not sent yet')),
     lang('Answered on') => ((int) $statement['handled_at'] > 0) ? h(pg_return_time_text($statement['handled_at']))
         . (isset(pg_return_user_names(array($statement['handled_by']))[(int) $statement['handled_by']]) ? '<span class="pg-kv-note">' . h(pg_return_user_names(array($statement['handled_by']))[(int) $statement['handled_by']]) . '</span>' : '') : '',
