@@ -11376,6 +11376,7 @@
             self.task = task;
             self.refsChanged = null;
             self.notesDrawn = null;
+            self.figuresChanged = null;
             // New task's part "Fields" (workspace_task_read.js) sets these.
             self.newFieldValues = null;
             self.fieldRefused = null;
@@ -11682,19 +11683,31 @@
                 body.appendChild(self.delegatePart.node);
             }
 
+            // A part that saved something draws itself again; the figure
+            // beside its heading is the read page's.
+            var figuresDrawn = function () {
+                if (self.figuresChanged) {
+                    self.figuresChanged();
+                }
+            };
+            var partChanged = function () {
+                figuresDrawn();
+                self.changed();
+            };
+
             // The time spent and the tasks it waits for: their own rights,
             // their own requests (workspace_task_time.js, workspace_task_links.js).
             if (task && task.time && window.PGWsTaskTime) {
-                body.appendChild(window.PGWsTaskTime.drawer(task, partHelpers(), function () { self.changed(); }));
+                body.appendChild(window.PGWsTaskTime.drawer(task, partHelpers(), partChanged));
             }
 
             if (task && task.links && window.PGWsTaskLinks) {
-                body.appendChild(window.PGWsTaskLinks.drawer(task, partHelpers(), function () { self.changed(); }));
+                body.appendChild(window.PGWsTaskLinks.drawer(task, partHelpers(), partChanged));
             }
 
             // The customer asked to approve the task (workspace_task_approval.js).
             if (task && task.approvals && window.PGWsTaskApproval) {
-                body.appendChild(window.PGWsTaskApproval.drawer(task, partHelpers()));
+                body.appendChild(window.PGWsTaskApproval.drawer(task, partHelpers(), figuresDrawn));
             }
 
             // The survey answer a low score's follow-up is about.
