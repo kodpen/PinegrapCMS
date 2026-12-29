@@ -18,13 +18,16 @@ description: Decisions made, product part 461 (2026-12-28): a cut keeper's run g
 
 ## Can a kept part of a returned set be returned later? (owner, 2026-12-28, agent channel poll 630, message 12520)
 - Asked: a buyer returned a set and kept parts of it (`decisions-made-schema-125.md`); inside the return period a kept part comes back. Owner: "Sonradan iade edilebilsin". Not chosen: stays refused.
-- Up to its kept units, for the share taken off the first refund, as a return of its own with its own return invoice; the last day by `pg_return_period_days_of()` alone. After 2026.11.0; until then the refusal says the shop can refund by hand.
+- Up to its kept units, for the share taken off the first refund, as a return of its own with its own return invoice; the last day by `pg_return_period_days_of()` alone. Until it has landed the refusal says the shop can refund by hand.
 
 ## Does a pre-order sold at the counter wait for its goods? (owner, 2026-12-28, agent channel poll 634, message 12587)
 - Asked: a counter sale counted as handed over at the sale, so a pre-order sold there was owed to nobody. Owner: "Tezgâhta satılsın, teslimi beklesin". Not chosen: the counter refuses pre-orders for good.
-- Such a line waits like the site's: among the units to send and held, served first by goods that come in, until staff say "Handed over" on the order. After 2026.11.0; in 2026.11.0 the counter refuses the line with its reason (architect).
+- Such a line waits like the site's: among the units to send and held, served first by goods that come in, until staff say "Handed over" on the order. Until it has landed the counter refuses the line with its reason (architect).
 
 ## Does Done before a booking's end free its room? (owner, 2026-12-28, agent channel poll 635, message 12588)
 - Asked: a booking marked Done early kept its room or device busy until its end. Owner: "Sorarak serbest kalsın". Not chosen: stays as it is.
 - Done before the end brings the box "Free the rest of the time", ticked: the room or device and the staff member's time are free from that moment. The booked times, price and invoice stay; the API behaves as today unless the caller says so.
-- After 2026.11.0. A column for the moment it was freed needs his yes, asked apart.
+- Built without a new column (#23550); a column for the moment it was freed would need his yes, asked apart.
+
+## When are the kept part's return, the counter's pre-order and the early Done built?
+- In the version open when each lands. Their "after 2026.11.0" was the architect's timing, never the owner's word, and fell on 2026-12-29: only he puts work after a release (`decisions-made-product-464.md`).
