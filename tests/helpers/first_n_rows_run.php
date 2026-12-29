@@ -191,4 +191,23 @@ take('fn/feedback_surveys', array('pg_feedback_survey_choices'));
 $new = pg_feedback_survey_choices();
 $out['survey'] = array('fields' => array_keys($new['fields']), 'users' => array_keys($new['users']), 'kept' => array_keys(pg_feedback_survey_choices(array(0, '7', 1105))['users']), 'events' => count($new['events']));
 
+// The volunteer hours waiting for approval: 510 on a shift still running,
+// older ones first, then 530 that wait.
+function _pg_volunteer_row_name($row) { return $row['first_name']; }
+function pg_volunteer_signup_minutes($row, $shift) { return 60; }
+$con->exec('CREATE TABLE volunteer_signups (id INT, programme_id INT, volunteer_id INT, shift_id INT, approved_at INT, state TEXT, check_in TEXT, check_out TEXT, worked_on TEXT, minutes INT)');
+$con->exec('CREATE TABLE volunteer_shifts (id INT, place TEXT, start_time TEXT, end_time TEXT)');
+$con->exec('CREATE TABLE volunteers (id INT, contact_id INT)');
+$con->exec('CREATE TABLE contacts (id INT, first_name TEXT, last_name TEXT, business_country TEXT, email_address TEXT)');
+$con->exec("INSERT INTO volunteers VALUES (1, 1)");
+$con->exec("INSERT INTO contacts VALUES (1, 'Ada', '', '', '')");
+$con->exec("INSERT INTO volunteer_shifts VALUES (1, 'Gate', '2026-12-01 08:00:00', '2026-12-31 18:00:00'), (2, 'Gate', '2026-12-02 08:00:00', '2026-12-02 18:00:00')");
+fill('volunteer_signups', 1041, function ($i) {
+	return array('id' => $i, 'programme_id' => 1, 'volunteer_id' => 1, 'shift_id' => ($i <= 510) ? 1 : (($i <= 1000) ? 2 : null), 'approved_at' => 0, 'state' => 'signed',
+		'check_in' => ($i <= 1000) ? '2026-12-02 08:00:00' : null, 'worked_on' => '2026-12-05', 'minutes' => (($i > 1000) && ($i <= 1040)) ? 60 : 0);
+});
+take('fn/volunteer_hours', array('pg_volunteer_hours_waiting', 'pg_volunteer_hours_queue_sql', 'pg_volunteer_hours_queue_count', 'pg_volunteer_hours_queue'));
+$queue = pg_volunteer_hours_queue(1, '2026-12-10 12:00:00');
+$out['hours'] = array(count($queue), min(array_keys($queue) ?: array(0)), pg_volunteer_hours_queue_count(1, '2026-12-10 12:00:00'), pg_volunteer_hours_queue_count(1, '2027-01-01 00:00:00'));
+
 echo '@@RESULT@@' . json_encode($out);

@@ -95,3 +95,12 @@ function test_first_n_rows_a_survey_keeps_what_it_stores()
 	pg_assert_same(520, $survey['events'], 'every event that takes reservations');
 	pg_assert_contains("\$fs_survey['fallback_user_id'], \$fs_survey['escalation_user_id']", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_feedback_survey.php'), 'the edit screen names the stored people');
 }
+
+function test_first_n_rows_hours_that_do_not_wait_yet_hide_none_that_do()
+{
+	pg_assert_same(array(500, 511, 530, 1040), first_n_rows_test_run('hours'), 'the 500 oldest that wait, and how many wait in all');
+
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/volunteer_hours_view.php';
+	$source = pg_test_function_source('pg_volunteer_hours_queue_html');
+	pg_assert_contains('$count > count($queue)', $source, 'a cut list says so');
+}
