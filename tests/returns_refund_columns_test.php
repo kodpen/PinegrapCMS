@@ -231,7 +231,7 @@ function test_returns_refund_columns_step_is_in_the_call_list()
 	pg_assert_same(1, preg_match_all('/\/\/ 11\.0\.34\b/', $entry), 'the label is used once');
 
 	foreach (array(
-		"install_add_column('order_returns', 'refund_amount', \"INT UNSIGNED NOT NULL DEFAULT 0\")",
+		"install_add_column('order_returns', 'refund_amount', \"BIGINT UNSIGNED NOT NULL DEFAULT 0\")",
 		"install_add_column('order_returns', 'refund_method', \"VARCHAR(10) NOT NULL DEFAULT ''\")",
 		"install_add_column('order_returns', 'refund_reference', \"VARCHAR(255) NOT NULL DEFAULT ''\")",
 		"install_add_column('order_returns', 'refund_unclear', \"TINYINT UNSIGNED NOT NULL DEFAULT 0\")",

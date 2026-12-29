@@ -51,12 +51,13 @@ function test_express_order_system_layout_boxes_are_as_wide_as_their_columns()
 {
 	$source = classic_checkout_test_source('get_express_order.php');
 
-	foreach (array('first_name', 'last_name', 'company', 'city', 'phone_number') as $field) {
+	foreach (array('first_name', 'last_name', 'city', 'phone_number') as $field) {
 		pg_assert_same("'50'", classic_checkout_test_width($source, 'billing_' . $field), $field);
 	}
 	foreach (array('address_1', 'address_2') as $field) {
 		pg_assert_same('pg_address_line_length()', classic_checkout_test_width($source, 'billing_' . $field), $field);
 	}
+	pg_assert_same('pg_order_company_length()', classic_checkout_test_width($source, 'billing_company'), 'company');
 	pg_assert_same("'100'", classic_checkout_test_width($source, 'billing_email_address'), 'email');
 
 	// No address line of the page keeps a width of its own.

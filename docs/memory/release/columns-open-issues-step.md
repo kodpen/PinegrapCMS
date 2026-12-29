@@ -1,6 +1,6 @@
 ---
 name: columns-open-issues-step
-description: Step 11.0.460 (eight new columns, twelve wider): what it does, its measured time and free disk on MariaDB and MySQL, how a form's limit follows a widened column, which money columns stay int
+description: Step 11.0.460 (eight new columns, twelve wider): what it does, its measured time and free disk on MariaDB and MySQL, how a form's limit follows a widened column
 module: address_lengths
 ---
 
@@ -15,15 +15,14 @@ module: address_lengths
 - A second run: no ALTER, 0.01 s at most, definitions and creation times unchanged.
 - Extra disk while orders is rebuilt: MariaDB 3,110 MB (the new copy, and the server's temporary sort files), MySQL 1,144 MB. So at most 2.7 times the table.
 - A table that is still MyISAM needs more: it becomes InnoDB on the way, larger, and is rebuilt. An update from 2026.3.1 (200,503 orders, 97 MB in MyISAM, 601,251 lines, one shared disk) stood still at 0 MB free with 350 MB, and used 837 MB at its peak (tried, 2026-12-29).
-- So the upgrade screen's "Free space" line asks 350 MB plus the largest need among `orders`, `order_items` and `contacts`: 3 times a table in InnoDB, 6 times one in any other engine (`install_free_space_needed()`). Too little is a warning, never a refusal: the database may be on another disk. A size that cannot be read gives no figure, the rule in words. The files' own refusal is `pg_update_disk_enough()`.
+- So the upgrade screen's "Free space" line asks 350 MB plus the largest need among `orders`, `order_items`, `contacts` and `visitors`: 3 times a table in InnoDB, 6 times one in any other engine (`install_free_space_needed()`). Too little is a warning, never a refusal: the database may be on another disk. A size that cannot be read gives no figure, the rule in words. The files' own refusal is `pg_update_disk_enough()`.
 
 ## How does a form know which limit holds?
 - The files land before the upgrade runs, so a limit is read from the live column: `pg_schema_text_length($table, $column, $before, $wide)` (`includes/fn/core.php`), behind `pg_contact_company_length()`, `pg_contact_postcode_length()`, `pg_tax_number_length()`, `pg_verified_address_line_length()` (`address_lengths.php`) and `pg_cf_choice_lengths()` (`custom_form.php`). A new writer asks these, never a number.
-- An order, a recipient and the address book keep 50 characters of a company.
+- A recipient and the address book keep 50 characters of a company; an order's is `pg_order_company_length()`, 255 since `order-amounts-bigint-step.md`.
 - `tests/waited_columns_limits_test.php`, `tests/waited_columns_step_test.php`.
 
 ## May an order now be above 21,474,836.47?
-- The order's own three sums hold it, so an order that comes in otherwise (a marketplace's) is kept whole. The checkout, the storefront API and the counter still refuse one (`pg_order_total_refusal()`): the lines, tax, shipping and discount of an order, its payment state, refunds, returns, gift cards and commissions are int. The ERP's totals are bigint.
-- Widening those is a new schema question.
+- Every column an order's amounts are written to holds it (`order-amounts-bigint-step.md`); the ERP's totals were bigint already. The checkout, the storefront API and the counter still refuse one: `pg_order_total_refusal()` is raised in a change of its own.
 
-Related: docs/memory/workflow/decisions-made-schema-142.md, docs/memory/release/release-notes-lines-update.md, docs/memory/commerce/address-text-lengths.md
+Related: docs/memory/release/order-amounts-bigint-step.md, docs/memory/workflow/decisions-made-schema-142.md, docs/memory/release/release-notes-lines-update.md, docs/memory/commerce/address-text-lengths.md

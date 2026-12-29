@@ -2288,7 +2288,11 @@ function install_heavy_tables() {
 		// The wider sums of an order and its tax number (11.0.460) copy orders
 		// once more, and contacts, form_field_options and
 		// verified_shipping_addresses with them.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components', 'form_data', 'form_field_options', 'verified_shipping_addresses'),
+		// The amounts of an order as bigint (11.0.461) copy orders,
+		// order_items, ship_tos and visitors, and the smaller tables of an
+		// order's payment, returns and commissions. target_options takes a
+		// longer value in the same step.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components', 'form_data', 'form_field_options', 'verified_shipping_addresses', 'order_tax_parts', 'order_refunds', 'order_returns', 'applied_gift_cards', 'commissions', 'subscription_events', 'cart_recovery_touch', 'customer_rhythm', 'target_options'),
 	);
 
 }
@@ -2453,7 +2457,7 @@ function install_free_space_tables() {
 
 	$tables = array();
 
-	foreach (array('orders', 'order_items', 'contacts') as $table) {
+	foreach (array('orders', 'order_items', 'contacts', 'visitors') as $table) {
 
 		if (!install_table_exists($table)) {
 
