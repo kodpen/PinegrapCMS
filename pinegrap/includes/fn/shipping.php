@@ -3128,8 +3128,10 @@ function pg_shipment_timeline_steps($addresses)
         $address['parcels'] = $parcels;
         $progress = pg_shipment_address_progress($address);
         $ship_day = $day(isset($address['ship_date']) ? $address['ship_date'] : '');
-        $shipped_estimate = $earliest($shipped_estimate, $ship_day);
-        if ($progress['waits']) {
+        // Goods on back order have no day: the address gives no estimate.
+        $has_estimate = empty($address['back_order']);
+        $shipped_estimate = $earliest($shipped_estimate, $has_estimate ? $ship_day : 0);
+        if ($progress['waits'] && $has_estimate) {
             $delivered_estimate = $earliest($delivered_estimate, $day(isset($address['delivery_date']) ? $address['delivery_date'] : ''));
         }
 

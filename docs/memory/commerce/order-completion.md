@@ -18,7 +18,7 @@ module: order_completion
 - A failed query ends the request (`output_error`).
 
 ## Which stage functions follow it?
-- After the SMS, in this order: before-lock writes moved behind it (`order-completion-before-lock.md`), receipt, ship dates, `order_completed` campaigns, `pg_order_complete_lines()` (the product loop: each line's functions, returns the summed reward points and the contact groups), then the after-line functions (`order-completion-after-lines.md`).
+- After the SMS, in this order: before-lock writes moved behind it (`order-completion-before-lock.md`), receipt, `order_completed` campaigns, `pg_order_complete_lines()` (the product loop; returns the reward points and contact groups), ship dates (`back-order-no-estimate.md`), then the after-line functions (`order-completion-after-lines.md`).
 - `pg_order_complete_receipt($order_id, $number, $receipt, $customer_email, $new_account)`: `$receipt` is the checkout page's receipt settings (email, subject, format, header, footer, page_id). BCC from the order's lines (`pg_order_receipt_bcc_list()`, pure). Plain-text body (`get_order_receipt_in_plain_text()`) in the order's language like the HTML one (#4265): labels `lang()`, country `pg_geo_country_label()`, header/footer `pg_tr_text()`, the date's "at" the `'{var:1} at {var:2}'` key of `get_absolute_time()`. `$new_account` is the account the context hands over (`order-completion-account.md`).
 - `pg_order_complete_ship_dates($order_id, $order_date, $auto_registration, $user_id)`: address book entries (`new`/`existing`), ship and delivery dates (`pg_order_transit_date()`, `pg_order_ship_date_adjusted()`, pure).
 - Per line: `order-completion-lines.md`, `order-completion-line-comments.md`.

@@ -67,7 +67,7 @@ function shipping_no_days_dates(array $row, $preparation = 0)
 	\PgNoDaysNoEstimate\Stub::$preparation = $preparation;
 	\PgNoDaysNoEstimate\Stub::$stored = null;
 
-	\PgNoDaysNoEstimate\pg_order_complete_ship_dates(1, (int) strtotime('2026-12-07 10:00:00'), '', 0);
+	\PgNoDaysNoEstimate\pg_order_complete_ship_dates(1, (int) strtotime('2026-12-07 10:00:00'), '', 0, array());
 
 	// A date not written, written empty and written as the zero date are one.
 	return array_map(function ($date) {
