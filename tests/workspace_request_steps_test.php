@@ -1066,6 +1066,7 @@ function workspace_request_steps_added_run($scenario)
 	}
 
 	$sources .= pg_test_function_source('pg_ai_data_block', 'includes/fn/ai_prompts.php') . "\n";
+	$sources .= pg_test_function_source('pg_ai_data_unframed', 'includes/fn/ai_prompts.php') . "\n";
 	$sources .= pg_test_function_source('ws_ai_request_language', 'includes/workspace/ai.php') . "\nfunction ws_ai_language_name() { return 'Turkish'; }\n";
 
 	return workspace_request_steps_run($sources . <<<'PHP'

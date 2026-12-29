@@ -46,7 +46,7 @@ function claude_talk_added_run($scenario)
 
 	foreach (array('ws_talk_work_file', 'ws_talk_work_file_change', 'ws_talk_ask', 'ws_message_asked_none', 'ws_talk_model_id', 'ws_api_claude_guard',
 		'ws_api_claude_talk_request', 'ws_api_claude_request_for_caller', 'ws_edit_hold_answer_guard', 'ws_edit_hold_answer_refusal', 'ws_edit_hold_is_held', 'ws_edit_hold_statuses', 
-		'ws_edit_hold_requeue', 'ws_edit_hold_refusal_error', 'ws_claude_added_settle', 'pg_ai_data_block') as $name) {
+		'ws_edit_hold_requeue', 'ws_edit_hold_refusal_error', 'ws_claude_added_settle', 'pg_ai_data_block', 'pg_ai_data_unframed') as $name) {
 		$sources .= pg_test_function_source($name) . "\n";
 	}
 
