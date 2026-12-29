@@ -174,6 +174,8 @@ if ($liveform->get_field_value('tax_exempt')) {
 // the form, and the order preview shows what was decided.
 $tax_exempt = pg_vat_checkout_apply($liveform, $tax_exempt, $_SESSION['ecommerce']['order_id'] ?? 0, new liveform('order_preview'));
 
+pg_referral_source_liveform_check($liveform, pg_referral_sources(), isset($_POST['referral_source']));
+
 // A Turkish district is saved in its listed spelling.
 pg_place_liveform_fix($liveform, 'billing_');
 
