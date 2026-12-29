@@ -9,7 +9,7 @@ module: order_payments_bulk
 - Architect (2026-12-24): the words name no carrier alone, since a payment service or a marketplace pays out less its fee the same way everywhere.
 - The amount typed is the sum kept, tax included; the tax rate is optional and empty is none. The category is required, "Bank fees and commissions" chosen where the shop has it.
 - The expense's supplier is the carrier's name when one carrier took the parcels of all the orders (`pg_order_payments_carrier()`), else empty.
-- The dialog shows the sum, the fee and what arrives while the fee is typed.
+- The dialog shows the sum, the fee and what arrives while the fee is typed, read as `erp_kurus()` reads it: 0.080 is 0.08, not 80 (#23445, `tests/order_payments_fee_reading_test.php`).
 
 ## When is there no fee box?
 - With the ERP off, without the right to record receipts, without an active till, or while the orders to record are in more than one currency.

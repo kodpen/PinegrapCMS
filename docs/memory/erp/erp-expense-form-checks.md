@@ -11,7 +11,7 @@ as 13. `add_erp_expense.php` asks `erp_expense_number_typed($value, $signed)`
 first (amount and tax amount signed, rate with an optional `%`) and refuses
 with the field marked. The preview's `kurus()` reads as `erp_kurus()` and
 `rate()` as `erp_quantity_in()`, both `—` for what the server refuses
-(#5520); `rate()` once read a comma store's 8.5 as 85.
+(#5520). `figures()` takes the rate at three decimals (#23445).
 The account form's opening balance asks `erp_amount_text_valid()`
 (`includes/erp/money.php`: optional minus, digits, `.` `,` spaces) the
 same way; before #5890 `12abc` booked 12,00 and `1e3` 13,00.
@@ -40,7 +40,7 @@ the right (PR #11843, `tests/erp_expense_cancel_right_test.php`).
 
 Yes: the view's Change link, the change form's address, its cancel button,
 its breadcrumb and the redirect after the save carry `send_to`
-(`pg_send_to_url()`), so the operator lands back on their list
+(`pg_send_to_url()`), so the operator lands on their list
 (#5524).
 
 ## What happens to a repeat whose end date is before its first date?
@@ -54,7 +54,7 @@ later", which never pays the repeats (#5526).
 ## What does a refused save of the categories leave behind?
 
 Nothing: `erp_expense_categories_save()` asks
-`erp_expense_categories_blank_row()` for a blank (or spaces-only) name before
+`erp_expense_categories_blank_row()` for a blank (or spaces) name before
 any write and writes in one transaction. Before, the rows above the blank one
 were saved behind a "nothing saved" error. The screen keeps the typed rows in
 `$_SESSION['erp_expense_categories_sent']` and marks the refused name.

@@ -28,6 +28,23 @@ function software_number_separator(separator) {
 	return (separator === '.') ? format.decimal : format.thousands;
 }
 
+// An amount without its sign in hundredths, a half rounded up as the server's
+// number_format() rounds it: by the float itself (software_money_format's
+// float_halves), or by its first 15 digits on an earlier PHP. toFixed() alone
+// wrote the 10.795 of a converted 12.70 as 10.79 beside the server's 10.80.
+function software_money_hundredths(amount) {
+	var format = (typeof software_money_format !== 'undefined') ? software_money_format : null;
+	amount = Math.abs(amount);
+	if (!format || !format.float_halves) {
+		return Math.round(parseFloat((amount * 100).toPrecision(15)));
+	}
+	var hundredths = Math.floor(amount * 100);
+	if ((hundredths + 1) / 100 <= amount) {
+		hundredths++;
+	}
+	return (amount >= (hundredths + 0.5) / 100) ? hundredths + 1 : hundredths;
+}
+
 // How many decimals an amount prints with, as pg_money_decimals(): none for a
 // whole amount in a currency without a smaller unit. The server says which are
 // (software_money_format); the currency is the code after the figure, and the
@@ -46,14 +63,14 @@ function software_money_decimals(amount, suffix) {
 	if (decimals !== 0) {
 		return (decimals === 3) ? 3 : 2;
 	}
-	return ((shown && format.whole) || (Math.round(Math.abs(amount) * 100) % 100 === 0)) ? 0 : 2;
+	return ((shown && format.whole) || (software_money_hundredths(amount) % 100 === 0)) ? 0 : 2;
 }
 
 // The figure alone, with the site's separators. A third decimal is always 0:
 // the amount is rounded to the hundredths it is kept in (pg_money_figure()).
 function software_money_figure(amount, suffix) {
 	var decimals = software_money_decimals(amount, suffix);
-	var figure = (decimals === 3) ? Math.round(Math.abs(amount) * 100) / 100 : Math.abs(amount);
+	var figure = (decimals === 0) ? Math.abs(amount) : software_money_hundredths(amount) / 100;
 	return figure.toFixed(decimals).replace(/(\d)(?=(\d{3})+(?!\d))/g, '$1,').replace(/[.,]/g, software_number_separator);
 }
 
@@ -71,7 +88,7 @@ function software_place_money(figure, symbol, suffix, negative) {
 
 function software_format_money(amount, symbol, suffix) {
 	amount = Number(amount) || 0;
-	return software_place_money(software_money_figure(amount, suffix), symbol, suffix, Math.round(amount * 100) < 0);
+	return software_place_money(software_money_figure(amount, suffix), symbol, suffix, (amount < 0) && (software_money_hundredths(amount) > 0));
 }
 
 // Reads an amount back from text the page shows ("₺1.234,56", "$1,234.56").

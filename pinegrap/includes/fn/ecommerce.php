@@ -12356,7 +12356,9 @@ function pg_normalize_amount($value)
  * (pg_money_sign_pattern()), the visitor's symbol and how
  * many decimals a whole amount prints with (pg_currency_written_decimals()) in the
  * visitor's currency and in the base one. "whole" is true when a converted
- * amount is shown in whole units (pg_money_converted()).
+ * amount is shown in whole units (pg_money_converted()), "float_halves" when
+ * this PHP rounds a half by the float itself, as 8.4 and later do: 200.50 at a
+ * rate of 0.85 prints 170.42 there, 170.43 where 15 digits are rounded.
  *
  * @return string JSON
  */
@@ -12378,6 +12380,7 @@ function pg_money_format_json()
         'rate'      => pg_visitor_amount(1),
         'decimals'  => pg_currency_written_decimals($code),
         'whole'     => (pg_currency_decimals($code) === 0) && pg_money_converts(),
+        'float_halves' => number_format(200.5 * 0.85, 2, '.', '') === '170.42',
         'base'      => array(
             'symbol'   => pg_plain_text_currency_symbol(defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''),
             'code'     => $base,
