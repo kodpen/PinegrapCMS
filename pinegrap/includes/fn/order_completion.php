@@ -4561,28 +4561,14 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
 
         $form_data_type = pg_order_form_data_type($submit_form_field['type'], $submit_form_field['wysiwyg']);
 
-        db(
-            "DELETE FROM form_data
-            WHERE
-                (form_id = '$submitted_form_id')
-                AND (form_id != '0')
-                AND (form_field_id = '" . $submit_form_field['form_field_id'] . "')");
+        $rows = array();
 
         foreach ($values as $value) {
-            db(
-                "INSERT INTO form_data (
-                    form_id,
-                    form_field_id,
-                    data,
-                    name,
-                    type)
-                VALUES (
-                    '$submitted_form_id',
-                    '" . $submit_form_field['form_field_id'] . "',
-                    '" . escape($value) . "',
-                    '" . escape($submit_form_field['name']) . "',
-                    '$form_data_type')");
+            $rows[] = array('data' => (string) $value, 'name' => (string) $submit_form_field['name'], 'type' => $form_data_type);
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answer_replace.php');
+        pg_form_answer_replace($submitted_form_id, $submit_form_field['form_field_id'], $rows) or output_error('Query failed.');
     }
 
     if ($pretty_urls == true) {

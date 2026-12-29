@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A save of a product's options or pictures, of a product group's attributes,
- * or of a product's place in the catalog keeps what was there when the database refuses a new row, and writes the same rows as
+ * of a product's place in the catalog or of a record's answer keeps what was
+ * there when the database refuses a new row, and writes the same rows as
  * before when it does not. An empty list still empties it.
  *
  * @author      Erdal Güral (Kodpen)
@@ -93,4 +94,38 @@ $paste = function () use ($text) { $exists = 0; $item = array(); $item_id = 5; $
 echo json_encode(array(test_kept('products_groups_xref', 0, $start, $paste, test_lines('products_groups_xref', 'product, product_group, sort_order, featured'))));
 PHP
 	, array(array('5 2 5 0', '5 9 1 0', '6 2 4 0')), 'a product cut and pasted');
+}
+
+function test_list_shop_record_answers()
+{
+	_test_list_shop(<<<'PHP'
+function api_query_stop($text) { throw new RuntimeException('Query failed.'); }
+function api_exec($sql) { db($sql); }
+function escape($text) { return e($text); }
+function pg_order_form_data_type($type, $wysiwyg) { return 'standard'; }
+function pg_order_line_fill_field_values($value, $fields, $form, $field) { return array($value, "O'x"); }
+function pg_record_revision_form_fields($page_id) { return array(array('id' => 3, 'name' => 'file', 'type' => 'file upload')); }
+function pg_record_revision_decode($json) { return json_decode($json, true); }
+function pg_record_revision_file_names($values) { return array(8 => 'x'); }
+function pg_record_revision_current_values($id) { return array(); }
+function pg_record_revision_restore_plan() { return array(3 => 'file'); }
+function pg_record_revision_file_id($value) { return $value ? 8 : 0; }
+function pg_record_old_file_replaced() { }
+function pg_sanitize_rich_text($text, $kind) { return $text; }
+eval(test_function('includes/fn/record_revisions.php', 'pg_record_revision_restore_files'));
+eval(preg_replace('/^\s*\$child = .*$/m', '$child = null;', str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');", '', test_function('includes/fn/collection_rows.php', 'pg_coll_rows_db_ops'))));
+$start = test_tables(array('form_data' => "id INTEGER PRIMARY KEY AUTOINCREMENT, form_id INT, form_field_id INT, data TEXT DEFAULT '', name TEXT DEFAULT '', type TEXT DEFAULT 'standard', file_id INT DEFAULT 0"),
+	array('form_data' => array(array(1, 5, 2, 'a', 'colors', 'standard', 0), array(2, 5, 2, 'b', 'colors', 'standard', 0), array(3, 5, 3, '', 'file', 'standard', 7), array(4, 6, 2, 'c', 'colors', 'standard', 0))));
+$read = test_lines('form_data', 'form_id, form_field_id, data, name, type, file_id');
+$file = function () { pg_record_revision_restore_files(5, 1, array('values_json' => '{"3":[{"file_id":8}]}'), array()); };
+$rows = function () { $ops = pg_coll_rows_db_ops(array('page_id' => 1), 5, array('id' => 2, 'name' => 'colors'), 1); return $ops['set']('R1, R2'); };
+$order = function () { $submitted_form_id = 5; $line = array('quantity' => 1); $variable_fields = $filled_form = $product_form = array(); $submit_form_fields = array(array('form_field_id' => 2, 'value' => 'Sold', 'type' => 'text box', 'wysiwyg' => 0, 'name' => 'colors'));
+	eval(test_block('includes/fn/order_completion.php', "foreach (\$submit_form_fields as \$submit_form_field) {\n        \$values = array();\n\n        // ^^quantity^^ counts up", '    if ($pretty_urls == true) {')); };
+$api = function () { $id = 5; $field_id = 2; $field = $answers = array(2 => array());
+	eval(str_replace('api_form_answer_rows($field, $answers[$field_id])', 'array(array("data" => "x", "name" => "colors", "type" => "standard"), array("data" => "y", "name" => "colors", "type" => "standard"))',
+		'{ ' . test_block('includes/api/resources/forms.php', (strpos(test_list_rows_source('includes/api/resources/forms.php'), 'if (!pg_form_answer_replace($id') ? 'if (!pg_form_answer_replace($id' : 'api_exec("DELETE FROM form_data WHERE form_id = \'" . $id . "\' AND form_field_id'), "\n\t}\n\n\t// A replaced or emptied") . ' }')); };
+echo json_encode(array(test_kept('form_data', 0, $start, $file, $read), test_kept('form_data', 0, $start, $rows, $read), test_kept('form_data', 1, $start, $order, $read), test_kept('form_data', 1, $start, $api, $read)));
+PHP
+	, array(array('5 2 a colors standard 0', '5 2 b colors standard 0', '5 3  file standard 8', '6 2 c colors standard 0'), array('5 2 R1, R2 colors standard 0', '5 3  file standard 7', '6 2 c colors standard 0'),
+		array("5 2 O'x colors standard 0", '5 2 Sold colors standard 0', '5 3  file standard 7', '6 2 c colors standard 0'), array('5 2 x colors standard 0', '5 2 y colors standard 0', '5 3  file standard 7', '6 2 c colors standard 0')), 'the answers of a record');
 }
