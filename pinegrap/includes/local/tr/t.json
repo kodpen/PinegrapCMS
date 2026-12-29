@@ -8573,6 +8573,7 @@
     "The page {var:1} came back without its style {var:2}, which stays in the Recycle Bin until a designer restores it.": "{var:1} sayfası {var:2} stili olmadan geri geldi; stil, bir tasarımcı geri yükleyene kadar Geri Dönüşüm Kutusu'nda kalır.",
     "The page {var:1} could not be saved.": "{var:1} sayfası kaydedilemedi.",
     "The page {var:1} is both in replace and in leave; send it in one of them.": "{var:1} sayfası hem replace hem leave içinde; yalnızca birinde gönderin.",
+    "The page {var:1} is kept but not used, and page_id is null in the answer, until the format is html.": "{var:1} numaralı sayfa saklanır ama kullanılmaz; biçim html olana kadar cevapta page_id null döner.",
     "The page {var:1} lost {var:2} % of its Google clicks: {var:3} against {var:4} in the period before.": "{var:1} sayfası Google tıklamalarının %{var:2} kadarını kaybetti: önceki dönemde {var:4}, şimdi {var:3}.",
     "The page {var:1} was not duplicated: its layout could not be copied on the disk.": "{var:1} sayfası çoğaltılmadı: düzeni diske kopyalanamadı.",
     "The page's CSS was changed after this proposal was made, so nothing was replaced; ask again.": "Bu öneri yapıldıktan sonra sayfanın CSS'i değişti; hiçbir şeyin yerine yazılmadı, yeniden isteyin.",

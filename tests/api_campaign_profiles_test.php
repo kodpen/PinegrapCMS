@@ -284,7 +284,7 @@ function test_api_campaign_profile_unused_page_is_told()
 	$prepare = substr($prepare, 0, strpos($prepare, 'function api_campaign_profile_commit('));
 
 	pg_assert_true(strpos($prepare, 'api_answer_warnings(') > strrpos($prepare, 'api_fail('), 'said once every check passed, by the rehearsal too');
-	pg_assert_same('string[]', api_campaign_profile_schema()['warnings'], 'declared');
+	pg_assert_same('string[]', api_campaign_profile_written_schema()['warnings'], 'declared');
 
 	foreach (api_schema() as $route) {
 
@@ -293,6 +293,7 @@ function test_api_campaign_profile_unused_page_is_told()
 			$page = array_values(array_filter($route['params'], function ($param) { return $param['name'] === 'page_id'; }))[0];
 
 			pg_assert_contains('warnings', $page['description'], $route['id']);
+			pg_assert_same('CampaignProfileWritten', $route['returns'], $route['id'] . ' answers with it');
 
 		}
 

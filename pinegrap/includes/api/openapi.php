@@ -1206,6 +1206,7 @@ function api_openapi_objects()
         'CampaignUnfilledField' => 'api_campaign_unfilled_field_schema',
         'CampaignRecipient' => 'api_campaign_recipient_schema',
         'CampaignProfile' => 'api_campaign_profile_schema',
+        'CampaignProfileWritten' => 'api_campaign_profile_written_schema',
         'ContactGroup' => 'api_contact_group_schema',
         'ContactGroupMember' => 'api_contact_group_member_schema',
         'KeyCode'      => 'api_key_code_schema',
