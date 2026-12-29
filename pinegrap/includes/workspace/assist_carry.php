@@ -224,11 +224,12 @@ function ws_requests_keeper_boxes($now)
 /**
  * The general job's turn for the assistants, before the scheduled job it
  * hands out. No call is saved for that job: it is left out of a tick whose
- * time the calls used up, three ticks in a row at most: in the next one it goes first, and the requests
- * after it (ws_requests_carry_later()). The count is written before the first
- * call, so a tick the server cuts off in it counts too.
+ * time the calls used up. A job due longest that had no turn three ticks in a
+ * row, or is half a day late, goes first, and the requests after it
+ * (pg_cron_order_job_first(), ws_requests_carry_later()). The count is written
+ * before the first call, so a tick the server cuts off in it counts too.
  *
- * @return array waits (work of an assistant waited), dispatch (the scheduled job has its turn now)
+ * @return array waits (work of an assistant was carried on), dispatch (the scheduled job has its turn now)
  */
 function ws_requests_carry_first()
 {
@@ -238,26 +239,46 @@ function ws_requests_carry_first()
         return array('waits' => false, 'dispatch' => true);
     }
 
-    ws_requests_keeper_boxes($now);
+    $limit = ini_get('max_execution_time');
 
-    if (!ws_requests_open()) {
+    try {
+        ws_requests_keeper_boxes($now);
+
+        if (!ws_requests_open()) {
+            return array('waits' => false, 'dispatch' => true);
+        }
+
+        $count = pg_cron_order_now();
+        $waited = pg_cron_order_waited();
+
+        if (($waited === null) || !pg_cron_order_job_first($count, $waited)) {
+            $left = pg_cron_time_left(2 * WS_CARRY_SECONDS);
+
+            if ($waited !== null) {
+                pg_cron_order_count($count + 1);
+            }
+
+            $moved = ws_requests_carry();
+
+            if (pg_cron_time_left(2 * WS_CARRY_SECONDS) < (int) floor($left / WS_CARRY_ROOM)) {
+                return array('waits' => $moved, 'dispatch' => false);
+            }
+
+            if ($moved) {
+                return array('waits' => true, 'dispatch' => true);
+            }
+        }
+
+        pg_cron_order_count(0);
+
         return array('waits' => false, 'dispatch' => true);
-    }
-
-    $left_out = pg_cron_order_now()['left_out'];
-
-    if ($left_out < PG_CRON_ORDER_MOST) {
-        $left = pg_cron_time_left(2 * WS_CARRY_SECONDS);
-        pg_cron_order_count('left_out', $left_out + 1);
-
-        if (ws_requests_carry() && (pg_cron_time_left(2 * WS_CARRY_SECONDS) < (int) floor($left / WS_CARRY_ROOM))) {
-            return array('waits' => true, 'dispatch' => false);
+    } finally {
+        // A call sets a limit of its own; the scheduled job has the one the
+        // process began with.
+        if (($limit !== false) && (ini_get('max_execution_time') !== $limit)) {
+            pg_time_limit((int) $limit);
         }
     }
-
-    pg_cron_order_count('left_out', 0);
-
-    return array('waits' => true, 'dispatch' => true);
 }
 
 /**
@@ -295,7 +316,7 @@ function ws_requests_carry_later($asked = true)
  * Carries the open requests on, the oldest first, while the tick's time
  * lasts, once a tick. A job that is not through is told so in its record.
  *
- * @return bool whether it asked the assistants
+ * @return bool whether a request came further
  */
 function ws_requests_carry()
 {
@@ -311,6 +332,7 @@ function ws_requests_carry()
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $until = time() + $budget;
+    $began = ws_requests_stand();
 
     // One round takes twenty calls of an assistant at most, and a run of the
     // Site keeper may need more: another follows while the last one moved
@@ -330,7 +352,7 @@ function ws_requests_carry()
         }
     }
 
-    return true;
+    return $stand !== $began;
 }
 
 /**

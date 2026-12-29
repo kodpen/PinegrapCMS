@@ -7,6 +7,7 @@
  */
 
 require_once PG_FUNCTIONS_DIR . '/includes/fn/cron.php';
+require_once PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php';
 
 function cron_order_test_jobs()
 {
@@ -70,34 +71,138 @@ function test_cron_order_catalogue_senders()
 	), pg_cron_senders(pg_cron_jobs()));
 }
 
-// Three jobs in a row at most: the campaign job is due in every tick of a
-// site whose cron runs each five minutes.
-function test_cron_order_nobody_starves()
+/**
+ * Four weeks of a site with every job of the catalogue on.
+ *
+ * @param int    $step     seconds between two ticks
+ * @param string $work     none: no assistant's work; short: calls that leave
+ *                         the job its turn; long: calls that use up the tick
+ * @param bool   $campaign the campaign job has something to send in every tick
+ * @return array runs (name => count), late (hours, the daily jobs), often (hours, those due more often)
+ */
+function cron_order_test_weeks($step, $work, $campaign = true)
 {
-	$jobs = cron_order_test_jobs();
-	$first = pg_cron_senders($jobs);
-	$now = 10000000;
-	$runs = array_fill_keys(array_keys($jobs), array('last_run_at' => $now - 100000, 'locked_until' => 0));
-	$sent = 0;
-	$order = array();
+	$jobs = array_filter(pg_cron_jobs(), function ($job) {
+		return !empty($job['dispatch']) && empty($job['inline']);
+	});
+	$first = array_diff(pg_cron_senders($jobs), $campaign ? array() : array('email_campaign_job'));
+	$now = 100000000;
+	$end = $now + 28 * 86400;
+	$runs = $late = array();
+	$count = $place = 0;
 
-	for ($tick = 0; $tick < 9; $tick++, $now += 300) {
-		$longest = pg_cron_lane_choice($jobs, $runs, pg_cron_pick($jobs, $runs, $now));
-		$name = ($sent < PG_CRON_ORDER_MOST) ? pg_cron_lane_choice($jobs, $runs, pg_cron_pick($jobs, $runs, $now, null, $first), $first) : $longest;
-		$sent = ($name !== $longest) ? $sent + 1 : 0;
-		$runs[$name]['last_run_at'] = $now;
-		$order[] = $name;
+	foreach ($jobs as $name => $job) {
+		$runs[$name] = array('last_run_at' => $now - (int) ($job['interval'] * (7 - $place++ % 7) / 7), 'locked_until' => 0);
+		$late[$name] = 0;
 	}
 
-	pg_assert_true(in_array('rates', $order, true) && in_array('backup', $order, true), implode(' ', $order));
+	$ran = array_fill_keys(array_keys($jobs), 0);
+
+	for (; $now < $end; $now += $step) {
+		$longest = pg_cron_lane_choice($jobs, $runs, pg_cron_pick($jobs, $runs, $now));
+
+		if ($longest === null) {
+			$count = 0;
+			continue;
+		}
+
+		$name = $longest;
+
+		if (($work !== 'none') && !pg_cron_order_job_first($count, pg_cron_overdue($jobs, $runs, $longest, $now))) {
+			$count++;
+
+			if ($work === 'long') {
+				continue;
+			}
+
+			$name = pg_cron_lane_choice($jobs, $runs, pg_cron_pick($jobs, $runs, $now, null, $first), $first);
+		}
+
+		$count = ($name === $longest) ? 0 : $count;
+		$late[$name] = max($late[$name], pg_cron_overdue($jobs, $runs, $name, $now));
+		$runs[$name]['last_run_at'] = $now;
+		$ran[$name]++;
+	}
+
+	$most = array('late' => 0, 'often' => 0);
+
+	foreach ($jobs as $name => $job) {
+		$kind = ($job['interval'] >= 86400) ? 'late' : 'often';
+		$most[$kind] = max($most[$kind], $late[$name], pg_cron_overdue($jobs, $runs, $name, $end));
+	}
+
+	return array('runs' => $ran, 'late' => round($most['late'] / 3600, 1), 'often' => round($most['often'] / 3600, 1));
 }
 
-// Both counts in one stored text.
-function test_cron_order_counts()
+// Every job of the catalogue runs, whatever the assistants and the campaigns
+// have to do, and none is more than about a day late: the
+// accountant's pack is the latest, as it waits for the repeats as well.
+function test_cron_order_weeks_of_the_catalogue()
 {
-	pg_assert_same(array('left_out' => 0, 'sent' => 0), pg_cron_order_counts(''));
-	pg_assert_same(array('left_out' => 2, 'sent' => 1), pg_cron_order_counts('2,1'));
-	pg_assert_same(array('left_out' => 0, 'sent' => 0), pg_cron_order_counts('-4,x'));
+	foreach (array(300 => array(4, 8), 900 => array(13, 17), 3600 => array(25, 25)) as $step => $most) {
+		foreach (array('short' => $most[0], 'long' => $most[1]) as $work => $hours) {
+			foreach (array(true, false) as $campaign) {
+				$weeks = cron_order_test_weeks($step, $work, $campaign);
+				$said = $step . ' s, ' . $work . ($campaign ? ', campaign' : '') . ': ' . $weeks['late'] . ' h, ' . $weeks['often'] . ' h';
+
+				pg_assert_true(min($weeks['runs']) > 0, $said . ', never: ' . implode(' ', array_keys($weeks['runs'], 0, true)));
+				pg_assert_true(max($weeks['late'], $weeks['often']) <= $hours, $said);
+			}
+		}
+	}
+
+	pg_assert_true(cron_order_test_weeks(3600, 'none')['late'] > 15, 'an hourly cron is late without an assistant too');
+}
+
+// One count for the assistants' work and the sending jobs, and half a day.
+function test_cron_order_job_first()
+{
+	pg_assert_same(false, pg_cron_order_job_first(0, 0));
+	pg_assert_same(false, pg_cron_order_job_first(2, 43199));
+	pg_assert_same(true, pg_cron_order_job_first(3, 0));
+	pg_assert_same(true, pg_cron_order_job_first(0, 43200));
+
+	$jobs = cron_order_test_jobs();
+	pg_assert_same(100, pg_cron_overdue($jobs, array('campaign' => array('last_run_at' => 1000)), 'campaign', 1400));
+	pg_assert_same(0, pg_cron_overdue($jobs, array('campaign' => array('last_run_at' => 1000)), 'campaign', 1200), 'not due yet');
+	pg_assert_same(0, pg_cron_overdue($jobs, array(), 'campaign', 1400), 'never ran');
+}
+
+// The accountant's pack is built once a month: it waits for the repeats that
+// belong in it, also where it goes first as a sender.
+function test_cron_order_pack_waits_for_repeats()
+{
+	$jobs = array_intersect_key(pg_cron_jobs(), array_flip(array('erp_accountant_job', 'erp_invoice_recurring_job', 'erp_expense_recurring_job')));
+	$now = 100000000;
+	$day = function ($pack, $invoices, $expenses) use ($now) {
+		return array(
+			'erp_accountant_job'        => array('last_run_at' => $pack ? $now - $pack : 0),
+			'erp_invoice_recurring_job' => array('last_run_at' => $now - $invoices),
+			'erp_expense_recurring_job' => array('last_run_at' => $now - $expenses),
+		);
+	};
+	$next = function ($runs, $allowed = null) use ($jobs, $now) {
+		return pg_cron_pick($jobs, $runs, $now, $allowed, pg_cron_senders($jobs))['light'];
+	};
+
+	pg_assert_same('erp_invoice_recurring_job', $next($day(100000, 90000, 100)), 'a repeating invoice is due');
+	pg_assert_same('erp_expense_recurring_job', $next($day(100000, 100, 90000)), 'a repeating expense is due');
+	pg_assert_same('erp_invoice_recurring_job', $next($day(0, 90000, 100)), 'the pack never ran');
+	pg_assert_same('erp_accountant_job', $next($day(100000, 100, 100)), 'both are done');
+	pg_assert_same('erp_accountant_job', $next($day(100000, 90000, 90000), array('erp_accountant_job')), 'both are switched off');
+	pg_assert_same('erp_accountant_job', $next($day(172800, 90000, 100)), 'a day late: it waits no longer');
+}
+
+// The campaign job goes ahead only with something to send, a request that did
+// not come further puts no sender ahead, and the job gets its time limit back.
+function test_cron_order_what_puts_a_sender_ahead()
+{
+	pg_assert_contains('pg_cron_campaign_waits()', pg_test_function_source('pg_cron_dispatch_next'));
+	pg_assert_contains('$stand !== $began', pg_test_function_source('ws_requests_carry'));
+
+	$first = pg_test_function_source('ws_requests_carry_first');
+	pg_assert_contains('$moved = ws_requests_carry();', $first);
+	pg_assert_contains('pg_time_limit((int) $limit)', $first);
 }
 
 // job.php: the assistants' work before the dispatcher, the parts closed first.
