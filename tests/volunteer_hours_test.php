@@ -208,3 +208,44 @@ function test_volunteer_day_html_hides_check_out_right_after_check_in()
 	pg_assert_true(strpos($html, '09:02') !== false, 'the pill keeps the check-in time');
 	pg_assert_true(strpos(pg_volunteer_day_html($programme, array($row), '2026-12-07 09:07:00'), 'submit_check_out') !== false, 'Check out after five minutes');
 }
+
+function test_volunteer_refused_hours_are_drawn_again_once()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteer_hours.php');
+
+	$kept = isset($_SESSION) ? $_SESSION : null;
+	$_SESSION = array();
+	$form = array('action' => '/volunteer.php', 'hidden' => '');
+	$classes = array('quiet' => 'btn', 'fill' => 'btn', 'meta' => 'small');
+	$draw = function ($id) use ($form, $classes) {
+		return pg_volunteer_page_hours_values($form, $classes, array('p' => $id), 0)['form_html'];
+	};
+	$empty = $draw(7);
+	$answer = pg_volunteer_outside_add(7, array('day' => date('Y-m-d'), 'hours' => '8 h', 'note' => 'Set "tables" & chairs'));
+	$other = $draw(8);
+	$again = $draw(7);
+	$later = $draw(7);
+
+	pg_volunteer_outside_add(7, array('day' => array('x'), 'hours' => str_repeat('9', 300), 'note' => str_repeat('n', 900)));
+	$long = $draw(7);
+	$_SESSION = ($kept === null) ? array() : $kept;
+
+	pg_assert_same('hours', $answer);
+	pg_assert_same(str_replace('vo_hours_7', 'vo_hours_8', str_replace('value="7"', 'value="8"', $empty)), $other, 'another volunteer\'s form shows nothing of it');
+	pg_assert_contains('<details class="mb-5" open>', $again, 'the form comes back open');
+	pg_assert_contains('name="day" value="' . date('Y-m-d') . '"', $again);
+	pg_assert_contains('name="hours" value="8 h"', $again);
+	pg_assert_contains('name="note" value="Set &quot;tables&quot; &amp; chairs"', $again);
+	pg_assert_same($empty, $later, 'shown once');
+	pg_assert_contains('name="day" value=""', $long, 'a list is no value');
+	pg_assert_contains('name="hours" value="99999"', $long, 'no longer than its box');
+	pg_assert_contains('value="' . str_repeat('n', 255) . '"', $long);
+}
+
+function test_volunteer_hours_note_with_a_broken_character_is_kept()
+{
+	$input = pg_volunteer_outside_input(array('day' => '2026-12-07', 'hours' => '2,5', 'note' => "Set  \xff tables"), '2026-12-07');
+
+	pg_assert_same('Set ? tables', $input['row']['note']);
+	pg_assert_same(150, $input['row']['minutes']);
+}

@@ -949,6 +949,9 @@ if ($order_submitted == false) {
         }
     }
     
+    // An answer the buyer sent now; the way back from a gateway sends none.
+    pg_referral_source_liveform_check($liveform, pg_referral_sources(), !$is_gateway_return && isset($_POST['referral_source']));
+
     // A Turkish district is saved in its listed spelling.
     pg_place_liveform_fix($liveform, 'billing_');
 
