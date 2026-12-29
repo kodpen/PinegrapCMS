@@ -1306,6 +1306,28 @@ function ws_conflict_order($a, $b)
 }
 
 /**
+ * The plan items a line of the conflicts list names: what the person is to
+ * do that day, without the leave or holiday the line's type already tells.
+ * The hour is '' for a whole day and for an item begun on an earlier day.
+ * Pure.
+ *
+ * @param array $cell a cell of ws_plan_grid()
+ * @return array[] title, time ("HH:MM" or '')
+ */
+function ws_conflict_events($cell)
+{
+    $out = array();
+
+    foreach ($cell['events'] as $event) {
+        if (!in_array($event['kind'], array('leave', 'holiday'), true)) {
+            $out[] = array('title' => $event['title'], 'time' => $event['time']);
+        }
+    }
+
+    return $out;
+}
+
+/**
  * Everyone who is over their day, or has work while away, in a range - the
  * list a lead reads on Monday morning.
  *
@@ -1336,6 +1358,7 @@ function ws_conflicts($viewer, $from, $to, $agent_channels = null)
                     'day'     => ws_day_label_told($date),
                     'type'    => 'leave',
                     'load'    => $cell['load'],
+                    'events'  => ws_conflict_events($cell),
                     'tasks'   => $cell['tasks'],
                 );
             } elseif ($type === 'capacity') {
@@ -1347,6 +1370,7 @@ function ws_conflicts($viewer, $from, $to, $agent_channels = null)
                     'type'    => 'capacity',
                     'load'    => $cell['load'],
                     'day_off' => (ws_plan_day_state($cell) === 'off'),
+                    'events'  => ws_conflict_events($cell),
                     'tasks'   => $cell['tasks'],
                 );
             }

@@ -16,6 +16,7 @@ description: How a plan grid day reads (ws_plan_day_state(): away, holiday, off,
 - `ws_conflicts()` lists a leave or holiday day with a task or a meeting's hours on it as type `leave` ("away"), never as a `capacity` 999 (`ws_conflict_type()`, #13637).
 - `/plan` (`ws_command_plan()`): the day's state reads "Not a working day", styled as away.
 - `ws_conflicts()` (plan board conflicts list) keeps type `capacity` and adds `day_off: true`; the list shows "Not a working day".
+- A row names what meets on the day: `events` (title and hour of its plan items, without leave and holidays, which the type tells; `ws_conflict_events()`), then `tasks`.
 
 ## Why?
 - The test coordinator saw "gün aşılacak: Paz 01.11 %999" and a "%999" row in /plan (#4233); people read it as a real overload.
