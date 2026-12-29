@@ -17,4 +17,6 @@ description: The day of the month a repeating invoice keeps: the 31st repeats on
 - Left as they are: a first date the operator changed, a recurrence with a period skipped by the period lock (`next_date` ahead of the count), one whose source invoice is gone, and stopped ones. Stopping one and starting it again from the invoice stores the right day.
 
 ## Where is the first date proposed?
-- `edit_erp_invoice.php`, the "Repeat this invoice" card: one month after the issue date whatever the period, through the step (the same date as MySQL `DATE_ADD(issue_date, INTERVAL 1 MONTH)`). The API (`/erp/invoices/{id}/recurrence`, `includes/erp/api_documents.php`) takes `first_date` and goes through the same create function.
+- `edit_erp_invoice.php`, the "Repeat this invoice" card: one period after the issue date, never before tomorrow (`erp_invoice_recurring_first_default()`). Each period in the list carries its date (`data-recur-first`), and choosing another moves the box to it unless somebody typed a date of their own.
+- Before (PR #23215) it was one month whatever the period, so a quarterly invoice "issued straight away" billed the customer two months early.
+- The API (`/erp/invoices/{id}/recurrence`, `includes/erp/api_documents.php`) takes `first_date` and goes through the same create function.

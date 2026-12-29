@@ -1737,15 +1737,22 @@ if (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_read
         // Started again after a stop: the stopped repeat's period, and the
         // date it was due next, so no period it wrote is billed twice.
         $recur_stopped = erp_invoice_recurrence_stopped_of($invoice_id);
-        $recur_first_default = is_array($recur_stopped)
-            ? erp_invoice_recurring_first_default((string) $invoice['issue_date'], date('Y-m-d'), (string) $recur_stopped['next_date'], (int) $recur_stopped['every_months'], (int) $recur_stopped['day_of_month'])
-            : erp_invoice_recurring_first_default((string) $invoice['issue_date'], date('Y-m-d'));
-        $recur_first_min = min($recur_first_default, date('Y-m-d', strtotime('+1 day')));
+        // The date proposed for each period; the script below moves the box to
+        // the chosen period's.
+        $recur_periods = erp_expense_recurring_periods();
+        $recur_firsts = array();
+        foreach ($recur_periods as $months => $label) {
+            $recur_firsts[(int) $months] = is_array($recur_stopped)
+                ? erp_invoice_recurring_first_default((string) $invoice['issue_date'], date('Y-m-d'), (string) $recur_stopped['next_date'], (int) $months, (int) $recur_stopped['day_of_month'])
+                : erp_invoice_recurring_first_default((string) $invoice['issue_date'], date('Y-m-d'), '', (int) $months);
+        }
         $recur_every_value = $recur_kept('recur_every', is_array($recur_stopped) ? (string) (int) $recur_stopped['every_months'] : '');
+        $recur_first_default = $recur_firsts[(int) $recur_every_value] ?? reset($recur_firsts);
+        $recur_first_min = min($recur_first_default, date('Y-m-d', strtotime('+1 day')));
         $recur_mode_value = $recur_kept('recur_mode', '');
         $period_options = '';
-        foreach (erp_expense_recurring_periods() as $months => $label) {
-            $period_options .= '<option value="' . (int) $months . '"' . (((string) (int) $months === $recur_every_value) ? ' selected' : '') . '>' . h($label) . '</option>';
+        foreach ($recur_periods as $months => $label) {
+            $period_options .= '<option value="' . (int) $months . '" data-recur-first="' . h($recur_firsts[(int) $months]) . '"' . (((string) (int) $months === $recur_every_value) ? ' selected' : '') . '>' . h($label) . '</option>';
         }
         $mode_options = '';
         foreach (erp_invoice_recurring_modes() as $mode => $label) {
@@ -2125,6 +2132,26 @@ pg_page_shell([
             if (status) { status.textContent = ""; }
         });
         sent = [];
+    });
+})();
+(function () {
+    // The next invoice is one period after this one: another period moves the
+    // date with it, unless somebody chose a date of their own.
+    var every = document.getElementById("recur_every");
+    var first = document.getElementById("recur_first");
+    if (!every || !first) { return; }
+    var proposal = function () {
+        var option = every.options[every.selectedIndex];
+        return option ? (option.getAttribute("data-recur-first") || "") : "";
+    };
+    var last = proposal();
+    every.addEventListener("change", function () {
+        var next = proposal();
+        var now = window.pgDatePicker ? window.pgDatePicker.get(first) : first.value;
+        if (next && (!now || now === last)) {
+            if (window.pgDatePicker) { window.pgDatePicker.set(first, next); } else { first.value = next; }
+        }
+        last = next;
     });
 })();
 </script>
