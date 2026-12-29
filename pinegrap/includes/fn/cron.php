@@ -1796,7 +1796,8 @@ function pg_cron_order_waited()
 
 /**
  * Seconds a job is past its time. One that never ran has no time to be late
- * against: 0. Pure.
+ * against and counts as half a day late: it is always the one due longest, and
+ * the jobs behind it would wait for days. Pure.
  *
  * @param array  $jobs pg_cron_jobs()
  * @param array  $runs name => array('last_run_at' => int, ...)
@@ -1808,7 +1809,7 @@ function pg_cron_overdue($jobs, $runs, $name, $now)
 {
     $last = (int) ($runs[$name]['last_run_at'] ?? 0);
 
-    return ($last > 0) ? max(0, (int) $now - $last - (int) $jobs[$name]['interval']) : 0;
+    return ($last > 0) ? max(0, (int) $now - $last - (int) $jobs[$name]['interval']) : PG_CRON_ORDER_LATE;
 }
 
 /**

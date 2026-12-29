@@ -80,7 +80,7 @@ function test_cron_order_catalogue_senders()
  * @param bool   $campaign the campaign job has something to send in every tick
  * @return array runs (name => count), late (hours, the daily jobs), often (hours, those due more often)
  */
-function cron_order_test_weeks($step, $work, $campaign = true)
+function cron_order_test_weeks($step, $work, $campaign = true, $new = '')
 {
 	$jobs = array_filter(pg_cron_jobs(), function ($job) {
 		return !empty($job['dispatch']) && empty($job['inline']);
@@ -88,14 +88,20 @@ function cron_order_test_weeks($step, $work, $campaign = true)
 	$first = array_diff(pg_cron_senders($jobs), $campaign ? array() : array('email_campaign_job'));
 	$now = 100000000;
 	$end = $now + 28 * 86400;
-	$runs = $late = array();
+	$runs = $late = $began = array();
 	$count = $place = 0;
 
 	foreach ($jobs as $name => $job) {
 		$runs[$name] = array('last_run_at' => $now - (int) ($job['interval'] * (7 - $place++ % 7) / 7), 'locked_until' => 0);
 		$late[$name] = 0;
+
+		// A job switched on now: no run to its name.
+		if (($new !== '') && (($new === '*') || (strpos($name, $new) === 0))) {
+			$runs[$name]['last_run_at'] = 0;
+		}
 	}
 
+	$start = $now;
 	$ran = array_fill_keys(array_keys($jobs), 0);
 
 	for (; $now < $end; $now += $step) {
@@ -122,7 +128,12 @@ function cron_order_test_weeks($step, $work, $campaign = true)
 			$count = pg_cron_order_job_went($count, $waited);
 		}
 
-		$late[$name] = max($late[$name], pg_cron_overdue($jobs, $runs, $name, $now));
+		if ($runs[$name]['last_run_at'] > 0) {
+			$late[$name] = max($late[$name], pg_cron_overdue($jobs, $runs, $name, $now));
+		} else {
+			$began[] = $now - $start;
+		}
+
 		$runs[$name]['last_run_at'] = $now;
 		$ran[$name]++;
 	}
@@ -134,7 +145,7 @@ function cron_order_test_weeks($step, $work, $campaign = true)
 		$most[$kind] = max($most[$kind], $late[$name], pg_cron_overdue($jobs, $runs, $name, $end));
 	}
 
-	return array('runs' => $ran, 'late' => round($most['late'] / 3600, 1), 'often' => round($most['often'] / 3600, 1));
+	return array('runs' => $ran, 'late' => round($most['late'] / 3600, 1), 'often' => round($most['often'] / 3600, 1), 'began' => round(($began ? max($began) : 0) / 3600, 1));
 }
 
 // Every job of the catalogue runs, whatever the assistants and the campaigns
@@ -157,6 +168,20 @@ function test_cron_order_weeks_of_the_catalogue()
 	pg_assert_true(cron_order_test_weeks(3600, 'none')['late'] > 15, 'an hourly cron is late without an assistant too');
 }
 
+// Jobs just switched on have no last run: they count as late, else the ones
+// behind them would wait days with cron each hour.
+function test_cron_order_weeks_with_new_jobs()
+{
+	foreach (array('erp_' => array(9, 34), '*' => array(39, 42)) as $new => $most) {
+		$weeks = cron_order_test_weeks(3600, 'long', true, $new);
+		$said = $new . ': first run ' . $weeks['began'] . ' h, late ' . $weeks['late'] . ' h, ' . $weeks['often'] . ' h';
+
+		pg_assert_true(min($weeks['runs']) > 0, $said);
+		pg_assert_true(($weeks['began'] > 0) && ($weeks['began'] <= $most[0]), $said);
+		pg_assert_true(max($weeks['late'], $weeks['often']) <= $most[1], $said);
+	}
+}
+
 // One count for the assistants' work and the sending jobs, and half a day.
 function test_cron_order_job_first()
 {
@@ -173,7 +198,7 @@ function test_cron_order_job_first()
 	$jobs = cron_order_test_jobs();
 	pg_assert_same(100, pg_cron_overdue($jobs, array('campaign' => array('last_run_at' => 1000)), 'campaign', 1400));
 	pg_assert_same(0, pg_cron_overdue($jobs, array('campaign' => array('last_run_at' => 1000)), 'campaign', 1200), 'not due yet');
-	pg_assert_same(0, pg_cron_overdue($jobs, array(), 'campaign', 1400), 'never ran');
+	pg_assert_same(43200, pg_cron_overdue($jobs, array(), 'campaign', 1400), 'never ran');
 }
 
 // The accountant's pack is built once a month: it waits for the repeats that

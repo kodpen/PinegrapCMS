@@ -7,7 +7,7 @@ module: cron
 ## In which order does a tick work?
 - Owner (2026-12-28): among the scheduled jobs waiting work of an assistant comes first and may make the others late; the jobs that send notifications and e-mails come next; the rest keep their order (due longest).
 - `job.php` after its own parts: `ws_requests_carry_first()` (the Site keeper's ready boxes, then the open requests), then `pg_cron_dispatch_next()`. Still one job a tick.
-- A sender goes ahead only in a tick that carried a request further (`ws_requests_carry()`), the campaign job only with a message to send (`pg_cron_campaign_waits()`). An open request nobody works on (assistant off, held) changes nothing.
+- A sender goes ahead only in a tick that carried a request further (`ws_requests_carry()`), the campaign job only with a message to send (`pg_cron_campaign_waits()`). An open request nobody works on changes nothing.
 - The mail queue, device notifications, webhooks, text messages and task reminders are parts of `job.php` itself: worked on in every tick, before all this.
 
 ## Which jobs count as sending?
@@ -17,10 +17,10 @@ module: cron
 ## Why does nothing starve?
 - Architect (2026-12-28): no call is saved for a sending job. Where the tick fits both, both go; where it does not, the assistant keeps the tick and the job waits three ticks at most.
 - A tick whose calls left less than a third of its time (`WS_CARRY_ROOM`) hands out no job: one the server cuts off keeps its lane locked for up to an hour (`scheduled-job-light-budgets.md`).
-- One count for both, `config_text` row `cron_order`: ticks in a row in which the job due longest had no turn, a sender ahead of it included. At three (`PG_CRON_ORDER_MOST`) it goes first and the requests after it. Two counts side by side multiplied: 16 ticks.
+- One count for both, `config_text` row `cron_order`: ticks in a row in which the job due longest had no turn, a sender ahead of it included. At three (`PG_CRON_ORDER_MOST`) it goes first and the requests after it.
 - Exception to the owner's order for a cron each hour with long calls: a job half a day late (`PG_CRON_ORDER_LATE`) goes first in two ticks of three (`PG_CRON_ORDER_LATE_ROW`; the count stands below nought). By the ticks alone daily jobs came 100 hours late, with every second tick 50 to 53.
-- The count is written before the first call, so a killed tick counts; it is read anew each time, as another tick may change it.
-- After the calls the job gets the PHP time limit back that the process began with.
+- The count is written before the first call, so a killed tick counts.
+- After the calls the job gets the old PHP time limit back.
 
 ## How late does a job come at most?
 - Reckoned over four weeks, every job of the catalogue on, a request open in every tick (`test_cron_order_weeks_of_the_catalogue`); hours, the accountant's pack in brackets:
@@ -31,6 +31,7 @@ module: cron
 | 15 min | 3.4 | 12.2 | 13 (15.7) |
 | 1 hour | 19.9 (23.4) | 25 | 35, up to 38 by the start |
 
+- A job that never ran counts as half a day late (`pg_cron_overdue()`): it is always the one due longest. Cron each hour, long calls: ERP just switched on, all its jobs ran after 9 h, none over 33 late; all jobs new 39 and 41 (before: 107 and 105).
 
 ## What was measured?
 - All with a stand-in for the assistant, `job.php` from the command line, nine jobs due. (confirmed 1, 2026-12-28)
