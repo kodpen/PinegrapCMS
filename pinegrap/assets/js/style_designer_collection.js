@@ -52,6 +52,14 @@ StyleDesigner.definePart('collection', function (K) {
         return function () { return String(value); };
     }
 
+    // How many fields and how many items, one in its own words.
+    function _ncFieldCount(n) {
+        return n === 1 ? _sdT('1 field') : _sdT('{n} fields').replace('{n}', n);
+    }
+    function _ncItemCount(n) {
+        return n === 1 ? _sdT('{n} item').replace('{n}', n) : _sdT('{n} items').replace('{n}', n);
+    }
+
     // An address made from a name: lower case, Turkish letters and letters
     // with a mark as the plain letter, a hyphen for every run of anything
     // else, at most 100 characters.
@@ -173,7 +181,7 @@ StyleDesigner.definePart('collection', function (K) {
         var link = function (m, text) { return '<a href="#" data-open="' + m.page_id + '">“' + esc(text) + '”</a>'; };
         var parts = [];
         if (isNew && made.collection) {
-            parts.push(esc(_sdT('the collection {c} with {n} fields')).replace('{c}', _ncLit(link(made.collection, coll.name))).replace('{n}', String(fields)));
+            parts.push(esc(fields === 1 ? _sdT('the collection {c} with 1 field') : _sdT('the collection {c} with {n} fields')).replace('{c}', _ncLit(link(made.collection, coll.name))).replace('{n}', String(fields)));
         }
         if (made.list) parts.push(esc(_sdT('the list page {p}')).replace('{p}', _ncLit(link(made.list, made.list.title))));
         if (made.detail) parts.push(esc(_sdT('the detail page {p}')).replace('{p}', _ncLit(link(made.detail, made.detail.title))));
@@ -189,7 +197,7 @@ StyleDesigner.definePart('collection', function (K) {
     // on “Classes”, “Class”".
     function _ncCollMeta(c) {
         var pages = (c.pages || []).map(function (p) { return '“' + p + '”'; }).join(', ');
-        return _sdT('{n} fields').replace('{n}', c.fields.length) + ' · ' + _sdT('{n} items').replace('{n}', c.items) + ' · ' +
+        return _ncFieldCount(c.fields.length) + ' · ' + _ncItemCount(Number(c.items)) + ' · ' +
                (pages ? _sdT('shown on {pages}').replace('{pages}', _ncLit(pages)) : _sdT('on no page yet'));
     }
 
@@ -296,8 +304,8 @@ StyleDesigner.definePart('collection', function (K) {
         var c = _ncColl();
         var isNew = S.choice === 'new';
         var h = '<div class="sd-nc-collline"><span class="bi bi-collection" aria-hidden="true"></span><span><span class="sd-nc-coll-name">' + esc(c.name) + '</span>' +
-                '<span class="sd-nc-sub">' + esc(isNew ? _sdT('A new collection · {n} fields').replace('{n}', _ncDefs().length)
-                                                       : _sdT('A collection that is there · {n} fields, {m} items').replace('{n}', c.fields.length).replace('{m}', c.items)) + '</span></span>' +
+                '<span class="sd-nc-sub">' + esc(isNew ? _sdT('A new collection') + ' · ' + _ncFieldCount(_ncDefs().length)
+                                                       : _sdT('A collection that is there') + ' · ' + _ncFieldCount(c.fields.length) + ', ' + _ncItemCount(Number(c.items))) + '</span></span>' +
                 '<button type="button" class="sd-nc-link ms-auto" data-act="back">' + esc(_sdT('Change')) + '</button></div>' +
                 '<div class="sd-nc-label">' + esc(_sdT('Pages')) + '</div>';
         ['list', 'detail'].forEach(function (k) {
@@ -345,7 +353,7 @@ StyleDesigner.definePart('collection', function (K) {
             var m = made[what], now = S.busy === what, fail = S.error && S.failed === what;
             var label = what === 'collection' ? _sdT('The collection “{name}”').replace('{name}', _ncLit(c.name))
                       : (what === 'list' ? _sdT('The list page “{name}”') : _sdT('The detail page “{name}”')).replace('{name}', _ncLit(S.pages[what].title));
-            var sub = what === 'collection' ? _sdT('{n} fields').replace('{n}', _ncDefs().length) : '/' + S.pages[what].name;
+            var sub = what === 'collection' ? _ncFieldCount(_ncDefs().length) : '/' + S.pages[what].name;
             return '<li class="sd-nc-made' + (m ? ' ok' : fail ? ' bad' : '') + '">' +
                    (m ? '<span class="bi bi-check-lg" aria-hidden="true"></span>' : now ? '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span>'
                       : fail ? '<span class="bi bi-x-lg" aria-hidden="true"></span>' : '<span class="sd-nc-wait" aria-hidden="true"></span>') +
