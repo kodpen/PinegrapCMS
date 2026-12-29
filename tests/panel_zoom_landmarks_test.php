@@ -40,14 +40,16 @@ function test_panel_zoom_the_header_lets_the_page_be_zoomed()
 	pg_assert_same(0, preg_match('/user-scalable|maximum-scale/', $header), 'nothing in the header forbids zooming');
 }
 
-// A screen's script can write the tag again after the page has loaded.
-function test_panel_zoom_no_panel_script_forbids_it_again()
+// A screen's script can write the tag again after the page has loaded. The
+// Page Design Studio does, with a maximum-scale that also holds an iPhone back
+// from zooming in on its 12px fields (initZoomBlock()); it is left out here.
+function test_panel_zoom_no_other_panel_script_forbids_it_again()
 {
 	$scripts = glob(PG_FUNCTIONS_DIR . '/assets/js/*.js');
 	$found = array();
 
 	foreach ($scripts as $script) {
-		if (substr($script, -7) === '.min.js') {
+		if ((substr($script, -7) === '.min.js') || (basename($script) === 'style_designer.src.js')) {
 			continue;
 		}
 

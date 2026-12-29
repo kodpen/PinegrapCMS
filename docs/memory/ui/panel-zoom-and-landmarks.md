@@ -1,11 +1,15 @@
 ---
 name: panel-zoom-and-landmarks
-description: The panel can be pinch zoomed: what each surface with a gesture of its own does about it, why nothing writes the viewport tag again, and the names of the panel shell's landmarks
+description: The panel can be pinch zoomed except the Page Design Studio: what each surface with a gesture of its own does about it, and the names of the panel shell's landmarks
 ---
 
 ## Can the panel be pinch zoomed?
 - Yes. The viewport tag of `output_header()` carries no `user-scalable=no` (WCAG 1.4.4; architect 2026-12-29). Before, Chrome on Android obeyed it and iOS did not.
-- No panel script writes the tag again. The visual designer's `initZoomBlock()` rewrote it with `maximum-scale=1.0, user-scalable=no`; it keeps only Ctrl with + - 0 and the wheel for the canvas.
+
+## What still forbids zooming?
+- The Page Design Studio: `initZoomBlock()` in `style_designer.src.js` writes the tag again with `maximum-scale=1.0, user-scalable=no`, so WCAG 1.4.4 stays open on that screen.
+- Left so: its fields are 12px, and without a maximum-scale an iPhone would be expected to zoom in at every field tapped (not tried on a real one). It needs an answer of its own, the field sizes on a phone first.
+- No other panel script and no other PHP file writes the lock.
 
 ## How does a surface with two fingers of its own keep them?
 - By `touch-action` on its own area, one that leaves `pinch-zoom` out; the viewport tag does not come back.
@@ -15,7 +19,7 @@ description: The panel can be pinch zoomed: what each surface with a gesture of 
 - A new surface that reads two fingers takes the same, and a line in `tests/panel_zoom_landmarks_test.php`.
 
 ## Which surfaces have no two-finger gesture?
-- The visual designer's canvas (its zoom is the menu, keys and Ctrl+wheel), the board's timeline, the list tables' long press (a second finger drops it) and the drag grips: the page zooms under two fingers there.
+- The board's timeline, the list tables' long press (a second finger drops it) and the drag grips: the page zooms under two fingers there. The designer's canvas has none either; its screen is still locked.
 - No panel screen draws a Leaflet map (`pg_map.js` runs on published pages).
 
 ## What should a zoomed person expect?

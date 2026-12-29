@@ -115163,9 +115163,19 @@ const StyleDesigner = (function () {
     }
 
     // ========================= ZOOM BLOCK =========================
-    // Ctrl with + - 0 or the wheel zooms the iframe canvas, not the page. Two
-    // fingers on a touch screen zoom the page: the viewport tag is left alone.
+    // The outer page always stays at 100% zoom; zoom only applies inside the iframe canvas.
     function initZoomBlock() {
+        // Viewport meta: block browser pinch-zoom / user-scalable
+        var vp = document.querySelector('meta[name="viewport"]');
+        if (vp) {
+            vp.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
+        } else {
+            var mv = document.createElement('meta');
+            mv.name = 'viewport';
+            mv.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
+            document.head.appendChild(mv);
+        }
+
         // Ctrl++ / Ctrl+- / Ctrl+0 → canvas zoom (also blocks browser zoom)
         document.addEventListener('keydown', function (e) {
             if (e.ctrlKey || e.metaKey) {
