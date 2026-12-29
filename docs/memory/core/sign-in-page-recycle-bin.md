@@ -14,8 +14,8 @@ module: content, auth, widgets_comments
 
 ## How is a page type's single page looked up now?
 - `pg_page_type_live_row($type, $columns)` (`includes/fn/content.php`), built by the pure `pg_page_type_live_sql()`, leaves out pages in `pg_recycle_bin_folder_ids()`.
-- Its callers: the four sign-in `get_*_screen()` functions, `get_page_type_url()`, `pg_sw_sign_in_url()`, `_pg_acct_page_url()`, the account menu's logout link, `forgot_password.php` and `registration_entrance.php`. A new lookup of a single-page type uses it.
-- No data change: a site already installed is fixed by the code; a restored page counts again.
+- Its callers: the four sign-in `get_*_screen()` functions, `get_page_type_url()`, `pg_sw_sign_in_url()`, `_pg_acct_page_url()`, the account menu's logout link, `forgot_password.php` and `registration_entrance.php`.
+- A restored page counts again.
 - Test: `tests/page_type_live_page_test.php`.
 
 ## Which other system screens skip a page in the Recycle Bin?
@@ -29,6 +29,8 @@ module: content, auth, widgets_comments
 - An existing account signs in either way, by its identity or its proven address.
 
 ## Where does the "login or register" link of a comment form lead when the entrance page is in the Recycle Bin?
-- To another registration entrance page outside the bin; with none, to the designed sign-in page, else `registration_entrance.php`. The visitor comes back to `#software_add_comment`. This is the order on a classic page and in a page's own form (`get_page_content.php`; on a designed page too, issue #23081).
-- The Comments widget and its like control on a designed page (`pg_comments_widget_login_url()`) ask the designed sign-in page first, the entrance page only without one (#23060): a ready design's post sent a guest to the old `/user-login-register`.
+- One function answers for a page's own form (`get_page_content.php`), the Comments widget and its like control: `pg_comments_widget_login_url()`. The visitor comes back to `#software_add_comment`.
+- On a page of a visual design: the designed sign-in page first (`pg_sw_sign_in_url()`), the entrance page only without one (#23060, #23081): a guest was sent to the old `/user-login-register`.
+- On a classic page: a registration entrance page outside the bin; with none, the designed sign-in page, else `registration_entrance.php`.
+- The form's "Get notified" box asks it too on a designed page, back to `#software_watcher`; on a classic page it keeps `registration_entrance.php`.
 - Before (left over from issue #17556) both read the type alone, so the link named the binned page's parked address (`/pgbin_<id>_…`), which answers 410.
