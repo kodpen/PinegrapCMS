@@ -5729,7 +5729,7 @@ function api_schema() {
 			'handler' => 'api_forms_list',
 			'returns' => array('list' => 'Form'),
 			'summary' => 'List forms',
-			'description' => 'Every page that carries a form, with how many fields it has and how much has been filled in on it. A form is a page in this software, so the id here is a page id and the same id reads the page through /pages. An account with the forms right but the user role sees only the forms on pages in folders it may edit, as on the submitted-form screens.',
+			'description' => 'Every page that carries a form, with how many fields it has and how much has been filled in on it. A form is a page in this software, so the id here is a page id and the same id reads the page through /pages. takes_submissions false: the fields stand on a page that is no form, and POST /forms/{id}/submissions answers 404 there. An account with the forms right but the user role sees only the forms on pages in folders it may edit, as on the submitted-form screens.',
 			'params'  => array(
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50, 'description' => '1-250. Rows per page.'),
 				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 255, 'description' => 'next_cursor from the previous page.')

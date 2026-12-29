@@ -131,6 +131,18 @@ function test_forms_by_name_api_groups()
 	pg_assert_contains(': array((int)$row[\'page_id\'])', $source, 'a form alone is its own group');
 }
 
+// GET /forms lists every page that has fields; the row says whether POST
+// /forms/{id}/submissions takes one there, by the condition that call asks.
+function test_forms_by_name_says_which_takes_a_submission()
+{
+	pg_assert_same('boolean', api_form_schema()['takes_submissions'], 'declared');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+	pg_assert_contains("'takes_submissions' => !empty(\$row['takes_submissions'])", $source, 'on every row');
+	pg_assert_same(3, substr_count($source, 'api_form_rows_taking('), 'asked for the list and for one form');
+	pg_assert_same(2, substr_count($source, "pg_form_page_sql('page')"), 'by the condition the create asks');
+}
+
 // The dashboard's row for a name on several pages turns the advanced filters
 // on and names the boxes in the same link: those boxes are kept, even when the
 // list's filters were off, or the list opened with every form ticked.
