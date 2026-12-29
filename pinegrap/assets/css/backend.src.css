@@ -54034,6 +54034,12 @@ html.pg-light-draw .pg-health-flow-bloom {
 }
 }
 
+/* Words for the paper alone: what a printed page leaves out. */
+@layer custom {
+  .pg-paper-note {
+    display: none;
+  }
+}
 /* A panel screen on paper (Ctrl+P, save as PDF): the content alone, in the
    light scheme (backend.src.js, "Paper is light"). A portrait page is about
    718 px wide, so the rules for a narrow window hold here too; the list
@@ -54055,6 +54061,14 @@ html.pg-light-draw .pg-health-flow-bloom {
     .cke_bottom,
     .ws-nb-tabs,
     .ws-composer,
+    .ws-news,
+    .ws-cb-line,
+    .ws-cb-add-col,
+    .wsf-strip,
+    .wsf-palette,
+    .wsf-side,
+    .wsf-setup,
+    .wsf-plus,
     .ws-channels-toggle,
     .ws-board-add,
     .ws-mt-group-toggle > .bi,
@@ -54135,6 +54149,28 @@ html.pg-light-draw .pg-health-flow-bloom {
     .ws-cb-cols {
       max-height: none !important;
       overflow: visible !important;
+    }
+    /* Every other box that scrolls, marked while the page is printed
+       (pg_print_light.js), and what is taller than a sheet. */
+    [data-pg-paper-open] {
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    [data-pg-paper-whole] {
+      height: auto !important;
+    }
+    [data-pg-paper-tall] {
+      break-inside: auto !important;
+    }
+    .pg-paper-note {
+      display: block !important;
+      padding: 4px 0;
+      font-size: var(--pg-text-2);
+      font-style: italic;
+      color: var(--pg-fg-2);
+    }
+    .pg-paper-note[data-pg-note]::before {
+      content: attr(data-pg-note);
     }
     .card,
     .pg-card,
@@ -54309,12 +54345,49 @@ html.pg-light-draw .pg-health-flow-bloom {
     }
     /* A bar's fill or a switch's state is its colour alone, and a browser
        leaves backgrounds off the paper unless told otherwise. */
-    :is(.ws-cal-span, .ws-board-bar, .ws-board-bar span, .progress, .progress-bar, .switch, .switch input, .check, .radio) {
+    :is(.ws-cal-span, .ws-legend-swatch, .ws-board-bar, .ws-board-bar span, .progress, .progress-bar, .switch, .switch input, .check, .radio) {
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
+    .ws-cal-day,
+    .ws-cb-card,
     .ws-msg {
       break-inside: avoid;
+    }
+    /* A card's title, due date and a figure's name in full. */
+    .ws-pane-board :is(.ws-cb-title, .ws-cb-meta > .ws-cb-due, .ws-cb-due-text),
+    .ws-cb-figure-label {
+      overflow: visible;
+      max-width: none;
+      -webkit-line-clamp: none;
+      line-clamp: none;
+      white-space: normal;
+    }
+    .ws-pane-board .ws-cb-meta > .ws-cb-due {
+      flex: 0 1 auto;
+    }
+    /* The week's 24 hours and its head on one sheet, upright and across. */
+    .ws-mycal-hours {
+      --ws-mycal-hour: 2rem;
+    }
+    @media (orientation: landscape) {
+      .ws-mycal-hours {
+        --ws-mycal-hour: 1.2rem;
+      }
+    }
+    /* A flex box goes whole to the next sheet when it fits there: the first
+       held the heading alone. */
+    .ws-shell,
+    .ws-cal.card,
+    #content .row:has(> .col-12:only-child) {
+      display: block;
+    }
+    /* An open note is printed without the list beside it. */
+    .ws-nb {
+      display: block;
+    }
+    #ws-root.ws-nb-open .ws-nb-list-col {
+      display: none;
     }
     .ws-cb-cols {
       display: grid !important;

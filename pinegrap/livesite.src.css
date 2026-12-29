@@ -26,6 +26,14 @@
     color: #428221;
 }
 
+/* A theme paints the words over a cover picture white; a message box has its
+   own ground there, so its words take the box's colour. */
+div.software_error.alert :is(p, li, span, a, .alert-heading),
+div.software_warning.alert :is(p, li, span, a, .alert-heading),
+div.software_notice.alert :is(p, li, span, a, .alert-heading) {
+    color: inherit;
+}
+
 /* dialogs */
 
 div.software.ui-dialog {
