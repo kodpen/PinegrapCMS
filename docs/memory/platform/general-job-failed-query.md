@@ -27,4 +27,5 @@ module: job_parts
 
 ## Is something sent again when the write after it keeps failing?
 - The same as before the change, as the process ended at the same place. Bounded: the mail queue (a claim older than 15 minutes counts as an attempt), SMS and WhatsApp (the row becomes uncertain), and what claims before it sends (reminders, daily mails, comment and stock notices).
-- Not bounded (#21055): outgoing webhooks, staff and visitor push, the ActivityPub outbox, ad conversions and the accounting sync count an attempt only with the outcome, and an automatic shipping label is asked for before its row is written. Tried with webhooks: four runs, four sends, attempts still 0.
+- Also bounded: outgoing webhooks, staff and visitor push, the ActivityPub outbox, ad conversions and the accounting sync count the attempt as they claim the row, before the send (read in code, 2026-12-29).
+- Not looked at again since #21055: an automatic shipping label, then asked for before its row was written.

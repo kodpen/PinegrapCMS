@@ -75,6 +75,7 @@ function test_order_receipt_of_a_deleted_page_is_plain_text()
 	$asked = strpos($body, "pg_order_mail_page_exists(\$receipt['page_id'] ?? 0");
 	$plain = strpos($body, "\$format = 'plain_text';");
 	pg_assert_true(($asked !== false) && ($plain !== false) && ($asked < $plain), 'the format falls back');
-	pg_assert_true($plain < strpos($body, "if ((\$format == 'plain_text') && function_exists('pg_tr_text'))"), 'before the header and footer are translated');
+	// Whatever the format: a page that throws turns the receipt to plain text later.
+	pg_assert_same(1, preg_match("/\n    if \(function_exists\('pg_tr_text'\)\) \{\s*\\\$header = pg_tr_text\(\\\$header\);\s*\\\$footer = pg_tr_text\(\\\$footer\);/", $body), 'the header and footer are translated for every format');
 	pg_assert_true($plain < strpos($body, 'foreach (pg_order_receipt_copies('), 'and before a copy is drawn');
 }
