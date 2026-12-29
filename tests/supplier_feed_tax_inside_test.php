@@ -176,3 +176,16 @@ function test_supplier_feed_tax_inside_reprice_counts_the_tax_once()
 	pg_assert_same(17017, pg_supplier_feed_reprice(10000, $rule, 1.0, 1.1, 15470, 1, 19.0), 'a price written with it follows the rate');
 	pg_assert_same(17017, pg_supplier_feed_reprice(11900, $rule, 1.0, 1.1, 15470), 'the tax at the checkout: as before');
 }
+
+function test_supplier_feed_tax_inside_next_pull_mends_what_a_reprice_leaves()
+{
+	$rule = array('margin' => 30, 'fixed' => 0, 'rounding' => 'none', 'floor_margin' => 10);
+	$context = array('rate' => 1.1);
+
+	foreach (array(13000 => 'written without the tax', 14000 => 'written by no rule of the feed') as $price => $what) {
+		pg_assert_same(null, pg_supplier_feed_reprice(10000, $rule, 1.0, 1.1, $price, 1, 19.0), 'a price ' . $what . ' is left by the reprice');
+		pg_assert_same(17017, supplier_feed_tax_inside_plan(array('price' => (string) $price), 10000, $context)['price'], 'and put right by the next pull, the buy price unchanged');
+	}
+
+	pg_assert_same(null, supplier_feed_tax_inside_plan(array('price' => '17017'), 10000, $context)['price'], 'the pull after it changes nothing');
+}

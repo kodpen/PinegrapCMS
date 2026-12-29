@@ -20,6 +20,7 @@ module: supplier_feed
 - Margin, fixed amount and minimum margin work on amounts without tax; the product's tax is put into the price and the floor before the rounding, so 100.00 at 30 % is 154.70 at 19 %, and ,90 is the ending the buyer sees. Without it (the setting is on by itself in new shops of 2026.11.0) the 30 % was a margin of 9 %.
 - The rate: `pg_supplier_feed_tax_percent($context['tax'], $product)`: the shop's own rate, the product's own or its class's (`pg_product_price_tax_rate()`, `tax_note.php`), 0 for one sold without tax and for a donation, which the cart never taxes. `$context['tax']` is null while the tax is added at the checkout: the price is then the one without tax, as before.
 - Pull, draft, reprice after a new exchange rate and test pull all hand it on. Turning the setting on or off moves the prices at the next pull, at once and none held (the held check compares buy prices only); the switch's question says so (#23440).
+- Architect (2026-12-29, agent channel message 12905): no hold and no press for it. The price a feed keeps is the result of its rule, worked out anew at each pull, not a figure somebody wrote; both features first come with 2026.11.0, so no shop on a released version sees a jump, only a beta site can.
 - A price written before the tax went in is never taken for one with it: the reprice after a rate change leaves it to the next pull (`supplier-feed-several.md`).
 - Test: `tests/supplier_feed_tax_inside_test.php`.
 
