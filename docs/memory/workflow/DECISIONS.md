@@ -1180,7 +1180,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-432.md: Who ticks a required box that is a person's statement? (architect, 2026-12-28)
 - decisions-made-product-432.md: Which publish date has an article the keeper publishes? (architect, 2026-12-28)
 - decisions-made-product-432.md: Does a removed date of an event close a customer's own cancel? (architect, 2026-12-28, #22721)
-- decisions-made-product-433.md: How does a site's copyright line get the current year? (architect, 2026-12-28, #22734)
+- decisions-made-product-433.md: How does a site's copyright line get the current year? (architect, 2026-12-29, #22734)
 - decisions-made-product-433.md: Does the update renew the year on pages already saved?
 - decisions-made-product-433.md: Do a kept page and an exported page follow the year?
 - decisions-made-product-433.md: What does a person's Dismiss of a Site keeper's change hold? (architect, 2026-12-28, #22743)
@@ -1597,6 +1597,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-139.md: How is a product's content stored? (owner, 2026-12-28, agent channel poll 614, message 11502, #19491)
 - decisions-made-schema-140.md: May an account's opening balance be stored as several lines? (owner, 2026-12-28, agent channel poll, message 12076)
 - decisions-made-schema-141.md: Does an order keep the return period it was sold under? (owner, 2026-12-28, agent channel poll 631, message 12521)
+- decisions-made-schema-142.md: Which columns that open issues wait for go into 2026.11.0?
+- decisions-made-schema-142.md: Which columns become wider? (#23482)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2174,6 +2176,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/back-in-stock-mail-language.md: The language of back-in-stock notices and waiting list mails: always the site's source language, whatever request sends them (#17069, PR #17065)
 - commerce/back-in-stock-sms.md: Back-in-stock notice by SMS (PR #1864): kind stock (transactional, owner decision), the stock_back event, the optional number field, text instead of mail, the one-message promise
 - commerce/back-in-stock-withdraw.md: Taking a back-in-stock or waiting list request back (#10713): withdraw=1 on stock_notify.php, which row goes, one answer with or without a row, the "Stop waiting" button
+- commerce/back-order-no-estimate.md: An address with goods on back order shows no estimated ship or delivery day and says "On back order, ships when it comes in"; what is stored, who reads the empty dates, the requested day
 - commerce/base-currency-move-catalogue.md: Which catalogue amounts a base currency move converts (BC5a; owner poll 369, architect 2026-12-23): prices, shipping, offers, listings; supplier feeds, open carts, the price history
 - commerce/base-currency-move-copy.md: The copy a part of the base currency move takes of amounts staff may save while the job runs: config_text rows, compared as text, how a part names its tables, when it is taken and deleted
 - commerce/base-currency-move-orders.md: What the base currency move writes on orders (old code and rate, third currencies rebased, new base 1), carts with a payment under way, refunds and readers while the job runs, what BC3 to BC5 find
@@ -2223,6 +2226,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/course-screen.md: The Courses screen (view_courses.php, edit_course.php): switch and menu link, who opens it, lessons and their save, problems named (Z17), learners, CSV, Reset progress
 - commerce/course-student-hunt-2.md: Second bug hunt of the courses' student side (2026-12-19): a stale token after "Remember me" fixed, refusal words, right-to-left names on the certificate; what read clean; the enrolment day question
 - commerce/course-student-hunt.md: Bug hunt of the courses' student side (architect, 2026-11-20): files read, the lesson outside its folder (#10601), the parent-folder enrolment day (#10603), what read clean
+- commerce/crown-dependencies-tax-shipping.md: Jersey, Guernsey and the Isle of Man (JE, GG, IM) in a new site's country list; the Isle of Man alone is taxed as the United Kingdom; a running site adds them by hand
 - commerce/currency-form-rules.md: What the currency create/edit screens refuse (the base, a market's currency, codes), how a new base rebases the rates, how the currency list sorts
 - commerce/currency-keep-my-rate.md: The switch "Keep my rate" on a currency (currencies.keep_rate): what the exchange rate update leaves alone, what the ERP, marketplaces and feeds read then, a new base, code before the column
 - commerce/currency-rate-eight-decimals.md: currencies.exchange_rate is DECIMAL(18,8) from 2026.11.0 (#16195): eight-decimal rounders, the largest rate 9,999,999,999, how the list shows a rate; stored rates are not rewritten
@@ -2463,6 +2467,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/subscriptions-unreadable-card.md: A due renewal whose stored card this site's encryption key does not open (backup restored with a new key) waits as it is; staff get the alert "Subscription renewals are waiting"
 - commerce/supplier-feed-cost-api.md: Supplier feeds (SF6, #11121, F11 and F14): the feed's buy price as an order line's cost, the stock plan's supplier from the feed's ERP account, and the three API routes
 - commerce/supplier-feed-price-card.md: Supplier feed screens (SF3b): price rule and rules by category or brand, test pull prices and Floor pill, Held prices, Pull now, Pull history, the product's "Price from the feed"
+- commerce/supplier-feed-price-rule.md: Supplier feed amounts (Turkish and English separators, stock text, net of VAT) and the F4 price rule: margin, fixed, rate, ,90 or ,99 endings, floor, category and brand rules
 - commerce/supplier-feed-screen.md: Products › Supplier feeds (SF2): the list, Add and Edit supplier feed, the encrypted sign-in, the first read into the Fields mapping, the test pull; what each button writes
 - commerce/supplier-feed-sync-matching.md: How a supplier feed record finds its product (code to products.name, else barcode), and a code two products hold: matched to none, a failed line, no draft (architect 2026-11-26, #11784)
 - commerce/supplier-feed.md: Supplier feeds (Products › Supplier feeds, SF1 to SF7, #10771 to #11121): the store pulls suppliers' XML, CSV or JSON lists and keeps price and stock in step; F1 to F14, which file holds what
@@ -3093,7 +3098,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold
 - platform/install-region-states-data.md: The states a new site lists: its own country's alone, from Google's address data, else ISO 3166-2; codes, names in two scripts, how a country is added, what a running site keeps
 - platform/install-sample-pictures-list.md: Which 13 photos of english_default and which two Artifact Canvas posters go into a new site's "Sample pictures" folder, what is left out (portraits, watches, a picture with a word) and why
-- platform/install-seed-words.md: IB3: includes/fn/install_seed.php writes a new site's words and its 240 country names through lang() in the Language step's language; site name wins
+- platform/install-seed-words.md: IB3: includes/fn/install_seed.php writes a new site's words and its 243 country names through lang() in the Language step's language; site name wins
 - platform/install-starter-turkish-old-name.md: turkish_default left the package (IB7, PR #14979): the command line takes PG_INSTALL_STARTER=turkish_default as an old name, the tests read its dump from tests/fixtures, what still names the folder
 - platform/iys-client.md: İYS client (PR #1895): account in connect_apps iys, dry run, daily push of e-mail consent answers and pull of refusals, contacts.iys_email_status, campaign filter
 - platform/language-copy-asks-its-source.md: A picture's copy in a language of the site (file_translation) opens to whoever may open its source: the three places that ask, a source that is gone, caching, what it costs a request
@@ -3104,7 +3109,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue and automatic messages by send time (#18850): the 300 ms limit, keyset bounds per branch, measured batches, what is still slow
 - platform/messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it
 - platform/new-site-closed-to-search.md: A new site starts open to visitors and closed to search engines (robots.txt "Disallow: /") until "Go live"; the installer's last step search_closed, which starts get it, who never does
-- platform/new-version-new-year-hunt.md: Bug hunt of 2026.11.0 over New Year (2026-12-28): what landed since 22 December, played from 29 December to 5 January on a moved clock; fixed, read clean, left
 - platform/not-found-log-slash-variants.md: 404 log and a trailing or doubled slash: slash variants of live addresses stay out; an old address under a live page is recorded when no item has its name (#15094)
 - platform/notification-channels.md: Chat notification channels (includes/fn/notify_channels.php): Slack, Teams and Telegram targets, the pure builders, the settings card and the Test button
 - platform/office-direction.md: Where Office files stand in the product (owner 2026-11-28): the own types (note, table, canvas) are the centre, Office files the way in and out; in-place editing is not grown further

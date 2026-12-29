@@ -66,6 +66,7 @@
 - back-in-stock-send-retry-shared-dates.md: Back-in-stock and waiting list senders (PR #10712): a mail failed in the request waits again; a series sharing its places is read on its last date and named without a date
 - back-in-stock-sms.md: Back-in-stock notice by SMS (PR #1864): kind stock (transactional, owner decision), the stock_back event, the optional number field, text instead of mail, the one-message promise [decision: decisions-made-messages.md]
 - back-in-stock-withdraw.md: Taking a back-in-stock or waiting list request back (#10713): withdraw=1 on stock_notify.php, which row goes, one answer with or without a row, the "Stop waiting" button [decision: here]
+- back-order-no-estimate.md: An address with goods on back order shows no estimated ship or delivery day and says "On back order, ships when it comes in"; what is stored, who reads the empty dates, the requested day [decision: decisions-made-product-468.md]
 - barcode-label-data.md: What a barcode label prints beside the code (picture, price, attributes), the same from Edit Product and the products list; the Label Designer's size names
 - barcode-label-print-escaping.md: The barcode label print page (LabelEditor buildPrintHTML() in backend.src.js): barcode and template values read as numbers, CSS values or escaped text before they reach the print window
 - barcode-product-code-overlap.md: A barcode, typed or generated, may not be another product's code, nor a product code another product's barcode; a scanned code that is both is refused (#4715, #6664)
@@ -377,6 +378,7 @@
 - credit-name-in-totals.md: The totals line of an order paid with store credit, a gift card or both - its name on the checkout, the order page, the mails, the papers and the panel (#20976, #20996)
 - credit-reason-language.md: The reason the software writes on a store credit card (a refund, a referral, converted points): in which language it is stored, what a translated page and cards written before show
 - cross-sell-hunt.md: The cross-sell items bug hunt (2026-12-06, PR #13980): six faults fixed in the cards of products bought together and the public action, what read clean
+- crown-dependencies-tax-shipping.md: Jersey, Guernsey and the Isle of Man (JE, GG, IM) in a new site's country list; the Isle of Man alone is taxed as the United Kingdom; a running site adds them by hand [decision: here]
 - currencies-countries-hunt.md: Third bug hunt of the store's Currencies and Countries screens and their site use (2026-12-18): nothing fixed; what read clean and what was seen and left
 - currencies-hunt.md: Bug hunts of store currencies and exchange rates (2026-12-12 #15136, 2026-12-18): what each fixed, what read clean, what was left [decision: decisions-made-schema-76.md]
 - currency-form-rules.md: What the currency create/edit screens refuse (the base, a market's currency, codes), how a new base rebases the rates, how the currency list sorts [decision: decisions-made-product-290.md]
@@ -1517,7 +1519,7 @@
 - supplier-feed-drafts-hunt.md: The bug hunt in supplier feed drafts (2026-12-06, #13875): match again before drafting, a set made in part, a failed draft after a cut, a trailing separator; what is left
 - supplier-feed-drafts.md: Supplier feed drafts (SF4, F8): records no product matched become switched-off products with pictures, description, brand and group; one model code is one variant set; the spool files; Drafts go into
 - supplier-feed-price-card.md: Supplier feed screens (SF3b): price rule and rules by category or brand, test pull prices and Floor pill, Held prices, Pull now, Pull history, the product's "Price from the feed" [decision: here]
-- supplier-feed-price-rule.md: Supplier feed amounts (Turkish and English separators, stock text, net of VAT) and the F4 price rule: margin, fixed, rate, ,90 or ,99 endings, floor, category and brand rules
+- supplier-feed-price-rule.md: Supplier feed amounts (Turkish and English separators, stock text, net of VAT) and the F4 price rule: margin, fixed, rate, ,90 or ,99 endings, floor, category and brand rules [decision: here]
 - supplier-feed-readers.md: Supplier feed tables (11.0.255) and readers: format from the first bytes, record path, XML/CSV/JSON with a resumable cursor, flat keys, the field proposal (SF1, PR #10771)
 - supplier-feed-screen.md: Products › Supplier feeds (SF2): the list, Add and Edit supplier feed, the encrypted sign-in, the first read into the Fields mapping, the test pull; what each button writes [decision: here]
 - supplier-feed-several.md: Supplier feeds (SF5): one product in several feeds follows the one with stock and the lowest buy price, shown on the product; prices worked out again after Update Exchange Rates, no pull

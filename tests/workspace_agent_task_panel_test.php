@@ -109,10 +109,12 @@ function test_workspace_agent_task_drawer_wiring()
 
 function test_workspace_agent_task_holder_avatar_wiring()
 {
-	pg_assert_same('', ws_task_holder_avatar('claude'), 'Claude keeps its icon');
-	pg_assert_same('', ws_task_holder_avatar('mcp:3'));
-	pg_assert_contains("'delegate_avatar'", agent_task_panel_source_of('ws_task_brief'));
-	pg_assert_contains("'delegate_avatar'", agent_task_panel_source_of('ws_channel_board_task_card'), 'the Board card carries the holder');
+	$none = array('delegate_avatar' => '', 'delegate_avatar_kind' => '');
+
+	pg_assert_same($none, ws_task_holder_face('claude'), 'Claude keeps its icon');
+	pg_assert_same($none, ws_task_holder_face('mcp:3'));
+	pg_assert_contains("ws_task_holder_face(\$task['delegate']", agent_task_panel_source_of('ws_task_brief'));
+	pg_assert_contains("'delegate_avatar_kind'", agent_task_panel_source_of('ws_channel_board_task_card'), 'the Board card carries the holder');
 	pg_assert_contains("'delegate_name'", agent_task_panel_source_of('ws_channel_board_task_card'));
 
 	$board = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js');
@@ -142,10 +144,10 @@ function test_workspace_agent_task_row_tag()
 	$helpers = 'function node(tag, cls) { return { tag: tag, className: cls || "", children: [], classList: { add: function (c) { this.owner.className += " " + c; } }, appendChild: function (c) { this.children.push(c); return c; } }; }'
 		. 'function made(tag, cls) { var n = node(tag, cls); n.classList.owner = n; return n; }'
 		. 'var document = { createTextNode: function (t) { return { text: t }; } };'
-		. 'var h = { el: made, icon: function (name, extra) { return made("i", "bi " + name + (extra ? " " + extra : "")); }, avatar: function (who) { var a = made("span", "avatar"); a.src = who.avatar; return a; }, t: function (k, v) { return k + ":" + v; } };'
+		. 'var h = { el: made, icon: function (name, extra) { return made("i", "bi " + name + (extra ? " " + extra : "")); }, avatar: function (who) { var a = made("span", "avatar"); a.src = who.avatar + " " + who.avatar_kind; return a; }, t: function (k, v) { return k + ":" + v; } };'
 		. 'function first(task) { var box = made("div"); window.PGWsTaskDelegate.rowTag(box, task, h); var tag = box.children[0]; return tag ? tag.children[0].className + "|" + (tag.children[0].src || "") : ""; }';
 	$result = agent_task_panel_node($helpers . 'process.stdout.write(JSON.stringify(['
-		. 'first({delegate: "agent:4", delegate_name: "Mimar", delegate_avatar: "/a.png"}),'
+		. 'first({delegate: "agent:4", delegate_name: "Mimar", delegate_avatar: "/a.png", delegate_avatar_kind: "agent"}),'
 		. 'first({delegate: "claude", delegate_name: "Claude", delegate_avatar: ""}),'
 		. 'first({delegate: "", delegate_name: ""})'
 		. ']));');
@@ -154,7 +156,7 @@ function test_workspace_agent_task_row_tag()
 		return;
 	}
 
-	pg_assert_same('avatar me-1|/a.png', $result[0]);
+	pg_assert_same('avatar me-1|/a.png agent', $result[0]);
 	pg_assert_same('bi bi-stars me-1|', $result[1]);
 	pg_assert_same('', $result[2], 'a task with nobody holding it has no tag');
 }

@@ -91,8 +91,8 @@ function test_avatar_markup_photo_and_no_empty_src()
 	$photo = pg_avatar_markup(array('initials' => 'EG', 'avatar' => '/files/me.jpg', 'avatar_kind' => 'photo'));
 	pg_assert_contains('<img class="avatar-img" src="/files/me.jpg"', $photo);
 
-	$app = pg_avatar_markup(array('initials' => 'AI', 'avatar' => '/assets/images/ws-ai.svg'));
-	pg_assert_contains('src="/assets/images/ws-ai.svg"', $app, 'a drawn icon without a kind stays a picture');
+	$app = pg_avatar_markup(array('initials' => 'AI', 'avatar' => '/assets/images/any-icon.svg'));
+	pg_assert_contains('src="/assets/images/any-icon.svg"', $app, 'a drawn icon without a kind stays a picture');
 
 	$none = pg_avatar_markup(array('avatar' => '', 'avatar_kind' => 'photo'));
 	pg_assert_false(strpos($none, 'src=') !== false, 'no address, no <img>');

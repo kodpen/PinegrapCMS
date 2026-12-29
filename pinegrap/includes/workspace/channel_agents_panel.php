@@ -55,6 +55,7 @@ function ws_channel_agent_panel_row($row, $now = null, $counts = null)
         'name'        => (string) $row['agent']['name'],
         'role'        => $member['role'],
         'avatar'      => ws_channel_agent_avatar_url($row['agent']['avatar'] ?? ''),
+        'face'        => $member['face'],
         'active'      => $active,
         'state'       => ws_channel_agent_panel_state($active, $member['seen_state'], $member['state'] ?? ''),
         'waiting'     => (int) ($member['waiting'] ?? 0),
@@ -636,7 +637,7 @@ function ws_channel_member_seen($can_manage, $user_ids, $now)
  * @param array      $row    ws_channel_agent_shape()
  * @param int        $now
  * @param array|null $counts ws_agent_request_counts() of the channel's agents; null leaves the brief out
- * @return array id, handle, name, role (its label, '' for none), kind, assistant, active, wake, wake_fact
+ * @return array id, handle, name, role (its label, '' for none), kind, face (ws_agent_face()), assistant, active, wake, wake_fact
  *               (the rule with no verb), seen, seen_state ('on', 'off', 'late', 'ready'), seen_rest (the last
  *               seen in running words)
  */
@@ -683,6 +684,7 @@ function ws_channel_member_agent($row, $now, $counts = null)
         'name'       => (string) ($agent['name'] ?? ''),
         'role'       => ws_agent_role_label($agent['role'] ?? ''),
         'kind'       => $kind,
+        'face'       => ws_agent_face($agent),
         'assistant'  => ($kind === 'model'),
         'active'     => ((string) ($agent['status'] ?? '') === 'active'),
         'wake'       => $wake,

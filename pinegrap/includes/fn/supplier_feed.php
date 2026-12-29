@@ -30,7 +30,8 @@
  * The price rule (pg_supplier_feed_price()) is pure: buy price net of VAT
  * × (1 + margin %) + fixed amount (in the feed's currency), times the rate to
  * the home currency, rounded (none, whole, ending in ,90 or ,99), never
- * under the floor: buy price × (1 + floor margin %) at the same rate. In a
+ * under the floor: buy price × (1 + floor margin %) at the same rate. Where
+ * the shop's prices hold their tax, it is put in before the rounding. In a
  * shop whose currency has no smaller unit every price is a whole amount.
  *
  * @author      Erdal Güral (Kodpen)
@@ -1217,11 +1218,12 @@ function pg_supplier_feed_lower($text)
  *                             ('none', 'whole', '90', '99'), floor_margin (%)
  * @param float $rate          home currency per unit of the feed's currency, 1 for the same
  * @param int   $step          the home currency's smallest unit in hundredths (pg_shop_money_step())
+ * @param float $tax           percent the selling price holds as tax (pg_supplier_feed_tax_percent())
  * @return int minor units of the home currency; 0 when there is no buy price
  */
-function pg_supplier_feed_price($buy, $rule, $rate, $step = 1)
+function pg_supplier_feed_price($buy, $rule, $rate, $step = 1, $tax = 0.0)
 {
-    $parts = pg_supplier_feed_price_parts($buy, $rule, $rate, $step);
+    $parts = pg_supplier_feed_price_parts($buy, $rule, $rate, $step, $tax);
 
     return $parts['price'];
 }
@@ -1234,13 +1236,17 @@ function pg_supplier_feed_price($buy, $rule, $rate, $step = 1)
  * nearest whole amount, up when the floor lifts it, and never to 0; the
  * endings ,90 and ,99 are whole there too.
  *
+ * The rule works on amounts without tax. $tax is put into the price and the
+ * floor before the rounding, so the ending is the price the buyer sees.
+ *
  * @param int   $buy
  * @param array $rule
  * @param float $rate
  * @param int   $step
+ * @param float $tax   percent, 0 where the shop adds its tax at the checkout
  * @return array 'price' (minor units of the home currency), 'floor' (bool)
  */
-function pg_supplier_feed_price_parts($buy, $rule, $rate, $step = 1)
+function pg_supplier_feed_price_parts($buy, $rule, $rate, $step = 1, $tax = 0.0)
 {
     $buy = (int) $buy;
     $rate = (float) $rate;
@@ -1257,6 +1263,12 @@ function pg_supplier_feed_price_parts($buy, $rule, $rate, $step = 1)
 
     $price = ($buy * (1 + $margin / 100) + $fixed) * $rate;
     $floor = ($floor_margin > 0) ? $buy * (1 + $floor_margin / 100) * $rate : 0.0;
+
+    if ($tax > 0) {
+        // Four places drop a float's last digits, as below.
+        $price = round($price * (100 + $tax) / 100, 4);
+        $floor = round($floor * (100 + $tax) / 100, 4);
+    }
 
     if ($step > 1) {
         // Four places drop a float's last digits, so 2,200 kept as

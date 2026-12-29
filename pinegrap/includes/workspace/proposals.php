@@ -351,23 +351,18 @@ function ws_proposal_name_clean($name)
 }
 
 /**
- * The picture of the application of a proposal: its initials, as an
- * application's messages carry them (ws_app_sender()).
+ * The face of the application of a proposal: a registered agent's own, else
+ * the hexagon of an agent without a picture (agent_faces.php).
  *
  * @param string $agent
- * @return string
+ * @return array ws_agent_face()
  */
-function ws_proposal_avatar($agent)
+function ws_proposal_face($agent)
 {
     $parsed = ws_proposal_agent_parse($agent);
+    $sender = ($parsed && ($parsed['kind'] === 'app')) ? ws_app_sender($parsed['id']) : array();
 
-    if ($parsed && function_exists('pg_initials_avatar_url')) {
-        $name = ws_proposal_own_name($agent);
-
-        return pg_initials_avatar_url(pg_initials(($name !== '') ? $name : 'App', ''), 'contact', $parsed['kind'] . $parsed['id']);
-    }
-
-    return PATH . SOFTWARE_DIRECTORY . '/assets/images/ws-ai.svg';
+    return !empty($sender['agent']) ? array_intersect_key($sender, array('avatar' => 1, 'avatar_kind' => 1)) : ws_agent_face(array());
 }
 
 /**
@@ -562,7 +557,7 @@ function ws_proposals_by_reply($message_ids)
 
 /**
  * The sender a message carrying an OAuth connection's proposal is drawn
- * with: the client's own name and initials, since every OAuth client writes
+ * with: the client's own name and the hexagon of an agent without a picture, since every OAuth client writes
  * through the one OAuth application and would otherwise be shown under its
  * name. A key's message already carries its application's name.
  *
@@ -579,9 +574,8 @@ function ws_proposal_sender($sender, $agent)
     }
 
     $sender['name'] = ws_proposal_name($agent);
-    $sender['avatar'] = ws_proposal_avatar($agent);
 
-    return $sender;
+    return ws_proposal_face($agent) + $sender;
 }
 
 /**

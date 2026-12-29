@@ -28,7 +28,7 @@ module: vat_checkout
 
 ## What about the tax number box?
 - Every box is 20 wide (`pg_vat_tax_number_width()`), 11 on a Turkish store; its name is `pg_vat_tax_number_label()`.
-- The express order box was drawn for Turkish ids (pattern `[0-9]{10,11}`). At render `_eo_fit_tax_number_field()` (`widgets_express_order.php`) drops the pattern outside Turkey, widens it to 20, a text box with the VAT id hint (`pg_vat_tax_number_attrs_fit()`, `pg_vat_tax_number_hint()`).
+- The express order box is drawn for Turkish ids. At render `_eo_fit_tax_number_field()` (`widgets_express_order.php`) drops the pattern outside Turkey, widens it to `pg_tax_number_length()`, a text box with the VAT id hint (`pg_vat_tax_number_attrs_fit()`, `pg_vat_tax_number_hint()`).
 
 ## What else?
 - Step `upgrade_2026_11_0_order_vat_id()` adds the three columns (#5559). The ERP account card's id: `eu-vat-check.md`.

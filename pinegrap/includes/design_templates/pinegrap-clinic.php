@@ -165,39 +165,43 @@ $portrait = function ($name, $size = 480) {
 
 // The services, in the order the pages list them. Each has its section on
 // the services page (#service-<key>), the words a visitor may search for,
-// how long a visit takes and what it costs.
+// how long a visit takes and what it costs a currency; 'price' is the words
+// the pages show, 'from' says the amount is the lowest.
 $services = array(
     'family' => array('icon' => 'bi-house-heart', 'title' => lang('Family Medicine'),
         'text'     => lang('Everyday care for every age: illnesses, long-term conditions, check-ups and advice you can act on.'),
         'items'    => array(lang('Coughs, colds and infections'), lang('Blood pressure and diabetes care'), lang('Health reports and referrals'), lang('Advice before travel')),
-        'duration' => lang('20 minutes'), 'price' => lang('$80'),
+        'duration' => lang('20 minutes'), 'prices' => array('USD' => 80, 'EUR' => 75, 'GBP' => 65, 'TRY' => 2500),
         'topics'   => lang('family doctor, general practitioner, GP, illness, fever, referral')),
     'children' => array('icon' => 'bi-balloon-heart', 'title' => lang('Paediatrics'),
         'text'     => lang('Children\'s health from the first weeks to the teenage years, in a room made for small patients.'),
         'items'    => array(lang('Newborn and baby checks'), lang('Growth and development'), lang('Childhood illnesses'), lang('School and sports reports')),
-        'duration' => lang('30 minutes'), 'price' => lang('$90'),
+        'duration' => lang('30 minutes'), 'prices' => array('USD' => 90, 'EUR' => 85, 'GBP' => 75, 'TRY' => 2800),
         'topics'   => lang('children, child, baby, newborn, paediatrician, kids')),
     'heart' => array('icon' => 'bi-heart-pulse', 'title' => lang('Cardiology'),
         'text'     => lang('Heart checks and follow-up, with the tests done in the same visit.'),
         'items'    => array(lang('ECG and blood pressure'), lang('Echocardiography'), lang('Cholesterol follow-up'), lang('Chest pain and palpitations')),
-        'duration' => lang('40 minutes'), 'price' => lang('$140'),
+        'duration' => lang('40 minutes'), 'prices' => array('USD' => 140, 'EUR' => 130, 'GBP' => 115, 'TRY' => 4400),
         'topics'   => lang('heart, cardiologist, ECG, EKG, blood pressure, cholesterol')),
     'skin' => array('icon' => 'bi-droplet-half', 'title' => lang('Dermatology'),
         'text'     => lang('Skin, hair and nails: from a rash that will not go away to the yearly mole check.'),
         'items'    => array(lang('Mole and skin checks'), lang('Acne and eczema'), lang('Allergy tests'), lang('Hair and nail problems')),
-        'duration' => lang('30 minutes'), 'price' => lang('$110'),
+        'duration' => lang('30 minutes'), 'prices' => array('USD' => 110, 'EUR' => 100, 'GBP' => 90, 'TRY' => 3400),
         'topics'   => lang('skin, dermatologist, rash, mole, acne, eczema, allergy')),
     'lab' => array('icon' => 'bi-clipboard2-pulse', 'title' => lang('Laboratory & Tests'),
         'text'     => lang('Blood and urine tests on site, most results the same day and in your account.'),
         'items'    => array(lang('Blood count and biochemistry'), lang('Thyroid and vitamin levels'), lang('Urine tests'), lang('Results explained by your doctor')),
-        'duration' => lang('10 minutes'), 'price' => lang('From $25'),
+        'duration' => lang('10 minutes'), 'prices' => array('USD' => 25, 'EUR' => 24, 'GBP' => 20, 'TRY' => 800), 'from' => true,
         'topics'   => lang('blood test, laboratory, lab, results, urine, analysis')),
     'vaccines' => array('icon' => 'bi-shield-plus', 'title' => lang('Vaccinations'),
         'text'     => lang('The childhood schedule, the yearly flu jab and the vaccines you need before a journey.'),
         'items'    => array(lang('Childhood vaccines'), lang('Flu and pneumonia vaccines'), lang('Travel vaccines'), lang('A record of every dose')),
-        'duration' => lang('15 minutes'), 'price' => lang('From $45'),
+        'duration' => lang('15 minutes'), 'prices' => array('USD' => 45, 'EUR' => 42, 'GBP' => 36, 'TRY' => 1400), 'from' => true,
         'topics'   => lang('vaccine, vaccination, jab, flu shot, immunisation, travel')),
 );
+foreach ($services as $key => $s) {
+    $services[$key]['price'] = empty($s['from']) ? pg_design_template_price_text($s['prices']) : pg_design_template_price_from($s['prices']);
+}
 
 // The doctors, in the order the pages list them, each with the service they
 // lead, the days they see patients and those days as the Doctors' Week
@@ -223,16 +227,17 @@ $doctors = array(
 
 // The check-up packages: the middle one is the one most patients choose.
 $packages = array(
-    array('title' => lang('Essential Check-up'), 'price' => lang('$150'), 'featured' => false,
+    array('title' => lang('Essential Check-up'), 'prices' => array('USD' => 150, 'EUR' => 140, 'GBP' => 120, 'TRY' => 4700), 'featured' => false,
           'text'  => lang('A yearly look at the basics, for adults with no complaints.'),
           'items' => array(lang('Consultation with a family doctor'), lang('Blood count and blood sugar'), lang('Cholesterol and kidney tests'), lang('Blood pressure and body mass index'))),
-    array('title' => lang('Heart Check-up'), 'price' => lang('$240'), 'featured' => true,
+    array('title' => lang('Heart Check-up'), 'prices' => array('USD' => 240, 'EUR' => 220, 'GBP' => 195, 'TRY' => 7500), 'featured' => true,
           'text'  => lang('For anyone over forty, or with heart disease in the family.'),
           'items' => array(lang('Everything in the Essential Check-up'), lang('Consultation with a cardiologist'), lang('ECG and echocardiography'), lang('A plan you take home'))),
-    array('title' => lang('Complete Check-up'), 'price' => lang('$390'), 'featured' => false,
+    array('title' => lang('Complete Check-up'), 'prices' => array('USD' => 390, 'EUR' => 360, 'GBP' => 315, 'TRY' => 12000), 'featured' => false,
           'text'  => lang('The whole picture in one morning, results explained the same week.'),
           'items' => array(lang('Everything in the Heart Check-up'), lang('Thyroid, vitamin and liver tests'), lang('Skin check with a dermatologist'), lang('A follow-up call with your doctor'))),
 );
+foreach ($packages as $i => $p) $packages[$i]['price'] = pg_design_template_price_text($p['prices']);
 
 // The answers of the appointment form's pick lists. Each answer's value is
 // its own words, so the e-mails and the lists read as the patient chose.
@@ -3894,24 +3899,15 @@ foreach ($pages as $i => $p) {
     $pages[$i]['tree'] = $searchable_tree($p['tree'], $search_sections[$p['key']], $used);
 }
 
-// What the visits booked online cost: the figures of the price list
-// ($services), the lira's as its Turkish wording gives them.
-$base_currency = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENCY_CODE) : 'USD';
-$visit_prices = array(
-    'family'   => array('USD' => 80, 'TRY' => 2500),
-    'children' => array('USD' => 90, 'TRY' => 2800),
-    'heart'    => array('USD' => 140, 'TRY' => 4400),
-);
-
-// The price of a service booked online, in minor units of the site's base
-// currency; the dollar's figure for a currency without its own.
-$booking_price = function (array $prices) use ($base_currency) {
-    return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
+// The price of a visit booked online, in minor units of the site's base
+// currency: the price list's amount.
+$booking_price = function ($key) use ($services) {
+    return 100 * pg_design_template_price($services[$key]['prices']);
 };
 
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.5.14',
+    'version'     => '1.5.15',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.
@@ -3921,9 +3917,9 @@ return array(
     // minor units, the weekly hours of the staff member.
     'booking'     => array(
         'services' => array(
-            array('name' => $services['family']['title'], 'minutes' => 20, 'price' => $booking_price($visit_prices['family'])),
-            array('name' => $services['children']['title'], 'minutes' => 30, 'price' => $booking_price($visit_prices['children'])),
-            array('name' => $services['heart']['title'], 'minutes' => 40, 'price' => $booking_price($visit_prices['heart'])),
+            array('name' => $services['family']['title'], 'minutes' => 20, 'price' => $booking_price('family')),
+            array('name' => $services['children']['title'], 'minutes' => 30, 'price' => $booking_price('children')),
+            array('name' => $services['heart']['title'], 'minutes' => 40, 'price' => $booking_price('heart')),
         ),
         'staff'    => array('hours' => array(
             1 => array(array('08:00', '12:00'), array('13:00', '17:00')),

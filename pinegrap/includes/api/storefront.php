@@ -176,7 +176,7 @@ function api_storefront_routes() {
 				array('name' => 'first_name',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'last_name',      'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'suffix',         'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'company',        'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'company',        'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => '50 characters on a site whose database update has not run yet.'),
 				array('name' => 'title',          'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'home_phone',     'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
 				array('name' => 'mobile_phone',   'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
@@ -186,10 +186,10 @@ function api_storefront_routes() {
 				array('name' => 'address_2',      'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'city',           'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'state',          'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'The code or the name of a state. One the store does not list is refused where it lists the country\'s states.'),
-				array('name' => 'zip',            'in' => 'body', 'type' => 'string', 'max_length' => 10),
+				array('name' => 'zip',            'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '10 characters on a site whose database update has not run yet.'),
 				array('name' => 'country',        'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'A country code of the store, as DE or TR.'),
 				array('name' => 'timezone',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'As Europe/Istanbul; empty for the site\'s own.'),
-				array('name' => 'tax_number',     'in' => 'body', 'type' => 'string', 'max_length' => 20),
+				array('name' => 'tax_number',     'in' => 'body', 'type' => 'string', 'max_length' => 32, 'description' => '20 characters on a site whose database update has not run yet.'),
 				array('name' => 'tax_office',     'in' => 'body', 'type' => 'string', 'max_length' => 100)
 			)
 		),
@@ -727,7 +727,7 @@ function api_storefront_checkout_params() {
 		'zip'        => array(50, 'Asked for where the country has one.'),
 		'phone'      => array(50, '4 to 15 digits with spaces, + - . / ( ) between them.'),
 		'po_number'  => array(50, 'The buyer\'s own purchase order number.'),
-		'tax_number' => array(20, 'For the invoice: VKN or TCKN in Turkey, the VAT number in the EU, where a confirmed one of another member state than the shop\'s means no VAT on what is delivered there.'),
+		'tax_number' => array(32, 'For the invoice, 20 characters on a site whose database update has not run yet: VKN or TCKN in Turkey, the VAT number in the EU, where a confirmed one of another member state than the shop\'s means no VAT on what is delivered there.'),
 		'tax_office' => array(100, 'Sent with tax_number: a new number clears the office.'),
 		'note'       => array(1000, 'The buyer\'s note to the shop, plain text.')
 	) as $name => $rule) {

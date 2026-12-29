@@ -5,7 +5,8 @@ module: verified_shipping_address_list_edit
 ---
 
 ## Which cells change?
-- Every value `edit_verified_shipping_address.php` changes (`pg_verified_address_quick_edit_columns()`): Company, Address 1, Address 2, City, Zip Code (50 characters; Address 1, City and Zip Code required) and State (a pick list of the site's states, labelled like the list's state filter: "Country: State" while states of more than one country exist). Text: Country (follows the state), Created, Last Modified. `tests/verified_shipping_address_list_edit_test.php` fails for a new column that is neither.
+- Every value `edit_verified_shipping_address.php` changes (`pg_verified_address_quick_edit_columns()`): Company, Address 1, Address 2, City, Zip Code (50 characters, the address lines 255; Address 1, City and Zip Code required) and State (a pick list of the site's states, labelled like the list's state filter: "Country: State" while states of more than one country exist).
+- Text: Country (follows the state), Created, Last Modified. `tests/verified_shipping_address_list_edit_test.php` fails for a new column that is neither.
 - A row whose stored state is not among the choices (the state was deleted) keeps its State cell as text, so the field never opens on another state.
 - Before, the list had no quick edit.
 

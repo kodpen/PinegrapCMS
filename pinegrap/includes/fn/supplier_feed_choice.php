@@ -310,15 +310,21 @@ function pg_supplier_feed_rule_candidates($rules)
  * without decimals a rule's price with its fraction counts too: products
  * priced before the prices were whole still hold one.
  *
+ * Where the price holds a tax, even a single rule must have given the current
+ * price: a buy price kept before the shop's prices held their tax can still
+ * have the supplier's VAT in it, and the tax would be counted twice. The next
+ * pull reads both anew.
+ *
  * @param int   $buy      the item's buy price, net of VAT
  * @param array $rules    the feed's rules JSON decoded
  * @param float $old_rate home currency per unit before
  * @param float $new_rate home currency per unit now
  * @param int   $current  the product's price
  * @param int   $step     the home currency's smallest unit in hundredths
+ * @param float $tax      percent the price holds as tax
  * @return int|null the new price, null to leave it
  */
-function pg_supplier_feed_reprice($buy, $rules, $old_rate, $new_rate, $current, $step = 1)
+function pg_supplier_feed_reprice($buy, $rules, $old_rate, $new_rate, $current, $step = 1, $tax = 0.0)
 {
     if (((int) $buy <= 0) || ((float) $new_rate <= 0)) {
         return null;
@@ -328,17 +334,17 @@ function pg_supplier_feed_reprice($buy, $rules, $old_rate, $new_rate, $current, 
     $matching = array();
 
     foreach (pg_supplier_feed_rule_candidates($rules) as $rule) {
-        $price = pg_supplier_feed_price($buy, $rule, $new_rate, $step);
+        $price = pg_supplier_feed_price($buy, $rule, $new_rate, $step, $tax);
         $all[$price] = true;
 
         if (((float) $old_rate > 0)
-            && ((pg_supplier_feed_price($buy, $rule, $old_rate, $step) === (int) $current)
-                || (pg_supplier_feed_price($buy, $rule, $old_rate) === (int) $current))) {
+            && ((pg_supplier_feed_price($buy, $rule, $old_rate, $step, $tax) === (int) $current)
+                || (pg_supplier_feed_price($buy, $rule, $old_rate, 1, $tax) === (int) $current))) {
             $matching[$price] = true;
         }
     }
 
-    if (count($all) === 1) {
+    if ((count($all) === 1) && (($tax <= 0) || ($matching !== array()))) {
         $price = (int) key($all);
     } elseif (count($matching) === 1) {
         $price = (int) key($matching);
@@ -545,7 +551,8 @@ function pg_supplier_feed_reprice_feed($feed, $old_rate, $after, $deadline, &$re
                 continue;
             }
 
-            $price = pg_supplier_feed_reprice((int) $item['buy_price'], $context['rules'], $old_rate, $context['rate'], (int) $product['price'], $context['step']);
+            $price = pg_supplier_feed_reprice((int) $item['buy_price'], $context['rules'], $old_rate, $context['rate'], (int) $product['price'], $context['step'],
+                pg_supplier_feed_tax_percent($context['tax'], $product));
 
             if (($price !== null) && api_products_set_price((int) $item['product_id'], $price, 'supplier')) {
                 $repriced++;

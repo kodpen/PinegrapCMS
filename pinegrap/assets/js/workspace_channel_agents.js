@@ -99,27 +99,11 @@
             return pill;
         }
 
-        // The agent's own picture, else its mark in a quiet tile of its
-        // colour, as Channel info draws it (a model agent's the assistant's
-        // stars, any other the robot); never a face.
+        // The agent's hexagon, as Channel info draws it.
         function agentPicture(agent) {
-            var face = h.agentFace({ tone: agent.agent_id, assistant: agent.kind === 'model' });
+            var face = h.agentFace(agent);
 
             face.classList.add('ws-cha-face');
-
-            if (agent.avatar) {
-                var img = el('img', 'ws-cha-picture');
-
-                img.src = agent.avatar;
-                img.alt = '';
-                img.loading = 'lazy';
-                img.addEventListener('error', function () {
-                    if (img.parentNode) {
-                        img.parentNode.removeChild(img);
-                    }
-                });
-                face.appendChild(img);
-            }
 
             return face;
         }

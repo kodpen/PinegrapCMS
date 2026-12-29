@@ -41,14 +41,14 @@ function ws_message_seen_agents_of($channel)
 
     if (!empty($claude['available'])) {
         $out[] = array('key' => 'claude', 'keys' => array('claude'), 'app_id' => (int) ws_claude_config()['app_id'],
-            'name' => 'Claude', 'handle' => '', 'tone' => 3, 'assistant' => true);
+            'name' => 'Claude', 'handle' => '', 'tone' => 3, 'assistant' => true, 'face' => ws_agent_face(array('kind' => 'claude')));
     }
 
     $ai = function_exists('ws_ai_channel_state') ? ws_ai_channel_state($channel) : null;
 
     if (!empty($ai['available'])) {
         $out[] = array('key' => 'ai', 'keys' => array('ai'), 'app_id' => (int) ws_ai_config()['app_id'],
-            'name' => 'Pinegrap AI', 'handle' => '', 'tone' => 1, 'assistant' => true);
+            'name' => 'Pinegrap AI', 'handle' => '', 'tone' => 1, 'assistant' => true, 'face' => ws_agent_face(array('kind' => 'ai')));
     }
 
     // A discussion is reached by its channel's agents too (by name), as the
@@ -66,7 +66,7 @@ function ws_message_seen_agents_of($channel)
         $id = (int) $agent['id'];
         $out[] = array('key' => 'agent-' . $id, 'keys' => array('agent:' . $id, 'model:' . $id), 'app_id' => (int) ($agent['app_id'] ?? 0),
             'name' => ((string) $agent['name'] !== '') ? (string) $agent['name'] : '@' . $agent['handle'],
-            'handle' => (string) $agent['handle'], 'tone' => $id, 'assistant' => (($agent['kind'] ?? '') === 'model'));
+            'handle' => (string) $agent['handle'], 'tone' => $id, 'assistant' => (($agent['kind'] ?? '') === 'model'), 'face' => ws_agent_face($agent));
     }
 
     return $out;
@@ -186,7 +186,7 @@ function ws_message_seen_agents_sort($agents, $requests, $marks, $writer = 0)
  *
  * @param array $agent ws_message_seen_agents_sort() entry
  * @param int   $now
- * @return array key, name, handle, tone, assistant, state, line
+ * @return array key, name, handle, tone, face, assistant, state, line
  */
 function ws_message_seen_agent_row($agent, $now)
 {
@@ -214,6 +214,7 @@ function ws_message_seen_agent_row($agent, $now)
         'name'      => (string) $agent['name'],
         'handle'    => (string) $agent['handle'],
         'tone'      => (int) $agent['tone'],
+        'face'      => (array) ($agent['face'] ?? ws_agent_face(array())),
         'assistant' => !empty($agent['assistant']),
         'state'     => (string) $agent['state'],
         'line'      => trim($line),

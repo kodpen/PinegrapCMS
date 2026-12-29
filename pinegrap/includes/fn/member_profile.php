@@ -59,7 +59,7 @@ function pg_member_profile_check($liveform, $controls)
     }
 
     // A text longer than its column would lose its end in the database.
-    pg_address_liveform_lengths($liveform);
+    pg_address_liveform_lengths($liveform, '', array(), pg_profile_text_fields());
     pg_address_liveform_lengths($liveform, 'business_');
 
     $timezone = $liveform->get_field_value('timezone');
