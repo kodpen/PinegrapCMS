@@ -6,7 +6,7 @@ description: The rules of a make (goods used, goods made) in includes/erp/makes.
 ## Which functions does a screen, the API or the assistant call? (#22661)
 - `erp_make_check($input)`: `error` (`''` when it can be saved), `field` (`make_date`, `share_by`, `currency`, `out`, `in`, `''`), `product_id`, `make` (`share_by` as it will be, `cost_total`, `uncosted` names, `out` and `in` with `product_name`, `quantity`, `cost_total`, `tracked`). Writes nothing: the preview.
 - `erp_make_save($input, $user_id)`: `success`, `error`, `field`, `product_id`, `id`, `short` (rows of `erp_stock_shortage_rows()`, for `erp_stock_shortage_texts()`).
-- `erp_make_undo($id, $reason, $user_id)`: `success`, `error`, `short` (made goods already sold, #23187; words with the last argument of `erp_stock_shortage_texts()` true). `erp_make_undo_refusal($make)` without a reason says whether to offer it.
+- `erp_make_undo($id, $reason, $user_id)`: `success`, `error`, `short` (made goods sold). `erp_make_undo_refusal($make)` without a reason says whether to offer it.
 - `erp_make($id)`: the row with `number` ("Make 12"), `currency`, `cost_total`, `out`, `in` (each with `unit_cost`, an exact price); null when there is none. `erp_makes_of_items($ids)`: item id to make id, for stock moves.
 - `$input`: `make_date` (Y-m-d, today when empty), `share_by`, `note` (cut at 255), `currency` (only the base one passes), `out` and `in`: lists of `product_id`, `quantity` (typed text or a number). Rows left empty are dropped. The caller checks the ERP right and `erp_make_ready()`.
 

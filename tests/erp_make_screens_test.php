@@ -139,3 +139,13 @@ function test_erp_make_screens_say_what_went_to_waiting_orders()
 		pg_assert_contains($form . '->add_notice($stock_notice);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), $screen);
 	}
 }
+
+function test_erp_make_screens_say_the_shortage_a_line_at_a_time()
+{
+	// The form's warning takes one text: a list of them would read "Array".
+	foreach (array('add_erp_make.php', 'erp_make.php') as $screen) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		pg_assert_contains('->add_warning($stock_warning);', $source, $screen);
+		pg_assert_true(strpos($source, 'add_warning(erp_stock_shortage_texts(') === false, $screen);
+	}
+}

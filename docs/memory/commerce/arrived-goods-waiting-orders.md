@@ -5,7 +5,7 @@ module: stock_waiting
 ---
 
 ## Who gets the goods that come in?
-- Architect (2026-12-24, #19470): the orders that already wait take their units at once, oldest line first, also a part; what is left goes on sale. Before, a delivery of 10 was sold whole although 6 pieces were owed to buyers who already waited.
+- Architect (2026-12-24, #19470): the orders that already wait take their units at once, oldest line first, also a part; what is left goes on sale. Before, a delivery was sold whole although buyers waited for it.
 - One function, `pg_stock_give_waiting($product_id, $before)` (`includes/fn/stock_waiting.php`, `require_once` where needed), called after the writer's own write and commit and before it announces the product. The stock did not rise: nothing happens.
 
 ## Which writers ask it?
@@ -27,7 +27,7 @@ module: stock_waiting
 
 ## What is said?
 - `inventory.changed`, `stock.low`, the marketplaces, the back-in-stock notices and the API's answer carry what is left. All given: the product stays sold out with its old "out of stock since" day, and nobody is mailed.
-- An activity log line, and a notice (`pg_stock_waiting_texts()`) on Edit Product, the barcode screen, an issued invoice, an applied count, a make saved or undone (#23187): units given, order numbers, now on sale. An open count's line says it before the apply.
+- An activity log line, and a notice (`pg_stock_waiting_texts()`) on Edit Product, the barcode screen, an issued invoice, an applied count, a make saved or undone: units given, order numbers, now on sale. An open count's line says it before the apply.
 
 ## What are its limits?
 - A line sold while its product tracked no stock records 0 taken (`order-stock-taken.md`), so once tracking is on it reads as waiting for up to 90 days unless its sending was recorded.
