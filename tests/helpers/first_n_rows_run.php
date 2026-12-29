@@ -103,4 +103,9 @@ fill('erp_invoices', 10, function ($i) {
 $lira = erp_open_invoices(1, 200, 'sales', 'TRY');
 $out['open'] = array(count($lira), (int) ($lira[0]['id'] ?? 0), count(erp_open_invoices(1, 500, 'sales', 'TRY')), count(erp_open_invoices(1, 200)), count(erp_open_invoices(1, 1000)));
 
+// The people of a task e-mail nobody is named in: 80 members of the team.
+function ws_team_ids() { return range(1, 80); }
+take('workspace/scheduled', array('ws_scheduled_people'));
+$out['people'] = array(count(ws_scheduled_people(range(1, 90))), count(ws_scheduled_people(range(1, 90), true)));
+
 echo '@@RESULT@@' . json_encode($out);

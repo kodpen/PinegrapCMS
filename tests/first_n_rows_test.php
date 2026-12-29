@@ -55,3 +55,13 @@ function test_first_n_rows_open_invoices_of_the_receipts_currency()
 	pg_assert_contains("201, \$is_collection ? 'sales' : 'purchase', erp_fx_money_currency(\$receipt))", $source, 'the receipt asks for its own currency, and one more to know of the rest');
 	pg_assert_contains('$more_invoices ?', $source, 'a cut list says so');
 }
+
+function test_first_n_rows_a_task_email_reaches_the_whole_team()
+{
+	pg_assert_same(array(50, 80), first_n_rows_test_run('people'), 'named people stay at 50; the team is taken whole');
+
+	$source = pg_test_function_source('ws_scheduled_task_digest');
+	pg_assert_same(2, substr_count($source, '), true)'), 'nobody named: every member of the channel, or everybody with a task');
+	pg_assert_false(strpos($source, 'LIMIT 500') !== false, 'the people are not cut');
+	pg_assert_contains('$count > count($tasks)', pg_test_function_source('ws_scheduled_digest_html'), 'a mail that lists 200 of more tasks says so');
+}
