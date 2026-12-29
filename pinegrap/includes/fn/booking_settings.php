@@ -399,11 +399,11 @@ function pg_booking_settings_price_text($cents, $separators)
 
 /**
  * The products a service's deposit may name, as the deposit picker lists
- * them: id => name, the first 2000 by name (the designed form's fee product
- * list, list_fee_products) without the Recycle Bin, and every product a
- * service's deposit already names, a deleted one included, so a picker never
- * loses its stored product (pg_booking_settings_deposit_choices() keeps the
- * deleted one to that service).
+ * them: id => name, the first 2000 by name without the Recycle Bin, and every
+ * product a service's deposit already names, a deleted one included, so a
+ * picker never loses its stored product
+ * (pg_booking_settings_deposit_choices() keeps the deleted one to that
+ * service).
  *
  * @return array
  */

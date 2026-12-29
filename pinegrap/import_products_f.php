@@ -46,6 +46,48 @@ function pg_products_import_is_spreadsheet($file_name)
     return in_array($extension, array('xlsx', 'xlsm', 'xls', 'ods'));
 }
 
+/**
+ * Why a row's minimum, maximum and default quantity cannot be stored, by the
+ * product screen's own rule (needs product_builder.php), or ''. An empty cell
+ * is never written, so an updated product's stored value stands for it. A row
+ * that changes none of the three is not asked: what the file only gives back
+ * keeps no other change of its product out. Pure.
+ *
+ * @param array $row
+ * @param array $positions pg_products_import_quantity_columns() name => position in $row
+ * @param array $stored    the product's own values, none for a new product
+ * @return string
+ */
+function pg_products_import_quantities_problem($row, $positions, $stored = array())
+{
+    $values = array();
+    $changed = false;
+
+    foreach (pg_products_import_quantity_columns() as $name) {
+        $was = (string) ($stored[$name] ?? '');
+        $cell = isset($positions[$name]) ? trim((string) ($row[$positions[$name]] ?? '')) : '';
+
+        if ($cell !== '') {
+            $changed = $changed || ($cell !== $was);
+            $values[$name] = $cell;
+        } elseif ((int) $was > 0) {
+            $values[$name] = $was;
+        }
+    }
+
+    return $changed ? pg_pb_number_fields_problem($values, '', true) : '';
+}
+
+/**
+ * The columns pg_products_import_quantities_problem() reads together.
+ *
+ * @return string[]
+ */
+function pg_products_import_quantity_columns()
+{
+    return array('minimum_quantity', 'maximum_quantity', 'default_quantity');
+}
+
 // A row read from the file with the formula guard of the products export
 // taken off every cell (pg_csv_formula_unguard()), so an unchanged export
 // imports back as stored: '+90 532 becomes +90 532, '-5 becomes -5.

@@ -160,6 +160,29 @@ function erp_account_country($country_code = '')
 }
 
 /**
+ * Why a country cannot be given to an account, or '': the store's country
+ * list does not hold it, so neither the account screen's select nor a printed
+ * address can name it. An empty code is the store's country; the one the
+ * account has already is no change, so it keeps no other field from a save.
+ *
+ * @param string $code
+ * @param string $stored the account's own code, '' for a new account
+ * @return string
+ */
+function erp_account_country_refusal($code, $stored = '')
+{
+    $code = strtoupper(trim((string) $code));
+
+    if (($code === '') || ($code === strtoupper(trim((string) $stored)))) {
+        return '';
+    }
+
+    $known = preg_match('/^[A-Z]{2}$/', $code) && ((int) db_value("SELECT COUNT(*) FROM countries WHERE code = '" . escape($code) . "'") > 0);
+
+    return $known ? '' : lang('The country is not known.');
+}
+
+/**
  * Whether a payment term or reminder threshold is refused. Either is whole
  * days from 0 to 3650: ten years is more than any trade or reminder needs.
  * An empty value is not refused (no term). Shared by the account screens

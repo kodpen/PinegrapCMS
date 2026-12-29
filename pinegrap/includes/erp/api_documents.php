@@ -1239,7 +1239,7 @@ function erp_api_invoices_email($params)
     }
 
     if (erp_reconciliation_sender() === '') {
-        api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        api_fail_validation(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     $official = erp_mail_invoice_official($invoice);
@@ -1941,7 +1941,7 @@ function erp_api_quotes_email($params)
     }
 
     if (erp_reconciliation_sender() === '') {
-        api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        api_fail_validation(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     erp_pdf_letters_api_warn('quote', (int) $quote['id'], (string) $quote['full_number']);

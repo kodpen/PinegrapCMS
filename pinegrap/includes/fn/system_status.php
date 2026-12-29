@@ -2910,7 +2910,7 @@ function get_system_status_checks()
             'bi-lock-fill',
             'fg-warning',
             'SSL Status',
-            'SSL is active but URL scheme is not HTTPS. Please enable Security Mode from Site Settings.'
+            'SSL is active but URL scheme is not HTTPS. Please enable Secure Mode in Site Settings › Firewall and HTTPS.'
         );
         $score -= $weights['ssl'] * pg_system_status_cost_share('fg-warning', 0.3);
     } elseif ($ssl_status === 'success') {
@@ -5698,7 +5698,7 @@ function get_system_status_checks()
                 'bi-file-earmark-x',
                 'fg-warning',
                 'Withdrawal Online',
-                'Your shop is in the EU and sells online. Since 19 June 2026 EU law asks such a shop to let buyers withdraw from an order online. Turn on "Withdrawal online" in E-Commerce and paste its sentence into your terms.',
+                'Your shop is in the EU and sells online. Since 19 June 2026 EU law asks such a shop to let buyers withdraw from an order online. Turn on "Withdrawal online" in Site Settings › Ecommerce and paste its sentence into your terms.',
                 lang('Off'),
                 pg_settings_link('commerce', 'pgset-withdrawal')
             );

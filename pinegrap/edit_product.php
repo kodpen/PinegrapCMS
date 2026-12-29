@@ -245,6 +245,9 @@ if ($_POST) {
     // Ticks an attribute no longer takes.
     $stock_warning = trim($stock_warning . ' ' . h($result['several_note']));
 
+    // Contents of the bundle the database refused.
+    $stock_warning = trim($stock_warning . ' ' . (($result['bundle_refused'] === '') ? '' : h(lang($result['bundle_refused']))));
+
     // Units that went to orders that already waited: the count now shown is
     // lower than the one typed.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');

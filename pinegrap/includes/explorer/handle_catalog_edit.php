@@ -82,6 +82,42 @@ function pg_explorer_column_length($column_type)
     return 0;
 }
 
+// Whether the stored value is no longer the one the edit started from: an order
+// took stock, or another screen wrote the row, after the list was drawn, or
+// since the edit that an Undo takes back. $was is that value in the box's own
+// spelling, null when the caller names none. A row that already holds the new
+// value has nothing left to write over. Pure.
+function pg_explorer_catalog_quick_moved($field, $was, $stored, $new)
+{
+    if (($was === null) || (is_scalar($was) == false) || ((string) $stored === (string) $new)) {
+        return false;
+    }
+
+    if ($field === 'price') {
+        $was = pg_explorer_catalog_quick_price($was);
+    } elseif ($field === 'quantity') {
+        $was = pg_explorer_catalog_quick_quantity($was);
+    } else {
+        return trim((string) $was) !== trim((string) $stored);
+    }
+
+    return ($was === null) || ((string) $was !== (string) $stored);
+}
+
+// What the screen says when the stored value moved: it is named, and stays.
+function pg_explorer_catalog_quick_moved_text($field, $stored)
+{
+    if ($field === 'price') {
+        return lang(array('string' => 'The price of this product changed meanwhile: it is now {var:1}, and it was left as it is.', 'vars' => array(pg_money_figure(((int) $stored) / 100, pg_shop_currency_code()))));
+    }
+
+    if ($field === 'quantity') {
+        return lang(array('string' => 'The stock of this product changed meanwhile: it is now {var:1}, and it was left as it is.', 'vars' => array(pg_format_number((int) $stored, 0))));
+    }
+
+    return lang(array('string' => 'The name of this product changed meanwhile: it is now "{var:1}", and it was left as it is.', 'vars' => array((string) $stored)));
+}
+
 // The three figures a shop changes all day -- price, stock and the name
 // the storefront prints -- edited where they are already being read.
 // The bulk panel exists for a selection and the product screen for
@@ -222,6 +258,14 @@ function pg_explorer_handle_catalog_quick_edit($type, $request, $user)
         $quick_new = $quick_value;
     }
 
+    $quick_moved = function ($stored) use ($quick_field) {
+        respond(array('status' => 'error', 'moved' => true, 'message' => pg_explorer_catalog_quick_moved_text($quick_field, $stored)));
+    };
+
+    if (pg_explorer_catalog_quick_moved($quick_field, $request['was'] ?? null, $quick_row[$quick_target], $quick_new)) {
+        $quick_moved($quick_row[$quick_target]);
+    }
+
     $quick_changed = ((string) $quick_row[$quick_target] !== (string) $quick_new);
 
     // The SEO analysis reads the short description (pg_seo_recalculate()):
@@ -250,7 +294,15 @@ function pg_explorer_handle_catalog_quick_edit($type, $request, $user)
         SET " . $quick_sql . ",
             timestamp = UNIX_TIMESTAMP(),
             user = '" . e($user['id']) . "'
-        WHERE id = '" . e($quick_id) . "'");
+        WHERE id = '" . e($quick_id) . "'
+            AND COALESCE(" . $quick_target . ", '') = '" . e($quick_row[$quick_target]) . "'");
+
+    // Written over the value read above only: an order placed since then has
+    // taken its stock from the row.
+    if ($quick_changed && (mysqli_affected_rows(db::$con) < 1)) {
+        $quick_moved(db_value("SELECT " . $quick_target . " FROM products WHERE id = '" . e($quick_id) . "'"));
+    }
+
     pg_audit_record('update', 'products', $quick_id, $audit_before);
 
     if ($quick_field === 'price') {

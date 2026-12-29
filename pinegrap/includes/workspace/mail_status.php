@@ -31,6 +31,9 @@ define('WS_MAIL_AUTO_REPLY_MAX', 5000);
 /** One automatic answer per sender and box in this many seconds. */
 define('WS_MAIL_AUTO_REPLY_EVERY', 86400);
 
+/** A mail written longer ago than this gets no automatic answer (seconds). */
+define('WS_MAIL_AUTO_REPLY_LATE', 7 * 86400);
+
 /** The longest first-response target a box may set, in hours (30 days). */
 define('WS_MAIL_FIRST_REPLY_MAX', 720);
 
@@ -894,6 +897,24 @@ function ws_mail_auto_reply_allowed($parsed)
     $local = (string) strtok((string) strstr($from, '@', true), '+');
 
     return !preg_match('/^(mailer-daemon|postmaster|no-?reply|do-?not-?reply|listserv|majordomo|owner-.+|.+-(request|bounces?|owner))$/', $local);
+}
+
+/**
+ * Whether a mail was written too long ago for an automatic answer: a box
+ * switched on again, or one whose server could not be reached, reads
+ * everything that came meanwhile in one go, and "we got your message" weeks
+ * late misleads each of its writers. By the mail's own Date; one without a
+ * date is answered. Pure.
+ *
+ * @param array $parsed pg_mail_parse()
+ * @param int   $now
+ * @return bool
+ */
+function ws_mail_auto_reply_late($parsed, $now)
+{
+    $date = (int) ($parsed['date'] ?? 0);
+
+    return ($date > 0) && ($date < (int) $now - WS_MAIL_AUTO_REPLY_LATE);
 }
 
 /**

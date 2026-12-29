@@ -35950,6 +35950,11 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     box-shadow: none;
     font-size: 1.05rem;
 }
+/* Bootstrap opens a dialog hidden and turns it visible along its transition;
+   the field takes the focus, and the first letters typed, from the start. */
+.pg-search-window[open] .pg-search-window-input {
+    visibility: visible;
+}
 .pg-search-window-esc {
     background: var(--pg-bg-2);
     color: var(--pg-fg-2);
@@ -43408,14 +43413,6 @@ select.pg-list-table-field option.private {
     display: none;
   }
 }
-/* Matches in a narrow field's list wrapped word by word: the list grows to
-   the left from the field's right edge, which keeps it inside the page. */
-@container (max-width: 18rem) {
-  .pg-pfield-pop {
-    left: auto;
-    width: 18rem;
-  }
-}
 .pg-pfield-row {
   display: flex;
   align-items: stretch;
@@ -43574,6 +43571,15 @@ select.pg-list-table-field option.private {
   border-radius: var(--pg-radius-lg);
   background: var(--pg-bg-body);
   box-shadow: var(--pg-shadow-lg);
+}
+/* Matches in a narrow field's list wrapped word by word: the list grows to
+   the left from the field's right edge, which keeps it inside the page.
+   Below the list's own rule, whose left: 0 would win otherwise. */
+@container (max-width: 18rem) {
+  .pg-pfield-pop {
+    left: auto;
+    width: 18rem;
+  }
 }
 .pg-pfield-status {
   padding: 0.45rem 0.75rem;

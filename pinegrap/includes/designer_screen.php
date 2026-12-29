@@ -2890,7 +2890,7 @@ function pg_designer_template_theme_picker()
             </div>
             <div class="sd-tpl-theme-picker" id="sd-tpl-theme-picker" hidden>
                 <div id="sd-tpl-theme-host"></div>
-                <p class="pg-text-meta mb-0">' . h(lang('You can change both later in the editor, under Settings, Design, Theme.')) . '</p>
+                <p class="pg-text-meta mb-0">' . h(lang('You can change both later in the editor, under Settings › Theme.')) . '</p>
             </div>
         </div>
         <script type="application/json" id="sd-tpl-theme-data">' . json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . '</script>

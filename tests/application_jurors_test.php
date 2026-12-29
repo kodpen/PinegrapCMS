@@ -167,7 +167,7 @@ function test_application_fix_upload_refuses_a_blocked_or_failed_file()
 
 	$save = pg_test_function_source('pg_application_fix_save');
 	pg_assert_true(strpos($save, 'pg_application_fix_upload_refusal(') !== false && strpos($save, 'pg_application_fix_upload_refusal(') < strpos($save, 'pg_cf_place_upload('), 'checked before any file is placed');
-	pg_assert_true(strpos($save, 'pg_application_fix_upload_refusal(') < strpos($save, 'DELETE FROM form_data'), 'and before any answer is written');
+	pg_assert_true(strpos($save, 'pg_application_fix_upload_refusal(') < strpos($save, 'INSERT INTO form_data'), 'and before any answer is written');
 }
 
 function test_application_fix_keeps_the_entry_category_with_its_answer()

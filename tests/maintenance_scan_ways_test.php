@@ -92,7 +92,7 @@ function test_maintenance_scan_ways_a_setting_check_names_its_row()
 function test_maintenance_scan_ways_screen_of_its_own_is_named()
 {
 	$cases = array(
-		'software_update.php'                   => 'Open Software Update',
+		'software_update.php'                   => 'Open Software Updater',
 		'/pinegrap/backups.php'                 => 'Open Backups',
 		'database_engine.php#visitor-records'   => 'Open Database Engine',
 	);
@@ -106,7 +106,7 @@ function test_maintenance_scan_ways_screen_of_its_own_is_named()
 
 	$html = pg_maintenance_scan_where_button(array('text' => 'x', 'href' => 'software_update.php'), 2);
 	pg_assert_contains('href="software_update.php"', $html);
-	pg_assert_contains(h(lang('Open Software Update')), $html);
+	pg_assert_contains(h(lang('Open Software Updater')), $html);
 
 	// Another screen keeps the plain word.
 	pg_assert_same(lang('Open its screen'), pg_maintenance_scan_way_out('api_settings.php#events', 2)['label']);

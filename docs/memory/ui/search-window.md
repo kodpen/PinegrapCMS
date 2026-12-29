@@ -36,4 +36,4 @@ module: panel_screens
 - `.ws-palette-mark` stays beside `.pg-search-window-mark`: the # picker of `workspace.js` (`hashMarked()`) uses it.
 - The filter chips are the window's own class, no `btn` (`look-new-parts.md`).
 
-Related: docs/memory/workspace/workspace-search-screens.md, docs/memory/ui/search-boxes-merge-proposal.md, docs/memory/workspace/workspace-search-hunt.md, docs/memory/workspace/workspace-text-fold.md
+Related: docs/memory/ui/search-window-focus.md, docs/memory/workspace/workspace-search-screens.md, docs/memory/ui/search-boxes-merge-proposal.md, docs/memory/workspace/workspace-search-hunt.md, docs/memory/workspace/workspace-text-fold.md

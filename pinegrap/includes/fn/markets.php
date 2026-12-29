@@ -327,10 +327,8 @@ function pg_market_save(array $values, $market_id = 0)
         return array('ok' => false, 'id' => $market_id, 'error' => lang('The market could not be saved.'));
     }
 
-    db_q("DELETE FROM market_countries WHERE market_id = ?", array($market_id));
-
-    foreach ($values['countries'] as $country_id) {
-        db_q("INSERT IGNORE INTO market_countries (market_id, country_id) VALUES (?, ?)", array($market_id, (int) $country_id));
+    if (!pg_store_links_write('market_countries', 'market_id', $market_id, 'country_id', array_map('intval', $values['countries']))) {
+        return array('ok' => false, 'id' => $market_id, 'error' => lang('The countries of the market could not be saved. Please try again.'));
     }
 
     return array('ok' => true, 'id' => $market_id, 'error' => '');
@@ -366,9 +364,12 @@ function pg_market_delete($market_id)
         return array('ok' => false, 'error' => lang('Orders were priced in this market, so it cannot be deleted. Switch it off instead.'));
     }
 
-    db_q("DELETE FROM market_countries WHERE market_id = ?", array($market_id));
+    // One statement: a market the database keeps does not lose its countries.
+    if (!db_q("DELETE markets, market_countries FROM markets LEFT JOIN market_countries ON market_countries.market_id = markets.id WHERE markets.id = ?", array($market_id))) {
+        return array('ok' => false, 'error' => lang('The market could not be deleted. Please try again.'));
+    }
+
     pg_market_prices_delete_market($market_id);
-    db_q("DELETE FROM markets WHERE id = ?", array($market_id));
 
     return array('ok' => true, 'error' => '');
 }
@@ -530,7 +531,7 @@ function pg_market_drawer_html(array $args)
                 ' . (isset($errors['form']) ? '<div class="pg-field-help pg-field-error mb-5" role="alert">' . h($errors['form']) . '</div>' : '') . '
                 ' . $field('name', lang('Name'), '<input type="text" class="pg-input" id="' . h($id) . '_name" name="name" maxlength="' . PG_MARKET_NAME_MAX . '" required value="' . h($values['name']) . '"' . $invalid('name') . '>', lang('For you only, e.g. Europe or United States.')) . '
                 ' . $field('countries', lang('Countries'), '<select class="pg-input" id="' . h($id) . '_countries" name="countries[]" multiple data-pg-combobox data-placeholder="' . h(lang('Choose countries')) . '"' . $invalid('countries') . '>' . $country_options . '</select>', lang('A country belongs to one market.')) . '
-                ' . $field('currency_code', lang('Currency'), '<select class="pg-input" id="' . h($id) . '_currency_code" name="currency_code" required' . $invalid('currency_code') . '>' . $currency_options . '</select>', lang('Prices are shown and charged in it. Add a currency under Currencies.')) . '
+                ' . $field('currency_code', lang('Currency'), '<select class="pg-input" id="' . h($id) . '_currency_code" name="currency_code" required' . $invalid('currency_code') . '>' . $currency_options . '</select>', lang('Prices are shown and charged in it. Add a currency in Shipping › All Currencies.')) . '
                 ' . $field('rounding', lang('Rounding'), '<select class="pg-input" id="' . h($id) . '_rounding" name="rounding"' . $invalid('rounding') . '>' . $rounding_options . '</select>', lang('How a price converted from the base currency is rounded.')) . '
                 <div class="d-flex align-items-center gap-3"><input type="checkbox" class="pg-switch" id="' . h($id) . '_enabled" name="enabled" value="1"' . ($values['enabled'] ? ' checked' : '') . '><label class="pg-text-2" for="' . h($id) . '_enabled">' . h(lang('On: its visitors see its prices')) . '</label></div>
             </div>

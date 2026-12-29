@@ -487,28 +487,31 @@ function pg_submitted_form_given_file_id($files, $field)
  *
  * @param int|string $form_id
  * @param int|string $field_id
+ * @param int        $kept_row the form_data row that stays, the one just
+ *                             written for the new file
  * @return string  The name of the file deleted, '' when none was
  */
-function pg_submitted_form_remove_upload($form_id, $field_id)
+function pg_submitted_form_remove_upload($form_id, $field_id, $kept_row = 0)
 {
     $form_id = (int) $form_id;
     $field_id = (int) $field_id;
+    $others = ($kept_row > 0) ? " AND (id != '" . (int) $kept_row . "')" : '';
 
     $file_ids = db_values(
         "SELECT file_id FROM form_data
         WHERE
             (form_id = '" . $form_id . "')
-            AND (form_field_id = '" . $field_id . "')
+            AND (form_field_id = '" . $field_id . "')" . $others . "
             AND (file_id > 0)");
 
-    $owned = ($form_id > 0) ? pg_record_files_owned($file_ids, "(form_id = '" . $form_id . "') AND (form_field_id = '" . $field_id . "')") : array();
+    $owned = ($form_id > 0) ? pg_record_files_owned($file_ids, "(form_id = '" . $form_id . "') AND (form_field_id = '" . $field_id . "')" . $others) : array();
 
     db(
         "DELETE FROM form_data
         WHERE
             (form_id = '" . $form_id . "')
             AND (form_id != '0')
-            AND (form_field_id = '" . $field_id . "')");
+            AND (form_field_id = '" . $field_id . "')" . $others);
 
     $removed = pg_record_files_delete($owned);
 
@@ -536,11 +539,12 @@ function pg_submitted_form_set_upload($form_id, $field, $file_id)
         return '';
     }
 
-    $removed = pg_submitted_form_remove_upload($form_id, $field['id']);
-
+    // The new row first: refused, the field keeps the file it has.
     db_q(
         "INSERT INTO form_data (form_id, form_field_id, file_id, name) VALUES (?, ?, ?, ?)",
-        array((string) (int) $form_id, (string) (int) $field['id'], (string) (int) $file_id, (string) $field['name']));
+        array((string) (int) $form_id, (string) (int) $field['id'], (string) (int) $file_id, (string) $field['name'])) or output_error('Query failed.');
+
+    $removed = pg_submitted_form_remove_upload($form_id, $field['id'], (int) mysqli_insert_id(db::$con));
 
     // The address of the replaced file leads to the new one.
     if ($file_id > 0) {

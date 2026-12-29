@@ -2625,8 +2625,8 @@ function pg_sms_settings_fields()
     if (pg_sms_queue_ready()) {
         $html .= '
                                         <div class="col-12 form-text">' . lang(array(
-                                            'string' => 'Messages wait in a queue that the scheduled general job sends; they are listed on the SMS tab of the {var:1}.',
-                                            'vars'   => array('<a href="' . h(PATH . SOFTWARE_DIRECTORY . '/mail_queue.php?tab=sms') . '">' . h(lang('Mail queue')) . '</a>'))) . '</div>';
+                                            'string' => 'Messages wait in a queue that the scheduled general job sends; they are listed under {var:1}.',
+                                            'vars'   => array('<a href="' . h(PATH . SOFTWARE_DIRECTORY . '/mail_queue.php?tab=sms') . '">' . h(lang('Communication') . ' › ' . lang('Sends')) . '</a>'))) . '</div>';
     }
 
     return $html;

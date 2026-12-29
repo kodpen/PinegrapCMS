@@ -726,7 +726,7 @@ function erp_reconciliation_send($account_id, $options, $to, $created_by = 0)
     $sender = erp_reconciliation_sender();
 
     if ($sender === '') {
-        return array('success' => false, 'error' => lang('The store has no e-mail address to send from. Set one under Settings.'), 'field' => '_error');
+        return array('success' => false, 'error' => lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'), 'field' => '_error');
     }
 
     $letter = erp_outsider_lang(erp_account_language($account_id), function () use ($account_id, $options) {

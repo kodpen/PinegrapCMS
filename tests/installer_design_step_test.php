@@ -78,7 +78,7 @@ function test_installer_design_step_theme()
 	pg_assert_contains('id="pg_design_theme_all" aria-haspopup="dialog"><i class="bi bi-grid" aria-hidden="true"></i>' . h(lang('All themes')) . '</button>', $html, '"All themes" opens a dialog');
 	pg_assert_contains('name="design_template_look" id="design_template_look"', $html, 'the look travels with the form');
 	pg_assert_contains('<script type="application/json" id="pg_design_theme_data">{"catalog":{}}</script>', $html, 'the picker\'s data');
-	pg_assert_contains(h(lang('You can change both later in the editor, under Settings, Design, Theme.')), $html, 'the sentence stays under the cards');
+	pg_assert_contains(h(lang('You can change both later in the editor, under Settings › Theme.')), $html, 'the sentence stays under the cards');
 	pg_assert_false(strpos($html, 'pg-design-swatch') !== false, 'no palette dots');
 	pg_assert_false(strpos($html, 'role="radiogroup" aria-label="' . h(lang('Look')) . '"') !== false, 'no look chips');
 }

@@ -165,7 +165,7 @@ if (!$liveform->field_in_session('to')) {
 $sender = erp_reconciliation_sender();
 $output_send_note = ($sender !== '')
     ? lang(array('string' => 'Sent from {var:1}; replies come back to the same address.', 'vars' => $sender))
-    : lang('The store has no e-mail address to send from. Set one under Settings.');
+    : lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.');
 
 
 // A read-only accountant sees the preview and the PDF but not the send

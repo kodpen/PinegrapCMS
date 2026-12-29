@@ -37,6 +37,12 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // A time that cannot be read would be stored as midnight, which closes the
+    // day of every shipping cut-off as it begins.
+    if ((trim((string) post_value('ecommerce_end_of_day_time')) !== '') && !validate_time(trim((string) post_value('ecommerce_end_of_day_time')))) {
+        $liveform->mark_error('ecommerce_end_of_day_time', h(lang('Enter the end of day time as a time, for example 17:00.')));
+    }
+
     // The return period (includes/fn/return_period.php): checked here too.
     $return_period_checked = null;
 

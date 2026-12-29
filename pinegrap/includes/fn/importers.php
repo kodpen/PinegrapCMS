@@ -709,7 +709,7 @@ function pg_import_report_tax_exempt($report, $contact_id)
  */
 function pg_import_tax_exempt_sentence()
 {
-    return lang('No tax exemption is taken over from the old shop: for a sale without tax, staff switch on Tax-Exempt in Add Local Order, which shows it while Allow tax-exempt is on in the Commerce settings.');
+    return lang('No tax exemption is taken over from the old shop: for a sale without tax, staff switch on Tax-Exempt in Add Local Order, which shows it while Allow tax-exempt is on in Site Settings › Ecommerce › Store.');
 }
 
 /**

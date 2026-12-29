@@ -1019,7 +1019,7 @@ function pg_rec_edit_write($user, $record, $fields, $write, $liveform)
     foreach ($write as $field_id => $value) {
         $field = $fields[$field_id];
 
-        db("DELETE FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field_id . "'");
+        $replaced_rows = pg_submitted_form_answer_rows($id, $field_id);
 
         if ($field['control'] === 'picture') {
             db("INSERT INTO form_data (form_id, form_field_id, file_id, name)
@@ -1028,6 +1028,8 @@ function pg_rec_edit_write($user, $record, $fields, $write, $liveform)
         } else {
             pg_submitted_form_save_value($liveform, $id, $field);
         }
+
+        pg_submitted_form_answer_rows_delete($replaced_rows) or output_error('Query failed.');
     }
 
     db("UPDATE forms SET last_modified_user_id = '" . $user_id . "', last_modified_timestamp = UNIX_TIMESTAMP()

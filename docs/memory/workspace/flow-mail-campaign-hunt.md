@@ -28,5 +28,5 @@ description: Bug hunt of a flow e-mail box sent as a campaign (2026-12-19): whol
 
 ## What did a run on a sandbox show? (#22687)
 - Good: a group's campaign made and sent by the job, one mail a contact with name, date and preferences link; opted-out contacts left out; a page body to the record's person, footer and BCC copy.
-- Fixed: a page that ends in `output_error()` (a record page without its record) stopped the job's whole part. `pg_mail_page_drawn()` (`fn/mail.php`) turns it into that box's reason; automatic campaigns use it too, where it had ended the visitor's form submission in an error.
+- Fixed: a page that ends in `output_error()` (a record page without its record) stopped the job's whole part. `pg_mail_page_drawn()` (`fn/mail.php`) turns it into that box's reason; automatic campaigns use it too, where it had ended the visitor's form submission in an error. Also a PHP error (#23442).
 - A run about a submitted form gives the page `form_id`, so a record page draws that form.

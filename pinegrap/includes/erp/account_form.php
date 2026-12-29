@@ -492,6 +492,10 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
  * keeps empty (the store's country applies). Without it the browser chose
  * the first country listed and Save wrote that onto the card.
  *
+ * A country the list does not hold ("UK") stays the select's choice, as its
+ * code: without an option of its own the browser showed the first country and
+ * Save wrote that one. The save asks for another.
+ *
  * @param array  $rows   countries rows (code, name) in id order
  * @param string $value  The country the form holds
  * @return array  label => code
@@ -521,6 +525,12 @@ function erp_account_form_country_options(array $rows, $value)
             $label .= ' (' . h($country_row['code']) . ')';
         }
         $options[$label] = $country_row['code'];
+    }
+
+    $held = strtoupper(trim((string) $value));
+
+    if (($held !== '') && !empty($country_rows) && !isset($country_rows[$held])) {
+        $options = array(h($held) => $held) + $options;
     }
 
     return $options;
@@ -854,8 +864,10 @@ function erp_account_form_country($liveform)
         return '';
     }
 
-    if (!preg_match('/^[A-Z]{2}$/', $code) || ((int) db_value("SELECT COUNT(*) FROM countries WHERE code = '" . escape($code) . "'") === 0)) {
-        $liveform->mark_error('country_code', lang('The country is not known.'));
+    $refusal = erp_account_country_refusal($code);
+
+    if ($refusal !== '') {
+        $liveform->mark_error('country_code', $refusal);
         return '';
     }
 

@@ -101,6 +101,62 @@ function test_search_window_keys()
 	pg_assert_same('count 3', $got['live']);
 }
 
+// The dialog's 'shown' comes once its animation has ended; the letters typed
+// before it stay, and only the first of them replaces the last search.
+function test_search_window_keeps_the_first_letters_typed()
+{
+	$answer = search_window_run(<<<'JS'
+    const page = opened({});
+    const field = page.input;
+    const node = document.body.children[0];
+    const round = (opening, hidden) => {
+        node.fire('hidden');
+        document.activeElement = null;
+        document.hidden = hidden;
+        window.pgUI.dialog.show = () => {};
+        page.box.open(opening);
+        letters('Al');
+        document.hidden = false;
+        node.fire('shown');
+        letters('l');
+
+        return field.value;
+    };
+    const answers = {};
+
+    field.value = '';
+    answers.first = round();
+    answers.second = round();
+    answers.handed = round({ query: 'tax ' });
+    answers.late = round(undefined, true);
+    page.box.open();
+    letters('!');
+    answers.again = field.value;
+
+    return answers;
+JS
+	);
+
+	if ($answer === null) {
+		pg_skip('Node is not available.');
+		return;
+	}
+
+	pg_assert_same('All', $answer['first'], 'an empty field keeps every letter');
+	pg_assert_same('All', $answer['second'], 'the words of the last time are replaced once');
+	pg_assert_same('tax All', $answer['handed'], 'words handed in are added to');
+	pg_assert_same('l', $answer['late'], 'a field that took no focus at the opening takes it when shown, selected');
+	pg_assert_same('l!', $answer['again'], 'asked for while open, the caret stays');
+}
+
+// The field takes the focus in a dialog Bootstrap still keeps hidden.
+function test_search_window_field_is_visible_from_the_start()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_same(1, preg_match('/^\.pg-search-window\[open\] \.pg-search-window-input \{\s*visibility: visible;\s*\}/m', $css), 'the rule stands');
+}
+
 // Enter opens no line of the words before while the answer to the new ones
 // is on its way, and an answer that comes late is dropped.
 function test_search_window_waits_for_the_last_answer()

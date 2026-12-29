@@ -1350,6 +1350,27 @@ function pg_settings_saved_line($language = '')
 
 
 /**
+ * Marks a save during which the database refused a write, so that neither
+ * door says "saved" over a setting that stayed as it was. A save module
+ * writes most settings one by one and does not read each answer.
+ *
+ * @param liveform $liveform
+ * @param int      $before   pg_db_refused() before the module ran
+ * @return bool  whether something was refused
+ */
+function pg_settings_mark_refused($liveform, $before)
+{
+    if (pg_db_refused() <= (int) $before) {
+        return false;
+    }
+
+    $liveform->mark_error('_error', h(lang('Some of the settings could not be saved. Please save them again.')));
+
+    return true;
+}
+
+
+/**
  * The old anchors of a card that left Site Settings for a service's page of
  * Connections: a link to one opens that page, not the dialog. Pure.
  *

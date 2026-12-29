@@ -7,6 +7,10 @@ description: How the ERP applies a country's rules only to that country's accoun
 - `erp_account_country($code)` (`includes/erp/accounts.php`): the account's own two-letter code, else the store's (`erp_default_country_code()`, `countries.default_selected`; '' when the store chose none).
 - The ERP is used in many countries: a rule of one tax authority (VKN/TCKN check digits, `11111111111`, a five-digit postcode, a person as first name + surname) applies only to that country's accounts.
 
+## Which country can an account be given?
+- One of the `countries` table, or none: `erp_account_country_refusal($code, $stored)`, "The country is not known.", on the account screens, the API (`country_code`, 422) and Workspace record changes. A code the account holds already (an old "UK") does not stop a change of another field there.
+- Before #23446 the API and the Workspace stored any two letters, and Edit Account then showed the first country listed and saved it.
+
 ## How is a tax number checked?
 - At every door with `erp_tax_number_check($number, $country)` → `['value', 'error']`: account form, New account dialog and counter sale (`erp_account_quick_create()`), CSV import, API, Workspace record changes, delivery-note carrier, expense supplier.
 - Turkey: digits, 10 (VKN) or 11 (TCKN), check digits by `erp_edoc_tax_number_valid()`. Elsewhere: letters, digits, spaces, `. - /`, kept as typed, at most `erp_tax_number_width()` characters (read from the `erp_accounts.tax_number` column: 32 since 4.70, 11 before).

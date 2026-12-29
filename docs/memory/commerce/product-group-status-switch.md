@@ -12,4 +12,5 @@ description: update_product_group_status() and its doors (Edit Product Group, va
 ## What does Publish/Unpublish of a group in the Catalog Manager do?
 - Since #13649 its group branch calls `update_product_group_status()`: subgroups and products follow (Publish switches the subtree on), the Recycle Bin stays out. Before, only the group's row changed and its variants stayed on sale.
 - A selected group under another selected one, and a selected product the cascade wrote, are written once (`pg_explorer_catalog_enable_top_groups()`, `includes/explorer/handle_catalog.php`, tested in `tests/catalog_enable_group_cascade_test.php`). A product the cascade skipped keeps its own write.
+- Undo and Redo switch exactly the rows the step changed (#23448): the answer's `switched` names them (`pg_explorer_catalog_enable_switched()`), sent back with `exact`, which calls `update_product_group_status()` with `alone` for each group. Before, Undo of an Unpublish cascaded and put products on sale that had been off before it. Nothing switched, no Undo.
 - A product's own Publish/Unpublish and the bulk enable of selected products are unchanged.

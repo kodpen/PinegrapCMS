@@ -647,6 +647,9 @@ function mailchimp_sync_orders() {
 
     // Loop through the orders in order to add them to MailChimp.
 
+    // Products MailChimp refused in this run, by id.
+    $refused_products = array();
+
     foreach ($orders as $order) {
 
         $mailchimp_order = array();
@@ -1007,6 +1010,12 @@ function mailchimp_sync_orders() {
 
                 if (!$mailchimp_product) {
 
+                    // Refused earlier in this run: not asked, logged and mailed for each order.
+                    if (isset($refused_products[$product['id']])) {
+                        db("UPDATE orders SET mailchimp_sync_error = '1' WHERE id = '" . e($order['id']) . "'");
+                        continue 2;
+                    }
+
                     $mailchimp_product = array();
 
                     $mailchimp_product['id'] = 'p-' . $product['id'];
@@ -1045,6 +1054,15 @@ function mailchimp_sync_orders() {
                         'method' => 'post',
                         'path' => '/ecommerce/stores/' . MAILCHIMP_STORE_ID . '/products',
                         'data' => $mailchimp_product));
+
+                    // MailChimp refuses this product, so it takes no order that has it: the
+                    // order is marked, as a refused order is below, and the orders after it
+                    // are sent. Returned from here, every later run stopped at the same order.
+                    if (pg_mailchimp_row_refused($response)) {
+                        $refused_products[$product['id']] = true;
+                        db("UPDATE orders SET mailchimp_sync_error = '1' WHERE id = '" . e($order['id']) . "'");
+                        continue 2;
+                    }
 
                     if ($response['status'] == 'error') {
                         return $response;

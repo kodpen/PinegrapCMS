@@ -846,7 +846,7 @@ function erp_api_accounts_late_fee_invoice($params)
     }
 
     if (erp_late_fee_settings()['rate'] <= 0) {
-        api_fail_validation(lang('Late payment fees are switched off: set a monthly rate in the ERP settings first.'));
+        api_fail_validation(lang('Late payment fees are switched off: set a monthly rate in Site Settings › Accounting › Late payment fee first.'));
     }
 
     $fee = erp_late_fee_account($account_id, $period['from'], $period['as_of']);

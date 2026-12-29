@@ -680,7 +680,7 @@ function pg_site_plan_texts()
             'none'    => lang('Not needed'),
         ),
         'foundAt'   => lang('On the page /{var:1}'),
-        'switchOn'  => lang('Switched on in Settings, Visitors and privacy, Legal Documents.'),
+        'switchOn'  => lang('Switched on in Site Settings › Visitors and privacy › Legal documents.'),
         'answers'   => array(
             'make'  => lang('Make it in this design'),
             'page'  => lang('It is at…'),

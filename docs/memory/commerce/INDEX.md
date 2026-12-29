@@ -296,6 +296,7 @@
 - checkout-steps-query-count.md: Queries, CPU and time of the shipping method step, the order preview, the receipt and View Order with 1 and 45 lines; what is asked once for the order, when a line's tax is written, what still grows
 - checkout-terms-checkbox.md: When submit_order.php asks for the terms checkbox (terms, agree_terms): a page with a Terms Page that drew it; the express order leaves its own terms row out while Legal documents are on [decision: here]
 - checkout-terms-return-period.md: The return sentence of the checkout's default Order Terms names the shop's own return period when the page is drawn: which of the two numbers, what it says without one, the token, texts kept [decision: decisions-made-product-374.md]
+- checkout-total-decimal-remainder.md: Express Order and Order Preview asked for a way to pay at a Total Due of 0.00 (credit or gift card pays all): the total summed in decimals is made whole by pg_amount_whole() (#23447)
 - chocolate-maker-hunt.md: Bug hunt of a chocolate maker with a workshop, a counter and a web shop (2026-12-29): goods made from ingredients, filled boxes, Valentine's week, a firm's order, summer, resellers, a tasting
 - chocolate-maker-left-hunt.md: Bug hunt (2026-12-29, #23256): two hundred orders before the holiday, a set sent in two parcels, a month's consignment count and a German buyer's mails and papers; what it fixed, read clean and left
 - city-run-hunt.md: Bug hunt of a city run from sign-up to results (2026-12-24, #20108): many places in one order, results imported from a CSV or a workbook and listed on the site; fixed, read clean, left
@@ -1300,6 +1301,7 @@
 - saved-lines-reorder-hunt.md: Bug hunt of lines saved for later, retrieved carts, Reorder and the cart at sign-in (#17589, 2026-12-22): what was fixed, what read clean, what was left
 - school-canteen-hunt.md: "Bug hunt of a firm that cooks lunches for five schools (2026-12-29): menu, orders per child and day, a prepaid balance, a day taken out, the kitchen list; fixed, clean, left"
 - school-season-hunt.md: Bug hunt of a small bookshop's school season (2026-12-25, PR #20480): scans of a GTIN, search by publisher, a class list as an order form, a counter order on account; fixed, read clean, left
+- screen-figure-kept-figure-hunt.md: Bug hunt (2026-12-29) of sums, tax, hours and end times a script shows while somebody types, held against what the server keeps: what was fixed, what read clean, what was left
 - search-page-cloud-follows-group.md: A search page's tag cloud holds only what its product group covers, and a product saved into or out of a covered group enters or leaves it at once
 - search-page-group-one-rule.md: A search page set to a variant set or to a missing group: what its search finds, what Edit Page keeps of the stored group, and how a new variant set's keywords reach the tag cloud
 - search-page-keywords-on-save.md: Saving a product group when a search results page covers a large shop: what the tag cloud rebuild costs, why an unchanged save still rebuilds, one membership row a product, which callers run in a loop
