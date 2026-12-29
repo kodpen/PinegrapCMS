@@ -555,7 +555,7 @@ function pg_subscription_settle_card($row, $state, $can_ask, $allowed, array $sa
 
     $form = function ($action, $button) use ($id, $token) {
         return '
-                        <form action="view_subscriptions.php?id=' . $id . '" method="post" class="d-inline-block disable_shortcut">
+                        <form action="view_subscriptions.php?id=' . $id . h(pg_subscription_send_to_query()) . '" method="post" class="d-inline-block disable_shortcut">
                             ' . $token . '
                             <input type="hidden" name="id" value="' . $id . '">
                             <input type="hidden" name="action" value="' . $action . '">
@@ -576,7 +576,7 @@ function pg_subscription_settle_card($row, $state, $can_ask, $allowed, array $sa
             . $form('settle_unpaid', '<button type="submit" class="pg-button pg-button-quiet" data-confirm-content="' . h($says['unpaid']) . '"><i class="bi bi-x-circle" aria-hidden="true"></i>' . h(lang('No money was taken')) . '</button>');
         $dialog = '
             <dialog class="dialog" id="settle_paid_dialog" aria-labelledby="settle_paid_title" data-pg-question' . ($wrong ? ' data-reopen="1"' : '') . '>
-                <form action="view_subscriptions.php?id=' . $id . '" method="post" class="d-contents disable_shortcut">
+                <form action="view_subscriptions.php?id=' . $id . h(pg_subscription_send_to_query()) . '" method="post" class="d-contents disable_shortcut">
                     ' . $token . '
                     <input type="hidden" name="id" value="' . $id . '">
                     <input type="hidden" name="action" value="settle_paid">

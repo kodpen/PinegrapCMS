@@ -123,6 +123,18 @@ function pg_subscription_operator_refusal($row, $action)
 }
 
 /**
+ * The filtered Subscriptions list a row was opened from, for the addresses
+ * its page posts and returns to: '&send_to=…', '' when it was not opened from
+ * a list.
+ */
+function pg_subscription_send_to_query()
+{
+    $send_to = pg_send_to_url('');
+
+    return ($send_to !== '') ? '&send_to=' . urlencode($send_to) : '';
+}
+
+/**
  * The list's filters from the request, every unknown value dropped.
  *
  * @param array $input $_GET
