@@ -5876,10 +5876,10 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     }
     // The figures of the summary: each stands in the page as often as the
     // design placed it (_eo_mark_summary_figures()).
-    // Rounded half up as pg_visitor_money() does: toFixed() alone turned the
-    // 269.955 of a converted 299.95 into 269.95 beside the server's 269.96.
+    // Worked out in the order of pg_visitor_amount(), so the float is the
+    // server's; software_format_money() rounds it as the server does.
     function visitorMoney(cents) {
-        return formatCost(Math.round(parseFloat((cents * moneyRate()).toPrecision(12))) / 100);
+        return formatCost(cents / 100 * moneyRate());
     }
     function drawFigure(name, text) {
         // On a right-to-left page the minus would stand after the amount
