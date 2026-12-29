@@ -968,14 +968,23 @@ function pg_signature_field_delete_refusal($type, $name, $count)
 }
 
 // The document hash a signature is taken with: the signed fields and only
-// their answers (pg_signature_signed_fields()). Pure.
-function pg_signature_signed_document_hash($page_id, $fields, $values, $consent_text)
+// their answers (pg_signature_signed_fields()). A Signature field has no
+// answer: its row is empty, and one given in a later sitting is stored after
+// this hash was taken. $signature_rows keeps those rows, as records were
+// hashed before. Pure.
+function pg_signature_signed_document_hash($page_id, $fields, $values, $consent_text, $signature_rows = false)
 {
-    $office = pg_signature_office_field_ids($fields);
+    $left_out = pg_signature_office_field_ids($fields);
     $signed_values = array();
 
+    foreach ((array) $fields as $field) {
+        if (!$signature_rows && is_array($field) && isset($field['id'], $field['type']) && ($field['type'] === 'signature')) {
+            $left_out[(int) $field['id']] = true;
+        }
+    }
+
     foreach ((array) $values as $field_id => $value) {
-        if (!isset($office[(int) $field_id])) {
+        if (!isset($left_out[(int) $field_id])) {
             $signed_values[$field_id] = $value;
         }
     }
@@ -1002,13 +1011,14 @@ function pg_signature_office_site_value($field, $folder_name)
 }
 
 // Whether a stored document hash is the document as it stands. Records hashed
-// before office-use fields were left out are not rewritten (the hash is inside
-// the seal, the stamped digest and receipts already handed out), so three
-// readings are tried, and equality with the stored hash is the proof in each:
-// the recipe of today; the recipe until now, every field and answer; and the
-// recipe until now with each office-use answer put back to what the site form
-// stored for it (pg_signature_office_site_value()). A changed visible field,
-// answer, information text or consent sentence fails all three. Pure.
+// with an older recipe are not rewritten (the hash is inside the seal, the
+// stamped digest and receipts already handed out), so four readings are tried,
+// and equality with the stored hash is the proof in each: the recipe of today;
+// the same with the empty rows of the form's other signatures; the first
+// recipe, every field and answer; and the first recipe with each office-use
+// answer put back to what the site form stored for it
+// (pg_signature_office_site_value()). A changed visible field, answer,
+// information text or consent sentence fails all four. Pure.
 function pg_signature_document_hash_matches($stored_hash, $page_id, $fields, $values, $consent_text, $folder_name)
 {
     $stored_hash = (string) $stored_hash;
@@ -1018,6 +1028,10 @@ function pg_signature_document_hash_matches($stored_hash, $page_id, $fields, $va
     }
 
     if (hash_equals($stored_hash, pg_signature_signed_document_hash($page_id, $fields, $values, $consent_text))) {
+        return true;
+    }
+
+    if (hash_equals($stored_hash, pg_signature_signed_document_hash($page_id, $fields, $values, $consent_text, true))) {
         return true;
     }
 
