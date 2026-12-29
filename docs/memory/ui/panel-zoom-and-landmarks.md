@@ -25,6 +25,11 @@ description: The panel can be pinch zoomed: what each surface with a gesture of 
 - `nav#menu` is "Main menu", `nav#header` is "Top Bar" (`aria-label`, translated).
 - `#footer` has `role="contentinfo"`, only when it prints its lines (not with a private label). It stays a `div`: styles target `#footer`.
 
+## How is a pinch tried without a phone?
+- Headless Chrome with a throwaway profile, driven over its debugging port: two points in `Input.dispatchTouchEvent`, then read `visualViewport.scale` and the surface's own size (2026-12-29: all five surfaces held, plain areas zoomed).
+- Not with `--disable-gpu`: no touch reaches the page and two fingers zoom it over any `touch-action`. One fresh tab a surface.
+- On the rail a finger inside the window over the part on screen drags that window, so a pinch zooms only with both outside it.
+
 Tests: `tests/panel_zoom_landmarks_test.php`.
 
 Related: docs/memory/ui/site-by-touch.md, docs/memory/ui/panel-top-bar-phone.md
