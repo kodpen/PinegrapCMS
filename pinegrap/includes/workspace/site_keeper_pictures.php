@@ -454,6 +454,43 @@ function ws_keeper_pictures_named($value, $name = '')
 }
 
 /**
+ * The address of an img tag, its attributes read one by one from the start as
+ * a browser reads them. Closed: a tag of another shape, two addresses or an
+ * address with a sign that two readers may take differently is null. Pure.
+ *
+ * @param string $tag
+ * @return string|null
+ */
+function ws_keeper_picture_tag_src($tag)
+{
+    // Taken whole, never split at a second look: "/a/b=c" is one value.
+    $space = '[\t\n\f\r \/]';
+    $attribute = $space . '++([a-z][a-z0-9:_-]*+)(?:[\t\n\f\r ]*+=[\t\n\f\r ]*+("[^"]*+"|\'[^\']*+\'|[^\s\x0b"\'=<>`]++))?+(?=[\t\n\f\r \/>])';
+
+    if (!preg_match('/^<img(?:' . $attribute . ')*+' . $space . '*+>$/iD', (string) $tag)) {
+        return null;
+    }
+
+    preg_match_all('/\G' . $attribute . '/i', substr((string) $tag, 4), $found, PREG_SET_ORDER);
+    $src = array();
+
+    foreach ($found as $one) {
+        if (strtolower($one[1]) === 'src') {
+            $src[] = trim($one[2] ?? '', '"\'');
+        }
+    }
+
+    if (count($src) !== 1) {
+        return null;
+    }
+
+    $address = trim(html_entity_decode($src[0], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    $path = preg_replace('/&[a-z0-9#]+;/i', '', strtok($src[0] . '?', '?'));
+
+    return (($address === '') || preg_match('/[\x00-\x20\x7f"\'<>`\\\\]/', $address) || (strpos($path, '&') !== false)) ? null : $address;
+}
+
+/**
  * The pictures the texts of a value show by their markup. Closed by default:
  * a tag that shows something else than one picture at one address is null.
  * Pure.
@@ -477,15 +514,14 @@ function ws_keeper_pictures_written($to, $from = null)
     $out = array();
 
     foreach (array_diff($tags($to), $tags($from)) as $tag) {
-        $brings = preg_match('/srcset|\burl\s*\(|\bbackground\s*=|\\\\/i', $tag) === 1;
+        // A browser reads a style after its character references, one without its semicolon too.
+        $plain = html_entity_decode($tag, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $brings = preg_match('/srcset|\burl\s*\(|image-set|\bbackground\s*=|\\\\|&#/i', $plain) === 1;
 
         if (preg_match('/^<img\b/i', $tag)) {
-            preg_match_all('/\bsrc\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))/i', $tag, $src, PREG_SET_ORDER);
-
-            foreach (($src && !$brings) ? $src : array(null) as $one) {
-                $out[] = $one ? array('src' => trim(html_entity_decode((string) end($one), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) : null;
-            }
-        } elseif ($brings || preg_match('/^<(?:picture|source|image|svg|video|audio|iframe|frame|object|embed|canvas|input)\b/i', $tag)) {
+            $src = $brings ? null : ws_keeper_picture_tag_src($tag);
+            $out[] = ($src === null) ? null : array('src' => $src);
+        } elseif ($brings || preg_match('/^<(?:picture|source|image|svg|video|audio|iframe|frame|object|embed|canvas|input|style|link|base|meta|script)\b/i', $tag)) {
             $out[] = null;
         }
     }

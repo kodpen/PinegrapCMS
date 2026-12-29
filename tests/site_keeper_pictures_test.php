@@ -208,7 +208,13 @@ function test_site_keeper_pictures_written()
 	pg_assert_same(array(), ws_keeper_pictures_written('<h2>A</h2><p>B <a href="/c.jpg">C</a></p>'));
 	pg_assert_same(array(), ws_keeper_pictures_written(null));
 
-	foreach (array('<img alt="a > b" src="/a.jpg">', '<img>', '<img src="/a.jpg" srcset="/b.jpg 2x">', '<iframe src="/f">', '<svg viewBox="0 0 1 1">', '<video poster="/a.jpg">', '<div style="background:url(/a.jpg)">', '<td background="/a.jpg">') as $tag) {
+	// Only the src of the tag itself is its address.
+	pg_assert_same(array($own('/b.jpg')), ws_keeper_pictures_written('<img alt="A" data-src="/a.jpg" src="/b.jpg"/>'));
+	pg_assert_same(array($own('/b.jpg?v=1&w=2')), ws_keeper_pictures_written('<img src="/b.jpg?v=1&w=2">'));
+
+	foreach (array('<img src="/a.jpg" src="/b.jpg">', '<img src="/a.jpg"src="/b.jpg">', '<img src="/a b.jpg">', '<img src="/a.jpg\'?">', '<img src>', '<img src="">', '<img src=/a.jpg/b=c>', '<img src=\'/a.jpg',
+		'<p style="background-image:image-set(\'/a.jpg\' 1x)">', '<style>', '<link rel="stylesheet" href="/a.css">', '<base href="/b/">',
+		'<img alt="a > b" src="/a.jpg">', '<img>', '<img src="/a.jpg" srcset="/b.jpg 2x">', '<iframe src="/f">', '<svg viewBox="0 0 1 1">', '<video poster="/a.jpg">', '<div style="background:url(/a.jpg)">', '<td background="/a.jpg">') as $tag) {
 		pg_assert_same(array(null), ws_keeper_pictures_written($tag), $tag);
 	}
 
