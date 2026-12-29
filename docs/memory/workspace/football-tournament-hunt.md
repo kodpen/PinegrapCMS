@@ -1,6 +1,6 @@
 ---
 name: football-tournament-hunt
-description: Bug hunt of a two-day amateur football tournament (2026-12-29, #23189): results typed by two volunteers into one Data table row, the calendar's day by the hour, standings on the site; fixed, clean, limits, not walked
+description: Bug hunt of a two-day football tournament (2026-12-29, #23189): two volunteers typing into one Data table row, the calendar day by the hour, standings on the site; fixed, clean, limits
 ---
 
 ## Which story was walked?
