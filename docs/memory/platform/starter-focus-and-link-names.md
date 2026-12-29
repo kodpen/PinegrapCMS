@@ -15,6 +15,9 @@ description: Starter design and the keyboard — the :focus-visible ring of its 
 - A link around a picture, tile, heading or quotation: the link's own box is one text line high and the tile or slider cuts it, so an `:after` lies on top with the ring inside its edges. The link's `display` and `position` are set through `:where()`, so a button keeps its own.
 - Links that are faded or show under the mouse only (`.hover-state`) are shown while they have the focus.
 
+## Who ticks a drawn check box?
+- The browser. The script (`label.check-box input`, on `change`) only gives the label its `active` class. Before (#23281) a click handler on the label ticked the box itself and took back what the Space key or a screen reader had just done, so the terms of an order could not be agreed to without a mouse. Test: `tests/starter_scripts_test.php`.
+
 ## How do the icon links get their name?
 - `aria-label` on the `<a>` in the dump's `cregion` and `style` rows: "Search", "My conversations", and the service's name ("Facebook", "YouTube"). The header search box and the footer's mailing list box (`layouts/472.php`) repeat their placeholder as `aria-label`.
 - Plain English, no `lang()`: this sample site is English for every install language (`install-baseline-path.md`). A site made from the baseline has none of these pages.

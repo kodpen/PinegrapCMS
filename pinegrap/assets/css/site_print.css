@@ -52,6 +52,14 @@ footer :is(h2, h3, h4, h5, h6):has(+ hr) {
     display: none !important;
 }
 
+/* A design may draw the events of a calendar's list as buttons; they are the
+   list's content. */
+.software_calendar .upcoming a.btn {
+    display: inline !important;
+    padding-block: 0;
+    border: 0;
+}
+
 /* Bootstrap 3 prints the address after every link. */
 a[href]:after,
 abbr[title]:after {
