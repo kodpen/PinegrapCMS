@@ -585,6 +585,65 @@ function test_record_files_sql_operation_matches_forms()
 	}
 }
 
+// What a list or record page is held to by the record's own row (when it was
+// sent, that it is complete, its code) opens the files of the records it
+// shows. What needs another table's row, or the person reading, still closes.
+function test_record_files_filter_sql_builds_the_records_own_row()
+{
+	$fields = _record_files_fields();
+	$page   = array('form_page_id' => 12);
+
+	$sql = pg_record_file_filter_sql(array(
+		array('field' => 'submitted_date_and_time', 'operator' => 'is greater than', 'value' => '', 'dynamic_value' => 'days ago', 'dynamic_value_attribute' => 30),
+		_record_files_published(),
+	), $fields, true, $page);
+	pg_assert_false($sql['closed'], 'sent in the last 30 days');
+	pg_assert_contains(pg_site_datetime_sql('forms.submitted_timestamp'), $sql['where']);
+	pg_assert_contains("= 'Published'", $sql['where'], 'the other filters still hold');
+
+	$code = pg_record_file_filter_sql(array(array('field' => 'reference_code', 'operator' => 'is not equal to', 'value' => 'ABC')), $fields, true, $page);
+	pg_assert_same(array('where' => " AND (IFNULL(forms.reference_code, '') != 'ABC')", 'closed' => false), $code);
+
+	foreach (array('submitter', 'last_modifier', 'number_of_views', 'number_of_comments', 'newest_comment', 'newest_activity_date_and_time', 'comment_attachments') as $name) {
+		pg_assert_true(pg_record_file_filter_sql(array(array('field' => $name, 'operator' => 'is equal to', 'value' => 'x')), $fields, false, $page)['closed'], $name);
+	}
+	foreach (array('viewer', 'viewers email address') as $reader) {
+		pg_assert_true(pg_record_file_filter_sql(array(array('field' => 'status', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => $reader)), $fields, false, $page)['closed'], $reader);
+	}
+
+	// Each name kept open here has its SQL, and none of it asks a joined table.
+	foreach (pg_record_file_row_standard_names() as $name) {
+		$standard = pg_record_file_classic_standard_sql();
+		if (isset($standard[$name])) {
+			pg_assert_false((bool)preg_match('/\b(submitter|last_modifier|submitted_form_info|newest_comment|submitter_contact)\./', $standard[$name]), $name);
+		} else {
+			pg_assert_true(in_array($name, array('order_number', 'paid'), true), $name);
+		}
+	}
+
+	// The question asked of a widget's record names the form.
+	$source = pg_test_function_source('pg_record_file_filter_verdict');
+	pg_assert_same(3, substr_count($source, ', $page)'));
+}
+
+// get_file.php never loads functions.php, so the paid field's SQL may name no
+// function of a module that is not there: a request of its own would end.
+function test_record_files_paid_filter_needs_no_other_module()
+{
+	$code = 'define("PG_GET_FILE", true); define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');'
+		. ' class db { public static $con = null; } function escape($text) { return addslashes($text); } function pg_auth_column_exists($table, $column) { return true; }'
+		. ' require PG_FUNCTIONS_DIR . "/includes/record_files.php";'
+		. ' $sql = pg_record_file_filter_sql(array(array("field" => "paid", "operator" => "is equal to", "value" => "Paid")), array(), true, array("form_page_id" => 12));'
+		. ' echo "@@" . json_encode($sql);';
+	$out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -r ' . escapeshellarg($code) . ' 2>&1');
+	$at  = strpos($out, '@@');
+	pg_assert_true($at !== false, substr($out, 0, 300));
+	$sql = json_decode(substr($out, (int) $at + 2), true);
+	pg_assert_false($sql['closed'], 'paid entries only');
+	pg_assert_contains('forms.paid_at > 0', $sql['where']);
+	pg_assert_contains("= 'Paid'", $sql['where']);
+}
+
 // Every standard field closes the filter here, and a form widget type the
 // renderer knows is a type this file looks for.
 function test_record_files_standard_names_cover_widgets()
@@ -673,7 +732,7 @@ function test_record_files_calls_only_its_contract()
 			$calls[strtolower($tokens[$i][1])] = true;
 		}
 	}
-	$allowed = array('escape', 'check_view_access', 'get_access_control_type', 'pg_auth_column_exists', 'initialize_timezone', 'pg_site_datetime_sql', 'pg_site_session_zone_set', 'pg_form_payment_ended_sql',
+	$allowed = array('escape', 'check_view_access', 'get_access_control_type', 'pg_auth_column_exists', 'initialize_timezone', 'pg_site_datetime_sql', 'pg_site_session_zone_set', 'pg_form_payment_stands_sql',
 		'pg_duration_unit', 'pg_duration_filter_sql', 'pg_cf_option_answers', 'pg_cf_option_answers_sql');
 	$foreign = array();
 	foreach (array_keys($calls) as $name) {
