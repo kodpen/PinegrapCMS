@@ -13,12 +13,15 @@ description: Decisions made, product part 464 (2026-12-29, owner): Visitors coun
 - So clicks and scroll are counted by record beside the page; articles by their collection, products apart, neither mixed with other forms. Plan: `plans/visitors-by-record.md`.
 
 ## May the click table get two columns and a key?
-- Owner (2026-12-29, approving the plan's drawing, which names the change): yes. `page_click_daily` gets `item_type`, `item_id` and one key, in a migration step of the version open after 2026.11.0. The page's rows are kept as they are.
+- Owner (2026-12-29, approving the plan's drawing, which names the change): yes. `page_click_daily` gets `item_type`, `item_id` and one key, in a migration step of the version open when the step lands. The page's rows are kept as they are.
 
 ## Is the Visitors screen redrawn in tabs?
 - Owner (2026-12-29): the screen's design had grown old; it is modernised and its figures are put in better groups.
 - Approved as six tabs (Overview, Visitors, Content, Search, Conversions, Experience); every section of today keeps a place. Drawing: `ui/visitors-modern-drawing.md`.
-- Not in 2026.11.0.
+
+## When do the plan's steps start?
+- Owner (2026-12-29): now. "planlara başlansın 2026.11.0 sonrasına sarkıtma kararını neden aldın bilmiyorum" (let the plans start; he does not know why they were put after 2026.11.0).
+- The architect had written "after 2026.11.0" into the plan by its own call, for the cut a day away. His word stands: nothing is put after a release unless he says so.
 
 ## May filters stand in rows one under another?
 - Owner (2026-12-29): no, "böyle yığılan filtreleri sevmem". How a screen is put together by it: `ui/controls-one-row.md`.
