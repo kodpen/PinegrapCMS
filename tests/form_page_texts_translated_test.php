@@ -71,3 +71,15 @@ function test_form_page_texts_button_label_is_offered()
 	pg_assert_same(array('form_name' => 'Survey'), $found['texts'][10], 'an empty setting is nothing to translate');
 	pg_assert_same(array(10), $found['one']);
 }
+
+function test_form_page_texts_already_answered_message_is_offered()
+{
+	$found = form_page_texts_run();
+
+	if ($found === null) {
+		return;
+	}
+
+	pg_assert_same('You have answered already.', $found['texts'][9]['return_message'] ?? null, 'what a member who answered reads');
+	pg_assert_same('Thank you.', $found['texts'][9]['confirmation_message'] ?? null);
+}
