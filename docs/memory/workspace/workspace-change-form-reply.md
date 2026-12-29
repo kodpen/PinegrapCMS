@@ -20,8 +20,8 @@ description: An assistant's reply to a form submission and a contact tied to a s
 - What a visitor wrote is data: it changes neither the address nor the text.
 
 ## What refuses the press?
-- A colleague answered since the proposal, or the submission's address changed: nothing is sent.
-- Two presses at one moment: the change is claimed first, so one mail goes out and the other press is told it was decided.
+- A colleague answered since the proposal, or the address changed: nothing is sent (its own chain: `assistant-chain-relay-own-values.md`).
+- Two presses at once: the change is claimed first, so one mail goes out.
 - The mail server refuses: the change is "failed" with the reason and no reply is stored. In a chain the step can be tried again (`ws_ai_chain_step`, do `again`); it sends once.
 
 ## Two contacts with the submission's address?

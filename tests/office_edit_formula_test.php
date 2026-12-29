@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/cpu_weight.php');
+
 function test_office_edit_formula_typed()
 {
 	pg_assert_same('SUM(A1:A3)', pg_office_xlsx_typed_formula('=sum(a1:a3)', '', 'en'), 'stored as Excel stores it');
@@ -331,10 +333,12 @@ function test_office_edit_formula_results_by_area()
 		$values[$base[0] + $row - 1][$base[1] + 2] = 2.0;
 	}
 
-	$started = microtime(true);
-	$results = pg_office_xlsx_formula_results($formulas, $values, array());
-	$seconds = microtime(true) - $started;
+	$weight = pg_test_cpu_weight(function () use ($formulas, $values, &$results) {
+		$results = pg_office_xlsx_formula_results($formulas, $values, array());
+	});
 
 	pg_assert_same(15000.0, $results['E1'], 'their total');
-	pg_assert_true($seconds < 0.3, '5000 formulas worked out in ' . round($seconds, 2) . ' s');
+	// Twice the fixed work when this was written; over a hundred times when
+	// each formula visits every row of the sheet.
+	pg_assert_true($weight < 10, '5000 formulas worked out in ' . round($weight, 2) . ' times the fixed work');
 }

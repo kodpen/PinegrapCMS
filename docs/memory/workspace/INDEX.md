@@ -208,6 +208,7 @@
 - assistant-chain-payment.md: Money received against an invoice as the assistant proposes it (erp_invoice, action payment): which function it runs, what it asks the person, how one payment is stored once, how it is taken back
 - assistant-chain-pdfs.md: "The PDFs of the documents a chain of changes made: the PDF link on the result's lines, who sees it, the tick that puts the files in the channel, when they are posted and what is refused"
 - assistant-chain-quote-moves.md: A sales quote accepted, rejected, opened again and e-mailed by an assistant: what each action runs, whom the mail goes to, why it goes once, its place in a chain
+- assistant-chain-relay-own-values.md: Try again from here on a card of several steps writes only what the card was asked to change, in a field that holds a map or a list too; ws_change_relaid() (#22885)
 - assistant-chain-return-money.md: A return's return invoice (return_inv) and its refund given as store credit (method credit) by an assistant: rights, figures on the card, no second one, order in a chain
 - assistant-chain-return-open-label.md: A return opened for an order and its carrier label as changes an assistant proposes: what the card says, one label however often it is pressed, the chain "open, approve, label"
 - assistant-chain-return-quote.md: The chains of a return request and of a sales quote: a return's moves as steps of one chain, the invoice a quote's step hands on, can_now of both, where a new step is added
@@ -693,6 +694,7 @@
 - flow-whatsapp-box-hunt.md: Bug hunt of the flow Send a WhatsApp message box (2026-12-19): a run's reason that named SMS, the fallback e-mail blamed on a missing address; what read clean, what was left
 - flow-write-post-box-hunt.md: Bug hunt of the flow box "Write a post" (kind write_post, flow_post_box.php), 2026-12-28: what was looked at, what was fixed, what was left
 - flows-a-year-hunt.md: Bug hunt of automation flows after a year in use (2026-12-23): starts that were lost, people and records gone, failures by the hundred, what is kept; what was fixed, read clean, left
+- football-tournament-hunt.md: Bug hunt of a two-day football tournament (2026-12-29, #23189): two volunteers typing into one Data table row, the calendar day by the hour, standings on the site; fixed, clean, limits
 - form-card-file-and-signature.md: The card of a tagged form submission and {{form_fields}}: when "(file attached)" and "(signed)" are written, when a field is left out, how a date or a time is written
 - forward-quick-edit-hunt.md: Bug hunt (2026-12-22) of messages chosen together (forward.php) and the record drawer's quick edit (quick_edit.php): eight faults fixed, what read clean, what was left
 - frame-file-unread-count.md: The Communication row's unread e-mail count reads only includes/workspace/frame.php (PL2c): the seventeen functions that moved there, what a panel page saved, what still loads the module
@@ -702,6 +704,7 @@
 - guest-agent-lines.md: The guest page lists the agents' and assistants' messages beside people's (GV1): which senders, how drawn, what a guest may do on them, and that nothing a guest does asks an agent [decision: decisions-made-workspace-24.md]
 - guest-page-content.md: What a guest sees of what agents and canvases put in a room (GP1-GP3): role and model, files, a canvas as its picture, task cards, a live page card in the guarded frame; read only [decision: decisions-made-workspace-60.md]
 - held-row-tool-bar.md: A message row held out of layout after a panel edge drag loses its mark when hovered or focused, so its hover tool bar is not clipped (#16648)
+- home-care-visits-hunt.md: Bug hunt of a home care firm's rota (2026-12-29, #23181): repeating visits as tasks with an hour, the planner's two screens, the carer's phone without signal; what was fixed, read clean and left
 - hourly-consultant-hunt.md: Bug hunt 2026-12-23: hours recorded on Workspace tasks and billed from the ERP (task_time.php): what a billed hour comes to, which hours the draft form reaches, a cancelled invoice
 - hours-draft-customer-text-and-tie.md: "Undo the tie" on a channel's "Time spent" card for the person who made the invoice, its audit lines, and the neutral texts a customer reads on a draft made from hours (task_time.php)
 - hours-draft-rate-per-person.md: A rate for each person on the invoice draft made from a channel's time (task_time_rates.php): the boxes, which lines they make, the line's key, what is kept
@@ -733,6 +736,7 @@
 - late-december-workspace-hunt.md: The Workspace and panel changes of 26-28 December 2026 walked together - what was walked, fixed, read clean and left
 - law-office-hours-hunt.md: Bug hunt of a law office's quarter (2026-12-25, #20680): private matter, name check, deadlines, billed hours, a returned invoice, erasure
 - law-office-hunt.md: Bug hunt of a law office at the end of the year (2026-12-28), from the consultation to a client's erasure: no fault found, what read clean, what was not tried
+- law-office-seams-hunt.md: Second bug hunt of a law office (2026-12-29, #23168), form to invoices, signatures, guest, calls, erasure: one fault fixed, what read clean and what was not tried
 - leave-bookings-other-ways.md: What /away, a holiday added in the settings, the API, a Pinegrap AI card and Edit User say when a leave or a switched-off account leaves bookings ahead
 - leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings [decision: here]
 - leave-names-bookings.md: A leave or day off saved on the Work Calendar, My calendar or the Planning Board over bookings already made: the notice with their number and its link, who gets it, where the count comes from
@@ -2087,6 +2091,7 @@
 - workspace-writing-rules.md: How every AI is told to write a Workspace message (bold, code, lists, tables, no headings): one English text in code for the agent instructions, the guide, the assistants, the message routes [decision: decisions-made-product-92.md]
 - write-note-window.md: The channel's "Write a note" window (Insert › "Document") under the document head (BW5): name in place of the Title field, split button in the head, no foot, closing rule, faults left
 - writing-box-hunt.md: Bug hunt of the Workspace writing box (PGWsEditor, workspace_editor.js) and its server twins in render.php (PR #17093): what was fixed, what read clean, what was left
+- writing-box-own-lines.md: What ends a line in a Workspace writing box ("\n" in the text or a <br>); ownLines() before a list, quote, heading, rule or code takes its lines; why text goes in line by line (#23192)
 - ws-api-day-hunt.md: Bug hunt of the Workspace API's plan items, search and owner's day (includes/workspace/api_day.php, #13599): three faults fixed, what read clean
 - ws-api-gaps-hunt.md: Bug hunt of the Workspace API's channel reads, poll result and agent request routes (2026-12-11): board scope, brief and claim reach, lost races answering 409; what read clean and what was left
 - ws-highlights-hunt.md: Bug hunt of Workspace message highlights, 2026-12-05, #13581: five faults fixed (scope change, card note, My highlights counts and chips, selection bar), what read clean, what was left

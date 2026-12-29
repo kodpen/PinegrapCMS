@@ -20,6 +20,7 @@ module: core, files, list_excel
 - A Workspace attachment, a contact's photo, an incoming mail, a comment's file, Add Design File, the editor's upload, the API's file upload, the sample files and a folder paste left a cut-off file that held the name.
 - Export to Excel of a list sent the rows that fitted as the whole list (1,723 of 15,001). `pg_list_excel_whole()` compares the bytes held with the bytes printed; the answer is "The export file could not be created. Please try again."
 - The accounting CSV was written cut off and its records marked as exported; `erp_export_write_csv()` now answers false and nothing is marked.
+- The ban mirror (`waf_ban_shield_write()`) and the sales watch's norm (`pg_sales_watch_norm_keep()`) left an empty `.tmp` in `data/temp` at each try of the scheduled job, one a process id. The `.tmp` now goes when the write or the rename fails; old ones are not swept.
 
 ## How is a full disk tested?
 - `tests/helpers/full_disk.php`: `pg_test_full_disk_run($code, $arguments, $kilobytes)` runs the code in a child process with a file size limit (`ulimit -f`), which needs no root and gives the same short writes. It answers null on Windows. Tests: `tests/disk_full_test.php`.

@@ -188,3 +188,29 @@ function test_signature_consent_changed_matches_no_reading()
 	pg_assert_false(pg_signature_document_hash_matches($stored, 12, $fields, $values, 'I sign', 'Ankara'));
 	pg_assert_false(pg_signature_document_hash_matches('', 12, $fields, $values, 'Sign', 'Ankara'), 'no stored hash');
 }
+
+// A second Signature field, which the form got after the first signature's
+// draft: signing it in a later sitting stores its empty row, and no answer of
+// the first signer changed.
+function test_signature_signing_another_field_later_matches()
+{
+	$fields = pg_test_signature_office_fields();
+	$fields[] = array('id' => 10, 'name' => 'consent', 'label' => 'Consent', 'type' => 'signature', 'required' => 1, 'information' => '',
+		'office_use_only' => 0, 'default_value' => '', 'use_folder_name_for_default_value' => 0, 'wysiwyg' => 0);
+	$values = pg_test_signature_office_values();
+
+	$stored = pg_signature_signed_document_hash(12, $fields, $values, 'Sign');
+	$later = $values + array(10 => '');
+
+	pg_assert_true(pg_signature_document_hash_matches($stored, 12, $fields, $later, 'Sign', 'Ankara'), 'the other row came later');
+
+	// Signed in one sitting until now: the other signature's row was hashed.
+	$signed = pg_signature_document_hash(12, pg_signature_signed_fields($fields), array(3 => 'Ada', 4 => '', 10 => ''), 'Sign');
+
+	pg_assert_true(pg_signature_document_hash_matches($signed, 12, $fields, $later, 'Sign', 'Ankara'), 'the other row was there');
+
+	$later[3] = 'Eve';
+
+	pg_assert_false(pg_signature_document_hash_matches($stored, 12, $fields, $later, 'Sign', 'Ankara'), 'a changed answer');
+	pg_assert_false(pg_signature_document_hash_matches($signed, 12, $fields, $later, 'Sign', 'Ankara'), 'a changed answer, older record');
+}

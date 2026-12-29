@@ -379,6 +379,7 @@
 - language-redirect-hunt.md: Second hunt of the automatic language redirect (2026-12-18): a page shown at a short link's address now keeps that address in the other languages; what read clean
 - language-redirect-matching.md: How the automatic language redirect reads a browser language tag: regions, Chinese script before region, aliases
 - late-december-site-api-hunt.md: Bug hunt (2026-12-28, #23060) of the changes that landed from 26 December on in pages, widgets, forms, the designer and the API, walked together on one site: fixed, clean, left
+- late-december-untried-hunt.md: "Bug hunt (2026-12-28) of what the late-December site walk left untried: messages and page cache, JSON refusals, saved signed forms, .ics files, short translations, scheduled jobs"
 - left-folder-at-the-deletion.md: What deleting a channel or a note does to the folder it leaves behind (private, nobody's right but the author's), which deletions there are, why 9999-12-31 is never an end date of a folder right [decision: here]
 - left-folder-rights.md: Who may give, change or take a right on a folder left behind by a deleted note or conversation, which doors ask it, what the user form, a form and an order do there
 - licence-kept-without-answer.md: A licence confirmed before stays on the licence card until its last day when the licence server does not answer (pg_license_state_kept()), and is asked again after 15 minutes

@@ -1028,12 +1028,14 @@ function ws_quick_create_input($viewer, $type, $fields, $channel_id = 0)
  * @param bool   $decision   keep it in that channel as a decision
  * @return array ok, error, id, name, tag, lines (what it holds, in words),
  *               decision_id, picture (the line of a product on sale without
- *               one, or null)
+ *               one, or null), warnings (what the shop's lists do with it, a
+ *               part of that line: the drawer draws the product's own lines
+ *               itself and is handed this one)
  */
 function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decision = false)
 {
     $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'id' => 0, 'name' => '', 'tag' => '', 'lines' => array(), 'decision_id' => 0, 'picture' => null);
+        return array('ok' => false, 'error' => $error, 'id' => 0, 'name' => '', 'tag' => '', 'lines' => array(), 'decision_id' => 0, 'picture' => null, 'warnings' => array());
     };
 
     $input = ws_quick_create_input($viewer, $type, $fields, $channel_id);
@@ -1131,8 +1133,9 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
         }
     }
 
+    $taken = ($type === 'product') ? pg_new_item_text($id) : '';
+
     return array('ok' => true, 'error' => '', 'id' => $id, 'name' => $name, 'tag' => $tag, 'lines' => $lines, 'decision_id' => $decision_id,
-        'picture' => ($type === 'product')
-            ? ws_picture_line_and(ws_picture_line_product(ws_change_record('product', $id)), pg_new_item_text($id))
-            : null);
+        'picture' => ($type === 'product') ? ws_picture_line_and(ws_picture_line_product(ws_change_record('product', $id)), $taken) : null,
+        'warnings' => ($taken !== '') ? array($taken) : array());
 }

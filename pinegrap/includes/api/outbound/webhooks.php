@@ -342,7 +342,7 @@ function api_webhook_core_events() {
 		// An order line that reserved a calendar event, once its order is
 		// placed (includes/fn/order_completion.php,
 		// pg_order_complete_line_reservation()): id is the event's;
-		// recurrence_number, quantity, order_item_id, order_id, order_number,
+		// recurrence_number, quantity, places, order_item_id, order_id, order_number,
 		// contact_id, start_at and end_at (the reserved repeat's start and end, UTC) follow. GET /calendars/events/{id}/reservations lists
 		// them. A cancellation does not give the spots back and is not
 		// announced here (order.cancelled is).
