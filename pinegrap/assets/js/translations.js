@@ -183,12 +183,12 @@
     // ── the editor rows ──
 
     // A number drawn on the server, moved by a row's change of state. The
-    // server writes thousands with a comma (number_format()); it is read
-    // without and written back with it.
+    // server writes thousands with the panel language's mark
+    // (pg_format_number()); it is read without and written back with it.
     function bump(el, delta) {
         if (el && delta) {
             var value = Math.max(0, (parseInt(el.textContent.replace(/[^0-9]/g, ''), 10) || 0) + delta);
-            el.textContent = String(value).replace(/\B(?=(\d{3})+$)/g, ',');
+            el.textContent = String(value).replace(/\B(?=(\d{3})+$)/g, function () { return config.thousands; });
         }
     }
 

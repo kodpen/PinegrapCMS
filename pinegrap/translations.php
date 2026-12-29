@@ -584,7 +584,7 @@ foreach ($tile_specs as $key => $tile_spec) {
     $tile_mark = ($tile_spec[2] === 'blocking') ? '<i class="bi bi-eye-slash" aria-hidden="true"></i>' : (($tile_spec[2] !== '') ? '<span class="pg-tr-dot ' . $tile_spec[2] . '" aria-hidden="true"></span>' : '');
 
     $output_tiles .= '<a class="pg-card pg-figure pg-tr-tile' . (($key === $filter) ? ' active" aria-current="true' : '') . '" href="' . h($url(array('filter' => $key, 'p' => 0))) . '">'
-        . '<span class="pg-figure-value' . (in_array($key, array('all', 'pending', 'machine', 'reviewed', 'suspicious'), true) ? ' pg-tr-chip-count" data-state="' . h($key) : '') . '">' . number_format((int) $tile_spec[1]) . '</span>'
+        . '<span class="pg-figure-value' . (in_array($key, array('all', 'pending', 'machine', 'reviewed', 'suspicious'), true) ? ' pg-tr-chip-count" data-state="' . h($key) : '') . '">' . pg_format_number((int) $tile_spec[1], 0) . '</span>'
         . '<span class="pg-figure-label">' . $tile_mark . '<span>' . h($tile_spec[0]) . '</span></span></a>';
 }
 
@@ -610,7 +610,7 @@ $rail_row = function ($href, $current, $icon, $name, $count, $share, $mark = '',
 // the group.
 $output_pages = '';
 $output_all_row = $rail_row($url(array('page_id' => 0, 'group' => '', 'p' => 0)), ($page_id === 0) && ($group === ''), 'bi-collection', h(lang('All texts')),
-    '<span class="pg-tr-all-done">' . number_format((int) $site_stats['translated']) . '</span>/' . number_format((int) $site_stats['total']), pg_tr_screen_share($site_stats['translated'], $site_stats['total']));
+    '<span class="pg-tr-all-done">' . pg_format_number((int) $site_stats['translated'], 0) . '</span>/' . pg_format_number((int) $site_stats['total'], 0), pg_tr_screen_share($site_stats['translated'], $site_stats['total']));
 
 foreach ($pages as $row) {
     $pid = (int) $row['page_id'];
@@ -669,7 +669,7 @@ if ($language !== '') {
         $group_done = isset($group_stats[$group_key]) ? (int) $group_stats[$group_key]['translated'] : 0;
 
         $output_groups .= $rail_row($url(array('group' => $group_key, 'page_id' => 0, 'p' => 0)), $group_key === $group, (string) $group_spec['icon'], h($group_spec['label']),
-            ($group_total > 0) ? (($group_key === $group) ? '<span class="pg-tr-scope-done">' . number_format($group_done) . '</span>' : number_format($group_done)) . '/' . number_format($group_total) : h(in_array($group_key, array('ui', 'pictures'), true) ? lang('None yet') : lang('Not scanned')), pg_tr_screen_share($group_done, $group_total));
+            ($group_total > 0) ? (($group_key === $group) ? '<span class="pg-tr-scope-done">' . pg_format_number($group_done, 0) . '</span>' : pg_format_number($group_done, 0)) . '/' . pg_format_number($group_total, 0) : h(in_array($group_key, array('ui', 'pictures'), true) ? lang('None yet') : lang('Not scanned')), pg_tr_screen_share($group_done, $group_total));
     }
 }
 
@@ -818,9 +818,9 @@ foreach ($activity['rows'] as $job) {
         . '<td><span class="pg-pill ' . $job_tone($job['status']) . '">' . h(isset($status_labels[$job['status']]) ? $status_labels[$job['status']] : $job['status']) . '</span></td>'
         . '<td><button type="button" class="pg-tr-job-open">' . h($job_scope) . '</button></td>'
         . '<td class="pg-text-2">' . h($job_engine) . '</td>'
-        . '<td><span class="pg-tr-job-progress"><span class="text-nowrap">' . h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array(number_format($job_done), number_format($job_total))))) . '</span>'
+        . '<td><span class="pg-tr-job-progress"><span class="text-nowrap">' . h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array(pg_format_number($job_done, 0), pg_format_number($job_total, 0))))) . '</span>'
         . ($job_open ? '<span class="progress" role="presentation"><span class="progress-bar" style="width: ' . (($job_total > 0) ? (int) round(($job_done / $job_total) * 100) : 0) . '%"></span></span>' : '')
-        . (($job_failed > 0) ? '<span class="fg-danger text-nowrap">' . h(lang(array('string' => '{var:1} failed', 'vars' => array(number_format($job_failed))))) . '</span>' : '')
+        . (($job_failed > 0) ? '<span class="fg-danger text-nowrap">' . h(lang(array('string' => '{var:1} failed', 'vars' => array(pg_format_number($job_failed, 0))))) . '</span>' : '')
         . '</span></td>'
         . '<td>' . h(isset($job_people[(int) $job['created_by']]) ? $job_people[(int) $job['created_by']] : '—') . '</td>'
         . '<td class="pg-text-2 text-nowrap">' . get_relative_time(array('timestamp' => (int) $job['created_at'])) . '</td>'
@@ -1054,6 +1054,9 @@ $config = array(
     // session is made in the click itself, before the first package.
     'ai_instructions' => (($engine_key === 'chrome_ai') || ($open_job && ($open_job['engine'] === 'chrome_ai'))) ? pg_tr_ai_instructions($source, $language, 'item') : '',
     'scope'      => $scope,
+    // The mark the page writes its figures with; a figure the script moves
+    // keeps it.
+    'thousands'  => pg_number_separators()['thousands'],
     'open_job'   => $open_job ? array('id' => (int) $open_job['id'], 'engine' => $open_job['engine'], 'status' => $open_job['status'], 'total' => (int) $open_job['total'], 'done' => (int) $open_job['done_count'], 'failed' => (int) $open_job['failed_count'], 'scope_label' => pg_tr_activity_scope_label($open_job['scope'], $job_groups, $job_page_names)) : null,
     // The progress card names what an update covers and its engine; the
     // drawer's retry offers the fallback engine unless the update ran on it.
@@ -1320,7 +1323,7 @@ echo pg_page_shell(array(
             </div>
             <span class="pg-toolbar-grow"></span>' . (($engine_key !== 'manual') ? '
             <button type="button" class="pg-button pg-button-fill no-popover" id="pg_tr_update"' . ($engine['ready'] ? '' : ' disabled="disabled"') . ' data-bs-toggle="tooltip" title="' . h($update_button_title) . '">
-                <i class="bi bi-play-fill" aria-hidden="true"></i>' . h($update_button_label) . ' <span class="pg-count pg-tr-pending-count">' . number_format((int) $scope_stats['pending']) . '</span>
+                <i class="bi bi-play-fill" aria-hidden="true"></i>' . h($update_button_label) . ' <span class="pg-count pg-tr-pending-count">' . pg_format_number((int) $scope_stats['pending'], 0) . '</span>
             </button>' : '') . '
             <button type="button" class="pg-button ' . (($engine_key === 'manual') ? 'pg-button-fill' : 'pg-button-quiet') . ' no-popover" id="pg_tr_scan" data-bs-toggle="tooltip" title="' . h($scan_button_title) . '">
                 <i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . h($scan_button_label) . '
