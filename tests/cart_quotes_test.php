@@ -197,6 +197,31 @@ function test_cart_quote_plan_brings_quantities_within_the_rules()
 	pg_assert_same(array(array('product_id' => 5, 'reason' => 'stock')), $plan['skipped'], 'less stock than the minimum');
 }
 
+// add_order_item() takes a limited pre-order whole and the cart cuts it to
+// what may still be pre-ordered: the link says so before.
+function test_cart_quote_plan_brings_a_preorder_within_what_is_left_of_it()
+{
+	$preorder = array('inventory' => '1', 'inventory_quantity' => '0', 'backorder' => '1', 'short_description' => 'Harvest');
+	$lines = array(
+		array('product_id' => 1, 'quantity' => 5),
+		array('product_id' => 2, 'quantity' => 5),
+		array('product_id' => 3, 'quantity' => 1),
+		array('product_id' => 4, 'quantity' => 3),
+	);
+	$products = array(
+		1 => cart_quotes_test_product($preorder + array('preorder_most' => 3)),
+		2 => cart_quotes_test_product($preorder),
+		3 => cart_quotes_test_product($preorder + array('preorder_most' => 0)),
+		4 => cart_quotes_test_product(array('minimum_quantity' => '3') + $preorder + array('preorder_most' => 2)),
+	);
+	$plan = pg_cart_quote_plan($lines, $products);
+
+	pg_assert_same(array(array('product_id' => 1, 'quantity' => 3), array('product_id' => 2, 'quantity' => 5)), $plan['add'], 'as many as are left');
+	pg_assert_same(array(1 => 5), $plan['cut'], 'and what was asked for');
+	pg_assert_same(array(array('product_id' => 3, 'reason' => 'stock'), array('product_id' => 4, 'reason' => 'stock')), $plan['skipped'], 'a full one, and fewer than the minimum');
+	pg_assert_same('Harvest: only 3 of 5 pieces can be ordered now.', pg_cart_quote_unorderable_text(array($lines[0]), $products), 'the list says it');
+}
+
 function test_cart_quote_until_is_the_end_of_the_day_named()
 {
 	pg_assert_same(0, pg_cart_quote_until(''), 'no end');
