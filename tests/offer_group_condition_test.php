@@ -233,7 +233,7 @@ PHP;
 	pg_assert_same(array(array('type' => 'products', 'product_ids' => array(11), 'quantity' => 10)), $r['rule'], 'the break stays on the rule row');
 	pg_assert_same(array(array('type' => 'products', 'product_ids' => array(11), 'quantity' => 10)), $r['cart'], 'the up-sell counts the products, not the group');
 	pg_assert_same(array("INSERT INTO offer_conditions (offer_id, type, int_value, text_value) VALUES ('1', 'contact group', '3', '')",
-		"DELETE FROM offer_conditions WHERE (offer_id = '1') AND (id NOT IN (41))"), $r['writes'], 'the group is one row: type, group id');
+		"DELETE FROM offer_conditions WHERE (offer_id = '1') AND (id < 41)"), $r['writes'], 'the group is one row: type, group id');
 	pg_assert_contains('the customer is in Wholesale', $r['text'], 'the sentence names the group');
 	pg_assert_same(array(), $r['openErrors'], 'without the group the break is for everybody');
 	pg_assert_same(1, count($r['openRule']), 'on the same rule row');

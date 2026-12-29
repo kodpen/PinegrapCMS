@@ -40,9 +40,19 @@ function pg_schema_has($table, $column = '') { return true; }
 
 function db_q($sql, $values = array())
 {
-	global $pdo;
+	global $pdo, $test_before_delete;
+
+	// Another save that runs before this one takes its first row away.
+	if ($test_before_delete && preg_match('/^\s*DELETE /', $sql)) {
+		$other = $test_before_delete;
+		$test_before_delete = null;
+		$other();
+	}
 
 	$sql = str_replace('UNIX_TIMESTAMP()', '1', $sql);
+
+	// SQLite has no DELETE ... LIMIT.
+	$sql = preg_replace('/^\s*DELETE FROM (\w+) (WHERE .* LIMIT \d+)$/s', 'DELETE FROM $1 WHERE rowid IN (SELECT rowid FROM $1 $2)', $sql);
 
 	// SQLite has no INSERT ... SET.
 	if (preg_match('/^\s*INSERT INTO (\w+) SET (.*)$/s', $sql, $insert)) {

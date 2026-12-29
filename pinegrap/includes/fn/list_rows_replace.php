@@ -7,6 +7,10 @@
  * rows are written first and the old ones go after. No transaction is opened,
  * as a caller may be inside one and a site's tables may still be MyISAM.
  *
+ * Two saves of one list can run side by side, so a save takes away only what
+ * was there before its own rows: each taking away all but its own would leave
+ * the list empty.
+ *
  * Loaded by the screen or the job that writes such a list. Table and column
  * names are the caller's own constants, never posted text.
  *
@@ -91,7 +95,7 @@ function pg_list_rows_replace($table, $key, $id, $rows)
         return false;
     }
 
-    $gone = db_q("DELETE FROM $table WHERE ($key = ?)" . ($ids ? " AND (id NOT IN (" . implode(', ', $ids) . "))" : ''), array($id));
+    $gone = db_q("DELETE FROM $table WHERE ($key = ?)" . ($ids ? " AND (id < " . $ids[0] . ")" : ''), array($id));
 
     if (!$gone) {
         pg_list_rows_refused();
@@ -106,7 +110,7 @@ function pg_list_rows_replace($table, $key, $id, $rows)
 /**
  * Puts $values in place of the ones linked to $key = $id in a link table of
  * two ids, which has no row id: the missing ones are added in one statement,
- * then the others go.
+ * then the others go, and so does the second row of a link that stands twice.
  *
  * @param string $table
  * @param string $key
@@ -119,7 +123,8 @@ function pg_list_links_replace($table, $key, $id, $column, $values)
 {
     $id = (int) $id;
     $values = array_values(array_unique(array_map('intval', $values)));
-    $missing = array_values(array_diff($values, array_map('intval', (array) db_values("SELECT $column FROM $table WHERE $key = '$id'"))));
+    $held = array_map('intval', (array) db_values("SELECT $column FROM $table WHERE $key = '$id'"));
+    $missing = array_values(array_diff($values, $held));
 
     if ($missing) {
         $rows = array();
@@ -135,10 +140,21 @@ function pg_list_links_replace($table, $key, $id, $column, $values)
         }
     }
 
-    if (!db_q("DELETE FROM $table WHERE ($key = ?)" . ($values ? " AND ($column NOT IN (" . implode(', ', $values) . "))" : ''), array($id))) {
-        pg_list_rows_refused();
+    $gone = array_unique(array_diff($held, $values));
+    $deletes = $gone ? array("($column IN (" . implode(', ', $gone) . "))") : array();
 
-        return false;
+    foreach (array_count_values(array_intersect($held, $values)) as $value => $times) {
+        if ($times > 1) {
+            $deletes[] = "($column = '$value') LIMIT " . ($times - 1);
+        }
+    }
+
+    foreach ($deletes as $delete) {
+        if (!db_q("DELETE FROM $table WHERE ($key = '$id') AND " . $delete)) {
+            pg_list_rows_refused();
+
+            return false;
+        }
     }
 
     return true;
@@ -188,8 +204,7 @@ function pg_form_field_choices_replace($field_id, $choices, $owner)
     }
 
     if ($written) {
-        $kept = $ids ? " AND (id NOT IN (" . implode(', ', $ids) . "))" : '';
-        $written = db_q("DELETE FROM form_field_options WHERE (form_field_id = '$field_id')" . $kept);
+        $written = db_q("DELETE FROM form_field_options WHERE (form_field_id = '$field_id')" . ($ids ? " AND (id < " . $ids[0] . ")" : ''));
 
         if (!$written) {
             pg_list_rows_refused();
@@ -206,8 +221,8 @@ function pg_form_field_choices_replace($field_id, $choices, $owner)
     // What the old choices showed goes last: a row left here belongs to no
     // choice any more, so the new choices stand when it stays.
     $gone = db_q("DELETE FROM target_options
-        WHERE ((trigger_form_field_id = '$field_id')" . ($old ? " OR (trigger_option_id IN (" . implode(', ', $old) . "))" : '') . ")"
-        . ($target_ids ? " AND (id NOT IN (" . implode(', ', $target_ids) . "))" : ''));
+        WHERE ((trigger_form_field_id = '$field_id')" . ($ids ? " AND (trigger_option_id < " . $ids[0] . ")" : '') . ")"
+        . ($old ? " OR (trigger_option_id IN (" . implode(', ', $old) . "))" : ''));
 
     if (!$gone) {
         pg_list_rows_refused();
