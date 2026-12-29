@@ -332,10 +332,10 @@ function pg_list_table_sort_columns(array $columns)
  *                    for reading on from a cursor, where only a batch is
  *                    read; not asked for the first batch, which counts,
  *                    nor for a search),
- *                    'count_where' (callable: 'where' => the same condition
- *                    written for a count, where every row is read; a search
- *                    is added to what it answers. Not read with 'joins'
- *                    or 'branches'),
+ *                    'count_where' (callable: 'where', the source => the
+ *                    same condition written for a count, where every row
+ *                    is read, with the same params; not asked for a search,
+ *                    nor read with 'joins' or 'branches'),
  *                    'params_out' (the list parameters the browser sends
  *                    back with every rows request), 'edit' (quick edit:
  *                    array('url' => the screen pg_list_edit_request()
@@ -1000,8 +1000,8 @@ function pg_list_table_count_from(array $source, $searched)
 }
 
 /**
- * The condition a list's rows are counted by: the spec's 'count_where' form
- * of it, else the one the rows are read by, and the search. Pure.
+ * The condition a list's rows are counted by: the one they are read by with
+ * the search, or without a search the spec's 'count_where' form of it.
  *
  * @param array  $source pg_list_table_source()
  * @param string $search pg_list_table_search_where()'s SQL, '' for none
@@ -1009,9 +1009,11 @@ function pg_list_table_count_from(array $source, $searched)
  */
 function pg_list_table_count_where(array $source, $search)
 {
-    $where = ($source['count_where'] ?? null) ? call_user_func($source['count_where'], $source['where']) : $source['where'];
+    if ($search !== '') {
+        return '(' . $source['where'] . ') AND ' . $search;
+    }
 
-    return '(' . $where . ')' . (($search === '') ? '' : ' AND ' . $search);
+    return '(' . (($source['count_where'] ?? null) ? call_user_func($source['count_where'], $source['where'], $source) : $source['where']) . ')';
 }
 
 /**

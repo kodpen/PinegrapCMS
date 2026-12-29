@@ -223,17 +223,31 @@ function test_order_list_state_as_a_set_is_the_same_rule()
 
 		foreach (array('shipped', 'delivered', 'sent') as $code) {
 			$rule = 'orders.id > 0 AND ' . pg_order_list_quick_sql($code, '2026-11-22', true, true, null, null, null, true);
-			$set = _order_list_figures_set_first($db, pg_order_list_count_where($rule, $filter, true), $code);
+			$set = _order_list_figures_set_first($db, pg_order_list_count_where($rule, $filter, true)[0], $code);
 			pg_assert_true(count($ids($rule)) > 0, $code . ' holds an order');
 			pg_assert_same($ids($rule), $ids($set), $code . ': the same orders');
+			pg_assert_same('orders.id > 0 AND 1 = 1', pg_order_list_count_where($rule, $filter, true)[1], $code . ': what the other filters ask');
 		}
 	}
 
 	$to_ship = pg_order_list_quick_sql('to_ship', '2026-11-22', true, true, null, null, null, true);
-	pg_assert_same($to_ship, pg_order_list_count_where($to_ship, $filter, true), 'To ship stands');
+	pg_assert_same(array($to_ship, $to_ship), pg_order_list_count_where($to_ship, $filter, true), 'To ship stands');
 	$filter['status_ready'] = false;
 	$shipped = pg_order_list_quick_sql('shipped', '2026-11-22', true, false, null, null, null, true);
-	pg_assert_same($shipped, pg_order_list_count_where($shipped, $filter, true), 'without the parcels\' status the rule stands');
+	pg_assert_same(array($shipped, $shipped), pg_order_list_count_where($shipped, $filter, true), 'without the parcels\' status the rule stands');
+}
+
+function test_order_list_from_lines_only_without_a_narrow_filter()
+{
+	pg_assert_true(pg_order_list_from_lines_asked('to_ship', array('product_id' => 5), true), 'To ship always');
+	pg_assert_same(false, pg_order_list_from_lines_asked('', array(), false), 'All never');
+
+	foreach (array('shipped', 'delivered') as $quick) {
+		pg_assert_true(pg_order_list_from_lines_asked($quick, array('product_id' => 0, 'card_data' => false), false), $quick);
+		pg_assert_same(false, pg_order_list_from_lines_asked($quick, array(), true), $quick . ' beside an advanced filter');
+		pg_assert_same(false, pg_order_list_from_lines_asked($quick, array('product_id' => 5), false), $quick . ' of one product');
+		pg_assert_same(false, pg_order_list_from_lines_asked($quick, array('card_data' => true), false), $quick . ' with card data');
+	}
 }
 
 // The figures of Shipped and Delivered alone, read from the set, are those

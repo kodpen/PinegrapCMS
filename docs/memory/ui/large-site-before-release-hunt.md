@@ -27,7 +27,7 @@ Measured on MariaDB 10.11 with a 128 MB buffer pool: 20,000 products, 60,000 con
 ## What was left?
 - #23246: ERP > Profit and loss, 1.9 s, 466 queries in lists of 500 ids.
 - #23247: an Orders search over all years, 3 to 4 s; the first line's product and the parcels are subqueries read twice an order.
-- #23248: the count under Shipped and Delivered over all years, 1.6 to 1.8 s.
+- #23248: the count under Shipped and Delivered over all years, 1.15 s, now 0.65 (`commerce/shipped-delivered-count-speed.md`).
 - Exports of all rows, 5 s for 20,000 products or 40,000 comments, 10 s for 60,000 contacts (21 s before).
 
 ## What does the phone search of Submitted Forms cost (#23097)?

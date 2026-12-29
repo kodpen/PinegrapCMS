@@ -675,7 +675,7 @@ function test_list_table_count_where_is_for_the_count_alone()
 		return str_replace('ONE_BY_ONE', 'AS_A_SET', $where);
 	}));
 	pg_assert_same('(a = 1 OR AS_A_SET)', pg_list_table_count_where($source, ''), 'the count asks the other form');
-	pg_assert_same('(a = 1 OR AS_A_SET) AND (name = ?)', pg_list_table_count_where($source, '(name = ?)'), 'a search is added to it');
+	pg_assert_same('(a = 1 OR ONE_BY_ONE) AND (name = ?)', pg_list_table_count_where($source, '(name = ?)'), 'a search may keep few rows: the condition stands');
 	pg_assert_same('a = 1 OR ONE_BY_ONE', $source['where'], 'the rows keep the condition');
 }
 

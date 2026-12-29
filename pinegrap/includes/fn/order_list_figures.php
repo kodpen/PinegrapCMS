@@ -45,8 +45,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
  * @param bool|null $refunds_known as for pg_order_list_quick_sql()
  * @param bool   $counts        false: only what $quick asks is asked of an
  *                              order, and of the quick filters' counts only
- *                              All and $quick are answered (for To ship its
- *                              own alone: no other order is read)
+ *                              All and $quick are answered (for To ship, and
+ *                              for a filter read from the lines, its own
+ *                              alone: no other order is read)
  * @return string
  */
 function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = false, $refunds_known = null, $counts = true)
@@ -80,7 +81,8 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     $joins = trim(implode(' ', array_filter($filter['joins'])));
     $from_lines = $only_quick && !$previous && ($joins === '') && !empty($filter['from_lines']);
     // Shipped or Delivered alone, over most of the shop: the orders of the
-    // set have that state, and none is asked again.
+    // set have that state, and none is asked again. All counts them alone, as
+    // for To ship.
     $state_set = ($from_lines && in_array($quick, array('shipped', 'delivered'), true))
         ? pg_order_list_state_set_sql($quick, $condition('state'), (bool) $filter['status_ready'])
         : '';
@@ -205,14 +207,16 @@ function pg_order_list_state_set_sql($code, $state, $status_ready)
 }
 
 /**
- * The list's condition as a count reads it: Shipped, Delivered and the
- * Shipping Status Shipped of the advanced filters are asked as a set
- * (pg_order_list_state_set_sql()) instead of one order at a time. Pure.
+ * The list's condition as a count reads it, and what is left of it without
+ * the state of the goods: Shipped, Delivered and the Shipping Status Shipped
+ * of the advanced filters are asked as a set (pg_order_list_state_set_sql())
+ * instead of one order at a time. Pure.
  *
  * @param string $where
  * @param array  $filter pg_order_page_list_filter()
  * @param bool|null $refunds_known as for pg_order_list_quick_sql()
- * @return string
+ * @return array array(condition, the rest), both $where when it asks none of
+ *               the three
  */
 function pg_order_list_count_where($where, array $filter, $refunds_known = null)
 {
@@ -221,16 +225,35 @@ function pg_order_list_count_where($where, array $filter, $refunds_known = null)
     $condition = function ($code) use ($filter, $refunds_known) {
         return pg_order_list_quick_sql($code, $filter['today'], $filter['paid_known'], $filter['status_ready'], null, null, null, $refunds_known);
     };
+    $rest = $where;
 
     foreach (array('shipped', 'delivered', 'sent') as $code) {
-        $set = (strpos($where, $condition($code)) === false) ? '' : pg_order_list_state_set_sql($code, $condition('state'), (bool) $filter['status_ready']);
+        $set = pg_order_list_state_set_sql($code, $condition('state'), (bool) $filter['status_ready']);
 
         if ($set !== '') {
             $where = str_replace($condition($code), '(orders.id IN (' . $set . '))', $where);
+            $rest = str_replace($condition($code), '1 = 1', $rest);
         }
     }
 
-    return $where;
+    return array($where, $rest);
+}
+
+/**
+ * Whether the figures of a quick filter may be read from the lines of the
+ * whole shop: To ship always, Shipped and Delivered unless a filter that may
+ * keep few orders stands beside them, whose orders are asked one at a time.
+ * Pure.
+ *
+ * @param string $quick
+ * @param array  $filter   pg_order_page_list_filter()
+ * @param bool   $advanced the advanced filters are open
+ * @return bool
+ */
+function pg_order_list_from_lines_asked($quick, array $filter, $advanced)
+{
+    return ($quick === 'to_ship')
+        || (in_array($quick, array('shipped', 'delivered'), true) && !$advanced && empty($filter['product_id']) && empty($filter['card_data']));
 }
 
 /**
@@ -498,11 +521,18 @@ function pg_order_list_paged_source($user, $params)
 
         return pg_order_list_each_order_sql($where, pg_order_list_line_conditions(pg_order_page_list_filter($state, $user), $state['quick'] ?? '', $state));
     };
-    $source['count_where'] = function ($where) use ($user, $params) {
-        $filter = pg_order_page_list_filter(pg_order_page_list_state($params), $user);
-        $counted = pg_order_list_count_where($where, $filter);
+    $source['count_where'] = function ($where, $source) use ($user, $params) {
+        list($counted, $rest) = pg_order_list_count_where($where, pg_order_page_list_filter(pg_order_page_list_state($params), $user));
 
-        return (($counted !== $where) && pg_order_list_from_lines($filter)) ? $counted : $where;
+        if ($counted === $where) {
+            return $where;
+        }
+
+        // The set costs the same whatever the other filters keep: over few
+        // orders, one at a time is the shorter reading.
+        $left = pg_list_table_count($source, pg_list_table_count_from($source, false), $rest, $source['params']);
+
+        return ($left && (2 * $left[0] > (int) db_value('SELECT COUNT(*) FROM orders'))) ? $counted : $where;
     };
 
     return $source;
