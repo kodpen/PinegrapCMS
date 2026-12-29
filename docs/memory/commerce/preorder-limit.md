@@ -23,9 +23,10 @@ module: preorder
 
 ## Who asks how many are left?
 - `pg_preorder_left_now($product_id, $order_id)`: limit less sold less what other checkouts are paying for; null is no limit.
-- Add to cart, order form and product page: `pg_preorder_add_refusal()`. Cart and checkout: `pg_preorder_cart_check()` in `check_inventory()` cuts or removes the line with a notice. Counter sale: `local_sale_stock_error()`. API and MCP orders: `pg_preorder_line_errors()`. Cart link: `pg_cart_quote_products()`. A bundle draws on its own limit and on its products'.
+- Add to cart, order form and product page: `pg_preorder_add_refusal()`. Cart and checkout: `pg_preorder_cart_check()` in `check_inventory()` cuts or removes the line with a notice. Counter sale: `local_sale_stock_error()`. API and MCP orders: `pg_preorder_line_errors()`. A bundle draws on its own limit and on its products'.
+- A cart link asks at its opening (`pg_cart_quote_products()`): it cuts to what is left.
 - A unit box larger than what is left: "Only N can still be pre-ordered; please lower the quantity."
-- When full: the note "The pre-order is full" in place of the date, and the product feeds say `out_of_stock`. The old catalog RSS says in stock, as for back orders.
+- When full: the note "The pre-order is full" in place of the date, and the product feeds say `out_of_stock`. The old catalog RSS still says in stock, as for every back order.
 
 ## Two buyers at the last piece?
 - `pg_stock_hold_place()` counts again under the product's lock right before the payment and claims the pieces in `stock_holds`, location 0 (`pg_stock_hold_claims()`): the second buyer goes back to the checkout, uncharged.
