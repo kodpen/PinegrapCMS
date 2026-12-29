@@ -1569,7 +1569,8 @@ function pg_data_rows_add_repeat($do, $request, $now)
  * The first value the rules' checks refuse, with its column: min and max
  * on a number or money, max_length in characters and pattern on a text,
  * one_of on any value. Values are those ws_wtable_row_cells_check() kept;
- * an emptied cell passes. Pure but for lang().
+ * an emptied cell passes. A limit is named as the column's cell is shown,
+ * in the language of the visitor's page. Pure but for lang().
  *
  * @param array $rules
  * @param array $columns
@@ -1590,11 +1591,11 @@ function pg_data_rows_checks_refusal($rules, $columns, $cells)
         };
 
         if ((is_int($value) || is_float($value)) && isset($checks['min']) && ($value < $checks['min'])) {
-            return $refuse(lang(array('string' => 'The value is below {var:1}.', 'vars' => array($checks['min']))));
+            return $refuse(lang(array('string' => 'The value is below {var:1}.', 'vars' => array(pg_data_site_limit_text($columns[(string) $id] ?? array(), $checks['min'])))));
         }
 
         if ((is_int($value) || is_float($value)) && isset($checks['max']) && ($value > $checks['max'])) {
-            return $refuse(lang(array('string' => 'The value is above {var:1}.', 'vars' => array($checks['max']))));
+            return $refuse(lang(array('string' => 'The value is above {var:1}.', 'vars' => array(pg_data_site_limit_text($columns[(string) $id] ?? array(), $checks['max'])))));
         }
 
         if (is_string($value) && isset($checks['max_length']) && (pg_data_rows_length($value) > (int) $checks['max_length'])) {
@@ -2157,12 +2158,13 @@ function pg_data_site_column_kinds($columns)
  * is kept as it was typed, so the checks refuse it and say so; a check of a
  * column the site does not write is dropped, as it would guard nothing. The
  * captcha switch counts only while Add is open to Everyone (it is hidden
- * otherwise); the events are not on the tab and keep what is stored.
- * Pure.
+ * otherwise); the events are not on the tab and keep what is stored. The
+ * fixed values are as typed, which typed says: the save reads them by their
+ * columns (pg_data_site_fixed_read()). Pure but for the site's separators.
  *
  * @param array $post   the posted fields
  * @param array $stored pg_data_site_rules_read() of the table
- * @return array levels, people, rules
+ * @return array levels, people, rules, typed
  */
 function pg_data_site_form_read($post, $stored)
 {
@@ -2181,17 +2183,6 @@ function pg_data_site_form_read($post, $stored)
 
         return array_values(array_unique($list));
     };
-    // A number as typed: an int, a decimal, or the text itself to be refused.
-    $number = function ($text) {
-        $text = trim((string) $text);
-
-        if (preg_match('/^-?\d{1,15}$/', $text)) {
-            return (int) $text;
-        }
-
-        return is_numeric($text) ? (float) $text : $text;
-    };
-
     $levels = array();
     $people = array();
     $posted_levels = $field('site_level');
@@ -2249,7 +2240,7 @@ function pg_data_site_form_read($post, $stored)
 
         foreach (array('min', 'max') as $key) {
             if (isset($checks[$key]) && is_scalar($checks[$key]) && (trim((string) $checks[$key]) !== '')) {
-                $kept[$key] = $number($checks[$key]);
+                $kept[$key] = pg_data_site_figure_read((string) $checks[$key]);
             }
         }
 
@@ -2282,7 +2273,7 @@ function pg_data_site_form_read($post, $stored)
         }
     }
 
-    return array('levels' => $levels, 'people' => $people, 'rules' => $rules);
+    return array('levels' => $levels, 'people' => $people, 'rules' => $rules, 'typed' => true);
 }
 
 /**
@@ -2620,6 +2611,10 @@ function ws_wtable_site_save_check($viewer, $table, $input)
  */
 function ws_wtable_site_save($viewer, $table, $input)
 {
+    if (!empty($input['typed']) && !empty($input['rules']['fixed'])) {
+        $input['rules']['fixed'] = pg_data_site_fixed_read($input['rules']['fixed'], ws_wtable_columns((int) ($table['id'] ?? 0)));
+    }
+
     $check = ws_wtable_site_save_check($viewer, $table, $input);
 
     if (!$check['ok']) {
