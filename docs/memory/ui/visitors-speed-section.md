@@ -10,6 +10,7 @@ module: visitor_insights
 
 ## Which filters?
 - At the heading's end: device (all, desktop, mobile, tablet) and order (`lcp`, `inp`, `cls`, `views`) as `speed_device` and `speed_order`, so another section's `device` is never read; `pg_visitors_speed_choice()` takes only an offered value. Each filter is a `pg_filter_select()` form to `visitors.php#speed` keeping `p`, `from`, `to`, `compare` and the other filter.
+- Their names are "Device" and "Sort by": `lang('Order')` is a shop order in the language packs, never a sort order.
 - The period is the overview's (today to a custom range); `pg_visitor_insight_window()` stays for the old links' `p`.
 
 ## What does it show?
