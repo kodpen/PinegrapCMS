@@ -5105,7 +5105,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // manager is the screen that sent it.
         document.getElementById('import_zip_send_to').value = sendTo;
         document.getElementById('import_design_zip_send_to').value = sendTo;
-        document.getElementById('new_page_button').href = (insideCatalog() ? 'add_product.php?send_to=' : 'add_page.php?send_to=') + encodeURIComponent(sendTo);
+        document.getElementById('new_page_button').href = (insideCatalog() ? 'add_product.php?send_to=' : 'add_page.php?folder=' + (state.mode === 'all' ? 0 : state.folderId) + '&send_to=') + encodeURIComponent(sendTo);
         // New Page belongs with the other three: everything under "New" needs a folder to
         // create into, and Files / Images / Pages, Shared and Backups are views across
         // folders rather than a folder of their own.  Left out of this list it stayed the one

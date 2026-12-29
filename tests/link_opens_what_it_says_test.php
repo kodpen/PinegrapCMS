@@ -138,3 +138,19 @@ function test_a_new_product_lands_on_all_products()
 {
 	pg_assert_contains("go(PATH . SOFTWARE_DIRECTORY . '/view_products.php?mode=products&filter=all_products');", pg_test_read_source(PG_FUNCTIONS_DIR . '/add_product.php'));
 }
+
+// New Page in the File Manager: the page is offered for the folder on screen
+// and Cancel goes back there. The designer's "Create New Form" opens the
+// screen on the custom form type.
+function test_create_page_reads_what_its_links_send()
+{
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_page.php');
+	$explorer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+
+	pg_assert_contains("'add_page.php?folder=' + ", $explorer);
+	pg_assert_contains("\$_GET['folder']", $screen);
+	pg_assert_same(3, substr_count($screen, "pg_send_to_url(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_pages.php')") + substr_count($screen, "h(pg_send_to_url(''))"), 'Cancel, the breadcrumb and the form keep send_to');
+	pg_assert_contains('add_page.php?preset_type=custom+form', $designer);
+	pg_assert_contains("\$_GET['preset_type']", $screen);
+}
