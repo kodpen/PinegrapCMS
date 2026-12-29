@@ -132,3 +132,16 @@ function test_saved_but_not_written_market_keeps_its_countries()
 		saved_but_not_written_test_run(array('pg_market_delete'), '/^DELETE (FROM )?markets\b/', $around . '$answer = pg_market_delete(7);'), 'a market that stays keeps its countries');
 }
 
+function test_saved_but_not_written_bundle_keeps_its_contents()
+{
+	$around = '
+		function pg_bundles_ready() { return true; }
+		function pg_bundle_items_normalize($items, $id) { return $items; }
+		function pg_bundle_items_problem() { return ""; }
+		$answer = pg_bundle_items_save(3, array(array("product_id" => 4, "quantity" => 1), array("product_id" => 5, "quantity" => 2)));';
+
+	saved_but_not_written_test_same(array('The bundle contents could not be saved.', array()), saved_but_not_written_test_run(array('pg_bundle_items_save'), '/^INSERT INTO product_bundle_items/', $around), 'refused');
+	saved_but_not_written_test_same(array('', array('INSERT INTO product_bundle_items', 'DELETE FROM product_bundle_items')), saved_but_not_written_test_run(array('pg_bundle_items_save'), '/^$/', $around), 'and written');
+	pg_assert_contains("\$result['bundle_refused']", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_product.php'), 'the product screen says so');
+}
+

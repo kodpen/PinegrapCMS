@@ -8351,6 +8351,7 @@ function pg_pb_update_product($product_id)
     $stock_action     = 'write';
     $stock_guarded    = FALSE;
     $stock_kept       = NULL;
+    $bundle_refused   = '';
 
     // On a site with stock locations the screen posts one quantity per
     // location and no total (pg_pb_render_stock_quantity()): the stored total
@@ -8502,7 +8503,7 @@ function pg_pb_update_product($product_id)
     // The contents were checked by pg_pb_validate_product_post(). Switching
     // the bundle off empties them, so nothing refreshes the row any more.
     if ($bundle_posted) {
-        pg_bundle_items_save($product_id, $product['bundle'] ? pg_pb_bundle_items_posted() : array());
+        $bundle_refused = pg_bundle_items_save($product_id, $product['bundle'] ? pg_pb_bundle_items_posted() : array());
         pg_bundle_refresh($product_id);
     }
 
@@ -8590,7 +8591,8 @@ function pg_pb_update_product($product_id)
 
     // stock_kept: the stored count a changed count was not written over;
     // several_note: what became of ticks that could not all be saved.
-    return array('name' => $product['name'], 'stock_kept' => $stock_kept, 'several_note' => $several_note);
+    // bundle_refused: why the contents stay as they were, in English for lang().
+    return array('name' => $product['name'], 'stock_kept' => $stock_kept, 'several_note' => $several_note, 'bundle_refused' => $bundle_refused);
 }
 
 

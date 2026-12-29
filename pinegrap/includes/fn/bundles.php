@@ -724,17 +724,24 @@ function pg_bundle_items_save($bundle_id, $items, $copied_from = 0)
         return $problem;
     }
 
-    if (db_q("DELETE FROM product_bundle_items WHERE bundle_id = ?", array($bundle_id)) === false) {
-        return 'The bundle contents could not be saved.';
-    }
+    // The rows are written in one statement and what left the bundle goes after
+    // them: a refused write leaves the contents it had.
+    $rows = array();
 
     foreach ($items as $sort_order => $item) {
-        db_q(
-            "INSERT INTO product_bundle_items (bundle_id, product_id, quantity, sort_order) VALUES (?, ?, ?, ?)",
-            array($bundle_id, $item['product_id'], $item['quantity'], $sort_order));
+        array_push($rows, $bundle_id, $item['product_id'], $item['quantity'], $sort_order);
     }
 
-    return '';
+    $saved = !$items || db_q(
+        "INSERT INTO product_bundle_items (bundle_id, product_id, quantity, sort_order) VALUES " . implode(', ', array_fill(0, count($items), '(?, ?, ?, ?)')) . "
+        ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), sort_order = VALUES(sort_order)",
+        $rows);
+
+    $saved = $saved && db_q(
+        "DELETE FROM product_bundle_items WHERE bundle_id = ?" . ($items ? " AND product_id NOT IN (" . implode(', ', array_map('intval', array_column($items, 'product_id'))) . ")" : ''),
+        array($bundle_id));
+
+    return $saved ? '' : 'The bundle contents could not be saved.';
 }
 
 /**
