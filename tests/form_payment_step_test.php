@@ -550,6 +550,10 @@ function test_form_payment_paytr_asks_for_its_own_fields()
 	$one = $draw(array('Pay With Iyzico', 'PayTR'), array('billing_country' => 'US', 'billing_state' => 'NY'));
 	pg_assert_contains('var m=["Pay With Iyzico"];', $one);
 	pg_assert_false(strpos($one, 'PayTR') !== false, 'the zip code is iyzico\'s alone');
+	pg_assert_false(strpos($one, 'data-pg-addr-label') !== false, 'no country box: the label follows nothing');
+	$british = array('zip' => array('GB')) + $places;
+	pg_assert_contains('>Postcode ', pg_form_payment_buyer_html(array('Pay With Iyzico' => 'Pay With Iyzico'),
+		$order(array('billing_country' => 'GB', 'billing_state' => '')), 'pay-form', $british)['html'], 'a British order');
 }
 
 // The step's order has a currency of its own, whatever the visitor's cart is in.
