@@ -311,6 +311,85 @@ function ws_wtable_screen_figure($raw)
 }
 
 /**
+ * Whether a figure has more decimals than are kept, so that keeping it
+ * rounds it: 6.5 at none, 1.005 at 2, and not 6.50 at 1. The last digits of
+ * a float (1.15 times 100 is 114.99999999999999) are no decimals. Pure.
+ *
+ * @param float|null $figure
+ * @param int        $decimals
+ * @return bool
+ */
+function ws_wtable_screen_figure_rounds($figure, $decimals)
+{
+    if (($figure === null) || !is_finite((float) $figure)) {
+        return false;
+    }
+
+    $scaled = (float) $figure * pow(10, (int) $decimals);
+
+    return abs($scaled - round($scaled)) > abs($scaled) * 1e-15;
+}
+
+/**
+ * The decimals a Number or Money column keeps, as the store reads its
+ * options (ws_wtable_cell_check()); null for any other column. Pure.
+ *
+ * @param array $column type, options
+ * @return int|null
+ */
+function ws_wtable_screen_decimals_kept($column)
+{
+    $type = (string) ($column['type'] ?? '');
+
+    if (($type !== 'number') && ($type !== 'money')) {
+        return null;
+    }
+
+    return (int) ($column['options']['decimals'] ?? (($type === 'money') ? 2 : 0));
+}
+
+/**
+ * What the person is told of figures typed with more decimals than their
+ * column keeps, once they are saved: each by its column with the figure
+ * kept, and where the decimals are raised. '' when nothing was rounded.
+ * Pure but for lang() and the site's decimal mark.
+ *
+ * @param array $columns column id => column
+ * @param array $typed   column id => the field's value as posted
+ * @return string
+ */
+function ws_wtable_screen_rounded_text($columns, $typed)
+{
+    $lines = array();
+    $raise = false;
+
+    foreach ($columns as $id => $column) {
+        $decimals = ws_wtable_screen_decimals_kept($column);
+        $raw = $typed[$id] ?? null;
+
+        if (($decimals === null) || !is_scalar($raw) || !ws_wtable_screen_figure_rounds(ws_wtable_screen_figure((string) $raw), $decimals)) {
+            continue;
+        }
+
+        $check = ws_wtable_cell_check($column, ws_wtable_screen_cell_from_form($column, (string) $raw));
+
+        if (!$check['ok']) {
+            continue;
+        }
+
+        $lines[] = lang(array('string' => '{var:1} was saved as {var:2}: the column\'s Decimals is set to {var:3}.', 'vars' => array((string) $column['name'], ws_wtable_screen_cell_text($column, $check['value']), $decimals)));
+        $most = ($column['type'] === 'money') ? 3 : 6;
+        $raise = $raise || ($decimals < $most);
+    }
+
+    if ($raise) {
+        $lines[] = lang('To keep more decimals, raise it under Columns.');
+    }
+
+    return implode(' ', $lines);
+}
+
+/**
  * The status choices of a column from the form: one label a line. A label
  * the column had keeps its key, so the cells holding it keep their choice.
  * When the number of lines is unchanged, a label changed on its own line is

@@ -29596,6 +29596,11 @@
                         toast(line, 'warning', { delay: 20000 });
                     });
 
+                    // A figure of a new row rounded to its column's decimals.
+                    if (result.command.rounded) {
+                        toast(result.command.rounded, 'warning', { delay: 20000 });
+                    }
+
                     // The card is gone and no drawer opens: the line and its
                     // way to the picture stay a little longer.
                     if (result.command.picture) {

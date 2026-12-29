@@ -713,12 +713,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            // A figure the column rounded: what was kept, told under the cell.
+            $rounded = $answer['ok'] ? ws_wtable_screen_rounded_text(array_intersect_key($columns, array($column_id => true)), array($column_id => $field('value'))) : '';
+
+            if ($rounded !== '') {
+                $answer['message'] = $rounded;
+                $answer['rounded'] = true;
+            }
+
             header('Content-Type: application/json; charset=utf-8');
             echo pg_json_encode_answer($answer);
             exit;
 
         default:
             $back = $self_url;
+    }
+
+    // A row saved with a figure its column rounded: what was kept, beside
+    // the notice of the save.
+    if (($action === 'row_save') && $result['ok']) {
+        $rounded = ws_wtable_screen_rounded_text($columns, $typed);
+
+        if ($rounded !== '') {
+            $liveform->add_notice(h($rounded));
+        }
     }
 
     go($back);

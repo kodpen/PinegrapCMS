@@ -3631,6 +3631,7 @@
     "{var:1} was renamed to {var:2}": "{var:1} adı {var:2} olarak değiştirildi",
     "{var:1} was resized to {var:2} x {var:3} pixels and optimized ({var:4} -> {var:5}, {var:6}%).": "{var:1} {var:2} x {var:3} piksele küçültüldü ve optimize edildi ({var:4} -> {var:5}, %{var:6}).",
     "{var:1} was saved as a copy in .xlsx ({var:2})": "{var:1}, .xlsx kopyası olarak kaydedildi ({var:2})",
+    "{var:1} was saved as {var:2}: the column's Decimals is set to {var:3}.": "{var:1} {var:2} olarak kaydedildi: sütunun Ondalık ayarı {var:3}.",
     "{var:1} was sent back through {var:2}.": "{var:1}, {var:2} üzerinden geri gönderildi.",
     "{var:1} was sent with its formatting written out as words, so it was not saved. Reload the page and try again.": "{var:1}, biçimlendirmesi sözcüklere dönüşmüş olarak gönderildi; bu yüzden kaydedilmedi. Sayfayı yenileyip yeniden deneyin.",
     "{var:1} was shipped": "{var:1} kargoya verildi",
