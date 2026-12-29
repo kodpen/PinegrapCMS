@@ -10,9 +10,10 @@ module: reservation_spots, order_view
 - Owner (2026-12-23): the places got are kept in a column and only those come back, because a place that never existed must not be sold; the upgrade fills no row and the team's bell line stays.
 
 ## Who writes it?
-- Only `pg_reservation_spots_write()`, under the date's lock (`pg_order_places_taken_record()`): min(places left, places asked) of the line, raised when a place that came back covers it. A cart or an unfinished order writes nothing.
+- `pg_reservation_spots_write()`, under the date's lock (`pg_order_places_taken_record()`): min(places left, places asked) of the line, raised when a place that came back covers it. A cart or an unfinished order writes nothing.
 - A `take` of a line that has the figure already takes nothing again, so a completion run twice takes once.
 - A restore (`retake`) goes line by line and writes the column anew: the places got now plus the units refunded before. The column means the places the line has got so far, those its refunds gave back included. A date with no row takes nothing and keeps the old figure.
+- A restore with tickets off after a cancel that gave the places back takes none: `pg_order_event_places_none_held()` writes the refunded units' places alone (`event-places-restore-note.md`).
 
 ## How many places open?
 - `pg_reservation_places_to_open($taken, $asked, $before, $units)` (pure): the rise of min(units given back so far, places taken). A cancel passes the units no refund took. The units that got a place come back first, a unit that got none opens none; over all refunds and the cancel exactly the places taken open.
