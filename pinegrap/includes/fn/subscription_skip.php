@@ -30,8 +30,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * aliases s (subscriptions) and oi (the first order's line, LEFT JOINed):
  * whether something is delivered, the day a line that started later began,
  * the kind and the detail of the latest event among the charges, the skips
- * and the skips taken back, and whether a renewal_sent event is open
- * (subscription_renewal_ask.php).
+ * and the skips taken back, whether a renewal_sent event is open
+ * (subscription_renewal_ask.php), and whether a change or a price notice, each
+ * with its mail, was written after the latest skip.
  *
  * @return string
  */
@@ -45,7 +46,11 @@ function pg_subscription_skip_facts_sql()
             COALESCE((SELECT skip_event.kind " . $last . " AS skip_last_kind,
             COALESCE((SELECT skip_event.detail " . $last . " AS skip_last_detail,
             EXISTS (SELECT 1 FROM subscription_events AS sent_event
-                WHERE (sent_event.subscription_id = s.id) AND (sent_event.kind = 'renewal_sent')) AS skip_charge_sent";
+                WHERE (sent_event.subscription_id = s.id) AND (sent_event.kind = 'renewal_sent')) AS skip_charge_sent,
+            EXISTS (SELECT 1 FROM subscription_events AS told_event
+                WHERE (told_event.subscription_id = s.id) AND (told_event.kind IN ('changed', 'price_notice'))
+                    AND (told_event.id > (SELECT MAX(left_event.id) FROM subscription_events AS left_event
+                        WHERE (left_event.subscription_id = s.id) AND (left_event.kind = 'skipped')))) AS skip_told";
 }
 
 /**
@@ -295,7 +300,7 @@ function pg_subscription_skip_back_shop_question($row, $date)
 {
     $told = lang('The customer is not e-mailed.');
 
-    if (pg_subscription_skip_is_customers($row)) {
+    if (pg_subscription_skip_customer_heard($row)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
 
         $told = pg_subscription_change_mails() ? lang('The customer is e-mailed.')
@@ -309,18 +314,19 @@ function pg_subscription_skip_back_shop_question($row, $date)
 }
 
 /**
- * What the mail says when the shop has taken the customer's skip back.
+ * What the mail says when the shop has taken back a skip whose day the
+ * customer knew: both days, and what is charged on the earlier one.
  *
- * @param array  $row  the subscriptions row after it
+ * @param array  $row  the subscriptions row after it, with told
  * @param string $told Y-m-d, the next charge the customer was told
  * @return string plain text
  */
 function pg_subscription_skip_moved_text($row, $told)
 {
     return lang(array(
-        'string' => 'The delivery you skipped is made after all: the next charge is on {var:1}, not on {var:2}.',
+        'string' => 'The skipped delivery is made after all: the next charge is on {var:1}, not on {var:2}.',
         'vars'   => array((string) prepare_form_data_for_output(date('Y-m-d', (int) $row['next_charge_at']), 'date'), (string) prepare_form_data_for_output($told, 'date')),
-    ));
+    )) . ' ' . pg_subscription_skip_amount_text($row, (int) $row['next_charge_at']);
 }
 
 /**
@@ -335,6 +341,20 @@ function pg_subscription_skip_is_customers($row)
     $parts = pg_subscription_skip_detail_parts((string) ($row['skip_last_kind'] ?? ''), (string) ($row['skip_last_detail'] ?? ''));
 
     return ((string) ($row['skip_last_kind'] ?? '') === 'skipped') && !preg_match('/^(operator|api):/', (string) ($parts['who'] ?? ''));
+}
+
+/**
+ * Whether the customer knows the day the skip that stands moved the charge
+ * to: they skipped it themselves, or a mail sent since the shop did named it.
+ * Pure.
+ *
+ * @param array $row the row with pg_subscription_skip_facts_sql()
+ * @return bool
+ */
+function pg_subscription_skip_customer_heard($row)
+{
+    return pg_subscription_skip_is_customers($row)
+        || (((string) ($row['skip_last_kind'] ?? '') === 'skipped') && ((int) ($row['skip_told'] ?? 0) > 0));
 }
 
 /**
@@ -445,8 +465,8 @@ function pg_subscription_skip_take_back($row, $detail, array $io, $now = null)
 
 /**
  * Writes the event of a skip or of a skip taken back and, once it is written,
- * announces it to the webhooks and the flows. The mail about a customer's skip
- * that the shop takes back is pg_subscription_store_move()'s.
+ * announces it to the webhooks and the flows. The mail about a skip the
+ * customer knew of and the shop takes back is pg_subscription_store_move()'s.
  *
  * @param int    $id
  * @param string $kind   skipped or skip_taken_back

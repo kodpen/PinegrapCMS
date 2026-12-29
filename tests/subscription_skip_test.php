@@ -234,6 +234,15 @@ function test_subscription_skip_says_whose_it_is()
 	pg_assert_false($is('2097-02-28 operator: ayse (#3)'));
 	pg_assert_false($is('2097-02-28 api: ERP (#4)'));
 	pg_assert_false($is('2097-02-28 customer', 'skip_taken_back'), 'none stands');
+
+	// A mail sent while the shop's own skip stood named the later day.
+	$heard = function ($detail, $told, $kind = 'skipped') {
+		return pg_subscription_skip_customer_heard(array('skip_last_kind' => $kind, 'skip_last_detail' => $detail, 'skip_told' => $told));
+	};
+	pg_assert_true($heard('2097-02-28 customer', '0'));
+	pg_assert_true($heard('2097-02-28 operator: ayse (#3)', '1') && $heard('2097-02-28 api: ERP (#4)', '1'));
+	pg_assert_false($heard('2097-02-28 operator: ayse (#3)', '0'));
+	pg_assert_false($heard('2097-02-28 operator: ayse (#3)', '1', 'skip_taken_back'), 'none stands');
 	pg_assert_same('subscription_updated', pg_subscription_mail_action('charge_moved', 'active', 'active'));
 	pg_assert_same('', pg_subscription_webhook_event('charge_moved', 'active', 'active'), 'the take back\'s own webhook has gone out');
 }
@@ -315,6 +324,12 @@ function test_subscription_skip_taken_back_and_skipped_again()
 	pg_assert_same('done', pg_subscription_operator_action($staff, 7, 'skip', $io, '2097-02-28')['result'], 'staff skip');
 	pg_assert_same('done', pg_subscription_operator_action($staff, 7, 'unskip', $io, '2097-02-28')['result'], 'and take their own back');
 	pg_assert_same(array('unlock'), end($calls), 'no mail about it');
+
+	pg_assert_same('done', pg_subscription_operator_action($staff, 7, 'skip', $io, '2097-02-28')['result'], 'staff skip again');
+	$store['skip_told'] = '1';
+	pg_assert_same('done', pg_subscription_operator_action($staff, 7, 'unskip', $io, '2097-02-28')['result'], 'and take it back after a mail');
+	pg_assert_same(array(array('unlock'), array('mail', '2097-03-31')), array_slice($calls, -2), 'the mail named the later day, so another one names the earlier');
+	$store['skip_told'] = '0';
 	pg_assert_same(lang('Skip taken back'), pg_subscription_operator_event_label('skip_taken_back'));
 	pg_assert_same('28/2/2097. ' . lang('Customer'), pg_subscription_operator_event_detail('skip_taken_back', '2097-02-28 customer', function ($time) {
 		return date('j/n/Y', $time);
