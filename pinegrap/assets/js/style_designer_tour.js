@@ -313,7 +313,7 @@ StyleDesigner.definePart('tour', function (K) {
                 '<div class="sd-tour-card-title" role="status">' + esc(_sdT('New here? A one-minute tour')) + '</div>' +
                 '<div class="sd-tour-card-line">' + esc(content ? _sdT('Three stops on what you can change.') : (fewer ? _sdT('Four stops on the real buttons.') : _sdT('Five stops on the real buttons.'))) + '</div>' +
                 '<div class="sd-tour-btns">' +
-                    '<button type="button" class="sd-btn sd-btn-primary" data-sd-tour="start">' + esc(_sdT('Start')) + '</button>' +
+                    '<button type="button" class="sd-btn sd-btn-primary" data-sd-tour="start">' + esc(_sdT('Start (the tour)', null, 'Start')) + '</button>' +
                     '<button type="button" class="sd-btn" data-sd-tour="later">' + esc(_sdT('Not now')) + '</button>' +
                 '</div>' +
             '</div>';
