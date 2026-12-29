@@ -1221,6 +1221,7 @@
     "GİB will not take the invoice until these are on the account card: {var:1}. A document already issued keeps the copy it was written with, so the invoice has to be raised again after the card is filled in.": "Şunlar cari kartta olmadan GİB faturayı almaz: {var:1}. Kesilmiş belge yazıldığı kopyayı korur; kart doldurulduktan sonra fatura yeniden kesilmelidir.",
     "galleries": "galeriler",
     "gallery": "galeri",
+    "gallon": "galon",
     "gap": "aralık",
     "gardens, food": "bahçeler, gıda",
     "gave {var:1} approved hours as a volunteer of": "kişisinin şu programda {var:1} onaylı saat gönüllü olarak çalıştığını belgeler:",

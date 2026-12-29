@@ -89,3 +89,18 @@ function test_express_order_live_tax_script_wired_without_recipients()
 	pg_assert_true($call !== false && $stop !== false && $call < $stop, 'wired before the recipient check');
 	pg_assert_contains('billing_same_as_shipping', $js, 'the tick asks too');
 }
+
+// The tax-exempt box changes the tax as an address does. It is an answer only
+// once the buyer touched it: an address edited beside an untouched box must
+// not record that they refused the exemption.
+function test_express_order_live_tax_asks_after_the_exempt_box()
+{
+	pg_assert_same(null, pg_express_order_live_exempt_answer(array('billing_country' => 'US')), 'an untouched box is no answer');
+	pg_assert_same(1, pg_express_order_live_exempt_answer(array('tax_exempt' => '1')));
+	pg_assert_same(0, pg_express_order_live_exempt_answer(array('tax_exempt' => '')), 'unticked');
+	pg_assert_same(0, pg_express_order_live_exempt_answer(array('tax_exempt' => array('1'))), 'a list is not a tick');
+
+	$js = _eo_render_widget_js(7, 'eo_form', false, array(), '/', array('shipping_drawn' => 0, 'shipping' => 0, 'total' => 12000));
+	pg_assert_contains("exemptBox || TAX_FIELD", $js, 'the box asks for the totals');
+	pg_assert_contains('if (exemptTouched)', $js, 'and is sent once touched');
+}
