@@ -288,6 +288,22 @@ function test_collection_pages_part_closing_line()
 	pg_assert_same('', $res['none']);
 }
 
+// One field and one item are said as one: it read "1 fields · 1 items".
+function test_collection_pages_part_counts_one_as_one()
+{
+	$res = collection_pages_node(array('_ncLit', '_ncFieldCount', '_ncItemCount', '_ncMadeHtml', '_ncCollMeta'),
+		'var meta = function (fields, items) { return _ncCollMeta({ pages: [], fields: new Array(fields), items: items }); };'
+		. 'console.log(JSON.stringify({ meta: [meta(1, 1), meta(1, "1"), meta(2, 0)],'
+		. ' line: _ncMadeHtml({ collection: { page_id: 3 } }, { name: "Teachers", page_id: 3 }, 1, true) }));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('1 field · 1 item · on no page yet', '1 field · 1 item · on no page yet', '2 fields · 0 items · on no page yet'), $res['meta']);
+	pg_assert_contains('</a> with 1 field.', $res['line'], 'the closing line');
+}
+
 function test_collection_pages_part_wiring()
 {
 	$pages = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_pages.js');
