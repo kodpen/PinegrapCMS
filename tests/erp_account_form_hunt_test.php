@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/accounts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 
@@ -95,6 +96,45 @@ function test_erp_account_form_country_options_keep_empty()
 	$options = erp_account_form_country_options($rows, 'TR');
 	pg_assert_false(in_array('', $options, true));
 	pg_assert_same(2, count($options));
+}
+
+// A country the list does not hold stays chosen, so Save is refused for it:
+// without an option of its own the browser chose the first country listed
+// and Save wrote that onto the card.
+function test_erp_account_form_country_options_keep_an_unknown_one()
+{
+	$rows = array(array('code' => 'UM', 'name' => 'United States Minor Outlying Islands'), array('code' => 'GB', 'name' => 'United Kingdom'));
+	$options = erp_account_form_country_options($rows, 'UK');
+
+	pg_assert_same('UK', reset($options));
+	pg_assert_same(3, count($options));
+}
+
+// The account screen, the API and the Workspace ask one check of the country.
+function test_erp_account_country_is_one_the_store_knows()
+{
+	$out = pg_test_php_run('
+		define("PG_ERP_ENTRY", true);
+		define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
+		function escape($text) { return addslashes($text); }
+		function lang($text) { return $text; }
+		function db_value($sql) { return (strpos($sql, "= \'GB\'") !== false) ? 1 : 0; }
+		require PG_FUNCTIONS_DIR . "/includes/erp/accounts.php";
+		echo json_encode(array_map(function ($case) { return erp_account_country_refusal($case[0], $case[1]) === ""; }, array(
+			"known" => array("gb", ""), "none" => array("", ""), "unknown" => array("UK", ""), "own" => array("UK", "uk"), "changed" => array("ZZ", "UK"), "no code" => array("1", ""),
+		)));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('known' => true, 'none' => true, 'unknown' => false, 'own' => true, 'changed' => false, 'no code' => false), $out);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
+
+	foreach (array('erp_api_accounts_create', 'erp_api_accounts_update', 'erp_account_form_country') as $function) {
+		pg_assert_contains('erp_account_country_refusal(', pg_test_function_source($function), $function);
+	}
 }
 
 // The country select's script reads the empty choice as the store's country,
