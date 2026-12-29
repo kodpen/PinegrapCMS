@@ -25,7 +25,7 @@ function designer_shortcut_letter_run($script)
 {
 	return designer_overview_move_run('style_designer.src.js', array(
 		'_sdKeyLetter', '_sdKeyTyped', '_sdCtrlKey', '_sdCtrlShortcut', '_sdOutlineKey', '_sdMoveKey', '_sdSimKey',
-		'_sdSimOffered', '_sdLinesKey', '_sdAiKey', '_sdShortcutKeydown', 'initKeyboard',
+		'_sdSimOffered', '_sdLinesKey', '_sdAiKey', '_sdAltMoveKey', '_sdShortcutKeydown', 'initKeyboard',
 	), <<<'JS'
 var log = [], docs = [], wins = [];
 function did(name) { return function () { log.push(name); }; }

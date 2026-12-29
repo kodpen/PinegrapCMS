@@ -7560,6 +7560,9 @@ const StyleDesigner = (function () {
             // M — the "Move…" window for the selection.
             if (!isInput && _sdMoveKey(e)) { e.preventDefault(); return; }
 
+            // Alt+Up, Alt+Down — the selected element among its siblings.
+            if (!isInput && _sdAltMoveKey(e)) { e.preventDefault(); return; }
+
             // S — Select similar for the one selected element.
             if (!isInput && _sdSimKey(e)) { e.preventDefault(); return; }
 
@@ -43111,6 +43114,19 @@ const StyleDesigner = (function () {
         if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || _sdKeyLetter(e) !== 'm') return false;
         if (!selectedNode || selectedNode.type === 'root') return false;
         _sdMoveOpen(selectedNodes.length > 1 ? selectedNodes : [selectedNode]);
+        return true;
+    }
+
+    // Alt+Up and Alt+Down with the focus outside a text: the selected
+    // element goes before the sibling above or after the one below, as from
+    // its Overview row. True when the key is the editor's, with nothing
+    // selected too, so no other part of the panel acts on it; a window that
+    // is open, the Prototype view and a control with the same keys of its
+    // own keep theirs.
+    function _sdAltMoveKey(e) {
+        if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return false;
+        if (e.defaultPrevented || (_sdProto && _sdProto.open) || document.querySelector('dialog[open], .modal.show, .sd-note-overlay')) return false;
+        if (selectedNode && selectedNode.type !== 'root') _sdTreeKeyMove(selectedNode, e.key === 'ArrowUp' ? 'up' : 'down');
         return true;
     }
 
@@ -109709,7 +109725,8 @@ const StyleDesigner = (function () {
                     ['Delete',              _sdT('Delete the selected element')],
                     ['Ctrl+F',              _sdT('Find & Replace')],
                     ['N',                   _sdT('Add / edit a note on the selected element')],
-                    ['M',                   _sdT('Move the selected element to another place')]
+                    ['M',                   _sdT('Move the selected element to another place')],
+                    ['Alt+↑  /  Alt+↓',     _sdT('Move the element up / down among its siblings')]
                 ]},
                 { title: _sdT('View & Preview'), rows: [
                     ['Ctrl+Shift+P',        _sdT('Command palette')],
@@ -109731,7 +109748,6 @@ const StyleDesigner = (function () {
                 { title: _sdT('Overview rows'), rows: [
                     ['↑  /  ↓',             _sdT('Go to the row above / below')],
                     ['←  /  →',             _sdT('Close / open the row')],
-                    ['Alt+↑  /  Alt+↓',     _sdT('Move the element up / down among its siblings')],
                     ['Alt+←  /  Alt+→',     _sdT('Move the element one level out / in')],
                     ['Ctrl+X, Ctrl+V',      _sdT('Cut the element, then put it after another row')]
                 ]},
@@ -115295,6 +115311,9 @@ const StyleDesigner = (function () {
                 e.preventDefault();
                 return;
             }
+            // Alt+Up, Alt+Down — the selected element among its siblings, as
+            // from the canvas.
+            if (!_sdKeyTyped(e) && _sdAltMoveKey(e)) { e.preventDefault(); return; }
             // S — Select similar, as from the canvas.
             if (!e.target.isContentEditable && !(e.target.closest && e.target.closest('dialog, .sd-note-overlay')) && _sdSimKey(e)) {
                 e.preventDefault();
