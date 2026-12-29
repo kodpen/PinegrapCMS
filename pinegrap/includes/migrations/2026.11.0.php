@@ -12199,7 +12199,9 @@ function upgrade_2026_11_0_widen_columns($table, $widths) {
 
 	if (install_pass_spent()) {
 
-		install_pause(lang(array('string' => 'The wider columns of {var:1} follow in the next pass', 'vars' => $table)));
+		install_pause((count(preg_grep('/address_[12]$/', array_keys($changes), PREG_GREP_INVERT)) == 0)
+			? lang(array('string' => 'The longer address lines of {var:1} follow in the next pass', 'vars' => $table))
+			: lang(array('string' => 'The wider columns of {var:1} follow in the next pass', 'vars' => $table)));
 
 	}
 

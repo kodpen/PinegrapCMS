@@ -1705,6 +1705,16 @@ function api_customer_set_clauses($params, $lead_source_current = '') {
 
 		}
 
+		if ($column === 'company') {
+
+			api_fail_text_too_long($name, $value, pg_contact_company_length());
+
+		} elseif ($column === 'business_zip_code') {
+
+			api_fail_text_too_long($name, $value, pg_contact_postcode_length());
+
+		}
+
 		$set[] = $column . " = '" . escape($value) . "'";
 
 	}

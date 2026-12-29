@@ -861,6 +861,12 @@ function api_store_verified_address_prepare($params, $row) {
 
 	}
 
+	foreach (array('address_1', 'address_2') as $field) {
+
+		api_fail_text_too_long($field, $values[$field], pg_verified_address_line_length());
+
+	}
+
 	if ((int)api_value("SELECT COUNT(*) FROM states WHERE id = '" . (int)$values['state_id'] . "'") < 1) {
 
 		api_fail_validation(pg_address_required_error('state', ''), 'state_id');

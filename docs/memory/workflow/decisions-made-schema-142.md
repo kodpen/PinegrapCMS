@@ -21,4 +21,4 @@ description: Decisions made, schema part 142 (2026-12-29, two owner polls): seve
 - `verified_shipping_addresses.address_1`, `address_2` 50 to 255.
 - Only these. A column that receives a copy of one of them and is narrower is named in the PR, not changed: that is a new schema question.
 
-Related: docs/memory/workflow/decisions-made-schema-80.md
+Related: docs/memory/workflow/decisions-made-schema-80.md, docs/memory/release/columns-open-issues-step.md

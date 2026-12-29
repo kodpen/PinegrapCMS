@@ -1,0 +1,27 @@
+---
+name: columns-open-issues-step
+description: Step 11.0.460 (seven new columns, twelve wider): what it does, its measured time and free disk on MariaDB and MySQL, how a form's limit follows a widened column, which money columns stay int
+module: address_lengths
+---
+
+## What does the step do?
+- `upgrade_2026_11_0_waited_columns()`, label 11.0.460; the columns and why: `workflow/decisions-made-schema-142.md`. The new ones are filled with nothing and have no reader yet.
+- `upgrade_2026_11_0_widen_columns()` widens a table's columns in one ALTER, reading collation, NULL, default and comment from the table; a column already wide, or of another type, is passed. The address lines' step uses it too.
+- None of the widened columns is in an index, so MySQL's old 767-byte limit does not come up.
+
+## How long does it take, and how much disk? (tried, 2026-12-29: 500,000 orders in 1,180 MB, 500,000 contacts in 748 MB, 4 cores, buffer pool 128 MB)
+- MariaDB 10.11: 24.8 s (orders 15.0, contacts 8.2, verified addresses 1.5, form options at once). MySQL 8.0: 33.1 s, two passes.
+- A second run: no ALTER, 0.01 s at most, definitions and creation times unchanged.
+- Extra disk while orders is rebuilt: MariaDB 3,110 MB (the new copy, and the server's temporary sort files), MySQL 1,137 MB. So at most 2.7 times the table.
+- The upgrade screen's "Free space" line asks 350 MB plus three times the orders table (`install_free_space_needed()`), with a warning when less is free. The temporary files may be on another disk of the database server; the line reads the site's.
+
+## How does a form know which limit holds?
+- The files land before the upgrade runs, so a limit is read from the live column: `pg_schema_text_length($table, $column, $before, $wide)` (`includes/fn/core.php`), behind `pg_contact_company_length()`, `pg_contact_postcode_length()`, `pg_tax_number_length()`, `pg_verified_address_line_length()` (`address_lengths.php`) and `pg_cf_choice_lengths()` (`custom_form.php`). A new writer asks these, never a number.
+- An order, a recipient and the address book keep 50 characters of a company.
+- `tests/waited_columns_limits_test.php`, `tests/waited_columns_step_test.php`.
+
+## May an order now be above 21,474,836.47?
+- The order's own three sums hold it, so an order that comes in otherwise (a marketplace's) is kept whole. The checkout, the storefront API and the counter still refuse one (`pg_order_total_refusal()`): the lines, tax, shipping and discount of an order, its payment state, refunds, returns, gift cards and commissions are int. The ERP's totals are bigint.
+- Widening those is a new schema question.
+
+Related: docs/memory/workflow/decisions-made-schema-142.md, docs/memory/release/release-notes-lines-update.md, docs/memory/commerce/address-text-lengths.md

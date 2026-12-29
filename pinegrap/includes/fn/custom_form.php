@@ -2617,7 +2617,7 @@ function pg_cf_choice_mail_apply($wanted, $entries)
  * editor took out, with the ones it added. The stored ones may have been
  * changed on another screen since the editor read them, and both changes
  * stay. An address that is not one is refused as on the field screen, and so
- * is a list the column cannot hold (100 characters): what is stored stays.
+ * is a list the column cannot hold (pg_cf_choice_lengths()): what is stored stays.
  *
  * @param string $stored
  * @param string $was  as the editor read it
@@ -2645,7 +2645,7 @@ function pg_cf_choice_mail_merged($stored, $was, $mail)
     }
     if ($keep == $list($stored) && !array_diff_key($added, $keep)) return array('mail' => (string)$stored, 'refused' => $refused);
     $merged = implode(', ', $keep + $added);
-    if (strlen($merged) > 100) return array('mail' => (string)$stored, 'refused' => array_merge($refused, array_values($added)));
+    if (strlen($merged) > pg_cf_choice_lengths()['mail']) return array('mail' => (string)$stored, 'refused' => array_merge($refused, array_values($added)));
     return array('mail' => $merged, 'refused' => $refused);
 }
 
@@ -2743,9 +2743,26 @@ function pg_cf_copy_choice_settings($field_map, $drawn)
 }
 
 /**
- * The choices of a list as they are stored: label and value trimmed, each
- * standing in for the other where one is empty, a choice with neither left
- * out. Pure.
+ * How many characters form_field_options holds: 'text' of a choice's label
+ * and of its value, which stand in for each other, and 'mail' of its e-mail
+ * addresses together; 255 and 100 before the step that widens them.
+ *
+ * @return array array('text' => int, 'mail' => int)
+ */
+function pg_cf_choice_lengths()
+{
+    return array(
+        'text' => min(
+            pg_schema_text_length('form_field_options', 'label', 255, 1000),
+            pg_schema_text_length('form_field_options', 'value', 255, 1000)),
+        'mail' => pg_schema_text_length('form_field_options', 'email_address', 100, 255),
+    );
+}
+
+/**
+ * The choices of a list as they are stored: label and value trimmed and no
+ * longer than their columns, each standing in for the other where one is
+ * empty, a choice with neither left out.
  *
  * @param mixed $options
  * @return array[]
@@ -2753,10 +2770,11 @@ function pg_cf_copy_choice_settings($field_map, $drawn)
 function pg_cf_option_list($options)
 {
     $list = array();
+    $length = pg_cf_choice_lengths()['text'];
     foreach (is_array($options) ? $options : array() as $opt) {
         if (!is_array($opt)) continue;
-        $label = mb_substr(trim((string)(isset($opt['label']) ? $opt['label'] : '')), 0, 255);
-        $value = mb_substr(trim((string)(isset($opt['value']) ? $opt['value'] : '')), 0, 255);
+        $label = mb_substr(trim((string)(isset($opt['label']) ? $opt['label'] : '')), 0, $length);
+        $value = mb_substr(trim((string)(isset($opt['value']) ? $opt['value'] : '')), 0, $length);
         if ($label === '' && $value === '') continue;
         $opt['value'] = ($value === '') ? $label : $value;
         $opt['label'] = ($label === '') ? $value : $label;

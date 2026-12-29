@@ -2411,6 +2411,40 @@ function install_table_size($table) {
 
 }
 
+// The free space an upgrade that rebuilds the orders table asks for: 350 MB for the files
+// and what the updater writes, and three times the table for the moment its new copy stands
+// beside the old one. MariaDB sorts the copy's indexes in temporary files as well; the two
+// took 2.7 times the table at 500,000 orders. Pure.
+function install_free_space_needed($orders_bytes) {
+
+	return (350 * 1048576) + (3 * max(0, (float) $orders_bytes));
+
+}
+
+// The line of the checks that says so; $free is false where the server does not tell it.
+function install_free_space_check($orders_bytes, $free) {
+
+	$needed = install_free_space_needed($orders_bytes);
+
+	$value = lang(array('string' => '{var:1} needed', 'vars' => install_size_label($needed)));
+
+	if ($free === false) {
+
+		return array('label' => lang('Free space'), 'value' => $value, 'state' => 'info', 'detail' => lang('This server does not say how much space is free. Check it in your hosting panel before you start.'));
+
+	}
+
+	$short = ((float) $free < $needed);
+
+	return array(
+		'label' => lang('Free space'),
+		'value' => $value . ' · ' . lang(array('string' => '{var:1} free', 'vars' => install_size_label($free))),
+		'state' => $short ? 'warning' : 'ok',
+		'detail' => $short ? lang('The update makes a new copy of the orders table and may stop when the disk is full. Make room first.') : ''
+	);
+
+}
+
 // Everything the screen shows before the start button, for an upgrade from $from_key.
 //
 // Returns array(
@@ -2703,6 +2737,14 @@ function install_preflight_checks($versions, $from_key) {
 	if (function_exists('disk_free_space')) {
 
 		$free = @disk_free_space(is_dir($backups_path) ? $backups_path : dirname($backups_path));
+
+	}
+
+	if (in_array('2026.11.0', $pending, true)) {
+
+		$orders = install_table_size('orders');
+
+		$checks[] = install_free_space_check(isset($orders['bytes']) ? $orders['bytes'] : 0, $free);
 
 	}
 

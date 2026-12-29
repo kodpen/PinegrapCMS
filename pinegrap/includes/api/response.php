@@ -1014,6 +1014,22 @@ function api_fail_not_found($what = '') {
 
 }
 
+// Refuses a text longer than its column holds on this site: the schema's
+// max_length is the open version's, and a column its upgrade has not widened
+// yet would keep the text without its end.
+function api_fail_text_too_long($field, $value, $length) {
+
+	if (mb_strlen((string)$value) > $length) {
+
+		api_fail_field_errors(array(api_field_error($field, 'too_long', lang(array(
+			'string' => '{var:1} is longer than the {var:2} characters accepted.',
+			'vars'   => array($field, $length)
+		)))));
+
+	}
+
+}
+
 function api_fail_validation($message, $field = null) {
 
 	api_fail(422, 'validation_failed', $message, $field);
