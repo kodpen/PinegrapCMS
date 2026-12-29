@@ -2283,6 +2283,8 @@ function install_heavy_tables() {
 		// product_title in the same step.
 		// erp_stock_moves.kind (11.0.452) takes three more values at its end,
 		// which a server that cannot do so in place copies the table for.
+		// page_click_daily takes two columns and an index (11.0.458) on a
+		// site that ran an earlier shape of this version.
 		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components', 'form_data'),
 	);
 

@@ -42,6 +42,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('PG_PAGE_TROUBLE_ELEMENTS', 100);
 
 /**
+ * The same for one record of a page, beside the clicks'
+ * PG_PAGE_CLICKS_RECORD_ELEMENTS.
+ */
+define('PG_PAGE_TROUBLE_RECORD_ELEMENTS', 20);
+
+/**
  * The kinds of row, by the list of the beacon each comes in.
  *
  * @return array
@@ -168,57 +174,81 @@ function pg_page_trouble_parse($raw, $site_host = '')
  * @param array  $part pg_page_trouble_parse()
  * @return array of pg_page_clicks_row()
  */
-function pg_page_trouble_rows($day, $page_id, array $part)
+function pg_page_trouble_rows($day, $page_id, array $part, array $item = array())
 {
     $rows = array();
 
     foreach ($part['rows'] as $row) {
-        $rows[] = pg_page_clicks_row($day, $page_id, $part['device'], $row[0], 0, $row[1], $row[2], $row[3], $row[4]);
+        $rows[] = pg_page_clicks_row($day, $page_id, $part['device'], $row[0], 0, $row[1], $row[2], $row[3], $row[4], $item);
     }
 
     return $rows;
 }
 
 /**
- * Counts one part into the site day. pg_page_clicks_beacon() has asked the
- * gate and the page's signature.
+ * Counts the part into the site day: a row per element and kind for the
+ * page, and beside it for the record the page shows, each within its own
+ * bound. Nothing before the step has run.
  *
- * @param int    $page_id
- * @param mixed  $raw       the beacon's "ct"
+ * @param int    $page_id   a page this site signed
+ * @param mixed  $raw       the part as it came
  * @param string $site_host
- * @return int rows raised
+ * @param array  $item      the record this site signed with it
+ * @return int the page's rows raised
  */
-function pg_page_trouble_record($page_id, $raw, $site_host)
+function pg_page_trouble_record($page_id, $raw, $site_host, array $item = array())
 {
     $part = pg_page_trouble_parse($raw, $site_host);
+    $page_id = (int) $page_id;
 
-    if (($part === null) || !$part['rows'] || ((int) $page_id <= 0) || !pg_page_trouble_ready()) {
+    if (($part === null) || !$part['rows'] || ($page_id <= 0) || !pg_page_trouble_ready()) {
         return 0;
     }
 
     $day = date('Y-m-d');
+    $item = pg_page_clicks_item($item);
+    $raised = pg_page_trouble_count($day, $page_id, $part);
+
+    if (($item['id'] > 0) && pg_page_clicks_records_ready()) {
+        pg_page_trouble_count($day, $page_id, $part, $item);
+    }
+
+    return $raised;
+}
+
+/**
+ * Raises the rows of one part for the page or for one record of it: a known
+ * element counts on, a new one only within the bound.
+ *
+ * @param string $day
+ * @param int    $page_id
+ * @param array  $part pg_page_trouble_parse()
+ * @param array  $item none: the page's own rows
+ * @return int rows raised
+ */
+function pg_page_trouble_count($day, $page_id, array $part, array $item = array())
+{
+    $record = !empty($item['id']);
+    $bound = $record ? PG_PAGE_TROUBLE_RECORD_ELEMENTS : PG_PAGE_TROUBLE_ELEMENTS;
     $counted = (int) db_value("SELECT COUNT(*) FROM page_click_daily WHERE page_id = " . (int) $page_id
-        . " AND day = '" . $day . "' AND kind IN ('rage', 'dead', 'left')");
+        . " AND day = '" . $day . "' AND kind IN ('rage', 'dead', 'left')"
+        . ($record ? " AND item_type = '" . e($item['type']) . "' AND item_id = " . (int) $item['id'] : pg_page_clicks_own_sql()));
     $raised = 0;
 
-    foreach (pg_page_trouble_rows($day, $page_id, $part) as $row) {
-        if ($counted >= PG_PAGE_TROUBLE_ELEMENTS) {
-            $result = db_q('UPDATE page_click_daily SET hits = hits + 1 WHERE id = ?', array($row['id']));
-        } else {
-            $result = db_q(pg_page_clicks_upsert_sql(), array($row['id'], $row['day'], $row['page_id'], $row['device'], $row['kind'],
-                $row['depth'], $row['area'], $row['role'], $row['url'], $row['label']));
-        }
+    if ($record && ($counted < $bound) && !pg_page_clicks_records_room($day, $page_id)) {
+        $counted = $bound;
+    }
 
-        if (($result === false) || (mysqli_affected_rows(db::$con) < 1)) {
+    foreach (pg_page_trouble_rows($day, $page_id, $part, $item) as $row) {
+        if ($counted >= $bound) {
+            $raised += pg_page_clicks_raise_known($row) ? 1 : 0;
+
             continue;
         }
 
-        // One affected row of the upsert is a new row.
-        if (($counted < PG_PAGE_TROUBLE_ELEMENTS) && (mysqli_affected_rows(db::$con) === 1)) {
-            $counted++;
-        }
-
-        $raised++;
+        $result = pg_page_clicks_raise($row);
+        $counted += ($result === 1) ? 1 : 0;
+        $raised += ($result > 0) ? 1 : 0;
     }
 
     return $raised;
@@ -273,7 +303,7 @@ function pg_page_trouble_pages(array $page_ids, $from, $to, $device = '')
     }
 
     $rows = db_items("SELECT page_id, kind, SUM(hits) AS hits FROM page_click_daily WHERE kind IN ('rage', 'dead', 'left') AND "
-        . $where . " AND page_id IN (" . implode(',', $page_ids) . ") GROUP BY page_id, kind");
+        . $where . pg_page_clicks_own_sql() . " AND page_id IN (" . implode(',', $page_ids) . ") GROUP BY page_id, kind");
 
     return pg_page_trouble_by_page(is_array($rows) ? $rows : array());
 }
@@ -405,7 +435,7 @@ function pg_page_trouble_page($page_id, $from, $to, $device, $views, $limit = PG
     // Rows of one field may be joined below, so more than a small limit is read.
     $limit = max(1, (int) $limit);
     $rows = db_items("SELECT kind, area, role, url, label, SUM(hits) AS views FROM page_click_daily"
-        . " WHERE page_id = " . (int) $page_id . " AND kind IN ('rage', 'dead', 'left') AND " . $where
+        . " WHERE page_id = " . (int) $page_id . " AND kind IN ('rage', 'dead', 'left') AND " . $where . pg_page_clicks_own_sql()
         . " GROUP BY kind, area, role, url, label ORDER BY views DESC, kind, area, role, url, label LIMIT " . max(PG_PAGE_TROUBLE_ELEMENTS, $limit));
     $rows = is_array($rows) ? $rows : array();
 

@@ -23,6 +23,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/page_clicks_script_test.php');
 require_once(__DIR__ . '/visitors_clicks_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks_count.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_trouble.php');
 
 function page_trouble_test_parse(array $part)
@@ -98,6 +99,20 @@ function test_page_trouble_rows_keep_the_counter_s_key()
 	$rows = pg_page_trouble_rows('2026-12-27', 7, array('device' => 'mobile', 'rows' => array(array('dead', 'main', 'image', '/a.jpg', 'A'))));
 
 	pg_assert_same(array(pg_page_clicks_row('2026-12-27', 7, 'mobile', 'dead', 0, 'main', 'image', '/a.jpg', 'A')), $rows);
+}
+
+// A record's trouble has rows of its own, so the page's own count is untouched.
+function test_page_trouble_rows_of_a_record_stand_beside_the_page_s()
+{
+	$part = array('device' => 'mobile', 'rows' => array(array('rage', 'main', 'button', '', 'Buy')));
+	$item = array('type' => 'product', 'id' => 55);
+	$page = pg_page_trouble_rows('2026-12-27', 7, $part);
+	$record = pg_page_trouble_rows('2026-12-27', 7, $part, $item);
+
+	pg_assert_same(array('', 0), array($page[0]['item_type'], $page[0]['item_id']));
+	pg_assert_same(array('product', 55), array($record[0]['item_type'], $record[0]['item_id']));
+	pg_assert_true($page[0]['id'] !== $record[0]['id'], 'a key of its own');
+	pg_assert_same(20, PG_PAGE_TROUBLE_RECORD_ELEMENTS, 'a record\'s bound a day');
 }
 
 // Words of the page's text are kept only where the page is drawn the same
