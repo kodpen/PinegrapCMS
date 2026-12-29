@@ -657,6 +657,28 @@ function pg_test_php_files_of_lists()
 	return $files;
 }
 
+// A source may count by another form of its condition; the rows keep theirs.
+function test_list_table_count_where_is_for_the_count_alone()
+{
+	$spec = array(
+		'list' => 'things',
+		'columns' => array('name' => array('heading' => 'Name', 'sort' => 'thing.name')),
+		'from' => 'thing',
+		'where' => 'a = 1 OR ONE_BY_ONE',
+		'id' => 'thing.id',
+		'select' => 'thing.id, thing.name',
+	);
+	$source = pg_list_table_source($spec);
+	pg_assert_same('(a = 1 OR ONE_BY_ONE)', pg_list_table_count_where($source, ''), 'without the hook the condition stands');
+
+	$source = pg_list_table_source($spec + array('count_where' => function ($where) {
+		return str_replace('ONE_BY_ONE', 'AS_A_SET', $where);
+	}));
+	pg_assert_same('(a = 1 OR AS_A_SET)', pg_list_table_count_where($source, ''), 'the count asks the other form');
+	pg_assert_same('(a = 1 OR AS_A_SET) AND (name = ?)', pg_list_table_count_where($source, '(name = ?)'), 'a search is added to it');
+	pg_assert_same('a = 1 OR ONE_BY_ONE', $source['where'], 'the rows keep the condition');
+}
+
 // 'next_where' may cost more over a whole list, so a count never gets it; a
 // selection narrows the condition it is handed, so an export keeps its rows.
 function test_list_table_next_where_is_for_reading_on_alone()

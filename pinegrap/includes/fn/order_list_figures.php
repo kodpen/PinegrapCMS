@@ -34,8 +34,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
  * column that names it.
  *
  * @param array  $filter        pg_order_page_list_filter(); 'from_lines' true
- *                              reads To ship alone from the lines of the
- *                              whole shop (pg_order_list_from_lines());
+ *                              reads To ship, Shipped or Delivered alone from
+ *                              the lines of the whole shop
+ *                              (pg_order_list_from_lines());
  *                              'preorder_known' as for pg_order_list_quick_sql()
  * @param string $quick         the quick filter in use, '' for All
  * @param string $bucket        SQL of the day or month of orders.order_date
@@ -77,7 +78,14 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     // which the rule sees from its first questions.
     $to_ship_only = $only_quick && ($quick === 'to_ship');
     $joins = trim(implode(' ', array_filter($filter['joins'])));
-    $from_lines = $to_ship_only && !$previous && ($joins === '') && !empty($filter['from_lines']);
+    $from_lines = $only_quick && !$previous && ($joins === '') && !empty($filter['from_lines']);
+    // Shipped or Delivered alone, over most of the shop: the orders of the
+    // set have that state, and none is asked again.
+    $state_set = ($from_lines && in_array($quick, array('shipped', 'delivered'), true))
+        ? pg_order_list_state_set_sql($quick, $condition('state'), (bool) $filter['status_ready'])
+        : '';
+    $from_lines = $from_lines && $to_ship_only;
+    $settled_stage = $to_ship_only ? 4 : (($state_set === '') ? 0 : (($quick === 'shipped') ? 2 : 1));
 
     if ($to_ship_only && !$from_lines) {
         $to_ship = $condition('to_ship');
@@ -104,7 +112,7 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     $proof = ($only_quick && ($quick !== 'proof')) ? '0' : $one($condition('proof'));
     $state = ($only_quick && !in_array($quick, $stages, true)) ? '0' : $condition('state');
     $settled = pg_order_list_settled_sql((bool) $filter['status_ready']);
-    $facts = $to_ship_only ? 'NULL, 4' : (($settled === '') ? '' : $settled . ", ") . $state . " + 10 * " . $proof . ", 10 * " . $proof;
+    $facts = $settled_stage ? 'NULL, ' . $settled_stage : (($settled === '') ? '' : $settled . ", ") . $state . " + 10 * " . $proof . ", 10 * " . $proof;
 
     $refunded = pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'));
     $foreign = pg_order_charged_ready()
@@ -115,7 +123,7 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     // with them inside, the server started at the orders again.
     $from = $from_lines
         ? '(SELECT DISTINCT a.order_id AS id FROM order_items AS a LEFT JOIN orders ON orders.id = a.order_id WHERE ' . $condition('to_ship_line') . ') AS found JOIN orders ON orders.id = found.id'
-        : 'orders';
+        : (($state_set === '') ? 'orders' : '(' . $state_set . ') AS found JOIN orders ON orders.id = found.id');
 
     // One user and one contact stand behind an order: they add nothing here
     // unless the condition names them.
@@ -135,7 +143,7 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     // are out: a question for the few orders at that stage.
     return "SELECT quick.bucket, quick.in_status, quick.in_type, quick.awaiting, quick.no_certificate,
             (CASE WHEN quick.facts >= 10 THEN 1 ELSE 0 END) AS proof,
-            " . ($to_ship_only ? 'quick.facts' : "CASE WHEN quick.facts % 10 = 3 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = quick.id AND " . $condition('to_ship') . ") THEN 4 ELSE quick.facts % 10 END") . " AS stage,
+            " . ($settled_stage ? 'quick.facts' : "CASE WHEN quick.facts % 10 = 3 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = quick.id AND " . $condition('to_ship') . ") THEN 4 ELSE quick.facts % 10 END") . " AS stage,
             COUNT(*) AS n, SUM(quick.total) AS total, SUM(quick.refunded) AS refunded, SUM(quick.other_currency) AS other_currency
         FROM (SELECT orders.id, " . $bucket . " AS bucket,
                 " . $one($status) . " AS in_status,
@@ -152,10 +160,84 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
 }
 
 /**
- * Whether To ship alone is read from the lines of the whole shop instead of
- * from the period's orders one at a time: that reading takes the same time
- * whatever the period, and is the shorter one when the period holds more
- * than half of the shop's orders.
+ * The orders of the whole shop that a quick filter keeps by the state of their
+ * goods, as a set: the ids of Shipped, Delivered or 'sent'.
+ *
+ * The parcels are added up by address once and the lines walked once beside
+ * them. That says the state of every order whose addresses each have a parcel
+ * that left, all of them delivered or one still under way, and no quantity
+ * typed; the others are asked $state, the full rule, one at a time. Read this
+ * way the cost is the shop's, whatever the period
+ * (pg_order_list_from_lines()).
+ *
+ * The LIMITs keep the server from folding a derived table into the query
+ * around it, where it would be read again for every order. Pure.
+ *
+ * @param string $code         shipped, delivered or sent
+ * @param string $state        pg_order_list_quick_sql('state', …)
+ * @param bool   $status_ready whether a parcel's status is known
+ * @return string a query with the column id, '' for another code or without
+ *                the parcels' status
+ */
+function pg_order_list_state_set_sql($code, $state, $status_ready)
+{
+    $states = array('shipped' => '2', 'delivered' => '1', 'sent' => '1, 2');
+
+    if (!$status_ready || !isset($states[$code])) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $all = ' LIMIT 9223372036854775807';
+    $parcels = "SELECT p.order_id, p.ship_to_id,"
+        . " MIN(CASE WHEN p.status = 'delivered' THEN 1 ELSE 0 END) AS arrived,"
+        . " MAX(CASE WHEN p.status NOT IN ('delivered', 'returned') THEN 1 ELSE 0 END) AS under_way,"
+        . " MAX(CASE WHEN " . pg_shipment_left_shop_sql('p', true) . " THEN 1 ELSE 0 END) AS went"
+        . " FROM shipping_tracking_numbers AS p WHERE TRIM(p.number) <> '' GROUP BY p.order_id, p.ship_to_id";
+    $asks = "w.show_shipped_quantity <> 0 OR w.shipped_quantity > 0 OR sent.went IS NULL OR sent.went = 0 OR (sent.arrived = 0 AND sent.under_way = 0)";
+
+    // The inner table is named orders: $state reads orders.id.
+    return "SELECT kept.id FROM (SELECT COALESCE(orders.known, " . $state . ") AS state, orders.id FROM (SELECT w.order_id AS id,"
+        . " CASE WHEN MAX(CASE WHEN " . $asks . " THEN 1 ELSE 0 END) = 1 THEN NULL WHEN MIN(sent.arrived) = 1 THEN 1 ELSE 2 END AS known"
+        . " FROM order_items AS w LEFT JOIN (" . $parcels . ") AS sent ON sent.order_id = w.order_id AND sent.ship_to_id = w.ship_to_id"
+        . " WHERE w.ship_to_id > 0 GROUP BY w.order_id" . $all . ") AS orders" . $all . ") AS kept WHERE kept.state IN (" . $states[$code] . ")";
+}
+
+/**
+ * The list's condition as a count reads it: Shipped, Delivered and the
+ * Shipping Status Shipped of the advanced filters are asked as a set
+ * (pg_order_list_state_set_sql()) instead of one order at a time. Pure.
+ *
+ * @param string $where
+ * @param array  $filter pg_order_page_list_filter()
+ * @param bool|null $refunds_known as for pg_order_list_quick_sql()
+ * @return string
+ */
+function pg_order_list_count_where($where, array $filter, $refunds_known = null)
+{
+    // The advanced filter writes its condition without the payment, which none
+    // of the three reads.
+    $condition = function ($code) use ($filter, $refunds_known) {
+        return pg_order_list_quick_sql($code, $filter['today'], $filter['paid_known'], $filter['status_ready'], null, null, null, $refunds_known);
+    };
+
+    foreach (array('shipped', 'delivered', 'sent') as $code) {
+        $set = (strpos($where, $condition($code)) === false) ? '' : pg_order_list_state_set_sql($code, $condition('state'), (bool) $filter['status_ready']);
+
+        if ($set !== '') {
+            $where = str_replace($condition($code), '(orders.id IN (' . $set . '))', $where);
+        }
+    }
+
+    return $where;
+}
+
+/**
+ * Whether To ship, Shipped or Delivered alone is read from the lines of the
+ * whole shop instead of from the period's orders one at a time: that reading
+ * takes the same time whatever the period, and is the shorter one when the
+ * period holds more than half of the shop's orders.
  *
  * @param array $filter pg_order_page_list_filter()
  * @return bool
@@ -395,7 +477,8 @@ function pg_order_list_each_order_sql($where, array $conditions)
 /**
  * The list's source as the rows after the first batch and an export read it:
  * pg_order_page_list_source() with its filters over an order's lines asked of
- * one order at a time while it reads on from a cursor.
+ * one order at a time while it reads on from a cursor, and those over the
+ * state of its goods asked as a set by a count over most of the shop.
  *
  * @param array $user
  * @param mixed $params the screen's filters (pg_order_page_list_state())
@@ -414,6 +497,12 @@ function pg_order_list_paged_source($user, $params)
         $state = pg_order_page_list_state($params);
 
         return pg_order_list_each_order_sql($where, pg_order_list_line_conditions(pg_order_page_list_filter($state, $user), $state['quick'] ?? '', $state));
+    };
+    $source['count_where'] = function ($where) use ($user, $params) {
+        $filter = pg_order_page_list_filter(pg_order_page_list_state($params), $user);
+        $counted = pg_order_list_count_where($where, $filter);
+
+        return (($counted !== $where) && pg_order_list_from_lines($filter)) ? $counted : $where;
     };
 
     return $source;
