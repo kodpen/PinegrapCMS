@@ -9,7 +9,7 @@ module: software_languages
 - Its wording is `includes/local/es/<shard>.json`, terms from [[lang-pack-spanish-terms]].
 
 ## How complete is it, and how are later keys added?
-- The fifth top-up (#00000, 2026-12-29) went from 99,762 of 100,849 Turkish keys to
+- The fifth top-up (#23466, 2026-12-29) went from 99,762 of 100,849 Turkish keys to
   100,849 of 100,849; a later key shows in English until the next.
 - `php tools/lang_pack.php es --missing > <file>`, translate, `php tools/tr_add.php --lang=es --from=<file.json>` ([[lang-pack-translating]]). A sentence that names a button quotes the Spanish label the panel shows.
 - `tests/lang_pack_spanish_test.php` stops a top-up that brings back a second word for a settled term, `período`, `vídeo`, « », a space before %, a capital month or day, or a translated slash command.
