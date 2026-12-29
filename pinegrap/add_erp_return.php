@@ -95,6 +95,16 @@ if (!$_POST) {
             }
         }
 
+        // Asked from an order that goes on: only what was refunded.
+        if (($preset_qty === null) && ($back_order_id > 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+            $preset_qty = erp_return_order_preset($invoice, $back_order_id);
+
+            if ($preset_qty === array()) {
+                $liveform->add_warning(h(lang('The refund does not say which goods came back without a return invoice, so the lines are empty. Enter the quantities that came back.')));
+            }
+        }
+
         $decimal_mark = erp_decimal_comma() ? ',' : '.';
 
         foreach ($lines as $line) {

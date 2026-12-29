@@ -27,10 +27,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param array[] $papers return invoices of the invoice: id, full_number,
  *                        units (invoice line id => pieces)
  * @param array[] $others the same pieces of the order's other refunded returns
+ * @param array[]|null $before those of them that were refunded before it: of
+ *                        several papers with its pieces they have the first;
+ *                        null: not asked, the newest is named
  * @return array state (none, already, or unsure: somebody has to look), paper
  *               (the one it has, or null)
  */
-function pg_return_invoice_mine($mine, $papers, $others)
+function pg_return_invoice_mine($mine, $papers, $others, $before = null)
 {
     $same = function ($a, $b) {
         foreach ($a + $b as $line => $unused) {
@@ -56,7 +59,9 @@ function pg_return_invoice_mine($mine, $papers, $others)
     $rivals = array_filter($others, function ($units) use ($same, $mine) { return $same($units, $mine); });
 
     if (count($equal) > count($rivals)) {
-        return array('state' => 'already', 'paper' => end($equal));
+        $first = ($before === null) ? count($equal) : count(array_filter($before, function ($units) use ($same, $mine) { return $same($units, $mine); }));
+
+        return array('state' => 'already', 'paper' => $equal[min($first, count($equal) - 1)]);
     }
 
     if (!$equal && !$near) {
@@ -108,7 +113,8 @@ function pg_return_invoice_units($return, $map)
  *
  * @param array $return pg_return_load()
  * @param array $source erp_order_refund_lines() of its order
- * @return array state, paper
+ * @return array state, paper; units (the return's own on the invoice) when it
+ *               was looked for
  */
 function pg_return_invoice_found($return, $source)
 {
@@ -149,7 +155,9 @@ function pg_return_invoice_found($return, $source)
 
     $others = array();
 
-    foreach ((array) db_items("SELECT id FROM order_returns WHERE order_id = '" . $order_id . "' AND id <> '" . (int) $return['id'] . "' AND refunded_at > 0") as $row) {
+    $before = array();
+
+    foreach ((array) db_items("SELECT id, refunded_at FROM order_returns WHERE order_id = '" . $order_id . "' AND id <> '" . (int) $return['id'] . "' AND refunded_at > 0") as $row) {
         $other = pg_return_load((int) $row['id']);
         $units = $other ? pg_return_invoice_units($other, $map) : null;
 
@@ -158,16 +166,100 @@ function pg_return_invoice_found($return, $source)
         }
 
         $others[] = $units;
+
+        if (array((int) $row['refunded_at'], (int) $row['id']) < array((int) ($return['refunded_at'] ?? 0) ?: PHP_INT_MAX, (int) $return['id'])) {
+            $before[] = $units;
+        }
     }
 
-    return pg_return_invoice_mine($mine, array_values($papers), $others);
+    return pg_return_invoice_mine($mine, array_values($papers), $others, $before) + array('units' => $mine);
 }
 
 /**
- * Whether a return that was refunded, or exchanged, has its return invoice.
- * Such a return is asked about again: its Exchange card keeps offering the
- * document while it is missing, and it is refunded once more when its
- * exchange order was cancelled. A return not refunded yet has none.
+ * The return invoice of a return that was refunded, or exchanged. Such a
+ * return is asked about again: its Exchange card keeps offering the document
+ * while it is missing, and it is refunded once more when its exchange order
+ * was cancelled. A return not refunded yet has none.
+ *
+ * @param int   $return_id 0 for none
+ * @param array $source    erp_order_refund_lines() of its order, an invoice's
+ * @return array|null id, full_number, units, mine (the return's own units)
+ */
+function pg_return_invoice_paper($return_id, array $source)
+{
+    if (((int) $return_id <= 0) || !db_value("SELECT id FROM order_returns WHERE (id = '" . (int) $return_id . "') AND ((refunded_at > 0)"
+        . (pg_schema_has('order_returns', 'exchange_order_id') ? " OR (exchange_order_id > 0)" : "") . ")")) {
+        return null;
+    }
+
+    $return = pg_return_load((int) $return_id);
+    $found = $return ? pg_return_invoice_found($return, $source) : array('state' => 'none');
+
+    return ($found['state'] === 'already') ? $found['paper'] + array('mine' => $found['units']) : null;
+}
+
+/**
+ * What a return's own invoice credits for it, the kept parts of its sets off
+ * already: the whole paper, or of one written for more goods the share of the
+ * return's lines, with the lines below zero in proportion.
+ *
+ * @param array $paper pg_return_invoice_paper()
+ * @return int minor units
+ */
+function pg_return_invoice_credit(array $paper)
+{
+    $rows = (array) db_items("SELECT r.parent_line_id, r.product_id, r.quantity, r.line_total, r.discount_amount, r.tax_total, "
+        . (pg_schema_has('erp_invoice_items', 'withholding_amount') ? 'r.withholding_amount' : '0 AS withholding_amount') . ", d.grand_total
+        FROM erp_invoices d INNER JOIN erp_invoice_items r ON r.invoice_id = d.id
+        WHERE d.id = '" . (int) $paper['id'] . "' ORDER BY r.id");
+
+    return pg_return_invoice_share($rows, $paper['units'], $paper['mine']);
+}
+
+/**
+ * pg_return_invoice_credit() of a paper's lines. Pure.
+ *
+ * @param array[] $rows  the paper's lines, each with the paper's grand_total
+ * @param array   $units invoice line id => pieces on the paper
+ * @param array   $mine  invoice line id => pieces of the return
+ * @return int minor units, never below zero
+ */
+function pg_return_invoice_share(array $rows, array $units, array $mine)
+{
+    $more = array_filter(array_keys($units), function ($line) use ($units, $mine) {
+        return (float) $units[$line] > (float) ($mine[$line] ?? 0) + 0.00001;
+    });
+
+    if (!$more) {
+        return max(0, (int) ($rows[0]['grand_total'] ?? 0));
+    }
+
+    $goods = 0;
+    $own = 0;
+    $credits = 0;
+    $amount = 0;
+
+    foreach ($rows as $row) {
+        $line = (int) $row['parent_line_id'];
+        $worth = (int) $row['line_total'] - (int) $row['discount_amount'] + (int) $row['tax_total'] - (int) $row['withholding_amount'];
+
+        if ((int) $row['line_total'] < 0) {
+            $credits += $worth;
+            continue;
+        }
+
+        $share = (float) ($mine[$line] ?? 0) / max(0.0001, (float) ($units[$line] ?? $row['quantity']));
+        $goods += (int) $row['line_total'];
+        $own += (int) $row['line_total'] * $share;
+        $amount += (int) round($worth * $share);
+    }
+
+    return max(0, $amount + (($goods > 0) ? (int) round($credits * $own / $goods) : 0));
+}
+
+/**
+ * Whether a refunded or exchanged return has its return invoice
+ * (pg_return_invoice_paper()).
  *
  * @param int   $return_id 0 for none
  * @param array $source    erp_order_refund_lines() of its order, an invoice's
@@ -175,12 +267,5 @@ function pg_return_invoice_found($return, $source)
  */
 function pg_return_invoice_issued($return_id, array $source)
 {
-    if (((int) $return_id <= 0) || !db_value("SELECT id FROM order_returns WHERE (id = '" . (int) $return_id . "') AND ((refunded_at > 0)"
-        . (pg_schema_has('order_returns', 'exchange_order_id') ? " OR (exchange_order_id > 0)" : "") . ")")) {
-        return false;
-    }
-
-    $return = pg_return_load((int) $return_id);
-
-    return $return && (pg_return_invoice_found($return, $source)['state'] === 'already');
+    return pg_return_invoice_paper($return_id, $source) !== null;
 }

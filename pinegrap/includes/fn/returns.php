@@ -6476,7 +6476,7 @@ function pg_return_refund_plan($return)
     // A set of which nothing came back gives nothing back and stands on no
     // return invoice; the others give what they come to, less their kept parts.
     $figures = pg_return_refund_figures((int) $return['id'], $order, array_diff_key($quantities, $kept['whole']));
-    $estimate = max(0, $figures['estimate'] - $kept['amount'] + array_sum($kept['whole']));
+    $estimate = $figures['credited'] ?? max(0, $figures['estimate'] - $kept['amount'] + array_sum($kept['whole']));
     // Pieces the order screen's refund by lines gave the money of already: a
     // refund of this return would give it a second time.
     $went = 0;

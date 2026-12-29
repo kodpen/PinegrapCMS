@@ -767,7 +767,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         } else {
             $step['reason'] = trim((($has_edoc && ((string) $cancellable['reason'] !== '')) ? (string) $cancellable['reason'] . ' ' : '') . lang('The form comes up with every line.'));
         }
-    } elseif ($refunded > $returned) {
+    } elseif (($refunded > $returned) && (erp_order_flow_refund_uncovered($order_id, $refunded, $returned) > 0)) {
         $step['goto'] = array('label' => lang('Issue the return invoice'), 'url' => $return_url, 'icon' => 'bi-arrow-counterclockwise');
         $step['reason'] = erp_order_flow_refund_cover_reason($refunded, $returned, $currency);
     } else {
@@ -825,6 +825,21 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     $steps['money'] = $step;
 
     return $steps;
+}
+
+/**
+ * erp_order_refund_uncovered(), its file read only when it is asked.
+ *
+ * @param int $order_id
+ * @param int $refunded
+ * @param int $returned
+ * @return int
+ */
+function erp_order_flow_refund_uncovered($order_id, $refunded, $returned)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+
+    return erp_order_refund_uncovered($order_id, $refunded, $returned);
 }
 
 /**
