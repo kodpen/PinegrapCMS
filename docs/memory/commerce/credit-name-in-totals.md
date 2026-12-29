@@ -16,8 +16,9 @@ module: credit_in_totals, store_credit
 - The checkout script redraws both (`creditPart()` in `widgets_express_order.php`).
 
 ## Is a card that gives nothing listed?
-- No (#23342): where the cards before it cover the total, the later one stays applied and is not spent, and the checkout does not name it. Symptom: "-$0.00" with a Remove link on Order Preview.
-- `pg_credit_rows_taken()` for the data of Order Preview and Express Order (layout, template, widget), `pg_sw_list_checkout_rows()` for the designed Express Order's list; the built-in pages skip it in their loop. The names count the paying cards alone: `pg_credit_applied_heading($cards, $paid)`.
+- Where the cards before it cover the total, the later one stays applied and is not spent.
+- Order Preview: no (#23342). Symptom: "-$0.00" with a Remove link. `pg_credit_rows_taken()` for the layout, the template and the widget; the built-in page skips it in its loop. The heading counts the paying cards alone: `pg_credit_applied_heading($cards, $paid)`.
+- Express Order (built-in, layout, designed page): yes, with Remove and without an amount. Unlisted, its code is refused as "already been applied" with no link to take it off, and a dearer shipping method picked on the page makes it pay unseen. The heading counts every card (`$every` of `pg_credit_layout_fields()`).
 - A placed order needs none of this: `pg_order_complete_gift_cards()` deletes the rows that were not needed, so the receipt, the mails and View Order never see them.
 
 ## What of a page's own layout file?

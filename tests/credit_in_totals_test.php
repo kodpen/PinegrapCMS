@@ -79,14 +79,20 @@ function test_credit_rows_taken()
 	pg_assert_same(array(), pg_credit_rows_taken(array(array('id' => 1, 'old_balance' => 5))), 'an order with nothing to pay takes from none');
 }
 
-// Each place that lists an open order's cards leaves those out.
-function test_credit_checkouts_list_only_the_cards_that_pay()
+// Order Preview leaves those out; Express Order lists every applied card, as
+// its code would otherwise be refused as applied with no link to take it off.
+function test_credit_only_order_preview_leaves_out_a_card_that_gives_nothing()
 {
-	foreach (array('get_order_preview.php', 'get_express_order.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
-		pg_assert_contains('$applied_gift_cards = pg_credit_rows_taken($applied_gift_cards);', $source, $file . ': the layout and the widget');
-		pg_assert_contains('if (round($amount) <= 0) {', $source, $file . ': the built-in page');
-	}
+	$filter = '$applied_gift_cards = pg_credit_rows_taken($applied_gift_cards);';
+	$skip   = 'if (round($amount) <= 0) {';
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_order_preview.php');
+	pg_assert_contains($filter, $source, 'the layout and the widget');
+	pg_assert_contains($skip, $source, 'the built-in page');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_express_order.php');
+	pg_assert_same(false, strpos($source, $filter), 'the layout');
+	pg_assert_same(false, strpos($source, $skip), 'the built-in page');
+	pg_assert_contains("'html'); }, true);", $source, 'the heading counts every card listed');
 }
 
 function _test_credit_el($tag, $props = array(), $children = array())
