@@ -61,7 +61,7 @@ require PG_FUNCTIONS_DIR . '/includes/fn/order_view.php';
 $read = function ($order_id, $counter) use ($moved) {
 	return array_map(function ($note) use ($moved) { return str_replace($moved, 'MOVED', $note); }, pg_order_view_preorders($order_id, $counter));
 };
-echo json_encode(array('counter' => $read(1, true), 'counter print' => $read(1, false), 'sent' => $read(2, true), 'sent print' => $read(2, false), 'cancelled' => $read(3, false), 'given back' => $read(4, true)));
+echo json_encode(array('counter' => $read(1, true), 'counter print' => $read(1, false), 'sent' => $read(2, true), 'sent print' => $read(2, false), 'cancelled' => $read(3, false), 'given back' => $read(4, true), 'not coming' => array(array_keys(pg_order_lines_not_coming(1)), array_keys(pg_order_lines_not_coming(3)), array_keys(pg_order_lines_not_coming(4)))));
 PHP
 	);
 }
@@ -83,7 +83,8 @@ function test_order_preorder_notes_of_the_lines_that_wait()
 		'sent print'    => array('4' => $note),
 		'cancelled'     => array(),
 		'given back'    => array('8' => $note, '9' => $note),
-	), $run, 'the harvest, not the bottles, what came early, was sent or was given back whole');
+		'not coming'    => array(array(), array(6), array(7)),
+	), $run, 'the harvest, not the bottles, what came early, was sent, was given back whole or was cancelled');
 }
 
 function test_order_preorder_notes_places()
@@ -97,7 +98,7 @@ function test_order_preorder_notes_places()
 	pg_assert_same(2, substr_count($print, "\$preorder_notes[(int) \$order_item_id] ?? ''"), 'the lines of an address and those without one');
 
 	$order_page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
-	pg_assert_contains("array_diff_key(\$preorder_labels, pg_order_lines_back_whole(\$row['id']))", $order_page, "the member's order page drops a line given back");
+	pg_assert_contains("array_diff_key(\$preorder_labels, pg_order_lines_not_coming(\$row['id']))", $order_page, "the member's order page drops a line given back or cancelled");
 	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	pg_assert_contains("isset(\$_ov_back[(int) \$r['item_id']]) ? '' : pg_preorder_order_line_label(", $widget, 'and so does the order widget');
+	pg_assert_contains("isset(\$_ov_gone[(int) \$r['item_id']]) ? '' : pg_preorder_order_line_label(", $widget, 'and so does the order widget');
 }

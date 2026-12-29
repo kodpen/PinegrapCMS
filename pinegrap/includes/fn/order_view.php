@@ -192,7 +192,7 @@ function pg_order_view_preorders($order_id, $counter = false)
 
     if ($notes) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
-        $notes = array_diff_key($notes, pg_order_lines_back_whole($order_id));
+        $notes = array_diff_key($notes, pg_order_lines_not_coming($order_id));
     }
 
     return $notes;
