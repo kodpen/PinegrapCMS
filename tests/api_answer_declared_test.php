@@ -127,3 +127,18 @@ function test_api_answer_declared_a_ref_left_out_is_told()
 	pg_assert_same(1, count($told));
 	pg_assert_contains('refs[1], refs[2]', $told[0]);
 }
+
+// {} and not []: a client that reads an object refuses a list.
+function test_api_answer_declared_fields_of_a_record_stay_an_object()
+{
+	if (!function_exists('shell_exec')) {
+		return;
+	}
+
+	$said = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/api_response_fields_run.php') . ' 2>&1');
+
+	pg_assert_contains("nosuch {}\n", $said);
+	pg_assert_contains('name {"name":"Shop"}', $said);
+	pg_assert_contains('name,nosuch {"name":"Shop"}', $said);
+	pg_assert_contains("empty []\n", $said);
+}
