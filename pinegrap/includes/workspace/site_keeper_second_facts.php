@@ -203,11 +203,12 @@ function ws_keeper_facts_ways()
         ),
     )) + array(
         'read_module' => $of(array(
-            'rows'   => array('form_submissions', 'submission_replies', 'submission_revisions', 'calendar_events'),
+            'rows'   => array('form_submissions', 'submission_replies', 'submission_revisions'),
             // The texts of the whole site, or of the records a page shows.
             'closed' => array('translation_strings', 'application_entries', 'plan_items', 'task_parts', 'task_bin', 'board_parts', 'board_file', 'memory', 'my_day', 'decisions', 'plan_board', 'campaigns', 'sms_campaigns', 'translation_updates'),
-            // A customer, a guest or another firm typed names and notes into these.
-            'typed'  => array('accounts', 'account_transactions', 'invoices', 'invoice_recurrences', 'waybills', 'quotes', 'purchase_orders', 'expenses', 'receipts',
+            // A customer, a guest or another firm typed names and notes into
+            // these; who wrote a calendar's event is not kept.
+            'typed'  => array('calendar_events', 'accounts', 'account_transactions', 'invoices', 'invoice_recurrences', 'waybills', 'quotes', 'purchase_orders', 'expenses', 'receipts',
                 'cheques', 'order_profit', 'profitability', 'event_reservations', 'bookings', 'volunteer_hours', 'campaign_recipients'),
             'none'   => array('languages', 'translation_progress', 'glossary', 'forms', 'form_fields', 'form_record_view', 'application_programmes', 'calendars', 'calendar_locations', 'time_entries', 'departments',
                 'commands', 'meeting_link', 'expense_categories', 'stock_levels',

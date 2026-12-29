@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
 
 function test_site_keeper_whose_words_in_a_report()
 {
@@ -183,4 +185,78 @@ function test_site_keeper_whose_words_of_what_woke_the_run()
 	pg_assert_same(array(), ws_keeper_words_start($run(4), $text, $foreign), 'not known');
 	pg_assert_same(array(), ws_keeper_words_start($run(3), 'Look at the product again.', $foreign), 'no value of it in the text');
 	pg_assert_same(array(), ws_keeper_words_start($run(3, 'schedule'), $text, $foreign), 'a duty at its time');
+}
+
+function test_site_keeper_whose_words_of_forms_offers_and_sold_products()
+{
+	$foreign = function ($kind, $ids) {
+		return array_intersect($ids, array('page' => array(4), 'offer' => array(11), 'product' => array(3))[$kind] ?? array());
+	};
+	$given = function ($name, $args, $result) use ($foreign) {
+		return ws_keeper_words_judged($name, $args, $result, $foreign, function () { return array(); });
+	};
+
+	$forms = array('data' => array(array('id' => 4, 'name' => 'apply', 'title' => 'A title', 'field_count' => 2), array('id' => 5, 'name' => 'contact', 'title' => 'Contact', 'field_count' => 3)));
+	$answer = $given('read_module', array('kind' => 'forms'), $forms);
+	pg_assert_same(array('id' => 4, 'field_count' => 2), $answer['result']['data'][0], 'a form is a page');
+	pg_assert_same($forms['data'][1], $answer['result']['data'][1]);
+	pg_assert_false($answer['outside']);
+	pg_assert_true($given('read_module', array('kind' => 'form_fields', 'of_id' => 4), array('data' => array(array('id' => 9, 'label' => 'Name'))))['outside'], 'the fields of another hand\'s form');
+	pg_assert_false($given('read_module', array('kind' => 'form_fields', 'of_id' => 5), array('data' => array(array('id' => 9, 'label' => 'Name'))))['outside']);
+
+	$offers = array('data' => array(array('id' => 11, 'code' => 'TEN', 'description' => 'Ten off', 'start_date' => '2026-12-01', 'enabled' => true), array('id' => 12, 'code' => 'FIVE', 'description' => 'Five off')));
+	$answer = $given('read_site', array('kind' => 'offers'), $offers)['result']['data'];
+	pg_assert_same(array('id' => 11, 'start_date' => '2026-12-01', 'enabled' => true), $answer[0]);
+	pg_assert_same($offers['data'][1], $answer[1]);
+	pg_assert_same(array('tag' => '<#offer:11>'), $given('search_records', array('type' => 'offer'), array('records' => array(array('tag' => '<#offer:11>', 'title' => 'Ten off'))))['result']['records'][0]);
+	pg_assert_true($given('read_record', array('type' => 'offer', 'id' => 11), array('fields' => array('description' => 'Ten off')))['outside']);
+	pg_assert_false($given('read_record', array('type' => 'offer', 'id' => 12), array('fields' => array('description' => 'Five off')))['outside']);
+
+	$sold = array('figures' => array('products' => array(array('product_id' => 3, 'name' => 'Lamp', 'units' => 4), array('product_id' => 2, 'name' => 'Cup', 'units' => 1))));
+	$answer = $given('read_report', array('report' => 'products_sold'), $sold)['result']['figures']['products'];
+	pg_assert_same(array(array('product_id' => 3, 'units' => 4), $sold['figures']['products'][1]), $answer);
+
+	$moves = array('data' => array(array('id' => 8, 'product_id' => 2, 'product_name' => 'Cup', 'delta' => 1, 'quantity_after' => 5, 'reason' => 'count', 'ref' => 'R', 'note' => 'N')));
+	pg_assert_same(array('id' => 8, 'product_id' => 2, 'product_name' => 'Cup', 'delta' => 1, 'quantity_after' => 5, 'reason' => 'count'),
+		$given('read_site', array('kind' => 'inventory_moves'), $moves)['result']['data'][0], 'who wrote the note of a move is not known from its product');
+}
+
+// A kind whose answer does not mark a run is looked up, or waits as a source
+// the check could not be given, or has its reason here.
+function test_site_keeper_whose_words_every_inside_kind_has_its_rule()
+{
+	$reasons = array(
+		'read_module languages'            => 'the software\'s names',
+		'read_module translation_progress' => 'counts',
+		'read_module glossary'             => 'the team\'s words',
+		'read_module form_fields'          => 'looked up as it is opened',
+		'read_site folders'                => 'counts as the site\'s own',
+		'read_site menus'                  => 'counts as the site\'s own',
+		'read_site short_links'            => 'counts as the site\'s own',
+		'read_site product_attributes'     => 'counts as the site\'s own',
+		'search_records page_text'         => 'looked up as it is opened',
+		'search_records variant_set'       => 'looked up as it is opened',
+		'search_records folder'            => 'counts as the site\'s own',
+		'search_records setting'           => 'the site\'s settings',
+		'search_records translation'       => 'the languages of the site\'s own texts',
+	);
+	$inside = ws_outside_words_inside();
+	$ways = ws_keeper_facts_ways();
+	$without = array();
+	$walked = array();
+
+	foreach (array_diff_key($inside['kinds'], array('read_watch' => true)) + array('search_records' => $inside['records']) as $tool => $kinds) {
+		foreach ($kinds as $kind) {
+			$walked[] = $tool . ' ' . $kind;
+			$way = is_array($ways[$tool] ?? null) ? ($ways[$tool][$kind] ?? '') : '';
+
+			if (!isset(ws_keeper_words_looked()[$tool][$kind]) && !in_array($way, array('typed', 'closed'), true) && !isset($reasons[$tool . ' ' . $kind])) {
+				$without[] = $tool . ' ' . $kind;
+			}
+		}
+	}
+
+	pg_assert_same(array(), $without, 'look it up in ws_keeper_words_looked(), or write its reason');
+	pg_assert_same(array(), array_values(array_diff(array_keys($reasons), $walked)), 'a reason of a kind that is gone');
+	pg_assert_same(array('page' => array(7)), array_intersect_key(ws_keeper_words_opened('read_record', array('type' => 'page_text', 'id' => 7), array()), array('page' => true)));
 }

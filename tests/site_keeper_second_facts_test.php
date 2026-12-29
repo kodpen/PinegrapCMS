@@ -300,6 +300,8 @@ function test_site_keeper_second_facts_what_an_answer_showed()
 	pg_assert_same(array(array('form:7', 'form:8'), array()), $shown('read_module', array('kind' => 'form_submissions'), $rows));
 	pg_assert_same(array(array('form:9'), array()), $shown('read_module', array('kind' => 'submission_revisions', 'id' => 9), array('read' => array('data' => array()))));
 
+	pg_assert_same($unknown, $shown('read_module', array('kind' => 'calendar_events', 'id' => 9), $rows), 'nobody can say who wrote an event');
+
 	foreach (array(array(), array('of_id' => 12), array('search' => 'x')) as $of) {
 		pg_assert_same($unknown, $shown('read_module', array('kind' => 'translation_strings', 'status' => 'all') + $of, array('read' => array('data' => array(array('source' => 'Words'))))), 'texts of the whole site, or of the records a page shows');
 	}

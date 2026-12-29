@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - whose words a run of the Site keeper that may write by itself is
- * given. A page, a product, a group or a file known to come from another hand
+ * given. A page, a product, a group, a file or an offer known to come from another hand
  * (an application, a visitor, an import, a supplier's feed) is told by its
  * number and figures in a report or a list, and a run that opens one knows
  * words from outside from then on. One of which nothing is known counts as the
@@ -36,9 +36,12 @@ define('WS_KEEPER_WORDS_NONE', '^[{]("[^"]+": ?("[-0-9.,: ]*"|-?[0-9.]+|null|tru
 function ws_keeper_words_looked()
 {
     return array(
-        'read_report' => array('top_content' => '', 'page_clicks' => 'page', 'page' => '', 'vitals' => '', 'seo_issues' => ''),
-        'read_site'   => array('pages' => 'page', 'products' => 'product', 'products_picture_no_text' => 'product', 'inventory' => 'product', 'product_groups' => 'product_group', 'files' => 'file', 'artifacts' => 'file'),
-        'search_records' => array('page' => 'page', 'product' => 'product', 'product_group' => 'product_group', 'file' => 'file'),
+        'read_report' => array('top_content' => '', 'page_clicks' => 'page', 'page' => '', 'vitals' => '', 'seo_issues' => '', 'products_sold' => 'product'),
+        'read_site'   => array('pages' => 'page', 'products' => 'product', 'products_picture_no_text' => 'product', 'inventory' => 'product', 'product_groups' => 'product_group', 'files' => 'file', 'artifacts' => 'file',
+            'offers' => 'offer', 'inventory_moves' => 'product'),
+        // A form is the page it stands on.
+        'read_module' => array('forms' => 'page'),
+        'search_records' => array('page' => 'page', 'product' => 'product', 'product_group' => 'product_group', 'file' => 'file', 'offer' => 'offer'),
     );
 }
 
@@ -129,7 +132,12 @@ function ws_keeper_words_rows($value, $change, $top = true)
  */
 function ws_keeper_words_bare($row, &$left)
 {
-    $codes = array('tag', 'item_type', 'entity_type', 'code', 'severity', 'source', 'area', 'role', 'kind', 'date', 'day', 'month', 'from', 'to', 'type', 'price', 'updated_at', 'uploaded_at', 'canvas_url', 'artifact_kind');
+    $codes = array('tag', 'item_type', 'entity_type', 'severity', 'source', 'area', 'role', 'kind', 'date', 'day', 'month', 'from', 'to', 'start_date', 'end_date', 'created_at', 'offer_status', 'reason', 'type', 'price', 'updated_at', 'uploaded_at', 'canvas_url', 'artifact_kind');
+
+    // A finding's code; an offer's is written by hand.
+    if (isset($row['severity'])) {
+        $codes[] = 'code';
+    }
 
     foreach ($row as $key => $value) {
         if (is_array($value)) {
@@ -145,7 +153,9 @@ function ws_keeper_words_bare($row, &$left)
 
 /**
  * An answer without the words of others. A click's label and address are the
- * text of a page as it was drawn, a visitor's too, so they are never told.
+ * text of a page as it was drawn, a visitor's too, so they are never told; nor
+ * are the note and the reference of a stock move, whose writer its product
+ * does not name.
  * Pure.
  *
  * @param array    $answer
@@ -170,6 +180,11 @@ function ws_keeper_words_clean($answer, $kind, $own)
             }
         }
 
+        foreach (isset($row['quantity_after']) ? array('ref', 'note') : array() as $key) {
+            $left = $left || ((string) ($row[$key] ?? '') !== '');
+            unset($row[$key]);
+        }
+
         // The page a proved record is drawn on may be of another hand.
         if ((strpos($record, 'page:') !== 0) && ((int) ($row['page_id'] ?? 0) > 0) && !isset($own['page:' . (int) $row['page_id']])) {
             foreach (array('page_name', 'label', 'url', 'path') as $key) {
@@ -185,13 +200,13 @@ function ws_keeper_words_clean($answer, $kind, $own)
 }
 
 /**
- * Of these pages, products, groups or files, those known to come from another
+ * Of these pages, products, groups, files or offers, those known to come from another
  * hand: a line of the audit trail of an application that brought words
  * (WS_KEEPER_WORDS_NONE), of a member or of a visitor who made it; what an assistant that knew words from outside wrote
  * with no person's yes; the site importer's list; a supplier feed's rows; a
  * file somebody sent in. What left no such mark is not seen here.
  *
- * @param string $kind page | product | product_group | file
+ * @param string $kind page | product | product_group | file | offer
  * @param int[]  $ids
  * @return int[]
  */
@@ -203,6 +218,7 @@ function ws_keeper_words_foreign($kind, $ids)
         'product'       => array('product', 'stock'),
         'product_group' => array('product_group', 'variant_set'),
         'file'          => array('file'),
+        'offer'         => array('offer'),
     )[$kind] ?? null;
 
     if (!$ids || ($types === null)) {
@@ -270,7 +286,7 @@ function ws_keeper_words_start($run, $text, $foreign = null)
 }
 
 /**
- * The pages, products, groups and files whose words one opened record's answer
+ * The pages, products, groups, files and offers whose words one opened record's answer
  * holds, itself and those it names, by kind. Pure.
  *
  * @param string $name
@@ -282,11 +298,16 @@ function ws_keeper_words_opened($name, $args, $result)
 {
     list($name, $args) = ws_keeper_page_read($name, $args);
 
+    // The fields are the text of the form's page.
+    if (($name === 'read_module') && (($args['kind'] ?? '') === 'form_fields')) {
+        return (is_scalar($args['of_id'] ?? null) && ((int) $args['of_id'] > 0)) ? array('page' => array((int) $args['of_id'])) : array();
+    }
+
     if ($name !== 'read_record') {
         return array();
     }
 
-    $kinds = array('page' => 'page', 'page_text' => 'page', 'product' => 'product', 'product_group' => 'product_group', 'variant_set' => 'product_group', 'file' => 'file');
+    $kinds = array('page' => 'page', 'page_text' => 'page', 'product' => 'product', 'product_group' => 'product_group', 'variant_set' => 'product_group', 'file' => 'file', 'offer' => 'offer');
     $type = is_scalar($args['type'] ?? null) ? strtolower(trim((string) $args['type'])) : '';
     $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
 
@@ -347,7 +368,7 @@ function ws_keeper_words_judged($name, $args, $result, $foreign, $texts)
     $own = array();
 
     // Any other kind of record is told by its number.
-    foreach (array_intersect_key($ids, array_flip(array('form', 'page', 'product', 'product_group', 'file'))) as $type => $of) {
+    foreach (array_intersect_key($ids, array_flip(array('form', 'page', 'product', 'product_group', 'file', 'offer'))) as $type => $of) {
         // A form's record has a rule of its own, for lists and opened ones alike.
         foreach (($type === 'form') ? $texts($of) : array_diff($of, $foreign($type, $of)) as $id) {
             $own[] = $type . ':' . $id;
