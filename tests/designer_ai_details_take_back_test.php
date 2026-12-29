@@ -65,3 +65,12 @@ function test_designer_ai_take_back_and_its_button_ask_the_same()
 		pg_assert_contains('pg_design_ai_as_applied(', pg_test_function_source($function));
 	}
 }
+
+function test_designer_ai_take_back_keeps_what_the_save_changed_beside_them()
+{
+	$applied = _designer_ai_take_back_page(array('page_noindex' => '1', 'page_sitemap' => '0', 'page_timestamp' => '9'));
+	$kept = pg_design_ai_details_kept(array('page_noindex' => 1), _designer_ai_take_back_page(), $applied);
+
+	pg_assert_same(array('page_sitemap' => '1', 'page_noindex' => '0'), $kept['details_before'], 'a page kept off search engines leaves the sitemap with it');
+	pg_assert_same(array('page_sitemap' => '0', 'page_noindex' => '1'), $kept['details_after']);
+}

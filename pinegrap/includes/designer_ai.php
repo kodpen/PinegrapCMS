@@ -5474,6 +5474,7 @@ function pg_design_ai_apply_to_page($user, $id)
 
     $page = $plan['page'];
     $details = $plan['details'];
+    $fields = $details ? (array) pg_design_ai_page_fields($page) : array();
     $written = !empty($page['component_id']) ? pg_design_ai_write_component($user, $page, $plan['tree']) : pg_design_ai_write_page($user, $page, $plan['tree'], $details);
 
     if (!$written['ok']) {
@@ -5484,7 +5485,7 @@ function pg_design_ai_apply_to_page($user, $id)
     if ($details) {
         $steps = json_decode((string) $row['steps'], true);
         $steps = is_array($steps) ? $steps : array();
-        $steps = pg_design_ai_details_kept($details, $plan['details_before'], (array) pg_design_ai_page_fields($page)) + $steps;
+        $steps = pg_design_ai_details_kept($details, $fields, (array) pg_design_ai_page_fields($page)) + $steps;
         db("UPDATE design_proposals SET steps = '" . e(json_encode($steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . (int) $row['id'] . "'");
     }
 
@@ -5511,8 +5512,9 @@ function pg_design_ai_mark_stale($id, $error)
 }
 
 /**
- * The page's details a proposal wrote, as Apply keeps them for Take back.
- * Pure.
+ * The page's details a proposal wrote, as Apply keeps them for Take back,
+ * with those the save changed beside them: a page search engines are kept
+ * off leaves the sitemap too. Pure.
  *
  * @param array $details what the save was handed (pg_design_ai_details_merge())
  * @param array $before  the page's fields before the save
@@ -5521,6 +5523,12 @@ function pg_design_ai_mark_stale($id, $error)
  */
 function pg_design_ai_details_kept($details, $before, $after)
 {
+    foreach (array_column(pg_design_ai_details_fields('page'), 0) as $key) {
+        if (isset($before[$key], $after[$key]) && ((string) $before[$key] !== (string) $after[$key])) {
+            $details[$key] = $after[$key];
+        }
+    }
+
     return array('details_before' => array_intersect_key($before, $details), 'details_after' => array_intersect_key($after, $details));
 }
 
