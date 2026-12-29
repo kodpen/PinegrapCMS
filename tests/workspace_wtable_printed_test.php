@@ -75,3 +75,17 @@ function test_every_row_page_is_read_only()
 	pg_assert_contains("\$query_qs . '&rows=all'", $screen);
 	pg_assert_contains('ws_wtable_grid_style() . ws_wtable_grid_paper_style() . $paper_note', $screen);
 }
+
+// The pinned totals carry no collapsed border: it stays behind when the foot
+// is held at the edge, and the rows show through its place.
+function test_pinned_totals_hide_the_rows_under_them()
+{
+	$cells = wtable_printed_rule(ws_wtable_grid_style(), '.ws-wt-totals > tr > *');
+
+	pg_assert_contains('border-block: 0;', $cells);
+	pg_assert_contains('box-shadow: inset 0 -1px 0 var(--pg-border-color), 0 -1px 0 var(--pg-border-color);', $cells);
+
+	// Paper has no shadows: the lines are borders there.
+	$print = (string) strstr(ws_wtable_grid_paper_style(), '@media print');
+	pg_assert_contains('border-bottom: 1px solid var(--pg-border-color) !important;', wtable_printed_rule($print, '.ws-wt-totals > tr > *'));
+}

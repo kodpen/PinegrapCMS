@@ -886,10 +886,15 @@ function ws_wtable_grid_style()
         font-size: var(--pg-text-meta);
         font-weight: var(--pg-weight-regular);
         color: var(--pg-fg-3);
+        /* A collapsed border stays behind when the foot is held at the edge
+           and the rows show through its place: the line is drawn in the
+           cells, and one above them covers the top edge of the foot. */
+        border-block: 0;
+        box-shadow: inset 0 -1px 0 var(--pg-border-color), 0 -1px 0 var(--pg-border-color);
     }
     .ws-wt-total-name > span {
         position: absolute;
-        inset-block: 0;
+        inset-block: 0 1px;
         inset-inline-start: 0;
         display: flex;
         align-items: center;
@@ -1062,6 +1067,11 @@ function ws_wtable_grid_paper_style()
         }
         .ws-wt-total-name > span {
             padding: 0 !important;
+        }
+        /* Paper has no shadows: the lines of the totals are borders again. */
+        .ws-wt-totals > tr > * {
+            border-bottom: 1px solid var(--pg-border-color) !important;
+            box-shadow: none !important;
         }
         .ws-wt-grid > .table > * > tr > :is(th, td) {
             width: auto !important;
