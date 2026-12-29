@@ -18,9 +18,11 @@ module: new_item_lists
 ## Where does it stand?
 - `includes/fn/new_item_lists.php`: `pg_new_variant_set_text()` and `pg_new_product_text()` before the item is there, `pg_new_item_text()` after.
 - The panel: the warning after Create Product (a product or a set) and after Add Product Group with a variant set.
-- The Workspace: the card of a new product or set, of several, and the drawer after a person made a product, in the line that speaks of the picture (`product_picture_line.php`).
+- The Workspace, before: the assistant's card of a new product or set, and of several, in the line that speaks of the picture (`product_picture_line.php`).
+- The Workspace, after a person made a product: `ws_quick_create_save()` asks `pg_new_item_text()` once and answers the sentence twice. In `picture`, joined to the picture's line, for the notice of the `/product` card; alone in `warnings`, for the drawer's new mode, which opens the new product, draws the picture's line itself and adds these lines once (`quickEditSaid()`), as after a save. Until #23180 the drawer said only "Created.".
 - The Site API and the import answer as before: nobody stands in front of them.
 - Off sale, nothing is said, neither then nor when it is put on sale later.
+- A product changed in the drawer: nothing. Its product groups are no field there (`group_ids` is asked of a new product alone).
 
 ## Which pages count?
 - Those on the site: no draft, no Recycle Bin, no archived folder. A list inside another component counts for its page. 17 lists on a site of three designs were read in 21 ms (2026-12-28).
