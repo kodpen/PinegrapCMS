@@ -84,6 +84,10 @@ if ($_POST) {
     $liveform_make = new liveform('erp_make');
     $liveform_make->add_notice(h(lang(array('string' => '{var:1} is saved: the goods used left the stock and the goods made are in it.', 'vars' => $number))));
 
+    foreach (erp_stock_waiting_notices() as $stock_notice) {
+        $liveform_make->add_notice($stock_notice);
+    }
+
     if ($saved['short']) {
         $place = pg_stock_has_locations() ? (string) pg_stock_location_name(pg_stock_default_location()) : '';
         $liveform_make->add_warning(erp_stock_shortage_texts($saved['short'], $place, 'erp_stock_counts.php'));

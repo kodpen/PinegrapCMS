@@ -27,7 +27,7 @@ module: stock_waiting
 
 ## What is said?
 - `inventory.changed`, `stock.low`, the marketplaces, the back-in-stock notices and the API's answer carry what is left. All given: the product stays sold out with its old "out of stock since" day, and nobody is mailed.
-- An activity log line, and a notice (`pg_stock_waiting_texts()`) on Edit Product, the barcode screen, an issued invoice and an applied count: units given, order numbers, now on sale. An open count's line says it before the apply.
+- An activity log line, and a notice (`pg_stock_waiting_texts()`) on Edit Product, the barcode screen, an issued invoice, an applied count, a make saved or undone (#23187): units given, order numbers, now on sale. An open count's line says it before the apply.
 
 ## What are its limits?
 - A line sold while its product tracked no stock records 0 taken (`order-stock-taken.md`), so once tracking is on it reads as waiting for up to 90 days unless its sending was recorded.

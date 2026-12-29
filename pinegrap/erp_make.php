@@ -42,6 +42,10 @@ if ($_POST) {
             log_activity(lang(array('string' => 'erp make ({var:1}) was undone', 'vars' => $id)), $_SESSION['sessionusername']);
             $liveform->add_notice(h(lang(array('string' => '{var:1} is undone.', 'vars' => $make['number']))));
 
+            foreach (erp_stock_waiting_notices() as $stock_notice) {
+                $liveform->add_notice($stock_notice);
+            }
+
             if ($undone['short']) {
                 $place = pg_stock_has_locations() ? (string) pg_stock_location_name(pg_stock_default_location()) : '';
                 $liveform->add_warning(erp_stock_shortage_texts($undone['short'], $place, 'erp_stock_counts.php', true));
