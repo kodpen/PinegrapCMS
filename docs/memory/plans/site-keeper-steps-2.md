@@ -1,6 +1,6 @@
 ---
 name: site-keeper-steps-2
-description: Step SK19 of plans/site-keeper.md: the emergency step that turns the maintenance page on at the alert that the software's files were changed; what it builds, its row on the keeper's screen, what a test counts
+description: Step SK19 of plans/site-keeper.md: the emergency step that turns the maintenance page on at the files-changed alert; what it builds, its switch row, what a test counts
 ---
 
 ## Why this step now?
