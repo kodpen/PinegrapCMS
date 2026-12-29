@@ -74,20 +74,14 @@ function pg_rec_content_like($q)
 
 /**
  * A text folded for ordering and matching: lower case, Turkish dotted and
- * dotless i alike, ş ğ ç ö ü â î û as their plain letters. Pure.
+ * dotless i alike, marked Latin letters (ş, é, ñ) as their plain ones. Pure.
  *
  * @param string $text
  * @return string
  */
 function pg_rec_content_fold($text)
 {
-    $text = strtr((string) $text, array(
-        'ı' => 'i', 'İ' => 'i', 'I' => 'i', 'ş' => 's', 'Ş' => 's', 'ğ' => 'g', 'Ğ' => 'g',
-        'ç' => 'c', 'Ç' => 'c', 'ö' => 'o', 'Ö' => 'o', 'ü' => 'u', 'Ü' => 'u',
-        'â' => 'a', 'Â' => 'a', 'î' => 'i', 'Î' => 'i', 'û' => 'u', 'Û' => 'u',
-    ));
-
-    return function_exists('mb_strtolower') ? mb_strtolower($text, 'UTF-8') : strtolower($text);
+    return mb_strtolower(str_replace('I', 'i', pg_transliterate_to_ascii((string) $text)), 'UTF-8');
 }
 
 /**

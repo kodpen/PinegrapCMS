@@ -106,6 +106,16 @@ function test_accented_letters_workspace_folds()
 		array_column(ws_palette_people_order($people, array()), 'name'), 'the people of an @ search');
 }
 
+// The Studio's Content tab: collections by name, and its search.
+function test_accented_letters_content_tab()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_content.php');
+
+	pg_assert_same('evenements', pg_rec_content_fold('Événements'), 'French');
+	pg_assert_same('anos', pg_rec_content_fold('AÑOS'), 'Spanish');
+	pg_assert_same('isik', pg_rec_content_fold('IŞIK'), 'Turkish as before');
+}
+
 // The browser's folds: the Workspace's own, its copy for the saved replies
 // and the one of the flows' dialog give the same.
 function test_accented_letters_browser_folds()
