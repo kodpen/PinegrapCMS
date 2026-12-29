@@ -27259,25 +27259,45 @@
 
             // The list as it now stands, so the next draw does not jump back.
             var position = {};
+            var place = function (places) {
+                BOOT.channels.forEach(function (item) {
+                    if (places[item.id] !== undefined) {
+                        item.sort = places[item.id];
+                    }
+                });
+                BOOT.channels.sort(function (a, b) {
+                    return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((a.sort || 9999) - (b.sort || 9999)) || byName(a.name, b.name);
+                });
+            };
+            var mine = self.orderAsked = (self.orderAsked || 0) + 1;
+
+            // The places the server keeps, until the last order is answered.
+            if (!self.orderKept) {
+                self.orderKept = {};
+                BOOT.channels.forEach(function (item) { self.orderKept[item.id] = item.sort || 0; });
+            }
 
             ids.forEach(function (id, index) { position[id] = index + 1; });
-            BOOT.channels.forEach(function (item) {
-                if (position[item.id]) {
-                    item.sort = position[item.id];
+            place(position);
+
+            api('ws_channel_order', { ids: ids }).then(function () {
+                self.orderKept = (mine === self.orderAsked) ? null : position;
+            }).catch(function (error) {
+                fail(error);
+
+                if (mine === self.orderAsked) {
+                    place(self.orderKept);
+                    self.orderKept = null;
+                    self.drawSide();
                 }
             });
-            BOOT.channels.sort(function (a, b) {
-                return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((a.sort || 9999) - (b.sort || 9999)) || byName(a.name, b.name);
-            });
-
-            api('ws_channel_order', { ids: ids }).catch(fail);
         },
 
         // A channel in the sidebar: open it, how loud it is, leave it.
         channelActions: function (channel) {
             var self = this;
             var items = [{ header: '#' + channel.name }];
-            var reload = function () { self.reloadChannels(self.channel ? self.channel.id : 0); };
+            var reload = function () { self.reloadHere(self.channel ? self.channel.id : 0); };
             var mayManage = channel.owner || BOOT.me.rights.staff;
 
             items.push({ icon: 'bi-box-arrow-in-right', label: t('open_channel'), action: function () { self.open(channel.id, 0); } });

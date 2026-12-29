@@ -228,3 +228,21 @@ JS
 		pg_assert_same(array(array(array(), 3, array('summary_saved')), array(array(2), 1), array(array(2, 'empty'), null)), $out);
 	}
 }
+
+function test_an_order_of_channels_that_was_not_kept_goes_back()
+{
+	$out = moved_on_run('function byName(a, b) { return a < b ? -1 : 1; }
+var app = { drawn: 0, drawSide: function () { this.drawn++; }, ids: [], side: { querySelectorAll: function () { return app.ids.map(function (id) { return { getAttribute: function () { return String(id); } }; }); } },
+' . moved_on_method('saveOrder: function () {') . ' };', <<<'JS'
+BOOT.channels = [{ id: 1, sort: 1, name: 'a' }, { id: 2, sort: 2, name: 'b' }, { id: 3, sort: 3, name: 'c' }];
+var now = function () { return BOOT.channels.map(function (c) { return c.id; }).join(''); };
+app.ids = [3, 1, 2]; app.saveOrder(); out.push(now()); asked[0].no({ message: 'lost' }); await wait(); out.push([now(), app.drawn, said.slice()]);
+app.ids = [3, 1, 2]; app.saveOrder(); asked[1].yes({}); await wait(); out.push([now(), app.drawn]);
+app.ids = [2, 3, 1]; app.saveOrder(); app.ids = [1, 2, 3]; app.saveOrder(); asked[2].no({ message: 'x' }); asked[3].no({ message: 'y' }); await wait(); out.push(now());
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('312', array('123', 1, array('lost')), array('312', 1), '312'), $out);
+	}
+}
