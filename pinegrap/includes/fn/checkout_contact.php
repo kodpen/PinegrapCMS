@@ -121,9 +121,10 @@ function pg_checkout_card_names_nobody(array $card)
 
 /**
  * The postcode a contact keeps of an order's. contacts.business_zip_code
- * holds 10 characters and an order 50: a longer one goes in without its
- * spaces, and one that is still longer stays out, as a part of a postcode is
- * another one and the next checkout would be filled with it. Pure.
+ * holds as many characters as an order once it is widened
+ * (pg_contact_postcode_length()). Where it is shorter, a longer one goes in
+ * without its spaces, and one that is still longer stays out, as a part of a
+ * postcode is another one and the next checkout would be filled with it.
  *
  * @param mixed $postcode
  * @return string
@@ -131,14 +132,15 @@ function pg_checkout_card_names_nobody(array $card)
 function pg_checkout_contact_postcode($postcode)
 {
     $postcode = trim((string) $postcode);
+    $length = pg_contact_postcode_length();
 
-    if (mb_strlen($postcode, 'UTF-8') <= 10) {
+    if (mb_strlen($postcode, 'UTF-8') <= $length) {
         return $postcode;
     }
 
     $postcode = (string) preg_replace('/\s+/u', '', $postcode);
 
-    return (mb_strlen($postcode, 'UTF-8') > 10) ? '' : $postcode;
+    return (mb_strlen($postcode, 'UTF-8') > $length) ? '' : $postcode;
 }
 
 /**

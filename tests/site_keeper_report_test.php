@@ -283,7 +283,9 @@ function test_site_keeper_report_tells_a_matter_once_a_day()
 		$tell = function ($ids, $at) use ($keeper, $failed) {
 			$GLOBALS["mails"] = array();
 			$done = ws_keeper_tell_now($keeper, array("saw" => array_map($failed, $ids), "waits" => array(array("code" => "look", "type" => "order", "id" => 41))), 0, $at);
-			return array($done["why"], array_map(function ($order) { return isset($GLOBALS["mails"][0]) ? substr_count($GLOBALS["mails"][0]["body"], $order) : 0; }, array("1041", "1042")));
+			// The random mark in the link may hold the same digits.
+			$body = isset($GLOBALS["mails"][0]) ? preg_replace("/keeper_seen=[0-9a-f]{24}/", "", $GLOBALS["mails"][0]["body"]) : "";
+			return array($done["why"], array_map(function ($order) use ($body) { return substr_count($body, $order); }, array("1041", "1042")));
 		};
 		$out[] = $tell(array(41), $noon); $out[] = $tell(array(41), $noon + 86399); $out[] = $tell(array(41, 42), $noon + 86399); $out[] = $tell(array(41), $noon + 86400);
 		$other = $keeper; $other["id"] = 4;

@@ -237,7 +237,7 @@ function ws_agent_door_ask_mark($ask)
  * @param array       $channel
  * @param string|null $known the stamp the screen holds
  * @param int         $now
- * @return array|null stamp, items: agent, mark, title, picture, host, path,
+ * @return array|null stamp, items: agent, mark, title, face, host, path,
  *                    reason, words
  */
 function ws_agent_door_asks($viewer, $channel, $known, $now)
@@ -256,7 +256,7 @@ function ws_agent_door_asks($viewer, $channel, $known, $now)
             'agent'   => (int) $agent['id'],
             'mark'    => ws_agent_door_ask_mark($ask),
             'title'   => lang(array('string' => '{var:1} asks for a push door', 'vars' => trim((string) $agent['name']) !== '' ? (string) $agent['name'] : '@' . $agent['handle'])),
-            'picture' => ws_channel_agent_avatar_url($agent['avatar'] ?? ''),
+            'face'    => ws_agent_face($agent),
             'host'    => (string) parse_url($ask['address'], PHP_URL_HOST),
             'path'    => (string) parse_url($ask['address'], PHP_URL_PATH),
             'reason'  => (string) $ask['reason'],

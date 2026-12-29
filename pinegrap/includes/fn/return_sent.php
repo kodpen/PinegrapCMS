@@ -24,7 +24,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * An address none of whose units is recorded as sent says nothing: a shop
  * that records no shipping would otherwise refuse every buyer who holds the
- * goods (pg_return_goods_left() reads the ship date for it).
+ * goods (pg_return_goods_left() reads the ship date for it). A counter sale
+ * was handed over whole, but for a pre-order that waits: of it the units
+ * handed over are known.
  *
  * @param array $lines order item id => ship_to_id, as pg_return_order_lines()
  * @param array $units pg_units_to_send() of the order
@@ -40,6 +42,11 @@ function pg_return_sent_units(array $lines, array $units)
     }
 
     foreach ($lines as $id => $line) {
+        if (!empty($line['counter_waits'])) {
+            $sent[$id] = (int) $line['shipped_quantity'];
+            continue;
+        }
+
         $known = ((int) $line['ship_to_id'] > 0) && ($address[(int) $line['ship_to_id']] > 0) && !empty($units[$id]['known']);
         $sent[$id] = $known ? (int) $units[$id]['sent'] : null;
     }
@@ -76,7 +83,9 @@ function pg_return_sent_left($quantity, $sent, $held, array $refunds)
  *
  * @param int   $order_id
  * @param array $lines pg_return_order_lines(): order item id => line
- * @param bool  $staff true: returnable stays as it is
+ * @param bool  $staff true: returnable stays as it is, but for a counter line
+ *                     that waits: its return is recorded as received at once,
+ *                     and a unit never handed over cannot come back
  * @return array the lines, each with sent (null when not known), refunded
  *               (units a refund by lines gave back; 0 for staff) and limited
  *               (returnable is lower because units were not sent)
@@ -103,6 +112,8 @@ function pg_return_sent_lines($order_id, array $lines, $staff)
         if (!$staff && !$line['gift_card']) {
             $line['returnable'] = pg_return_sent_left($line['quantity'], $sent, $line['held'], $refunds[$id] ?? array());
             $line['limited'] = ($sent !== null) && ($sent < $line['quantity']);
+        } elseif (!empty($line['counter_waits'])) {
+            $line['returnable'] = min($line['returnable'], max(0, $sent - $line['held']));
         }
 
         $lines[$id] = $line;

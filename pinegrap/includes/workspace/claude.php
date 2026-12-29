@@ -567,8 +567,7 @@ function ws_claude_boot()
         'token'  => $connected ? ws_claude_tag() : '',
         'name'   => 'Claude',
         'ready'  => ws_claude_ready(),
-        'avatar' => PATH . SOFTWARE_DIRECTORY . '/assets/images/ws-assistant.svg',
-    );
+    ) + ws_agent_face(array('kind' => 'claude'));
 }
 
 /**

@@ -43,7 +43,15 @@ function product_label_test_data($ids)
 
 	if (!class_exists('PgProductLabel\\Shop', false)) {
 		eval('namespace PgProductLabel;
-			class Shop { public static $queries = 0; }
+			class Shop { public static $queries = 0; public static $offer_reads = 0; public static $offers = array(); public static $ready = true; public static $rows = null; public static $step = 1; }
+			function pg_product_content_ready() { return Shop::$ready; }
+			function get_discounted_product_prices($for_member = true) {
+				\pg_assert_same(false, $for_member, "the prices everybody gets, never the signed-in person\'s");
+				Shop::$offer_reads++;
+				return Shop::$offers;
+			}
+			function pg_shop_money_step() { return Shop::$step; }
+			function pg_site_lang(callable $build) { return $build(); }
 			function pg_file_page_address($name) { return ($name === "") ? "" : "/" . $name; }
 			function pg_product_attribute_value_text($attribute_id, $label) { return $label . (($attribute_id == 2) ? " cm" : ""); }
 			function pg_product_attribute_several_sql($column) { return " AND " . $column . " NOT IN (9)"; }
@@ -56,6 +64,10 @@ function product_label_test_data($ids)
 					\pg_assert_contains("product_attribute_options.no_value = 0", $sql, "no option that says there is none");
 					return array(array("product_id" => "3", "attribute_id" => "1", "label" => "Red"), array("product_id" => "3", "attribute_id" => "2", "label" => "12"));
 				}
+				\pg_assert_same(Shop::$ready, strpos($sql, "content_amount") !== false, "the columns are named only where the upgrade added them");
+				if (Shop::$rows !== null) {
+					return Shop::$rows;
+				}
 				return array(
 					array("id" => "3", "name" => "MUG-3", "short_description" => "Mug <big>", "price" => "123450", "image_name" => "front.jpg"),
 					array("id" => "4", "name" => "MUG-4", "short_description" => null, "price" => "0", "image_name" => "gone.jpg"),
@@ -64,10 +76,12 @@ function product_label_test_data($ids)
 				);
 			}
 			' . pg_test_function_source('pg_product_pictures_missing') . pg_test_function_source('pg_product_picture_shown')
-			. pg_test_function_source('pg_product_label_data') . pg_test_function_source('pg_product_label_price'));
+			. pg_test_function_source('pg_product_label_data') . pg_test_function_source('pg_product_label_price')
+			. pg_test_function_source('pg_product_label_notes'));
 	}
 
 	\PgProductLabel\Shop::$queries = 0;
+	\PgProductLabel\Shop::$offer_reads = 0;
 
 	return array(\PgProductLabel\pg_product_label_data($ids), \PgProductLabel\Shop::$queries);
 }
@@ -77,13 +91,15 @@ function test_product_label_data_of_some_products()
 	list($labels, $queries) = product_label_test_data(array('3', 4, 5, 6, 0, 'x'));
 
 	pg_assert_same(array(3, 4, 5, 6), array_keys($labels), 'by product id');
-	pg_assert_same(array('sku', 'short_description', 'price', 'attributes', 'productImageSrc'), array_keys($labels[3]));
+	pg_assert_same(array('sku', 'short_description', 'price', 'attributes', 'unit_price', 'content', 'productImageSrc'), array_keys($labels[3]));
 	pg_assert_same('Red, 12 cm', $labels[3]['attributes'], 'the options in their order, a number with its unit');
 	pg_assert_same('', $labels[4]['attributes'], 'none of another product');
 	pg_assert_same('Mug <big>', $labels[3]['short_description'], 'the label escapes it');
 	pg_assert_same('', $labels[4]['short_description'], 'an empty name is text');
 	pg_assert_same(array('/front.jpg', '', '', '/tile.png'), array_column($labels, 'productImageSrc'), 'no address of a deleted picture');
 	pg_assert_same(3, $queries, 'read once for all');
+	pg_assert_same(array(''), array_values(array_unique(array_merge(array_column($labels, 'unit_price'), array_column($labels, 'content')))), 'no product has a content');
+	pg_assert_same(0, \PgProductLabel\Shop::$offer_reads, 'so no offer is read');
 	pg_assert_same(array(array(), 0), product_label_test_data(array()), 'nothing is asked for no product');
 }
 
@@ -105,7 +121,7 @@ function test_product_label_price_is_the_shops_own_money()
 function test_product_label_is_the_same_on_both_screens()
 {
 	$_SESSION['software']['list_state']['view_products'] = array();
-	$label = array('sku' => 'MUG-1', 'short_description' => 'Mug', 'price' => '$12.50', 'attributes' => 'Red', 'productImageSrc' => '');
+	$label = array('sku' => 'MUG-1', 'short_description' => 'Mug', 'price' => '$12.50', 'attributes' => 'Red', 'unit_price' => '$50.00 / kg', 'content' => 'Content: 250 g', 'productImageSrc' => '');
 	$view = pg_product_list_view('all_products', true, false, true, array(1 => '', 2 => '', 3 => '', 4 => ''), true);
 	$product = array(
 		'id' => '12', 'name' => 'MUG-1', 'enabled' => '1', 'image_name' => 'gone.jpg', 'inventory' => '0', 'inventory_quantity' => '0',
@@ -164,4 +180,147 @@ function test_product_label_editor_keeps_no_products_picture()
 	pg_assert_same(0, preg_match('/\n\s+src: this\.options\.productImageSrc/', $source), 'the template stores none');
 	pg_assert_same(1, preg_match('/\nfunction pgPrintProductBarcode\(.*?\n\}\n/s', $source, $match));
 	pg_assert_contains("attributes: p.attributes || ''", $match[0], 'the list prints the attributes too');
+}
+
+// Products with these contents, priced by the label function; keyed by id.
+function product_label_test_contents($rows, $offers = array(), $step = 1, $ready = true)
+{
+	product_label_test_data(array());
+	$shop = 'PgProductLabel\\Shop';
+	$shop::$rows = array();
+
+	foreach ($rows as $id => $row) {
+		$shop::$rows[] = $row + array('id' => (string) $id, 'name' => 'P' . $id, 'short_description' => '', 'price' => '5400', 'image_name' => '',
+			'gift_card' => '0', 'selection_type' => 'quantity', 'content_amount' => null, 'content_unit' => '');
+	}
+
+	$shop::$offers = $offers;
+	$shop::$step = $step;
+	$shop::$ready = $ready;
+
+	try {
+		list($labels, $queries) = product_label_test_data(array_keys($rows));
+	} finally {
+		$shop::$rows = null;
+		$shop::$offers = array();
+		$shop::$step = 1;
+		$shop::$ready = true;
+	}
+
+	return array($labels, $queries, $shop::$offer_reads);
+}
+
+function test_product_label_unit_price_and_content()
+{
+	list($labels, $queries, $offers) = product_label_test_contents(array(
+		11 => array('content_amount' => '2.5000', 'content_unit' => 'l'),
+		12 => array('content_amount' => '250.0000', 'content_unit' => 'g', 'price' => '8990'),
+		13 => array('content_amount' => '1.0000', 'content_unit' => 'kg'),
+		14 => array('content_amount' => '250.0000', 'content_unit' => 'g', 'price' => '0'),
+		15 => array('content_amount' => '250.0000', 'content_unit' => 'g', 'gift_card' => '1'),
+		16 => array('content_amount' => '250.0000', 'content_unit' => 'g', 'selection_type' => 'donation'),
+		17 => array(),
+	), array(12 => 5000, 17 => 100));
+	$money = function ($minor) {
+		return pg_money_text($minor / 100, BASE_CURRENCY_SYMBOL, '', defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+	};
+
+	pg_assert_same($money(2160) . ' / l', $labels[11]['unit_price']);
+	pg_assert_same($money(20000) . ' / kg', $labels[12]['unit_price'], 'at the offer price, as the product page');
+	pg_assert_same($money(8990), $labels[12]['price'], 'the Price field stays the stored price');
+	pg_assert_same(pg_product_content_text(array('content_amount' => '250', 'content_unit' => 'g')), $labels[12]['content']);
+
+	foreach (array(13 => 'the price is already for a kilo', 14 => 'no price', 15 => 'a gift card', 16 => 'a donation', 17 => 'no content') as $id => $why) {
+		pg_assert_same('', $labels[$id]['unit_price'], $why);
+	}
+
+	pg_assert_same(array(true, true, false, false, false), array($labels[13]['content'] !== '', $labels[14]['content'] !== '', $labels[15]['content'] !== '', $labels[16]['content'] !== '', $labels[17]['content'] !== ''));
+	pg_assert_same(array(3, 1), array($queries, $offers), 'as many questions as before and the offers once, for any number of products');
+}
+
+function test_product_label_unit_price_is_the_pages_figure()
+{
+	// The same steps as pg_product_price_shown() and pg_unit_price_of().
+	list($labels) = product_label_test_contents(array(21 => array('content_amount' => '300', 'content_unit' => 'g', 'price' => '99999')), array(), 100);
+
+	pg_assert_same(pg_unit_price_text(pg_product_label_price(pg_unit_price(100000, array('content_amount' => '300', 'content_unit' => 'g'), 100), '$', defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''), 'g'), $labels[21]['unit_price'], 'a currency without decimals: the price and the figure are whole');
+}
+
+function test_product_label_before_the_upgrade_adds_the_content()
+{
+	list($labels, , $offers) = product_label_test_contents(array(31 => array()), array(), 1, false);
+
+	pg_assert_same(array('', '', 0), array($labels[31]['unit_price'], $labels[31]['content'], $offers));
+}
+
+// The shipped label with this data; null when Node cannot run.
+function product_label_test_shipped($data)
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+
+	pg_assert_same(1, preg_match('/const DEFAULT_TEMPLATE = (\{.*?\n    \});\n/s', $source, $match));
+	$json = preg_replace(array('/^\s*\/\/.*$/m', "/'/", '/([{,]\s*)([a-zA-Z]+):/'), array('', '"', '$1"$2":'), $match[1]);
+	$template = json_decode($json, true);
+
+	pg_assert_true(is_array($template), 'the shipped template is read');
+
+	return array($template, barcode_label_print_escape_run($template, $data));
+}
+
+function test_product_label_shipped_line_prints_only_with_a_unit_price()
+{
+	list($template, $with) = product_label_test_shipped(array('barcode' => '1', 'short_description' => 'Olive oil', 'sku' => 'OIL', 'unit_price' => '$21.60 / l', 'content' => 'Content: 2.5 l'));
+
+	pg_assert_same(array('short_description', 'sku', 'unit_price'), array_values(array_filter(array_map(function ($el) {
+		return $el['field'] ?? '';
+	}, $template['elements']))));
+
+	foreach ($template['elements'] as $el) {
+		pg_assert_true(($el['x'] + $el['width'] <= $template['label']['width']) && ($el['y'] + $el['height'] <= $template['label']['height']), $el['id'] . ' is inside the label');
+	}
+
+	if ($with === null) {
+		return;
+	}
+
+	pg_assert_same(1, substr_count($with, '$21.60 / l'));
+	pg_assert_same(3, substr_count($with, '<span'));
+
+	list(, $without) = product_label_test_shipped(array('barcode' => '1', 'short_description' => 'Mug', 'sku' => 'MUG', 'unit_price' => '', 'content' => ''));
+
+	pg_assert_same(2, substr_count($without, '<span'), 'no element is left for a product without one');
+	pg_assert_same(3, substr_count($without, 'position:absolute'), 'the barcode, the name and the SKU');
+}
+
+function test_product_label_content_field_prints_or_leaves_nothing()
+{
+	$template = array('label' => array('width' => 50, 'height' => 30), 'elements' => array(
+		array('id' => 'a', 'type' => 'text', 'field' => 'content', 'x' => 1, 'y' => 1, 'width' => 15, 'height' => 5, 'fontSize' => 11, 'align' => 'right'),
+	));
+	$html = barcode_label_print_escape_run($template, array('barcode' => '1', 'content' => 'Content: <250> g'));
+
+	if ($html === null) {
+		return;
+	}
+
+	pg_assert_contains('Content: &lt;250&gt; g', $html);
+	pg_assert_contains('font-size:11px', $html);
+	pg_assert_contains('justify-content:flex-end', $html);
+	pg_assert_same(0, substr_count(barcode_label_print_escape_run($template, array('barcode' => '1')), '<span'));
+}
+
+function test_product_label_both_screens_hand_over_the_new_fields()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+
+	pg_assert_same(1, preg_match('/\nfunction pgPrintProductBarcode\(.*?\n\}\n/s', $source, $match));
+	pg_assert_contains("unit_price: p.unit_price || ''", $match[0]);
+	pg_assert_contains("content: p.content || ''", $match[0]);
+	pg_assert_same(3, substr_count($source, "unit_price: opts.unitPrice || ''"), 'the designer, the card\'s canvas and its print');
+	pg_assert_same(3, substr_count($source, "content: opts.content || ''"));
+
+	$screen = pg_test_function_source('pg_pb_render_product_screen');
+
+	pg_assert_contains("\$bc_label['unit_price'] ?? ''", $screen);
+	pg_assert_contains("\$bc_label['content'] ?? ''", $screen);
 }

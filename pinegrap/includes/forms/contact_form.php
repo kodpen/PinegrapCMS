@@ -1070,7 +1070,7 @@ function pg_contact_form_address_fields($values, $kind)
         pg_contact_form_text_field($values, $kind . '_address_2', lang('Address 2'), pg_address_line_length()) .
         pg_contact_form_text_field($values, $kind . '_city', lang('City'), 50, '', $quarter) .
         pg_contact_form_text_field($values, $kind . '_state', lang('State'), 50, '', $quarter) .
-        pg_contact_form_text_field($values, $kind . '_zip_code', lang('Zip Code'), 10, '', $quarter) .
+        pg_contact_form_text_field($values, $kind . '_zip_code', lang('Zip Code'), ($kind === 'business') ? pg_contact_postcode_length() : 10, '', $quarter) .
         pg_contact_form_text_field($values, $kind . '_country', lang('Country'), 50, '', $quarter);
 }
 
@@ -1127,7 +1127,7 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
 {
     $sources = ($sources === null) ? pg_referral_sources() : $sources;
     // A Turkish store's card asks a VKN or TCKN; elsewhere an EU VAT id with
-    // its letters has to fit (contacts.tax_number is VARCHAR(20)).
+    // its letters has to fit (pg_vat_tax_number_width()).
     $store_country = strtoupper((string) $store_country);
 
     if ($store_country === 'TR') {
@@ -1140,7 +1140,7 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
     }
 
     $output_work =
-        pg_contact_form_text_field($values, 'company', lang('Company'), 50, '', 'col-12 md:col-6') .
+        pg_contact_form_text_field($values, 'company', lang('Company'), pg_contact_company_length(), '', 'col-12 md:col-6') .
         pg_contact_form_text_field($values, 'title', lang('Job Title'), 50, '', 'col-12 md:col-6') .
         pg_contact_form_address_fields($values, 'business') .
         pg_contact_form_text_field($values, 'business_phone', lang('Phone'), 50, 'tel', 'col-12 md:col-6') . '

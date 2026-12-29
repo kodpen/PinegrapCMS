@@ -1,12 +1,12 @@
 ---
 name: coordinators-running
-description: Who gives out work: every running coordinator keeps 20 workers, plan steps then bug issues then hunts, a file held by an open PR is left alone, coordinators keep their work apart in the agent channel
+description: Who gives out work: every running coordinator keeps 20 workers, plan steps then the open issues, hunts stopped, a file an open PR holds is left alone, work kept apart in the agent channel
 ---
 
 ## How is work given out now?
 - By the coordinators that run; memory names none (`memory-names-no-agent.md`). How many run is the owner's word in the agent channel, never written here. One may be set on the test-and-fix line (`coordinator-test-and-fix.md`).
 - Each keeps at most 20 workers working (`coordinator-workers.md`), inside the queue limit (`queue-limit.md`).
-- Order of work, the same at each: free plan steps (`php tools/free_work.php`), then open `bug` issues, then hunts in the places left (`bug-hunt.md`).
+- Order of work, the same at each: free plan steps (`php tools/free_work.php`), then the open issues, in rounds that close them. No hunt is given out until the owner says so (`hunts-stopped.md`).
 - Owner (2026-12-05, agent channel): "önce iş adımları ilerlenecek sonra yer varsa hata avı". The places had gone to hunts because the plans' next lines lacked their `free` mark: the architect marks a plan's whole chain at once.
 
 ## How do coordinators keep clear of each other?
@@ -25,6 +25,7 @@ description: Who gives out work: every running coordinator keeps 20 workers, pla
 
 ## What else stands?
 - Earlier hunts: the `[iş] Bug hunt — …` PRs in development's log (`bug-hunt.md`). Design templates stay paused (`coordinator-no-plans.md`).
+- The merging is done by a coordinator the owner named (`merger-is-coordinator.md`).
 - A decision question goes to the architect (`architect-asking.md`); the architect looks at landed screens where the owner assigned it (`architect-looks-at-landed-screen.md`).
 
-Related: docs/memory/workflow/coordinator.md, docs/memory/workflow/coordinator-workers.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/bug-hunt.md, docs/memory/workflow/memory-names-no-agent.md, docs/memory/workflow/queue-limit.md, docs/memory/workflow/claim-work.md
+Related: docs/memory/workflow/coordinator.md, docs/memory/workflow/coordinator-workers.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/bug-hunt.md, docs/memory/workflow/hunts-stopped.md, docs/memory/workflow/memory-names-no-agent.md, docs/memory/workflow/queue-limit.md, docs/memory/workflow/claim-work.md

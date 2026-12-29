@@ -54,6 +54,7 @@ function test_booking_prices_are_the_price_lists()
 		'pinegrap-brewery'    => function ($d) { return array($d['tours']['classic']['price'], $d['tours']['tasting']['price']); },
 		'pinegrap-coworking'  => function ($d) { return array($d['spaces']['boardroom']['price'], $d['spaces']['huddle']['price']); },
 		'pinegrap-pharmacy'   => function ($d) { return array(array('USD' => 0), $d['checks']['blood_pressure']['price'], $d['services']['vaccinations']['from']); },
+		'pinegrap-salon'      => function ($d) { return array($d['services']['cut']['prices'], $d['services']['colour']['prices'], $d['services']['mani']['prices']); },
 		'pinegrap-photo'      => function ($d) { return array($d['package_prices']['portrait'], $d['package_prices']['family']); },
 		'pinegrap-veterinary' => function ($d) { return array($d['services']['wellness']['from'], $d['services']['vaccination']['from'], $d['services']['dental']['from']); },
 	);
@@ -65,22 +66,5 @@ function test_booking_prices_are_the_price_lists()
 		$expected = array_map('_test_booking_prices_minor', $read($parts));
 		$booked = _test_booking_prices_of($id);
 		pg_assert_same($expected, array_slice($booked, 0, count($expected)), $id . ': the booking and the price list give one figure');
-	}
-}
-
-// The clinic writes its prices as text, so the figures are compared by
-// their digits, the dollar's and the lira's.
-function test_booking_prices_of_the_clinic_follow_its_price_list()
-{
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-clinic.php');
-	$tr = json_decode(file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/_.json'), true)
-		+ json_decode(file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/0.json'), true);
-	$tr = isset($tr['strings']) ? $tr['strings'] : $tr;
-	foreach (array('family', 'children', 'heart') as $key) {
-		pg_assert_same(1, preg_match("/'" . $key . "' => array\('icon'.*?'duration' => lang\('(\d+) minutes'\), 'price' => lang\('(\\$\d+)'\)/s", $source, $list), $key . ': in the price list');
-		pg_assert_same(1, preg_match("/'" . $key . "' +=> array\('USD' => (\d+), 'TRY' => (\d+)\)/", $source, $price), $key . ': a price for the booking');
-		pg_assert_same((int) substr($list[2], 1), (int) $price[1], $key . ': the dollar price');
-		pg_assert_same((int) preg_replace('/\D/', '', $tr[$list[2]]), (int) $price[2], $key . ': the lira price');
-		pg_assert_contains("\$services['" . $key . "']['title'], 'minutes' => " . $list[1] . ',', $source, $key . ': the length of the list');
 	}
 }

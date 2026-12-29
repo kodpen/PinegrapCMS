@@ -59,9 +59,11 @@ function e($value) { return addslashes((string) $value); }
 function escape($value) { return addslashes((string) $value); }
 function erp_money_out($kurus) { return (string) $kurus; }
 function erp_base_currency() { return 'EUR'; }
-function erp_account($id) { return array('id' => $id, 'credit_limit' => 100000, 'balance' => $GLOBALS['balance'], 'held_position' => 0); }
+function erp_account($id) { return array('id' => $id, 'credit_limit' => 100000, 'balance' => $GLOBALS['balance'], 'held_position' => 0, 'paid_position' => 0); }
 function pg_schema_has($table, $column = '') { return $table !== 'config_text'; }
 function pg_config_text($name) { return ''; }
+function erp_overdue_orders($rows) { return array(); }
+function erp_overdue_unpaid_documents($rows, $orders) { return $rows; }
 function waf_table_has_column($table, $column) { return true; }
 function db_item($sql) { $row = $GLOBALS['pdo']->query($sql)->fetch(PDO::FETCH_ASSOC); return $row ? $row : null; }
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }

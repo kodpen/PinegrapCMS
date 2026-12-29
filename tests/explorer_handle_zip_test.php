@@ -107,3 +107,38 @@ function test_explorer_rotate_refusal_uses_the_turn_sentences()
 	pg_assert_contains("pg_image_rotate_failure_message(\$report['reason'], \$file['name'])", $body);
 	pg_assert_true(strpos($body, 'Optimizing it') === false, 'the rotate handler does not say Optimizing');
 }
+
+// A file of the archive that does not come out is named with its reason; it
+// used to be left out and the others counted as if nothing were missing.
+function test_explorer_zip_extract_names_a_file_that_did_not_come_out()
+{
+	if (!class_exists('ZipArchive') || !method_exists('ZipArchive', 'setEncryptionName')) {
+		return;
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pgz');
+	$out = $path . '.out';
+	$zip = new ZipArchive();
+	$zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+	$zip->addFromString('photos/open.txt', 'open');
+	$zip->addFromString('photos/locked.txt', str_repeat('locked', 50));
+	$zip->setEncryptionName('photos/locked.txt', ZipArchive::EM_AES_256, 'word');
+	$zip->addFromString('photos/damaged.txt', 'damaged text here');
+	$zip->setCompressionName('photos/damaged.txt', ZipArchive::CM_STORE);
+	$zip->close();
+	file_put_contents($path, str_replace('damaged text here', 'damagad text here', (string) file_get_contents($path)));
+
+	$zip = new ZipArchive();
+	pg_assert_true($zip->open($path) === true, 'the archive opens');
+	pg_assert_same('', pg_explorer_zip_entry_write($zip, 0, $out), 'a whole file');
+	pg_assert_same('open', (string) @file_get_contents($out));
+	@unlink($out);
+	pg_assert_same(lang(array('string' => '{var:1} is protected with a password.', 'vars' => array('locked.txt'))), pg_explorer_zip_entry_write($zip, 1, $out), 'a locked file');
+	pg_assert_contains('damaged.txt', pg_explorer_zip_entry_write($zip, 2, $out), 'a damaged file is named');
+	pg_assert_false(is_file($out), 'nothing half written stays');
+	$zip->close();
+	@unlink($path);
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_zip.php');
+	pg_assert_contains('$not_recorded[] = $lost;', $source, 'the answer names it');
+}

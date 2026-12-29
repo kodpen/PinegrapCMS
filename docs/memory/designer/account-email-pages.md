@@ -10,7 +10,7 @@ description: Designable welcome and password reset e-mails: Account E-mail widge
 
 ## Which widget answers when the form posts none?
 - `pg_account_email_setting()`: the posted `pg_widget_id` (only when `return_to` validated; type-checked) decides, even with no page. Else the first widget of that type on a non-draft, non-binned page that names a page (`pg_sw_widget_pages()` with that test: a site naming none pays one query). A widget only inside a shared component is not found.
-- The page must exist, not binned or a draft (`pg_account_email_page_usable()`). Welcome: else none (chosen page gone = activity line). Reset: built-in text.
+- The page exists, not binned or a draft (`pg_account_email_page_usable()`). Welcome: else none (chosen page gone = activity line). Reset: built-in text, with `reset_email_subject` when typed.
 
 ## What does the Account E-mail widget draw?
 - Tokens `__site_name`, `__user_name`, `__user_first_name`, `__user_email`, `__username`, `__login_url`, `__my_account_url`, `__set_password_url` (reset), `__confirm_address_url` (welcome, `core/confirm-my-address.md`); flags `is_welcome`, `is_password_reset`, `can_confirm_address`.
@@ -25,13 +25,13 @@ description: Designable welcome and password reset e-mails: Account E-mail widge
 - Rule `pg_email_address_matches()` (`authentication.php`; reset wraps it); social sign-in uses it too ([[social-sign-in-address-match]]).
 
 ## Does the designed reset e-mail tell which addresses have accounts?
-- No added timing gap: `forgot_password.php` resolves the setting before the lookup; the unknown answer draws the page unsent (`pg_account_email_reset_unsent()`); the widget looks up its links even with no member. Sandbox: 49-52 ms / 44-46.
+- No added timing gap: `forgot_password.php` resolves the setting before the lookup; the unknown answer draws the page unsent (`pg_account_email_reset_unsent()`); the widget looks up its links even with no member. 49-52 ms / 44-46.
 
 ## How is the reset link kept out of logs?
 - `'secret' => true` on both reset sends: `pg_mail_failure_body_shown()` keeps the body out of the failure log and notice. Welcome: [[welcome-page-confirm-link]].
 - Residual: `mail_outbox.properties` keeps the body 7/30 days (follow-up). A future page cache must skip `$email = true` renders.
 
 ## What exposure is accepted?
-- The welcome goes to an unverified address with names the visitor typed (like a form's confirmation copy); one account per address and the WAF limit it. Social sign-up has no `pg_lang`: source language. Default subject is `lang()`: templates set `*_subject`.
+- The welcome goes to an unverified address with names the visitor typed; one account per address and the WAF limit it. Social sign-up has no `pg_lang`: source language. Default subject is `lang()`: templates set `*_subject`.
 
 Related: docs/memory/designer/member-widgets-handlers-and-forms.md, docs/memory/platform/hostname-in-mail-links.md

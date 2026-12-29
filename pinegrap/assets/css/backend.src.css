@@ -6731,14 +6731,12 @@ body.toolbar {
 }
 .pg-assistant-face {
   flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 6px;
+  width: 26px;
+  height: 26px;
 }
 .pg-assistant-face-lg {
   width: 40px;
   height: 40px;
-  border-radius: 12px;
 }
 /* Values a connection of the person's offers for the open screen, between
    the talk and the writing box: seen wherever the talk is scrolled to, and
@@ -16068,10 +16066,25 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-info-agents .ws-info-seen {
   margin-top: .1rem;
 }
-/* Channel info's agents and last seen: an agent's face is a rounded square
-   with its mark, a person's stays round; the last seen sits at the right. */
+/* An agent's face is a hexagon, a person's is round (avatar()): a mark's
+   file is one already, an agent's own picture is cut to the marks' shape,
+   and Pinegrap AI's picture is shown as it is. */
 .avatar.ws-agent-face {
   border-radius: 30%;
+}
+.avatar.ws-agent-face-picture,
+.avatar.ws-agent-face-mark {
+  --bs-avatar-border-radius: 0;
+  border-width: 0;
+  border-radius: 0;
+  background-color: transparent;
+}
+.ws-hexagon-cut,
+.avatar.ws-agent-face-picture > .avatar-img {
+  object-fit: cover;
+  background-color: var(--pg-bg-2);
+  -webkit-mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3e%3cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' stroke='%23000' stroke-width='8' stroke-linejoin='round'/%3e%3c/svg%3e") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3e%3cpath d='M32 7 53.6 19.5v25L32 57 10.4 44.5v-25z' stroke='%23000' stroke-width='8' stroke-linejoin='round'/%3e%3c/svg%3e") center / 100% 100% no-repeat;
 }
 .avatar.ws-agent-face .bi {
   font-size: 13px;
@@ -16100,6 +16113,10 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 }
 .ws-agent-stack {
   margin-left: .45rem;
+}
+/* Hexagons side by side: no ring round them, so they overlap less. */
+.ws-agent-stack .avatar {
+  --bs-avatar-stack-spacing: -.1;
 }
 /* Channel info's Info and Activity tabs (workspace_channel_activity.js):
    the segmented control under the panel's head, each tab its own scrolling
@@ -16490,16 +16507,7 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pg-accent) 50%, transparent);
 }
 .ws-cha-face {
-  position: relative;
   flex: none;
-  overflow: hidden;
-}
-.ws-cha-picture {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 .ws-cha-main {
   display: flex;
@@ -16859,6 +16867,9 @@ b.ws-agent-card-anchor:focus-visible {
 .avatar.ws-agent-card-face {
   --bs-avatar-size: 3rem;
   flex: none;
+}
+.avatar.ws-agent-face.ws-agent-card-face {
+  --bs-avatar-size: 56px;
 }
 .avatar.ws-agent-card-face .bi {
   font-size: var(--pg-text-section-title);
@@ -18098,9 +18109,6 @@ html[data-bs-theme="dark"] .ws-group-icon {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ws-menu-side .ws-assistant-face img {
-  border-radius: 50%;
-}
 .ws-menu-side .ws-assistant-time {
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);
@@ -18162,6 +18170,9 @@ html[data-bs-theme="dark"] .ws-group-icon {
   --bs-avatar-status-border-width: 1px;
   font-size: .5rem;
   flex: 0 0 auto;
+}
+.ws-side-face.ws-assistant-face {
+  --bs-avatar-size: 26px;
 }
 /* The chat's "Select" mode (chat_backend.src.js), in the list's "Site
    visitors" and on the chat page: the bar over the rows, and rows of a tick,
@@ -21294,8 +21305,6 @@ textarea.pg-input.ws-words {
 .ws-door-picture {
   width: 20px;
   height: 20px;
-  border-radius: 50%;
-  object-fit: cover;
 }
 .ws-door-host {
   font-size: var(--pg-text-2);
@@ -22908,9 +22917,18 @@ html[data-bs-theme="dark"] .ws-hl {
   text-decoration: none;
   white-space: nowrap;
 }
-.ws-chip > span {
+.ws-chip > span:not(.avatar) {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* An agent's face in its tag, within the line's height. */
+.ws-chip > .avatar {
+  --bs-avatar-size: 1.35em;
+  font-size: inherit;
+}
+/* The tag stands on its name's line, as one with an icon does. */
+.ws-chip > .avatar + span {
+  align-self: baseline;
 }
 /* A line through the words around a tag does not reach into its box. */
 del .ws-chip > span {
@@ -24619,6 +24637,9 @@ a.ws-chip-message:hover,
 }
 .ws-picker-item .avatar {
   --bs-avatar-size: 1.5rem;
+}
+.ws-picker-item .ws-picker-agent > .avatar {
+  --bs-avatar-size: 26px;
 }
 .ws-picker-item .ws-picker-emoji {
   flex: 0 0 1.5rem;
@@ -41904,15 +41925,22 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
     flex: 0 0 auto;
   }
   /* The bar is one row: the cross, the count, then Select all and the
-     tools, which never wrap. Select all shortens its label with an
-     ellipsis where the row is short (320 px, a larger text size); the
-     cross, the count and the tools keep their width. A list with no bulk
-     action draws its selected bar so too. */
+     tools, which never wrap. Where the row is too short for its label
+     (a longer language, 320 px, a larger text size) Select all is its icon
+     alone, never a cut word; only when that is not enough does the count
+     end in an ellipsis. The cross and the tools keep their width. A list
+     with no bulk action draws its selected bar so too. */
   .pg-list-table-bar {
     flex-wrap: nowrap;
   }
-  .pg-list-table-bar > :is(.pg-list-table-clear, .pg-list-table-count, .pg-list-table-undo, .pg-list-table-tools) {
+  .pg-list-table-bar > :is(.pg-list-table-clear, .pg-list-table-undo, .pg-list-table-tools) {
     flex: 0 0 auto;
+  }
+  .pg-list-table-bar > .pg-list-table-count {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .pg-list-table-count:not(:empty) {
     padding-inline: 2px 10px;
@@ -41921,14 +41949,25 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   .pg-list-table-actions:empty {
     display: none;
   }
+  /* The icon fills the button's height, so a label that does not fit
+     beside it goes to a second line outside the button: not seen, still the
+     button's name for a screen reader. */
   .pg-list-table-bar > .pg-list-table-all {
-    flex: 0 1 auto;
-    min-width: 0;
+    flex: 0 1000 auto;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    row-gap: 0;
+    min-width: 36px;
+    overflow: hidden;
+  }
+  .pg-list-table-bar > .pg-list-table-all > .bi {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    height: 100%;
   }
   .pg-list-table-bar > .pg-list-table-all > .pg-btn-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: 0 0 auto;
     white-space: nowrap;
   }
   .pg-list-table-bar > .pg-list-table-tools {
@@ -41952,7 +41991,7 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   }
   /* On that second row Select all starts from nothing, so the row never
      breaks before the tools; it grows back to its own width where it has
-     room and shortens its label where it has not. */
+     room and is its icon alone where it has not. */
   .pg-list-table-bar:not(.is-empty):has(> .pg-list-table-actions:not(:empty)) > .pg-list-table-all {
     flex: 1 1 0%;
     max-width: max-content;

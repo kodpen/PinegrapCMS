@@ -262,6 +262,8 @@ function pg_designer_import_zip($zip_path, $project_name, $user, $opts = array()
         $res['errors'][] = lang('None of the pages in the archive could be read.');
         pg_designer_import_undo($res);
     }
+    pg_audit_brought('folder', $res['created']['folders']);
+    pg_audit_brought('files', array_column($res['created']['files'], 'id'));
     return $res;
 }
 
@@ -510,6 +512,7 @@ function pg_designer_create_design_from_import($res, $design_name, $user)
         $out['errors'][] = lang('None of the pages could be saved.');
         return $out;
     }
+    pg_audit_brought('page', $out['page_ids']);
     // The files only some pages used are limited to those pages, by the ids
     // they were just saved under.
     if (pg_multi_page_design_ready()) {

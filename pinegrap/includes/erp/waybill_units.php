@@ -93,6 +93,8 @@ function erp_waybill_units_match(array $goods, array $line)
  *   notes may hold more than is left of the order; then nothing is missing.
  * - Goods whose proof the buyer has not approved are on no note: what is free
  *   to go is the rest. Units of them that were sent already are free.
+ * - Units that are not in the shop yet, on pre-order or on back order, are on
+ *   no note either (pg_pack_line_states()): the note lists what has come.
  * - The next note takes the units that left and are on no note, once some
  *   have left and others have not; otherwise, and where those are all noted,
  *   all that is free. Where goods are left and none is free, the address is
@@ -101,14 +103,17 @@ function erp_waybill_units_match(array $goods, array $line)
  * @param array $items     the address's goods: rows of id, product_id,
  *                         product_name, short_description, quantity
  * @param array $units     pg_units_to_send() of the order; proof_waits on a
- *                         line that waits for its proof
+ *                         line that waits for its proof, stock_waits the
+ *                         units of a line that are not in the shop
  * @param array $waybills  the address's open notes, oldest first, with their
  *                         lines (erp_waybill_units_notes())
  * @return array|null  null when the units of a line are not known; otherwise
  *                     goods (key => product_id, description, words, ordered,
- *                     refunded, total, sent, noted, free), total, noted,
+ *                     refunded, total, sent, noted, free, why: waits |
+ *                     absent | '', what its missing units wait for), total, noted,
  *                     left, lines (the next note's), offered (their units),
- *                     waits (descriptions left off it for their proof), held
+ *                     waits (descriptions left off it for their proof),
+ *                     absent (those left off as they are not in the shop), held
  *                     (bool), numbers (the notes' numbers)
  */
 function erp_waybill_units_state(array $items, array $units, array $waybills)
@@ -134,7 +139,7 @@ function erp_waybill_units_state(array $items, array $units, array $waybills)
 
         if (!isset($goods[$key])) {
             $goods[$key] = array('product_id' => $product_id, 'description' => $description, 'words' => $words,
-                'ordered' => 0, 'refunded' => 0, 'total' => 0, 'sent' => 0, 'noted' => 0.0, 'free' => 0.0);
+                'ordered' => 0, 'refunded' => 0, 'total' => 0, 'sent' => 0, 'noted' => 0.0, 'free' => 0.0, 'why' => '');
             $waiting[$key] = 0;
         }
 
@@ -142,9 +147,11 @@ function erp_waybill_units_state(array $items, array $units, array $waybills)
         $goods[$key]['refunded'] += $line['refunded'];
         $goods[$key]['total'] += $total;
         $goods[$key]['sent'] += $line['sent'];
-        $waits = !empty($line['proof_waits']) ? max(0, $line['to_send']) : 0;
+        $proof = !empty($line['proof_waits']);
+        $waits = max(0, $proof ? $line['to_send'] : min($line['to_send'], (int) ($line['stock_waits'] ?? 0)));
         $waiting[$key] += $waits;
-        $rows[] = array('key' => $key, 'total' => $total, 'product_id' => $product_id, 'description' => $description, 'waits' => $waits);
+        $goods[$key]['why'] = $proof ? 'waits' : ($goods[$key]['why'] ?: (($waits > 0) ? 'absent' : ''));
+        $rows[] = array('key' => $key, 'total' => $total, 'product_id' => $product_id, 'description' => $description, 'waits' => $waits, 'why' => $proof ? 'waits' : 'absent');
         $sent += $line['sent'];
         $to_send += $line['to_send'];
     }
@@ -178,7 +185,7 @@ function erp_waybill_units_state(array $items, array $units, array $waybills)
     }
 
     $state = array('goods' => $goods, 'total' => 0.0, 'noted' => 0.0, 'left' => 0.0, 'lines' => array(), 'offered' => 0.0,
-        'waits' => array(), 'held' => false, 'numbers' => array_map('strval', array_column($waybills, 'full_number')));
+        'waits' => array(), 'absent' => array(), 'held' => false, 'numbers' => array_map('strval', array_column($waybills, 'full_number')));
     $left = array();
     $gone = array();
     $free = array();
@@ -204,7 +211,7 @@ function erp_waybill_units_state(array $items, array $units, array $waybills)
 
     foreach ($rows as $row) {
         if (!$in_part && ($row['waits'] > 0) && ($free[$row['key']] < $left[$row['key']])) {
-            $state['waits'][$row['key']] = $row['description'];
+            $state[$row['why']][$row['key']] = $row['description'];
         }
 
         $covered = min((float) $row['total'], $held[$row['key']]);
@@ -237,13 +244,14 @@ function erp_waybill_units_state(array $items, array $units, array $waybills)
  * own, so a product the address did not order is refused.
  *
  * Nor does a note list goods whose proof the buyer has not approved. One that
- * names none of the goods stands for all of them, so it waits with them.
+ * names none of the goods stands for all of them, so it waits with them. The
+ * same holds for units that are not in the shop yet.
  *
  * @param array $state  erp_waybill_units_state()
  * @param array $lines  erp_waybill_lines_build()'s lines
  * @param int[] $rows   the place each line was typed at, counted from 0
  * @return array code ('' | nothing_left | too_many | not_ordered |
- *               proof_waits), error, field
+ *               proof_waits | goods_wait), error, field
  */
 function erp_waybill_units_refusal(array $state, array $lines, array $rows = array())
 {
@@ -252,7 +260,9 @@ function erp_waybill_units_refusal(array $state, array $lines, array $rows = arr
     }
 
     if ($state['held']) {
-        return array('code' => 'proof_waits', 'error' => erp_waybill_units_held_text(array('names' => array_values($state['waits']), 'ships' => true)), 'field' => '_error');
+        $held = erp_waybill_units_held(array(), array(), $state);
+
+        return array('code' => erp_waybill_units_held_code($held), 'error' => erp_waybill_units_held_text($held), 'field' => '_error');
     }
 
     $asked = array();
@@ -286,6 +296,13 @@ function erp_waybill_units_refusal(array $state, array $lines, array $rows = arr
             )));
         }
 
+        if (($asked[$key] > $good['free']) && ($good['why'] === 'absent')) {
+            return array('code' => 'goods_wait', 'field' => $field, 'error' => lang(array(
+                'string' => 'Line {var:1}: not all of {var:2} is in the shop yet. At most {var:3} can go on this note.',
+                'vars' => array((string) ($row + 1), (string) $line['description'], erp_quantity_text($good['free'])),
+            )));
+        }
+
         if ($asked[$key] > $good['free']) {
             return array('code' => 'proof_waits', 'field' => $field, 'error' => lang(array(
                 'string' => 'Line {var:1}: the buyer has not approved the proof of {var:2} yet. At most {var:3} can go on this note.',
@@ -298,6 +315,13 @@ function erp_waybill_units_refusal(array $state, array $lines, array $rows = arr
         return array('code' => 'proof_waits', 'field' => '_error', 'error' => lang(array(
             'string' => 'Name the goods on the note: one that names none stands for all of them, and the buyer has not approved the proof of {var:1} yet.',
             'vars' => array(implode(', ', $state['waits'])),
+        )));
+    }
+
+    if (!$asked && $state['absent']) {
+        return array('code' => 'goods_wait', 'field' => '_error', 'error' => lang(array(
+            'string' => 'Name the goods on the note: one that names none stands for all of them, and {var:1} is not in the shop yet.',
+            'vars' => array(implode(', ', $state['absent'])),
         )));
     }
 
@@ -330,48 +354,67 @@ function erp_waybill_units_text(array $state)
 }
 
 /**
- * Which goods the next note leaves off as their proof is not approved yet.
+ * Which goods the next note leaves off, as their proof is not approved yet or
+ * as they are not in the shop.
  *
  * @param array $state  erp_waybill_units_state()
  * @return string  plain text, '' when it leaves none off
  */
 function erp_waybill_units_waits_text(array $state)
 {
-    return $state['waits']
-        ? lang(array('string' => 'Left off, as the buyer has not approved the proof yet: {var:1}.', 'vars' => array(implode(', ', $state['waits']))))
-        : '';
+    return implode(' ', array_filter(array(
+        $state['waits'] ? lang(array('string' => 'Left off, as the buyer has not approved the proof yet: {var:1}.', 'vars' => array(implode(', ', $state['waits'])))) : '',
+        $state['absent'] ? lang(array('string' => 'Left off, as they are not in the shop yet: {var:1}.', 'vars' => array(implode(', ', $state['absent'])))) : '',
+    )));
 }
 
 /**
  * The goods that keep an address from any note, as the buyer has not approved
- * their proof. Where the units are not known, and for a counter sale, one
+ * their proof or as they are not in the shop yet. Where the units are not known, and for a counter sale, one
  * note lists every line, so one waiting line holds it, unless units of it
  * were sent all the same. Pure.
  *
  * @param array      $items  as erp_waybill_units_state() takes them
  * @param array      $units  erp_waybill_units_of_orders() of the order
  * @param array|null $state  erp_waybill_units_state()
- * @return array|null  names (descriptions), ships (bool: the order screen can
- *                     ship them all the same); null when nothing holds it
+ * @return array|null  names (descriptions that wait for their proof), ships
+ *                     (bool: the order screen can ship them all the same),
+ *                     absent (descriptions not in the shop); null when
+ *                     nothing holds it
  */
 function erp_waybill_units_held(array $items, array $units, $state)
 {
     if ($state !== null) {
-        return $state['held'] ? array('names' => array_values($state['waits']), 'ships' => true) : null;
+        return $state['held'] ? array('names' => array_values($state['waits']), 'ships' => true, 'absent' => array_values($state['absent'])) : null;
     }
 
-    $held = array('names' => array(), 'ships' => true);
+    $held = array('names' => array(), 'ships' => true, 'absent' => array());
 
     foreach ($items as $item) {
         $line = $units[(int) ($item['id'] ?? 0)] ?? array();
+        $name = (string) (($item['short_description'] ?? '') ?: $item['product_name']);
 
         if (!empty($line['proof_waits']) && ((int) ($line['sent'] ?? 0) <= 0)) {
-            $held['names'][] = (string) (($item['short_description'] ?? '') ?: $item['product_name']);
+            $held['names'][] = $name;
             $held['ships'] = $held['ships'] && empty($line['counter']);
+        } elseif ((int) ($line['stock_waits'] ?? 0) > 0) {
+            $held['absent'][] = $name;
         }
     }
 
-    return $held['names'] ? $held : null;
+    return ($held['names'] || $held['absent']) ? $held : null;
+}
+
+/**
+ * The code a held address answers with: its proof first, as the buyer is the
+ * one to be asked. Pure.
+ *
+ * @param array $held  erp_waybill_units_held()
+ * @return string  proof_waits | goods_wait
+ */
+function erp_waybill_units_held_code(array $held)
+{
+    return $held['names'] ? 'proof_waits' : 'goods_wait';
 }
 
 /**
@@ -382,6 +425,10 @@ function erp_waybill_units_held(array $items, array $units, $state)
  */
 function erp_waybill_units_held_text(array $held)
 {
+    if (!$held['names']) {
+        return lang(array('string' => 'Not in the shop yet: {var:1}. Its delivery note can be written once the goods come in.', 'vars' => array(implode(', ', array_unique($held['absent'])))));
+    }
+
     $names = implode(', ', array_unique($held['names']));
 
     return $held['ships']
@@ -436,7 +483,8 @@ function erp_waybill_units_notes(array $waybills)
  *
  * @param array $order_ids
  * @return array  order id => pg_units_to_send(), with proof_waits on each line
- *                that waits for its proof; of a counter sale only those lines
+ *                that waits for its proof and stock_waits on each line with
+ *                units not in the shop; of a counter sale only those lines
  *                (known false, counter true)
  */
 function erp_waybill_units_of_orders(array $order_ids)
@@ -449,8 +497,24 @@ function erp_waybill_units_of_orders(array $order_ids)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
 
-    $units = pg_orders_units_to_send(array_map('intval', (array) db_values("SELECT id FROM orders WHERE id IN (" . implode(', ', $order_ids) . ") AND type <> 'local'")));
+    $types = array_column((array) db_items("SELECT id, type FROM orders WHERE id IN (" . implode(', ', $order_ids) . ")"), 'type', 'id');
+    $counter_ids = array_keys($types, 'local', true);
+    $units = pg_orders_units_to_send(array_keys(array_diff_key($types, array_flip($counter_ids))));
+    $waiting = erp_waybill_units_not_in_shop($units, $counter_ids);
+
+    foreach ($units as $order_id => $lines) {
+        foreach (array_intersect_key($waiting, $lines) as $item_id => $waits) {
+            $units[$order_id][$item_id]['stock_waits'] = $waits;
+        }
+    }
+
+    foreach ($counter_ids ? pg_orders_units_to_send($counter_ids) : array() as $order_id => $lines) {
+        foreach (array_intersect_key($waiting, $lines) as $item_id => $waits) {
+            $units[$order_id][$item_id] = array('known' => false, 'counter' => true, 'stock_waits' => $waits);
+        }
+    }
 
     if (!pg_order_proofs_ready()) {
         return $units;
@@ -464,6 +528,36 @@ function erp_waybill_units_of_orders(array $order_ids)
     }
 
     return $units;
+}
+
+/**
+ * The units of these orders that are not in the shop, as the Pack screen
+ * reads them. An order with nothing left to send is not asked about.
+ *
+ * @param array $units        pg_orders_units_to_send() of the orders with an address
+ * @param int[] $counter_ids  orders of the counter
+ * @return array  order_items.id => units
+ */
+function erp_waybill_units_not_in_shop(array $units, array $counter_ids)
+{
+    $open = array_keys(array_filter($units, function ($lines) {
+        return array_sum(array_column($lines, 'to_send')) > 0;
+    }));
+
+    $ship_to_ids = $open ? (array) db_values("SELECT id FROM ship_tos WHERE order_id IN (" . implode(', ', array_map('intval', $open)) . ")") : array();
+    $states = pg_pack_line_states($ship_to_ids, $counter_ids);
+
+    if (!$states) {
+        return array();
+    }
+
+    $lines = array();
+
+    foreach ($units + ($counter_ids ? pg_orders_units_to_send($counter_ids) : array()) as $order_lines) {
+        $lines += $order_lines;
+    }
+
+    return pg_pack_lines_waiting($states, $lines);
 }
 
 /**

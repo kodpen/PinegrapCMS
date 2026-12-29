@@ -28,6 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
 
 /**
  * One line, or one component of a bundle line, as it stands. Pure.
@@ -93,15 +94,24 @@ function pg_pack_line_state(array $row, array $units, $today)
  * them. Nothing for a cancelled or an unfinished order.
  *
  * @param int[] $ship_to_ids
+ * @param int[] $counter_order_ids orders whose counter pre-orders not handed
+ *                                 over are read too: they have no address
  * @return array rows, each with location_id (pg_pick_location_of())
  */
-function pg_pack_line_states(array $ship_to_ids)
+function pg_pack_line_states(array $ship_to_ids, array $counter_order_ids = array())
 {
     $today = pg_preorder_today();
     $rows = array();
+    $reads = array();
 
-    foreach (array_chunk(array_values(array_unique(array_filter(array_map('intval', $ship_to_ids)))), 500) as $ids) {
-        foreach ((array) db_items(pg_pack_line_states_sql($ids, $today, false)) as $row) {
+    foreach (array($ship_to_ids, $counter_order_ids) as $counter => $asked) {
+        foreach (array_chunk(array_values(array_unique(array_filter(array_map('intval', $asked)))), 500) as $ids) {
+            $reads[] = array($ids, (bool) $counter);
+        }
+    }
+
+    foreach ($reads as list($ids, $counter)) {
+        foreach ((array) db_items(pg_pack_line_states_sql($ids, $today, false, $counter)) as $row) {
             $rows[(int) $row['item_id']] = array($row);
         }
 
@@ -109,7 +119,7 @@ function pg_pack_line_states(array $ship_to_ids)
         if (pg_schema_has('order_item_components')) {
             $parts = array();
 
-            foreach ((array) db_items(pg_pack_line_states_sql($ids, $today, true)) as $part) {
+            foreach ((array) db_items(pg_pack_line_states_sql($ids, $today, true, $counter)) as $part) {
                 $line = $rows[(int) $part['item_id']][0];
 
                 // A pre-order of the set itself holds all of it back.
@@ -146,6 +156,33 @@ function pg_pack_line_states(array $ship_to_ids)
 }
 
 /**
+ * The units of each line that are not in the shop, a bundle's components
+ * brought back to whole sets: a set waits while one unit of it does. Pure.
+ *
+ * @param array $states pg_pack_line_states()
+ * @param array $units  pg_units_to_send() of their orders' lines: line id =>
+ *                      ordered, refunded, to_send
+ * @return array line id => units of the line, lines with none left out
+ */
+function pg_pack_lines_waiting(array $states, array $units)
+{
+    $waiting = array();
+
+    foreach ($states as $state) {
+        $line = $units[$state['item_id']] ?? array();
+        $sets = (int) ($line['ordered'] ?? 0) - (int) ($line['refunded'] ?? 0);
+
+        if (($state['waits'] > 0) && ($sets > 0)) {
+            $each = max(1, (int) round($state['units'] / $sets));
+            $waits = min((int) $line['to_send'], (int) ceil($state['waits'] / $each));
+            $waiting[$state['item_id']] = max($waiting[$state['item_id']] ?? 0, $waits);
+        }
+    }
+
+    return array_filter($waiting);
+}
+
+/**
  * Whether goods of an address are on back order: sold while the shop had too
  * few of them, and not in yet. No day is known for them. Pure.
  *
@@ -167,6 +204,37 @@ function pg_pack_back_order_wait(array $states)
 }
 
 /**
+ * Which of these addresses have goods on back order. No ship or delivery day
+ * is known for such an address, so nobody is told an estimate of one. Before
+ * the database records what a sale took from the stock, none is known.
+ *
+ * @param int[] $ship_to_ids
+ * @return array ship_to_id => true
+ */
+function pg_pack_back_order_addresses(array $ship_to_ids)
+{
+    $ship_to_ids = array_values(array_unique(array_filter(array_map('intval', $ship_to_ids))));
+
+    if (($ship_to_ids === array()) || !pg_stock_taken_ready('order_items') || !pg_pack_back_order_wait(pg_pack_line_states($ship_to_ids))['waits']) {
+        return array();
+    }
+
+    if (count($ship_to_ids) === 1) {
+        return array($ship_to_ids[0] => true);
+    }
+
+    $out = array();
+
+    foreach ($ship_to_ids as $ship_to_id) {
+        if (pg_pack_back_order_wait(pg_pack_line_states(array($ship_to_id)))['waits']) {
+            $out[$ship_to_id] = true;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The read of pg_pack_line_states(). The components of a bundle are given
  * the shape of order lines, so that one rule tells of both whether a
  * pre-order is out (pg_preorder_line_waits_sql()). Pure but for the columns
@@ -175,11 +243,15 @@ function pg_pack_back_order_wait(array $states)
  * @param int[]  $ship_to_ids whole numbers above 0
  * @param string $today       YYYY-MM-DD
  * @param bool   $parts       the bundles' goods (pg_pick_pack_goods()), not the lines
+ * @param bool   $counter     the ids are orders': their counter pre-orders
+ *                            that wait for the hand-over
  * @return string
  */
-function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts)
+function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts, $counter = false)
 {
     $in = implode(',', array_map('intval', $ship_to_ids));
+    $line = $parts ? 'line' : 'order_items';
+    $where = $counter ? $line . ".order_id IN (" . $in . ") AND " . pg_counter_line_waits_sql($line) : $line . ".ship_to_id IN (" . $in . ")";
     $taken = pg_stock_taken_ready($parts ? 'order_item_components' : 'order_items');
     $advance = pg_preorder_address_ready();
     $waits = $advance ? pg_preorder_line_waits_sql($today, false, $taken) : '0';
@@ -194,7 +266,7 @@ function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts)
                 FROM order_item_components AS part
                 INNER JOIN order_items AS line ON line.id = part.order_item_id
                 INNER JOIN orders ON orders.id = line.order_id AND orders.status IN ('complete', 'exported')
-                WHERE line.ship_to_id IN (" . $in . ")" . pg_order_item_active_sql('line') . ") AS order_items
+                WHERE " . $where . pg_order_item_active_sql('line') . ") AS order_items
             LEFT JOIN products ON products.id = order_items.product_id
             WHERE products.shippable IS NULL OR products.shippable != 0 OR products.inventory != 0
             ORDER BY order_items.id";
@@ -213,7 +285,7 @@ function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts)
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
         LEFT JOIN products ON products.id = order_items.product_id
-        WHERE order_items.ship_to_id IN (" . $in . ")" . pg_order_item_active_sql() . "
+        WHERE " . $where . pg_order_item_active_sql() . "
         ORDER BY order_items.id";
 }
 

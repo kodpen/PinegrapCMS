@@ -53,7 +53,7 @@ function test_order_tax_what_a_checkout_writes()
 function test_order_tax_columns_are_the_cards()
 {
 	$baseline = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
-	foreach (array('tax_number' => 'varchar(20)', 'tax_office' => 'varchar(100)') as $column => $type) {
+	foreach (array('tax_number' => 'varchar(32)', 'tax_office' => 'varchar(100)') as $column => $type) {
 		foreach (array('contacts', 'orders') as $table) {
 			$start = (int) strpos($baseline, 'CREATE TABLE `' . $table . '` (');
 			$create = substr($baseline, $start, strpos($baseline, ';', $start) - $start);

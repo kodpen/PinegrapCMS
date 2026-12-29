@@ -1,13 +1,14 @@
 ---
 name: bug-hunt
-description: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); fixes in its own PR, facts in the topic folder
+description: A bug hunt (owner 2026-11-15; stopped since 2026-12-29): in a place no plan step or issue fills, in an area the coordinator picks itself; fixes in its own PR, facts in the topic folder
 ---
 
 ## Is a bug hunt given out?
-- Yes. Owner (2026-11-15, in the architect's window), when the workers stood idle: "bug avı ve düzeltmesi olur."
+- Stopped by the owner on 2026-12-29 until he says otherwise (`hunts-stopped.md`); what follows holds again from then.
+- Owner (2026-11-15, in the architect's window), when the workers stood idle: "bug avı ve düzeltmesi olur."
 - Plan steps and open `bug` issues go out first (owner 2026-11-24, "öncelik hata avı yerine bunlar", and 2026-11-29). A place of the coordinator's ten that no step or issue fills may take a hunt while the work goes on.
 - Owner (2026-11-29): once `php tools/free_work.php` lists no step and none runs, one round of 30 hunts, screens first, then the sessions end.
-- Owner (2026-11-30): a coordinator picks each hunt's area itself. The architect's naming of the areas held for one working day only and was never a project rule.
+- Owner (2026-11-30): a coordinator picks each hunt's area itself.
 
 ## What does a hunt do?
 - One area, one worker, one PR titled `[iş] Bug hunt — <area>`: it reads the area's code and tests, runs its unit tests and fixes the faults it finds there, each in its own commit with its failing test first, inside the small-PR limit.
@@ -23,7 +24,7 @@ description: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue
 ## Where does a hunt write what it found?
 - In its PR body, as an issue would: what the user sees, the cause with file and line, the fix; then what it read clean, so the next hunt of the area skips it.
 - A fix that changes what a topic file says corrects that file, as any PR does; an area no topic file covers gets `<folder>/<area>-hunt.md` in its topic folder (what was fixed, what read clean, what was left). Never a record in `workflow/`.
-- 2026-12-11 (owner's clean-up): the 904 records in `workflow/` were removed; the 248 whose facts no other memory file held moved to their topic folders as `<area>-hunt.md`.
+- 2026-12-11 (owner's clean-up): the 904 records in `workflow/` were removed; 248 moved to their topic folders as `<area>-hunt.md`.
 - A fault of access is never described on GitHub: `access-findings-off-github.md`.
 - Areas already hunted: `git log origin/development --format='%ad %s' --date=short | grep -i 'bug hunt'`.
 

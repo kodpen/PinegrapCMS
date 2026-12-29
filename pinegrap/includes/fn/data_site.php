@@ -2657,6 +2657,11 @@ function ws_wtable_site_save($viewer, $table, $input)
         }
     }
 
+    // Two saves of one table run one after the other: each would take the
+    // people of the other away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/turn.php');
+    $turn = pg_turn_take('ws_wtable_site_people:' . $table_id);
+
     if ($values) {
         db("INSERT IGNORE INTO ws_wtable_site_people (table_id, action, user_id) VALUES " . implode(', ', $values));
     }
@@ -2665,6 +2670,7 @@ function ws_wtable_site_save($viewer, $table, $input)
     // taken out goes last: a refused write shuts nobody out.
     db("UPDATE ws_wtables SET " . implode(', ', $sets) . " WHERE id = '" . $table_id . "'");
     db("DELETE FROM ws_wtable_site_people WHERE (table_id = '" . $table_id . "')" . ($kept ? " AND ((action, user_id) NOT IN (" . implode(', ', $kept) . "))" : ''));
+    pg_turn_give($turn);
 
     log_activity(lang(array('string' => 'site access of workspace table ({var:1}) was changed', 'vars' => (string) $table['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 

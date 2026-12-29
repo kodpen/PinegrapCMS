@@ -282,7 +282,7 @@ function pg_panel_eo_required_sections($request, $action)
         'eo_cart_items'             => lang('Cart items (filled by backend: table + quantity inputs)'),
         'eo_shipping'               => lang('Shipping address & carrier (filled by backend)'),
         'eo_billing'                => lang('Billing details, whole block (filled by backend)'),
-        'eo_billing_country_select' => lang('Country list (filled by backend, 240 countries)'),
+        'eo_billing_country_select' => lang('Country list (filled by the backend)'),
         'eo_payment'                => lang('Payment block, whole block (filled by backend)'),
         'eo_payment_methods'        => lang('Payment methods (radio buttons, per site setting)'),
         'eo_installment'            => lang('Installment picker (iyzico BIN lookup)'),
@@ -335,7 +335,8 @@ function pg_panel_delete_order($request, $action)
  * asks as its quantities change: the taxes of lines given back in part are
  * taken per group of the return, so the whole is not the sum of the lines
  * priced one by one. With them what the lines take back from the buyer
- * (pg_order_refund_back_texts()); with recordable, for a box that also records a
+ * (pg_order_refund_back_texts()) and the units that go back to the stock
+ * (pg_order_refund_stock_texts()); with recordable, for a box that also records a
  * refund that went out, a used gift card is told beside them. Read only; open to whoever the dialog is shown to.
  */
 function pg_panel_erp_refund_preview($request, $action)
@@ -380,7 +381,17 @@ function pg_panel_erp_refund_preview($request, $action)
         respond(array('status' => 'error', 'message' => $back['refusal']));
     }
 
-    respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'], 'back' => $back['texts'], 'refusal' => $back['refusal'])));
+    // As the refund plans them: never more than the payment has left.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
+    $order = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $request['order_id'] . "'");
+    $plan = array(
+        'order' => $order,
+        'cents' => min((int) $refund['amount'], pg_order_refund_remaining($order)),
+        'units' => pg_credit_points_erp_quantities((int) $request['order_id'], $source, (array) $refund['quantities']),
+    );
+    $stock = pg_order_refund_stock_texts(pg_order_refund_stock_offer($plan), pg_order_refund_cancels($order, (int) $order['refunded_amount'] + $plan['cents']));
+
+    respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'], 'back' => $back['texts'], 'stock' => $stock, 'refusal' => $back['refusal'])));
 }
 
 function pg_panel_get_cross_sell_items($request, $action)

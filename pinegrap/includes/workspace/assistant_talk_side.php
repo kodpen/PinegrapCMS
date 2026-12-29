@@ -26,7 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * application, while the schema knows talks and "May use assistants" is theirs. Empty otherwise.
  *
  * @param array $viewer ws_viewer()
- * @return array[] key, name, avatar
+ * @return array[] key, name, avatar, avatar_kind or ai (ws_agent_face())
  */
 function ws_talk_side_assistants($viewer)
 {
@@ -42,8 +42,7 @@ function ws_talk_side_assistants($viewer)
             $out[] = array(
                 'key'    => $key,
                 'name'   => ws_talk_assistant_name($key),
-                'avatar' => (string) ($assistants[$key]['avatar'] ?? ''),
-            );
+            ) + ws_assistant_face($key);
         }
     }
 
@@ -103,7 +102,7 @@ function ws_talk_side_talks($viewer)
  *
  * @param array   $viewer ws_viewer()
  * @param array[] $talks  ws_talk_side_talks()
- * @return array[] key, name, avatar
+ * @return array[] key, name, avatar, avatar_kind or ai (ws_agent_face())
  */
 function ws_talk_side_closed($viewer, $talks)
 {
@@ -115,7 +114,7 @@ function ws_talk_side_closed($viewer, $talks)
 
     foreach ((array) $talks as $key => $talk) {
         if (($talk['last_message_id'] > 0) && (ws_talk_model_id($key) > 0) && !ws_talk_assistant_on($key)) {
-            $out[] = array('key' => (string) $key, 'name' => ws_talk_assistant_name($key), 'avatar' => ws_agent_avatar_url(array()));
+            $out[] = array('key' => (string) $key, 'name' => ws_talk_assistant_name($key)) + ws_assistant_face($key);
         }
     }
 
@@ -154,7 +153,7 @@ function ws_talk_side_time($timestamp, $now)
  * @param array[] $assistants ws_talk_side_assistants()
  * @param array   $talks      ws_talk_side_talks()
  * @param int     $now
- * @return array|null rows (key, name, avatar, channel: the talk's id, unread, time)
+ * @return array|null rows (key, name, avatar, avatar_kind, channel: the talk's id, unread, time)
  */
 function ws_talk_side($assistants, $talks, $now)
 {
@@ -172,6 +171,7 @@ function ws_talk_side($assistants, $talks, $now)
             'key'     => (string) $assistant['key'],
             'name'    => (string) $assistant['name'],
             'avatar'  => (string) $assistant['avatar'],
+            'avatar_kind' => (string) ($assistant['avatar_kind'] ?? ''),
             'channel' => $talk ? (int) $talk['id'] : 0,
             'unread'  => $has_line && ($talk['unread'] > 0),
             'time'    => $has_line ? ws_talk_side_time($talk['last_message_at'], $now) : '',

@@ -20,6 +20,7 @@ module: email_campaign_profiles
 ## How does an update read?
 - `api_campaign_profile_values()` lays the sent fields over the stored row; the action then settles `action_item_id`, `schedule_period`, `schedule_base` as the form does (`pg_email_campaign_profile_action_values()`): every action but `calendar_event_reserved` sends after the action.
 - `schedule_time` is `HH:MM` on the 24-hour clock; `''`/null means any time (stored `00:00:00`, answered null); a chosen `00:00` is stored `00:01:00`. The form's `validate_time()` is skipped for it, since it reads the site's clock format.
+- `page_id` sent while the format is not html is stored, answered as null, and named in `warnings` of the answer and of a dry run (`api_campaign_profile_unused_page_text()`, #23498). Before, the null came back without a word.
 
 ## Who sees which rows?
 - Role < 3 every profile; a user-role owner with the e-mail right only the profiles it created (404 for the rest), as `view_email_campaign_profiles.php`.

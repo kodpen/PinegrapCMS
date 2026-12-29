@@ -440,6 +440,12 @@ function api_storefront_checkout_values($params, $order) {
 
 	}
 
+	if (isset($params['tax_number'])) {
+
+		api_fail_text_too_long('tax_number', trim((string)$params['tax_number']), pg_tax_number_length());
+
+	}
+
 	$errors = array_merge($errors, api_storefront_checkout_tax_errors($params, $order, $values));
 
 	if (!empty($errors)) {

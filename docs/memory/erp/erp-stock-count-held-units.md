@@ -1,6 +1,6 @@
 ---
 name: erp-stock-count-held-units
-description: Which orders' pieces a stock count keeps beside the stock (paid and to send, waiting for their payment, without a shipping address), who reads them, and why a counter sale holds none
+description: Which orders' pieces a stock count keeps beside the stock (paid and to send, waiting for their payment, without a shipping address), who reads them, and what a counter sale holds
 module: stock_count_held
 ---
 
@@ -20,7 +20,7 @@ module: stock_count_held
 
 ## What of an order without a shipping address?
 - The same rule: its line has a Shipped quantity box on View Order too, and until one is typed its pieces are to send. A shop that hands such orders over without typing it sees them named on the count's line.
-- A counter sale (`orders.type` `local`) holds none, also one on "Collect later": that means the money comes later, the goods were handed over at the counter.
+- A counter sale (`orders.type` `local`) holds none but its pre-orders set aside and not handed over (`commerce/counter-sale-preorder.md`), also one on "Collect later": that means the money comes later, the goods were handed over at the counter.
 
 ## Who else reads them?
 - The short pick, by the same read and rule (`pg_pack_held_rows()`, `commerce/pick-pack-short-count.md`), with no condition of its own: the same orders, for one location. Of the short pack's own address it counts only the pieces neither scanned nor missing.

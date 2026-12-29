@@ -124,11 +124,11 @@ function pg_verified_shipping_address_form_card($liveform, $status_rows = '')
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="address_1" class="form-label">' . lang('Address 1') . '</label>
-                                            <input type="text" name="address_1" id="address_1" maxlength="50" required value="' . h($liveform->get_field_value('address_1')) . '" class="form-control' . ($liveform->check_field_error('address_1') ? ' is-invalid' : '') . '" />
+                                            <input type="text" name="address_1" id="address_1" maxlength="' . pg_verified_address_line_length() . '" required value="' . h($liveform->get_field_value('address_1')) . '" class="form-control' . ($liveform->check_field_error('address_1') ? ' is-invalid' : '') . '" />
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="address_2" class="form-label">' . lang('Address 2') . '</label>
-                                            <input type="text" name="address_2" id="address_2" maxlength="50" value="' . h($liveform->get_field_value('address_2')) . '" class="form-control' . ($liveform->check_field_error('address_2') ? ' is-invalid' : '') . '" />
+                                            <input type="text" name="address_2" id="address_2" maxlength="' . pg_verified_address_line_length() . '" value="' . h($liveform->get_field_value('address_2')) . '" class="form-control' . ($liveform->check_field_error('address_2') ? ' is-invalid' : '') . '" />
                                         </div>
                                         <div class="col-12 md:col-3 my-3">
                                             <label for="city" class="form-label"' . $city_label['attrs'] . '>' . $city_label['text'] . '</label>

@@ -1,22 +1,28 @@
 ---
 name: counter-sale-preorder
-description: Create Order and POST /orders refuse a product whose pre-order day is still to come (2026.11.0 only): why, who asks, what stays sold, what replaces it (#23006)
-module: preorder
+description: A pre-order sold at the counter waits for its hand-over; stock that comes in is kept for it first, staff press Hand over the goods on View Order
+module: counter_handover
 ---
 
 ## May a pre-order be sold at the counter?
-- Not while its day is still to come: the line is refused with a sentence that names the day and says the product can be ordered on the site. Architect (2026-12-28), for 2026.11.0 only.
-- Before, the till sold it as goods handed over: the sale completed and nothing said that the product was not here yet.
+- Yes (#23006, PR #23557), by the till and `POST /orders`. Owner (2026-12-28): it is sold and waits for its hand-over (`workflow/decisions-made-product-461.md`).
+- Before, the line counted as handed over at the sale: goods that came in went on sale and nobody was told.
 
-## What comes after 2026.11.0?
-- A pre-order sold at the counter will wait like the site's, and staff will say "Handed over" (#23006, not built yet). That step takes this refusal away: `pg_preorder_counter_refusal()`, its two callers in `includes/local_sale.php`, the sentence in the details of `orders.create`, the test and this file.
+## Which counter line waits?
+- One with a pre-order day whose `show_shipped_quantity` is 1 and `shipped_quantity` is below its quantity: `pg_counter_line_waits_sql()` / `pg_counter_line_wait()` (`includes/fn/counter_handover.php`), read by every other place.
+- The mark is written at the sale, for goods only (no access, ticket, service). Lines sold before that have none and stay handed over.
+- A counter line on plain back order, with no pre-order day, stays handed over.
 
-## Who decides, and who asks?
-- `pg_preorder_counter_refusal($product_id)` alone. `local_sale_product_refusal()` asks it, so every road does: the search, a scanned or typed code, the pasted list, a required product, the check as the sale completes, `POST /orders` and what is built on it.
-- `local_sale_set_qty()` asks it when a line is raised; a line a cart held before is still lowered and removed.
+## What happens when the goods come in?
+- They are set aside for the waiting orders, oldest first (`arrived-goods-waiting-orders.md`): `stock_taken` rises, the stock on sale does not. The notice and the log name the counter's orders too.
+- View Order says how many can be handed over and how many are still on pre-order. "Hand over the goods" (`hand_over_goods.php`) writes `shipped_quantity`, in parts too, never more than was set aside. A form opened before another hand-over changes nothing (its hidden `was`).
+- A line whose proof the buyer has not approved is not handed over: the approval or a refund frees it (`order-line-proofs-delivery-note.md`).
 
-## What is still sold?
-- A product whose day has come, one without a pre-order date, and a pre-order with stock in hand on the site: none is a running pre-order (`pg_preorder_active_date()`).
-- A bundle takes the latest day still to come among its products, so one with a pre-order inside is refused.
+## What do the other screens say?
+- The receipt shows the pre-order while a unit waits. A return takes what was handed over ("1 of 3 sent"); a cancelled sale gives back what was set aside, nothing for units that never came.
+- Pick list and packing slip hold no counter sale: it has no recipient. Its one delivery note waits until all of it is in the shop (`erp/erp-waybill-goods-not-in-shop.md`).
+- The buyer gets no message when the goods come in: the core sends none for a counter sale. The order list has no filter for goods to hand over.
 
-Tests: `tests/counter_sale_preorder_test.php`. Related: docs/memory/commerce/product-preorder.md, docs/memory/commerce/counter-sale-overview.md
+Tests: `tests/counter_handover_test.php`, `tests/counter_sale_preorder_test.php`.
+
+Related: docs/memory/commerce/product-preorder.md, docs/memory/commerce/counter-sale-overview.md, docs/memory/commerce/units-to-send.md

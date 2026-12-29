@@ -60,7 +60,7 @@ function pg_refund_attempts_ready()
  *                       'invoice': whose line ids they are), invoice (its id),
  *                       units (order item id => units), cards (gift card id =>
  *                       the date it had), tell (bool), message,
- *                       cancel_booking (bool or null), freed
+ *                       cancel_booking and put_stock_back (bool or null), freed
  *                       (pg_return_refund_stood() of a return that was
  *                       refunded before, empty for any other)
  * @return string|null JSON; null when there is nothing to keep
@@ -97,6 +97,7 @@ function pg_refund_attempt_details(array $attempt)
         'tell'           => !empty($read['tell']),
         'message'        => is_string($read['message'] ?? null) ? $read['message'] : '',
         'cancel_booking' => isset($read['cancel_booking']) ? (bool) $read['cancel_booking'] : null,
+        'put_stock_back' => isset($read['put_stock_back']) ? (bool) $read['put_stock_back'] : null,
         'freed'          => $list('freed'),
     );
 }

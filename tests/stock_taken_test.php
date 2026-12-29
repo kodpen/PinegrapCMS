@@ -130,7 +130,7 @@ function test_stock_taken_every_seller_takes_through_one_function()
 		array('includes/fn/order_completion.php', 'pg_order_complete_line_stock', "pg_stock_order_take(\$product_id, \$line['quantity'], \$location_id, \$source, \$ref)"),
 		array('includes/fn/bundles.php', 'pg_bundle_take_stock', 'pg_stock_order_take($product_id, $per_bundle * $quantity, $location_id, $source, $ref)'),
 		array('includes/api/outbound/orders.php', 'mp_order_take_stock', "pg_stock_order_take(\$product_id, \$quantity, 0, 'marketplace', \$order_ref)"),
-		array('includes/fn/stock_sales.php', 'pg_order_stock_take_again', 'pg_stock_order_take($product_id, $returned, $location_id, $reason, $ref)'),
+		array('includes/fn/stock_sales.php', 'pg_order_stock_take_again', 'pg_stock_order_take($product_id, $row[\'again\'], $location_id, $reason, $ref)'),
 	);
 
 	foreach ($sellers as $seller) {
@@ -246,11 +246,12 @@ function test_stock_taken_put_back_after()
 function test_stock_taken_take_again()
 {
 	$again = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_take_again');
-	pg_assert_contains('(order_items.stock_returned > 0)', $again, 'only lines a cancel put back');
-	pg_assert_contains('(order_item_components.stock_returned > 0)', $again, 'the stored component rows');
+	$rows = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_again_rows');
+	pg_assert_contains('(order_items.stock_returned > 0)', $rows, 'only lines that gave units back');
+	pg_assert_contains('(order_item_components.stock_returned > 0)', $rows, 'the stored component rows');
 	pg_assert_false(strpos($again, 'pg_bundle_take_stock(') !== false, 'never through the bundle taker, which inserts new rows');
-	pg_assert_contains('SET stock_taken = COALESCE(stock_taken, 0) + " . $taken . ", stock_returned = NULL', $again, 'taken raised, returned cleared');
-	pg_assert_contains("\$result['short'] += \$returned - \$take['taken'];", $again, 'what the stock could not give is counted');
+	pg_assert_contains('SET stock_taken = COALESCE(stock_taken, 0) + " . $taken . ", stock_returned = " . (($kept > 0) ? $kept : \'NULL\') . "', $again, 'taken raised, returned cleared but for refunded units');
+	pg_assert_contains("\$result['short'] += \$row['again'] - \$take['taken'];", $again, 'what the stock could not give is counted');
 }
 
 // 7. The put-back reads only the lines in the order, at the order's location.
@@ -342,7 +343,7 @@ function test_stock_taken_bundle_row_moves_no_stock()
 	$put_back = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_stock_put_back_units');
 	pg_assert_contains('pg_bundle_ids_among(array($product_id))', $put_back, 'the shared put-back refuses a bundle');
 
-	$again = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_take_again');
+	$again = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_again_rows');
 	pg_assert_contains('pg_stock_row_moves_stock($row[\'inventory\'], $row[\'bundle\'])', $again, 'the restore leaves a bundle alone');
 
 	$preview = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_orders_stock_put_back_rows');

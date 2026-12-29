@@ -213,3 +213,45 @@ function test_api_customers_allow_mail()
 	pg_assert_true($found, 'declared');
 }
 
+
+function test_api_customers_create_answers_the_group_it_filed_in()
+{
+	$row = array('id' => '7', 'member_id' => '', 'first_name' => 'Ada', 'last_name' => '', 'email_address' => '', 'company' => '',
+		'mobile_phone' => '', 'business_phone' => '', 'home_phone' => '',
+		'business_address_1' => '', 'business_city' => '', 'business_state' => '', 'business_zip_code' => '', 'business_country' => '', 'lead_source' => '');
+
+	$customer = api_customer_present($row);
+
+	pg_assert_same(4, api_customer_created_present($customer, array('id' => '4', 'name' => 'Buyers', 'email_subscription' => '0'))['contact_group_id'], 'the group sent, or the only one of the owner');
+	pg_assert_same(array('contact_group_id' => null), array_diff_key(api_customer_created_present($customer, null), $customer), 'filed nowhere');
+	pg_assert_same(array_keys(api_customer_created_schema()), array_keys(api_customer_created_present($customer, null)), 'declared as answered');
+	pg_assert_same(false, array_key_exists('contact_group_id', api_customer_schema()), 'a customer may be in several groups: no read names one');
+
+	foreach (api_schema() as $route) {
+
+		if ($route['id'] === 'customers.create') {
+
+			pg_assert_same('CustomerCreated', $route['returns']);
+
+		}
+
+		if (!in_array($route['id'], array('customers.create', 'customers.update'), true)) {
+
+			continue;
+
+		}
+
+		foreach ($route['params'] as $param) {
+
+			if ($param['name'] === 'description') {
+
+				pg_assert_contains('No answer of the API gives it back', $param['description'], $route['id'] . ': the note is written only');
+
+			}
+
+		}
+
+	}
+
+	pg_assert_same(false, array_key_exists('description', api_customer_created_schema()), 'the note may be private to the staff');
+}

@@ -79,6 +79,8 @@ function api_fail_not_found($what = '') { throw new Answered('404 not_found'); }
 function api_fail_validation($message, $field = null) { throw new Answered('422 ' . $field); }
 function api_field_error($field, $code, $message) { return array('field' => $field, 'code' => $code); }
 function api_fail_field_errors($errors) { throw new Answered('422 ' . implode(',', array_column($errors, 'field'))); }
+function api_fail_text_too_long($field, $value, $length) { if (mb_strlen($value) > $length) { throw new Answered("422 " . $field); } }
+function pg_tax_number_length() { return 32; }
 function waf_rate_hits($subject, $scope, $window) { return 0; }
 function waf_rate_exceeded($subject, $scope, $limit, $window) { return false; }
 function pg_schema_has($table, $column = '') { return true; }

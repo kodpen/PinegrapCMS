@@ -126,17 +126,22 @@ function ws_keeper_words_staff($person, $kind, $place, $edits)
 }
 
 /**
- * Was a line of the audit trail written by the site's own hand?
+ * Was a line of the audit trail written by the site's own hand? What an
+ * import or a feed brought in was not, whoever started it.
  *
  * @param string $kind
  * @param int    $place
- * @param array  $line source, user_id
+ * @param array  $line source, user_id, after_json (its start is enough)
  * @return bool
  */
 function ws_keeper_words_hand($kind, $place, $line)
 {
     static $persons = array();
     $user = (int) $line['user_id'];
+
+    if (strpos((string) ($line['after_json'] ?? ''), PG_AUDIT_BROUGHT) === 0) {
+        return false;
+    }
 
     // A visitor who is not signed in has no number.
     if (((string) $line['source'] === 'api') || (($user <= 0) && ((string) $line['source'] === 'site'))) {
@@ -223,6 +228,10 @@ function ws_keeper_words_line($kind, $line, $own)
 {
     $after = json_decode((string) $line['after_json'], true);
     $fields = array();
+
+    if (is_array($after)) {
+        unset($after['brought_in']);
+    }
 
     if (is_array($after) && !empty($after['truncated']) && is_array($after['fields'] ?? null)) {
         // Too large to keep: which of them somebody of the site wrote is not told.
@@ -514,7 +523,7 @@ function ws_keeper_words_events($kind, $id, $place, $row, $until = null)
     }
 
     foreach (pg_audit_ready() ? (array) db_items("SELECT id, user_id, source, action, after_json, created_at FROM audit_log WHERE entity_type = '" . $kind . "' AND entity_id = '" . $id . "'
-        AND ((source IN ('api', 'panel', 'site') AND " . ws_keeper_words_sql() . ") OR after_json LIKE '{\"copied_from\":%')" . ($until ? " AND id < '" . (int) $until['id'] . "'" : '') . " ORDER BY id") : array() as $line) {
+        AND (" . ws_keeper_words_sql() . " OR after_json LIKE '{\"copied_from\":%')" . ($until ? " AND id < '" . (int) $until['id'] . "'" : '') . " ORDER BY id") : array() as $line) {
         $after = json_decode((string) $line['after_json'], true);
         $from = (int) ($after['copied_from'] ?? 0);
 
@@ -552,13 +561,13 @@ function ws_keeper_words_events($kind, $id, $place, $row, $until = null)
 
 /**
  * Of a line of the audit trail, that it brought words (WS_KEEPER_WORDS_NONE)
- * or made the record.
+ * or made the record; of a scheduled job's, that they came from outside.
  *
  * @return string
  */
 function ws_keeper_words_sql()
 {
-    return "(action <> 'update' OR COALESCE(after_json, '') NOT REGEXP '" . WS_KEEPER_WORDS_NONE . "')";
+    return "(source IN ('api', 'panel', 'site') OR after_json LIKE '" . PG_AUDIT_BROUGHT . "%') AND (action <> 'update' OR COALESCE(after_json, '') NOT REGEXP '" . WS_KEEPER_WORDS_NONE . "')";
 }
 
 /**
@@ -603,8 +612,8 @@ function ws_keeper_words_touched($kind, $ids)
     $out = array_column(ws_keeper_words_unasked(ws_keeper_words_kinds()[$kind][3], $ids), 'record_id');
     $places = ws_keeper_words_places($kind, $ids);
 
-    foreach (pg_audit_ready() ? (array) db_items("SELECT DISTINCT entity_id, user_id, source FROM audit_log WHERE entity_type = '" . $kind . "' AND entity_id IN (" . $in . ")
-        AND source IN ('api', 'panel', 'site') AND " . ws_keeper_words_sql()) : array() as $line) {
+    foreach (pg_audit_ready() ? (array) db_items("SELECT DISTINCT entity_id, user_id, source, CASE WHEN after_json LIKE '" . PG_AUDIT_BROUGHT . "%' THEN '" . PG_AUDIT_BROUGHT . "' ELSE '' END AS after_json FROM audit_log WHERE entity_type = '" . $kind . "' AND entity_id IN (" . $in . ")
+        AND " . ws_keeper_words_sql()) : array() as $line) {
         if (!ws_keeper_words_hand($kind, $places[(int) $line['entity_id']] ?? 0, $line)) {
             $out[] = $line['entity_id'];
         }
@@ -621,7 +630,7 @@ function ws_keeper_words_touched($kind, $ids)
 /**
  * Of these records, those with a text known to be another hand's now: what an
  * application wrote, somebody with no right to edit the record, an assistant
- * that knew words from outside with no person's yes, the site importer, a
+ * that knew words from outside with no person's yes, an import, a
  * supplier's feed, or whoever sent a file in; a copy of any of these too. A
  * text the site's own people wrote anew is theirs. What left no such mark is
  * not seen here.

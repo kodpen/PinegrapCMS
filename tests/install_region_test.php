@@ -41,7 +41,7 @@ function test_install_region_unknown_name_has_no_file()
 function test_install_region_every_file_is_whole_and_covers_the_baseline_countries()
 {
 	$countries = install_region_test_baseline_countries();
-	pg_assert_same(240, count($countries), 'baseline countries');
+	pg_assert_same(243, count($countries), 'baseline countries');
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/install/regions/*.php') as $file) {
 		$region = basename($file, '.php');
@@ -236,7 +236,7 @@ function test_install_region_default_has_the_us_and_international_zones_and_meth
 	pg_assert_same(array('us_domestic', 'us_territories', 'international'), array_keys($data['zones']));
 	pg_assert_same(49, count($data['zones']['us_domestic']['states']['US']));
 	pg_assert_same(13, count($data['zones']['us_territories']['states']['US']));
-	pg_assert_same(205, count($data['zones']['international']['countries']));
+	pg_assert_same(208, count($data['zones']['international']['countries']));
 	pg_assert_true(!in_array('US', $data['zones']['international']['countries'], true), 'the US is not international');
 
 	$codes = array();

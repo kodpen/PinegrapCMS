@@ -580,7 +580,9 @@ function pg_signature_store($form_id, $form_field_id, $png, $context = array())
     // half-written signature is worse than none, because it looks like one.
     $temp_path = $file_path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
 
+    // A full disk leaves the bytes that fitted.
     if (@file_put_contents($temp_path, $png) === false) {
+        @unlink($temp_path);
         return false;
     }
 

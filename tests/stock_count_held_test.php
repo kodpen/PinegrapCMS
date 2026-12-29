@@ -32,6 +32,7 @@ function _stock_count_held_rows(PDO $db)
 		'ready' => '(orders.paid_at > 0 OR orders.total = 0)',
 		'active' => ' AND (order_items.saved_for_later = 0)',
 		'left' => pg_shipment_left_shop_sql('parcel', true),
+		'counter' => pg_counter_line_waits_sql('order_items', 'orders', true),
 	)));
 
 	return $result ? $result->fetchAll(PDO::FETCH_ASSOC) : array();
@@ -44,7 +45,7 @@ function _stock_count_held_store()
 	$db = new PDO('sqlite::memory:');
 	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT, order_date INT, paid_at INT, total INT)');
-	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, stock_taken INT, show_shipped_quantity INT, shipped_quantity INT, saved_for_later INT)');
+	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, stock_taken INT, show_shipped_quantity INT, shipped_quantity INT, saved_for_later INT, preorder_date TEXT)');
 	$db->exec('CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_item_id INT, product_id INT, quantity INT, stock_taken INT)');
 	$db->exec('CREATE TABLE shipping_tracking_numbers (order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, delivered_at INT)');
 
@@ -54,8 +55,9 @@ function _stock_count_held_store()
 	}
 
 	foreach (array('1,1,11,4,3,3,0,0,0', '2,2,12,4,2,2,0,0,0', '3,3,13,4,9,NULL,0,0,0', '4,4,14,4,9,9,0,0,0', '5,5,0,4,9,9,0,0,0',
-		'6,6,0,4,4,4,0,0,0', '7,7,17,4,9,9,0,0,0', '8,1,11,4,9,9,0,0,1', '9,1,18,4,5,5,0,0,0', '10,2,12,4,5,5,1,2,0', '11,2,12,4,6,6,1,6,0', '12,2,12,90,2,NULL,0,0,0') as $line) {
-		$db->exec('INSERT INTO order_items VALUES (' . $line . ')');
+		'6,6,0,4,4,4,0,0,0', '7,7,17,4,9,9,0,0,0', '8,1,11,4,9,9,0,0,1', '9,1,18,4,5,5,0,0,0', '10,2,12,4,5,5,1,2,0', '11,2,12,4,6,6,1,6,0', '12,2,12,90,2,NULL,0,0,0',
+		"13,5,0,4,5,3,1,0,0,'2030-01-01'", "14,5,0,4,5,5,1,5,0,'2030-01-01'", "15,5,0,4,5,5,0,0,0,'2030-01-01'") as $line) {
+		$db->exec('INSERT INTO order_items VALUES (' . $line . ((substr_count($line, ',') === 8) ? ',NULL' : '') . ')');
 	}
 
 	// Line 12 is two bundles of three of product 4 and one of product 5.
@@ -80,8 +82,8 @@ function test_stock_count_held_read_runs()
 	}
 
 	sort($seen);
-	pg_assert_same(array('10: product 4, 5 by 1, paying', '12: product 4, 6 by 3, paying', '12: product 5, 0 by 1, paying', '1: product 4, 3 by 1, sending', '2: product 4, 2 by 1, paying', '6: product 4, 4 by 1, paying'), $seen,
-		'the unpaid order, the one without an address and the bundle\'s parts are read; a cart, a cancelled, a counter, an old, a saved and a sent line are not');
+	pg_assert_same(array('10: product 4, 5 by 1, paying', '12: product 4, 6 by 3, paying', '12: product 5, 0 by 1, paying', '13: product 4, 3 by 1, paying', '1: product 4, 3 by 1, sending', '2: product 4, 2 by 1, paying', '6: product 4, 4 by 1, paying'), $seen,
+		'the unpaid order, the one without an address and the bundle\'s parts are read; a cart, a cancelled, a counter sale but its waiting pre-order, an old, a saved and a sent line are not');
 }
 
 function test_stock_count_held_units_of_a_line()

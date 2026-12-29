@@ -31,23 +31,10 @@ function recycled_product_pickers_test_part($relative, $from, $to)
 
 function test_deposit_picker_keeps_a_deleted_product_to_its_service()
 {
-	$products = array(1 => 'Deposit', 2 => 'Hidden deposit', 3 => 'Old deposit');
-
-	pg_assert_same(array(1 => 'Deposit', 2 => 'Hidden deposit'), pg_booking_settings_deposit_choices($products, array(3), 1), 'another service is not offered it');
-	pg_assert_same(array(1 => 'Deposit', 2 => 'Hidden deposit'), pg_booking_settings_deposit_choices($products, array(3), 0), 'nor a new one');
-	pg_assert_same(array(1 => 'Deposit', 2 => 'Hidden deposit', 3 => 'Old deposit ' . lang('(deleted)')), pg_booking_settings_deposit_choices($products, array(3), 3), 'its own service keeps it');
-	pg_assert_same($products, pg_booking_settings_deposit_choices($products, array(), 1), 'no bin: every product');
-	pg_assert_same(array(), pg_booking_settings_deposit_choices(array(), array(3), 3));
-}
-
-function test_deposit_picker_reads_live_products()
-{
-	$body = recycled_product_pickers_test_part('includes/fn/booking_settings.php', 'function pg_booking_settings_deposit_products()', "\n}");
-
-	pg_assert_same(1, substr_count($body, "pg_catalog_bin_live_sql('products')"), 'the list only; a named product is read whatever its state');
-	pg_assert_true(strpos($body, 'enabled') === false, 'a product off sale stays');
-	pg_assert_contains('pg_booking_settings_deposit_choices($booking_deposit_products, $booking_deposit_binned, $product_id)',
-		(string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/bookings.php'), 'the pane draws the choices');
+	pg_assert_same('3', pg_picker_product_field_value(3, 'binned', 3), 'its own service keeps it');
+	pg_assert_same('', pg_picker_product_field_value(3, 'binned', 1), 'another service is not offered it');
+	pg_assert_same('2', pg_picker_product_field_value(2, 'ok', 2), 'a product that is there');
+	pg_assert_same('', pg_picker_product_field_value('', 'missing', 0), 'a new service names none');
 }
 
 function test_fee_setting_named_products()

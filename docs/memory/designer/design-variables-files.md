@@ -15,9 +15,9 @@ module: design_variables
 
 ## How is a file read?
 - `pg_design_variables_tokens_import($text, $model, $defaults)`, pure. A token's last name picks the built-in variable (our names, and `primary`, `secondary`, `background`, `foreground`, `error`, `muted`, `border-radius`, `corners` ...) when its type fits (never under the `own` group, which holds own variables only); a colour without a dark value keeps the design's dark one.
-- A `cubicBezier` token (four numbers, x1 and x2 from 0 to 1) comes as an own easing curve, so a design's stored curves survive Export then Import; before the fix (bug hunt, 2026-12-16) they were exported but counted as left out ("easing"). Out of range it is left out as an easing.
+- A `cubicBezier` token (four numbers, x1 and x2 from 0 to 1) comes as an own easing curve, so a design's stored curves survive Export then Import. Out of range it is left out as an easing.
 - Any other colour or dimension comes as an own variable (key: its path made a slug, an existing key of the same kind is rewritten, one of another kind is left out), up to 24. Everything else is counted by kind as left out (gradient, duration, a font with no place, a reference that leads nowhere, over the limit). References `{group.token}` are followed; the 2025 colour object (`hex` or sRGB `components`) and `#rrggbbaa` (alpha dropped) are read.
-- Every value passes the model's own checks (`pg_design_variable_value()`); the result is normalized.
+- Every value passes the model's own checks (`pg_design_variable_value()`); the result is normalized. A font name with a blank or a leading digit is quoted (#23539).
 
 ## When is a file refused, and what does the person see?
 - Reasons, in a red line under the tab row with the file's name and "Choose another file": "It is not a JSON file.", "It is larger than a tokens file can be." (over 256 KB, `PG_DESIGN_TOKENS_MAX`, checked in the browser too), "It is not a Design Tokens file: no entry in it has a "$value".", "None of its tokens is a colour, a size, a font or a number." Nothing changes.

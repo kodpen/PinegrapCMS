@@ -217,8 +217,8 @@ function test_garden_centre_dates_read_the_pre_order()
 	require_once(PG_FUNCTIONS_DIR . '/shipping.php');
 	$source = pg_test_function_source('pg_order_complete_ship_dates');
 
-	pg_assert_contains('pg_preorder_address_days(', $source, 'a new order\'s two dates');
-	pg_assert_contains("'from' => \$preorder_days['last']", $source, 'the delivery is over when the last goods came');
+	pg_assert_contains('pg_preorder_address_days(', pg_test_function_source('pg_order_complete_preorder_days'), 'a new order\'s two dates');
+	pg_assert_contains("'from' => \$waits['last']", $source, 'the delivery is over when the last goods came');
 	pg_assert_contains('pg_preorder_address_days(', pg_test_function_source('get_delivery_date'), 'the day a method is checked against');
 }
 

@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
+
 /**
  * Checks the theme's name in the form (field 'name'): required, ending in
  * ".css", not ".htaccess" and not used by another file or item. Marks the
@@ -586,4 +588,24 @@ function pg_theme_csv_import_columns($heading)
     }
 
     return '`' . implode('`, `', $columns) . '`';
+}
+
+/**
+ * The rule rows of a system theme CSV import, read from behind its heading:
+ * eight texts each, a short row filled with empty ones, a blank line skipped.
+ *
+ * @param resource $handle
+ * @return array[]
+ */
+function pg_theme_csv_import_rows($handle)
+{
+    $rows = array();
+
+    while (($row = pg_csv_row_read($handle, ',', 8)) !== false) {
+        if ($row !== array(null)) {
+            $rows[] = array_slice(array_pad(array_map('strval', $row), 8, ''), 0, 8);
+        }
+    }
+
+    return $rows;
 }

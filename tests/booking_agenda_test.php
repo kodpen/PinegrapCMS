@@ -441,7 +441,7 @@ function test_booking_agenda_status_sets()
 	pg_assert_same('', pg_booking_agenda_status_sets('confirmed', 'no_show'));
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
-	pg_assert_contains('pg_booking_agenda_status_sets((string) $booking[\'status\'], (string) $status)', $source, 'the status write uses it');
+	pg_assert_contains('pg_booking_agenda_status_sets((string) $booking[\'status\'], (string) $status, ', $source, 'the status write uses it');
 }
 
 // The booking form carries the updated_at it was drawn from: a second press of

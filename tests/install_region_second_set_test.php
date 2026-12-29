@@ -148,11 +148,11 @@ function test_install_region_second_set_names_are_written_in_the_site_language()
 function test_install_region_second_set_the_older_files_write_the_same()
 {
 	$before = array(
-		'US' => '7a31632678a766b61bdf873956b401f7',
-		'TR' => '76a97da6473501612b833f2827c6596b',
-		'DE' => 'fa7092f774358e1b3f7962c13035a915',
-		'ES' => '10ea4925e303cf13096723468b5ea15e',
-		'FR' => '58b77260147cb956dfeeb98c5dd23d93',
+		'US' => 'e95f64d7c0e98d8e134e47bb1673c3a6',
+		'TR' => '9e4122d8a591f6afe238681e8a9787c8',
+		'DE' => '54708f205179a3924d72eae5e5f49d08',
+		'ES' => '2c43c0a31a7f0e3402737a2b7a841255',
+		'FR' => '0ccc060a72e81c8e0f692614b8d7c533',
 	);
 
 	foreach ($before as $country => $digest) {

@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/php_run.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 // What $steps answers on account 7 of a store in pounds: limit 1,000.00,
 // nothing owed. order(), invoice(), receipt(), deposit() write; owes() is what
@@ -62,7 +63,7 @@ function lang($text) { return is_array($text) ? $text['string'] . '|' . implode(
 function escape($value) { return str_replace("'", "''", (string) $value); }
 function erp_money_out($kurus) { return (string) $kurus; }
 function pg_config_text($name) { return ''; }
-function pg_schema_has($table, $column = '') { return $table !== 'config_text'; }
+function pg_schema_has($table, $column = '') { return ($table !== 'config_text') && !in_array($column, array('type', 'gift_card_short', 'follows_kind'), true); }
 function waf_table_has_column($table, $column) { return true; }
 function erp_overdue_column_exists($table, $column) { return true; }
 function pg_order_cod_on_road_sql($alias, $day) { return ''; }
@@ -85,9 +86,10 @@ function entry($kind, $direction, $amount, $currency = 'GBP', $rate = 1, $doc = 
 	$GLOBALS['pdo']->exec("UPDATE erp_accounts SET balance = balance " . (($direction === 'debit') ? '+' : '-') . " $base WHERE id = 7");
 	return (int) $GLOBALS['pdo']->lastInsertId();
 }
-function invoice($id, $total)
+function invoice($id, $total, $order = 0)
 {
-	$GLOBALS['pdo']->exec("INSERT INTO erp_invoices (id, direction, issue_date, due_date, grand_total, grand_total_base) VALUES ($id, 'sales', '" . date('Y-m-d') . "', '" . date('Y-m-d') . "', $total, $total)");
+	$GLOBALS['pdo']->exec("INSERT INTO erp_invoices (id, direction, issue_date, due_date, grand_total, grand_total_base, order_id) VALUES ($id, 'sales', '" . date('Y-m-d') . "', '" . date('Y-m-d') . "', $total, $total, $order)");
+	if ($order) { $GLOBALS['pdo']->exec("UPDATE orders SET erp_invoice_id = $id WHERE id = $order"); }
 	entry('invoice', 'debit', $total, 'GBP', 1, $id);
 }
 function receipt($amount, $currency = 'GBP', $rate = 1, $invoice = 0, $day = '')
@@ -98,9 +100,10 @@ function receipt($amount, $currency = 'GBP', $rate = 1, $invoice = 0, $day = '')
 function deposit($amount) { entry('collection', 'credit', $amount, 'GBP', 1, 0, 1); }
 function owes() { return erp_credit_owed(erp_account(7))['owed'] + erp_storefront_on_account_pending(7); }
 function erp_account($id) { return db_item("SELECT id, credit_limit, balance FROM erp_accounts WHERE id = $id"); }
+function listed() { return (int) db_value('SELECT ' . erp_credit_owed_sql() . ' FROM erp_accounts WHERE id = 7'); }
 function left() { return erp_storefront_on_account_hold(7, 1)['available']; }
 PHP
-	. "\n" . $steps);
+	. "\n" . pg_test_function_text('includes/erp/notify.php', 'erp_overdue_orders') . "\n" . pg_test_function_text('includes/erp/notify.php', 'erp_overdue_unpaid_documents') . "\n" . $steps);
 }
 
 function erp_on_account_paid_test_is($expected, $steps, $message)
@@ -183,4 +186,31 @@ function test_erp_on_account_paid_order_in_the_typed_invoices_warning()
 	pg_assert_contains('|1, 2|95000|105000|5000|100000', $run[0] ?? '', 'with its receipt in the balance the paid one is named, and the sum is the same');
 	pg_assert_same(array('count' => 2, 'total' => 95000, 'paid' => 50000), $run[1] ?? null, 'what is waiting');
 	pg_assert_same(array('count' => 1, 'total' => 45000, 'paid' => 0), $run[2] ?? null, 'the receipt goes with the order the invoice is made from');
+}
+
+// The invoice of a paid order asks for a receipt, not for money: it does not
+// weigh, in the one figure nor in the lists' twin of it (#23287).
+function test_erp_on_account_paid_orders_invoice_does_not_weigh()
+{
+	$both = 'function both() { return array(erp_credit_owed(erp_account(7))["owed"], listed()); } ';
+
+	erp_on_account_paid_test_is(array(array(97000, 97000), array(0, 0), array(0, 0), array(0, 0), 97000), $both . 'order(1, 97000, false); invoice(5, 97000, 1); $a = both(); $pdo->exec("UPDATE orders SET paid_at = 1700000000"); $b = both(); $paid = erp_credit_owed(erp_account(7))["paid"]; receipt(97000); $c = both(); $pdo->exec("INSERT INTO erp_settlements (invoice_id, account_txn_id, doc_date, amount, amount_base) SELECT 5, id, doc_date, amount, amount_base FROM erp_account_transactions WHERE kind = \'collection\'"); $d = both(); echo json_encode(array($a, $b, $c, $d, $paid));',
+		'not paid; paid; its receipt on the account; the receipt on the invoice; what was left out');
+	erp_on_account_paid_test_is(array(array(50000, 50000), array(20000, 20000), 80000), $both . 'invoice(4, 50000); order(1, 97000, true); invoice(5, 97000, 1); $a = both(); receipt(30000, "GBP", 1, 4); echo json_encode(array($a, both(), erp_storefront_on_account_hold(7, 1)["available"]));',
+		'beside an invoice that is owed; 300.00 of that one paid');
+	erp_on_account_paid_test_is(array(-30000, 30000), 'deposit(30000); order(1, 40000, true); invoice(5, 40000, 1); $account = erp_account(7); echo json_encode(array((int) $account["balance"] - 40000, erp_credit_owed($account)["deposit"] + erp_credit_owed($account)["owed"]));', 'a deposit stays named and pays nothing');
+}
+
+// Money on the account frees the limit once: for the invoice, or for the paid
+// order that has none yet, never for both.
+function test_erp_on_account_paid_invoice_and_paid_order_share_the_money()
+{
+	erp_on_account_paid_test_is(array(0, 0, 0), 'order(1, 40000, true); order(2, 40000, true); invoice(5, 40000, 1); $one = owes(); receipt(40000); $two = owes(); receipt(40000); echo json_encode(array($one, $two, owes()));', 'no receipt, one, both');
+}
+
+// Limit 1,000.00, 900.00 owed: the invoice typed for a paid order.
+function test_erp_on_account_paid_orders_draft_adds_nothing()
+{
+	erp_on_account_paid_test_is(array(60000, 0, 40000, 60000), 'order(1, 60000, false); $draft = array("account_id" => 7, "order_id" => 1, "currency" => "GBP"); $add = function () use ($draft) { return erp_credit_adding($draft, 60000, 60000); }; $a = $add(); $pdo->exec("UPDATE orders SET paid_at = 1700000000"); $b = $add(); receipt(40000); $c = $add(); receipt(40000); echo json_encode(array($a, $b, $c, $add()));',
+		'not paid; paid; 400.00 of its receipt on the account; more than it asks');
 }

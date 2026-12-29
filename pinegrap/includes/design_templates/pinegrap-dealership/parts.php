@@ -221,14 +221,10 @@ $vehicles = array(
         'features'    => array(lang('Shelving and roof rack'), lang('Load length of 3.2 m'), lang('Three seats in front'), lang('Six-month warranty'))),
 );
 // 'price' is the number the lists sort on, 'price_label' the words the cards
-// show: the figure of the site's base currency, the dollar's for a currency
-// without its own, in whole units with the currency's sign.
-$base_currency = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENCY_CODE) : 'USD';
+// show: the figure of the site's base currency, in whole units.
 foreach ($vehicles as $key => $v) {
-    $price = isset($v['prices'][$base_currency]) ? $v['prices'][$base_currency] : $v['prices']['USD'];
-    $vehicles[$key]['price']       = $price;
-    $vehicles[$key]['price_label'] = pg_money_placed(pg_format_number($price, 0),
-        html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    $vehicles[$key]['price']       = pg_design_template_price($v['prices']);
+    $vehicles[$key]['price_label'] = pg_design_template_price_text($v['prices']);
 }
 // A vehicle's title as the lists and the request forms name it.
 $vehicle_title = function ($key) use ($vehicles, $makes) {

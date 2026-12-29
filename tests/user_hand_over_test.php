@@ -75,8 +75,9 @@ function pg_initials($name) { return substr($name, 0, 1); }
 function pg_initials_tone() { return 0; }
 function pg_person_name($first, $last, $username = '') { return (string) ($first ?: $username); }
 
-$pdo = new PDO('sqlite::memory:');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+require_once PG_FUNCTIONS_DIR . '/../tests/helpers/sqlite.php';
+$free = function () { return 1; };
+$pdo = pg_test_sqlite(array('GET_LOCK' => $free, 'RELEASE_LOCK' => $free));
 $pdo->exec("CREATE TABLE user (user_id INTEGER, user_role INTEGER, user_username TEXT, user_manage_contacts INTEGER DEFAULT 1, manage_workspace INTEGER DEFAULT 1, manage_workspace_assign INTEGER DEFAULT 0, manage_workspace_board INTEGER DEFAULT 0, manage_workspace_settings INTEGER DEFAULT 0, user_online_timestamp INTEGER DEFAULT 0, user_contact INTEGER DEFAULT 0, timezone TEXT DEFAULT '', user_disabled_at INTEGER DEFAULT 0)");
 $pdo->exec("INSERT INTO user (user_id, user_role, user_username) VALUES (1, 0, 'ada'), (5, 3, 'ben'), (6, 3, 'cem'), (8, 3, 'eda')");
 $pdo->exec("CREATE TABLE opened (user_id INTEGER, contact_id INTEGER)");

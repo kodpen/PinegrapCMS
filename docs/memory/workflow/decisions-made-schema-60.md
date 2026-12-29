@@ -12,7 +12,7 @@ description: Decisions made, schema part 60 (2026-12-01): a site-wide choice of 
 - The question, with its cost said: a site-wide choice of units, the figures still stored in pounds and inches, one new column in `config`. The other ways offered: the switch remembering its last position in the browser, without a schema change; after the launch; as it is.
 - Owner: "Evet, site ayarı olsun".
 - Decided: Site Settings › E-Commerce gets "Units" (kilograms and centimetres, or pounds and inches). The panel's boxes for a weight or a size show and take the chosen units; the columns keep pounds and inches.
-- The schema part: one column, `config.ecommerce_metric_units` (`tinyint(1) unsigned NOT NULL DEFAULT 0`), added by a migration step of the open version with the idempotent helper. A new site is installed with 1.
+- The schema part: one column, `config.ecommerce_metric_units` (`tinyint(1) unsigned NOT NULL DEFAULT 0`), added by a migration step of the open version with the idempotent helper. A new site is installed with 1, in the United States and Liberia with 0 (`commerce/new-site-units.md`).
 - Running sites: the column's default keeps pounds and inches until the administrator changes it; stored figures, the API, import and export, the carriers' requests and the site's templates do not change.
 - Plan: `site-units-setting`, steps UN1 and UN2.
 
