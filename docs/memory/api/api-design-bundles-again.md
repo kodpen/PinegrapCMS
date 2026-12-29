@@ -13,4 +13,7 @@ module: page_bundles_again
 - `DesignBundlePage`, only while `changed_since` is true, else null: `live_state` (to send back), `compare_revision` (what the copy was made from), `changes` (`DesignBundleChange`: user, `changed_at`, `parts`, `revision_no`, null for a change without a revision).
 - `DesignBundle`: `tried_again_in` (the later bundle, one read only, null in the list) and `notes`: what a take-back or a second try says about its drafts, a sentence each, null in every other answer.
 
+## How is a copy of a live page made without a panel session?
+- A copy of a live page (`live_page_id`) is made by `duplicate_page()` with the application's owner named as `person`; it asked the panel session before, and the call answered a redirect to the sign-in (#23503). Never set `sessionuserid` for it: the request would leave a signed-in session.
+
 Related: docs/memory/api/api-design-bundles.md, docs/memory/designer/release-bundle-try-again.md, docs/memory/designer/release-bundle-carried-over.md
