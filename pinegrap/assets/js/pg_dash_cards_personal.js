@@ -1054,13 +1054,15 @@
 
     // What the panel's search found, as pins: the screen shortcuts that match
     // the query (three at most, so records keep their place) and the records
-    // of a type a pin may open, none of them already pinned.
+    // of a type a pin may open, none of them already pinned. A screen pin is
+    // a script of the panel with an optional query (pg_dashboard_v2_pins_clean()):
+    // a part of a screen ("visitors.php#speed") or an outside address is none.
     function pinChoices(answer, types, query, stored) {
         var out = [];
         ((answer && answer.actions) || []).forEach(function (action) {
             var url = String(action.url || "").split("/").pop();
             var pin = {t: "screen", u: url, l: action.label, i: action.icon};
-            if (url && (out.length < 3) && pinActionMatches(query, action) && !pinStored(stored, pin)) {
+            if (/^[a-z0-9_]+\.php(\?[A-Za-z0-9_=&%.,:+-]*)?$/.test(url) && (out.length < 3) && pinActionMatches(query, action) && !pinStored(stored, pin)) {
                 out.push({pin: pin, text: action.label, icon: action.icon || "bi-window"});
             }
         });

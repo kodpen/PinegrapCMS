@@ -6,7 +6,9 @@
  * them to a viewer (the main menu's rules). The search box
  * (includes/panel/search.php) draws its chips from them; the guide's panel
  * topic (includes/fn/agent_guide_panel.php) lists the same screens to an AI
- * agent working in the viewer's browser.
+ * agent working in the viewer's browser. The names of the main menu itself,
+ * read from the menu as it is drawn for the viewer, are added to the search
+ * box's list here too.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -271,4 +273,156 @@ function pg_panel_search_chip_gates($rights)
         'incoming_mail'   => (bool) $r['incoming_mail'],
         'help'            => true,
     );
+}
+
+// The links of the main menu as output_menu() draws it: each row, then each
+// entry of the panels. Each: name (as the menu shows it, without its count
+// or its "(opens in a new tab)"), row (the name of the row whose panel holds
+// it, '' for a row itself), url, icon (its Bootstrap icon, '' when it is
+// drawn otherwise) and asks (the menu puts a question before it follows the
+// link). An entry that only opens a second panel (Other) is no screen and is
+// left out; that panel's entries count to the row it belongs to.
+function pg_panel_menu_entries($menu)
+{
+    $entries = array();
+    $rows = array();
+    $parts = preg_split('/(?=<div id="menu_panel_)/', (string) $menu);
+
+    foreach ($parts as $place => $part) {
+        $row = '';
+
+        if (($place > 0) && preg_match('/^<div id="menu_panel_(\d+)/', $part, $panel)) {
+            $row = isset($rows[$panel[1]]) ? $rows[$panel[1]] : '';
+        }
+
+        preg_match_all('/<a\b((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>(.*?)<\/a>/s', $part, $links, PREG_SET_ORDER);
+
+        foreach ($links as $link) {
+            $attributes = array();
+            preg_match_all('/([a-z][a-z0-9-]*)(?:\s*=\s*(?:"([^"]*)"|\'([^\']*)\'))?/i', $link[1], $pairs, PREG_SET_ORDER);
+
+            foreach ($pairs as $pair) {
+                $attributes[strtolower($pair[1])] = html_entity_decode(isset($pair[3]) ? $pair[3] : (isset($pair[2]) ? $pair[2] : ''), ENT_QUOTES, 'UTF-8');
+            }
+
+            $url = isset($attributes['href']) ? $attributes['href'] : '';
+
+            if (($url === '') || (($place > 0) && isset($attributes['data-pg-menu-panel']))) {
+                continue;
+            }
+
+            if (isset($attributes['data-pg-menu-label'])) {
+                $name = $attributes['data-pg-menu-label'];
+            } else {
+                // The drawing goes first (the Calendars row writes the day in
+                // it); a count and the words for a screen reader follow the name.
+                $name = preg_replace('/<svg\b.*?<\/svg>/s', '', $link[2]);
+                $name = preg_split('/<span class=["\'](?:pg-menu-badge|pg-menu-live|pg-menu-hint|visually-hidden)\b/', $name);
+                $name = html_entity_decode(strip_tags($name[0]), ENT_QUOTES, 'UTF-8');
+            }
+
+            $name = trim(preg_replace('/\s+/u', ' ', $name));
+
+            if ($name === '') {
+                continue;
+            }
+
+            if (($place === 0) && isset($attributes['id']) && preg_match('/^menu_item_(\d+)$/', $attributes['id'], $slot)) {
+                $rows[$slot[1]] = $name;
+            }
+
+            $drawn = (isset($attributes['class']) ? $attributes['class'] : '') . ' ' . $link[2];
+
+            $entries[] = array(
+                'name' => $name,
+                'row'  => $row,
+                'url'  => $url,
+                'icon' => preg_match('/\bbi-(?!me-|chevron-)[a-z0-9-]+/', $drawn, $icon) ? $icon[0] : '',
+                'asks' => isset($attributes['data-confirm-content']),
+            );
+        }
+    }
+
+    return $entries;
+}
+
+// The places of the Workspace list, which a script draws into the main
+// menu's Workspace panel, as entries of pg_panel_menu_entries(): each by the
+// name on its tile and by its full one. $groups: ws_nav_groups().
+function pg_panel_menu_workspace_entries($groups)
+{
+    $entries = array();
+
+    foreach ($groups as $items) {
+        foreach ($items as $item) {
+            foreach (array_unique(array($item['label'], isset($item['short']) ? $item['short'] : $item['label'])) as $name) {
+                $entries[] = array('name' => $name, 'row' => lang('Workspace'), 'url' => html_entity_decode($item['url'], ENT_QUOTES, 'UTF-8'), 'icon' => $item['icon'], 'asks' => false);
+            }
+        }
+    }
+
+    return $entries;
+}
+
+// Every name of the main menu for a viewer. The menu is drawn as a page
+// draws it, so its rights, its switches and its language are the menu's own
+// and no second list of its names is kept.
+function pg_panel_menu_entries_of($user)
+{
+    // output_menu() reads the signed-in user from the global.
+    $before = isset($GLOBALS['user']) ? $GLOBALS['user'] : null;
+    $GLOBALS['user'] = $user;
+
+    $menu = output_menu();
+    $entries = pg_panel_menu_entries($menu);
+
+    // The Workspace panel holds an empty list; with the Workspace off it
+    // holds the person's talks alone.
+    if ((strpos($menu, ' data-ws-side ') !== false) && ws_enabled()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        $entries = array_merge($entries, pg_panel_menu_workspace_entries(ws_nav_groups(ws_viewer($user))));
+    }
+
+    $GLOBALS['user'] = $before;
+
+    return $entries;
+}
+
+// The search box's list with the names of the main menu: an address the list
+// already offers is found by its menu name too, and every other entry gets a
+// line at the end, named after its row ("Shipping - All Containers"), as two
+// rows may hold entries of one name. A link the menu asks before following
+// is left to the list, whose line opens the screen that asks
+// (pg_panel_search_tool_actions()).
+function pg_panel_search_menu_actions($actions, $entries)
+{
+    $places = array();
+
+    foreach ($actions as $place => $action) {
+        $places += array($action['url'] => $place);
+    }
+
+    foreach ($entries as $entry) {
+        if ($entry['asks']) {
+            continue;
+        }
+
+        if (!isset($places[$entry['url']])) {
+            $places[$entry['url']] = count($actions);
+            $actions[] = array(
+                'label' => (($entry['row'] === '') || ($entry['row'] === $entry['name'])) ? $entry['name'] : $entry['row'] . ' - ' . $entry['name'],
+                'icon'  => ($entry['icon'] === '') ? 'bi-window' : $entry['icon'],
+                'url'   => $entry['url'],
+                'keys'  => array(),
+            );
+        }
+
+        $place = $places[$entry['url']];
+
+        if (!in_array($entry['name'], $actions[$place]['keys'], true)) {
+            $actions[$place]['keys'][] = $entry['name'];
+        }
+    }
+
+    return $actions;
 }

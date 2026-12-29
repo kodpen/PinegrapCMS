@@ -77,10 +77,7 @@ function panel_own_record_kinds_test_ask($role, $search, $modules = array('CALEN
 			function pg_panel_search_viewer_gates($user) {
 				return \pg_panel_search_chip_gates(array("role" => $user["role"], "calendar" => true, "manage_emails" => true, "calendars_module" => in_array("CALENDARS", State::$modules, true))) + array("content_review" => false);
 			}
-			function pg_settings_reader($user) { return array("workspace" => false); }
-			function pg_settings_link() { return "settings"; }
-			function pg_settings_categories_for() { return array(); }
-			function pg_settings_tool_groups() { return array(); }
+			function pg_panel_search_actions($user, $gate) { return array(); }
 			function pg_list_search_turkish_charset() { return "utf8mb4"; }
 			function get_folders_that_user_has_access_to() { return array(); }
 			function pg_booking_ready() { return false; }
