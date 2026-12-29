@@ -4187,6 +4187,7 @@
     "{var} of 12": "12'de {var}",
     "{var} of shape": "{var} biçim değeri",
     "{var} of spacing": "{var} boşluk değeri",
+    "{var} of the document's pictures could not be stored, so the page was built without them. Add them to the page yourself.": "Belgedeki resimlerden {var} tanesi saklanamadı; sayfa onlarsız oluşturuldu. Bu resimleri sayfaya kendiniz ekleyin.",
     "{var} of them are still in use. They are taken off this design's pages; in other designs their places are left empty.": "Bunların {var} tanesi hâlâ kullanılıyor. Bu tasarımın sayfalarından kaldırılırlar; başka tasarımlarda yerleri boş kalır.",
     "{var} of them are still in use: their places on those pages are left empty.": "{var} tanesi hâlâ kullanılıyor: o sayfalardaki yerleri boş kalır.",
     "{var} of type": "{var} yazı değeri",
