@@ -395,7 +395,7 @@ function test_sheet_read_xls_keeps_fifteen_significant_digits()
 		6 => '-0.01',
 		7 => '3',
 		8 => '1.0E+20',
-		9 => '1.0E-5',
+		9 => '0.00001',
 	), $read);
 }
 

@@ -17,7 +17,7 @@ Hunt of 2026-12-28, #22988: a sandbox with 50,000 orders (48,572 complete), 30,0
 - Its Export this view to Excel failed at every size, since the screen never answered the ticket (`ui/list-view-export-printed.md`).
 
 ## What was left?
-- An Orders search with no result, or with less than one batch, reads the view twice (2.66 s): `pg_list_table_page()` counts, then reads. Issue #23019; no index is needed.
+- An Orders search over all years reads every order once: 3 to 4 s with 120,000 orders (#23247). `pg_list_table_page()` counts only when the first batch has a next one.
 
 ## What reads clean, in seconds?
 - Dashboard 0.07, its cards up to 0.81. Orders of a month 0.19, a year 0.49, all 0.65; each advanced filter alone up to 1.11, its late parts (figures, summary, counts) up to 1.34 (Shipping Status: shipped). Search that finds something 0.7–1.3.

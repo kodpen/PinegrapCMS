@@ -109,6 +109,7 @@ function site_keeper_context_test_run($script)
 	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY, start_key TEXT, context TEXT DEFAULT '')");
+$pdo->exec("CREATE TABLE ws_site_keeper_wakes (id INTEGER PRIMARY KEY, duty TEXT, matter TEXT, note TEXT DEFAULT '', outside INTEGER DEFAULT 0, chain INTEGER DEFAULT 0, due_at INTEGER DEFAULT 0, run_id INTEGER)");
 $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY, run_id INTEGER, flow_id INTEGER, node_id TEXT, actor_id INTEGER, status TEXT, outcome TEXT, config TEXT, log TEXT NULL, started_at INTEGER, finished_at INTEGER)");
 $pdo->exec("CREATE TABLE orders (id INTEGER, last_modified_timestamp INTEGER, status TEXT)");
 $pdo->exec("ALTER TABLE ws_assist_jobs ADD COLUMN trial INTEGER DEFAULT 0");
@@ -222,6 +223,13 @@ $out[] = ws_keeper_moved_on($cut(4, array('order:3'), array('node_id' => 'd_b'))
 $out[] = ws_keeper_moved_on($cut(5, array()));
 $out[] = ws_keeper_moved_on($cut(6, array('order:3'), array('log' => null)));
 $out[] = ws_keeper_moved_on($cut(7, array('order:3')));
+$told = function ($id, $words, $opened, $shut = array()) { return job($id, array('log' => '{"kind":"stopped"}', 'config' => json_encode(array('keeper_run' => array('words' => $words), 'keeper' => array('opened' => $opened, 'shut' => $shut))))); };
+$out[] = ws_keeper_moved_on($told(8, 'one', array('order:3')));
+$out[] = ws_keeper_moved_on($told(9, 'two', array('order:3')));
+$out[] = ws_keeper_moved_on($told(10, 'three', array()));
+$out[] = ws_keeper_moved_on($told(11, 'three', array('order:3'), array('order:3')));
+$out[] = ws_keeper_moved_on($told(12, 'three', array('order:3')));
+$out[] = ws_keeper_moved_on($told(13, 'three', array('order:3')));
 PHP
 	);
 
@@ -229,7 +237,45 @@ PHP
 		return;
 	}
 
-	pg_assert_same(array(true, true, false, true, false, true, true), $out, 'the first cut one, a new record, the same ones, another duty, none, and after a run that was not cut');
+	pg_assert_same(array(true, true, false, true, false, true, true), array_slice($out, 0, 7), 'the first cut one, a new record, the same ones, another duty, none, and after a run that was not cut');
+	pg_assert_same(array(false, true, false, true, true, false), array_slice($out, 7), 'a run without a mark before it, other words begin the list anew, but opening none is no move; what was only looked at is new, and the same again is not');
+}
+
+// A record opened while no change is left was only looked at: the run that goes
+// on opens it again, unless this one still came to it with a change left.
+function test_site_keeper_context_opened_with_no_change_left_is_not_done()
+{
+	$code = pg_test_function_text('includes/workspace/site_keeper_context.php', 'ws_keeper_call_kept')
+		. pg_test_function_text('includes/workspace/site_keeper_run.php', 'ws_keeper_changes_left') . pg_test_function_text('includes/workspace/site_keeper_run.php', 'ws_keeper_duty_changes');
+	$out = pg_test_php_run('$code = ' . var_export(preg_replace('~require_once\(PG_FUNCTIONS_DIR[^;]*;~', '', $code), true) . ";\n" . <<<'PHP'
+define('WS_ASSIST_CHANGES_DEFAULT', 20); $left = 1; $level = 'propose'; $config = array();
+function ws_assist_job($id) { return array('id' => $id, 'config' => '{}'); }
+function ws_keeper_job_duty($job) { return array('key' => 'a', 'text' => 'x', 'areas' => array('pages' => 'read', 'orders' => $GLOBALS['level'])); }
+function ws_assist_changes_cap($box, $proposed) { return max(0, min($box, $proposed + $GLOBALS['left'])); }
+function ws_assist_proposed_count($id) { return 0; }
+function ws_assist_config_change($id, $change) { $GLOBALS['config'] = $change($GLOBALS['config']); }
+function ws_keeper_read_keep($id, $opened) {}
+eval($code);
+$open = function ($id, $turn) { ws_keeper_call_kept(1, array('order:' . $id), $turn); };
+$shut = function () { return $GLOBALS['config']['keeper']['shut'] ?? array(); };
+$open(1, 1); $out['one left'] = $shut();
+$left = 0; $open(1, 2); $open(2, 3); $open(3, 4); $out['none left'] = $shut();
+$out['opened'] = $config['keeper']['opened'];
+$left = 1; $open(3, 5); $out['again with one'] = $shut();
+$level = 'read'; $left = 0; $open(4, 6); $out['only looks'] = $shut();
+echo json_encode($out);
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $out['one left'] ?? $out);
+	pg_assert_same(array('order:2', 'order:3'), $out['none left'], 'the one opened before stays done');
+	pg_assert_same(array('order:1', 'order:2', 'order:3'), $out['opened']);
+	pg_assert_same(array('order:2'), $out['again with one']);
+	pg_assert_same(array('order:2'), $out['only looks'], 'a duty that changes nothing needs none');
 }
 
 function test_site_keeper_context_who_reads_for_the_keeper()
@@ -365,9 +411,21 @@ $out['one matter'] = array(ws_keeper_pass($now(9, 'event:12'), true)['runs'], ws
 $out['events alone'] = ws_keeper_pass($now(9, 'event:12'), false)['runs'];
 $ran(9, array('order:94'), array('order:94')); $ran(10, array('order:95'), array(), array('log' => null)); $pdo->exec("INSERT INTO ws_flow_runs (id, start_key, context) VALUES (9, 'manual:c', '{\"by_hand\":5,\"told\":\"Order 94\"}'), (10, 'manual:d', '{\"by_hand\":5,\"told\":\"Order 95\"}')");
 $out['orders between'] = ws_keeper_pass($now(11), true);
-if (!function_exists('ws_flow_run')) { function ws_flow_run($id) { return array('id' => $id); } function ws_flow_run_context($run) { return array('by_hand' => 5) + (((int) $run['id'] === 12) ? array('told' => 'Order 96') : array()); } }
+// Whose run it is asks for the keeper's own number.
+function ws_flow_run($id) { return db_items('SELECT * FROM ws_flow_runs WHERE id = ' . (int) $id)[0] ?? null; }
+function ws_flow_run_context($run) { return json_decode((string) $run['context'], true); }
+$pdo->exec("INSERT INTO ws_flow_runs (id, start_key, context) VALUES (12, 'manual:e', '{\"by_hand\":5,\"told\":\"Order 96\"}'), (13, 'manual:f', '{\"by_hand\":5}')");
 $ran(13, array('order:7'), array(), array('actor_id' => PG_SITE_KEEPER_ID));
 $out['its own order'] = array(ws_keeper_pass(array('run_id' => 12, 'actor_id' => PG_SITE_KEEPER_ID) + $now(14, 'manual:e'), true)['runs'], ws_keeper_pass(array('run_id' => 13, 'actor_id' => PG_SITE_KEEPER_ID) + $now(14, 'manual:f'), true)['runs']);
+$pdo->exec('DELETE FROM ws_assist_jobs WHERE id > 8'); $pdo->exec('DELETE FROM ws_flow_runs WHERE id > 8');
+$ran(9, array('order:8'), array(), array('actor_id' => PG_SITE_KEEPER_ID));
+// Run 12 is the site's own wake after a cut run, run 13 one the assistant set.
+$pdo->exec("INSERT INTO ws_flow_runs (id, start_key) VALUES (12, 'wake:4'), (13, 'wake:5')");
+$listed = array('keeper_run' => array('wake' => 'wake:4', 'in_list' => true));
+$out['by a wake'] = array(ws_keeper_pass(array('config' => json_encode($listed)) + $now(12), true)['runs'], ws_keeper_pass($now(12, 'wake:5'), true)['runs']);
+$ran(11, array('order:9', 'order:10'), array()); $out['after the button'] = ws_keeper_pass($now(12), true)['runs']; db_items("DELETE FROM ws_assist_jobs WHERE id = 11");
+job(12, array('log' => '{"kind":"stopped","values":{"why":"steps"}}', 'config' => json_encode($listed + array('keeper' => array('opened' => array('order:8')))))); $ran(13, array('order:96'), array());
+$out['after a wake'] = array(ws_keeper_pass($now(14), true)['runs'], in_array('order:8', ws_keeper_pass($now(14), true)['done'], true), in_array('order:96', ws_keeper_pass($now(14), true)['done'], true));
 PHP
 	);
 
@@ -381,6 +439,9 @@ PHP
 	pg_assert_same(3, $out['events alone'], 'a duty with no wake by the clock');
 	pg_assert_same($out['goes on'], $out['orders between'], 'a person\'s order is no part of the list and closes none');
 	pg_assert_same(array(0, 1), $out['its own order'], '"Run now" does the duty\'s own work');
+	pg_assert_same(array(2, 0), $out['by a wake'], 'the site\'s own wake goes on with the list, one for a matter does not');
+	pg_assert_same(3, $out['after the button'], 'a run that is no wake counts');
+	pg_assert_same(array(3, true, false), $out['after a wake']);
 }
 
 // A list longer than one run, over days: each run reads the list anew, opens

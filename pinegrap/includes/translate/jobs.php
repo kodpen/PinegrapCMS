@@ -1142,7 +1142,7 @@ function pg_tr_csv_row_untouched($mark, $language, $translation)
 /**
  * Reads a CSV written by pg_tr_csv_export() (or one shaped like it) and
  * writes the translations it carries. Rows are matched by hash; a row whose
- * hash no longer exists is counted as stale; an empty translation and a row
+ * hash no text of the site has any more is counted as stale; an empty translation and a row
  * with no cell filled in are skipped. A refused row is counted as rejected
  * and named in 'problems' with its file line and reason. A file without the
  * hash or translation column writes nothing and says so in 'error', as does
@@ -1217,7 +1217,7 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false, $e
             continue;
         }
 
-        $strings = pg_tr_strings_by_hash(array($hash));
+        $strings = pg_tr_strings_by_hash(array($hash), true);
 
         if (!isset($strings[$hash])) {
             $summary['stale']++;

@@ -154,7 +154,7 @@ $GLOBALS["kinds"] = array("return" => array("label" => "Return", "tag" => "", "a
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/returns.php"));
 foreach (array("pg_return_stamp_column", "pg_return_text") as $name) { preg_match("/^function " . $name . "\\(.*?^}$/ms", $source, $code); eval($code[0]); }
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/return_invoice_found.php"));
-foreach (array("mine", "units", "found", "issued") as $name) { preg_match("/^function pg_return_invoice_" . $name . "\\(.*?^}$/ms", $source, $code); eval($code[0]); }
+foreach (array("mine", "units", "found", "paper", "issued") as $name) { preg_match("/^function pg_return_invoice_" . $name . "\\(.*?^}$/ms", $source, $code); eval($code[0]); }
 if (!defined("PG_RETURN_NOTE_MAX")) { define("PG_RETURN_NOTE_MAX", 2000); }
 $refund = array("type" => "return", "id" => 21, "fields" => array("status" => "refunded", "amount" => "5000", "method" => "manual"));
 $paper = array("type" => "return", "action" => "return_inv", "id" => 21);
@@ -238,5 +238,5 @@ return $out;');
 	pg_assert_same(array(array(false, false, false), array(true, false, false), array(false, false, false), array(true, false, false), array(false, false, false)), $ran['out'], json_encode($ran));
 
 	$figures = pg_test_function_source('pg_return_refund_figures');
-	pg_assert_contains("(\$source['source'] === 'invoice') && !pg_return_invoice_issued(\$return_id, \$source)", $figures, 'the refund and the card ask it');
+	pg_assert_contains("(\$source['source'] === 'invoice') && (\$paper === null)", $figures, 'the refund and the card ask it');
 }

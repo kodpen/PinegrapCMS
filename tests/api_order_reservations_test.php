@@ -95,6 +95,9 @@ function test_api_order_reservations_events()
 	$event = pg_event_ticket_line_event($line, 3, 4, array('shared' => false, 'windows' => array(4 => array(86400, 90000))));
 
 	pg_assert_same(array(3, 4, 2, null, '1970-01-02T00:00:00Z', '1970-01-02T01:00:00Z'), array($event['id'], $event['recurrence_number'], $event['quantity'], $event['contact_id'], $event['start_at'], $event['end_at']));
+	pg_assert_same(2, $event['places']);
+	pg_assert_same(20, pg_event_ticket_line_event(array('piece_places' => 10) + $line, 3, 4, array('shared' => false, 'windows' => array()))['places'], 'two groups of ten');
+	pg_assert_same(0, pg_event_ticket_line_event(array('piece_places' => 0) + $line, 3, 4, array('shared' => false, 'windows' => array()))['places'], 'a kind that takes no place');
 	pg_assert_same(null, pg_event_ticket_line_event($line, 3, 4, array('shared' => false, 'windows' => array()))['start_at'], 'a date that is gone');
 	pg_assert_same(array('day' => '2026-11-22', 'dates' => array(array('event_id' => 3, 'recurrence_number' => 1), array('event_id' => 4, 'recurrence_number' => 0))),
 		pg_calendar_day_close_event('2026-11-22', array('off' => array('3:1', '4:0'))));

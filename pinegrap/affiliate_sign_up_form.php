@@ -135,7 +135,7 @@ if (!isset($_POST['submit'])) {
                 "SELECT zip_code_required FROM countries
                 WHERE code = '" . e($liveform->get('country')) . "'")
         ) {
-            $liveform->validate_required_field('zip_code', lang(array('string'=>'{var:1} is required.','vars'=>lang('Zip/Postal Code') )) );
+            $liveform->validate_required_field('zip_code', pg_address_required_error('zip', $liveform->get('country')) );
         }
     }
 

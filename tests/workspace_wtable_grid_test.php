@@ -61,6 +61,21 @@ function test_ws_wtable_grid_text_rows()
 	pg_assert_same(30, ws_wtable_grid_text_rows(str_repeat("line\n", 80)));
 }
 
+// The page's notice stands behind the open drawer: the drawer that a refused
+// save comes back to says why itself, above its fields.
+function test_ws_wtable_grid_row_drawer_says_a_refusal()
+{
+	$drawer = array('action' => 'workspace_wtables.php', 'title' => 'Row 4', 'icon' => 'bi-pencil', 'form' => '<input name="x">', 'submit' => 'Save', 'delete' => '<button>Delete</button>');
+	$html = ws_wtable_grid_row_drawer($drawer + array('refused' => 'Changed <meanwhile>'));
+
+	pg_assert_contains('role="alert">Changed &lt;meanwhile&gt;</div><input name="x">', $html, 'the reason above the fields');
+	pg_assert_same(false, strpos(ws_wtable_grid_row_drawer($drawer), 'role="alert"'), 'nothing refused, nothing said');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
+	pg_assert_contains("'text'   => ws_wtable_screen_refusal_text(\$result),", $screen, 'the refusal is kept for the drawer');
+	pg_assert_contains("'refused' => (string) (\$mine['text'] ?? ''),", $screen, 'and handed to it');
+}
+
 // The row drawer: the post goes through the screen's form, Delete at the
 // left of an existing row, Save or Add at the right; no Cancel.
 function test_ws_wtable_grid_row_drawer()
@@ -124,6 +139,41 @@ function test_ws_wtable_grid_cell_change()
 	// Money to minor units, rounded, as the drawer reads it.
 	$money = array('type' => 'money', 'options' => array('decimals' => 2));
 	pg_assert_same(ws_wtable_screen_cell_from_form($money, '12.345'), ws_wtable_grid_cell_change(9, $money, '12.345', 1)['cells']['9']);
+}
+
+// Two people on one row: what a person changed since the form was drawn is
+// laid over the row as it is now; a cell both changed is named, and one
+// both gave the same value is neither.
+function test_ws_wtable_grid_cells_onto()
+{
+	$columns = array(
+		'5' => array('type' => 'text', 'options' => array()),
+		'6' => array('type' => 'number', 'options' => array()),
+		'7' => array('type' => 'number', 'options' => array()),
+		'9' => array('type' => 'checkbox', 'options' => array()),
+		'10' => array('type' => 'formula', 'options' => array()),
+	);
+	$was = array('5' => "Oak\r\nRovers", '6' => '', '7' => '', '9' => '');
+	$typed = array('5' => "Oak\nRovers", '6' => '', '7' => '2', '9' => '0');
+
+	$pick = function ($stored) use ($columns, $was, $typed) {
+		return ws_wtable_grid_cells_onto($columns, $stored, $was, $typed);
+	};
+
+	pg_assert_same(array('changed' => array('7'), 'cells' => array('7' => 2.0), 'clash' => array()),
+		ws_wtable_grid_cells_onto($columns, array('5' => "Oak\nRovers", '6' => 0), $was, $typed), 'the other goal stays 0');
+	pg_assert_same(array('changed' => array('7'), 'cells' => array(), 'clash' => array('7')), $pick(array('7' => 0)), 'both changed it');
+	pg_assert_same(array('changed' => array('7'), 'cells' => array(), 'clash' => array()), $pick(array('7' => 2)), 'both typed the same');
+	pg_assert_same(array('changed' => array('9'), 'cells' => array('9' => true), 'clash' => array()),
+		ws_wtable_grid_cells_onto($columns, array('6' => 1), array('9' => ''), array('9' => '1')), 'a box alone');
+	pg_assert_same(array('changed' => array('6'), 'cells' => array('6' => null), 'clash' => array()),
+		ws_wtable_grid_cells_onto($columns, array('6' => 0), array('6' => '0'), array('6' => '')), 'emptied');
+
+	// A cell whose earlier value the form did not say is never written over.
+	pg_assert_same(array('changed' => array('6'), 'cells' => array(), 'clash' => array('6')),
+		ws_wtable_grid_cells_onto($columns, array('6' => 3), array(), array('6' => '1')));
+	pg_assert_same(array('changed' => array(), 'cells' => array(), 'clash' => array()),
+		ws_wtable_grid_cells_onto($columns, array('6' => 3), array('6' => array('x')), array('6' => array('y'))), 'no text');
 }
 
 // A refused cell is told in the store's words: its own code, else the

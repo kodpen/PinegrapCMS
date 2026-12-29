@@ -952,11 +952,11 @@ function ws_canvas_edit_error_text($error)
         case 'background':
             return lang('A background is #rrggbb or transparent.');
         case 'scene':
-            return lang('A scene operation is add, choose, remove, transition, duration, rename or move, its scene named by its id or its name; a name is up to 80 letters no other scene has, a position counts from 1; a canvas of one scene has none to choose, remove, rename or move.');
+            return lang('A scene operation is add, choose, remove, transition, duration, rename or move, its scene named by its id or its name; a name is up to 80 letters no other scene has, a position counts from 1; duration is 1000 to 60000 whole ms, on a canvas of one scene too; a transition is none, fade, slide, zoom or wipe, its ms 100 to 2000; a canvas of one scene has none to choose, remove, rename, move or give a transition.');
         case 'group':
             return lang('group takes members, two layers or more of the open scene named by their id or name, not all in one group already; ungroup takes group, the id of a group of the open scene (grp in the read).');
         case 'key':
-            return lang('Key operations name a layer or a group (its id from grp), t in ms from 0 to the animation\'s length (motion.duration in the read), and only values in range: x and y -16000 to 16000, scale 0.05 to 10, rot -3600 to 3600 degrees, opacity 0 to 1, ease linear, out, in, in-out, back or bounce; key_move also takes new_t.');
+            return lang('Key operations name a layer or a group (its id from grp), t in ms from 0 to the animation\'s length (motion.duration in the read; {"op":"scene","action":"duration","duration":10000} as an edit makes it 10 seconds), and only values in range: x and y -16000 to 16000, scale 0.05 to 10, rot -3600 to 3600 degrees, opacity 0 to 1, ease linear, out, in, in-out, back or bounce; key_move also takes new_t.');
         case 'key_none':
             return lang('There is no key at that time: see keys in the read.');
         case 'key_group':

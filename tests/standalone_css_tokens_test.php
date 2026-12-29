@@ -47,3 +47,17 @@ function test_standalone_css_tokens_approval_no_bs_reads()
 	$rules = preg_replace('/:root,\s*\[data-bs-theme\]\s*\{[^}]*\}/', '', $source);
 	pg_assert_true(strpos($rules, 'var(--bs-') === false, 'rule reads a --bs-* variable');
 }
+
+// The certificate pages load Bootstrap 6 alone: a --bs-* name of Bootstrap 5
+// there drops its declaration, as the white text of a button with no fill.
+function test_standalone_css_tokens_certificate_names_are_bootstrap_6()
+{
+	$path = 'assets/css/certificate.css';
+	$source = standalone_css_tokens_source($path);
+
+	preg_match_all('/var\(\s*(--bs-[a-z0-9-]+)/', $source, $reads);
+	preg_match_all('/(--bs-[a-z0-9-]+)\s*:/', standalone_css_tokens_source('assets/lib/bootstrap-6/css/bootstrap.min.css'), $defined);
+
+	pg_assert_true(count($reads[1]) > 4, $path . ' reads Bootstrap\'s variables');
+	pg_assert_same(array(), array_values(array_diff(array_unique($reads[1]), $defined[1])), $path . ': --bs-* names Bootstrap 6 does not define');
+}

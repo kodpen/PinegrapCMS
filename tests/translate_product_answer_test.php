@@ -48,3 +48,21 @@ function test_translate_product_answer_wiring()
 	$json = substr($content, $from, 1600);
 	pg_assert_contains('pg_tr_render_html_value($decoded, $lookup)', $json, 'a rich-text value by its blocks');
 }
+
+// The rows of products bought together are written by a script after the
+// page: their names, their links and a drawn part go through the language.
+function test_translate_cross_sell_answers_wiring()
+{
+	$items = array(array('id' => 7, 'short_description' => 'Cod fillet', 'url' => '/product/cod', 'image_alt' => 'A cod'));
+
+	pg_assert_same($items, pg_tr_shop_items($items), 'unchanged in the source language');
+	pg_assert_same(array(), pg_tr_shop_items(array()));
+	pg_assert_same('x', pg_tr_shop_items('x'), 'no list');
+
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/commerce.php');
+
+	pg_assert_contains("\$response['items'] = pg_tr_shop_items(\$response['items']);", $panel, 'get_cross_sell_items');
+	pg_assert_contains("'items' => pg_tr_shop_items(\$_x_items)", $panel, 'get_cross_sell_for_product');
+	pg_assert_contains("'html' => pg_tr_email(pg_version_html_answer(\$_x_html))", $panel, 'the drawn cross-sell part');
+	pg_assert_contains("'html' => pg_tr_email(pg_version_html_answer(\$html))", $panel, 'the drawn quantity prices and attributes');
+}

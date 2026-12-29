@@ -1956,7 +1956,9 @@ function erp_bank_name_fold($text)
 /**
  * Where a name stands in a bank line's words as whole words: a letter against
  * a letter at either end of it makes it part of another word ("Market" in
- * "SUPERMARKET"), a digit or a mark does not. Pure.
+ * "SUPERMARKET"), and a digit against a digit part of another number
+ * ("Daire 4" in "DAIRE 49"). A digit against a letter or a mark does not.
+ * Pure.
  *
  * @param string $words  folded with erp_bank_name_fold()
  * @param string $name   folded alike
@@ -1971,8 +1973,12 @@ function erp_bank_name_places($words, $name)
     }
 
     for ($at = strpos($words, $name); $at !== false; $at = strpos($words, $name, $at + 1)) {
-        $joined = (preg_match('/^\p{L}/u', $name) && preg_match('/\p{L}\p{M}*$/Du', substr($words, 0, $at)))
-            || (preg_match('/\p{L}\p{M}*$/Du', $name) && preg_match('/^[\p{L}\p{M}]/u', substr($words, $at + strlen($name))));
+        $before = substr($words, 0, $at);
+        $after = substr($words, $at + strlen($name));
+        $joined = (preg_match('/^\p{L}/u', $name) && preg_match('/\p{L}\p{M}*$/Du', $before))
+            || (preg_match('/\p{L}\p{M}*$/Du', $name) && preg_match('/^[\p{L}\p{M}]/u', $after))
+            || (preg_match('/^\d/', $name) && preg_match('/\d$/D', $before))
+            || (preg_match('/\d$/D', $name) && preg_match('/^\d/', $after));
 
         if (!$joined) {
             $places[] = $at;

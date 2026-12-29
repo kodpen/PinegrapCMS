@@ -184,3 +184,33 @@ function test_design_template_all_threads_draw_the_photo_of_a_comment()
 		}
 	}
 }
+
+// The page writes a picture's width and height from its props only, so a
+// size among the attributes is lost: the picture shows at its file's size,
+// and beside a text it pushed the page wider than a phone.
+function test_design_template_all_pictures_keep_their_size_in_props()
+{
+	foreach (_tpl_all_ids() as $id) {
+		$tpl = _tpl_threads_tpl($id);
+		$lost = array();
+		foreach (array('pages', 'shared', 'widgets') as $part) {
+			foreach (isset($tpl[$part]) ? $tpl[$part] : array() as $key => $item) {
+				if (empty($item['tree'])) {
+					continue;
+				}
+				foreach (_tpl_threads_nodes($item['tree']) as $node) {
+					$props = isset($node['props']) ? $node['props'] : array();
+					if (!isset($props['contentType']) || $props['contentType'] !== 'image') {
+						continue;
+					}
+					foreach (isset($props['_attrs']) ? (array) $props['_attrs'] : array() as $attr) {
+						if (in_array($attr['name'], array('width', 'height'), true)) {
+							$lost[] = $part . ' ' . $key . ': ' . (isset($props['alt']) ? $props['alt'] : '');
+						}
+					}
+				}
+			}
+		}
+		pg_assert_same(array(), array_values(array_unique($lost)), $id . ': picture sizes are props');
+	}
+}

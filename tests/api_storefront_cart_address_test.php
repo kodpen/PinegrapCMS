@@ -23,7 +23,7 @@ require_once(__DIR__ . '/helpers/php_run.php');
 function _storefront_cart_address_written($addresses)
 {
 	$setup = 'define("PG_API_ENTRY", true); define("PG_FUNCTIONS_DIR", $pg_dir); define("ECOMMERCE_SHIPPING", true);'
-		. 'class liveform { function __construct($name) {} function assign_field_value($name, $value) {} function field_error_texts() { return array(); } function remove() {} }'
+		. 'class liveform { private $v = array(); function __construct($name) {} function assign_field_value($name, $value) { $this->v[$name] = $value; } function get_field_value($name) { return $this->v[$name] ?? ""; } function field_error_texts() { return array(); } function remove() {} }'
 		. 'function lang($text) { return is_array($text) ? $text["string"] : $text; } function escape($value) { return addslashes((string) $value); }'
 		. 'function api_storefront_cart_change($work) { $work(5); }'
 		. 'function api_rows($sql) { return (strpos($sql, "FROM ship_tos") !== false) ? array(array("id" => "9", "salutation" => "Mr.", "first_name" => "Ann", "last_name" => "Lee", "company" => "", "address_1" => "1 Main St", "address_2" => "", "city" => "Mobile", "state" => "AL", "zip_code" => "36602", "country" => "US", "phone_number" => "", "address_type" => "business", "district" => "Old Quarter")) : array(array("code" => "AL", "name" => "Alabama")); }'

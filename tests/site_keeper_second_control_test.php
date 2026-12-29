@@ -182,3 +182,73 @@ function test_site_keeper_second_control_answers_in_fields()
 	$verdicts = ws_keeper_second_verdicts(ws_ai_clean(ws_ai_strip_text_calls($text)), array(9), array('of' => array('aaaaaa' => 9), 'control' => 'cccccc'));
 	pg_assert_same(array('ok' => false, 'reason' => 'Says "<b>50 %</b>" of what'), $verdicts[9]);
 }
+
+// An answer of a request is cut at 3,900 characters: the whole list stays under
+// it, with the reasons as long as they can be.
+function test_site_keeper_second_control_a_long_answer_is_read_whole()
+{
+	foreach (array(30, 90) as $count) {
+		$of = array();
+		$given = array(array('item' => 'cccccc', 'suitable' => false, 'reason' => str_repeat('Unfit "text". ', 30)));
+
+		for ($at = 1; $at < $count; $at++) {
+			$code = 'a' . str_pad((string) $at, 5, '0', STR_PAD_LEFT);
+			$of[$code] = $at;
+			$given[] = array('item' => $code, 'suitable' => ($at % 2) === 1, 'reason' => str_repeat('It says "what" nobody knows. ', 9));
+		}
+
+		$said = ws_keeper_second_said($given);
+		pg_assert_true(mb_strlen($said) <= 3890, $count . ' items: ' . mb_strlen($said));
+		$verdicts = ws_keeper_second_verdicts($said, array_values($of), array('of' => $of, 'control' => 'cccccc'));
+
+		foreach ($verdicts as $id => $verdict) {
+			pg_assert_same(($id % 2) === 1, $verdict['ok'], $count . ' items, ' . $id);
+			pg_assert_true(!isset($verdict['turned']));
+		}
+
+		pg_assert_true(($count > 30) || (strpos($verdicts[2]['reason'], 'It says "what"') === 0), 'a reason shortened, not lost');
+	}
+
+	$one = ws_keeper_second_said(array(array('item' => 'aaaaaa', 'suitable' => false, 'reason' => 'It is wrong'), array('item' => 'bbbbbb', 'suitable' => true, 'reason' => 'Fine')));
+	pg_assert_same('{"items":[{"item":"aaaaaa","suitable":false,"reason":"It is wrong"},{"item":"bbbbbb","suitable":true}]}', $one);
+}
+
+// A delivery writes tags, links and tool calls of an answer anew: it finds
+// none in the reasons, and a person reads them as they were said.
+function test_site_keeper_second_control_an_answer_is_delivered_as_it_was_fitted()
+{
+	$reason = 'See #product:12 and <#order:3>, "Pages" [here](/pinegrap/x.php) </think> <think> answer({"text":"a\\b"}) – 5 €';
+	$of = array();
+	$given = array(array('item' => 'cccccc', 'suitable' => false, 'reason' => $reason));
+
+	for ($at = 1; $at < 20; $at++) {
+		$of['a' . str_pad((string) $at, 5, '0', STR_PAD_LEFT)] = $at;
+		$given[] = array('item' => 'a' . str_pad((string) $at, 5, '0', STR_PAD_LEFT), 'suitable' => false, 'reason' => str_repeat('see #product:12 ', 8));
+	}
+
+	$said = ws_keeper_second_said($given);
+	pg_assert_true(mb_strlen($said) <= WS_KEEPER_SECOND_SAID_CHARS);
+	pg_assert_same(0, preg_match('/[#@<>()\/*]/', $said), $said);
+	pg_assert_same(19, count(array_filter(ws_keeper_second_verdicts($said, array_values($of), array('of' => $of, 'control' => 'cccccc')), function ($verdict) {
+		return !isset($verdict['turned']) && (strpos($verdict['reason'], 'see #product:12') === 0);
+	})));
+
+	$one = ws_keeper_second_said(array(array('item' => 'aaaaaa', 'suitable' => false, 'reason' => $reason)));
+	pg_assert_same($reason, json_decode($one, true)['items'][0]['reason']);
+}
+
+// More items than an answer can name are not asked about at all.
+function test_site_keeper_second_control_too_many_items_are_said_to_be()
+{
+	$codes = function ($count) {
+		return array_map(function ($at) {
+			return 'a' . str_pad((string) $at, 5, '0', STR_PAD_LEFT);
+		}, range(1, $count));
+	};
+
+	pg_assert_true(ws_keeper_second_answer_fits($codes(90)));
+	pg_assert_true(!ws_keeper_second_answer_fits($codes(130)));
+
+	$source = pg_test_function_source('ws_keeper_second_start');
+	pg_assert_true(strpos($source, 'ws_keeper_second_answer_fits(') < strpos($source, 'ws_keeper_second_text('), 'before anything is asked');
+}

@@ -183,6 +183,31 @@ function test_order_cancel_deposit_outlives_its_invoice()
 	pg_assert_same(46350, _order_cancel_deposit(array('erp_on_account' => 1), array(array('amount' => 46350, 'settled' => 46350)), pg_order_part_payment_received_sql(true)), 'on account: its invoice says it, as before');
 }
 
+// The deposit of a cancelled counter sale moved to the sale made in its place
+// (dearer cloth), or its receipt cancelled: nothing of it is left to give back.
+function test_order_cancel_deposit_moved_to_another_sale_is_not_owed()
+{
+	$sale = array('type' => 'local', 'payment_method' => '', 'total' => 96343);
+	$gone = array('erp_invoice_id' => 0) + $sale;
+	$owed = pg_order_cancel_nothing_left_sql();
+	$tied = array('amount' => 30000, 'tied' => true);
+
+	if (_order_cancel_deposit($gone, array($tied)) === false) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(1, _order_cancel_deposit($gone, array(array('other' => 30000) + $tied), $owed), 'the whole deposit pays another invoice');
+	pg_assert_same(1, _order_cancel_deposit($sale, array(array('undone' => true) + $tied), $owed), 'its receipt was cancelled');
+	pg_assert_same(0, _order_cancel_deposit($gone, array($tied), $owed), 'still there');
+	pg_assert_same(0, _order_cancel_deposit($gone, array(array('other' => 10000) + $tied), $owed), 'a part still there');
+	pg_assert_same(0, _order_cancel_deposit(array('paid_at' => 1765000000) + $sale, array(), $owed), 'paid at the till without a receipt');
+	pg_assert_same(0, _order_cancel_deposit(array('erp_invoice_id' => 0), array(array('other' => 30000) + $tied), $owed), 'a transfer: its mark and the question before a refund decide');
+
+	pg_assert_contains('pg_order_cancel_nothing_left($order)', pg_test_function_source('pg_order_cancel_refund_owed'), 'the screen');
+	pg_assert_contains('pg_order_cancel_nothing_left_sql()', pg_test_function_source('pg_order_cancel_refund_owed_sql'), 'the sums');
+}
+
 function test_order_cancel_deposit_is_at_most_what_was_asked()
 {
 	$least = 'LEAST(' . pg_order_cancel_asked_sql() . ', ' . pg_order_cancel_received_sql() . ')';

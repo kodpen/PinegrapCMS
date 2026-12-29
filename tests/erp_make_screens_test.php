@@ -130,3 +130,22 @@ function test_erp_make_screens_are_gated_and_reached()
 	pg_assert_true(strpos($source('includes/fn/stock_moves.php'), 'erp_make.php?id=') !== false);
 	pg_assert_true(strpos($source('includes/erp/audit.php'), "'erp_make.php?id='") !== false);
 }
+
+function test_erp_make_screens_say_what_went_to_waiting_orders()
+{
+	// Undoing brings the goods used back, saving brings the goods made in.
+	foreach (array('add_erp_make.php' => '$liveform_make', 'erp_make.php' => '$liveform') as $screen => $form) {
+		pg_assert_contains("foreach (erp_stock_waiting_notices() as \$stock_notice) {\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), $screen);
+		pg_assert_contains($form . '->add_notice($stock_notice);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), $screen);
+	}
+}
+
+function test_erp_make_screens_say_the_shortage_a_line_at_a_time()
+{
+	// The form's warning takes one text: a list of them would read "Array".
+	foreach (array('add_erp_make.php', 'erp_make.php') as $screen) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		pg_assert_contains('->add_warning($stock_warning);', $source, $screen);
+		pg_assert_true(strpos($source, 'add_warning(erp_stock_shortage_texts(') === false, $screen);
+	}
+}

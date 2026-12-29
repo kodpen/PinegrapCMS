@@ -190,3 +190,28 @@ function test_ws_guest_end_and_share_end_claim_an_open_share_only()
 		pg_assert_true($claim < strpos($body, 'ws_guest_way_in_closed_line('), $function . ': claimed before the line is posted');
 	}
 }
+
+// A guest's room names a task only while the task is in that room's channel.
+function test_ws_guest_task_card_reads_a_task_of_the_guests_channel_only()
+{
+	$task = array('id' => 4, 'channel_id' => 7, 'title' => 'Measure the worktop', 'status' => 'open', 'due_date' => null);
+	$card = ws_guest_task_card($task, 7);
+
+	pg_assert_same('Measure the worktop', $card['title']);
+	pg_assert_same('', $card['due']);
+
+	foreach (array(array('channel_id' => 8) + $task, array('channel_id' => 0) + $task, null) as $elsewhere) {
+		$card = ws_guest_task_card($elsewhere, 7);
+
+		pg_assert_same(lang('This task is no longer in this channel.'), $card['title'], 'the line stands in place of the title');
+		pg_assert_same(array('', '', true), array($card['status'], $card['due'], $card['open']), 'nothing of the task is told');
+	}
+}
+
+function test_ws_guest_messages_draws_its_task_cards_through_the_channel()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/guests.php');
+
+	pg_assert_contains("\$message['task'] = ws_guest_task_card(ws_task((int) \$row['task_id']), \$channel_id);", $source);
+	pg_assert_same(1, substr_count($source, "(string) \$task['title']"), 'a task\'s title is read in one place');
+}

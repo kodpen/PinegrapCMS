@@ -109,7 +109,7 @@ if ($liveform->get('billing_country')) {
             "SELECT zip_code_required FROM countries
             WHERE code = '" . e($liveform->get('billing_country')) . "'")
     ) {
-        $liveform->validate_required_field('billing_zip_code', lang('Zip/Postal Code is required.'));
+        $liveform->validate_required_field('billing_zip_code', pg_address_required_error('zip', $liveform->get('billing_country')));
     }
 }
 

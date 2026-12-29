@@ -4,8 +4,8 @@
  *
  * The day a pre-order ships from, told to staff on View Order and on the
  * printed order (pg_order_view_preorders()): the lines still waiting, with
- * the product's own day, those of a counter sale included, on an SQLite shop
- * in a process of its own.
+ * the product's own day, those of a counter sale included and those given back
+ * left out, on an SQLite shop in a process of its own.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -33,29 +33,35 @@ $pdo = pg_test_sqlite();
 $pdo->exec('CREATE TABLE products (id INT, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT)');
 $pdo->exec('CREATE TABLE orders (id INT, status TEXT)');
 $pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, shipped_quantity INT DEFAULT 0, stock_taken INT DEFAULT 0, saved_for_later INT DEFAULT 0, preorder_date TEXT)');
+$pdo->exec('CREATE TABLE forms (id INT, made_by_order_item_id INT)');
 $day = date('Y-m-d', time() + 86400 * 100);
 $moved = date('Y-m-d', time() + 86400 * 130);
 // The harvest (1), its day moved since; bottles (2); a vintage that came early (3).
 $pdo->exec("INSERT INTO products VALUES (1, 1, 0, 1, '$moved'), (2, 1, 9, 0, NULL), (3, 1, 5, 1, '$moved')");
-$pdo->exec("INSERT INTO orders VALUES (1, 'complete'), (2, 'complete'), (3, 'cancelled')");
+$pdo->exec("INSERT INTO orders VALUES (1, 'complete'), (2, 'complete'), (3, 'cancelled'), (4, 'complete')");
 $pdo->exec("INSERT INTO order_items (id, order_id, ship_to_id, product_id, quantity, shipped_quantity, preorder_date) VALUES
 	(1, 1, 0, 1, 4, 0, '$day'), (2, 1, 0, 2, 2, 0, NULL), (3, 1, 0, 3, 1, 0, '$day'),
-	(4, 2, 8, 1, 6, 0, '$day'), (5, 2, 9, 1, 6, 6, '$day'), (6, 3, 0, 1, 1, 0, '$day')");
+	(4, 2, 8, 1, 6, 0, '$day'), (5, 2, 9, 1, 6, 6, '$day'), (6, 3, 0, 1, 1, 0, '$day'),
+	(7, 4, 0, 1, 2, 0, '$day'), (8, 4, 0, 1, 3, 0, '$day'), (9, 4, 0, 1, 1, 0, '$day')");
 
 function e($value) { return str_replace("'", "''", (string) $value); }
 function db_items($sql) { global $pdo; return $pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
-function pg_schema_has($table, $column = null) { return !in_array($table, array('order_item_components', 'product_bundle_items'), true); }
+function pg_schema_has($table, $column = null) { return !in_array($table, array('order_item_components', 'product_bundle_items', 'event_tickets', 'order_return_items'), true); }
 function pg_bundles_ready() { return false; }
 function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
+// Of order 4 the first line went back whole, of the second one unit did.
+function pg_credit_points_orders_counted($order_ids) { return array_intersect_key(array(4 => array(7 => array('paid' => 2), 8 => array('screen' => 1))), array_flip($order_ids)); }
+function pg_credit_points_units_taken($quantity, $counts) { return array_sum($counts); }
+function pg_returns_ready() { return false; }
 require PG_FUNCTIONS_DIR . '/includes/fn/preorder.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/order_view.php';
 
 $read = function ($order_id, $counter) use ($moved) {
 	return array_map(function ($note) use ($moved) { return str_replace($moved, 'MOVED', $note); }, pg_order_view_preorders($order_id, $counter));
 };
-echo json_encode(array('counter' => $read(1, true), 'counter print' => $read(1, false), 'sent' => $read(2, true), 'sent print' => $read(2, false), 'cancelled' => $read(3, false)));
+echo json_encode(array('counter' => $read(1, true), 'counter print' => $read(1, false), 'sent' => $read(2, true), 'sent print' => $read(2, false), 'cancelled' => $read(3, false), 'given back' => $read(4, true), 'not coming' => array(array_keys(pg_order_lines_not_coming(1)), array_keys(pg_order_lines_not_coming(3)), array_keys(pg_order_lines_not_coming(4)))));
 PHP
 	);
 }
@@ -76,7 +82,9 @@ function test_order_preorder_notes_of_the_lines_that_wait()
 		'sent'          => array(),
 		'sent print'    => array('4' => $note),
 		'cancelled'     => array(),
-	), $run, 'the harvest, not the bottles, what came early or was sent');
+		'given back'    => array('8' => $note, '9' => $note),
+		'not coming'    => array(array(), array(6), array(7)),
+	), $run, 'the harvest, not the bottles, what came early, was sent, was given back whole or was cancelled');
 }
 
 function test_order_preorder_notes_places()
@@ -88,4 +96,9 @@ function test_order_preorder_notes_places()
 	$print = (string) file_get_contents(PG_FUNCTIONS_DIR . '/print_order.php');
 	pg_assert_contains('pg_order_view_preorders($id)', $print);
 	pg_assert_same(2, substr_count($print, "\$preorder_notes[(int) \$order_item_id] ?? ''"), 'the lines of an address and those without one');
+
+	$order_page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
+	pg_assert_contains("array_diff_key(\$preorder_labels, pg_order_lines_not_coming(\$row['id']))", $order_page, "the member's order page drops a line given back or cancelled");
+	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
+	pg_assert_contains("isset(\$_ov_gone[(int) \$r['item_id']]) ? '' : pg_preorder_order_line_label(", $widget, 'and so does the order widget');
 }

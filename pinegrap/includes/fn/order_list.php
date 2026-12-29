@@ -1136,12 +1136,19 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
     // A cancelled one's are asked for by themselves: they may be off its
     // invoice. A page without such a sale asks nothing.
     $cancelled = array();
+    // Goods credited are not owed: asked for the sales the receipts leave short.
+    $short = array();
     foreach ($rows as $row) {
+        if (isset($received[(int) $row['id']]) && ($received[(int) $row['id']] < (int) $row['total'])) {
+            $short[] = (int) $row['id'];
+        }
+
         if (((string) $row['status'] === 'cancelled') && isset($received[(int) $row['id']]) && ((int) ($row['paid_at'] ?? 0) === 0)) {
             $cancelled[] = (int) $row['id'];
         }
     }
     $cancel_received = $paid_known ? pg_counter_sale_cancel_received($cancelled) : array();
+    $returned = pg_counter_sale_returned($short);
     $states = array();
 
     foreach ($rows as $row) {
@@ -1157,7 +1164,7 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
         $row['counter_received'] = $cancel_received[$id] ?? null;
         $pills = pg_order_view_states($row, $addresses[$id] ?? array(), $today);
         $owed = (isset($received[$id]) && ((string) $row['status'] !== 'incomplete'))
-            ? pg_counter_sale_payment_pill($received[$id], (int) $row['total'], (string) $row['status'], (int) ($row['paid_at'] ?? 0) > 0)
+            ? pg_counter_sale_payment_pill($received[$id], (int) $row['total'], (string) $row['status'], (int) ($row['paid_at'] ?? 0) > 0, $returned[$id] ?? 0)
             : null;
         $states[$id] = array(
             'payment' => ($owed !== null) ? $owed : $pills['payment'],

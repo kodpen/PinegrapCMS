@@ -518,8 +518,9 @@ function pg_return_refund_quantities(array $return)
  *               step, source (erp_order_refund_lines(), null), map
  *               (pg_return_erp_line_map(), null), estimate, erp (invoice_id,
  *               invoice_number, quantities; empty once the return has its
- *               return invoice), worth (order item id => what the units of
- *               that line alone come to)
+ *               return invoice), credited (what that invoice credits for
+ *               the return, kept parts off; null without one), worth (order
+ *               item id => what the units of that line alone come to)
  */
 function pg_return_refund_figures($return_id, array $order, array $quantities)
 {
@@ -552,6 +553,7 @@ function pg_return_refund_figures($return_id, array $order, array $quantities)
         'source'   => null,
         'map'      => null,
         'estimate' => $of($quantities),
+        'credited' => null,
         'erp'      => array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array()),
     );
     $built = array('error' => 'none', 'lines' => array());
@@ -566,6 +568,10 @@ function pg_return_refund_figures($return_id, array $order, array $quantities)
         $figures['source'] = $source;
         $figures['map'] = $map;
         $chosen = array();
+        // The document stands already: the refund that follows it, after a
+        // cancelled exchange, gives what it credits.
+        $paper = (is_array($source) && ($source['source'] === 'invoice')) ? pg_return_invoice_paper($return_id, $source) : null;
+        $figures['credited'] = ($paper !== null) ? pg_return_invoice_credit($paper) : null;
 
         foreach ($quantities as $item_id => $count) {
             if (($map === null) || !isset($map[$item_id])) {
@@ -582,7 +588,7 @@ function pg_return_refund_figures($return_id, array $order, array $quantities)
             if ($built['error'] === '') {
                 $figures['estimate'] = (int) $built['amount'];
 
-                if (($source['source'] === 'invoice') && !pg_return_invoice_issued($return_id, $source)) {
+                if (($source['source'] === 'invoice') && ($paper === null)) {
                     $figures['erp'] = array(
                         'invoice_id'     => (int) $source['invoice_id'],
                         'invoice_number' => (string) $source['invoice_number'],

@@ -10,7 +10,7 @@ module: image_editor
 - The mini bar (a call with `tools`) has no Undo or slot in the head: its own Undo and Redo stay in the mini bar; Close is labelled "Cancel".
 
 ## What is in the slot?
-- `Editor.topItems` in part order: Versions (count), Import, Data, Languages, Save animation, Present. Under 640 px the head moves the slot into its ⋯ menu after Undo and Redo, where the items show their glyph only (the 576 px rule).
+- `Editor.topItems` in part order: Versions (count), Import, Data, Languages, Save animation, Present. Under 640 px the head moves the slot into its ⋯ menu after Undo and Redo, each a row with its icon and words (`document-head-slot-in-menu.md`).
 
 ## What does the state show?
 - `showState()`: "Saving…" while a save or a send runs (`setSaving()`), "Unsaved changes" once the document differs from the opened one (`settleDirty()`), else nothing. Close still asks in the canvas's own confirm while there are changes.

@@ -484,6 +484,7 @@
 - decisions-made-product-460.md: Decisions made, product part 460 (2026-12-28): a locked layer of the Artifact Canvas keeps its colours and font when a Look is applied, and the line after it says how many were left
 - decisions-made-product-461.md: Decisions made, product part 461 (2026-12-28): a cut keeper's run goes on by itself, assistant work first in cron, a kept part returned later, a counter's pre-order, Done before a booking's end
 - decisions-made-product-462.md: Decisions made, product part 462 (2026-12-28 and 29): the marks of assistants and agents, a freed place of an oversold event date, the stock of pieces refunded before they were sent
+- decisions-made-product-463.md: Decisions made, product part 463 (2026-12-28 and 29): Pinegrap AI reaches the internet through the gateway, an advisor counted apart, the keeper as a coordinator of agents kept as a direction
 - decisions-made-product-47.md: Decisions list, product part 47 (2026-11-12 on): WhatsApp as a channel, templates, offer codes (#8950); one messages area, campaign profiles turned into flows (#8961)
 - decisions-made-product-48.md: Decisions list, product part 48 (2026-11-12 on): Legacy to Bootstrap helper (#8967), the picker's list of everything (#9070), designer canvas samples (#9076), WhatsApp marketing consent (#9087)
 - decisions-made-product-49.md: Decisions list, product part 49 (2026-11-13 on): a customer's WhatsApp message and SMS land in a channel and are answered as an e-mail is (#9151); the image editor's phone rows approved (#8863)
@@ -897,10 +898,12 @@
 - showcase-seed-runner.md: How tools/showcase/seed.php starts itself again after the settings section (absolute paths, any starting folder) and what a failed section does: message on stderr, non-zero exit code, no later section
 - showcase-seed.md: tools/showcase/seed.php fills a development site with English sample data for README and promotion pictures: sections, the state file, what it changes in settings, the traps met while writing it
 - site-smoke-check.md: Site smoke in tools/check_install.sh: opens the site's pages as a visitor, walks a buyer's path up to the payment (cart, Express Order), fails on a fatal error or the error page
+- speed-test-work-counted.md: A speed test that does not depend on the machine: pg_test_work_js() counts what a script runs under Node, pg_test_cpu_weight() weighs PHP against a fixed piece of work; which limit to give
 - static-analysis-kept-apis.md: Removed PHP APIs kept on purpose (mcrypt, pfpro): phpcs:ignore marker or baseline entry; libxml_disable_entity_loader gone; the brace-less foreach false positive [decision: decisions-made-product-3.md]
 - static-analysis-tools.md: Where tools/static_analysis.sh gets PHPStan, PHP_CodeSniffer and PHPCompatibility, what a version change takes, and which PHPCompatibility sniff tools/phpcs.xml leaves out
 - static-analysis.md: CI's PHPStan level 0 and PHPCompatibility (PHP 7.1+) checks: what they catch, baselines and how they shrink, guarded newer APIs, pinned tools, running them in a session
 - test-coordinator.md: Test coordinator (2026-10-31): starts no workers, tests and opens `bug` issues, which coordinators give to workers like plan steps; the merging session closes a fixed one
+- test-parts-own-tree.md: Why tools/test.php --parts copies the source for each process side by side: a test writes under pinegrap/data while another walks the source; what the copy leaves out, git in it, its cost
 - test-run-time.md: Why the full run of tools/test.php got slow, how the runner keeps it short (--parts, an opcache folder of the run), which test needs its process without it, how a new test stays cheap
 - test-shell-samples.md: No file under tests/ or tools/ holds a web shell line (Windows Defender, OneDrive flagged one); samples are joined with pg_test_join(), a guard test keeps it so [decision: here]
 - test-sqlite-connection.md: How a test opens an SQLite database with functions of its own (IF, CONCAT, UNIX_TIMESTAMP) so that it runs on every PHP version: tests/helpers/sqlite.php; why a local run hid the fault

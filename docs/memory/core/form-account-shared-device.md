@@ -24,7 +24,7 @@ module: form_account
 - The one the form takes from a visitor who is not signed in: the field connected to the contact's e-mail address, else the only e-mail field (`pg_form_account_typed_address()`), trimmed, without case, and only when it is a valid address.
 
 ## Why is it asked in init.php?
-- The user of a request is kept in constants from `initialize_user()` on, so the session has to be settled before it. `custom_form.php` defines `PG_CUSTOM_FORM_ENTRY`; the form's token is checked first and carried into the new session.
+- The user of a request is kept in constants from `initialize_user()` on, so the session has to be settled before it. `custom_form.php` defines `PG_CUSTOM_FORM_ENTRY`; the form's token is checked first. `pg_form_account_carried()` names what goes into the new session: the token, the question of the posted spam check and the kiosk mark. Without the question the second sender's right answer was refused as wrong (#23159).
 
 ## Where is the owner told about kiosk mode?
 - One sentence under "Enable Auto-Registration" on Edit Page and under "Open an account for a visitor who has none" in the visual designer.

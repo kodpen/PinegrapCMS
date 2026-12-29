@@ -28,6 +28,6 @@ description: The Site keeper's screen once something is allowed (site_keeper_run
 ## How fast is it? (sandbox, 2026-12-27)
 - 78 queries with three duties, about 45 ms, 185 KB; one query reads the last run of every duty.
 
-Tests: `tests/site_keeper_running_test.php`, `tests/site_keeper_allowance_test.php`.
+Tests: `tests/site_keeper_asks_test.php`, `tests/site_keeper_running_test.php`, `tests/site_keeper_allowance_test.php`.
 
-Related: docs/memory/workspace/keeper-permission-step.md, docs/memory/workspace/keeper-setup-screen.md, docs/memory/workspace/site-keeper-overview.md
+Related: docs/memory/workspace/keeper-asks-on-screen.md, docs/memory/workspace/keeper-permission-step.md, docs/memory/workspace/keeper-setup-screen.md, docs/memory/workspace/site-keeper-overview.md
