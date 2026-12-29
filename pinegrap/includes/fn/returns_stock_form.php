@@ -334,6 +334,7 @@ function pg_return_stock_card_html(array $lines, array $locations, callable $val
     $asks = false;
     $said = false;
     $tracked = false;
+    $settled = !array_diff(array_column($lines, 'state'), array('unsent', 'none'));
 
     foreach ($lines as $line) {
         $asks = $asks || ($line['state'] === 'ask');
@@ -354,7 +355,7 @@ function pg_return_stock_card_html(array $lines, array $locations, callable $val
                 </div>
                 <div class="card-body">
                     ' . ($said ? '<ul class="list-unstyled mb-5">' . $stands . '
-                    </ul>' : '<p class="small fg-secondary">' . h($tracked ? lang('Nobody has said where these goods went, so they changed no stock.') : lang('Nobody has said yet whether the buyer kept a part.')) . '</p>') . '
+                    </ul>' : ($settled ? '' : '<p class="small fg-secondary">' . h($tracked ? lang('Nobody has said where these goods went, so they changed no stock.') : lang('Nobody has said yet whether the buyer kept a part.')) . '</p>')) . '
                     ' . ($asks ? '<details' . ($open ? ' open' : '') . '>
                         <summary class="mb-5">' . h($said ? lang('Put it right') : ($tracked ? lang('Say where they went') : lang('Say what came back'))) . '</summary>
                         <form method="post" action="view_return.php">

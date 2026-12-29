@@ -9,7 +9,8 @@
  * of the database helpers.
  *
  * Not a test file: tests/order_cancel_stock_test.php runs it as a process of
- * its own; tests/order_refund_stock_test.php for the stories with refunds.
+ * its own; tests/order_refund_stock_test.php for the stories with refunds,
+ * tests/return_refund_unsent_test.php for those with returns.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -66,7 +67,7 @@ function pg_product_pair_name($name, $short) { return $name; }
 function pg_schema_has($table, $column = '')
 {
 	return in_array($table, array('order_items', 'order_item_components', 'product_bundle_items', 'products', 'order_returns', 'order_return_items'), true)
-		&& in_array($column, array('', 'stock_taken', 'stock_returned', 'bundle', 'fit_quantity', 'fit_location_id'), true);
+		&& in_array($column, array('', 'stock_taken', 'stock_returned', 'bundle', 'fit_quantity', 'fit_location_id', 'unsent_quantity'), true);
 }
 
 function pg_product_stock_changed($product_id) {}
@@ -76,7 +77,7 @@ function pg_stock_give_waiting($product_id, $before) { return 0; }
 // function_exists() asks for the global name.
 eval('function pg_schema_has($table, $column = "") { return PgOrderCancelStock\\pg_schema_has($table, $column); }');
 
-foreach (array('stock_sales', 'stock_locations', 'bundles', 'returns_stock', 'stock_put_back_note', 'units_to_send', 'order_cancel_stock', 'order_refund_stock') as $module) {
+foreach (array('stock_sales', 'stock_locations', 'bundles', 'returns_stock', 'stock_put_back_note', 'units_to_send', 'order_cancel_stock', 'order_refund_stock', 'return_refund_unsent') as $module) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
 	$source = preg_replace('/^\s*require_once\(.*\);\s*$/m', '', $source);
 	eval('namespace PgOrderCancelStock; ?>' . $source);
@@ -93,7 +94,26 @@ function pg_catalog_bin_ready() { return false; }
 function pg_shipment_rows_ready() { return true; }
 function pg_shipment_statuses() { return array('created', 'in_transit', 'delivered'); }
 // Order id => line id => units the order screen's refunds gave back.
-function pg_credit_points_orders_counted(array $order_ids) { return array_intersect_key($GLOBALS['refunded'], array_flip($order_ids)); }
+function pg_credit_points_orders_counted(array $order_ids)
+{
+	$counts = array_intersect_key($GLOBALS['refunded'], array_flip($order_ids));
+
+	foreach (db_items("SELECT order_returns.order_id, order_item_id, quantity, " . pg_return_only_recorded_sql() . " AS recorded FROM order_return_items
+		JOIN order_returns ON order_returns.id = return_id WHERE refunded_at > 0 AND order_returns.order_id IN (" . implode(',', $order_ids) . ")") as $row) {
+		$kind = $row['recorded'] ? 'recorded' : 'paid';
+		$counts[$row['order_id']][$row['order_item_id']][$kind] = ($counts[$row['order_id']][$row['order_item_id']][$kind] ?? 0) + (int) $row['quantity'];
+	}
+
+	return $counts;
+}
+function pg_return_only_recorded_sql($table = 'order_returns') { return "(" . $table . ".refund_amount = 0)"; }
+function pg_order_part_title_ready() { return false; }
+function pg_order_part_name($title, $name) { return $title; }
+function pg_return_load($return_id)
+{
+	return db_item("SELECT * FROM order_returns WHERE id = " . (int) $return_id)
+		+ array('items' => array_map(function ($item) { return $item + array('name' => ''); }, db_items("SELECT * FROM order_return_items WHERE return_id = " . (int) $return_id . " ORDER BY id")));
+}
 function pg_order_cancel_lock($order_id) { return empty($GLOBALS['locked']); }
 function pg_order_cancel_unlock($order_id) {}
 function pg_order_log_number(array $order) { return (string) $order['order_number']; }
@@ -102,11 +122,11 @@ $pdo->exec("CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, short_desc
 	out_of_stock INTEGER DEFAULT 0, out_of_stock_timestamp INTEGER DEFAULT 0, timestamp INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number INTEGER, type TEXT, order_date INTEGER, status TEXT DEFAULT 'cancelled', stock_location_id INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER, product_id INTEGER, quantity INTEGER, shipped_quantity INTEGER, show_shipped_quantity INTEGER,
-	stock_taken INTEGER, stock_returned INTEGER)");
+	stock_taken INTEGER, stock_returned INTEGER, product_name TEXT DEFAULT '')");
 $pdo->exec("CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, product_id INTEGER, quantity INTEGER, stock_taken INTEGER, stock_returned INTEGER)");
 $pdo->exec("CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INTEGER, ship_to_id INTEGER, number TEXT, status TEXT, source TEXT, delivered_at INTEGER, shipped_at INTEGER, created_at INTEGER)");
-$pdo->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INTEGER, status TEXT, received_at INTEGER, refunded_at INTEGER)");
-$pdo->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER, fit_quantity INTEGER, fit_location_id INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INTEGER, status TEXT, received_at INTEGER, refunded_at INTEGER, refund_amount INTEGER DEFAULT 1)");
+$pdo->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER, fit_quantity INTEGER, fit_location_id INTEGER DEFAULT 0, unsent_quantity INTEGER)");
 
 const LAMP = 1;
 const BOX = 2;
@@ -124,7 +144,12 @@ $pdo->exec("INSERT INTO products (id, name, inventory, bundle, inventory_quantit
  * (units of the first line a return put into stock), here and sent (what the
  * cancel is told), refunds (lists of the line's place and its units, put:
  * what the refund is told, whole: it leaves nothing, locked: a cancel runs at
- * the same moment). Answers the offer, and the stock after each step.
+ * the same moment), returns (lists of units by the line's place, and more:
+ * received (true unless said), amount, put, said (the units of the first line
+ * typed as fit before the refund), ship (shipped units by the line's place,
+ * typed after it), noted (units by the line's place an earlier refund by lines
+ * gave back, into stock with noted_put), undone (its money did not go out after all)). Answers the
+ * offer, and the stock after each step.
  */
 function play(array $case)
 {
@@ -138,7 +163,7 @@ function play(array $case)
 	foreach ($case['lines'] as $at => $line) {
 		$line_id = $order_id * 100 + $at;
 		list($product, $quantity, $shipped, $taken) = $line;
-		db("INSERT INTO order_items VALUES (" . $line_id . ", " . $order_id . ", 7, " . $product . ", " . $quantity . ", " . (int) $shipped . ", " . (($shipped === null) ? 0 : 1) . ", " . (($taken === null) ? 'NULL' : $taken) . ", NULL)");
+		db("INSERT INTO order_items VALUES (" . $line_id . ", " . $order_id . ", 7, " . $product . ", " . $quantity . ", " . (int) $shipped . ", " . (($shipped === null) ? 0 : 1) . ", " . (($taken === null) ? 'NULL' : $taken) . ", NULL, '')");
 
 		foreach ($line[4] ?? array() as $part) {
 			db("INSERT INTO order_item_components (order_id, order_item_id, product_id, quantity, stock_taken) VALUES (" . $order_id . ", " . $line_id . ", " . $part[0] . ", " . $part[1] . ", " . $part[2] . ")");
@@ -150,7 +175,7 @@ function play(array $case)
 	}
 
 	if (!empty($case['settled'])) {
-		db("INSERT INTO order_returns VALUES (" . $order_id . ", " . $order_id . ", 'received', " . time() . ", 0)");
+		db("INSERT INTO order_returns VALUES (" . $order_id . ", " . $order_id . ", 'received', " . time() . ", 0, 0)");
 		db("INSERT INTO order_return_items (return_id, order_item_id, quantity, fit_quantity) VALUES (" . $order_id . ", " . ($order_id * 100) . ", " . $case['settled'] . ", " . $case['settled'] . ")");
 	}
 
@@ -181,6 +206,15 @@ function play(array $case)
 		db("UPDATE orders SET status = 'cancelled' WHERE id = " . $order_id);
 	}
 
+	if (isset($case['returns'])) {
+		$out['returns'] = refund_returns($order_id, $case['returns']);
+		$out['refunded'] = $stock();
+		$out['log'] = db::$log;
+		db::$log = array();
+		$out['units left'] = array_column(pg_orders_units_to_send(array($order_id))[$order_id], 'to_send');
+		db("UPDATE orders SET status = 'cancelled' WHERE id = " . $order_id);
+	}
+
 	$out['offer'] = pg_order_cancel_stock_offer($order_id);
 	$out['units'] = $cancel();
 	$out['cancelled'] = $stock();
@@ -189,6 +223,56 @@ function play(array $case)
 	$out['after restore'] = $stock();
 	$cancel();
 	$out['cancelled again'] = $stock();
+
+	return $out;
+}
+
+// Refunds the returns one after the other, in the order pg_return_refund()
+// does it; answers what each line kept, what the switch says and what went back.
+function refund_returns($order_id, array $returns)
+{
+	db("UPDATE orders SET status = 'complete' WHERE id = " . $order_id);
+	$order = db_item("SELECT * FROM orders WHERE id = " . $order_id);
+	$out = array();
+
+	foreach ($returns as $at => $return) {
+		$more = $return[1] ?? array();
+		$id = $order_id * 100 + $at;
+		$amount = $more['amount'] ?? 1;
+
+		foreach ($more['noted'] ?? array() as $line => $units) {
+			$GLOBALS['refunded'][$order_id][$order_id * 100 + $line]['screen'] = $units;
+
+			if (!empty($more['noted_put'])) {
+				pg_order_refund_stock_back($order, array($order_id * 100 + $line => $units));
+			}
+		}
+
+		db("INSERT INTO order_returns VALUES (" . $id . ", " . $order_id . ", 'refunded', " . (($more['received'] ?? true) ? time() : 0) . ", 0, " . $amount . ")");
+
+		foreach ($return[0] as $line => $units) {
+			db("INSERT INTO order_return_items (return_id, order_item_id, quantity, fit_quantity) VALUES (" . $id . ", " . ($order_id * 100 + $line) . ", " . $units . ", " . ((($line === 0) && isset($more['said'])) ? $more['said'] : 'NULL') . ")");
+		}
+
+		$count = pg_return_unsent_count(pg_return_load($id));
+		$offer = pg_return_unsent_stock_offer(pg_return_load($id), $amount > 0);
+		db("UPDATE order_returns SET refunded_at = " . time() . " WHERE id = " . $id);
+		pg_return_unsent_keep($id, $count);
+		$given = 0;
+
+		if (!empty($more['undone'])) {
+			db("UPDATE order_returns SET refunded_at = 0 WHERE id = " . $id);
+			pg_return_unsent_clear($id);
+		} elseif ($more['put'] ?? true) {
+			$given = pg_return_unsent_stock_back($id, $order);
+		}
+
+		foreach ($more['ship'] ?? array() as $line => $units) {
+			db("UPDATE order_items SET shipped_quantity = " . $units . ", show_shipped_quantity = 1 WHERE id = " . ($order_id * 100 + $line));
+		}
+
+		$out[] = array(array_column(pg_return_load($id)['items'], 'unsent_quantity'), $offer, $given);
+	}
 
 	return $out;
 }

@@ -60,7 +60,7 @@ function api_return_action_fields() {
 		'not_sent' => array(),
 		'without_goods' => array('note', 'notify'),
 		'give_back' => array(),
-		'refund'  => array('amount', 'method', 'reference', 'confirm_money_elsewhere', 'notify', 'money_to_buyer')
+		'refund'  => array('amount', 'method', 'reference', 'confirm_money_elsewhere', 'notify', 'money_to_buyer', 'put_stock_back')
 	);
 
 }
@@ -433,7 +433,7 @@ function api_return_action_check($row, $params, $context = array()) {
 
 	$fields = api_return_action_fields();
 
-	foreach (array('note', 'carrier', 'carrier_code', 'tracking_number', 'amount', 'method', 'reference', 'confirm_money_elsewhere', 'notify', 'money_to_buyer') as $field) {
+	foreach (array('note', 'carrier', 'carrier_code', 'tracking_number', 'amount', 'method', 'reference', 'confirm_money_elsewhere', 'notify', 'money_to_buyer', 'put_stock_back') as $field) {
 
 		if (array_key_exists($field, $params) && !in_array($field, $fields[$action], true)) {
 
@@ -705,6 +705,13 @@ function api_return_action_check($row, $params, $context = array()) {
 
 			}
 
+			// Left out, the units that had not left the shop go back in stock.
+			if (isset($params['put_stock_back'])) {
+
+				$options['put_stock_back'] = (bool)$params['put_stock_back'];
+
+			}
+
 			break;
 
 	}
@@ -878,13 +885,24 @@ function api_returns_update($params) {
 
 	}
 
+	// The units the refund would put back in stock.
+	$put_back = array();
+
+	if (($checked['to'] === 'refunded') && api_dry_run_requested()) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_unsent.php');
+
+		$put_back['stock_put_back'] = ((($checked['options']['put_stock_back'] ?? true) === false) || pg_return_exchange_freed($row)) ? 0 : pg_return_unsent_stock_offer($row, $checked['options']['amount'] > 0);
+
+	}
+
 	api_dry_run_stop('updated', 'order_return', array(
 		'id'              => (int)$row['id'],
 		'action'          => $action,
 		'status'          => in_array($checked['to'], array('stock', 'not_sent'), true) ? (string)$row['status'] : (($checked['to'] === 'without_goods') ? 'approved' : $checked['to']),
 		'previous_status' => (string)$row['status']
 	) + (isset($context['goods']) ? array('stock_moves' => api_return_stock_moves_present($context['goods']['changes'])) : array())
-		+ (isset($context['plan']['suggested']) ? array('refund_suggested' => (int)$context['plan']['suggested']) : array()));
+		+ (isset($context['plan']['suggested']) ? array('refund_suggested' => (int)$context['plan']['suggested']) : array()) + $put_back);
 
 	$app = api_current_app();
 
@@ -958,6 +976,8 @@ function api_returns_update($params) {
 	$after = api_rows_numbered(array(api_return_with_suggestion($after)))[0];
 
 	$after['stock_moves'] = isset($done['stock']['done']) ? $done['stock']['done'] : array();
+
+	$after['stock_put_back'] = isset($done['stock_put_back']) ? (int)$done['stock_put_back'] : 0;
 
 	api_ok(api_order_return_present($after, null, api_order_return_windows(array($after)), api_order_return_payments(array($after))));
 

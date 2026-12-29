@@ -364,6 +364,24 @@ function test_api_returns_refund_checks()
 	pg_assert_false(array_key_exists('status_was', $checked['options']), 'the refund re-reads under its lock itself');
 }
 
+// The units that had not left the shop go back in stock with the refund,
+// unless the call says no; a rehearsal and the answer give their number.
+function test_api_returns_refund_puts_unsent_units_back_in_stock()
+{
+	$row = api_returns_test_row('received');
+	$plan = array('plan' => array('driver' => 'iyzico', 'remaining' => 5000));
+	$refund = array('action' => 'refund', 'amount' => 100, 'method' => 'manual');
+
+	pg_assert_false(isset(api_return_action_check($row, $refund, $plan)['options']['put_stock_back']), 'left out: the default');
+	pg_assert_same(false, api_return_action_check($row, $refund + array('put_stock_back' => false), $plan)['options']['put_stock_back']);
+	pg_assert_same('put_stock_back', api_return_action_check($row, array('action' => 'close', 'put_stock_back' => true), array())['field'], 'only a refund reads it');
+
+	$body = api_returns_test_body('includes/api/resources/returns.php', 'api_returns_update');
+	pg_assert_true(strpos($body, 'pg_return_unsent_stock_offer(') < strpos($body, 'api_dry_run_stop('), 'a rehearsal counts and writes nothing');
+	pg_assert_contains("\$after['stock_put_back']", $body);
+	pg_assert_contains("'stock_put_back'", api_returns_test_body('includes/api/resources/orders.php', 'api_order_return_present'));
+}
+
 // An order partly paid with a gift card: the payment service gives back the
 // payment money alone, and the refusal says so and how much that is, as the
 // screen's does.
@@ -426,7 +444,7 @@ function test_api_returns_write_functions_answer_a_code()
 
 	pg_assert_same(7, substr_count($move, ', $log_user);'), 'each log line of a move, its stock\'s among them');
 	pg_assert_same(4, substr_count($refund, ', $log_user);'), 'each log line of asking for a refund');
-	pg_assert_same(5, substr_count(api_returns_test_body('includes/fn/returns.php', 'pg_return_refund_book'), ', $log_user);'), 'and of booking it, the one of a return that paid an exchange order among them');
+	pg_assert_same(6, substr_count(api_returns_test_body('includes/fn/returns.php', 'pg_return_refund_book'), ', $log_user);'), 'and of booking it, the one of a return that paid an exchange order and the stock of what never left among them');
 }
 
 // The goods' stock: receive may carry it, stock needs it and a return whose

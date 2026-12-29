@@ -54,7 +54,7 @@ function lang($text)
 }
 
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
-function pg_schema_has($table, $column = '') { return ($table !== 'order_withdrawals') && !in_array($column, array('gives_tickets', 'fit_quantity'), true); }
+function pg_schema_has($table, $column = '') { return ($table !== 'order_withdrawals') && !in_array($column, array('gives_tickets', 'fit_quantity', 'unsent_quantity'), true); }
 function pg_event_tickets_ready() { return false; }
 function pg_order_item_preorder_ready() { return true; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
@@ -131,7 +131,7 @@ function shop(array $sent = array(), array $parcels = array(), $days = 3, $refun
 		"CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT, price INT DEFAULT 100, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, saved_for_later INT DEFAULT 0, calendar_event_id INT DEFAULT 0, preorder_date TEXT)",
 		"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, created_at INT DEFAULT 0, shipped_at INT DEFAULT 0, delivered_at INT DEFAULT 0)",
 		"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT, created_at INT)",
-		"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT, exchange_product_id INT NOT NULL DEFAULT 0)",
+		"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, unsent_quantity INT, pieces TEXT, exchange_product_id INT NOT NULL DEFAULT 0)",
 		"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, status TEXT, reason TEXT, customer_note TEXT, decision_note TEXT, source TEXT, requested_by INT, requested_at INT, updated_at INT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, refund_amount INT DEFAULT 0, exchange_order_id INT DEFAULT 0)",
 		"CREATE TABLE order_return_item_parts (id INTEGER PRIMARY KEY, return_item_id INT, product_id INT, quantity INT, kept_quantity INT)",
 		"INSERT INTO orders VALUES (5, 'complete', 'online', " . (time() - $days * 86400) . ")",
