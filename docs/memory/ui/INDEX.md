@@ -328,6 +328,7 @@
 - dashboard-v2-goal-drawer.md: A My goals goal's drawer (#15692): opened by its ring, the figures as value rows, the last six spans counted on reading, Edit and Delete; the bell line is in dashboard-v2-goal-bell
 - dashboard-v2-goal-metrics.md: What a My goals goal may count (twelve metrics, each behind a figure gate), how the shop and member metrics are counted, and "Only for" one form, product group or page (#15663)
 - dashboard-v2-goals-card.md: Start file of the new dashboard's My goals card: why it grew, twelve goals, the Period day to year, the ring by the card's own width, "+{n} more" in a drawer, moving goals, what was left out [decision: here]
+- dashboard-v2-keeper-strip.md: The Site keeper's strip at the foot of the new dashboard's greeting card: its forms, who sees it, what it reads and what it costs
 - dashboard-v2-looks.md: The new dashboard's looks: eight card styles (four only its own: Paper, Outline, Tinted, Sunset), Auto backdrops, the Card style grid of faces, compact density, lights off [decision: decisions-made-panel-26.md, decisions-made-panel-7.md]
 - dashboard-v2-mail-card.md: New dashboard Incoming e-mail card (cards/mail.php): who is offered it, the unread head and tab link, the eight newest Incoming conversations as the screen lists them, refresh [decision: decisions-made-product-78.md]
 - dashboard-v2-maps-carts-forms-hunt.md: Bug hunt of the new dashboard's Visitor map, Sales map data, Recovered carts, Form submissions and Ecommerce summary (2026-12-21): two fixes, what read clean
