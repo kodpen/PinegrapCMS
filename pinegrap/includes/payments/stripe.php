@@ -1515,7 +1515,9 @@ function pg_payment_stripe_charge_with($order, $amount, $payment, $settings, $ht
     // instead of charging again.
     $call = pg_payment_stripe_charge_call($http, $settings, $params, 'pg-pi-' . sha1($order_id . '|' . $token . '|' . $units));
 
-    if (pg_payment_stripe_charge_unclear($call)) {
+    // An idempotency_error says that this token was sent before with other
+    // values, not how that charge went.
+    if (pg_payment_stripe_charge_unclear($call) || (($call['body']['error']['type'] ?? '') === 'idempotency_error')) {
         return pg_payment_stripe_charge_unanswered($order, $call);
     }
 

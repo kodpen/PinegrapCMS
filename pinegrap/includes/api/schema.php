@@ -8697,7 +8697,9 @@ function api_schema() {
 	// The storefront's rows are the core's, in a file of their own.
 	require_once(dirname(__FILE__) . '/storefront.php');
 
-	return array_merge($routes, api_storefront_routes(), api_module_contributions('api_routes'));
+	require_once(dirname(__FILE__) . '/storefront_pay.php');
+
+	return array_merge($routes, api_storefront_pay_routes(api_storefront_routes(), api_storefront_payment_services()), api_module_contributions('api_routes'));
 
 }
 
@@ -8727,11 +8729,14 @@ function api_database_unavailable_answer() {
 
 function api_error_catalogue() {
 
-	return array(
+	require_once(dirname(__FILE__) . '/storefront_pay.php');
+
+	return api_storefront_pay_codes(array(
 
 		'invalid_json'             => array(400, 'The body was not JSON, or was not an object.'),
 		'invalid_cursor'           => array(400, 'The cursor was not one this API issued. Start the listing again without it.'),
 		'invalid_idempotency_key'  => array(400, 'Idempotency-Key must be 1 to 64 characters.'),
+		'idempotency_key_required' => array(400, 'The call pays, or prepares a payment, and needs an Idempotency-Key.'),
 		'invalid_dry_run'          => array(400, 'X-Dry-Run must be true or false.'),
 		'dry_run_unsupported'      => array(400, 'This endpoint cannot rehearse a call. Send it without X-Dry-Run or dry_run.'),
 		'not_a_command'            => array(400, 'The text is not a / command. Write it as a message instead.'),
@@ -8751,6 +8756,8 @@ function api_error_catalogue() {
 		'cart_token_required'      => array(401, 'The endpoint is about a cart. Send the guest\'s cart token in Pinegrap-Cart-Token, or a customer token in Pinegrap-Customer-Token.'),
 		'cart_token_invalid'       => array(401, 'The cart token opens no cart of this application, or its cart became a customer\'s, whose token opens it now. Start a new cart with POST /storefront/cart.'),
 		'cart_token_expired'       => array(401, 'The cart token is older than thirty days. Start a new cart with POST /storefront/cart.'),
+
+		'payment_declined'         => array(402, 'The payment service refused the card; nothing was taken. The message is for the shopper.'),
 
 		'insufficient_scope'       => array(403, 'The application does not hold the permission this endpoint needs.'),
 		'firewall_refused'         => array(403, 'The site\'s firewall refused the call before the API read it. The message says why; give the site owner the code in reference to look it up.'),
@@ -8838,7 +8845,7 @@ function api_error_catalogue() {
 		'database_unavailable'     => array(503, 'The site cannot reach its database for a moment. Retry later, after Retry-After; nothing is wrong with the call.'),
 		'service_unavailable'      => array(503, 'The site is up but cannot answer right now.')
 
-	);
+	), api_storefront_payment_services());
 
 }
 

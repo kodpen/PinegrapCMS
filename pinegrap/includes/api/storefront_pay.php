@@ -1,0 +1,132 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What the storefront API says of paying at a payment service: the services
+ * an application may start a payment at, and the calls, parameters, answers
+ * and error codes that are there only while one is named. With none named the
+ * API's document and its calls are the ones without a payment service.
+ *
+ * Pure.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
+	exit;
+}
+
+// The payment services (driver keys) an application may start a payment at.
+// The list of methods leaves out every other, and the confirm takes only what
+// the list answers. A service is named here once a payment made from an
+// application's own page came back and completed its order.
+function api_storefront_payment_services() {
+
+	return array();
+
+}
+
+// Whether a card is typed into a service's own fields on the application's
+// page.
+function api_storefront_pay_takes_cards($services) {
+
+	return in_array('stripe', $services, true);
+
+}
+
+// The storefront routes with what a card needs: the call the page builds its
+// fields with, and the confirm's token, return address and further answers.
+function api_storefront_pay_routes($routes, $services) {
+
+	if (!api_storefront_pay_takes_cards($services)) {
+
+		return $routes;
+
+	}
+
+	$out = array();
+
+	foreach ($routes as $route) {
+
+		if ($route['id'] === 'storefront.checkout.confirm') {
+
+			$out = array_merge($out, api_storefront_pay_intent_routes());
+			$route = api_storefront_pay_confirm_route($route);
+
+		}
+
+		$out[] = $route;
+
+	}
+
+	return $out;
+
+}
+
+function api_storefront_pay_intent_shape() {
+
+	return array(
+		'method'   => 'string',
+		'service'  => 'string',
+		'total'    => 'integer',
+		'currency' => 'string',
+		'client'   => array(
+			'script'               => 'string',
+			'publishable_key'      => 'string',
+			'amount'               => 'integer',
+			'currency'             => 'string',
+			'payment_method_types' => array('string'),
+			'capture_method'       => 'string',
+			'locale'               => 'string',
+			'setup_future_usage'   => 'string?'
+		)
+	);
+
+}
+
+function api_storefront_pay_confirm_route($route) {
+
+	$route['params'][] = array('name' => 'payment_token', 'in' => 'body', 'type' => 'string', 'max_length' => 257, 'description' => 'For a method whose kind is card_fields: the ConfirmationToken (ctoken_...) Stripe gave the page.');
+	$route['params'][] = array('name' => 'return_url', 'in' => 'body', 'type' => 'string', 'max_length' => 1000, 'description' => 'Where the shopper goes on after the bank\'s page: an https address on a host written for the application under Return addresses after a payment. Left out, they see a page of the site.');
+
+	$route['also_succeeds'] = array('202' => array(
+		'description' => 'The bank asks the shopper: send the browser to next_action.url. The order is not placed yet. Once the shopper is back, GET /storefront/checkout says how it went: 410 cart_closed with order_number, the order is placed; 409 cart_being_paid, not settled yet, ask again; 200, nothing was paid and the checkout is open.',
+		'returns'     => array('id' => 'integer', 'payment_status' => 'string', 'next_action' => array('type' => 'string', 'url' => 'string'))
+	));
+	$route['also_answers'] = array('402' => 'payment_declined: the card was refused and nothing was taken; the message is for the shopper. The checkout stays open for another try with a new token and a new Idempotency-Key.');
+
+	$route['description'] = str_replace(
+		array('Places the order of a checkout that is paid offline or for which nothing is due,', 'the method is not offered, or goes through a payment service, which this API does not start yet.'),
+		array('Places the order of a checkout that is paid offline, with a card in the payment service\'s own fields, or for which nothing is due,', 'the method is not offered, or only the website takes it. For a card, total is the one of POST /storefront/checkout/payment-intent, payment_token is needed, and so is an Idempotency-Key (400 idempotency_key_required). 409 payment_unclear: the service gave no clear answer or took money the order could not be completed with; the shop is told, and the shopper should not pay again before it has looked.'),
+		$route['description']);
+	$route['details'] .= ' For a card, payment_status is paid, held (the shop takes the money later) or settling (the service reports it later).';
+
+	foreach ($route['params'] as $index => $param) {
+
+		if ($param['name'] === 'method') {
+
+			$route['params'][$index]['description'] = 'method of a payment method whose kind is offline or card_fields. Not needed when payment_required is false.';
+
+		}
+
+		if ($param['name'] === 'total') {
+
+			$route['params'][$index]['description'] = 'totals.total of the checkout the shopper saw, in minor units; for a card total_with_card.';
+
+		}
+
+	}
+
+	return $route;
+
+}
+
+// The error catalogue without the codes only a payment at a service answers.
+function api_storefront_pay_codes($catalogue, $services) {
+
+	return api_storefront_pay_takes_cards($services) ? $catalogue : array_diff_key($catalogue, array('idempotency_key_required' => 1, 'payment_declined' => 1));
+
+}
