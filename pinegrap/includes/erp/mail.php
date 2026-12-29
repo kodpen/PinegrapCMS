@@ -116,7 +116,16 @@ function erp_mail_invoice($invoice_id)
         WHERE i.id = '" . (int) $invoice_id . "'
         LIMIT 1");
 
-    return is_array($row) ? $row : null;
+    if (!is_array($row)) {
+        return null;
+    }
+
+    if (((string) $row['doc_type'] === 'invoice') && ((int) $row['order_id'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
+        $row['exchange_asked'] = erp_exchange_orders_asked(erp_overdue_orders(array($row)))[(int) $row['order_id']] ?? null;
+    }
+
+    return $row;
 }
 
 /**
@@ -444,13 +453,18 @@ function erp_mail_invoice_attachments($invoice, $rehearse = false)
  * paid and what live returns credited back, as the invoice screen and the
  * overdue reminders count it. A return credits the invoice without a
  * payment, so leaving it out asked the customer for goods they had sent back.
+ * On the invoice of an exchange order it is at most the difference its buyer
+ * still owes.
  *
- * @param array $invoice  grand_total, paid_total, returned_total (kurus)
+ * @param array $invoice  grand_total, paid_total, returned_total (kurus),
+ *                        exchange_asked (erp_exchange_orders_asked()) or none
  * @return int  kurus, never below 0
  */
 function erp_mail_invoice_amount_due($invoice)
 {
-    return max(0, (int) $invoice['grand_total'] - (int) $invoice['paid_total'] - (int) ($invoice['returned_total'] ?? 0));
+    $open = max(0, (int) $invoice['grand_total'] - (int) $invoice['paid_total'] - (int) ($invoice['returned_total'] ?? 0));
+
+    return isset($invoice['exchange_asked']) ? min($open, (int) $invoice['exchange_asked']) : $open;
 }
 
 /**
@@ -485,12 +499,9 @@ function erp_mail_invoice_held($invoice)
     // An invoice dated ahead is among the open ones from its own day only.
     $as_of = max(date('Y-m-d'), (string) $invoice['issue_date']);
     $open_rows = erp_aging_invoices('', $as_of, array('account_id' => (int) $invoice['account_id']));
-    $paid = erp_storefront_paid_ids(array_filter($open_rows, function ($row) {
+    $asked = erp_overdue_unpaid_documents($open_rows, erp_overdue_orders(array_filter($open_rows, function ($row) {
         return (string) $row['direction'] === 'sales';
-    }));
-    $asked = array_values(array_filter($open_rows, function ($row) use ($paid) {
-        return !isset($paid[(int) $row['id']]);
-    }));
+    })));
     $currency = erp_fx_money_currency($invoice);
 
     return erp_mail_invoice_held_rows(

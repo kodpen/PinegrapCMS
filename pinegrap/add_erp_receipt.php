@@ -136,6 +136,16 @@ if ($preset_refusal !== '') {
     $preset_foreign = ($preset_currency !== erp_base_currency())
         && (!$fx_on || (($preset_invoice === null) && !erp_fx_currency_allowed($preset_currency)));
 
+    // The amount the form starts with. While an exchange order waits for its
+    // difference, that is the money to come: a return paid the rest.
+    $preset_open = ($preset_invoice !== null) ? erp_invoice_open_amount($preset_invoice) : 0;
+
+    if ($preset_open > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
+        $exchange_asked = erp_exchange_orders_asked(erp_overdue_orders(array($preset_invoice)));
+        $preset_open = min($preset_open, (reset($exchange_asked) > 0) ? reset($exchange_asked) : $preset_open);
+    }
+
     if ($liveform->field_in_session('doc_date') == false) {
         $liveform->assign_field_value('doc_date', prepare_form_data_for_output(date('Y-m-d'), 'date'));
         $liveform->assign_field_value('payment_method', 'cash');
@@ -158,7 +168,7 @@ if ($preset_refusal !== '') {
 
         if ($preset_invoice !== null) {
             $liveform->assign_field_value('account_id', (string) (int) $preset_invoice['account_id']);
-            $liveform->assign_field_value('amount', erp_money_input(erp_invoice_open_amount($preset_invoice), $preset_currency));
+            $liveform->assign_field_value('amount', erp_money_input($preset_open, $preset_currency));
             $liveform->assign_field_value('description', lang(array(
                 'string' => 'Invoice {var:1}',
                 'vars' => $preset_invoice['full_number'],
@@ -170,7 +180,7 @@ if ($preset_refusal !== '') {
     // sales invoice, the refund of an order. The script swaps the two with the
     // method, and the save tells a rounded amount from a part payment.
     $cash_exact = ($preset_invoice !== null)
-        ? ($is_collection ? erp_invoice_open_amount($preset_invoice) : 0)
+        ? ($is_collection ? $preset_open : 0)
         : ((!$is_collection && ($back_order_id > 0)) ? max($preset_amount, (int) $liveform->get_field_value('cash_exact')) : 0);
     $cash_rounded = pg_cash_rounding($cash_exact, $preset_currency, !$is_collection);
     $output_cash_rounding = '';

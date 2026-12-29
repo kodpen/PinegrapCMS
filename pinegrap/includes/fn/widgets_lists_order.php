@@ -522,18 +522,21 @@ function pg_sw_list_account_order_total($o)
 // rows the order history reads (id, order_number, order_date as a unix
 // time, total in major units, status), newest first; $view_url: the view
 // order page ('' for none: the row links nowhere, '#'). The total is what
-// the order history prints, as plain text.
+// the order history prints, as plain text; the part an exchange still has to
+// be paid follows it, so a list drawn before says it too.
 function pg_sw_list_account_rows($account_id, $orders, $view_url, $date_format)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
     $rows = array();
     foreach ((array)$orders as $o) {
         if (!is_array($o)) continue;
         $id = isset($o['id']) ? (int)$o['id'] : 0;
+        $to_pay = pg_order_exchange_to_pay_text($o);
         $rows[] = array(
             '__order_id'           => (string)$id,
             '__order_no'           => isset($o['order_number']) ? (string)$o['order_number'] : '',
             '__order_date'         => _pg_sw_short_date(isset($o['order_date']) ? (int)$o['order_date'] : 0, $date_format),
-            '__order_total'        => pg_sw_list_account_order_total($o),
+            '__order_total'        => pg_sw_list_account_order_total($o) . (($to_pay !== '') ? ' (' . $to_pay . ')' : ''),
             '__order_status'       => isset($o['status']) ? (string)$o['status'] : '',
             '__order_is_cancelled' => (isset($o['status']) && $o['status'] === 'cancelled') ? '1' : '',
             '__order_url'          => ((string)$view_url !== '') ? $view_url . '?id=' . $id : '#',

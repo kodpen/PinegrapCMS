@@ -34,6 +34,18 @@ function test_erp_mail_invoice_returned_in_full_owes_nothing()
 	pg_assert_same(0, erp_mail_invoice_amount_due(array('grand_total' => 100000, 'paid_total' => 80000, 'returned_total' => 30000)));
 }
 
+// The return paid the rest of an exchange order: the difference is due, and
+// nothing once it is paid.
+function test_erp_mail_invoice_of_an_exchange_asks_for_the_difference()
+{
+	$invoice = array('grand_total' => 180000, 'paid_total' => 0, 'returned_total' => 0);
+
+	pg_assert_same(40000, erp_mail_invoice_amount_due(array('exchange_asked' => 40000) + $invoice));
+	pg_assert_same(0, erp_mail_invoice_amount_due(array('exchange_asked' => 0) + $invoice));
+	pg_assert_same(10000, erp_mail_invoice_amount_due(array('exchange_asked' => 40000, 'paid_total' => 170000) + $invoice), 'the return\'s money is on it already');
+	pg_assert_same(180000, erp_mail_invoice_amount_due(array('exchange_asked' => null) + $invoice), 'another order');
+}
+
 // The mail reads the helper, and the row it is built from carries the returns.
 function test_erp_mail_invoice_row_reads_returns()
 {
