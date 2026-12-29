@@ -12,6 +12,7 @@
  */
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 
 function test_booking_of_another_person_needs_their_name_and_address()
@@ -40,6 +41,30 @@ function test_booking_of_another_person_is_told_from_every_contact()
 	pg_assert_false(pg_booking_is_anothers($booking, array(), array()), 'nobody to tell it from');
 	pg_assert_false(pg_booking_is_anothers($booking, array(array('first_name' => '', 'last_name' => '')), array()), 'a contact without a name');
 	pg_assert_false(pg_booking_is_anothers($booking, array(array('first_name' => 'Selin', 'last_name' => 'Aras'), array('first_name' => 'Nermin', 'last_name' => 'Aras')), array()), 'one of the contacts');
+}
+
+// A parent's account books for each child with the parent's address: once
+// staff said who is meant, the name on the booking says whose it is.
+function test_booking_of_a_child_is_the_childs_by_its_name()
+{
+	$people = pg_privacy_people(array(
+		array('id' => 4, 'first_name' => 'Selin', 'last_name' => 'Aras'),
+		array('id' => 5, 'first_name' => 'Deniz', 'last_name' => 'Aras'),
+	), array(array('user_id' => 7, 'user_username' => 'selin', 'user_contact' => 4), array('user_id' => 8, 'user_username' => 'shop', 'user_contact' => 0)), array());
+	$keys = array_combine(array_column($people['people'], 'name'), array_keys($people['people']));
+	$found = array('people' => $people, 'meant' => pg_privacy_people_choice($people, array($keys['Selin Aras']), false));
+	$others = pg_privacy_people_other_names($found);
+	$contacts = array(array('first_name' => 'Selin', 'last_name' => 'Aras'));
+	$is = function ($name) use ($contacts, $others) {
+		return pg_booking_is_anothers(array('name' => $name, 'email' => 'selin@example.com'), $contacts, array('selin@example.com'), $others);
+	};
+
+	pg_assert_same(array('deniz aras'), $others, 'a username is no name');
+	pg_assert_true($is('Deniz  ARAS'), 'the child, listed and not ticked');
+	pg_assert_false($is('Selin Aras'), 'the parent');
+	pg_assert_false($is('D. Aras'), 'nobody on the list');
+	pg_assert_same(array(), pg_privacy_people_other_names(array('contacts' => array())), 'nobody to choose from');
+	pg_assert_true(!empty(pg_privacy_address_owners()['bookings']['name_first']), 'found by the address, the name goes before the account');
 }
 
 // The account alone no longer leads to such a booking; the address does.

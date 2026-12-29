@@ -19,7 +19,7 @@ description: Bug hunt of one person who books and pays while another one comes (
 - Merge, a moved e-mail address, surveys and flows ask `pg_contact_of_person()` (`contact-of-person.md`).
 
 ## What is so on purpose or was left?
-- A booking in the other's name but with the payer's own address, or without one, still goes with the payer's erasure; so does one where the person has no contact with a name: nothing tells the two apart.
+- A booking in the other's name but with the payer's own address, or without one, still goes with the payer's erasure; so does one where the person has no contact with a name: nothing tells the two apart. Where the other one is a contact of that address, staff tick who is meant and the name decides (#23053).
 - The retention pass counts a booking made for another as the payer's activity (`privacy_retention.php`).
 - An order an assistant places from the account is the account's when it is erased, whoever it was for.
 - A course certificate carries the account's own contact name: one account is one learner.

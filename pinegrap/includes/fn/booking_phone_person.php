@@ -237,15 +237,21 @@ function pg_booking_ids_by_phone(array $contacts)
  * Whether a booking a person's account made is somebody else's: it carries
  * another e-mail address and a name none of the person's contacts has. The
  * first name has to differ, as a family shares the last one and a marriage
- * changes it. Pure.
+ * changes it. One in the name of somebody known to share the address is that
+ * one's, whatever address it carries. Pure.
  *
  * @param array    $booking  name, email
  * @param array[]  $contacts the person's contacts: first_name, last_name
  * @param string[] $emails   the person's addresses
+ * @param string[] $others   pg_privacy_people_other_names()
  * @return bool
  */
-function pg_booking_is_anothers(array $booking, array $contacts, array $emails)
+function pg_booking_is_anothers(array $booking, array $contacts, array $emails, array $others = array())
 {
+    if ($others && in_array(pg_privacy_name_fold($booking['name'] ?? ''), $others, true)) {
+        return true;
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposits.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_messages.php');
 
@@ -275,20 +281,21 @@ function pg_booking_is_anothers(array $booking, array $contacts, array $emails)
  * @param int[]    $user_ids
  * @param array[]  $contacts
  * @param string[] $emails
+ * @param string[] $others   pg_privacy_people_other_names()
  * @return int[] booking ids
  */
-function pg_booking_ids_of_others(array $user_ids, array $contacts, array $emails)
+function pg_booking_ids_of_others(array $user_ids, array $contacts, array $emails, array $others = array())
 {
     $user_ids = array_filter(array_map('intval', $user_ids));
 
-    if (!$user_ids || !$contacts || !pg_booking_ready()) {
+    if (!$user_ids || (!$contacts && !$others) || !pg_booking_ready()) {
         return array();
     }
 
     return array_map('intval', array_column(array_filter(
-        (array) db_items("SELECT id, name, email FROM bookings WHERE (user_id IN (" . implode(', ', $user_ids) . ")) AND (email <> '')"),
-        function ($booking) use ($contacts, $emails) {
-            return pg_booking_is_anothers($booking, $contacts, $emails);
+        (array) db_items("SELECT id, name, email FROM bookings WHERE (user_id IN (" . implode(', ', $user_ids) . "))" . ($others ? "" : " AND (email <> '')")),
+        function ($booking) use ($contacts, $emails, $others) {
+            return pg_booking_is_anothers($booking, $contacts, $emails, $others);
         }
     ), 'id'));
 }

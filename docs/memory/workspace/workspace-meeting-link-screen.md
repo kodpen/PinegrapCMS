@@ -9,10 +9,9 @@ module: booking_link_screen
 - Who is staff, their services and hours stay the administrator's in Settings, Bookings; the screen changes none of it.
 
 ## What does it show?
-- The link (`pg_booking_link_url()`) shown whole and wrapping (never cut off in a field), with Copy beside it (under it on a phone), its QR code (`pg_qr_svg()`, white box so it reads in the dark theme), Open the page and Download the QR code (an SVG data URI). The QR always carries the link itself: a short address can be renamed or removed, and a printed code must keep working (architect, agent channel message 7881).
+- The link (`pg_booking_link_url()`) shown whole and wrapping (never cut off in a field), with Copy beside it (under it on a phone), its QR code (`pg_qr_svg()`, white box so it reads in the dark theme), Open the page and Download the QR code (an SVG data URI). The QR always carries the link itself: a short address can be renamed or removed, and a printed code must keep working.
 - A member with no services, or whose services all take a deposit or are switched off (`pg_booking_link_screen_bookable()`): a warning and no address, as `book_with.php` answers 404 when the link offers none. The API route's `bookable` reads it the same way (bug hunt #13981; before, the link and QR were shown as working). A site with no key: a warning that it cannot make links.
 - Services on your link: the member's services from `pg_booking_widget_data()`, each "On your link" or "Not on the link: it takes a deposit" (`pg_booking_link_screen_services()`, pure).
-- Copy is the calendar subscription screen's inline pattern (clipboard API, `execCommand` fallback, a polite status line); `assets/js/workspace.js` is not touched.
 
 ## How is the short address kept?
 - One `short_links` row with `destination_type = 'url'` and `url` the site path `PATH . SOFTWARE_DIRECTORY . '/book_with.php?c=<code>'` (`pg_booking_link_short_target()`): a path, so a new host name keeps it.
@@ -23,6 +22,7 @@ module: booking_link_screen
 
 ## Where is the meeting address saved?
 - The Meeting address card posts to `pg_booking_link_meeting_url_save()` (cleaned by `ws_meeting_url_clean()`, empty is none); a wrong address comes back as the field's error.
+- A changed address is mailed to nobody. When confirmed bookings made through the link are ahead, the screen says how many, that their confirmation carries the address as it was, and links to them (`pg_booking_link_address_left()`, #23053). The API does not.
 
 ## Which API route reads it?
 - `GET /workspace/meeting-link` (`workspace.meeting_link.get`, `includes/workspace/api_meeting_link.php`, #10344): `bookable`, `link_url` and `short_url` (null for none), `meeting_url` ('' for none), `services` `{id, name, length_minutes, price, offered, reason}` (price in minor units, reason '' or `deposit`), for a team device client.

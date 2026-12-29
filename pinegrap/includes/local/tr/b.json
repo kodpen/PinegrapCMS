@@ -1356,6 +1356,7 @@
     "Bookings ahead": "İlerideki randevular",
     "Bookings ahead with this person, which stay as they are: {var:1}.": "Bu kişiyle ilerideki, olduğu gibi kalacak randevular: {var:1}.",
     "Bookings already made in {var:1} for a time it can no longer be used: {var:2}. They still stand and the customers were told nothing: look at them in Bookings.": "{var:1} için artık kullanılamayacağı bir zamana yapılmış randevu sayısı: {var:2}. Randevular yerinde duruyor ve müşterilere bir şey söylenmedi: Randevular ekranında bunlara bakın.",
+    "Bookings already made through your link: {var:1}. Their customers were told nothing of this change; the confirmation they have carries the address as it was. The booking's page and the reminders still to come show the one you saved.": "Bağlantınız üzerinden daha önce alınmış randevular: {var:1}. Bu değişiklik müşterilere bildirilmedi; ellerindeki onayda adresin önceki hâli var. Randevunun sayfası ve bundan sonraki hatırlatmalar kaydettiğiniz adresi gösterir.",
     "Bookings already made with {var:1} that the new days off or special hours leave out: {var:2}. They still stand and the customers were told nothing: look at them in Bookings.": "{var:1} ile önceden alınmış olup yeni izin günlerinin ya da özel saatlerin dışında kalan randevular: {var:2}. Hâlâ geçerliler ve müşterilere bir şey bildirilmedi: Randevular'da bakın.",
     "Bookings and Estimates": "Talepler ve Fiyat Teklifleri",
     "Bookings and fares": "Rezervasyonlar ve ücretler",

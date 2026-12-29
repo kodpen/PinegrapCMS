@@ -26,7 +26,7 @@ module: privacy_people, privacy_own_forms
 
 ## How does the code keep to it?
 - `includes/fn/privacy_people.php`. `pg_privacy_export_find()` answers `people`, `choose` and `meant`; the pack and the erasure stop at status `choose`.
-- Every lookup by an address, a number or a key of them goes through `pg_privacy_address_where()` with the table's name: a record's own contact or account decides, then the name it carries.
+- Every lookup by an address, a number or a key of them goes through `pg_privacy_address_where()` with the table's name: a record's own contact or account decides, then the name it carries; for a booking and a request the name comes first (`name_first`).
 - A new table found by an address gets its line in `pg_privacy_address_owners()`, saying which columns name the person; without one its rows count as carrying only the address. A new erase entry needs nothing else.
 - A caller that cannot ask gets only the contact or account it started from.
 - A new request is tied to the contact with the name given (`pg_privacy_request_person()`).
