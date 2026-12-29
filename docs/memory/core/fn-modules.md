@@ -933,6 +933,7 @@ description: Generated from the module field of the memory files: each includes/
 - `prices_with_tax_setting`: [[prices-with-tax-switch]]
 - `print_paper`: [[united-states-shop-hunt]]
 - `privacy`: [[consent-log-and-audit-trail]], [[erased-member-topic-stays]], [[erased-person-shown]], [[erasure-retention-mysql8-trial]], [[erp-audit-erased-address-titles]], [[erp-audit-erased-own-address]], [[erp-audit-erased-person]], [[food-bank-winter-hunt]], [[home-care-firm-hunt]], [[opt-in-not-asked]], [[personal-data-hunt]], [[phone-order-hunt]], [[privacy-engine-hunt]], [[privacy-erase-after-information-answer]], [[privacy-erase-store-credit]], [[privacy-erasure-as-deletion]], [[privacy-erasure-can-be-finished]], [[privacy-erasure-kept-list]], [[privacy-erasure-requests-answered-together]], [[privacy-erasure-shared-row]], [[privacy-request-holds-erasure]], [[sms-consent-box]], [[summer-camp-hunt]], [[workflow-tables-flow-added-rows]]
+- `privacy_accounts`: [[privacy-person-accounts]]
 - `privacy_centre`: [[privacy-centre]], [[privacy-centre-screen]], [[privacy-rules-card]]
 - `privacy_copied_texts`: [[privacy-copied-texts]]
 - `privacy_erase_state`: [[privacy-erasure-can-be-finished]], [[privacy-erasure-kept-list]], [[privacy-request-erase-and-send]]
