@@ -22414,9 +22414,13 @@ html[data-bs-theme="dark"] :is(.pg-assistant-foot .ws-qs-host, .pg-assistant-log
   background: transparent;
   font-size: .82rem;
   text-align: left;
+  cursor: pointer;
 }
 .ws-sa-picker-item:hover {
   background: var(--pg-bg-1);
+}
+.ws-sa-picker-item.active {
+  background: color-mix(in srgb, var(--pg-primary) 12%, transparent);
 }
 .ws-delete-scopes .form-field {
   margin-bottom: .45rem;
