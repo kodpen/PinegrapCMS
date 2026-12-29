@@ -74,8 +74,14 @@ if (!$_POST) {
         $output_mobile_style = lang('Default') . ' (' . lang('inherit') . ')';
     }
 
-    // A new page has no preselected folder.
+    // The folder the File Manager's New Page was pressed in, when the user may
+    // put a page there; otherwise a new page has no preselected folder.
     $page_folder = $form_values['folder'];
+    $asked_folder = is_scalar($_GET['folder'] ?? null) ? (int) $_GET['folder'] : 0;
+
+    if (($page_folder === '') && ($asked_folder > 0) && pg_folder_edit_access($asked_folder, $user['id'], $user['role']) && !pg_page_folder_in_workspace($asked_folder)) {
+        $page_folder = $asked_folder;
+    }
 
     // Search engine indexing. The block is only built where the columns behind
     // it exist: a switch that saves nothing is worse than no switch at all.
@@ -138,8 +144,10 @@ if (!$_POST) {
 
     // A new page opens on the standard type; the other types' rows are
     // printed hidden with the defaults of a new page and shown by the type
-    // picker. A refused save opens on the type chosen, with its settings.
-    $form_page_type = pg_page_form_redraw_type($posted, 'standard', $user);
+    // picker. A refused save opens on the type chosen, with its settings; a
+    // link may ask for a type (preset_type), as the designer's Create New Form.
+    $form_page_type = pg_page_form_redraw_type(array('type' => $_GET['preset_type'] ?? ''), 'standard', $user);
+    $form_page_type = pg_page_form_redraw_type($posted, $form_page_type, $user);
     $form_layout_type = ($form_values['layout_type'] == 'custom') ? 'custom' : 'system';
     $page_type_fields = pg_page_form_type_fields(
         $form_page_type,
@@ -158,9 +166,10 @@ if (!$_POST) {
             'icon'=>'page',
             'heading'=>lang('Create Page'),
             'heading_description' => lang('Create a new page, place it in a folder, and add any built-in features.'),
-            'cancel'=>array('enable'=>'true','url'=>'view_pages.php'),
+            // Back where the operator came from, when the link said where.
+            'cancel'=>array('enable'=>'true','url'=>pg_send_to_url(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_pages.php')),
             'breadcrumb' => array(
-                array('label' => lang('Pages'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_pages.php'),
+                array('label' => lang('Pages'), 'url' => pg_send_to_url(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_pages.php')),
                 array('label' => lang('Create Page')),
             ),
         )
@@ -179,6 +188,7 @@ if (!$_POST) {
                 
                 <form name="form" action="add_page.php" method="post">
                     ' . get_token_field() . '
+                    <input type="hidden" name="send_to" value="' . h(pg_send_to_url('')) . '" />
                     <div class="row">
                         <!-- Form column first in the source; below lg the type choice is drawn above it. -->
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
@@ -294,7 +304,7 @@ if (!$_POST) {
         $_POST['type'] = 'standard';
     }
 
-    $form_url = URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_page.php';
+    $form_url = URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_page.php' . ((pg_send_to_url('') !== '') ? '?send_to=' . urlencode(pg_send_to_url('')) : '');
 
     // A folder deleted or binned while the form was open, or the Workspace
     // folder: refused before anything is written, with what was typed. It

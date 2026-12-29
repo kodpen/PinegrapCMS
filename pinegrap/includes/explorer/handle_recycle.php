@@ -1489,6 +1489,14 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
         log_activity(lang(array('string' => '{var:1} item(s) were permanently deleted', 'vars' => $deleted)), $_SESSION['sessionusername']);
     }
 
+    // Where the refused pages' submissions are listed, for Open Forms.
+    $forms_url = '';
+
+    if ($forms_page_ids) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+        $forms_url = pg_form_pages_list_url($forms_page_ids, pg_form_oldest_change(time()), time());
+    }
+
     respond(array(
         'status' => pg_explorer_bin_status($deleted, $errors),
         'request' => $type,
@@ -1496,6 +1504,7 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
         'gone' => $gone,
         'errors' => array_values(array_unique($errors)),
         'forms_page_ids' => array_values(array_unique($forms_page_ids)),
+        'forms_url' => $forms_url,
         'live_theme_url' => pg_recycle_live_theme_url($live_theme_refused, $user),
         'message' => pg_explorer_hard_delete_message($deleted, $errors, count($forms_page_ids) > 0)));
 }

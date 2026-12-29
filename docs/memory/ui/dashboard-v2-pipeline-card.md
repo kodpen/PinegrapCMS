@@ -15,7 +15,7 @@ description: New dashboard pipeline card (cards/pipeline.php, renderer in pg_das
 
 ## Which steps, gates and flags?
 - Corporate: visits (visitors gate; note the change), forms (forms gate; what visitors sent, its list on the same, `greeting-forms-from-visitors.md`), new contacts (staff: a role-3 person sees only some groups; list on the period), meetings = Workspace tasks the person created or is assigned to (flag: overdue).
-- Blog: visits, page views (note pages per visit), comments on live pages (flag: waiting for moderation), subscribers (`opt_in`, list `filter=my_subscribers` on the period).
+- Blog: visits, page views (note pages per visit), comments on live pages (flag: waiting for moderation), subscribers (`opt_in`, list `filter=my_subscribers` on the period, every group, no search).
 - Ecommerce: visits, carts = every order started but an open one without a line (`commerce/cart-without-lines.md`; note: still `incomplete`; link: the Orders list on the period, every status), orders (`status IN ('complete', 'exported')`, note the average base total `pg_order_base_sql()`, flag: the orders to ship as the greeting counts them).
 - Ecommerce, delivered: the orders with a parcel delivered in the period, as All Orders' Date Type "Delivered Date" lists them (flag: refund requests; link: that filter on the period, every status; `commerce/delivered-date-orders-filter.md`).
 - Agency: in work = pages edited, prototypes = `prototype_links` created (flag: opened in the period; link to the viewer of the design shared last, `prototype.php` needs a style), approvals asked of the person (flag: still waiting on them), going live = `page.publish_at` in the coming seven days.

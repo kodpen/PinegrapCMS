@@ -391,10 +391,11 @@ if (!$_POST) {
         }
 
         // Send the user back to the submitted forms list.  The custom form is passed along so
-        // that the list focuses on it, and the end of the date range is moved to today, because
-        // the list is always filtered by a date range that is remembered in the session, and a
-        // stale date range would hide the submitted form that was just created.
-        $list_url = PATH . SOFTWARE_DIRECTORY . '/view_submitted_forms.php?custom_form=' . urlencode($page_id) . '&stop_month=' . date('m') . '&stop_day=' . date('d') . '&stop_year=' . date('Y');
+        // that the list focuses on it, with the last month as its dates and every other filter
+        // reset: the list remembers them in the session, and a kept one would hide the
+        // submitted form that was just created.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+        $list_url = PATH . SOFTWARE_DIRECTORY . '/' . pg_form_pages_list_url(array($page_id), strtotime('-1 month'), time());
         pg_form_saved_once_remember('add_submitted_form', $list_url, 'view_submitted_forms');
 
         header('Location: ' . URL_SCHEME . HOSTNAME . $list_url);
