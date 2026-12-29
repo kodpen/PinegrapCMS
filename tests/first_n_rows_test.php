@@ -75,3 +75,8 @@ function test_first_n_rows_a_deleted_agents_requests_are_all_cancelled()
 {
 	pg_assert_same(array(1119, 2), first_n_rows_test_run('requests'), 'every open request is cancelled; one that refuses and another agent\'s stay');
 }
+
+function test_first_n_rows_the_digest_offers_every_channel()
+{
+	pg_assert_same(230, first_n_rows_test_run('channels'), 'every open channel the writer may be asked in');
+}

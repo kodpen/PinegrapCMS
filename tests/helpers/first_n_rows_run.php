@@ -151,4 +151,13 @@ fill('ws_ai_requests', 1121, function ($i) { return array('id' => $i, 'message_i
 take('workspace/agents_settings', array('ws_agents_settings_close_requests'));
 $out['requests'] = array(ws_agents_settings_close_requests(array('key' => 'model:7')), (int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE status = 'queued'"));
 
+// The channels of the daily digest: 230 open ones.
+function ws_talk_model_id($writer) { return 0; }
+function ws_digest_channel_allowed($writer, $channel) { return (int) $channel['ai_access'] !== 2; }
+function ws_channel($id) { return db_items("SELECT * FROM ws_channels WHERE id = '" . (int) $id . "'")[0]; }
+$con->exec('CREATE TABLE ws_channels (id INT, name TEXT, kind TEXT, archived_at INT, ai_access INT)');
+fill('ws_channels', 232, function ($i) { return array('id' => $i, 'name' => sprintf('channel-%03d', $i), 'kind' => 'public', 'archived_at' => ($i === 231) ? 5 : 0, 'ai_access' => ($i === 232) ? 2 : 0); });
+take('workspace/digest', array('ws_digest_channels'));
+$out['channels'] = count(ws_digest_channels(array('claude'))['claude']);
+
 echo '@@RESULT@@' . json_encode($out);
