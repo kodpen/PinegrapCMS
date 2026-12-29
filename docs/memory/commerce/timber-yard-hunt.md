@@ -9,7 +9,7 @@ description: Walk of a yard selling timber and building supplies (2026-12-29, #2
 
 ## What was fixed?
 - 2 m³ of boards bought at £380 made one board cost £380: stock value and Profit and loss followed, and nothing said so. The notice names the new cost and the way out: `erp/erp-stock-measure-notice.md`.
-- After a sale paid by card, in parts or with Collect later, the next cash sale stayed on the card terminal, so the drawer was wrong in the evening: `erp/erp-counter-sale-completion.md`.
+- After a sale paid in parts or with Collect later, or with a till picked by hand, the next cash sale could stay on the card terminal, so the drawer was wrong in the evening: `erp/erp-counter-sale-completion.md`.
 
 ## What read clean?
 - Price per metre and square metre on the shop list, product page and cart, at the builder's own price too (£30.72 for 4.8 m is £6.40 / m, his £29.18 is £6.08 / m).
