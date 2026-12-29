@@ -16,6 +16,8 @@ module: returns
 
 ## Which orders does it hold for?
 - An Offline Payment order with a receipt on its invoice that does not cover the total, and a counter sale paid in part or not at all.
+- An invoiced order whose transfer has not arrived while gift cards or store credit paid a part (`pg_return_gift_card_alone()`, #23157). 98.75 with 30.00 by card, 39.18 back: 59.57 is kept, so 0.00; all of it back: 30.00. Before, the card part was offered whole while the goods kept were unpaid.
+- Not such an order without its invoice: no return invoice would take the goods off what is owed, so the card part is still offered.
 - Not an order paid in full, an order on the customer's account (`order-return-on-account.md`), or any order while the ERP is off: no receipt is known there.
 
 ## Who asks for the figure?
@@ -31,7 +33,7 @@ module: returns
 - Yes, once more was received than the goods kept come to: only that part pays the new order (`orders.return_paid`), the rest is asked for on it. 2,000.00 with 1,700.00 received, 500.00 exchanged: 200.00 pays, 300.00 is left.
 - Such a return is finished with the exchange, though it paid less than the goods are worth (`pg_return_exchange_settled()`): what was never received is not owed back. Before, it stayed open with nothing left to do.
 - Received up to what is kept (1,500.00 or less there): refused, and the card names both amounts. Before, it said that the return had no money left to give.
-- Until the return invoice is issued the first order still asks for its 300.00 beside the new order's: issue the return invoice first.
+- Issue the return invoice first: until then the first order still asks for its 300.00 too.
 
 Tests: `tests/return_refund_part_paid_test.php`, `tests/return_exchange_card_test.php`.
 

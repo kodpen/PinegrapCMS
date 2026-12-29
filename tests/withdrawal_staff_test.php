@@ -178,3 +178,23 @@ function test_withdrawal_bell_and_list_gate()
 		pg_assert_true((strpos($source, 'validate_ecommerce_access($user);') < strpos($source, 'withdrawal_panel.php')) && (strpos($source, "pg_shop_part_refuse('returns');") !== false), $screen);
 	}
 }
+
+// An order paid by bank transfer has no refund on its screen, so nobody is
+// sent there for one.
+function test_withdrawal_unsent_goods_name_a_refund_that_exists()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_panel.php');
+
+	pg_assert_contains('refund them on the order\'s screen, then mark', pg_withdrawal_unsent_text(true, true));
+	pg_assert_contains('or cancel the order', pg_withdrawal_unsent_text(true, false), 'nothing of the address left');
+
+	foreach (array(true, false) as $sent) {
+		$text = pg_withdrawal_unsent_text(false, $sent);
+		pg_assert_false(strpos($text, 'refund them on the order\'s screen'), 'not a refund that is not there');
+		pg_assert_contains('give the money back by hand', $text);
+	}
+
+	pg_assert_true(pg_payment_refund_on_order_screen(array('payment_method' => 'Credit/Debit Card', 'transaction_id' => 'pi_1')));
+	pg_assert_false(pg_payment_refund_on_order_screen(array('payment_method' => 'Credit/Debit Card', 'transaction_id' => '')), 'no payment was taken');
+	pg_assert_false(pg_payment_refund_on_order_screen(array('payment_method' => 'Offline Payment', 'transaction_id' => '')));
+}

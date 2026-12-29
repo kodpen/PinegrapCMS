@@ -1929,6 +1929,7 @@ function api_calendar_reservation_present($row, $with_customer) {
 		'order_status'      => (string)$row['status'],
 		'recurrence_number' => (int)$row['recurrence_number'],
 		'quantity'          => (int)$row['quantity'],
+		'places'            => max(0, (int)$row['quantity'] - (int)($row['returned'] ?? 0)) * max(0, (int)($row['piece_places'] ?? 1)),
 		'reserved_at'       => api_time($row['order_date']),
 		'customer'          => $customer
 	);
@@ -1944,6 +1945,7 @@ function api_calendar_reservation_schema() {
 		'order_status'      => 'string',
 		'recurrence_number' => 'integer',
 		'quantity'          => 'integer',
+		'places'            => 'integer',
 		'reserved_at'       => 'datetime?',
 		'customer'          => 'CalendarReservationCustomer?'
 	);
@@ -2006,7 +2008,11 @@ function api_calendar_event_reservations_for($owner, $params) {
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
 	$rows = api_rows("SELECT order_items.id, order_items.order_id, order_items.recurrence_number, order_items.quantity,
+			" . pg_event_ticket_places_sql((int)$event['id']) . " AS piece_places,
+			" . pg_calendar_event_returned_sql("order_items.calendar_event_id = '" . (int)$event['id'] . "'") . " AS returned,
 			orders.order_number, orders.status, orders.order_date, orders.contact_id,
 			orders.billing_first_name, orders.billing_last_name, orders.billing_email_address
 		FROM order_items

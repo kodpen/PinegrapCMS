@@ -27,14 +27,20 @@ Before → after, a year of rows. The bytes of every page stayed the same but th
 ## What was cured before it?
 - Cash forecast: `erp_cash_forecast_terms()` reads the accounts' terms once. Delivery Notes: rows in parts. Bank statement suggestions: the open invoices are read once for the statement.
 
+## How does Profit and loss read a year of documents?
+- `includes/erp/profit_reads.php` reads lines, moves, bundle contents, products and costs by lists of 5,000 ids (`ERP_PROFIT_READ_IDS`), once each. 49,000 documents, all costed: 681 → 111 queries, SQL 1.7 → 1.3 s, whole report 3.0 → 2.9 s, 296 → 250 MB; with costs missing 4,692 → 114 queries, 3.6 → 3.1 s.
+- Not a join to the period's documents: no index begins with the date, so one day costs a scan of all moves (0.2-0.3 s).
+- The moves' `kind` is one value a query: with two, MariaDB leaves the index.
+- `erp_profit_document_order()` keeps the order the lines are gone through: a rounding rest goes to the product's next line, so another order moves figures.
+
 ## What is still slow?
-- Profit and loss, year: 136 queries, 96 ms CPU, 213 ms: `erp_stock_cost()` and `pg_bundle_items()` in `includes/erp/profit.php` still run for one product at a time.
+- Profit and loss with orders not invoiced: the products of those orders are asked one at a time, about one query an order (1,500 orders: some 1,300). `erp_vat_with_return_rests()` and the accounts' titles still go in lists of 500.
 - Tax report, Excel: about 140 of its 190 ms of writing is the zip compression. A lower level would make a larger file; left.
 - Tax report, year: one document at a time is still added up in PHP; its queries that remain are the frame and one group a block.
-- Bank statement, 60 lines naming an account: 104 queries at the first census, each line compared with every account's name; not measured again.
+- Bank statement, 60 lines naming an account: 104 queries at the first census; not measured again.
 - Audit trail CSV 276 ms (14,400 rows), invoices CSV 361 ms at the first census; not measured again.
 
 ## Is an index missing?
 - No. The till's latest movements read `idx_book` alone, the returns `idx_parent_invoice`, the tax documents `idx_status`.
 
-Tests: `tests/erp_slow_reads_cut_test.php`, `erp_held_deposit_test.php`, `erp_on_behalf_reports_test.php`.
+Tests: `tests/erp_profit_few_queries_test.php`, `erp_slow_reads_cut_test.php`, `erp_held_deposit_test.php`, `erp_on_behalf_reports_test.php`.

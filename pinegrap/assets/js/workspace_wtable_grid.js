@@ -764,6 +764,9 @@
         body.append('wt_row', row.dataset.wsWtRow);
         body.append('revision', row.dataset.wsWtRevision || '0');
         body.append('value', value);
+        // What the cell held when its field opened: the server tells the
+        // person's change from one somebody else made on the row meanwhile.
+        body.append('was', state.cell.dataset.wsWtValue || '');
 
         // With totals lines under the grid: over which rows they stand.
         if (grid.querySelector('tfoot')) {

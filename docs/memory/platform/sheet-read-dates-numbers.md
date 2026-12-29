@@ -17,7 +17,8 @@ module: sheet_read
 
 ## How is a number written?
 - .xls: to Excel's 15 significant digits, `sprintf('%.15G')`. PHP's `(string)` keeps 14: a 15-digit tracking or reference number read as `1.2345678901234E+14` (#13545).
-- .xlsx and .ods: the file's text, cut to 15 significant digits by `pg_sheet_number_text()` only when it has more and a point or an exponent: Excel writes a formula's result with 17 (`117.99999999999999` for 118). A whole number of any length stays; so does a text that 15 digits would only write in exponent form. Products > Import's own .xlsx walk does the same.
+- .xlsx and .ods: the file's text, cut to 15 significant digits by `pg_sheet_number_text()` only when it has more and a point or an exponent: Excel writes a formula's result with 17 (`117.99999999999999` for 118). A whole number of any length stays; so does a large one that 15 digits would only write in exponent form. Products > Import's own .xlsx walk does the same.
+- A figure under 0.0001 stands in the file as `4.0000000000000003E-5`; `pg_sheet_small_number_text()` writes it out, `0.00004`, in all three kinds. The Data import reads Excel's CSV form `4E-05` too. Before #23240 the exponent was no number to the importers.
 - The bank import then rounds a fraction to two decimals (`erp_bank_sheet_value()`): `1250.0000000000002` is now `1250`, the same amount.
 
 ## How does the import CSV survive a backslash?

@@ -21,7 +21,7 @@ description: Signature form field (form_fields.type 'signature'): legal status, 
 - Lock is in the schema: `UNIQUE (form_id, form_field_id)`; no second signature for the same field of a submission.
 - A signature given is displayed, never submitted again (an editable signature is not evidence). The one left empty in a form saved for later is signed by its sender (`ui/submitted-form-edit-signature.md`). A new screen showing it calls `pg_signature_display()`.
 - Time, address and identity never come from the request: `signed_at` is server time; address via `waf_client_ip()` (behind a CDN `REMOTE_ADDR` is the edge).
-- A drawing's browser PNG is re-encoded through GD (`pg_signature_png_from_data_url`): the data URL is attacker-controlled and a PNG+PHP polyglot stops being both after GD. Size is rejected before decoding.
+- A drawing's browser PNG is re-encoded through GD (`pg_signature_png_from_data_url`): the data URL is attacker-controlled and a PNG+PHP polyglot stops being both after GD. No GD: refused. Size is rejected before decoding.
 - The image is a `files` row (`attachment = 1`, `optimized = 1`); `form_data` points to it by `file_id`. Never write base64 into `form_data.data` (that column is searched content).
 - `strokes` are stored: order and timing of movement is the only thing separating a pasted picture from a drawn signature. For a signature given by typing the name the column holds the method and the name instead (`signature-typed-name.md`).
 - The layout generator emits a call, not markup: `<?=pg_signature_field($custom_form_fields['<id>'])?>`. The pad is canvas + name box + hidden inputs + buttons + script agreeing; markup would freeze an old copy of that trio on every page.

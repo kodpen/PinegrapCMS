@@ -335,7 +335,8 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
         $kinds = ws_keeper_outside_kinds($kinds, ws_keeper_job_duty($job));
         $woke = '';
         ws_keeper_outside_told((int) $row['id'], function ($told) use ($job, &$woke) {
-            $woke = ws_keeper_wake_brief($job, $told);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+            $woke = ws_keeper_order_said($job) . ws_keeper_wake_brief($job, $told);
 
             return $told;
         });

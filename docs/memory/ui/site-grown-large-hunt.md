@@ -14,17 +14,18 @@ module: tax_oss_report, bulk_result, list_table
 - ERP profit of a year with its uninvoiced orders ended in a 500: `erp_profit_order_lines()` gives its lines one by one (a generator, `erp_profit_order_batches()`, 500 orders); 94 MB, same figures.
 - "Too many products are selected" named no number: `pg_bulk_result_limit_text()` says `PG_LIST_SELECTION_MAX` (10,000) for products, contacts, pages and forms.
 
-## What did it measure (after the fixes)?
+## What does it measure?
+Lists and ERP pages: 2026-12-29 (`large-site-before-release-hunt.md`); the rest 2026-12-24.
+
 | Page | Time | Memory | Queries |
 |---|---|---|---|
 | Welcome, first / again | 2.3 / 0.17 s | | 103 |
-| Products list | 0.40 s | | 259 |
-| Orders: month / year / all | 0.9 / 2.6 / 7.9 s | | |
-| Contacts list | 1.1 s | | |
-| ERP profit, month | 2.2 s | | 2,867 |
-| ERP profit, year with 20,000 orders | 5.0 s | 94 MB | 38,900 |
-| ERP expenses, year | 2.6 s | 36 MB | |
-| ERP dashboard | 0.37 s | 26 MB | 1,134 |
+| Products list | 0.43 s | | |
+| Orders, all years: list / a word | 0.3 / 3–4 s (#23247) | | |
+| Contacts list | 0.21 s | | |
+| ERP profit, 47,000 invoices | 1.9 s (#23246) | | 466 |
+| ERP expenses | 0.10 s | | |
+| ERP dashboard, 12,000 opening lines | 1.2 s | | |
 | Export: contacts | 1.2 s | 24 MB | |
 | Export: all forms | 3.2 s | 36 MB | 30,050 |
 | Export: orders of a month | 2.0 s | 28 MB | 15,712 |

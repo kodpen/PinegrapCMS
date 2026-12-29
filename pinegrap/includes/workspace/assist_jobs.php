@@ -1792,6 +1792,9 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $values)
     // The Site keeper's run: its duty, the permission it began under, its wake.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
     $config += pg_user_id_is_keeper($actor['id']) ? ws_keeper_run_config($run, $actor, (string) $node['id'], ws_site_keeper()) : array();
+    // Words of a known other hand its text is filled with, before it opens anything.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+    $config += pg_user_id_is_keeper($actor['id']) ? ws_keeper_words_start($run, (string) ($node['config']['instruction'] ?? '')) : array();
 
     // Tried again on its own: the job before is asked once more, as an
     // answer it was storing while it failed may have come after, and the
@@ -2319,7 +2322,8 @@ function ws_assist_start($row, $asker, $logs = true)
     if ($keeper && !$mends) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
-        $brief .= ws_keeper_wake_brief($job, $keeper_told) . ws_keeper_waiting_brief(ws_keeper_waiting_titled(ws_keeper_waiting()), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+        $brief .= ws_keeper_order_said($job) . ws_keeper_wake_brief($job, $keeper_told) . ws_keeper_waiting_brief(ws_keeper_waiting_titled(ws_keeper_waiting()), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
     }
 
     $told = strlen($brief);
@@ -3411,6 +3415,12 @@ function ws_assist_job_settle($job_id)
     $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND message_id = '0'
         AND note_text NOT LIKE '" . e(WS_ASSIST_SECOND_MARK) . "%' ORDER BY id DESC LIMIT 1");
     $status = is_array($request) ? (string) $request['status'] : 'failed';
+
+    // A run of the Site keeper that a ceiling cut is gone on with.
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_carry_on.php');
+        ws_keeper_carry_on($job, $status === 'answered', time());
+    }
 
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position");
     $list = ((string) $job['mode'] === 'list');

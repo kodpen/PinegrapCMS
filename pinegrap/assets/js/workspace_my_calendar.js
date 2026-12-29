@@ -70,6 +70,38 @@
         return !!(window.matchMedia && window.matchMedia(PHONE).matches);
     }
 
+    // A day's lines in the order of the day, each {event} or {task}: what
+    // lasts all day, then events and tasks by their time, then the tasks over
+    // several days (spans) and those with no hour on this day. Events come
+    // sorted by time from the server; at the same time an event stands first.
+    // Pure.
+    function dayLines(day, spans) {
+        var timed = day.tasks.filter(function (task) {
+            return task.time && (task.due_date === day.date);
+        }).map(function (task, index) {
+            return { task: task, index: index };
+        }).sort(function (a, b) {
+            return (a.task.time === b.task.time) ? a.index - b.index : (a.task.time < b.task.time ? -1 : 1);
+        });
+        var lines = [];
+
+        day.events.forEach(function (event) {
+            while (timed.length && (timed[0].task.time < (event.time || ''))) {
+                lines.push({ task: timed.shift().task });
+            }
+
+            lines.push({ event: event });
+        });
+
+        return lines.concat(timed.map(function (line) {
+            return { task: line.task };
+        }), (spans || []).concat(day.tasks.filter(function (task) {
+            return !task.time || (task.due_date !== day.date);
+        })).map(function (task) {
+            return { task: task };
+        }));
+    }
+
     // A Y-m-d moved by a number of days.
     function addDays(date, count) {
         var at = new Date(date + 'T12:00:00Z');
@@ -595,23 +627,13 @@
                         shown++;
                     });
 
-                    day.events.forEach(function (event) {
+                    dayLines(day).forEach(function (line) {
                         if (shown >= limit) {
                             hidden++;
                             return;
                         }
 
-                        cell.appendChild(eventChip(event));
-                        shown++;
-                    });
-
-                    day.tasks.forEach(function (task) {
-                        if (shown >= limit) {
-                            hidden++;
-                            return;
-                        }
-
-                        cell.appendChild(taskChip(task));
+                        cell.appendChild(line.event ? eventChip(line.event) : taskChip(line.task));
                         shown++;
                     });
 
@@ -755,19 +777,27 @@
                 return row;
             }
 
-            day.events.forEach(function (event) {
+            function eventLine(event) {
                 section.appendChild(movable(listRow(el('span', 'ws-cal-event-dot ws-kind-' + event.kind), event.title,
                     event.plan_id ? (event.owner ? s('plan_of').replace('{1}', function () { return event.owner; }) : s('my_plan')) + (event.repeat_label ? ' · ' + event.repeat_label : '') + (planSpan(event) ? ' · ' + planSpan(event) : '') + (event.steps_total && window.PGWsRoadmap ? ' · ' + window.PGWsRoadmap.label(event, s) : '') : (event.layer || (event.readonly ? s('own_calendar') : (h.cfg.event_kinds && h.cfg.event_kinds[event.kind]) || '')) + (planSpan(event) ? ' · ' + planSpan(event) : ''),
                     event.continues && event.time ? '' : (window.PGWsDates.clock(event.time, event.time_zone) || h.t('all_day')),
                     (event.url || event.plan_id || !event.readonly) ? function () { openEvent(event); } : null), { plan: event }, function () { openEvent(event); }));
-            });
+            }
 
-            spans.concat(day.tasks).forEach(function (task) {
+            function taskLine(task) {
                 section.appendChild(movable(listRow(task.upcoming ? h.icon('bi-arrow-repeat') : el('span', 'ws-status-dot ws-s-' + task.status),
                     (task.upcoming ? '' : task.number + ' · ') + task.title,
                     task.upcoming ? task.repeat : h.statusName(task.status) + (task.span_start ? ' · ' + h.dmy(task.span_start) + ' – ' + h.dmy(task.span_end) : ''),
                     window.PGWsDates.clock(task.time), function () { openTask(task); },
                     (task.open ? '' : ' is-read') + (task.overdue ? ' ws-mycal-late' : '')), { task: task }, function () { openTask(task); }));
+            }
+
+            dayLines(day, spans).forEach(function (line) {
+                if (line.event) {
+                    eventLine(line.event);
+                } else {
+                    taskLine(line.task);
+                }
             });
 
             return section;
@@ -1358,5 +1388,5 @@
         planKit(h, strings || {}, done || function () {}).drawer(null, values || {});
     }
 
-    window.PGWsMyCalendar = { screen: screen, fromMail: fromMail, fill: fill, siteLayer: siteLayer, keepSiteLayer: keepSiteLayer };
+    window.PGWsMyCalendar = { screen: screen, fromMail: fromMail, fill: fill, dayLines: dayLines, siteLayer: siteLayer, keepSiteLayer: keepSiteLayer };
 })();

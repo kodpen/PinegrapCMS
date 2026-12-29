@@ -28,6 +28,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/measure_units.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_units.php');
 
 /** The most lines one delivery note may carry. */
@@ -377,6 +378,41 @@ function erp_waybill_unit_codes()
 }
 
 /**
+ * The units of a store that weighs in pounds and measures in feet, in the
+ * same codes. Named on every site, as a supplier's document may carry them.
+ *
+ * @return array  code => label
+ */
+function erp_waybill_pound_unit_codes()
+{
+    return array(
+        'LBR' => lang('pound'),
+        'ONZ' => lang('ounce'),
+        'INH' => lang('inch'),
+        'FOT' => lang('foot'),
+        'YRD' => lang('yard'),
+        'FTK' => lang('square foot'),
+        'YDQ' => lang('cubic yard'),
+        'GLL' => lang('gallon'),
+    );
+}
+
+/**
+ * The units the unit box of a line offers: pounds and feet too, after the
+ * others, where the site's Units choice (Site Settings > Ecommerce >
+ * Shipping) is pounds and inches.
+ *
+ * @param bool|null $metric  null asks pg_site_metric_units()
+ * @return array  code => label
+ */
+function erp_waybill_unit_choices($metric = null)
+{
+    $metric = ($metric === null) ? pg_site_metric_units() : $metric;
+
+    return erp_waybill_unit_codes() + ($metric ? array() : erp_waybill_pound_unit_codes());
+}
+
+/**
  * The unit as a person reads it: "piece" for C62. A code the list does not
  * know is shown as it is, so nothing is hidden.
  *
@@ -386,7 +422,7 @@ function erp_waybill_unit_codes()
 function erp_waybill_unit_label($code)
 {
     $code = (string) $code;
-    $codes = erp_waybill_unit_codes();
+    $codes = erp_waybill_unit_codes() + erp_waybill_pound_unit_codes();
 
     return isset($codes[$code]) ? (string) $codes[$code] : $code;
 }
@@ -1675,9 +1711,9 @@ function erp_waybill_street_postcode($street, array $postcodes)
 }
 
 /**
- * The lines of the address a note's goods go to (erp_address_lines()). In a
- * country with an order of its own the postcode kept behind the street is
- * set where that country writes it.
+ * The lines of the address a note's goods go to (erp_address_lines()). In
+ * the United States, and in a country with an order of its own, the postcode
+ * kept behind the street is set where that country writes it.
  *
  * @param array $waybill erp_waybills row
  * @return string[] plain text
@@ -1691,7 +1727,9 @@ function erp_waybill_ship_to_lines($waybill)
         $parts[$name] = (string) ($waybill['ship_to_' . $name] ?? '');
     }
 
-    if (pg_address_order_differs(array('address_1' => $parts['address'], 'country' => erp_account_country($country)) + $parts)) {
+    $code = erp_account_country($country);
+
+    if (($code === 'US') || pg_address_order_differs(array('address_1' => $parts['address'], 'country' => $code) + $parts)) {
         $postcodes = ((int) ($waybill['order_id'] ?? 0) > 0)
             ? (array) db_values("SELECT zip_code FROM ship_tos WHERE order_id = '" . (int) $waybill['order_id'] . "'") : array();
         $postcodes[] = erp_waybill_account($waybill)['postcode'];

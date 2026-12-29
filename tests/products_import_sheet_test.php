@@ -72,13 +72,15 @@ function products_import_sheet_test_phpexcel($file)
 // (PHPExcel cast it to a float, so a long code became 2.5E+15); a time alone
 // is a fraction of a day from 30 December 1899, as in a .xlsx; .ods text
 // keeps its text:s spaces; an .xls date is a date, as in a .xlsx (PHPExcel's
-// values-only read gave the day count).
+// values-only read gave the day count); an .xls number too small for a plain
+// float text is written out in full.
 function products_import_sheet_test_known_differences()
 {
 	$xls = array(
 		'1:3' => array('46343', '2026-11-17'),
 		'1:4' => array('46343.4375', '2026-11-17 10:30:00'),
 		'2:3' => array('45351', '2024-02-29'),
+		'5:3' => array('1.0E-7', '0.0000001'),
 		'6:2' => array('0.52083333333333', '1899-12-30 12:30:00'),
 	);
 	$known = array(

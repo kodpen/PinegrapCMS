@@ -33,6 +33,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_relaid.php');
 
 /**
  * Writes what the chain keeps of a step into its row, beside whatever else
@@ -188,8 +189,14 @@ function ws_change_chain_already($row)
             continue;
         }
 
-        if (!$field || !empty($item['new']) || in_array($field[0], array('words', 'task_fields'), true)
-            || (($field[3] === '') ? !empty($item['to']) : (ws_change_current_value($field, $record) !== $item['to']))) {
+        if (!$field || !empty($item['new']) || (($field[3] === '') && !empty($item['to']))) {
+            return null;
+        }
+
+        // Of a map or a list only what the change itself alters counts.
+        $laid = ($field[3] !== '') ? ws_change_relaid($field, $item, $record) : null;
+
+        if ($laid && ($laid['gone'] || ($laid['item']['from'] !== $laid['item']['to']))) {
             return null;
         }
     }
@@ -198,10 +205,10 @@ function ws_change_chain_already($row)
 }
 
 /**
- * The step with its values read from the record as it is now, once its
- * record changed under it: the card shows them, and only then may the person
- * try again. A value that cannot be read alone keeps the old one, so the
- * step stays stopped.
+ * The step laid on the record as it is now, once its record changed under
+ * it: the card shows the values, and only then may the person try again. Of
+ * a map or a list only what the change alters is laid (change_relaid.php).
+ * Where that is gone from the record the step stays as it was, and stopped.
  *
  * @param array  $row ws_ai_changes
  * @param string $why what the refusal said
@@ -222,9 +229,13 @@ function ws_change_chain_relay($row, $why = '')
         $fields = $laid['fields'];
         $says = ($laid['error'] !== '') ? $laid['error'] : $why;
     } elseif (((string) $row['record_type'] === 'form') && ((string) $row['action'] === 'reply') && ($why !== '')) {
-        // Nothing on its card can be read again: somebody else answered, or
-        // the address is another one, and only the refusal says which.
-        return $why;
+        // Somebody else answered, or the address is another one: only the
+        // refusal says which. An address this chain itself corrected is shown.
+        $fields = ws_change_chain_reply_address($row, (array) $fields);
+
+        if (!$fields) {
+            return $why;
+        }
     } elseif (!is_array($record) || !is_array($fields) || ((string) $row['action'] !== 'update')) {
         return $says;
     }
@@ -232,14 +243,67 @@ function ws_change_chain_relay($row, $why = '')
     foreach (((string) $row['action'] === 'update') ? $fields : array() as $index => $item) {
         $field = ws_change_field($kind, (string) $item['name']);
 
-        if ($field && ($field[3] !== '') && !in_array($field[0], array('words', 'task_fields'), true)) {
-            $fields[$index]['from'] = ws_change_current_value($field, $record);
+        if (!$field || ($field[3] === '')) {
+            continue;
         }
+
+        $laid = ws_change_relaid($field, $item, $record);
+
+        // Laid without it, the next press would write the rest and call the
+        // whole step done.
+        if ($laid['gone']) {
+            return ($field[0] === 'answers')
+                ? lang(array('string' => 'The form has no field named {var:1} that is filled here. The fields are: {var:2}.', 'vars' => array(implode(', ', $laid['gone']), implode(', ', array_keys(ws_change_current_value($field, $record))))))
+                : lang('A text of this change is no longer on the page. Ask the assistant again.');
+        }
+
+        $fields[$index] = $laid['item'];
     }
 
     db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array(json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $row['id']));
 
     return $says;
+}
+
+/**
+ * A reply's fields with the address it goes to now, where an earlier step of
+ * its own chain corrected the submission's answers. What it knows of other
+ * answers stays, so one given meanwhile still stops it.
+ *
+ * @param array   $row    ws_ai_changes
+ * @param array[] $fields its items
+ * @return array[] none where the refusal is about something else
+ */
+function ws_change_chain_reply_address($row, $fields)
+{
+    if ((int) ($row['chain_id'] ?? 0) <= 0) {
+        return array();
+    }
+
+    $address = (string) get_submitter_email_address((int) $row['record_id']);
+    $moved = false;
+
+    foreach ($fields as $index => $item) {
+        if (isset($item['seen']['to']) && ((string) $item['seen']['to'] !== $address) && ($address !== '')) {
+            $fields[$index]['seen']['to'] = $address;
+            $moved = true;
+        }
+    }
+
+    if (!$moved) {
+        return array();
+    }
+
+    $before = db_values("SELECT fields FROM ws_ai_changes WHERE chain_id = '" . (int) $row['chain_id'] . "' AND chain_position < '" . (int) $row['chain_position'] . "'
+        AND record_type = 'form' AND action = 'update' AND record_id = '" . (int) $row['record_id'] . "' AND status = 'applied'");
+
+    foreach ((array) $before as $kept) {
+        if (in_array('answers', array_column((array) json_decode((string) $kept, true), 'name'), true)) {
+            return $fields;
+        }
+    }
+
+    return array();
 }
 
 /**

@@ -750,17 +750,18 @@ function erp_make_undo_refusal($make, $reason = null)
  * @param int    $id
  * @param string $reason
  * @param int    $user_id
- * @return array  success, error
+ * @return array  success, error and short: the made goods the stock no longer
+ *                held all of (erp_stock_shortage_rows())
  */
 function erp_make_undo($id, $reason, $user_id = 0)
 {
     $reason = trim((string) $reason);
 
     if (($refusal = erp_make_undo_refusal(erp_make($id), $reason)) !== '') {
-        return array('success' => false, 'error' => $refusal);
+        return array('success' => false, 'error' => $refusal, 'short' => array());
     }
 
-    return erp_make_alone(function () use ($id, $reason, $user_id) {
+    $undone = erp_make_alone(function () use ($id, $reason, $user_id) {
         if (!erp_tx_begin()) {
             return array('success' => false, 'error' => erp_tx_error());
         }
@@ -822,5 +823,16 @@ function erp_make_undo($id, $reason, $user_id = 0)
         }
 
         return array('success' => true, 'error' => '');
-    });
+    }) + array('short' => array());
+
+    if ($undone['success']) {
+        $taken = (array) db_items("SELECT m.id, m.product_id, i.product_name, '' AS product_sku
+            FROM erp_stock_moves m
+            INNER JOIN erp_make_items i ON i.id = m.line_id AND i.make_id = '" . (int) $id . "'
+            WHERE m.kind = 'make_undo' AND m.direction = 'out'
+            ORDER BY m.id");
+        $undone['short'] = erp_stock_shortage_rows($taken, erp_stock_changed(array_column($taken, 'id')));
+    }
+
+    return $undone;
 }

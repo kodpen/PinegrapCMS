@@ -2517,6 +2517,47 @@ function pg_express_order_live_tax_fields($request, $ship_to_ids, $shipping)
 }
 
 /**
+ * What an eo_tax_totals request says of the tax-exempt box. Pure.
+ *
+ * @param array $request
+ * @return int|null 1 ticked, 0 unticked, null when the buyer has not touched it
+ */
+function pg_express_order_live_exempt_answer($request)
+{
+    if (!array_key_exists('tax_exempt', $request)) {
+        return null;
+    }
+
+    return ($request['tax_exempt'] === '1') ? 1 : 0;
+}
+
+/**
+ * Puts the tax-exempt box the buyer has just touched on their open order, by
+ * the submit's own rule (pg_checkout_exempt_posted()), so the totals taken
+ * next are the ones the order will be charged. An order taxed by a reverse
+ * charge keeps it: only the submit, which checks the VAT id, changes that.
+ *
+ * @param int $order_id
+ * @param int $ticked pg_express_order_live_exempt_answer()
+ * @return void
+ */
+function pg_express_order_live_exempt_write($order_id, $ticked)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+
+    pg_order_under_payment_bill((int) $order_id, function () use ($order_id, $ticked) {
+        $vat_id = pg_schema_has('orders', 'vat_id') ? 'vat_id' : "'' AS vat_id";
+        $order = db_item("SELECT tax_exempt, " . $vat_id . " FROM orders WHERE id = '" . (int) $order_id . "'");
+
+        if (!is_array($order) || (pg_vat_order_tax_mode($order['tax_exempt'], $order['vat_id']) === 'reverse_charge')) {
+            return;
+        }
+
+        db("UPDATE orders SET tax_exempt = '" . (int) pg_checkout_exempt_posted($ticked, $order_id) . "' WHERE id = '" . (int) $order_id . "'");
+    });
+}
+
+/**
  * The eo_tax_totals action's answer: the figures the express order page
  * redraws, in the base currency's minor units.
  *

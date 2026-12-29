@@ -6277,9 +6277,23 @@ function pg_return_moved_money_sql($order_id, $invoice_id, $marks = false)
 }
 
 /**
+ * Whether gift cards or store credit are all that came in for an order: they
+ * paid a part of it and its payment has not arrived. Pure.
+ *
+ * @param array $order     orders row
+ * @param int   $gift_card what the cards gave, in minor units
+ * @return bool
+ */
+function pg_return_gift_card_alone(array $order, $gift_card)
+{
+    return ((int) $gift_card > 0) && pg_return_refund_payment_waiting($order);
+}
+
+/**
  * What came in for an order that is paid in part, or null when a return of it
  * is not held to that: an order paid in full, one with no receipt in the
- * books (the ERP off, no invoice, a transfer that has not arrived), one on
+ * books (the ERP off, no invoice, a transfer that has not arrived and of
+ * which gift cards and store credit paid nothing either), one on
  * the customer's account, whose return invoice is its credit, and a payment
  * that is no transfer. A counter sale is held to it with no receipt too.
  *
@@ -6303,7 +6317,8 @@ function pg_return_part_received(array $order)
     // cards left short (pg_order_cod_remainder()).
     $asked = (int) $order['total'] + ((!$counter && ((int) ($order['paid_at'] ?? 0) === 0)) ? pg_order_short_beside_total($order) : 0);
 
-    return (($money['received'] < $asked) && ($counter || ($money['received'] > 0))) ? $money : null;
+    return (($money['received'] < $asked) && ($counter || ($money['received'] > 0)
+        || pg_return_gift_card_alone($order, (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . (int) $order['id'] . "'"))))) ? $money : null;
 }
 
 /**
@@ -6498,7 +6513,7 @@ function pg_return_refund_plan($return)
     // A set of which nothing came back gives nothing back and stands on no
     // return invoice; the others give what they come to, less their kept parts.
     $figures = pg_return_refund_figures((int) $return['id'], $order, array_diff_key($quantities, $kept['whole']));
-    $estimate = max(0, $figures['estimate'] - $kept['amount'] + array_sum($kept['whole']));
+    $estimate = $figures['credited'] ?? max(0, $figures['estimate'] - $kept['amount'] + array_sum($kept['whole']));
     // Pieces the order screen's refund by lines gave the money of already: a
     // refund of this return would give it a second time.
     $went = 0;

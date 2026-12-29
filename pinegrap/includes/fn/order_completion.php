@@ -1921,6 +1921,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         // be replaced with dynamic data from the order, and the product form
         // answers of each unit.
         $variable_fields = array();
+        $answered_forms = array();
         $product_form_variable_fields = array();
 
         if (
@@ -1929,7 +1930,12 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
             || ($product['email_page'])
         ) {
             $variable_fields = pg_order_line_variable_fields($order, $quantity);
-            $product_form_variable_fields = pg_order_line_product_form_fields($product['order_item_id']);
+            $answered_forms = pg_order_line_product_form_fields($product['order_item_id']);
+            $product_form_variable_fields = pg_order_product_forms_unanswered($answered_forms, (array) db_values(
+                "SELECT name
+                FROM form_fields
+                WHERE (product_id = '" . (int) $product['product_id'] . "') AND (form_type = 'product') AND (name != '')
+                ORDER BY sort_order ASC, id ASC"));
         }
 
         // Whether a submitted form was created or updated for each quantity
@@ -1965,13 +1971,16 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
                 $product_form_quantity_number = pg_order_product_form_number($quantity_number, $product_form_variable_fields);
 
                 // Update the oldest submitted form that matches, when the
-                // product updates one.
+                // product updates one. It is looked for by the answers
+                // given: an unanswered question would match a blank record.
+                $answered_number = pg_order_product_form_number($quantity_number, $answered_forms);
                 $submitted_form_id = pg_order_complete_line_form_update(
                     $product,
                     $variable_fields,
-                    $product_form_quantity_number ? $product_form_variable_fields[$product_form_quantity_number] : null,
+                    $answered_number ? $answered_forms[$answered_number] : null,
                     $order['created_user_id'],
-                    $pretty_urls);
+                    $pretty_urls,
+                    $product_form_quantity_number ? $product_form_variable_fields[$product_form_quantity_number] : null);
 
                 if ($submitted_form_id) {
                     // Record lists and pages show the form, updated or new.
@@ -3012,15 +3021,17 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     $take = null;
+    $line['piece_places'] = pg_event_ticket_piece_places($calendar_event_id, $line['product_id'] ?? 0);
 
     // The places are taken under the date's lock, never below 0: the date
     // may have sold out while the order waited for its payment. The line
     // keeps the places it got (pg_reservation_spots_write()). A piece takes
     // the places of its kind.
     if ($line['limit_reservations'] == 1) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
-        $places = (int) $quantity * pg_event_ticket_piece_places($calendar_event_id, $line['product_id'] ?? 0);
+        $places = (int) $quantity * $line['piece_places'];
         pg_reservation_spots_write($calendar_event_id, $recurrence_number, 'take', $places, (int) $line['number_of_initial_spots'], $had, (int) ($line['order_item_id'] ?? 0));
 
         if ($had !== null) {
@@ -3044,12 +3055,13 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
 
 /**
  * What calendar_event.reserved carries for an order line that reserved an
- * event: the event's id as id, the repeat, the spots taken, the order and
+ * event: the event's id as id, the repeat, the pieces and the places they
+ * take (a group ticket is one piece and several places), the order and
  * start_at and end_at, the reserved repeat's start and end (ISO UTC, null
  * when unknown). Pure but for the site's zone the two are written in.
  *
  * @param array  $line       calendar_event_id, recurrence_number, quantity,
- *                           order_item_id
+ *                           order_item_id, piece_places (1 when left out)
  * @param int    $contact_id
  * @param array  $order      order_id, order_number
  * @param string $start      the repeat's start, Y-m-d H:i:s in the site's
@@ -3066,6 +3078,7 @@ function pg_order_reservation_event(array $line, $contact_id, array $order, $sta
         'id'                => (int) $line['calendar_event_id'],
         'recurrence_number' => (int) ($line['recurrence_number'] ?? 0),
         'quantity'          => (int) ($line['quantity'] ?? 0),
+        'places'            => (int) ($line['quantity'] ?? 0) * max(0, (int) ($line['piece_places'] ?? 1)),
         'order_item_id'     => (int) ($line['order_item_id'] ?? 0),
         'order_id'          => (int) ($order['order_id'] ?? 0),
         'order_number'      => (int) ($order['order_number'] ?? 0),
@@ -4247,6 +4260,36 @@ function pg_order_line_product_form_fields($order_item_id)
 }
 
 /**
+ * An order line's answers with every question of its product's form in them:
+ * a question without an answer is empty text. A counter sale and an order of
+ * the API ask no product form; without this the record, the comment or the
+ * page such a line makes would hold the variable's name (^^first_name^^).
+ * Pure.
+ *
+ * @param array    $product_forms pg_order_product_form_fields()
+ * @param string[] $names         the names of the product's form fields
+ * @return array as $product_forms, with a first unit when there are names
+ */
+function pg_order_product_forms_unanswered(array $product_forms, array $names)
+{
+    if (!$names) {
+        return $product_forms;
+    }
+
+    if (!$product_forms) {
+        $product_forms = array(1 => array());
+    }
+
+    foreach ($product_forms as $quantity_number => $fields) {
+        foreach (array_diff($names, array_column($fields, 'name')) as $name) {
+            $product_forms[$quantity_number][] = array('name' => $name, 'data' => '', 'type' => 'standard');
+        }
+    }
+
+    return $product_forms;
+}
+
+/**
  * Which unit's product form fills the variables of a unit's submitted form
  * or comment: the unit's own form, else the first unit's; 0 for none. Pure.
  *
@@ -4396,9 +4439,11 @@ function pg_order_line_fill_field_values($content, array $variable_fields, $prod
  * @param array|null $product_form    the unit's product form fields, null for none
  * @param string     $user_id         written as the form's last modifier
  * @param bool       $pretty_urls     whether the form page uses pretty URLs
+ * @param array|null $filled_form     what fills the record's fields, null for
+ *                                    $product_form: pg_order_product_forms_unanswered()
  * @return int the updated submitted form's id, 0 when none was updated
  */
-function pg_order_complete_line_form_update(array $line, array $variable_fields, $product_form, $user_id, $pretty_urls)
+function pg_order_complete_line_form_update(array $line, array $variable_fields, $product_form, $user_id, $pretty_urls, $filled_form = null)
 {
     if (!$line['submit_form_update'] || !$line['submit_form_update_where_field']) {
         return 0;
@@ -4495,7 +4540,7 @@ function pg_order_complete_line_form_update(array $line, array $variable_fields,
         }
 
         if (!$values) {
-            $values = pg_order_line_fill_field_values($submit_form_field['value'], $variable_fields, $product_form, $submit_form_field);
+            $values = pg_order_line_fill_field_values($submit_form_field['value'], $variable_fields, $filled_form ?? $product_form, $submit_form_field);
         }
 
         $form_data_type = pg_order_form_data_type($submit_form_field['type'], $submit_form_field['wysiwyg']);

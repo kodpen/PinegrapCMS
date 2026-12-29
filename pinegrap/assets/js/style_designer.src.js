@@ -23682,14 +23682,16 @@ const StyleDesigner = (function () {
     // ── Address labels that follow the country ─────────────────────────
     // Twins of pg_address_label_key() / pg_address_label_swap() and of the
     // render stamp (pg_address_labels_tree_stamp()): a Turkish address is
-    // asked as İl (the state box) and İlçe (the city box). The canvas has
+    // asked as İl (the state box) and İlçe (the city box), a British one as
+    // County and Postcode (words.zip, whose '' keeps the label). The canvas has
     // no visitor's country, so it shows the store's default country
     // (regionData.address_labels: { tr, words: { city|state: { tr, other,
     // defaults } } }, pg_address_labels_editor_config()). Only a label
     // holding a default word changes; the tree is never rewritten.
     var _SD_ADDR_CONTROLS = {
         city:  ['city', 'billing_city', 'business_city', 'shipping_city'],
-        state: ['state', 'billing_state', 'business_state', 'shipping_state']
+        state: ['state', 'billing_state', 'business_state', 'shipping_state'],
+        zip:   ['zip_code', 'billing_zip_code', 'business_zip_code', 'shipping_zip_code']
     };
     function _sdAddrConfig() {
         var c = regionData && regionData.address_labels;
@@ -23700,7 +23702,7 @@ const StyleDesigner = (function () {
     function _sdAddrLabel(slot) {
         var c = _sdAddrConfig();
         if (!c) return slot === 'city' ? _sdT('City') : _sdT('State / Province');
-        return c.tr ? c.words[slot].tr : c.words[slot].other;
+        return c.words[slot][_sdAddrForm(c)] || c.words[slot].other;
     }
     // The store's word for its tax (VAT, GST, Sales tax) and whether an order
     // asks the buyer's tax office, which only a Turkish or EU store does
@@ -23726,17 +23728,21 @@ const StyleDesigner = (function () {
     function _sdAddrKey(text) {
         return String(text).replace(/[*:]/g, '').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim().toLowerCase();
     }
-    function _sdAddrSwap(text, words, isTr) {
+    // Twin of pg_address_label_form() for the store's default country.
+    function _sdAddrForm(c) {
+        return c.tr ? 'tr' : (c.gb ? 'gb' : 'other');
+    }
+    function _sdAddrSwap(text, words, form) {
         var m = /^(\s*)([\s\S]*?)(\s*\*?\s*:?\s*)$/.exec(String(text));
         if (!m || m[2] === '') return null;
         var key = _sdAddrKey(m[2]);
         var defaults = words.defaults || [];
         for (var i = 0; i < defaults.length; i++) {
-            if (_sdAddrKey(defaults[i]) === key) return m[1] + (isTr ? words.tr : words.other) + m[3];
+            if (_sdAddrKey(defaults[i]) === key) return m[1] + (words[form] || words.other || m[2]) + m[3];
         }
         return null;
     }
-    // 'city', 'state' or '' for a control node: its name, or its express
+    // 'city', 'state', 'zip' or '' for a control node: its name, or its express
     // order field binding.
     function _sdAddrSlotOf(n) {
         if (!n || n.type !== 'semantic' || !n.props) return '';
@@ -23750,15 +23756,21 @@ const StyleDesigner = (function () {
         }
         if (_SD_ADDR_CONTROLS.city.indexOf(name) !== -1) return 'city';
         if (_SD_ADDR_CONTROLS.state.indexOf(name) !== -1) return 'state';
+        if (_SD_ADDR_CONTROLS.zip.indexOf(name) !== -1) return 'zip';
         return '';
     }
-    // The canvas text of a label node: a default word beside a city or
-    // state control in the default country's words, else `text` as it is.
+    // The canvas text of a label node: a default word beside a city, state
+    // or zip control in the default country's words, else `text` as it is.
     function _sdAddrCanvasText(node, text) {
         var c = _sdAddrConfig();
         if (!c || !text || !node || !node.props || String(node.props.tag || '').toLowerCase() !== 'label') return text;
-        var swapped = { city: _sdAddrSwap(text, c.words.city, c.tr), state: _sdAddrSwap(text, c.words.state, c.tr) };
-        if (swapped.city === null && swapped.state === null) return text;
+        var form = _sdAddrForm(c);
+        var swapped = {
+            city: _sdAddrSwap(text, c.words.city, form),
+            state: _sdAddrSwap(text, c.words.state, form),
+            zip: c.words.zip ? _sdAddrSwap(text, c.words.zip, form) : null
+        };
+        if (swapped.city === null && swapped.state === null && swapped.zip === null) return text;
         var p = _sdAnyParent(node);
         var kids = (p && p.parent && p.parent.children) || [];
         for (var i = 0; i < kids.length; i++) {
@@ -60861,6 +60873,7 @@ const StyleDesigner = (function () {
             ['has_discount',            _sdT('There is a discount')],
             ['has_applied_offers',      _sdT('Offers were applied to the order')],
             ['has_tax',                 _sdT('There is tax')],
+            ['shows_tax',               _sdT('The shop charges tax, or the order held tax')],
             ['has_shipping_cost',       _sdT('There is a shipping cost')],
             ['has_surcharge',           _sdT('There is a card surcharge')],
             ['has_new_account',         _sdT('The order just opened an account for the buyer')],
@@ -81380,6 +81393,9 @@ const StyleDesigner = (function () {
         // The subscriptions and the store credit cards likewise.
         if (source === 'account.subscriptions') return _sdAccountPart('subscriptions')[1];
         if (source === 'account.store_credit') return _sdAccountPart('store_credit')[0].children[2];
+        // The orders a card was spent on, with the box that hides them on an
+        // unspent card.
+        if (source === 'account.store_credit_uses') return _sdListIn(_sdAccountPart('store_credit')[0], source, true);
         // The tickets and the support requests too.
         if (source === 'account.tickets') return _sdAccountPart('tickets')[1];
         if (source === 'account.requests') return _sdAccountPart('requests')[0];
@@ -81451,6 +81467,17 @@ const StyleDesigner = (function () {
             : createNode('semantic', { tag: 'span', cssClass: bs ? 'badge text-bg-light border me-1' : '', text: _sdT('Value'),
                 customName: _sdT('List row'), _bindings: { text: '__value_text' } }, []);
         return createNode('loop_area', { source: source }, [row]);
+    }
+
+    // The list `source` inside a part's tree `node`, found by its name since
+    // its place moves when the part gains a row; `box`: the element around it.
+    function _sdListIn(node, source, box) {
+        var found = null;
+        (node.children || []).some(function (c) {
+            found = (c.type === 'loop_area' && c.props.source === source) ? (box ? node : c) : _sdListIn(c, source, box);
+            return found;
+        });
+        return found;
     }
 
     // How many lists deep a new list of `source` lands (_sdListStarter()):
@@ -81618,7 +81645,7 @@ const StyleDesigner = (function () {
         // The recipients part's lists, each as the part draws it.
         if (source === 'checkout.ship_tos') return _sdOrderPreviewRecipientsPart()[0];
         if (source === 'checkout.lines') return _sdOrderPreviewRecipientsPart()[0].children[0].children[2];
-        if (source === 'checkout.line_gift_cards') return _sdOrderPreviewRecipientsPart()[0].children[0].children[2].children[0].children[0].children[4];
+        if (source === 'checkout.line_gift_cards') return _sdListIn(_sdOrderPreviewRecipientsPart()[0], source);
         if (source === 'checkout.gift_cards') {
             return sem('ul', 'list-group mb-3', _sdT('Gift cards applied to the order'), {}, [list([
                 sem('li', 'list-group-item d-flex flex-wrap justify-content-between gap-2 small', _sdT('Gift Card'), {}, [
@@ -85528,7 +85555,7 @@ const StyleDesigner = (function () {
                                     createNode('semantic', { tag: 'div', cssClass: 'card-body' }, [
                                         totalRow(_sdT('Subtotal'),  '__order_subtotal',  ''),
                                         totalRow(_sdT('Discount'),     '__order_discount',  'text-success', 'has_discount'),
-                                        totalRow(_sdTaxWord(_sdT('Tax (VAT)')), '__order_tax',       ''),
+                                        totalRow(_sdTaxWord(_sdT('Tax (VAT)')), '__order_tax',      '', 'shows_tax'),
                                         totalRow(_sdT('Shipping'),       '__order_shipping',  ''),
                                         totalRow(_sdT('Card surcharge'),'__order_surcharge','', 'has_surcharge'),
                                         createNode('semantic', { tag: 'hr', cssClass: 'my-2' }),

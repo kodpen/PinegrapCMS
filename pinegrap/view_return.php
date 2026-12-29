@@ -470,7 +470,8 @@ foreach ($return_lines as $item) {
 
 // While the return is open: more is asked back than ever left the shop.
 $sent_beyond = in_array($status, pg_return_open_statuses(), true)
-    ? pg_return_sent_beyond_text(array_intersect_key($lines, array_flip(array_map('intval', array_column($return['items'], 'order_item_id')))))
+    ? pg_return_sent_beyond_text(array_intersect_key($lines, array_flip(array_map('intval', array_column($return['items'], 'order_item_id')))),
+        pg_payment_refund_on_order_screen((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $return['order_id'] . "'")))
     : '';
 
 // The carrier choices: the known carriers, plus the stored or suggested one

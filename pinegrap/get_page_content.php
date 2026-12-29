@@ -4880,24 +4880,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     
                     // if the user is not logged in and a login is required to comment, then output the login message
                     if (!pg_comment_form_signed_in(isset($_SESSION['sessionusername']), $user) && (($system_region_properties['comments_require_login_to_comment'] == 1) || ($review_refusal === 'sign_in'))) {
-                        $link_url = '';
-                        
-                        // find if there is a registration entrance page outside the Recycle Bin
-                        $entrance_row = pg_page_type_live_row('registration entrance');
-                        
-                        // if there is a registration entrance page
-                        if ($entrance_row !== null) {
-                            // set the link url
-                            $link_url = OUTPUT_PATH . h(get_page_name($entrance_row['page_id'])) . '?send_to=' . h(urlencode(pg_url_without_send_to(get_request_uri()) . '#software_add_comment'));
-                            
-                        // else there is not a registration entrance page, so use the
-                        // designed sign-in page when the site has one, else the default screen
-                        } else {
-                            $link_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . h(urlencode(pg_url_without_send_to(get_request_uri()) . '#software_add_comment'));
-                            if (function_exists('pg_sw_sign_in_url')) {
-                                $link_url = h(pg_sw_sign_in_url(pg_url_without_send_to(get_request_uri()) . '#software_add_comment', html_entity_decode($link_url, ENT_QUOTES, 'UTF-8'), 'registration entrance', $cm_bs, (int)$system_region_properties['page_id']));
-                            }
-                        }
+                        // On a designed page the designed sign-in page, on a
+                        // classic one the live registration entrance page.
+                        $link_url = h(pg_comments_widget_login_url($system_region_properties['page_id'], pg_visitor_return_url('#software_add_comment')));
                         
                         $output_link = '';
                         
@@ -5624,7 +5609,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 // Same trap as the add-comment link above: the
                                 // current page travels in send_to, so this is a
                                 // distinct URL on every article.
-                                $output_watcher_action = '<div class="watcher_action">' . lang(array('string'=>'Please {var:1} first.','vars'=>array('<a rel="nofollow" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri()) . '#software_watcher') . '">' . lang('login or register') . '</a>') )) . '</div>';
+                                $output_watcher_action = '<div class="watcher_action">' . lang(array('string'=>'Please {var:1} first.','vars'=>array('<a rel="nofollow" href="' . h(pg_comments_widget_login_url($system_region_properties['page_id'], pg_visitor_return_url('#software_watcher'))) . '">' . lang('login or register') . '</a>') )) . '</div>';
 							}
                         }
                         

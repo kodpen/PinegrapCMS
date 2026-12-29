@@ -190,6 +190,29 @@ function pg_orders_units_back(array $order_ids)
 }
 
 /**
+ * The lines of an order of which nothing is to be sent any more, so no screen
+ * promises a day for them: every unit was given back, or the order was
+ * cancelled.
+ *
+ * @param int $order_id
+ * @return array order item id => true
+ */
+function pg_order_lines_not_coming($order_id)
+{
+    $cancelled = (array) db_items("SELECT order_items.id FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id AND orders.status = 'cancelled'
+        WHERE order_items.order_id = '" . (int) $order_id . "'");
+
+    if ($cancelled) {
+        return array_fill_keys(array_map('intval', array_column($cancelled, 'id')), true);
+    }
+
+    return array_fill_keys(array_keys(array_filter(pg_orders_units_back(array($order_id)), function ($line) {
+        return count($line['units']) >= $line['quantity'];
+    })), true);
+}
+
+/**
  * Whether the piece an answer is about was given back. One form for a whole
  * line is about all its units, so it is back only with the last of them. Pure.
  *
@@ -209,6 +232,37 @@ function pg_order_piece_is_back($line, $piece, $forms)
     }
 
     return ($forms > 1) && in_array((int) $piece, $line['units'], true);
+}
+
+/**
+ * The word above the answers of a piece given back, on the customer's own
+ * order page.
+ *
+ * @return string escaped HTML
+ */
+function pg_order_piece_back_html()
+{
+    return '<p class="product_form_returned mb-1"><strong>' . h(lang('Returned')) . '</strong></p>';
+}
+
+/**
+ * The forms of a line for a custom layout, a piece given back marked by an
+ * information field before its answers, which every layout already prints.
+ *
+ * @param array      $forms  get_form_review_info() of each piece, with its quantity_number
+ * @param array|null $line   pg_orders_units_back() of the line
+ * @param int        $pieces how many pieces of the line have answers
+ * @return array
+ */
+function pg_order_reviews_with_back(array $forms, $line, $pieces)
+{
+    foreach ($forms as $key => $form) {
+        if (pg_order_piece_is_back($line, $form['quantity_number'], $pieces)) {
+            array_unshift($forms[$key]['fields'], array('type' => 'information', 'information' => pg_order_piece_back_html()));
+        }
+    }
+
+    return $forms;
 }
 
 /**

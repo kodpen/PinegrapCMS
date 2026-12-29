@@ -8,7 +8,7 @@ module: stock_locations
 - A purchase invoice of 10 is returned or cancelled after 3 were sold: the stock gives 7 and stops at 0. The document's page then shows a warning for each such product: "3 of 10 pieces were already sold, 7 were taken from the stock."
 - With stock locations the goods leave the default location, and the missing pieces may stand at another one: "3 of 10 pieces were no longer at Warehouse, 7 were taken from the stock there."
 - Last comes what to do: entering the goods again on a new invoice makes the stock too high by those pieces; a stock count corrects it (link to Stock counts).
-- Several lines of one product are added up; a bundle names its components. A cancelled customer return, which takes goods out too, says the same.
+- Several lines of one product are added up; a bundle names its components. A cancelled customer return and an undone make, which take goods out too, say the same.
 
 ## What does it not do?
 - No extra move, nothing taken off the next purchase: the software cannot know which later purchase is the correction (architect, `workflow/decisions-made-product-317.md`).
@@ -22,7 +22,7 @@ module: stock_locations
 ## Where is the figure from?
 - `erp_stock_apply_pending()` notes for each move what it asked of the count and what it changed (`erp_stock_changed()`, kept for the request only, no column). `erp_stock_shortages()` reads it, `erp_stock_shortage_warnings()` words it.
 - A move another request applied first is not in the note, so nothing is said for it.
-- Shown by `add_erp_return.php` and the cancel of `edit_erp_invoice.php`. An order's invoice moves no count, so the order's own cancel has nothing to say. The site API does not say it.
+- Shown by `add_erp_return.php`, the cancel of `edit_erp_invoice.php` and the undo of a make (`erp_make.php`: `erp_make_undo()` answers the rows as `short`). An order's invoice moves no count, so the order's own cancel has nothing to say. The site API does not say it.
 
 Tests: `tests/erp_stock_shortage_test.php`.
 

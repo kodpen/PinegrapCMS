@@ -226,6 +226,101 @@ function test_erp_held_deposit_stands_beside_a_bare_balance()
 	pg_assert_same(array(), $gone, 'none once it went back');
 }
 
+// The accountant's sheet of balances read "we owe" for a customer whose deposit
+// is larger than the debt, and left out one whose deposit equals it.
+function test_erp_held_deposit_is_named_in_the_accountants_balances()
+{
+	$run = erp_held_deposit_test_run('
+		$pdo->exec("ALTER TABLE erp_accounts ADD COLUMN tax_office DEFAULT \'\'");
+		$pdo->exec("INSERT INTO erp_accounts (id, title) VALUES (6, \'Even\')");
+		function erp_tax_id_label() { return "Tax number"; }
+		$source = file_get_contents($pg_dir . "/includes/erp/accountant.php");
+		$start = strpos($source, "function erp_accountant_balances(");
+		eval(substr($source, $start, strpos($source, "\n}\n", $start) + 3 - $start));
+		$sheet = function ($day) {
+			$read = erp_accountant_balances($day, "GBP");
+			$rows = array();
+			foreach ($read["sheet"]["rows"] as $row) { $rows[$row[0]] = array_slice($row, 3); }
+			return array($rows, $read["receivable"], $read["payable"], $read["deposits"], count($read["sheet"]["columns"]));
+		};
+		$none = $sheet(day(0));
+		invoice(60, 6, 40, 30000);
+		deposit(3, 250000, 5); deposit(6, 30000, 5);
+		$answers = array($none, $sheet(day(0)), $sheet(day(6)));');
+
+	if ($run === null) {
+		return;
+	}
+
+	list($none, $held, $before) = $run;
+	$plain = array('Supplier' => array('', 70000), 'Tenant' => array(200000, ''), 'Without' => array(200000, ''));
+
+	pg_assert_same(array($plain, 400000, 70000, array(), 5), $none, 'no deposit: the sheet as it was');
+	pg_assert_same(array(
+		'Even'     => array('', '', 30000, '', 30000, ''),
+		'Supplier' => array('', 70000, '', '', '', 70000),
+		'Tenant'   => array('', 50000, 250000, '', 200000, ''),
+		'Without'  => array(200000, '', '', '', 200000, ''),
+	), $held[0], 'the deposit and what is owed without it');
+	pg_assert_same(array(200000, 120000), array($held[1], $held[2]), 'the balances stay the ledger\'s');
+	pg_assert_same(array(
+		'Deposits held, to be given back'   => 280000,
+		'Receivables without the deposits'  => 430000,
+		'Payables without the deposits'     => 70000,
+	), $held[3]);
+	pg_assert_same(array($plain + array(), 430000, array(), 5), array(array_diff_key($before[0], array('Even' => 1)), $before[1], $before[3], $before[4]), 'a deposit taken after the period is not in it');
+}
+
+// A tagged account and a channel's customer card read "you owe" of a customer
+// who owes, when the deposit held is larger than the debt.
+function test_erp_held_deposit_stands_beside_the_workspace_balances()
+{
+	$run = erp_held_deposit_test_run('
+		define("ERP_ENABLED", true);
+		$refs = file_get_contents($pg_dir . "/includes/workspace/refs.php");
+		$customer = file_get_contents($pg_dir . "/includes/workspace/customer.php");
+		$cut = function ($source, $from, $to) { $start = strpos($source, $from); return substr($source, $start, strpos($source, $to, $start) + strlen($to) - $start); };
+		function ws_customer_ids($ids) { return $ids; }
+		function ws_erp_deposits_beside($balances) { return erp_held_deposit_beside($balances); }
+		function ws_money_out($minor) { return (string) $minor; }
+		eval($cut($refs, "function ws_erp_balance_out(", "\n}\n"));
+		eval($cut($customer, "function ws_customer_erp_account_rows(", "\n}\n"));
+		$block = $cut($refs, "    if (!empty(\$ids[\'erp_account\'])) {", "\n    }\n");
+		$tag = function ($erp) use ($block) {
+			$metas = array();
+			$ids = array("erp_account" => array(3, 4));
+			$viewer = array("erp" => $erp);
+			$base = "/pg/";
+			$in = function ($type) use ($ids) { return implode(",", $ids[$type]); };
+			$put = function ($type, $id, $label, $url = "", $meta = "") use (&$metas) { $metas[$id] = $meta; };
+			$finish = function () {};
+			eval($block);
+			return $metas;
+		};
+		$card = function () { return array_column(ws_customer_erp_account_rows(array("erp_account_ids" => array(3, 4))), "deposit_text", "id"); };
+		$pdo->exec("UPDATE erp_accounts SET balance = 200000 WHERE id IN (3, 4)");
+		$none = array($tag(true), $card());
+		deposit(3, 250000, 5);
+		$pdo->exec("UPDATE erp_accounts SET balance = -50000 WHERE id = 3");
+		$answers = array($none, $tag(true), $card(), $tag(false));');
+
+	if ($run === null) {
+		return;
+	}
+
+	list($none, $tags, $card, $shut) = $run;
+
+	pg_assert_same(array(3 => 'Customer · 200000 owes you', 4 => 'Customer · 200000 owes you'), $none[0], 'no deposit: the tag as it was');
+	pg_assert_same(array(3 => '', 4 => ''), $none[1]);
+	pg_assert_true(strpos($tags[3], 'Customer · 50000 you owe · ') === 0, 'the balance stays the ledger\'s');
+	pg_assert_contains('Deposit held, to be given back: ', $tags[3]);
+	pg_assert_contains('2,000.00 owes you', $tags[3], 'what is owed without the deposit');
+	pg_assert_same('Customer · 200000 owes you', $tags[4], 'an account without a deposit says no more');
+	pg_assert_same($card[3], substr($tags[3], strlen('Customer · 50000 you owe · ')), 'the customer card says the same');
+	pg_assert_same('', $card[4]);
+	pg_assert_same(array(3 => '', 4 => ''), $shut, 'no amount for a reader without the ERP right');
+}
+
 // Given back in part and then whole; a wrong movement is cancelled first.
 function test_erp_held_deposit_goes_back_in_parts()
 {
