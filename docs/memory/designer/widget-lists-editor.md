@@ -5,7 +5,8 @@ description: Lists inside a record in the designer (#1688): palette items, where
 
 ## How does an operator add a list?
 - Palette category "Lists in a record": Values of a field, Parts of a field split at commas, Attachments. Each lands as a `loop_area` with `props.source` around one bound row (`_sdListStarter()`): a badge bound to `__value_text`, or a link (`href` `__file_url`, text `__file_name`, `target` `_blank`). A values or parts list lands without its field: the band and the panel ask for it.
-- Each palette list lands with its own rows: a new palette entry gets its line in `_sdListStarter()`, else an `order.*` or `account.*` one lands as the member's orders. A list taken out of a part is found by its source (`_sdListIn()`), never by its place in the row. `test_widget_lists_editor_palette_lists_land_as_themselves` reads every entry.
+- Each palette list lands with its own rows: a new palette entry gets its line in `_sdListStarter()`, else an `order.*` or `account.*` one lands as the member's orders. A list taken out of a part is found by its source (`_sdListIn()`), never by its place in the row. A test reads every entry.
+- The return lists (`order.returns` and its kin) are not in the palette: they come with the order view's part alone, with their own fields.
 
 ## Where may a list land?
 - `_sdListPlaceOk()` in `canDrop()`, before the root's free pass: inside a widget whose kind offers the source (`_sdKindLists()`), in a form list inside the main loop (outside it no record fills the list), never inside itself, at most four lists deep (`SW_LIST_MAX_DEPTH`, as the site draws). A list of a source the editor does not know moves only inside its own widget.
