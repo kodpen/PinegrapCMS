@@ -2286,6 +2286,10 @@ function ws_refs_resolve($viewer, $tokens)
 
             $put('app', $id, $tag['label'], '', $tag['meta'], '', $tag['known'], $tag['icon']);
 
+            if ($tag['face']) {
+                $out['app:' . (int) $id]['face'] = $tag['face'];
+            }
+
             if ($tag['gone']) {
                 $out['app:' . (int) $id]['gone'] = true;
             }

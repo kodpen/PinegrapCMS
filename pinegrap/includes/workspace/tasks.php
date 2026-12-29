@@ -545,7 +545,6 @@ function ws_task_brief($task, $assignees)
         'delegate'         => (string) ($task['delegate'] ?? ''),
         'delegate_name'    => ((string) ($task['delegate'] ?? '') !== '') ? ws_assistant_name($task['delegate']) : '',
         'delegate_icon'    => ((string) ($task['delegate'] ?? '') !== '') ? ws_assistant_mcp_icon($task['delegate']) : '',
-        'delegate_avatar'  => ((string) ($task['delegate'] ?? '') !== '') ? ws_task_holder_avatar($task['delegate']) : '',
         // What the assistants proposed on it and nobody has decided yet.
         'waiting_changes'  => $waiting,
         'labels'           => array_values($labels),
@@ -557,7 +556,7 @@ function ws_task_brief($task, $assignees)
         // The task an item of whose checklist it was made of (subtasks.php),
         // null while that task is in the bin.
         'parent'           => ws_subtask_parent_brief($task, array_key_exists('_ws_parents', $task) ? (array) $task['_ws_parents'] : ws_subtask_live_parents(array($task))),
-    ) + ws_task_stage_brief_fields($task);
+    ) + ws_task_holder_face($task['delegate'] ?? '') + ws_task_stage_brief_fields($task);
 }
 
 /**

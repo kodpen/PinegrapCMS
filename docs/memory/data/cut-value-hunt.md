@@ -9,10 +9,10 @@ description: Bug hunt of values a column cannot hold (2026-12-29), too long text
 ## What was found and fixed? (PR #23476)
 - Product import: a long title, meta description, keywords, part number, brand or custom field was cut; the row is left out and named (`product-import-row-refusals.md`).
 - An order over 21,474,836.47 was stored as exactly that; it is refused before the payment, on the site, at the storefront API and at the counter (`submit-order-checks-split.md`).
-- Affiliate sign-up: a postcode over 10 characters lost its end; the form refuses it and keeps what was typed. The contact's company takes the first 50 letters of the affiliate name on purpose, the affiliate keeps all 100.
-- Checkout: the contact got the first 10 characters of a longer postcode (`address-text-lengths.md`).
-- Classic field screen: a choice's notification addresses over 100 characters ended inside an address; its label and value over 255 lost their end (`custom-form-choice-mail.md`).
-- Storefront API checkout: a tax number over 20 characters lost its end (`api-text-field-limits.md`).
+- Affiliate sign-up: a postcode longer than its column lost its end; the form refuses it and keeps what was typed.
+- Checkout: the contact got the first characters of a postcode longer than its column (`address-text-lengths.md`).
+- Classic field screen: a choice's notification addresses, label and value longer than their columns lost their end, now `pg_cf_choice_lengths()` (`custom-form-choice-mail.md`).
+- Storefront API checkout: a tax number longer than its column lost its end (`api-text-field-limits.md`).
 
 ## How was it measured?
 - On a sandbox: the form or the importer is used as its user would, the row is read back and compared with what was typed. The list came from `information_schema.columns` against every INSERT and UPDATE of the table.
@@ -23,7 +23,7 @@ description: Bug hunt of values a column cannot hold (2026-12-29), too long text
 - Cut on purpose and harmless: names a sign-in provider sends, `pg_contact_quick_save()`.
 
 ## What is left?
-- The columns too narrow for honest use: issue #23482.
-- The designer cuts a choice's label and value to 255 (`pg_cf_option_list()`) without a word; read, not tried on a screen.
+- The columns too narrow for honest use (#23482) were widened: `release/columns-open-issues-step.md`.
+- The designer cuts a choice's label and value to their columns (`pg_cf_option_list()`, 1,000) without a word; read, not tried on a screen.
 - Read, not tried: `product_groups.variant_price_rules` and `marketplace_order_map.lines_json` (`TEXT`) with hundreds of options or lines; `smallint` sort orders; most `ENUM` and date writers.
 - Billing custom fields and gift card recipients pass their column only when the box's `maxlength` is taken off.

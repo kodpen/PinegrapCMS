@@ -53,8 +53,8 @@ function pg_verified_address_state_options(array $states, $foreign_states)
 }
 
 /**
- * The quick edit fields: the screen's 50-character text fields (address 1,
- * city and zip code required) and the state, one of the site's states.
+ * The quick edit fields: the screen's text fields (address 1, city and zip
+ * code required) and the state, one of the site's states.
  * Pure but for lang().
  *
  * @param array $state_options pg_verified_address_state_options()
@@ -64,8 +64,8 @@ function pg_verified_address_quick_edit_columns(array $state_options)
 {
     return array(
         'company' => array('type' => 'text', 'label' => lang('Company'), 'max' => 50),
-        'address_1' => array('type' => 'text', 'label' => lang('Address 1'), 'max' => 50, 'required' => true),
-        'address_2' => array('type' => 'text', 'label' => lang('Address 2'), 'max' => 50),
+        'address_1' => array('type' => 'text', 'label' => lang('Address 1'), 'max' => pg_verified_address_line_length(), 'required' => true),
+        'address_2' => array('type' => 'text', 'label' => lang('Address 2'), 'max' => pg_verified_address_line_length()),
         'city' => array('type' => 'text', 'label' => lang('City'), 'max' => 50, 'required' => true),
         'state' => array('type' => 'select', 'label' => lang('State'), 'options' => $state_options),
         'zip_code' => array('type' => 'text', 'label' => lang('Zip Code'), 'max' => 50, 'required' => true),

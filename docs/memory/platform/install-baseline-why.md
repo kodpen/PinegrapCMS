@@ -10,7 +10,7 @@ module: install_first_day
 
 ## What was built instead? (plan install-baseline, IB1-IB7, closed 2026-12-11)
 - The baseline `includes/install/baseline.sql`: the state a template installation reached, without sample rows, words or region; a tool builds it, never a hand, so it cannot part from the upgrade chain (`install-baseline-build.md`). It records the last released version, so a new site reruns the open version's steps (`release/migration-step-helpers.md`).
-- Words: every language-bound value and the 240 country names through `lang()` in the chosen language (`install-seed-words.md`). A new language costs a language file, never a dump.
+- Words: every language-bound value and the 243 country names through `lang()` in the chosen language (`install-seed-words.md`). A new language costs a language file, never a dump.
 - Region apart from language: by the country, its own file or a region built for it (`install-region-files.md`, `install-region-built.md`).
 - Content: the template, or "later" (`install-design-later.md`); a "Sample pictures" folder (`install-sample-pictures.md`).
 - The census that sorted every table: `install-baseline-census.md`.

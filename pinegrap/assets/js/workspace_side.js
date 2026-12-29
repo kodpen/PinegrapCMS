@@ -2143,6 +2143,10 @@
                 var face = el('span', 'avatar ws-side-face ws-assistant-face');
                 var img = el('img', 'avatar-img');
 
+                // As avatar() of workspace.js draws an agent: its own
+                // picture cut to the hexagon, a mark as it is, Pinegrap AI's
+                // picture as it is.
+                face.classList.add('ws-agent-face', 'ws-agent-face-' + (row.avatar_kind === 'agent' ? 'picture' : (row.avatar_kind === 'mark' ? 'mark' : 'ai')));
                 img.src = row.avatar || '';
                 img.alt = '';
                 face.setAttribute('aria-hidden', 'true');

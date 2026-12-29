@@ -4,7 +4,7 @@
  *
  * The region a new site takes from its country (includes/fn/install_region.php):
  * the country's own file or a region built for it, the currency and the time
- * zone of all 240 countries (includes/install/countries.php), the country the
+ * zone of all 243 countries (includes/install/countries.php), the country the
  * installer suggests from the language and the browser, and what the writer
  * does with a country or a time zone it does not know.
  *
@@ -42,7 +42,7 @@ function test_install_region_country_every_country_has_a_currency_and_a_time_zon
 {
 	$data = pg_install_countries_data();
 
-	pg_assert_same(240, count($data['countries']));
+	pg_assert_same(243, count($data['countries']));
 	pg_assert_same(install_region_country_test_codes(), array_keys($data['countries']), 'the countries of the table, in its order');
 
 	$used = array();

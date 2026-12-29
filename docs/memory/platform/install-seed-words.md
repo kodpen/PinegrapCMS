@@ -1,6 +1,6 @@
 ---
 name: install-seed-words
-description: IB3: includes/fn/install_seed.php writes a new site's words and its 240 country names through lang() in the Language step's language; site name wins
+description: IB3: includes/fn/install_seed.php writes a new site's words and its 243 country names through lang() in the Language step's language; site name wins
 module: install_seed
 ---
 
@@ -19,7 +19,7 @@ module: install_seed
 - English: `english_default`'s values, typos fixed (desination, Anoyone, Kyrgystan, Turks and Calicos Is., Northern Marina Islands); "liveSite" became "My Website".
 - Turkish: `turkish_default`'s values where the key was new; a key the panel already translated keeps its wording (Requested Arrival Date, Colleagues). "Our Organization" is "Kuruluşumuz", not the dump's "Müşteri Hizmetleri".
 - Countries: the 19 names the Turkish dump translated as it has them; the other 221 added with `php tools/tr_add.php --from=<list>`.
-- Architect (2026-12-11, agent channel message 1552): the country names go through `lang()`, as the owner asked that everything arrive in the chosen language; the Turkish dump left 221 of the 240 in English.
+- Architect (2026-12-11, agent channel message 1552): the country names go through `lang()`, as the owner asked that everything arrive in the chosen language; the Turkish dump left 221 of the then 240 in English.
 - Tests: `tests/install_seed_test.php`.
 
 ## Who calls it?

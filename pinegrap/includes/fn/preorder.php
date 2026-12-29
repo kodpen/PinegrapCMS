@@ -513,7 +513,8 @@ function pg_preorder_days_of(array $products, $today)
 
 /**
  * pg_preorder_days_of() for an address of a cart, or of an order being placed
- * (its lines have not taken stock yet).
+ * whose lines have not taken stock yet: it goes by the stock that is left, so
+ * after them the buyer of the last piece would wait for the pre-order's day.
  *
  * @param  int $ship_to_id
  * @return array first, last: YYYY-MM-DD or ''

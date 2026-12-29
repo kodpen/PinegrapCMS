@@ -166,6 +166,7 @@ function ws_setup_model_entries($agents)
             'name'     => (string) $agent['name'],
             'token'    => ((int) $agent['app_id'] > 0) ? '<@app:' . (int) $agent['app_id'] . '>' : '',
             'icon'     => 'bi-stars',
+            'face'     => ws_agent_face($agent),
             'provider' => ($lack === 'provider') ? '' : ws_model_provider_name($id),
             'does'     => ($lack === 'provider') ? '' : ws_setup_provider_does($id),
             'missing'  => ws_setup_missing_words(array($lack)),
@@ -194,6 +195,7 @@ function ws_setup_model_entries($agents)
             'name'     => '',
             'notes'    => (object) $notes,
             'icon'     => 'bi-stars',
+            'face'     => ws_agent_face(array('kind' => 'model', 'provider' => $id)),
             'provider' => ws_model_provider_name($id),
             'does'     => ws_setup_provider_does($id),
             'missing'  => ws_setup_missing_words(ws_setup_provider_parts($provider, pg_ai_connection_ready($id))),
@@ -228,7 +230,7 @@ function ws_setup_house_entries($wanted)
         ));
 
         if ($parts) {
-            $entries[] = array('key' => 'claude', 'names' => array('Claude'), 'name' => 'Claude', 'icon' => 'bi-stars', 'provider' => 'Anthropic',
+            $entries[] = array('key' => 'claude', 'names' => array('Claude'), 'name' => 'Claude', 'icon' => 'bi-stars', 'face' => ws_agent_face(array('kind' => 'claude')), 'provider' => 'Anthropic',
                 'does'    => lang('It is set up with the site\'s own Claude routine. What you write goes to Anthropic.'),
                 'missing' => ws_setup_missing_words($parts), 'card' => 'pgset-ws-claude');
         }
@@ -244,7 +246,7 @@ function ws_setup_house_entries($wanted)
         }
 
         if ($parts) {
-            $entries[] = array('key' => 'ai', 'names' => array('Pinegrap AI', 'AI'), 'name' => 'Pinegrap AI', 'icon' => 'bi-cpu', 'provider' => 'Pinegrap',
+            $entries[] = array('key' => 'ai', 'names' => array('Pinegrap AI', 'AI'), 'name' => 'Pinegrap AI', 'icon' => 'bi-cpu', 'face' => ws_agent_face(array('kind' => 'ai')), 'provider' => 'Pinegrap',
                 'does'    => lang('It is set up with an application of the site\'s own. What you write goes to ai.pinegrap.com.'),
                 'missing' => ws_setup_missing_words($parts), 'card' => 'pgset-ws-ai');
         }

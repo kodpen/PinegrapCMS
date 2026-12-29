@@ -13,7 +13,7 @@ module: install_region
 - Unchanged by the country: clock and the week's first day (the language's; so is the date order but in English, `install-language-date-format.md`), automatic tax by the buyer's country (off).
 
 ## Where do the currency and the time zone come from?
-- `includes/install/countries.php`, 240 countries and 151 currencies; its header names the sources: ISO 4217 list one (published 2026-09-17) for code and decimals, Unicode CLDR 49.1 for names and signs, IANA zone.tab 2026f for the zone. Read only while a region is written or a country checked (some 250 KB of memory, freed after).
+- `includes/install/countries.php`, 243 countries and 151 currencies; its header names the sources: ISO 4217 list one (published 2026-09-17) for code and decimals, Unicode CLDR 49.1 for names and signs, IANA zone.tab 2026f for the zone. Read only while a region is written or a country checked (some 250 KB of memory, freed after).
 - A newer list: compare every row, change the file's date, and add a new name's wording in all four languages: the name is written once, at installation.
 - Two currencies in the list: the country's own (BTN, HTG, PAB, LSL, NAD, VES), only El Salvador USD. "No universal currency": Antarctica USD, Palestine ILS, South Georgia GBP.
 - A sign that ends in a letter carries a no-break space ("CHF 120.00"); `currencies.symbol` holds 10 characters.

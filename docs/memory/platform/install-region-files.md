@@ -9,7 +9,7 @@ module: install_region
 - No country given: the language's home country (tr TR, de DE, es ES, fr FR, any other US).
 
 ## What does a region file hold?
-- One array: `country` (the `default_selected` code), `transit_days` (all 240 codes in the baseline's order; left out, 0 for every country), `states` (country code, code, name, optional `plate_code`), `currencies` (the base currency only, rate 1).
+- One array: `country` (the `default_selected` code), `transit_days` (all 243 codes in the baseline's order; left out, 0 for every country), `states` (country code, code, name, optional `plate_code`), `currencies` (the base currency only, rate 1).
 - Then `tax_zones` (name, `tax_rate`, optional `taxes`: `commerce/tax-named-parts-zone.md`, country codes, state codes by country), `provincial_taxes` (`ca.php` alone), `zones`, `shipping_methods` (`install-region-shipping.md`), `config` (timezone, date and time format: `install-language-date-format.md`, the sample address, `ecommerce_tax_exempt`).
 - Currency, tax zone and zone names and a shipping method's name and description are `array('string' => English)`: written through `lang()` in the site's language, Turkish added with `tr_add.php`. Codes, state names and the sample address are written as the file has them.
 - `default.php` is `english_default`'s rows after every version, `tr.php` `turkish_default`'s Turkish ones, measured on a sandbox 2026-12-11; its US states and the Texas zone went on 2026-12-25 (`install-region-shipping.md`). The US territory MP reads Northern Mariana Islands in both.
@@ -27,7 +27,7 @@ module: install_region
 - Rows link by code: a state's country, a tax zone's or zone's countries and states. A tax zone's links follow its INSERT and take `LAST_INSERT_ID()`.
 
 ## How was it checked?
-- Tests: `tests/install_region_test.php` (every file whole and covering the baseline's 240 countries, the tr rate, one base currency a file, the statements); `tests/install_region_country_test.php` (the country's region); `tests/starter_defaults_test.php` (the classic dump's one currency).
+- Tests: `tests/install_region_test.php` (every file whole and covering the baseline's 243 countries, the tr rate, one base currency a file, the statements); `tests/install_region_country_test.php` (the country's region); `tests/starter_defaults_test.php` (the classic dump's one currency).
 - Sandbox (IB4a PR): baseline loaded into two empty databases, words and region written in `en` and `tr`; the English rows equal an `english_default` install's.
 - Called by the installer's baseline path (`install-baseline-path.md`); the classic sample site and a restored backup do not call it.
 

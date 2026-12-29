@@ -221,15 +221,15 @@ $services = array(
 // The three packages of the services page and the home. 'price' is the
 // words the cards show; the brief form's Package list starts from ?package=.
 $packages = array(
-    'starter'  => array('title' => lang('Starter'), 'price' => lang('From $2,400'), 'featured' => false,
+    'starter'  => array('title' => lang('Starter'), 'price' => pg_design_template_price_from(array('USD' => 2400, 'EUR' => 2200, 'GBP' => 1900, 'TRY' => 86000)), 'featured' => false,
         'text'   => lang('A one-page site or a landing page, for a new business or a single launch.'),
         'points' => array(lang('One long page with up to six sections'), lang('Contact form and map'),
                           lang('Ready in two to three weeks'))),
-    'business' => array('title' => lang('Company Site'), 'price' => lang('From $5,800'), 'featured' => true,
+    'business' => array('title' => lang('Company Site'), 'price' => pg_design_template_price_from(array('USD' => 5800, 'EUR' => 5400, 'GBP' => 4600, 'TRY' => 210000)), 'featured' => true,
         'text'   => lang('A company site with up to fifteen pages, a blog and the words written with you.'),
         'points' => array(lang('Up to fifteen pages and a blog'), lang('Copy editing and photo selection'),
                           lang('Search engine basics and analytics'), lang('Ready in five to seven weeks'))),
-    'shop'     => array('title' => lang('Shop'), 'price' => lang('From $8,900'), 'featured' => false,
+    'shop'     => array('title' => lang('Shop'), 'price' => pg_design_template_price_from(array('USD' => 8900, 'EUR' => 8200, 'GBP' => 7100, 'TRY' => 320000)), 'featured' => false,
         'text'   => lang('An online shop with the catalogue, payments and shipping, and the company pages around it.'),
         'points' => array(lang('Up to 100 products added'), lang('Payment and shipping set up'),
                           lang('Order and stock e-mails'), lang('Ready in seven to ten weeks'))),

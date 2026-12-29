@@ -7,7 +7,7 @@ module: contacts
 ## How does the panel draw a person?
 - `pg_avatar_markup($person, $size, $class)` in `includes/fn/contacts.php` prints `<span class="avatar …">`: the photo as `<img class="avatar-img">` when there is one, else the letters as text on `pg_avatar_theme_class($tone)`. Sizes `xs|sm|lg|xl` (v6 classes); a size of its own is `--bs-avatar-size` on the extra class (`#header .pg-avatar`, `.pg-um-avatar`).
 - A login without a name in the address book (`avatar_kind` `user`) is `avatar-subtle theme-secondary pg-avatar-user`, a 25% rounded square, so the missing name shows, as the picture of letters drew it.
-- No `<img>` is printed without an address; an `avatar` that is a picture of letters (`data:image/svg+xml`) or a kind `contact`/`user` is drawn as letters. A drawn icon without a kind (`ws-ai.svg`, `ws-assistant.svg`) stays a picture.
+- No `<img>` is printed without an address; an `avatar` that is a picture of letters (`data:image/svg+xml`) or a kind `contact`/`user` is drawn as letters. An agent (kind `agent`/`mark`) is a hexagon: `workspace/agent-faces.md`.
 - `presence` `online|away|offline` adds `<span class="avatar-status status-…">`; anything else adds no dot. A `name` becomes `role="img" aria-label`, else `aria-hidden`.
 
 ## Where do the letters and tone come from?
