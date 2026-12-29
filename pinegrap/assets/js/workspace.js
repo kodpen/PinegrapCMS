@@ -8567,6 +8567,12 @@
         return window.PGWsDates.text(timestamp, 'time', CFG.timezone);
     }
 
+    // The hour of a task before its title on the Work Calendar and the
+    // Planning Board, '' without one.
+    function taskHour(task) {
+        return task.time ? window.PGWsDates.clock(task.time) + ' ' : '';
+    }
+
     // A file of a group sent together (ws_file_groups.php) that is not its
     // head: drawn inside the head's message, never as a message of its own.
     function groupMember(message) {
@@ -37216,8 +37222,8 @@
                         // A copy of a repeating task that is not handed out
                         // yet: shown where it will run, not moved from here.
                         if (task.upcoming) {
-                            var coming = button('ws-board-item ws-item-upcoming' + (task.due ? ' ws-item-due' : '') + (task.waits_for ? ' ws-item-waits' : ''), task.title, 'bi-arrow-repeat');
-                            coming.title = t('upcoming_copy', dmy(task.due_date)) + (task.moved_from ? ' (' + t('moved_from', dmy(task.moved_from)) + ')' : '') + ' · ' + task.repeat + ' · ' + t('minutes_short', task.minutes) + '\n' + (task.waits_for ? t('upcoming_waits', task.waits_for) + '\n' : '') + t('upcoming_hint');
+                            var coming = button('ws-board-item ws-item-upcoming' + (task.due ? ' ws-item-due' : '') + (task.waits_for ? ' ws-item-waits' : ''), taskHour(task) + task.title, 'bi-arrow-repeat');
+                            coming.title = task.title + ' · ' + t('upcoming_copy', dmy(task.due_date)) + (task.moved_from ? ' (' + t('moved_from', dmy(task.moved_from)) + ')' : '') + ' · ' + task.repeat + ' · ' + t('minutes_short', task.minutes) + '\n' + (task.waits_for ? t('upcoming_waits', task.waits_for) + '\n' : '') + t('upcoming_hint');
                             coming.addEventListener('click', function () { taskDrawer.open(task.id, null, load); });
                             onContext(coming, function () {
                                 return [
@@ -37230,7 +37236,7 @@
                             return;
                         }
 
-                        var item = button('ws-board-item' + (task.due ? ' ws-item-due' : ''), task.title);
+                        var item = button('ws-board-item' + (task.due ? ' ws-item-due' : ''), taskHour(task) + task.title);
                         item.title = task.title + ' · ' + t('minutes_short', task.minutes) + (task.estimated ? '' : ' · ' + t('not_estimated'));
 
                         // An urgent card in the narrow column: the state's
@@ -37771,7 +37777,7 @@
                 if (hot) {
                     chip.appendChild(stateDot(task.priority === 'urgent' ? 'pg-tone-rose' : 'pg-tone-amber', hotWord));
                 }
-                chip.appendChild(el('span', 'ws-cal-task-title', task.title));
+                chip.appendChild(el('span', 'ws-cal-task-title', taskHour(task) + task.title));
 
                 var calDots = window.PGWsTaskLabels ? window.PGWsTaskLabels.dots(task.labels) : null;
 
@@ -37993,7 +37999,7 @@
                 }).concat(day.tasks).filter(taskShown).forEach(function (task) {
                     items.push({
                         icon: task.upcoming ? icon('bi-arrow-repeat', 'fg-secondary') : el('span', 'ws-status-dot ws-s-' + task.status),
-                        title: task.title,
+                        title: taskHour(task) + task.title,
                         time: task.upcoming ? '' : task.number,
                         sub: (task.upcoming ? comingText(task) : BOOT.statuses[task.status]) + (task.span_start ? ' · ' + t('task_span', dmy(task.span_start), dmy(task.span_end)) : '') + ((task.people || []).length ? ' · ' + peopleNames(task.people) : ''),
                         done: !task.open,

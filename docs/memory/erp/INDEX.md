@@ -493,6 +493,7 @@
 - farmers-cooperative-hunt.md: Bug hunt of a farmers' cooperative (2026-12-25, #20539): growers' deliveries, the monthly statement after 12 per cent, a debt taken off, two growers of one name, a member who left, a corrected price
 - fiscal-year-hunt.md: "Bug hunt of the day a firm's fiscal year starts: the periods and the document numbers that follow it, what was fixed, what read clean, what is left"
 - funeral-home-hunt.md: Bug hunt of a funeral director's year (2026-12, #20572): nothing asks a disabled account to come back (review, cart, credit, survey, reorder, "not ordered" flow); what read clean, what was left
+- garden-landscaper-hunt.md: Bug hunt of a garden landscaper with two crews (2026-12-29), from the request with photos to the care contract, the seams between site, calendar, quote, job, money, contracts and shop; one fault fixed
 - importer-quarter-hunt.md: Bug hunt of a firm that buys abroad in foreign money and sells at home, a quarter long (2026-12-25, PR #20438): what was fixed, what read clean, how costs beside the goods are entered, what was left [decision: decisions-made-product-354.md]
 - interior-designer-hunt.md: Bug hunt of one flat furnished by an interior designer (2026-12-28, #22996), from the enquiry to the last invoice: approval e-mail, furniture order late and changed; what was fixed, read clean, left
 - kitchen-made-to-order-hunt.md: Bug hunt (2026-12-24, #20195) of a kitchen made to order, from the enquiry and the visit to the quote, the first payment, the delivery in two parts and the last payment: fixed, clean, left

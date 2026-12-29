@@ -198,8 +198,13 @@ function test_message_file_filter_helpers_match_the_page_s()
 	pg_assert_contains(str_replace('$a.', 'submitter_contact.', "NULLIF(TRIM(\$a.first_name), ''), NULLIF(TRIM(\$a.last_name), '')"), $own);
 	pg_assert_contains("'(SELECT orders.order_number FROM orders WHERE (forms.order_id != 0) AND (orders.id = forms.order_id) AND (orders.order_number != 0))'", $own);
 
-	foreach (array('order_number FROM orders WHERE (forms.order_id != 0) AND (orders.id = forms.order_id) AND (orders.order_number != 0)', "CASE WHEN (forms.paid_at > 0) AND (' . pg_form_payment_ended_sql('forms') . '") as $sql) {
+	foreach (array('order_number FROM orders WHERE (forms.order_id != 0) AND (orders.id = forms.order_id) AND (orders.order_number != 0)') as $sql) {
 		pg_assert_contains($sql, $own);
 		pg_assert_contains($sql, pg_test_function_source('get_standard_fields_for_view'));
 	}
+
+	// Paid: the short form of the views' rule (tests/order_refund_state_test.php
+	// runs both on the same records), as get_file.php has no order helpers.
+	pg_assert_contains("'CASE WHEN ' . pg_form_payment_stands_sql('forms') . ' THEN \"Paid\" ELSE \"\" END'", $own);
+	pg_assert_contains("(forms.paid_at > 0) AND (' . pg_form_payment_ended_sql('forms') . '", pg_test_function_source('get_standard_fields_for_view'));
 }
