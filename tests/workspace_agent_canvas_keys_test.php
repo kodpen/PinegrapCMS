@@ -228,6 +228,47 @@ function test_workspace_canvas_keys_rows_and_tool_text()
 	pg_assert_true(strpos($match[0], 'api_fail_validation(') < strpos($match[0], 'ws_api_canvas_edit($params)'), 'other operations refused before the edit\'s path');
 }
 
+// The length of the animation is the document's own and can be changed on a
+// canvas of one scene too: an assistant reads that, and how, wherever a key's
+// time is spoken of.
+function test_workspace_canvas_length_is_told_where_keys_are()
+{
+	$doc = array('layers' => array(array('id' => 'l1', 'type' => 'text', 'text' => 'A', 'x' => 0, 'y' => 0, 'w' => 10, 'h' => 10)));
+	$key = array('op' => 'key', 'layer' => 'l1', 't' => 8000, 'x' => 50);
+
+	pg_assert_same('key', ws_canvas_key_op($doc, $key), 'past the length of 5 seconds');
+
+	$longer = ws_canvas_board_scene($doc, array('op' => 'scene', 'action' => 'duration', 'duration' => 10000));
+	pg_assert_same(10000, ws_canvas_board_motion($longer)['duration'], 'longer with one scene');
+	pg_assert_true(is_array(ws_canvas_key_op($longer, $key)), 'the same key is set then');
+
+	$action = '{"op":"scene","action":"duration","duration":10000}';
+	$tools = array_column(ws_canvas_ai_tools(function ($name, $description) {
+		return array('name' => $name, 'description' => $description);
+	}), 'description', 'name');
+	$routes = array_column(ws_canvas_api_routes(), null, 'id');
+	$edit = $routes['workspace.messages.canvas.edit'];
+
+	foreach (array(
+		'the refusal'                => ws_canvas_edit_error_text('key'),
+		'edit_canvas'                => $tools['edit_canvas'],
+		'the motion route'           => $routes['workspace.messages.canvas.motion']['description'],
+		'the edit route'             => $edit['details'],
+		'the edit route\'s operations' => array_column($edit['params'], null, 'name')['operations']['description'],
+	) as $where => $text) {
+		pg_assert_true(strpos($text, $action) !== false, $where . ' names the action');
+	}
+
+	foreach (array('read_canvas' => $tools['read_canvas'], 'the read route' => $routes['workspace.messages.canvas.get']['details']) as $where => $text) {
+		pg_assert_true(strpos($text, 'scene action duration') !== false, $where . ' says what changes the length');
+	}
+
+	// What a scene operation refuses, it says: the ranges it keeps.
+	foreach (array(ws_canvas_edit_error_text('scene'), $tools['edit_canvas'], $edit['details']) as $text) {
+		pg_assert_true((strpos($text, '1000 to 60000') !== false) && (strpos($text, '100 to 2000') !== false), 'the ranges of a duration and a transition');
+	}
+}
+
 function test_workspace_canvas_keys_match_the_editors_model()
 {
 	if (!function_exists('exec')) {
