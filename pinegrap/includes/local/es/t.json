@@ -12672,7 +12672,7 @@
     "There is no way back: the invoice keeps its number and stays in the register as cancelled.": "No hay vuelta atrás: la factura conserva su número y queda en el registro como anulada.",
     "There is no {var:1} command.": "No existe el comando {var:1}.",
     "There is no {var:1} right now.": "No hay {var:1} en este momento.",
-    "There is no İşbaşı API at this address (HTTP {var:1}). Check the API address on the e-Document card — the panel address you sign in to is a different one.": "No hay ninguna API de İşbaşı en esta dirección (HTTP {var:1}). Compruebe la dirección de la API en la ficha Documento electrónico: la dirección del panel en el que inicia sesión es otra.",
+    "There is no İşbaşı API at this address (HTTP {var:1}). Check the API address on the E-Invoice card of the accounting settings — the panel address you sign in to is a different one.": "No hay ninguna API de İşbaşı en esta dirección (HTTP {var:1}). Compruebe la dirección de la API en la tarjeta Factura electrónica de la configuración de contabilidad: la dirección del panel en el que inicia sesión es otra.",
     "There is nobody else in the team yet.": "Aún no hay nadie más en el equipo.",
     "There is not a Calendar Event View Page linked to this Calendar View Page.": "No hay ninguna página de vista de evento de calendario vinculada a esta página de vista de calendario.",
     "There is not a Form Item View Page set in the properties for the Form List View Page.": "No hay ninguna página de vista de elemento de formulario definida en las propiedades de la página de vista de lista de formularios.",

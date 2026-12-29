@@ -12868,7 +12868,7 @@
     "There is no way back: the invoice keeps its number and stays in the register as cancelled.": "Geri dönüşü yok: fatura numarasını korur ve kayıtlarda iptal edilmiş olarak kalır.",
     "There is no {var:1} command.": "{var:1} adında bir komut yok.",
     "There is no {var:1} right now.": "Şu anda {var:1} yok.",
-    "There is no İşbaşı API at this address (HTTP {var:1}). Check the API address on the e-Document card — the panel address you sign in to is a different one.": "Bu adreste İşbaşı API'si yok (HTTP {var:1}). e-Belge kartındaki API adresini kontrol edin — giriş yaptığınız panel adresi başka bir adrestir.",
+    "There is no İşbaşı API at this address (HTTP {var:1}). Check the API address on the E-Invoice card of the accounting settings — the panel address you sign in to is a different one.": "Bu adreste İşbaşı API'si yok (HTTP {var:1}). Muhasebe ayarlarının E-Fatura kartındaki API adresini kontrol edin — giriş yaptığınız panel adresi başka bir adrestir.",
     "There is nobody else in the team yet.": "Ekipte henüz başka kimse yok.",
     "There is not a Calendar Event View Page linked to this Calendar View Page.": "Bu Takvim Görünümü Sayfasına bağlı bir Takvim Etkinlik Görünümü Sayfası yok.",
     "There is not a Form Item View Page set in the properties for the Form List View Page.": "Form Listesi Görünümü Sayfasının özelliklerinde ayarlanmış bir Form Öğesi Görünüm Sayfası yok.",

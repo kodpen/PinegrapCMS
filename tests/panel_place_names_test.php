@@ -89,3 +89,17 @@ function test_panel_place_names_terms_window_speaks_to_the_buyer()
 	pg_assert_false(strpos($html, 'alert-info') !== false, 'no note stands under them');
 	pg_assert_false(strpos($html, 'customized by the operator') !== false, 'nor one that speaks to the shop');
 }
+
+// The e-document provider and its address are set on the E-Invoice card of
+// the accounting settings.
+function test_panel_place_names_e_document_card()
+{
+	panel_place_names_test_texts(array(
+		array('erp_taxpayer_lookup.php', 'No e-document provider is selected on the E-Invoice card of the accounting settings.', 'Muhasebe ayarlarının E-Fatura kartında'),
+		array('includes/erp/edoc/service.php', 'No e-document provider is selected on the E-Invoice card of the accounting settings.', 'Muhasebe ayarlarının E-Fatura kartında'),
+		array('includes/erp/order_flow.php', 'No e-document provider is selected on the E-Invoice card of the accounting settings; the invoice stays a PDF.', 'Muhasebe ayarlarının E-Fatura kartında'),
+		array('includes/erp/edoc/isbasi.php', 'There is no İşbaşı API at this address (HTTP {var:1}). Check the API address on the E-Invoice card of the accounting settings — the panel address you sign in to is a different one.', 'Muhasebe ayarlarının E-Fatura kartındaki'),
+	));
+
+	pg_assert_same(array(), panel_place_names_test_holders(array('card of the commerce settings', 'e-Document card')));
+}

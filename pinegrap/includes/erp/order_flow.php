@@ -367,7 +367,7 @@ function erp_order_flow_state($order_id)
 
     if ($provider === '' && (!is_array($invoice) || ((string) ($invoice['edoc_status'] ?? 'none') === 'none'))) {
         $step['state'] = 'unavailable';
-        $step['reason'] = lang('No e-document provider is selected on the E-Invoice card of the commerce settings; the invoice stays a PDF.');
+        $step['reason'] = lang('No e-document provider is selected on the E-Invoice card of the accounting settings; the invoice stays a PDF.');
     } elseif ((!is_array($invoice) || ((string) $invoice['status'] === 'draft')) && ((string) $order['status'] === 'cancelled')) {
         // A cancelled order is not invoiced (the invoice step says so), so
         // nothing is waiting to be made official either.

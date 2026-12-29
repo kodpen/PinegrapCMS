@@ -12651,7 +12651,7 @@
     "There is no way back: the invoice keeps its number and stays in the register as cancelled.": "Es gibt kein Zurück: Die Rechnung behält ihre Nummer und bleibt als storniert im Verzeichnis.",
     "There is no {var:1} command.": "Es gibt keinen Befehl {var:1}.",
     "There is no {var:1} right now.": "Derzeit gibt es kein {var:1}.",
-    "There is no İşbaşı API at this address (HTTP {var:1}). Check the API address on the e-Document card — the panel address you sign in to is a different one.": "Unter dieser Adresse gibt es keine İşbaşı-API (HTTP {var:1}). Prüfen Sie die API-Adresse auf der Karte „E-Dokument“ — die Panel-Adresse, unter der Sie sich anmelden, ist eine andere.",
+    "There is no İşbaşı API at this address (HTTP {var:1}). Check the API address on the E-Invoice card of the accounting settings — the panel address you sign in to is a different one.": "Unter dieser Adresse gibt es keine İşbaşı-API (HTTP {var:1}). Prüfen Sie die API-Adresse auf der Karte „E-Rechnung“ der Buchhaltungseinstellungen — die Panel-Adresse, unter der Sie sich anmelden, ist eine andere.",
     "There is nobody else in the team yet.": "Im Team ist noch niemand anderes.",
     "There is not a Calendar Event View Page linked to this Calendar View Page.": "Mit dieser Kalenderansichtsseite ist keine Seite „Kalendertermin-Ansicht“ verknüpft.",
     "There is not a Form Item View Page set in the properties for the Form List View Page.": "In den Eigenschaften der Formularlisten-Ansichtsseite ist keine Formulareintrag-Ansichtsseite festgelegt.",

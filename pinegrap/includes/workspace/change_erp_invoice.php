@@ -355,7 +355,7 @@ function ws_erp_invoice_never($action)
     $provider = erp_edoc_active();
 
     if (($action === 'edocument') && ($provider === '')) {
-        return lang('No e-document provider is selected on the E-Invoice card of the commerce settings.');
+        return lang('No e-document provider is selected on the E-Invoice card of the accounting settings.');
     }
 
     if (($action === 'edocument') && !erp_edoc_supports('send_invoice', $provider)) {
