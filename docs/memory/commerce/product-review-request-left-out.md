@@ -1,13 +1,12 @@
 ---
 name: product-review-request-left-out
-description: Whom the review request e-mail leaves alone (#20548): items reviewed, refunded or of a date called off, an order with nothing left, a renewal already asked; at the start and at sending
+description: Whom the review request e-mail leaves alone (#20548): items reviewed, refunded, of a date called off or still to come, an order with nothing left, a renewal already asked; at the start and at sending
 module: reviews
 ---
 
 ## What is the rule?
 - Architect (2026-12-25, #20548, agent channel message 8097): what the buyer already reviewed is left out of the request, and an order with nothing left sends none. A renewal asks only while no other order of its subscription did.
-- Why: a request went out for every order, so a subscriber of a two-weekly coffee was asked 26 times a year, also after the review.
-- A repeated order that is no renewal and is not reviewed yet is asked about again, once per order as before.
+- A repeated order that is no renewal is asked about again, once per order.
 
 ## What counts as reviewed?
 - The product page's own question: `pg_review_eligibility()` answers `reviewed` beside its refusal: a bought order of the buyer that still stands is named by a review of the item. The form may still be open (`refusal` '') while `reviewed` is true.
@@ -27,10 +26,14 @@ module: reviews
 - An item whose every unit went back, by a return or by lines, is not asked about, whether refunded before the start or while it waits (`pg_review_request_targets()`): it is no purchase, so the page takes no review. One unit left, or another variant of its group, keeps it.
 
 ## And a place on a date that was called off?
-- A line whose event date no longer takes place (`pg_review_line_date_gone()`, by `pg_calendar_event_date_gone_now()`) is not asked about, at the start and at sending (#22708; a cancelled boat trip was asked about once the order's shirt was sent). A trip still to come is.
+- A line whose event date no longer takes place (`pg_review_line_date_gone()`, by `pg_calendar_event_date_gone_now()`) is not asked about (#22708).
+
+## And what the customer has not had yet?
+- Not asked about either (`pg_review_line_not_had()`): a visit whose date has not begun, also one moved later, and a pre-order that is neither out nor sent.
+- An order asks once, so a pre-order holds the whole request until it is sent: [[review-request-preorder]]. A visit holds nothing.
 
 ## And when the goods went off sale while it waited?
-- Everything it asks about is off sale or refunded: `pg_review_request_close_reviewed()` cancels it, as the page would say "not on sale" and take no review. One product still on sale is asked about alone. Deleted products decide nothing: no row is also what a failed read gives.
+- Everything it asks about is off sale or refunded: `pg_review_request_close_reviewed()` cancels it, as the page takes no review. One product still on sale is asked about alone. Deleted products decide nothing: no row is also what a failed read gives.
 
 ## Where does it not apply?
 - The survey's review invitation (`pg_feedback_review_url_of()`) is another message and links the order's first item that was not refunded, reviewed or not.

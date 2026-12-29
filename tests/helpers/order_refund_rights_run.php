@@ -257,7 +257,8 @@ real_functions('order_completion', array('pg_order_extended_until', 'pg_order_fo
 	'pg_order_folder_access_take_back', 'pg_order_folder_access_cancelled', 'pg_order_folder_access_return_lines', 'pg_order_folder_access_lines_refunded',
 	'pg_order_rights_contact_account_sql', 'pg_order_rights_user_id', 'pg_order_rights_contact_id', 'pg_order_account_orders_sql', 'pg_order_given_orders_sql', 'pg_order_membership_lifetime'));
 
-// Nothing here is sold on pre-order or waits for its payment.
+// Nothing here is sold on pre-order, waits for its payment or repeats.
+function pg_subscription_folder_access_running_lines(array $lines, $order_id = 0) { return $lines; }
 function pg_preorder_access_open_sql() { return ''; }
 function pg_order_paid_access_open_sql() { return ''; }
 function pg_preorder_access_ready() { return false; }

@@ -16,7 +16,7 @@ description: Site keeper, figures and rules ruled on 2026-12-27 for SK5 to SK8: 
 - Defaults a run: 50 records opened, 16 KB a notebook page, 60 tool calls if a full run of 50 records with its writes stays under it, else 80.
 
 ## When does a cut run count as failed?
-- For all three ceilings (tokens, records, tool calls): only when the run did not move on by the site's own numbers, a record opened that the run before had not opened; the list of acts joins with SK17. A first cut run is no failure.
+- For all four ceilings (tokens, records, tool calls, 40 turns): only when the run did not move on by the site's own numbers, a record opened that the run before had not opened; the list of acts joins with SK17. A first cut run is no failure.
 - Five refusals in one run make it a failed run. Three failed runs pause the duty (`site-keeper-runs.md`).
 - A duty cut on more than half its runs in a week is named in the summary.
 

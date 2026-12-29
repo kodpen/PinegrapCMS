@@ -5,7 +5,7 @@ module: order_payment_received
 ---
 
 ## When is the payment of an order's invoice refused?
-- Only while the order's screen offers "Payment Received"; the refusal names the order and that button. The screen and the card ask one function, `pg_order_payment_received_offered()` (`includes/fn/order_payment_received.php`), loaded by `view_order.php` and the card alone. For such an order the assistant has the order's own action `paid`.
+- Only while the order's screen offers "Payment Received"; the refusal names the order and that button. The screen and the card ask one function, `pg_order_payment_received_offered()` (`includes/fn/order_payment_received.php`), loaded by `view_order.php` and the card alone. For such an order the assistant has the order's own action `paid`, for the whole and, with an amount, for a part (`assistant-chain-order-part-paid.md`); the refusal names both.
 - Every other order's invoice follows the receipt's screen, `erp_receipt_invoice_refusal()`. Before (#22207) every invoice of an order was refused, and a counter sale has no such button.
 
 ## Which orders does that let through?

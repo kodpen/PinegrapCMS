@@ -8,7 +8,7 @@ module: stock_cost
 - Goods leave the stock at their average cost and the sum is shared over the goods that came out, which enter the stock with that cost. No recipe is kept.
 - `erp_makes` is the entry, `erp_make_items` a row for each product: `direction` `out` left the stock and went into the make, `in` came out of it. `cost_total` is in the base currency's minor units.
 - `erp_stock_moves.kind` has `make_out`, `make_in` and `make_undo` (11.0.452); `line_id` is the `erp_make_items` row, `invoice_id` stays 0.
-- Makes are written by `includes/erp/makes.php` alone (`erp-make-rules.md`); no screen calls it yet.
+- Makes are written by `includes/erp/makes.php` alone (`erp-make-rules.md`), its screens in `erp-make-screens.md`.
 
 ## How is a move of a make written?
 - With `erp_stock_record()` in the caller's transaction, the counts with `erp_stock_apply_pending()` after the commit, as a document's are.
@@ -29,7 +29,7 @@ module: stock_cost
 - Limit, the same as a purchase's: a typed cost equal to the make's unit cost goes with the undoing (`erp-purchase-undone-cost.md`).
 
 ## Where is a make's move seen today?
-- Stock and cost, Stock moves: no document, a dash. Stock history: the name of its kind, without a link (`pg_stock_move_refs()`). Profit reads sales alone and leaves makes out.
+- Stock and cost, Stock moves: "Make 12" as the document, a link. Stock history: "Used in a make: Make 12", a link for who may open the ERP (`pg_stock_move_refs()`). Profit reads sales alone and leaves makes out. Stock Planning counts the goods used as units gone (`erp-stock-plan-makes.md`).
 
 ## Is a shop without a make unchanged?
 - Yes: 40 random shops (689 purchases, sales, returns and cancellations) left the same costs, counts and moves on MariaDB 10.11 before and after (confirmed 1, 2026-12-28).

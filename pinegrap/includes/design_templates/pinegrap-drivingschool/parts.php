@@ -326,8 +326,8 @@ $why_us = array(
 
 // The school in four figures (the home and the about page).
 $figures = array(
-    array('value' => '3,000+', 'label' => lang('Learners taught')),
-    array('value' => '87%', 'label' => lang('Pass at the first or second try')),
+    array('value' => lang('3,000+'), 'label' => lang('Learners taught')),
+    array('value' => lang('87%'), 'label' => lang('Pass at the first or second try')),
     array('value' => '9', 'label' => lang('Dual-control vehicles')),
     array('value' => '5', 'label' => lang('Licence classes')),
 );

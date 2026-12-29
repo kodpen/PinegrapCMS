@@ -32,7 +32,7 @@ function ws_outside_words_inside()
         'starts'  => array('manual', 'schedule'),
         'boxes'   => array('constants'),
         'tools'   => array('propose_change', 'write_translation', 'propose_page_text', 'propose_form', 'propose_record', 'propose_page', 'mark_checks', 'ask_question',
-            'note_for_next_time', 'keeper_note', 'hand_over', 'set_wake', 'load_tools', 'read_memory', 'read_flow', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d',
+            'note_for_next_time', 'keeper_note', 'hand_over', 'set_wake', 'propose_rhythm', 'load_tools', 'read_memory', 'read_flow', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d',
             'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'replace_text_many', 'find_components',
             'find_collections', 'read_recipe', 'check_design', 'place_component', 'bind_list', 'place_photo', 'draw_illustration', 'make_live_page', 'edit_live_page',
             'write_document', 'propose_task', 'add_task_note', 'propose_scheduled_action', 'draft_post',
@@ -43,7 +43,7 @@ function ws_outside_words_inside()
             'read_site'   => array('pages', 'folders', 'menus', 'short_links', 'files', 'artifacts', 'products', 'products_picture_no_text', 'product_groups', 'product_attributes', 'inventory', 'offers'),
             'read_report' => array('top_content', 'vitals', 'seo_issues'),
             // Counts and ids; an opened record is outside (below).
-            'read_watch'  => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state'),
+            'read_watch'  => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state', 'orders_waiting'),
         ),
     );
 }

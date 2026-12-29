@@ -207,12 +207,23 @@ function ws_keeper_away_told($job, $type, $action, $id)
  */
 function ws_keeper_rows_kept($job, $rows)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
+    // Of an article a run fills the title, the summary, the text, pictures and categories.
+    $rows = ws_keeper_article_rows($job, $rows);
     $waiting = $rows ? ws_keeper_waiting() : array();
     $open = count(array_keys(array_column($waiting, 'node_id'), (string) $job['node_id'], true));
     $most = ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW));
     $kept = array();
 
     foreach ($rows as $row) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+        $row = ws_keeper_dismissed_row($row);
+
+        if ($row === null) {
+            ws_assist_log((int) $job['id'], 'not_done', array('why' => 'dismissed', 'names' => array()));
+            continue;
+        }
+
         $change = array('id' => 0, 'record_type' => (string) $row['type'], 'action' => (string) $row['action'], 'record_id' => (int) $row['record_id'], 'fields' => (string) json_encode($row['fields'], JSON_PARTIAL_OUTPUT_ON_ERROR));
 
         if (ws_keeper_away_refused($job, $change['record_type'], $change['action'], $change['record_id'], array_column((array) $row['fields'], 'to', 'name'))) {

@@ -5,7 +5,7 @@ description: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_si
 
 ## What is a single wake?
 - A run of a duty asks to be woken once more at a time, for one matter, with a note of up to 500 characters: a row of `ws_site_keeper_wakes`. The assistant gives time, matter and note; the site writes the duty (the run's own), the chain and the mark. `ws_site_keeper_wake_set()` with `$keep` false judges it all and writes nothing, for a route's dry run.
-- `ws_site_keeper_wake_run()` is the tool: a keeper's job alone has it (`ws_assist_job_tools()`), 754 characters. The note and the matter keep the rule of a notebook's line (`ws_keeper_line_refusal()`): no secret, no customer's name, nothing of the duty's own text. The job's record says "Set a single wake".
+- `ws_site_keeper_wake_run()` is the tool: a keeper's job alone has it (`ws_assist_job_tools()`), 754 characters. It takes one time only; another rhythm is `propose_rhythm` (`site-keeper-rhythm-proposal.md`). The note and the matter keep the rule of a notebook's line (`ws_keeper_line_refusal()`): no secret, no customer's name, nothing of the duty's own text. The job's record says "Set a single wake".
 - A run is told the hour it began at, as a job's brief names the day alone.
 - Limits, one row of `config_text` (`ws_site_keeper_wakes`), changed by an administrator: 5 minutes to 90 days ahead, 20 waiting, 10 in a row.
 

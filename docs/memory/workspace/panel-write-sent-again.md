@@ -13,6 +13,7 @@ description: A Workspace write whose answer was lost is sent again as the same w
 - `error.lost` marks a request without an answer: a failed line, a body cut off, a gateway's 502 or 504. Its words are `error_no_answer`; the browser's own "Failed to fetch" is never shown.
 - The guest page sends its message through the same script (#20440): action `ws_guest_send`, the slot's person is the guest (`ws_guest_handle()`), and the page reads the conversation anew instead of a kept answer.
 - The talks with an assistant send through it too: `assistant-line-sent-once.md`.
+- A reply and a file of the panel's chat: `ui/chat-window-send-and-unread.md`.
 - The quick note in the header keeps a key of its own (`pg_quick_note_init()`).
 
 ## What does the server do?

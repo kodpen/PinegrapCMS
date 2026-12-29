@@ -281,6 +281,9 @@ if ($order_id <= 0) {
         ? pg_return_kept_hint(array_filter(pg_returns_of_order($order_id), function ($row) use ($ship_to_id) { return (int) $row['ship_to_id'] === $ship_to_id; }))
         : '';
 
+    // A set with nothing left because it came back without a part.
+    $kept = trim(pg_return_kept_part_names($delivery['lines']) . ' ' . $kept);
+
     // Where goods received at once go: they are here already.
     $output_stock = '';
 

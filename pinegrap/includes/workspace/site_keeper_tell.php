@@ -57,7 +57,7 @@ function ws_keeper_tell_tools($tools, $duty)
         $fields = array(
             'tell' => array('type' => 'boolean', 'description' => 'true when what you found is what the duty wants told at once: people get an e-mail. false for an ordinary run.'),
             'saw'  => array('type' => 'array', 'description' => 'With tell true, what you saw, a line a record you opened. Leave out what no code names.', 'items' => array('type' => 'object', 'properties' => (object) array(
-                'code'  => array('type' => 'string', 'enum' => array_values(array_diff(array_keys(ws_keeper_report_codes()['saw']), ws_keeper_report_own()))),
+                'code'  => array('type' => 'string', 'description' => 'pages_missing, backup_none, backup_old, sign_ins_refused and firewall_blocked only after read_watch gave them; the site puts the figure.', 'enum' => array_values(array_diff(array_keys(ws_keeper_report_codes()['saw']), ws_keeper_report_own()))),
                 'type'  => array('type' => 'string', 'description' => 'The record\'s kind.'),
                 'id'    => array('type' => 'integer'),
                 'count' => array('type' => 'integer'),
@@ -96,10 +96,11 @@ function ws_keeper_tell_lines($saw, $alerts)
  * What became of a run's changes, as lines of a mail: written, published, or
  * waiting for a person. An article the site has not looked at yet is told by
  * its look (ws_keeper_look_after()), as it may still be taken back; the run's
- * yes is then about it.
+ * yes is then about it. So is a page changed by itself, which the end of the
+ * run tells whatever the run says (ws_keeper_pages_told()).
  *
  * @param int $job_id
- * @return array did, waits, run, tell false where something is left to its look
+ * @return array did, waits, run, tell false where something is told after this
  */
 function ws_keeper_tell_changes($job_id)
 {
@@ -110,6 +111,12 @@ function ws_keeper_tell_changes($job_id)
 
     foreach (ws_keeper_look_owed(array('id' => (int) $job_id)) as $change) {
         $owed[(((string) $change['record_type'] === 'form') ? 'form' : 'page') . ':' . (int) $change['record_id']] = true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+
+    foreach (ws_keeper_pages_changed((int) $job_id) as $change) {
+        $owed['page:' . $change['page_id']] = true;
     }
 
     $out = array('did' => array(), 'waits' => array(), 'run' => (int) $job_id) + ($owed ? array('tell' => false) : array());

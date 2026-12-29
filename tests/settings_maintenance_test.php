@@ -169,7 +169,7 @@ function test_settings_maintenance_has_a_page_menu_case_and_help()
 function test_settings_maintenance_links_name_the_new_place()
 {
 	pg_assert_same(false, strpos(settings_maintenance_test_source('software_update.php'), "('general', 'pgset-channel')"), 'software_update.php returns to the new place');
-	pg_assert_contains("pg_settings_return_url('maintenance', 'pgset-channel')", settings_maintenance_test_source('software_update.php'), 'to the Update Channel card');
+	pg_assert_same(4, substr_count(settings_maintenance_test_source('software_update.php'), "pg_settings_return_url('maintenance')"), 'with no card named: the pane then opens at its top, where the answer of the check stands');
 	pg_assert_contains("'settings_maintenance.php#pgset-cron'", settings_maintenance_test_source('includes/fn/ops_alerts.php'), 'the stalled job alert');
 
 	$status = settings_maintenance_test_source('includes/fn/system_status.php');

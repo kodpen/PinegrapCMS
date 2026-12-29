@@ -203,7 +203,7 @@ function ws_step_sms_person($owner, $run, $marketing = false)
         return $none;
     }
 
-    $over = ws_flow_reservation_over_line(ws_flow_run_context($run));
+    $over = ws_flow_reservation_over_line(ws_flow_run_context($run), (int) ($run['id'] ?? 0));
     $over = ($over !== '') ? $over : ws_flow_address_held_line(ws_flow_run_context($run));
 
     if ($over !== '') {

@@ -520,6 +520,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
         exit;
     }
 
+    // Thousands of contacts take longer than a request is given; stopped half
+    // way, the screen would say nothing of what was done.
+    pg_time_limit(0);
+    pg_ignore_user_abort(true);
+
     // get all contacts that need to be deleted
     $query =
         "SELECT contacts.id
@@ -622,6 +627,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
         exit;
     }
 
+    // Thousands of contacts take longer than a request is given; stopped half
+    // way, the screen would say nothing of what was done.
+    pg_time_limit(0);
+    pg_ignore_user_abort(true);
+
     $contacts_to_merge = array();
     
     // get contacts to be merged information
@@ -721,8 +731,8 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
     // The list table driver prints the first rows; the next ones come from
     // its list_table_rows action (includes/panel/lists.php) as the list
     // scrolls. The duplicates view orders the copies of an address in PHP,
-    // so it is printed whole (pg_contact_list_source()).
-    $list_source = pg_contact_list_source($user, array('filter' => $filter));
+    // so its rows are printed at once, a page at a time (pg_contact_list_source()).
+    $list_source = pg_contact_list_source($user, array('filter' => $filter, 'duplicates_page' => max(1, (int) (is_scalar($_GET['page'] ?? null) ? $_GET['page'] : 1))));
 
     if ($list_source !== null) {
         $list_source['params_out']['list_tab'] = $list_tab;
@@ -736,6 +746,22 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
 
     if ($list_page === false) {
         output_error(lang('Query failed.'));
+    }
+
+    $output_duplicates_pager = '';
+
+    // The count beside the title is the whole view's, not the page's.
+    if ($list_source['duplicates_page']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_duplicates.php');
+        $list_page['total'] = $list_source['duplicates_page']['total'];
+        $output_duplicates_pager = pg_contact_duplicates_pager_html($list_source['duplicates_page'], $list_tab);
+    }
+
+    // "Export this view to Excel" of rows printed at once: this second GET
+    // carries the session's ticket and answers with the file.
+    if (isset($_GET['pg_list_view_export']) && is_string($_GET['pg_list_view_export']) && $list_source['all']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_view_export.php');
+        pg_list_view_export_printed($list_source, $list_page['rows']);
     }
 
 
@@ -1208,6 +1234,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                     <input type="hidden" name="selection" />
                     <input type="hidden" name="list_params" value="' . h(encode_json(array('filter' => $filter, 'list_tab' => $list_tab))) . '" />
                     <input type="hidden" name="send_to" value="' . h(REQUEST_URL) . '" />
+                    ' . $output_duplicates_pager . '
                     ' . pg_list_table_html($list_source, $list_page, lang($heading), $output_bulk_buttons) . '
                 </form>
             </div>

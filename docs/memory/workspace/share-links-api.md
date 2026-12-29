@@ -5,7 +5,7 @@ description: Share links of agent channel items (SL1, SL2): ws_share_links (11.0
 
 ## What is stored?
 - `ws_share_links` (step 11.0.275, `upgrade_2026_11_0_ws_share_links()`): the columns of `workflow/decisions-made-schema-48.md`. `kind` is an ENUM (file, note, table, list; `board` and `show_people` from step 11.0.318, `workspace-board-share-link.md`); `created_by_kind` is user or app.
-- The token is `pg_short_link_new_token()` (43 characters), kept only as SHA-256; the shape check is `ws_approval_guest_token_shape()`.
+- The token is `pg_short_link_new_token()` (43 characters), kept only as SHA-256.
 
 ## What does share_links.php hold?
 - Pure: `ws_share_link_kinds()` (file, note, table, list), `ws_share_link_days_clean()` (1, 7, 30; nothing given is 7, anything else 0), `ws_share_link_days_for($maker, $days)` (the same, but nothing given is 1 for an application), `ws_share_link_expiry()`, `ws_share_link_state()` (revoked, then expired, then closed, else open), `ws_share_link_item_in()`, `ws_share_link_maker()`, `ws_share_link_made_by()`.
@@ -18,7 +18,7 @@ description: Share links of agent channel items (SL1, SL2): ws_share_links (11.0
 - `workspace_share.php?t=<token>`: no session (`PG_NO_SESSION`), no cookie. `ws_share_link_answer()` gives the file, or the note, table or checklist for its page, of an open link; every fault (bad shape, unknown, expired, revoked, closed, a kind not answered yet, a withheld name, bytes gone) is one 404 page with the line "This link is not valid.".
 - A token no row has calls `ws_guest_offence()` (a firewall offence, as a wrong guest or approval link); a link that ended does not. The page is in `waf_sensitive_scripts()`: tries are limited by address there.
 - Headers: `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, `Cache-Control: private, no-store`, `X-Frame-Options: DENY`, nosniff.
-- A file goes by `ws_share_link_file_headers()`: `ws_file_type()` (pictures, sound, video, PDF inline; anything else, HTML and SVG too, as an attachment), the name through `pg_http_content_disposition()`, the bytes through `pg_file_reader_path()` (an object-store file streams from its copy). No Range answers.
+- A file goes by `ws_share_link_file_headers()`: `ws_file_type()` (pictures, sound, video, PDF inline; anything else, HTML and SVG too, as an attachment), the name through `pg_http_content_disposition()`, the bytes through `pg_file_reader_path()` (an object-store file streams from its copy), whole or the `Range` asked for (`ws_share_link_file_part()`, #23092; `platform/get-file-byte-ranges.md`).
 - An open sets `opened_at` and adds one to `opens` once a minute a link at most (`ws_share_link_count_open()`, the minute asked in the UPDATE).
 
 ## Which routes are there?

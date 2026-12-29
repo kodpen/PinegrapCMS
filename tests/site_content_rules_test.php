@@ -165,7 +165,7 @@ function test_site_content_rules_every_kind_placed()
 		'review_date', 'record_review_date', 'redirect', 'form_new', 'page_publish', 'return', 'gift_card', 'commission', 'cart_quote', 'subscription', 'product_attribute',
 		'shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state', 'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency',
 		'exchange_rates', 'menu_item', 'short_link', 'folder', 'calendar', 'calendar_day', 'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'event_location',
-		'glossary_term', 'translation_update', 'group_members', 'page_restore', 'page_times', 'bundle_publish', 'ad_region', 'table_row', 'flow_state', 'plan_item',
+		'glossary_term', 'translation_update', 'group_members', 'page_restore', 'page_times', 'bundle_publish', 'ad_region', 'table_row', 'flow_state', 'keeper_rhythm', 'plan_item',
 		'memory', 'memory_record', 'mail_reply', 'mail_state', 'channel_file', 'message_file', 'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover',
 		'task_time', 'task_timer', 'board_column', 'board_statuses', 'board_field', 'board_import', 'message_mark', 'message_task', 'approval', 'note_keep', 'note_copy',
 		'channel_note', 'channel_message', 'note_word', 'note_group', 'own_status', 'own_quiet_hours', 'own_plan');
@@ -548,9 +548,9 @@ function test_site_content_rules_a_kept_note_carries_the_mark()
 function test_site_content_rules_the_card_says_why()
 {
 	$own = '
-		class S { public static $level, $assistant = "ai"; }
+		class S { public static $level, $assistant = "ai", $actor = 3; }
 		function lang($text) { return is_array($text) ? str_replace("{var:1}", $text["vars"][0], $text["string"]) : $text; }
-		function ws_assist_job($id) { return array("id" => $id, "assistant" => S::$assistant); }
+		function ws_assist_job($id) { return array("id" => $id, "assistant" => S::$assistant, "actor_id" => S::$actor); }
 		function ws_assist_job_settings($job) { return array("areas" => array()); }
 		function ws_assist_area_level($areas, $type, $action) { return S::$level; }
 	';
@@ -561,11 +561,16 @@ function test_site_content_rules_the_card_says_why()
 		return \PgTestRulesCard\ws_content_rules_card_says(array('assist_job_id' => $job, 'record_type' => 'product', 'action' => 'update', 'snapshot' => $snapshot));
 	};
 
-	pg_assert_contains('the job read mail, messages, notes or plans', $says('{"rules_wait":1}'));
+	pg_assert_contains('the job read or was handed mail, messages, notes, plans or private tasks', $says('{"rules_wait":1}'));
 	pg_assert_contains('what this assistant read outside the job is not seen here', $says('{"rules_wait":2}'));
 	pg_assert_contains('The switch “May change the site, answer and publish after reading from outside”', $says('{"rules_wait":3}'), 'names the switch');
 	\PgTestRulesCard\S::$assistant = 'claude';
 	pg_assert_false(strpos($says('{"rules_wait":3}'), 'switch'), 'but not where the switch opens nothing');
+	\PgTestRulesCard\S::$actor = PG_SITE_KEEPER_ID;
+	\PgTestRulesCard\S::$assistant = 'ai';
+	pg_assert_contains('the Site keeper\'s step “Permission”', $says('{"rules_wait":3}'), 'a duty has no box to open');
+	pg_assert_false(strpos($says('{"rules_wait":3}'), 'Permissions tab'), 'nor its tab');
+	pg_assert_contains('the job read or was handed mail, messages, notes, plans or private tasks', $says('{"rules_wait":1}'));
 	pg_assert_same('', $says('{"title":"x"}'), 'not marked');
 	pg_assert_same('', $says('{"rules_wait":1}', 'propose'), 'a box that proposes waits anyway');
 	pg_assert_same('', $says('{"rules_wait":2}', 'apply', 0), 'no job');

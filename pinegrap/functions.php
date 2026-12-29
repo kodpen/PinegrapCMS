@@ -244,6 +244,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_list_filters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_move.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_line.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_skip.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_folder_access.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_operator.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_address.php');

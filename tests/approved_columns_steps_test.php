@@ -210,7 +210,7 @@ PHP;
 		. ";\n" . $script);
 
 	$output = array();
-	exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=128M ' . escapeshellarg($file) . ' 2>&1', $output);
+	exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable_cli=0 -d memory_limit=128M ' . escapeshellarg($file) . ' 2>&1', $output);
 	unlink($file);
 
 	$answer = json_decode((string) end($output), true);
@@ -586,7 +586,9 @@ function test_approved_columns_steps_with_a_key_or_a_place()
 	$cases = array(
 		'settlement_change_day' => array(array('erp_settlements' => array('id', 'uniq_pair')), array(
 			"ALTER TABLE `erp_settlements` ADD `changed_on` DATE NOT NULL DEFAULT '0000-00-00' AFTER doc_date",
-			'ALTER TABLE `erp_settlements` ADD UNIQUE KEY uniq_pair_day (invoice_id, account_txn_id, changed_on)',
+			'ALTER TABLE `erp_settlements` ADD `opening_txn_id` BIGINT(20) UNSIGNED NOT NULL DEFAULT 0 AFTER invoice_id',
+			'ALTER TABLE `erp_settlements` ADD UNIQUE KEY uniq_target_day (invoice_id, opening_txn_id, account_txn_id, changed_on)',
+			'ALTER TABLE `erp_settlements` ADD INDEX idx_opening (opening_txn_id)',
 			'ALTER TABLE `erp_settlements` DROP INDEX `uniq_pair`',
 		)),
 		'order_pack_parcels' => array(array('order_packs' => array('id', 'ship_to_id', 'wave_id', 'uniq_ship_to'), 'shipment_labels' => array('id')), array(
@@ -612,8 +614,18 @@ function test_approved_columns_steps_with_a_key_or_a_place()
 		pg_assert_same(array($case[1], array()), $answer['writes'], $step);
 	}
 
-	$cut = approved_columns_test_run('upgrade_2026_11_0_settlement_change_day', array('erp_settlements' => array('id', 'changed_on', 'uniq_pair_day', 'uniq_pair')));
+	$cut = approved_columns_test_run('upgrade_2026_11_0_settlement_change_day', array('erp_settlements' => array('id', 'changed_on', 'opening_txn_id', 'uniq_target_day', 'idx_opening', 'uniq_pair')));
 	pg_assert_same(array(array('ALTER TABLE `erp_settlements` DROP INDEX `uniq_pair`'), array()), $cut['writes'], 'a run cut off between the two keys is finished');
+
+	$ran = approved_columns_test_run('upgrade_2026_11_0_erp_opening_lines', array('erp_account_transactions' => array('id'), 'erp_settlements' => array('id', 'changed_on', 'uniq_pair_day')));
+	pg_assert_same(array(
+		"ALTER TABLE `erp_account_transactions` ADD `opening_number` VARCHAR(32) NOT NULL DEFAULT '', ADD `opening_date` DATE NOT NULL DEFAULT '0000-00-00', ADD `opening_due_date` DATE NOT NULL DEFAULT '0000-00-00'",
+		'ALTER TABLE `erp_settlements` ADD `opening_txn_id` BIGINT(20) UNSIGNED NOT NULL DEFAULT 0 AFTER invoice_id',
+		'ALTER TABLE `erp_settlements` ADD UNIQUE KEY uniq_target_day (invoice_id, opening_txn_id, account_txn_id, changed_on)',
+		'ALTER TABLE `erp_settlements` ADD INDEX idx_opening (opening_txn_id)',
+		'ALTER TABLE `erp_settlements` DROP INDEX `uniq_pair_day`',
+	), $ran['writes'][0], 'a database that ran the earlier key gets the line, and its old key goes last');
+	pg_assert_same(array(), $ran['writes'][1], 'the second run changes nothing');
 }
 
 // A new table has the same columns and keys, in the same order, in the step and in baseline.sql,

@@ -581,7 +581,7 @@ function ws_scheduled_record_types()
         // A task note or file, a note, a sales quote or a variant set is
         // only ever added from here: nothing to wait on.
         if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'variant_set', 'setting', 'maintenance_page', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
-            'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
+            'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import', 'keeper_rhythm',
             'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer'), true)) {
             continue;
         }
@@ -4620,7 +4620,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
             // it is no step a scheduled action takes. A Run now on the
             // canvas names the run's start key (ws_flow_run_now()).
             $done = (((int) ($row['flow_id'] ?? 0) > 0) && function_exists('ws_flow_anchor_start'))
-                ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'by_user' => (int) ($context['by_user'] ?? 0), 'start_key' => (string) ($context['start_key'] ?? '')))
+                ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'by_user' => (int) ($context['by_user'] ?? 0), 'told' => (string) ($context['told'] ?? ''), 'start_key' => (string) ($context['start_key'] ?? '')))
                 : ws_scheduled_do_or_ask($viewer, $row, $row['action'], $fill, -1, $approved);
             $flow_run = (int) ($done['run_id'] ?? 0);
             $steps[] = array('step' => 'action', 'ok' => $done['ok'], 'text' => $done['text']);

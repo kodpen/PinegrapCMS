@@ -14,7 +14,7 @@ module: tax_oss_report
 - NULL: every line stored before the step, and lines of the doors that write no buyer's country: counter sale and `POST /orders`, renewals, marketplace imports.
 
 ## What does the report count?
-- Orders of the period by `order_date`, by the Tax Report's rule (`pg_tax_report_orders_sql()`): completed, exported, and cancelled ones whose money went back, so a filed quarter stands when an order is refunded in full later (#21164). Active lines only (`pg_order_item_active_sql()`); a recurring line not charged with the order (`pg_order_line_charged_today()`) is left out.
+- Orders of the period by `order_date`, by the Tax Report's rule (`pg_tax_report_orders_sql()`): completed, exported, and cancelled ones whose money went back or waits to be given back, so a filed quarter stands when an order is refunded in full later (#21164). Active lines only (`pg_order_item_active_sql()`); a recurring line not charged with the order (`pg_order_line_charged_today()`) is left out.
 - Groups: member state, goods or services (`products.shippable`; a product deleted since the sale is goods when the line has a recipient, `pg_oss_line_goods()`), rate. Taxable amount = line amount less its share of the order discount (`pg_order_discount_shares()`, none on a donation); VAT = `pg_order_line_charged_taxes()` with `orders.tax`, the invoice's rule.
 - A line without a stored rate (`pg_oss_line_rate()`): the state's standard or reduced rate of the EU list on the order's day when its tax fits within the quantity in minor units, else the rate its tax stands for (`pg_tax_line_rate()`). From the tax alone 4 x 1.50 at FR 5.5% read as 6% and 4 x 2.00 at FI 25.5% as 26%, one rate in two rows (#13349).
 - Lines with a stored state are the main table. NULL lines go to "Lines without a stored member state": the recipient's country, else the billing country (the census's rule), if a member state and the order not exempt (`pg_oss_line_country()`). A counter sale has no address, so it shows only if it has a billing country.
@@ -28,6 +28,6 @@ module: tax_oss_report
 - Shipping (its tax sits inside `ship_tos.shipping_cost`), refunds (not taken off: a correction goes into a later return by hand), exempt orders, the shop's own country marked apart (the footer line says so).
 
 ## How fast is it?
-- No query an order: a quarter of 12,700 orders takes 0.4 s, 27 queries (2026-12-26; 6,357 while each donation order was read again).
+- No query an order: a quarter of 12,700 orders takes 0.4 s, 27 queries (2026-12-26).
 
 Related: docs/memory/commerce/tax-report-orders.md, docs/memory/commerce/tax-eu-standard-rate.md, docs/memory/commerce/product-tax-class.md, docs/memory/commerce/tax-line-rate-renewal-import.md

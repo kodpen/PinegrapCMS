@@ -7,7 +7,7 @@ description: What an assistant or an agent reads of a forwarded message (#21949)
 - Its own words, then the copies it carries: who wrote each, when, its words and its file's name, as the channel's card shows them (`ws_message_forwards`). A guest's copy says "guest, outside the team".
 - Symptom fixed (#21949, PR #21985): a person forwarded a message to a channel and asked an assistant about it there; the assistant was given the forwarder's note alone and answered that it saw no message.
 - A deleted message tells no copies. A copy whose source was deleted keeps its words, as the card does.
-- The channel the words come from is never named in the told text: a reader of this channel may not know it.
+- The channel the words come from is never named in the told text: a reader of this channel may not know it. Beside the text its number is kept (`from`), as a site's content rules judge a copy by it (`content-rules-private-reads.md`).
 
 ## Where is it made?
 - `includes/workspace/forward_told.php`, out of the general load, required by each caller: `ws_forwards_told($viewer, $rows)` reads the copies of a whole list in one query (`ws_forward_carried()`).

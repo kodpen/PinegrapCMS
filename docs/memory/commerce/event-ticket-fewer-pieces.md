@@ -5,12 +5,13 @@ module: event_ticket_fewer
 ---
 
 ## May an unpaid order's reservation take fewer pieces?
-- Yes: "Fewer pieces" on the line, beside "Move to another date" (`fewer_event_tickets.php`, `includes/fn/event_ticket_fewer.php`). Each number to choose stands with the order's new total. Before, the order was cancelled and placed again.
+- Yes: "Fewer pieces" on the line, beside "Move to another date" (`fewer_event_tickets.php`, `includes/fn/event_ticket_fewer.php`). Each number to choose stands with the order's new total.
 - Architect (2026-12-27): only while the order awaits its payment, from one piece up to one fewer than now (none is a cancel); staff who may edit the order, never the buyer.
 
 ## How are the amounts worked out?
 - Architect (2026-12-27): again, from the order's own stored unit price and rate, by the function that made them (`pg_order_line_taxes()` over all lines), so the order equals one placed with that number; never the old total less a share. The tax of another line at the same rate can move by a minor unit.
-- First the order as it stands is worked out the same way. Where its lines do not come to its stored amounts, or a line keeps no rate, it is refused: "The amounts of this order cannot be worked out again". So is a delivery charge fitted to the total for the invoice (`pg_order_charges_settle_rates()`).
+- First the order as it stands is worked out the same way. Where its lines do not come to its stored amounts, or a line keeps a tax without its rate, it is refused: "The amounts of this order cannot be worked out again". So is a delivery charge fitted to the total for the invoice (`pg_order_charges_settle_rates()`).
+- A line without a rate or a tax (sold while the Commerce tax was off): its rate is 0. Before (#23043), a shop that charges no tax was refused on every order.
 
 ## When is it refused?
 - An invoice or delivery note: the sentence names the two ways that void the tickets, with "Open the invoice": cancel the document and use "Fewer pieces" again, or a return recorded on the order (a web order's only once it is paid). Before, it named the ERP's return, which corrects the invoice alone: every ticket stayed valid and no place came back (#22781). A counter sale with the ERP on always has one.

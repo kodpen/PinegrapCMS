@@ -11,11 +11,18 @@ module: site_copy
 - Site Settings > General shows it until "Got it" is pressed, and only while the site is at another address than the one on record.
 - It changes nothing: no sender is switched off or held.
 
+## And at the same address on another server?
+- Architect (2026-12-28): a sentence, nothing held back, as for a copy at another address. Shown on the restore's last screen, in the bell (`old_server`) and in General settings until "Got it".
+- Known by a server without a key of its own (`new_server`) at the backup's address; `config_text` `site_copy_same`, written by the owed step `old_server`. The latest restore's warning replaces an earlier one that came with the backup.
+- The list is the same, plus what waits at another address but not here (`pg_site_copy_shared_facts()`): remote backup copies, file storage, people's calendars; and the assistants that flows started at a time ask, as each server pays for its own run (`pg_site_copy_assistants()`; a flow an event starts runs where the event came).
+
 ## What is on the list?
+- What charges a card comes first.
 
 - `pg_site_copy_list()` (`includes/fn/site_copy.php`) is pure and takes the facts `pg_site_copy_facts()` reads: work that is on and whose stored secret this copy can open, each with the link to the screen that switches it off.
 - With a new `ENCRYPTION_KEY` that leaves the server's own mail, push, webhooks, search engines, IndexNow and a Fediverse account with followers; the table is in `platform/test-copy-what-goes-out.md`.
 - A new sender adds its fact and its row there.
+- Campaigns that may be sent twice have their own warning, for every restored backup: `restore-campaigns-sent-again.md`.
 - E-documents are not listed (nothing sends them by itself), and neither are the file storage, the calendars and the remote backup copy, which wait (`pg_outside_waits()`).
 
 ## Which backup copies wait?

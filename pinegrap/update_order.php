@@ -544,9 +544,10 @@ function update_order($request, $locked = false) {
         // Ask the customer to review what was bought, once per order. The
         // helper keeps the review form's own rule: an order placed with an
         // account and bought (paid, or put on the account). Not for a parcel
-        // sent long after the goods: the customer has had them all along.
+        // sent long after the goods: the customer has had them all along,
+        // unless it may bring what was sold on pre-order.
         foreach ($order['recipients'] as $shipped_recipient) {
-            if (!empty($shipped_recipient['shipped']) && empty($shipped_recipient['sent_later'])) {
+            if (!empty($shipped_recipient['shipped']) && (empty($shipped_recipient['sent_later']) || pg_review_preorder_after_parcel((int) $shipped_recipient['id']))) {
                 pg_review_request_start((int) $order['id']);
                 break;
             }

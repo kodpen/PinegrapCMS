@@ -546,10 +546,11 @@ function pg_merchant_product_key($language, $country, $offer_id)
 
 // The body of productInputs.insert for one feed item into the supplemental
 // data source: only the values that change between two daily fetches (price,
-// sale price, availability), and what its options mean ('meanings',
-// pg_product_meanings_google()) as the feed says it. The rest stays the
-// feed's, and so does the availability of a product on pre-order
-// (preorder_date): the feed gives its day, and a pushed value would outlive it.
+// sale price, the content a unit price is told for, availability), and what
+// its options mean ('meanings', pg_product_meanings_google()) as the feed says
+// it. The rest stays the feed's, and so does the availability of a product on
+// pre-order (preorder_date): the feed gives its day, and a pushed value would
+// outlive it.
 function pg_merchant_product_input($item, $language, $country)
 {
     $attributes = array(
@@ -567,6 +568,11 @@ function pg_merchant_product_input($item, $language, $country)
                 'endTime'   => gmdate('Y-m-d\TH:i:s\Z', $item['sale_window'][1]),
             );
         }
+    }
+
+    if (!empty($item['unit_pricing'])) {
+        $attributes['unitPricingMeasure'] = array('value' => $item['unit_pricing']['value'] + 0, 'unit' => $item['unit_pricing']['unit']);
+        $attributes['unitPricingBaseMeasure'] = array('value' => $item['unit_pricing']['base_value'], 'unit' => $item['unit_pricing']['base_unit']);
     }
 
     if (empty($item['preorder_date']) || ($item['availability'] === 'out_of_stock')) {

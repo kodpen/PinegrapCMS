@@ -208,7 +208,7 @@ function test_subscription_mails_campaign_row_copies_the_profile_action()
 	pg_assert_contains("AND (email_campaign_profiles.action = '\$action')", $mail, 'the profiles of the action');
 	pg_assert_true((bool) preg_match("~INSERT INTO email_campaigns \\(.*?action,.*?VALUES \\(\\s*'automatic',\\s*'\" \\. \\\$email_campaign_profile\\['id'\\] \\. \"',\\s*'\" \\. \\\$action \\. \"'~s", $mail), 'the action copied into the campaign row');
 
-	foreach (array('subscription_renewed', 'subscription_failed', 'subscription_cancelled', 'subscription_price_changed') as $action) {
+	foreach (array('subscription_renewed', 'subscription_failed', 'subscription_cancelled', 'subscription_price_changed', 'subscription_updated') as $action) {
 		pg_assert_contains("case '" . $action . "':", $mail, $action . ' named in the log');
 		pg_assert_true(in_array($action, pg_email_campaign_profile_commerce_actions(), true), $action . ' is a commerce action');
 
@@ -234,10 +234,10 @@ function test_subscription_mails_profile_form_offers_the_price_change_action()
 	pg_assert_contains("\$commerce_options[lang('Subscription Price Changed')] = '" . $action . "';", $form, 'offered among the commerce actions');
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
-	pg_assert_true((bool) preg_match("~case 'subscription_price_changed':\\s*\\$\\('#subscription_fields_row'\\)\\.addClass\\('show'\\)~", $js), 'the fields open when it is picked');
+	pg_assert_true((bool) preg_match("~case 'subscription_price_changed':\\s*case 'subscription_updated':\\s*\\$\\('#subscription_fields_row'\\)\\.addClass\\('show'\\)~", $js), 'the fields open when it is picked');
 
 	$fields = array_keys(pg_email_campaign_profile_subscription_fields());
-	pg_assert_same(9, count($fields), 'nine fields listed');
+	pg_assert_same(10, count($fields), 'ten fields listed');
 	pg_assert_true(in_array('subscription_new_amount', $fields, true) && in_array('subscription_new_date', $fields, true), 'the two price fields listed');
 
 	$values = pg_email_campaign_profile_action_values($action, array('product_id' => '7'));

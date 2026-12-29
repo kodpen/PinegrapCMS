@@ -56,6 +56,17 @@ foreach (array('100000', '100.000', '100,000', '100 000', '1.250.000', '1.250,50
 $out['equal'] = $ask('price', 'is equal to', '100.000');
 $out['text'] = $ask('title', 'is less than or equal to', '100.000');
 $out['fixed'] = $ask('price', 'is less than or equal to', '7', '100.000');
+require $pg_dir . '/includes/record_files.php';
+$fields = array('price' => array('id' => 1, 'name' => 'price', 'type' => 'text box', 'multiple' => 0, 'collection_kind' => 'number', 'reference_page_id' => 0),
+	'title' => array('id' => 2, 'name' => 'title', 'type' => 'text box', 'multiple' => 0, 'collection_kind' => '', 'reference_page_id' => 0));
+function escape($text) { return addslashes($text); }
+foreach (array('price:is less than or equal to:200000', 'price:is greater than:-1', 'price:is equal to:200000', 'price:is less than or equal to:', 'title:is less than:200000') as $row) {
+	list($field, $operator, $value) = explode(':', $row);
+	$filters = array(array('field' => $field, 'operator' => $operator, 'value' => $value));
+	$out['where'][$row] = pg_sw_form_list_filter_sql(12, $filters)['where'];
+	$out['files'][$row] = pg_record_file_filter_sql($filters, $fields)['where'];
+}
+$out['address'] = pg_sw_form_list_filter_sql(12, array(array('field' => 'price', 'operator' => 'is less than', 'value' => '', 'dynamic_value' => 'url parameter', 'dynamic_value_attribute' => 'max')), array('max' => '200000'))['where'];
 echo json_encode($out);
 PHP
 	);
@@ -100,4 +111,25 @@ function test_list_filter_number_leaves_other_filters()
 	pg_assert_same(array("'100.000'", array('min' => '100.000')), $run['equal'], 'is equal to');
 	pg_assert_same(array('100.000', array('min' => '100.000')), $run['text'], 'a plain text box');
 	pg_assert_same(array('100.000', array()), $run['fixed'], 'a fixed value');
+}
+
+// "Price up to 200,000" listed the records with no price at all: an empty text
+// compares as 0. The files of the records follow the list.
+function test_list_filter_number_leaves_out_records_without_one()
+{
+	$run = _list_filter_number_run('.');
+	if ($run === null) {
+		return;
+	}
+
+	$price = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '1') LIMIT 1)";
+	$given = "IFNULL(" . $price . ", '') != '' AND ";
+
+	pg_assert_same(' AND (' . $given . "IFNULL(" . $price . ", '') <= 200000)", $run['where']['price:is less than or equal to:200000'] ?? $run);
+	pg_assert_same(' AND (' . $given . "IFNULL(" . $price . ", '') < 200000)", $run['address'], 'asked in the address');
+	pg_assert_contains($given, $run['where']['price:is greater than:-1'], 'nor above one');
+	pg_assert_true(strpos($run['where']['price:is equal to:200000'], "!= ''") === false, 'only a size asks for a number');
+	pg_assert_true(strpos($run['where']['price:is less than or equal to:'], "!= ''") === false, 'no number to compare with');
+	pg_assert_true(strpos($run['where']['title:is less than:200000'], "!= ''") === false, 'a plain text box as before');
+	pg_assert_same($run['where'], $run['files'], 'the files of the records the list shows');
 }

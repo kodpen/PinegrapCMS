@@ -29,6 +29,10 @@ description: The Site keeper's proposals that wait for a person (site_keeper_wai
 - "May change the site after reading from outside" lets a planted order through as far as the permission reaches (tried on a sandbox, 2026-12-27). English: "On: what a visitor, a mail or a web page says can lead to a change on your site that nobody has read before. Off: such a change waits for you."
 - Turkish: "Açık: bir ziyaretçinin, bir e-postanın ya da bir web sayfasının yazdığı, sitenizde kimsenin önceden okumadığı bir değişikliğe yol açabilir. Kapalı: böyle bir değişiklik sizi bekler."
 
+## What does a duty's work card say of itself?
+- Its title is the duty's name (`ws_assist_card_data()`: a keeper's box has no name, its flow has the duty's). Before, every card read "Complete with an assistant".
+- A change that waits after words from outside names the Site keeper's step "Permission" (`ws_content_rules_outside_says()`); the box's Permissions tab, which other flows are sent to, is not there for a keeper.
+
 Tests: `tests/site_keeper_run_test.php`, `tests/site_keeper_summary_test.php`.
 
 Related: docs/memory/workspace/site-keeper-alone.md, docs/memory/workspace/site-keeper-summary.md

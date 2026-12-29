@@ -18,7 +18,7 @@ description: Hunt of the designer's carousel, accordion, tabs, dropdown, offcanv
 - Accordion open state (`designer-collapse-open-state.md`), canvas-only open state of modal, offcanvas and menu (`designer-canvas-open-state.md`), Carousel Options > Remove slide, undo of each edit above (each takes `saveState()` first).
 
 ## What was left?
-- Deleting a tab's item leaves its pane (and deleting a pane leaves its button); only the current tab is repaired.
+- Deleting a tab's item leaves its pane, which may hold content. Deleting a pane takes its button with it since `december-studio-walks-left-untried-hunt.md`.
 
 ## Where is the dialog opener?
 - The Components-tab Modal and Offcanvas come with their opener button: `designer-dialog-opener.md`.

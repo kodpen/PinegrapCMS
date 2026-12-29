@@ -1468,3 +1468,78 @@ function test_the_whole_text_is_asked_through_the_same_tool_call()
 	pg_assert_contains('ws_ai_permission_tool_run($as, $state, $name, $args)', $reader);
 	pg_assert_contains("(int) (\$row['whole_texts'] ?? 2000)", pg_test_function_source('ws_ai_tool_run'));
 }
+
+// Arguments that say nothing make no other list; drafts that is asked for does.
+function test_the_same_list_is_known_whatever_empty_arguments_the_call_has()
+{
+	$calls = array();
+	$aside = array('messages' => array());
+	$read = side_read_long_site(5, $calls);
+	$list = array('kind' => 'products', 'fields' => array('full_description'));
+	$told = ws_side_read_list_open($read, $aside, array(), 'read_site', $list + array('drafts' => false), time() + 60);
+	pg_assert_same(5, count($told['rows']));
+	ws_side_read_noted($read, $aside, array('found' => array(), 'rest' => 'not_in_the_answer'), 6, time() + 60);
+	$done = array('lists' => $aside['lists'], 'told' => 'The first result.');
+
+	foreach (array(array(), array('drafts' => false), array('drafts' => 'false'), array('drafts' => null, 'q' => '')) as $more) {
+		$told = ws_side_read_list_open($read, $aside, array(), 'read_site', $list + $more, time() + 60);
+		pg_assert_contains('You went through this list already', $told['error'] ?? '', (string) json_encode($more));
+		$other = array('messages' => array());
+		pg_assert_same(array('same' => 'The first result.'), ws_side_read_list_open($read, $other, array($done), 'read_site', $list + $more, time() + 60), 'nor does a second side read');
+	}
+
+	$key = ws_side_read_list_key('read_site', array('kind' => 'products'));
+	pg_assert_true($key !== ws_side_read_list_key('read_site', array('kind' => 'products', 'drafts' => true)));
+	pg_assert_true($key !== ws_side_read_list_key('read_site', array('kind' => 'products', 'q' => 'mug')));
+	pg_assert_true(ws_side_read_list_key('read_site', array('enabled' => false)) !== ws_side_read_list_key('read_site', array()), 'a filter of no is one');
+}
+
+// What an earlier pass judged from the whole text stands where a later one,
+// for another field, shows that text cut: neither open nor the rest takes it.
+function test_a_yes_from_a_whole_text_stands_where_a_later_pass_shows_it_cut()
+{
+	$run = function ($second, $turns, $first_open = true) {
+		$calls = array();
+		$aside = array('messages' => array());
+		$read = side_read_long_site(8, $calls);
+		$all = array('found' => array(), 'rest' => 'not_in_the_answer');
+		ws_side_read_list_open($read, $aside, array(), 'read_site', array('kind' => 'products', 'fields' => array('full_description')), time() + 60);
+
+		if ($first_open) {
+			ws_side_read_noted($read, $aside, array('open' => array('2', '4', '6')) + $all, 9, time() + 60);
+		}
+
+		ws_side_read_noted($read, $aside, array('found' => array(array('id' => '2', 'note' => 'two years', 'yes' => true), array('id' => '4', 'note' => 'two years', 'yes' => true))) + $all, 8, time() + 60);
+		$told = ws_side_read_list_open($read, $aside, array(), 'read_site', array('kind' => 'products', 'fields' => array('full_description', 'short')), time() + 60);
+		pg_assert_contains('…[cut', $told['rows'][1]['full_description']);
+		ws_side_read_noted($read, $aside, $second, $turns, time() + 60);
+
+		if (isset($aside['list'])) {
+			ws_side_read_list_close($aside, $aside['list']);
+		}
+
+		return $aside;
+	};
+	$yes = function ($aside, $id) {
+		return $aside['found']['products:' . $id]['yes'] ?? null;
+	};
+
+	// No call is left to show the rows whole.
+	$aside = $run(array('found' => array(array('id' => '4', 'note' => 'cut')), 'open' => array('2', '4', '6', '8'), 'rest' => 'not_in_the_answer'), 1);
+	pg_assert_same(array(true, true, false), array($yes($aside, 2), $yes($aside, 4), $yes($aside, 6)), 'as judged from the whole text, a note without a yes or no beside it too');
+	pg_assert_same('two years; cut', $aside['found']['products:4']['note']);
+	pg_assert_same(null, $yes($aside, 8), 'its text was never read to its end');
+	pg_assert_same(array('8 (P8)'), ws_side_read_unjudged($aside), 'one that kept its answer was judged');
+
+	// Left to the rest.
+	$aside = $run(array('found' => array(), 'rest' => 'not_in_the_answer'), 1);
+	pg_assert_same(array(true, true, false, false), array($yes($aside, 2), $yes($aside, 4), $yes($aside, 6), $yes($aside, 8)));
+
+	// A new yes or no of the reader's own takes its place.
+	$aside = $run(array('found' => array(array('id' => '2', 'note' => 'for parts only', 'yes' => false)), 'rest' => 'not_in_the_answer'), 1);
+	pg_assert_same(false, $yes($aside, 2));
+
+	// A yes from a cut text is open again, as before.
+	$aside = $run(array('found' => array(), 'open' => array('2'), 'rest' => 'not_in_the_answer'), 1, false);
+	pg_assert_same(null, $yes($aside, 2));
+}

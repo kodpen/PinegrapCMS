@@ -8,14 +8,15 @@ description: The Site keeper's second check before a write (site_keeper_second.p
 - Asked last, after the guard's other questions (`ws_keeper_held_why()`, from `ws_keeper_held_more()`), so a change the site refuses costs no check. While `WS_SITE_KEEPER_ALONE` is false nothing is written by itself and nothing is checked.
 
 ## What does the check see?
-- It is a review of the box's "Second pair of eyes" (`workspace-flows-assist-second.md`): the same request, verdict lines and card, with a hand-over of its own (`ws_keeper_second_text()`).
+- It is a review of the box's "Second pair of eyes" (`workspace-flows-assist-second.md`): the same request and card, with a hand-over (`ws_keeper_second_text()`) and an answer by item of its own (`site-keeper-second-control.md`).
 - The duty's text, the change field by field (kind, before, after), the kinds and numbers of the records the run opened. Not the assistant's reason, not a visitor's words (the "before" of a comment or a submission), and no tool that reads. A customer's data is "changed" without its text, and waits for a person (`site-keeper-shown.md`).
 - The site's Content rules (`ws_content_rules()`), which are the keeper's voice: one text and no second one.
 - Of a publication the stored article (`ws_keeper_second_article()`), while the record holds what the keeper wrote: "complete: true" alone told nothing and was held.
 - A change of more than 40,000 characters is not shown in part: it is held.
+- After a reading from the web the facts of the run with their quotes: `site-keeper-second-facts.md`.
 
 ## What if it says no, or nothing?
-- `ws_keeper_words_said()` leaves its answer as it is: its lines name the changes by number, which the run never read, so "Not verified" stood there and every change was held.
+- `ws_keeper_words_said()` leaves its answer as it is: it names the items by a code, which the run never read, so "Not verified" stood there and every change was held.
 - The change waits for a person with "Held by the second check." and the reason in its row. A failure, no answer and an unclear answer are a no.
 
 ## Who checks, and who pays?

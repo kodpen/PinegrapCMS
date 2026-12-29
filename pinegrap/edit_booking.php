@@ -335,7 +335,9 @@ if ($_POST) {
     // announces booking.confirmed / booking.cancelled; one marked done
     // announces booking.completed. A booking cancelled after its end is a
     // record correction: announced, but no message to the customer.
-    $booking_event = pg_booking_agenda_move_announce($booking, $status, $booking_now);
+    // Its unpaid deposit order goes with it unless the switch was turned off.
+    $booking_event = pg_booking_agenda_move_announce($booking, $status, $booking_now,
+        array('keep' => !empty($_POST['cancel_order_shown']) && empty($_POST['cancel_order'])));
     $cancel_quiet = $cancel && !pg_booking_cancel_tells_customer($booking, $booking_now);
 
     $liveform->remove_form();
@@ -343,6 +345,16 @@ if ($_POST) {
     $notice->add_notice($cancel
         ? ($cancel_quiet ? lang('The booking has been cancelled. It had already ended, so the customer was sent no message.') : lang('The booking has been cancelled.'))
         : lang('The booking has been saved.'));
+
+    $order_notice = $cancel ? pg_booking_cancel_order_notice(pg_booking_cancel_order_result($booking_id)) : null;
+
+    if ($order_notice !== null) {
+        if ($order_notice['warning']) {
+            $notice->add_warning(h($order_notice['text']));
+        } else {
+            $notice->add_notice(h($order_notice['text']));
+        }
+    }
 
     if (in_array($booking_event, array('confirmed', 'cancelled'), true) && !$cancel_quiet) {
         pg_booking_message_told_notice($notice, $after, $booking_event, $booking_now, $user);
@@ -845,7 +857,10 @@ if (!pg_booking_cancel_tells_customer($booking, $booking_now)) {
 // The reason is kept only by a cancel, so it shows only while Cancelled is
 // the chosen status.
 $cancel_field = in_array('cancelled', $status_options, true) && ($booking['status'] !== 'cancelled')
-    ? '<div id="booking_cancel_reason"' . (($liveform->get_field_value('status') === 'cancelled') ? '' : ' hidden') . '>' . $booking_field('cancel_reason', lang('Reason for cancelling'), 'textarea', array('rows' => '2'), $cancel_help, $cancel_link) . '</div>'
+    ? '<div id="booking_cancel_reason"' . (($liveform->get_field_value('status') === 'cancelled') ? '' : ' hidden') . '>' . $booking_field('cancel_reason', lang('Reason for cancelling'), 'textarea', array('rows' => '2'), $cancel_help, $cancel_link)
+        // A save that was refused shows the switch as it was left.
+        . pg_booking_cancel_order_html(pg_booking_cancel_order_read($booking), empty($liveform->get_field_value('cancel_order_shown')) || !empty($liveform->get_field_value('cancel_order')))
+        . '</div>'
     : '';
 
 // Where it was talked about in the workspace, and the tasks about it.

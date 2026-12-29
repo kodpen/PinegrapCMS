@@ -44,7 +44,7 @@ function site_keeper_summary_test_run($script)
 define('TIMEZONE', 'Europe/Berlin'); date_default_timezone_set('Europe/Berlin');
 $noon = mktime(12, 0, 0, 3, 11, 2026); $mails = array(); $mail_works = true; $config = array(); $trial = false;
 $pdo = pg_test_sqlite(array('CHAR_LENGTH' => function ($text) { return mb_strlen((string) $text); }, 'GREATEST' => function () { return max(func_get_args()); }));
-$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, node_id TEXT, actor_id INTEGER, status TEXT, outcome TEXT, trial INTEGER, applied INTEGER, config TEXT NULL, log TEXT NULL, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, finished_at INTEGER)");
+$pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, node_id TEXT, actor_id INTEGER, status TEXT, outcome TEXT, trial INTEGER, applied INTEGER, config TEXT NULL, log TEXT NULL, tokens_in INTEGER, tokens_out INTEGER, started_at INTEGER, finished_at INTEGER, run_id INTEGER DEFAULT 0)"); $pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER, start_key TEXT, context TEXT)");
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, record_type TEXT, action TEXT, record_id INTEGER, status TEXT, decided_by INTEGER DEFAULT 0, fields TEXT, applied_by_kind TEXT, decided_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_channel_memory (id INTEGER PRIMARY KEY, user_id INTEGER, project TEXT, title TEXT, text TEXT, tags TEXT, created_at INTEGER, expires_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_flows (id INTEGER, name TEXT)");
@@ -103,7 +103,7 @@ function test_site_keeper_summary_counts_the_sites_own_rows()
 {
 	$out = site_keeper_summary_test_run('
 		job("a", $noon - 60, array("applied" => 2, "log" => line("refused", array("record_type" => "order")) . line("record_read", array("title" => "\"kind\":\"refused\"")) . line("source_read", array("refused" => "not_listed")) . line("refused")));
-		job("a", $noon - 50, array("outcome" => "failed")); $no = job("a", $noon - 40, array("outcome" => "rejected"));
+		job("a", $noon - 50, array("outcome" => "failed")); job("c", $noon - 45, array("outcome" => "failed", "config" => json_encode(array("failed_by" => "provider")))); job("c", $noon - 44, array("outcome" => "partial", "config" => json_encode(array("failed_by" => "provider")), "log" => line("stopped", array("why" => "time")))); $no = job("a", $noon - 40, array("outcome" => "rejected"));
 		// Set aside by a newer proposal of the keeper itself: nobody said no.
 		$aside = job("b", $noon - 35, array("outcome" => "rejected", "log" => line("not_applied", array("why" => "keeper_replaced"))));
 		$pdo->exec("INSERT INTO ws_ai_changes (assist_job_id, status, decided_by) VALUES ($no, \'dismissed\', 1), ($aside, \'dismissed\', 0)");
@@ -118,7 +118,8 @@ function test_site_keeper_summary_counts_the_sites_own_rows()
 		return;
 	}
 
-	pg_assert_same(array('a', 'b'), array_keys($out));
+	pg_assert_same(array('a', 'b', 'c'), array_keys($out));
+	pg_assert_same(array('unanswered' => 2), $out['c']['reasons'], 'an outage of the assistant is no failure of the duty');
 	pg_assert_same(array(3, 2, 2, 3, 300), array($out['a']['ended'], $out['a']['changes'], $out['a']['waits'], $out['a']['refused'], $out['a']['tokens']));
 	pg_assert_same(array('outside' => 3, 'failed' => 1, 'rejected' => 1), $out['a']['reasons']);
 	pg_assert_same(array(3, 0), array($out['b']['runs'], $out['b']['waits']));
@@ -340,4 +341,22 @@ PHP
 	}
 
 	pg_assert_same(array(4, array('outside' => 1, 'unread' => 2, 'unsaid' => 1), 'Not read in this run', 'Sentences not verified'), $out);
+}
+
+// A duty with something to tell and no run: its row holds every figure the
+// summary reads.
+function test_site_keeper_summary_a_duty_without_a_run_has_every_figure()
+{
+	$out = site_keeper_summary_test_run('
+		set_error_handler(function ($no, $said) use (&$out) { $out["warned"][] = $said; return true; });
+		job("a", $noon - 60);
+		$out["same"] = array_keys(ws_keeper_figures(900, 0, $noon)["a"]) === array_keys(ws_keeper_figures_none());
+		$out["lines"] = ws_keeper_summary_parts(array("m" => array("mends" => array("helped" => 1)) + ws_keeper_figures_none()), array("m" => "Mend"), array("used" => 0, "expected" => 0))[0]["lines"];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('same' => true, 'lines' => array('Did not run', 'Mends looked back at: 1 helped, 0 did not')), $out);
+	pg_assert_contains('array(\'mends\' => $mends) + ($figures[$key] ?? ws_keeper_figures_none())', pg_test_function_source('ws_keeper_summary_send'));
 }

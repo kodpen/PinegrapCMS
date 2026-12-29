@@ -288,6 +288,34 @@ function ws_ai_content_short_link_request($values, $record = null)
 }
 
 /**
+ * The first value a short link of this destination type would not keep: the
+ * writer empties what the type does not use, so the change would be told as
+ * applied with the link as it was. An empty value loses nothing. Pure.
+ *
+ * @param array  $values the values given
+ * @param string $type   the destination type the link has afterwards
+ * @return string the field, or ''
+ */
+function ws_ai_content_short_link_unkept($values, $type)
+{
+    $kept = array(
+        'page'          => array('page_id', 'tracking_code'),
+        'product_group' => array('page_id', 'product_group_id', 'tracking_code'),
+        'product'       => array('page_id', 'product_id', 'tracking_code'),
+        'url'           => array('url'),
+        'file'          => array('file_id'),
+    );
+
+    foreach (array('page_id', 'product_group_id', 'product_id', 'url', 'file_id', 'tracking_code') as $name) {
+        if (isset($kept[$type]) && !empty($values[$name]) && !in_array($name, $kept[$type], true)) {
+            return $name;
+        }
+    }
+
+    return '';
+}
+
+/**
  * Whether a folder may take this change: a name on a new or renamed one, a
  * parent on a new one, never the top folder, the Recycle Bin or the drafts
  * folder, and a delete only of an empty one. Pure.
@@ -469,7 +497,15 @@ function ws_ai_content_short_link_columns($values, $record = null)
     $destination = array('destination_type', 'page_id', 'product_group_id', 'product_id', 'url', 'file_id', 'tracking_code');
 
     if (!is_array($record) || array_intersect($destination, array_keys((array) $values))) {
-        $read = pg_short_link_read_request(ws_ai_content_short_link_request((array) $values, $record), null, $record);
+        $request = ws_ai_content_short_link_request((array) $values, $record);
+        $unkept = ws_ai_content_short_link_unkept((array) $values, (string) $request['destination_type']);
+
+        if ($unkept !== '') {
+            return array('error' => lang(array('string' => 'A short link whose destination type is {var:1} does not use {var:2}. Give destination_type with it, or leave it out.',
+                'vars' => array((string) $request['destination_type'], $unkept))));
+        }
+
+        $read = pg_short_link_read_request($request, null, $record);
 
         if (isset($read['error'])) {
             return array('error' => $read['message']);

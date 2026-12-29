@@ -236,6 +236,7 @@ function pg_panel_actions()
         // drawn with the last one; the handler checks the shop right.
         'menu_to_ship_count' => array('file' => 'commerce.php', 'handler' => 'pg_panel_menu_to_ship_count', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'product_name_check' => array('file' => 'commerce.php', 'handler' => 'pg_panel_product_name_check', 'exempt' => true, 'token' => true, 'write' => false),
+        'product_unit_price' => array('file' => 'commerce.php', 'handler' => 'pg_panel_product_unit_price', 'exempt' => true, 'token' => true, 'write' => false),
         // The order screen's Create Label chooser: whoever may open the order
         // screen (roles 0-2, or a basic user with manage_ecommerce); the
         // handler checks that rule, the session and the token itself.
@@ -441,7 +442,7 @@ function pg_panel_actions()
         'ws_memory_use',
         'ws_channel_decisions', 'ws_channel_files', 'ws_channel_tasks', 'ws_conversation_timeline',
         'ws_memory_list', 'ws_memory_save', 'ws_memory_delete', 'ws_memory_move',
-        'ws_channel_agents_list', 'ws_channel_agents_set', 'ws_channel_agents_add_many', 'ws_channel_agents_remove', 'ws_channel_agents_take_back', 'ws_person_card', 'ws_model_test_start', 'ws_model_test_step', 'ws_model_test_stop', 'ws_agent_door_ask_token', 'ws_agent_door_ask_dismiss', 'ws_agent_test_start', 'ws_agent_test_look', 'ws_agent_test_stop', 'ws_model_list', 'ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow', 'ws_site_keeper_question', 'ws_site_keeper_state', 'ws_site_keeper_trial_end', 'ws_site_keeper_share', 'ws_site_keeper_duty_pause', 'ws_site_keeper_duty_resume', 'ws_site_keeper_duty_remove', 'ws_site_keeper_remove', 'ws_site_keeper_report', 'ws_site_keeper_test_mail', 'ws_site_keeper_note_delete', 'ws_site_keeper_note_back', 'ws_site_keeper_runs', 'ws_site_keeper_run', 'ws_site_keeper_run_undo', 'ws_site_keeper_run_why', 'ws_site_keeper_wake_remove', 'ws_site_keeper_left', 'ws_site_keeper_left_runs', 'ws_site_keeper_left_file', 'ws_site_keeper_left_keep',
+        'ws_channel_agents_list', 'ws_channel_agents_set', 'ws_channel_agents_add_many', 'ws_channel_agents_remove', 'ws_channel_agents_take_back', 'ws_person_card', 'ws_model_test_start', 'ws_model_test_step', 'ws_model_test_stop', 'ws_agent_door_ask_token', 'ws_agent_door_ask_dismiss', 'ws_agent_test_start', 'ws_agent_test_look', 'ws_agent_test_stop', 'ws_model_list', 'ws_site_keeper_ask', 'ws_site_keeper_assistants', 'ws_site_keeper_allow', 'ws_site_keeper_question', 'ws_site_keeper_state', 'ws_site_keeper_trial_end', 'ws_site_keeper_share', 'ws_site_keeper_duty_pause', 'ws_site_keeper_duty_resume', 'ws_site_keeper_duty_remove', 'ws_site_keeper_remove', 'ws_site_keeper_report', 'ws_site_keeper_test_mail', 'ws_site_keeper_note_delete', 'ws_site_keeper_note_back', 'ws_site_keeper_week_skip', 'ws_site_keeper_week_start', 'ws_site_keeper_rehearse', 'ws_site_keeper_rehearsal', 'ws_site_keeper_right_remove', 'ws_site_keeper_runs', 'ws_site_keeper_run', 'ws_site_keeper_run_undo', 'ws_site_keeper_run_why', 'ws_site_keeper_wake_remove', 'ws_site_keeper_left', 'ws_site_keeper_left_runs', 'ws_site_keeper_left_file', 'ws_site_keeper_left_keep',
         'ws_canvas_undo', 'ws_page_source', 'ws_page_undo', 'ws_page_call', 'ws_page_consent', 'ws_page_tables', 'ws_page_bind', 'ws_page_unbind', 'ws_canvas_binding_undo',
         'ws_link_preview_remove', 'ws_share_link_make', 'ws_share_link_revoke', 'ws_share_links_stop_all', 'ws_share_link_board_make',
         'ws_search', 'ws_palette', 'ws_channel_board', 'ws_channel_board_rules', 'ws_channel_board_rule_set', 'ws_ref_search',
@@ -561,6 +562,35 @@ function pg_panel_gate($action)
     }
 
     return 'role';
+}
+
+/**
+ * The refusal of a request whose page was drawn for another person than the
+ * one signed in now, or null. Its page names that person (page_person) and
+ * the name is only compared, never read as who acts. A request that names
+ * nobody (a page drawn before the update, the service worker) or comes
+ * without a sign-in passes to the checks after this one. The code is that of
+ * an ended sign-in, so every screen keeps what was typed.
+ *
+ * @param mixed $request
+ * @param mixed $user the person the session acts as, "log in as" included
+ * @return array|null
+ */
+function pg_panel_other_person_refusal($request, $user)
+{
+    $page = is_array($request) ? ($request['page_person'] ?? 0) : 0;
+    $page = is_scalar($page) ? (int) $page : 0;
+
+    if (($page <= 0) || ((int) $user <= 0) || ($page === (int) $user)) {
+        return null;
+    }
+
+    return array(
+        'status' => 'error',
+        'code' => 'session',
+        'other' => true,
+        'message' => lang('This page was opened by another account than the one signed in now, so this was not done. What you typed stays on this page: sign in with the account that opened it in a new tab, come back here and try again.')
+    );
 }
 
 /**

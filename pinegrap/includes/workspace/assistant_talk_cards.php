@@ -184,7 +184,7 @@ function ws_talk_work_line($name, $args, $result, $now)
     }
 
     if ((strpos($name, 'propose_') === 0) && is_array($result) && !isset($result['error'])
-        && (isset($result['rules']) || ($name === 'propose_scheduled_action'))) {
+        && (isset($result['rules']) || (($name === 'propose_scheduled_action') && empty($result['drafted'])))) {
         return null;
     }
 
@@ -981,6 +981,7 @@ function ws_talk_change_card($change, $icon)
         'can_apply'   => $here && !empty($change['can_apply']),
         'can_dismiss' => ($here || $draft) && !empty($change['can_dismiss']),
         'can_undo'    => $here && !empty($change['can_undo']) && ($status === 'applied'),
+        'undo_asks'   => (string) ($change['undo_asks'] ?? ''),
         'can_open'    => $can_open,
         'open_flow'   => $can_open ? lang('Open as a flow') : '',
         // A flow of its own: the Flows screen shows it on its canvas without

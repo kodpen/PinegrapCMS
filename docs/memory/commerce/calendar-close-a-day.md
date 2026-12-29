@@ -6,8 +6,9 @@ module: calendar_day_close, calendar_day_close_html, calendar_event_remove
 
 ## What does "Close this day" do?
 - A day of the Calendars screen (month and week) has a "…" menu with it while a removable date begins on that day and is not over. The window lists the day's dates ticked, with hours and reserved places, how many buyers are written to, and the message in each of their languages. "Close the day" is the first write.
-- Each ticked date goes as "Remove" takes it, by one function for both, `pg_calendar_event_date_remove()`. Before (TT5, #20842) a museum's closed day was 60 times "Remove", and a buyer with two entries got two e-mails.
+- Each ticked date goes as "Remove" takes it, by one function for both, `pg_calendar_event_date_remove()`.
 - There is no switch: the buyers are always told. Nothing is refunded; the result lists the orders and whom to call.
+- Bookings are not touched: the window and the result count the day's open ones in the viewer's scope, with a link (#22979).
 
 ## Which dates belong to a day?
 - Those that begin on it, in the site's time zone: over midnight, all day or over several days too. With one calendar viewed, that calendar's events only, and the window says so.

@@ -151,6 +151,13 @@ function pg_ops_alert_codes()
             'type'  => 'error',
             'url'   => 'settings_security.php#pgset-encryption',
         ),
+        // Told once, by a restore on another server at the site's own address
+        // (pg_site_copy_note_same()).
+        'old_server' => array(
+            'label' => lang('The old server may still be running'),
+            'type'  => 'warning',
+            'url'   => 'settings_general.php#pgset-server',
+        ),
         'payment_notice' => array(
             'label' => lang('A payment service reported a payment to check'),
             'type'  => 'warning',
@@ -164,6 +171,13 @@ function pg_ops_alert_codes()
             'type'   => 'warning',
             'url'    => 'view_subscriptions.php',
             'window' => 604800,
+        ),
+        // Orders paid while the event tickets' key does not open
+        // (pg_event_tickets_wait()).
+        'tickets_wait' => array(
+            'label' => lang('Paid orders wait for their tickets'),
+            'type'  => 'error',
+            'url'   => 'settings_features.php#pgset-features',
         ),
         // An order came in from a marketplace while the shop is switched off
         // (mp_order_shop_off_tell()); the record is the order. In no group: a

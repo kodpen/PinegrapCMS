@@ -1501,6 +1501,14 @@ function pg_page_bundle_check_item($item, $user)
             return $out;
         }
 
+        $said = pg_page_draft_folder_said($draft_id, (string) $draft['page_name']);
+
+        if ($said['refusal'] !== '') {
+            $out['errors'][] = $said['refusal'];
+
+            return $out;
+        }
+
         // Saved as it is, without page_draft: the save keeps it a draft, so
         // the bundle's own hold does not refuse the check.
         $save = pg_page_bundle_save_fields($draft_id, $draft['page_tree_json'], $draft['page_title'], $draft['page_meta_description']);
@@ -1665,8 +1673,11 @@ function pg_page_bundle_write_item($item, $bundle, $user)
                 return $give_back($busy);
             }
 
+            $said = pg_page_draft_folder_said($draft_id, (string) $draft['page_name']);
+
             if (!pg_page_draft_move($draft_id, false, 0, (int) $user['id'])) {
                 $held = pg_proto_approval_hold_message($draft_id, (string) $draft['page_name']);
+                $held = ($held !== '') ? $held : $said['refusal'];
 
                 return $give_back(($held !== '') ? $held : lang(array('string' => 'The draft "{var:1}" could not be put on the site.', 'vars' => array((string) $draft['page_name']))));
             }
@@ -1674,6 +1685,10 @@ function pg_page_bundle_write_item($item, $bundle, $user)
             $state = pg_page_bundle_state_hash($draft['page_tree_json'], $draft['page_title'], $draft['page_meta_description']);
             db_q("UPDATE page_bundle_item SET revision_before = 0, written_state = ? WHERE id = ?", array($state, $id));
             pg_page_bundle_log('page ({var:1}) was published with the release bundle ({var:2})', $draft['page_name'], $bundle, $user);
+
+            if ($said['note'] !== '') {
+                log_activity($said['note'], (string) ($user['username'] ?? ''));
+            }
 
             return array('ok' => true, 'error' => '', 'revision_before' => 0, 'written_state' => $state);
         }

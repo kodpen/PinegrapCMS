@@ -47,9 +47,21 @@ function ws_keeper_summary_slot($report, $zone, $now)
 }
 
 /**
+ * The figures of a duty that did nothing in the period. Pure.
+ *
+ * @return array one duty's row of ws_keeper_figures()
+ */
+function ws_keeper_figures_none()
+{
+    return array('runs' => 0, 'ended' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0);
+}
+
+/**
  * What the keeper's runs did, counted from the site's rows, by duty: the runs
  * that began in a period, what those that ended in it did, and what still
- * waits for a person now. A run whose changes wait has begun and not ended.
+ * waits for a person now. "runs" are the runs that began, those that still
+ * wait among them, so nothing is added to it; "ended" those that ended, a run
+ * that began before the period too, and what a run spent and changed goes by it.
  *
  * @param int $actor the keeper's number
  * @param int $from  first second counted
@@ -69,14 +81,14 @@ function ws_keeper_figures($actor, $from, $to)
     $out = array();
     $duty = function ($row) use (&$out) {
         $key = (strpos((string) $row['node_id'], 'd_') === 0) ? substr((string) $row['node_id'], 2) : (string) $row['node_id'];
-        $out += array($key => array('runs' => 0, 'ended' => 0, 'changes' => 0, 'waits' => 0, 'open' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0));
+        $out += array($key => ws_keeper_figures_none());
 
         return $key;
     };
 
     foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS ended, SUM(j.applied) AS changes, SUM(j.tokens_in + j.tokens_out) AS tokens, MAX(j.flow_id) AS flow_id,
             SUM(" . $times('"kind":"refused"') . " + " . $times('"refused":"not_listed"') . ") AS refused, SUM(" . $times('"why":"keeper_replaced"') . ") AS replaced, SUM(" . $times('"why":"unread"') . ") AS unread, SUM(" . $times('"why":"unsaid"') . ") AS unsaid, SUM(" . $times('"cause":"not_verified"') . ") AS not_verified,
-            SUM(CASE WHEN j.outcome = 'failed' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN j.outcome = 'rejected' AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'dismissed' AND c.decided_by > 0) THEN 1 ELSE 0 END) AS rejected
+            SUM(CASE WHEN j.outcome = 'failed' AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"provider\"%' AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"server\"%' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN j.outcome IN ('failed', 'partial') AND j.config LIKE '%\"failed_by\":\"provider\"%' THEN 1 ELSE 0 END) AS unanswered, SUM(CASE WHEN j.outcome IN ('failed', 'partial') AND j.config LIKE '%\"failed_by\":\"server\"%' THEN 1 ELSE 0 END) AS server_cut, SUM(CASE WHEN j.outcome = 'rejected' AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'dismissed' AND c.decided_by > 0) THEN 1 ELSE 0 END) AS rejected
         FROM ws_assist_jobs j WHERE " . $ended . " GROUP BY j.node_id") as $row) {
         $key = $duty($row);
 
@@ -85,7 +97,7 @@ function ws_keeper_figures($actor, $from, $to)
         }
 
         $out[$key]['reasons'] = array_filter(array('outside' => $out[$key]['refused'] - (int) round((float) $row['unread']) - (int) round((float) $row['unsaid']),
-            'unread' => (int) round((float) $row['unread']), 'unsaid' => (int) round((float) $row['unsaid']), 'replaced' => (int) round((float) $row['replaced']), 'failed' => (int) $row['failed'], 'rejected' => (int) $row['rejected'], 'not_verified' => (int) round((float) $row['not_verified'])));
+            'unread' => (int) round((float) $row['unread']), 'unsaid' => (int) round((float) $row['unsaid']), 'replaced' => (int) round((float) $row['replaced']), 'failed' => (int) $row['failed'], 'unanswered' => (int) $row['unanswered'], 'server' => (int) $row['server_cut'], 'rejected' => (int) $row['rejected'], 'not_verified' => (int) round((float) $row['not_verified'])));
     }
 
     foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS runs, MAX(j.flow_id) AS flow_id FROM ws_assist_jobs j
@@ -97,22 +109,20 @@ function ws_keeper_figures($actor, $from, $to)
 
     // Why a run ended before its work did stands in one of its last lines.
     foreach ((array) db_items("SELECT j.node_id, SUBSTR(j.log, GREATEST(1, CHAR_LENGTH(j.log) - 3999)) AS log FROM ws_assist_jobs j
-        WHERE " . $ended . " AND (j.outcome = 'partial' OR j.status = 'stopped') ORDER BY j.id DESC LIMIT 1000") as $row) {
+        WHERE " . $ended . " AND (j.outcome = 'partial' OR j.status = 'stopped') AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"provider\"%' AND COALESCE(j.config, '') NOT LIKE '%\"failed_by\":\"server\"%' ORDER BY j.id DESC LIMIT 1000") as $row) {
         $key = $duty($row);
         $why = 'cut';
 
         foreach (ws_assist_log_lines((string) $row['log']) as $line) {
-            $why = ($line['kind'] === 'stopped') ? (string) ($line['values']['why'] ?? 'cut') : $why;
+            $why = ($line['kind'] === 'stopped') ? (string) ($line['values']['why'] ?? 'cut') . (isset($line['values']['of']) ? ':' . $line['values']['of'] : '') : $why;
         }
 
         $out[$key]['reasons'][$why] = ($out[$key]['reasons'][$why] ?? 0) + 1;
     }
 
-    foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS waits, COUNT(DISTINCT j.id) AS open_runs FROM ws_assist_jobs j INNER JOIN ws_ai_changes c ON c.assist_job_id = j.id
+    foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS waits FROM ws_assist_jobs j INNER JOIN ws_ai_changes c ON c.assist_job_id = j.id
         WHERE " . $mine . " AND j.status IN ('running', 'waiting') AND c.status = 'pending' GROUP BY j.node_id") as $row) {
-        $key = $duty($row);
-        $out[$key]['waits'] = (int) $row['waits'];
-        $out[$key]['open'] = (int) $row['open_runs'];
+        $out[$duty($row)]['waits'] = (int) $row['waits'];
     }
 
     return $out;
@@ -166,7 +176,7 @@ function ws_keeper_month($keeper, $actor, $zone, $now)
 /**
  * Why something was not done, from its code. Pure but for lang().
  *
- * @param string $code
+ * @param string $code  a ceiling of records or calls names itself: "ceiling:records"
  * @return string
  */
 function ws_keeper_reason($code)
@@ -177,12 +187,16 @@ function ws_keeper_reason($code)
         'not_verified' => lang('No cause could be seen'),
         'unsaid'   => lang('Sentences not verified'),
         'failed'   => lang('The duty could not finish'),
+        'unanswered' => lang('The assistant did not answer'),
+        'server' => lang('The server ended the work before the assistant could answer'),
         'rejected' => lang('A person said no'),
         'replaced' => lang('A person changed it since, so it was only proposed'),
     );
 
     // The work card says the others: time, changes, tokens, budget, steps...
-    return $own[$code] ?? rtrim(ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => array('why' => $code)))), '.');
+    list($why, $of) = explode(':', (string) $code . ':');
+
+    return $own[$code] ?? rtrim(ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => array('why' => $why, 'of' => $of)))), '.');
 }
 
 /**
@@ -208,7 +222,7 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
         $did = $figures[$key] ?? null;
         $lines = array();
 
-        if (($did === null) || (($did['runs'] < 1) && ($did['ended'] < 1) && empty($did['published']))) {
+        if (($did === null) || (($did['runs'] < 1) && ($did['ended'] < 1) && empty($did['published']) && empty($did['pages']))) {
             $lines[] = lang('Did not run');
         } elseif (($did['runs'] > 0) || ($did['ended'] > 0)) {
             $lines[] = $figure(lang('Runs'), $did['runs']) . ' · ' . $figure(lang('Changes'), $did['changes']) . ' · ' . $figure(lang('Tokens'), $did['tokens']);
@@ -217,6 +231,11 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
         if (!empty($did['published'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
             $lines = array_merge($lines, ws_keeper_made_said($did['published']));
+        }
+
+        if (!empty($did['pages'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+            $lines[] = ws_keeper_pages_said($did['pages'], $did['called'] ?? array());
         }
 
         $average = (($did !== null) && ($did['ended'] > 0)) ? (int) round($did['tokens'] / $did['ended']) : 0;
@@ -234,6 +253,10 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $
 
         if (!empty($did['mends'])) {
             $lines[] = lang(array('string' => 'Mends looked back at: {var:1} helped, {var:2} did not', 'vars' => array(pg_format_number($did['mends']['helped'] ?? 0, 0), pg_format_number($did['mends']['not_helped'] ?? 0, 0))));
+        }
+
+        if (!empty($did['stuck'])) {
+            $lines[] = $did['stuck'];
         }
 
         $reasons = array();
@@ -371,13 +394,17 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
     $figures = ws_keeper_figures($actor, $from, $now);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report_made.php');
     $figures = ws_keeper_made_into($figures, $from, $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+    $figures = ws_keeper_stuck_into($figures, ws_keeper_cut_twice($actor, $now));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+    $figures = ws_keeper_pages_into($figures, $from, $now);
     $names = ws_keeper_report_names($keeper, $figures);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_worth.php');
     $figures = ws_keeper_worth_into($figures, ws_keeper_worth($keeper, $actor, $report, ws_keeper_zone(), $from, $now));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
 
     foreach (ws_keeper_mends_counted(ws_keeper_mends(), date('Y-m-d', (int) $from), date('Y-m-d', (int) $now)) as $key => $mends) {
-        $figures[$key] = array('mends' => $mends) + ($figures[$key] ?? array('runs' => 0, 'changes' => 0, 'waits' => 0, 'refused' => 0, 'tokens' => 0, 'reasons' => array(), 'flow_id' => 0));
+        $figures[$key] = array('mends' => $mends) + ($figures[$key] ?? ws_keeper_figures_none());
     }
 
     $month = ws_keeper_month($keeper, $actor, ws_keeper_zone(), $now);

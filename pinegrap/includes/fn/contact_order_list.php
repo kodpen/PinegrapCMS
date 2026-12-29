@@ -156,7 +156,7 @@ function pg_contact_order_list_search($paid_known, array $signs, $charged)
  * One order's row. Pure but for the names and the currencies.
  *
  * @param array  $row        the columns pg_order_contact_list_columns_sql()
- *                           reads, and proof_waits
+ *                           reads, proof_waits and booking_gone
  * @param bool   $paid_known pg_schema_has('orders', 'paid_at')
  * @param array  $quick_edit pg_order_quick_edit_columns()
  * @param string $back       the list's address, which the order's screen
@@ -235,9 +235,10 @@ function pg_contact_order_list_source($user, $params)
         'created' => 'orders.order_date',
         'rows' => function ($records) use ($paid_known, $quick_edit, $back) {
             $proofs_waiting = pg_order_proofs_waiting(array_column($records, 'id'));
+            $bookings_gone = pg_booking_cancel_order_marks(array_column($records, 'id'));
 
-            return array_map(function ($row) use ($proofs_waiting, $paid_known, $quick_edit, $back) {
-                return pg_contact_order_list_row($row + array('proof_waits' => isset($proofs_waiting[(int) $row['id']])), $paid_known, $quick_edit, $back);
+            return array_map(function ($row) use ($proofs_waiting, $bookings_gone, $paid_known, $quick_edit, $back) {
+                return pg_contact_order_list_row($row + array('proof_waits' => isset($proofs_waiting[(int) $row['id']]), 'booking_gone' => isset($bookings_gone[(int) $row['id']])), $paid_known, $quick_edit, $back);
             }, $records);
         },
         'params_out' => array('id' => $contact_id),

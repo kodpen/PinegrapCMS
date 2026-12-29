@@ -16,5 +16,4 @@ description: Bug hunt of ERP tills and cash movements (2026-12-17): the cheque p
 - Cash flow report and cash forecast: the same day on both, since `init.php` sets the connection's `time_zone` to PHP's offset, so `CURDATE()` and `date('Y-m-d')` agree; the 30-day columns cover today to today + 89.
 
 ## What was left for a decision?
-- A back-dated payment, transfer or expense out of a cash till is held against today's balance, not the balance on its date: money that came in later lets an earlier-dated outflow pass, and the till's book reads below zero between the two dates.
-- A till's opening figure can be changed on the till edit screen while the period lock covers its movements: every balance and the cash flow report's opening of the filed period change with it.
+- Both are answered since: a back-dated outflow is held against its own day (`erp-till-below-zero.md`), and a till's Opening Balance stays while the period lock covers a movement (`erp-till-opening-lock.md`).

@@ -22,7 +22,7 @@ module: booking_agenda, booking_manage
 - The reminder's, survey's and Workspace record's readers join the staff loosely and lose no booking.
 
 ## What was left?
-- Nobody can take over a booking: neither the agenda nor the API changes its staff member, day or time, so a gone member's bookings can only be cancelled and made again. A new behaviour (is the customer told, what of a paid deposit): asked of the coordinator.
+- A gone member's bookings: handed to a colleague one at a time with "Move or hand over" (`fn/booking_move.php`), which keeps the room and the devices where they are free.
 - Not walked: a paid deposit through a gateway, a sent mail or text, a live Google or Outlook calendar.
 
 Related: docs/memory/workspace/leave-names-bookings.md, docs/memory/ui/booking-settings-gone-staff.md, docs/memory/commerce/booking-disabled-staff.md, docs/memory/workspace/gone-person-work.md

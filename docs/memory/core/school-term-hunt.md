@@ -24,10 +24,10 @@ module: application_programs, page_copy_parts
 - Refund and cancel of access and membership days, tickets and the calendar's moved or removed dates: read in memory only (`commerce/order-cancel-folder-access.md`, `commerce/event-changed-after-sale-hunt.md`).
 
 ## What was left?
+- A draft from last term is refused while the programme is "Planned": `core/site-walks-left-untried-hunt.md`.
 - A class page set as the start page refuses the student at every sign-in once the access ended: issue #19157.
 - The form's page does not say that the programme is closed or not open yet: the applicant reads "Text outside the period" only after sending.
 - A record turned back to "Incomplete" stays an entry of the programme.
-- A draft left from last term can be completed while the new programme is still "Planned", and enters it.
 - A programme cannot be copied: the next term's is typed again, but for the criteria kept as a template.
 - Not walked: a company's payment, a transfer in two parts, the certificate, the survey; each has its own hunt.
 

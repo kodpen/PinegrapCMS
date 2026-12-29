@@ -700,8 +700,16 @@
             return;
         }
 
-        data.description = withLateFiles(data.description, ctx.drawer.lateFiles);
-        data.files_out = filesOut(task.description, data.description);
+        // The form as it opened: the server writes only what was changed on it.
+        data.was = ctx.drawer.valuesStart || undefined;
+
+        // Words left as they were are not written: a file that came in
+        // meanwhile is in the stored ones already.
+        if (!data.was || (data.description !== data.was.description)) {
+            data.description = withLateFiles(data.description, ctx.drawer.lateFiles);
+            data.files_out = filesOut(task.description, data.description);
+        }
+
         data.force = force ? 1 : 0;
         busy(ctx, key, shown);
 
@@ -2205,7 +2213,7 @@
                 input.disabled = true;
                 input.closest('li').classList.add('is-busy');
 
-                ctx.h.api('ws_task_tick', { task_id: ctx.task.id, item: item, checked: input.checked ? 1 : 0 }).then(function (data) {
+                ctx.h.api('ws_task_tick', { task_id: ctx.task.id, item: item, mark: input.getAttribute('data-ws-item-mark') || '', checked: input.checked ? 1 : 0 }).then(function (data) {
                     if (stillShown(ctx.drawer, ctx.task.id)) {
                         redraw(ctx, data.task, { focus: 'tick-' + item });
                     }
@@ -2226,6 +2234,7 @@
     function subTasks(ctx, container) {
         Array.prototype.forEach.call(container.querySelectorAll('[data-ws-item-task]'), function (button) {
             var item = parseInt(button.getAttribute('data-ws-item-task'), 10);
+            var box = button.closest('li') ? button.closest('li').querySelector('[data-ws-item-mark]') : null;
 
             button.setAttribute('data-ws-tr-key', 'item-task-' + item);
             button.addEventListener('click', function (event) {
@@ -2239,7 +2248,7 @@
                 button.disabled = true;
                 button.closest('li').classList.add('is-busy');
 
-                ctx.h.api('ws_task_item_task', { task_id: ctx.task.id, item: item }).then(function (data) {
+                ctx.h.api('ws_task_item_task', { task_id: ctx.task.id, item: item, mark: box ? box.getAttribute('data-ws-item-mark') : '' }).then(function (data) {
                     if (stillShown(ctx.drawer, ctx.task.id)) {
                         redraw(ctx, data.task, { focus: 'tick-' + item });
                     }

@@ -199,6 +199,7 @@ function ws_keeper_publication_undone($change, $now)
 {
     $job = ((int) ($change['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $change['assist_job_id']) : null;
 
+
     if (!$job || !ws_keeper_change_publishes($change)) {
         return false;
     }
@@ -333,16 +334,41 @@ function ws_keeper_publication_entry($row, $entry)
  */
 function ws_keeper_publication_told($job, $change, $state, $now)
 {
+    $type = ((string) $change['record_type'] === 'page_publish') ? 'page' : 'post';
+
+    return ws_keeper_own_told($job, array('saw' => array(array('code' => 'article_' . $state, 'type' => $type, 'id' => (int) $change['record_id']))), $now);
+}
+
+/**
+ * Is what a run did by itself told at once? After words from outside always.
+ *
+ * @param array $job ws_assist_jobs row
+ * @return bool
+ */
+function ws_keeper_own_at_once($job)
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
-    if (!ws_outside_words_read($job) && !ws_keeper_tells(ws_keeper_job_duty($job))) {
+    return ws_outside_words_read($job) || ws_keeper_tells(ws_keeper_job_duty($job));
+}
+
+/**
+ * Mails what the keeper put on the site by itself, by the rule of
+ * ws_keeper_publication_told(): the one place that decides whether it goes at
+ * once or with the summary.
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $matter ws_keeper_tell_now()
+ * @param int   $now
+ * @return array ws_keeper_tell_now(); why "summary" where the duty's summary tells it
+ */
+function ws_keeper_own_told($job, $matter, $now)
+{
+    if (!ws_keeper_own_at_once($job)) {
         return array('sent' => false, 'why' => 'summary');
     }
 
-    $type = ((string) $change['record_type'] === 'page_publish') ? 'page' : 'post';
-
-    return ws_keeper_tell_duty(preg_replace('/^d_/', '', (string) $job['node_id']), array(
-        'saw' => array(array('code' => 'article_' . $state, 'type' => $type, 'id' => (int) $change['record_id']))), $now);
+    return ws_keeper_tell_duty(preg_replace('/^d_/', '', (string) $job['node_id']), $matter, $now);
 }

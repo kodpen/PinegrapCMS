@@ -109,26 +109,78 @@ function ws_calc_error_help($code)
 }
 
 /**
- * Does the site write 1.234,5 rather than 1,234.5? It follows the panel's
- * number separators (pg_number_separators()), so every language whose
+ * Does the text being written use 1.234,5 rather than 1,234.5? It follows
+ * the number separators (pg_number_separators()), so every language whose
  * decimal is a comma (Turkish, German, ...) reads 1,5 as one and a half.
+ * Asked anew each time: a request writes parts in other languages (a
+ * translated page, an e-mail in its reader's language).
  *
  * @param bool|null $set a value to use from now on (tests read both ways)
  * @return bool
  */
 function ws_calc_decimal_comma($set = null)
 {
-    static $comma = null;
+    $held = ($set === null) ? ws_calc_comma_held() : ws_calc_comma_held((bool) $set);
 
-    if ($set !== null) {
-        $comma = (bool) $set;
-    } elseif ($comma === null) {
-        $comma = function_exists('pg_number_separators')
-            ? ws_calc_separators_comma(pg_number_separators())
-            : (lang(array('info' => '')) === 'tr');
+    if ($held !== null) {
+        return $held;
     }
 
-    return $comma;
+    return function_exists('pg_number_separators')
+        ? ws_calc_separators_comma(pg_number_separators())
+        : (lang(array('info' => '')) === 'tr');
+}
+
+/**
+ * The decimal mark held whatever the language being written.
+ *
+ * @param bool|null|string $set true for a comma, false for a dot, null to let go; 'ask' to read it
+ * @return bool|null
+ */
+function ws_calc_comma_held($set = 'ask')
+{
+    static $held = null;
+
+    if ($set !== 'ask') {
+        $held = $set;
+    }
+
+    return $held;
+}
+
+/**
+ * Runs $build with figures read by the panel's decimal mark, whatever the
+ * language of the page being written. A stored formula is typed in the
+ * panel: read by a translated page's mark, 0,385 is two values and 2.137
+ * is 2137.
+ *
+ * @param callable $build
+ * @return mixed what $build returns
+ */
+function ws_calc_panel_marks(callable $build)
+{
+    static $panel = null;
+
+    $before = ws_calc_comma_held();
+
+    if ($before !== null) {
+        return $build();
+    }
+
+    if ($panel === null) {
+        $read = function () {
+            return ws_calc_decimal_comma();
+        };
+        $panel = function_exists('pg_staff_lang') ? pg_staff_lang($read) : $read();
+    }
+
+    ws_calc_comma_held($panel);
+
+    try {
+        return $build();
+    } finally {
+        ws_calc_comma_held(null);
+    }
 }
 
 /**
@@ -300,6 +352,20 @@ function ws_calc_number($text)
 }
 
 /**
+ * A figure rounded half away from nought, as an invoice line rounds it. A
+ * product like 3 * 2.675 is held as 8.0249999…, which PHP 8.4 and newer round
+ * to 8.02: the first round() takes that tail off.
+ *
+ * @param float $value
+ * @param int   $places
+ * @return float
+ */
+function ws_calc_round($value, $places)
+{
+    return round(round((float) $value, 9), $places);
+}
+
+/**
  * A worked-out figure as the site's language writes it: whole numbers
  * without decimals, the others with two - or always with the places asked
  * for - and with a unit when one is given.
@@ -318,11 +384,11 @@ function ws_calc_format($value, $decimals = null, $unit = '')
     }
 
     if ($decimals === null) {
-        $rounded = round($value, 2);
+        $rounded = ws_calc_round($value, 2);
         $places = (abs($rounded - round($rounded)) < 0.0000001) ? 0 : 2;
     } else {
         $places = max(0, min(6, (int) $decimals));
-        $rounded = round($value, $places);
+        $rounded = ws_calc_round($value, $places);
     }
 
     // No "-0" for a figure that rounds away.
@@ -1119,7 +1185,7 @@ function ws_calc_call($name, $args)
             $places = max(-6, min(6, (int) $places));
 
             if ($name === 'ROUND') {
-                return round($value, $places);
+                return ws_calc_round($value, $places);
             }
 
             // Away from nought, or towards it; the round(…, 9) keeps a figure

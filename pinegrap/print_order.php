@@ -18,6 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -38,6 +39,8 @@ $liveform = new liveform('view_order');
 
 // What was answered on each line, its own form's and its parts'.
 $order_forms = pg_order_form_parts($id);
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+$order_units_back = pg_orders_units_back(array($id));
 
 // The payment period, number of payments and start date columns only when
 // the order has a recurring line: otherwise they are three empty cells on
@@ -93,6 +96,7 @@ $installment_charges = $row['installment_charges'] / 100;
 $total = $row['total'] / 100;
 $total_cents = (int)$row['total'];
 $refunded_amount_cents = (int)($row['refunded_amount'] ?? 0);
+$order_net = pg_order_net_of($row);
 $commission = $row['commission'] / 100;
 $transaction_id = $row['transaction_id'];
 $authorization_code = $row['authorization_code'];
@@ -683,6 +687,7 @@ $output_order_details = '';
 $output_order_details_heading = '';
 // The bundles' components and the gift cards of every line.
 $lines_read = pg_order_view_lines_read($id);
+$preorder_notes = pg_order_view_preorders($id);
 
 if ($ship_to_exists == true) {
     // get all custom shipping form data for this order
@@ -937,6 +942,11 @@ if ($ship_to_exists == true) {
             if ($output_contents !== '') {
                 $short_description .= '<p>' . $output_contents . '</p>';
             }
+
+            // Goods that are not out yet.
+            if (($preorder_note = $preorder_notes[(int) $order_item_id] ?? '') !== '') {
+                $short_description .= '<p>' . h($preorder_note) . '</p>';
+            }
             
             $output_image = '';
             // if a product was found, include link to product
@@ -1141,6 +1151,11 @@ if ($ship_to_exists == true) {
                     if ($number_of_forms > 1) {
                         $output_legend_content .= ' (' . lang(array( 'string'=>'{var:1} of {var:2}','vars'=>array($quantity_number,$number_of_forms) )) . ')';  
                     }
+
+                    // The answers of a piece given back are nobody's order any more.
+                    if (pg_order_piece_is_back($order_units_back[(int) $order_item_id] ?? null, $quantity_number, $number_of_forms)) {
+                        $output_legend_content .= ' – ' . h(lang('Returned'));
+                    }
                     
                     $output_legend = '';
                     
@@ -1334,6 +1349,11 @@ if ($ship_to_exists == true) {
         if ($output_contents !== '') {
             $short_description .= '<p>' . $output_contents . '</p>';
         }
+
+        // Goods that are not out yet.
+        if (($preorder_note = $preorder_notes[(int) $order_item_id] ?? '') !== '') {
+            $short_description .= '<p>' . h($preorder_note) . '</p>';
+        }
         
         $output_image = '';
         // if a product was found, include link to product
@@ -1522,6 +1542,11 @@ if ($ship_to_exists == true) {
                 // if number of forms is greater than 1, then add quantity number to legend
                 if ($number_of_forms > 1) {
                     $output_legend_content .= ' (' . lang(array( 'string'=>'{var:1} of {var:2}','vars'=>array($quantity_number,$number_of_forms) )) . ')';
+                }
+
+                // The answers of a piece given back are nobody's order any more.
+                if (pg_order_piece_is_back($order_units_back[(int) $order_item_id] ?? null, $quantity_number, $number_of_forms)) {
+                    $output_legend_content .= ' – ' . h(lang('Returned'));
                 }
                 
                 $output_legend = '';
@@ -1887,9 +1912,10 @@ td, th { text-align: right; }
         ' . ($surcharge > 0 ? '<tr><td style="padding:.15em .5em">' . lang('Surcharge') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($surcharge) . '</td></tr>' : '') . '
         ' . ($installment_charges > 0 && $payment_installment >= 2 ? '<tr><td style="padding:.15em .5em">' . lang('Number of Installments') . '</td><td style="padding:.15em .5em;text-align:right">' . (int) $payment_installment . '</td></tr><tr><td style="padding:.15em .5em">' . lang('Installment Charge') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($installment_charges) . '</td></tr>' : '') . '
         <tr style="border-top:2px solid #333"><td style="padding:.2em .5em"><strong>' . lang('Total') . '</strong></td><td style="padding:.2em .5em;text-align:right"><strong>' . $order_amount($total) . '</strong></td></tr>
-        ' . ($refunded_amount_cents > 0 ?
-            '<tr><td style="padding:.15em .5em;color:#dc3545">' . lang('Total Refunded') . '</td><td style="padding:.15em .5em;text-align:right;color:#dc3545">' . pg_rtl_isolate('-' . $order_amount($refunded_amount_cents / 100)) . '</td></tr>
-            <tr style="border-top:1px solid #333"><td style="padding:.2em .5em"><strong>' . lang('Net Total') . '</strong></td><td style="padding:.2em .5em;text-align:right"><strong>' . $order_amount(($total_cents - $refunded_amount_cents) / 100) . '</strong></td></tr>'
+        ' . ($order_net['refunded'] > 0 ? '<tr><td style="padding:.15em .5em;color:#dc3545">' . lang('Total Refunded') . '</td><td style="padding:.15em .5em;text-align:right;color:#dc3545">' . pg_rtl_isolate('-' . $order_amount($order_net['refunded'] / 100)) . '</td></tr>' : '') . '
+        ' . ($order_net['credited'] > 0 ? '<tr><td style="padding:.15em .5em;color:#dc3545">' . lang('Credited on return invoices') . '</td><td style="padding:.15em .5em;text-align:right;color:#dc3545">' . pg_rtl_isolate('-' . $order_amount($order_net['credited'] / 100)) . '</td></tr>' : '') . '
+        ' . ($order_net['refunded'] + $order_net['credited'] > 0 ?
+            '<tr style="border-top:1px solid #333"><td style="padding:.2em .5em"><strong>' . lang('Net Total') . '</strong></td><td style="padding:.2em .5em;text-align:right"><strong>' . $order_amount($order_net['net'] / 100) . '</strong></td></tr>'
         : '') . $output_cash_rounding . '
     </table>
 

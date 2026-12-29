@@ -188,6 +188,8 @@ function pg_wishlist_widget_row_values($row, $ctx)
     $references = (isset($ctx['references']) && is_array($ctx['references'])) ? $ctx['references'] : array();
     $values += pg_price_reference_tokens(isset($references[$pid]) ? $references[$pid] : null, $symbol);
 
+    $values += pg_unit_price_tokens($pid, $price);
+
     // The product's allow-listed values (widgets_entity_fields.php).
     $values += pg_sw_entity_values('product', $row, array('currency_symbol' => $symbol));
 
@@ -378,7 +380,7 @@ function pg_wishlist_widget_html($tree, $widget_id, $rows, $ctx)
             }
 
             // The prices are markup (pg_visitor_money()); the rest is text.
-            $html = _pg_sw_fill_tokens($html, pg_sw_escape_token_values(pg_wishlist_widget_row_values($row, $ctx), array('__original_price_formatted')));
+            $html = _pg_sw_fill_tokens($html, pg_unit_price_once($html, pg_sw_escape_token_values(pg_wishlist_widget_row_values($row, $ctx), array('__original_price_formatted'))));
             $cards .= pg_sw_uniquify_row_ids(pg_sw_sweep_tokens($html), $widget_id, $pid);
             $forms .= pg_wishlist_widget_forms($pid, $form_ids, $used, $ctx);
         }

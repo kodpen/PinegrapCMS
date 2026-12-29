@@ -1752,6 +1752,7 @@ function ws_api_claude_record_present($read)
         'can_now' => isset($read['can_now']) ? (object) $read['can_now'] : null,
         'order_number' => isset($read['order_number']) ? (string) $read['order_number'] : null,
         'amounts' => isset($read['amounts']) ? (object) $read['amounts'] : null,
+        'ship_by' => isset($read['ship_by']) ? (string) $read['ship_by'] : null,
         'repeats' => isset($read['repeats']) ? (string) $read['repeats'] : null,
         'note'   => (string) ($read['note'] ?? ''),
     );
@@ -1777,6 +1778,7 @@ function ws_api_claude_record_schema()
         // Of an order alone (ws_ai_record_order_told()); a cart has no number.
         'order_number' => 'string?',
         'amounts' => 'object?',
+        'ship_by' => 'string?',
         // Of a calendar event that repeats alone: its rule and its dates.
         'repeats' => 'string?',
         'note'   => 'string',
@@ -3609,6 +3611,8 @@ function ws_api_claude_answer($params)
     // A link to a screen the asker may not open, or a made-up panel
     // address, stays text (assistant_talk_screens.php).
     $text = ws_talk_screen_links_keep((int) $row['requested_by'], ws_answer_tags_said(trim((string) $params['text']), (int) $row['requested_by'], (int) $row['channel_id']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asked.php');
+    $text = $summary ? $text : ws_keeper_asked_answer($row, $text);
     // A talk's answer is its next line, for its person alone: no mention
     // (ws_talk_answer_send()).
     $talk = ws_channel_is_assistant_talk($channel);

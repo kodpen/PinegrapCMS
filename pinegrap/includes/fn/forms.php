@@ -4091,7 +4091,7 @@ function pg_form_output_time($time, $time_format = null)
  */
 function pg_form_relative_dates_ok()
 {
-    $context = pg_sw_render_context();
+    $context = function_exists('pg_sw_render_context') ? pg_sw_render_context() : array();
 
     return isset($context['email']) && !$context['email'];
 }
@@ -4109,30 +4109,34 @@ function pg_form_language_held()
 }
 
 /**
- * A moment in a date() format. While a language is held its month and day
- * names are written in it; otherwise date()'s own, as a form's fields and the
- * panel read them back.
+ * A moment in a date() format. On a page being drawn and while a language is
+ * held its month and day names are written in the reader's language;
+ * otherwise date()'s own, as a form's fields and the panel read them back.
  *
  * @param string $format    a date() format; an escaped letter is no name
- * @param int    $timestamp in the site's time zone
+ * @param int    $timestamp
+ * @param DateTimeZone|null $zone the zone to write it in, null for the site's
  * @return string
  */
-function pg_form_date_written($format, $timestamp)
+function pg_form_date_written($format, $timestamp, $zone = null)
 {
-    if (pg_form_language_held()) {
-        $format = preg_replace_callback('/\\\\.|[FMlD]/s', function ($found) use ($timestamp) {
+    $date = new DateTime('@' . (int) $timestamp);
+    $date->setTimezone(($zone !== null) ? $zone : new DateTimeZone(date_default_timezone_get()));
+
+    if (pg_form_relative_dates_ok() || pg_form_language_held()) {
+        $format = preg_replace_callback('/\\\\.|[FMlD]/s', function ($found) use ($date) {
             if ($found[0][0] === '\\') {
                 return $found[0];
             }
 
-            $name = date($found[0], $timestamp);
+            $name = $date->format($found[0]);
             $name = ($found[0] === 'M') ? pg_short_month_names()[$name] : lang($name);
 
             return preg_replace('/[A-Za-z\\\\]/', '\\\\$0', $name);
         }, (string) $format);
     }
 
-    return date($format, $timestamp);
+    return $date->format((string) $format);
 }
 
 function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $date_format = '')
@@ -4234,14 +4238,12 @@ function prepare_form_data_for_output($data, $type, $prepare_for_html = true, $d
                         }
                         // else the format is not relative, so use format
                     } else {
-                        // If the visitor is logged in,
-                        // and the user has a specific timezone set,
-                        // and the date format contains a timezone,
-                        // then get date & time in user's timezone.
-                        if (pg_time_uses_user_zone(array()) && ((preg_match("/[^\\\]T/", $date_format) == 1) || (preg_match("/[^\\\]e/", $date_format) == 1))) {
-                            $date = new DateTime('@' . strtotime($data));
-                            $date->setTimezone(pg_timezone_object(USER_TIMEZONE));
-                            $output = $date->format($date_format);
+                        // On a page a format that names the time zone is written
+                        // in the zone of the signed-in person who reads it. In
+                        // an e-mail that person is the sender, so it stays in
+                        // the site's, as its other dates.
+                        if (pg_form_relative_dates_ok() && pg_time_uses_user_zone(array()) && ((preg_match("/[^\\\]T/", $date_format) == 1) || (preg_match("/[^\\\]e/", $date_format) == 1))) {
+                            $output = pg_form_date_written($date_format, strtotime($data), pg_timezone_object(USER_TIMEZONE));
                             // Otherwise get date & time in site's timezone.
                         } else {
                             $output = pg_form_date_written($date_format, strtotime($data));

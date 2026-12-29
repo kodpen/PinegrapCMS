@@ -177,6 +177,12 @@ pg_visitor_request(!empty(pg_panel_action($action)['public']));
 
 $panel_gate = pg_panel_gate($action);
 
+// Before any action, an exempt one included. A request with a name and a
+// password of its own acts as that account, whatever page sent it.
+if (!defined('API_USERNAME') && ($panel_refusal = pg_panel_other_person_refusal($request, $_SESSION['sessionuserid'] ?? 0))) {
+    respond($panel_refusal);
+}
+
 if ($panel_gate !== 'exempt') {
 
     // The password was right but the account has a second step, which a

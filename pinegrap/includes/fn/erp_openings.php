@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
 /**
  * How many rows one page of an opening form shows; the search finds the rest.
  *
@@ -381,7 +383,8 @@ function erp_openings_row($account, $typed, $error, $base, $hint, $label = '')
                         <li class="list-group-item px-5">
                             <div class="row g-3 align-items-center">
                                 <div class="col-12 md:col text-break"><a class="pg-link-body-emphasis" href="edit_erp_account.php?id=' . $id . '">' . h($title) . '</a>'
-        . ((trim((string) $account['tax_number']) !== '') ? '<div class="pg-text-meta">' . h($account['tax_number']) . '</div>' : '') . '</div>
+        . ((trim((string) $account['tax_number']) !== '') ? '<div class="pg-text-meta">' . h($account['tax_number']) . '</div>' : '')
+        . (erp_opening_lines_ready() ? '<div class="pg-text-meta"><a href="erp_accounts.php?view=openings&amp;lines_of=' . $id . '" aria-label="' . h(lang(array('string' => 'In lines: {var:1}', 'vars' => $title))) . '">' . lang('In lines') . '</a></div>' : '') . '</div>
                                 <div class="col-12 sm:col-5 md:col-3">
                                     <select class="form-control" name="openings[' . $id . '][side]" aria-label="' . h(lang(array('string' => 'Who owes: {var:1}', 'vars' => $title))) . '">
                                         <option value="debit"' . (($side !== 'credit') ? ' selected' : '') . '>' . lang('owes you') . '</option>
@@ -967,7 +970,7 @@ function erp_openings_left($direction, $as_of, $account_id = 0, $open_rows = nul
     $openings = (array) db_items("SELECT t.account_id, a.title, t.currency, (t.exchange_rate = 1) AS at_par, t.amount, t.amount_base
         FROM erp_account_transactions t
         INNER JOIN erp_accounts a ON a.id = t.account_id
-        WHERE t.doc_type = '' AND t.kind = 'opening' AND t.amount <> 0
+        WHERE t.doc_type = '' AND t.kind = 'opening' AND t.amount <> 0" . erp_opening_lines_sql('t', false) . "
           AND t.direction = '" . (($direction === 'purchase') ? 'credit' : 'debit') . "'
           AND t.doc_date <= '" . escape($as_of) . "'" . (((int) $account_id > 0) ? " AND t.account_id = '" . (int) $account_id . "'" : '') . "
         ORDER BY t.amount_base DESC, t.account_id ASC");
@@ -1057,8 +1060,8 @@ function erp_openings_aging_note($accounts, $amount, $direction)
 
     $vars = array((int) $accounts, erp_money_out((int) $amount));
     $text = ($direction === 'purchase')
-        ? lang(array('string' => 'Only invoices are aged. You still owe {var:1} account(s) {var:2} of their opening balances; that is not in this report but in their balance:', 'vars' => $vars))
-        : lang(array('string' => 'Only invoices are aged. {var:1} account(s) still owe you {var:2} of their opening balances; that is not in this report but in their balance:', 'vars' => $vars));
+        ? lang(array('string' => 'Only invoices and opening balances in lines are aged. You still owe {var:1} account(s) {var:2} of opening balances in one amount; that is not in this report but in their balance:', 'vars' => $vars))
+        : lang(array('string' => 'Only invoices and opening balances in lines are aged. {var:1} account(s) still owe you {var:2} of opening balances in one amount; that is not in this report but in their balance:', 'vars' => $vars));
 
     return '<p class="pg-report-frame-note px-7 py-5 mb-0">' . h($text) . ' <a href="erp_accounts.php">' . lang('Accounts') . '</a></p>';
 }

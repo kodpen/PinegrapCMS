@@ -64,7 +64,7 @@ function ws_keeper_line_kinds()
 function ws_keeper_line($row)
 {
     $line = array('id' => (int) $row['id'], 'page' => (string) $row['project'], 'about' => (string) $row['title'], 'text' => (string) $row['text'],
-        'kind' => 'seen', 'record' => '', 'outside' => false, 'back' => false, 'person' => false, 'job' => 0, 'at' => (int) $row['created_at'], 'removed' => (int) $row['expires_at'], 'why' => '');
+        'kind' => 'seen', 'record' => '', 'outside' => false, 'back' => false, 'person' => false, 'no' => false, 'job' => 0, 'at' => (int) $row['created_at'], 'removed' => (int) $row['expires_at'], 'why' => '');
 
     foreach (explode(',', (string) $row['tags']) as $tag) {
         $part = explode('-', $tag, 2);
@@ -73,7 +73,7 @@ function ws_keeper_line($row)
             $line[$part[0]] = (string) ($part[1] ?? '');
         } elseif ($part[0] === 'job') {
             $line['job'] = (int) ($part[1] ?? 0);
-        } elseif (in_array($tag, array('outside', 'back', 'person'), true)) {
+        } elseif (in_array($tag, array('outside', 'back', 'person', 'no'), true)) {
             $line[$tag] = true;
         }
     }
@@ -84,7 +84,7 @@ function ws_keeper_line($row)
 /**
  * The tags a line is kept with. Pure.
  *
- * @param array $line kind, record, outside, job
+ * @param array $line kind, record, outside, job, no
  * @return string
  */
 function ws_keeper_line_tags($line)
@@ -94,6 +94,7 @@ function ws_keeper_line_tags($line)
         ($line['record'] !== '') ? 'record-' . $line['record'] : '',
         $line['outside'] ? 'outside' : '',
         !empty($line['person']) ? 'person' : '',
+        !empty($line['no']) ? 'no' : '',
         ($line['job'] > 0) ? 'job-' . (int) $line['job'] : '',
     ), 'strlen'));
 }

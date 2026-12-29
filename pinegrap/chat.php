@@ -445,7 +445,7 @@ function pg_chat_unread_for_push($user_id, $limit = 3)
         if ($row['channel'] == 'backend') {
 
             $peer = pg_chat_user_row(pg_chat_peer_id($row, $user_id));
-            $title = ($peer) ? pg_chat_display_name($peer['first_name'], $peer['last_name'], $peer['username']) : lang('New message');
+            $title = ($peer) ? pg_chat_display_name($peer['first_name'], $peer['last_name'], $peer['username'], $peer['business_country']) : lang('New message');
 
         } else {
 
@@ -741,9 +741,10 @@ function pg_chat_avatar_kind($image, $image_file_id, $image_file_name, $first_na
     return ((trim((string) $first_name) !== '') || (trim((string) $last_name) !== '')) ? 'contact' : 'user';
 }
 
-function pg_chat_display_name($first_name, $last_name, $username)
+// $country: the contact's business_country, for the order of the names.
+function pg_chat_display_name($first_name, $last_name, $username, $country = '')
 {
-    $name = pg_person_name($first_name, $last_name);
+    $name = pg_person_name($first_name, $last_name, $country);
 
     if ($name != '') {
         return $name;
@@ -766,6 +767,7 @@ function pg_chat_user_row($user_id)
             contacts.id AS contact_id,
             contacts.first_name AS first_name,
             contacts.last_name AS last_name,
+            contacts.business_country AS business_country,
             contacts.image AS image,
             contacts.file_id AS image_file_id,
             files.name AS image_file_name,
@@ -792,7 +794,7 @@ function pg_chat_user_brief($row)
 
     return array(
         'id' => (int) $row['id'],
-        'name' => pg_chat_display_name($first_name, $last_name, $row['username']),
+        'name' => pg_chat_display_name($first_name, $last_name, $row['username'], $row['business_country'] ?? ''),
         'username' => $row['username'],
         'role' => (int) $row['role'],
         'role_label' => pg_chat_role_label($row['role']),
@@ -855,6 +857,7 @@ function pg_chat_online_users()
             contacts.id AS contact_id,
             contacts.first_name AS first_name,
             contacts.last_name AS last_name,
+            contacts.business_country AS business_country,
             contacts.image AS image,
             contacts.file_id AS image_file_id,
             files.name AS image_file_name,
@@ -989,7 +992,7 @@ function pg_chat_messages_payload($messages, $conversation, $side)
 
             if (!isset($names[$user_id])) {
                 $row = pg_chat_user_row($user_id);
-                $names[$user_id] = $row ? pg_chat_display_name($row['first_name'], $row['last_name'], $row['username']) : lang('Team');
+                $names[$user_id] = $row ? pg_chat_display_name($row['first_name'], $row['last_name'], $row['username'], $row['business_country']) : lang('Team');
             }
 
             $item['sender_name'] = $names[$user_id];
@@ -1515,6 +1518,7 @@ function pg_chat_conversation_list()
             contacts.id AS peer_contact_id,
             contacts.first_name AS first_name,
             contacts.last_name AS last_name,
+            contacts.business_country AS business_country,
             contacts.image AS image,
             contacts.file_id AS image_file_id,
             files.name AS image_file_name,
@@ -1553,7 +1557,7 @@ function pg_chat_conversation_list()
 
             $peer = array(
                 'id' => (int) $row['peer_id'],
-                'name' => pg_chat_display_name($first_name, $last_name, $row['peer_username']),
+                'name' => pg_chat_display_name($first_name, $last_name, $row['peer_username'], $row['business_country'] ?? ''),
                 'username' => (string) $row['peer_username'],
                 'role' => (int) $row['peer_role'],
                 'role_label' => pg_chat_role_label($row['peer_role']),
@@ -2166,6 +2170,8 @@ function pg_chat_panel_strings()
         'delete' => lang('Delete'),
         'cancel' => lang('Cancel'),
         'request_failed' => lang('An error occurred.'),
+        'no_answer' => lang('The site did not answer. Check the connection and try again.'),
+        'file_no_answer' => lang('The site did not answer, so the file may not have been sent. Try again?'),
         'loading' => lang('Loading'),
         'online' => lang('Online'),
         'away' => lang('Away'),
@@ -2413,6 +2419,7 @@ function pg_chat_render_page()
         . pg_chat_page_styles() . '
         <script type="application/json" id="pg-chat-config">' . encode_json(pg_chat_page_config()) . '</script>'
         . pg_js_bundle_tags('assets/js/pg_voice_text.min.js') . '
+        <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/workspace_send_key.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/workspace_send_key.js') . '" defer></script>
         <script src="' . h(pg_chat_script_url()) . '" defer></script>';
 }
 

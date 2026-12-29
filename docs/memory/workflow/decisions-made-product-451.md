@@ -1,0 +1,27 @@
+---
+name: decisions-made-product-451
+description: Decisions made, product part 451 (2026-12-28), the Site keeper: which posts are the site's own, translations after publishing, a cover by language, a page changed by itself is told, the orders watch
+---
+
+## Where are the rules and the other parts?
+- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-450.md`.
+
+## Which posts may the keeper read as the site's own? (architect, 2026-12-28)
+- For the keeper alone: its own draft, and a post that only staff or the keeper wrote (`job-outside-words-mark.md`, `site-keeper-site-text.md`). A post's comments never come along.
+- A design template's sample posts stay outside: they cannot be told apart from text that came with a design, and what cannot be proved is outside. A post staff write anew counts.
+- The set-up says in one line which posts stay outside. Next version, proposed: an administrator confirms chosen posts as the site's own in one recorded act.
+
+## How does a published article get its translations? (architect, 2026-12-28)
+- Publishing collects that post's texts by code; the keeper's next wake translates them, and each translation passes the second check before it shows.
+
+## Does a cover carry its words in each language? (architect, 2026-12-28)
+- Yes, in 2026.11.0, in a change of its own and without a new column. Until a language's cover is drawn, at most five minutes, the source's cover shows.
+
+## Is a person told when the keeper changes a page by itself? (architect, 2026-12-28)
+- Yes, by the one rule of a publication (`site-keeper-publish-told.md`): at once unless the person chose the summary, several changes of one run in one mail, each with its undo and the pause. The mail's lines are written by code; no model's words go into a mail (`site-keeper-report.md`).
+
+## What does the orders watch read and write? (architect, 2026-12-28)
+- One orders reader for the duty, which gives no name, no address and no line's text.
+- Its mail has four lines whose figures are put in by code. A line about a record the run did not read is refused.
+- A run that found nothing writes no card.
+- The areas the duty needs are turned on in the set-up: "Give the permission" in the box beside the duty. Nothing is turned on by itself.

@@ -28,7 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_customs.php');
 
 function workspace_product_all_fields_names()
 {
-	return array('barcode', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
+	return array('barcode', 'content', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
 		'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets', 'access_when_paid', 'proof_required', 'withdrawal_exempt',
 		'primary_weight_points', 'secondary_weight_points', 'container_required', 'preparation_time',
 		'selection_type', 'default_quantity', 'tax_class', 'on_behalf', 'maximum_quantity_scope', 'maximum_quantity_days');
@@ -45,7 +45,7 @@ function test_workspace_product_all_fields_are_in_the_catalogue()
 	$written = array();
 
 	foreach (workspace_product_all_fields_names() as $name) {
-		if (strpos($fields[$name][3], '__') === 0) {
+		if ((strpos($fields[$name][3], '__') === 0) || ($name === 'content')) {
 			$written[] = $name;
 		}
 	}
@@ -139,6 +139,7 @@ function test_workspace_product_all_fields_show()
 	pg_assert_same('The sum of the products in it', ws_pf_show('product', 'bundle_pricing', 'sum'), 'as the screen\'s list says it');
 	pg_assert_same('Auto-Select', ws_pf_show('product', 'selection_type', 'autoselect'));
 	pg_assert_same('A-03-2', ws_pf_show('product', 'shelf', array(0 => 'A-03-2')), 'no location to name');
+	pg_assert_same('(empty)', ws_pf_show('product', 'bundle_items', ''), 'the empty side of a deletion');
 	pg_assert_same(null, ws_pf_show('product', 'name', 'x'), 'another field is not its own');
 	pg_assert_same(null, ws_pf_show('contact', 'bundle', true), 'nor another kind');
 }

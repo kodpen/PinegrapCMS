@@ -68,6 +68,24 @@ function workspace_ai_everyday_words_lines()
 		'Yazıcı kağıdının fiyatı 120 olsun' => 'product !form',
 		'Posterlerin fiyatını 90 yap' => 'product !form',
 
+		// What was earned: the profit and loss is a report.
+		'Geçen ayın kârı ne kadar?' => '+report',
+		'GEÇEN AYIN KÂRI NE KADAR?' => '+report',
+		'Geçen ayın karı ne kadar?' => '+report',
+		'Geçen ay ne kadar kâr ettik?' => '+report',
+		'Bu yıl kar ettik mi?' => '+report',
+		'Kasımda net kar neydi?' => '+report',
+		'Bu yılın kazancı ne?' => '+report',
+		'Geçen ay zarar mı ettik?' => '+report',
+		'Geçen ayın cirosu ne?' => '+report',
+		'What was last month\'s profit?' => '+report',
+		'Did we make a loss in November?' => '+report',
+		'What did we earn last month?' => '+report',
+		'Show me the turnover of November' => '+report',
+		'What was our net income this year?' => '+report',
+		'Bu siparişin kararını yarın verelim' => '-report',
+		'Kargo yarın çıksın' => '-report',
+
 		// Products and stock.
 		'Kırmızı kupanın fiyatını 90 yap' => 'product !ad',
 		'KIRMIZI KUPANIN FİYATINI 90 YAP' => 'product !ad',
@@ -104,6 +122,20 @@ function workspace_ai_everyday_words_lines()
 		'yaz-indirimi diye kısa bir adres aç, ürünlere gitsin' => 'short_link !ad +site',
 		'Make a short link for the sale page' => 'short_link +site',
 
+		// A new workbook or document in a channel, and a file that only names records.
+		'Bu kanala "Budget 2027.xlsx" adıyla yeni bir Excel dosyası koy: Ay, Tutar sütunları; Ocak 100, Şubat 120.' => 'channel_file +change',
+		'BU KANALA YENİ BİR EXCEL DOSYASI KOY' => 'channel_file +change',
+		'Make a new workbook named "Budget 2027.xlsx" in this channel.' => 'channel_file +change',
+		'Make an empty spreadsheet here' => 'channel_file +change',
+		'Yeni bir çalışma kitabı aç' => 'channel_file +change',
+		'Yeni bir calisma kitabi ac' => 'channel_file +change',
+		'Bana boş bir Word dosyası aç' => 'channel_file note_word +change',
+		'Boş bir Word belgesi oluştur' => 'channel_file note_word +change',
+		'Create a Word document for the minutes' => 'channel_file note_word +change',
+		'Bu Excel dosyasındaki ürünleri ekle' => 'product +change',
+		'Add the products of this Excel file' => 'product +change',
+		'Sayfadaki hatalı kelimeyi düzelt' => '!channel_file',
+
 		// Tasks, dates and the rest.
 		'Bu görevi Ali\'ye ver, cumaya yetişsin' => 'task !ad +task',
 		'Bana yarın için bir görev aç' => 'task +task',
@@ -113,6 +145,24 @@ function workspace_ai_everyday_words_lines()
 		'Add a new address for Zeynep' => '!ad',
 		'Son yoruma teşekkür yaz' => 'comment !form +site',
 		'Üst menüye Hakkımızda ekle' => 'menu_item',
+
+		// A new product and a new record, however the line begins: the kinds
+		// only a flow's job writes are not a person's.
+		'Yeni ürün ekle: kodu PG-TEST-CAY, adı "pg-test Çay", fiyatı 5 dolar, barkodu 8690000000012, içeriği 250 g. Satışa açma.' => 'product !product_new',
+		'Şu ürünü ekle: kodu PG-TEST-CAY, adı "pg-test Çay", fiyatı 5 dolar, barkodu 8690000000012, içeriği 250 g. Satışa açma.' => 'product !product_new',
+		'Yeni ürün ekle: kodu PG-TEST-YAG, adı "pg-test Zeytinyağı", fiyatı 12 dolar, içeriği 0,75 lt. Satışa açma.' => 'product !product_new',
+		'YENİ ÜRÜN EKLE: PG-TEST-CAY' => 'product !product_new',
+		'yeni urun ekle: PG-TEST-CAY' => 'product !product_new',
+		'Yeni ürün ekle: PG-TEST-CAY, stoğu 20' => 'product stock !product_new',
+		'Yeni bir ürün ekle: PG-TEST-CAY, 20 adet' => 'product stock !product_new',
+		'Add a new product: code PG-TEST-TEA, name "pg-test Tea", price 5 dollars, barcode 8690000000012, content 250 g. Do not put it on sale.' => 'product !product_new',
+		'Add this product: code PG-TEST-TEA, name "pg-test Tea", price 5 dollars, barcode 8690000000012, content 250 g. Do not put it on sale.' => 'product !product_new',
+		'Add a new product: code PG-TEST-OIL, name "pg-test Olive oil", price 12 dollars, content 0.75 l. Do not put it on sale.' => 'product !product_new',
+		'Add a new product: PG-TEST-TEA, stock 20' => 'product stock !product_new',
+		'Yeni ürün ekle ve yeni ürün kategorisi oluştur' => 'product product_group !product_new',
+		'Add a new product and a new product group' => 'product product_group !product_new',
+		'Haberler sayfasına yeni kayıt ekle' => 'form page !record_new',
+		'Add a new record to the team list' => 'form !record_new',
 	);
 }
 
@@ -146,7 +196,7 @@ function workspace_ai_everyday_words_start($line, $language)
 	$start = array();
 	$length = 0;
 
-	foreach (ws_ai_change_kinds_named($line, $kinds[$language]) as $kind) {
+	foreach (ws_ai_change_kinds_named($line, array_diff_key($kinds[$language], ws_ai_change_kinds_job())) as $kind) {
 		$more = mb_strlen($kinds['start'][$kind]);
 
 		if ($length + $more <= WS_AI_CHANGE_KINDS_ROOM) {

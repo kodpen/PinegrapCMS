@@ -388,7 +388,7 @@ check_commit() {
 			run_tool 'build the minified stylesheets' build_css.php
 		fi
 
-		run_tool 'unit tests' test.php
+		run_tool 'unit tests' test.php --parts
 
 	fi
 

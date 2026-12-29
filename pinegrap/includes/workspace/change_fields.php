@@ -362,7 +362,7 @@ function ws_change_card_told($type, $action, $list, $record_id = 0, $others = fa
     }
 
     // A payment by the rows of its card (change_erp_payment.php).
-    if (($type === 'erp_invoice') && ($action === 'payment')) {
+    if ((($type === 'erp_invoice') && ($action === 'payment')) || (($type === 'order') && (ws_order_document_word($action, $list) === 'part_paid'))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
 
         return array_map(function ($row) {
@@ -410,7 +410,7 @@ function ws_change_card_told($type, $action, $list, $record_id = 0, $others = fa
         $row = array('field' => ws_change_field_called($type, $name), 'label' => (string) $field[2]);
 
         // A step on a record its chain has yet to make knows no old value.
-        $had = ($action === 'update') && ($field[3] !== '') && isset($item['from']);
+        $had = ($action === 'update') && ws_change_field_held($field) && isset($item['from']);
         $shown = ws_change_pair_show($type, $field, $item, WS_CHANGE_TOLD_VALUE, (int) $record_id, $had);
 
         if ($had) {

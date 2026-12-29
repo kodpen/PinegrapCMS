@@ -26,7 +26,7 @@ module: page_cache, mail_queue
 - SMS queue: a message cut while sending is marked uncertain and never sent again.
 
 ## What was left?
-- `output_error()` in `includes/fn/core.php` still prints an HTML "Query failed" to `api.php`, the Site API and MCP (#18185).
+- `output_error()` in `includes/fn/core.php` answers a failed query to the Site API and MCP in JSON since PR #22893 (`failed-query-answer.md`).
 
 ## Does the 503 page come back by itself?
 - Yes, twice (#18365), after `Retry-After` plus 0–10 s at random; a hidden tab waits until it is shown. Then a "Try again" link stays.

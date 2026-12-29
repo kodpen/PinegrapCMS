@@ -2315,6 +2315,9 @@ CREATE TABLE `erp_account_transactions` (
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `held_deposit` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `opening_number` varchar(32) NOT NULL DEFAULT '',
+  `opening_date` date NOT NULL DEFAULT '0000-00-00',
+  `opening_due_date` date NOT NULL DEFAULT '0000-00-00',
   PRIMARY KEY (`id`),
   KEY `idx_statement` (`account_id`,`doc_date`,`id`),
   KEY `idx_document` (`doc_type`,`doc_id`)
@@ -3118,6 +3121,7 @@ CREATE TABLE `erp_reconciliation_log` (
 CREATE TABLE `erp_settlements` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `invoice_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `opening_txn_id` bigint(20) unsigned NOT NULL DEFAULT 0,
   `account_txn_id` bigint(20) unsigned NOT NULL DEFAULT 0,
   `account_id` int(10) unsigned NOT NULL DEFAULT 0,
   `doc_date` date NOT NULL DEFAULT '0000-00-00',
@@ -3127,10 +3131,11 @@ CREATE TABLE `erp_settlements` (
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `uniq_pair_day` (`invoice_id`,`account_txn_id`,`changed_on`),
+  UNIQUE KEY `uniq_target_day` (`invoice_id`,`opening_txn_id`,`account_txn_id`,`changed_on`),
   KEY `idx_invoice` (`invoice_id`),
   KEY `idx_txn` (`account_txn_id`),
-  KEY `idx_account` (`account_id`,`doc_date`)
+  KEY `idx_account` (`account_id`,`doc_date`),
+  KEY `idx_opening` (`opening_txn_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `erp_signatures` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

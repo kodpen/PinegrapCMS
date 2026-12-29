@@ -159,7 +159,7 @@ function ws_change_chain_marks($row, $types)
             $mails = ws_order_ship_mail_warning_of(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($order), pg_order_ship_mail_address($order)) !== '';
         } elseif (in_array($action, ws_order_money_actions(), true)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
-            $mails = ws_order_money_mails($action, (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $row['record_id'] . "'"));
+            $mails = ws_order_money_mails($action, (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $row['record_id'] . "'"), $values);
         } else {
             $mails = (($values['status'] ?? '') === 'cancelled') && pg_order_cancellation_mail_on() && pg_order_cancellation_mails_customer($order);
         }
@@ -259,7 +259,7 @@ function ws_change_chain_money($row)
  *   record_html, record_label, fields (label, from, to, html), reason,
  *   warning, hidden, marks (key, text), after (positions), after_text,
  *   state (waiting, running, done, failed, left, undone), error, already,
- *   made_html, choices (key, form, label, off, on, value), chosen, can_undo, found
+ *   made_html, choices (key, form, label, off, on, value), chosen, can_undo, undo_asks, found
  *   (ws_after_look_found(), null where there is nothing to look at), file
  *   (ws_change_chain_paper_shown(), null for none)
  * - money: position, amount and where of each step that gives money back,
@@ -411,6 +411,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
             'choices'      => isset($stuck[$position]) ? array() : $choices,
             'chosen'       => $entry['chosen'] ?? array(),
             'can_undo'     => !empty($entry['can_undo']),
+            'undo_asks'    => !empty($entry['can_undo']) ? (string) ($entry['undo_asks'] ?? '') : '',
             'found'        => $entry['found'] ?? null,
             'file'         => $entry['hidden'] ? null : ws_change_chain_paper_shown($papers[$position] ?? null),
         );
@@ -535,5 +536,5 @@ function ws_change_chain_does($step)
         return ws_change_chain_moved_to($step);
     }
 
-    return $words[(string) $step['action']] ?? lang('changed');
+    return $words[ws_order_document_word($step['action'], json_decode((string) ($step['fields'] ?? ''), true))] ?? lang('changed');
 }

@@ -9,12 +9,13 @@ description: Undo of a new page an agent or a job made at once (page_new, #22293
 ## Which new records go back now?
 - `ws_agent_undo_compares_nothing()`: a kind with `delete` none of whose fields names a column is undone as a `delete` with no fields, under its own check. `page_new` is the only such kind of the catalogue.
 - A record of a collection (`record_new`) has no `delete` and stays. "Undo this run" takes the article off the site and says that its draft stays and where it is deleted; it was counted as "1 could not be undone" before.
-- A kind with only some columnless fields stays without an Undo on what it made: `menu_item` (`menu_id`), `folder` (`parent_id`), `file` of a canvas (`agent-canvas-save.md`). A task's steps: `task_whole.php`.
+- A kind with only some columnless fields stays without an Undo on what it made: `menu_item` (`menu_id`), `folder` (`parent_id`), `file` of a canvas (`agent-canvas-save.md`). A new task, note or calendar event goes by a rule of its own: `undo-new-task-note-event.md`.
 
 ## How is a published new page undone?
 - First off the site, then to the Recycle Bin. `ws_agent_change_undo()` calls `ws_assist_pn_undo_publishing()`, which undoes each `page_publish` of that page the same proposal or job applied at once, as its own card's Undo does; both cards then read "Undone".
 - No half undo for a known reason: a site with no Recycle Bin, or a page an experiment holds, is refused before the page leaves the site.
 - A page a person put on the site is not taken off it: "This page is on the site now, so it is not taken back from here." (`ws_assist_pn_check()`).
+- The cards do not offer an Undo that would be refused so: `ws_assist_pn_undo_held()` leaves the button off for a page a person put on the site or into the Recycle Bin since, and the reason stands under the change (`chosen` of `ws_changes_map()`). "Undo this run" counts without it. Before (#22851) the button stood there for 7 days and only refused.
 - A page edited since is not refused: the bin keeps the edit, as for the other kinds with a bin (`agent-tiers-hunt.md`).
 
 ## In which order does "Undo this run" go?

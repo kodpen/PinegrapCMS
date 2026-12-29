@@ -419,7 +419,7 @@ $booking_widgets = array(
                     lang('Under twelve; tell us their ages in your wishes.'))), '6'),
             ), '3'),
             $form_step(2, lang('Your room')),
-            $field('ht-bk-room', lang('Room choice'), $select('ht-bk-room', 'room', lang('Choose a room…'), $booking_room_choices, true, '', array('url_param' => 'room')), 'mb-3',
+            $field('ht-bk-room', lang('Room choice'), $select('ht-bk-room', 'room', lang('Choose your room…'), $booking_room_choices, true, '', array('url_param' => 'room')), 'mb-3',
                 lang('Not sure? Choose "Any room that is free" and we suggest one.')),
             $row(array(
                 $col(array($field('ht-bk-plan', lang('Board plan'), $select('ht-bk-plan', 'plan', lang('Choose a board plan…'), $plan_choices, true, '', array('url_param' => 'plan')))), '6'),

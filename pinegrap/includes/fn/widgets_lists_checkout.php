@@ -222,6 +222,7 @@ function pg_sw_list_checkout_cart_items($items, $fmt, $remove_url, $detail = nul
 {
     $base   = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
     $out    = array();
+    pg_unit_price_products(array_column(array_filter((array)$items, 'is_array'), 'product_id'));
     foreach ((array)$items as $it) {
         if (!is_array($it)) continue;
         $qty  = (int)$it['quantity'];
@@ -236,6 +237,7 @@ function pg_sw_list_checkout_cart_items($items, $fmt, $remove_url, $detail = nul
             'short_description' => isset($it['short_description']) ? (string)$it['short_description'] : '',
             'qty'               => $qty,
             'unit_price'        => $fmt($unit),
+            'unit_price_note'   => pg_unit_price_html((int)($it['product_id'] ?? 0), $unit),
             'line_total'        => $fmt($unit * $qty),
             'image'             => !empty($it['image_name']) ? pg_product_picture_url($it['image_name'], $base) : '',
             'url'               => pg_sw_order_item_url($slug, !isset($it['product_enabled']) || !empty($it['product_enabled']), (string)$detail, $base),

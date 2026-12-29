@@ -371,7 +371,7 @@ function test_download_assistant_clears_the_opcode_cache()
 	$answers = array();
 
 	foreach (array(0, 1) as $on) {
-		$answers[] = exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable=1 -d opcache.enable_cli=' . $on . ' -r '
+		$answers[] = exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable=1 -d opcache.file_cache_only=0 -d opcache.enable_cli=' . $on . ' -r '
 			. escapeshellarg('define("DA_FUNCTIONS_ONLY", true); include $argv[1]; echo json_encode(array(extension_loaded("Zend OPcache"), da_clear_opcache(array())));') . ' ' . escapeshellarg($file));
 	}
 

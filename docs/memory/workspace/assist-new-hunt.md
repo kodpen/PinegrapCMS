@@ -5,7 +5,7 @@ description: Bug hunt of the assistant job's New page, new record and new form a
 
 ## What did the hunt read?
 - `includes/workspace/assist_page_new.php`, `assist_record_new.php`, `assist_form_new.php`, their callers in `changes.php` (kinds, record read, who may, checks) and their tests; `pg_page_draft_move()`, `pg_designer_save_page()`'s folder and draft handling, `pg_rec_new_*` and `pg_shared_component_insert()`.
-- Read clean: the template's text places and the words check, the form block placed on the copy, the draft's folder on publish (the save and `pg_page_draft_publish_folder()` fall back to the top folder for a missing, binned or drafts folder), the narrowed folder, new record answers and checks, the new form's fields, names and tree.
+- Read clean: the template's text places and the words check, the form block placed on the copy, the draft's folder on publish (one that is gone: `designer/draft-publish-folder.md`), the narrowed folder, new record answers and checks, the new form's fields, names and tree.
 
 ## What was fixed (#14327)?
 - A new product's drawer showed the price in minor units ("1999" for 19.99), a switch on as "1" and left a switch off out. Each row now goes through `ws_change_show()` (`ws_assist_rn_diff_html()`), as the card prints it.

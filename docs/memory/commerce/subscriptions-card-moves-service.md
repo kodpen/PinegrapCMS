@@ -20,6 +20,7 @@ module: subscription_card_move, subscriptions_account
 ## When does it move?
 - Only when the new service itself says "saved" (`pg_subscription_card_move_settle()`), asked at the customer's return (`subscription_card.php?…&r=1`, GET or POST), on Stripe's `setup_intent.succeeded` with metadata `new_card`, and by the daily job before the renewals (pages of the last two days).
 - Driver, `card_ref` and last four change in one UPDATE inside the renewal's row lock. Repeated answers change nothing.
+- `pg_subscription_customer_io()` joins `pg_subscription_card_move_io()` with `+`, where the first of a shared name wins: a skip's step called `move` hid the card's, so no card was moved (seen before a release). A test holds the names apart.
 - The page's name is kept sealed in the event `card_move_opened`; `card_moved` holds "iyzico > stripe"; `card_move_dropped` why a saved card was not used. No schema change.
 - Left or refused page: nothing changes, the old card goes on.
 

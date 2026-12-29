@@ -54,6 +54,7 @@ function pg_config_text($name) { return ''; }
 function pg_schema_has($table, $column = null) { return true; }
 function waf_table_has_column($table, $column) { return true; }
 function pg_order_base_sql($expr) { return $expr; }
+function pg_order_charged_ready() { return true; }
 
 function db_value($sql)
 {
@@ -65,10 +66,6 @@ function db_value($sql)
 	if (strpos($sql, 'RELEASE_LOCK') !== false) {
 		$GLOBALS['steps'][] = 'release';
 		return 1;
-	}
-	if (strpos($sql, 'FROM orders') !== false) {
-		$GLOBALS['steps'][] = 'pending';
-		return $GLOBALS['locked'] ? 8000 : 0;
 	}
 	throw new Exception('unexpected db_value: ' . $sql);
 }
@@ -82,7 +79,14 @@ function db_item($sql)
 	throw new Exception('unexpected db_item: ' . $sql);
 }
 
-function db_items($sql) { throw new Exception('unexpected db_items: ' . $sql); }
+function db_items($sql)
+{
+	if (strpos($sql, 'FROM orders') !== false) {
+		$GLOBALS['steps'][] = 'pending';
+		return $GLOBALS['locked'] ? array(array('currency' => '', 'paid' => '0', 'excepted' => '0', 'waiting' => '1', 'amount' => '8000', 'base' => '8000')) : array();
+	}
+	throw new Exception('unexpected db_items: ' . $sql);
+}
 
 require $pg_dir . '/includes/erp/credit.php';
 require $pg_dir . '/includes/erp/books_start.php';

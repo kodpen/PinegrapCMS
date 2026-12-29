@@ -28,6 +28,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal_screen.php');
 
 /**
  * The step's body.
@@ -48,10 +50,11 @@ function ws_keeper_allow_html($viewer, $keeper)
     }));
     $cards = '';
     $not = '';
+    $rehearsed = ws_keeper_rehearsal_last($viewer, $plan);
 
     foreach ($plan['duties'] as $duty) {
         if ($duty['can']) {
-            $cards .= ws_keeper_allow_duty_html($viewer, $duty, $name);
+            $cards .= ws_keeper_allow_duty_html($viewer, $duty, $name, $rehearsed[$duty['key']] ?? null);
         } else {
             $not .= ws_keeper_allow_not_html($duty);
         }
@@ -59,6 +62,7 @@ function ws_keeper_allow_html($viewer, $keeper)
 
     $body = ($permission['allowed'] ? ws_keeper_allow_new_html($viewer, ws_keeper_plan_difference($permission['allowed'], $plan), $name) : '')
         . (($can && !WS_SITE_KEEPER_ALONE) ? '<div class="alert theme-primary small py-3 mb-0">' . h(lang('For now it changes nothing by itself: whatever it would change waits for you on a card.')) . '</div>' : '')
+        . ws_keeper_allow_agent_html($plan['assistant'], $can)
         . $cards
         . (($not !== '') ? '<div><div class="pg-group-label mb-3">' . h(lang('Left out: it cannot do these')) . '</div><div class="pg-card-inner">' . $not . '</div></div>' : '')
         . ($can ? ws_keeper_page_html($viewer, $plan) . ws_keeper_allow_never_html() . ws_keeper_allow_reports_html($viewer, $plan, ($keeper['allowed_at'] === 0)) : '');
@@ -68,6 +72,25 @@ function ws_keeper_allow_html($viewer, $keeper)
         '<div class="ws-keeper-allow" data-ws-keeper-allow data-mark="' . h($permission['proposed']['mark']) . '">' . $body . '</div>',
         '<a class="pg-button pg-button-ghost" href="site_keeper.php?step=2"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</a>'
             . ($can ? '<button type="button" class="pg-button pg-button-fill" data-ws-keeper-start data-none="' . h(lang('Leave at least one duty on.')) . '" data-lost="' . h(lang('The connection was lost. Try again.')) . '">' . h(lang('Allow and start')) . '</button>' : ''));
+}
+
+/**
+ * Said once above the duties: what an assistant that works outside the site
+ * writes does not go on the site by itself.
+ *
+ * @param string  $assistant the plan's
+ * @param array[] $duties    those it can do
+ * @return string HTML, '' where no duty publishes or the site runs the assistant
+ */
+function ws_keeper_allow_agent_html($assistant, $duties)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
+    $publishes = array_filter($duties, function ($duty) {
+        return $duty['after_web'] || ws_keeper_duty_publishes($duty) || in_array('page_publish.update', $duty['tier3'], true);
+    });
+
+    return ($publishes && ws_keeper_facts_unseen($assistant)) ? '<div class="alert theme-primary small py-3 mb-0">' . h(lang('This assistant works outside the site, which cannot see what it read. The articles and pages it writes wait for you on a card; you put each on the site with one press.')) . '</div>' : '';
 }
 
 /**
@@ -154,8 +177,8 @@ function ws_keeper_allow_changes_html($duty)
 
 /**
  * What stands under the switches of a duty that writes: how many it publishes
- * by itself in a day and, on a site where an application or an assistant can
- * write posts, why some of them wait for a person.
+ * by itself in a day, and after which posts what it publishes waits for a
+ * person.
  *
  * @param array $duty ws_keeper_duty()
  * @return string HTML
@@ -172,8 +195,8 @@ function ws_keeper_allow_publishing_html($duty)
             . '<p class="pg-field-help mb-0" id="' . h($id) . '-line">' . h(lang('An article over this number waits as a draft until the next day.')) . '</p></div>';
     }
 
-    if (in_array($duty['areas']['records'] ?? 'off', array('propose', 'apply'), true) && ((int) db_value('SELECT COUNT(*) FROM api_apps') > 0)) {
-        $html .= '<p class="pg-text-meta mb-0">' . h(lang('Applications and assistants can write posts on this site. After I read a post that one of them may have written, what I publish waits for you, unless I have the right to publish after reading the web.')) . '</p>';
+    if (in_array($duty['areas']['records'] ?? 'off', array('propose', 'apply'), true)) {
+        $html .= '<p class="pg-text-meta mb-0">' . h(lang('If I read a post by a visitor, an application, an import or a design template, or one whose author is not known, what I publish waits for you, unless I may publish after reading the web. Have your team write such a post anew, and it counts as the site\'s own.')) . '</p>';
     }
 
     return $html;
@@ -271,10 +294,12 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
     $outside = $duty['web_search'] ? array(lang('Web search')) : array();
 
     foreach ($duty['mcp'] as $server) {
-        $outside[] = $server['name'] . ' (' . implode(', ', array_keys($server['tools'])) . ')';
+        $outside[] = $server['name'] . ' (' . implode(', ', array_keys($server['tools'])) . ')'
+            . (($acts === null) ? '' : ' · ' . (in_array($server['id'], $duty['services'], true) ? lang('receives what the run knows') : lang('not used: it waits for your tick')));
     }
 
     $proposes = array_keys($duty['areas'], 'propose', true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_room.php');
 
     return '<dl class="ws-keeper-facts">'
         . $row(lang('What I do'), h($duty['does']))
@@ -285,6 +310,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
         . $row(lang('Read outside the site'), h(implode(', ', array_merge($outside, $duty['web'])) . (($duty['web'] && ws_keeper_duty_reads_apart($duty)) ? ' · ' . lang('each reading costs one more call to the assistant') : '')))
         . ($duty['pictures'] ? $row(lang('Whose pictures I may use'), h(implode(', ', array_map('ws_assist_outside_address_label', $duty['pictures'])))) : '')
         . $row(lang('What I propose, and you decide'), $named($proposes))
+        . $row(lang('In the Workspace'), implode('<br>', array_map('h', ws_keeper_room_said($duty))))
         . (($acts !== null) ? $row($acts ? lang('What I do by myself') : lang('What I change'), $acts ? $named($acts) : h($proposes ? lang('Nothing by myself.') : lang('Nothing. I only look and tell you.'))) : '')
         . (($acts !== null) ? $row(lang('What I also do after reading from outside'), implode('<br>', array_map(function ($entry) {
             return h(ws_keeper_alone_text($entry));
@@ -292,13 +318,34 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
         . $row(lang('What I do not touch'), h(implode(', ', array_column(array_filter(($acts === null) ? array() : ws_keeper_touch_lines($duty), function ($line) {
             return !$line['off'];
         }), 'label'))))
-        . $row(lang('How I tell you'), h(($duty['report'] === 'at_once') ? lang('By e-mail at once') : lang('In the summary by e-mail')))
+        . $row(lang('How I tell you'), h(ws_keeper_report_said($duty)))
+        . $row(lang('What it takes'), h(ws_keeper_cost_said(ws_keeper_cost_expected($duty))))
         . '</dl>';
 }
 
 /**
- * The notes that say why a right to publish was not given: the duty then
- * does not do what its words ask, so they stand open on its card. Pure.
+ * How a duty tells, in words: where the summary does and the duty changes
+ * pages by itself, that those come with it. Pure but for lang().
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return string
+ */
+function ws_keeper_report_said($duty)
+{
+    if ($duty['report'] === 'at_once') {
+        return lang('By e-mail at once');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+
+    return lang('In the summary by e-mail') . (in_array('apply', array_intersect_key($duty['areas'], array_flip(ws_keeper_page_areas())), true)
+        ? ' · ' . lang('the pages I change by myself are told there too, and at once only after I read words from outside the site') : '');
+}
+
+/**
+ * The notes that say why a right to publish was not given, or what cannot be
+ * translated: the duty then does not do what its words ask, so they stand
+ * open on its card. Pure.
  *
  * @param array[] $notes code, about
  * @return array[]
@@ -306,7 +353,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
 function ws_keeper_allow_held($notes)
 {
     return array_values(array_filter($notes, function ($note) {
-        return in_array($note['about'] ?? '', array('publish', 'after_web'), true) && (($note['code'] ?? '') !== 'words');
+        return in_array($note['code'] ?? '', array('unread', 'untranslated'), true) || (in_array($note['about'] ?? '', array('publish', 'after_web'), true) && (($note['code'] ?? '') !== 'words'));
     }));
 }
 
@@ -316,14 +363,19 @@ function ws_keeper_allow_held($notes)
  * @param array  $viewer
  * @param array  $duty      ws_keeper_duty(), one it can do
  * @param string $assistant its name
+ * @param array|null $job   the person's last rehearsal of it
  * @return string HTML
  */
-function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
+function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $id = 'ws-keeper-allow-' . $duty['key'];
     $name = ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80);
     $changes = ws_keeper_allow_changes_html($duty);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
     $held = ws_keeper_allow_held($duty['notes']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
+    $unfilled = ws_keeper_article_unfilled_lines($duty);
     $notes = array_filter(array_merge($duty['cannot'], array_map('ws_keeper_note_text', array_udiff($duty['notes'], $held, function ($a, $b) {
         return strcmp(serialize($a), serialize($b));
     }))), 'strlen');
@@ -334,15 +386,20 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
         . '<div data-ws-keeper-may-body>'
         . ws_keeper_allow_facts_html($viewer, $duty, ($changes === '') ? array() : null)
         . (($changes !== '') ? '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I do by myself')) . '</div><div class="pg-set-fold">' . $changes . '</div>' : '')
+        . ws_keeper_services_html($duty)
         . ws_keeper_allow_alone_html($duty)
         . ws_keeper_allow_touch_html($duty)
         . ws_keeper_allow_publishing_html($duty)
-        . ($held ? '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-held>' . implode('<br>', array_map('h', array_map('ws_keeper_note_text', $held))) . '</div>' : '')
+        . ($held ? '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-held>' . implode('<br>', array_map(function ($note) use ($viewer) {
+            return h(ws_keeper_note_text($note)) . (($note['code'] === 'untranslated') ? ws_keeper_translated_link($viewer, preg_match('/^form:(\d+) /', (string) $note['about'], $form) ? (int) $form[1] : 0) : '');
+        }, $held)) . '</div>' : '')
+        . ($unfilled ? '<div class="alert theme-warning small py-3 mb-0">' . implode('<br>', array_map('h', $unfilled)) . '</div>' : '')
         . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
             return '<li>' . h($note) . '</li>';
         }, $notes)) . '</ul>') : '')
         . ($duty['fits'] ? '' : '<div class="alert theme-warning small py-3 mb-0">' . h(lang('It needs more tokens than are left of the keeper\'s share of the day, so it will not run every time.')) . '</div>')
-        . '<p class="pg-text-meta mb-0">' . h(lang(array('string' => 'This duty\'s words and what I read go to {var:1}. I wake at most about {var:2} time{suffix:1} in a day.', 'vars' => array($assistant, $duty['runs_day']), 'suffix' => ($duty['runs_day'] === 1) ? '' : 's'))) . '</p></div></section>';
+        . '<p class="pg-text-meta mb-0">' . h(lang(array('string' => 'This duty\'s words and what I read go to {var:1}. I wake at most about {var:2} time{suffix:1} in a day.', 'vars' => array($assistant, $duty['runs_day']), 'suffix' => ($duty['runs_day'] === 1) ? '' : 's'))) . '</p>'
+        . ws_keeper_rehearsal_place_html($viewer, $duty, $job) . '</div></section>';
 }
 
 /**

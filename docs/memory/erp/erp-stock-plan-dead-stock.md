@@ -4,9 +4,9 @@ description: When Stock Planning calls a product dead stock (erp_stock_plan_dead
 ---
 
 ## When is a product dead stock?
-- In stock and more than the dead-stock days (90 by default) in stock with no sale. Value = stock × the exact average cost (`erp-fine-stock-cost.md`), rounded once; null without a cost. A count a supplier feed writes is never dead stock (`commerce/supplier-ships-direct-hunt.md`).
+- In stock and more than the dead-stock days (90 by default) in stock with no sale and no use in a make (`erp-stock-plan-makes.md`). Value = stock × the exact average cost (`erp-fine-stock-cost.md`), rounded once; null without a cost. A count a supplier feed writes is never dead stock (`commerce/supplier-ships-direct-hunt.md`).
 - Days counted = calendar days from the start to today minus the product's `erp_stock_days` rows at stock 0 from the start on (`erp_stock_plan_dead_records()`, one grouped read per 500 products in stock).
-- Start: the last sale (`erp_stock_plan.last_sale`). Never sold: its first day in `erp_stock_days` when that is after the record began (`erp_stock_plan_began` mark), else `erp_stock_plan_history_from()`; never before the day the product was added (`products.created_timestamp`, 0 = not known), read by `erp_stock_plan_dead_records()` (#20276).
+- Start: the last sale or use in a make (`erp_stock_plan.last_sale`). Never sold: its first day in `erp_stock_days` when that is after the record began (`erp_stock_plan_began` mark), else `erp_stock_plan_history_from()`; never before the day the product was added (`products.created_timestamp`, 0 = not known), read by `erp_stock_plan_dead_records()` (#20276).
 - Worked out when read (screen, `GET /erp/stock-plan` `dead` / `dead_value`); no column, no schema change, the dead-stock days setting unchanged.
 - Architect (2026-12-01): only days in stock count; a new product or one back in stock starts from that night, not from the 420-day record's start; a restock does not reset the count (refused: a slow seller topped up now and then would never be dead, and a stock typed on the product form leaves no stock move). Issue #12713.
 

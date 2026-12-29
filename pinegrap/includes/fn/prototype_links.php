@@ -596,14 +596,17 @@ function pg_proto_link_page_shown($audience, $access_control_type)
 
 /**
  * The access control of the folder a draft goes live in
- * (pg_page_draft_publish_folder()), for pg_proto_link_page_shown().
+ * (pg_page_draft_publish_folder()), for pg_proto_link_page_shown(); private
+ * while a person has to choose that folder.
  *
  * @param int $page_id
  * @return string
  */
 function pg_proto_link_page_access($page_id)
 {
-    return (string) get_access_control_type(pg_page_draft_publish_folder((int) $page_id));
+    $folder = pg_page_draft_publish_folder((int) $page_id);
+
+    return ($folder > 0) ? (string) get_access_control_type($folder) : 'private';
 }
 
 /**

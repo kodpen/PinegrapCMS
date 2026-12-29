@@ -64,7 +64,8 @@ function ws_keeper_wake_times($rule, $from, $to, $most)
  * @param array $keeper ws_site_keeper()
  * @param int   $now
  * @return array[] key, name, does, paused (bool), often (more wakes than are
- *                 named), wakes (at, skipped), events (names of what wakes it)
+ *                 named), wakes (at, skipped), events (names of what wakes it),
+ *                 made (false where its times are the plan's alone and no row starts it)
  */
 function ws_keeper_week($keeper, $now)
 {
@@ -90,6 +91,8 @@ function ws_keeper_week($keeper, $now)
                 $planned[] = array('rule' => $wake + array('date' => ws_site_keeper_duty_date($wake, (int) $keeper['allowed_at'])), 'next_at' => 0);
             }
         }
+
+        $line['made'] = !$planned || !empty($rules[$duty['key']]);
 
         // The rows the scheduler starts by, as a time that is skipped has to be
         // the one it asks with; the plan's own while the duty has none.
@@ -133,6 +136,32 @@ function ws_keeper_skips($keeper_id)
     }
 
     return array('text' => $text, 'skips' => $skips);
+}
+
+/**
+ * The first start of a duty that is not skipped. Pure but for the scheduler's
+ * own reads.
+ *
+ * @param array[] $rows  of one duty, ws_site_keeper_wake_rules()
+ * @param int[]   $skips its skipped times
+ * @return int 0 for none
+ */
+function ws_keeper_wake_unskipped($rows, $skips)
+{
+    $first = array();
+
+    foreach ($rows as $row) {
+        // No more times are skipped than the list holds, so the loop ends.
+        for ($at = (int) $row['next_at']; ($at > 0) && in_array($at, $skips, true); $at = ws_scheduled_next_run($row['rule'], $at)) {
+            continue;
+        }
+
+        if ($at > 0) {
+            $first[] = $at;
+        }
+    }
+
+    return $first ? min($first) : 0;
 }
 
 /**
@@ -265,8 +294,22 @@ function ws_keeper_runs_month($duty)
 }
 
 /**
+ * What a duty is estimated to take in a month. Pure.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return array runs, tokens
+ */
+function ws_keeper_cost_expected($duty)
+{
+    $runs = ws_keeper_runs_month($duty);
+
+    return array('runs' => (int) ceil($runs), 'tokens' => (int) ceil($runs * $duty['tokens_run']));
+}
+
+/**
  * What each allowed duty is estimated to cost in a month and what it cost in
- * the last 30 days, in tokens. The site knows no price of a token, so no
+ * the last 30 days, in tokens, without the runs a person asked for
+ * (site_keeper_person.php). The site knows no price of a token, so no
  * money is told.
  *
  * @param array $plan ws_keeper_plan()
@@ -277,15 +320,14 @@ function ws_keeper_runs_month($duty)
 function ws_keeper_cost($plan, $now)
 {
     $spent = array_column((array) db_items("SELECT node_id, SUM(tokens_in + tokens_out) AS tokens FROM ws_assist_jobs
-        WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND trial = 0 AND started_at >= '" . ((int) $now - 30 * 86400) . "' GROUP BY node_id"), 'tokens', 'node_id');
+        WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND trial = 0 AND COALESCE(config, '') NOT LIKE '%\"asked_by\":%' AND started_at >= '" . ((int) $now - 30 * 86400) . "' GROUP BY node_id"), 'tokens', 'node_id');
     $out = array();
 
     foreach ($plan['duties'] as $duty) {
         if ($duty['can']) {
-            $runs = ws_keeper_runs_month($duty);
-            $tokens = (int) ceil($runs * $duty['tokens_run']);
+            $expected = ws_keeper_cost_expected($duty);
             $used = (int) ($spent['d_' . $duty['key']] ?? 0);
-            $out[$duty['key']] = array('runs' => (int) ceil($runs), 'tokens' => $tokens, 'spent' => $used, 'over' => ($used > 2 * $tokens));
+            $out[$duty['key']] = $expected + array('spent' => $used, 'over' => ($used > 2 * $expected['tokens']));
         }
     }
 

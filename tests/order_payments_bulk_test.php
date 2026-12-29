@@ -287,7 +287,7 @@ function order_payments_bulk_test_fee($steps)
 		function erp_expenses_ready() { return true; }
 		function erp_expense_category_deductible($id) { return true; }
 		function erp_expense_save_check($d) { return array("error" => $d["pay"] ? "paid too early" : (($d["category_id"] > 0) ? "" : "category")); }
-		function erp_expense_till_refusal($id, $currency) { return ""; }
+		function erp_expense_till_refusal($id, $currency, $rate) { return ""; }
 		function erp_expense_save($d, $user_id) { $GLOBALS["saved"][] = array($d["amount"], $d["tax_rate"], $d["includes_tax"], $d["pay"], $d["cash_account_id"], $d["expense_date"], $d["supplier"], $user_id); return array("success" => true); }
 		function pg_order_money($o, $a) { return $a . " " . $o["charged_currency"]; }
 		function pg_format_number($n) { return (string) $n; }

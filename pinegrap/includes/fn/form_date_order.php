@@ -225,7 +225,7 @@ function pg_cf_not_before_given($fields, $given)
     foreach ($given as $n => $rule) {
         if ($rule === null || $rule === '' || $rule === array()) continue;
         $at = 'fields[' . $n . ']: ';
-        if (!in_array($fields[$n]['type'], pg_cf_not_before_types(), true)) return $at . 'not_before: only a date field takes "Not before this field".';
+        if (!in_array($fields[$n]['type'], pg_cf_not_before_types(), true)) return $at . 'not_before: ' . lang('only a date field takes "Not before this field".');
         $want = pg_cf_rule_key((is_array($rule) && isset($rule['field']) && is_scalar($rule['field'])) ? $rule['field'] : '');
         $rows[$n]['rules'] = array();
         foreach ($fields as $other) {
@@ -234,11 +234,11 @@ function pg_cf_not_before_given($fields, $given)
                 break;
             }
         }
-        if (pg_cf_not_before_named($rows[$n], $rows) === null) return $at . 'not_before.field: the label of another date field of this form.';
+        if (pg_cf_not_before_named($rows[$n], $rows) === null) return $at . 'not_before.field: ' . lang('the label of another date field of this form.');
         $fields[$n]['not_before'] = $rows[$n]['rules']['not_before'];
     }
     foreach ($rows as $n => $row) {
-        if (!empty($row['rules']) && pg_cf_not_before_of($row, $rows) === null) return 'fields[' . $n . ']: not_before: two dates cannot each come after the other.';
+        if (!empty($row['rules']) && pg_cf_not_before_of($row, $rows) === null) return 'fields[' . $n . ']: not_before: ' . lang('two dates cannot each come after the other.');
     }
     return $fields;
 }

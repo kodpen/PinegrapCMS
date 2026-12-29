@@ -24,7 +24,7 @@ function test_merchant_push_item()
 	$product = array('id' => '7', 'price' => '12990', 'enabled' => '1', 'out_of_stock' => '0',
 		'inventory' => '1', 'inventory_quantity' => '3', 'backorder' => '0');
 
-	pg_assert_same(array('id' => '7', 'price' => 12990, 'sale_price' => 9990, 'sale_window' => null, 'currency' => 'TRY', 'availability' => 'in_stock'),
+	pg_assert_same(array('id' => '7', 'price' => 12990, 'sale_price' => 9990, 'sale_window' => null, 'unit_pricing' => null, 'currency' => 'TRY', 'availability' => 'in_stock'),
 		pg_merchant_push_item($product, 9990, 'try'));
 
 	pg_assert_same(null, pg_merchant_push_item($product, 12990, 'TRY')['sale_price'], 'an offer that does not undercut is no sale price');

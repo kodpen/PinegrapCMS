@@ -380,10 +380,10 @@ $why_us = array(
 
 // The florist in four figures (the home and about pages).
 $figures = array(
-    array('value' => '25,000+', 'label' => lang('Bouquets delivered')),
+    array('value' => lang('25,000+'), 'label' => lang('Bouquets delivered')),
     array('value' => '300+', 'label' => lang('Weddings and events')),
     array('value' => '3', 'label' => lang('Delivery areas')),
-    array('value' => '4.9', 'label' => lang('Average customer rating')),
+    array('value' => lang('4.9'), 'label' => lang('Average customer rating')),
 );
 
 // What customers say, each about one of the bouquets or a sample work.

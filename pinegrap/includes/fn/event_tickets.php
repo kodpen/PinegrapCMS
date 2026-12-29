@@ -348,7 +348,7 @@ function pg_event_tickets_switch_save($on)
     }
 
     if ($on) {
-        pg_event_tickets_key_make();
+        pg_event_tickets_key_make(!pg_event_tickets_switch_on());
     }
 
     return (bool) pg_config_text_save(PG_EVENT_TICKETS_SWITCH, $on ? '1' : '');
@@ -394,10 +394,18 @@ function pg_event_tickets_key_open($sealed, $site_key = null)
     return (is_string($key) && (preg_match('/^[0-9a-f]{64}$/', $key) === 1)) ? $key : '';
 }
 
+/** Where a key that did not open is kept, with the time in front: a row a key, never written over. */
+define('PG_EVENT_TICKETS_KEPT_KEYS', 'event_tickets_key_kept_');
+
+/** A completed order that waits for its tickets, with its id behind. */
+define('PG_EVENT_TICKETS_WAIT', 'event_tickets_wait_');
+
 /**
  * The tickets' own key the codes and the tickets link are drawn under,
- * '' when none was made yet or it does not open with the site's key. The
- * door needs no key: it looks a code up by its hash.
+ * '' when none was made yet or none opens with the site's key. One kept from
+ * before is read when the current one does not open: an earlier config.php
+ * put back works at once. The door needs no key: it looks a code up by its
+ * hash.
  *
  * @return string
  */
@@ -407,33 +415,239 @@ function pg_event_tickets_key()
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
     }
 
-    return pg_event_tickets_key_open(pg_config_text(PG_EVENT_TICKETS_KEY_SETTING));
+    $stored = pg_config_text(PG_EVENT_TICKETS_KEY_SETTING);
+    $key = pg_event_tickets_key_open($stored);
+
+    if (($key === '') && ($stored !== '')) {
+        $key = pg_event_tickets_key_open(pg_event_tickets_key_kept(pg_event_tickets_kept_keys()));
+    }
+
+    return $key;
+}
+
+/**
+ * The keys kept from before, still sealed, the latest first.
+ *
+ * @return string[]
+ */
+function pg_event_tickets_kept_keys()
+{
+    return pg_schema_has('config_text')
+        ? (array) db_values("SELECT value FROM config_text WHERE name LIKE '" . str_replace('_', '\\_', PG_EVENT_TICKETS_KEPT_KEYS) . "%' ORDER BY name DESC")
+        : array();
+}
+
+/**
+ * The first kept key that opens, as it is sealed. Pure.
+ *
+ * @param string[]    $kept
+ * @param string|null $site_key null is ENCRYPTION_KEY
+ * @return string '' when none does
+ */
+function pg_event_tickets_key_kept(array $kept, $site_key = null)
+{
+    foreach ($kept as $sealed) {
+        if (pg_event_tickets_key_open($sealed, $site_key) !== '') {
+            return (string) $sealed;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * What a save does about the key: 'stay' (it opens, or nothing may be done),
+ * 'back' (a kept one that opens takes the place of one that does not) or
+ * 'make'. Pure.
+ *
+ * @param string      $stored   the current one, sealed; '' for none
+ * @param string[]    $kept     pg_event_tickets_kept_keys()
+ * @param bool        $replace  whether a key that does not open makes way for a new one
+ * @param string|null $site_key null is ENCRYPTION_KEY
+ * @return string
+ */
+function pg_event_tickets_key_step($stored, array $kept, $replace, $site_key = null)
+{
+    if ((string) $stored === '') {
+        return 'make';
+    }
+
+    if (pg_event_tickets_key_open($stored, $site_key) !== '') {
+        return 'stay';
+    }
+
+    if (pg_event_tickets_key_kept($kept, $site_key) !== '') {
+        return 'back';
+    }
+
+    return $replace ? 'make' : 'stay';
 }
 
 /**
  * Makes the tickets key once: 32 random bytes, sealed with the site's key.
- * Only a missing row takes it (pg_config_text_claim()), so a key that exists
- * never changes; it is made when the switch is saved on, never during an
- * order's completion.
+ * One that opens never changes. One that does not is kept in a row of its
+ * own before anything takes its place: a kept one that opens, or a new one
+ * when asked, for a site restored without its key or a switch turned on
+ * again. No ticket is lost by that, as the door looks a code up by its hash.
+ * The write holds only while the row is as it was read
+ * (pg_config_text_claim()), and none happens during an order's completion.
  *
+ * @param bool        $replace  whether a key that does not open makes way for a new one
+ * @param string|null $site_key null is ENCRYPTION_KEY
  * @return bool whether a key is there afterwards
  */
-function pg_event_tickets_key_make()
+function pg_event_tickets_key_make($replace = false, $site_key = null)
 {
     if (!function_exists('pg_config_text_claim')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
     }
 
-    if (pg_config_text(PG_EVENT_TICKETS_KEY_SETTING) !== '') {
+    $stored = pg_config_text(PG_EVENT_TICKETS_KEY_SETTING);
+    $kept = ($stored === '') ? array() : pg_event_tickets_kept_keys();
+    $step = pg_event_tickets_key_step($stored, $kept, $replace, $site_key);
+
+    if ($step === 'stay') {
         return true;
     }
 
-    if (!defined('ENCRYPTION_KEY') || ((string) ENCRYPTION_KEY === '')) {
+    if (($site_key === null) && (!defined('ENCRYPTION_KEY') || ((string) ENCRYPTION_KEY === ''))) {
         return false;
     }
 
-    return pg_config_text_claim(PG_EVENT_TICKETS_KEY_SETTING, '', pg_event_tickets_key_seal(bin2hex(random_bytes(32))))
+    if (($stored !== '') && !in_array($stored, $kept, true)
+        && !pg_config_text_claim(PG_EVENT_TICKETS_KEPT_KEYS . time() . '_' . substr(sha1($stored), 0, 12), '', $stored)
+        && !in_array($stored, pg_event_tickets_kept_keys(), true)) {
+        return false;
+    }
+
+    $next = ($step === 'back') ? pg_event_tickets_key_kept($kept, $site_key) : pg_event_tickets_key_seal(bin2hex(random_bytes(32)), $site_key);
+
+    return pg_config_text_claim(PG_EVENT_TICKETS_KEY_SETTING, $stored, $next)
         || ((string) db_value("SELECT value FROM config_text WHERE name = '" . e(PG_EVENT_TICKETS_KEY_SETTING) . "'") !== '');
+}
+
+/**
+ * Whether an order completed now has to wait for its tickets: Tickets is on
+ * and there is no key to draw them under.
+ *
+ * @return bool
+ */
+function pg_event_tickets_key_lacks()
+{
+    return pg_event_tickets_ready() && pg_event_tickets_switch_on() && (pg_event_tickets_key() === '');
+}
+
+/**
+ * Puts a completed order on the list of those waiting for a key, and tells
+ * the staff.
+ *
+ * @param int $order_id
+ * @return void
+ */
+function pg_event_tickets_wait($order_id)
+{
+    // An order with several such lines waits once.
+    if (!pg_config_text_claim(PG_EVENT_TICKETS_WAIT . (int) $order_id, '', (string) time())) {
+        return;
+    }
+
+    pg_staff_lang(function () {
+        pg_ops_alert('tickets_wait', lang('Paid orders wait for their tickets: the key they are made with cannot be read. Put the earlier ENCRYPTION_KEY back into config.php, or turn Tickets off and on in Site Settings › Features. They are then made and mailed.'));
+    });
+}
+
+/**
+ * The waiting orders whose tickets can be made: complete ones. A cancelled
+ * order waits on, as it may be restored; a deleted one is taken off the
+ * list. Pure.
+ *
+ * @param int[] $waiting
+ * @param array $states  order id => status, of those that exist
+ * @param int   $limit
+ * @return array array(ids to make, ids to take off)
+ */
+function pg_event_tickets_wait_sort(array $waiting, array $states, $limit)
+{
+    $make = array();
+    $gone = array();
+
+    foreach ($waiting as $order_id) {
+        if (!isset($states[$order_id])) {
+            $gone[] = $order_id;
+        } elseif (in_array($states[$order_id], array('complete', 'exported'), true) && (count($make) < $limit)) {
+            $make[] = $order_id;
+        }
+    }
+
+    return array($make, $gone);
+}
+
+/**
+ * Makes and mails the tickets of the orders paid while there was no key; the
+ * general job's pass. A unit that has its ticket keeps it, units a refund
+ * took get a void one, and the row that goes away lets one run send the mail.
+ *
+ * @param int $limit orders a run
+ * @return int the orders served
+ */
+function pg_event_tickets_waiting_run($limit = 20)
+{
+    if (!pg_schema_has('config_text')) {
+        return 0;
+    }
+
+    $names = (array) db_values("SELECT name FROM config_text WHERE name LIKE '" . str_replace('_', '\\_', PG_EVENT_TICKETS_WAIT) . "%' ORDER BY value ASC, name ASC LIMIT 1000");
+
+    if (!$names || !pg_event_tickets_on()) {
+        return 0;
+    }
+
+    $waiting = array_map(function ($name) {
+        return (int) substr($name, strlen(PG_EVENT_TICKETS_WAIT));
+    }, $names);
+
+    $orders = array();
+
+    foreach ((array) db_items("SELECT id, status, order_number, billing_email_address, billing_first_name" . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . " FROM orders WHERE id IN (" . implode(',', $waiting) . ")") as $order) {
+        $orders[(int) $order['id']] = $order;
+    }
+
+    list($make, $gone) = pg_event_tickets_wait_sort($waiting, array_map(function ($order) {
+        return (string) $order['status'];
+    }, $orders), $limit);
+
+    foreach ($gone as $order_id) {
+        pg_config_text_save(PG_EVENT_TICKETS_WAIT . $order_id, '');
+    }
+
+    $served = 0;
+
+    foreach ($make as $order_id) {
+        $lines = db_q(pg_order_lines_sql(), array((string) $order_id));
+
+        if ($lines === false) {
+            continue;
+        }
+
+        while ($line = mysqli_fetch_assoc($lines)) {
+            pg_event_tickets_complete_line($line, $order_id);
+        }
+
+        pg_event_tickets_returns_reapply($order_id);
+
+        if (pg_event_tickets_query("DELETE FROM config_text WHERE name = ?", array(PG_EVENT_TICKETS_WAIT . $order_id)) !== 1) {
+            continue;
+        }
+
+        $served++;
+        $count = (int) db_value("SELECT COUNT(*) FROM event_tickets WHERE (order_id = '" . $order_id . "') AND (state <> 'void')");
+
+        pg_order_mail_lang($orders[$order_id], function () use ($orders, $order_id, $count) {
+            pg_event_tickets_order_mail($order_id, $orders[$order_id]['order_number'], $orders[$order_id]['billing_email_address'], $orders[$order_id]['billing_first_name'], $count);
+        });
+    }
+
+    return $served;
 }
 
 /**
@@ -632,8 +846,17 @@ function pg_event_tickets_line_rows(array $line, $order_id, $count, $key, $salt 
  */
 function pg_event_tickets_complete_line(array $line, $order_id, $on = null, $query = null, $key = null)
 {
+    $calendars = defined('CALENDARS') ? (CALENDARS == true) : true;
+
+    // Without a key none is made now, and none is made up for it here: the order waits.
+    if (($on === null) && (pg_event_tickets_line_count($line, true, $calendars) > 0) && pg_event_tickets_key_lacks()) {
+        pg_event_tickets_wait($order_id);
+
+        return 0;
+    }
+
     $on = ($on === null) ? pg_event_tickets_on() : (bool) $on;
-    $count = pg_event_tickets_line_count($line, $on, defined('CALENDARS') ? (CALENDARS == true) : true);
+    $count = pg_event_tickets_line_count($line, $on, $calendars);
 
     if ($count <= 0) {
         return 0;
@@ -1215,8 +1438,10 @@ function pg_event_tickets_return_places($order_id, array $quantities, array $bef
     $lines = pg_reservation_lines_with_places((array) $lines);
     $freed = pg_event_kind_dates_freed($lines);
 
-    foreach (pg_order_event_places(pg_event_tickets_return_place_lines($lines, $quantities, $before), true) as $place) {
-        if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2]) && !in_array(array($place[0], $place[1]), $freed, true)) {
+    $opened = pg_event_tickets_return_place_lines($lines, $quantities, $before);
+
+    foreach (pg_order_event_places($opened, true) as $place) {
+        if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2], 0, $had, pg_reservation_giving_line($opened, $place)) && !in_array(array($place[0], $place[1]), $freed, true)) {
             $freed[] = array($place[0], $place[1]);
         }
     }

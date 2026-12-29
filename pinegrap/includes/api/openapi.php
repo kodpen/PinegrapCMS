@@ -378,7 +378,7 @@ function api_openapi_build() {
 				'name'        => 'If-Match',
 				'in'          => 'header',
 				'required'    => false,
-				'description' => 'The ETag of GET ' . $route['path'] . ' (read in full, without fields=). When the record has changed since, the answer is 412 precondition_failed and nothing is written; * matches any record that exists. Without it the later write stands. Checked right before the write, with no lock.',
+				'description' => 'The ETag of GET ' . $route['path'] . ' (read in full, without fields=). When the record has changed since, the answer is 412 precondition_failed and nothing is written; * matches any record that exists. Without it the later write stands. Checked right before the write; other updates of the record through the API wait, a change on a panel screen does not.',
 				'schema'      => array('type' => 'string')
 			);
 
@@ -1613,6 +1613,13 @@ function api_openapi_responses($route) {
 			'description' => 'The file itself; Content-Type and Content-Disposition name it.',
 			'content'     => array('application/octet-stream' => array('schema' => array('type' => 'string', 'format' => 'binary')))
 		);
+
+	}
+
+	// An update names what it got as null and left (api_null_fields()).
+	if (in_array('PATCH', array_merge(array($route['method']), isset($route['also_accepts']) ? $route['also_accepts'] : array()), true)) {
+
+		$success['description'] .= ' null for a field that is not nullable counts as not sent: the field keeps its value and the answer names it in warnings. An empty string clears a field that may be empty.';
 
 	}
 

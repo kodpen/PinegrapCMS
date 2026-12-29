@@ -103,3 +103,24 @@ function test_ws_change_fields_label_column_is_capped()
 	pg_assert_true(strpos($rule, 'max-content') === false, 'a long record name on a bulk card does not take the whole width and squeeze its values to one letter a line');
 	pg_assert_true(strpos($rule, 'fit-content(40%)') !== false, 'the label column stops at 40% and wraps');
 }
+
+// A bulk change wrote HTML into a plain text and "<#contact:5>" as it stands,
+// which a change of one record refuses and puts in words.
+function test_ws_bulk_texts_are_held_to_the_rule_of_one_record()
+{
+	$types = ws_change_types();
+	$title = $types['product']['fields']['title'];
+	$asker = array('id' => 0, 'role' => 0);
+
+	$sent = ws_bulk_texts($asker, 'product', 'title', $title, array('<b>Bold</b> shoes'));
+	pg_assert_contains('<b>', $sent['error'], 'the tag is named');
+
+	pg_assert_same('', ws_bulk_texts($asker, 'product', 'title', $title, array('Size <M>, a < b'))['error'], 'an angle bracket is text');
+	pg_assert_same('', ws_bulk_texts($asker, 'product', 'details', $types['product']['fields']['details'], array('<b>Bold</b>'))['error'], 'a rich field takes HTML');
+
+	$sent = ws_bulk_texts($asker, 'product', 'price', $types['product']['fields']['price'], array(1000));
+	pg_assert_same(array(1000), $sent['values'], 'a number is left as it is');
+
+	$code = pg_test_ws_bulk_faults_code('ws_bulk_input');
+	pg_assert_same(2, substr_count($code, 'ws_bulk_texts('), 'one value for all, and one a record');
+}

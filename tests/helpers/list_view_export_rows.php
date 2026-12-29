@@ -373,6 +373,13 @@ function list_view_export_rows_erp_stock()
 	return array('columns' => pg_erp_stock_list_columns(pg_erp_stock_list_worth_sql('c.avg_cost', '(0 = 1)', '0', 1), array('avg_cost' => 'c.avg_cost', 'last_cost' => 'c.last_cost'), true), 'cells' => pg_erp_stock_list_rows(array($product), true, 1)[0]['cells']);
 }
 
+function list_view_export_rows_erp_makes()
+{
+	$columns = pg_erp_make_list_columns();
+
+	return array('columns' => $columns, 'cells' => pg_list_cells_export(list_view_export_rows_blank($columns), pg_erp_make_list_figures(array('make_date' => '2026-11-05', 'cost_total' => '4000'))));
+}
+
 function list_view_export_rows_erp_orders_to_invoice()
 {
 	$order = array(
@@ -465,6 +472,7 @@ function list_view_export_rows_builders()
 		'erp_waybills' => 'list_view_export_rows_erp_waybills',
 		'erp_orders_to_invoice' => 'list_view_export_rows_erp_orders_to_invoice',
 		'erp_stock' => 'list_view_export_rows_erp_stock',
+		'erp_makes' => 'list_view_export_rows_erp_makes',
 		'customer_rhythm' => 'list_view_export_rows_customer_rhythm',
 	);
 }

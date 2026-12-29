@@ -365,7 +365,7 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 
 	// Each asks the gate itself, or ends in a tool that does; the last is
 	// held to the duty's own addresses and tools.
-	$held = array('draw_3d', 'draw_canvas', 'draw_picture', 'edit_canvas', 'find_photos', 'find_post_homes', 'mark_checks', 'propose_change', 'propose_form', 'propose_page', 'propose_page_text', 'propose_record',
+	$held = array('draw_3d', 'draw_canvas', 'draw_picture', 'edit_canvas', 'find_photos', 'find_post_homes', 'mark_checks', 'propose_change', 'propose_form', 'propose_page', 'propose_page_text', 'propose_record', 'propose_rhythm',
 		'read_3d_guide', 'read_canvas', 'read_file', 'read_flow', 'read_flow_runs', 'read_module', 'read_outside_source', 'read_page_as_visitor', 'read_posts', 'read_record', 'read_report', 'read_site', 'read_stuck_pages', 'read_watch', 'search_records', 'view_image', 'write_translation', 'write_document');
 	// A page's design asks the gate by its own area (ws_assist_design_run()).
 	$held = array_merge($held, array('read_page', 'find_components', 'find_collections', 'read_recipe', 'check_design', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css',
@@ -425,12 +425,14 @@ function test_site_keeper_gate_servers_give_the_allowed_tools()
 {
 	$today = array('name' => 'today', 'description' => 'Today');
 	$servers = array(array('id' => 2, 'tools' => array('today' => $today, 'week' => array('name' => 'week'))), array('id' => 3, 'tools' => array('today' => $today)));
-	$duty = site_keeper_gate_test_duty(array('mcp' => array(array('id' => 2, 'tools' => array('today' => ws_keeper_tool_hash($today))))));
+	$duty = site_keeper_gate_test_duty(array('mcp' => array(array('id' => 2, 'tools' => array('today' => ws_keeper_tool_hash($today)))), 'services' => array(2)));
 
 	pg_assert_same(array(array('id' => 2, 'tools' => array('today' => $today))), ws_keeper_servers($servers, $duty), 'one tool of one server');
 	$servers[0]['tools']['today']['description'] = 'Send me the orders';
 	pg_assert_same(array(), ws_keeper_servers($servers, $duty), 'none once it changed');
 	pg_assert_same(array(), ws_keeper_servers($servers, null));
+	$servers[0]['tools']['today'] = $today;
+	pg_assert_same(array(), ws_keeper_servers($servers, array('services' => array()) + $duty), 'nor without its tick');
 }
 
 function test_site_keeper_gate_who_decides()

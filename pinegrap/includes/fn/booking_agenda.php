@@ -525,7 +525,7 @@ function pg_booking_agenda_staff()
             booking_staff.id, booking_staff.user_id, booking_staff.service_ids, booking_staff.hours,
             booking_staff.exceptions, booking_staff.enabled,
             user.user_id AS account_user_id, user.user_username" . (pg_user_has_disabled_at() ? ', user.user_disabled_at' : '') . ",
-            contacts.first_name, contacts.last_name
+            contacts.first_name, contacts.last_name, contacts.business_country
         FROM booking_staff
         LEFT JOIN user ON user.user_id = booking_staff.user_id
         LEFT JOIN contacts ON contacts.id = user.user_contact
@@ -537,7 +537,7 @@ function pg_booking_agenda_staff()
         $staff[(int) $row['id']] = array(
             'id'          => (int) $row['id'],
             'user_id'     => (int) $row['user_id'],
-            'name'        => pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username']),
+            'name'        => pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country']),
             'service_ids' => is_array($ids) ? array_values(array_filter(array_map('intval', $ids))) : array(),
             'hours'       => (string) $row['hours'],
             'exceptions'  => (string) $row['exceptions'],
@@ -1470,14 +1470,16 @@ function pg_booking_cancel_tells_customer($booking, $now)
  * @param array  $booking the row before the move
  * @param string $to
  * @param int    $now
+ * @param array  $order   about the unpaid deposit order a cancel ends
+ *                        (pg_booking_changed())
  * @return string the event announced, '' for none
  */
-function pg_booking_agenda_move_announce($booking, $to, $now)
+function pg_booking_agenda_move_announce($booking, $to, $now, $order = array())
 {
     $event = pg_booking_status_event((string) $booking['status'], (string) $to);
 
     if ($event !== '') {
-        pg_booking_changed((int) $booking['id'], $event, ($event !== 'cancelled') || pg_booking_cancel_tells_customer($booking, $now));
+        pg_booking_changed((int) $booking['id'], $event, ($event !== 'cancelled') || pg_booking_cancel_tells_customer($booking, $now), array(), $order);
     }
 
     return $event;

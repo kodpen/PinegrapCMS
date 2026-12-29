@@ -2309,8 +2309,8 @@ function ws_step_run_values($run, $graph, $owner, $context, $step = null)
     $values[WS_STEP_TRIGGER] = ws_step_trigger_values_for($owner, $context);
 
     // The flow's variables as they are now (flow_set_variable.php).
-    if (function_exists('ws_flow_variables_for')) {
-        $values[WS_FLOW_VARIABLES_KEY] = ws_flow_variables_for((int) $run['flow_id'], $graph);
+    if (function_exists('ws_flow_variables_in_run')) {
+        $values = ws_flow_variables_in_run((int) $run['flow_id'], $graph) + $values;
     }
 
     return ws_flow_pure_values($graph, $values) + $values;
@@ -2365,6 +2365,17 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     $config = $node['config'];
 
     $mail_person = array();
+
+    // One message to the person of a reservation for the lines of an order
+    // that reserved the same date.
+    if (in_array($kind, array('email', 'sms', 'whatsapp'), true) && (($config['recipient'] ?? '') === 'record_person')) {
+        $told = ws_flow_reservation_told_line($run, $graph, (string) $node['id']);
+
+        if ($told !== '') {
+            ws_flow_step_settle($step, 'running', 'done', 'done', $told, array('sent' => 0) + (($kind === 'whatsapp') ? array('emailed' => 0) : array()));
+            return;
+        }
+    }
 
     // An e-mail to the person of the run's record: their address read now
     // with the owner's rights; marketing only with their consent, else the
@@ -2544,7 +2555,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // An assistant's job is written and handed over, and the box waits for
     // it (assist_jobs.php).
     if ($kind === 'assist') {
-        ws_assist_job_start($run, $step, $node, $owner, ws_step_assist_apart($check['action'], $values, (array) $graph['nodes']));
+        ws_assist_job_start($run, $step, $node, $owner, ws_step_assist_apart($check['action'], $values, (array) $graph['nodes']), $values);
         return;
     }
 
@@ -2856,6 +2867,15 @@ function ws_flow_box_try($viewer, $flow, $data)
 
     if (!empty(ws_flow_kinds()[$kind]['step'])) {
         $config = $node['config'];
+
+        // A message another line of the order already had for its date.
+        if ($known && in_array($kind, array('email', 'sms', 'whatsapp'), true) && (($config['recipient'] ?? '') === 'record_person')) {
+            $told = ws_flow_reservation_told_line($run, $graph, (string) $node['id']);
+
+            if ($told !== '') {
+                return array('outcome' => 'done', 'said' => $told, 'idle' => true) + $answer;
+            }
+        }
 
         // The person of the run's record, as the run reads them: only a
         // chosen run has one; one it may not write to sends nothing.

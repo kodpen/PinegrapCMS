@@ -111,6 +111,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             $job_dispatch_posted = array();
         }
 
+        // The button of the line that says the Workspace's job is off.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_job.php');
+
+        if (post_value(PG_WORKSPACE_JOB_BUTTON) === '1') {
+            $job_dispatch_posted[PG_WORKSPACE_JOB] = '1';
+        }
+
         // Filtered against the catalogue rather than stored as posted. The
         // dispatcher turns these names into file paths, so nothing that is not
         // a job this software ships may reach the column.

@@ -94,13 +94,62 @@ function pg_install_encryption_key($new_site_language, $existing, $generated, $s
     return (string) $generated;
 }
 
+// The text of data/config.php a restore writes over the site's own file
+// ($existing). A backup carries no config.php, so what the file holds besides
+// the database and the key (the mail server, the campaign job and its limits,
+// a mail domain's signature) is kept: only the lines $fresh
+// (pg_config_install_content()) has for the form's fields go over it. The
+// key and the switches a new file starts with stay the site's own. $fresh is
+// returned as it is for a new site, on a server without a key of its own, and
+// when the file names the database in a way that cannot be rewritten and is
+// not the one of the form ($defined: the constants it defines). Pure.
+function pg_install_config_content($new_site_language, $existing, $fresh, array $defined, $shipped = PG_ENCRYPTION_KEY_SHIPPED)
+{
+    $existing = (string) $existing;
+    $key = isset($defined['ENCRYPTION_KEY']) ? $defined['ENCRYPTION_KEY'] : '';
+
+    if (pg_install_writes_new_site_state($new_site_language) || !pg_encryption_key_is_own($key, $shipped) || (strpos(ltrim($existing), '<?php') !== 0) || (strpos($existing, 'ENCRYPTION_KEY') === false)) {
+        return $fresh;
+    }
+
+    $value = '(' . pg_config_define_value_pattern() . '|true|false)';
+    preg_match_all("/^define\\('([A-Z_]+)', " . $value . '\\);/m', $fresh, $lines, PREG_SET_ORDER);
+
+    foreach ($lines as $line) {
+        list($define, $name, $literal) = $line;
+
+        if (in_array($name, array('ENCRYPTION_KEY', 'DYNAMIC_REGIONS', 'PHP_REGIONS'), true)) {
+            continue;
+        }
+
+        $own = "/^([ \t]*)define\s*\(\s*'" . $name . "'\s*,\s*" . $value . '\s*\)\s*;/mi';
+
+        if (preg_match($own, $existing)) {
+            $existing = preg_replace($own, '${1}' . addcslashes($define, '\\$'), $existing);
+        } elseif (!preg_match('/^[^\/#*\r\n]*define\s*\(\s*[\'"]' . $name . '[\'"]/mi', $existing)) {
+            $existing = pg_config_insert_line($existing, $define);
+        } elseif ((strpos($name, 'DB_') === 0) && (!isset($defined[$name]) || (pg_config_php_string($defined[$name]) !== $literal))) {
+            return $fresh;
+        }
+    }
+
+    return $existing;
+}
+
 // The scheme the site's addresses start with (config.url_scheme), written
 // beside the host name: what the loaded site stores when it is one of the
 // two, else "http://", as the classic sample site ships. The baseline leaves
 // the column NULL, and a NULL scheme makes every redirect a relative address.
-// Secure Mode on the Firewall screen switches it to "https://". Pure.
-function pg_install_url_scheme($stored)
+// Secure Mode on the Firewall screen switches it to "https://". $plain: a
+// backup set up on a new server that was opened over plain http, where every
+// address of a Secure Mode site, the panel's too, would lead to an https
+// address nobody answers yet; the site starts on http there. Pure.
+function pg_install_url_scheme($stored, $plain = false)
 {
+    if ($plain) {
+        return 'http://';
+    }
+
     return in_array($stored, array('http://', 'https://'), true) ? $stored : 'http://';
 }
 
@@ -122,6 +171,30 @@ function pg_install_unfinished_restore_hint($baseline, $swapped = false, $closed
     return $baseline
         ? lang('The site still runs on its own tables. Install a new site again, with a design template or with the design chosen later, to continue where it stopped, or discard what was loaded.')
         : lang('The site still runs on its own tables. Choose the same backup and start the installation to continue where it stopped, or discard what was loaded.');
+}
+
+// Whether a restored site starts on http (pg_install_url_scheme()): the
+// request did not arrive over https, and this is not the server the backup
+// was taken on, seen by another address or by a server without a key of its
+// own. A restore in place keeps Secure Mode however the screen was opened.
+// Pure.
+function pg_install_restore_plain($secure, $moved, $new_server)
+{
+    return !$secure && ($moved || $new_server);
+}
+
+// What the result says when that switched Secure Mode off. Pure but for lang().
+function pg_install_restore_plain_line()
+{
+    return lang('The backup is of a site in Secure Mode (HTTPS), but this server was opened over http, so Secure Mode is off here: with it on, the control panel could not be opened. Once the address answers over https, sign in there and turn on Secure Mode in Site Settings > Firewall and HTTPS.');
+}
+
+// What a backup cannot bring to another server: the line of the server's own
+// scheduler. Without it nothing planned runs, and the old one's last runs, read
+// from the backup, look as if it did. Pure but for lang().
+function pg_install_restore_scheduler_line()
+{
+    return lang('The scheduled task does not move with a backup: until you add it on this server, nothing planned runs here, such as queued e-mail, subscription payments, flows and backups. Site Settings › Updates and maintenance › Scheduled jobs shows the command to copy.');
 }
 
 // The installation screen asks the administrator's e-mail address and

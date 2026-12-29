@@ -1386,6 +1386,7 @@ function get_express_order_content($properties) {
                         }
                         
                         $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html')
+                            . pg_unit_price_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $product_id, $product_price * 100)
                             . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $order_item_id, $product_id)
                             . pg_withdrawal_exempt_cart_note_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $product_id);
                     }
@@ -2175,7 +2176,7 @@ function get_express_order_content($properties) {
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <td>' . h(lang('Address Type')) . '</td>
+                                                <td>' . h(lang('Address Type')) . '*</td>
                                                 <td style="padding-top: 0.5em; padding-bottom: 0.5em">' . $form->output_field(array('type'=>'radio', 'name'=>$prefix . 'address_type', 'id'=>$prefix . 'address_type_residential', 'value'=>'residential', 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="' . $prefix . 'address_type_residential"> ' . h(lang('Residential')) . '</label>&nbsp;&nbsp;&nbsp;&nbsp;' . $form->output_field(array('type'=>'radio', 'name'=>$prefix . 'address_type', 'id'=>$prefix . 'address_type_business', 'value'=>'business', 'class'=>'software_input_radio')) . '<label for="' . $prefix . 'address_type_business"> ' . h(lang('Business')) . '</label>
                                                 </td>
                                             </tr>
@@ -5012,6 +5013,7 @@ function get_express_order_content($properties) {
                     // If this item is not a donation then prepare price.
                     if ($item['selection_type'] != 'donation') {
                         $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html')
+                            . pg_unit_price_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['product_id'], $item['price'] * 100)
                             . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['id'], $item['product_id'])
                             . pg_withdrawal_exempt_cart_note_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['product_id']);
                     }

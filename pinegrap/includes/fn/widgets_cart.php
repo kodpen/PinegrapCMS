@@ -1207,213 +1207,25 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             $_pg_cart_renewals = pg_renewal_notice_html(pg_renewal_order_lines($order_id, $_pg_cart_totals['line_taxes']));
         }
 
-        // ── Applied / eligible offers info ──────────────────────────────
-        // Two sources of offer descriptions:
-        //
-        // 1) APPLIED offers — already touched the cart state. Includes:
-        //      • orders.discount_offer_id        (order-level discount)
-        //      • order_items.offer_id (DISTINCT) (per-item discount)
-        //    NOTE: ship_tos.offer_id is INTENTIONALLY excluded — shipping
-        //    discounts belong on checkout pages, not the cart summary.
-        //
-        // 2) ELIGIBLE auto offers — enabled offers without a required code
-        //    whose offer_rule (subtotal/qty threshold) is currently met AND
-        //    whose action targets are present in the cart. Listed even when
-        //    not yet "applied" to the order_items state, so the visitor
-        //    sees what's coming. Skips shipping-only offers (same reason
-        //    as #1).
-        //
-        // Combined and de-duplicated by id.
-        $_pg_applied_ids = array();
-        $_pg_doi = (int)db_value("SELECT discount_offer_id FROM orders WHERE id = '$oid_esc' LIMIT 1");
-        if ($_pg_doi > 0) $_pg_applied_ids[$_pg_doi] = 1;
-        $_pg_oi_offers = db_items(
-            "SELECT DISTINCT offer_id FROM order_items WHERE order_id = '$oid_esc' AND offer_id > 0" . pg_order_item_active_sql()
-        );
-        if (is_array($_pg_oi_offers)) {
-            foreach ($_pg_oi_offers as $_pg_oi) { $_pg_applied_ids[(int)$_pg_oi['offer_id']] = 1; }
+        // ── Applied offers ──────────────────────────────────────────────
+        // The offers a line, the order or a delivery took, as
+        // apply_offers_to_cart() marked them above: the ones the checkout,
+        // the order page and the storefront API name. An offer whose
+        // conditions are met and which gave nothing is not among them (a
+        // lower quantity step, a discount another offer beats); a gift that
+        // waits for the shopper stands in __pending_offers.
+        pg_widget_load('checkout_lists');
+        $_pg_offer_labels = array();
+        foreach (pg_sw_list_checkout_applied_offers($order_id) as $_pg_offer) {
+            // The offer's message, else its code; one without either has
+            // nothing to show, and the count tells what the visitor sees.
+            $_pg_offer_label = pg_offer_public_label($_pg_offer);
+            if ($_pg_offer_label === '') continue;
+            $_pg_offer_labels[] = $_pg_offer_label;
+            $_cart_offers[] = $_pg_offer;
         }
-
-        // Eligible auto offers — pull every enabled offer in date range that
-        // either doesn't require a code OR matches the order's special_offer_
-        // code. Then check BOTH the offer's rule AND its actions:
-        //
-        //   • Rule check: validate_offer() — subtotal/quantity threshold met?
-        //   • Action check: for 'discount product' actions, the targeted
-        //     product must actually be in the cart. Otherwise an offer like
-        //     "Yeşil Sandalye'de %10 indirim" would falsely list itself even
-        //     when only the Mocha chair is in the cart (rule satisfied but
-        //     no matching item to discount).
-        //
-        // Excluded action types:
-        //   • 'discount shipping' — shipping is calculated during the
-        //     checkout steps, so it is not shown in the cart. The cart
-        //     screen only surfaces order/item level offers.
-        //   • 'add product' — pending offer (visitor must opt-in via button)
-        //     not a passive applied/eligible offer.
-        //
-        // Only 'discount order' (applies when the rule is met and, with a
-        // ladder, the first rung is reached) and 'discount product' (when
-        // target product is in cart) make the list.
-        $_pg_auto_ids   = array();
-        $_pg_auto_label = array();   // id => 'description'
-        $_pg_offer_rows = array();   // id => the offer's row
-        $_pg_order_code = (string)db_value(
-            "SELECT special_offer_code FROM orders WHERE id = '$oid_esc' LIMIT 1"
-        );
-        $_pg_offer_code = '';
-        if ($_pg_order_code !== '' && function_exists('get_offer_code_for_special_offer_code')) {
-            $_pg_offer_code = (string)get_offer_code_for_special_offer_code($_pg_order_code);
-        }
-        $_pg_auto_query = "SELECT id, description, code, require_code, scope
-                           FROM offers
-                           WHERE status = 'enabled'
-                             AND start_date <= CURRENT_DATE()
-                             AND CURRENT_DATE() <= end_date
-                             AND (require_code = 0 "
-                          . ($_pg_offer_code !== ''
-                                ? "OR code = '" . e($_pg_offer_code) . "'"
-                                : "")
-                          . ")";
-        $_pg_auto_rows = db_items($_pg_auto_query);
-        if (is_array($_pg_auto_rows) && function_exists('validate_offer')) {
-            // Distinct product_ids in the current cart — used to gate
-            // 'discount product' offers.
-            $_pg_cart_pids = array();
-            $_pg_cart_pid_rows = db_items(
-                "SELECT DISTINCT product_id FROM order_items WHERE order_id = '$oid_esc' AND product_id > 0" . pg_order_item_active_sql()
-            );
-            if (is_array($_pg_cart_pid_rows)) {
-                foreach ($_pg_cart_pid_rows as $_pg_cpr) {
-                    $_pg_cart_pids[(int)$_pg_cpr['product_id']] = 1;
-                }
-            }
-            foreach ($_pg_auto_rows as $_pg_aor) {
-                $_pg_aid = (int)$_pg_aor['id'];
-                if ($_pg_aid <= 0) continue;
-                // Step 1 — rule must be met (subtotal/quantity threshold).
-                if (validate_offer($_pg_aid, 0, $sub_cents) !== true) continue;
-                // Step 2 — at least one of the offer's actions must be an
-                // applicable order-level or item-level discount whose target
-                // is in the cart. Shipping/add-product actions don't count
-                // toward "show in sepet özeti".
-                $_pg_actions = db_items(
-                    "SELECT oa.type, oa.discount_product_product_id, oa.discount_product_group_id, oa.discount_product_target
-                     FROM offers_offer_actions_xref xref
-                     LEFT JOIN offer_actions oa ON oa.id = xref.offer_action_id
-                     WHERE xref.offer_id = '$_pg_aid'"
-                );
-                if (!is_array($_pg_actions) || empty($_pg_actions)) continue;
-                // First pass: if ANY action is shipping-related, skip the
-                // ENTIRE offer (mixed-type defensive check). Shipping
-                // discounts stay out of the cart — they are calculated in
-                // the later checkout steps. Shipping discounts only become
-                // meaningful after address+method selection, so they belong
-                // on checkout pages, not the cart summary.
-                $_pg_has_shipping = false;
-                foreach ($_pg_actions as $_pg_act) {
-                    if (isset($_pg_act['type']) && $_pg_act['type'] === 'discount shipping') {
-                        $_pg_has_shipping = true;
-                        break;
-                    }
-                }
-                if ($_pg_has_shipping) continue;
-                // Second pass: at least one action must be applicable.
-                $_pg_has_applicable = false;
-                foreach ($_pg_actions as $_pg_act) {
-                    $_pg_at = isset($_pg_act['type']) ? (string)$_pg_act['type'] : '';
-                    if ($_pg_at === 'discount order') {
-                        // Only one order discount is taken off, the one
-                        // apply_offers_to_cart() kept as the best; another
-                        // whose rule is met never applies.
-                        if ($_pg_aid !== $_pg_doi) {
-                            continue;
-                        }
-                        // A ladder discounts nothing below its first rung,
-                        // so the offer is not listed until the cart gets there.
-                        if (pg_offer_tiers($_pg_aid) && (pg_offer_tier_percentage($_pg_aid, $sub_cents) <= 0)) {
-                            continue;
-                        }
-                        $_pg_has_applicable = true;
-                        break;
-                    }
-                    if ($_pg_at === 'discount product') {
-                        // A group target counts when the cart holds any
-                        // product of that group, the same test the discount
-                        // loop applies item by item.
-                        if (pg_offer_action_target($_pg_act) === 'cheapest') {
-                            if (pg_offer_cheapest_applies($_pg_aid, $_pg_aor['scope'], $_pg_act)) {
-                                $_pg_has_applicable = true;
-                                break;
-                            }
-                        }
-                        $_pg_group = isset($_pg_act['discount_product_group_id']) ? (int)$_pg_act['discount_product_group_id'] : 0;
-                        if ($_pg_group > 0) {
-                            foreach (pg_offer_group_products($_pg_group) as $_pg_gp) {
-                                if (isset($_pg_cart_pids[(int)$_pg_gp])) {
-                                    $_pg_has_applicable = true;
-                                    break;
-                                }
-                            }
-                            if ($_pg_has_applicable) {
-                                break;
-                            }
-                        } else {
-                            $_pg_target = (int)$_pg_act['discount_product_product_id'];
-                            if ($_pg_target > 0 && isset($_pg_cart_pids[$_pg_target])) {
-                                $_pg_has_applicable = true;
-                                break;
-                            }
-                        }
-                    }
-                    // 'add product' — pending offers, surfaced separately
-                    // (not in the auto-applied list).
-                }
-                if ($_pg_has_applicable) {
-                    $_pg_auto_ids[$_pg_aid]   = 1;
-                    $_pg_auto_label[$_pg_aid] = pg_offer_public_label($_pg_aor);
-                    $_pg_offer_rows[$_pg_aid] = $_pg_aor;
-                }
-            }
-        }
-
-        // Merge: applied first, eligible-only after (de-dup by id).
-        $_pg_all_ids = $_pg_applied_ids + $_pg_auto_ids;
-        $applied_offers_html  = '';
-        $applied_offers_count = count($_pg_all_ids);
-        if ($applied_offers_count > 0) {
-            // Pull descriptions for any IDs we don't already have a label for.
-            $_pg_need_lookup = array_diff(array_keys($_pg_all_ids), array_keys($_pg_auto_label));
-            $_pg_lookup_labels = $_pg_auto_label;
-            if (!empty($_pg_need_lookup)) {
-                $_pg_ids_str = implode(',', array_map('intval', $_pg_need_lookup));
-                // The code comes along because the offer editor's message
-                // field is optional: an offer without one used to drop out of
-                // this list, so the total carried a discount the page never
-                // explained.
-                $_pg_desc_rows = db_items(
-                    "SELECT id, code, description FROM offers WHERE id IN ($_pg_ids_str)"
-                );
-                if (is_array($_pg_desc_rows)) {
-                    foreach ($_pg_desc_rows as $_pg_dr) {
-                        $_pg_lookup_labels[(int)$_pg_dr['id']] = pg_offer_public_label($_pg_dr);
-                        $_pg_offer_rows[(int)$_pg_dr['id']] = $_pg_dr;
-                    }
-                }
-            }
-            $_pg_offer_labels = array();
-            foreach ($_pg_all_ids as $_pg_oid_each => $_unused) {
-                $_pg_desc = isset($_pg_lookup_labels[$_pg_oid_each]) ? $_pg_lookup_labels[$_pg_oid_each] : '';
-                if ($_pg_desc === '') continue;
-                $_pg_offer_labels[] = $_pg_desc;
-                $_cart_offers[] = $_pg_offer_rows[$_pg_oid_each];
-            }
-            // The token counts what the visitor can actually see, so a
-            // designer binding on it does not announce offers the list does
-            // not name.
-            $applied_offers_count = count($_pg_offer_labels);
-            $applied_offers_html  = pg_cart_applied_offers_html($_pg_offer_labels);
-        }
+        $applied_offers_count = count($_pg_offer_labels);
+        $applied_offers_html  = pg_cart_applied_offers_html($_pg_offer_labels);
 
         // Build the items list — join products to get address_name + image_name
         // for the per-row detail link. Detail page preference:
@@ -1726,6 +1538,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     // catalog cards / product detail / cross-sell so the
                     // visitor sees a consistent "this was discounted"
                     // strike-through everywhere their product is shown.
+                    'unit_price_note'          => pg_unit_price_cart_html($order_id, (int)$r['product_id'], $unit_cents),
                     'unit_tax_note'            => pg_tax_note_cart_html($order_id, (int)$r['item_id'], (int)$r['product_id']),
                     // "No right of withdrawal", under the price.
                     'no_withdrawal_note'       => pg_withdrawal_exempt_cart_note_html($order_id, (int)$r['product_id']),
@@ -2002,7 +1815,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // the unified strike+new HTML block (red strike-through
                 // original + green discounted) so binding to "Birim fiyat"
                 // / "Satır toplamı" Just Works without composing two spans.
-                '__item_price'             => (!empty($item['has_discount']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? '') . ($item['no_withdrawal_note'] ?? ''),
+                '__item_price'             => (!empty($item['has_discount']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_price_note'] ?? '') . ($item['unit_tax_note'] ?? '') . ($item['no_withdrawal_note'] ?? ''),
                 '__item_total'             => !empty($item['has_discount']) ? $item['line_total_block'] : $item['line_total'],
                 '__item_image'             => h($item['image']),
                 '__item_url'               => h($item['url']),
@@ -2018,7 +1831,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // Pre-rendered strike+new HTML — drop-in for designers
                 // who want the unified discount visual without composing
                 // their own bound spans.
-                '__item_price_block_html'  => (isset($item['unit_price_block']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? '') . ($item['no_withdrawal_note'] ?? ''),
+                '__item_price_block_html'  => (isset($item['unit_price_block']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_price_note'] ?? '') . ($item['unit_tax_note'] ?? '') . ($item['no_withdrawal_note'] ?? ''),
                 '__item_total_block_html'  => isset($item['line_total_block']) ? $item['line_total_block'] : $item['line_total'],
                 // Per-item product-form data (a gift card's recipient,
                 // message, delivery date …). Empty for products without

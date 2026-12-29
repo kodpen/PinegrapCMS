@@ -65,6 +65,8 @@ function code_editor_completion_node($script)
 		. '    lang = lang || "html";' . "\n"
 		. '    var state = cm.state.EditorState.create({ doc: doc, extensions: [lang === "css" ? cm.langCss.css() : cm.langHtml.html(), _completionExtensions(cm, lang)] });' . "\n"
 		. '    var tree = cm.language.ensureSyntaxTree(state, doc.length, 5000);' . "\n"
+		// The state keeps the tree its first short parse reached; an update takes over the finished one.
+		. '    state = state.update({}).state;' . "\n"
 		. '    var out = { labels: [], options: {} };' . "\n"
 		. '    _completionSlots(cm).forEach(function (slot) {' . "\n"
 		. '        if (prep) prep(tree, pos);' . "\n"

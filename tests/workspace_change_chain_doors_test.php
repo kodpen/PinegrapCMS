@@ -34,6 +34,7 @@ function ws_off_sale_facts_after() { return null; }
 function ws_off_sale_said($facts) { return ''; }
 function ws_agent_undo_reverse($change, $types) { return null; }
 function ws_change_proposer($change) { return ''; }
+function ws_change_maker($change) { return 'Claude'; }
 function ws_agent_undo_ready() { return true; }
 function ws_agent_tier_allows($allowed, $tier) { return true; }
 function ws_channel_agent_tier_of($channel, $agent) { return 3; }
@@ -56,6 +57,7 @@ function ws_assist_deciding($on = null) { return false; }
 function ws_assist_job_settle($id) { }
 function ws_assist_log($id, $kind, $more = array()) { $GLOBALS['job_log'][] = $kind; }
 function ws_assist_decide_all_text() { return ''; }
+function ws_keeper_rhythm_pressed() { return 0; }
 function ws_ai_viewer($id) { return array('id' => $id, 'role' => 0); }
 take('agent_tiers', array('ws_agent_applies_at_once', 'ws_agent_apply_within_tier'));
 take('assistant_talk_leave', array('ws_talk_leave_row_may', 'ws_talk_leave_may', 'ws_talk_leave_standing', 'ws_talk_leave_apply'));

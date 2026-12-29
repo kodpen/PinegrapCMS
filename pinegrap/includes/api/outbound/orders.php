@@ -1442,7 +1442,7 @@ function mp_order_write($account, $package, $map_id) {
 			'type'        => 'success',
 			'title'       => mp_provider_name($account['provider']) . ' - ' . (string)$package['remote_order_id'],
 			'order_id'    => $order_id,
-			'order_total' => $total,
+			'order_total' => pg_order_complete_money_text($total, pg_order_money_symbol(array('charged_currency' => $charged['currency'] ?? $package['currency'])), defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''),
 			'user'        => 'system'
 		));
 

@@ -45,7 +45,7 @@ function _workspace_change_record_title_run($script)
 
 	$own = '';
 
-	foreach (array('ws_change_chain_meta', 'ws_change_chain_entries', 'ws_change_chain_state', 'ws_change_chain_later_rest', 'ws_change_chain_steps', 'ws_changes_map', 'ws_change_field', 'ws_change_record_name', 'ws_change_name_text', 'ws_change_bool_words', 'ws_ai_agenda_form_page', 'ws_ai_agenda_form_name', 'ws_form_ref_name', 'ws_ai_new_called', 'pg_product_attribute_title', 'ws_change_plain_text', 'ws_assist_diff_lines', 'ws_assist_diff_untag', 'ws_change_is_item', 'ws_change_moves', 'ws_change_name_value', 'ws_change_bin_of', 'ws_contact_value_called') as $name) {
+	foreach (array('ws_change_chain_meta', 'ws_change_chain_entries', 'ws_change_chain_state', 'ws_change_chain_later_rest', 'ws_change_chain_steps', 'ws_changes_map', 'ws_change_field', 'ws_change_field_held', 'ws_change_record_name', 'ws_change_name_text', 'ws_change_bool_words', 'ws_ai_agenda_form_page', 'ws_ai_agenda_form_name', 'ws_form_ref_name', 'ws_ai_new_called', 'pg_product_attribute_title', 'ws_change_plain_text', 'ws_assist_diff_lines', 'ws_assist_diff_untag', 'ws_change_is_item', 'ws_change_moves', 'ws_change_name_value', 'ws_change_bin_of', 'ws_contact_value_called') as $name) {
 		$own .= pg_test_function_source($name) . "\n";
 	}
 
@@ -110,6 +110,7 @@ foreach (array('ws_agent_undo_kinds', 'ws_ai_cn_card_rows', 'ws_change_form_send
 foreach (array('ws_change_points_to', 'ws_ai_tw_warning', 'ws_ai_nk_message_warning', 'ws_ai_setting_renamed', 'ws_plain_text', 'ws_assist_up_change_label') as $name) { eval('function ' . $name . '() { return ""; }'); }
 function ws_change_reader_name($viewer, $type, $id) { return ($type === 'booking') ? '#' . $id . ' · Massage' : ''; }
 function ws_change_form_complete_warning($action) { return 'warned ' . $action; }
+function ws_change_tags_told($viewer, $rows, $out) { return $out; }
 function ws_change_cards_told($rows, $out) { return $out; }
 function ws_change_gone_told($gone, $out) { return $out; }
 function ws_change_binned_told($said, $out) { return $out; }

@@ -12,7 +12,8 @@
  * update_order() check (ship and delivery dates, shipped quantity), the
  * column of cards the screen stacks, and the order lines under them; the
  * side panel's address block, its "Same as the shipping address" check, the
- * count of the contact's orders and the rows of its label and value lists.
+ * count of the contact's orders and the rows of its label and value lists;
+ * the lines whose pre-order is not out.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -160,6 +161,38 @@ function pg_order_view_line_fact($label, $value_html, $for = '', $strong = false
 }
 
 /**
+ * The lines of a placed order whose goods are not out yet: sold on pre-order,
+ * the day still to come and not sent ahead of it. The day is the product's
+ * own, so it follows one that was moved.
+ *
+ * @param int  $order_id
+ * @param bool $counter only the lines with no address, as a counter sale's:
+ *                      no pack tells of those (pg_pack_order_view_states())
+ * @return array order_items.id => "Pre-order, ships from <date>", plain text
+ */
+function pg_order_view_preorders($order_id, $counter = false)
+{
+    if (!pg_preorder_address_ready()) {
+        return array();
+    }
+
+    $notes = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, " . pg_preorder_line_day_sql() . " AS day
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . (int) $order_id . "'" . ($counter ? " AND order_items.ship_to_id = 0" : '') . pg_order_item_active_sql() . "
+            AND order_items.shipped_quantity < order_items.quantity
+            AND " . pg_preorder_line_waits_sql(pg_preorder_today())) as $line) {
+        $notes[(int) $line['id']] = lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text(substr((string) $line['day'], 0, 10)))));
+    }
+
+    return $notes;
+}
+
+/**
  * A part of a line row's grey line: "label: value", nothing when the value
  * is empty (the payment plan, a custom product field).
  *
@@ -299,14 +332,16 @@ function pg_order_view_gift_card_pieces(array $order_item_ids)
  * @param int      $asked   the line's quantity
  * @param int|null $tickets the line's tickets, null with tickets off
  * @param int      $places  the places a piece of its kind takes
+ * @param array    $notes   where places went or came from, as HTML
+ *                          (pg_order_view_place_notes())
  * @return string
  */
-function pg_order_view_places_taken_fact($taken, $asked, $tickets = null, $places = 1)
+function pg_order_view_places_taken_fact($taken, $asked, $tickets = null, $places = 1, array $notes = array())
 {
     $asked = (int) $asked * pg_reservation_piece_places($taken, $asked, $places);
 
     if (($taken === null) || ($taken === '') || ((int) $taken >= (int) $asked)) {
-        return '';
+        return pg_order_view_line_meta_part(h(lang('Event places')), implode('; ', $notes));
     }
 
     $text = lang(array('string' => '{var:1} asked, {var:2} free', 'vars' => array((int) $asked, (int) $taken)));
@@ -315,12 +350,68 @@ function pg_order_view_places_taken_fact($taken, $asked, $tickets = null, $place
         $text .= '; ' . lang(array('string' => 'tickets issued: {var:1}', 'vars' => array((int) $tickets)));
     }
 
-    return pg_order_view_line_meta_part(h(lang('Event places')), h($text));
+    return pg_order_view_line_meta_part(h(lang('Event places')), implode('; ', array_merge(array(h($text)), $notes)));
+}
+
+/**
+ * Where the places of an order's lines went, or came from, after the sale
+ * (pg_reservation_cover_write()): the places of one line and one other order
+ * summed, in the order they moved. Pure.
+ *
+ * @param array $rows     the order's audit lines place_passed and
+ *                        place_covered: action, after_json
+ * @param int[] $standing the ids of the named orders that still exist
+ * @return array order item id => list of HTML
+ */
+function pg_order_view_place_notes(array $rows, array $standing)
+{
+    $sums = array();
+
+    foreach ($rows as $row) {
+        $note = json_decode((string) $row['after_json'], true);
+
+        if (!is_array($note) || !isset($note['order_item'], $note['places'], $note['order'], $note['order_number'])) {
+            continue;
+        }
+
+        $key = $row['action'] . ':' . (int) $note['order'];
+        $line = (int) $note['order_item'];
+
+        if (!isset($sums[$line][$key])) {
+            $sums[$line][$key] = array('action' => $row['action'], 'places' => 0, 'order' => (int) $note['order'], 'number' => (string) $note['order_number']);
+        }
+
+        $sums[$line][$key]['places'] += (int) $note['places'];
+    }
+
+    $notes = array();
+
+    foreach ($sums as $line => $moves) {
+        foreach ($moves as $move) {
+            if ($move['order'] === 0) {
+                $notes[$line][] = h(lang(array('string' => '{var:1} added when the event got more places', 'vars' => array($move['places']))));
+                continue;
+            }
+
+            $number = '#' . h($move['number']);
+
+            if (in_array($move['order'], $standing, true)) {
+                $number = '<a href="view_order.php?id=' . $move['order'] . '">' . $number . '</a>';
+            }
+
+            $notes[$line][] = lang(array(
+                'string' => ($move['action'] === 'place_passed') ? '{var:1} went to order {var:2}' : '{var:1} came from order {var:2}',
+                'vars' => array($move['places'], $number)));
+        }
+    }
+
+    return $notes;
 }
 
 /**
  * The event places part of one line (pg_order_view_places_taken_fact()),
- * from one read of the order's lines that got fewer than they asked.
+ * from one read of the order's lines whose places are recorded and one of
+ * the places that went to or came from other orders.
  *
  * @param int $order_id
  * @param int $order_item_id
@@ -337,13 +428,28 @@ function pg_order_view_line_places($order_id, $order_item_id)
 
         if (pg_schema_has('order_items', 'places_taken')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+            $notes = pg_audit_ready() ? (array) db_items("SELECT action, after_json FROM audit_log
+                WHERE (entity_type = 'order') AND (entity_id = '" . $order_id . "') AND (action IN ('place_passed', 'place_covered'))
+                ORDER BY id") : array();
+
+            if ($notes) {
+                $named = array_map(function ($row) {
+                    return (int) (json_decode((string) $row['after_json'], true)['order'] ?? 0);
+                }, $notes);
+                $notes = pg_order_view_place_notes($notes, array_map('intval', (array) db_values("SELECT id FROM orders WHERE id IN (" . implode(', ', array_unique($named)) . ")")));
+            }
+
+            foreach ($notes as $line_id => $line_notes) {
+                $orders[$order_id][$line_id] = pg_order_view_places_taken_fact(null, 0, null, 1, $line_notes);
+            }
+
             $tickets = pg_event_tickets_on() ? "(SELECT COUNT(*) FROM event_tickets WHERE (event_tickets.order_item_id = order_items.id) AND " . pg_event_ticket_unit_stands_sql() . ")" : "NULL";
 
             foreach ((array) db_items("SELECT order_items.id, order_items.calendar_event_id, order_items.product_id, order_items.quantity, order_items.places_taken, " . $tickets . " AS tickets
                 FROM order_items
                 WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.calendar_event_id > 0) AND (order_items.places_taken IS NOT NULL)") as $line) {
                 $orders[$order_id][(int) $line['id']] = pg_order_view_places_taken_fact($line['places_taken'], $line['quantity'], $line['tickets'],
-                    pg_event_ticket_piece_places($line['calendar_event_id'], $line['product_id']));
+                    pg_event_ticket_piece_places($line['calendar_event_id'], $line['product_id']), $notes[(int) $line['id']] ?? array());
             }
         }
     }
@@ -1971,6 +2077,8 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *   'commissions'  affiliate commissions and recurring commission profiles
  *                  the cancel voids
  *   'event_places' event places the order holds that are given back
+ *   'event_covers' where they go (pg_order_event_places_cover_preview()):
+ *                  orders sold without a place first, the rest on sale
  *   'invoice'      the number of the order's ERP invoice the box may name,
  *                  '' when none
  * @return array list of ['key' => string, 'tone' => 'secondary'|'warning'|'info',
@@ -2050,7 +2158,17 @@ function pg_order_cancel_effects(array $facts)
     }
 
     if ((int) ($facts['event_places'] ?? 0) > 0) {
-        $add('event_places', 'secondary', 'bi-calendar-event', array('string' => 'The event places of this order are freed for others.'));
+        $covers = $facts['event_covers']['orders'] ?? array();
+
+        if ($covers) {
+            $add('event_covers', 'secondary', 'bi-calendar-event', array('string' => 'Event places of this order go to orders sold without one: {var:1}.', 'vars' => array(implode(', ', array_map(function ($cover) {
+                return '#' . h($cover['order_number']) . ' (' . (int) $cover['places'] . ')';
+            }, $covers)))));
+        }
+
+        if (!$covers || ((int) $facts['event_covers']['rest'] > 0)) {
+            $add('event_places', 'secondary', 'bi-calendar-event', array('string' => $covers ? 'Its other event places are freed for others.' : 'The event places of this order are freed for others.'));
+        }
     }
 
     $invoice = (string) ($facts['invoice'] ?? '');

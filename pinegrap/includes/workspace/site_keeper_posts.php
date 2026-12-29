@@ -4,7 +4,7 @@
  *
  * Workspace - the Site keeper's posts over more than one run: the brief that
  * tells a writing duty of its own earlier articles (a draft that waits to be
- * published, a live article no older text links to), and the line that says a
+ * published, a live article no older text links to or that lacks a language), and the line that says a
  * text was written with an assistant. A new article has its address only once it is applied, after the
  * assistant's last word, so the next run is the first that can go on from it.
  *
@@ -40,9 +40,11 @@ define('WS_KEEPER_MARK_ROW', 'ws_site_keeper_mark');
  * @param array $drafts   list of id, title, held (the gate lets the job not
  *                        even propose its publication)
  * @param array $unlinked list of id, title, url
+ * @param array $languages list of id, title, codes: live ones that lack a text
+ *                        in a language the job writes
  * @return string '' for none
  */
-function ws_keeper_posts_said($drafts, $unlinked)
+function ws_keeper_posts_said($drafts, $unlinked, $languages = array())
 {
     $parts = array();
     $held = array_filter($drafts, function ($one) {
@@ -69,6 +71,13 @@ function ws_keeper_posts_said($drafts, $unlinked)
             . pg_ai_data_block('keeper articles', implode("\n", array_map(function ($one) {
                 return '<#form:' . (int) $one['id'] . '> ' . $one['title'] . ' ' . $one['url'];
             }, $unlinked)));
+    }
+
+    if ($languages) {
+        $parts[] = "Your articles on the site that lack a translation, each with its languages. Open each with read_record, then write the texts it names under \"missing\" with write_translation, one language a call:\n"
+            . pg_ai_data_block('keeper articles to translate', implode("\n", array_map(function ($one) {
+                return '<#form:' . (int) $one['id'] . '> ' . $one['title'] . ' (' . implode(', ', $one['codes']) . ')';
+            }, $languages)));
     }
 
     return $parts ? "\n\n" . implode("\n\n", $parts) : '';
@@ -103,6 +112,8 @@ function ws_keeper_posts_brief($job, $duty, $now)
     $folders = pg_site_content_folders();
     $drafts = array();
     $unlinked = array();
+    $languages = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
 
     foreach ((array) db_items('SELECT id, page_id, reference_code, address_name, complete FROM forms WHERE id IN (' . implode(',', $made) . ') ORDER BY id') as $form) {
         $id = (int) $form['id'];
@@ -116,11 +127,17 @@ function ws_keeper_posts_brief($job, $duty, $now)
             continue;
         }
 
+        $codes = ws_keeper_post_languages($job, $id, (int) $form['page_id']);
+
+        if ($codes) {
+            $languages[] = array('id' => $id, 'title' => ws_keeper_post_title($id), 'codes' => $codes);
+        }
+
         $end = ((string) $form['address_name'] !== '') ? '/' . $form['address_name'] : '=' . $form['reference_code'];
-        $rows = pg_site_content_open(pg_site_content_rows($folders, '(RIGHT(search_items.url, CHAR_LENGTH(?)) = ?)', array($end, $end), 'ORDER BY search_items.id DESC LIMIT 1', '', 300), $folders);
+        $found = pg_site_content_at($folders, $end, true, 300);
 
         // Not in the site's list: no visitor finds it, or it is not indexed yet.
-        if (!$rows) {
+        if (!$found) {
             continue;
         }
 
@@ -129,12 +146,12 @@ function ws_keeper_posts_brief($job, $duty, $now)
             + (int) db_value('SELECT COUNT(*) ' . $changes . " AND c.record_id <> '" . $id . "' AND INSTR(REPLACE(c.fields, '\\\\/', '/'), '" . e($end) . "') > 0");
 
         if ($linked === 0) {
-            $row = pg_site_content_present(reset($rows));
+            $row = pg_site_content_present($found);
             $unlinked[] = array('id' => $id, 'title' => (string) $row['title'], 'url' => (string) $row['url']);
         }
     }
 
-    return ws_keeper_posts_said($drafts, $unlinked);
+    return ws_keeper_posts_said($drafts, $unlinked, $languages);
 }
 
 /**

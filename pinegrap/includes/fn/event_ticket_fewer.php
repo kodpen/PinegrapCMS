@@ -80,11 +80,11 @@ function pg_event_ticket_fewer_read($order_item_id)
  * rate, the tax over all of them together. Pure.
  *
  * @param array $order      prices_include_tax, shipping
- * @param array $lines      order_items rows by id: price, quantity, tax_rate
+ * @param array $lines      order_items rows by id: price, quantity, tax_rate, tax_total
  * @param array $quantities order item id => quantity in place of the stored one
  * @param int   $step       pg_order_money_step()
  * @return array|null taxes (order item id => int), subtotal, tax and total in
- *                    minor units; null when a line keeps no rate
+ *                    minor units; null when a line keeps a tax without its rate
  */
 function pg_event_ticket_fewer_amounts(array $order, array $lines, array $quantities, $step)
 {
@@ -92,11 +92,15 @@ function pg_event_ticket_fewer_amounts(array $order, array $lines, array $quanti
     $taxed = array();
 
     foreach ($lines as $id => $line) {
-        if (!isset($line['tax_rate']) || ($line['tax_rate'] === '')) {
+        $rate = (string) ($line['tax_rate'] ?? '');
+
+        // The checkout writes no rate while the Commerce tax is off: such a
+        // line was sold without tax. A tax with no rate behind it is unknown.
+        if (($rate === '') && ((int) ($line['tax_total'] ?? 0) !== 0)) {
             return null;
         }
 
-        $taxed[$id] = array('amount' => (int) $line['price'] * (int) ($quantities[$id] ?? $line['quantity']), 'rate' => (float) $line['tax_rate']);
+        $taxed[$id] = array('amount' => (int) $line['price'] * (int) ($quantities[$id] ?? $line['quantity']), 'rate' => (float) $rate);
     }
 
     $taxes = pg_order_line_taxes($taxed, $step, $include);
@@ -415,7 +419,7 @@ function pg_event_ticket_fewer_stored(array $seen, $was, $total, $keep)
     $freed = array();
 
     if (((int) ($event['reservations'] ?? 0) === 1) && ((int) ($event['limit_reservations'] ?? 0) === 1) && ($open > 0)
-        && pg_reservation_spots_write($date[0], $number, 'give', $open)) {
+        && pg_reservation_spots_write($date[0], $number, 'give', $open, 0, $had, $id)) {
         $freed[] = array($date[0], $number);
     }
 

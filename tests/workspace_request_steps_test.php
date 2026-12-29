@@ -161,6 +161,7 @@ function ws_ai_http($method, $path, $payload, $timeout)
 function ws_ai_response_problem($response) { return ''; }
 function ws_ai_quota_step_end($row, $state, $problem) { return ''; }
 function ws_ai_clean($text) { return trim($text); }
+if (!function_exists('ws_tokens')) { function ws_tokens($body) { return array(); } }
 function ws_ai_text_calls($text) { return array(); }
 function ws_ai_mentions_tools($text) { return false; }
 function ws_ai_text_answer($text) { return $text; }
@@ -808,7 +809,7 @@ PHP
 // the API's answer and in what an assistant reads back of its talk's cards.
 function test_workspace_request_steps_a_proposal_follows_its_note()
 {
-	$own = workspace_request_steps_functions('changes.php', array('ws_change_job_pictures', 'ws_changes_map', 'ws_change_field'));
+	$own = workspace_request_steps_functions('changes.php', array('ws_change_job_pictures', 'ws_changes_map', 'ws_change_field', 'ws_change_field_held'));
 	$own .= workspace_request_steps_functions('change_names.php', array('ws_change_right_held', 'ws_change_sees', 'ws_change_asker_reads', 'ws_change_values_read', 'ws_change_deleted_kept', 'ws_change_reader_record', 'ws_change_reader_name',
 		'ws_change_right_narrowed', 'ws_change_channel_read', 'ws_change_place_gated', 'ws_change_record_gated', 'ws_change_asked_together', 'ws_change_kind_said', 'ws_change_reader_field'));
 	$own .= workspace_request_steps_functions('change_card_warning.php', array('ws_change_card_sees', 'ws_change_card_warning'));
@@ -850,6 +851,7 @@ function ws_change_points_to() { return ''; }
 function ws_ai_tw_warning() { return ''; }
 function ws_ai_setting_renamed() { return ''; }
 function ws_change_decision_numbered() { return true; }
+function ws_change_tags_told($viewer, $rows, $out) { return $out; }
 function ws_change_cards_told($rows, $out) { return $out; }
 function ws_change_gone_told($gone, $out) { return $out; }
 function ws_change_binned_told($said, $out) { return $out; }

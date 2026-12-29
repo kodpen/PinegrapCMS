@@ -1719,7 +1719,7 @@ function pg_mail_body_ended($body, $format, $text)
 // Create function that is used to see if auto email campaigns need to be created after a specific action has occurred
 // and then create them if necessary.
 // Properties:
-// action: "calendar_event_reserved", "custom_form_submitted", "email_campaign_sent", "order_abandoned", "order_completed", "order_review_request", "order_shipped", "order_delivered", "product_ordered", "subscription_renewed", "subscription_failed", "subscription_cancelled", "subscription_price_changed", "booking_confirmed", "booking_reminder", "booking_rescheduled", "booking_cancelled", "contact_group_joined", "credit_issued", "credit_expiring", "access_ending"
+// action: "calendar_event_reserved", "custom_form_submitted", "email_campaign_sent", "order_abandoned", "order_completed", "order_review_request", "order_shipped", "order_delivered", "product_ordered", "subscription_renewed", "subscription_failed", "subscription_cancelled", "subscription_price_changed", "subscription_updated", "booking_confirmed", "booking_reminder", "booking_rescheduled", "booking_cancelled", "contact_group_joined", "credit_issued", "credit_expiring", "access_ending"
 // action_item_id: The id of item that is related to the action (e.g. the calendar event id)
 // campaign_item_id: The id stored on the campaign when it differs from the profiles'
 // action_item_id: a booking's mail is made from the profiles of item 0 and keeps the
@@ -2199,6 +2199,9 @@ function pg_auto_campaigns_write($properties)
                     break;
                 case 'subscription_price_changed':
                     $log_action = lang('subscription price changed');
+                    break;
+                case 'subscription_updated':
+                    $log_action = lang('subscription changed');
                     break;
                 case 'booking_confirmed':
                     $log_action = lang('booking confirmed');
@@ -2983,38 +2986,17 @@ function email($properties)
     }
 
     // 'queue' => true asks for the message to be handed to the general job
-    // (includes/fn/mail_queue.php) instead of being sent within this request.
+    // (includes/fn/mail_queue.php) instead of being sent within this request,
+    // when a job is known to come soon; 'wait' for one that may wait longer.
     // What a queued message refused where it was sent at once becomes.
     $keep_refused = pg_mail_refused_mode($properties);
     unset($properties['keep_refused']);
 
     if (!empty($properties['queue'])) {
+        $queue = $properties['queue'];
         unset($properties['queue']);
 
-        if (pg_mail_job_alive()) {
-            if (pg_mail_enqueue($properties) > 0) {
-                pg_mail_last_error('');
-                pg_mail_last_error_permanent(false);
-                return true;
-            }
-        }
-
-        // Queue unavailable or the general job has not run lately: send now,
-        // so no site that has not set up cron waits on a queue.
-        if (email($properties)) {
-            return true;
-        }
-
-        $kept = $keep_refused && (pg_mail_keep_refused($properties, pg_mail_last_error(), pg_mail_last_error_permanent()) > 0);
-
-        if (!$kept || ($keep_refused !== 'handed')) {
-            return false;
-        }
-
-        pg_mail_last_error('');
-        pg_mail_last_error_permanent(false);
-
-        return true;
+        return pg_mail_queue_or_send($properties, $keep_refused, $queue);
     }
 
     // A campaign mail's BCC gets a message of its own, without the
@@ -3172,6 +3154,12 @@ function email($properties)
         if ($smtp_route !== '') {
             $mail->Port = pg_smtp_tls_moved_port($mail->Host, $mail->Port);
             pg_smtp_tls_prepare($mail, $smtp_cafile);
+
+            // A run that has to end within its own time waits less for each
+            // answer of the server.
+            if (!empty($properties['answer_wait'])) {
+                $mail->getSMTPInstance()->Timelimit = min((int) $mail->getSMTPInstance()->Timelimit, max(1, (int) $properties['answer_wait']));
+            }
         }
 
         $mail_hostname = pg_mail_hostname();
@@ -3397,7 +3385,7 @@ function email($properties)
         }
 
         try {
-            $sent = pg_mail_send_built($mail, $transport_failed);
+            $sent = pg_mail_send_built($mail, $transport_failed, !empty($properties['sent_again']));
         } catch (Exception $e) {
             // A server whose certificate fails, or whose port does not
             // answer, may verify on the same host's other secure port: the
@@ -3422,7 +3410,7 @@ function email($properties)
             }
 
             $mail->ErrorInfo = '';
-            $sent = pg_mail_send_built($mail, $transport_failed);
+            $sent = pg_mail_send_built($mail, $transport_failed, !empty($properties['sent_again']));
         }
 
         if (!$sent && $transport_failed) {
@@ -3503,8 +3491,10 @@ function email($properties)
 // transport (no SMTP server, no connected account) refused a message that
 // was built without fault: the server cannot send e-mail that way, and
 // trying the same message again changes nothing. A failure in building, or
-// of an SMTP server, leaves it false. Exceptions are passed on.
-function pg_mail_send_built($mail, &$transport_failed)
+// of an SMTP server, leaves it false. Exceptions are passed on. $short: the
+// message can be sent later, so the server gets less time to answer the
+// connection (pg_smtp_tls_connect_short()).
+function pg_mail_send_built($mail, &$transport_failed, $short = false)
 {
     $transport_failed = false;
 
@@ -3513,6 +3503,10 @@ function pg_mail_send_built($mail, &$transport_failed)
     }
 
     try {
+        if ($short) {
+            pg_smtp_tls_connect_short($mail);
+        }
+
         $sent = $mail->postSend();
     } catch (\Exception $e) {
         $transport_failed = ($mail->Mailer === 'mail');

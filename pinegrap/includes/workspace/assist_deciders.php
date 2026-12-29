@@ -470,6 +470,9 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
 
     ws_assist_deciding(((int) $by > 0) ? 'person' : true);
     ws_assist_applying(true);
+    // A duty's rhythm is set by who pressed, not by who the job runs for.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
+    ws_keeper_rhythm_pressed((int) $by);
 
     foreach ((array) $ids as $id) {
         // A page's design is written with the page's own right of who pressed.
@@ -488,6 +491,7 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
         }
     }
 
+    ws_keeper_rhythm_pressed(0);
     ws_assist_applying(false);
     ws_assist_deciding(false);
     ws_message_touch((int) $job['message_id']);
@@ -526,6 +530,12 @@ function ws_assist_decide_set_aside($job, $ids, $by, $error)
     db("UPDATE ws_ai_changes SET status = 'dismissed', error = '" . e(mb_substr((string) $error, 0, 250)) . "',
             decided_by = '" . (int) $by . "', decided_at = '" . time() . "'
         WHERE assist_job_id = '" . (int) $job['id'] . "' AND id IN (" . implode(',', $ids) . ") AND status = 'pending'");
+
+    // The Site keeper learns from a person's "no".
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+        ws_keeper_dismissed_told($by, $ids, time());
+    }
 }
 
 /**

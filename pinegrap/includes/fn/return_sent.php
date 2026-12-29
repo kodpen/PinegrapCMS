@@ -142,7 +142,8 @@ function pg_return_sent_html(array $line, $class)
  * Why a customer cannot ask for any of a line. Pure.
  *
  * @param array $line gift_card, sent, held, refunded, withdrawn (a statement
- *                    of withdrawal holds its pieces and no return does)
+ *                    of withdrawal holds its pieces and no return does),
+ *                    kept_part (pg_return_kept_part_lines())
  * @return string plain text
  */
 function pg_return_none_text(array $line)
@@ -157,6 +158,10 @@ function pg_return_none_text(array $line)
 
     if (empty($line['held']) && !empty($line['refunded'])) {
         return lang('Already refunded');
+    }
+
+    if (!empty($line['kept_part'])) {
+        return lang('You kept a part of this set. Please contact the shop about it.');
     }
 
     return !empty($line['withdrawn']) ? lang('Already withdrawn') : lang('Already in a return');
@@ -177,6 +182,90 @@ function pg_return_sent_refusal(array $line)
     return lang(array(
         'string' => '{var:1}: at most {var:2} can be returned. So far {var:3} of {var:4} were sent.',
         'vars'   => array((string) $line['name'], (int) $line['returnable'], (int) $line['sent'], (int) $line['quantity'])));
+}
+
+/**
+ * The lines of an order, each with whether it is a set that came back while
+ * the buyer kept one of its parts: such a part cannot be returned later, as
+ * the set's own units are used up. One query for the order, and none while no
+ * return holds a line.
+ *
+ * @param int   $order_id
+ * @param array $lines order item id => line: held
+ * @param bool  $staff who reads the lines
+ * @return array the lines, each with kept_part: 'staff' or 'buyer' (who is
+ *               told, pg_return_kept_part_text()), '' for any other line
+ */
+function pg_return_kept_part_lines($order_id, array $lines, $staff)
+{
+    foreach ($lines as $id => $line) {
+        $lines[$id]['kept_part'] = '';
+    }
+
+    if (!array_filter(array_column($lines, 'held')) || !pg_schema_has('order_return_item_parts')) {
+        return $lines;
+    }
+
+    $rows = db_items(
+        "SELECT
+            order_returns.status,
+            order_returns.shipped_at,
+            order_returns.received_at,
+            order_returns.refunded_at,
+            order_return_items.order_item_id
+        FROM order_returns
+        JOIN order_return_items ON order_return_items.return_id = order_returns.id
+        WHERE (order_returns.order_id = '" . (int) $order_id . "')
+            AND EXISTS (SELECT 1 FROM order_return_item_parts
+                WHERE (order_return_item_parts.return_item_id = order_return_items.id) AND (order_return_item_parts.kept_quantity > 0))");
+
+    foreach ((array) $rows as $row) {
+        if (isset($lines[(int) $row['order_item_id']]) && pg_return_holds_goods($row)) {
+            $lines[(int) $row['order_item_id']]['kept_part'] = $staff ? 'staff' : 'buyer';
+        }
+    }
+
+    return $lines;
+}
+
+/**
+ * Why a part of a set the buyer kept cannot be returned later, and what can
+ * be done. Pure.
+ *
+ * @param array $line kept_part (pg_return_kept_part_lines())
+ * @return string plain text, '' for any other line
+ */
+function pg_return_kept_part_text(array $line)
+{
+    if (empty($line['kept_part'])) {
+        return '';
+    }
+
+    return ($line['kept_part'] === 'staff')
+        ? lang('The buyer kept a part of this set when it came back. The set counts as returned, so that part cannot be returned later, but you can refund it by hand.')
+        : lang('You kept a part of this set when you returned it. The set counts as returned, so that part cannot be returned here. Please contact the shop.');
+}
+
+/**
+ * pg_return_kept_part_text() of the sets with nothing left to return, each
+ * after its name. Pure.
+ *
+ * @param array $lines name, returnable, kept_part
+ * @return string plain text, '' when there is none
+ */
+function pg_return_kept_part_names(array $lines)
+{
+    $texts = array();
+
+    foreach ($lines as $line) {
+        $text = ((int) $line['returnable'] > 0) ? '' : pg_return_kept_part_text($line);
+
+        if ($text !== '') {
+            $texts[] = $line['name'] . ': ' . $text;
+        }
+    }
+
+    return implode(' ', $texts);
 }
 
 /**

@@ -853,6 +853,33 @@ function test_booking_settings_time_off_conflicts()
 	pg_assert_same(0, pg_booking_settings_time_off_conflicts($rows, $after, '{}', $zone), 'days given back');
 }
 
+// A night runs over midnight: each of its two days is asked for its own part.
+// A day off on the second counts it, once; hours open to 24:00 and from 00:00
+// hold all of it.
+function test_booking_settings_time_off_over_midnight()
+{
+	$zone = new DateTimeZone('Europe/Berlin');
+	$row = function ($start, $end) use ($zone) {
+		return array('start_at' => (new DateTime($start, $zone))->getTimestamp(), 'end_at' => (new DateTime($end, $zone))->getTimestamp());
+	};
+	$night = array($row('2027-04-30 22:00', '2027-05-01 03:00'));
+	$evening = array(array('18:00', '24:00'));
+	$early = array(array('00:00', '03:00'));
+
+	pg_assert_same(1, pg_booking_settings_time_off_conflicts($night, '{}', array('2027-05-01' => array()), $zone), 'the second day off');
+	pg_assert_same(1, pg_booking_settings_time_off_conflicts($night, '{}', array('2027-04-30' => array(), '2027-05-01' => array()), $zone), 'both days off count it once');
+	pg_assert_same(0, pg_booking_settings_time_off_conflicts($night, '{}', array('2027-04-30' => $evening), $zone), 'open to midnight, the next day as every week');
+	pg_assert_same(0, pg_booking_settings_time_off_conflicts($night, '{}', array('2027-04-30' => $evening, '2027-05-01' => $early), $zone));
+	pg_assert_same(1, pg_booking_settings_time_off_conflicts($night, '{}', array('2027-05-01' => array(array('00:00', '02:00'))), $zone), 'an hour too short after midnight');
+	pg_assert_same(0, pg_booking_settings_time_off_conflicts(array($row('2027-04-30 22:00', '2027-05-01 00:00')), '{}', array('2027-05-01' => array()), $zone), 'over exactly at midnight');
+	pg_assert_same(0, pg_booking_settings_time_off_conflicts(array($row('2027-03-27 22:00', '2027-03-28 03:30')), '{}', array('2027-03-28' => array(array('00:00', '04:00'))), $zone), 'the night the clocks change');
+
+	pg_assert_same(array('count' => 1, 'first' => $night[0]['start_at']), pg_booking_settings_leave_bookings($night, '', 'leave', '2027-05-01', '2027-05-01', $zone), 'a leave from the second day');
+	pg_assert_same(array('count' => 1, 'first' => $night[0]['start_at']), pg_booking_settings_leave_bookings($night, '', 'leave', '2027-04-29', '2027-04-30', $zone));
+	pg_assert_same(array('count' => 0, 'first' => 0), pg_booking_settings_leave_bookings($night, '', 'leave', '2027-05-02', '2027-05-02', $zone));
+	pg_assert_same(array('count' => 0, 'first' => 0), pg_booking_settings_leave_bookings($night, json_encode(array('2027-05-01' => $early)), 'holiday', '2027-05-01', '2027-05-01', $zone), 'worked on the holiday');
+}
+
 // A Workspace leave is laid over the bookings as days off: its first and last
 // day count, the days beside it do not; a holiday leaves out a day the member
 // has special hours for, a leave does not.
@@ -864,7 +891,7 @@ function test_booking_settings_leave_bookings()
 
 		return array('start_at' => $from, 'end_at' => $from + 3600);
 	};
-	$rows = array($row('2027-01-03 23:30'), $row('2027-01-04 00:00'), $row('2027-01-06 10:00'), $row('2027-01-08 23:00'), $row('2027-01-09 00:00'));
+	$rows = array($row('2027-01-03 23:00'), $row('2027-01-04 00:00'), $row('2027-01-06 10:00'), $row('2027-01-08 23:00'), $row('2027-01-09 00:00'));
 	$worked = json_encode(array('2027-01-04' => array(), '2027-01-06' => array(array('09:00', '12:00'))));
 
 	pg_assert_same(array('count' => 3, 'first' => $rows[1]['start_at']), pg_booking_settings_leave_bookings($rows, $worked, 'leave', '2027-01-04', '2027-01-08', $zone));
