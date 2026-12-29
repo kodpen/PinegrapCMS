@@ -146,6 +146,9 @@ software_$(document).ready(function() {
         //Briefly its send request to iyzipay installment check services with credit card first six digits, and GET response as JSON output to installment prices and charges.
         //onload we check installment charges because of may this is a notice/error refresh.
 
+        //the last request sent: the answer of an earlier card or total is not drawn.
+        var installment_request = 0;
+
         var card_number = software_$("#card_number");
         if(card_number.length){
             check_installment();
@@ -184,6 +187,12 @@ software_$(document).ready(function() {
             }
         });
 
+        //no installments are known for this card: those of another one leave the page and the payment is a single one.
+        function no_installment(){
+            software_$('#twoinstallment, #threeinstallment, #sixinstallment, #nineinstallment, #twelveinstallment').attr('style','display:none;');
+            software_$('input:radio[name=installment][value=1]').prop( "checked", true );
+        }
+
         //this function uses API and api.php page .
         //get only card number seven number because may card number has spaces
         //than api.php will remove spaces and use first six number dont worry about it.
@@ -196,6 +205,8 @@ software_$(document).ready(function() {
             }else{
                 var total = software_$("input[name=total]").val();
             }
+            var request = ++installment_request;
+
             //if card number at least than seven number dont need to check this
             //if at least seven number than start function.
             if (card_value.length >= 7){
@@ -213,9 +224,22 @@ software_$(document).ready(function() {
                         price: total
                     }),
                     type: 'POST',
+                    error: function() {
+                        if (request === installment_request) {
+                            no_installment();
+                        }
+                    },
                     success: function(response) {
-                        // Check the values in console
-                        console.log(response);
+                        if (request !== installment_request) {
+                            return;
+                        }
+
+                        //a refusal, or a page instead of the answer.
+                        if (!response || (response.two_supported === undefined)) {
+                            no_installment();
+                            return;
+                        }
+
                         if(response.two_supported == '1'){
                             software_$('#twoinstallment').attr('style','');
                             software_$('#twoinstallment .installment_prices_here').html(response.monthlytwo + ' x 2 <br/>' + response.totaltwo);

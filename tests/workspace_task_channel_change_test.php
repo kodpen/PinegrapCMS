@@ -306,5 +306,7 @@ function test_workspace_task_channel_sentence_at_every_way_out()
 
 	// Left, the channel is asked for no more: the next look at it would say
 	// that it is no longer open to the reader.
-	pg_assert_same(2, preg_match_all('/self\.channel = null;\s+self\.reloadChannels\(0\);\s+self\.drawEmptyCenter\(\);\s+staysOn\(/', $script));
+	pg_assert_same(1, preg_match_all('/self\.channel = null;\s+self\.reloadChannels\(0\);\s+self\.drawEmptyCenter\(\);\s+staysOn\(/', $script), '/leave');
+	// The menu's Leave, whose answer may find another channel open.
+	pg_assert_same(1, preg_match_all('/if \(self\.channel && \(?self\.channel\.id === channel\.id\)?\) \{\s+self\.channel = null;\s+self\.drawEmptyCenter\(\);\s+\}\s+self\.reloadChannels\(0\);\s+staysOn\(/', $script), 'Leave of the menu');
 }

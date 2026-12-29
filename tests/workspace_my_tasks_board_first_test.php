@@ -141,8 +141,8 @@ function test_workspace_my_tasks_tells_a_made_task_the_list_leaves_out()
 	$tell = preg_match('/\n        function tellMade\(tasks\) \{\n.*?\n        \}\n/s', $source, $match) ? $match[0] : '';
 
 	pg_assert_true($tell !== '', 'tellMade() found');
-	pg_assert_contains('if (!made || !self.onSaved || !self.onSaved.saysMade) {', $source, 'the drawer leaves the toast to My Tasks');
-	pg_assert_contains('self.onSaved(result.task_id, made);', $source);
+	pg_assert_contains('if (!made || !onSaved || !onSaved.saysMade) {', $source, 'the drawer leaves the toast to My Tasks');
+	pg_assert_contains('onSaved(result.task_id, made);', $source);
 
 	$out = workspace_my_tasks_board_first_node(array(), "var madeIds = [], said = [], opened = [];\n"
 		. "function load() {}\nfunction t(key) { return key; }\n"
