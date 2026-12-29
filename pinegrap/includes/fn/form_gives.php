@@ -513,13 +513,6 @@ function pg_form_give_private(array $form, $user_id)
                 || ($expiration_date != '0000-00-00')
             )
         ) {
-            // Delete existing access control record if one exists, so we can add a new one.
-            db(
-                "DELETE FROM aclfolder
-                WHERE
-                    (aclfolder_user = '" . $user_id . "')
-                    AND (aclfolder_folder = '$private_folder_id')");
-
             $new_expiration_date = '';
 
             // If the private access is limited in length, then prepare new expiration date.
@@ -538,18 +531,30 @@ function pg_form_give_private(array $form, $user_id)
                 }
             }
 
-            // Add access control record in order to give user private access.
-            db(
-                "INSERT INTO aclfolder (
-                    aclfolder_user,
-                    aclfolder_folder,
-                    aclfolder_rights,
-                    expiration_date)
-                VALUES (
-                    '" . $user_id . "',
-                    '$private_folder_id',
-                    '1',
-                    '$new_expiration_date')");
+            // The right the user has is changed where it stands: taken off and
+            // written anew, a refused write would leave the user with none.
+            if ($row) {
+                db(
+                    "UPDATE aclfolder
+                    SET
+                        aclfolder_rights = '1',
+                        expiration_date = '$new_expiration_date'
+                    WHERE
+                        (aclfolder_user = '" . $user_id . "')
+                        AND (aclfolder_folder = '$private_folder_id')");
+            } else {
+                db(
+                    "INSERT INTO aclfolder (
+                        aclfolder_user,
+                        aclfolder_folder,
+                        aclfolder_rights,
+                        expiration_date)
+                    VALUES (
+                        '" . $user_id . "',
+                        '$private_folder_id',
+                        '1',
+                        '$new_expiration_date')");
+            }
         }
 
         // If a start page is set, then set start page for user.

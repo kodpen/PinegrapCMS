@@ -311,3 +311,27 @@ PHP
 	pg_assert_same("'[0,[\"k\"],[]]'", $answers[0]['said'] ?? null, 'it is not counted as saved, the field says it and no file goes');
 	pg_assert_same('[1,[],["Old 1","Old 2"]]', $answers[2] ?? null, 'the files of the old answers alone go with them');
 }
+
+function test_list_kept_right_to_a_folder_a_form_gives()
+{
+	$answers = _test_list_kept_run(<<<'PHP'
+eval(test_function('includes/fn/form_gives.php', 'pg_form_give_private'));
+function pg_folders_right_refused_ids($ids, $user) { return array(); }
+function pg_cf_private_expiry_date($today, $days) { return '2030-01-01'; }
+$pdo->exec('CREATE TABLE aclfolder (aclfolder_user INT, aclfolder_folder INT, aclfolder_rights INT, expiration_date TEXT)');
+$start = function () { db('DELETE FROM aclfolder'); db("INSERT INTO aclfolder VALUES (4, 70, 1, '2029-01-01'), (4, 71, 2, ''), (5, 70, 1, '2029-01-01')"); };
+$give = function ($user) { return function () use ($user) { pg_form_give_private(array('private' => 1, 'private_folder_id' => 70, 'private_days' => 30, 'private_start_page_id' => 0), $user); }; };
+$read = function () { return db_values("SELECT aclfolder_user || ' ' || aclfolder_folder || ' ' || aclfolder_rights || ' ' || expiration_date FROM aclfolder ORDER BY 1"); };
+echo json_encode(array(test_kept('aclfolder', 0, $start, $give(4), $read), test_kept('aclfolder', 0, $start, $give(6), $read)));
+PHP
+	);
+
+	if ($answers === null) {
+		return;
+	}
+
+	$longer = array('4 70 1 2030-01-01', '4 71 2 ', '5 70 1 2029-01-01');
+	pg_assert_true(!isset($answers['error']), json_encode($answers));
+	pg_assert_same(array($longer, $longer), array($answers[0]['saved'] ?? null, $answers[0]['refused'] ?? null), 'the row the user has is made longer, no row is taken off');
+	_test_list_kept_assert($answers[1] ?? $answers, array_merge($longer = array('4 70 1 2029-01-01', '4 71 2 ', '5 70 1 2029-01-01'), array('6 70 1 2030-01-01')), 'a user without one gets it');
+}
