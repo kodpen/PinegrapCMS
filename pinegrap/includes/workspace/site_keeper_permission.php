@@ -671,6 +671,12 @@ function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on 
         return array('ok' => false, 'error' => lang('What you were shown has changed since, or is more than a day old. Look at the plan again.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+
+    if (array_diff(ws_keeper_emergency_asked($on), ws_keeper_emergency_of($permission['allowed']))) {
+        return array('ok' => false, 'error' => lang('An emergency step needs a report address and a report channel. Give both, then turn it on.'));
+    }
+
     if ($trial && ($keeper['allowed_at'] === 0)) {
         $permission['trial_until'] = (int) $now + WS_KEEPER_TRIAL_SECONDS;
     }
@@ -693,8 +699,6 @@ function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on 
     log_activity(lang('the Site keeper\'s permission was given'));
 
     // Turned on here, a step that rested goes on.
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
-
     if (ws_keeper_emergency_asked($on)) {
         ws_keeper_emergency_wake();
     }

@@ -439,7 +439,9 @@ function test_site_keeper_permission_asks_who_runs_and_where_it_reports_again()
 		$channel_lost = ""; $not_in = "not in it"; $out["not_in"] = ws_keeper_allow($admin, $first["mark"], array(), array(), 2002);
 		$not_in = ""; $out["then"] = ws_keeper_allow($admin, $first["mark"], array(), array(), 2003)["ok"];
 		$second = ws_keeper_propose($admin, plan("b", array("report_channel" => 0)), 2100);
-		$out["none"] = ws_keeper_allow($admin, $second["mark"], array(), array(), 2101);');
+		$out["none"] = ws_keeper_allow($admin, $second["mark"], array(), array(), 2101);
+		$third = ws_keeper_propose($admin, plan("b", array("report_to" => array())), 2200);
+		$out["no address"] = ws_keeper_allow($admin, $third["mark"], array(), array(), 2201, true, array("emergency:integrity"))["error"];');
 
 	if ($out === null) {
 		return;
@@ -451,6 +453,7 @@ function test_site_keeper_permission_asks_who_runs_and_where_it_reports_again()
 	pg_assert_same(array(null, 0), $out['nothing']);
 	pg_assert_same(true, $out['then']);
 	pg_assert_same(array('ok' => false, 'error' => 'no channel'), $out['none']);
+	pg_assert_same('An emergency step needs a report address and a report channel. Give both, then turn it on.', $out['no address'], 'said, not left out in silence');
 }
 
 function test_site_keeper_permission_is_written_once_and_whole()

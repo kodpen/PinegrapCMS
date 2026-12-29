@@ -265,3 +265,89 @@ PHP
 		pg_assert_same(array(array(), array(3, array())), array($out['left'], $out['keeper gone']));
 	}
 }
+
+/**
+ * Runs $script with the step itself beside stand-ins of what it reads and
+ * writes: $facts, $trial, $does (the keeper acts alone); $applied and $mails
+ * hold what it did.
+ */
+function _site_keeper_emergency_taken($script)
+{
+	return pg_test_php_run(<<<'PHP'
+$folder = sys_get_temp_dir() . '/pg_keeper_step_' . bin2hex(random_bytes(6));
+foreach (array('fn', 'workspace') as $path) { mkdir($folder . '/includes/' . $path, 0777, true); }
+foreach (array('fn/audit', 'workspace/site_keeper_gate', 'workspace/site_keeper_permission', 'workspace/site_keeper_allow') as $path) { file_put_contents($folder . '/includes/' . $path . '.php', '<?php'); }
+define('PG_FUNCTIONS_DIR', $folder);
+$ready = array('acts' => true, 'allowed' => true, 'report' => true, 'closed' => false, 'rests' => '', 'waits' => 0);
+$facts = $ready; $trial = 0; $does = true; $applied = array(); $mails = array(); $work = 0; $narrowed = 0; $woken = 0;
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function h($text) { return $text; }
+function log_activity($text, $by = '') {}
+function pg_ops_alerts_enabled() { return true; }
+function ws_site_keeper() { return array('id' => 3); }
+function ws_keeper_permission($keeper) { return array('trial_until' => $GLOBALS['trial']); }
+function ws_keeper_acts_alone($keeper) { return $GLOBALS['does']; }
+function ws_keeper_permission_open($viewer) { return array('keeper' => array('id' => 3), 'error' => ''); }
+function ws_keeper_emergency_facts($keeper, $code) { return $GLOBALS['facts']; }
+function ws_keeper_emergency_wake() { return (bool) ++$GLOBALS['woken']; }
+function ws_site_keeper_viewer() { return array('id' => 9); }
+function pg_audit_as_job($on) { return false; }
+function pg_audit_job_name($name) { return ''; }
+function ws_keeper_emergency_card($viewer, $code, $alone, $now) { $GLOBALS['facts']['waits'] = $alone ? 0 : 41; return 41; }
+function ws_mp_emergency_at_work($id) { $GLOBALS['work'] = $id; }
+function ws_change_apply($viewer, $id, $by) { $GLOBALS['applied'][] = array($viewer['id'], $id, $by, $GLOBALS['work']); $GLOBALS['facts']['closed'] = true; return array('ok' => true, 'error' => ''); }
+function ws_keeper_emergency_mail($keeper, $code, $out, $now) { $GLOBALS['mails'][] = $out['done']; }
+$code = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/workspace/site_keeper_emergency.php') . file_get_contents($pg_dir . '/includes/workspace/site_keeper_allow.php'));
+preg_match_all('/^function (ws_keeper_emergency|ws_keeper_emergency_(?:steps|of|held|said|switch|kept_html)|ws_keeper_allow_switch_html)\(.*?^\}/ms', $code, $found); eval(implode("\n", $found[0]));
+function take($alert = 'integrity', $sure = 'so') { $done = ws_keeper_emergency($alert, function () use ($sure) { return $sure; }, 1000); return array($done['done'], count($GLOBALS['applied'])); }
+$out = array();
+PHP
+	. "\n" . $script . "\n" . <<<'PHP'
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $path) { $path->isDir() ? rmdir((string) $path) : unlink((string) $path); }
+rmdir($folder); echo json_encode($out);
+PHP
+	);
+}
+
+function test_site_keeper_emergency_closes_once()
+{
+	$out = _site_keeper_emergency_taken(<<<'PHP'
+foreach (array('stopped' => array('acts' => false), 'not allowed' => array('allowed' => false), 'no report' => array('report' => false), 'rests' => array('rests' => 'undone')) as $why => $is) { $facts = $is + $ready; $out[$why] = take(); }
+$facts = $ready; $out['another alert'] = take('web_down'); $out['no such change any more'] = take('integrity', ''); $out['still written'] = take('integrity', 'wait');
+$trial = 2000; $out['trial'] = take(); $out['trial, again'] = take(); $trial = 0;
+$facts = $ready; $does = false; $out['not alone'] = take(); $does = true;
+$facts = $ready; $out['unsure'] = take('integrity', 'unsure');
+$facts = $ready; $out['ready'] = take(); $out['by'] = array($applied, $work); $out['the next alert'] = take(); $out['mails'] = $mails;
+PHP
+	);
+
+	if ($out !== null) {
+		foreach (array('stopped', 'not allowed', 'no report', 'rests', 'another alert', 'no such change any more', 'still written', 'trial, again') as $why) {
+			pg_assert_same(array('', 0), $out[$why] ?? $out, $why);
+		}
+
+		foreach (array('trial', 'not alone', 'unsure') as $why) {
+			pg_assert_same(array('card', 0), $out[$why], $why . ': a card alone');
+		}
+
+		pg_assert_same(array('closed', 1), $out['ready']);
+		pg_assert_same(array(array(array(9, 41, 'assist', 41)), 0), $out['by'], 'the keeper itself, on that card alone');
+		pg_assert_same(array('', 1), $out['the next alert'], 'closed already');
+		pg_assert_same(array('card', 'card', 'card', 'closed'), $out['mails']);
+	}
+}
+
+function test_site_keeper_emergency_switch_says_what_is_missing()
+{
+	$out = _site_keeper_emergency_taken(<<<'PHP'
+$row = function ($is) use ($ready) { $GLOBALS['facts'] = $is + $ready; $html = ws_keeper_emergency_kept_html(array('id' => 3), array('emergency' => array('integrity'))); return array(strpos($html, ' checked') !== false, strpos($html, '#ws-keeper-report') !== false); };
+$out['ready'] = $row(array()); $out['undone'] = $row(array('rests' => 'undone')); $out['no report'] = $row(array('report' => false));
+$facts = array('rests' => 'undone', 'report' => false) + $ready; $out['refused'] = array(ws_keeper_emergency_switch(array('id' => 1), 'integrity', true, 1000)['ok'], $woken);
+$facts = array('rests' => 'undone') + $ready; $out['on'] = array(ws_keeper_emergency_switch(array('id' => 1), 'integrity', true, 1000)['ok'], $woken);
+PHP
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('ready' => array(true, false), 'undone' => array(false, false), 'no report' => array(true, true), 'refused' => array(false, 0), 'on' => array(true, 1)), $out);
+	}
+}

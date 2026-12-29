@@ -42,7 +42,7 @@ function ws_keeper_emergency_steps()
 {
     return array(
         'integrity' => array(
-            'label' => lang('Close the site when files of the software were changed'),
+            'label' => lang('Turn the maintenance page on when the software\'s files were changed'),
             'help'  => lang('Visitors then see the maintenance page until a person opens the site again. A file of the software that somebody changes by hand closes the site too.'),
         ),
     );
@@ -234,8 +234,14 @@ function ws_keeper_emergency_switch($viewer, $code, $on, $now)
         return array('ok' => false, 'error' => $open['error']);
     }
 
-    if (!ws_keeper_emergency_facts($open['keeper'], $code)['allowed']) {
+    $facts = ws_keeper_emergency_facts($open['keeper'], $code);
+
+    if (!$facts['allowed']) {
         return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
+    }
+
+    if (!$facts['report']) {
+        return array('ok' => false, 'error' => lang('An emergency step needs a report address and a report channel. Give both, then turn it on.'));
     }
 
     if (!ws_keeper_emergency_wake()) {
@@ -483,7 +489,8 @@ function ws_keeper_emergency_kept_html($keeper, $plan)
         $facts = ws_keeper_emergency_facts($keeper, $code);
         $said = ws_keeper_emergency_said($facts, pg_ops_alerts_enabled());
         $rows .= ws_keeper_allow_switch_html('ws-keeper-emergency-' . $code, 'amber', 'bi-cone-striped', $step['label'], ($said !== '') ? $said : $step['help'],
-            $facts['rests'] === '', ' data-ws-keeper-do="ws_site_keeper_emergency" data-key="' . h($code) . '"', true);
+            $facts['rests'] === '', ' data-ws-keeper-do="ws_site_keeper_emergency" data-key="' . h($code) . '"', true,
+            $facts['report'] ? '' : ' <a href="#ws-keeper-report">' . h(lang('Report')) . '</a>');
     }
 
     return '<div><div class="pg-group-label mb-3">' . h(lang('Emergency steps')) . '</div>'

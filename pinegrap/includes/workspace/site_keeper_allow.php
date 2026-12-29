@@ -167,10 +167,10 @@ function ws_keeper_allow_agent_html($assistant, $duties)
  * @param bool   $weighs drawn in the warning tint
  * @return string HTML
  */
-function ws_keeper_allow_switch_html($id, $tone, $icon, $name, $line, $on, $marks, $weighs = false)
+function ws_keeper_allow_switch_html($id, $tone, $icon, $name, $line, $on, $marks, $weighs = false, $link = '')
 {
     return '<div class="pg-set-switch-row' . ($weighs ? ' ws-keeper-weighs' : '') . '"><span class="pg-icon-tile pg-tone-' . $tone . '" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>'
-        . '<span class="pg-set-fold-text"><label class="pg-set-fold-name" for="' . h($id) . '">' . h($name) . '</label><span class="pg-set-fold-line" id="' . h($id) . '-line">' . h($line) . '</span></span>'
+        . '<span class="pg-set-fold-text"><label class="pg-set-fold-name" for="' . h($id) . '">' . h($name) . '</label><span class="pg-set-fold-line" id="' . h($id) . '-line">' . h($line) . $link . '</span></span>'
         . '<input type="checkbox" class="pg-switch" id="' . h($id) . '" aria-describedby="' . h($id) . '-line"' . ($on ? ' checked' : '') . $marks . '></div>';
 }
 
