@@ -18,7 +18,7 @@ module: site_search_stats
 - Only a term whose every search found nothing shows the "Found nothing" tag in the warning tone instead of its count, whichever list it came from. The second list holds every term that found nothing at least once, so before #17115 a term found on 49 of 50 searches was tagged "Found nothing".
 - The title of the count or tag is `pg_dashboard_v2_sitesearch_label()`: "1 search", "12 searches", and "50 searches, 1 found nothing" while some searches found nothing and some did not (it read "1 searches" before #17115).
 - No search: the tiles at 0 and "Nobody searched the site in this period."
-- Foot: "Site search" to `visitors.php?p=<today|7d|30d>#site_search`, the overview on the card's period.
+- Foot: "Site search" to `visitors.php?tab=search&p=<today|7d|30d>#site_search`, the Search tab on the card's period.
 
 ## How is a term kept safe?
 - Terms are what visitors typed: plain text in the JSON, written with `textContent` only; the test refuses `innerHTML` in the script.

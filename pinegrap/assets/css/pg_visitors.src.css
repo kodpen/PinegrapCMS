@@ -1,7 +1,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The Visitors overview (visitors.php): the period bar, the section frame
+ * The Visitors screen (visitors.php): the tabs and the period field, the
+ * cards of its Overview tab, the section frame
  * and the shared pieces of includes/visitors/shell.php, then one labelled
  * block per section. Built to pg_visitors.min.css by tools/build_css.php.
  * Colours come from the panel's --pg-* tokens, light and dark alike.
@@ -18,54 +19,347 @@
 
 @layer custom {
 
-  /* ── Period bar and dates ───────────────────────────────────────────── */
+  /* ── Tabs and the period field ──────────────────────────────────────── */
 
-  .pg-visitors-period {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .5rem .75rem;
+  main.pg-visitors {
+    max-width: calc(1280px + 2rem);
+    margin-inline: auto;
   }
 
-  .pg-visitors-period select {
-    width: auto;
-    min-width: 10rem;
+  .pg-visitors-head {
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .pg-visitors-tabs {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .pg-visitors-tabs .pg-seg.has-more {
+    -webkit-mask-image: linear-gradient(to left, transparent, currentcolor 2.5rem);
+    mask-image: linear-gradient(to left, transparent, currentcolor 2.5rem);
+  }
+
+  .pg-visitors-when-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid var(--pg-field-line);
+    border-radius: 10px;
+    background: var(--pg-field-bg);
+    box-shadow: var(--pg-field-shadow);
+    font-size: var(--pg-text-2);
+    color: var(--pg-fg-body);
+    white-space: nowrap;
+  }
+
+  .pg-visitors-when-field:focus-visible {
+    outline: 2px solid var(--pg-accent);
+    outline-offset: 2px;
+  }
+
+  .pg-visitors-when-field > b {
+    font-weight: var(--pg-weight-strong);
+  }
+
+  .pg-visitors-when-field > .bi,
+  .pg-visitors-when-days {
+    color: var(--pg-fg-2);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pg-visitors-when-field > .bi-chevron-down {
+    margin-inline-start: auto;
+    font-size: var(--pg-text-count);
+  }
+
+  .pg-visitors-when-menu {
+    width: 300px;
+    max-width: calc(100vw - 2rem);
+    padding: 6px;
+    border-radius: 14px;
+  }
+
+  .pg-visitors-when-menu .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-size: var(--pg-text-2);
+  }
+
+  .pg-visitors-when-menu .menu-item[aria-current] {
+    font-weight: var(--pg-weight-strong);
+  }
+
+  .pg-visitors-when-menu .menu-item > .bi-check2 {
+    color: var(--pg-primary-ink);
+  }
+
+  .pg-visitors-when-menu .menu-item > .bi-check2,
+  .pg-visitors-when-menu .menu-item > small {
+    margin-inline-start: auto;
+  }
+
+  .pg-visitors-when-menu small {
+    font-size: var(--pg-text-meta);
+    color: var(--pg-fg-2);
+  }
+
+  .pg-visitors-when-menu .menu-divider {
+    margin: 6px 4px;
   }
 
   .pg-visitors-range {
-    display: inline-flex;
-    align-items: center;
-    gap: .375rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 6px 10px 10px;
   }
 
   .pg-visitors-range[hidden] {
     display: none;
   }
 
-  .pg-visitors-range input {
-    width: 8.5rem;
+  .pg-visitors-range > .pg-button {
+    grid-column: 1 / -1;
+    justify-content: center;
   }
 
-  .pg-visitors-compare {
+  .pg-visitors-when-compare {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 34px;
+    padding: 4px 10px;
+    font-size: var(--pg-text-2);
+    cursor: pointer;
+  }
+
+  .pg-visitors-when-compare small {
+    display: block;
+  }
+
+  @media (max-width: 575.98px) {
+    .pg-visitors-tabs,
+    .pg-visitors-when,
+    .pg-visitors-when-field {
+      width: 100%;
+    }
+  }
+
+  /* ── The Overview tab ───────────────────────────────────────────────── */
+
+  .pg-visitors-card,
+  .pg-visitors-attention {
+    min-width: 0;
+    padding: 16px 20px 14px;
+  }
+
+  .pg-visitors-attention {
+    padding: 4px 18px;
+    scroll-margin-top: calc(var(--pg-navbar-h, 3.5rem) + 1rem);
+  }
+
+  .pg-visitors-attention,
+  .pg-visitors-figs,
+  .pg-visitors-card {
+    margin-bottom: 16px;
+  }
+
+  .pg-visitors-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-bottom: 8px;
+  }
+
+  .pg-visitors-attention > .pg-visitors-card-head {
+    min-height: 44px;
+    margin: 0;
+  }
+
+  .pg-visitors-card-head > small {
+    font-size: var(--pg-text-2);
+    color: var(--pg-fg-2);
+  }
+
+  .pg-visitors-card-title {
+    margin: 0;
+    font-size: var(--pg-text-status-title);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .pg-visitors-attention .pg-visitors-card-title {
+    font-size: var(--pg-text-base);
+  }
+
+  .pg-visitors-card-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    margin-inline-start: auto;
+  }
+
+  .pg-visitors-link {
     display: inline-flex;
     align-items: center;
-    gap: .5rem;
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--pg-text-2);
+    font-weight: 550;
+    color: var(--pg-primary-ink);
+    text-decoration: none;
     white-space: nowrap;
   }
 
-  .pg-visitors-dates {
-    display: block;
-    font-size: .875rem;
-    font-weight: 600;
-    line-height: 1.3;
-    color: var(--pg-fg-emphasis);
+  .pg-visitors-link:hover {
+    text-decoration: underline;
   }
 
-  .pg-visitors-dates-before {
-    display: block;
-    font-size: .75rem;
-    line-height: 1.3;
+  .pg-visitors-attention-list,
+  .pg-visitors-moves {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--pg-text-base);
+  }
+
+  .pg-visitors-attention-list > li,
+  .pg-visitors-moves > li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 42px;
+    padding: 5px 0;
+    border-top: 1px solid var(--pg-border-color-translucent);
+  }
+
+  .pg-visitors-attention-list.is-collapsed > .pg-visitors-extra {
+    display: none;
+  }
+
+  .pg-visitors-attention-list .pg-pill {
+    flex: none;
+  }
+
+  .pg-visitors-attention-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Four figures: two and two between a phone and a full row, never three
+     and one. */
+  @media (max-width: 991.98px) {
+    .pg-visitors-figs {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .pg-visitors-figs .pg-report-fig-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
     color: var(--pg-fg-2);
+  }
+
+  .pg-visitors-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 0 16px;
+  }
+
+  .pg-visitors-pair .pg-report-bar-share {
+    color: var(--pg-fg-2);
+  }
+
+  .pg-visitors-moves > li {
+    min-height: 44px;
+  }
+
+  .pg-visitors-moves > li:first-child {
+    border-top: 0;
+  }
+
+  .pg-visitors-move-name {
+    display: grid;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .pg-visitors-move-name > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pg-visitors-move-name > b {
+    font-weight: 500;
+  }
+
+  .pg-visitors-move-name > small {
+    font-size: var(--pg-text-meta);
+    color: var(--pg-fg-2);
+  }
+
+  .pg-visitors-move-views,
+  .pg-visitors-move-change {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .pg-visitors-move-views {
+    font-weight: var(--pg-weight-strong);
+  }
+
+  .pg-visitors-move-change {
+    min-width: 64px;
+    font-size: var(--pg-text-2);
+    color: var(--pg-success-fg-emphasis);
+  }
+
+  .pg-visitors-move-change.is-bad {
+    color: var(--pg-tone-rose-text);
+  }
+
+  @media (max-width: 991.98px) {
+    .pg-visitors-pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* A phone: the link of an alert goes under its text, and the attention
+     card and the others keep a narrower padding. */
+  @media (max-width: 575.98px) {
+    .pg-visitors-attention-list > li {
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      padding: 9px 0;
+    }
+
+    .pg-visitors-attention-text {
+      flex-basis: 100%;
+    }
+
+    .pg-visitors-card {
+      padding: 14px 14px 10px;
+    }
   }
 
   /* ── Section frame ──────────────────────────────────────────────────── */
@@ -294,13 +588,13 @@
   }
 
   .pg-visitors-change.is-good {
-    color: var(--pg-success-fg-emphasis);
-    background: var(--pg-success-bg-subtle);
+    color: var(--pg-success-ink);
+    background: var(--pg-success-subtle);
   }
 
   .pg-visitors-change.is-bad {
-    color: var(--pg-danger-fg-emphasis);
-    background: var(--pg-danger-bg-subtle);
+    color: var(--pg-danger-ink);
+    background: var(--pg-danger-subtle);
   }
 
   .pg-visitors-change.is-none,
@@ -406,45 +700,6 @@
   .pg-visitors-chart {
     position: relative;
     min-height: 10rem;
-  }
-
-  /* ── Section: alerts ────────────────────────────────────────────────── */
-
-  .pg-visitors-alert-list {
-    display: grid;
-    gap: .5rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .pg-visitors-alert {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: .25rem .625rem;
-    padding: .625rem .875rem;
-    border: var(--pg-border-width) solid var(--pg-border-color-translucent);
-    border-radius: var(--pg-radius);
-    background: var(--pg-bg-body);
-  }
-
-  .pg-visitors-alert > .bi {
-    color: var(--pg-warning-ink);
-  }
-
-  .pg-visitors-alert.is-quiet > .bi {
-    color: var(--pg-danger-ink);
-  }
-
-  .pg-visitors-alert-text {
-    flex: 1 1 16rem;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .pg-visitors-alert-link {
-    white-space: nowrap;
   }
 
   /* ── Section: traffic ───────────────────────────────────────────────── */

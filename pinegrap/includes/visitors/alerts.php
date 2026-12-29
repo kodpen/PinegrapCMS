@@ -2,16 +2,13 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The alerts section of the Visitors overview, drawn first: one line for
- * each figure that fell sharply against the period before (visits, a
+ * The alerts of the Visitors screen, which its Overview tab draws first
+ * (pg_visitors_overview_attention()): one line for each figure that fell sharply against the period before (visits, a
  * landing page's visits, the conversion rate, Google clicks, a page's
  * Google clicks), and one when no visit has been recorded today although
- * yesterday had visits, which points at broken tracking. Each line carries
- * its figures and a link to the section that shows them. Nothing is stored:
+ * yesterday had visits, which points at broken tracking. Nothing is stored:
  * the alerts are worked out on every render from the same figures the other
  * sections read (pg_visitor_totals(), pg_visitor_breakdown(), pg_gsc_*()).
- * With nothing to report the section draws one quiet line, so the Visitors
- * menu's "Alerts" entry always has its anchor to land on.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -352,34 +349,6 @@ function pg_visitors_alerts_text(array $alert)
 }
 
 /**
- * The alerts as list items: an icon, the text and a link to the section.
- *
- * @param array $alerts the rules' answers
- * @param array $period pg_visitor_period()
- * @return string HTML
- */
-function pg_visitors_alerts_list(array $alerts, array $period)
-{
-    $sections = pg_visitors_sections();
-    $query = pg_visitor_period_query($period);
-    $items = '';
-
-    foreach ($alerts as $alert) {
-        $section = isset($sections[$alert['section']]) ? $alert['section'] : 'traffic';
-        $icon = ($alert['rule'] === 'quiet') ? 'bi-exclamation-octagon' : 'bi-graph-down-arrow';
-
-        $items .= '
-            <li class="pg-visitors-alert is-' . h($alert['rule']) . '">
-                <i class="bi ' . $icon . '" aria-hidden="true"></i>
-                <span class="pg-visitors-alert-text">' . h(pg_visitors_alerts_text($alert)) . '</span>
-                <a class="pg-visitors-alert-link" href="visitors.php?' . h($query) . '#' . h(pg_visitors_anchor($section)) . '">' . h($sections[$section]) . '</a>
-            </li>';
-    }
-
-    return '<ul class="pg-visitors-alert-list">' . $items . '</ul>';
-}
-
-/**
  * The Google alerts over the window the Google section reads: the overview
  * period's length, ending on the latest day with figures when the period
  * runs past it; none when the download does not reach the window before.
@@ -423,43 +392,22 @@ function pg_visitors_alerts_google(array $period)
 }
 
 /**
- * The section's frame around the alerts, or around one quiet line when
- * there are none: always drawn, so the menu's "Alerts" entry
- * (visitors.php#alerts) lands on it whatever the period.
+ * The alerts of a period, always against the earlier one.
  *
- * @param array $alerts the rules' answers
- * @param array $period pg_visitor_period()
- * @return string HTML
+ * @param array      $period pg_visitor_period()
+ * @param array|null $now    pg_visitor_totals() of the period, read when null
+ * @param array|null $before the same of the earlier period
+ * @return array the rules' answers
  */
-function pg_visitors_alerts_section(array $alerts, array $period)
+function pg_visitors_alerts_read(array $period, $now = null, $before = null)
 {
-    $body = $alerts
-        ? pg_visitors_alerts_list($alerts, $period)
-        : pg_visitors_empty(lang('No alerts for this period.'));
-
-    return pg_visitors_section('alerts', lang('Alerts'), $body);
-}
-
-/**
- * The section, with its empty-state line when nothing is to report.
- *
- * @param array $period pg_visitor_period()
- * @param array $user   validate_user()
- * @return string HTML
- */
-function pg_visitors_section_alerts(array $period, array $user)
-{
-    if (!function_exists('pg_visitor_totals') || !function_exists('pg_visitor_breakdown')) {
-        return pg_visitors_alerts_section(array(), $period);
-    }
-
     $from = (int) $period['from_ts'];
     $last = (int) $period['to_ts'] - 1;
     $previous_from = (int) $period['previous_from_ts'];
     $previous_last = (int) $period['previous_to_ts'] - 1;
 
-    $now = pg_visitor_totals($from, $last);
-    $before = pg_visitor_totals($previous_from, $previous_last);
+    $now = ($now === null) ? pg_visitor_totals($from, $last) : $now;
+    $before = ($before === null) ? pg_visitor_totals($previous_from, $previous_last) : $before;
 
     $alerts = array();
 
@@ -505,5 +453,5 @@ function pg_visitors_section_alerts(array $period, array $user)
         }
     }
 
-    return pg_visitors_alerts_section($alerts, $period);
+    return $alerts;
 }

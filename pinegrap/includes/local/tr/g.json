@@ -865,6 +865,7 @@
     "Google attribution": "Google kaynak gösterimi",
     "Google attribution (\"Google Maps\")": "Google kaynak gösterimi (\"Google Maps\")",
     "Google can be disconnected (another way to sign in remains)": "Google bağlantısı kesilebilir (başka bir giriş yolu var)",
+    "Google clicks": "Google tıklaması",
     "Google clicks fell by {var:1} %: {var:2} against {var:3} in the period before.": "Google tıklamaları %{var:1} düştü: önceki dönemde {var:3}, şimdi {var:2}.",
     "Google could not be read: see the activity log": "Google okunamadı: etkinlik kaydına bakın",
     "Google could not verify the site: {var:1}": "Google siteyi doğrulayamadı: {var:1}",

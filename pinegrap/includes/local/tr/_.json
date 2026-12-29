@@ -3838,6 +3838,7 @@
     "{var:1}, delivered from {var:2}": "{var:1}, {var:2} tarihinden itibaren teslim edilir",
     "{var:1}, descending": "{var:1}, azalan",
     "{var:1}, due {var:2}": "{var:1}, vade {var:2}",
+    "{var:1}, earlier period": "{var:1}, önceki dönem",
     "{var:1}, else \"{var:2}\"": "{var:1}, yoksa \"{var:2}\"",
     "{var:1}, ended on {var:2}": "{var:1}, {var:2} tarihinde bitti",
     "{var:1}, for {var:2}: {var:3}": "{var:1}, {var:2} için: {var:3}",
