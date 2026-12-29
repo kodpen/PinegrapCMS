@@ -21,11 +21,11 @@ description: Product import rows left out and why each list says so (too large, 
 - The readers are pure, in `includes/fn/ecommerce.php`: `pg_products_import_price_read()` (`cents`, `too_large`), `pg_products_import_row_prices()` (adds `too_large`), `pg_products_import_row_decimals_problem()` (`''`, `not_number`, `too_large`), `pg_products_import_quantity_refusal()` (`not_whole`, `not_number`, called once `pg_products_mass_quantity_value()` gave null).
 
 ## What happens to a row whose product is in the Recycle Bin?
-- The product lookup reads `recycled` when the bin's upgrade step has run (`pg_catalog_bin_ready()`); a binned product's row is left out and listed ("…because their product is in the Recycle Bin"), whether Update Existing Products is on or off. A binned product still holds its code (`pg_product_name_holder()`), so the row cannot create a new one either.
+- The product lookup reads `recycled` when the bin's upgrade step has run (`pg_catalog_bin_ready()`); a binned product's row is left out and listed ("…because their product is in the Recycle Bin"), whether Update Existing Products is on or off. It still holds its code (`pg_product_name_holder()`), so the row cannot create a new one.
 - Before (#4718, PR #4917) the import updated the binned product and counted it.
 
 ## How does an update find its product?
-- `UPDATE products … WHERE id = <the id the name lookup found>`; it used to be `WHERE name = …`, which changed every row of that name.
+- `UPDATE products … WHERE id = <the id the name lookup found>`, never by name (that changed every row of it).
 
 ## What guards it?
 - `tests/import_products_test.php` (price read, row prices, quantity refusal, the lists and messages, the bin check before Update Existing Products, the update by id), `tests/import_decimal_comma_test.php` (decimal problems).
