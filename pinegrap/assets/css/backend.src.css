@@ -32254,9 +32254,19 @@ button.ws-cal-more {
   color: var(--pg-fg-2);
   margin-bottom: .6rem;
 }
+/* The Work Calendar's two columns ask the window (xl:col-9, xl:col-3), while
+   the open Assistant column takes its share of the same window: a figure's box
+   had 16px there and "18" read as "1" above "8". In a row under 60rem the side
+   column stands under the grid, as in a narrower window: (60rem - 100%) * 999
+   is below zero, no floor, as long as the row is wider. */
+.row > :has(> .ws-cal-work, > .ws-cal-side) {
+  min-width: min(100%, (60rem - 100%) * 999);
+}
+/* Three figures a row where each has room for its word and a number of four
+   digits, two where not. */
 .ws-figures {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(5rem, (100% - 1rem) / 3), 1fr));
   gap: .5rem;
 }
 .ws-figure {
