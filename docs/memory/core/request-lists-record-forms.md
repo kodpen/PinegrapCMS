@@ -12,7 +12,6 @@ description: pg_request_refuse_lists(): the record forms (ads, menus, calendars,
 - `add_` and `edit_` of `ad`, `ad_region`, `auto_dialog`, `calendar`, `calendar_event_location`, `contact_group`, `container`, `currency`, `email_campaign_profile`, `field`, `key_code`, `login_region`, `menu`, `menu_item` and `product_attribute`; their shared forms are `includes/forms/<record>_form.php`.
 - `edit_comment.php`, `add_gift_card.php` and `edit_form_item_view.php`; `add_` and `edit_product_group.php`, which name the lists they draw (`products`, `selected_images`).
 - Edit Field tells its refusal on the fields list: the screen drops a message that comes with no typed values.
-- Not yet: the screens of #23514 (calendar event, cart quote, featured items, submitted form, supplier feed, markets, calendar feed, address book).
 - None of the others draws a list, so the screens pass no `$lists`. The product attribute options travel as JSON in the hidden `options` field.
 - The edit screens go back to `?id=` with the id the screen checked (`$id`). Edit Ad and Edit Ad Region keep `send_to`; Edit Menu keeps `from` and `send_to`; Create and Edit Menu Item keep them too (the create screen goes back to `?menu_id=`).
 
