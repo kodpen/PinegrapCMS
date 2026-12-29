@@ -65,3 +65,8 @@ function test_first_n_rows_a_task_email_reaches_the_whole_team()
 	pg_assert_false(strpos($source, 'LIMIT 500') !== false, 'the people are not cut');
 	pg_assert_contains('$count > count($tasks)', pg_test_function_source('ws_scheduled_digest_html'), 'a mail that lists 200 of more tasks says so');
 }
+
+function test_first_n_rows_quote_followups_are_settled_past_other_tasks()
+{
+	pg_assert_same(array(205, 210), first_n_rows_test_run('settled'), 'every follow-up of the job is closed, the tasks written by hand stay');
+}

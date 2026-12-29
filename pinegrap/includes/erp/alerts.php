@@ -648,33 +648,43 @@ function erp_quote_followups_settle()
 
     $closed = 0;
 
-    foreach ((array) db_items("SELECT t.id AS task_id, t.title, t.creator_id AS task_created_by,
-            q.id, q.full_number, q.valid_until, q.created_by, q.status, q.expiry_notified_at
-        FROM ws_refs r
-        INNER JOIN ws_tasks t ON t.id = r.source_id AND t.status IN ('todo', 'doing', 'waiting')
-        INNER JOIN erp_quotes q ON q.id = r.ref_id
-        WHERE r.source_type = 'task' AND r.ref_type = 'erp_quote' AND " . ws_task_live_sql('t') . "
-            AND (q.status <> 'open' OR q.expiry_notified_at = 0)
-        ORDER BY t.id LIMIT 200") as $row) {
+    // Only the tasks of the quote's own maker, whom a follow-up is opened
+    // as; read a batch at a time, as those they wrote or renamed stay.
+    $after = 0;
 
-        if (!erp_quote_followup_over($row) || !erp_quote_followup_own(array('title' => $row['title'], 'created_by' => $row['task_created_by']), $row)) {
-            continue;
+    do {
+        $rows = (array) db_items("SELECT t.id AS task_id, t.title, t.creator_id AS task_created_by,
+                q.id, q.full_number, q.valid_until, q.created_by, q.status, q.expiry_notified_at
+            FROM ws_refs r
+            INNER JOIN ws_tasks t ON t.id = r.source_id AND t.status IN ('todo', 'doing', 'waiting')
+            INNER JOIN erp_quotes q ON q.id = r.ref_id
+            WHERE r.source_type = 'task' AND r.ref_type = 'erp_quote' AND " . ws_task_live_sql('t') . "
+                AND (q.status <> 'open' OR q.expiry_notified_at = 0)
+                AND t.creator_id = q.created_by AND t.id > '" . $after . "'
+            ORDER BY t.id LIMIT 200");
+
+        foreach ($rows as $row) {
+            $after = (int) $row['task_id'];
+
+            if (!erp_quote_followup_over($row) || !erp_quote_followup_own(array('title' => $row['title'], 'created_by' => $row['task_created_by']), $row)) {
+                continue;
+            }
+
+            $user = pg_load_user_row((int) $row['created_by']);
+            $viewer = (is_array($user) && ((int) ($user['id'] ?? 0) > 0)) ? ws_viewer($user) : null;
+            $task = ws_task((int) $row['task_id']);
+
+            if (!is_array($viewer) || empty($viewer['member']) || !is_array($task)) {
+                continue;
+            }
+
+            $done = ws_task_set_status($viewer, $task, 'done');
+
+            if (!empty($done['ok'])) {
+                $closed++;
+            }
         }
-
-        $user = pg_load_user_row((int) $row['created_by']);
-        $viewer = (is_array($user) && ((int) ($user['id'] ?? 0) > 0)) ? ws_viewer($user) : null;
-        $task = ws_task((int) $row['task_id']);
-
-        if (!is_array($viewer) || empty($viewer['member']) || !is_array($task)) {
-            continue;
-        }
-
-        $done = ws_task_set_status($viewer, $task, 'done');
-
-        if (!empty($done['ok'])) {
-            $closed++;
-        }
-    }
+    } while (count($rows) === 200);
 
     return $closed;
 }

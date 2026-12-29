@@ -108,4 +108,29 @@ function ws_team_ids() { return range(1, 80); }
 take('workspace/scheduled', array('ws_scheduled_people'));
 $out['people'] = array(count(ws_scheduled_people(range(1, 90))), count(ws_scheduled_people(range(1, 90), true)));
 
+// The follow-ups of quotes: 210 tasks written by hand about a quote, then
+// 205 the job opened, all of quotes they no longer fit.
+function erp_quotes_ready() { return true; }
+function waf_table_has_column() { return true; }
+function pg_load_user_row($id) { return array('id' => $id); }
+function ws_viewer($user) { return array('member' => true); }
+function ws_task($id) { return array('id' => $id); }
+function ws_task_live_sql($alias) { return '1 = 1'; }
+function ws_task_set_status($viewer, $task, $status)
+{
+	$GLOBALS['con']->exec("UPDATE ws_tasks SET status = '" . $status . "' WHERE id = " . (int) $task['id']);
+
+	return array('ok' => true);
+}
+function erp_quote_followup_over($row) { return true; }
+function erp_quote_followup_own($task, $quote) { return ($task['title'] === 'Follow up') && ((int) $task['created_by'] === (int) $quote['created_by']); }
+$con->exec('CREATE TABLE ws_refs (source_type TEXT, source_id INT, ref_type TEXT, ref_id INT)');
+$con->exec('CREATE TABLE ws_tasks (id INT, title TEXT, creator_id INT, status TEXT)');
+$con->exec('CREATE TABLE erp_quotes (id INT, full_number TEXT, valid_until TEXT, created_by INT, status TEXT, expiry_notified_at INT)');
+fill('ws_tasks', 415, function ($i) { return array('id' => $i, 'title' => ($i <= 210) ? 'Call them' : 'Follow up', 'creator_id' => 5, 'status' => 'todo'); });
+fill('erp_quotes', 415, function ($i) { return array('id' => $i, 'created_by' => 5, 'status' => 'accepted', 'expiry_notified_at' => 0); });
+fill('ws_refs', 415, function ($i) { return array('source_type' => 'task', 'source_id' => $i, 'ref_type' => 'erp_quote', 'ref_id' => $i); });
+take('erp/alerts', array('erp_quote_followups_settle'));
+$out['settled'] = array(erp_quote_followups_settle(), (int) db_value("SELECT COUNT(*) FROM ws_tasks WHERE status = 'todo'"));
+
 echo '@@RESULT@@' . json_encode($out);
