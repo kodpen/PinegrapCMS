@@ -94,7 +94,7 @@ function test_erp_overdue_followup_is_off_by_default()
 	pg_assert_false(ERP_OVERDUE_FOLLOWUP, 'off by default');
 	pg_assert_same(0, (int) ERP_OVERDUE_FOLLOWUP_USER, 'nobody chosen by default');
 	pg_assert_contains('ERP_OVERDUE_FOLLOWUP', $source, 'the check asks the switch');
-	pg_assert_contains("erp_overdue_followups(\$candidates['new'])", $source, 'only the newly announced');
+	pg_assert_contains("erp_overdue_followups(\$invoices)", $source, 'only the newly announced');
 }
 
 // One open follow-up per invoice, opened as a Workspace member.

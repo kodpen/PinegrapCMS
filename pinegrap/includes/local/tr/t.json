@@ -9796,6 +9796,8 @@
     "The reminder would go in the past: pick a later day or time.": "Hatırlatma geçmişte kalıyor: daha ileri bir gün ya da saat seçin.",
     "The reminders for this invoice are put off until {var:1}.": "Bu faturanın hatırlatmaları {var:1} tarihine kadar ertelendi.",
     "The reminders for this invoice will resume.": "Bu faturanın hatırlatmaları sürecek.",
+    "The reminders for this line are put off until {var:1}.": "Bu satırın hatırlatmaları {var:1} tarihine kadar ertelendi.",
+    "The reminders for this line will resume.": "Bu satırın hatırlatmaları yeniden başlayacak.",
     "The remote backup copy failed": "Uzak yedek kopyası gönderilemedi",
     "The remote backup copy failed: {var:1}": "Uzak yedek kopyası gönderilemedi: {var:1}",
     "The remote backup copy was not sent: the backups there belong to {var:1}.": "Uzak yedek kopyası gönderilmedi: oradaki yedekler {var:1} adresine ait.",
