@@ -17,6 +17,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 
 $user = validate_user();
 
@@ -95,7 +96,7 @@ if ($vp_staff) {
     $vp_drawer = '
     <dialog class="drawer drawer-end" id="vp_add" aria-labelledby="vp_add_title" style="width:min(480px,100%);--pg-drawer-height:70vh"' . (isset($_GET['add']) ? ' data-open="1"' : '') . '>
         <form method="post" action="edit_volunteer_programme.php" class="d-flex flex-column h-100">
-            ' . get_token_field() . '
+            ' . get_token_field() . pg_form_saved_once_field() . '
             <div class="drawer-header">
                 <div class="flex-grow-1 min-w-0">
                     <h5 class="drawer-title mb-0" id="vp_add_title">' . h(lang('Add programme')) . '</h5>

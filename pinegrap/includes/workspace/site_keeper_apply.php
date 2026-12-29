@@ -544,6 +544,7 @@ function ws_keeper_why_said($why)
         'mailed'     => lang('The Site keeper wrote to this customer about the same thing before.'),
         'second'     => lang('Held by the second check.'),
         'unseen'     => lang('The second check is not shown a customer\'s data, so it waits for a person.'),
+        'drawn'      => lang('A picture here may hold words the second check cannot read, so it waits for a person.'),
         'agent'      => lang('The Site keeper\'s assistant works outside this site, which cannot see what it read, so a person puts this on the site.'),
         'sources'    => lang('The second check cannot be given the sources this was written from, so it waits for a person.'),
         'apart'      => lang('A source of this says two different things about the same matter, so it waits for a person.'),
@@ -572,6 +573,25 @@ function ws_keeper_leave($change, $said, $taken = false)
 }
 
 /**
+ * Whose words held a change, after its reason, in the job as it is kept now:
+ * the record was marked while the run went on.
+ *
+ * @param array  $job
+ * @param string $why ws_keeper_apply_why()
+ * @return string
+ */
+function ws_keeper_why_whose($job, $why)
+{
+    if ($why !== 'words') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+
+    return ws_keeper_words_held_by((array) ws_assist_job((int) $job['id']), $why);
+}
+
+/**
  * The last look before the write (ws_change_apply()): the change is taken
  * already, so no other run has it.
  *
@@ -587,7 +607,7 @@ function ws_keeper_write_refused($change)
     }
 
     $why = ws_keeper_apply_why($job, $change, time(), true);
-    $said = ($why === '') ? '' : (ws_keeper_why_said($why) ?: ws_keeper_why_said('permission'));
+    $said = ($why === '') ? '' : (ws_keeper_why_said($why) ?: ws_keeper_why_said('permission')) . ws_keeper_why_whose($job, $why);
 
     if ($said !== '') {
         ws_keeper_leave($change, $said, true);
@@ -622,7 +642,7 @@ function ws_keeper_apply($job, $actor, $change, $item)
         return false;
     }
 
-    $error = ws_keeper_why_said($why);
+    $error = ws_keeper_why_said($why) . ws_keeper_why_whose($job, $why);
 
     if ($why === '') {
         ws_assist_applying(true);

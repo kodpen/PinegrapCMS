@@ -1800,7 +1800,7 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $values)
     $config += pg_user_id_is_keeper($actor['id']) ? ws_keeper_run_config($run, $actor, (string) $node['id'], ws_site_keeper()) : array();
     // Words of a known other hand its text is filled with, before it opens anything.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
-    $config += pg_user_id_is_keeper($actor['id']) ? ws_keeper_words_start($run, (string) ($node['config']['instruction'] ?? '')) : array();
+    $config += pg_user_id_is_keeper($actor['id']) ? ws_keeper_words_start($run, (string) ($node['config']['instruction'] ?? '')) + array_intersect_key($tried, array('outside_record' => true)) : array();
 
     // Tried again on its own: the job before is asked once more, as an
     // answer it was storing while it failed may have come after, and the
@@ -2535,7 +2535,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
         if (!$judged && !ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
             $listed = ws_keeper_after_web_reads($job, $name, (array) $args);
-            ws_outside_words_mark($job, !$listed, $listed && (($args['source'] ?? '') === 'list'));
+            $article = !$listed && ($name === 'read_record') && (strtolower(trim((string) ($args['type'] ?? ''))) === 'form');
+            ws_outside_words_mark($job, !$listed, $listed && (($args['source'] ?? '') === 'list'), $article ? 'form:' . (int) ($args['id'] ?? 0) : '');
         }
     }
 
@@ -2913,9 +2914,15 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 }
             }
 
-            // Before the assistant has them: one of another hand marks the run.
-            if ($judged && empty($read['error']) && !ws_keeper_posts_inside($state['posts_read'] ?? null)) {
-                ws_outside_words_mark($job);
+            // Before the assistant has them: one of another hand is told by its number.
+            if ($judged && empty($read['error'])) {
+                $given = ws_keeper_posts_given($read, $state['posts_read'] ?? null);
+
+                if ($given === null) {
+                    ws_outside_words_mark($job);
+                }
+
+                $read = $given ?? $read;
             }
 
             unset($state['posts_read']);

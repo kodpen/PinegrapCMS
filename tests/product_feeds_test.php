@@ -122,6 +122,9 @@ function test_product_feeds_gtin_restricted_ranges()
 	pg_assert_same('', pg_product_feed_gtin('500123456789'), 'UPC-A coupon');
 	pg_assert_same('', pg_product_feed_gtin('12001234567890'), 'GTIN-14 of an in-store number');
 	pg_assert_same('9780306406157', pg_product_feed_gtin('9780306406157'), 'ISBN-13 is kept');
+	pg_assert_same('9780306406157', pg_product_feed_gtin('0-306-40615-2'), 'a ten-digit ISBN is sent as its 978 number');
+	pg_assert_same('9783161484100', pg_product_feed_gtin('3-16-148410-X'), 'the check digit X too');
+	pg_assert_same('', pg_product_feed_gtin('0306406153'), 'a wrong check digit is no ISBN');
 	pg_assert_same('8690000000005', pg_product_feed_gtin('8690000000005'), 'Turkish prefix 869 is kept');
 }
 

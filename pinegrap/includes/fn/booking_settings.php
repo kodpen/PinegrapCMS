@@ -52,10 +52,8 @@ function pg_booking_settings_int($value, $min, $max)
 }
 
 /**
- * A typed text as plain text on one line, at most $length characters. Tags
- * are taken out, but a "<" that opens no tag (followed by no letter, "/",
- * "!" or "?") is text: strip_tags() alone took "<3 you" or "<12" and
- * everything after it. Such a "<" opens no tag in HTML either. Pure.
+ * A typed text as plain text on one line, at most $length characters
+ * (pg_text_without_tags()). Pure.
  *
  * @param mixed $value
  * @param int   $length
@@ -63,22 +61,7 @@ function pg_booking_settings_int($value, $min, $max)
  */
 function pg_booking_settings_plain($value, $length)
 {
-    $value = str_replace("\x01", '', is_scalar($value) ? (string) $value : '');
-
-    // Again until nothing changes: taking "<b>" out of "<<b>i>" leaves "<i>".
-    for ($pass = 0; $pass < 10; $pass++) {
-        $kept = str_replace("\x01", '<', strip_tags((string) preg_replace('/<(?![a-zA-Z\/!?])/', "\x01", $value)));
-
-        if ($kept === $value) {
-            break;
-        }
-
-        $value = $kept;
-    }
-
-    if ($pass === 10) {
-        $value = strip_tags($value);
-    }
+    $value = pg_text_without_tags(is_scalar($value) ? $value : '');
 
     return mb_substr(trim((string) preg_replace('/\s+/u', ' ', $value)), 0, (int) $length, 'UTF-8');
 }

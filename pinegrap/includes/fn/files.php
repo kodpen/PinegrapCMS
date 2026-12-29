@@ -2084,12 +2084,14 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
                 'optimization_percent' => 0);
 
             if ($image_report['changed']) {
-                log_activity(pg_log_lang(array(
-                    'string' => 'image ({var:1}) was optimized on upload ({var:2} -> {var:3})',
-                    'vars'   => array(
-                        $file_name,
-                        convert_bytes_to_string($image_report['bytes_before'], 'auto'),
-                        convert_bytes_to_string($image_report['bytes_after'], 'auto')))));
+                log_activity(pg_staff_lang(function () use ($file_name, $image_report) {
+                    return lang(array(
+                        'string' => 'image ({var:1}) was optimized on upload ({var:2} -> {var:3})',
+                        'vars'   => array(
+                            $file_name,
+                            convert_bytes_to_string($image_report['bytes_before'], 'auto'),
+                            convert_bytes_to_string($image_report['bytes_after'], 'auto'))));
+                }));
             }
         }
 

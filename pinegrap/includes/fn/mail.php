@@ -607,7 +607,7 @@ function send_comment_email_to_administrators($comment_id)
             $comment_label = get_comment_label(array(
                 'label' => pg_product_question_mail_label($comment['kind'], $page['comments_label'])
             ));
-            $comment_label_lowercase = mb_strtolower($comment_label);
+            $comment_label_lowercase = pg_comment_label_in_sentence($comment_label);
             // What the comment is written on: its name and a record's code.
             $thread = pg_comment_admin_mail_thread($page['id'], $comment['item_type'], $comment['item_id']);
             // A product question has a subject of its own.

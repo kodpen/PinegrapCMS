@@ -57,6 +57,44 @@ function test_credit_heading_of_the_applied_list()
 	pg_assert_same('Applied Gift Cards', pg_credit_applied_heading(_test_credit_cards(array(array('card', 1), array('credit', 1)))));
 }
 
+// A card the total left nothing to pay is not among the cards listed, and the
+// names count the others alone.
+function test_credit_cards_that_pay()
+{
+	$cards = _test_credit_cards(array(array('credit', 13000), array('credit', 500), array('card', 900)));
+	pg_assert_same(array($cards[0]), pg_credit_cards_paying($cards, 1670));
+	pg_assert_same(array($cards[0], $cards[1]), pg_credit_cards_paying($cards, 13001));
+	pg_assert_same(array(), pg_credit_cards_paying($cards, 0));
+	pg_assert_same('Store credit', pg_credit_applied_heading($cards, 1670));
+	pg_assert_same('Applied Gift Cards', pg_credit_applied_heading($cards), 'a placed order keeps only the cards that paid');
+
+	$lines = pg_credit_totals_lines(_test_credit_cards(array(array('card', 900), array('card', 500))), 900);
+	pg_assert_same('Gift Card', $lines[0]['label']);
+}
+
+function test_credit_rows_taken()
+{
+	$row = function ($amount) { return array('id' => 1, 'amount' => $amount); };
+	pg_assert_same(array($row(16.7), $row(0.01)), pg_credit_rows_taken(array($row(16.7), $row(0), $row(0.01), $row(0.0000001))), 'less than a cent is a rounding rest');
+	pg_assert_same(array(), pg_credit_rows_taken(array(array('id' => 1, 'old_balance' => 5))), 'an order with nothing to pay takes from none');
+}
+
+// Order Preview leaves those out; Express Order lists every applied card, as
+// its code would otherwise be refused as applied with no link to take it off.
+function test_credit_only_order_preview_leaves_out_a_card_that_gives_nothing()
+{
+	$filter = '$applied_gift_cards = pg_credit_rows_taken($applied_gift_cards);';
+	$skip   = 'if (round($amount) <= 0) {';
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_order_preview.php');
+	pg_assert_contains($filter, $source, 'the layout and the widget');
+	pg_assert_contains($skip, $source, 'the built-in page');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_express_order.php');
+	pg_assert_same(false, strpos($source, $filter), 'the layout');
+	pg_assert_same(false, strpos($source, $skip), 'the built-in page');
+	pg_assert_contains("'html'); }, true);", $source, 'the heading counts every card listed');
+}
+
 function _test_credit_el($tag, $props = array(), $children = array())
 {
 	return array('type' => 'semantic', 'props' => array('tag' => $tag) + $props, 'children' => $children);

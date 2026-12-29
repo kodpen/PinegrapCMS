@@ -201,7 +201,7 @@ function test_tree_search_save_design_draws_its_pages()
 	pg_assert_same(7, (int) $run['revisions'][0][0]);
 	pg_assert_same(4, (int) $run['revisions'][0][1], 'the design');
 	pg_assert_contains('Visiting hours', $run['revisions'][0][2], 'the replaced tree');
-	pg_assert_same('publish', $run['revisions'][1][5]);
+	pg_assert_same('replace', $run['revisions'][1][5]);
 	pg_assert_same(array('page:7', 'page:8'), $run['owner'], 'translations see the change');
 }
 

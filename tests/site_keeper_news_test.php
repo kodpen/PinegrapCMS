@@ -448,7 +448,7 @@ PHP
 	}
 
 	$b = 'https://b.example/feed';
-	pg_assert_same(array('before a look' => '', 'named' => $b, 'not named' => '', 'another query' => '', 'under it' => '', 'climbs' => '', 'another host' => '', 'http of a listed https' => '', 'another port' => '',
+	pg_assert_same(array('before a look' => '', 'named' => $b, 'not named' => '', 'another query' => '', 'under it' => '', 'climbs' => '', 'another host' => '', 'http of a listed https' => $b, 'another port' => '',
 		'http as listed' => 'http://c.example/feed.xml', 'its https' => 'http://c.example/feed.xml', 'another duty' => '', 'taken off the list' => '', 'no longer in the feed' => '', 'away' => 'cdn.example', 'listed since' => ''), $ran);
 	pg_assert_contains('cdn.example', ws_keeper_news_said(array('looked' => 10, 'found' => 5, 'sources' => array($b => array('bad' => '', 'away' => 'cdn.example'))) + ws_keeper_news_kept(''), array($b), 20)[1]);
 }

@@ -131,11 +131,6 @@ function pg_course_switch_on()
 	return true;
 }
 
-function pg_pick_waves_ready()
-{
-	return true;
-}
-
 function pg_volunteer_ready()
 {
 	return true;

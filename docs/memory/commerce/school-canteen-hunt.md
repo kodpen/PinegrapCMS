@@ -26,14 +26,17 @@ description: "Bug hunt of a firm that cooks lunches for five schools (2026-12-29
 
 ## What is no fault here, but not there?
 - "Close this day" closes dates of a series; a lunch day made as an event of its own is only listed with a link.
-- The form is filled in once a meal: a week of two children is ten or more forms.
+- The form is filled in once a meal.
 - The Summary counts one question at a time, no dish by school; of a date it gives the number of answers alone, and of a text the latest five. The export does the rest.
 - Submitted Forms prints its own columns, not the answers: the list for the wall by class comes from the export.
 - The day page shows no allergens beside a ticket kind.
 - The check-in CSV has no form answers but a guest's name; a question named only `child` is not read as one, `child_name` is.
 - One invoice a month for many orders: #20545. No top-up by itself; a price per child cannot be set, an offer sees the customer.
 
-## What was not walked?
-- The flow that mails the kitchen's list, a balance paid out in money at the year's end, a whole class at once, the coupon for a third child.
+## What did the second walk find? (2026-12-29, no fault)
+- Kitchen's list: a flow at 20:05 on Mon-Thu mailed tomorrow's rows once, though the job ran three times. A list holds 50 rows.
+- Balance paid out: credit voided with a reason; the void writes no ERP entry (read in code).
+- Third child: the template "Buy 3 from a group, cheapest is free" at 50 % halves one piece in three.
+- A whole class: no screen returns many orders at once, each order is a return of its own. Three walked: refund, mail, ticket and places agree.
 
 Related: docs/memory/commerce/car-wash-prepaid-hunt.md, docs/memory/commerce/calendar-close-a-day.md, docs/memory/erp/erp-profit-gift-card.md

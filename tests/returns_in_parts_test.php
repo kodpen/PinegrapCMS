@@ -150,6 +150,6 @@ function test_returns_in_parts_count_on_the_order_screen()
 // translation does not find it: it is translated before the two are joined.
 function test_returns_in_parts_lines_speak_the_page()
 {
-	pg_assert_contains("'name' => (string) pg_tr_data_text((string) \$item['name'])", pg_test_function_source('pg_return_present'));
-	pg_assert_contains("'name' => (string) pg_tr_data_text((string) \$line['name'])", pg_test_function_source('pg_return_customer_view'));
+	pg_assert_contains("pg_order_line_apart_name(pg_tr_data_text((string) \$item['name'])", pg_test_function_source('pg_return_present'));
+	pg_assert_contains("pg_order_line_apart_name(pg_tr_data_text((string) \$line['name'])", pg_test_function_source('pg_return_customer_view'));
 }

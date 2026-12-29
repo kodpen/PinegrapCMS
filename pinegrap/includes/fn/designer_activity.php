@@ -279,6 +279,8 @@ function pg_designer_activity_sentence($action, $name)
             return lang(array('string' => 'changed {var:1} with the assistant', 'vars' => array($name)));
         case 'bundle':
             return lang(array('string' => 'published {var:1} with a release bundle', 'vars' => array($name)));
+        case 'replace':
+            return lang(array('string' => 'changed {var:1} with Find and Replace', 'vars' => array($name)));
         case 'applied':
             return lang(array('string' => 'applied a content change to {var:1}', 'vars' => array($name)));
         case 'page_recycle':

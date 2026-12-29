@@ -43,6 +43,7 @@ $GLOBALS['paid'] = array();
 function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $text['string']; foreach ((array) ($text['vars'] ?? array()) as $i => $v) { $out = str_replace('{var:' . ($i + 1) . '}', $v, $out); } return $out; }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function pg_log_lang($text) { return lang($text); }
+function pg_staff_lang(callable $build) { return $build(); }
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $text; }
 function escape($value) { return (string) $value; }
 function pg_send_to_url($fallback = '') { return $GLOBALS['case']['send_to'] ?? $fallback; }

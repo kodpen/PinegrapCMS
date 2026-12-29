@@ -26,6 +26,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// How far back an address is looked for: order_date is indexed, paid_at
+// is not.
+if (!defined('PG_PICK_WAITING_DAYS')) {
+    define('PG_PICK_WAITING_DAYS', 90);
+}
+
 /**
  * Whether the SMS Messages card's cod_code event is switched on, as stored.
  *

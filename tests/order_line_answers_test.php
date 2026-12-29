@@ -183,7 +183,7 @@ function test_order_line_answers_saved_names_the_proof_that_shows_the_old_ones()
 	pg_assert_same($saved . ' The proof the customer approved was made with the earlier answers: send a new version.', pg_order_line_answers_notice(1, 'approved'));
 
 	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_order_answers.php');
-	pg_assert_contains('$leave(\'\', pg_order_line_answers_notice($saved[\'changed\'], pg_order_line_answers_proof_state($order_id, $item_id), pg_order_made_forms_count($item_id)));', $screen);
+	pg_assert_contains('$leave(\'\', pg_order_line_answers_notice($saved[\'changed\'], pg_order_line_answers_proof_state($order_id, $item_id), pg_order_made_forms_count($item_id)), ($kept === \'\') ? \'\' : \' \' . $kept);', $screen);
 	pg_assert_contains("/includes/fn/order_made_forms.php'", $screen);
 }
 

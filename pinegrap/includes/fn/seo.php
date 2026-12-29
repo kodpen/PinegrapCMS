@@ -7573,6 +7573,32 @@ function perf_monitor_shutdown()
 }
 
 /**
+ * A text without its tags. A "<" that opens no tag (followed by no letter,
+ * "/", "!" or "?") is text and stays, as it does in HTML: strip_tags() alone
+ * takes "<3 you" or "<12" and everything after it. Pure.
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_text_without_tags($text)
+{
+    $text = str_replace("\x01", '', (string) $text);
+
+    // Again until nothing changes: taking "<b>" out of "<<b>i>" leaves "<i>".
+    for ($pass = 0; $pass < 10; $pass++) {
+        $kept = str_replace("\x01", '<', strip_tags((string) preg_replace('/<(?![a-zA-Z\/!?])/', "\x01", $text)));
+
+        if ($kept === $text) {
+            return $text;
+        }
+
+        $text = $kept;
+    }
+
+    return strip_tags($text);
+}
+
+/**
  * Plain text for a <title> or a meta description made from a catalog field:
  * tags and entities gone, white space folded, and when $max is given cut at
  * a word before $max characters with an ellipsis.
@@ -7584,7 +7610,7 @@ function perf_monitor_shutdown()
 function pg_sw_item_text($html, $max = 0)
 {
     $text = preg_replace('~<(script|style)\b[^>]*>.*?</\1\s*>~is', ' ', (string) $html);
-    $text = html_entity_decode(strip_tags(preg_replace('~<\s*(br|/p|/div|/li|/h[1-6])\b[^>]*>~i', ' $0', (string) $text)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = html_entity_decode(pg_text_without_tags(preg_replace('~<\s*(br|/p|/div|/li|/h[1-6])\b[^>]*>~i', ' $0', (string) $text)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $text = trim(preg_replace('~[\s\x{00A0}]+~u', ' ', (string) $text));
 
     $max = (int) $max;

@@ -18,7 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/php_run.php');
 
 /**
- * $body may use $pdo, run($step) (the notes of one run, 'paused' last when it
+ * $body may use $pdo (and give it functions with pg_test_sqlite_function()),
+ * run($step) (the notes of one run, 'paused' last when it
  * paused), $writes (every statement that writes), $stop_after (the write
  * after which the process is cut, null for none) and $spent (the pass has used
  * up its time). It fills $out.
@@ -35,8 +36,8 @@ function pg_test_migration_step_run($body)
 	return pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
 define('INSTALL_OR_UPDATE', true);
-$pdo = new PDO('sqlite::memory:');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+require $pg_dir . '/../tests/helpers/sqlite.php';
+$pdo = pg_test_sqlite();
 $writes = array();
 $stop_after = null;
 $spent = false;

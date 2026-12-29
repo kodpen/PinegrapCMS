@@ -912,16 +912,16 @@ function ws_command_split($body)
 }
 
 /**
- * Lower case with the Turkish letters folded to plain ones (ç → c, ğ → g,
- * ı → i, ö → o, ş → s, ü → u), so a name typed without them, or in
- * capitals, still meets it.
+ * Lower case with the marked Latin letters folded to plain ones (ç → c,
+ * ı → i, ş → s, é → e, ñ → n), so a name typed without them, or in capitals,
+ * still meets it.
  *
  * @param string $text
  * @return string
  */
 function ws_command_fold($text)
 {
-    return strtr(ws_lower($text), array('ç' => 'c', 'ğ' => 'g', 'ı' => 'i', 'ö' => 'o', 'ş' => 's', 'ü' => 'u', 'â' => 'a', 'î' => 'i', 'û' => 'u'));
+    return pg_transliterate_to_ascii(ws_lower($text));
 }
 
 /**

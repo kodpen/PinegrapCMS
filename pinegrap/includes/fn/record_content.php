@@ -74,20 +74,14 @@ function pg_rec_content_like($q)
 
 /**
  * A text folded for ordering and matching: lower case, Turkish dotted and
- * dotless i alike, ş ğ ç ö ü â î û as their plain letters. Pure.
+ * dotless i alike, marked Latin letters (ş, é, ñ) as their plain ones. Pure.
  *
  * @param string $text
  * @return string
  */
 function pg_rec_content_fold($text)
 {
-    $text = strtr((string) $text, array(
-        'ı' => 'i', 'İ' => 'i', 'I' => 'i', 'ş' => 's', 'Ş' => 's', 'ğ' => 'g', 'Ğ' => 'g',
-        'ç' => 'c', 'Ç' => 'c', 'ö' => 'o', 'Ö' => 'o', 'ü' => 'u', 'Ü' => 'u',
-        'â' => 'a', 'Â' => 'a', 'î' => 'i', 'Î' => 'i', 'û' => 'u', 'Û' => 'u',
-    ));
-
-    return function_exists('mb_strtolower') ? mb_strtolower($text, 'UTF-8') : strtolower($text);
+    return mb_strtolower(str_replace('I', 'i', pg_transliterate_to_ascii((string) $text)), 'UTF-8');
 }
 
 /**
@@ -202,6 +196,8 @@ function pg_rec_content_read($user, $req, $io)
     $only = (int) ($req['form'] ?? 0);
     $offset = max(0, (int) ($req['offset'] ?? 0));
     $may = function ($form) use ($user, $io) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+
         $role = (int) ($user['role'] ?? 3);
 
         return pg_rec_edit_may($user, ($role <= 2) || (!empty($user['manage_forms']) && $io['folder_edit']((int) $form['folder_id'], (int) $form['form_page_id'])));

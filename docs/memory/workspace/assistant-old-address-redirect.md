@@ -17,6 +17,7 @@ description: How an assistant sends an old address of the 404 log on to a page (
 - One table, `ws_ai_kind_finders()` (`ai_everyday_words.php`), a row a kind without a tag; a kind with a tag is found under its tag. The refusal of a guessed id and of `search_records`, `read_record` name it.
 - It is told only to who may change the kind (`ws_change_allowed()`): anyone else gets the plain refusal.
 - A new kind without a tag that no search finds is added there, or `tests/workspace_ai_kind_finders_test.php` fails.
+- The tool it names must note the ids it gives (`ws_ai_seen_record()`; for `read_module` in `ws_ai_pk_seen()`), or the right id is refused as a guess. The same test holds each kind to what notes it, and fails for one that names nothing.
 
 ## In a flow's job?
 - The same kind, report, marks and refusals: `ws_assist_reading_run()` runs `ws_report_ai_read()`, and the job's search and proposal go through `ws_ai_tool_run()` and `ws_ai_propose_refusal()`. The box needs the area Redirects.

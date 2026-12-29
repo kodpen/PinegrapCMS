@@ -12,7 +12,8 @@
  * What the screen posts:
  *   booking_resource[<id>|new][name], [enabled], [customer_sees], and the days
  *       out of use as rows [x_from][], [x_to][], [x_open][], [x_close][];
- *       new has [count] too, how many of them to add
+ *       new has [count] too, how many of them to add, and [order], the place
+ *       in the list after the last one (pg_booking_resources_added())
  *   booking_resource_order              every id in the list's order
  *   booking_need[<service id>|new][seen]
  *   booking_need[<service id>|new][<n>][]   the resources of one need; each
@@ -170,6 +171,54 @@ function pg_booking_resource_names($name, $count, $taken)
 }
 
 /**
+ * Whether the posted new rooms or devices stand already: the same names and
+ * values from the place in the list the add drawer was drawn with. So a form
+ * whose answer was lost adds nothing when it is sent again, and one drawn
+ * since, with the next place, does. Pure.
+ *
+ * @param array  $row    name, enabled, customer_sees, exceptions
+ * @param int    $count  how many are added
+ * @param mixed  $order  the posted place; none is never a form sent again
+ * @param array  $stored rows of booking_resources
+ * @param string $today  'YYYY-MM-DD' in the site's zone
+ * @return bool
+ */
+function pg_booking_resources_added($row, $count, $order, $stored, $today)
+{
+    $order = filter_var($order, FILTER_VALIDATE_INT, array('options' => array('min_range' => 0)));
+
+    if (($order === false) || ($row['name'] === '')) {
+        return false;
+    }
+
+    $before = array();
+    $standing = array();
+
+    foreach ($stored as $resource) {
+        if ((int) $resource['sort_order'] < $order) {
+            $before[mb_strtolower((string) $resource['name'], 'UTF-8')] = true;
+        } else {
+            $standing[(int) $resource['sort_order']] = $resource;
+        }
+    }
+
+    foreach (($count > 1) ? pg_booking_resource_names($row['name'], $count, $before) : array($row['name']) as $place => $name) {
+
+        $resource = $standing[$order + $place] ?? null;
+
+        if (($resource === null)
+            || ($name !== (string) $resource['name'])
+            || ($row['enabled'] !== (int) $resource['enabled'])
+            || ($row['customer_sees'] !== (int) $resource['customer_sees'])
+            || ($row['exceptions'] !== pg_booking_resource_days_ahead($resource['exceptions'], $today))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * The posted rooms and devices, checked: which rows to write and which boxes
  * are wrong. A name is needed and stands once in the list, whatever its case,
  * against the rows of this post as they will be and the others as they are; a
@@ -239,6 +288,10 @@ function pg_booking_resources_checked($posted, $stored, $today, $adding = false)
     $fold = function ($name) {
         return mb_strtolower($name, 'UTF-8');
     };
+
+    if (isset($values['new']) && pg_booking_resources_added($values['new'], $count, $posted['new']['order'] ?? null, $stored, $today)) {
+        unset($values['new']);
+    }
 
     // The names that stay, then each changed one against those before it.
     $taken = array();
@@ -697,6 +750,27 @@ function pg_booking_needs_save($service_id, $list)
 function pg_booking_needs_new_service($name, $now)
 {
     return (int) db_value("SELECT MAX(id) FROM booking_services WHERE name = '" . e($name) . "' AND created_at = '" . (int) $now . "'");
+}
+
+/**
+ * The stored service a posted new one is already, 0 when it is none: the same
+ * values on the same place of the order. The add drawer carries the place
+ * after the last service, so a form drawn once that service stands has the
+ * next one, and the same service wanted twice is added twice. Pure.
+ *
+ * @param array $values the new one's columns (as pg_booking_settings_service_clean() values)
+ * @param array $known  id => stored row (pg_booking_settings_services())
+ * @return int
+ */
+function pg_booking_settings_service_added($values, $known)
+{
+    foreach ($known as $id => $row) {
+        if (!pg_booking_settings_services_to_write(array($id => $values), array($id => $row))) {
+            return (int) $id;
+        }
+    }
+
+    return 0;
 }
 
 /**

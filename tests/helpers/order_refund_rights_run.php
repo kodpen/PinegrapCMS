@@ -78,6 +78,7 @@ function lang($text)
 }
 
 function pg_log_lang($text) { return lang($text); }
+function pg_staff_lang(callable $build) { return $build(); }
 function log_activity($text, $user = '')
 {
 	db::$log[] = $text;

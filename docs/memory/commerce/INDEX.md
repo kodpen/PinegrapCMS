@@ -153,6 +153,7 @@
 - bookings-clock-change-hunt.md: Walk of bookings, events, queue numbers, volunteer hours and the jobs over the days summer time begins and ends (2026-12-26): what was fixed, what read clean, what was left
 - bookings-decisions.md: Lasting rules of appointment bookings (plan closed in BK10): UTC times, no account needed, no new calendar engine, deposits via the form payment step, open retention work [decision: decisions-made-product-19.md, decisions-made-product-25.md, decisions-made-schema-10.md, decisions-made-schema-105.md, decisions-made-schema-9.md]
 - bookings-model.md: Appointment bookings model and slot engine: the three tables (11.0.157), hours JSON, slot rules (DST, buffers, lead, horizon, holidays), hold/confirm on the unique key, manage token [decision: decisions-made-schema-105.md]
+- bookshop-hunt.md: Bug hunt of a bookshop with the ERP (2026-12-29, #23389): price-bound books, two VAT rates, back orders, a school on account, an evening, ISBN; what was fixed, clean, left [decision: decisions-made-schema-136.md]
 - bought-access-shown.md: Where a buyer reads about bought access: a file names the day it ended and the order, the Account widget lists it, the Membership widget links one by member number
 - bought-not-shipped-hunt.md: Bug hunt (2026-12-23, PR #18612): a download, days of access and a membership bought from the product page to a year later; what was fixed, what read clean, what is left
 - bridal-shop-hunt.md: Bug hunt of a bridal shop from the first fitting to the wedding (2026-12-28, #22689), over the seams between bookings, a made-to-measure order, a hired tiara, the till, an exchange and the books [decision: decisions-made-product-431.md]
@@ -307,7 +308,7 @@
 - classic-product-page-no-shop-page.md: Classic product page (Catalog Detail page type) that no Catalog page names, or whose group's own attribute list leaves out an attribute: allowed, no warning in the error log, no search box (#22810)
 - classic-product-page-set.md: Classic product page of a group, products told apart by SKU; a variant set with every variant off sale answers 410 and is in no shop list, Catalog widget, search or sitemap [decision: decisions-made-product-438.md]
 - classic-screens-fixes-2026-11.md: Classic (system-layout) storefront screen fixes: shipping method warnings, cart edit buttons and payments asterisk, catalog RSS top group, comments switch links, receipt labels and currency
-- classic-store-pages-language.md: Classic store pages and checkout steps (cart, express order, receipt, order preview, shipping, billing) print every visitor text through lang(); {var:n} keys (PR #4472, #4795)
+- classic-store-pages-language.md: Classic store pages and checkout steps print every visitor text through lang(); {var:n} keys; "(1 of 2)" and the star of a required choice in the starter content's own layouts
 - climbing-hall-hunt.md: Bug hunt of an indoor climbing hall's two winter weeks (2026-12-29): passes, cards, a gift, the waiver, a course moved by a week, rented shoes, a party, a closed day and the evening's till together
 - clothing-shop-exchanges-hunt.md: Bug hunt of a clothing shop's exchanges (2026-12-24): returns in several parcels that add up to the cent, names on a translated page, how long an exchange takes today, what was left
 - club-kit-order-hunt.md: Bug hunt of a club's shared kit order (2026-12-25, PR #20745): personalised shirts ordered one by one in a three-week window, made in one run and sent to one place; what was fixed, read clean, left
@@ -518,6 +519,7 @@
 - express-order-tick-boxes.md: When the express order widget fills its billing tick boxes (opt_in, opt_in_sms, tax_exempt, update_contact), and the refused-submit fault it fixed.
 - express-order-widget-methods-last-address.md: Designed Express Order page, shipping methods: only the answer of the last request is drawn, and an address whose methods could not be read is asked for again (#19539)
 - express-order-widget-totals.md: Express order widget totals (designer pages) as submit_order() charges them: today's lines, order discount and its tax, gift cards, surcharge, shipping a kurus lower (pg_express_order_charged_totals)
+- fabric-shop-hunt.md: Bug hunt of a shop selling fabric by the metre and yarn by the dye lot (2026-12-29): returns on account, cut lengths, lots, kits, a remnant, rolls bought in dollars [decision: decisions-made-product-418.md, decisions-made-schema-139.md]
 - featured-and-new-items-screen.md: How Edit Featured & New Items checks the featured order, what it shows after a save, and its layout
 - featured-new-items-catalog-and-save.md: Which featured and new items a catalog page shows (enabled groups only, each product once before the cut) and which items an Edit Featured & New Items save changes
 - featured-new-items-hunt.md: Bug hunts of Edit Featured & New Items and the site's marks: an empty New on Date, a catalog card's group, a product that is only a select group's choice; what read clean
@@ -565,6 +567,7 @@
 - guest-shipment-lookup.md: Guest parcel lookup (track_shipment.php, PR #2116): order number + billing e-mail, neutral not-found answer, shipping fields only, how operators place it; limits in guest-shipment-lookup-limits [decision: decisions-made-product-176.md]
 - guest-typed-address.md: The shipping address a guest typed for an order stays in the checkout's forms after the sign-in (#18208): pg_checkout_saved_address(), the note in the session, when the address book is used again
 - header-cart-total-after-price.md: The header's cart region and the Cart Link widget show the same total as the cart under them after a product's price changed: both are drawn once the page has priced the cart
+- hearing-aid-shop-hunt.md: Bug hunt of a hearing aid and orthopaedic shop (2026-12-29, #23365): trial deposit, insurer, insoles with a proof, battery subscription, loan device; one fault, what read clean
 - hostel-beds-hunt.md: Bug hunt of a hostel that sells beds by the night (2026-12-28, #23043), from the booking to the till: how a bed is a dated ticket, what was fixed, read clean and left
 - import-decimal-cells.md: Product, contact and user imports read weight, dimensions, commission rate limit and affiliate commission rate with either decimal separator, as the screens do
 - import-products-hunt.md: Import Products bug hunt (2026-12-06, PR #14076): long rows, backslash cells, contact group access, spaced codes, rows without a code, .xlsx without cell references
@@ -699,6 +702,7 @@
 - new-site-shipping-mail-flow.md: A new installation's "Order Shipped" e-mail becomes an automation flow at the general job's first tick: who marks the conversion due, what the mark covers [decision: here]
 - new-site-shipping-mail.md: A new installation's enabled "Order Shipped" automatic e-mail: the starter's own row or a plain-text profile, when it is written (after a design template), how it is addressed, what an upgrade does
 - no-tax-outside-the-tax-area.md: The line "No tax: delivered to {country}, outside the shop's tax area." on an order: when it shows, where, and why an order from before the tax reason may stay silent (#19882, #21465) [decision: decisions-made-schema-122.md]
+- observatory-hunt.md: A public observatory walked as a bug hunt: viewing nights over midnight, a cloudy night called off, a school's class, a rented telescope, a voucher for a later night
 - offer-cheapest-gift-card.md: A gift card or donation is never the piece "the cheapest item" frees and fills no quantity of such an offer (#20540); pg_offer_line_is_money(), which kinds of money line exist, what other offers count [decision: decisions-made-product-363.md]
 - offer-cheapest-recipient.md: "The cheapest item" with the offer scope "Recipient" (#20541): conditions and the freed piece are each recipient's own; items that are not shipped, a cart without recipients, the Applied Offers list [decision: decisions-made-product-363.md]
 - offer-codes-hunt.md: Bug hunt of offer codes and key codes at the cart and checkout (2026-12-17): a link's code on the designer cart, competing codes by case, what read clean, what was left
@@ -829,6 +833,7 @@
 - order-line-proofs-storefront.md: Proofs of a buyer's own order over the storefront API: items[].proof of the order's answer, the file's bytes, approving or asking for changes, whose orders, the refusals, the cost
 - order-line-proofs-widget.md: The proofs card of the designed order page: the list order.proofs, its tokens and flag, who sees it, and how a shop with a saved design adds it from the palette
 - order-line-proofs.md: Proofs of order lines, start here: a proof per line with versions, the buyer's answer by a signed link, an order that waits, the reminder; which file holds what, PF1 to PF4 with PRs, left out [decision: decisions-made-product-341.md, decisions-made-product-383.md, decisions-made-product-416.md, decisions-made-schema-115.md]
+- order-line-sizes-apart.md: Two sizes of one product in an order have one name: the withdrawal page, its receipt, the return request and the return mails add the product's code, and only then
 - order-line-tax-reason.md: order_items.tax_reason, the short code that says why an order line was sold without tax: the codes, their order, who writes it, why an empty one says nothing [decision: here]
 - order-list-product-filter.md: All Orders' exact product filter (product_id=) beside the Product Name search; what Edit Product's Performance card links open (#13145)
 - order-long-words.md: A long product code, answer or address without a space breaks inside its cell on View Order, the receipt page, My Account's order and the receipt e-mail (PR #18537)
@@ -978,6 +983,7 @@
 - own-currency-whole-units.md: A shop whose own currency has no decimals (JPY, KRW, ISK, CLP, VND) rounds prices, tax, discounts and totals to whole units in a cart that is in no market, or in a market of that currency (#19727)
 - paid-newsletter-hunt.md: Bug hunt of a paid newsletter with a members' archive (2026-12-28, #23040): access, paying list, campaign, public faces; the export now names folder access; what read clean, what was left
 - paid-order-stock-gone.md: Stock or an event's last place gone while the shopper pays (#18222): the paid order is placed as submitted, the oversold bell says the places asked and left, a cart page opened meanwhile cuts nothing [decision: decisions-made-product-292.md]
+- paint-shop-hunt.md: Bug hunt of a paint shop that mixes colours (2026-12-29): a make for an order, a wrong tin, withdrawal, goods not sent abroad, painters on account, price per litre, a recall
 - panel-commerce-speed-census.md: Speed census of the panel's commerce lists and editors (measured again 2026-12-26): queries and time with 1 row and 40 or more, what still grows with the rows and in which function
 - panel-draws-no-deleted-picture.md: How a panel list draws a product's picture whose file was deleted: pg_product_rows_pictures_shown() asks the File Manager once for all rows and the list keeps its icon; which lists ask (#20378)
 - papers-a-year-later-hunt.md: Bug hunt (2026-12-25, #20732) of papers asked for 14 months after the sale, in a shop that changed since: how the clock was set back, what was fixed, what read clean, what was left [decision: decisions-made-product-357.md]
@@ -1322,10 +1328,12 @@
 - shipment-mail-recipient-names.md: The mail-merge field recipient_names of the "Order Shipped" and "Order Delivered" e-mails: whose parcel an e-mail speaks of, when it is empty, which addresses count, which name is written
 - shipment-mail-still-to-come.md: The mail-merge field still_to_come of the "Order Shipped" and "Order Delivered" e-mails: what of the order has not left yet, how pieces, days and several addresses are written, when it is empty
 - shipment-method-carrier.md: One reader (pg_shipment_methods) names the carrier of an address's shipping method for every place that shows a parcel; why the marketplace link differs
+- shipment-old-ship-day.md: The ship day the update gives an old parcel (shipping_tracking_numbers.shipped_at) is counted in the site's time zone, not the server's; why View Order offered to fix right shipment dates
 - shipment-row-schema.md: The shipment row since 2026.11.0 (11.0.20): carrier, status, date, source and warning columns on shipping_tracking_numbers, the unique parcel key, shipping_methods.carrier, the order_delivered action
 - shipment-tracking-hunt.md: Bug hunt of the parcel status tracking (agent channel message 10333): files read, marketplace delivered notice fixed (#10661), fresh label "no status yet" stop fixed in the drivers (#10660) [decision: here]
 - shipment-tracking.md: Carrier status polling (2026.11.0, PR #3157): shipment_tracking_job hourly in the light lane, which parcels are open, track() answers written back through the shipment write path, budgets, places
 - shipment-write-path.md: The single shipment write path (includes/fn/shipping.php): pg_shipment_record() upsert, pg_shipment_prune(), pg_shipment_delivered() once per address, the format warning, who calls it [decision: decisions-made-product-12.md, decisions-made-product-7.md]
+- shipped-delivered-count-speed.md: How the list count and the late figures of Shipped, Delivered and Shipping Status Shipped are read as a set over most of the shop, when they are not, the count_where hook of a list source, the figures
 - shipped-sample-phone-numbers.md: The sample telephone numbers of the shipped design templates (+90 555 000 .. ..), how they take the shop country's calling code everywhere on a new site, which writings are read
 - shipping-address-step-hunt.md: Bug hunt of the classic checkout's Shipping Address and Arrival step (2026-12-18): what was fixed, what read clean, what was left
 - shipping-bulk-import-hunt.md: Bug hunt of Import Tracking Numbers and Mark Shipped Selected (#16123): five import faults fixed, what read clean, what was left
@@ -1447,6 +1455,7 @@
 - subscriptions-address-my-account.md: The delivery address of a subscription in My Account: which rows show one, how the customer changes it among their address-book entries, what is said of the amount before saving, and a deleted entry
 - subscriptions-address-shop.md: The delivery address of a subscription on the panel's Subscriptions screen and over the Site API: the "Change address" dialog, the addresses route, the move with dry_run, who reads it [decision: here]
 - subscriptions-affiliate-commission.md: A store-run subscription's recurring affiliate commission is written from each paid renewal order, not by the calendar (#12769); legacy gateway profiles keep the calendar job [decision: here]
+- subscriptions-answers.md: The product form answers a subscription's next order carries, as the shop sees them: the subscription's page, GET /subscriptions/{id}, and the notice after a corrected order
 - subscriptions-card-moves-service.md: "Update card" after the shop changed its payment service saves the card at the new one and moves the subscription there: the switch, held renewals, the old card, what each driver can do
 - subscriptions-card-of-earlier-account.md: A subscription whose card belongs to an earlier account of the same service (a shop changed its Stripe or iyzico account): the renewal waits, the customer saves a new card, the shop sees it
 - subscriptions-change-mail.md: The mail after a subscription's goods are changed: campaign profile action subscription_updated ("Subscription Changed"), sent once the lock is let go, which amount it names [decision: here]
@@ -1542,6 +1551,7 @@
 - tiktok-shop-search-products.md: How the TikTok Shop connector reads Search Products by seller SKU: every page by next_page_token up to ten, why (a deleted product keeps its SKUs), who uses it
 - tiktok-shop-shipment.md: TikTok Shop parcel reported with Ship Package (self_shipment): the package's delivery option, its shipping provider matched from the parcel's carrier, the refusals and their reasons
 - tiktok-shop-stock-price.md: TikTok Shop stock and price through the queue: SKU ids looked up by seller SKU, Update Inventory and Update Price one product a call, paced by 429 and Retry-After
+- timber-yard-hunt.md: Walk of a yard selling timber and building supplies (2026-12-29, #23379): cubic metres bought, metres sold, cut boards, a builder's account, the counter; two faults fixed, what read clean, left
 - timed-entry-hunt.md: Bug hunt of timed-entry tickets (2026-12-28, #22438), from the day and hour to the door: an oversold kind without a bell, a return that listed tickets a reservation had lost, what was read clean
 - timed-entry-tickets.md: Timed entry for a museum, a tour or a venue, start here: kinds of ticket sharing an event's places, a moved date, the door's day, a closed day; which file holds what, TT1 to TT9 with PRs, left out [decision: decisions-made-schema-112.md]
 - to-ship-count-speed.md: How the To ship count and the quick filter counts of All Orders are read over a million orders: which rows, in which order, the figures, why it still takes seconds and why no index helps

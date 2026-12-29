@@ -1039,8 +1039,7 @@ function ws_wtable_export_formats()
 function ws_wtable_export_file_name($name, $table_id, $format = 'xlsx')
 {
     $extension = in_array((string) $format, ws_wtable_export_formats(), true) ? (string) $format : 'xlsx';
-    $ascii = strtr((string) $name, array('ç' => 'c', 'Ç' => 'C', 'ğ' => 'g', 'Ğ' => 'G', 'ı' => 'i', 'İ' => 'I', 'ö' => 'o', 'Ö' => 'O', 'ş' => 's', 'Ş' => 'S', 'ü' => 'u', 'Ü' => 'U'));
-    $ascii = trim((string) preg_replace('/[^A-Za-z0-9._-]+/', '_', $ascii), '._-');
+    $ascii = trim((string) preg_replace('/[^A-Za-z0-9._-]+/', '_', pg_address_to_ascii((string) $name)), '._-');
 
     return (($ascii === '') ? 'table-' . (int) $table_id : substr($ascii, 0, 80)) . '.' . $extension;
 }

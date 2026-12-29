@@ -149,3 +149,23 @@ function test_erp_make_screens_say_the_shortage_a_line_at_a_time()
 		pg_assert_true(strpos($source, 'add_warning(erp_stock_shortage_texts(') === false, $screen);
 	}
 }
+
+function test_erp_make_screens_tell_the_sizes_of_one_name_apart_by_their_code()
+{
+	// The sizes of a set share their name; only the code says which is which.
+	$tins = array(
+		array('product_id' => 1, 'product_name' => 'Wall paint', 'product_code' => 'PAINT-1', 'quantity' => '1.0000', 'cost_total' => 100, 'unit_cost' => '1.00'),
+		array('product_id' => 2, 'product_name' => 'Wall paint', 'product_code' => 'PAINT-10', 'quantity' => '1.0000', 'cost_total' => 1000, 'unit_cost' => '10.00'),
+	);
+
+	pg_assert_same('1 × Wall paint (PAINT-1), 1 × Wall paint (PAINT-10)', pg_erp_make_list_products_text($tins));
+
+	pg_assert_contains("erp_line_code_html(\$item['product_code'] ?? '', \$item['product_name'])", pg_test_function_source('erp_make_items_table'), 'The lists of a make');
+
+	// A product without a name is named by its code already; one deleted has none.
+	$plain = array('product_id' => 3, 'product_name' => 'TINT', 'product_code' => 'TINT', 'quantity' => '1.0000', 'cost_total' => 0, 'unit_cost' => '0.00');
+	pg_assert_same('1 × TINT', pg_erp_make_list_products_text(array($plain)));
+	pg_assert_same('1 × TINT', pg_erp_make_list_products_text(array(array('product_code' => null) + $plain)));
+	pg_assert_contains("array('expr' => 'p.name', 'in' => 'm.id IN (SELECT s.make_id FROM erp_make_items s INNER JOIN products p", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/erp_make_list.php'), 'A code typed in the search finds its makes');
+	pg_assert_contains("erp_line_code_html(\$move['product_sku'], \$name)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_stock.php'), 'Stock movements');
+}

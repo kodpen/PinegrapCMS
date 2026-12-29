@@ -89,7 +89,7 @@ function email($mail)
 
 foreach (array(
 	'pg_outside_mail_language', 'pg_outside_mail_lang', 'pg_outside_mail_account_lang', 'pg_site_lang', 'pg_auto_campaign_translated',
-	'pg_order_log_money', 'pg_referral_mail_reward', 'pg_referral_mail_body',
+	'pg_order_base_money_text', 'pg_referral_mail_reward', 'pg_referral_mail_body',
 	'pg_account_email_drawn', 'pg_account_email_body', 'pg_account_email_send_welcome', 'pg_account_email_reset_unsent', 'pg_account_email_send_reset',
 	'pg_tr_script_url', 'pg_fs_send_confirmation',
 	'pg_event_tickets_order_mail',

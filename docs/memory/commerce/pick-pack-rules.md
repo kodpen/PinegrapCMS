@@ -6,7 +6,7 @@ module: pick_pack
 
 ## What does `includes/fn/pick_pack.php` hold?
 - Only pure functions: no query, no lang text. Callers hand in the rows they read and store what comes back.
-- Loaded by `functions.php` through `includes/fn/pick_waves.php` (the wave screens' module, `pick-pack-waves.md`).
+- Loaded by `includes/fn/pick_waves.php` (`pick-pack-waves.md`), which its callers load (`core/functions-manifest-load.md`).
 
 ## How are shelf addresses sorted?
 - `pg_pick_bin_compare()`: parts are runs of digits or letters, other characters only separate; numbers by value ("A-3" before "A-10", "03" = "3"), letters without case, a number before a letter, a shorter address first.

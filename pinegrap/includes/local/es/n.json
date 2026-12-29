@@ -2528,7 +2528,7 @@
     "No money of this refund is left on that invoice.": "En esa factura no queda dinero de este reembolso.",
     "No money was given back: the buyer kept every part of the returned sets.": "No se devolvió dinero: el comprador se quedó con todas las partes de los conjuntos devueltos.",
     "No money was given back: the order stands on the customer's account, and the return invoice takes the goods off it.": "No se devolvió dinero: el pedido está en la cuenta del cliente, y la factura de devolución descuenta de ella la mercancía.",
-    "No money was given back: the payment of this order had not arrived.": "No se devolvió dinero: el pago de este pedido no había llegado.",
+    "No money was given back: the payment of this order had not arrived in full.": "No se devolvió dinero: el pago de este pedido no había llegado por completo.",
     "No money was given back: the return paid the exchange order.": "No se devolvió dinero: la devolución pagó el pedido de cambio.",
     "No money was taken": "No se cobró dinero",
     "No money was taken.": "No se cobró dinero.",

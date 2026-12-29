@@ -130,7 +130,7 @@ if ($action === 'edit') {
     $message = pg_comment_own_message($_POST['message'] ?? '');
 
     if ($message === '') {
-        $label = mb_strtolower(get_comment_label(array('label' => $facts['label'])));
+        $label = pg_comment_label_in_sentence(get_comment_label(array('label' => $facts['label'])));
         comment_own_refuse('empty', lang(array('string' => 'A {var:1} is required.', 'vars' => $label)), 400);
     }
 

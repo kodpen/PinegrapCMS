@@ -4,7 +4,7 @@ description: A Workspace screen's one-line bar (My Tasks first): "Filter", its b
 ---
 
 ## What is the rule of a Workspace screen's bar?
-- One `.pg-toolbar.ws-bar` line in a `.ws-bar-frame`, never a second row. Order: the main action (`pg-button-fill`, at most one), a second action, date stepping, the views; the grow slot; switches, "Filter", the search, "⋯" for rare actions (board S1 of `workspace/workspace-interface-drawing/screens.html` (removed once built; in git at `592ad1f18a`), #11104).
+- One `.pg-toolbar.ws-bar` line in a `.ws-bar-frame`, no second row but for the two below. Order: the main action (`pg-button-fill`, at most one), a second action, date stepping, the views; the grow slot; switches, "Filter", the search, "⋯" for rare actions (board S1 of `workspace/workspace-interface-drawing/screens.html` (removed once built; in git at `592ad1f18a`), #11104).
 - The frame is a size container (`ws-bar`) and gives the 12 px top edge; the bar stands inside the shell's padding, unlike the full-width `#ws-root > .pg-toolbar` of the older screens (`workspace/workspace-screen-frame.md`).
 - Built with the helpers of `assets/js/workspace.js`, after `skeleton()`: `barViews()`, `barFilter()`, `barSearch()`, `emptyScreen()`, `barEmptyFound()`. Classes in the block "Look A: screen bar with filters, empty screen" of `backend.src.css`.
 
@@ -15,7 +15,7 @@ description: A Workspace screen's one-line bar (My Tasks first): "Filter", its b
 - `inline: true` lets up to three fields stand in the bar at 1100 px and up, "Filter" then only below (Decision Timeline's case); more than three always go behind it.
 
 ## What happens on a narrow bar or a phone?
-- The views are a `pg-seg` and a select; the stylesheet shows the select once the bar is 1000 px or narrower (`@container ws-bar`). The search then gives way first, so the line never wraps. My Tasks has widths of its own and may wrap at a large text: `workspace/my-tasks-bar-one-line.md`.
+- The views are a `pg-seg` and a select; the stylesheet shows the select once the bar is 1000 px or narrower (`@container ws-bar`). The search then gives way first, so the line never wraps. My Tasks (`workspace/my-tasks-bar-one-line.md`) and the Decision Timeline may wrap.
 - Below 576 px "Filter" keeps its icon and count, the word goes; `phone` parts of `barFilter()` (the Agent channels switch, the timeline's "Notes too") leave the bar and open in the box. My Tasks' views and its "Filter" are in the bar's "⋯" there (RL12, `workspace/workspace-rounder-look-lists-rest.md`).
 
 ## How is an empty screen drawn?

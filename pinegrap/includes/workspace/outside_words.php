@@ -126,14 +126,16 @@ function ws_outside_words_start($run, $context, $graph, $instruction, $list)
  * @param bool  $else they are not a web page's that the job's own list names
  *                    (site_keeper_after_web.php)
  * @param bool  $own  they are titles of the articles its duty wrote
+ * @param string $record the one record they stand in (kind:id), '' for none
  */
-function ws_outside_words_mark($job, $else = true, $own = false)
+function ws_outside_words_mark($job, $else = true, $own = false, $record = '')
 {
     $marks = array('outside_words' => 1) + ($else ? array('outside_else' => 1) : array()) + ($own ? array('outside_own' => 1) : array());
 
     if (array_diff_key($marks, array_filter((array) json_decode((string) ($job['config'] ?? ''), true)))) {
-        ws_assist_config_change((int) $job['id'], function ($config) use ($marks) {
-            return $marks + $config;
+        ws_assist_config_change((int) $job['id'], function ($config) use ($marks, $record) {
+            // The first one stays: it is what makes the run wait.
+            return $marks + $config + ((($record !== '') && empty($config['outside_else'])) ? array('outside_record' => $record) : array());
         });
     }
 }

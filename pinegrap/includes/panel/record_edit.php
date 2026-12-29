@@ -31,6 +31,8 @@ if (!defined('PG_PANEL_ACTIONS')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+
 /**
  * The HTTP status of a read or save answer that is not ok: 404 for a
  * missing item, 403 for a refused person, 409 for a conflict or a change

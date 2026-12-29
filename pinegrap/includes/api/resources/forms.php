@@ -3042,6 +3042,8 @@ function api_form_update_address_values($fields, $kinds, $answers, $stored) {
 // $answers  the update's typed answers, field id => value
 function api_form_update_address_refusal($row, $fields, $answers) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+
 	$page_id = (int)$row['page_id'];
 
 	$kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds($page_id) : array();

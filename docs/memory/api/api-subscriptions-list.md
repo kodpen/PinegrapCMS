@@ -14,6 +14,8 @@ description: GET /subscriptions and /subscriptions/{id} (customers:read): every 
 - `next_charge_at` is `pg_subscription_operator_next_charge()`, the screen's rule: null for an ended row, one cancelled with a payment due and a held one. The stored date stays on such rows, and the API used to show it as a charge to come.
 - The moves stay on the customer routes (`api-customer-subscriptions.md`).
 
+- The single read is `SubscriptionDetail`: the same fields and `answers`, the product form answers the next order carries, in the shape of an order line's; null without `orders:read`, empty for none (`commerce/subscriptions-answers.md`, #23095).
+
 ## Which rows does the user role (3) reach?
 - `api_subscription_owner_filter($owner)`: '' below role 3, else `pg_contact_owner_sql($owner['id'], 'u.user_contact')`: the subscriptions of the customers in the owner's contact groups; an account that is no contact is outside; `GET /subscriptions/{id}` answers 404 outside, as the customers routes do.
 
