@@ -264,7 +264,7 @@ function test_image_editor_image_pick_says_refusal()
 		. 'e.root = { appendChild: function (n) { n.parentNode = this; }, removeChild: function () {} };' . "\n"
 		. 'e.showMessage = function (text, error) { said.push([text, !!error]); };' . "\n"
 		. 'e.addPicture = function (f) { added.push(f.name); return f.ok ? Promise.resolve() : (f.frame ? undefined : Promise.reject(new Error("broken"))); };' . "\n"
-		. 'global.picked = [{ name: "a.heic", type: "image/heic" }, { name: "b.png", type: "image/png", ok: true }, { name: "c.png", type: "image/png", frame: true }, { name: "d.txt", type: "text/plain" }];' . "\n"
+		. 'global.picked = [{ name: "a.heic", type: "image/heic" }, { name: "b.png", type: "image/png", ok: true }, { name: "c.png", type: "image/png", frame: true }, { name: "d.txt", type: "text/plain" }, { name: "e.HEIC", type: "" }, { name: "f.jpg", type: "image/jpeg" }];' . "\n"
 		. 'e.pickPictures();' . "\n"
 		. 'setTimeout(function () { console.log(JSON.stringify({ added: added, said: said })); }, 20);'
 	);
@@ -274,6 +274,73 @@ function test_image_editor_image_pick_says_refusal()
 	}
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
-	pg_assert_same(array('a.heic', 'b.png', 'c.png'), $r['added'], 'the pictures go to addPicture(), in order');
-	pg_assert_same(array(array('importBroken', true)), $r['said'], 'the one the browser cannot open is said');
+	pg_assert_same(array('a.heic', 'b.png', 'c.png', 'f.jpg'), $r['added'], 'the pictures go to addPicture(), in order');
+	pg_assert_same(array(array('importHeic', true), array('importHeic', true), array('importBroken', true)), $r['said'],
+		'the ones the browser cannot open are said, a HEIC photo with what to do, without a type too');
+}
+
+// Import, a drop and a paste refuse a HEIC photo with what to do with it: a
+// browser gives such a file no type, and "Import takes pictures" left the
+// person holding a picture without a way on.
+function test_image_editor_import_says_heic()
+{
+	$r = image_editor_drop_node(
+		'var f = function (type, name) { return M.heicFile({ type: type, name: name }); };' . "\n"
+		. 'console.log(JSON.stringify({ name: f("", "IMG_1.HEIC"), heif: f("", "a.heif"), type: f("image/heic", "image"), jpg: f("image/jpeg", "a.jpg"), word: f("", "heic.pdf"), none: M.heicFile(null) }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('name' => true, 'heif' => true, 'type' => true, 'jpg' => false, 'word' => false, 'none' => false), $r, 'by the type or the name');
+
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_artboard.js');
+	pg_assert_contains("this.importSays(f, 'importRefused')", $js, 'Import says it');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+	$board = pg_image_editor_strings();
+	pg_assert_contains('{name}', $board['importHeic'], 'the sentence names the file');
+	pg_assert_contains('JPEG', $board['importHeic'], 'and what to do');
+}
+
+// Several pictures chosen at once (Import, the Image tool) or pasted land one
+// step apart as dropped ones do: laid exactly on each other only the last was
+// seen, and the others looked as if they had not come.
+function test_image_editor_chosen_pictures_step_apart()
+{
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.navigator = { platform: "Linux" };' . "\n"
+		. 'global.document = { activeElement: null, addEventListener: function () {}, createTextNode: function () { return {}; }, createElement: function () {'
+		. ' return { on: {}, attrs: {}, style: {}, setAttribute: function (k, v) { this.attrs[k] = v; }, appendChild: function () {},'
+		. ' addEventListener: function (type, fn) { this.on[type] = fn; }, click: function () { this.files = global.picked; this.on.change(); } }; } };' . "\n"
+		. 'global.location = { origin: "https://example.test" }; window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_artboard') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_drop_node($head
+		. 'var Editor = window.PgImageEditor.parts.Editor, e = Object.create(Editor.prototype), spots = [];' . "\n"
+		. 'e.root = { appendChild: function (n) { n.parentNode = this; }, removeChild: function () {} };' . "\n"
+		. 'e.ready = true; e.importApi = function () { return false; };' . "\n"
+		. 'e.addPicture = function () { spots.push(this.dropSpot ? [this.dropSpot.at, this.dropSpot.n] : null); return Promise.resolve(); };' . "\n"
+		. 'global.picked = [{ name: "a.jpg", type: "image/jpeg" }, { name: "b.jpg", type: "image/jpeg" }];' . "\n"
+		. 'var out = {}, take = function (name, fn) { spots = []; fn(); out[name] = spots; out[name + "After"] = !!e.dropSpot; };' . "\n"
+		. 'take("import", function () { e.pickImports(); });' . "\n"
+		. 'take("image", function () { e.pickPictures(); });' . "\n"
+		. 'take("paste", function () { e.onPaste({ target: { tagName: "BODY" }, clipboardData: { files: global.picked }, preventDefault: function () {} }); });' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+
+	foreach (array('import', 'image', 'paste') as $way) {
+		pg_assert_same(array(array(null, 0), array(null, 1)), $r[$way], $way . ': the middle, each next one a step on');
+		pg_assert_false($r[$way . 'After'], $way . ': the spot is forgotten');
+	}
 }

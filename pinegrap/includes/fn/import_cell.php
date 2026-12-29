@@ -7,7 +7,8 @@
  * Import Submitted Forms (submitted_form_import.php). Each import turns the
  * answer into what its own store keeps; the formula guard an export puts on
  * a cell comes off before, with pg_csv_formula_unguard(). A workbook's own
- * dates arrive here as ISO text, already counted by the sheet reader.
+ * dates arrive here as ISO text, already counted by the sheet reader. And how
+ * a text cell is compared with the stored text (pg_import_line_ends_kept()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -155,4 +156,24 @@ function pg_import_cell_number($text, $thousands)
     $text = ltrim(($mark === ',') ? str_replace(',', '.', $text) : $text, '+');
 
     return preg_match('/^-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/', $text) ? $text : null;
+}
+
+/**
+ * The text a cell writes over a stored one: the stored text itself when the
+ * two differ in their line ends alone, since a spreadsheet or a text editor
+ * turns CRLF into LF, or back, when it saves a file. Pure.
+ *
+ * @param mixed $cell
+ * @param mixed $stored
+ * @return string
+ */
+function pg_import_line_ends_kept($cell, $stored)
+{
+    $plain = function ($text) {
+        return str_replace(array("\r\n", "\r"), "\n", $text);
+    };
+    $cell = (string) $cell;
+    $stored = (string) $stored;
+
+    return ($plain($cell) === $plain($stored)) ? $stored : $cell;
 }

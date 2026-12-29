@@ -172,6 +172,13 @@ function test_workspace_assist_site_card_html()
 	pg_assert_contains('return confirm(', $html, 'Stop all asks first');
 	pg_assert_contains('data-pgdrawer="open" data-bs-target="#pgset-ws-assist-never"', $html, 'Edit opens the drawer in the dialog');
 
+	// With no job open the button is there for a run that would be gone on with.
+	foreach (array(array(0, 0, true), array(0, 1, false), array(2, 0, false)) as $case) {
+		$html = ws_assist_site_card_html(array('today' => array('open' => $case[0], 'carries' => $case[1]) + $v['today']) + $v);
+		$from = strpos($html, 'name="ws_assist_stop_all"');
+		pg_assert_same($case[2], strpos(substr($html, $from, strpos($html, ' onclick=', $from) - $from), ' disabled') !== false, implode(' ', array_map('intval', $case)));
+	}
+
 	$v['admin'] = false;
 	$html = ws_assist_site_card_html($v);
 	pg_assert_false(strpos($html, 'name="ws_assist_card"') !== false, 'nothing is posted for another role');
@@ -231,10 +238,18 @@ function test_workspace_assist_site_card_read_where_the_box_reads()
 	pg_assert_contains('|| ($ai && !pg_user_id_is_keeper($job[\'actor_id\']) && ws_assist_site_ai_spent());', $jobs, 'a refused request of Pinegrap AI');
 	pg_assert_contains("\$verdict = 'tokens';", $list, 'between records');
 	pg_assert_contains('ws_assist_site_outside_refusal(ws_assist_site_settings()', $box, 'the box\'s check');
-	pg_assert_contains('ws_assist_site_stop_all((int) $ws_viewer[\'id\'])', $save, 'Stop all');
+	pg_assert_contains('ws_assist_site_stop_all((int) $ws_viewer[\'id\'], $ws_carries)', $save, 'Stop all');
 	pg_assert_contains('ws_assist_site_input($_POST, ws_assist_site_settings())', $save, 'the card\'s save');
 
 	$registry = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 	pg_assert_contains("'ws_assist_never' => 1,", $registry, 'the drawer\'s list is not refused');
 	pg_assert_contains("'ws_assist_outside_areas' => 1,", $registry, 'nor the area checks');
+}
+
+// "Stop all" with no job at work says so when it kept a run from going on.
+function test_workspace_assist_site_card_stop_all_says_the_run_that_does_not_go_on()
+{
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_assistants.save.php');
+	pg_assert_contains('($ws_carries > 0) ? lang(\'No assistant job was working. The Site keeper does not go on with the run that was cut.\')', $save);
+	pg_assert_contains("'carries' => count(ws_site_keeper_carries_waiting())", pg_test_function_source('ws_assist_site_today'));
 }

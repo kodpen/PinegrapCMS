@@ -431,11 +431,20 @@ function ws_assist_pt_record_of($type, $row)
  *
  * @param array  $viewer
  * @param string $type
+ * @param int    $record_id
  * @return bool|null
  */
-function ws_assist_pt_allowed($viewer, $type)
+function ws_assist_pt_allowed($viewer, $type, $record_id = 0)
 {
     if ($type === 'page_text') {
+        // The Site keeper has no designer's right: while its own tool or the
+        // write of what it proposed is at work, the page the gate let.
+        if (pg_user_id_is_keeper($viewer['id'] ?? 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+
+            return ws_keeper_words_may($record_id);
+        }
+
         ws_assist_pt_load();
 
         return pg_design_ai_user_may($viewer);
@@ -452,11 +461,12 @@ function ws_assist_pt_allowed($viewer, $type)
  * Why a page text change cannot be written, '' when it can: a design page,
  * every text still on it, and only its words changed.
  *
- * @param array $record ws_change_record()
- * @param array $values words => key => text
+ * @param array      $record ws_change_record()
+ * @param array      $values words => key => text
+ * @param array|null $viewer who would write it
  * @return string
  */
-function ws_assist_pt_check($record, $values)
+function ws_assist_pt_check($record, $values, $viewer = null)
 {
     ws_assist_pt_load();
     $problem = pg_design_ai_page_problem((int) $record['id']);
@@ -473,6 +483,12 @@ function ws_assist_pt_check($record, $values)
 
     if (!ws_assist_pt_keeps((array) $record['__words'], $words)) {
         return lang('Only the words of a page change here: its tags, links and values stay as they are.');
+    }
+
+    if (pg_user_id_is_keeper($viewer['id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+
+        return ws_keeper_words_saved($viewer, (int) $record['id'], $words)['error'];
     }
 
     return '';
@@ -524,7 +540,21 @@ function ws_change_write_page_text($viewer, $action, $record, $values)
     }
 
     $clean = json_decode($check['cleaned_json'], true);
-    $written = pg_design_ai_write_page($viewer, $page, pg_design_ai_tree(is_array($clean) ? $clean : $tree));
+    $clean = is_array($clean) ? $clean : $tree;
+
+    // The Site keeper's: what the save takes of it, laid beside the page.
+    if (pg_user_id_is_keeper($viewer['id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+        $saved = ws_keeper_words_saved($viewer, (int) $record['id'], (array) ($values['words'] ?? array()));
+
+        if ($saved['error'] !== '') {
+            return $fail($saved['error']);
+        }
+
+        $clean = $saved['tree'];
+    }
+
+    $written = pg_design_ai_write_page($viewer, $page, pg_design_ai_tree($clean));
 
     if (!$written['ok']) {
         return $fail($written['error']);
@@ -542,10 +572,11 @@ function ws_change_write_page_text($viewer, $action, $record, $values)
  * kind: the page read, the find list laid on it. An error for the assistant
  * when the page or a pair does not fit.
  *
- * @param array $args page, words [{find, replace}], reason, rule
+ * @param array      $args page, words [{find, replace}], reason, rule
+ * @param array|null $job  the run's: the Site keeper finds only what it may write
  * @return array args or error
  */
-function ws_assist_pt_tool_args($args)
+function ws_assist_pt_tool_args($args, $job = null)
 {
     ws_assist_pt_load();
     $id = (int) ($args['page'] ?? ($args['id'] ?? 0));
@@ -557,7 +588,14 @@ function ws_assist_pt_tool_args($args)
 
     $words = $args['words'] ?? array();
     $words = is_string($words) ? json_decode($words, true) : $words;
-    $found = ws_assist_pt_replace(pg_design_ai_tree($page['tree_json']), $words);
+    $tree = pg_design_ai_tree($page['tree_json']);
+
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+        $tree = ws_keeper_words_shown($tree);
+    }
+
+    $found = ws_assist_pt_replace($tree, $words);
 
     if ($found['error'] !== '') {
         return array('error' => $found['error']);

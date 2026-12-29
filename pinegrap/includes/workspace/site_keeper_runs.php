@@ -19,8 +19,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asks.php');
 
 /** The runs drawn at once; "Older runs" brings as many more. */
 define('WS_KEEPER_RUNS_SHOWN', 20);
@@ -37,7 +39,8 @@ define('WS_KEEPER_RUNS_SHOWN', 20);
 function ws_keeper_runs($keeper, $duty, $before)
 {
     return (array) db_items("SELECT id, node_id, status, outcome, proposed, applied, error, tokens_in, tokens_out, created_at, started_at, finished_at,
-            (SELECT COUNT(*) FROM ws_ai_changes c WHERE c.assist_job_id = ws_assist_jobs.id AND c.status = 'undone') AS undone FROM ws_assist_jobs
+            (SELECT COUNT(*) FROM ws_ai_changes c WHERE c.assist_job_id = ws_assist_jobs.id AND c.status = 'undone') AS undone,
+            IF(outcome IN ('nothing', 'rejected'), log, '') AS log FROM ws_assist_jobs
         WHERE flow_id IN (SELECT id FROM ws_flows WHERE owner_id = '" . PG_SITE_KEEPER_ID . "') AND actor_id = '" . PG_SITE_KEEPER_ID . "' AND trial = 0
             AND created_at >= '" . (int) $keeper['created_at'] . "'"
         . (($duty !== '') ? " AND node_id = '" . e('d_' . $duty) . "'" : '') . (($before > 0) ? " AND id < '" . (int) $before . "'" : '')
@@ -77,7 +80,7 @@ function ws_keeper_runs_rows_html($runs, $names, $open = 0)
         $html .= '<details class="pg-sub-fold" data-ws-keeper-run="' . (int) $run['id'] . '"' . (((int) $run['id'] === $open) ? ' open' : '') . '><summary class="pg-sub-fold-head"><span class="pg-sub-fold-name">' . h($names[$key] ?? lang('A duty that is no longer there')) . '</span>'
             . '<span class="pg-sub-fold-state pg-tabular">' . h(ws_keeper_run_time((int) $run['started_at'] ?: (int) $run['created_at'])) . '</span>'
             . '<span data-ws-keeper-run-state class="pg-pill pg-tone-' . h($pill['tone']) . '">' . h($pill['label']) . '</span><i class="bi bi-chevron-down pg-sub-fold-chevron" aria-hidden="true"></i></summary>'
-            . '<div class="pg-sub-fold-body" data-ws-keeper-run-body aria-live="polite"><p class="pg-text-2 mb-0">' . h(lang('Loading…')) . '</p></div></details>';
+            . '<div class="pg-sub-fold-body" data-ws-keeper-run-body aria-live="polite"><p class="pg-text-2 mb-0">' . h(lang('Loading…')) . '</p></div><div role="status" data-ws-keeper-run-says></div></details>';
     }
 
     if (count($runs) > WS_KEEPER_RUNS_SHOWN) {
@@ -108,7 +111,7 @@ function ws_keeper_run_stands($run)
  */
 function ws_keeper_run_pill($run)
 {
-    return ws_assist_card_pill(ws_assist_card_state($run, 1), (string) $run['outcome'], array('pending' => max(1, (int) $run['proposed'] - (int) $run['applied']), 'questions' => 0) + ws_keeper_run_stands($run));
+    return ws_assist_job_pill($run, ws_assist_card_state($run, 1), array('pending' => max(1, (int) $run['proposed'] - (int) $run['applied']), 'questions' => 0) + ws_keeper_run_stands($run));
 }
 
 /**
@@ -159,11 +162,16 @@ function ws_keeper_runs_none_html()
 /**
  * What woke a run, by the key its flow was started with. Pure but for lang().
  *
- * @param string $wake keeper_run.wake of the job's config
+ * @param string $wake    keeper_run.wake of the job's config
+ * @param bool   $carries it goes on with a run that was cut
  * @return string '' where it is not known
  */
-function ws_keeper_run_woke($wake)
+function ws_keeper_run_woke($wake, $carries = false)
 {
+    if ($carries) {
+        return lang('Goes on with a run that was cut');
+    }
+
     $said = array('at' => lang('Woken at its time'), 'event' => lang('Woken by an event on the site'), 'wake' => lang('Woken by a wake it had set itself'));
 
     return $said[explode(':', (string) $wake, 2)[0]] ?? '';
@@ -289,7 +297,7 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
     $cut = ws_keeper_job_cut($job['id']);
     $summary = $shown['told'] ? ws_keeper_run_words($viewer, trim((string) $job['summary'])) : '';
     $id = 'ws-keeper-why-' . (int) $job['id'];
-    $kicker = implode(' · ', array_filter(array(ws_keeper_run_woke((string) ($config['keeper_run']['wake'] ?? '')), lang(array('string' => 'Run number {var:1}', 'vars' => (int) $job['run_id']))), 'strlen'));
+    $kicker = implode(' · ', array_filter(array(ws_keeper_run_woke((string) ($config['keeper_run']['wake'] ?? ''), !empty(ws_site_keeper_wake_of((int) $job['run_id'])['carries'])), lang(array('string' => 'Run number {var:1}', 'vars' => (int) $job['run_id']))), 'strlen'));
     $kept = array_values(array_filter(ws_assist_log_lines((string) $job['log']), function ($line) {
         return (string) $line['kind'] === 'not_translated';
     }));
@@ -305,7 +313,8 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
         . (($place !== '') ? '<p class="pg-text-2 mb-0">' . h(lang('What it published stays in one language, as its contents are not in the translation.')) . $place . '</p>' : '')
         . (($refused && $offered) ? '<p class="pg-text-2 mb-0">' . h(lang('It wanted something its permission does not hold.')) . ' <a href="site_keeper.php?step=2">' . h(lang('Change the duties')) . '</a></p>' : '')
         . (ws_keeper_run_undone($viewer, $keeper, (int) $job['id']) ? '<div><label class="pg-field-label" for="' . $id . '">' . h(lang('Why did you undo it?')) . '</label><div class="ws-keeper-share-row"><input type="text" class="pg-input ws-keeper-why" id="' . $id . '" maxlength="300" aria-describedby="' . $id . '-help">'
-            . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-run-why="' . (int) $job['id'] . '">' . h(lang('Save')) . '</button></div><p class="pg-field-help mb-0" id="' . $id . '-help">' . h(lang('It stands in the notebook, and the next runs of the duty read it.')) . '</p></div>' : '');
+            . '<button type="button" class="pg-button pg-button-quiet" data-ws-keeper-run-why="' . (int) $job['id'] . '">' . h(lang('Save')) . '</button></div><p class="pg-field-help mb-0" id="' . $id . '-help">' . h(lang('It stands in the notebook, and the next runs of the duty read it.')) . '</p></div>' : '')
+        . ws_keeper_judge_html($job, ws_keeper_lesson_duty($keeper, $job), ws_keeper_judged_said($keeper, $job));
 }
 
 /**
@@ -313,7 +322,7 @@ function ws_keeper_run_html($viewer, $keeper, $job, $offered)
  *
  * @param string $action
  * @param array  $viewer
- * @param array  $request duty, before (the list); key (a run); value (the reason)
+ * @param array  $request duty, before (the list); key (a run); value (the reason); good (a judgement)
  * @return array ws_action_ok() with html and, after an act, said; or ws_action_error()
  */
 function ws_keeper_runs_action($action, $viewer, $request)
@@ -353,6 +362,11 @@ function ws_keeper_runs_action($action, $viewer, $request)
         }
 
         $said = $done['ok'] ? lang('The reason is in the notebook.') : '';
+    }
+
+    if ($action === 'ws_site_keeper_run_judge') {
+        $done = ws_keeper_judge($viewer, (int) $job['id'], !empty($request['good']), $text('value'), time());
+        $said = $done['ok'] ? lang('It stands in the notebook now.') : '';
     }
 
     if (isset($done) && !$done['ok']) {

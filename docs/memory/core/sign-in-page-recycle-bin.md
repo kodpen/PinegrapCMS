@@ -15,13 +15,13 @@ module: content, auth, widgets_comments
 ## How is a page type's single page looked up now?
 - `pg_page_type_live_row($type, $columns)` (`includes/fn/content.php`), built by the pure `pg_page_type_live_sql()`, leaves out pages in `pg_recycle_bin_folder_ids()`.
 - Its callers: the four sign-in `get_*_screen()` functions, `get_page_type_url()`, `pg_sw_sign_in_url()`, `_pg_acct_page_url()`, the account menu's logout link, `forgot_password.php` and `registration_entrance.php`. A new lookup of a single-page type uses it.
-- No data change: a site already installed is fixed by the code; a restored page counts again.
+- A restored page counts again.
 - Test: `tests/page_type_live_page_test.php`.
 
 ## Which other system screens skip a page in the Recycle Bin?
 - Since #14923 (issue #14901) every `get_*_screen()` in `includes/fn/forms.php` reads its page with `pg_page_type_live_row()`: membership entrance, registration confirmation, membership confirmation, my account profile, email preferences, view order, update address book, error (after the designed error page), affiliate sign up form, affiliate sign up confirmation and affiliate welcome. A deleted page of these types was still drawn before.
 - The screens that look the same page up themselves do too: `my_account_profile.php` and `update_address_book.php` (the path after saving), `membership_entrance.php` (the role-3 edit-access folder), `order_history_view_order.php` (the 404 when there is no page) and `email_preferences.php` (its save).
-- `forms.php` holds no `FROM page WHERE page_type = '…'` lookup any more; the test fails if one comes back.
+- The test fails if a `FROM page WHERE page_type = '…'` lookup comes back in `forms.php`.
 
 ## Does an entrance page in the Recycle Bin still let Google, Microsoft or Apple open an account?
 - No. `pg_google_signup_allowed()` (`includes/fn/auth.php`) asks `pg_page_type_live_row()` for the registration and the membership entrance; one of them outside the bin, or a live page carrying the registration or membership widget, opens sign-up for every provider. Otherwise the failure screen says no account uses the address.
@@ -29,6 +29,8 @@ module: content, auth, widgets_comments
 - An existing account signs in either way, by its identity or its proven address.
 
 ## Where does the "login or register" link of a comment form lead when the entrance page is in the Recycle Bin?
-- To another registration entrance page outside the bin; with none, to the designed sign-in page, else `registration_entrance.php`. The visitor comes back to `#software_add_comment`. This is the order on a classic page and in a page's own form (`get_page_content.php`; on a designed page too, issue #23081).
-- The Comments widget and its like control on a designed page (`pg_comments_widget_login_url()`) ask the designed sign-in page first, the entrance page only without one (#23060): a ready design's post sent a guest to the old `/user-login-register`.
-- Before (left over from issue #17556) both read the type alone, so the link named the binned page's parked address (`/pgbin_<id>_…`), which answers 410.
+- On a classic page to another registration entrance page outside the bin; with none, to the designed sign-in page, else `registration_entrance.php`.
+- On a page of a visual design the designed sign-in page is asked first, the entrance page only without one: `pg_comments_widget_login_url($page_id, $back)`. Before, a ready design's post sent a guest to the old `/user-login-register`.
+- One function for all of them: the Comments widget, the comment and record like controls (#23060), a page's own comment form and its "get notified" line (`get_page_content.php`, #23081). A new sign-in link on a page uses it too.
+- The visitor comes back to `#software_add_comment`, from the "get notified" line to `#software_watcher`.
+- Test: `tests/designed_page_guest_sign_in_test.php`.

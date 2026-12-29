@@ -57,3 +57,19 @@ function test_order_bulk_cancel_refunds_groups()
 	pg_assert_same(array('460', '1190', '1191'), $groups['gift_card'], 'gift card parts are named by number, the row id without one');
 	pg_assert_same(4500, $groups['gift_card_amount'], 'the gift card amounts add up in minor units');
 }
+
+// A deposit taken in cash at the counter was told to go back by bank transfer.
+function test_order_bulk_cancel_refunds_deposit_paid_on_arrival()
+{
+	$deposit = array('booking_deposit' => 1) + order_bulk_cancel_refunds_row(470, '1200', 'Offline Payment', 4000, 1790000000);
+	$groups = pg_order_bulk_cancel_refunds(array(array('order' => $deposit, 'refund_status' => 'manual_required', 'payment_by_hand' => true)));
+
+	pg_assert_same(array(array('1200'), array()), array($groups['counter'], $groups['transfer']));
+	pg_assert_same('', pg_order_refund_way($deposit));
+	pg_assert_same('Offline Payment', pg_order_refund_way(array('booking_deposit' => 0) + $deposit), 'a bank transfer');
+	pg_assert_same('Credit/Debit Card', pg_order_refund_way(array('payment_method' => 'Credit/Debit Card') + $deposit), 'a deposit paid by card');
+
+	foreach (array('view_order.php' => 3, 'cancel_order.php' => 1, 'includes/workspace/change_order_money_left.php' => 1) as $file => $times) {
+		pg_assert_same($times, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), 'pg_order_refund_way('), $file);
+	}
+}

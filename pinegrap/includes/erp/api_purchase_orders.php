@@ -558,12 +558,75 @@ function erp_api_purchase_orders_create($params)
     erp_api_purchase_order_answer((int) $saved['order_id'], 201);
 }
 
+/**
+ * Why an order takes no change: on a partly received one the expected day
+ * alone still moves, on a received or cancelled one nothing does.
+ *
+ * @param array $order  From erp_purchase_order()
+ * @return string
+ */
+function erp_api_purchase_order_closed_words($order)
+{
+    return ((string) $order['status'] === 'partial')
+        ? lang('Part of the goods has come in: only the expected day can be changed, sent on its own.')
+        : lang('Only an open or sent purchase order can be changed.');
+}
+
+/**
+ * Move the expected day of a partly received order, the way the card
+ * "Expected delivery" on its screen does.
+ *
+ * @param array  $order  From erp_purchase_order()
+ * @param string $sent   The moment the parameter was read as, '' for no day
+ * @return void
+ */
+function erp_api_purchase_order_expected_update($order, $sent)
+{
+    $day = ($sent === '') ? '' : erp_api_day($sent);
+
+    if (($day !== '') && ($day < (string) $order['issue_date'])) {
+        api_fail_validation(lang('The goods cannot be expected before the order\'s date.'), 'expected_date');
+    }
+
+    api_dry_run_stop('updated', 'erp_purchase_order', array(
+        'id' => (int) $order['id'],
+        'lines' => count(erp_purchase_order_lines($order)),
+        'grand_total' => (int) $order['grand_total'],
+    ));
+
+    $saved = erp_purchase_order_expected_save((int) $order['id'], $day);
+
+    if (empty($saved['success'])) {
+        // The rest came in, or it was cancelled, meanwhile.
+        if (!in_array((string) erp_api_purchase_order_for_write((int) $order['id'])['status'], array('open', 'sent', 'partial'), true)) {
+            api_fail(409, 'purchase_order_not_editable', lang('The expected day is moved only while goods are still to come.'));
+        }
+
+        api_fail_validation((string) $saved['error'], 'expected_date');
+    }
+
+    erp_api_log(lang(array(
+        'string' => 'ERP purchase order {var:1} was changed through the API.',
+        'vars' => (string) $order['full_number'],
+    )));
+
+    erp_api_purchase_order_answer((int) $order['id']);
+}
+
 function erp_api_purchase_orders_update($params)
 {
     $order = erp_api_purchase_order_for_write((int) $params['id']);
 
+    $day_alone = array_key_exists('expected_date', $params) && !array_diff(array_keys($params), array('id', 'expected_date'));
+
+    // Part of the goods came in: the day the rest is expected still moves.
+    if ($day_alone && ((string) $order['status'] === 'partial')) {
+        erp_api_purchase_order_expected_update($order, (string) $params['expected_date']);
+        return;
+    }
+
     if (!erp_purchase_order_editable($order)) {
-        api_fail(409, 'purchase_order_not_editable', lang('Only an open or sent purchase order can be changed.'));
+        api_fail(409, 'purchase_order_not_editable', erp_api_purchase_order_closed_words($order));
     }
 
     $data = erp_api_purchase_order_in($params, $order);
@@ -579,8 +642,15 @@ function erp_api_purchase_orders_update($params)
 
     if (empty($saved['success'])) {
         // Goods came in against it, or it was cancelled, meanwhile.
-        if (!erp_purchase_order_editable(erp_api_purchase_order_for_write((int) $order['id']))) {
-            api_fail(409, 'purchase_order_not_editable', lang('Only an open or sent purchase order can be changed.'));
+        $now = erp_api_purchase_order_for_write((int) $order['id']);
+
+        if ($day_alone && ((string) $now['status'] === 'partial')) {
+            erp_api_purchase_order_expected_update($now, (string) $params['expected_date']);
+            return;
+        }
+
+        if (!erp_purchase_order_editable($now)) {
+            api_fail(409, 'purchase_order_not_editable', erp_api_purchase_order_closed_words($now));
         }
 
         api_fail_validation((string) $saved['error'], erp_api_document_field((string) $saved['field'], array('due_date' => 'expected_date')));

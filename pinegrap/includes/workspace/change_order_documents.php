@@ -59,8 +59,8 @@ function ws_order_money_fields()
     return array(
         'amount' => array('money', 0, lang('Amount'), ''),
         // The payment that is recorded: an order may wait for two, and
-        // "receipt" is a part of the first.
-        'part'   => array('enum', array('payment', 'gift_card_short', 'receipt'), lang('Payment'), ''),
+        // "receipt" is a part of the first, "receipt_rest" the one that ends it.
+        'part'   => array('enum', array('payment', 'gift_card_short', 'receipt', 'receipt_rest'), lang('Payment'), ''),
         'cash_account_id' => array('int', array(1, 4294967295), lang('Till or bank account'), ''),
         'doc_date'        => array('date', 0, lang('Date'), ''),
         'payment_method'  => array('enum', array('cash', 'transfer', 'card', 'cheque', 'other'), lang('Payment Method'), ''),
@@ -184,7 +184,7 @@ function ws_order_documents_right_refusal($viewer, $on)
  */
 function ws_order_documents_refused($viewer, $type, $action, $fields = array())
 {
-    if (((string) $type === 'order') && (ws_order_document_word($action, $fields) === 'part_paid')) {
+    if (((string) $type === 'order') && ws_order_document_is_receipt($action, $fields)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_part_paid.php');
 
         return empty($viewer['ecommerce']) ? lang('You do not have access to orders.') : ws_order_part_paid_refused($viewer);
@@ -644,6 +644,7 @@ function ws_order_document_way_back($action)
         'label'      => lang('The label is not undone from this card.'),
         'paid'       => lang('This records the payment and moves no money. It is not undone from this card: the order\'s own screen can take it back.'),
         'part_paid'  => lang('It is taken back on the receipt\'s own screen, with Cancel the Receipt.'),
+        'rest_paid'  => lang('It is taken back on the receipt\'s own screen, with Cancel the Receipt, and the order waits for its payment again.'),
         'credit'     => lang('There is no way back from here.'),
         'refund'     => lang('There is no way back: money that was sent is not called back.'),
     );
@@ -705,7 +706,8 @@ function ws_order_documents_write($viewer, $action, $record, $values)
     }
 
     if ($road === 'money') {
-        ws_change_log(lang(array('string' => 'Order ({var:1}) was changed in the Workspace, on Claude\'s proposal: {var:2}.', 'vars' => array($record['order_number'], ws_order_document_labels()[isset($done['made']) ? 'part_paid' : $action]))));
+        $word = ws_order_document_word($action, array(array('name' => 'part', 'to' => $values['part'] ?? '')));
+        ws_change_log(lang(array('string' => 'Order ({var:1}) was changed in the Workspace, on Claude\'s proposal: {var:2}.', 'vars' => array($record['order_number'], ws_order_document_labels()[$word]))));
 
         return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'told' => $done['messages']) + (isset($done['made']) ? array('made' => $done['made']) : array());
     }
@@ -716,8 +718,8 @@ function ws_order_documents_write($viewer, $action, $record, $values)
 }
 
 /**
- * The name an action has in the words below: "paid" that records a part of
- * the payment has its own. Pure.
+ * The name an action has in the words below: "paid" that writes a receipt has
+ * its own, for a part of the payment and for the one that ends the wait. Pure.
  *
  * @param string  $action
  * @param array[] $fields the items of the change
@@ -725,7 +727,21 @@ function ws_order_documents_write($viewer, $action, $record, $values)
  */
 function ws_order_document_word($action, $fields)
 {
-    return (((string) $action === 'paid') && ((array_column((array) $fields, 'to', 'name')['part'] ?? '') === 'receipt')) ? 'part_paid' : (string) $action;
+    $words = array('receipt' => 'part_paid', 'receipt_rest' => 'rest_paid');
+
+    return ((string) $action === 'paid') ? ($words[(string) (array_column((array) $fields, 'to', 'name')['part'] ?? '')] ?? 'paid') : (string) $action;
+}
+
+/**
+ * Whether a change of an order writes a receipt on its invoice. Pure.
+ *
+ * @param string  $action
+ * @param array[] $fields the items of the change
+ * @return bool
+ */
+function ws_order_document_is_receipt($action, $fields)
+{
+    return in_array(ws_order_document_word($action, $fields), array('part_paid', 'rest_paid'), true);
 }
 
 /**
@@ -744,6 +760,7 @@ function ws_order_document_labels()
         'label'      => lang('Create the shipping label'),
         'paid'       => lang('Mark as paid'),
         'part_paid'  => lang('Record a part payment'),
+        'rest_paid'  => lang('Record the payment as a receipt'),
         'credit'     => lang('Refund as store credit'),
         'refund'     => lang('Refund'),
     );
@@ -765,6 +782,7 @@ function ws_order_document_done_words()
         'label'      => lang('label created'),
         'paid'       => lang('marked as paid'),
         'part_paid'  => lang('part payment recorded'),
+        'rest_paid'  => lang('payment recorded as a receipt, marked as paid'),
         'credit'     => lang('refunded as store credit'),
         'refund'     => lang('refunded'),
     );
@@ -788,6 +806,7 @@ function ws_order_document_sentence($action)
         'label'      => 'A shipping label was created for {var:1} on Claude\'s proposal: {var:2}',
         'paid'       => '{var:1} was marked as paid on Claude\'s proposal.',
         'part_paid'  => 'A part of the payment of {var:1} was recorded on Claude\'s proposal: {var:2}',
+        'rest_paid'  => 'The payment of {var:1} was recorded as a receipt on Claude\'s proposal, and the order is paid: {var:2}',
         'credit'     => 'The refund of {var:1} was given as store credit on Claude\'s proposal.',
         'refund'     => 'Money of {var:1} was refunded on Claude\'s proposal.',
     );

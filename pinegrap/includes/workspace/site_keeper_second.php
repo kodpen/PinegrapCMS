@@ -229,7 +229,9 @@ function ws_keeper_second_ask($job, $row)
 
 /**
  * The fields of a stored change by name, of a value with parts (the answers of
- * a form record, kept whole before and after) only those that differ. Pure.
+ * a form record, the texts of a translation by their ids, both kept whole
+ * before and after) only those that differ, one taken away with null after it.
+ * A list is no value with parts. Pure.
  *
  * @param array $change ws_ai_changes row
  * @return array name => name, from, to
@@ -239,11 +241,14 @@ function ws_keeper_second_fields($change)
     $fields = array();
 
     foreach ((array) json_decode((string) $change['fields'], true) as $field) {
-        if (is_array($field['to'] ?? null) && is_array($field['from'] ?? null) && is_string(key($field['to']))) {
+        if (is_array($field['to'] ?? null) && is_array($field['from'] ?? null) && (key($field['to']) !== 0) && (key($field['from']) !== 0)) {
             $from = $field['from'];
+            $gone = array_map(function () {
+                return null;
+            }, array_diff_key($from, $field['to']));
             $field['to'] = array_filter($field['to'], function ($value, $part) use ($from) {
                 return !array_key_exists($part, $from) || ($from[$part] !== $value);
-            }, ARRAY_FILTER_USE_BOTH);
+            }, ARRAY_FILTER_USE_BOTH) + $gone;
             $field['from'] = array_intersect_key($from, $field['to']);
         }
 
@@ -432,6 +437,11 @@ function ws_keeper_second_start($row, $job)
     }
 
     $items = ws_keeper_second_items($changes);
+
+    if (!ws_keeper_second_answer_fits(array_keys($items['items']))) {
+        return array('ok' => false, 'error' => lang('These are too many changes for one second check.'), 'state' => null);
+    }
+
     $text = ($duty && $changes) ? ws_keeper_second_text($duty, ws_content_rules(), $opened, $items['items'], $given['facts'],
         ws_keeper_names_text(array_column(ws_keeper_facts_jobs($job, $rows), 'config'))) : '';
 

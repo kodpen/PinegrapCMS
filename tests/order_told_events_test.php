@@ -63,3 +63,11 @@ function test_order_told_events_stand_above_an_order_whose_layout_does_not_name_
 	pg_assert_same('', pg_order_view_told_html($told, '{"text":"^^__item_event_name^^"}'), 'nor beside its name');
 	pg_assert_same('', pg_order_view_told_html(order_told_events_test_told(array()), '{}'), 'an order that reserved nothing');
 }
+
+function test_order_told_preorder_stands_above_an_order_whose_layout_does_not_name_it()
+{
+	$told = array('preorders' => array(7 => 'Harvest <2026>: Pre-order, ships from 1/3/2027')) + order_told_events_test_told(array());
+
+	pg_assert_contains('Harvest &lt;2026&gt;: Pre-order, ships from 1/3/2027', pg_order_view_told_html($told, '{"text":"^^__item_name^^"}'), 'the receipt says what is sent later');
+	pg_assert_same('', pg_order_view_told_html($told, '{"text":"^^__item_preorder_label^^"}'), 'not said twice');
+}

@@ -22,7 +22,7 @@ description: The Site keeper's plan (site_keeper_plan.php): what one duty's entr
 ## How is a tier 3 change named?
 - `product.update.price`: `ws_keeper_tier3_names()` walks the areas' kinds and the catalogue with the gate's own questions, so there is no second list.
 - Architect (2026-12-27): what is asked of a person every time (a product on sale, an offer switched, a submission completed) stands by its name with its quote too (`ws_keeper_by_name()`); "Applies" of its area never covers it.
-- Not offered: a field that holds an e-mail address.
+- Not offered: a field whose name holds `email`.
 - Architect (2026-12-27): a deletion stands by name (`page.delete`) with its quoted words only for the site's own keeper (Pinegrap AI, a model assistant), and only of a kind that goes to the Recycle Bin; never for an outside agent, never for good. `ws_keeper_may_delete()` says so and is asked again at a run, as a site may lose its bin.
 - A kind that joins the lists later is in no older permission.
 

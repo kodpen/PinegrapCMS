@@ -144,6 +144,25 @@ function pg_counter_sale_received(array $order_ids)
 }
 
 /**
+ * What went back on the return invoices of the given orders, those with none
+ * left out. No ids, no query.
+ *
+ * @param int[] $order_ids
+ * @return array order id => minor units
+ */
+function pg_counter_sale_returned(array $order_ids)
+{
+    $ids = array_filter(array_map('intval', $order_ids));
+
+    if (!$ids || !pg_counter_sale_payment_recorded() || !pg_schema_has('erp_invoices', 'parent_invoice_id')) {
+        return array();
+    }
+
+    return array_filter(array_map('intval', array_column((array) db_items("SELECT orders.id, " . pg_order_erp_returned_amount_sql() . " AS returned
+        FROM orders WHERE orders.id IN (" . implode(', ', $ids) . ")"), 'returned', 'id')));
+}
+
+/**
  * What came in of a cancelled counter sale, in minor units, as SQL over the
  * current orders row. Its receipts leave the invoice when that is cancelled
  * and stand on the order instead, so the invoice alone would say nothing
@@ -185,14 +204,16 @@ function pg_counter_sale_cancel_received(array $order_ids)
  * @param int    $total    minor units
  * @param string $status   orders.status
  * @param bool   $paid_now paid at the till (orders.paid_at), recorded or not
+ * @param int    $returned minor units, pg_counter_sale_returned()
  * @return array|null [translated text, tone], null when nothing is owed
  */
-function pg_counter_sale_payment_pill($received, $total, $status, $paid_now = false)
+function pg_counter_sale_payment_pill($received, $total, $status, $paid_now = false, $returned = 0)
 {
     $payment = pg_order_view_counter_payment(array(
         'erp' => true,
         'receipts' => ((int) $received > 0) ? array(array('amount' => (int) $received)) : array(),
         'total' => (int) $total,
+        'returned' => (int) $returned,
         'cancelled' => ((string) $status === 'cancelled'),
         'paid_now' => (bool) $paid_now,
     ));

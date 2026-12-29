@@ -18325,7 +18325,8 @@ const StyleDesigner = (function () {
         'order.item_forms': 1, 'cart.item_forms': 1, 'order.shipments': 1, 'checkout.recipients': 1,
         'checkout.ship_tos': 1, 'checkout.line_gift_cards': 1,
         'order.item_gift_cards': 1, 'cart.item_gift_cards': 1, 'cart.item_schedule': 1, 'cart.periods': 1,
-        'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1, 'order.offers': 1, 'order.proofs': 1
+        'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1, 'order.offers': 1, 'order.proofs': 1,
+        'order.withdrawals': 1, 'order.withdrawal_lines': 1
     };
     var _SD_ORDER_LINE_LISTS = { 'order.items': 1, 'cart.items': 1 };
 
@@ -22954,6 +22955,11 @@ const StyleDesigner = (function () {
             __return_code: 'RT-4821', __return_tracking_number: 'TRK-000456', __return_exchanged: '', __return_exchange_html: '', __return_refund_deadline: day,
             __return_can_mark_sent: '1', __return_can_withdraw: '1', __return_label_url: '#', __return_has_label: '1',
             __return_line_name: _sdT('Linen Shirt'), __return_line_qty: '1',
+            // A withdrawal stated online and its lines (order.withdrawals …).
+            __withdrawal_id: '4', __withdrawal_title: _sdT('Only some items'), __withdrawal_stated: _sdT('Stated on {var:1}', day),
+            __withdrawal_status: 'received', __withdrawal_status_label: _sdT('Waits for an answer'), __withdrawal_has_lines: '1',
+            __withdrawal_reason: '', __withdrawal_reason_html: '', __withdrawal_answered: '',
+            __withdrawal_line_name: _sdT('Linen Shirt'), __withdrawal_line_qty: '1',
             // A proof of one of its lines (order.proofs).
             __proof_id: '3', __proof_product: _sdT('Linen Shirt'), __proof_version: '2', __proof_version_label: _sdT('Version {var:1}', '2'),
             __proof_sent: day, __proof_newest: '1', __proof_status: 'sent', __proof_status_label: _sdT('Waiting for proof approval'),
@@ -23676,14 +23682,16 @@ const StyleDesigner = (function () {
     // ── Address labels that follow the country ─────────────────────────
     // Twins of pg_address_label_key() / pg_address_label_swap() and of the
     // render stamp (pg_address_labels_tree_stamp()): a Turkish address is
-    // asked as İl (the state box) and İlçe (the city box). The canvas has
+    // asked as İl (the state box) and İlçe (the city box), a British one as
+    // County and Postcode (words.zip, whose '' keeps the label). The canvas has
     // no visitor's country, so it shows the store's default country
     // (regionData.address_labels: { tr, words: { city|state: { tr, other,
     // defaults } } }, pg_address_labels_editor_config()). Only a label
     // holding a default word changes; the tree is never rewritten.
     var _SD_ADDR_CONTROLS = {
         city:  ['city', 'billing_city', 'business_city', 'shipping_city'],
-        state: ['state', 'billing_state', 'business_state', 'shipping_state']
+        state: ['state', 'billing_state', 'business_state', 'shipping_state'],
+        zip:   ['zip_code', 'billing_zip_code', 'business_zip_code', 'shipping_zip_code']
     };
     function _sdAddrConfig() {
         var c = regionData && regionData.address_labels;
@@ -23694,7 +23702,7 @@ const StyleDesigner = (function () {
     function _sdAddrLabel(slot) {
         var c = _sdAddrConfig();
         if (!c) return slot === 'city' ? _sdT('City') : _sdT('State / Province');
-        return c.tr ? c.words[slot].tr : c.words[slot].other;
+        return c.words[slot][_sdAddrForm(c)] || c.words[slot].other;
     }
     // The store's word for its tax (VAT, GST, Sales tax) and whether an order
     // asks the buyer's tax office, which only a Turkish or EU store does
@@ -23720,17 +23728,21 @@ const StyleDesigner = (function () {
     function _sdAddrKey(text) {
         return String(text).replace(/[*:]/g, '').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ').trim().toLowerCase();
     }
-    function _sdAddrSwap(text, words, isTr) {
+    // Twin of pg_address_label_form() for the store's default country.
+    function _sdAddrForm(c) {
+        return c.tr ? 'tr' : (c.gb ? 'gb' : 'other');
+    }
+    function _sdAddrSwap(text, words, form) {
         var m = /^(\s*)([\s\S]*?)(\s*\*?\s*:?\s*)$/.exec(String(text));
         if (!m || m[2] === '') return null;
         var key = _sdAddrKey(m[2]);
         var defaults = words.defaults || [];
         for (var i = 0; i < defaults.length; i++) {
-            if (_sdAddrKey(defaults[i]) === key) return m[1] + (isTr ? words.tr : words.other) + m[3];
+            if (_sdAddrKey(defaults[i]) === key) return m[1] + (words[form] || words.other || m[2]) + m[3];
         }
         return null;
     }
-    // 'city', 'state' or '' for a control node: its name, or its express
+    // 'city', 'state', 'zip' or '' for a control node: its name, or its express
     // order field binding.
     function _sdAddrSlotOf(n) {
         if (!n || n.type !== 'semantic' || !n.props) return '';
@@ -23744,15 +23756,21 @@ const StyleDesigner = (function () {
         }
         if (_SD_ADDR_CONTROLS.city.indexOf(name) !== -1) return 'city';
         if (_SD_ADDR_CONTROLS.state.indexOf(name) !== -1) return 'state';
+        if (_SD_ADDR_CONTROLS.zip.indexOf(name) !== -1) return 'zip';
         return '';
     }
-    // The canvas text of a label node: a default word beside a city or
-    // state control in the default country's words, else `text` as it is.
+    // The canvas text of a label node: a default word beside a city, state
+    // or zip control in the default country's words, else `text` as it is.
     function _sdAddrCanvasText(node, text) {
         var c = _sdAddrConfig();
         if (!c || !text || !node || !node.props || String(node.props.tag || '').toLowerCase() !== 'label') return text;
-        var swapped = { city: _sdAddrSwap(text, c.words.city, c.tr), state: _sdAddrSwap(text, c.words.state, c.tr) };
-        if (swapped.city === null && swapped.state === null) return text;
+        var form = _sdAddrForm(c);
+        var swapped = {
+            city: _sdAddrSwap(text, c.words.city, form),
+            state: _sdAddrSwap(text, c.words.state, form),
+            zip: c.words.zip ? _sdAddrSwap(text, c.words.zip, form) : null
+        };
+        if (swapped.city === null && swapped.state === null && swapped.zip === null) return text;
         var p = _sdAnyParent(node);
         var kids = (p && p.parent && p.parent.children) || [];
         for (var i = 0; i < kids.length; i++) {
@@ -47755,6 +47773,8 @@ const StyleDesigner = (function () {
             'order.item_gift_cards': _sdT('One row for every gift card of the item the row stands in that was filled in: its amount, recipient, sender, message and delivery date.'),
             'order.returns':      _sdT('One row for every return request of the order, for its owner signed in: its status, products, notes and the customer\'s moves. Put a list of the products of the return inside the row.'),
             'order.return_lines': _sdT('One row for every product of the return request the row stands in, with the quantity asked back.'),
+            'order.withdrawals':  _sdT('One row for every withdrawal the customer stated online, for the owner of the order signed in: its day, status and products. Put a list of the products of the withdrawal inside the row.'),
+            'order.withdrawal_lines': _sdT('One row for every product of the withdrawal the row stands in, with the quantity withdrawn from.'),
             'order.return_deliveries': _sdT('One row for every delivery of the order a return may still be asked for: put the request form in it; the order gives the form its address and its controls their names, and the reason and the button come back when they are deleted.'),
             'order.return_delivery_lines': _sdT('One row for every product of the delivery the row stands in, with how many may still go back: put the quantity box in it.'),
             'account.orders':     _sdT('One row for every order of the signed-in member, newest first, at most 50: the orders the order history shows.'),
@@ -53708,7 +53728,7 @@ const StyleDesigner = (function () {
         '__comment_message_html', '__comment_seller_reply_html',
         '__field_value_html', '__field_info_html', '__gift_card_message_html',
         '__return_customer_note_html', '__return_decision_note_html', '__return_exchange_html', '__return_actions_html',
-        '__proof_note_html', '__proof_answer_note_html',
+        '__proof_note_html', '__proof_answer_note_html', '__withdrawal_reason_html',
         '__volunteer_shift_actions_html', '__volunteer_offer_actions_html', '__volunteer_hours_form_html',
         '__volunteer_document_form_html', '__volunteer_calls_form_html', '__volunteer_moves_html',
         '__subscription_actions_html', '__schedule_period_options_html', '__field_options_html', '__return_reason_options_html',
@@ -59847,6 +59867,7 @@ const StyleDesigner = (function () {
     var SW_DEFAULT_TAILS = {
         order_view: [
             [['__return_form', '__returns', 'order.returns', 'order.return_deliveries'], function (cfg, tree) { return _sdPartOrderReturns(); }],
+            [['order.withdrawals'], function (cfg, tree) { return _sdPartOrderWithdrawals(); }],
             [['__withdrawal_online_url'], function (cfg, tree) { return _sdPartOrderWithdrawal(); }],
             [['__legal_preinfo_url', '__legal_contract_url', '__legal_kvkk_url'], function (cfg, tree) { return _sdPartOrderLegal(tree); }],
             [['__legal_kvkk_url'], function (cfg, tree) { return _sdPartOrderLegalKvkk(tree); }]
@@ -60596,6 +60617,48 @@ const StyleDesigner = (function () {
         ])];
     }
 
+    // A withdrawal's status badge classes by status (pg_sw_withdrawal_badge_classes()).
+    /* @pg-site-output */
+    var SD_WITHDRAWAL_BADGE_CLASSES = {
+        received: 'badge text-bg-warning',
+        handled:  'badge text-bg-success',
+        refused:  'badge text-bg-danger'
+    };
+
+    // The withdrawals stated online (pg_sw_part_order_withdrawals()).
+    /* @pg-site-output */
+    function _sdPartOrderWithdrawals() {
+        var badges = Object.keys(SD_WITHDRAWAL_BADGE_CLASSES).map(function (status) {
+            return _sdPartEl('span', SD_WITHDRAWAL_BADGE_CLASSES[status], _sdT('Status') + ': ' + status, {
+                text: _sdT('Waits for an answer'),
+                _bindings: { text: '__withdrawal_status_label', show_if: '__withdrawal_status' },
+                _bindParams: { show_if: { op: 'eq', value: status } }
+            });
+        });
+        return [_sdPartOrderCard('pg-ov-withdrawals-block', _sdT('Withdrawals'), 'has_withdrawals', _sdT('Withdrawals'), [
+            createNode('loop_area', { source: 'order.withdrawals' }, [
+                _sdPartEl('div', 'pg-ov-withdrawn border rounded p-3 mb-3', _sdT('Withdrawal'), {}, [
+                    _sdPartEl('div', 'd-flex flex-wrap justify-content-between align-items-start gap-2 mb-2', _sdT('Heading'), {}, [
+                        _sdPartEl('div', '', _sdT('Heading'), {}, [
+                            _sdPartEl('div', 'fw-semibold', _sdT('Heading'), _sdPartValue('__withdrawal_title', _sdT('Only some items'))),
+                            _sdPartEl('div', 'small text-muted', _sdT('Date stated'), _sdPartValue('__withdrawal_stated', _sdDateSample(false)))
+                        ])
+                    ].concat(badges)),
+                    _sdPartEl('ul', 'small mb-2 ps-3', _sdT('Products'), _sdPartWhen('__withdrawal_has_lines', 'not_empty'), [
+                        createNode('loop_area', { source: 'order.withdrawal_lines' }, [
+                            _sdPartEl('li', '', _sdT('Product'), { text: '^^__withdrawal_line_name^^ × ^^__withdrawal_line_qty^^' })
+                        ])
+                    ]),
+                    _sdPartEl('div', 'small mb-1', _sdT('Reason'), _sdPartWhen('__withdrawal_reason', 'not_empty'), [
+                        _sdPartEl('span', 'text-muted', _sdT('Label'), { text: _sdT('Reason') + ':' }),
+                        _sdPartEl('span', '', _sdT('Reason'), _sdPartValue('__withdrawal_reason_html', ''))
+                    ]),
+                    _sdPartEl('div', 'small text-muted', _sdT('Date answered'), _sdPartValue('__withdrawal_answered', _sdDateSample(false), 'not_empty'))
+                ])
+            ])
+        ])];
+    }
+
     // The link to the online withdrawal (pg_sw_part_order_withdrawal()).
     function _sdPartOrderWithdrawal() {
         return [_sdPartEl('div', 'container pb-4 pg-ov-withdrawal', _sdT('Online withdrawal'), { _bindings: { eo_visible_if: 'can_withdraw_online' } }, [
@@ -60810,6 +60873,7 @@ const StyleDesigner = (function () {
             ['has_discount',            _sdT('There is a discount')],
             ['has_applied_offers',      _sdT('Offers were applied to the order')],
             ['has_tax',                 _sdT('There is tax')],
+            ['shows_tax',               _sdT('The shop charges tax, or the order held tax')],
             ['has_shipping_cost',       _sdT('There is a shipping cost')],
             ['has_surcharge',           _sdT('There is a card surcharge')],
             ['has_new_account',         _sdT('The order just opened an account for the buyer')],
@@ -60838,6 +60902,7 @@ const StyleDesigner = (function () {
             ['show_returns_card',       _sdT('Returns are on, and there is a return to follow or one can be requested')],
             ['can_request_return',      _sdT('A return can be requested')],
             ['has_returns',             _sdT('The order has return requests')],
+            ['has_withdrawals',         _sdT('The customer stated a withdrawal from the order online')],
             ['has_proofs',              _sdT('The order has proofs, or waits for one')],
             ['has_gift_card_discount',  _sdT('Gift cards pay part of the order')],
             ['has_store_credit_line', _sdT('Store credit pays part of the order')],
@@ -80299,6 +80364,31 @@ const StyleDesigner = (function () {
                 ['__return_line_qty',  _sdT('Quantity')]
             ]
         },
+        'order.withdrawals': {
+            label: _sdT('Withdrawals of the order'),
+            arg: '', argRequired: false,
+            kinds: ['order_view'],
+            rows: [
+                ['__withdrawal_id',              _sdT('Withdrawal ID')],
+                ['__withdrawal_title',           _sdT('Heading (The whole order, Only some items)')],
+                ['__withdrawal_stated',          _sdT('Date stated (Stated on …)')],
+                ['__withdrawal_status',          _sdT('Status code (received, handled, refused)')],
+                ['__withdrawal_status_label',    _sdT('Status')],
+                ['__withdrawal_has_lines',       _sdT('Has products (1 or empty)')],
+                ['__withdrawal_reason',          _sdT('Why it was not accepted')],
+                ['__withdrawal_reason_html',     _sdT('Why it was not accepted (HTML)')],
+                ['__withdrawal_answered',        _sdT('Date answered (Answered on …)')]
+            ]
+        },
+        'order.withdrawal_lines': {
+            label: _sdT('Products of the withdrawal'),
+            arg: '', argRequired: false,
+            kinds: ['order_view'],
+            rows: [
+                ['__withdrawal_line_name', _sdT('Product name')],
+                ['__withdrawal_line_qty',  _sdT('Quantity')]
+            ]
+        },
         'order.return_deliveries': {
             label: _sdT('Deliveries a return may be asked for'),
             arg: '', argRequired: false,
@@ -81303,6 +81393,9 @@ const StyleDesigner = (function () {
         // The subscriptions and the store credit cards likewise.
         if (source === 'account.subscriptions') return _sdAccountPart('subscriptions')[1];
         if (source === 'account.store_credit') return _sdAccountPart('store_credit')[0].children[2];
+        // The orders a card was spent on, with the box that hides them on an
+        // unspent card.
+        if (source === 'account.store_credit_uses') return _sdListIn(_sdAccountPart('store_credit')[0], source, true);
         // The tickets and the support requests too.
         if (source === 'account.tickets') return _sdAccountPart('tickets')[1];
         if (source === 'account.requests') return _sdAccountPart('requests')[0];
@@ -81316,6 +81409,10 @@ const StyleDesigner = (function () {
         if (source === 'order.offers') return _sdCheckoutListStarter(source, bs);
         // The proofs as the order view's own card.
         if (source === 'order.proofs') return _sdPartOrderProofs()[0];
+        // The withdrawals as their card draws them, a box each, and the
+        // products of one as its list.
+        if (source === 'order.withdrawals') return _sdPartOrderWithdrawals()[0].children[0].children[1].children[0];
+        if (source === 'order.withdrawal_lines') return _sdPartOrderWithdrawals()[0].children[0].children[1].children[0].children[0].children[1];
         if (source.indexOf('order.') === 0 || source.indexOf('account.') === 0 || source === 'cart.items') return _sdOrderListStarter(source, bs);
         if (source.indexOf('checkout.') === 0) return _sdCheckoutListStarter(source, bs);
         // The offers and the recurring totals as the cart's parts draw them.
@@ -81370,6 +81467,17 @@ const StyleDesigner = (function () {
             : createNode('semantic', { tag: 'span', cssClass: bs ? 'badge text-bg-light border me-1' : '', text: _sdT('Value'),
                 customName: _sdT('List row'), _bindings: { text: '__value_text' } }, []);
         return createNode('loop_area', { source: source }, [row]);
+    }
+
+    // The list `source` inside a part's tree `node`, found by its name since
+    // its place moves when the part gains a row; `box`: the element around it.
+    function _sdListIn(node, source, box) {
+        var found = null;
+        (node.children || []).some(function (c) {
+            found = (c.type === 'loop_area' && c.props.source === source) ? (box ? node : c) : _sdListIn(c, source, box);
+            return found;
+        });
+        return found;
     }
 
     // How many lists deep a new list of `source` lands (_sdListStarter()):
@@ -81537,7 +81645,7 @@ const StyleDesigner = (function () {
         // The recipients part's lists, each as the part draws it.
         if (source === 'checkout.ship_tos') return _sdOrderPreviewRecipientsPart()[0];
         if (source === 'checkout.lines') return _sdOrderPreviewRecipientsPart()[0].children[0].children[2];
-        if (source === 'checkout.line_gift_cards') return _sdOrderPreviewRecipientsPart()[0].children[0].children[2].children[0].children[0].children[4];
+        if (source === 'checkout.line_gift_cards') return _sdListIn(_sdOrderPreviewRecipientsPart()[0], source);
         if (source === 'checkout.gift_cards') {
             return sem('ul', 'list-group mb-3', _sdT('Gift cards applied to the order'), {}, [list([
                 sem('li', 'list-group-item d-flex flex-wrap justify-content-between gap-2 small', _sdT('Gift Card'), {}, [
@@ -81589,7 +81697,7 @@ const StyleDesigner = (function () {
             return !_sdListsAbove(node).some(function (l) { return l.props.source === key; })
                 && ((key !== 'order.items' && key !== 'cart.items') || !_sdInMainLoopAt(node));
         }
-        if (source !== 'order.shipments' && source !== 'order.steps' && source !== 'order.offers' && source !== 'order.proofs' && source !== 'order.returns' && source !== 'order.return_deliveries') return false;
+        if (source !== 'order.shipments' && source !== 'order.steps' && source !== 'order.offers' && source !== 'order.proofs' && source !== 'order.returns' && source !== 'order.withdrawals' && source !== 'order.return_deliveries') return false;
         return _sdListsAbove(node).some(function (l) { return l.props.source === 'order.shipments'; });
     }
 
@@ -81600,7 +81708,7 @@ const StyleDesigner = (function () {
         var keys = { 'order.item_forms': 'order.items', 'order.item_gift_cards': 'order.items', 'order.item_form_fields': 'order.item_forms',
             'cart.item_gift_cards': 'cart.items', 'cart.item_schedule': 'cart.items',
             'cart.item_forms': 'cart.items', 'cart.item_form_fields': 'cart.item_forms', 'cart.item_form_field_options': 'cart.item_form_fields',
-            'order.return_lines': 'order.returns', 'order.return_delivery_lines': 'order.return_deliveries' };
+            'order.return_lines': 'order.returns', 'order.withdrawal_lines': 'order.withdrawals', 'order.return_delivery_lines': 'order.return_deliveries' };
         return keys.hasOwnProperty(source) ? keys[source] : '';
     }
 
@@ -85447,7 +85555,7 @@ const StyleDesigner = (function () {
                                     createNode('semantic', { tag: 'div', cssClass: 'card-body' }, [
                                         totalRow(_sdT('Subtotal'),  '__order_subtotal',  ''),
                                         totalRow(_sdT('Discount'),     '__order_discount',  'text-success', 'has_discount'),
-                                        totalRow(_sdTaxWord(_sdT('Tax (VAT)')), '__order_tax',       ''),
+                                        totalRow(_sdTaxWord(_sdT('Tax (VAT)')), '__order_tax',      '', 'shows_tax'),
                                         totalRow(_sdT('Shipping'),       '__order_shipping',  ''),
                                         totalRow(_sdT('Card surcharge'),'__order_surcharge','', 'has_surcharge'),
                                         createNode('semantic', { tag: 'hr', cssClass: 'my-2' }),

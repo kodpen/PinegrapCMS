@@ -21,6 +21,7 @@ description: Try on the assistant box: a trial job (ws_assist_jobs.trial) on the
 ## What does the panel show?
 - Head "Trial · nothing is written" and the box; the cost line.
 - "Records found" with the count and the places tried; a row a record (would propose N changes with "See the difference", would ask, would fail, up to date, skipped; "Would make: Live page “X”" for what is held back); "Arrow: <outcome>" with the message boxes after it (`ws_assist_trial_sends()`, counted, never sent); "Outside its permission in the trial: N", tokens, time; "Correct the instruction" (Job tab), "Next 3 records"; the job record folded with the pill "Trial".
+- A new record: `workspace-flows-assist-new-record-counts.md`.
 - The arrow (`ws_assist_trial_leaves()`): failed, else changed when it proposed or would make something, question, partial when a limit stopped it, nothing.
 
 ## Why did a trial say "Nothing to do" for a job that makes something?

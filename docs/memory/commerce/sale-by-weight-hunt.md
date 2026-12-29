@@ -5,7 +5,7 @@ module: ecommerce
 ---
 
 ## Can a product be sold by the kilo with a fraction?
-- Not in the store: `order_items.quantity` and `products.inventory_quantity` are whole numbers. The cart, the till, an order and the stock take whole units, so a shop sells a pack of a set weight (250 g, 500 g) as the unit. The site shows no price per kilo.
+- Not in the store: `order_items.quantity` and `products.inventory_quantity` are whole numbers. The cart, the till, an order and the stock take whole units, so a shop sells a pack of a set weight (250 g, 500 g) as the unit. The site shows the price per kilo beside the pack's price once the product has a content (`unit-price-shop-window.md`, `unit-price-cart-line.md`).
 - In the ERP yes: a document's line keeps four decimal places (`erp/erp-line-quantity-places.md`) and a unit such as KGM. A walk-in's 0.385 kg is a typed sales invoice, not a till sale.
 - A placed order's lines are not changed by staff (`order-changed-by-shop-hunt.md`): they refund a line or an amount, or cancel. Whether more is wanted is #19491.
 
@@ -20,10 +20,9 @@ module: ecommerce
 - On a sandbox, Turkish and English: 24.35 kg bought, 1.62 kg and 0.385 kg sold with their line totals and VAT; a return of 0.38; Profit and loss by product adds the kilos up (3.24) with their net sales and cost.
 - In the code: the stock count's boxes refuse a fraction in words; the classic cart and the order form refuse `1,5` (`cart-posted-quantity.md`).
 
-## What was left?
-- The till's quantity box drops the comma, `0,385` asks for 385 (#19486); a designed cart drops 1.5 without a word (#19487).
-- Stock Planning rounds each sale, so 0.385 kg counts as nothing (#19489).
-- A refund of a part of an order sends the buyer no e-mail (#19492, a decision).
+## What was left, and what became of it?
+- Done since: the till's quantity box and `0,385` (#19486, `ui/decimal-boxes-are-text.md`), a designed cart that dropped 1.5 without a word (#19487, `cart-refused-quantity-designed.md`), Stock Planning's rounding of 0.385 kg to nothing (#19489, `erp/erp-stock-days.md`), the e-mail after a refund of a part (#19492, `order-part-refund-mail.md`).
+- Open: a fraction in the store and a placed order's lines changed by staff (#19491).
 
 Tests: `tests/erp_editor_quantity_test.php`, `tests/erp_stock_fraction_test.php`, `tests/erp_line_unit_shown_test.php`, `tests/erp_order_refund_test.php`, `tests/erp_money_test.php`.
 

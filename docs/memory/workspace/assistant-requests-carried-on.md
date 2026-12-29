@@ -1,11 +1,12 @@
 ---
 name: assistant-requests-carried-on
-description: Who goes on with a job's request nobody's screen carries: job.php at the end of every tick; its budget, waiting is no failure, time at work, one carrier, measured times
+description: Who goes on with a job's request nobody's screen carries: job.php in every tick, before the job it hands out; its budget, waiting is no failure, time at work, one carrier, measured times
 module: cron
 ---
 
 ## Who carries a request on?
-- `job.php` at the end of every tick (`includes/workspace/assist_carry.php`): the part `assistant_requests` asks `ws_requests_carry_later()`, whose shutdown handler runs `ws_requests_carry()` after everything else, the dispatched job and the letting go of its lock too. Oldest request first, `ws_ai_kick()` as before.
+- `job.php` in every tick (`includes/workspace/assist_carry.php`): `ws_requests_carry_first()` after its parts and before the scheduled job it hands out (`platform/scheduled-job-order-assistant-first.md`). Where that did not come to it, the shutdown handler of `ws_requests_carry_later()` does it after that job. Once a tick, oldest request first, by `ws_ai_kick()`.
+- A keeper's wake due in a tick has its box run in the same tick (`ws_requests_keeper_boxes()`).
 - For Pinegrap AI and the model assistants. Claude and application agents work elsewhere.
 - `ws_assist_kick_later()` and `ws_ai_job()` leave the work to it when they run under `job.php`. `workspace_recurring_job.php` on its own crontab line carries on itself.
 - Before: 20 s in the tick that started the run, then only the Workspace's scheduled job. A site whose list does not name that job (a new site's does not) never ended a run, and a wait of 15 minutes failed it.
@@ -20,7 +21,7 @@ module: cron
 - A call cut off or refused three times ends the request (`ai_attempts`), as before. A person's question whose call hangs is still given up after 15 minutes.
 
 ## What ends a run?
-- Its calls, its tokens and its time at work. `ws_request_worked()` adds each step's seconds to the job's config (`worked`, and `worked_last` for the newest request); "Longest time" is held against that, not the clock (`ws_assist_recheck_verdict()`, `ws_assist_job_advance()`).
+- Its calls, its tokens and its time at work. `ws_request_worked()` adds each step's seconds to the job's config (`worked`, and `worked_last` for the newest request); "Longest time" is held against that, not the clock (`ws_assist_recheck_verdict()`; `ws_assist_time_used()` for a list and a trial).
 - "If it does not answer" passes no job on while its assistant answers (`ws_assist_fallback_due()`).
 
 ## Can two carriers meet?

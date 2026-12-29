@@ -18,6 +18,7 @@ module: image, picker, editor, launch_summary
 - `editor_add_file.php` when the address carries `picture=1`, which only the Image dialog's address does (`_pg_wysiwyg_file_properties()`).
 - A product form's File Upload field with Images on (`pg_pfu_file_refusal()`, #20203), unless its other file types name heic or heif; a field with no type chosen takes it as a file.
 - The proof of an order line (`pg_order_proof_panel_heic_refusal()`, #22447), by the name too, though it takes any other file: the buyer's page draws it (`commerce/order-line-proofs-hunt.md`).
+- The Artifact Canvas: Import, a drop, a paste and the Image tool (`importSays()`, by the type or the name, in the browser; Safari opens the photo).
 - `pg_picker_upload_answer()` for a kind whose types are all pictures; `pg_launch_summary_files_add_held()` for a customer's answer.
 
 Pinned by `tests/image_heic_refusal_test.php`.

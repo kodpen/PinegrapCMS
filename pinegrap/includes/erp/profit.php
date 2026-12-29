@@ -61,6 +61,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_reads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_lost.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_sent_again.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_costless.php');
@@ -77,31 +78,31 @@ const ERP_PROFIT_LAST_YEAR = 2100;
  * Which of these products are gift cards, by the product as it is now. One
  * deleted since is a gift card when a card was issued from an order line of it.
  *
- * @param int[] $product_ids
+ * @param int[]      $product_ids
+ * @param array|null $products  erp_profit_products() of them, when read before
  * @return array product id => true
  */
-function erp_profit_gift_card_products($product_ids)
+function erp_profit_gift_card_products($product_ids, $products = null)
 {
-    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids))));
+    $products = ($products === null) ? erp_profit_products($product_ids) : $products;
+    $left = array();
     $cards = array();
 
-    foreach (array_chunk($ids, 500) as $chunk) {
-        $left = array_flip($chunk);
+    foreach ((array) $product_ids as $id) {
+        $id = (int) $id;
 
-        foreach ((array) db_items("SELECT id, gift_card FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $product) {
-            unset($left[(int) $product['id']]);
-
-            if ((int) $product['gift_card'] === 1) {
-                $cards[(int) $product['id']] = true;
-            }
+        if (!isset($products[$id])) {
+            $left[$id] = $id;
+        } elseif ((int) $products[$id]['gift_card'] === 1) {
+            $cards[$id] = true;
         }
+    }
 
-        if (!empty($left)) {
-            foreach ((array) db_values("SELECT DISTINCT order_items.product_id FROM order_items
-                INNER JOIN gift_cards ON gift_cards.order_item_id = order_items.id
-                WHERE order_items.product_id IN (" . implode(',', array_keys($left)) . ")") as $id) {
-                $cards[(int) $id] = true;
-            }
+    foreach (erp_profit_id_lists($left) as $list) {
+        foreach ((array) db_values("SELECT DISTINCT order_items.product_id FROM order_items
+            INNER JOIN gift_cards ON gift_cards.order_item_id = order_items.id
+            WHERE order_items.product_id IN (" . $list . ")") as $id) {
+            $cards[(int) $id] = true;
         }
     }
 
@@ -772,16 +773,7 @@ function erp_profit_return_rests($documents)
         }
     }
 
-    $lines = array();
-
-    foreach (array_chunk(array_values($ids), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, invoice_id, product_id, line_total, discount_amount, parent_line_id" . erp_home_tax_columns() . erp_profit_on_behalf_column() . "
-            FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")
-            ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
-            $lines[(int) $line['invoice_id']][] = $line;
-        }
-    }
-
+    $lines = erp_profit_document_lines($ids);
     $rests = array();
 
     foreach ($documents as $document) {
@@ -924,21 +916,37 @@ function erp_profit_report($from, $to, $options = array())
     }
 
     $lines = array();
-    $by_document = array();
-    $line_ids = array();
+    $sales_lines = array();
+    $moved_lines = array('sale' => array(), 'sales_return' => array());
+    $by_document = erp_profit_document_lines(array_keys($by_id));
     $parent_ids = array();
 
-    foreach (array_chunk(array_keys($by_id), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, invoice_id, product_id, description, quantity, line_total, discount_amount, parent_line_id" . erp_home_tax_columns() . erp_profit_on_behalf_column() . "
-            FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")
-            ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
-            $lines[] = $line;
-            $by_document[(int) $line['invoice_id']][] = $line;
-            $line_ids[] = (int) $line['id'];
+    foreach (erp_profit_document_order(array_keys($by_id)) as $document_id) {
+        $sales = ((string) $by_id[$document_id]['direction'] === 'sales');
+        $kind = ((string) $by_id[$document_id]['doc_type'] === 'return') ? 'sales_return' : 'sale';
+
+        foreach ($by_document[$document_id] ?? array() as $line) {
+            $lines[(int) $line['id']] = $line;
+
+            if ($sales) {
+                $sales_lines[(int) $line['id']] = $line;
+                $moved_lines[$kind][] = (int) $line['id'];
+            }
 
             if ((int) $line['parent_line_id'] > 0) {
                 $parent_ids[(int) $line['parent_line_id']] = (int) $line['parent_line_id'];
             }
+        }
+    }
+
+    // The invoice lines the returns point at; those of an earlier period are
+    // read here.
+    $parents = array_intersect_key($lines, $parent_ids);
+    $earlier = array_values(array_diff_key($parent_ids, $lines));
+
+    foreach (erp_profit_id_lists($earlier) as $list) {
+        foreach ((array) db_items("SELECT id, product_id, quantity FROM erp_invoice_items WHERE id IN (" . $list . ")") as $parent) {
+            $parents[(int) $parent['id']] = $parent;
         }
     }
 
@@ -959,38 +967,29 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    unset($by_document);
+
     // What the stock moves recorded, for the lines and for the invoice lines
-    // the returns point at; a bundle line has one move per component.
+    // the returns point at; a bundle line has one move per component. And what
+    // each bundle line was sold with, for its estimate below.
     $move_rows = array();
+    $contents = array();
     $stock = function_exists('erp_stock_ready') && erp_stock_ready();
 
     if ($stock) {
-        foreach (array_chunk(array_values(array_unique(array_merge($line_ids, array_values($parent_ids)))), 500) as $chunk) {
-            foreach ((array) db_items("SELECT line_id, product_id, kind, cost_total, " . pg_stock_cost_columns('unit_cost') . " FROM erp_stock_moves
-                WHERE kind IN ('sale', 'sales_return') AND line_id IN (" . implode(',', $chunk) . ")") as $move) {
-                $move_rows[] = $move;
-            }
+        $move_rows = array_merge(
+            erp_profit_line_moves('sale', array_merge($moved_lines['sale'], array_keys($parents))),
+            erp_profit_line_moves('sales_return', $moved_lines['sales_return'])
+        );
+
+        if (function_exists('erp_stock_bundles_ready') && erp_stock_bundles_ready()) {
+            $contents = erp_profit_line_contents(array_merge(array_keys($sales_lines), array_keys($parents)));
         }
     }
 
-    $parents = array();
-    foreach (array_chunk(array_values($parent_ids), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, product_id, quantity FROM erp_invoice_items WHERE id IN (" . implode(',', $chunk) . ")") as $parent) {
-            $parents[(int) $parent['id']] = $parent;
-        }
-    }
-
-    // What each bundle line was sold with, for its estimate below.
-    $contents = array();
-
-    if ($stock && function_exists('erp_stock_bundles_ready') && erp_stock_bundles_ready()) {
-        foreach (array_chunk(array_values(array_unique(array_merge($line_ids, array_values($parent_ids)))), 500) as $chunk) {
-            foreach ((array) db_items("SELECT line_id, product_id, quantity FROM erp_invoice_item_components
-                WHERE line_id IN (" . implode(',', $chunk) . ")") as $part) {
-                $contents[(int) $part['line_id']][] = $part;
-            }
-        }
-    }
+    // Read together for the lines below; an order's product is read when met.
+    $sources = $stock ? erp_profit_cost_sources(erp_profit_products_to_cost($sales_lines, $parents, $move_rows, $contents)) : array();
+    unset($sales_lines, $moved_lines);
 
     // A product's average cost today in millionths, for a line whose move is missing. A
     // bundle has no cost of its own: its components' costs add up to it. A
@@ -998,19 +997,24 @@ function erp_profit_report($from, $to, $options = array())
     // them, with the bundles that hold one, are kept for the report's note.
     $averages = array();
     $services = array();
-    $average = function ($product_id) use (&$averages, &$average, &$services, $stock) {
+    $average = function ($product_id) use (&$averages, &$average, &$services, $stock, $sources) {
         $product_id = (int) $product_id;
 
         if (!array_key_exists($product_id, $averages)) {
             $averages[$product_id] = null;
-            $cost = $stock ? erp_stock_cost($product_id) : null;
+            $cost = $sources['costs'][$product_id] ?? null;
+
+            if ($stock && !array_key_exists($product_id, $sources['costs'])) {
+                $cost = erp_stock_cost($product_id);
+            }
+
             $unit = is_array($cost) ? erp_price_millionths(erp_price_exact($cost, 'avg_cost')) : 0;
 
             // The last purchase price is a hint for the next purchase, not a cost.
             $unit = ($unit > 0) ? $unit : null;
 
             if (($unit === null) && !is_array($cost) && function_exists('pg_bundle_items')) {
-                $parts = pg_bundle_items($product_id);
+                $parts = $sources['bundles'][$product_id] ?? pg_bundle_items($product_id);
                 $unit = erp_profit_bundle_unit($parts, $average);
 
                 if (array_intersect_key($services, array_flip(array_column($parts, 'product_id')))) {
@@ -1019,7 +1023,7 @@ function erp_profit_report($from, $to, $options = array())
             }
 
             if ($unit === null) {
-                $kind = erp_profit_costless_products(array($product_id))[$product_id] ?? '';
+                $kind = $sources['kinds'][$product_id] ?? erp_profit_costless_products(array($product_id))[$product_id] ?? '';
                 $unit = ($kind !== '') ? 0 : null;
 
                 if ($kind === 'service') {
@@ -1050,10 +1054,13 @@ function erp_profit_report($from, $to, $options = array())
     $moves = erp_profit_move_costs(array_filter($move_rows, function ($move) use ($average) {
         return pg_stock_move_costed($move) || ($average($move['product_id']) !== 0);
     }));
+    unset($move_rows);
 
     $product_ids = array();
     $on_behalf = erp_profit_on_behalf_blank();
-    $cards = erp_profit_gift_card_products(array_merge(array_column($lines, 'product_id'), array_column($parents, 'product_id')));
+    $sold_ids = array_unique(array_merge(array_column($lines, 'product_id'), array_column($parents, 'product_id')));
+    $names = erp_profit_products($sold_ids);
+    $cards = erp_profit_gift_card_products($sold_ids, $names);
 
     foreach ($lines as $line) {
         $document = $by_id[(int) $line['invoice_id']];
@@ -1177,10 +1184,12 @@ function erp_profit_report($from, $to, $options = array())
     // The rounding rest of each foreign invoice a return of the period
     // completed. A product an earlier return gave back whole has no line in
     // the completing one: its row is then opened by the rest.
-    foreach (erp_profit_return_rests($documents) as $document_id => $rest) {
+    $document_rests = erp_profit_return_rests($documents);
+    $cards = erp_profit_gift_card_products(array_keys(array_replace(array(), ...array_values($document_rests))));
+
+    foreach ($document_rests as $document_id => $rest) {
         $document = $by_id[$document_id];
         $month = substr((string) $document['issue_date'], 0, 7);
-        $cards = erp_profit_gift_card_products(array_keys($rest));
 
         if (isset($rest[-1])) {
             $on_behalf[((string) $document['direction'] === 'sales') ? 'invoiced' : 'paid'] -= $rest[-1];
@@ -1382,13 +1391,8 @@ function erp_profit_report($from, $to, $options = array())
 
     $totals = erp_profit_finish($totals, $unit);
 
-    // Names of the products.
-    $names = array();
-    foreach (array_chunk(array_values($product_ids), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', $chunk) . ")") as $product) {
-            $names[(int) $product['id']] = $product;
-        }
-    }
+    // Names of the products; those of the lines are read above.
+    $names += erp_profit_products(array_diff_key($product_ids, $names));
 
     foreach ($products as $key => $product) {
         $products[$key]['sku'] = isset($names[$key]) ? (string) $names[$key]['name'] : '';

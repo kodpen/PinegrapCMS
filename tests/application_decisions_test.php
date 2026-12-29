@@ -165,12 +165,12 @@ function test_application_decisions_waitlist_call_runs_under_the_declined_entry_
 	pg_assert_contains('RELEASE_LOCK', $call);
 	pg_assert_true(strpos($call, 'GET_LOCK') < strpos($call, 'pg_application_waitlist_call_locked('), 'the call runs inside the lock');
 	pg_assert_false(strpos($call, 'pg_application_waitlist_called(') !== false, 'the call is not checked before the lock');
-	pg_assert_false(strpos($call, 'pg_application_waitlist_next(') !== false, 'the next is not picked before the lock');
+	pg_assert_false(strpos($call, 'pg_application_waitlist_take(') !== false, 'the next is not picked before the lock');
 
 	$locked = substr($module, strpos($module, 'function pg_application_waitlist_call_locked('));
 	$locked = substr($locked, 0, strpos($locked, "\n}\n"));
 	pg_assert_contains('pg_application_waitlist_called(', $locked, 'the call is checked inside the lock');
-	pg_assert_true(strpos($locked, 'pg_application_waitlist_called(') < strpos($locked, 'pg_application_waitlist_next('), 'checked before the next is picked');
+	pg_assert_true(strpos($locked, 'pg_application_waitlist_called(') < strpos($locked, 'pg_application_waitlist_take('), 'checked before the next is picked');
 }
 
 function test_application_decision_save_changes_only_what_the_screen_changed()
@@ -238,4 +238,40 @@ function test_application_decisions_mail_not_sent_still_waits()
 
 	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
 	pg_assert_contains("if (\$ap_sent['failed'] > 0) {", $screen, 'the screen says what did not go');
+}
+
+// Two entries declined at the same moment read the same waiting list: the
+// one that comes second takes the next instead of calling nobody.
+function test_application_decisions_waitlist_take_passes_one_taken_meanwhile()
+{
+	$entry = function ($score, $category = '') {
+		return array('category' => $category, 'decision' => 3, 'round' => 1, 'score_raw' => $score, 'score_adjusted' => $score);
+	};
+	$entries = array(31 => $entry(900), 32 => $entry(800), 33 => $entry(700), 34 => $entry(950, 'Music'));
+	$asked = array();
+	$claim = function (array $free) use (&$asked) {
+		return function ($id) use ($free, &$asked) { $asked[] = $id; return in_array($id, $free, true); };
+	};
+
+	pg_assert_same(31, pg_application_waitlist_take($entries, '', 'raw', $claim(array(31, 32, 33))));
+	pg_assert_same(array(31), $asked, 'one place calls one');
+
+	$asked = array();
+	pg_assert_same(32, pg_application_waitlist_take($entries, '', 'raw', $claim(array(32, 33, 34))));
+	pg_assert_same(array(31, 32), $asked, 'the next one in the same category');
+
+	$asked = array();
+	pg_assert_same(0, pg_application_waitlist_take($entries, '', 'raw', $claim(array())));
+	pg_assert_same(array(31, 32, 33), $asked, 'each is asked once');
+	pg_assert_same(0, pg_application_waitlist_take(array(), '', 'raw', $claim(array(31))));
+}
+
+// "Declined" alone is translated as a refusal by the organiser ("Reddedildi",
+// "Abgelehnt"), so a place its owner gave up is named with its own words.
+function test_application_decisions_a_place_given_up_is_not_called_refused()
+{
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
+
+	pg_assert_false(strpos($screen, "lang('Declined')") !== false, 'the state on the Decisions tab is not the refusal word');
+	pg_assert_contains("lang('Place declined')", $screen);
 }

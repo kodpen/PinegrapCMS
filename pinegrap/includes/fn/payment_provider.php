@@ -254,6 +254,19 @@ function pg_payment_provider_refund_offer(array $order)
 }
 
 /**
+ * Whether the order screen can hold a refund of an order's payment at all: a
+ * provider took it. One paid by bank transfer, on account or at the counter
+ * has none there.
+ *
+ * @param array $order the orders row
+ * @return bool
+ */
+function pg_payment_refund_on_order_screen(array $order)
+{
+    return (trim((string) ($order['transaction_id'] ?? '')) !== '') && (pg_payment_provider_refund_offer($order)['service'] !== '');
+}
+
+/**
  * Why an order's payment is not given back from here: the sentence for a
  * refund that was asked for all the same.
  *
