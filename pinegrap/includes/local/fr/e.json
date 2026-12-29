@@ -1379,6 +1379,7 @@
     "Enter the day the books start as a date, or leave it empty.": "Saisissez le jour de début des comptes sous forme de date, ou laissez vide.",
     "Enter the day the request came: today or earlier.": "Saisissez le jour d’arrivée de la demande : aujourd’hui ou avant.",
     "Enter the e-mail address to send it to.": "Saisissez l’adresse e-mail de destination.",
+    "Enter the end of day time as a time, for example 17:00.": "Saisissez l’heure de fin de journée sous forme d’heure, par exemple 17:00.",
     "Enter the event": "Inscrivez-vous à l’événement",
     "Enter the exchange rate as a number.": "Saisissez le taux de change sous forme de nombre.",
     "Enter the feed's address.": "Saisissez l’adresse du flux.",
