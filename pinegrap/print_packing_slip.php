@@ -284,9 +284,10 @@ foreach ($order_items as $order_item) {
     $output_state = '';
     $line_contents = pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']);
 
-    foreach ($slip_line ? array_keys($line_contents) : array() as $content_index) {
-        $line_contents[$content_index]['units'] = $slip_line['parts'][$content_index] ?? 0;
+    if ($slip_line && $line_contents) {
+        $line_contents = pg_pack_slip_contents($line_contents, $slip_line['parts'], $slip_states[(int) $order_item['id']] ?? array());
     }
+
     $line_state = array_map(function ($text) {
         return ($text !== '') ? '<div class="slip_state">' . h($text) . '</div>' : '';
     }, $slip_states[(int) $order_item['id']] ?? array());
@@ -308,7 +309,7 @@ foreach ($order_items as $order_item) {
         '<tr>
             <td>' . pg_rtl_isolate(h($order_item['name'])) . '</td>
             <td>' . pg_rtl_isolate(h($order_item['short_description'])) . $output_state . $output_contents . '</td>
-            <td class="item-quantity">' . pg_format_number($order_item['quantity'], 0) . '</td>
+            <td class="item-quantity">' . ($slip_line ? pg_pack_slip_quantity($order_item['quantity'], $line_contents) : pg_format_number($order_item['quantity'], 0)) . '</td>
             ' . $output_custom_field_1_cell . '
             ' . $output_custom_field_2_cell . '
             ' . $output_custom_field_3_cell . '

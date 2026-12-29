@@ -218,3 +218,24 @@ function test_pack_parcels_the_slip_lists_the_parcel()
 	pg_assert_same(array(), $slip(PG_PACK_OPEN, pack_parcels_test_lines(60, 0), array(), array(), array(array('waits' => 0) + $states[0])), 'one parcel lists the whole address');
 	pg_assert_same(array(), $slip(PG_PACK_OPEN, pack_parcels_test_lines(0, 0), array(), array(), array(array('waits' => 60) + $states[0])), 'nothing is here yet');
 }
+
+function test_pack_parcels_the_slip_of_a_sets_missing_part()
+{
+	$contents = array(
+		array('code' => 'PRALINE', 'name' => 'Praline', 'units' => 0),
+		array('code' => 'BAR', 'name' => 'Milk bar', 'units' => 0),
+	);
+
+	$rest = pg_pack_slip_contents($contents, array(0, 1), array('', ''));
+	pg_assert_same(array(1 => array('code' => 'BAR', 'name' => 'Milk bar', 'units' => 1)), $rest, 'the pralines went with the first parcel');
+	pg_assert_same('–', pg_pack_slip_quantity(0, $rest), 'one part, and no whole set');
+
+	$first = pg_pack_slip_contents($contents, array(2, 0), array('', 'Not in this parcel: 1'));
+	pg_assert_same(array(2, 0), array_column($first, 'units'), 'a part still to come stands with none, and is named');
+	pg_assert_same('2', pg_pack_slip_quantity(2, $first));
+	pg_assert_same('0', pg_pack_slip_quantity(0, array()), 'a line that waits');
+
+	$paper = file_get_contents(PG_FUNCTIONS_DIR . '/print_packing_slip.php');
+	pg_assert_same(true, strpos($paper, 'pg_pack_slip_contents(') !== false, 'the paper asks for the contents of its parcel');
+	pg_assert_same(true, strpos($paper, 'pg_pack_slip_quantity(') !== false, 'and for its quantity');
+}
