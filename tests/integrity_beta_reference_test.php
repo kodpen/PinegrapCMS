@@ -70,11 +70,12 @@ function _integrity_beta_github($tags, &$asked, $refs_status = 200)
 			return array('status' => $refs_status, 'body' => json_encode($refs));
 		}
 
-		if (preg_match('#/git/trees/([^?]+)\?#', $url, $m) && isset($tags[rawurldecode($m[1])])) {
+		// The software's folder of a tag is asked for: "<tag>:pinegrap".
+		if (preg_match('#/git/trees/([^?]+)%3Apinegrap\?#', $url, $m) && isset($tags[rawurldecode($m[1])])) {
 			$tree = array();
 
 			foreach ($tags[rawurldecode($m[1])] as $path => $content) {
-				$tree[] = array('path' => 'pinegrap/' . $path, 'mode' => '100644', 'type' => 'blob', 'sha' => _integrity_beta_blob($content));
+				$tree[] = array('path' => $path, 'mode' => '100644', 'type' => 'blob', 'sha' => _integrity_beta_blob($content));
 			}
 
 			return array('status' => 200, 'body' => json_encode(array('sha' => 'abc', 'tree' => $tree)));
@@ -100,7 +101,7 @@ function test_integrity_beta_reference_without_build_file_takes_the_matching_bet
 	pg_assert_same('v2026.11.0-beta.202612010900', $reference['tag'], 'the build the files are');
 	pg_assert_same('2026.11.0', $reference['key'], 'kept under the version');
 	pg_assert_same(0, pg_integrity_tree_mismatches($reference['files'], $folder, array()), 'every file matches');
-	pg_assert_contains('/git/trees/v2026.11.0?', $asked[0], 'the stable tag asked first');
+	pg_assert_contains('/git/trees/v2026.11.0%3Apinegrap?', $asked[0], 'the stable tag asked first');
 	pg_assert_contains('v2026.11.0-beta.202612031200', $asked[2], 'the newest beta next');
 
 	_integrity_beta_remove($folder);

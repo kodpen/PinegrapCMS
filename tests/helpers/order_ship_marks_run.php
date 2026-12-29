@@ -73,7 +73,7 @@ require_once PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php';
 S::$pdo = pg_test_sqlite(array('UNIX_TIMESTAMP' => 'strtotime'));
 
 foreach (array(
-	"CREATE TABLE products (id INT, inventory INT, inventory_quantity INT DEFAULT 0, preorder INT DEFAULT 0, preorder_date TEXT, name TEXT DEFAULT '', short_description TEXT DEFAULT '', image_name TEXT DEFAULT '')",
+	"CREATE TABLE products (id INT, inventory INT, inventory_quantity INT DEFAULT 0, preorder INT DEFAULT 0, preorder_date TEXT, name TEXT DEFAULT '', short_description TEXT DEFAULT '', image_name TEXT DEFAULT '', shippable INT DEFAULT 1)",
 	"CREATE TABLE products_groups_xref (product INT, product_group INT, sort_order INT)",
 	"CREATE TABLE product_groups (id INT, display_type TEXT)",
 	"CREATE TABLE orders (id INT, order_number TEXT DEFAULT '100', status TEXT, type TEXT DEFAULT '', order_date INT, total INT DEFAULT 1000, payment_method TEXT DEFAULT 'Credit Card', transaction_id TEXT DEFAULT '', refund_status TEXT DEFAULT '', refunded_amount INT DEFAULT 0, paid_at INT DEFAULT 1, erp_on_account INT DEFAULT 0)",

@@ -30,7 +30,8 @@ define('PG_TR_JOB_STALE', 86400);
 /**
  * The owners a scope names: 'all' is every owner; 'page:12' is the page, its
  * SEO fields and what it references; 'records:14' the records of one custom
- * form (a record save, pg_tr_records_saved()); 'file:9' the texts of one
+ * form (a record save, pg_tr_records_saved()), 'record:8' reads one of them
+ * again (ws_keeper_texts_collect()); 'file:9' the texts of one
  * Design Canvas picture (pg_picture_tr_texts_jobs()); 'product:5',
  * 'product_group:3', 'offer:2', 'form:14', 'booking_service:4',
  * 'shipping_method:6', 'contact_group:8', 'campaign_profile:9',
@@ -50,6 +51,10 @@ function pg_tr_scope_owners($scope)
         return array(array('form_records', (int) $m[1]));
     }
 
+    if (preg_match('/^record:(\d+)$/', (string) $scope, $m)) {
+        return array(array('form_records', (int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $m[1] . "'")));
+    }
+
     if (preg_match('/^file:(\d+)$/', (string) $scope, $m)) {
         return array(array('file', (int) $m[1]));
     }
@@ -57,8 +62,8 @@ function pg_tr_scope_owners($scope)
     // One item, opened by its save (pg_tr_owner_auto_saved()).
     if (preg_match('/^(' . implode('|', pg_tr_saved_owner_types()) . '):(\d+)$/', (string) $scope, $m)) {
         return array_merge(array(array($m[1], (int) $m[2])),
-            // The alt texts of its pictures are read with it.
-            ($m[1] === 'product') ? array(array('product_picture', (int) $m[2])) : array());
+            // The alt texts of its pictures and its form are read with it.
+            ($m[1] === 'product') ? array(array('product_picture', (int) $m[2]), array('product_form', (int) $m[2])) : array());
     }
 
     // A group of the Translations screen: every owner of its types.
@@ -105,6 +110,11 @@ function pg_tr_scope_extract($scope, $deadline = 0, $from = 0)
         $segments = in_array($form_page_id, pg_tr_record_forms(), true) ? pg_tr_extract_form_records($form_page_id) : 0;
 
         return array('pages' => 0, 'segments' => $segments);
+    }
+
+    // One record of a form, the others left as they are.
+    if (preg_match('/^record:(\d+)$/', (string) $scope, $m)) {
+        return array('pages' => 0, 'segments' => pg_tr_extract_form_record((int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $m[1] . "'"), (int) $m[1]));
     }
 
     // One item of a group, read again on its own.
@@ -1132,7 +1142,7 @@ function pg_tr_csv_row_untouched($mark, $language, $translation)
 /**
  * Reads a CSV written by pg_tr_csv_export() (or one shaped like it) and
  * writes the translations it carries. Rows are matched by hash; a row whose
- * hash no longer exists is counted as stale; an empty translation and a row
+ * hash no text of the site has any more is counted as stale; an empty translation and a row
  * with no cell filled in are skipped. A refused row is counted as rejected
  * and named in 'problems' with its file line and reason. A file without the
  * hash or translation column writes nothing and says so in 'error', as does
@@ -1207,7 +1217,7 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false, $e
             continue;
         }
 
-        $strings = pg_tr_strings_by_hash(array($hash));
+        $strings = pg_tr_strings_by_hash(array($hash), true);
 
         if (!isset($strings[$hash])) {
             $summary['stale']++;

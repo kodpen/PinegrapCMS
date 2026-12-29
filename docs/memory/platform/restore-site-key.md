@@ -20,6 +20,8 @@ module: site_key_check
 - The constant cannot be defined twice in a request, so a restore that is given a key there finishes in the next request.
 
 ## What is said without the key?
+- What is lost for good is counted, and what the site can make again is made: `restore-without-key-mends.md`.
+- People with an authenticator app: counted on the result; the code screen says that the app cannot be checked here and that a recovery code can (`pg_mfa_code_refused_text()`).
 - The result screen: stored passwords and keys are entered again; refusals and erasures of people no longer in the contacts are not recognised, so the list is checked before an import or a campaign; with the key at hand the backup is restored once more.
 - Backup Manager says in one sentence to keep the key apart, where it is, and what a backup without it does not bring back. No button shows the key.
 

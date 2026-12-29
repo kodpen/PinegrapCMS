@@ -162,7 +162,7 @@ jobs:
 
       - name: Unit tests (tests/*_test.php)
         if: ${{ steps.scope.outputs.skip == '' && hashFiles('tools/test.php') != '' }}
-        run: php tools/test.php
+        run: php tools/test.php --parts
 
       - name: get_file.php copies (only the intended ones)
         if: ${{ steps.scope.outputs.skip == '' && hashFiles('tools/check_copies.php') != '' }}
@@ -338,4 +338,4 @@ jobs:
 
       - name: Unit tests (tests/*_test.php)
         if: ${{ steps.scope.outputs.skip == '' && steps.scope.outputs.files != 'changed' && hashFiles('tools/test.php') != '' }}
-        run: php -d memory_limit=-1 tools/test.php
+        run: php -d memory_limit=-1 tools/test.php --parts

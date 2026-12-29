@@ -20,4 +20,4 @@ module: order_currency
 
 ## What is left?
 - The classic `<cart></cart>` region converts a market cart's subtotal twice (#18496).
-- Not walked: sorting in a market, quantity prices, the receipt e-mail as sent, a refund through a payment service, a subscription's renewal, a booking or event ticket priced in EUR, a quote's prices, a click from an e-mail link.
+- Not walked: sorting in a market, the receipt e-mail as sent, a refund through a payment service, a subscription's renewal, a booking or event ticket priced in EUR, a quote's prices, a click from an e-mail link. Quantity prices ran clean later: `shop-walks-left-untried-hunt.md`.

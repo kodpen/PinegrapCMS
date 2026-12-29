@@ -46,6 +46,13 @@ function panel_search_chips_rights($role, $over = array())
 		'shipping_module'         => true,
 		'dynamic_regions_module'  => true,
 		'not_found_log_ready'     => true,
+		'imports_ready'           => ($role < 3),
+		'courses_on'              => ($role < 3),
+		'pick_waves_ready'        => true,
+		'volunteers'              => ($role < 3),
+		'flows'                   => ($role < 3),
+		'data_tables'             => ($role < 3),
+		'incoming_mail'           => ($role < 3),
 	), $over);
 }
 
@@ -102,7 +109,7 @@ function test_search_chips_role3_folder_editor()
 
 function test_search_chips_role3_rights_open_their_screens()
 {
-	pg_assert_same(array('ecommerce', 'orders', 'shipping', 'help'), panel_search_chips_on(panel_search_chips_rights(3, array('manage_ecommerce' => true))), 'commerce right');
+	pg_assert_same(array('ecommerce', 'orders', 'shipping', 'pick_waves', 'help'), panel_search_chips_on(panel_search_chips_rights(3, array('manage_ecommerce' => true))), 'commerce right');
 	$cases = array(
 		'visitors'      => array('manage_visitors' => true),
 		'order_reports' => array('manage_ecommerce_reports' => true),
@@ -111,9 +118,17 @@ function test_search_chips_role3_rights_open_their_screens()
 		'calendars'     => array('calendar' => true),
 		'forms'         => array('manage_forms' => true),
 		'ads'           => array('ad_region' => true),
+		'volunteers'    => array('volunteers' => true),
+		'flows'         => array('flows' => true),
+		'data_tables'   => array('data_tables' => true),
+		'incoming_mail' => array('incoming_mail' => true),
 	);
 	foreach ($cases as $gate => $over) {
-		pg_assert_same(array($gate, 'help'), panel_search_chips_on(panel_search_chips_rights(3, $over)), $gate);
+		$on = panel_search_chips_on(panel_search_chips_rights(3, $over));
+		sort($on);
+		$wanted = array($gate, 'help');
+		sort($wanted);
+		pg_assert_same($wanted, $on, $gate);
 	}
 }
 

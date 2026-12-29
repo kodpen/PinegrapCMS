@@ -38,4 +38,4 @@ description: Steps SK0-SK18 of plans/site-keeper.md: what each builds, what it w
 - Owner (2026-12-27): the architect's proposals as they stood; each is in its own file and in `workflow/decisions-made-product-409.md`, the later ones in part 410.
 
 ## What is open for the architect?
-- The ceilings' defaults, after the first sandbox runs.
+- The ceilings' defaults are set (`decisions-made-product-446.md`); each ready duty's estimate follows its own measured run on the development site.

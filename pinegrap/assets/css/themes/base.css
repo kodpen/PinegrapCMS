@@ -734,6 +734,14 @@ a:hover > .card,
         display: none !important;
     }
 
+    /* A design may draw the events of a calendar's list as buttons; they are the
+       list's content. */
+    .software_calendar .upcoming a.btn {
+        display: inline !important;
+        padding-block: 0;
+        border: 0;
+    }
+
     /* A bar held at the window's edge is drawn over every sheet. */
     .sticky-top,
     .sticky-bottom,

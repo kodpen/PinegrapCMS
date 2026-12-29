@@ -85,7 +85,7 @@ function test_flow_ways_ladder_leaves_on_an_order()
 	$ladder = flow_ways_test_marked()['win_back_steps'];
 	$plain = flow_ways_test_marked(array('sms' => false))['win_back_steps'];
 
-	pg_assert_same(array(array('event' => 'order.created')), $ladder['graph']['leave']);
+	pg_assert_same(array(array('event' => 'order.created'), array('event' => 'marketplace.order.imported')), $ladder['graph']['leave']);
 	pg_assert_same(array(), ws_flow_leave_problems($ladder['graph']), 'the rule may stand on this start');
 	pg_assert_same(array('sms'), flow_ways_test_next($ladder, 'week', 'done'));
 	pg_assert_same(array('second'), flow_ways_test_next($ladder, 'went', 'no'), 'an SMS that did not leave is an e-mail');

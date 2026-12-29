@@ -165,3 +165,27 @@ function test_erp_order_invoice_says_the_address_is_too_long()
 		pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/' . $file . '.php'), "'account_address_long', array(erp_account_address_max())") !== false, $file);
 	}
 }
+
+// A household's address stands under Home on its card. A firm's account and a
+// card with any part of a business address take nothing from there, and an
+// order's billing address goes before it, as before an empty card.
+function test_erp_account_of_a_person_takes_the_home_address()
+{
+	$run = erp_account_whole_address_run('foreach (array("address_1", "address_2", "city", "state", "zip_code", "country") as $part) { $contact["business_" . $part] = ""; }'
+		. ' $contact = array("company" => "", "business_phone" => "", "home_address_1" => "Oak Street 11", "home_address_2" => "Flat 2", "home_city" => "Bremen", "home_state" => "", "home_zip_code" => "28195", "home_country" => "at", "home_phone" => "7") + $contact;'
+		. ' $ask = function ($order = null) { $data = erp_account_data_for_contact(5, $order); return array($data["address"], $data["city"], $data["postcode"], $data["country_code"], $data["phone"]); };'
+		. ' $out[] = $ask(); $out[] = $ask(array("billing_address_1" => "Pier 9", "billing_city" => "Hamburg", "billing_zip_code" => "20095", "billing_country" => "DE")); $out[] = $ask(array("billing_city" => "Hamburg"));'
+		. ' $contact["business_country"] = "DE"; $out[] = $ask()[0]; $contact["business_city"] = "Hamburg"; $out[] = $ask()[0];'
+		. ' $contact["business_city"] = ""; $contact["company"] = "Engine Ltd"; $out[] = $ask()[0];');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('Oak Street 11 Flat 2', 'Bremen', '28195', 'AT', '7'), $run[0], 'the home address and phone');
+	pg_assert_same(array('Pier 9', 'Hamburg', '20095', 'DE', '7'), $run[1], 'the billing address goes first');
+	pg_assert_same('Oak Street 11 Flat 2', $run[2][0], 'an order without a street');
+	pg_assert_same('Oak Street 11 Flat 2', $run[3], 'a country alone is no address');
+	pg_assert_same('', $run[4], 'a business address in part');
+	pg_assert_same('', $run[5], 'a firm');
+}

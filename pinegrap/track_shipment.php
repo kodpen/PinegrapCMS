@@ -71,7 +71,7 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
         }
 
         $answer = ($lookup['order_id'] > 0)
-            ? pg_shipment_lookup_result_html(pg_shipment_lookup($lookup['order_id']))
+            ? pg_shipment_lookup_result_html(pg_shipment_lookup($lookup['order_id']), pg_shipment_lookup_order_words($lookup['order_id']))
             : '<p class="pg-track-note pg-track-error">' . h($lookup['error']) . '</p>';
 
         // The order found opens there without typing the two again: that

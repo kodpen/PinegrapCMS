@@ -196,6 +196,12 @@ function pg_products_export_columns()
         $columns[] = array('heading' => 'withdrawal_exempt', 'column' => 'withdrawal_exempt', 'kind' => 'raw');
     }
 
+    // What one of it contains, which its price per kilo or litre is told by.
+    if (pg_product_content_ready()) {
+        $columns[] = array('heading' => 'content_amount', 'column' => 'content_amount', 'kind' => 'raw');
+        $columns[] = array('heading' => 'content_unit', 'column' => 'content_unit', 'kind' => 'raw');
+    }
+
     $labels = array(
         1 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL,
         2 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL,
@@ -294,6 +300,19 @@ function pg_products_export_value($product, $column)
     // leaves alone, rather than 0.00, which it would read as "take it off".
     if ($column['kind'] == 'money_optional') {
         return (($value === '') || ($value === null)) ? '' : sprintf('%01.2lf', $value / 100);
+    }
+
+    // A mark another kind of product does not take reads as empty, so the file
+    // never holds a cell the importer refuses.
+    if (($column['column'] == 'withdrawal_exempt') && ($value !== '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+        return pg_withdrawal_exempt_mark($value, $product['selection_type'] ?? '');
+    }
+
+    // Without the zeros that fill the column's four places.
+    if ($column['column'] == 'content_amount') {
+        return (string) pg_product_content_columns(pg_product_content_parse($value, $product['content_unit'] ?? ''))['content_amount'];
     }
 
     return (string) $value;
@@ -561,16 +580,10 @@ function pg_products_export_count($table)
 // kept, stripped down to what is safe, for anything that does not.
 function pg_products_export_disposition($file_name)
 {
-    // Turkish letters are the ones that actually turn up here, and each has an
-    // unaccented twin that reads correctly. Everything else outside the safe
-    // set becomes an underscore, and runs of them collapse: a name of nothing
-    // but accents would otherwise come out as a row of underscores.
-    $plain = str_replace(
-        array('ç', 'Ç', 'ğ', 'Ğ', 'ı', 'İ', 'ö', 'Ö', 'ş', 'Ş', 'ü', 'Ü'),
-        array('c', 'C', 'g', 'G', 'i', 'I', 'o', 'O', 's', 'S', 'u', 'U'),
-        (string) $file_name);
-
-    $plain = preg_replace('/[^A-Za-z0-9._-]+/', '_', $plain);
+    // A letter with a mark is written with its plain twin, as in a file's own
+    // name. Everything else outside the safe set becomes an underscore, and
+    // runs of them collapse.
+    $plain = preg_replace('/[^A-Za-z0-9._-]+/', '_', pg_address_to_ascii((string) $file_name));
     $plain = trim($plain, '_');
 
     if ($plain == '') {

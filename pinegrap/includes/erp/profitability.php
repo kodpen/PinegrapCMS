@@ -738,6 +738,24 @@ function erp_profitability_settings_save($post, $user_id)
 }
 
 /**
+ * Counts an order in its channel. One of gift cards alone has no row and is no
+ * sale to count. Pure.
+ *
+ * @param array $channel_orders  channel => orders so far
+ * @param array $order_rows      the order's rows, erp_profitability_split()
+ * @return array  channel => orders
+ */
+function erp_profitability_count_order(array $channel_orders, array $order_rows)
+{
+    if ($order_rows) {
+        $channel = (string) reset($order_rows)['channel'];
+        $channel_orders[$channel] = ($channel_orders[$channel] ?? 0) + 1;
+    }
+
+    return $channel_orders;
+}
+
+/**
  * The period's profit by product and channel, read from the order profit
  * rows of the orders placed in it, in the base currency.
  *
@@ -746,7 +764,7 @@ function erp_profitability_settings_save($post, $user_id)
  * @param string   $channel  '' for all, web or marketplace:<id>
  * @param int|null $unit     what the figures are rounded to, 1 for exact ones;
  *                           the base currency's smallest unit when null
- * @return array ['groups', 'totals', 'orders', 'on_behalf' => the orders with a line paid on the customer's
+ * @return array ['groups', 'totals', 'orders', 'channel_orders' => channel => orders, 'on_behalf' => the orders with a line paid on the customer's
  *                behalf (count) and what they took for such lines (invoiced), 'capped', 'products' => id => [title, sku],
  *                'uncomputed' => finished orders of the period with no profit row yet]
  */
@@ -774,7 +792,7 @@ function erp_profitability_report($from, $to, $channel = '', $unit = null)
     $rows = array();
     $product_ids = array();
     $paid_on = array();
-    $order_count = 0;
+    $channel_orders = array();
 
     foreach (array_chunk($profits, ERP_PROFITABILITY_CHUNK) as $chunk) {
         $ids = array();
@@ -820,8 +838,7 @@ function erp_profitability_report($from, $to, $channel = '', $unit = null)
 
             $order_rows = erp_profitability_split(erp_order_profit_in_base($profit), $lines[$order_id] ?? array(), $item_costs[$order_id] ?? array());
 
-            // An order of gift cards alone has no row and is no sale to count.
-            $order_count += $order_rows ? 1 : 0;
+            $channel_orders = erp_profitability_count_order($channel_orders, $order_rows);
 
             foreach ($order_rows as $row) {
                 $rows[] = $row;
@@ -859,7 +876,8 @@ function erp_profitability_report($from, $to, $channel = '', $unit = null)
             'channels' => erp_profitability_whole($totals['channels'], $unit),
             'all' => erp_order_profit_whole($totals['all'], $unit),
         ),
-        'orders' => $order_count,
+        'orders' => array_sum($channel_orders),
+        'channel_orders' => $channel_orders,
         'on_behalf' => array('count' => count($paid_on),
             'invoiced' => erp_order_profit_whole(array('revenue' => $paid_on ? erp_profit_on_behalf_orders(array_keys($paid_on)) : 0), $unit)['revenue']),
         'capped' => $capped,

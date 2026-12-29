@@ -7,7 +7,8 @@ module: assistant_panel
 ## Which script draws the card of a chain of changes?
 - `assets/js/pg_assistant_chain.js` (#21856), `window.pgAssistantChain.card(data, given)`, on `pgAssistantAsk.paint()` with the kind `chain`. It is in the bundles of the panel, the Workspace and the Studio, so the Assistant column, the Artifact Canvas, the Studio's Assistant tab, a talk, a channel's answer and a task show one drawing. The dashboard's Assistant card opens the column.
 - The data is `ws_change_chain_talk_card()`: `chain` (`workspace/assistant-chain-card.md`), `words`, and a plain card's keys for lists that only read (`rows`, `line`, `status`).
-- One chain drawn in two places is one state: a press repaints both, and the object a window keeps is changed in place, so its next redraw shows the same.
+- One chain drawn in two places is one state: a press repaints both, and the object a window keeps is changed in place, so its next redraw shows the same. A switch, tick or text set in one place shows in the other at once, and a press asks the needed ticks of the place it was made in (#22652).
+- A tick a step needs is kept over a redraw only beside the same sentence, as on a single card (`workspace/workspace-change-choices.md`); a switch and a text stay as set.
 
 ## What does a press do?
 - It goes only through `ws_ai_chain_step`, one step a request; what a step's own box or switch holds goes with that step's request.

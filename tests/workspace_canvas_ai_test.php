@@ -49,9 +49,10 @@ function test_workspace_canvas_ai_present()
 		array('id' => 'l1', 'type' => 'text', 'x' => 5, 'y' => 5, 'w' => 50, 'h' => 20, 'text' => 'Hi', 'color' => '#000000'),
 	));
 	$versions = array(array('version_no' => 1, 'source' => 'agent', 'user_id' => 3, 'created_at' => 0, 'doc' => array('by' => array('id' => 0, 'kind' => 'ai', 'handle' => 'ai'))));
-	$read = ws_canvas_ai_present(ws_canvas_read($doc, $versions), 42);
+	$read = ws_canvas_ai_present(ws_canvas_read($doc, $versions), 42, 318);
 
 	pg_assert_same(42, $read['message_id'], 'message');
+	pg_assert_same(318, $read['file'], 'the file, beside the message');
 	pg_assert_same(1, $read['version'], 'version');
 	pg_assert_same('pending', $read['picture'], 'pending');
 	pg_assert_true(mb_strlen($read['layers'][0]['markup']) < ws_canvas_ai_markup_max() + 80, 'markup cut');
@@ -85,4 +86,33 @@ function test_workspace_canvas_ai_tool_names()
 			pg_assert_true(in_array($property['type'], array('string', 'integer'), true), $made['name'] . '.' . $key);
 		}
 	}
+}
+
+// A canvas drawn in an earlier answer is made into a video by its file, which
+// nothing in the channel shows: whatever answers with a canvas tells it.
+function test_workspace_canvas_ai_tells_the_file()
+{
+	$told = ws_canvas_ai_told(array('id' => '42', 'file_id' => '318'), 3);
+	pg_assert_same(array('ok' => true, 'message_id' => 42, 'file' => 318, 'version' => 3), $told, 'drawn or edited');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
+	pg_assert_true(strpos($source, 'return ws_canvas_ai_told($message, 1)') !== false, 'draw_canvas');
+	pg_assert_true(strpos($source, "return ws_canvas_ai_told(\$message, \$target['version'] + 1)") !== false, 'edit_canvas');
+	pg_assert_true(strpos($source, "ws_canvas_ai_present(ws_canvas_read(\$doc, \$versions), (int) \$message['id'], \$file_id)") !== false, 'read_canvas');
+
+	// The tool that takes it says where it is found, and so does its refusal.
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_pieces.php');
+	$video = ws_talk_video_tool(function ($name, $description, $properties, $required) {
+		return $properties;
+	});
+	$pieces = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_pieces.php');
+
+	foreach (array_slice(ws_canvas_ai_tool_names(), 0, 3) as $name) {
+		pg_assert_true(strpos($video['file']['description'], $name) !== false, 'make_video names ' . $name);
+	}
+
+	pg_assert_true(strpos($pieces, "file is not a canvas the person may open. A message\'s number is no file: read_canvas tells the file of the canvas in a message.") !== false, 'the refusal names the way');
+	// The rights are asked of the file itself, wherever its id came from.
+	pg_assert_true(strpos($pieces, "!pg_folder_view_access((int) \$file['folder'], \$person)") !== false, 'the folder\'s right');
+	pg_assert_true(strpos($pieces, "!ws_ai_made_from_open(\$asker, \$row, (int) \$file['id'])") !== false, 'what an answer read by others may use');
 }

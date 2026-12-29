@@ -435,6 +435,7 @@ function api_order_answers_checked_refusal($result, $items) {
 function api_orders_answers_update($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_answers.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_answers.php');
 
 	$id = (int)$params['id'];
 
@@ -501,12 +502,16 @@ function api_orders_answers_update($params) {
 
 		}
 
+		$left = pg_subscription_answers_left($id, $item_id, $unit, $checked['fields'], $checked['changes']);
+
 		api_dry_run_stop('updated', 'order_answers', array(
 			'order_id'      => $id,
 			'order_item_id' => $item_id,
 			'unit'          => $unit,
 			'changed'       => count($checked['changes']),
-			'field_ids'     => array_keys($checked['changes'])
+			'field_ids'     => array_keys($checked['changes']),
+			'subscription_id' => ($left > 0) ? $left : null,
+			'subscription_notice' => ($left > 0) ? pg_subscription_answers_left_text($left) : null
 		));
 
 	}
@@ -528,14 +533,20 @@ function api_orders_answers_update($params) {
 
 	$answers = api_order_item_answers($id);
 
-	api_ok(api_order_answers_present($id, $item_id, $unit, $saved['changed'], isset($answers[$item_id]) ? $answers[$item_id] : array(), $order['order_number']));
+	$left = pg_subscription_answers_left($id, $item_id, $unit, $saved['fields'], $saved['changes']);
+
+	api_ok(api_order_answers_present($id, $item_id, $unit, $saved['changed'], isset($answers[$item_id]) ? $answers[$item_id] : array(), $order['order_number'], $left));
 
 }
 
 // The answer of the correction: how many answers it changed, 0 when they
 // already read as sent, and the piece's answers as GET /orders/{id} gives
-// them, without those about a bundle's products, whose pieces count apart. Pure.
-function api_order_answers_present($order_id, $item_id, $unit, $changed, $answers, $order_number = '') {
+// them, without those about a bundle's products, whose pieces count apart.
+// $left: the subscription whose next orders keep the earlier answers
+// (pg_subscription_answers_left()), 0 for none. Pure.
+function api_order_answers_present($order_id, $item_id, $unit, $changed, $answers, $order_number = '', $left = 0) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_answers.php');
 
 	return array(
 		'order_id'      => (int)$order_id,
@@ -545,7 +556,9 @@ function api_order_answers_present($order_id, $item_id, $unit, $changed, $answer
 		'changed'       => (int)$changed,
 		'answers'       => array_values(array_filter($answers, function ($answer) use ($unit) {
 			return ($answer['unit'] === (int)$unit) && empty($answer['part']);
-		}))
+		})),
+		'subscription_id' => ((int)$left > 0) ? (int)$left : null,
+		'subscription_notice' => ((int)$left > 0) ? pg_subscription_answers_left_text($left) : null
 	);
 
 }
@@ -559,7 +572,9 @@ function api_order_answers_schema() {
 		'order_item_id' => 'integer',
 		'unit'          => 'integer',
 		'changed'       => 'integer',
-		'answers'       => array(api_order_answer_schema())
+		'answers'       => array(api_order_answer_schema()),
+		'subscription_id' => 'integer?',
+		'subscription_notice' => 'string?'
 	);
 
 }

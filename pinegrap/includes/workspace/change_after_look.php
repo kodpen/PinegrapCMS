@@ -237,6 +237,14 @@ function ws_after_look_post($form_id, $values, $change)
     $page_id = (int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $form_id . "'");
     $fields = (array) db_items("SELECT id, name, label, type, wysiwyg, required FROM form_fields
         WHERE page_id = '" . $page_id . "' AND type != 'information' AND office_use_only = 0 ORDER BY sort_order, id");
+
+    // A person's own statement is left empty by whoever completes the record
+    // for them (ws_change_form_left()), so an empty one is no fault.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+    $statements = pg_submitted_form_statements($page_id);
+    $fields = array_values(array_filter($fields, function ($field) use ($statements) {
+        return !isset($statements[(string) $field['id']]);
+    }));
     $answers = array();
 
     foreach ((array) db_items("SELECT form_data.form_field_id, form_data.data, form_data.type, form_data.file_id, files.name AS file_name FROM form_data

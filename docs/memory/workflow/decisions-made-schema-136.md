@@ -15,7 +15,7 @@ description: Decisions made, schema part 136 (2026-12-28): a subscription's own 
 
 ## May a subscription's change send its own e-mail? (owner, 2026-12-28, agent channel poll 616, message 11525)
 - Asked with the shop's side of a change. He chose "İkisi de olsun": a mail to the customer after a change, and one move for all subscriptions of a product.
-- Decided: the value `subscription_updated` is appended to the ENUM of `email_campaign_profiles.action` and of `email_campaigns.action`, as `subscription_price_changed` was (step 11.0.132). One migration step, the setup SQL the same, run twice; no row of a running site changes.
+- No schema is needed: `email_campaign_profiles.action` and `email_campaigns.action` are plain text since this version (`decisions-made-schema-96.md`). `subscription_updated` is one more entry of `pg_email_campaign_profile_actions()`, with no migration step.
 - The move for all subscriptions of a product needs no schema.
 
 Related: docs/memory/workflow/decisions-made-schema-135.md, docs/memory/plans/subscription-skip-change.md, docs/memory/workflow/decisions-made-product-415.md

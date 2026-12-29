@@ -157,9 +157,15 @@ function erp_storefront_price($list_price, $terms, $offer_price = null)
  *
  * An own price finer than a hundredth is weighed and written as it is, not as
  * the shop rounds it: 0.085 is lower than a list price of 0.09. The line
- * editor fills the box with price_exact, its text. Pure.
+ * editor fills the box with price_exact, its text.
  *
- * @param array $product  price (kurus), account_terms, offer (its rate, or null)
+ * A line's unit price is without tax. In a shop whose prices include their tax
+ * (price_tax_rate, erp_product_price_tax_rate()) the two prices are weighed as
+ * the shop holds them and then written without it, so the line comes to what
+ * the shop charges. Pure.
+ *
+ * @param array $product  price (kurus), account_terms, offer (its rate, or
+ *                        null) and, where the prices hold tax, price_tax_rate
  * @return array  The same product
  */
 function erp_storefront_line_product($product)
@@ -167,7 +173,7 @@ function erp_storefront_line_product($product)
     $terms = $product['account_terms'] ?? null;
 
     if (!is_array($terms)) {
-        return $product;
+        return erp_storefront_line_without_tax($product);
     }
 
     $list = (int) $product['price'];
@@ -188,6 +194,57 @@ function erp_storefront_line_product($product)
         }
     } else {
         $product['account_terms'] = null;
+    }
+
+    return erp_storefront_line_without_tax($product);
+}
+
+/**
+ * The same product with the tax its prices hold taken out: the list price and
+ * the account's own price, to the hundredth (the smallest unit of the main
+ * currency), an own price finer than that to four decimals, what a unit price
+ * box takes. A discount and a campaign are shares and stay. A product without
+ * price_tax_rate comes back as it is. Pure.
+ *
+ * @param array $product
+ * @return array
+ */
+function erp_storefront_line_without_tax($product)
+{
+    $rate = (float) ($product['price_tax_rate'] ?? 0);
+
+    if ($rate <= 0) {
+        return $product;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_inside.php');
+
+    $step = max(1, (int) ($product['price_step'] ?? 1));
+    $product['price'] = pg_price_without_tax((int) $product['price'], $rate, $step);
+
+    if (is_array($product['account_terms'] ?? null) && erp_account_terms_own_price($product['account_terms'])) {
+        $terms = $product['account_terms'];
+        $pair = erp_price_pair(erp_price_exact($terms, 'price'));
+
+        if ((int) $pair['fine'] !== 0) {
+            $exact = erp_price_from_units(max(100, pg_price_without_tax((int) $pair['fine'], $rate, 100)), 6);
+            $pair = erp_price_pair($exact);
+            unset($terms['price_exact']);
+
+            if (erp_price_is_fine($exact)) {
+                $terms['price_exact'] = $exact;
+            }
+        } else {
+            $pair['price'] = max($step, pg_price_without_tax((int) $pair['price'], $rate, $step));
+        }
+
+        $terms['price'] = (int) $pair['price'];
+
+        if (array_key_exists('price_fine', $terms)) {
+            $terms['price_fine'] = (int) $pair['fine'];
+        }
+
+        $product['account_terms'] = $terms;
     }
 
     return $product;
@@ -255,10 +312,15 @@ function erp_storefront_on_account($limit, $balance, $pending, $total)
 }
 
 /**
- * What the account's orders put on it at checkout and not invoiced yet come
- * to (kurus, base currency): the ledger holds an order only once it is
- * invoiced. An order charged in a market's currency counts at its own rate,
- * since the limit and the balance are kept in the base currency.
+ * What the account's orders put on it at checkout and not invoiced yet hold
+ * of its credit limit (kurus, base currency): the ledger holds an order only
+ * once it is invoiced. An order charged in a market's currency counts at its
+ * own rate, since the limit and the balance are kept in the base currency.
+ *
+ * A paid order holds nothing: it is money the customer no longer owes. Its
+ * receipt, once somebody enters it, has lowered the balance, so the order
+ * counts for that much and the payment frees the limit once
+ * (erp_storefront_paid_orders_held()).
  *
  * An order invoiced outside Pinegrap is left out: no invoice of it will ever
  * come here, so it would hold the limit for good. One placed before the day
@@ -271,12 +333,162 @@ function erp_storefront_on_account($limit, $balance, $pending, $total)
  */
 function erp_storefront_on_account_pending($account_id)
 {
-    return (int) db_value("SELECT COALESCE(SUM(" . pg_order_base_sql('orders.total') . "), 0) FROM orders
-        WHERE erp_on_account = 1
+    return erp_storefront_on_account_waiting($account_id)['total'];
+}
+
+/**
+ * The orders erp_storefront_on_account_pending() adds up, counted too: what a
+ * typed invoice's credit warning says of them (erp_credit_invoice_warning()).
+ *
+ * The paid ones are counted when a receipt of theirs may be in the balance,
+ * for the part of them it comes to. A receipt that may be the left out
+ * order's is that order's first.
+ *
+ * @param int $account_id
+ * @param int $except_order_id  an order to leave out, the one an invoice is made from; 0 for none
+ * @return array  count, total (kurus, base currency), paid (the paid orders' part of total)
+ */
+function erp_storefront_on_account_waiting($account_id, $except_order_id = 0)
+{
+    $rows = (array) db_items("SELECT " . (pg_order_charged_ready() ? 'orders.charged_currency' : "''") . " AS currency, (orders.paid_at > 0) AS paid,
+            (orders.id = '" . (int) $except_order_id . "') AS excepted, COUNT(*) AS waiting,
+            COALESCE(SUM(orders.total), 0) AS amount, COALESCE(SUM(" . pg_order_base_sql('orders.total') . "), 0) AS base
+        FROM orders WHERE " . erp_storefront_on_account_waiting_sql($account_id) . "
+        GROUP BY 1, 2, 3");
+
+    $sum = array('count' => 0, 'total' => 0, 'paid' => 0);
+    $paid = array();
+    $excepted = array();
+    $paid_count = 0;
+
+    foreach ($rows as $row) {
+        if ((int) $row['paid'] === 1) {
+            $paid[] = $row;
+
+            if ((int) $row['excepted'] === 1) {
+                $excepted[] = $row;
+            } else {
+                $paid_count += (int) $row['waiting'];
+            }
+        } elseif ((int) $row['excepted'] !== 1) {
+            $sum['count'] += (int) $row['waiting'];
+            $sum['total'] += (int) $row['base'];
+        }
+    }
+
+    if ($paid_count > 0) {
+        $held = erp_storefront_unallocated($account_id);
+        $sum['paid'] = max(0, erp_storefront_paid_orders_held($paid, $held) - erp_storefront_paid_orders_held($excepted, $held));
+    }
+
+    if ($sum['paid'] > 0) {
+        $sum['count'] += $paid_count;
+        $sum['total'] += $sum['paid'];
+    }
+
+    return $sum;
+}
+
+/**
+ * How much of the credit limit the paid orders without an invoice hold: the
+ * money that stands on the account beside what its documents ask for, as it
+ * may be their receipts and is in the balance already, up to what the orders
+ * come to. The balance itself does not say it: an open invoice hides a
+ * receipt in it, and a deposit to be given back looks like one.
+ *
+ * An order is set against money in its own currency first, at the rate that
+ * money was booked at, then against what is left in the others. Pure.
+ *
+ * @param array $paid  rows of currency ('' for the base), amount (minor units
+ *                     of it) and base (kurus, base currency)
+ * @param array $held  erp_storefront_unallocated()
+ * @return int  kurus, base currency
+ */
+function erp_storefront_paid_orders_held($paid, $held)
+{
+    $orders = array();
+
+    foreach ($paid as $row) {
+        $code = strtoupper(trim((string) $row['currency']));
+        $code = ($code === '') ? erp_base_currency() : $code;
+        $orders[$code]['amount'] = ($orders[$code]['amount'] ?? 0) + (int) $row['amount'];
+        $orders[$code]['base'] = ($orders[$code]['base'] ?? 0) + (int) $row['base'];
+    }
+
+    $holds = 0;
+    $orders_left = 0;
+
+    foreach ($orders as $code => $order) {
+        $money = $held[$code] ?? array('amount' => 0, 'amount_base' => 0);
+        $met = min($order['amount'], (int) $money['amount']);
+
+        if ($met <= 0) {
+            $orders_left += $order['base'];
+            continue;
+        }
+
+        $holds += (int) round((int) $money['amount_base'] * ($met / (int) $money['amount']));
+        $orders_left += $order['base'] - (int) round($order['base'] * ($met / $order['amount']));
+    }
+
+    $money_left = array_sum(array_column($held, 'amount_base')) - $holds;
+
+    return $holds + max(0, min($orders_left, $money_left));
+}
+
+/**
+ * The money a customer account holds that no document has taken, by currency
+ * (erp_aging_unallocated_fold()). Every entry counts whatever day it carries,
+ * as it does in the account's balance, and the account need not have an open
+ * invoice.
+ *
+ * @param int $account_id
+ * @return array  currency => amount (minor units of it), amount_base
+ */
+function erp_storefront_unallocated($account_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
+    $account_id = (int) $account_id;
+    $day = '9999-12-31';
+    $open = erp_opening_lines_joined(erp_aging_invoices('', $day, array('account_id' => $account_id)), $day, array($account_id));
+    $moves = (array) db_items(erp_aging_unallocated_sql(array($account_id), 'sales', $day));
+
+    return erp_aging_unallocated_fold($open, 'sales', $moves, erp_base_currency(), erp_fx_enabled())[$account_id] ?? array();
+}
+
+/**
+ * The numbers of the first orders of erp_storefront_on_account_waiting().
+ *
+ * @param int  $account_id
+ * @param int  $except_order_id
+ * @param int  $limit
+ * @param bool $paid  the paid ones among them: its paid is not 0
+ * @return string[]
+ */
+function erp_storefront_on_account_waiting_numbers($account_id, $except_order_id, $limit, $paid)
+{
+    return array_map('strval', (array) db_values("SELECT orders.order_number FROM orders
+        WHERE " . erp_storefront_on_account_waiting_sql($account_id, $except_order_id) . ($paid ? '' : ' AND orders.paid_at = 0') . "
+        ORDER BY orders.id LIMIT " . max(1, (int) $limit)));
+}
+
+/**
+ * The condition of the orders on the account that no invoice was written for
+ * yet, paid or not, as erp_storefront_on_account_pending() describes them.
+ *
+ * @param int $account_id
+ * @param int $except_order_id
+ * @return string  SQL over orders
+ */
+function erp_storefront_on_account_waiting_sql($account_id, $except_order_id = 0)
+{
+    return "erp_on_account = 1
           AND erp_account_id = '" . (int) $account_id . "'
           AND erp_invoice_id = 0
           AND status IN ('complete', 'exported')
-          AND NOT " . erp_order_outside_sql('orders') . erp_storefront_opened_sql($account_id));
+          AND NOT " . erp_order_outside_sql('orders') . erp_storefront_opened_sql($account_id)
+        . (((int) $except_order_id > 0) ? " AND orders.id <> '" . (int) $except_order_id . "'" : '');
 }
 
 /**
@@ -371,7 +583,41 @@ function erp_storefront_document_count($account_id, $listed, $limit)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
 
-    return pg_acct_newest_total($listed, $limit, "SELECT COUNT(*) FROM erp_invoices i WHERE " . erp_storefront_documents_sql($account_id));
+    $lines = ((int) $listed < (int) $limit) ? 0 : count(erp_storefront_opening_documents($account_id));
+
+    return pg_acct_newest_total($listed, $limit, "SELECT COUNT(*)" . (($lines > 0) ? ' + ' . $lines : '') . " FROM erp_invoices i WHERE " . erp_storefront_documents_sql($account_id));
+}
+
+/**
+ * The open lines of the account's opening balance the customer owes, as rows
+ * of erp_storefront_documents(): the old documents behind them are in no
+ * invoice, and the overdue total counts them. The id is the line's below zero
+ * and opening is true: there is no invoice to open.
+ *
+ * @param int $account_id
+ * @return array
+ */
+function erp_storefront_opening_documents($account_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
+    $rows = array();
+
+    foreach (erp_opening_lines_joined(array(), date('Y-m-d'), array((int) $account_id)) as $line) {
+        if ((string) $line['direction'] !== 'sales') {
+            continue;
+        }
+
+        $line['id'] = -(int) $line['opening_txn_id'];
+        $line['doc_type'] = 'invoice';
+        $line['opening'] = true;
+        $line['order_number'] = '';
+        $line['paid_total'] = (int) $line['grand_total'] - (int) $line['open'];
+        $line['state'] = erp_storefront_document_state('invoice', $line['open'], $line['days'], $line['paid_total']);
+        $rows[] = $line;
+    }
+
+    return $rows;
 }
 
 /**
@@ -389,7 +635,8 @@ function erp_storefront_documents_note($listed, $total)
 }
 
 /**
- * The account's issued sales invoices and returns, newest first.
+ * The account's issued sales invoices and returns, newest first, the open
+ * lines of its opening balance among them (erp_storefront_opening_documents()).
  *
  * Drafts and cancelled documents are never shown; a document without a
  * number has not been issued. Each row carries the invoice columns and:
@@ -439,7 +686,19 @@ function erp_storefront_documents($account_id, $limit = 50)
         $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned, isset($paid[(int) $row['id']])) + $row;
     }
 
-    return $rows;
+    $lines = erp_storefront_opening_documents($account_id);
+
+    if (!$lines) {
+        return $rows;
+    }
+
+    $rows = array_merge($rows, $lines);
+
+    usort($rows, function ($a, $b) {
+        return strcmp((string) $b['issue_date'], (string) $a['issue_date']) ?: ((int) $b['id'] - (int) $a['id']);
+    });
+
+    return array_slice($rows, 0, $limit);
 }
 
 /**
@@ -578,7 +837,8 @@ function erp_storefront_balance($position, $base, $fx_on)
  *
  * The balance is the ledger's as of today, in the currency
  * erp_storefront_balance() picks; the overdue total is what the aging module
- * counts late, in the base currency. The invoice of an order that is paid is in
+ * counts late, in the base currency, the open lines of the opening balance
+ * among it. The invoice of an order that is paid is in
  * neither (erp_storefront_paid_ids()). Money the account holds that no invoice
  * has taken is named beside them and taken off neither; what the invoices of
  * paid orders still ask for is set against it first, as it may be their
@@ -600,7 +860,8 @@ function erp_storefront_account_figures($account_id)
 
     // Both directions: the money the account holds is measured against all of
     // its open documents (erp_aging_unallocated()).
-    $open_rows = erp_aging_invoices('', $today, array('account_id' => $account_id));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+    $open_rows = erp_opening_lines_joined(erp_aging_invoices('', $today, array('account_id' => $account_id)), $today, array($account_id));
     $sales = array_values(array_filter($open_rows, function ($row) {
         return (string) $row['direction'] === 'sales';
     }));

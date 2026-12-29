@@ -225,7 +225,7 @@ if ($erp_credit_ready || $erp_storefront_prices_ready || $erp_open_account_ready
                 <div class="row gy-5">' . pg_accounting_guide_button('erp-accounts') . ($erp_credit_ready ? pg_accounting_settings_choice('erp_credit_limit_mode', lang('A sale past a customer\'s credit limit'), array(
                         array('value' => 'warn', 'label' => lang('Is issued, with a warning'), 'line' => '', 'on' => $erp_credit_limit_mode === 'warn'),
                         array('value' => 'block', 'label' => lang('Is refused until a payment comes in'), 'line' => '', 'on' => $erp_credit_limit_mode === 'block'),
-                    ), lang('The limit is set on each account card. Weighed on invoices typed in the ERP; an order\'s invoice is never held back.')) : '')
+                    ), lang('The limit is set on each account card. Weighed on invoices typed in the ERP; an order\'s invoice is never held back.') . ' ' . lang('The warning also names the account\'s orders on account without an invoice yet; they never stop an invoice.')) : '')
                     . (($credit_counter_mode !== '') ? pg_accounting_settings_choice('erp_credit_counter_mode', lang('A counter sale or an API order past the limit'), array(
                         array('value' => 'warn', 'label' => lang('Is completed, with a warning'), 'line' => '', 'on' => $credit_counter_mode === 'warn'),
                         array('value' => 'block', 'label' => lang('Is not completed until a payment comes in'), 'line' => '', 'on' => $credit_counter_mode === 'block'),

@@ -19,6 +19,6 @@ description: Bug hunt of the ERP credit limit, bell notices and an order's profi
 - The Profit card, the order list, Profitability and the API answer one figure.
 
 ## What was left?
-- An invoice typed in the ERP does not count the account's on-account orders that wait for their invoice; the checkout does (`erp-credit-limit-and-on-account.md`).
+- An invoice typed in the ERP does not count the account's on-account orders that wait for their invoice; the checkout and the counter do (`erp-credit-limit-and-on-account.md`): tried, issue #22929.
 
 Related: docs/memory/erp/erp-alerts.md, docs/memory/erp/erp-profitability-hunt.md

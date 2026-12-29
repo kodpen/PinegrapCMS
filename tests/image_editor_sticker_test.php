@@ -207,3 +207,41 @@ function test_image_editor_sticker_files_where()
 		pg_assert_contains('LIKE', pg_image_editor_sticker_where('logo', null, array()), 'a search adds LIKE');
 	}
 }
+
+// A sticker's word, an icon and an emoji stand on one line of letters on the
+// stage and in the saved picture: both are told where the letters stand,
+// never left to the browser's own middle, which is another line of the font
+// in SVG than on a canvas. The shipped files run on a stand-in browser whose
+// font is 90 high and 24 deep at 100 px.
+function test_image_editor_sticker_word_stands_alike()
+{
+	$dir = PG_FUNCTIONS_DIR . '/assets/js/';
+	$r = image_editor_sticker_node(
+		'function node(tag) { return { tag: tag, at: {}, kids: [], textContent: "", setAttribute: function (k, v) { this.at[k] = v; }, appendChild: function (n) { this.kids.push(n); return n; } }; }' . "\n"
+		. 'function pen() { var p = { said: [], font: "", textBaseline: "alphabetic", measureText: function (s) { var k = parseFloat(/([\d.]+)px/.exec(this.font)[1]) / 100; return { width: s.length * 50 * k, fontBoundingBoxAscent: 90 * k, fontBoundingBoxDescent: 24 * k }; },' . "\n"
+		. '  fillText: function (s, x, y) { this.said.push([s, x + this.dx, y + this.dy, this.textBaseline]); }, dx: 0, dy: 0, translate: function (x, y) { this.dx += x; this.dy += y; } };' . "\n"
+		. '  ["rotate", "fill", "stroke"].forEach(function (k) { p[k] = function () {}; }); return p; }' . "\n"
+		. 'global.document = { createElement: function () { return { getContext: pen }; }, createElementNS: function (ns, tag) { return node(tag); } };' . "\n"
+		. 'global.Path2D = function () {}; function Editor() {} Editor.layerTypes = {}; Editor.panels = {}; Editor.hints = {}; Editor.pointers = {}; ["inits", "views", "saveHooks", "selectTools", "tools"].forEach(function (k) { Editor[k] = []; });' . "\n"
+		. 'global.window = { PgImageEditor: { parts: { Editor: Editor, M: M, config: function () { return {}; }, t: String } } };' . "\n"
+		. 'var fs = require("fs"); ["sticker", "glyph"].forEach(function (f) { (0, eval)(fs.readFileSync(' . json_encode($dir) . ' + "pg_image_editor_" + f + ".js", "utf8")); });' . "\n"
+		. 'function word(n) { return (n.tag === "text") ? n : n.kids.map(word).filter(Boolean)[0]; }' . "\n"
+		. 'var out = {}, box = { x: 100, y: 50, w: 260, h: 140 }; ["burst", "pill", "stamp", "bubble", "bi", "emoji"].forEach(function (k) {' . "\n"
+		. '  var glyph = (k === "bi") || (k === "emoji"), l = Object.assign(glyph ? { type: "glyph", set: k, code: (k === "bi") ? "61697" : "\ud83d\ude00" } : { type: "sticker", kind: k, label: "Yeni", color: "#000000", ink: "#ffffff" }, box);' . "\n"
+		. '  var type = Editor.layerTypes[l.type], n = word(type.node.call({}, l)), g = pen(); type.paint.call({}, g, l);' . "\n"
+		. '  var lb = glyph ? box : M.stickerShape(l).lb, size = Number(n.at["font-size"]);' . "\n"
+		. '  out[k] = { stage: Number(n.at.y).toFixed(3), base: n.at["dominant-baseline"] || "alphabetic", saved: g.said[0][2].toFixed(3), paint: g.said[0][3], want: (lb.y + lb.h / 2 + size * 0.33).toFixed(3) };' . "\n"
+		. '}); console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('burst', 'pill', 'stamp', 'bubble', 'bi', 'emoji'), array_keys($r), json_encode($r));
+
+	foreach ($r as $kind => $at) {
+		pg_assert_same(array($at['want'], 'alphabetic'), array($at['stage'], $at['base']), $kind . ' on the stage');
+		pg_assert_same(array($at['want'], 'alphabetic'), array($at['saved'], $at['paint']), $kind . ' in the saved picture');
+	}
+}

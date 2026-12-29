@@ -68,6 +68,11 @@ function db_values($sql)
 
 function db_value($sql)
 {
+	// SQLite has no named locks; alone here, every one is free.
+	if (preg_match('/^SELECT (GET|RELEASE)_LOCK\(/', $sql)) {
+		return 1;
+	}
+
 	return db_values($sql)[0] ?? null;
 }
 
@@ -134,7 +139,7 @@ function log_activity($line, $user = '')
 	db_q('INSERT INTO log (line) VALUES (?)', array($line));
 }
 
-foreach (array('bookings', 'booking_settings') as $file) {
+foreach (array('seo', 'bookings', 'booking_settings') as $file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
 }
 

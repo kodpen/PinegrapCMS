@@ -142,7 +142,7 @@ function pg_address_carrier_limit_error($carrier, $line_1, $line_2, $limit)
 
 /**
  * The text fields of an address form and the characters each may hold.
- * The city and the state box are named as their labels are for the country.
+ * The city, the state and the zip box are named as their labels are for the country.
  * Pure but for lang() and the width of the address lines.
  *
  * @param  string $country countries.code or countries.name, '' for none
@@ -166,7 +166,7 @@ function pg_address_text_fields($country = '')
         'city'          => array(50, lang($labels['city'])),
         'district'      => array(50, lang('District')),
         'state'         => array(50, lang($labels['state'])),
-        'zip_code'      => array(50, lang('Zip Code')),
+        'zip_code'      => array(50, lang(isset($labels['zip']) ? $labels['zip'] : 'Zip Code')),
         'phone_number'  => array(50, lang('Phone')),
         'fax_number'    => array(50, lang('Fax')),
         'phone'         => array(50, lang('Main Phone')),
@@ -245,10 +245,29 @@ function pg_phone_number_can_exist($text)
 }
 
 /**
+ * A postcode as its country writes it: a British one in capitals with a space
+ * before its last three characters ('sw1a1aa' becomes 'SW1A 1AA'). A text
+ * that is not one, and any other country's, stays as it was typed. Pure.
+ *
+ * @param  string $postcode
+ * @param  mixed  $country  countries.code or countries.name
+ * @return string
+ */
+function pg_address_postcode_tidy($postcode, $country)
+{
+    if (pg_address_country_is_gb($country)
+        && preg_match('/^((?:[A-Z]{1,2}[0-9][A-Z0-9]?)|GIR)([0-9][A-Z]{2})$/D', strtoupper((string) preg_replace('/\s+/', '', (string) $postcode)), $parts)) {
+        return $parts[1] . ' ' . $parts[2];
+    }
+
+    return (string) $postcode;
+}
+
+/**
  * Marks the posted address fields that are longer than their columns and the
  * phone numbers that cannot exist, so the page comes back with what was
  * typed. An empty field is left to the caller, and one that already carries
- * an error keeps it.
+ * an error keeps it. The postcode takes the form its country writes.
  *
  * @param  object $liveform
  * @param  string $prefix  'billing_', 'shipping_12_', 'business_' or ''
@@ -262,6 +281,11 @@ function pg_address_liveform_lengths($liveform, $prefix = '', $names = array())
     }
 
     $country = $liveform->get_field_value($prefix . 'country');
+    $postcode = $liveform->get_field_value($prefix . 'zip_code');
+
+    if (is_string($postcode) && (pg_address_postcode_tidy($postcode, $country) !== $postcode)) {
+        $liveform->assign_field_value($prefix . 'zip_code', pg_address_postcode_tidy($postcode, $country));
+    }
 
     foreach (array_unique($names) as $name) {
         $field = pg_address_text_field($name, $country);

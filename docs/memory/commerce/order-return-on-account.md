@@ -8,8 +8,14 @@ module: returns
 - By the return invoice, not by a refund. The Payment Refund card says there is no money to give back and to enter 0; the return invoice then opens with the same lines. Not invoiced yet: issue the invoice first (`on_account` of `pg_return_refund_plan()`, `pg_return_refund_waiting_text()`, #20422).
 - Before, it told staff to press Payment Received on the order, for money that had not come.
 
+## What if the return invoice is not written at once?
+- View Order's "Return or cancellation" step asks for it until the goods stand on a return invoice, and the form opens with them alone (`erp_order_returned_unpaid()`, `erp_order_credit_open()`, `includes/erp/refund_cover.php`, #23361). Before, once the form was left the card said "Every document is done." and the customer still owed the goods they had sent back.
+
 ## What is read afterwards?
-- `pg_return_without_money()`: refunded with 0, nothing refunded on the order, and the order on the account or its payment not arrived when the return was closed (`pg_return_closed_before_payment()`; paid later changes nothing). Staff read "No money was given back…" on the return, the customer "Return closed" on the order page. Before, both read that the money had gone back.
+- `pg_return_without_money()`: refunded with 0, nothing refunded on the order, and the order on the account or its payment not arrived when the return was closed (`pg_return_closed_before_payment()`; paid later changes nothing). Staff read "No money was given back…" on the return, for a payment that "had not arrived in full": it may have come in part ([[return-refund-part-paid]]), the customer "Return closed" on the order page. Before, both read that the money had gone back.
 - The stored status stays `refunded`; the API answers it. No refund e-mail goes out, as for every refund of 0.
 
-Tests: `tests/produce_wholesaler_test.php`. Related: docs/memory/commerce/order-returns-refund.md, docs/memory/erp/erp-credit-limit-and-on-account.md
+## And once the customer paid the rest?
+- A later return, and a cancellation, give back at most what was paid: the order's total less what its return invoices credited before the payment (`pg_order_credited_unpaid()`, `order-cancel-deposit-owed.md`). Before, the whole total was offered.
+
+Tests: `tests/order_cancel_deposit_test.php`, `tests/produce_wholesaler_test.php`, `tests/erp_refund_cover_test.php`. Related: docs/memory/commerce/order-returns-refund.md, docs/memory/erp/erp-credit-limit-and-on-account.md

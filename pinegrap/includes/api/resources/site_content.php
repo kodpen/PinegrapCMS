@@ -37,7 +37,8 @@ function api_pages_content($params) {
 
 		}
 
-		$after = max(0, (int)$cursor['i']);
+		// Below 0 past the search index (pg_site_content_list()).
+		$after = (int)$cursor['i'];
 
 	}
 
@@ -49,7 +50,7 @@ function api_pages_content($params) {
 
 		return array('date' => api_time($row['date'])) + $row;
 
-	}, $read['rows']), $limit, ($read['next'] > 0) ? api_cursor_encode(0, $read['next']) : null);
+	}, $read['rows']), $limit, ($read['next'] !== 0) ? api_cursor_encode(0, $read['next']) : null);
 
 }
 

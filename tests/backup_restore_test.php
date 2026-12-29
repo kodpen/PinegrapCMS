@@ -343,7 +343,7 @@ function backup_restore_test_copy_alone($archive, $index, $path)
 
 	$out = array();
 	$code = 1;
-	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable_cli=0 -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);
 
 	$result = json_decode(implode("\n", $out), true);

@@ -120,7 +120,8 @@ echo json_encode(array("blocked" => $blocked, "done" => $done, "asked" => $asked
 
 function test_workspace_shared_rules_contact_held_is_not_deleted()
 {
-	foreach (array(array('reason' => 'erp', 'holder' => 'Northwind Ltd'), array('reason' => 'account', 'holder' => 'jane')) as $holder) {
+	foreach (array(array('reason' => 'erp', 'holder' => 'Northwind Ltd'), array('reason' => 'account', 'holder' => 'jane'),
+		array('reason' => 'order', 'holder' => '', 'orders' => array('1042'), 'count' => 1)) as $holder) {
 		$result = workspace_shared_rules_on_write_contact($holder);
 
 		if ($result === null) {
@@ -157,6 +158,8 @@ function ws_change_calendar_event_repeat($record) { return array(); }
 function ws_change_calendar_event_dates_words($count) { return ''; }
 function pg_calendar_event_messages_waiting($id) { return array(); }
 function pg_calendar_event_messages_follow($id, $waiting) {}
+function pg_event_checkins_before($id) { return array(); }
+function pg_event_checkins_follow($id, array $before) {}
 function pg_stock_notify_forget_event($id) {}
 function pg_event_ticket_kinds_forget_event($id) {}
 function pg_tr_owner_auto_saved($type, $id, $user) {}

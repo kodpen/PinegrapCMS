@@ -248,7 +248,7 @@ $theatre_css = implode("\n", array(
 
 return array(
     'name'        => lang('Theatre'),
-    'version'     => '2.2.13',
+    'version'     => '2.2.14',
     'framework'   => 'bootstrap5',
     'order'       => 107,
     'icon'        => 'bi-ticket-perforated',
@@ -296,7 +296,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Theatre Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the theatre.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

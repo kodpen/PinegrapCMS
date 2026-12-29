@@ -72,7 +72,7 @@ function api_webhook_event_payloads() {
 		'source'     => array('string', 'Who recorded the request: account (the customer in My Account), panel or api.'),
 		'reason'     => array('string', 'The reason\'s key, such as damaged or wrong_item.'),
 		'without_goods' => array('boolean', 'True when the shop does not want the goods back: nothing is sent, and the refund follows without them.'),
-		'items'      => array('object[]', 'The returned lines: order_item_id, quantity and pieces, the numbers of the units of the line that come back (a ticket\'s is its number on the line), null while it was not said; exchange_product_id is the size or colour the customer wants instead, null for money back.'),
+		'items'      => array('object[]', 'The returned lines: order_item_id, quantity and pieces, the numbers of the units of the line that come back (a ticket\'s is its number on the line), null while it was not said; exchange_product_id is the size or colour the customer wants instead, null for money back; parts says what came back of a set, a list of its products with product_id, quantity (the units in the returned sets), kept_quantity (those the buyer kept), fit_quantity (those fit for sale, null when no stock is kept of it) and kept_amount (what the kept units take off the refund, minor units), empty for any other product and while nobody has said.'),
 		'exchange_order_id'     => array('integer?', 'The order the return was exchanged for, null for none.'),
 		'exchange_order_number' => array('string?', 'That order\'s number, null for none.')
 	);
@@ -93,7 +93,7 @@ function api_webhook_event_payloads() {
 		'kind' => 'stuck', 'province' => 'Ankara', 'days_in_transit' => 9, 'usual_days' => 2.5);
 
 	$return_sample = function ($status) use ($order_sample) {
-		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1, 'pieces' => array(2), 'exchange_product_id' => null)), 'exchange_order_id' => null, 'exchange_order_number' => null);
+		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1, 'pieces' => array(2), 'exchange_product_id' => null, 'parts' => array())), 'exchange_order_id' => null, 'exchange_order_number' => null);
 	};
 
 	$withdrawal = $order + array(
@@ -204,7 +204,7 @@ function api_webhook_event_payloads() {
 		'product_id'      => array('integer', 'The product subscribed to.'),
 		'status'          => array('string', 'The status after the event: active, past_due (a charge was refused or waits for the customer to confirm it), paused, cancelled or ended (the last retry failed or no outcome came; on subscription.renewed, the last of a fixed number of payments was made).'),
 		'previous_status' => array('string', 'The status before the event: active, past_due or paused.'),
-		'kind'            => array('string', 'What was written: renewed, renewal_failed, confirm_needed, status_paused, status_active or status_cancelled.'),
+		'kind'            => array('string', 'What was written: renewed, renewal_failed, confirm_needed, status_paused, status_active, status_cancelled, skipped or skip_taken_back.'),
 		'order_id'        => array('integer?', 'The renewal order, null for none.'),
 		'amount'          => array('integer', 'The amount of one period, in minor units (cents).'),
 		'currency'        => array('string', 'The currency code of the amount.'),
@@ -216,6 +216,10 @@ function api_webhook_event_payloads() {
 		'new_amount'      => array('integer?', 'A price change the customer was told of and that is not charged yet: the amount of one period from new_amount_date on, in minor units (cents); null for none.'),
 		'new_amount_date' => array('string?', 'The day (YYYY-MM-DD) from which new_amount is charged, null for none.'),
 		'new_amount_reason' => array('string?', 'Why the amount changes when the buyer\'s VAT id or tax exemption is the cause: vat_id_not_confirmed or tax_exemption_ended (tax is charged), vat_id_confirmed or tax_exemption_valid (no tax any more); null for a changed price or tax rate.')
+	);
+
+	$subscription_skip = $subscription + array(
+		'skipped_date' => array('string', 'The day (YYYY-MM-DD, in the site\'s time zone) of the charge and delivery left out, or left out until now.')
 	);
 
 	$subscription_sample = function ($status, $before, $kind, $order_id, $order_number, $next, $retries) {
@@ -436,6 +440,8 @@ function api_webhook_event_payloads() {
 		'subscription.cancelled' => array('fields' => $subscription, 'sample' => $subscription_sample('cancelled', 'active', 'status_cancelled', null, '', '2026-12-17T08:00:00Z', 0)),
 		'subscription.paused'    => array('fields' => $subscription, 'sample' => $subscription_sample('paused', 'active', 'status_paused', null, '', '2026-12-17T08:00:00Z', 0)),
 		'subscription.resumed'   => array('fields' => $subscription, 'sample' => $subscription_sample('active', 'paused', 'status_active', null, '', '2026-12-17T08:00:00Z', 0)),
+		'subscription.skipped'   => array('fields' => $subscription_skip, 'sample' => $subscription_sample('active', 'active', 'skipped', null, '', '2027-01-17T08:00:00Z', 0) + array('skipped_date' => '2026-12-17')),
+		'subscription.skip_taken_back' => array('fields' => $subscription_skip, 'sample' => $subscription_sample('active', 'active', 'skip_taken_back', null, '', '2026-12-17T08:00:00Z', 0) + array('skipped_date' => '2026-12-17')),
 
 		'credit.issued' => array('fields' => $credit, 'sample' => $credit_sample(25000)),
 
@@ -971,7 +977,8 @@ function api_webhook_event_payloads_site() {
 			'fields' => array(
 				'id'                => array('integer', 'The calendar event (GET /calendars/events/{id}/reservations).'),
 				'recurrence_number' => array('integer', 'The repeat reserved, 0 for the event as a whole.'),
-				'quantity'          => array('integer', 'How many spots.'),
+				'quantity'          => array('integer', 'How many tickets the line has.'),
+				'places'            => array('integer', 'The places they take: a group ticket for ten is one ticket and ten places.'),
 				'order_item_id'     => array('integer', 'The order line that reserved them.'),
 				'order_id'          => array('integer', 'The order.'),
 				'order_number'      => array('integer', 'The order\'s number.'),
@@ -979,7 +986,7 @@ function api_webhook_event_payloads_site() {
 				'start_at'          => array('string?', 'The reserved repeat\'s start (UTC), null when not known.'),
 				'end_at'            => array('string?', 'Its end (UTC): the last second of its last day for an all-day event, its start for one without an end; null when not known.')
 			),
-			'sample' => array('id' => 77, 'recurrence_number' => 0, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => 100318, 'contact_id' => 884, 'start_at' => '2026-11-22T17:00:00Z', 'end_at' => '2026-11-22T19:00:00Z')
+			'sample' => array('id' => 77, 'recurrence_number' => 0, 'quantity' => 2, 'places' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => 100318, 'contact_id' => 884, 'start_at' => '2026-11-22T17:00:00Z', 'end_at' => '2026-11-22T19:00:00Z')
 		),
 
 		'calendar_event.reservation_moved' => array(
@@ -987,6 +994,7 @@ function api_webhook_event_payloads_site() {
 				'id'                => array('integer', 'The calendar event the reservation is on now.'),
 				'recurrence_number' => array('integer', 'The date\'s number, 0 for the event\'s own date or a whole series.'),
 				'quantity'          => array('integer', 'How many tickets the line has now, refunded ones left out.'),
+				'places'            => array('integer', 'The places they take.'),
 				'order_item_id'     => array('integer', 'The order line.'),
 				'order_id'          => array('integer', 'The order.'),
 				'order_number'      => array('string', 'The order\'s number.'),
@@ -996,7 +1004,7 @@ function api_webhook_event_payloads_site() {
 				'from_id'                => array('integer', 'The calendar event it was on.'),
 				'from_recurrence_number' => array('integer', 'The date\'s number it was on.')
 			),
-			'sample' => array('id' => 77, 'recurrence_number' => 3, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => '100318', 'contact_id' => 884, 'start_at' => '2026-11-22T10:00:00Z', 'end_at' => '2026-11-22T10:30:00Z', 'from_id' => 77, 'from_recurrence_number' => 1)
+			'sample' => array('id' => 77, 'recurrence_number' => 3, 'quantity' => 2, 'places' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => '100318', 'contact_id' => 884, 'start_at' => '2026-11-22T10:00:00Z', 'end_at' => '2026-11-22T10:30:00Z', 'from_id' => 77, 'from_recurrence_number' => 1)
 		),
 
 		'calendar_event.reservation_reduced' => array(
@@ -1004,6 +1012,7 @@ function api_webhook_event_payloads_site() {
 				'id'                => array('integer', 'The calendar event.'),
 				'recurrence_number' => array('integer', 'The date\'s number, 0 for the event\'s own date or a whole series.'),
 				'quantity'          => array('integer', 'How many tickets the line has now, refunded ones left out.'),
+				'places'            => array('integer', 'The places they take.'),
 				'order_item_id'     => array('integer', 'The order line.'),
 				'order_id'          => array('integer', 'The order.'),
 				'order_number'      => array('string', 'The order\'s number.'),
@@ -1014,7 +1023,7 @@ function api_webhook_event_payloads_site() {
 				'total'             => array('integer', 'The order\'s total now, in hundredths of its currency.'),
 				'total_was'         => array('integer', 'Its total before.')
 			),
-			'sample' => array('id' => 77, 'recurrence_number' => 3, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => '100318', 'contact_id' => 884, 'start_at' => '2026-11-22T10:00:00Z', 'end_at' => '2026-11-22T10:30:00Z', 'quantity_was' => 5, 'total' => 4100, 'total_was' => 9500)
+			'sample' => array('id' => 77, 'recurrence_number' => 3, 'quantity' => 2, 'places' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => '100318', 'contact_id' => 884, 'start_at' => '2026-11-22T10:00:00Z', 'end_at' => '2026-11-22T10:30:00Z', 'quantity_was' => 5, 'total' => 4100, 'total_was' => 9500)
 		),
 
 		'calendar_day.closed' => array(

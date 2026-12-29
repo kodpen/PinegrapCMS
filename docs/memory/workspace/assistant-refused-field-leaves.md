@@ -20,6 +20,15 @@ description: propose_change: a refused field leaves the kept proposal, a cancell
 - An answer that counts a proposal where none stands: the server's line replaces words of up to 240 characters and opens longer ones (`ws_ai_new_none_first()`).
 - A new record's single value that does not fit is refused at once, not kept in it.
 
-Tests: `tests/workspace_ai_change_fields_test.php`, `tests/workspace_change_moves_test.php`, `tests/workspace_ai_new_records_test.php`. Not tried with a real provider.
+## When is a value held against its field, and in which shape?
+- At once for a new record and for a call with several fields, in the shape the kind keeps (`ws_ai_field_kept()`, `ai_change_fields.php`), through the converters `ws_changes_input()` uses: a task's label, column and department by name, its estimate as "1.5 h", a table row's cells, an own status, a short link's address, an amount in another currency. Held raw, each was refused as "not of the right kind" (issue 23034, #23038).
+- A name that is not there is refused with the names there are; a person who may not make the change gets none of them, the check of the whole refuses. With no channel or table known yet, that check answers too. What is proposed stays as sent.
+- A new converter in `ws_changes_input()` needs its line there. Not one that leaves out what it cannot read: an own plan's `steps` are held raw, or a step sent as a text would go unsaid.
+- MCP, the Site API and an agent's job call `ws_changes_input()` alone, with no early check.
+
+## Why does a search for the kind label name a task's labels?
+- That kind is an order's shipping label. `search_records` of it adds `task_labels`, the request's channel's own and the team's (`ws_ai_task_labels_beside()`), or "which labels are here" is answered with none.
+
+Tests: `tests/workspace_ai_proposed_names_test.php`, `tests/workspace_ai_change_fields_test.php`, `tests/workspace_change_moves_test.php`, `tests/workspace_ai_new_records_test.php`. Not tried with a real provider.
 
 Related: workspace-change-moves.md, assistant-change-fields-one-call.md, assistant-booking-move.md, assistant-answer-counts.md

@@ -4,13 +4,13 @@ description: read_watch, what a flow's assistant job reads of the site's own wat
 ---
 
 ## What is it?
-- `read_watch {kind, id, days}` of a "Complete with an assistant" job: `includes/workspace/watch_reads.php` (kinds, rights, tool), `watch_figures.php` (the figures). Read only. For the Site keeper's duties "Watch the site" and "Watch security".
-- Kinds: `site_alerts`, `firewall_counts`, `backup_state`, `missing_pages`, `scheduled_jobs`; `sign_in_counts`, `file_integrity`, `update_state` (`keeper-security-duty.md`). Each answers with counts, a state, the site's own verdict and record ids; `days` 1 to 30, 1 when left out.
+- `read_watch {kind, id, days}` of a "Complete with an assistant" job: `includes/workspace/watch_reads.php` (kinds, rights, tool), `watch_figures.php` (the figures). Read only. For the Site keeper's watch duties.
+- Kinds: `site_alerts`, `firewall_counts`, `backup_state`, `missing_pages`, `scheduled_jobs`; `sign_in_counts`, `file_integrity`, `update_state` (`keeper-security-duty.md`); `orders_waiting` (`watch-orders-waiting.md`). Each answers with counts, a state, the site's own verdict and record ids; `days` 1 to 30, 1 when left out.
 
 ## Which job is given it?
 - Only one whose box names the kinds in `reads` (`ws_step_assist_normalize()`, `ws_watch_named()`); a box that names none keeps no such key and has no such tool, so a flow made before is as it was. The box's screen does not show the key.
 - Pinegrap AI and the model assistants (`ws_watch_offered()`). Claude, an application agent and an MCP agent get none: no Site API route and no MCP tool exists for these (`api/api-settings-no-endpoint.md`).
-- The person the flow runs for: role < 3, the rule of the screens behind the kinds (`ws_watch_open_to()`); a shop alert also by `pg_ops_alert_visible()`. The assistant's application: `system:read`, for `missing_pages` `seo:read`, for `sign_in_counts` `site_log:read`.
+- The person the flow runs for: role < 3, the rule of the screens behind the kinds (`ws_watch_open_to()`); a shop alert also by `pg_ops_alert_visible()`. The assistant's application: `system:read`, for `missing_pages` `seo:read`, for `sign_in_counts` `site_log:read`, for `orders_waiting` `orders:read`.
 - The keeper's plan is offered the kinds under `reads` by `ws_watch_labels()` (`ws_keeper_lists()`), holds them by the same right (`ws_keeper_holder()`) and hands them to the box (`ws_keeper_duty_box()`).
 - In the map of readings it is `own:watch`: in no area of the Permissions tab (`workspace-flows-assist-reading.md`).
 

@@ -436,7 +436,7 @@ function pg_secure_mode_loop_guard_text($test_page_url, $translate)
     $link = '<a href="' . htmlspecialchars((string) $test_page_url, ENT_QUOTES, 'UTF-8') . '">'
         . htmlspecialchars((string) $translate('Secure Mode test page'), ENT_QUOTES, 'UTF-8') . '</a>';
 
-    return $translate('Secure Mode is enabled and your connection appears to be secure, but this server cannot verify it, because SSL is terminated by a proxy or CDN (for example Cloudflare Flexible SSL) that is not listed under Trusted Proxies in the Firewall settings.')
+    return $translate('Secure Mode is enabled and your connection appears to be secure, but this server cannot verify it, because SSL is terminated by a proxy or CDN (for example Cloudflare Flexible SSL) that is not listed under Trusted Proxies in Site Settings › Firewall and HTTPS.')
         . ' ' . str_replace('{var:1}', $link, $translate('Open the {var:1} to see which proxy to add and how to get back into the control panel.'))
         . ' ' . $translate('Once the control panel can be reached again, list the proxy there, or turn off Secure Mode.');
 }
@@ -597,6 +597,50 @@ function pg_session_store_failed()
     }
 
     return true;
+}
+
+/**
+ * The name a visitor's page is kept under by its scripts: a keyed digest of
+ * the signed-in account, never its number; '' signed out or on a site without
+ * a key of its own. The page gets it with a script's first answer and never in
+ * its HTML, so a page from the page cache carries none.
+ *
+ * @param int         $user_id
+ * @param string|null $key     pg_encryption_key_own() when null
+ * @return string 64 hex or ''
+ */
+function pg_page_person($user_id, $key = null)
+{
+    $key = ($key === null) ? pg_encryption_key_own() : (string) $key;
+
+    return (((int) $user_id > 0) && ($key !== '')) ? hash_hmac('sha256', 'page-person:' . (int) $user_id, $key) : '';
+}
+
+/**
+ * Whether a script asks for a form token from a page of another account than
+ * the one signed in now. The name is only compared, never read as who acts;
+ * a page that names nobody, and a visitor signed out meanwhile, pass.
+ *
+ * @param mixed       $given   the name as sent
+ * @param int         $user_id the signed-in account, 0 for none
+ * @param string|null $key     pg_encryption_key_own() when null
+ * @return bool
+ */
+function pg_page_person_other($given, $user_id, $key = null)
+{
+    $person = pg_page_person($user_id, $key);
+
+    return is_string($given) && ($given !== '') && ($person !== '') && !hash_equals($person, $given);
+}
+
+/**
+ * The sentence for a request of a page another account opened. Plain text.
+ *
+ * @return string
+ */
+function pg_page_person_message()
+{
+    return lang('This page was opened by another account than the one signed in now, so this was not done. What you typed stays on this page: sign in with the account that opened it in a new tab, come back here and try again.');
 }
 
 /**

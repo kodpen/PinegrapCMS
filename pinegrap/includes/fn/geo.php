@@ -858,7 +858,15 @@ function pg_geo_country_name($code)
 
     $countries = pg_sales_map_iso_countries();
 
-    return isset($countries[$code]) ? $countries[$code] : $code;
+    if (!isset($countries[$code])) {
+        return $code;
+    }
+
+    // Without intl the list's English name is read in the page's language, as
+    // a stored name is: many servers have no intl.
+    return (string) lang(function_exists('pg_page_language')
+        ? array('string' => $countries[$code], 'language' => pg_page_language())
+        : $countries[$code]);
 }
 
 /**
@@ -892,6 +900,13 @@ function pg_geo_country_label($name, $code = '')
         if ($translated !== $name) {
             return $translated;
         }
+    }
+
+    // Without intl a name already in the page's language stays: the list of
+    // codes below is English and spells some countries another way.
+    if (($name !== '') && !class_exists('Locale') && preg_match('/^[A-Z]{2}$/', $code)
+        && pg_geo_country_name_seeded($name, $code, function_exists('pg_page_language') ? pg_page_language() : null)) {
+        return $name;
     }
 
     // intl names a code it does not know "Unknown Region" in the panel's
@@ -970,6 +985,7 @@ function pg_geo_country_name_unedited($name, $code)
 function pg_geo_country_name_seeded($name, $code, $language = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_seed.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
 
     $names = pg_install_seed_country_names();
 
@@ -1218,6 +1234,32 @@ function pg_geo_sort_by_label(array $rows, $label_key = 'label')
     return array_map(function ($pair) {
         return $pair[1];
     }, $keyed);
+}
+
+/**
+ * The choices of a site page's country select, label => code, named and
+ * ordered in the page's language (pg_geo_country_label()). Two rows that
+ * share a label (a duplicate code in the data) keep both choices.
+ *
+ * @param array $countries rows of name, code
+ * @return array
+ */
+function pg_geo_country_select_values(array $countries)
+{
+    $rows = array();
+
+    foreach ($countries as $country) {
+        $rows[] = array('code' => $country['code'], 'label' => pg_geo_country_label($country['name'], $country['code']));
+    }
+
+    $values = array();
+
+    foreach (pg_geo_sort_by_label($rows) as $row) {
+        $label = isset($values[$row['label']]) ? $row['label'] . ' (' . $row['code'] . ')' : $row['label'];
+        $values[$label] = $row['code'];
+    }
+
+    return $values;
 }
 
 /**

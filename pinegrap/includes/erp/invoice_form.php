@@ -40,7 +40,7 @@ if (!defined('ERP_INVOICE_FORM_BLANK_ROWS')) {
  */
 function erp_invoice_form_unit_codes()
 {
-    return erp_waybill_unit_codes();
+    return erp_waybill_unit_choices();
 }
 
 /**
@@ -405,6 +405,13 @@ function erp_invoice_form_lines($liveform, $stored_rows = array())
         $rows[] = erp_invoice_form_line(array(), false);
     }
 
+    // Two sizes of one product share a name: the code tells them apart. It
+    // is read for the product, never taken from the request.
+    $codes = erp_line_product_codes($rows);
+    foreach ($rows as $key => $row) {
+        $rows[$key]['product_code'] = $codes[$row['product_id']] ?? '';
+    }
+
     return $rows;
 }
 
@@ -481,6 +488,7 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
 
     return '
             <tr class="erp-line" data-erp-line' . (((string) ($line['terms_discount'] ?? '') !== '') ? ' data-erp-terms-discount="' . h((string) $line['terms_discount']) . '"' : '')
+                . (((string) ($line['product_code'] ?? '') !== '') ? ' data-erp-sku="' . h((string) $line['product_code']) . '"' : '')
                 . (is_array($line['picked'] ?? null) ? ' data-erp-picked="' . h(json_encode(erp_storefront_line_product($line['picked']), JSON_UNESCAPED_UNICODE)) . '"' : '') . '>
                 <td class="fg-secondary align-middle text-nowrap" data-erp-line-no>' . (is_int($index) ? ($index + 1) : '') . '</td>
                 <td class="position-relative">
@@ -825,6 +833,8 @@ function erp_invoice_form_cards($liveform, $options = array())
          data-text-sku="' . h(lang('SKU')) . '"
          data-text-zone-rate="' . h(lang('Rate of the account\'s tax zone (the store\'s when the account has no address); the product has no rate of its own.')) . '"
          data-text-not-found="' . h(lang('No product carries that barcode or SKU.')) . '"
+         data-text-request-failed="' . h(lang('The request failed. Please try again.')) . '"
+         data-text-terms-missing="' . h(lang('The terms of the account chosen could not be read: check the prices, the discounts, the VAT rates and the currency, or choose the account again.')) . '"
          data-text-over-stock="' . h(lang('More than is in stock ({var:1}).')) . '"
          data-text-last-cost="' . h(lang('Last purchase: {var:1}')) . '"
          data-text-avg-cost="' . h(lang('Average cost: {var:1}')) . '"

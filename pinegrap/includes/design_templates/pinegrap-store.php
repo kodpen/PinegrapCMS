@@ -3367,7 +3367,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Newsletter Subscribers'),
-            'description'  => lang('The addresses left on the newsletter form of the store.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

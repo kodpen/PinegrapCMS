@@ -14,7 +14,7 @@ module: image_editor
 - The gradient and the picture lie in the text box's frame (`{ w, h }` of the layout), so one gradient or picture runs across every letter, a curved text's turned letters too (ML8, `image-editor-text-curve.md`).
 - Stage `textNode()`: the outline letters first, then a rect of the gradient (or an `<image>`, `xMidYMid slice`) under a `clipPath` of the letters. A paint server on each `<text>` would turn with a curved text's letter.
 - Canvas `textPaint()` (save, export, frames): the letters filled on a canvas of their own, the gradient or the picture (`M.textPicCover()`) kept there by `source-in`, laid over the outline.
-- `ready()` waits for the picture as for the face; a picture that does not load leaves the letters in the text's colour. The typing box shows a gradient's first stop, a hollow text's outline alone.
+- `ready()` waits for the picture as for the face; a picture that does not load leaves the letters in the text's colour, on the stage too (`pictureLost()`; before #22783 the text was nearly gone there while the save showed it). The typing box shows a gradient's first stop, a hollow text's outline alone.
 
 ## Where is it chosen?
 - The Text panel's first part, "Text color", is the Fill part (`textFillParts()`) with tiles Color, Gradient, Picture, Hollow. Gradient opens the bar and its rows; Picture opens Import's picker and, once chosen, shows the picture in its tile and a "Choose a picture" row button with the file's name; Color and Hollow show the colour control.

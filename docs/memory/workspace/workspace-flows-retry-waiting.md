@@ -10,7 +10,7 @@ description: How a flow's waiting box (assistant job, agent, Pinegrap AI, Write 
 
 ## When is a try not repeated?
 - Only where the first is known to have changed nothing. The box then leaves on failed and its sentence says why (`ws_flow_again_sentence()`):
-- changed: the job has a row in `ws_ai_changes`, whatever its state; a post that was saved as a draft and could not be published.
+- changed: the job has a row in `ws_ai_changes`, whatever its state, or changed a live page (`config.live_edits`); a post that was saved as a draft and could not be published.
 - unknown: Claude, an app agent or an MCP agent had taken the work up (`claimed_at`): calls without the job token are not seen by the job. For "Ask an agent" also a model assistant whose request cost tokens. The job or the request row is gone.
 - person: the request was cancelled by a decision. `ws_agent_request_cancel()` keeps `answered_at` then; a request nobody took up in time is cancelled with `answered_at` 0 and may be asked again.
 - budget: the job's token budget is used up.

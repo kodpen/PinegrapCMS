@@ -108,6 +108,7 @@ function pg_cart_held_lines_read(array $rows, $detail_page, $path)
             'name'            => ($title !== '') ? $title : (string) $row['product_name'],
             'quantity'        => (int) $row['quantity'],
             'price'           => (int) $row['price'],
+            'product_id'      => (int) ($row['product_id'] ?? 0),
             'image'           => pg_product_picture_url($row['image_name'], $path),
             'url'             => pg_sw_order_item_url($row['address_name'], !empty($row['enabled']), $detail_page, $path),
             'recipient'       => $recipients[$ship_to_id] ?? 0,
@@ -351,6 +352,7 @@ function pg_cart_held_html(array $lines, $messages, $sign_in_url)
     $recipient = null;
     $subtotal = 0;
     $counted = false;
+    pg_unit_price_products(array_column($lines, 'product_id'));
 
     foreach ($lines as $line) {
         if ($line['recipient'] !== $recipient) {
@@ -375,7 +377,7 @@ function pg_cart_held_html(array $lines, $messages, $sign_in_url)
         $body .= '<li class="list-group-item" style="' . $row . '">'
             . (($line['image'] !== '') ? ('<img src="' . h($line['image']) . '" alt="" width="64" height="64" style="object-fit: contain">') : '')
             . '<div style="flex: 1 1 10rem"><div>' . (($line['url'] !== '') ? ('<a href="' . h($line['url']) . '">' . $name . '</a>') : $name) . '</div>'
-            . ($line['donation'] ? '' : ('<small class="text-body-secondary">' . pg_visitor_money($line['price'] / 100) . '</small>')) . '</div>'
+            . ($line['donation'] ? '' : ('<small class="text-body-secondary">' . pg_visitor_money($line['price'] / 100) . '</small>' . pg_unit_price_html($line['product_id'], $line['price']))) . '</div>'
             . $quantity
             . '<strong style="white-space: nowrap; margin-left: auto">' . pg_visitor_money($total / 100) . '</strong>'
             . '<button type="submit" form="' . $remove_form . '" name="held_remove" value="' . $line['id'] . '" class="btn btn-sm btn-outline-secondary" style="margin: 0" aria-label="'

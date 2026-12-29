@@ -157,7 +157,7 @@ function ws_record_kinds()
             'right'      => 'ecommerce',
             'scope'      => 'products:read',
             'change'     => 'product_group',
-            'audit'      => '',
+            'audit'      => 'product_groups',
             'quick_edit' => true,
             'customer'   => false,
             'module'     => 'ECOMMERCE',
@@ -169,6 +169,7 @@ function ws_record_kinds()
                 'names'  => array('product_groups.name', 'product_groups.short_description'),
                 'exact'  => array(),
                 'people' => array(),
+                'rank'   => 'ws_product_group_search_order_sql',
                 'number' => true,
                 'sort'   => 'product_groups.enabled DESC, product_groups.name',
             ),
@@ -357,7 +358,7 @@ function ws_record_kinds()
             'right'      => 'calendars',
             'scope'      => 'calendars:read',
             'change'     => 'calendar_event',
-            'audit'      => '',
+            'audit'      => 'calendar_events',
             'quick_edit' => true,
             'customer'   => false,
             'module'     => 'CALENDARS',
@@ -1737,6 +1738,44 @@ function ws_erp_money_out($minor, $currency)
 }
 
 /**
+ * A current account's balance as the ERP screens print it: the amount
+ * without a sign and who owes whom. Plain text the caller escapes.
+ *
+ * @param int $balance base-currency minor units, positive when the account owes
+ * @return string
+ */
+function ws_erp_balance_out($balance)
+{
+    $balance = (int) $balance;
+
+    return trim(ws_money_out(abs($balance)) . ' ' . (($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : '')));
+}
+
+/**
+ * What stands beside the balance of each current account that holds a deposit
+ * to be given back: the deposit, and what is owed without it. Such a deposit
+ * covers no debt, so the balance alone may read "you owe" of who owes. Asked
+ * for a reader who may see the balances.
+ *
+ * @param array $balances account id => base-currency minor units, a whole list
+ * @return string[] account id => plain text; no entry without a deposit
+ */
+function ws_erp_deposits_beside(array $balances)
+{
+    if (!$balances) {
+        return array();
+    }
+
+    if (!defined('PG_ERP_ENTRY')) {
+        define('PG_ERP_ENTRY', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    return erp_held_deposit_beside($balances);
+}
+
+/**
  * Load the ERP's file that reads the name a receipt was written to; the rest
  * of the ERP is not needed for it.
  */
@@ -2478,14 +2517,16 @@ function ws_refs_resolve($viewer, $tokens)
             : array();
 
         $kinds = array('customer' => lang('Customer'), 'supplier' => lang('Supplier'), 'both' => lang('Customer and supplier'));
+        $deposits = $viewer['erp'] ? ws_erp_deposits_beside(array_column($rows, 'balance', 'id')) : array();
 
         foreach ($rows as $row) {
             if ($viewer['erp']) {
-                $meta = trim(($kinds[$row['kind']] ?? '') . ' · ' . ws_money_out($row['balance']), ' ·');
+                $balance = ws_erp_balance_out($row['balance']);
+                $meta = trim(($kinds[$row['kind']] ?? '') . ' · ' . $balance . ' · ' . ($deposits[(int) $row['id']] ?? ''), ' ·');
 
                 $put('erp_account', $row['id'], $row['title'], $base . 'edit_erp_account.php?id=' . (int) $row['id'], $meta,
                     ($row['status'] === 'passive') ? lang('Passive') : '', true, 'bi-building');
-                $finish('erp_account', $row['id'], ws_money_out($row['balance']), ($row['status'] === 'passive') ? 'passive' : '');
+                $finish('erp_account', $row['id'], $balance, ($row['status'] === 'passive') ? 'passive' : '');
             } else {
                 $put('erp_account', $row['id'], lang('Current account'), '', '', '', false, 'bi-building');
             }
@@ -3030,6 +3071,20 @@ function ws_form_title_from_sql($form_id)
 }
 
 /**
+ * The product group of the very name typed before those that only hold it:
+ * the few rows of the search would else leave it out.
+ *
+ * @param string $query
+ * @return string a part of ORDER BY, '' for nothing typed
+ */
+function ws_product_group_search_order_sql($query)
+{
+    $query = trim((string) $query);
+
+    return ($query === '') ? '' : "(product_groups.name = '" . e($query) . "') DESC, ";
+}
+
+/**
  * The condition that finds a submitted form by its title.
  *
  * @param string $query
@@ -3544,7 +3599,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
                 continue;
             }
 
-            $brief = ws_task_brief($task, $assignees[$task_id] ?? array());
+            $brief = ws_task_brief(array('_ws_today' => ws_task_reader_today()) + $task, $assignees[$task_id] ?? array());
             $brief['can_edit'] = ws_can_edit_task($viewer, $task, $assignees[$task_id] ?? array());
             $out['tasks'][] = $brief;
             $out['count']++;

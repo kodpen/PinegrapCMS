@@ -94,7 +94,7 @@ function get_currency_amount($amount, $exchange_rate)
     return $amount * $exchange_rate;
 }
 
-foreach (array('order_currency', 'markets', 'ecommerce', 'market_cart', 'market_prices', 'markets_site', 'tax_eu_rates', 'tax_shop_rate', 'tax_inside', 'cart_tax_inside', 'tax_note') as $module) {
+foreach (array('order_currency', 'markets', 'ecommerce', 'market_cart', 'market_prices', 'markets_site', 'tax_eu_rates', 'tax_shop_rate', 'tax_inside', 'cart_tax_inside', 'tax_note', 'unit_price') as $module) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
 }
 

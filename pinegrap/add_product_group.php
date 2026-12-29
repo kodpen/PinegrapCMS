@@ -153,6 +153,9 @@ $liveform->remove_form();
 
 } else {
     validate_token_field();
+
+    // Only these lists are drawn: any other field posted as a list is refused.
+    pg_request_refuse_lists($liveform, 'add_product_group.php', array('products' => 1));
     
     // If the max_input_vars_test hidden field is not in the post data then that means the post data was truncated,
     // so output error. This can happen because of max_input_vars (i.e. php.ini
@@ -172,16 +175,16 @@ $liveform->remove_form();
         exit();
     }
     
-    $_POST['name'] = trim((string) $_POST['name']);
+    $_POST['name'] = trim((string) ($_POST['name'] ?? ''));
 
     // If product groups exist, parent_id is required
-    if (db_value("SELECT COUNT(*) FROM product_groups") && !$_POST['parent_id']) {
+    if (db_value("SELECT COUNT(*) FROM product_groups") && empty($_POST['parent_id'])) {
         $liveform->mark_error('parent_id', lang(array('string' => '{var:1} is required', 'vars' => array(lang('Parent Product Group')))) . '.');
         $liveform->add_fields_to_session();
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_product_group.php');
         exit();
     }
-    if (!$_POST['parent_id']) {
+    if (empty($_POST['parent_id'])) {
         $_POST['parent_id'] = 0;
     }
 
@@ -250,8 +253,8 @@ $liveform->remove_form();
             '" . e($_POST['enabled'] ?? '') . "',
             '" . e($_POST['parent_id'] ?? '') . "', 
             '" . e($_POST['short_description'] ?? '') . "', 
-            '" . e(prepare_rich_text_editor_content_for_input($_POST['full_description'])) . "', 
-            '" . e(prepare_rich_text_editor_content_for_input($_POST['details'])) . "', 
+            '" . e(prepare_rich_text_editor_content_for_input($_POST['full_description'] ?? '')) . "', 
+            '" . e(prepare_rich_text_editor_content_for_input($_POST['details'] ?? '')) . "', 
             '" . e($_POST['code'] ?? '') . "', 
             '" . e($_POST['keywords'] ?? '') . "', 
            	$sql_imagename
@@ -265,6 +268,7 @@ $liveform->remove_form();
             UNIX_TIMESTAMP())");
     
     $product_group_id = mysqli_insert_id(db::$con);
+    pg_audit_record('create', 'product_groups', (int) $product_group_id);
 
     foreach ($more_group_images as $value) {
         db_q("INSERT INTO product_groups_images_xref (product_group, file_name) VALUES (?, ?)", array((string) $product_group_id, (string) $value)) or output_error('Query failed');
@@ -281,9 +285,9 @@ $liveform->remove_form();
 
     //if code has ^^image_loop_start^^ and ^^image_url^^ and ^^image_loop_end^^. so we prepare to code to insert in config
     if( 
-        (strpos($_POST['code'], '^^image_url^^') !== false)&&
-        (strpos($_POST['code'], '^^image_loop_start^^') !== false)&&
-        (strpos($_POST['code'], '^^image_loop_end^^') !== false)
+        (strpos(($_POST['code'] ?? ''), '^^image_url^^') !== false)&&
+        (strpos(($_POST['code'] ?? ''), '^^image_loop_start^^') !== false)&&
+        (strpos(($_POST['code'] ?? ''), '^^image_loop_end^^') !== false)
     ){ 
         //get product_image_code_template from config
         $query = "SELECT product_image_code_template FROM config";
@@ -291,7 +295,7 @@ $liveform->remove_form();
         $row = mysqli_fetch_assoc($result);
         $config_code = $row['product_image_code_template'];
         //check if config_code is not equal to POSTED code
-        if($config_code != $_POST['code']){
+        if($config_code != ($_POST['code'] ?? '')){
             //update config_code with new code
             $query = "UPDATE config SET product_image_code_template = ?";
             $result = db_q($query, array((string) ($_POST['code'] ?? ''))) or output_error('Query failed.');
@@ -309,6 +313,14 @@ $liveform->remove_form();
     $notice_liveform = new liveform('view_product_groups');
     // A notice is HTML: the typed name goes in escaped.
     $notice_liveform->add_notice(lang(array('string' => 'The product group, {var:1}, was added.', 'vars' => array(h($_POST['name'])))));
+
+    // A group added as a variant set: whether a list of the site shows it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_item_lists.php');
+    $unlisted = pg_new_item_text(0, (int) $product_group_id);
+
+    if ($unlisted !== '') {
+        $notice_liveform->add_warning(h($unlisted));
+    }
 
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_product_groups.php');
 }

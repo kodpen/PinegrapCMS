@@ -28,6 +28,9 @@ module: order_line_answers
 - 404 `not_found`: no such order. 422 `validation_failed`: a line of another order, a piece or a field that is not there, a value the cart would refuse (each in `error.errors`, `answers[<place>]`).
 - 409 `order_incomplete`, `order_cancelled`, `piece_not_waiting` (sent, refunded, a counter sale, too old to know), `answer_is_file` (a file or a signature), `answer_changed`, `order_busy`.
 
+## What when the order belongs to a subscription?
+- `subscription_id` and `subscription_notice` name the running subscription whose next orders keep the earlier answers, also in a dry run; null otherwise (docs/memory/commerce/subscriptions-answers.md).
+
 ## What does it leave behind?
 - The audit line and the log line of the panel, with source `api` and the application's name. No webhook: the panel announces none either; `modified_at` moves, so `modified_since` finds the order.
 

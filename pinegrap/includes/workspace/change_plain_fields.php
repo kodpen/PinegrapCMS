@@ -486,8 +486,14 @@ function ws_plain_fields_told($type, $record)
     $text = 'plain text, no HTML tags';
 
     if (((string) $type === 'form') && !empty($record['__answer_kinds'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+
         return array('text_fields' => array_map(function ($kind) use ($html, $text) {
-            return empty($kind['rich']) ? $text : $html;
+            if (!empty($kind['points'])) {
+                return 'the name or the code of one record it points at';
+            }
+
+            return ws_answer_date_form($kind['type'] ?? '') ?: (!empty($kind['options']) ? (empty($kind['several']) ? 'one of: ' : 'any of these, one a line: ') . ws_answer_options_said($kind['options']) : (empty($kind['rich']) ? $text : $html));
         }, $record['__answer_kinds']));
     }
 

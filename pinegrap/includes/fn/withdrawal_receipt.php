@@ -57,7 +57,22 @@ function pg_withdrawal_time_text($time)
 }
 
 /**
- * The names of order lines as the buyer knows them, in the language held.
+ * A line's name with the event date it reserved: several dates of one
+ * product read the same without it. Pure.
+ *
+ * @param string $name
+ * @param string $event pg_return_event_lines(), '' for none
+ * @return string plain text
+ */
+function pg_withdrawal_line_name($name, $event)
+{
+    return ((string) $event === '') ? (string) $name : $name . ' - ' . $event;
+}
+
+/**
+ * The names of order lines as the buyer knows them, with the event date of
+ * those that reserved one, in the language held. Two sizes of one name are
+ * told apart by their code (pg_order_line_apart_codes()).
  *
  * @param int[] $ids
  * @return array order line id => plain text; a line that is gone is left out
@@ -67,12 +82,21 @@ function pg_withdrawal_line_names(array $ids)
     $names = array();
     $ids = array_filter(array_map('intval', $ids));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    $events = array_column(pg_return_event_lines(array_map(function ($id) {
+        return array('id' => $id, 'event' => '');
+    }, $ids)), 'event', 'id');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_apart.php');
+    $apart = pg_order_line_apart_codes($ids);
+
     foreach ($ids ? (array) db_items(
         "SELECT order_items.id, order_items.product_name, " . pg_order_line_title_sql() . " AS title
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.id IN (" . implode(',', $ids) . ")") : array() as $row) {
-        $names[(int) $row['id']] = (string) pg_tr_data_text(pg_product_store_name(trim((string) $row['title']), $row['product_name']));
+        $names[(int) $row['id']] = pg_withdrawal_line_name(
+            pg_order_line_apart_name(pg_tr_data_text(pg_product_store_name(trim((string) $row['title']), $row['product_name'])), $apart[(int) $row['id']] ?? ''),
+            $events[(int) $row['id']] ?? '');
     }
 
     return $names;
@@ -270,8 +294,8 @@ function pg_withdrawal_receipt_send($id)
         if ($which === 'given') {
             $done = $handed;
 
-            // With no job to work the queue it was sent here and now.
-            if ($handed && !pg_mail_job_alive()) {
+            // Not left for the job: it was sent here and now.
+            if ($handed && !pg_mail_last_queued()) {
                 pg_withdrawal_receipt_sent(0, 'sent', $message['outcome_ref']);
             }
         }

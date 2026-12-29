@@ -9,6 +9,7 @@ description: Coordinator rules: model and effort, the limit guard, a new worker 
 
 ## Which limit guard?
 - Before starting a worker the coordinator calls `get_session` on itself and reads `rate_limit_info`: a refused status (`rejected`) means no new worker until `resetsAt`, since a session started then fails. A warning (`allowed_warning`) changes nothing. A session of its account that fails within a minute of its start is read as a limit hit: no new worker for 10 minutes, the owner told once.
+- Owner (2026-12-28): a coordinator's auto-compact window is 250k from its start (`/autocompact 250k`, typed in its session). One started at 400k reached the 5-hour limit 30% sooner than another with the same number of workers.
 - How many workers: `coordinator-workers.md`. Starts are staggered: at most one new worker a minute. The architect starts no sub-agents.
 
 ## Which model and effort?

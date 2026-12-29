@@ -43,7 +43,15 @@ function ws_change_chain_made($row)
         return array('type' => (string) $made['type'], 'id' => (int) $made['id']);
     }
 
-    // The write ended and the request died before it was kept.
+    // The write ended and the request died before it was kept. A step that
+    // makes a record of another kind (a quote its invoice) holds its own
+    // record's number, which names some other record of that kind.
+    if ((string) (ws_change_types()[(string) $row['record_type']]['makes'][(string) $row['action']] ?? '') !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_apply.php');
+
+        return ws_change_chain_already($row);
+    }
+
     return ((int) $row['record_id'] > 0) ? array('type' => (string) $row['record_type'], 'id' => (int) $row['record_id']) : null;
 }
 
@@ -151,7 +159,7 @@ function ws_change_chain_marks($row, $types)
             $mails = ws_order_ship_mail_warning_of(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($order), pg_order_ship_mail_address($order)) !== '';
         } elseif (in_array($action, ws_order_money_actions(), true)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
-            $mails = ws_order_money_mails($action, (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $row['record_id'] . "'"));
+            $mails = ws_order_money_mails($action, (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $row['record_id'] . "'"), $values);
         } else {
             $mails = (($values['status'] ?? '') === 'cancelled') && pg_order_cancellation_mail_on() && pg_order_cancellation_mails_customer($order);
         }
@@ -251,7 +259,7 @@ function ws_change_chain_money($row)
  *   record_html, record_label, fields (label, from, to, html), reason,
  *   warning, hidden, marks (key, text), after (positions), after_text,
  *   state (waiting, running, done, failed, left, undone), error, already,
- *   made_html, choices (key, form, label, off, on, value), chosen, can_undo, found
+ *   made_html, choices (key, form, label, off, on, value), chosen, can_undo, undo_asks, found
  *   (ws_after_look_found(), null where there is nothing to look at), file
  *   (ws_change_chain_paper_shown(), null for none)
  * - money: position, amount and where of each step that gives money back,
@@ -291,6 +299,19 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
     $steps = array();
     $money = array();
     $may = false;
+
+    // The steps whose record is gone, with those that wait on them: left out
+    // of the press, which starts at the first of the others.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+    $gone = array_filter(array_column($entries, 'record_gone', 'id'));
+    $stuck = ws_change_gone_steps($rows, $gone);
+    $stands = ($state['state'] === 'stopped') ? $state['step'] : null;
+
+    foreach (($state['state'] === 'waiting') ? $rows : array() as $row) {
+        if (($stands === null) && ($row['status'] === 'pending') && !isset($stuck[(int) $row['chain_position']])) {
+            $stands = $row;
+        }
+    }
 
     // The records the steps made or found, and the one they are about.
     $about = (string) (ws_change_chain_meta($first)['about'] ?? '');
@@ -332,13 +353,12 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
 
         $position = (int) $row['chain_position'];
         $meta = ws_change_chain_meta($row);
-        $pending = ($row['status'] === 'pending');
         $token = $made[$position] ?? '';
         $choices = array();
 
         // What the person sets at the press, with its facts: how many are
         // told, how much goes to whom.
-        if ($asker && ($pending || ($row['status'] === 'failed')) && !$entry['hidden']) {
+        if ($asker && in_array($row['status'], array('pending', 'failed', 'stale'), true) && !$entry['hidden']) {
             $declared = ws_change_choices_load($types[$entry['type']] ?? array());
 
             foreach ($declared ? ws_change_choices_of_change($declared, $row) : array() as $name => $choice) {
@@ -352,7 +372,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
             $money[] = array('position' => $position) + $gives;
         }
 
-        if (($state['step']['id'] ?? 0) === $row['id']) {
+        if (($stands['id'] ?? 0) === $row['id']) {
             // One made on a record that is not there yet is checked again as
             // it runs, whichever it is.
             $may = !empty($entry['chain']['may']) || in_array($state['state'], array('stopped'), true);
@@ -362,6 +382,8 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
 
         $steps[] = array(
             'position'     => $position,
+            // It cannot run any more (change_gone.php).
+            'gone'         => isset($stuck[$position]),
             'change_id'    => (int) $row['id'],
             'type'         => $entry['type'],
             'type_label'   => $entry['type_label'],
@@ -372,8 +394,9 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
                 ? h(ws_change_new_of_step($entry['type_label'], (int) $meta['on'])) : $entry['record_html'],
             'record_label' => $entry['record_label'],
             'fields'       => $entry['fields'],
-            'reason'       => $entry['reason'],
-            'warning'      => $entry['warning'],
+            // Said of the record as it was: a figure in it may not hold now.
+            'reason'       => empty($meta['moved']) ? $entry['reason'] : '',
+            'warning'      => isset($gone[(int) $row['id']]) ? lang('The record is gone.') : $entry['warning'],
             'hidden'       => !empty($entry['hidden']),
             // To who may not see the record, only that it is for good.
             'marks'        => array_values(array_filter(ws_change_chain_marks($row, $types), function ($mark) use ($entry) {
@@ -385,9 +408,10 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
             'error'        => $entry['error'],
             'already'      => !empty($meta['already']),
             'made_html'    => ($token !== '') && !$entry['hidden'] ? ws_render_inline($token, $refs) : '',
-            'choices'      => $choices,
+            'choices'      => isset($stuck[$position]) ? array() : $choices,
             'chosen'       => $entry['chosen'] ?? array(),
             'can_undo'     => !empty($entry['can_undo']),
+            'undo_asks'    => !empty($entry['can_undo']) ? (string) ($entry['undo_asks'] ?? '') : '',
             'found'        => $entry['found'] ?? null,
             'file'         => $entry['hidden'] ? null : ws_change_chain_paper_shown($papers[$position] ?? null),
         );
@@ -410,7 +434,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
         'money'       => $money,
         'files'       => ($can_post && ($task_id === 0)) ? ws_change_chain_files_offer($viewer, $rows, ws_channel($first['channel_id'])) : null,
         'can_apply'   => $can_post && $may && ($state['state'] === 'waiting'),
-        'can_try'     => $can_post && ($state['state'] === 'stopped'),
+        'can_try'     => $can_post && ($state['state'] === 'stopped') && !isset($stuck[(int) $state['step']['chain_position']]),
         'can_leave'   => $open,
         'decision_id' => (int) $first['decision_message_id'],
         'decided'     => ($state['state'] === 'done') ? ws_time_label(max(array_map('intval', array_column($rows, 'decided_at')))) : '',
@@ -441,10 +465,12 @@ function ws_change_chain_result_text($viewer, $steps, $channel)
         $label = (string) ($types[$type]['label'] ?? $type);
         $record = ws_change_chain_made($step) ?: (((int) $step['record_id'] > 0) ? array('type' => $type, 'id' => (int) $step['record_id']) : null);
         $tag = $record ? (isset($types[$record['type']]) ? (string) $types[$record['type']]['tag'] : $record['type']) : '';
-        $gone = ((string) $step['action'] === 'delete') && ((string) $step['status'] === 'applied');
+        $gone = in_array((string) $step['action'] . ' ' . (string) $step['status'], array('delete applied', 'create undone'), true);
         $name = (($tag !== '') && !$gone) ? '<#' . $tag . ':' . $record['id'] . '>' : $label;
 
-        if (($step['status'] === 'applied') || ($step['status'] === 'undone')) {
+        if ($step['status'] === 'undone') {
+            $end = lang('undone');
+        } elseif ($step['status'] === 'applied') {
             $end = !empty(ws_change_chain_meta($step)['already']) ? lang('it was already there') : ws_change_chain_does($step);
         } elseif (trim((string) $step['error']) === '') {
             $end = lang('not applied');
@@ -510,5 +536,5 @@ function ws_change_chain_does($step)
         return ws_change_chain_moved_to($step);
     }
 
-    return $words[(string) $step['action']] ?? lang('changed');
+    return $words[ws_order_document_word($step['action'], json_decode((string) ($step['fields'] ?? ''), true))] ?? lang('changed');
 }

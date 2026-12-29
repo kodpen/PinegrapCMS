@@ -205,7 +205,7 @@ $realestate_css = implode("\n", array(
 
 return array(
     'name'        => lang('Real Estate Agency'),
-    'version'     => '1.2.14',
+    'version'     => '1.2.15',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the listings and the contact page are, and the contact
     // page's map.
@@ -264,7 +264,7 @@ return array(
     'contact_groups' => array(
         'listing_alerts' => array(
             'name'         => lang('Listing Alerts'),
-            'description'  => lang('The addresses left on the listing alerts form of the estate agency.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

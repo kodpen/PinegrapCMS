@@ -479,7 +479,6 @@ function pg_page_list_select($view)
         page.layout_type,
         ' . (pg_multi_page_design_ready() ? "(page.page_tree_json IS NOT NULL AND page.page_tree_json <> '') AS has_tree," : "'0' AS has_tree,") . '
         folder.folder_name,
-        folder.folder_access_control_type,
         style.style_name,
         page.page_search,
         page.page_home,
@@ -775,6 +774,23 @@ function pg_page_list_style_cells($view, $pages)
 }
 
 /**
+ * The access type that holds for a page's folder, its own or the one it takes
+ * from the folders above, '' for a page whose folder is gone. The folders are
+ * read once a request, not once a row.
+ *
+ * @param array $page page_folder, folder_name (empty when no folder was joined)
+ * @return string
+ */
+function pg_page_list_folder_access($page)
+{
+    if (((int) ($page['page_folder'] ?? 0) <= 0) || ((string) ($page['folder_name'] ?? '') === '')) {
+        return '';
+    }
+
+    return (string) get_access_control_type((int) $page['page_folder']);
+}
+
+/**
  * The list's rows for a page of pages.
  *
  * @param array $view  pg_page_list_view()
@@ -787,6 +803,7 @@ function pg_page_list_rows($view, $pages)
     $styles = pg_page_list_style_cells($view, $pages);
     $quick_edit = $view['quick_edit'] ?? pg_page_quick_edit_columns();
     $check = pg_page_list_check_html();
+    $view_filter = (($view['filter'] ?? 'default') !== 'default') ? (string) $view['filter'] : '';
     $rows = array();
 
     // Experiments: a chip on a page with an open one and on its variant
@@ -810,6 +827,14 @@ function pg_page_list_rows($view, $pages)
         // A visual-editor page opens in the visual editor; everything else
         // (custom style, folder default) in the page screen.
         $edit_url = pg_page_edit_url($page);
+
+        // Either screen's back arrow returns to the view the row stood in.
+        if ($view_filter !== '') {
+            $edit_url .= (strpos($edit_url, 'edit_page.php') === 0)
+                ? '&filter=' . $view_filter
+                : '&send_to=' . urlencode(PATH . SOFTWARE_DIRECTORY . '/view_pages.php?filter=' . $view_filter);
+        }
+
         $visual = pg_page_is_visual_design($page);
         $quick = function ($field, $value) use ($quick_edit, $id, $page, $visual) {
             return pg_page_quick_cell_editable($field, $page, $visual, $quick_edit)
@@ -830,7 +855,8 @@ function pg_page_list_rows($view, $pages)
             $cells['form_enabled'] = pg_list_cell(($page['enabled'] == 1) ? $check : '', 'align-middle', $quick('form_enabled', pg_page_quick_edit_value('form_enabled', $page)));
         }
 
-        $cells['folder'] = pg_list_cell(pg_folder_list_name($page['folder_name'], $page['folder_access_control_type']), 'align-middle text-start text-wrap ' . $page['folder_access_control_type'], $quick('folder', pg_page_quick_edit_value('folder', $page)));
+        $access = pg_page_list_folder_access($page);
+        $cells['folder'] = pg_list_cell(pg_folder_list_name($page['folder_name'], $access), 'align-middle text-start text-wrap ' . $access, $quick('folder', pg_page_quick_edit_value('folder', $page)));
         $cells['style'] = pg_list_cell($styles[$id]['html'], $styles[$id]['class'], $quick('style', (string) $styles[$id]['value']));
         $cells['page_type'] = pg_list_cell(h(get_page_type_name($page['page_type'])), 'align-middle', $quick('page_type', pg_page_quick_edit_value('page_type', $page)));
         // The switches change in place too (pg_page_quick_edit_columns()).

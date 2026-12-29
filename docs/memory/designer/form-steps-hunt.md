@@ -21,7 +21,7 @@ module: custom_form_steps
 ## What was left, and why?
 - Two forms of the same page id on one page share one draft key: an unusual page, no fault seen in use.
 - `pg_cf_steps_script()` and `pg_cf_validation_script()` are emitted once per request; a throwaway render (the editor's region preview) earlier in the same request would take them. Only editor requests do such passes and their canvas is inert.
-- The canvas counts the designed step buttons box as a step's content (`_sdFormStepPlan()`), the site takes it out first: a break whose only follower is that box shows one more step on the canvas than on the site.
+- Fixed since: a break whose only follower is the designed step buttons box made one more step on the canvas than on the site (`december-studio-walks-left-untried-hunt.md`).
 - A file chosen on an earlier step is lost when the server refuses the post: the browser never refills a file input. The form names it since #20109 ([[kindergarten-enrolment-hunt]]).
 
 Related: docs/memory/designer/custom-form-steps.md, docs/memory/designer/custom-form-open-slots.md

@@ -17,10 +17,11 @@ description: Pinegrap AI and model assistants draw, read and edit Workspace canv
 - Arguments stay flat: `operations` is a JSON list in a string (`ws_canvas_ai_operations()`; one object alone is a list of one).
 - A drawn or edited canvas sets `$state['canvas_done']`, so the answer "I drew it" is not sent back as a claim of a change nobody proposed (`ws_ai_finish_answer()`).
 - A canvas tool that answers with an error holds back the answer of the same turn, and an answer written before `draw_canvas` is made after it (`workspace-ai-turn-calls.md`).
+- A draw and an edit answer message id, `file` and version (`ws_canvas_ai_told()`).
 - After a draw and an edit the assistant gets the picture and the check of the drawing, and mends it: `assistant-looks-at-canvas.md`.
 
 ## What does the model read?
-- `ws_canvas_ai_present()` over `ws_canvas_read()`: message id, artboard, picture, version, layers and versions without empty fields, an svg layer's markup cut at 3000 characters (a whole answer over 12,000 characters gives the markup as its size, one layer whole with `rest`: assistant-tool-answer-size.md), the versions' times in the site's zone (`assistant-times-told.md`; in UTC over the Site API).
+- `ws_canvas_ai_present()` over `ws_canvas_read()`: message id, `file` (the file id make_video takes), artboard, picture, version, layers and versions without empty fields, an svg layer's markup cut at 3000 characters (a whole answer over 12,000 characters gives the markup as its size, one layer whole with `rest`: assistant-tool-answer-size.md), the versions' times in the site's zone (`assistant-times-told.md`; in UTC over the Site API).
 
 - A 3D drawing's layer: `drawing3d`, its things and free sides (`assistant-design-3d-drawings.md`).
 

@@ -161,7 +161,7 @@ function pg_problem_report_question_html($mode, $allowed, $ready)
                     <input type="hidden" name="problem_report_question" value="1"/>'
         . pg_maintenance_settings_group(lang('Problem report'))
         . pg_maintenance_settings_switch('problem_report_on', $open['on'], lang('Send a problem report to Kodpen'),
-            lang('Once a day: the site\'s errors of the last day, counted, with no address, name, path or value in them. Off until you switch it on.'))
+            lang('Once a day: the site\'s errors of the last day, counted, with no address, name, path or value in them.'))
         . pg_maintenance_settings_seg(lang('Send it as'), 'problem_report_identity', array(
             '1' => lang('Anonymous'),
             '2' => lang('With domain'),
@@ -662,7 +662,9 @@ function pg_problem_report_last_line(array $state, $now)
         return function_exists('get_absolute_time') ? get_absolute_time(array('timestamp' => $time, 'format' => 'plain_text')) : gmdate('Y-m-d H:i', $time);
     };
 
-    $sent = ($state['last_sent'] > 0) ? $when($state['last_sent']) : lang('Never');
+    // A clock not yet set when the report went (a server just started) is a
+    // time in the first days of 1970: not a day to print.
+    $sent = ($state['last_sent'] > 86400 * 365) ? $when($state['last_sent']) : lang('Never');
 
     if ($state['last_result'] === 'refused') {
         return lang(array('string' => '{var:1}; the last report was refused (HTTP {var:2})', 'vars' => array($sent, $state['last_status'])));

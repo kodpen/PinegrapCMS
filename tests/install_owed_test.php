@@ -413,6 +413,18 @@ function test_install_owed_the_old_address_of_a_moved_backup()
 	pg_assert_false(in_array('old_address', pg_install_owed_pending($starter), true), 'a new site was nowhere before');
 }
 
+// What a restore on another server has to say later is written after the versions, too.
+function test_install_owed_a_restore_on_another_server()
+{
+	$owed = pg_install_owed_new('', array(), 1, false, null, 1000);
+	$owed['old_server'] = true;
+	$owed['secure_mode_off'] = true;
+	pg_assert_same(array('old_server', 'secure_mode_off'), pg_install_owed_pending($owed));
+
+	$starter = array('old_server' => true, 'secure_mode_off' => true) + pg_install_owed_new('en', array(), 1, false, null, 1000);
+	pg_assert_same(array(), array_intersect(array('old_server', 'secure_mode_off'), pg_install_owed_pending($starter)), 'a new site has no old server');
+}
+
 // A door that loads this file alone reaches every step: what the installer's other
 // files write is loaded by the step itself. One child run a step, so none loads for the
 // next. What functions.php defines is stubbed or missing there, so only a function of
@@ -431,7 +443,7 @@ foreach (glob($pg_dir . '/includes/fn/install_*.php') as $file) {
     $own .= file_get_contents($file);
 }
 $owed = pg_install_owed_new('en', array('title' => 'A', 'organization_name' => 'A'), 1, true, null);
-$owed['answers'] = array('purpose' => 'shop', 'design_later' => true);
+$owed['answers'] = array('purpose' => 'shop', 'design_later' => true, 'problem_report' => 1);
 $missing = '';
 try {
     pg_install_owed_step($step, $owed);
@@ -443,7 +455,7 @@ try {
 echo json_encode(array('missing' => $missing));
 PHP;
 
-	foreach (array('search_closed', 'secure_settings', 'new_site_mark', 'shipping_mail', 'site_purpose', 'design_later') as $step) {
+	foreach (array('search_closed', 'secure_settings', 'new_site_mark', 'shipping_mail', 'site_purpose', 'design_later', 'problem_report') as $step) {
 		$result = pg_test_php_run('$step = ' . var_export($step, true) . ";\n" . $script);
 
 		if ($result === null) {

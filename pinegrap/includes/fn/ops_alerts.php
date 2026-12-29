@@ -35,6 +35,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The most characters of an alert's detail (pg_ops_alert_clean_detail()).
 define('PG_OPS_ALERT_DETAIL_MAX', 250);
 
+/** Seconds without a write to the software's files before a step may close the site: a slow copy pauses between two files, and the alerts look every ten minutes. */
+define('PG_OPS_EMERGENCY_REST', 600);
+
+/** Seconds a step waits for the files or for GitHub before a person is asked instead. */
+define('PG_OPS_EMERGENCY_WAIT_MAX', 7200);
+
 /**
  * Every alert this software raises, keyed by the code stored with it.
  *
@@ -86,6 +92,7 @@ function pg_ops_alert_codes()
             'type'  => 'error',
             // Repair Software is refused on a hosted site.
             'url'   => pg_hosted() ? 'welcome.php' : 'software_repair.php',
+            'holds' => 'integrity',
         ),
         'error_spike' => array(
             'label' => lang('Many PHP errors'),
@@ -150,6 +157,13 @@ function pg_ops_alert_codes()
             'type'  => 'error',
             'url'   => 'settings_security.php#pgset-encryption',
         ),
+        // Told once, by a restore on another server at the site's own address
+        // (pg_site_copy_note_same()).
+        'old_server' => array(
+            'label' => lang('The old server may still be running'),
+            'type'  => 'warning',
+            'url'   => 'settings_general.php#pgset-server',
+        ),
         'payment_notice' => array(
             'label' => lang('A payment service reported a payment to check'),
             'type'  => 'warning',
@@ -163,6 +177,13 @@ function pg_ops_alert_codes()
             'type'   => 'warning',
             'url'    => 'view_subscriptions.php',
             'window' => 604800,
+        ),
+        // Orders paid while the event tickets' key does not open
+        // (pg_event_tickets_wait()).
+        'tickets_wait' => array(
+            'label' => lang('Paid orders wait for their tickets'),
+            'type'  => 'error',
+            'url'   => 'settings_features.php#pgset-features',
         ),
         // An order came in from a marketplace while the shop is switched off
         // (mp_order_shop_off_tell()); the record is the order. In no group: a
@@ -267,7 +288,7 @@ function pg_ops_alert_codes()
         'return_spike' => array(
             'label' => lang('Returns of a product rose'),
             'type'  => 'warning',
-            'url'   => 'view_returns.php',
+            'url'   => 'view_returns.php?status=all',
             'group' => 'sales',
         ),
         // The marketplace repricer (includes/fn/marketplace_repricer.php),
@@ -287,7 +308,7 @@ function pg_ops_alert_codes()
         'contacts_hot' => array(
             'label' => lang('Contacts became hot'),
             'type'  => 'warning',
-            'url'   => 'view_contacts.php?filter=hot_contacts',
+            'url'   => 'view_contacts.php?filter=hot_contacts&advanced_filters=false&contact_group=&query=',
         ),
         // New delivery problems found by the hourly pass, one row a walk
         // (pg_delivery_tower_alerts_send()).
@@ -954,6 +975,7 @@ function pg_ops_alert_key($code, $subject = '')
  *
  * - sent  key (pg_ops_alert_key()) => unix time the alert was last sent
  * - pass  unix time the checks last ran
+ * - emergency  code => unix time an alert was raised whose emergency step waits
  *
  * @param mixed $state
  * @return array
@@ -1356,7 +1378,7 @@ function pg_ops_alert_recent($days = 7)
  */
 function pg_ops_alert_facts(array $recent, array $known)
 {
-    $facts = $known + array('backup_age' => null, 'cron' => null, 'storage' => null, 'security' => null, 'base_move' => null);
+    $facts = $known + array('backup_age' => null, 'cron' => null, 'storage' => null, 'security' => null, 'integrity' => null, 'base_move' => null);
 
     try {
         if (isset($recent['storage_unreachable']) && function_exists('pg_os_health_recent') && pg_os_ready(pg_os_settings())) {
@@ -1367,11 +1389,30 @@ function pg_ops_alert_facts(array $recent, array $known)
         if (isset($recent['security_finding']) && function_exists('pg_security_open_counts') && pg_security_finding_ready()) {
             $facts['security'] = (pg_security_alert_text(pg_security_open_counts()) !== '');
         }
+
+        if (isset($recent['integrity'])) {
+            $facts['integrity'] = pg_ops_alert_integrity_fact(json_decode((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/temp/hash_reference_state.json'), true));
+        }
     } catch (\Throwable $e) {
         // A fact that cannot be read leaves its alert saying only Sent.
     }
 
     return $facts;
+}
+
+/**
+ * Whether files still differ, by the file integrity check's last answer; null
+ * while it could not compare them. Pure.
+ *
+ * @param mixed $state decoded hash_reference_state.json
+ * @return bool|null
+ */
+function pg_ops_alert_integrity_fact($state)
+{
+    $facts = array('success' => false, 'missing_or_tampered_files' => true);
+    $result = is_array($state) ? ($state['last_local_result'] ?? '') : '';
+
+    return is_string($result) ? ($facts[$result] ?? null) : null;
 }
 
 /**
@@ -1871,7 +1912,7 @@ function pg_ops_integrity_differs()
 /**
  * Software files: the check found files that differ from the release. The
  * Site keeper's emergency step, where a person allowed it, is bound to this
- * alert and is taken as it is raised.
+ * alert and is taken once the files are at rest.
  *
  * @param int $now
  * @return string the code of the problem found, '' for none; pg_ops_alert()
@@ -1879,44 +1920,103 @@ function pg_ops_integrity_differs()
  */
 function pg_ops_alerts_check_integrity($now)
 {
+    // An emergency step that waited at an earlier pass is looked at again,
+    // whatever this pass finds.
+    pg_ops_alert_emergency('integrity', $now);
+
     if (!pg_ops_integrity_differs()) {
         return '';
     }
 
-    $told = pg_ops_alert('integrity', lang('Files that do not match the released version of the software were found. The list is in the activity log; Repair Software puts the released files back.'));
+    $state = json_decode((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/temp/hash_reference_state.json'), true);
+
+    $told = pg_ops_alert('integrity', lang('Files that do not match the released version of the software were found. The list is in the activity log; Repair Software puts the released files back.')
+        . (!empty($state['older_list']) ? ' ' . pg_integrity_older_list_text() : ''));
 
     if ($told['sent']) {
-        pg_ops_alert_emergency('integrity', $now);
+        pg_ops_alert_emergency('integrity', $now, true);
     }
 
     return 'integrity';
 }
 
 /**
- * Hands an alert that was just raised to the Site keeper's emergency step,
- * its module loaded only on a site whose keeper is at work. The files are
- * read again before anything closes: the hour's kept answer may be older
- * than a repair.
+ * Hands a raised alert to the Site keeper's emergency step, its module loaded
+ * only on a site whose keeper is at work. The step may have to wait, while
+ * files are still being written; it is then tried again at each pass until
+ * it was taken, is no longer needed or cannot be taken.
  *
  * @param string $code
  * @param int    $now
+ * @param bool   $raised the alert was raised just now; false tries only a
+ *                       step that waits
  */
-function pg_ops_alert_emergency($code, $now)
+function pg_ops_alert_emergency($code, $now, $raised = false)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+    $state = pg_ops_alert_state();
+    $since = (int) ($state['emergency'][$code] ?? 0);
 
-    if (!pg_site_keeper_works()) {
+    if (!$raised && ($since <= 0)) {
         return;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+    $since = $raised ? (int) $now : $since;
+    $wait = false;
 
-    ws_keeper_emergency($code, function () {
-        pg_integrity_look_again();
+    if (pg_site_keeper_works()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
 
-        return pg_ops_integrity_differs();
-    }, $now);
+        $wait = ws_keeper_emergency($code, function () use ($now, $since) {
+            return pg_ops_integrity_sure($now, $since);
+        }, $now)['why'] === 'wait';
+    }
+
+    if ($wait || isset($state['emergency'][$code])) {
+        pg_ops_alert_state(function ($state) use ($code, $since, $wait) {
+            unset($state['emergency'][$code]);
+
+            return $wait ? array('emergency' => array($code => $since) + (array) ($state['emergency'] ?? array())) + $state : $state;
+        });
+    }
+}
+
+/**
+ * How sure the integrity alert is, for a step that closes the site. The files
+ * are read again, as the hour's kept answer may be older than a repair, but
+ * not while somebody still writes them: half a copy matches no build.
+ *
+ * @param int $now
+ * @param int $since when the alert was raised
+ * @return string '' it is over | so | wait | unsure (it waited long enough
+ *                and a person has to look)
+ */
+function pg_ops_integrity_sure($now, $since)
+{
+    $late = ($now - $since) >= PG_OPS_EMERGENCY_WAIT_MAX;
+    $writing = (function_exists('pg_schema_upgrade_pending') && pg_schema_upgrade_pending())
+        || (function_exists('pg_update_replacing_active') && pg_update_replacing_active())
+        || (($now - pg_integrity_last_written($now)) < PG_OPS_EMERGENCY_REST);
+
+    if ($writing && !$late) {
+        return 'wait';
+    }
+
+    pg_integrity_look_again();
+
+    if (!pg_ops_integrity_differs()) {
+        return '';
+    }
+
+    $state = json_decode((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/temp/hash_reference_state.json'), true);
+
+    // Compared with a list that may be of an older build.
+    if (!$writing && empty($state['older_list'])) {
+        return 'so';
+    }
+
+    return $late ? 'unsure' : 'wait';
 }
 
 /**

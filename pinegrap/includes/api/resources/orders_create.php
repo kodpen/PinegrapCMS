@@ -94,8 +94,8 @@ function api_local_sale_line_products($lines) {
 
 // A refusal of pg_local_order_check() or pg_local_order_complete() as the
 // error to answer (pure): a line's reason names its product, the cash
-// shortfall points at received, the split payment's checks at
-// payment_parts. An order number the database would not hand out, another
+// shortfall points at received, a till in another currency at till_id, the
+// split payment's checks at payment_parts. An order number the database would not hand out, another
 // sale still being completed after ten seconds, or prices being carried over
 // to another base currency, is no fault of the call: 503, to be tried again.
 function api_local_sale_refusal($result, $line_products, $method) {
@@ -125,10 +125,12 @@ function api_local_sale_refusal($result, $line_products, $method) {
 
 	}
 
+	$fields = array('received' => 'received', 'pay_till' => ($method === 'split') ? 'payment_parts' : 'till_id');
+
 	return array(
 		'status'  => 422,
 		'code'    => 'validation_failed',
-		'field'   => (($result['field'] ?? '') === 'received') ? 'received' : (($method === 'split') ? 'payment_parts' : 'items'),
+		'field'   => $fields[$result['field'] ?? ''] ?? (($method === 'split') ? 'payment_parts' : 'items'),
 		'message' => (string)$result['message']
 	);
 
@@ -359,7 +361,7 @@ function api_orders_create($params) {
 
 	if ($tax_exempt && !pg_tax_exempt_offered()) {
 
-		api_fail_validation(lang('This shop does not sell without tax: Allow tax-exempt is off in the Commerce settings.'), 'tax_exempt');
+		api_fail_validation(lang('This shop does not sell without tax: Allow tax-exempt is off in Site Settings › Ecommerce › Store.'), 'tax_exempt');
 
 	}
 
@@ -494,10 +496,10 @@ function api_orders_create($params) {
 
 	}
 
-	$result['account'] = $reads_accounts && local_sale_erp_on()
-		? api_local_sale_account($user, (int)db_value("SELECT erp_account_id FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"), true)
-		: null;
 	$result['existing_account'] = $existing;
+	unset($result['who']);
+
+	api_idempotency_written('api_orders_create_answer', array($order_id, $result, $reads_accounts, 201));
 
 	log_activity(lang(array(
 		'string' => 'Order ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
@@ -506,7 +508,21 @@ function api_orders_create($params) {
 
 	pg_audit_record('create', 'orders', $order_id);
 
-	api_ok(api_local_sale_present($result, api_order_full($order_id)), 201);
+	api_orders_create_answer($order_id, $result, $reads_accounts, 201);
+
+}
+
+// The answer of a completed sale: $result is what the completion did. A retry
+// comes here without the handler, so the sale's functions are loaded here too.
+function api_orders_create_answer($order_id, $result, $reads_accounts, $status) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
+
+	$result['account'] = $reads_accounts && local_sale_erp_on()
+		? api_local_sale_account(api_current_app()['owner'], (int)db_value("SELECT erp_account_id FROM orders WHERE id = '" . (int)$order_id . "' LIMIT 1"), true)
+		: null;
+
+	api_ok(api_local_sale_present($result, api_order_full((int)$order_id)), $status);
 
 }
 

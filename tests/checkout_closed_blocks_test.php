@@ -312,6 +312,10 @@ function test_checkout_blocks_row_sample_wins_in_checkout_lists()
 	$script = "function _sdT(s) { return s; }\nvar SW_SHIP_TO_ENTITY_TOKENS = [], SW_ORDER_LINE_ENTITY_TOKENS = [], SW_PRODUCT_ENTITY_TOKENS = [];\n"
 		. "function _sdListsAbove(n) { return n.lists.map(function (s) { return { props: { source: s } }; }); }\n"
 		. checkout_blocks_test_function($source, '_sdMoney') . "\n"
+		. checkout_blocks_test_function($source, '_sdMoneyFigure') . "\n"
+		. checkout_blocks_test_function($source, '_sdMoneyNowrap') . "\n"
+		. checkout_blocks_test_function($source, '_sdMoneyCoded') . "\n" . checkout_blocks_test_function($source, '_sdBaseCurrencyCode') . "\n"
+		. "var software_money_format = { decimal: ',', thousands: '.', sign: '-¤1', symbol: '₺', decimals: 2, base: { symbol: '₺', code: 'TRY', decimals: 2 } };\n"
 		. checkout_blocks_test_var($source, 'SW_LIST_SOURCES') . checkout_blocks_test_var($source, '_SD_LIST_ROW_PREVIEWS')
 		. checkout_blocks_test_var($source, 'SD_LIST_SAMPLE_ROWS') . checkout_blocks_test_var($source, '_SD_LIST_CARD_SAMPLES')
 		. checkout_blocks_test_function($source, '_sdCheckoutRowSample') . "\n"

@@ -175,7 +175,7 @@ function erp_lock_rows($table, $ids) { return true; }
 function erp_query($sql) { return true; }
 function erp_overdue_column_exists($table, $column) { return true; }
 function erp_held_deposit_post_refusal($data) { return ''; }
-function erp_till_future_date_refusal($date) { return ($date > '2026-12-31') ? 'A day to come.' : ''; }
+function erp_till_future_date_refusal($date) { return ($date > '2090-12-31') ? 'A day to come.' : ''; }
 function erp_home_receipt_base($invoice_id, $account_id, $currency, $amount, $rate) { return (int) round($amount * $rate); }
 function erp_home_allocation_read($invoice_id, $amount, $rate, $ledger_id) { return array('base' => (int) round($amount * $rate)); }
 function erp_invoice_returned_total($id) { return $GLOBALS['site']['returned'] ?? 0; }

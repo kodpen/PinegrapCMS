@@ -38,7 +38,10 @@ function pg_test_php_run($script)
 
 	$lines = array();
 	$code = 1;
-	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	// A script that measures its memory compiles for itself: files kept
+	// compiled by the run (tools/test.php) would change the figure.
+	$own = (strpos($script, 'memory_get_') !== false) ? ' -d opcache.enable_cli=0' : '';
+	@exec(escapeshellarg(PHP_BINARY) . $own . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
 	@unlink($file);
 
 	$result = json_decode(implode("\n", $lines), true);

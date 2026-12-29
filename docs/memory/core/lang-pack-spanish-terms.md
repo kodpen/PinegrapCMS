@@ -12,6 +12,7 @@ description: The Spanish word for each of the panel's most used terms, so every 
 - Only the first word and names take a capital; months and days are lower case.
 - A state agrees with its noun; alone it is masculine. No "@", "x" or "/a" endings.
 - A count drops `{suffix:N}`: Producto(s), Canal(es).
+- 1,200=1.200; 1.5=1,5, as the shop writes.
 - Stay English: Widget, Token, Webhook, Cookie, Blog, Chat, Software, Marketplace, Studio.
 
 ## Which words for actions?
@@ -26,7 +27,7 @@ description: The Spanish word for each of the panel's most used terms, so every 
 
 ## Which words for data and the panel?
 - Dashboard=Panel principal; Board=Tablero; Settings=Configuración; Screen=Pantalla; Computer=Computadora; Time=Hora; Row=Fila; Record=Registro; Number=Número (a count: Cantidad); Key=Clave; Report=Informe; Application=Aplicación (a person's: Solicitud); Box=Cuadro
-- Workspace=Espacio de trabajo; Channel=Canal; Task=Tarea; Job=Trabajo; Flow=Flujo; Event=Evento; Booking=Reserva; Appointment=Cita; Room=Sala (hotel: Habitación); Request=Solicitud; Enquiry=Consulta; Message=Mensaje; Notice=Aviso; E-mail=Correo electrónico (tight: Correo); Address=Dirección
+- Workspace=Espacio de trabajo; Referral source=Fuente de referencia; Channel=Canal; Task=Tarea; Job=Trabajo; Flow=Flujo; Event=Evento; Booking=Reserva; Appointment=Cita; Room=Sala (hotel: Habitación); Request=Solicitud; Enquiry=Consulta; Message=Mensaje; Notice=Aviso; E-mail=Correo electrónico (tight: Correo); Address=Dirección
 
 ## Which words for the shop and invoices?
 - Order=Pedido (sorting: Orden); Cost=Costo; Cart=Carrito; Checkout=Finalizar compra; Payment=Pago; Invoice=Factura; Receipt=Recibo (money taken in: Cobro); Rate=Tasa (a price: Tarifa); Shop, Store=Tienda; Item=Artículo (elsewhere: Elemento); Quote=Cotización (Presupuesto is Budget; a saying: Cita textual)

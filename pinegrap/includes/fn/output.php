@@ -313,6 +313,7 @@ function output_control_panel_header_includes($help_topic = '')
             software_directory = "' . escape_javascript(SOFTWARE_DIRECTORY) . '",
             software_system_language = "' . escape_javascript(lang(array('info' => ''))) . '",
             software_token = "' . ($_SESSION['software']['token'] ?? '') . '",
+            software_user = ' . (int) ($_SESSION['sessionuserid'] ?? 0) . ',
             software_user_role = ' . (defined('USER_ROLE') ? (int) USER_ROLE : 3) . ',
             software_backend_user = ' . (defined('USER_ROLE') ? 'true' : 'false') . ',
             software_user_manage_ecommerce = ' . ((defined('USER_MANAGE_ECOMMERCE') && USER_MANAGE_ECOMMERCE) ? 'true' : 'false') . ',
@@ -3456,7 +3457,7 @@ function output_header($properties = false)
     if (empty($properties['hide_menu'])) {
         $output_header_search = '
                 <div class="pg-searchbar pg-search-enable d-none">
-                    <button type="button" class="pg-searchbar-field no-popover" data-pg-search-open aria-haspopup="dialog" aria-label="' . lang('Search') . '">
+                    <button type="button" class="pg-searchbar-field no-popover" data-pg-search-open aria-haspopup="dialog">
                         <span class="bi bi-search pg-searchbar-icon" aria-hidden="true"></span>
                         <span class="pg-searchbar-text">' . lang('Search...') . '</span>
                         <span class="pg-searchbar-kbd" aria-hidden="true"><span data-pg-mod>Ctrl</span>+K</span>
@@ -3755,6 +3756,7 @@ function pg_account_menu($user, $options = array())
                 contacts.image AS contact_image,
                 contacts.first_name AS contact_first_name,
                 contacts.last_name AS contact_last_name,
+                contacts.business_country AS contact_country,
                 files.name AS file_name,
                 files.timestamp AS file_timestamp
             FROM user
@@ -3766,7 +3768,7 @@ function pg_account_menu($user, $options = array())
     $first_name = trim((string) ($person['contact_first_name'] ?? ''));
     $last_name = trim((string) ($person['contact_last_name'] ?? ''));
     $named = (($first_name !== '') || ($last_name !== ''));
-    $display_name = $named ? pg_person_name($first_name, $last_name) : $username;
+    $display_name = $named ? pg_person_name($first_name, $last_name, $person['contact_country'] ?? '') : $username;
 
     $picture = '';
 
@@ -4965,7 +4967,7 @@ function output_menu($properties = false)
             // shows no hint on its own list screen.
             $menu_items[10]['title'] = 'Orders';
             $menu_items[10]['context'] = true;
-            $menu_items[10]['data-bs-content'] = '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php\'' . $output_parent_target . ' data-pg-menu-label=\'' . h(lang('Orders')) . '\' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-bag-check bi-me-2\'>' . lang('All Orders') . '</a>';
+            $menu_items[10]['data-bs-content'] = '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php?reset=true\'' . $output_parent_target . ' data-pg-menu-label=\'' . h(lang('Orders')) . '\' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-bag-check bi-me-2\'>' . lang('All Orders') . '</a>';
             // The row's count is the orders All Orders' quick filter "To ship"
             // keeps, over every period: the entry under All Orders opens that
             // list, so the opened panel shows what the count is about.
@@ -4976,10 +4978,10 @@ function output_menu($properties = false)
             $menu_items[10]['row_attributes'] = pg_menu_to_ship_mark($orders_to_ship, true);
             $menu_items[10]['data-bs-content'] .= pg_menu_to_ship_entry($orders_to_ship, $output_parent_target);
             $menu_items[10]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
-            $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php?status=incomplete\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-basket bi-me-2\'>' . lang('Shopping Carts') . '</a>';
-            $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php?type=online\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-cart bi-me-2\'>' . lang('All Online Orders') . '</a>';
+            $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php?reset=true&status=incomplete\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-basket bi-me-2\'>' . lang('Shopping Carts') . '</a>';
+            $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php?reset=true&type=online\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-cart bi-me-2\'>' . lang('All Online Orders') . '</a>';
             $menu_items[10]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
-            $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php?status=any&type=local\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-shop-window bi-me-2\'>' . lang('Local Orders') . ' </a>';
+            $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php?reset=true&status=any&type=local\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-shop-window bi-me-2\'>' . lang('Local Orders') . ' </a>';
             $menu_items[10]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_order.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-plus-lg bi-me-2\'>' . lang(['string' => 'Add {var:1}', 'vars' => [lang('Order')]]) . '</a>';
             $menu_items[10]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
             // Returns and Delivery problems share the menu's link look,
@@ -5346,17 +5348,17 @@ function output_menu($properties = false)
         $menu_items[22]['color_class'] = 'erp-color';
         $menu_items[22]['title'] = 'Resource planning (ERP)';
         $menu_items[22]['context'] = true;
-        // Open sales invoices past due; the dashboard card's number.
+        // Open sales invoices and opening lines past due; the dashboard card's number.
         $menu_items[22]['badge'] = pg_erp_overdue_badge_count();
         $menu_items[22]['badge_title'] = lang(array('string' => '{var:1} document(s) past due', 'vars' => $menu_items[22]['badge']));
         $menu_items[22]['data-bs-content'] = '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_dashboard.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-speedometer2 bi-me-2\'>' . lang('ERP Dashboard') . '</a>';
         $menu_items[22]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
         $menu_items[22]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_accounts.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-building bi-me-2\'>' . lang('Accounts') . '</a>';
         $menu_items[22]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_invoices.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-receipt bi-me-2\'>' . lang('Invoices') . '</a>';
-        // The row's count is the overdue sales invoices: the entry that lists
+        // The row's count is what is overdue to the shop: the entry that lists
         // them carries it, so the opened panel shows what the count is about.
         if ($menu_items[22]['badge'] > 0) {
-            $menu_items[22]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_invoices.php?filter=overdue&amp;direction=sales\'' . $output_parent_target . ' data-pg-menu-label=\'' . h(lang('Overdue')) . '\' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-exclamation-circle bi-me-2 pg-menu-has-badge\'>' . lang('Overdue') . pg_menu_count_badge($menu_items[22]['badge'], $menu_items[22]['badge_title']) . '</a>';
+            $menu_items[22]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . h(pg_erp_overdue_list_url()) . '\'' . $output_parent_target . ' data-pg-menu-label=\'' . h(lang('Overdue')) . '\' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-exclamation-circle bi-me-2 pg-menu-has-badge\'>' . lang('Overdue') . pg_menu_count_badge($menu_items[22]['badge'], $menu_items[22]['badge_title']) . '</a>';
         }
         $menu_items[22]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_quotes.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-file-earmark-text bi-me-2\'>' . lang('Quotes') . '</a>';
         $menu_items[22]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_purchase_orders.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-cart-check bi-me-2\'>' . lang('Purchase orders') . '</a>';
@@ -5777,6 +5779,9 @@ function output_menu($properties = false)
         case 'erp_stock_plan.php':
         case 'erp_stock_counts.php':
         case 'erp_stock_count.php':
+        case 'erp_makes.php':
+        case 'add_erp_make.php':
+        case 'erp_make.php':
         case 'erp_accountant.php':
         case 'erp_expenses.php':
         case 'add_erp_expense.php':
@@ -6871,8 +6876,9 @@ function pg_license_key_valid($key)
 // The pg_vendor_api_request() options of POST /licenses/verify for a
 // normalised key: the key as the bearer, the version (only a release number)
 // and the update channel as the body. site_required: the licence binds to
-// the site name, so without one nothing is sent.
-function pg_license_v1_options($key, $version, $channel)
+// the site name, so without one nothing is sent. $keeper: the field a site
+// with a Site keeper adds.
+function pg_license_v1_options($key, $version, $channel, $keeper = null)
 {
     $body = array();
 
@@ -6881,6 +6887,11 @@ function pg_license_v1_options($key, $version, $channel)
     }
 
     $body['channel'] = (string) $channel;
+
+    // The Site keeper's heartbeat (site_keeper_heartbeat.php).
+    if (is_array($keeper)) {
+        $body['keeper'] = $keeper;
+    }
 
     return array(
         'headers'       => array('Authorization: Bearer ' . $key),
@@ -7217,8 +7228,11 @@ function license_check($properties = false)
             $license_key = pg_license_key_normalize(SUBSCRIPTION_KEY);
 
             if (pg_license_key_valid($license_key)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_heartbeat.php');
+                $keeper_beat = pg_keeper_beat_now(time());
                 $answer = pg_vendor_api_request('POST', pg_vendor_api_url('/licenses/verify'),
-                    pg_license_v1_options($license_key, pg_vendor_api_version(), function_exists('pg_update_channel') ? pg_update_channel() : 'stable'));
+                    pg_license_v1_options($license_key, pg_vendor_api_version(), function_exists('pg_update_channel') ? pg_update_channel() : 'stable', $keeper_beat));
+                pg_keeper_beat_done($keeper_beat, (int) $answer['status'] === 200, time());
                 $decoded = pg_license_map_v1($answer);
                 $response = $answer['body'];
                 $curl_errno = $answer['errno'];

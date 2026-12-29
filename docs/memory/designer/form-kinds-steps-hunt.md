@@ -20,6 +20,6 @@ module: custom_form_kind
 - A rule on step 2: "Step 1 of 1" while it is hidden, Next and "Step 2 of 2" once it holds; the fields under it saved with `shown_with`. A hidden step holding Submit leaves no Submit, as the designer's amber warning says.
 
 ## What was left?
-- The designer's Rows / Columns, Options and How many rows were opened, not driven through every change; "Try the form" on the canvas was not run.
+- Options and How many rows were opened, not driven through every change. Columns and "Try the form" were run by `december-studio-walks-left-untried-hunt.md`.
 
 Related: docs/memory/designer/form-survey-fields-hunt.md, docs/memory/designer/custom-form-surveys.md, docs/memory/designer/custom-form-table.md, docs/memory/designer/custom-form-ranking.md

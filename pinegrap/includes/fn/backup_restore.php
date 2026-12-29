@@ -1114,7 +1114,9 @@ function pg_restore_state_error()
 /**
  * Whether the database server's error says that its disk is full. MySQL names
  * the table ("The table 'x' is full"), the tablespace it could not write
- * (SDI) or the engine's general error on a rename (168) in place of the disk.
+ * (SDI) or the engine's general error on a rename (168) in place of the disk;
+ * MariaDB says "No more room in record file" (135) for a table it cannot
+ * make. A hosting account's quota (122) counts as its disk.
  *
  * No database access.
  *
@@ -1123,7 +1125,7 @@ function pg_restore_state_error()
  */
 function pg_restore_disk_error($error)
 {
-    return (preg_match('/No space left|Err(code|no): 28\b|disk (is |got )?full|^The table .+ is full|Failed to set SDI|^Error on rename of .+errno: 168\b/i', (string) $error) === 1);
+    return (preg_match('/No space left|quota exceeded|No more room in record file|Err(code|no): 28\b|disk (is |got )?full|^The table .+ is full|Failed to set SDI|^Error on rename of .+errno: 168\b/i', (string) $error) === 1);
 }
 
 

@@ -46,6 +46,10 @@
  *   naming                 optional, a page without a name (`unnamed`): the
  *                          field on its card; set(key, name) gives the name
  *                          to the page, texts the field's words
+ *   placing                optional, a draft whose folder is gone
+ *                          (`unplaced`, the sentence that says so): the
+ *                          field on its card; folders() lists { id, label,
+ *                          off }, set(key, id) gives the folder to the page
  * update(key, summary) redraws a page's result after a change made inside
  * the sheet ("Fix", "Undo", "Ignore").
  * A version's row (state 'version', `replaces` the live page's name) is
@@ -68,11 +72,13 @@
  * On a site that has a home page or a page of a name the template brings,
  * the server's answer also asks (`replace`): "Make this the site's design"
  * or "Install beside it", and Publish waits for the choice. The first is
- * run with the set-up: the server moves those pages to the Recycle Bin and
- * answers the tabs' names, home tab and old => new addresses, which the
- * editor applies (bridge.template.apply()) before the save. The bridge's
- * template.tabs() and template.rows() are the never-saved tabs and the
- * template's rows the server is told of.
+ * done by the save, once nothing can refuse it any more: the server moves
+ * those pages to the Recycle Bin and answers the tabs' names, home tab and
+ * old => new addresses. bridge.template.before(replace, done) sends the
+ * changed shared components ahead of the set-up, so a question about one is
+ * asked while nothing has been done yet, and takes the choice for the save;
+ * done(false) when it stopped. bridge.said(answer) is told of the set-up.
+ * The bridge's template.tabs() are the never-saved tabs.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -147,7 +153,7 @@ var PgDesignerPublish = (function () {
     // page on the site that changed, and a new version only on its own tab
     // (it replaces a page on the site). A row is
     // { key, name, state: 'draft'|'scheduled'|'live'|'held'|'version', label, note, changed,
-    //   compare, locked, home, active, override, replaces, unnamed }; `unnamed`: the page
+    //   compare, locked, home, active, override, replaces, unnamed, unplaced }; `unnamed`: the page
     //   has no name, `name` is the words shown for none; `compare`: a page on the
     //   site that changed, offered "Compare with the live page"; `override`: a held draft this
     //   person may publish anyway with a reason; `replaces`, `replacesKey`: a version's live
@@ -239,6 +245,14 @@ var PgDesignerPublish = (function () {
         (hold || []).forEach(function (k) { held[k] = true; });
         return (rows || []).filter(function (r) {
             return !!r && !!r.unnamed && !r.locked && going(r) && (r.fresh || !held[r.key]);
+        }).map(function (r) { return r.key; });
+    }
+
+    // The drafts going on the site whose folder has to be chosen first: the
+    // server refuses the save of one. One that stays a draft asks nothing.
+    function placeless(rows, keys) {
+        return (rows || []).filter(function (r) {
+            return !!r && !!r.unplaced && !r.locked && (keys || []).indexOf(r.key) !== -1;
         }).map(function (r) { return r.key; });
     }
 
@@ -360,6 +374,7 @@ var PgDesignerPublish = (function () {
     var typed = {};     // key => a reason no longer applied, offered again
     var recheck = {};   // key => true: published anyway, checked after coming back
     var naming = {};    // pages opened without a name: key => the words shown for none
+    var placing = {};   // drafts opened without a folder: key => the sentence that says so
     var saving = false;
     var results = {};   // the Publish check: key => summary
     var pending = {};   // key => true while the page is checked
@@ -446,6 +461,20 @@ var PgDesignerPublish = (function () {
         if (!bridge || !bridge.naming) return;
         current.forEach(function (r) { if (r.unnamed && going(r) && !r.locked && !has(naming, r.key)) naming[r.key] = r.name; });
     }
+
+    // The same for the drafts that keep their folder field.
+    function readPlacing() {
+        if (!bridge || !bridge.placing) return;
+        current.forEach(function (r) { if (r.unplaced && !r.locked && !has(placing, r.key)) placing[r.key] = r.unplaced; });
+    }
+
+    // A word of the folder field, handed by the editor.
+    function ptext(key) {
+        var t = bridge && bridge.placing && bridge.placing.texts;
+        return (t && t[key]) || key;
+    }
+
+    function folderId(key) { return 'sdp-folder-' + String(key).replace(/[^A-Za-z0-9_-]/g, '_'); }
 
     function nameId(key) { return 'sdp-name-' + String(key).replace(/[^A-Za-z0-9_-]/g, '_'); }
 
@@ -543,6 +572,13 @@ var PgDesignerPublish = (function () {
             need.appendChild(document.createTextNode(ntext('need')));
             sub.appendChild(need);
         }
+        if (r.unplaced && has(placing, r.key)) {
+            var place = node('span', 'sd-publish-bad');
+            place.id = folderId(r.key) + '-need';
+            place.appendChild(icon('bi-exclamation-octagon-fill'));
+            place.appendChild(document.createTextNode(ptext('need')));
+            sub.appendChild(place);
+        }
         resultEls(r).forEach(function (n) { sub.appendChild(n); });
         if (((r.state === 'held' && r.override) || has(blocked, r.key)) && !has(anyway, r.key)) {
             var any = node('button', 'sd-publish-btn-ghost', text('anyway'));
@@ -619,8 +655,9 @@ var PgDesignerPublish = (function () {
             var ok = node('span', 'sd-publish-ok');
             ok.appendChild(icon('bi-check-circle-fill'));
             ok.appendChild(document.createTextNode(text('result-ready')));
-            // A page without a name is not ready, whatever its check says.
-            out = (r.unnamed && has(naming, r.key)) ? [] : [ok];
+            // A page without a name or a folder is not ready, whatever its
+            // check says.
+            out = ((r.unnamed && has(naming, r.key)) || (r.unplaced && has(placing, r.key))) ? [] : [ok];
             if (how.kind === 'warn') out.push(toggleEl(r, 'sd-publish-sug', label));
             return out;
         }
@@ -760,6 +797,43 @@ var PgDesignerPublish = (function () {
         help.id = id + '-help';
         wrap.appendChild(lab);
         wrap.appendChild(input);
+        wrap.appendChild(help);
+        return wrap;
+    }
+
+    // The folder asked under the card of a draft whose own is gone.
+    function folderEl(r) {
+        var wrap = node('div', 'sd-publish-reason');
+        var id = folderId(r.key);
+        var lab = node('label', 'form-label small mb-1', ptext('label'));
+        lab.setAttribute('for', id);
+        var sel = document.createElement('select');
+        sel.id = id;
+        sel.className = 'form-control form-control-sm';
+        sel.required = true;
+        sel.setAttribute('data-sdp-folder', r.key);
+        sel.setAttribute('aria-describedby', id + '-need ' + id + '-help');
+        [{ id: '', label: ptext('none') }].concat(bridge.placing.folders()).forEach(function (f) {
+            var opt = document.createElement('option');
+            opt.value = f.id;
+            opt.textContent = f.label;
+            opt.disabled = !!f.off;
+            sel.appendChild(opt);
+        });
+        sel.value = r.placed || '';
+        sel.addEventListener('change', function () {
+            r.placed = sel.value;
+            r.unplaced = sel.value ? '' : placing[r.key];
+            bridge.placing.set(r.key, sel.value);
+            var card = wrap.previousElementSibling;
+            while (card && card.getAttribute('data-key') !== r.key) card = card.previousElementSibling;
+            if (card) card.parentNode.replaceChild(rowEl(r, false), card);
+            sync();
+        });
+        var help = node('div', 'form-text', placing[r.key]);
+        help.id = id + '-help';
+        wrap.appendChild(lab);
+        wrap.appendChild(sel);
         wrap.appendChild(help);
         return wrap;
     }
@@ -934,10 +1008,6 @@ var PgDesignerPublish = (function () {
         // The open tabs go with the preview too: a page of the same name
         // whose template tab was closed is not asked about.
         if (!body.kit && bridge && bridge.template) body.tabs = bridge.template.tabs();
-        if (!body.kit && run && setup.choice === 'replace' && bridge && bridge.template) {
-            body.replace = 1;
-            body.rows = bridge.template.rows();
-        }
         return window.pgTokenFetch(body)
             .then(function (a) { return (a && a.status === 'success' && Array.isArray(a.items)) ? a : null; }, function () { return null; });
     }
@@ -1099,25 +1169,38 @@ var PgDesignerPublish = (function () {
         if (b) list.parentNode.insertBefore(b, list);
     }
 
-    // Publish: the set-up first, then the save, whatever it
-    // answered (a failed set-up must not keep the pages off the site).
-    function setupThen(fn) {
+    // Publish: the changed shared components first, then the set-up, then the
+    // save (fn), whatever the set-up answered (a failed one must not keep the
+    // pages off the site). A stop at a question about a component comes
+    // before the set-up: stopped() gives the pick back as it was.
+    function setupThen(fn, stopped) {
+        var before = (bridge.template && setup && setup.tpl.indexOf('kit:') !== 0) ? bridge.template.before : null;
+        if (typeof before !== 'function') { setupRun(fn); return; }
+        before(setup.choice === 'replace', function (ok) {
+            if (ok) setupRun(fn);
+            else stopped();
+        });
+    }
+
+    function setupRun(fn) {
         if (!setup || setup.ran) { fn(); return; }
         setup.ran = true;
         drawSetup();
         setupPost(true).then(function (ans) {
             setup.done = ans;
             if (setup.tpl.indexOf('kit:') === 0 && typeof bridge.kitDone === 'function') bridge.kitDone();
-            // "Make this the site's design": the tabs take the names and the
-            // home page the server answered before they are saved.
-            var rp = ans && ans.replace;
-            if (rp && bridge && bridge.template && typeof bridge.template.apply === 'function') {
-                try { bridge.template.apply(rp); } catch (e) { if (window.console) console.error('[pg-publish]', e); }
-                // The result lists the pages under the names they are saved with.
-                current = bridge.rows() || current;
-            }
+            if (ans && typeof bridge.said === 'function') bridge.said(ans);
             fn();
         });
+    }
+
+    // The save did not run: how the design goes on the site is asked again,
+    // the choice as it was. What the set-up did is not listed again.
+    function setupBack() {
+        if (!setup || !setup.ran || !setup.choice || !setup.preview) return;
+        setup.ran = false;
+        setup.preview.items = [];
+        drawSetup();
     }
 
     // The pick view: "Going on the site" with its count, a card a page
@@ -1133,6 +1216,7 @@ var PgDesignerPublish = (function () {
             if (vrun && has(vrun.ask, r.key)) { into.appendChild(askEl(r)); return; }
             into.appendChild(rowEl(r, plain));
             if (!plain && has(naming, r.key)) into.appendChild(nameEl(r));
+            if (!plain && has(placing, r.key)) into.appendChild(folderEl(r));
             if (has(anyway, r.key)) into.appendChild(reasonEl(r));
         };
         var sug = sugOpen() && drawSug(list);
@@ -1439,6 +1523,15 @@ var PgDesignerPublish = (function () {
                     if (field) field.focus();
                     return;
                 }
+                // So for a draft whose folder has to be chosen.
+                var homeless = placeless(current, p.publish).filter(function (k) { return has(placing, k); });
+                if (homeless.length) {
+                    openKey = '';
+                    draw();
+                    var pick = document.getElementById(folderId(homeless[0]));
+                    if (pick) pick.focus();
+                    return;
+                }
                 // The sheet stays open: the button shows the save, then the
                 // sheet lists where the pages went. A save that did not run
                 // (its reason is shown by the editor) gives the pick back.
@@ -1454,15 +1547,13 @@ var PgDesignerPublish = (function () {
                         return !!(root && root.open);
                     }
                     busy(false);
-                    if (!reply) return false;
-                    // The rows as read after the set-up: "Make this the
-                    // site's design" may have renamed the tabs.
+                    if (!reply) { setupBack(); sync(); return false; }
                     drawResult(outcome(current, reply.pages, p.hold));
                     view(true);
                     return !!(root && root.open);
                 };
                 busy(true);
-                setupThen(function () { bridge.publish(p.publish, p.hold, report, p.reasons, p.checks); });
+                setupThen(function () { bridge.publish(p.publish, p.hold, report, p.reasons, p.checks); }, function () { report(null); });
             } else if (act === 'back') {
                 // The pick view, its ticks as they were.
                 var was = openKey;
@@ -1504,7 +1595,9 @@ var PgDesignerPublish = (function () {
         recheck = {};
         Object.keys(anyway).forEach(function (k) { recheck[k] = true; });
         naming = {};
+        placing = {};
         readNaming();
+        readPlacing();
         results = {};
         pending = {};
         round++;
@@ -1544,6 +1637,7 @@ var PgDesignerPublish = (function () {
         results[key] = sum || { state: 'failed' };
         current = bridge.rows() || current;
         readNaming();
+        readPlacing();
         if (results[key].state === 'block' && !has(anyway, key)) delete checked[key];
         draw();
         var f = focus && el() ? el().querySelector(focus) : null;
@@ -1557,6 +1651,6 @@ var PgDesignerPublish = (function () {
         return Promise.resolve();
     }
 
-    return { defaults: defaults, cameBack: cameBack, anywayStays: anywayStays, plan: plan, nameless: nameless, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits, going: going,
+    return { defaults: defaults, cameBack: cameBack, anywayStays: anywayStays, plan: plan, nameless: nameless, placeless: placeless, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits, going: going,
              sugCount: sugCount, sugShows: sugShows, countLine: countLine, open: open, close: close, update: update };
 })();

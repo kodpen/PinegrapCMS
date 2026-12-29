@@ -30,6 +30,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 define('WS_FLOW_VARIABLES_KEY', '@var');
 
+/** Where a run's values name the variables whose text is private: name => 1. */
+define('WS_FLOW_VARIABLES_PRIVATE', '@var_private');
+
 /**
  * What a Set a variable box may do, by its label.
  *
@@ -246,6 +249,31 @@ function ws_flow_variables_now($declared, $rows)
     }
 
     return $out;
+}
+
+/**
+ * The same variables as a run's values hold them, with those whose text a run
+ * wrote from private material: the value and its mark are of one read.
+ *
+ * @param int   $flow_id
+ * @param array $graph ws_flow_graph_normalize()
+ * @return array WS_FLOW_VARIABLES_KEY => name => value, WS_FLOW_VARIABLES_PRIVATE => name => 1
+ */
+function ws_flow_variables_in_run($flow_id, $graph)
+{
+    $declared = (array) ($graph['variables'] ?? array());
+    $rows = empty($declared) ? array() : ws_flow_variable_rows((int) $flow_id);
+    $private = array();
+
+    foreach ($declared as $variable) {
+        $name = (string) $variable['name'];
+
+        if (((string) $variable['kind'] === 'text') && ws_flow_variable_private($rows[$name] ?? null)) {
+            $private[$name] = 1;
+        }
+    }
+
+    return array(WS_FLOW_VARIABLES_KEY => ws_flow_variables_now($declared, $rows), WS_FLOW_VARIABLES_PRIVATE => $private);
 }
 
 /**
@@ -515,8 +543,15 @@ function ws_flow_set_variable_run($run, $step, $node, $owner)
         return;
     }
 
+    $data = array();
+
     if ($config['op'] === 'set') {
-        $written = ws_flow_variable_set($flow_id, $config['name'], $outcome['value'], 0, (int) $run['id']);
+        // The mark follows the words into the variable. The step keeps that
+        // the value it wrote over was marked: a box before may have read it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+        $private = ((string) $row['kind'] === 'text') && ws_content_rules_brief_private(ws_flow_run_context($run), $graph, $config['value'], $values, (int) $run['id']);
+        $data = ws_flow_variable_private($row) ? array('over_private' => array(1)) : array();
+        $written = ws_flow_variable_set($flow_id, $config['name'], $outcome['value'], 0, (int) $run['id'], $private);
         $ok = !empty($written['ok']);
         $after = $ok ? ws_flow_variable_present($written['row'])['value'] : '';
         $text = $outcome['text'];
@@ -533,5 +568,5 @@ function ws_flow_set_variable_run($run, $step, $node, $owner)
         return;
     }
 
-    ws_flow_step_settle($step, 'running', 'done', 'done', $text, array('value' => $after));
+    ws_flow_step_settle($step, 'running', 'done', 'done', $text, array('value' => $after) + $data);
 }

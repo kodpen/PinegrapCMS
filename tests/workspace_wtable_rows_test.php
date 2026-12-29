@@ -202,3 +202,34 @@ function test_workspace_wtable_rows_person_on_team()
 		pg_assert_contains('ws_wtable_person_cells_refusal(', pg_test_function_source($function), $function);
 	}
 }
+
+// A formula is typed in the panel, and a page in another language draws its
+// figure: the text is read by the panel's decimal mark on every page.
+function test_workspace_wtable_rows_formula_read_by_the_panel()
+{
+	$held = ws_calc_comma_held();
+	ws_calc_comma_held(null);
+
+	$columns = array(
+		'1' => array('id' => 1, 'name' => 'Area', 'type' => 'number', 'options' => array('decimals' => 1)),
+		'2' => array('id' => 2, 'name' => 'Lease', 'type' => 'formula', 'options' => array('expression' => ws_calc_decimal_comma() ? 'Area * 2,137' : 'Area * 2.137')),
+	);
+	$read = function () use ($columns) {
+		return ws_wtable_formula_values($columns, array('1' => 10));
+	};
+	$other = ws_calc_decimal_comma() ? 'en' : 'de';
+
+	try {
+		$page = pg_tr_hold_language($other, function () use ($read) {
+			return array(ws_calc_decimal_comma(), $read(), ws_calc_decimal_comma());
+		});
+
+		pg_assert_same(!ws_calc_decimal_comma(), $page[0], 'the page writes its figures with the other mark');
+		pg_assert_same(array('2' => 21.37), $page[1]['values'], 'the formula is worked out as in the panel');
+		pg_assert_same(array(), $page[1]['errors']);
+		pg_assert_same($page[0], $page[2], 'the page goes on in its own marks');
+		pg_assert_same(array('2' => 21.37), $read()['values'], 'and the panel reads it the same after it');
+	} finally {
+		ws_calc_comma_held($held);
+	}
+}

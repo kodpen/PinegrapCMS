@@ -53,6 +53,9 @@ function erp_lock_refusal($date) { return ''; }
 function erp_base_currency() { return 'TRY'; }
 function erp_fx_enabled() { return false; }
 function erp_fx_currency_allowed($currency) { return true; }
+function erp_fx_money_currency($row, $on = null) { return erp_base_currency(); }
+function erp_till_money_currency($till, $on = null) { return erp_base_currency(); }
+function erp_transfer_till_currency($stored, $base) { return (trim((string) $stored) !== '') ? trim((string) $stored) : $base; }
 function erp_tax_number_check($value) { return array('error' => '', 'value' => (string) $value); }
 function erp_cash_payment_methods() { return array('cash', 'card', 'transfer'); }
 function erp_till_future_date_refusal($date) { return ''; }

@@ -14,7 +14,7 @@ description: A picture, video or document an assistant makes in a channel: the f
 
 ## What does a video the server cannot make say?
 - The asker's open tab draws it. Everybody else reads that it is being drawn by the asker's screen and appears here when that is done; the asker reads to keep a panel tab open.
-- A request whose only thing so far is a waiting video has no work file: `ws_ai_made_map()` reads the asker's list of pieces too. A deleted answer, a lost right or a closed channel ends the piece at the keep (`ws_ai_made_may_keep()`), and nothing is saved.
+- A request whose only thing so far is a waiting video has no work file: `ws_ai_made_map()` reads the asker's list of pieces too. A deleted answer, a lost right or a closed channel ends the piece at the keep (`ws_ai_made_may_keep()`), and nothing is saved. The card then says "Not kept: the channel was archived, or the person who asked can no longer write in it." (row `piece_shut_*`); it said no panel tab was open, though the asker's had drawn it (#22812).
 
 ## Where is it in the code?
 - `includes/workspace/assistant_channel_cards.php`, loaded by `ws_ai_cards_load()` before a call, not with the module; the message carries `made`, `messageNode()` draws it with `pgAssistantCards.made()`. `ws_ai_made_script()` prints the script for readers who may not use the assistants: the panel's header does not.

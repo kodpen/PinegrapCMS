@@ -112,8 +112,8 @@ function test_workspace_leave_line_says_the_days()
 {
 	$before = workspace_leave_corrected_test_state();
 	$after = workspace_leave_corrected_test_state(array('end' => '2027-01-05'));
-	$old = ws_day_label('2026-12-23') . ' – ' . ws_day_label('2027-01-12');
-	$new = ws_day_label('2026-12-23') . ' – ' . ws_day_label('2027-01-05');
+	$old = ws_day_range_label('2026-12-23', '2027-01-12');
+	$new = ws_day_range_label('2026-12-23', '2027-01-05');
 
 	$told = ws_leave_told_of(3, 'leave_changed', $before, $after);
 	pg_assert_same(array('title' => lang(array('string' => '{var:1} changed your leave', 'vars' => 'Ada')),
@@ -136,16 +136,16 @@ function test_workspace_leave_days_in_a_row_read_as_a_range()
 	pg_assert_same(array(array('2026-03-28', '2026-03-30')), ws_day_ranges(array('2026-03-28', '2026-03-29', '2026-03-30')), 'over the clock change');
 	pg_assert_same(array(), ws_day_ranges(array()));
 
-	pg_assert_same(ws_day_label('2026-12-23') . ' – ' . ws_day_label('2027-01-12'), ws_days_told($leave));
-	pg_assert_same(ws_day_label('2026-12-23') . ', ' . ws_day_label('2026-12-25'), ws_days_told(array('2026-12-23', '2026-12-25')), 'one day apart');
+	pg_assert_same(ws_day_range_label('2026-12-23', '2027-01-12'), ws_days_told($leave));
+	pg_assert_same(ws_day_label_told('2026-12-23') . ', ' . ws_day_label_told('2026-12-25'), ws_days_told(array('2026-12-23', '2026-12-25')), 'one day apart');
 
-	$range = ws_day_label('2026-12-21') . ' – ' . ws_day_label('2026-12-23');
+	$range = ws_day_range_label('2026-12-21', '2026-12-23');
 	pg_assert_same($range . ' ' . lang(array('string' => '{var:1}%', 'vars' => 125)), ws_day_loads_told(array('2026-12-21' => 125, '2026-12-22' => 125, '2026-12-23' => 125)));
-	pg_assert_same($range . ' ' . lang(array('string' => '{var:1}–{var:2}%', 'vars' => array(110, 140))) . ', ' . ws_day_label('2026-12-28') . ' ' . lang(array('string' => '{var:1}%', 'vars' => 120)),
+	pg_assert_same($range . ' ' . lang(array('string' => '{var:1}–{var:2}%', 'vars' => array(110, 140))) . ', ' . ws_day_label_told('2026-12-28') . ' ' . lang(array('string' => '{var:1}%', 'vars' => 120)),
 		ws_day_loads_told(array('2026-12-21' => 125, '2026-12-22' => 140, '2026-12-23' => 110, '2026-12-28' => 120)));
 
 	$check = pg_test_function_source('ws_assignment_check');
-	pg_assert_same(false, strpos($check, 'ws_day_label('), 'no list of single days in the warnings');
+	pg_assert_same(false, strpos($check, 'ws_day_label'), 'no list of single days in the warnings');
 }
 
 function test_workspace_leave_lines_are_drawn_and_counted()

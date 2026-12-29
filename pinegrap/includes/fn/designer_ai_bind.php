@@ -83,7 +83,7 @@ function pg_design_ai_bind_order_names()
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 
     $labels = array('number_of_views' => lang('Number of Views'), 'number_of_comments' => lang('Number of Comments'),
-        'newest_activity_date_and_time' => lang('Newest Activity Date & Time'), 'comment_rating_average' => lang('Average star rating'));
+        'newest_activity_date_and_time' => lang('Newest Activity Date & Time'), 'comment_rating_average' => lang('Average star rating'), 'record_like_count' => lang('Number of likes'));
     $out = array();
 
     foreach (array_diff(pg_sw_form_order_counters(), array('recent_views')) as $name) {

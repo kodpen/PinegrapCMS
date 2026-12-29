@@ -119,6 +119,27 @@ function test_flow_draft_amounts_on_the_card()
 	pg_assert_true($card['rows'] !== ws_talk_change_card($draft(8, ''), '')['rows'], 'two drafts with other amounts are told apart');
 }
 
+// A step that records a person's agreement to e-mail is named first.
+function test_flow_draft_names_a_step_that_sets_an_opt_in()
+{
+	$box = function ($id, $value, $action = 'update') {
+		return flow_draft_amounts_box($id, 'change', array('record' => 'contact', 'action' => $action, 'id' => 5, 'fields' => array('opt_in' => $value)));
+	};
+	$named = function ($nodes, $extra = array()) {
+		$fields = flow_draft_amounts_run(array('draft' => $extra + array('notes' => array(), 'converted' => '', 'data' => array('name' => 'X', 'graph' => array('nodes' => $nodes)))))['entry']['fields'];
+
+		return array_values(array_map(function ($row) { return $row['label'] . ': ' . $row['to']; }, array_filter($fields, function ($row) { return strpos($row['name'], 'agreement_') === 0; })));
+	};
+
+	pg_assert_same(array('Records agreement to e-mail: Yes', 'Records agreement to e-mail: Made', 'Records agreement to e-mail: Run'), $named(array($box('yes', '1'), $box('made', true, 'create'), $box('run', '{{trigger.answer}}'))), 'a value of the run may be a yes');
+	pg_assert_same(array(), $named(array($box('no', '0'), $box('off', false), flow_draft_amounts_price(775))));
+	pg_assert_same(array('Records agreement to e-mail: B'), $named(array($box('a', '1'), $box('b', '1')), array('base' => 3, 'touched' => array('b'))), 'only what the draft sets');
+
+	$entry = flow_draft_amounts_run(array('draft' => array('notes' => array(), 'converted' => '', 'data' => array('name' => 'X', 'graph' => array('nodes' => array(flow_draft_amounts_price(775), $box('yes', '1')))))))['entry'];
+	pg_assert_same('agreement_yes_opt_in', $entry['fields'][0]['name']);
+	pg_assert_same('Yes', ws_talk_change_card($entry, '')['rows'][0]['to'], 'the Assistant column draws it');
+}
+
 function test_flow_draft_amounts_card_folds()
 {
 	$fields = array();

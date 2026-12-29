@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_model.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
 
 /** The rows of config_text: the two figures, and the duties' failures and pauses. */
 define('WS_KEEPER_ALLOWANCE_ROW', 'ws_site_keeper_allowance');
@@ -37,9 +38,6 @@ define('WS_KEEPER_DAY_TOKENS_MAX', 1000000000);
 /** The most one run spends, by default, and how far over its estimate it may go. */
 define('WS_KEEPER_RUN_TOKENS', 100000);
 define('WS_KEEPER_RUN_TIMES', 3);
-
-/** Tokens a run of an application agent counts as where its duty has no estimate. */
-define('WS_KEEPER_DUTY_TOKENS', 20000);
 
 /** Failed runs in a row that pause a duty. */
 define('WS_KEEPER_FAILED_RUNS', 3);
@@ -179,7 +177,12 @@ function ws_keeper_spent($assistant, $from)
     if ($agent) {
         foreach ((array) db_items("SELECT config FROM ws_assist_jobs WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND assistant = '" . e((string) $assistant) . "'
             AND trial = 0 AND started_at >= '" . (int) $from . "'") as $job) {
-            $spent += (int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0) ?: WS_KEEPER_DUTY_TOKENS;
+            $config = json_decode((string) $job['config'], true);
+
+            // One a person asked for counts on that person.
+            if (empty($config['asked_by'])) {
+                $spent += (int) ($config['token_budget'] ?? 0) ?: WS_KEEPER_DUTY_TOKENS;
+            }
         }
     }
 
@@ -189,7 +192,7 @@ function ws_keeper_spent($assistant, $from)
 
     return $spent + (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests USE INDEX (idx_status)
         WHERE status IN ('queued', 'sent', 'running', 'answered', 'failed', 'cancelled') AND created_at >= '" . (int) $from . "'
-            AND assist_job_id > 0 AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND (" . ($agent ? '' : "agent = '" . e((string) $assistant) . "' OR ") . "note_text LIKE '" . e(WS_ASSIST_SECOND_MARK) . "%')");
+            AND assist_job_id > 0 AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND (" . ($agent ? '' : "agent = '" . e((string) $assistant) . "' OR ") . "note_text LIKE '" . e(WS_ASSIST_SECOND_MARK) . "%') AND mcp_task_note NOT LIKE 'person:%'");
 }
 
 /**
@@ -311,14 +314,28 @@ function ws_keeper_start_code($keeper, $allowance, $estimate, $now)
  *
  * @param array|null $graph the flow's live version
  * @param int        $now
+ * @param bool       $person a person asked for it: the keeper's share does not hold it, and they read the answer
  * @return string
  */
-function ws_keeper_start_waits($graph, $now)
+function ws_keeper_start_waits($graph, $now, $person = false)
 {
     $keeper = ws_site_keeper();
 
     if (!$keeper) {
         return '';
+    }
+
+    // Whoever wrote the line knows of it, so nobody is mailed; what else is
+    // asked below would be told as the reason.
+    if (!WS_SITE_KEEPER_OPEN) {
+        return lang('The Site keeper is not open on this site yet.');
+    }
+
+    // Files or tables change under it: its next time comes by itself.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+
+    if (ws_keeper_updating($now)) {
+        return lang('The site is being updated, so the Site keeper starts no duty now.');
     }
 
     // The assistant itself: its test holds no more, as its model changed, or
@@ -345,8 +362,12 @@ function ws_keeper_start_waits($graph, $now)
     $allowance = ws_keeper_allowance($keeper, $now);
     $code = ws_keeper_start_code($keeper, $allowance, $estimate, $now);
 
-    if ($code === '') {
+    if (($code === '') || ($person && ($code === 'share_spent'))) {
         return '';
+    }
+
+    if ($person) {
+        return ws_keeper_stop_sentence($code);
     }
 
     // A faulty version is told once, the others once a day.
@@ -507,15 +528,42 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
         } elseif ($full) {
             $values = $full;
         } elseif ($allowance['spent']) {
-            $values = array('why' => 'share');
+            // A run a person asked for stands on them, not on the share.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+            $values = ws_keeper_asked_by($job) ? array() : array('why' => 'share');
         }
     }
 
-    if ($values && $log && !isset(ws_keeper_job_cut($job['id'])['looked'])) {
+    if ($values && $log && !isset(ws_keeper_job_cut($job['id'])['looked']) && !ws_keeper_ended_first($job, $values)) {
         ws_assist_log((int) $job['id'], 'stopped', $values + ws_keeper_stood($job, $changes));
     }
 
     return (string) ($values['why'] ?? '');
+}
+
+/**
+ * Did the run give its answer before its tokens, or the day's, were found
+ * used up? It came to its own end then and is no run that was cut: what it
+ * did not write yet still waits for a person, and the next one begins anew.
+ *
+ * @param array $job    ws_assist_jobs
+ * @param array $values why it stops (ws_keeper_job_stop())
+ * @return bool
+ */
+function ws_keeper_ended_first($job, $values)
+{
+    if (!in_array((string) $values['why'], array('ceiling', 'share'), true) || isset($values['of']) || ((string) ($job['mode'] ?? '') === 'list')) {
+        return false;
+    }
+
+    foreach ((array) db_items("SELECT assist_job_id, note_text, status FROM ws_ai_requests
+        WHERE assist_job_id = '" . (int) $job['id'] . "' AND message_id = 0 ORDER BY id DESC") as $row) {
+        if (!ws_assist_second_is($row)) {
+            return ((string) $row['status'] === 'answered');
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -527,19 +575,9 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
  */
 function ws_keeper_job_cut($job_id)
 {
-    $cut = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
 
-    foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'")) as $line) {
-        if ((string) $line['kind'] === 'stopped') {
-            $cut = (array) $line['values'];
-
-            if (isset($cut['looked'])) {
-                break;
-            }
-        }
-    }
-
-    return $cut;
+    return ws_keeper_cut_of(ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'")));
 }
 
 /**
@@ -579,28 +617,11 @@ function ws_keeper_cut_said($cut)
     $why = (($cut['why'] ?? '') === 'ceiling') ? (($of === 'records') ? lang(array('string' => 'It stopped at its ceiling of {var:1} opened records.', 'vars' => $figure('ceiling')))
         : (($of === 'calls') ? lang(array('string' => 'It stopped at its ceiling of {var:1} tool calls.', 'vars' => $figure('ceiling')))
         : lang(array('string' => 'It stopped at its ceiling of {var:1} tokens; it had spent {var:2}.', 'vars' => array($figure('ceiling'), $figure('spent'))))))
-        : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut)));
+        : (((($cut['why'] ?? '') === 'steps') && isset($cut['ceiling'])) ? lang(array('string' => 'It stopped at its ceiling of {var:1} turns.', 'vars' => $figure('ceiling')))
+        : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut))));
 
     return $why . ' ' . (((int) ($cut['looked'] ?? 0) < 1) ? lang('It had opened no record yet.')
         : lang(array('string' => 'Records it had opened: {var:1}, the last one “{var:2}”. Changes it proposed: {var:3}.', 'vars' => array($figure('looked'), (string) $cut['title'], $figure('changes')))));
-}
-
-/**
- * Where a duty's last run stood, when it was cut: what the next wake goes on
- * from.
- *
- * @param string $key the duty's key
- * @return array|null ws_keeper_stood() with why and ended_at; null when its
- *                    last run ended by itself
- */
-function ws_keeper_stood_last($key)
-{
-    $job = db_item("SELECT id, finished_at FROM ws_assist_jobs WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND node_id = '" . e('d_' . $key) . "'
-        AND trial = 0 AND finished_at > 0 ORDER BY id DESC LIMIT 1");
-
-    $cut = is_array($job) ? ws_keeper_job_cut($job['id']) : array();
-
-    return isset($cut['looked']) ? array('ended_at' => (int) $job['finished_at']) + $cut : null;
 }
 
 // ----------------------------------------------------------------------------
@@ -694,11 +715,11 @@ function ws_keeper_run_failed($state, $why, $job_id, $outside = false)
         return null;
     }
 
-    return ((string) $state === 'failed') || ($outside && ((string) $why === 'time')) || (((string) $why === 'ceiling') && ws_keeper_cut_failed($job_id));
+    return ((string) $state === 'failed') || ($outside && ((string) $why === 'time')) || (in_array((string) $why, array('ceiling', 'steps'), true) && ws_keeper_cut_failed($job_id));
 }
 
 /**
- * Whether a run cut by its own ceiling, of tokens, records or tool calls,
+ * Whether a run cut by its own ceiling, of tokens, records, tool calls or turns,
  * counts as a failure of its duty: only when it did not move on.
  *
  * @param int $job_id its job
@@ -714,7 +735,9 @@ function ws_keeper_cut_failed($job_id)
 
 /**
  * A run of a duty ended (ws_flow_run_end()): the third failed one in a row
- * pauses that duty alone, and those who answer for the keeper hear of it.
+ * pauses that duty alone, and those who answer for the keeper hear of it. A
+ * run for a person's order, or for a wake such a run set, says nothing of
+ * the duty's own work: it neither adds to the row nor ends it.
  *
  * @param array  $run   ws_flow_runs
  * @param string $state done | failed
@@ -735,20 +758,29 @@ function ws_keeper_run_ended($run, $state, $now)
         $failed = ws_keeper_refused_many($job_id);
     }
 
+    // A service that does not answer is no failure of the duty.
+    if ($keeper && ($failed !== null) && ws_site_keeper_acts($keeper)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_silent.php');
+        $failed = ws_keeper_silent_run($keeper, $job_id, $now) ? null : $failed;
+    }
+
     // Nor does a run count that a pause ended before it had a job.
     if (($key === '') || ($failed === null) || !$keeper || ($failed && !ws_site_keeper_acts($keeper))) {
         return;
     }
 
-    $marks = ws_keeper_stops_change($keeper['id'], function ($stops) use ($key, $failed, $now) {
-        return ws_keeper_stops_after($stops, $key, $failed, $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+    $ordered = ws_keeper_for_order((int) $run['id']);
+
+    $marks = ws_keeper_stops_change($keeper['id'], function ($stops) use ($key, $failed, $ordered, $now) {
+        return $ordered ? $stops : ws_keeper_stops_after($stops, $key, $failed, $now);
     });
 
     if (!$marks || isset($marks['before']['paused'][$key]) || !isset($marks['after']['paused'][$key])) {
         // The third one in a row is told with the pause below.
         if ($failed && $marks && !isset($marks['after']['paused'][$key])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
-            ws_keeper_failure_told($key, $job_id, $why === 'ceiling', $now);
+            ws_keeper_failure_told($key, $job_id, in_array($why, array('ceiling', 'steps'), true), $now);
         }
 
         return;

@@ -11,7 +11,7 @@ description: "Permission" and "Report" on the Site keeper's screen (site_keeper_
 - What went is told by its name ("Taken away: Products: Applies"), as the sentence of what came would say the opposite.
 
 ## What does "Remove the keeper" do?
-- `ws_site_keeper_move($viewer, 'ended', $now)` after a question, also where the keeper is no longer offered: its flows go to the bin and the screen is the empty state. The question promises nothing about how long texts and runs are kept, as nothing deletes or hands them out yet.
+- `ws_site_keeper_move($viewer, 'ended', $now)` after a question, also where the keeper is no longer offered: its flows go to the bin and the screen is the empty state. What it left stands under it for 30 days (`keeper-left-screen.md`), and the question says so.
 
 ## What can be changed under "Report"?
 - Daily or weekly, the weekday, the hour (`ws_keeper_report_save()`). The addresses and the channel are the permission's: they are shown as `ws_keeper_report_to()` gives them, so one nobody allowed is not named, and "Change" leads to them.

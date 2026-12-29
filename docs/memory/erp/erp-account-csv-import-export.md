@@ -11,7 +11,7 @@ description: ERP account CSV import wizard (steps, matching, batches, defaults) 
 - Layout: Upload and Map use the wide edit layout; the status column holds the notes and the template link, then the file facts, counts and Options (`tests/erp_accounts_import_layout_test.php`).
 - A Start import refused for want of a Name column draws step 2 again from the posted mapping and mode (error key `map`), never `go()` to the address, whose plain visit discards the staged file. Step 2 sends once and says "Importing…" (button-busy-state).
 - Match order: tax number → the export's Account ID → e-mail → full name; the rules: `erp-account-csv-import-reading.md`. The result counts created, updated, no change, skipped and failed.
-- Update writes only the columns the file provides and never touches the balance.
+- Update writes only the columns the file provides and never touches the balance. The export's column is headed "Balance (base currency)": it is the ledger's home figure, beside the account's own Currency (before PR #22898 "EUR" stood next to a lira sum headed "Balance").
 - The due-day field travels as "Vade (Gün)" (after Notlar) in both import and export (see erp-aging-and-due-date).
 - Optional-column rule: see erp-account-save-partial-writes.
 - An Accounts (CSV) export loads back in every panel language: `erp_import_field_synonyms()` holds each export heading's wordings beside the common names, and `erp_import_parse_kind()` reads "Customer and supplier" as `both`. A new export column needs its heading there too; `tests/erp_account_csv_roundtrip_test.php` checks every heading and word. More: `erp-account-csv-reimport.md`.

@@ -75,7 +75,7 @@ function test_privacy_erasure_cuts_the_person_off_a_row_that_stays()
 	), $out['linked']['rows'], 'another sender stays, a row outside the list is not touched');
 
 	pg_assert_same(array(), array_diff(array('user_id', 'contact_id', 'last_modified_user_id'), array_keys(pg_privacy_erase_tables()['shared_rows']['fields'])));
-	pg_assert_same(array('deleted' => array(), 'kept' => array(), 'answered' => array()),
+	pg_assert_same(array('deleted' => array(), 'kept' => array(), 'shared' => array(), 'answered' => array()),
 		pg_privacy_request_gather_lists('erase', array('tables' => array('shared_rows' => array('action' => 'anonymise', 'rows' => 1)))), 'no law keeps the row');
 }
 

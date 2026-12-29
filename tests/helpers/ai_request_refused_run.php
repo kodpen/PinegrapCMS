@@ -109,6 +109,7 @@ function pg_curl_run($method, $url, $options = array())
 // A request with no row runs on a made-up site: its end and its conversation
 // are kept here (ws_ai_test_site()).
 function ws_model_test_now() { return array(); }
+function ws_tokens($body) { return array(); }
 function ws_model_test_step_ends($row) { return false; }
 function ws_model_test_ended($how, $text) { refused_stand::$ended[] = $text; return true; }
 function ws_model_test_saved($state, $steps)

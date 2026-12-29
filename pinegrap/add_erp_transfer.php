@@ -36,7 +36,15 @@ if (!$_POST) {
 
     // With foreign currency on, the amount is moved in the From till's
     // currency, so each till names its currency and the amount box says so.
+    // With it switched off since, a till that still holds another currency
+    // asks for the same.
     $fx_on = erp_fx_enabled();
+    $tills = (array) db_items("SELECT id, name, currency, balance FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC");
+
+    foreach ($tills as $key => $till) {
+        $tills[$key]['currency'] = erp_till_money_currency($till, erp_fx_enabled());
+        $fx_on = $fx_on || ($tills[$key]['currency'] !== erp_base_currency());
+    }
 
     $till_options = array();
     $till_count = 0;
@@ -47,7 +55,7 @@ if (!$_POST) {
     // the From till holds before moving money out of it.
     $balance_rows = '';
 
-    foreach ((array) db_items("SELECT id, name, currency, balance FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
+    foreach ($tills as $till) {
         $till_options[h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), $fx_on))] = (string) (int) $till['id'];
         $till_count++;
         $till_currencies[(string) (int) $till['id']] = erp_transfer_till_currency($till['currency'], erp_base_currency());
@@ -105,11 +113,11 @@ if (!$_POST) {
                                     . erp_no_till_hint($till_count, 'transfer') . '
                                 </div>
                             </div>
-                            <div class="col-12 md:col-3 my-3">
+                            <div class="col-12 md:col-4 my-3">
                                 <div class="form-field">
                                     <label for="amount" class="form-label"><span id="erp_transfer_amount_label" data-one="' . h(lang('Amount')) . '" data-two="' . h(lang('Amount that left')) . '">' . lang('Amount') . '</span></label>
                                     <label class="form-control form-adorn form-adorn-end">
-                                        <span class="form-adorn-text" aria-hidden="true">' . ($fx_on ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>
+                                        <span class="form-adorn-text text-truncate" aria-hidden="true">' . ($fx_on ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>
                                         ' . $liveform->output_field(array(
                                             'type' => 'text', 'id' => 'amount', 'name' => 'amount',
                                             'class' => 'form-ghost text-end', 'maxlength' => '15',
@@ -119,11 +127,11 @@ if (!$_POST) {
                             </div>
                             ' . ($fx_on ? '
                             <!-- Between two currencies only; the script below hides it while both tills hold one. -->
-                            <div class="col-12 md:col-3 my-3" id="erp_transfer_received">
+                            <div class="col-12 md:col-4 my-3" id="erp_transfer_received">
                                 <div class="form-field">
                                     <label for="amount_received" class="form-label">' . lang('Amount that arrived') . '</label>
                                     <label class="form-control form-adorn form-adorn-end">
-                                        <span class="form-adorn-text" aria-hidden="true" id="erp_transfer_received_currency">' . lang('in the till currency') . '</span>
+                                        <span class="form-adorn-text text-truncate" aria-hidden="true" id="erp_transfer_received_currency">' . lang('in the till currency') . '</span>
                                         ' . $liveform->output_field(array(
                                             'type' => 'text', 'id' => 'amount_received', 'name' => 'amount_received',
                                             'class' => 'form-ghost text-end', 'maxlength' => '15',
@@ -133,7 +141,7 @@ if (!$_POST) {
                                     <div class="form-text" id="erp_transfer_rate" aria-live="polite" data-text="' . h(lang('Rate: {var:1}')) . '"></div>
                                 </div>
                             </div>' : '') . '
-                            <div class="col-12 md:col-3 my-3">
+                            <div class="col-12 md:col-4 my-3">
                                 <div class="form-field">
                                     <label for="doc_date" class="form-label">' . lang('Date') . '</label>
                                     ' . $liveform->output_field(array(
@@ -285,7 +293,7 @@ if (!$_POST) {
     // the To till.
     $sent = array();
     foreach (array('amount' => array('from_id', lang('Amount')), 'amount_received' => array('to_id', lang('Amount that arrived'))) as $field => $side) {
-        $side_currency = (string) db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . (int) $liveform->get_field_value($side[0]) . "' LIMIT 1");
+        $side_currency = erp_till_id_money_currency((int) $liveform->get_field_value($side[0]));
         if (($refusal = pg_money_fraction_refusal($side[1], erp_kurus($liveform->get_field_value($field), $side_currency), $side_currency, null, $liveform->get_field_value($field))) !== '') {
             $liveform->mark_error($field, h($refusal));
             go($back);

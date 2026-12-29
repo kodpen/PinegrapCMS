@@ -931,7 +931,7 @@ function get_express_order_content($properties) {
                         $output_price = '';
                     }
                     
-                    $output_label = h(pg_product_pair_name($name, $short_description)) . $output_price;
+                    $output_label = h(pg_product_pair_name($name, pg_tr_data_text((string) $short_description))) . $output_price;
                     
                     // if the product is out of stock then add message to label
                     if (
@@ -940,7 +940,7 @@ function get_express_order_content($properties) {
                         && ($out_of_stock_message != '')
                         && ($out_of_stock_message != '<p></p>')
                     ) {
-                        $out_of_stock_message = trim(convert_html_to_text($out_of_stock_message));
+                        $out_of_stock_message = (string) pg_tr_data_text(trim(convert_html_to_text($out_of_stock_message)));
                         
                         // if the message is longer than 50 characters, then truncate it
                         if (mb_strlen($out_of_stock_message) > 50) {
@@ -1386,6 +1386,7 @@ function get_express_order_content($properties) {
                         }
                         
                         $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html')
+                            . pg_unit_price_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $product_id, $product_price * 100)
                             . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $order_item_id, $product_id)
                             . pg_withdrawal_exempt_cart_note_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $product_id);
                     }
@@ -1631,7 +1632,7 @@ function get_express_order_content($properties) {
                             
                             // if number of forms is greater than 1, then add quantity number to legend
                             if ($number_of_forms > 1) {
-                                $output_legend_content .= ' (' . $quantity_number . ' of ' . $number_of_forms . ')';
+                                $output_legend_content .= ' (' . $quantity_number . h(lang(' of ')) . $number_of_forms . ')';
                             }
                             
                             $output_legend = '';
@@ -2175,7 +2176,7 @@ function get_express_order_content($properties) {
                                                 </td>
                                             </tr>
                                             <tr>
-                                                <td>' . h(lang('Address Type')) . '</td>
+                                                <td>' . h(lang('Address Type')) . '*</td>
                                                 <td style="padding-top: 0.5em; padding-bottom: 0.5em">' . $form->output_field(array('type'=>'radio', 'name'=>$prefix . 'address_type', 'id'=>$prefix . 'address_type_residential', 'value'=>'residential', 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="' . $prefix . 'address_type_residential"> ' . h(lang('Residential')) . '</label>&nbsp;&nbsp;&nbsp;&nbsp;' . $form->output_field(array('type'=>'radio', 'name'=>$prefix . 'address_type', 'id'=>$prefix . 'address_type_business', 'value'=>'business', 'class'=>'software_input_radio')) . '<label for="' . $prefix . 'address_type_business"> ' . h(lang('Business')) . '</label>
                                                 </td>
                                             </tr>
@@ -2428,6 +2429,10 @@ function get_express_order_content($properties) {
                     </tr>';
             }
             
+            // The amounts above are decimals: their sum is made whole before it is
+            // asked whether anything is due.
+            $grand_total = pg_amount_whole($grand_total);
+
             $output_gift_card_discount = '';
             $gift_card_discount = 0;
             
@@ -2471,7 +2476,7 @@ function get_express_order_content($properties) {
                         $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                     
                     // update the grand total
-                    $grand_total = $grand_total - $gift_card_discount;
+                    $grand_total = pg_amount_whole($grand_total - $gift_card_discount);
                     
                     require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
 
@@ -3307,7 +3312,7 @@ function get_express_order_content($properties) {
                             $offline_payment_offered
                         ) {
                             // Output surcharge percentage with unnecessary zeros removed.
-                            $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => h(floatval(ECOMMERCE_SURCHARGE_PERCENTAGE)))) . '</div>';
+                            $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => h(str_replace('.', pg_number_separators()['decimal'], (string) floatval(ECOMMERCE_SURCHARGE_PERCENTAGE))))) . '</div>';
                         }
                     }
                     
@@ -3588,6 +3593,7 @@ function get_express_order_content($properties) {
             // The tax boxes' widths, and a signed-in customer's own number and office.
             pg_vat_tax_boxes_prepare($form);
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
             $output_express_order =
                 '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/express_order.php" method="post"' . ($pg_form_has_file ? ' enctype="multipart/form-data"' : '') . ' style="margin: 0px 0px 15px 0px">
                     ' . get_token_field() . '
@@ -3850,6 +3856,7 @@ function get_express_order_content($properties) {
                     '</div>
                     ' . $system . '
                     <input type="hidden" name="total" value="' . h($grand_total) . '">
+                    ' . pg_checkout_cards_shown_field((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $gift_card_discount * 100, $form) . '
                 </form>
                 <div class="cart_link" style="font-size: 90%">
                     ' . lang(array('string' => 'This {var:1} has been saved. To retrieve this {var:1} at a later time, please use this link:', 'vars' => h($shopping_cart_label))) . '<br />
@@ -4121,7 +4128,7 @@ function get_express_order_content($properties) {
                         $output_price = ' (' . pg_product_price_output($product['id'], $product['price'] * 100, $product['discounted'], $product['discounted_price'] * 100, 'plain_text') . ')';
                     }
                     
-                    $output_label = h(pg_product_pair_name($product['name'], $product['short_description'])) . $output_price;
+                    $output_label = h(pg_product_pair_name($product['name'], pg_tr_data_text((string) $product['short_description']))) . $output_price;
                     
                     // if the product is out of stock then add message to label
                     if (
@@ -4130,7 +4137,7 @@ function get_express_order_content($properties) {
                         and ($product['out_of_stock_message'] != '')
                         and ($product['out_of_stock_message'] != '<p></p>')
                     ) {
-                        $out_of_stock_message = trim(convert_html_to_text($product['out_of_stock_message']));
+                        $out_of_stock_message = (string) pg_tr_data_text(trim(convert_html_to_text($product['out_of_stock_message'])));
                         
                         // if the message is longer than 50 characters, then truncate it
                         if (mb_strlen($out_of_stock_message) > 50) {
@@ -5012,6 +5019,7 @@ function get_express_order_content($properties) {
                     // If this item is not a donation then prepare price.
                     if ($item['selection_type'] != 'donation') {
                         $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html')
+                            . pg_unit_price_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['product_id'], $item['price'] * 100)
                             . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['id'], $item['product_id'])
                             . pg_withdrawal_exempt_cart_note_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['product_id']);
                     }
@@ -5162,6 +5170,10 @@ function get_express_order_content($properties) {
                     prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html'));
             }
 
+            // The amounts above are decimals: their sum is made whole before it is
+            // asked whether anything is due.
+            $total = pg_amount_whole($total);
+
             // If gift cards are enabled then get applied gift cards
             // and prepare to output gift card discount.
             if (ECOMMERCE_GIFT_CARD) {
@@ -5204,46 +5216,49 @@ function get_express_order_content($properties) {
                         $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                     
                     // update the grand total
-                    $total -= $gift_card_discount;
+                    $total = pg_amount_whole($total - $gift_card_discount);
 
                     $gift_card_discount_info = prepare_price_for_output($gift_card_discount * 100, false, $discounted_price = '', 'html');
+                }
 
-                    // set the amount that needs to be redeemed from all gift cards
-                    $required_redemption_amount = $gift_card_discount;
-                    
-                    // initialize a variable for tracking the amount that will be redeemed so far
-                    $current_redemption_amount = 0;
-                    
-                    // Loop through the applied gift cards to prepare info for each one.
-                    foreach ($applied_gift_cards as $key => $gift_card) {
+                // Every applied card is listed with its Remove link, also one the order
+                // takes nothing from: another shipping method can make it pay.
+                // Set the amount that needs to be redeemed from all gift cards
+                $required_redemption_amount = $gift_card_discount;
 
-                        $remaining_redemption_amount = $required_redemption_amount - $current_redemption_amount;
+                // initialize a variable for tracking the amount that will be redeemed so far
+                $current_redemption_amount = 0;
+
+                // Loop through the applied gift cards to prepare info for each one.
+                foreach ($applied_gift_cards as $key => $gift_card) {
+
+                    $remaining_redemption_amount = $required_redemption_amount - $current_redemption_amount;
+
+                    // if the balance of this applied gift card is less than or equal to the remaining redemption amount, then redeem the full balance of the gift card
+                    if ($gift_card['old_balance'] <= $remaining_redemption_amount) {
+                        $gift_card['amount'] = $gift_card['old_balance'];
                         
-                        // if the balance of this applied gift card is less than or equal to the remaining redemption amount, then redeem the full balance of the gift card
-                        if ($gift_card['old_balance'] <= $remaining_redemption_amount) {
-                            $gift_card['amount'] = $gift_card['old_balance'];
-                            
-                        // else the balance of this applied gift card is greater than the remaining redemption amount, so just redeem the remaining redemption amount
-                        } else {
-                            $gift_card['amount'] = $remaining_redemption_amount;
-                        }
-
-                        $gift_card['amount_info'] = prepare_price_for_output($gift_card['amount'] * 100, false, $discounted_price = '', 'html');
-                        
-                        $gift_card['remaining_balance'] = $gift_card['old_balance'] - $gift_card['amount'];
-
-                        $gift_card['remaining_balance_info'] = prepare_price_for_output($gift_card['remaining_balance'] * 100, false, $discounted_price = '', 'html');
-
-                        $gift_card['protected_code'] = pg_credit_applied_name($gift_card, $store_credit_ids);
-
-                        $gift_card['remove_url'] = PATH . SOFTWARE_DIRECTORY . '/remove_gift_card_from_order.php?applied_gift_card_id=' . $gift_card['id'] . '&send_to=' . urlencode(REQUEST_URL) . '&token=' . $_SESSION['software']['token'];
-                        
-                        $current_redemption_amount += $gift_card['amount'];
-
-                        $applied_gift_cards[$key] = $gift_card;
-
+                    // else the balance of this applied gift card is greater than the remaining redemption amount, so just redeem the remaining redemption amount
+                    } else {
+                        $gift_card['amount'] = $remaining_redemption_amount;
                     }
-                    
+
+                    $gift_card['amount_info'] = (round($gift_card['amount'] * 100) > 0)
+                        ? prepare_price_for_output($gift_card['amount'] * 100, false, $discounted_price = '', 'html')
+                        : '';
+
+                    $gift_card['remaining_balance'] = $gift_card['old_balance'] - $gift_card['amount'];
+
+                    $gift_card['remaining_balance_info'] = prepare_price_for_output($gift_card['remaining_balance'] * 100, false, $discounted_price = '', 'html');
+
+                    $gift_card['protected_code'] = pg_credit_applied_name($gift_card, $store_credit_ids);
+
+                    $gift_card['remove_url'] = PATH . SOFTWARE_DIRECTORY . '/remove_gift_card_from_order.php?applied_gift_card_id=' . $gift_card['id'] . '&send_to=' . urlencode(REQUEST_URL) . '&token=' . $_SESSION['software']['token'];
+
+                    $current_redemption_amount += $gift_card['amount'];
+
+                    $applied_gift_cards[$key] = $gift_card;
+
                 }
 
             }
@@ -6106,6 +6121,8 @@ function get_express_order_content($properties) {
             // forward the user back to review the new total.
             $form->set('total', $total);
             $system .= '<input type="hidden" name="total">';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
+            $system .= pg_checkout_cards_shown_field((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $gift_card_discount * 100, $form);
 
             // If there are shippable items, then prepare data that will allow us to dynamically
             // update shipping and total when a method is selected.
@@ -6184,7 +6201,7 @@ function get_express_order_content($properties) {
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
         $gift_card_fields = pg_credit_layout_fields((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (float) $gift_card_discount * 100,
-            function ($minor) { return prepare_price_for_output($minor, false, $discounted_price = '', 'html'); });
+            function ($minor) { return prepare_price_for_output($minor, false, $discounted_price = '', 'html'); }, true);
 
         $content = render_layout(array(
             'page_id' => $page_id,

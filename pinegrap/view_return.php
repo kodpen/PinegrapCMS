@@ -246,6 +246,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $liveform_return = new liveform('add_erp_return');
             $liveform_return->add_notice(h($done) . ' ' . h(lang('Issue the return invoice for the same lines to finish.')));
 
+            // Less was given back than the goods are worth, a course left
+            // half way say: whole pieces would credit the rest as well.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_less.php');
+            $refund_less = pg_return_refund_less_text((int) $refunded['amount'], (int) ($refund_asked['suggested'] ?? 0), function ($amount) use ($refund_asked) {
+                return pg_return_money_text($amount, $refund_asked['order']);
+            });
+
+            if ($refund_less !== '') {
+                $liveform_return->add_warning(h($refund_less));
+            }
+
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
             go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
@@ -405,6 +416,7 @@ $order = db_item(
         billing_first_name, billing_last_name, billing_company, billing_country, billing_email_address, billing_phone_number"
         . (pg_order_charged_ready() ? ', charged_currency' : '')
         . (pg_schema_has('orders', 'erp_on_account') ? ', erp_on_account' : '')
+        . (pg_schema_has('orders', 'erp_invoice_id') ? ', erp_invoice_id' : '')
         . (pg_schema_has('orders', 'paid_at') ? ', paid_at' : '') . ", total, type, transaction_id, refunded_amount
     FROM orders
     WHERE id = '" . (int) $return['order_id'] . "'");
@@ -470,7 +482,8 @@ foreach ($return_lines as $item) {
 
 // While the return is open: more is asked back than ever left the shop.
 $sent_beyond = in_array($status, pg_return_open_statuses(), true)
-    ? pg_return_sent_beyond_text(array_intersect_key($lines, array_flip(array_map('intval', array_column($return['items'], 'order_item_id')))))
+    ? pg_return_sent_beyond_text(array_intersect_key($lines, array_flip(array_map('intval', array_column($return['items'], 'order_item_id')))),
+        pg_payment_refund_on_order_screen((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $return['order_id'] . "'")))
     : '';
 
 // The carrier choices: the known carriers, plus the stored or suggested one
@@ -845,8 +858,8 @@ if ($refund_plan !== null) {
     $by_driver = ($refund_plan['driver'] !== '');
     $by_credit = pg_credit_refund_possible(pg_return_customer_id($return['order_id']));
     // Nothing to give back through the payment service: every part was kept,
-    // and recording 0 closes the refund.
-    $method = $field_value('refund_method', ($by_driver && ((int) $refund_plan['estimate'] > 0)) ? 'driver' : 'manual');
+    // or its money went back from the order screen; recording 0 closes the refund.
+    $method = $field_value('refund_method', ($by_driver && ((int) $refund_plan['estimate'] > (int) $refund_plan['went'])) ? 'driver' : 'manual');
     $output_kept = '';
 
     foreach ($refund_plan['kept']['parts'] as $part) {
@@ -921,7 +934,8 @@ if ($refund_plan !== null) {
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('The returned items come to')) . ':</span> <strong>' . $money($refund_plan['estimate']) . '</strong>' . $output_kept . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Refunded on this order so far')) . ':</span> ' . $money($refund_plan['refunded']) . '</div>
                         <div class="col-12 md:col-4"><span class="fg-secondary">' . h(lang('Left to refund on this order')) . ':</span> ' . $money($refund_plan['remaining']) . '</div>
-                    </div>' . (($refund_plan['payment_waiting'] || ($refund_plan['part'] !== null)) ? '
+                    </div>' . (((int) $refund_plan['went'] > 0) ? '
+                    <div class="alert theme-warning mb-5" role="status">' . h(lang(array('string' => 'The order screen already gave back {var:1} for these products, so it is left out of the amount below. Record the refund with 0 when nothing more is owed.', 'vars' => array(pg_return_money_text((int) $refund_plan['went'], $refund_plan['order']))))) . '</div>' : '') . (($refund_plan['payment_waiting'] || ($refund_plan['part'] !== null)) ? '
                     <div class="alert theme-warning mb-5" role="status">' . h(pg_return_refund_waiting_text($refund_plan))
                         . (($receipt_url !== '') ? ' <a href="' . h($receipt_url) . '">' . h(lang('Record a Receipt')) . '</a>' : '') . '</div>' : '') . (((int) $refund_plan['gift_card_owed'] > 0) ? '
                     <p class="small fg-secondary">' . h(lang(array('string' => 'Gift cards or store credit paid {var:1} of this order. That part comes back only as store credit or a refund recorded here, never through the payment service.', 'vars' => array($money($refund_plan['part']['gift_card_left'] ?? $refund_plan['gift_card_owed']))))) . '</p>' : '') . '
@@ -1057,11 +1071,13 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
         $output_refund = '
                         <div class="mt-5 small">
                             <p class="mb-1">' . h(((int) ($return['exchange_order_id'] ?? 0) > 0)
-                                ? lang('No money was given back: the return paid the exchange order.')
+                                ? (pg_return_exchange_freed($return)
+                                    ? lang('The money is still owed: the exchange order this return paid was cancelled.')
+                                    : lang('No money was given back: the return paid the exchange order.'))
                                 : (pg_return_without_money($return, $order ? $order : array())
                                 ? (((int) ($order['erp_on_account'] ?? 0) === 1)
                                     ? lang('No money was given back: the order stands on the customer\'s account, and the return invoice takes the goods off it.')
-                                    : lang('No money was given back: the payment of this order had not arrived.'))
+                                    : lang('No money was given back: the payment of this order had not arrived in full.'))
                                 : ($all_kept
                                     ? lang('No money was given back: the buyer kept every part of the returned sets.')
                                     : lang('Marked as refunded: the money went back from the order screen.')))) . '</p>
@@ -1071,6 +1087,7 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
                             </div>' : '') . '
                         </div>';
     } elseif (in_array($refund_method, array('driver', 'manual', 'credit'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
         $refund_method_text = pg_return_refund_methods();
 
         $output_refund = '
@@ -1091,6 +1108,7 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
                                 <span class="col text-end text-break">' . h($refund_reference) . '</span>
                             </div>' : '')) . '
                             ' . (((int) $return['refund_unclear'] === 1) ? '<div class="alert theme-warning small mt-3 mb-0">' . h(lang('The payment service has not confirmed this refund, and nothing was booked.')) . ' <a class="alert-link" href="view_order.php?id=' . (int) $return['order_id'] . '#refund_attempt">' . h(lang('Settle it on the order')) . '</a></div>' : '') . '
+                            ' . (pg_refund_attempt_return_came_back($return) ? '<div class="alert theme-danger small mt-3 mb-0">' . h(lang('The payment service could not deliver this refund: the money came back to the store and did not reach the customer.')) . ' <a class="alert-link" href="view_order.php?id=' . (int) $return['order_id'] . '#refund_attempt">' . h(lang('Settle it on the order')) . '</a></div>' : '') . '
                         </div>';
     } else {
         $output_refund = '

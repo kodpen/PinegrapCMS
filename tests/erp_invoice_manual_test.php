@@ -265,3 +265,18 @@ function test_erp_invoice_manual_refuses_an_overflowing_line()
 	$line['unit_price'] = 1e30;
 	pg_assert_same('lines[0][unit_price]', erp_manual_lines_build(array($line))['field']);
 }
+
+// A line written while the store named a second tax is not built without it
+// once the name is gone: a quote of 1,120.00 became an invoice of 1,050.00.
+function test_erp_invoice_manual_refuses_a_second_tax_the_store_no_longer_names()
+{
+	pg_assert_same(false, erp_tax2_enabled(), 'no second tax is named here');
+
+	$line = array('description' => 'Work', 'quantity' => 1, 'unit_price' => 100000, 'tax_rate' => 5, 'tax2_rate' => '7.000');
+	$built = erp_manual_lines_build(array($line));
+
+	pg_assert_same(array(array(), 'lines[0][tax2_rate]'), array($built['lines'], $built['field']));
+	pg_assert_same(105000, erp_manual_lines_build(array(array('tax2_rate' => '0.000') + $line))['totals']['grand_total']);
+	// A line paid on the customer's behalf carries no tax at all.
+	pg_assert_same(100000, erp_manual_lines_build(array(array('on_behalf' => 1) + $line))['totals']['grand_total']);
+}

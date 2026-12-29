@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
 
 /**
  * Whether a keeper writes by itself what its permission allows. While this
@@ -109,18 +110,32 @@ function ws_keeper_job_settings($settings, $duty)
 }
 
 /**
+ * Whether the keeper does by itself what its permission allows: the site has
+ * the switch and the yes was given while it had it. An older yes covers what
+ * the screen said then, so its duties propose until a person says it once.
+ *
+ * @param array|null $keeper ws_site_keeper()
+ * @return bool
+ */
+function ws_keeper_acts_alone($keeper)
+{
+    return WS_SITE_KEEPER_ALONE && ws_keeper_permission($keeper)['alone'];
+}
+
+/**
  * The level a job of the keeper has: what the permission allows, held by
  * what every job is held by. A change the permission allows at once and the
- * site's settings hold back is not done, as nobody is asked. Pure.
+ * site's settings hold back is not done where the keeper acts alone, as nobody
+ * is asked; until then it waits for a person on its card. Pure.
  *
  * @param string $allowed ws_keeper_allows()
  * @param string $answer  ws_assist_gate_answer()
- * @param bool   $alone   WS_SITE_KEEPER_ALONE
+ * @param bool   $alone   ws_keeper_acts_alone()
  * @return string off | read | propose | apply
  */
 function ws_keeper_gate_level($allowed, $answer, $alone)
 {
-    if (($allowed === 'apply') && ($answer === 'propose')) {
+    if ($alone && ($allowed === 'apply') && ($answer === 'propose')) {
         return 'read';
     }
 
@@ -171,6 +186,32 @@ function ws_keeper_gate_allows($duty, $type, $action, $fields, $area = null, $ty
 }
 
 /**
+ * Is a change the publication of a record that the job's duty made itself, in
+ * a collection its permission names? The person's own yes stands for the
+ * site's "Jobs that cannot be undone" then, for this one change and no other:
+ * the status alone, of a draft that is as its run left it.
+ *
+ * @param array      $job    ws_assist_jobs row
+ * @param array|null $duty   ws_keeper_job_duty()
+ * @param string     $type
+ * @param string     $action
+ * @param int        $id
+ * @param string[]   $fields
+ * @return bool
+ */
+function ws_keeper_publishes_own($job, $duty, $type, $action, $id, $fields)
+{
+    if (((string) $type . '.' . $action !== 'form.update') || (array_values((array) $fields) !== array('complete')) || ((int) $id <= 0)
+        || !ws_keeper_job_is($job) || !ws_keeper_publish_placed($duty)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
+
+    return ws_keeper_own_draft((int) $id, (string) ($job['node_id'] ?? ''));
+}
+
+/**
  * Why something was not done, by names alone: outside the permission with
  * what it lacks, or the site's settings. Pure but for the catalogue.
  *
@@ -217,6 +258,75 @@ function ws_keeper_not_done($duty, $type, $action, $fields, $inside = true, $typ
 }
 
 /**
+ * The line of ws_keeper_held_apart() in words: what held the change, and of a
+ * page's words the page and why. Pure but for lang().
+ *
+ * @param array $values why, names, page, reason
+ * @return array text, detail
+ */
+function ws_keeper_held_said($values)
+{
+    $said = array(
+        'right'      => lang('Not done: the right to this kind of change is missing'),
+        'gone'       => lang('Not done: the record is not there'),
+        'template'   => lang('Not done: a template page of the permission is never changed'),
+        'page_words' => lang('Not done: the words of the page were not changed'),
+    );
+    $detail = array();
+
+    if ((string) $values['why'] === 'page_words') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+        $detail = array((string) ($values['page'] ?? ''), ws_keeper_mend_said((string) ($values['reason'] ?? '')));
+    } elseif ((string) $values['why'] === 'right') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
+        $detail = array_map('ws_keeper_named', array_map('strval', (array) ($values['names'] ?? array())));
+    }
+
+    return array('text' => $said[(string) $values['why']], 'detail' => array_values(array_filter($detail, 'strlen')));
+}
+
+/**
+ * What holds a change that the permission allows, where it is no setting of
+ * the site: the record is not there, the permission's own template page, a
+ * page whose words are left alone, or a right the one who acts does not have.
+ *
+ * @param array      $job
+ * @param array|null $duty
+ * @param string     $type
+ * @param int        $id
+ * @param array      $told ws_keeper_not_done()
+ * @return array the line's values
+ */
+function ws_keeper_held_apart($job, $duty, $type, $id, $told)
+{
+    $actor = ws_ai_viewer((int) ($job['actor_id'] ?? 0));
+    $tag = ws_assist_gate_tag((string) $type, ws_change_types(), ws_record_kinds());
+
+    if (!$actor) {
+        return $told;
+    }
+
+    if (((int) $id > 0) && ($tag !== '') && (ws_assist_record_ref($actor, $tag, (int) $id) === null)) {
+        return array('why' => 'gone') + $told;
+    }
+
+    if (ws_assist_never_has(array_map(function ($page_id) {
+        return array('type' => 'page', 'id' => (int) $page_id);
+    }, (array) ($duty['templates'] ?? array())), $type, $id)) {
+        return array('why' => 'template') + $told;
+    }
+
+    if (((string) $type === 'page_text') && ws_keeper_job_is($job)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+
+        return ws_keeper_words_never($id) ? ws_keeper_words_told($id, 'never') : $told;
+    }
+
+    return ws_change_allowed($actor, (string) $type, (int) $id) ? $told : array('why' => 'right', 'names' => array((string) $type));
+}
+
+/**
  * Keeps in the job's log what was not done and why, each once a job.
  *
  * @param array    $job
@@ -228,7 +338,8 @@ function ws_keeper_not_done($duty, $type, $action, $fields, $inside = true, $typ
 function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
 {
     $fields = array_map('strval', (array) $fields);
-    $duty = ws_keeper_job_duty($job);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
+    $duty = ws_keeper_job_duty($job) ?: ws_keeper_rehearsed($job);
     $inside = ((string) $action === 'read') || !$duty || ws_assist_scope_reaches($duty['scope'], $type, $action, (int) $record_id, $fields);
     $told = ws_keeper_not_done($duty, $type, $action, $fields, $inside);
 
@@ -242,6 +353,24 @@ function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
     if (($told['why'] === 'site') && $duty && ((string) $action !== 'read')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
         $told['why'] = ws_keeper_paused($duty['key'], $type, $action) ? 'undone' : $told['why'];
+    }
+
+    // Nor what no setting of the site holds back, by its own name.
+    if (($told['why'] === 'site') && ((string) $action !== 'read')) {
+        $told = ws_keeper_held_apart($job, $duty, $type, (int) $record_id, $told);
+    }
+
+    // Allowed by its words, and behind one of the lines all the same.
+    $behind = ($told['why'] === 'outside') ? '' : ws_keeper_leaves_alone($duty, $type, $action, (int) $record_id, $fields);
+
+    if ($behind !== '') {
+        $told = array('why' => ($behind === 'approval') ? 'approval' : 'touch', 'names' => array($behind));
+    }
+
+    // A page read_page still opens: the line goes once it did (site_keeper_mend.php).
+    if (((string) $action === 'read') && ((string) $type === 'page') && ((int) $record_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+        $told += ws_assist_design_reads($job, (int) $record_id) ? array('other' => 'page:' . (int) $record_id) : array();
     }
 
     foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")) as $line) {
@@ -303,6 +432,16 @@ function ws_keeper_reading_not($tool, $kind = '')
  */
 function ws_keeper_call_refused($job, &$state, $name, $args)
 {
+    // While it mends what it published, it writes that record alone.
+    if (!empty($state['keeper_mends'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+        $refused = ws_keeper_look_mend_refused($state['keeper_mends'], $name, (array) $args);
+
+        if ($refused !== '') {
+            return $refused;
+        }
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
 
     // Paused, or its run cut, since the turn began.
@@ -310,8 +449,47 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
         return 'The site stopped this run. Call no more tools.';
     }
 
+    if (ws_keeper_updating(time())) {
+        return 'The site is being updated. Call no more tools.';
+    }
+
+    if (((string) $name === 'edit_canvas') && ws_keeper_unlocks($args['operations'] ?? null)) {
+        return 'A person locked that layer, so this job does not open it. Leave it as it is and say "Not done: locked".';
+    }
+
+    // The reason of another rhythm is read by a person who sets it.
+    if ((string) $name === 'propose_change') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
+        $said = ws_keeper_rhythm_call_refused($job, (array) $args);
+
+        if ($said !== '') {
+            return $said;
+        }
+    }
+
     if (ws_keeper_reading_not($name)) {
         return 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
+    $article = ws_keeper_article_refused(ws_keeper_article_run($job), $name, (array) $args);
+
+    if ($article !== '') {
+        return $article;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
+    $own = ws_keeper_own_twin_refused($job, $name, $args);
+
+    if ($own !== '') {
+        return $own;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+    $no = ws_keeper_dismissed_twin_refused($job, $name, $args);
+
+    if ($no !== '') {
+        return $no;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');
@@ -319,6 +497,13 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
 
     if ($twin !== '') {
         return $twin;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
+    $photo = ws_keeper_photo_call_refused($job, $name, (array) $args);
+
+    if ($photo !== '') {
+        return $photo;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');

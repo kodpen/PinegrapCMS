@@ -80,7 +80,16 @@ function pg_test_last(array $list)
 
 function test_event_visitors_csv_names_are_text()
 {
-	pg_assert_same(array('\'=SUM(A1) "x"', 'Adult', 3, 1, 2), pg_event_visitors_csv_row(array('event' => '=SUM(A1) "x"', 'kind' => 'Adult', 'sold' => 3, 'refunded' => 1, 'people' => 2)), 'no formula, and quotes left to the writer');
+	pg_assert_same(array('\'=SUM(A1) "x"', 'Adult', 3, 1, 2), pg_event_visitors_csv_row(array('event' => 'plain', 'event_label' => '=SUM(A1) "x"', 'kind' => 'Adult', 'sold' => 3, 'refunded' => 1, 'people' => 2)), 'no formula, and quotes left to the writer');
+}
+
+function test_event_visitors_tells_events_of_one_name_apart()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_visitors.php');
+	pg_assert_contains('$labels = pg_calendar_event_names_apart($events);', $source, 'the picker and the CSV name the showings (tests/calendar_event_names_test.php)');
+
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/event_tickets.php');
+	pg_assert_contains("'event_name' => \$line['event'],", $api, 'the API gives the event\'s own name beside its id');
 }
 
 function test_event_visitors_api_route()

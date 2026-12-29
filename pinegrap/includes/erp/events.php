@@ -427,3 +427,46 @@ function erp_event_stock_count($count_id, $changed)
         'applied_at' => erp_event_time($count['applied_at']),
     ));
 }
+
+/**
+ * Announce a make that was saved or undone. Costs are in the base currency's
+ * minor units.
+ *
+ * @param int    $make_id
+ * @param string $event  erp.make.created or erp.make.cancelled
+ * @return int
+ */
+function erp_event_make($make_id, $event)
+{
+    $make = erp_make($make_id);
+
+    if ($make === null) {
+        return 0;
+    }
+
+    $items = function ($side) use ($make) {
+        return array_map(function ($item) {
+            return array(
+                'product_id' => $item['product_id'],
+                'name' => $item['product_name'],
+                'quantity' => $item['quantity'],
+                'cost_total' => $item['cost_total'],
+            );
+        }, $make[$side]);
+    };
+
+    return erp_event($event, array(
+        'id' => $make['id'],
+        'make_date' => erp_event_date($make['make_date']),
+        'status' => (string) $make['status'],
+        'share_by' => (string) $make['share_by'],
+        'note' => (string) $make['note'],
+        'cancel_reason' => (string) $make['cancel_reason'],
+        'currency' => $make['currency'],
+        'cost_total' => $make['cost_total'],
+        'used' => $items('out'),
+        'made' => $items('in'),
+        'created_at' => erp_event_time($make['created_at']),
+        'cancelled_at' => erp_event_time($make['cancelled_at']),
+    ));
+}

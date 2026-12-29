@@ -235,6 +235,21 @@ function ws_event_minutes_on($event, $date, $day_minutes)
 }
 
 /**
+ * The hour a task is due on a day ("HH:MM"), '' on any other day and for a
+ * task without an hour. Pure.
+ *
+ * @param array  $task a ws_tasks row
+ * @param string $date Y-m-d
+ * @return string
+ */
+function ws_task_due_hour($task, $date)
+{
+    $due = (string) ($task['due_date'] ?? '');
+
+    return (($due !== '') && ($due === (string) $date)) ? substr((string) ($task['due_time'] ?? ''), 0, 5) : '';
+}
+
+/**
  * The window a task sits in: [start, due], the due day alone when there is no
  * start, the start day alone when there is no due date. Null when the task
  * has no date at all - it is not on the board.
@@ -555,6 +570,7 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
                 $cells[$date]['tasks'][] = array(
                     'id'       => (int) ($task['id'] ?? 0),
                     'title'    => (string) $task['title'],
+                    'time'     => ws_task_due_hour($task, $date),
                     'minutes'  => $share,
                     'status'   => (string) ($task['status'] ?? 'todo'),
                     'priority' => (string) ($task['priority'] ?? 'normal'),
@@ -604,6 +620,7 @@ function ws_plan_tasks_told($tasks, $seen)
 
         $tasks[$index] = array(
             'title'         => lang('A task you cannot see'),
+            'time'          => '',
             'status'        => 'todo',
             'priority'      => 'normal',
             'estimated'     => true,
@@ -823,15 +840,20 @@ function ws_day_ranges($dates)
 
 /**
  * A range of days in the site's date order: "Wed 12/23 – Tue 01/12", or the
- * day alone.
+ * day alone. Both days carry their year when one of them is of another year
+ * than this one.
  *
- * @param string $first Y-m-d
- * @param string $last  Y-m-d
+ * @param string   $first Y-m-d
+ * @param string   $last  Y-m-d
+ * @param int|null $now   null for this moment
  * @return string
  */
-function ws_day_range_label($first, $last)
+function ws_day_range_label($first, $last, $now = null)
 {
-    return ws_day_label($first) . (((string) $first !== (string) $last) ? ' – ' . ws_day_label($last) : '');
+    $this_year = date('Y', ($now === null) ? time() : (int) $now);
+    $year = (substr((string) $first, 0, 4) !== $this_year) || (substr((string) $last, 0, 4) !== $this_year);
+
+    return ws_day_label($first, $year) . (((string) $first !== (string) $last) ? ' – ' . ws_day_label($last, $year) : '');
 }
 
 /**
@@ -1284,6 +1306,28 @@ function ws_conflict_order($a, $b)
 }
 
 /**
+ * The plan items a line of the conflicts list names: what the person is to
+ * do that day, without the leave or holiday the line's type already tells.
+ * The hour is '' for a whole day and for an item begun on an earlier day.
+ * Pure.
+ *
+ * @param array $cell a cell of ws_plan_grid()
+ * @return array[] title, time ("HH:MM" or '')
+ */
+function ws_conflict_events($cell)
+{
+    $out = array();
+
+    foreach ($cell['events'] as $event) {
+        if (!in_array($event['kind'], array('leave', 'holiday'), true)) {
+            $out[] = array('title' => $event['title'], 'time' => $event['time']);
+        }
+    }
+
+    return $out;
+}
+
+/**
  * Everyone who is over their day, or has work while away, in a range - the
  * list a lead reads on Monday morning.
  *
@@ -1311,9 +1355,10 @@ function ws_conflicts($viewer, $from, $to, $agent_channels = null)
                     'user_id' => $user_id,
                     'name'    => $people[$user_id]['name'] ?? '',
                     'date'    => $date,
-                    'day'     => ws_day_label($date),
+                    'day'     => ws_day_label_told($date),
                     'type'    => 'leave',
                     'load'    => $cell['load'],
+                    'events'  => ws_conflict_events($cell),
                     'tasks'   => $cell['tasks'],
                 );
             } elseif ($type === 'capacity') {
@@ -1321,10 +1366,11 @@ function ws_conflicts($viewer, $from, $to, $agent_channels = null)
                     'user_id' => $user_id,
                     'name'    => $people[$user_id]['name'] ?? '',
                     'date'    => $date,
-                    'day'     => ws_day_label($date),
+                    'day'     => ws_day_label_told($date),
                     'type'    => 'capacity',
                     'load'    => $cell['load'],
                     'day_off' => (ws_plan_day_state($cell) === 'off'),
+                    'events'  => ws_conflict_events($cell),
                     'tasks'   => $cell['tasks'],
                 );
             }
@@ -1626,6 +1672,69 @@ function ws_event_contact_pick($kind, $data, $current, $open)
 }
 
 /**
+ * A plan item form's request laid over the item as it is stored now: a field
+ * the person left as the form opened it takes the stored value, so a time,
+ * a person or a note a colleague changed meanwhile stays. The form sends its
+ * opening values as 'was'; without them the request stays as it is. The hours
+ * belong together, as do the two days and the scope with its department. Pure.
+ *
+ * @param array $request
+ * @param array $stored the item now, in the form's fields
+ * @return array
+ */
+function ws_event_form_request($request, $stored)
+{
+    if (!isset($request['was']) || !is_array($request['was'])) {
+        return $request;
+    }
+
+    $was = $request['was'];
+    $changed = ws_form_changes($request, $was);
+    unset($request['was']);
+
+    foreach (array(array('kind'), array('title'), array('note'), array('meeting_url'), array('start', 'end'),
+        array('all_day', 'start_time', 'end_time'), array('scope', 'department_id')) as $group) {
+        if (!array_intersect_key($changed, array_flip($group))) {
+            $request = array_intersect_key($stored, array_flip($group)) + $request;
+        }
+    }
+
+    // Another scope starts its list of people anew.
+    if (!array_key_exists('scope', $changed) && (($request['scope'] ?? '') === 'people')) {
+        $request['people'] = ws_form_list($stored['people'], array_map('intval', (array) ($was['people'] ?? array())),
+            array_map('intval', (array) ($request['people'] ?? array())));
+    }
+
+    return $request;
+}
+
+/**
+ * A stored plan item in its form's fields (ws_event_form_request()).
+ *
+ * @param array $event  a ws_events row
+ * @param int[] $people the people it names
+ * @return array
+ */
+function ws_event_form_stored($event, $people)
+{
+    $stored = array(
+        'kind'          => (string) $event['kind'],
+        'title'         => (string) $event['title'],
+        'note'          => (string) $event['note'],
+        'scope'         => (string) $event['scope'],
+        'department_id' => (int) $event['department_id'],
+        'people'        => array_map('intval', $people),
+        'start'         => date('Y-m-d', (int) $event['starts_at']),
+        'end'           => date('Y-m-d', (int) $event['ends_at']),
+        'all_day'       => (int) $event['all_day'],
+        'start_time'    => date('H:i', (int) $event['starts_at']),
+        'end_time'      => date('H:i', (int) $event['ends_at']),
+    );
+
+    return array_key_exists('meeting_url', $event) ? $stored + array('meeting_url' => (string) $event['meeting_url']) : $stored;
+}
+
+/**
  * Writes a plan item: a meeting, a visit, leave or a holiday.
  *
  * @param array $viewer
@@ -1665,8 +1774,6 @@ function ws_event_save($viewer, $data)
                 starts_at = '" . (int) $starts_at . "', ends_at = '" . (int) $ends_at . "', all_day = '" . ($all_day ? 1 : 0) . "'"
                 . $contact_set . "
             WHERE id = '" . $event_id . "'");
-
-        db("DELETE FROM ws_event_people WHERE event_id = '" . $event_id . "'");
     } else {
         db("INSERT INTO ws_events (kind, scope, department_id, title, note, starts_at, ends_at, all_day, created_by, created_at)
             VALUES ('" . $kind . "', '" . $scope . "', '" . (($scope === 'department') ? $department_id : 0) . "',
@@ -1683,6 +1790,11 @@ function ws_event_save($viewer, $data)
 
     foreach ($people as $user_id) {
         db("INSERT IGNORE INTO ws_event_people (event_id, user_id) VALUES ('" . $event_id . "', '" . (int) $user_id . "')");
+    }
+
+    // Whoever was taken off goes last, so a refused write loses nobody.
+    if ($current !== null) {
+        db("DELETE FROM ws_event_people WHERE (event_id = '" . $event_id . "')" . ($people ? " AND (user_id NOT IN (" . implode(', ', array_map('intval', $people)) . "))" : ''));
     }
 
     if (ws_meetings_ready() && ($event_id > 0)) {

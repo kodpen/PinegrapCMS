@@ -127,19 +127,34 @@ $out[] = local_sale_number_held(array("role" => 3, "id" => 8), "FR40303265045");
 }
 
 // A contact whose card has no number was not found by the number of the
-// account it is linked to.
-function test_counter_sale_search_finds_a_contact_by_its_accounts_number()
+// account it is linked to, nor by that account's title, e-mail or phone.
+function test_counter_sale_search_finds_a_contact_by_its_account()
 {
-	pg_assert_same('', local_sale_account_number_or_sql('c.id', 'Blue'), 'a name asks nothing');
-	$sql = local_sale_account_number_or_sql('c.id', 'fr 40-303265045');
-	pg_assert_same(0, strpos($sql, ' OR c.id IN (SELECT a.contact_id FROM erp_accounts a WHERE a.contact_id > 0 AND '), $sql);
+	$sql = local_sale_account_or_sql('c.id', 'fr 40-303265045');
+	pg_assert_same(0, strpos($sql, ' OR c.id IN (SELECT a.contact_id FROM erp_accounts a WHERE a.contact_id > 0 AND ('), $sql);
 	pg_assert_contains("LIKE '%FR40303265045%'", $sql);
 
+	$sql = local_sale_account_or_sql('c.id', 'Suppl');
+	pg_assert_contains("(a.status = 'active' AND a.kind IN ('customer', 'both') AND (a.title LIKE '%Suppl%' OR a.email LIKE '%Suppl%'))", $sql, 'an active customer account');
+	pg_assert_false(strpos($sql, 'tax_number'), 'a name is no number');
+	pg_assert_contains('a.phone', local_sale_account_or_sql('c.id', '0421 555 0130'));
+	pg_assert_contains("LIKE '%50\\\\%%'", local_sale_account_or_sql('c.id', '50%'), 'a sign of LIKE is a letter here');
+
 	$page = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_order.php');
-	pg_assert_contains("local_sale_account_number_or_sql('c.id', \$q) : '') . \")\" . pg_local_order_contact_scope_sql(\$user, 'c.id')", $page, 'inside the rule of the contacts a sale may be made to');
+	pg_assert_contains("local_sale_account_or_sql('c.id', \$q) : '') . \")\" . pg_local_order_contact_scope_sql(\$user, 'c.id')", $page, 'inside the rule of the contacts a sale may be made to');
 	pg_assert_contains("add_order_json(array('results' => \$results, 'number' => local_sale_number_held(\$user, \$q)));", $page);
 
 	$script = add_order_cash_test_function('showCustomers');
 	pg_assert_contains('!number.held', $script, 'the last row is left out');
 	pg_assert_contains('esc(number.note)', $script);
+}
+
+function test_counter_sale_search_row_names_the_account()
+{
+	$row = array('company' => '', 'email_address' => 'bea@example.com', 'mobile_phone' => '', 'business_phone' => '', 'home_phone' => '', 'business_state' => '');
+
+	pg_assert_same('bea@example.com · Ledger account: Buyer Supplies Ltd', local_sale_contact_row_sub($row, 'Bea Buyer', 'Buyer Supplies Ltd', 'Suppl'));
+	pg_assert_same('bea@example.com', local_sale_contact_row_sub($row, 'Bea Buyer', '', 'Bea'), 'no account');
+	pg_assert_same('bea@example.com', local_sale_contact_row_sub($row, 'Bea Buyer', 'Bea Buyer', 'Bea'), 'not the name a second time');
+	pg_assert_same('Buyer Supplies Ltd · bea@example.com', local_sale_contact_row_sub(array_merge($row, array('company' => 'Buyer Supplies Ltd')), 'Bea Buyer', 'Buyer Supplies Ltd', 'Suppl'), 'nor the company');
 }

@@ -27,7 +27,7 @@ description: The cart over the storefront API (/storefront/cart, lines, coupon):
 - 422 `unsupported_cart`: a gift card, a product with a form, a set of one, a donation without a price, an event's ticket.
 
 ## Where do the amounts come from?
-- `pg_cart_totals()` (`includes/fn/widgets_cart.php`), which the cart page prints too. No gift card and no surcharge: the checkout takes them.
+- `pg_cart_totals()` (`includes/fn/widgets_cart.php`), no gift card, no surcharge. `unit_price_per_base`: `commerce/product-content-doors.md`.
 - `GET /storefront/cart` runs the page's steps first, so it writes prices and offers as a page view does. `api_storefront_cart_refresh()` refuses a cart whose account is not the buyer: one shopper's prices never land on another's lines.
 
 ## Why is it no MCP tool?

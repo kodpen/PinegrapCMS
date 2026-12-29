@@ -59,6 +59,7 @@ function _test_studio_focus_preview($folder, $body)
 		_test_studio_focus_function('_sdPreviewDocHtml') . _test_studio_focus_function('_sdPathFill') . _test_studio_focus_function('_sdSitePath')
 		. 'var canvasDarkTheme = false, location = { protocol: "https:", host: "example.test" }, window = { OUTPUT_PATH: ' . json_encode($folder) . ' };'
 		. 'function esc(s) { return String(s); } function _sdT(s) { return s; }'
+		. 'var _SD_OFFCANVAS_RESP = { pattern: /(?!)/, css: "" };'
 		. 'function _sdSetLookAttr(h) { return h; } function _sdThemeWornLook() { return ""; }'
 		. 'function _sdMetaTagsEffective() { return []; } function _sdMetaTagAttr() { return "name"; }'
 		. 'function _readAssetsFromFields() { return { cssFiles: [], jsFiles: [], gfFonts: [] }; }'
@@ -173,7 +174,7 @@ var none = function () {};
 var _sharedLoadInFlight = 0, _collab = { mayEdit: true }, _pages = [], _sharedCache = {}, _sharedDirty = {}, _design = null,
 	_activeKey = 'a', _styleBaseline = null, _pgSaveHold = {}, _sharedFlushPromise = null, _sdFormAnswersWord = [], _sdFormAnswersStop = {}, _sdChangedStop = {}, _suppressUnloadWarn = false, _sdSaveLost = null, _sdSaveMove = null;
 var _sdCodeFlush = none, _sdLgCancel = none, _sdSharedCatchEdits = none, _sdAutosaveFlush = none, _sdSharedBasesHeld = none, _pgStyleAdopt = none, _sdLegacyRegionForget = none,
-	_pgTabsAfterSave = none, _pgSentMark = function () { return {}; }, _pgChangedSince = function () { return { style: null, pages: [] }; }, _pgPageDirty = none, _pgPageByKey = none, _pgSaveRefused = function () { return []; }, _pgSaveHoldWith = function (hold) { return hold; }, _pgKeepUnsaved = none, _sdSavedToast = none, _sdShowSaveMessages = none, _sdSaveComponentOnly = none, _pgPublishFocusKeep = none;
+	_pgTabsAfterSave = none, _pgSentMark = function () { return {}; }, _pgChangedSince = function () { return { style: null, pages: [] }; }, _pgPageDirty = none, _pgPageByKey = none, _pgSaveRefused = function () { return []; }, _pgSaveHoldWith = function (hold) { return hold; }, _pgKeepUnsaved = none, _pgTemplateReplace = null, _pgTemplateReplaceApply = none, _pgPublishSaid = { warnings: [], notes: [] }, _sdSavedToast = none, _sdShowSaveMessages = none, _sdSaveComponentOnly = none, _pgPublishFocusKeep = none;
 var _sdComponentOnly = function () { return false; }, _pgActiveIsDraft = function () { return true; }, _sdAutosaveSid = function () { return ''; },
 	prepareFormData = function () { return true; }, _sdAutosaveStore = function () { return null; }, _sdIsContentLevel = function () { return false; },
 	_sdSiteLegalAfterSave = function () { return Promise.resolve(); }, _pgSavedMessage = function () { return ''; }, _pgSavedViewUrl = function () { return ''; },

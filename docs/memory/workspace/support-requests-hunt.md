@@ -19,7 +19,9 @@ module: support_requests
 - Workspace off: the page and the Reply box keep working, as incoming mail does (`workflow/decisions-made-workspace-22.md`).
 - Escaping of subject, names, body, links and badges in the page and the list; `no-store`, `noindex`, `no-referrer`, `DENY` framing on every answer of the page.
 
+## What does the customer read while an answer waits for its time?
+- "Open", and the last answer they can see: `pg_support_request_told()` (pure) counts only the mails the page shows, never `last_out_at` or `waiting` alone, on the page and in My Account (#22971). Before, a "Send later" answer, or a mail to a colleague only, read "Waiting for your answer" to a customer who had got nothing.
+
 ## What was left?
-- A team's "Send later" mail, or one sent only to a colleague, sets `last_out_at` and status waiting at once (`mail_later.php`, `mail_send.php`): My Account shows "Last answer" and "Waiting for your answer" while the page shows no new answer. Workspace side, outside the hunt.
 - The visible-mail SQL lowers the address in PHP (`mb_strtolower()`, `İ` → `i̇`) and in MySQL (`LOWER()`); for a non-ASCII address the two may differ. Not proven without a database.
 - The first read by `user_id` has no index (known, `support-request-page.md`).

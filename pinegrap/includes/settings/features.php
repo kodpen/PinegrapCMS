@@ -386,7 +386,7 @@ $features_parts['badge'] = array('html' => '
                                     <span class="form-adorn-text" aria-hidden="true">' . lang('pixels') . '</span>
                                     <input type="text" name="image_file_resize_trigger" id="image_file_resize_trigger" maxlength="5" inputmode="numeric" class="form-ghost text-end" value="' . h($image_settings['file_resize_trigger']) . '" />
                                 </label>
-                                <div class="form-text">' . lang('On the Files screen the resize button appears only for images whose longest edge is above this.') . '</div>
+                                <div class="form-text">' . lang('In the File Manager the resize button appears only for images whose longest edge is above this.') . '</div>
                             </div>
                             <div class="pg-f-xs">
                                 <label for="image_file_max_dimension" class="form-label">' . lang('Resize Files Down To') . '</label>
@@ -556,7 +556,7 @@ if (function_exists('pg_site_push_ready') && pg_site_push_ready()) {
                                     <input type="hidden" name="site_push_card" value="1"/>
                                     <div class="row gy-12">
                                         <div class="col-12">
-                                            <div class="form-text mt-0">' . h(lang('A visitor presses the Notify Me block of the visual editor and gets your news as a notification in the browser, on a phone or a computer, without an account or an email address. The block shows only where the browser can subscribe. Messages are sent from Communication, Channels. Off: the block shows nothing and no new subscription is taken.')) . '</div>
+                                            <div class="form-text mt-0">' . h(lang('A visitor presses the Notify Me block of the Page Design Studio and gets your news as a notification in the browser, on a phone or a computer, without an account or an email address. The block shows only where the browser can subscribe. Messages are sent from Communication, Channels. Off: the block shows nothing and no new subscription is taken.')) . '</div>
                                         </div>
                                         <div class="col-12">
                                             <div class="d-flex align-items-center gap-3">

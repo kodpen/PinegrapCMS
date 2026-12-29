@@ -206,7 +206,7 @@ $hotel_css = implode("\n", array(
 
 return array(
     'name'        => lang('Hotel'),
-    'version'     => '2.1.19',
+    'version'     => '2.1.20',
     // Switched on at the first Publish where they are off: the forms the
     // booking request, event enquiry and contact pages are, the shop the
     // gift cards are sold in, and the map of the getting-here page.
@@ -249,7 +249,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Hotel Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the hotel.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

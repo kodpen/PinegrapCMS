@@ -44,6 +44,7 @@ function pg_email_spellings(array $addresses) { return array_map('mb_strtolower'
 function pg_json_encode_answer($value) { return json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); }
 function pg_sms_number_variants($digits) { return array('+' . $digits, $digits, '0' . substr($digits, 2), substr($digits, 2)); }
 function pg_audit_ready() { return true; }
+function pg_user_ws_load() { return false; }
 function pg_audit_json_flags() { return JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES; }
 function pg_privacy_person_token($email) { return hash('sha256', $email); }
 function pg_email_addresses_sql($column, array $addresses) { return $column . " IN ('" . implode("', '", array_map(__NAMESPACE__ . '\\e', $addresses)) . "')"; }
@@ -100,6 +101,11 @@ $tables = array(
 	'erp_bank_statements'      => 'id, status, raw_rows',
 	'files'                    => 'id, name, erp_doc_type, erp_doc_id',
 	'erp_waybills'             => 'id, account_id, notes',
+	'erp_waybill_items'        => 'id, waybill_id, description',
+	'erp_expense_recurrences'  => 'id, source_expense_id, supplier, description',
+	'erp_makes'                => 'id, note, cancel_reason',
+	'bookings'                 => 'id, user_id, email, name, notes',
+	'contacts'                 => 'id, first_name, last_name, description',
 	'erp_reconciliation_log'   => 'id, account_id',
 	'erp_accountant_packages'  => 'id, period_from, period_to',
 	'api_webhook_queue'        => 'id, webhook_id, event, payload, attempts, next_attempt_at',

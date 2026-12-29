@@ -95,6 +95,16 @@ if (!$_POST) {
             }
         }
 
+        // Asked from an order that goes on: only what was refunded.
+        if (($preset_qty === null) && ($back_order_id > 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+            $preset_qty = erp_return_order_preset($invoice, $back_order_id);
+
+            if ($preset_qty === array()) {
+                $liveform->add_warning(h(lang('The refund does not say which goods came back without a return invoice, so the lines are empty. Enter the quantities that came back.')));
+            }
+        }
+
         $decimal_mark = erp_decimal_comma() ? ',' : '.';
 
         foreach ($lines as $line) {
@@ -128,6 +138,13 @@ if (!$_POST) {
     $kept_names = $kept ? pg_return_kept_names(array_merge(...array_map('array_keys', array_column($kept, 'parts'))), $invoice['order_id']) : array();
     $output_lines = '';
 
+    // Sizes of one product share their name: the code tells which line comes back.
+    $codes = erp_line_product_codes($lines);
+
+    // Opened from the invoice itself, not after a refund on the order.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    $output_tickets = (($refund_key === '') && ($back_order_id < 1)) ? pg_return_erp_tickets_note($invoice, $user) : '';
+
     foreach ($lines as $line) {
         $returned = (float) $line['returned_qty'];
         $output_kept = '';
@@ -140,7 +157,7 @@ if (!$_POST) {
         $output_lines .= '
             <tr>
                 <td class="align-middle fg-secondary d-none sm:d-table-cell">' . (int) $line['line_no'] . '</td>
-                <td class="align-middle">' . h($line['description'])
+                <td class="align-middle">' . h($line['description']) . erp_line_code_html($codes[(int) $line['product_id']] ?? '', $line['description'])
                     . (($returned > 0) ? '<div class="small fg-warning sm:d-none">' . lang('Already Returned') . ': ' . h(erp_quantity_text($returned)) . '</div>' : '') . $output_kept . '</td>
                 <td class="align-middle text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="align-middle text-end text-nowrap d-none sm:d-table-cell ' . (($returned > 0) ? 'fg-warning' : 'fg-secondary') . '">' . h(erp_quantity_text($returned)) . '</td>
@@ -177,7 +194,7 @@ if (!$_POST) {
         <div class="col-12">
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
-            ' . $liveform->output_notices() . '
+            ' . $liveform->output_notices() . $output_tickets . '
 
             <form name="form" action="add_erp_return.php" method="post">
                 ' . get_token_field() . '

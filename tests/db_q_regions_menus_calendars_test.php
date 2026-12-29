@@ -128,7 +128,7 @@ function db_q_regions_menus_calendars_test_files()
 		'includes/forms/menu_form.php' => 3,
 		'edit_menu_item.php' => 6,
 		'includes/forms/menu_item_form.php' => 6,
-		'edit_form_list_view.php' => 11,
+		'edit_form_list_view.php' => 9,   // its filters are written by includes/fn/list_rows_replace.php
 		'edit_calendar.php' => 2,
 		'includes/fn/calendar_writes.php' => 10,
 		'add_calendar_event.php' => 3,

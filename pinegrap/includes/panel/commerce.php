@@ -389,6 +389,11 @@ function pg_panel_get_cross_sell_items($request, $action)
 
     $response = get_cross_sell_items($request);
 
+    // The script writes them into a page drawn in the visitor's language.
+    if (!empty($response['items'])) {
+        $response['items'] = pg_tr_shop_items($response['items']);
+    }
+
     echo encode_json($response);
     exit();
 }
@@ -422,11 +427,11 @@ function pg_panel_get_cross_sell_for_product($request, $action)
     // it in place of the part it shows.
     if (!empty($request['widget_id'])) {
         $_x_html = _civ_cross_sell_part_html((int)$request['widget_id'], $_x_pid, $_x_detail);
-        echo encode_json(array('status' => 'success', 'html' => pg_version_html_answer($_x_html)));
+        echo encode_json(array('status' => 'success', 'html' => pg_tr_email(pg_version_html_answer($_x_html))));
         exit();
     }
     $_x_items = _civ_get_cross_sell_items($_x_pid, $_x_detail, $_x_count);
-    echo encode_json(array('status' => 'success', 'items' => $_x_items));
+    echo encode_json(array('status' => 'success', 'items' => pg_tr_shop_items($_x_items)));
     exit();
 }
 
@@ -453,7 +458,7 @@ function _pg_panel_civ_list_part($request, $source)
     }
     pg_widget_load('catalog');
     $html = _civ_list_part_html($widget_id, $product_id, $source);
-    echo encode_json(array('status' => 'success', 'html' => pg_version_html_answer($html)));
+    echo encode_json(array('status' => 'success', 'html' => pg_tr_email(pg_version_html_answer($html))));
     exit();
 }
 
@@ -664,10 +669,14 @@ function pg_panel_get_product($request, $action)
     // during an offer; price_formatted stays the amount for the layouts
     // that read it.
     $product['price_block_html']         = pg_shown_price_block($_pg_shown['list'], $_pg_shown['price'], $_pg_curr);
-    // "Tax included", which the page writes after either of the two.
-    // "No right of withdrawal" goes with it.
+    // The price per kilo, litre, metre or piece and "Tax included", which the
+    // page writes after either of the two. "No right of withdrawal" goes
+    // with them.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
-    $product['price_tax_note']           = pg_tax_note_html($_pg_pid) . pg_withdrawal_exempt_note_html($_pg_pid);
+    $product['price_tax_note']           = pg_unit_price_html($_pg_pid, $_pg_shown['price']) . pg_tax_note_html($_pg_pid) . pg_withdrawal_exempt_note_html($_pg_pid);
+    $_pg_unit_price             = pg_unit_price_tokens($_pg_pid, $_pg_shown['price']);
+    $product['unit_price']      = $_pg_unit_price['__unit_price'];
+    $product['content']         = $_pg_unit_price['__content'];
     $product['image_url']       = $_pg_main !== '' ? pg_file_page_address($_pg_main) : '';
     $product['address_name']    = $_pg_addr;
     $product['gallery']         = $_pg_gallery;
@@ -723,7 +732,8 @@ function pg_panel_eo_tax_totals($request, $action)
     // The express order page asks again for its tax and totals when the
     // visitor edits an address, so the page shows the tax submit_order()
     // will charge before "Complete Order". Only the session's own cart is
-    // touched: the billing address on the order and the lines' taxes, never
+    // touched: the billing address and the tax-exempt box on the order and the
+    // lines' taxes, never
     // ship_tos (the shipping method, `complete` and the order screens read
     // that row) and never the form's session values.
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
@@ -744,6 +754,12 @@ function pg_panel_eo_tax_totals($request, $action)
         "SELECT id, country, state FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC"
     );
     if (!is_array($ship_tos)) $ship_tos = array();
+
+    $exempt = pg_express_order_live_exempt_answer($request);
+
+    if ($exempt !== null) {
+        pg_express_order_live_exempt_write($order_id, $exempt);
+    }
 
     $posted = pg_express_order_live_tax_fields($request, array_column($ship_tos, 'id'), $shipping);
     pg_express_order_tax_pass($order_id, $ship_tos, $posted['fields'], $posted['same_as_shipping']);
@@ -1411,6 +1427,40 @@ function pg_panel_product_name_check($request, $action)
         'message' => pg_product_name_taken_text($name, $holder),
         'url' => PATH . SOFTWARE_DIRECTORY . '/edit_product.php?id=' . (int) $holder['id'],
         'link' => lang('Open it')));
+}
+
+function pg_panel_product_unit_price($request, $action)
+{
+    // The product screen's Content row asks while the operator types, so the
+    // unit price it says is worked out where the shop's own is
+    // (pg_content_line()). Reads only.
+
+    // Kept global: helpers read the session user through `global $user`;
+    // see includes/panel/actions.php.
+    global $user;
+
+    if (!USER_LOGGED_IN) {
+        respond(panel_login_refusal());
+    }
+    $user = validate_user();
+    // The product screens' own rule, as pg_panel_product_name_check().
+    if (($user['role'] > 2) && ($user['manage_ecommerce'] != true)) {
+        log_activity(lang('access denied to commerce'), $_SESSION['sessionusername']);
+        respond(array(
+            'status' => 'error',
+            'message' => lang('Access denied')));
+    }
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+
+    $post = array('content_enabled' => '1');
+
+    foreach (array('price', 'content_amount', 'content_unit', 'selection_type', 'gift_card', 'bundle', 'bundle_pricing') as $name) {
+        $post[$name] = is_scalar($request[$name] ?? '') ? (string) ($request[$name] ?? '') : '';
+    }
+
+    respond(array('status' => 'success') + pg_content_line_of($post, (int) ($request['product_id'] ?? 0)));
 }
 
 function pg_panel_shipment_label_choose($request, $action)

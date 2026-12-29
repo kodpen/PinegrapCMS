@@ -259,3 +259,45 @@ function ws_flow_draft_amount_rows($graph, $touched = null, $converted = '')
 
     return $rows;
 }
+
+/**
+ * The rows of a draft's card for the steps that record a person's agreement
+ * to e-mail (a contact's opt-in, asks_yes of its kind) when the flow runs.
+ * A no gets none; a value the run fills in is not known and gets one. Pure
+ * but for the catalogue.
+ *
+ * @param array         $graph   ws_flow_graph_normalize()
+ * @param string[]|null $touched ws_flow_draft_amounts()
+ * @param array|null    $types   ws_change_types()
+ * @return array[] name, label, from, to, html
+ */
+function ws_flow_draft_opt_in_rows($graph, $touched = null, $types = null)
+{
+    $types = ($types === null) ? ws_change_types() : $types;
+    $nodes = array_values(array_filter((array) ($graph['nodes'] ?? array()), 'is_array'));
+    $names = array();
+    $rows = array();
+
+    foreach ($nodes as $node) {
+        $id = (string) $node['id'];
+        $config = (array) ($node['config'] ?? array());
+
+        if (((string) $node['kind'] !== 'change') || (($config['action'] ?? '') === 'delete') || !is_scalar($config['record'] ?? null)
+            || (($touched !== null) && !in_array($id, array_map('strval', $touched), true))) {
+            continue;
+        }
+
+        foreach ((array) ($types[(string) $config['record']]['asks_yes'] ?? array()) as $field) {
+            $value = is_array($config['fields'] ?? null) ? ($config['fields'][$field] ?? '') : '';
+
+            if (in_array(is_scalar($value) ? strtolower(trim((string) $value)) : 'yes', array('', '0', 'false', 'no', 'off'), true)) {
+                continue;
+            }
+
+            $names = $names ? $names : ws_flow_box_names($nodes, ws_flow_kinds());
+            $rows[] = array('name' => 'agreement_' . $id . '_' . $field, 'label' => lang('Records agreement to e-mail'), 'from' => '', 'to' => (string) ($names[$id] ?? $id), 'html' => '');
+        }
+    }
+
+    return $rows;
+}

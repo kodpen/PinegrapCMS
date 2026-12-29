@@ -12,7 +12,7 @@ module: customer_values
 
 ## Which rules does a cell hand over?
 - `pg_customer_value_cell_rules($age, $band)`, match all: `last_order within` the row's upper bound (30, 90, 180, 365; none on the last row) and `last_order not_within` the row above's bound (none on the first row); `order_count eq 1`, `gte 2` + `lte 3`, or `gte 4`.
-- The audience rules count every order but a cart, by contact; the report counts placed orders by e-mail or contact and leaves cancelled, refunded and other-currency orders out. So the group's size can differ from the cell, and both the screen and the notice say so.
+- The audience rules count finished orders by contact, without cancelled ones and ones given back whole (`core/audiences-refunded-orders.md`); the report counts by e-mail or contact and leaves out other-currency orders too. So the group's size can differ from the cell, and both the screen and the notice say so.
 
 ## How is a top customer's name read?
 - `pg_customer_value_order_names()`: the complete or exported orders carrying the kept last order numbers (`pg_customer_value_order_names_query()`). `orders.order_number` has no unique index, so a number found on more than one such order gives no name and no order link (`pg_customer_value_order_names_from_rows()`): before #10667 the last row read won, and another buyer's name could stand beside the figures.

@@ -698,6 +698,34 @@ function erp_quote_invoice_data($quote, $user_id)
 }
 
 /**
+ * What the person who invoices a quote is told when the draft does not add
+ * up to the quote: both totals, and that the quote's second tax was left out
+ * because the settings no longer name one. Pure but for lang() and the
+ * number format.
+ *
+ * @param array $quote        currency, grand_total, tax2_total
+ * @param int   $grand_total  the draft's, minor units of the same currency
+ * @param bool  $tax2_on      erp_tax2_enabled()
+ * @return string  '' when the two are the same
+ */
+function erp_quote_invoice_differs($quote, $grand_total, $tax2_on)
+{
+    if ((int) $quote['grand_total'] === (int) $grand_total) {
+        return '';
+    }
+
+    $currency = (string) $quote['currency'];
+    $said = lang(array('string' => 'The invoice draft adds up to {var:1}, the quote to {var:2}. Check the draft before you issue it.',
+        'vars' => array(erp_money_out_currency((int) $grand_total, $currency), erp_money_out_currency((int) $quote['grand_total'], $currency))));
+
+    if (!$tax2_on && ((int) ($quote['tax2_total'] ?? 0) !== 0)) {
+        $said .= ' ' . lang('The quote\'s second tax is not on the draft: Site Settings › Accounting › Documents no longer names a second tax.');
+    }
+
+    return $said;
+}
+
+/**
  * Turn the quote into an invoice draft at the prices quoted, dated today.
  *
  * A quote in another currency leaves the draft without a rate, so the rate
@@ -705,7 +733,8 @@ function erp_quote_invoice_data($quote, $user_id)
  *
  * @param int $quote_id
  * @param int $user_id
- * @return array ['success' => bool, 'invoice_id' => int, 'error' => string]
+ * @return array ['success' => bool, 'invoice_id' => int, 'error' => string,
+ *               'notice' => string, erp_quote_invoice_differs()]
  */
 function erp_quote_to_invoice($quote_id, $user_id)
 {
@@ -759,7 +788,10 @@ function erp_quote_to_invoice($quote_id, $user_id)
 
     erp_event_quote((int) $quote['id'], 'erp.quote.invoiced');
 
-    return array('success' => true, 'invoice_id' => (int) $saved['invoice_id'], 'error' => '');
+    $grand_total = (int) db("SELECT grand_total FROM erp_invoices WHERE id = '" . (int) $saved['invoice_id'] . "'");
+
+    return array('success' => true, 'invoice_id' => (int) $saved['invoice_id'], 'error' => '',
+        'notice' => erp_quote_invoice_differs($quote, $grand_total, erp_tax2_enabled()));
 }
 
 /**
@@ -928,7 +960,7 @@ function erp_quote_mail_refusal($quote)
         return lang('Sending documents by e-mail comes with the software update; run the update to use it.');
     }
 
-    return (function_exists('erp_reconciliation_sender') && (erp_reconciliation_sender() !== '')) ? '' : lang('The store has no e-mail address to send from. Set one under Settings.');
+    return (function_exists('erp_reconciliation_sender') && (erp_reconciliation_sender() !== '')) ? '' : lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.');
 }
 
 /**

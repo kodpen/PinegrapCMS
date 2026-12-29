@@ -519,6 +519,8 @@ function erp_bank_read_file($path, $file_name, $sheet = 0, $encoding = '', &$set
     }
 
     if ($read['error'] === '') {
+        require_once(__DIR__ . '/bank_guess.php');
+        $read['named'] = erp_bank_title_currencies($read['rows']);
         $read['rows'] = erp_bank_rows_from_heading($read['rows']);
     }
 
@@ -606,6 +608,14 @@ function erp_bank_xls_cell($cell)
             return erp_bank_sheet_value($value, 'date');
 
         case 'n':
+            // The currency its format shows, written beside it as in a CSV.
+            if (isset($cell['currency'])) {
+                require_once(__DIR__ . '/bank_guess.php');
+                $currency = erp_bank_format_currency($cell['currency']);
+
+                return erp_bank_sheet_value($value, 'n') . (($currency !== '') ? ' ' . $currency : '');
+            }
+
             return erp_bank_sheet_value($value, 'n');
 
         case 'b':
@@ -939,7 +949,8 @@ function erp_bank_amount_digits($text)
 /**
  * What a statement keeps in raw_rows until its columns are chosen: a CSV's
  * lines under 'csv', split each time they are read (erp_bank_statement_rows()),
- * or a workbook's rows of cells.
+ * or a workbook's rows of cells, with the currencies its title block named
+ * (erp_bank_title_currencies()) where it had any: the block itself is not kept.
  *
  * @param array $read  erp_bank_read_file()'s result
  * @return string  JSON
@@ -948,7 +959,7 @@ function erp_bank_statement_raw($read)
 {
     return isset($read['csv_lines'])
         ? json_encode(array('csv' => array_values((array) $read['csv_lines'])), JSON_UNESCAPED_UNICODE)
-        : json_encode($read['rows'], JSON_UNESCAPED_UNICODE);
+        : json_encode(!empty($read['named']) ? array('rows' => $read['rows'], 'named' => $read['named']) : $read['rows'], JSON_UNESCAPED_UNICODE);
 }
 
 /**
@@ -984,7 +995,7 @@ function erp_bank_statement_rows($raw_rows, $separator_key)
     }
 
     if (!array_key_exists('csv', $raw)) {
-        return $raw;
+        return (isset($raw['rows']) && is_array($raw['rows'])) ? $raw['rows'] : $raw;
     }
 
     if (!is_array($raw['csv'])) {
@@ -1434,21 +1445,23 @@ function erp_bank_statement_build($statement_id, $mapping)
 
     $rows = erp_bank_statement_rows($statement['raw_rows'], $mapping['separator']);
 
-    if (!empty($mapping['header'])) {
-        array_shift($rows);
-    }
+    // The next file is asked whether its headings still say the same.
+    require_once(__DIR__ . '/bank_guess.php');
+    $mapping['headings'] = erp_bank_heading_marks($rows, $mapping);
 
     // A line of another currency would be booked one to one. What a value
-    // of the Currency column leaves open was asked.
-    require_once(__DIR__ . '/bank_currency.php');
+    // of the Currency column, a heading or the title leaves open was asked.
+    $mapping['named'] = erp_bank_statement_named($statement['raw_rows'], $mapping['separator']);
     $till_currency = (string) $statement['till_currency'];
 
-    if (array_diff_key(erp_bank_currency_values($rows, $mapping, $till_currency), array_intersect((array) ($mapping['currencies'] ?? array()), array('own', 'other')))) {
+    if (array_diff_key(erp_bank_currency_asked($rows, $mapping, $till_currency), array_intersect((array) ($mapping['currencies'] ?? array()), array('own', 'other')))) {
         erp_tx_rollback();
-        return $fail(lang('Choose for every value of the currency column whether it is the currency of the bank account.'));
+        return $fail(lang('Choose for every currency asked for whether it is the currency of the bank account.'));
     }
 
-    $own = erp_bank_own_rows($rows, $mapping, $till_currency);
+    $own = erp_bank_own_body($rows, $mapping, $till_currency);
+    // What stood above this file's table says nothing of the next one.
+    unset($mapping['named']);
     $others = $own['others'];
     $rows = $own['rows'];
 
@@ -1919,7 +1932,10 @@ function erp_bank_open_invoice_finder($lines)
  * Turkish İ, I, ı and i are one letter (pg_list_search_fold()), and ş, ç, ğ,
  * ö and ü become their ASCII letter, because banks write names in capitals
  * and often without Turkish letters ("MUSTERI"); the circumflex of â, î and
- * û is dropped the same way. Runs of space are one space.
+ * û is dropped the same way. A full stop after a letter is read away, as
+ * banks write "LTD STI" and "AS" for "Ltd. Şti." and "A.Ş.": between single
+ * letters nothing stands for it, elsewhere a space. Runs of space are one
+ * space.
  * Never used for a line's stored key (erp_bank_line_key()).
  *
  * @param string $text
@@ -1929,15 +1945,20 @@ function erp_bank_name_fold($text)
 {
     $text = pg_list_search_fold(preg_replace('/\s+/u', ' ', trim((string) $text)));
 
-    // The circumflex of â, î and û goes too: banks never write it, so a
-    // name such as "Kâğıt" was never found in "KAGIT".
-    return strtr($text, array('ş' => 's', 'ç' => 'c', 'ğ' => 'g', 'ö' => 'o', 'ü' => 'u', 'â' => 'a', 'î' => 'i', 'û' => 'u'));
+    // A bank writes its capitals without the marks of any language: "Kâğıt"
+    // stands there as "KAGIT", "Société Générale" as "SOCIETE GENERALE".
+    $text = pg_transliterate_to_ascii($text);
+    $text = preg_replace(array('/(?<!\p{L})(\p{L})\.(?=\p{L}(?!\p{L}))/u', '/(?<=\p{L})\./u', '/ {2,}/'), array('$1', ' ', ' '), $text);
+
+    return trim((string) $text);
 }
 
 /**
  * Where a name stands in a bank line's words as whole words: a letter against
  * a letter at either end of it makes it part of another word ("Market" in
- * "SUPERMARKET"), a digit or a mark does not. Pure.
+ * "SUPERMARKET"), and a digit against a digit part of another number
+ * ("Daire 4" in "DAIRE 49"). A digit against a letter or a mark does not.
+ * Pure.
  *
  * @param string $words  folded with erp_bank_name_fold()
  * @param string $name   folded alike
@@ -1952,8 +1973,12 @@ function erp_bank_name_places($words, $name)
     }
 
     for ($at = strpos($words, $name); $at !== false; $at = strpos($words, $name, $at + 1)) {
-        $joined = (preg_match('/^\p{L}/u', $name) && preg_match('/\p{L}\p{M}*$/Du', substr($words, 0, $at)))
-            || (preg_match('/\p{L}\p{M}*$/Du', $name) && preg_match('/^[\p{L}\p{M}]/u', substr($words, $at + strlen($name))));
+        $before = substr($words, 0, $at);
+        $after = substr($words, $at + strlen($name));
+        $joined = (preg_match('/^\p{L}/u', $name) && preg_match('/\p{L}\p{M}*$/Du', $before))
+            || (preg_match('/\p{L}\p{M}*$/Du', $name) && preg_match('/^[\p{L}\p{M}]/u', $after))
+            || (preg_match('/^\d/', $name) && preg_match('/\d$/D', $before))
+            || (preg_match('/\d$/D', $name) && preg_match('/^\d/', $after));
 
         if (!$joined) {
             $places[] = $at;
@@ -2189,15 +2214,18 @@ function erp_bank_line_account($words, $accounts, $own = array())
 
 /**
  * Who an unmatched line is likely from: an account whose tax number, or
- * whose name, the bank wrote in the line; failing that, the one open invoice
- * the amount closes exactly (erp_bank_open_invoice_query()). Where the words may
+ * whose name, the bank wrote in the line, with the one open invoice of that
+ * account the amount closes exactly (erp_bank_open_invoice_query()) if there
+ * is one; where nobody is named, the one open invoice of any account. Where the words may
  * mean several accounts, only an invoice of theirs counts, and one of a passive
  * account is never offered: any other account's would take the money of a firm
  * the bank did name.
  *
  * @param array         $line
  * @param callable|null $open_invoices  erp_bank_open_invoice_finder() of the statement's lines; the line's own when null
- * @return array ['account_id' => int, 'invoice_id' => int, 'why' => string]
+ * @return array ['account_id' => int, 'invoice_id' => int, 'why' => string], and
+ *               'alone' where the line names its account and the invoice: the
+ *               same for the account without the invoice
  */
 function erp_bank_line_suggestion($line, $open_invoices = null)
 {
@@ -2215,12 +2243,8 @@ function erp_bank_line_suggestion($line, $open_invoices = null)
         'tax_number' => defined('ERP_SELLER_VKN') ? (string) ERP_SELLER_VKN : '',
     ));
 
-    if ($named['account_id'] > 0) {
-        return array('account_id' => $named['account_id'], 'invoice_id' => 0, 'why' => ($named['by'] === 'tax') ? lang('tax number in the line') : lang('name in the line'));
-    }
-
     // Named, but by passive accounts only.
-    if ($named['accounts'] && !array_filter($named['accounts'])) {
+    if (($named['account_id'] === 0) && $named['accounts'] && !array_filter($named['accounts'])) {
         return $none;
     }
 
@@ -2249,6 +2273,18 @@ function erp_bank_line_suggestion($line, $open_invoices = null)
         }));
     }
 
+    if ($named['account_id'] > 0) {
+        $by_tax = ($named['by'] === 'tax');
+        $alone = array('account_id' => $named['account_id'], 'invoice_id' => 0, 'why' => $by_tax ? lang('tax number in the line') : lang('name in the line'));
+
+        return (count($open) !== 1) ? $alone : array(
+            'account_id' => $named['account_id'],
+            'invoice_id' => (int) $open[0]['id'],
+            'why' => $by_tax ? lang('tax number in the line, and the one open invoice of this amount on that account') : lang('name in the line, and the one open invoice of this amount on that account'),
+            'alone' => $alone,
+        );
+    }
+
     if (count($open) === 1) {
         if ($named['accounts']) {
             return empty($named['accounts'][(int) $open[0]['account_id']]) ? $none
@@ -2265,21 +2301,31 @@ function erp_bank_line_suggestion($line, $open_invoices = null)
  * The suggestions of a whole statement, worked out once before any line is
  * recorded: one for each new line outside the locked books that has one. Each
  * line is asked on its own, so two lines of one amount can both point at the
- * one open invoice of that amount; the invoice goes to the first of them and
- * the later ones are left without a suggestion, since recording the first
- * closes it. A suggestion of an account alone can go to several lines.
+ * one open invoice of that amount; the invoice goes to the first of them,
+ * since recording it closes the invoice, and a later one keeps the account it
+ * names, or is left without a suggestion where it names none. A line that
+ * names nobody leaves the invoice to one that names the invoice's account,
+ * wherever that stands: the money of a stranger would close it. A suggestion
+ * of an account alone can go to several lines.
  *
  * A line whose money the books already have (erp_bank_statement_pairs()) gets
- * none: recording it would count the money twice.
+ * none: recording it would count the money twice. Neither does a line for an
+ * account alone that is dated on or before that account's opening balance,
+ * which may be without this money already; a person records it, warned.
  *
  * @param array    $lines   erp_bank_statement_lines() rows, in screen order
  * @param callable $suggest line, erp_bank_open_invoice_finder() => erp_bank_line_suggestion() shape
  * @param callable $locked  date => lock refusal text ('' when open)
  * @param callable $pairs   lines => line id => movement id
+ * @param callable $opened  () => erp_openings_dates() shape
  * @return array line id => account_id, invoice_id, why
  */
-function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_suggestion', $locked = 'erp_lock_refusal', $pairs = 'erp_bank_statement_pairs')
+function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_suggestion', $locked = 'erp_lock_refusal', $pairs = 'erp_bank_statement_pairs', $opened = 'erp_openings_dates')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+    $openings = null;
+    $found = array();
+    $claimed = array();
     $suggestions = array();
     $taken = array();
     $in_books = call_user_func($pairs, $lines);
@@ -2298,16 +2344,39 @@ function erp_bank_statement_suggestions($lines, $suggest = 'erp_bank_line_sugges
             continue;
         }
 
+        $found[] = array($line, $suggestion);
+
+        if (isset($suggestion['alone'])) {
+            $claimed[(int) $suggestion['invoice_id']] = true;
+        }
+    }
+
+    foreach ($found as list($line, $suggestion)) {
         $invoice_id = (int) $suggestion['invoice_id'];
 
-        if ($invoice_id > 0) {
-            if (isset($taken[$invoice_id])) {
+        if (!isset($suggestion['alone']) && (isset($claimed[$invoice_id]) || isset($taken[$invoice_id]))) {
+            continue;
+        }
+
+        if (isset($taken[$invoice_id])) {
+            $suggestion = $suggestion['alone'];
+        }
+
+        $invoice_id = (int) $suggestion['invoice_id'];
+
+        if ($invoice_id === 0) {
+            $openings = ($openings === null) ? call_user_func($opened) : $openings;
+
+            if (erp_opening_covers_day((int) $suggestion['account_id'], (string) $line['doc_date'], $openings) !== '') {
                 continue;
             }
+        }
 
+        if ($invoice_id > 0) {
             $taken[$invoice_id] = true;
         }
 
+        unset($suggestion['alone']);
         $suggestions[(int) $line['id']] = $suggestion;
     }
 
@@ -2337,7 +2406,8 @@ function erp_bank_suggestion_labels($suggestions)
  * money, so the till and the account counted it twice.
  *
  * @param int   $line_id
- * @param array $what     kind (account | expense), account_id, invoice_id, category_id
+ * @param array $what     kind (account | expense), account_id, invoice_id, category_id,
+ *                        exchange_rate (as typed, where no rate is recorded for the day)
  * @param int   $user_id
  * @return array ['success' => bool, 'error' => string]
  */
@@ -2390,6 +2460,34 @@ function erp_bank_line_record($line_id, $what, $user_id)
 }
 
 /**
+ * Whether a line waits for an exchange rate: its bank account is kept in
+ * another currency than the store's and no rate is recorded for its day or
+ * before it.
+ *
+ * @param string $till_currency
+ * @param string $date  Y-m-d
+ * @return bool
+ */
+function erp_bank_line_needs_rate($till_currency, $date)
+{
+    static $known = array();
+
+    $currency = erp_bank_line_currency($till_currency);
+
+    if ($currency === erp_base_currency()) {
+        return false;
+    }
+
+    $key = $currency . '|' . $date;
+
+    if (!isset($known[$key])) {
+        $known[$key] = is_array(erp_fx_rate_for($currency, $date));
+    }
+
+    return !$known[$key];
+}
+
+/**
  * Post a claimed statement line, inside erp_bank_line_record()'s transaction.
  *
  * @param array $line     erp_bank_statement_lines row with till_currency
@@ -2405,11 +2503,17 @@ function erp_bank_line_post($line, $what, $user_id)
     $rate = array('rate' => 1.0, 'rate_date' => (string) $line['doc_date'], 'source' => 'base');
 
     if ($currency !== $base) {
-        $known = erp_fx_rate_for($currency, (string) $line['doc_date']);
-        if (!is_array($known)) {
+        $typed = (string) ($what['exchange_rate'] ?? '');
+
+        if (!erp_fx_rate_typed_ok($typed)) {
+            return array('success' => false, 'error' => lang('Enter the exchange rate as a number.'));
+        }
+
+        $rate = erp_fx_rate_pick(erp_fx_rate_in($typed), erp_fx_rate_for($currency, (string) $line['doc_date']), (string) $line['doc_date']);
+
+        if ($rate['missing']) {
             return array('success' => false, 'error' => lang(array('string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates or enter the rate.', 'vars' => array($currency, prepare_form_data_for_output((string) $line['doc_date'], 'date')))));
         }
-        $rate = array('rate' => (float) $known['rate'], 'rate_date' => (string) $known['rate_date'], 'source' => (string) $known['source']);
     }
 
     $description = mb_substr(((string) $line['description'] !== '') ? (string) $line['description'] : lang('Bank statement line'), 0, 255);

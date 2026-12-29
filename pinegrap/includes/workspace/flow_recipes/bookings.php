@@ -29,7 +29,7 @@ function ws_flow_recipes_bookings($make)
                 lang('Your booking for {{trigger.service_name}} is confirmed.') . "\n" . lang('Start: {{trigger.start_text}}'),
                 lang('We look forward to seeing you.'))),
             $make->tell(lang('New booking: {{record}}')),
-        ), lang('A booking that waits for your approval gets the e-mail once you confirm it.')),
+        ), lang('A booking that waits for your approval gets the e-mail once you confirm it.') . ' ' . lang('If the site sends its own e-mail for a confirmed booking, the guest gets two.')),
         $make->recipe('booking_moved', lang('Tell me when a booking moves'), 'bi-calendar2-week', array('event:booking.rescheduled'), array(
             $make->tell(lang('The booking of {{node.read.name}} for {{node.read.service}} was moved. It now starts at {{node.read.start}}.')),
         ), lang('The customer already gets the site\'s own e-mail with the new time.')),
@@ -47,14 +47,14 @@ function ws_flow_recipes_bookings($make)
         $make->recipe('seat_reserved', lang('Confirm a reserved seat, let me know'), 'bi-ticket-perforated', array('event:calendar_event.reserved'), array(
             $make->mail(lang('Your place at {{record_title}}'), array(lang('Hello,'),
                 lang('Your place at {{record_title}} is reserved.'),
-                lang('Start: {{trigger.start_text}}') . "\n" . lang('Places: {{trigger.quantity}}'),
+                lang('Start: {{trigger.start_text}}') . "\n" . lang('Places: {{trigger.places}}'),
                 lang('We look forward to seeing you.'))),
-            $make->tell(lang('{{trigger.quantity}} places reserved at {{record}}, {{trigger.start_text}}.')),
+            $make->tell(lang('{{trigger.places}} places reserved at {{record}}, {{trigger.start_text}}.')),
         ), lang('Goes out beside the e-mail of the order that reserved the seat.')),
         $make->recipe('big_group', lang('Prepare for a big group'), 'bi-people-fill', array('event:calendar_event.reserved'), array(
-            $make->task(lang('Prepare for a group of {{trigger.quantity}} at {{record_title}}'), 1, 'high'),
-            $make->tell(lang('A group of {{trigger.quantity}} reserved {{record}}, {{trigger.start_text}}.')),
+            $make->task(lang('Prepare for a group of {{trigger.places}} at {{record_title}}'), 1, 'high'),
+            $make->tell(lang('A group of {{trigger.places}} reserved {{record}}, {{trigger.start_text}}.')),
         ), lang('You say from how many places a group is big.'),
-            array('only_when' => array(array('field' => 'trigger.quantity', 'op' => 'gte', 'value' => '')))),
+            array('only_when' => array(array('field' => 'trigger.places', 'op' => 'gte', 'value' => '')))),
     );
 }

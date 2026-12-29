@@ -195,3 +195,14 @@ function test_calendar_event_days_between_is_told()
 	pg_assert_contains('which others are on these days is not known.', pg_calendar_event_days_between_told(array(array('2026-12-28', '2026-12-28')), false), 'a count that is not walked');
 	pg_assert_contains('pg_calendar_event_dates(', pg_test_function_source('pg_calendar_event_days_between'), 'the calendar\'s own walk');
 }
+
+// A deletion takes the dates that are left with it, and its card says so.
+function test_calendar_event_days_card_of_a_deletion()
+{
+	pg_assert_same('This event repeats: all its 3 dates are deleted, the last now on ' . ws_customer_date_text('2026-12-30') . '.', ws_event_repeats_delete_said(calendar_event_days_test_row(), array()));
+	pg_assert_contains('all its 2 dates are deleted, the last now on ' . ws_customer_date_text('2026-12-29'), ws_event_repeats_delete_said(calendar_event_days_test_row(), array(2)));
+	pg_assert_same('This event repeats, and all its dates are deleted.', ws_event_repeats_delete_said(calendar_event_days_test_row(array('recurrence_number' => '3000')), array()), 'too many to work out');
+	pg_assert_same('', ws_event_repeats_delete_said(calendar_event_days_test_row(array('recurrence' => '0')), array()));
+	pg_assert_same('', ws_event_repeats_delete_said(calendar_event_days_test_row(), array(1, 2)), 'one date left');
+	pg_assert_contains('ws_event_repeats_delete_warning(', pg_test_function_source('ws_changes_map'));
+}

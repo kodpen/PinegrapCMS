@@ -136,6 +136,34 @@ function pg_http_content_range($range, $size)
 }
 
 /**
+ * How a file is answered to a request that may ask for a part of it: the
+ * status, the headers that say which part, and the bytes to send with
+ * pg_http_send_file_part(). Pure.
+ *
+ * @param string $range      the Range header as sent ('' when there is none)
+ * @param string $if_range   the If-Range header as sent ('' when there is none)
+ * @param array  $validators the ETag and/or Last-Modified this response sends
+ * @param int    $size       the file's size in bytes
+ * @return array status (200, 206 or 416), headers, first, length
+ */
+function pg_http_file_answer($range, $if_range, $validators, $size)
+{
+    $size = max(0, (int) $size);
+    $part = pg_http_range_answer($range, $if_range, $validators, $size);
+    $first = is_array($part) ? $part[0] : 0;
+    $length = is_array($part) ? ($part[1] - $part[0] + 1) : (($part === false) ? 0 : $size);
+    $headers = array('Accept-Ranges: bytes');
+
+    if ($part !== null) {
+        $headers[] = 'Content-Range: ' . pg_http_content_range($part, $size);
+    }
+
+    $headers[] = 'Content-Length: ' . $length;
+
+    return array('status' => is_array($part) ? 206 : (($part === false) ? 416 : 200), 'headers' => $headers, 'first' => $first, 'length' => $length);
+}
+
+/**
  * Streams $length bytes of a file from $first in pieces, so a part of a large
  * video is never read into memory whole.
  *

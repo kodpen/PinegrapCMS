@@ -18,7 +18,7 @@ module: returns_kept
 - The API (`refund_suggested`, `kept_amount` per part) and the Workspace assistant's reading of a return.
 - The return invoice (`includes/erp/return_kept.php`): one line at its full quantity and price, the amount taken off as discount with its share of the tax, the kept parts named as they were sold (`pg_return_kept_names()`). Its moves leave the kept units and their cost out.
 - Reward points (`pg_credit_points_lines_refunded()`): the taken back points fall by the same share.
-- An order's profit (`erp_order_profit_returned_share()`): the kept part's price and cost stay sold. It is no goods lost.
+- An order's profit: the kept part's price (`erp_order_profit_returned_share()`) and its own cost ([[erp-order-profit-returns]]) stay sold. It is no goods lost.
 
 ## What when everything was kept?
 - The suggestion is 0. "Record a refund made another way" with 0 marks the return refunded; a payment service takes no 0. A line of which nothing came back stands on no return invoice, and a return invoice of nothing else is refused.
@@ -33,7 +33,7 @@ module: returns_kept
 - The paper stands. It is cancelled and issued again, as every issued invoice ([[erp-return-documents]]). Money already given back is not touched either.
 
 ## What does not change?
-- The customer's mails and My Account name the amount refunded, never the suggestion.
+- The customer's mails and My Account name the amount refunded, never the suggestion, and the parts kept ([[order-returns-set-kept-told]]).
 - Affiliate commissions: taken back only once the whole order's money is ([[order-returns-full-commission]]), so with a kept part they stay.
 - Marketplace orders get the same suggestion on the return's screen; what a marketplace refunds is its own.
 

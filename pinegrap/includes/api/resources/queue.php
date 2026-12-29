@@ -509,7 +509,7 @@ function api_queue_desks_call($params) {
 
 	if (!$row || !pg_waiting_desk_scope_allows($scope, $row['place_id'])) {
 
-		api_fail_not_found(lang('Desk'));
+		api_fail_not_found((lang(array('string' => 'Desk (of a queue)', 'if_known' => true)) ?? lang('Desk')));
 
 	}
 

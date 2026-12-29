@@ -62,6 +62,7 @@ foreach ($case['rows'] as $key => $row) {
 function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $text['string']; foreach ((array) ($text['vars'] ?? array()) as $i => $v) { $out = str_replace('{var:' . ($i + 1) . '}', $v, $out); } return $out; }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function pg_log_lang($text) { return lang($text); }
+function pg_staff_lang(callable $build) { return $build(); }
 function log_activity($text) { $GLOBALS['log'][] = $text; }
 function escape($value) { return (string) $value; }
 function pg_base_move_erp_carried($code) { return false; }

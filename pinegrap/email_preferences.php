@@ -126,7 +126,7 @@ if (!$_POST) {
 
     if ($signed_in_user_id > 0) {
         $stored_address = (string) db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $signed_in_user_id . "'");
-        $address_kept = pg_email_preferences_address_kept($stored_address, $liveform->get_field_value('email_address'));
+        $address_kept = pg_email_preferences_address_kept($stored_address, $liveform->get_field_value('email_address'), $_POST['preferences_drawn'] ?? null);
 
         if ($address_kept) {
             $liveform->assign_field_value('email_address', $stored_address);

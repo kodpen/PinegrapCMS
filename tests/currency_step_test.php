@@ -758,10 +758,10 @@ function test_currency_step_renewal_split()
 	$split = pg_subscription_renewal_figures(array('amount' => 237000, 'currency' => 'JPY'), $first);
 	pg_assert_same(array(215400, 21600, 237000), array($split['price'], $split['tax'], $split['total']), 'the first order\'s line moved to the amount');
 
-	// Three pieces: the price never takes more than the amount holds.
+	// Three pieces: the rest of a price in whole units is a discount, never tax.
 	$free = array('price' => '100000', 'quantity' => '3', 'tax_total' => '0');
 	$split = pg_subscription_renewal_figures(array('amount' => 200000, 'currency' => 'KRW'), $free);
-	pg_assert_same(array(66600, 199800, 200), array($split['price'], $split['subtotal'], $split['tax']));
+	pg_assert_same(array(66700, 200100, 100, 0), array($split['price'], $split['subtotal'], $split['discount'], $split['tax']));
 
 	// The line's own amount, and one charged in hundredths before.
 	$split = pg_subscription_renewal_figures(array('amount' => 219900, 'currency' => 'JPY'), $first);
@@ -811,7 +811,7 @@ function test_currency_step_expense_preview()
 	require_once(__DIR__ . '/helpers/source_reader.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_expense.php');
-	pg_assert_same(1, preg_match('/\n    function round\(value\) \{.*?\n    }\n/s', $source, $round));
+	pg_assert_same(1, preg_match('/\n    function keptRate\(percent\) \{.*?\n    function taxAt\(.*?\n    }\n/s', $source, $rates), 'the script has keptRate() and taxAt()');
 	pg_assert_same(1, preg_match('/\n    function figures\(.*?\n    }\n/s', $source, $figures), 'the script has figures()');
 	pg_assert_contains('figures(amount, included, percent, typed, smallestUnit())', $source);
 	@exec('node --version 2>&1', $out, $code);
@@ -829,7 +829,7 @@ function test_currency_step_expense_preview()
 	}
 
 	$file = tempnam(sys_get_temp_dir(), 'pgexp');
-	file_put_contents($file, $round[0] . $figures[0] . 'console.log(JSON.stringify(' . json_encode($cases) . '.map(function (c) { return figures.apply(null, c); })));');
+	file_put_contents($file, $rates[0] . $figures[0] . 'console.log(JSON.stringify(' . json_encode($cases) . '.map(function (c) { return figures.apply(null, c); })));');
 	$out = array();
 	exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
 	unlink($file);
@@ -996,4 +996,31 @@ function test_currency_step_typed_refund()
 
 	pg_assert_contains('pg_return_refund_fraction_refusal($plan, $amount)', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php'));
 	pg_assert_contains('pg_return_refund_fraction_refusal($plan, (int) round((float) $values[\'amount\']))', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_kinds.php'));
+}
+
+// An exchange at the same price takes on two thirds of the tax the first
+// order charged, 8,171 yen, where the rate alone gives 8,171.50 and so 8,172.
+// The invoice comes to what the order charged; before, it was refused.
+function test_erp_order_lines_meet_an_exchange_order_a_whole_unit_away()
+{
+	$item = array('product_id' => 1, 'product_name' => 'Chair', 'short_description' => 'Chair', 'quantity' => 2, 'price' => 4539700,
+		'tax_total' => 907900, 'tax_rate' => 10);
+	$order = array('discount' => 907900, 'tax' => 817100, 'charged_currency' => 'JPY');
+	$total = function ($order, $items) {
+		return array_sum(array_map(function ($line) {
+			return $line['line_total'] - $line['discount_amount'] + $line['tax_total'];
+		}, erp_order_lines($order, $items)['lines']));
+	};
+
+	pg_assert_same(8988600, $total($order, array($item)));
+	pg_assert_same(817100, erp_order_lines($order, array($item))['lines'][0]['tax_total']);
+
+	// Without a discount the lines' own tax is a yen off the header.
+	pg_assert_same(9079400 + 907800, $total(array('discount' => 0, 'tax' => 907800) + $order, array($item)));
+
+	// Orders that disagree with themselves are still for the caller to refuse,
+	// and an order in hundredths keeps its own figures.
+	pg_assert_same(false, $total(array('tax' => 800000) + $order, array($item)) === 9079400 - 907900 + 800000);
+	pg_assert_same(8171500 + 817149, $total(array('tax' => 817149) + $order, array($item)));
+	pg_assert_same(false, $total(array('tax' => 817100, 'charged_currency' => 'USD') + $order, array($item)) === 8988600);
 }

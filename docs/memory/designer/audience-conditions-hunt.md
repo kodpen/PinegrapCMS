@@ -17,7 +17,7 @@ module: page_audience
 - Editor list: every label through `_sdT()`, every option and value through `esc()`, the chip through `setAttribute()`.
 
 ## What was left?
-- A shared component placed inside a widget's template is drawn in the widget's scope, where an audience token is no widget value and reads '' (not checked on a site).
+- A shared component placed inside a widget's template is drawn in the widget's scope, but its audience conditions hold for each visitor: run on a site, clean (`december-studio-walks-left-untried-hunt.md`).
 - A page under an experiment whose versions differ in reading country or device stores copies under keys the other version's router lookup never follows: misses, no wrong copy.
 - Only drawn pages move the last page on; a visitor reading only kept copies for over half an hour reads as returning on the next drawn page.
 - An experiment condition still reads the bucket after the experiment ended (`display-conditions-hunt.md`).

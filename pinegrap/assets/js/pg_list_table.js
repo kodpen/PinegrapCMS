@@ -422,6 +422,30 @@
         return !!shown && (shown.length > 0) && shown.every(function (id) { return selection.has(id); });
     }
 
+    /**
+     * The number beside the screen's title. A list printed a page at a time
+     * counts the rows outside its page (outside) too, until a search or a
+     * filter leaves fewer rows (count) than are printed.
+     */
+    function headTotal(count, printed, outside) {
+        return (outside && (count === printed)) ? count + outside : count;
+    }
+
+    /**
+     * What the paper says of a list that goes on past its loaded rows (more):
+     * how many it holds of how many. total: null while nobody knows it, and
+     * then, or when it is no higher than the rows held, that the list goes on.
+     */
+    function paperWords(held, total, more, texts) {
+        var number = function (value) { return value.toLocaleString(document.documentElement.lang || undefined); };
+
+        if (!more) {
+            return '';
+        }
+
+        return ((total === null) || (total <= held)) ? text(texts.paperMore, number(held)) : text(texts.paper, number(held)).replace('%t', number(total));
+    }
+
     // ------------------------------------------------------------------
     // Column preferences: order, shown or hidden, the details panel. Kept
     // in the browser per user and list (localStorage), never on the
@@ -966,6 +990,8 @@
         this.thumbs = { waiting: [], running: 0 };
 
         if (this.browser) {
+            // A list printed a page at a time holds more than its rows.
+            this.outside = Math.max(0, this.total - this.tbody.rows.length);
             this.total = this.tbody.rows.length;
             this.next = null;
 
@@ -990,6 +1016,32 @@
         this.countLater();
 
         root.pgListTable = this;
+
+        var list = this;
+
+        // The records picked, for a drag of one of their rows into a writing
+        // box (workspace_ref_drag.js): the rows on the page in their order.
+        // One the page does not hold is in the count alone.
+        root.pgRefPicked = function (row) {
+            var picked = list.selection;
+
+            if (!picked.has(row.getAttribute('data-pg-id'))) {
+                return null;
+            }
+
+            return {
+                refs: Array.prototype.filter.call(list.tbody.rows, function (each) {
+                    return each.hasAttribute('data-pg-ref') && picked.has(each.getAttribute('data-pg-id'));
+                }).map(function (each) {
+                    return {
+                        token: each.getAttribute('data-pg-ref'),
+                        label: each.getAttribute('data-pg-ref-label') || '',
+                        icon: each.getAttribute('data-pg-ref-icon') || ''
+                    };
+                }),
+                count: picked.count(list.total)
+            };
+        };
 
         // Quick edit mode (pg_list_table_edit.js, bundled after this file).
         if (this.quickInit) {
@@ -1126,6 +1178,10 @@
                 self.sortBy(button.parentNode.getAttribute('data-pg-col'), event.shiftKey);
             }
         });
+
+        // Read as the print window opens: right whatever was loaded, searched
+        // or taken away before.
+        window.addEventListener('beforeprint', function () { self.paperNote(); });
 
         this.bindHold();
 
@@ -2383,6 +2439,7 @@
     Driver.prototype.headCount = function () {
         var head = document.querySelector('#header .pg-navhead');
         var title = head ? head.querySelector('.pg-navhead-title') : null;
+        var count = headTotal(this.total, this.tbody.rows.length, this.outside || 0);
         var box;
 
         if (!title || this.uncounted || (this.root.getAttribute('data-pg-list-head-count') === '0') || !document.body.classList.contains('pg-measure-list') || (document.querySelectorAll('.pg-list-table').length !== 1)) {
@@ -2397,7 +2454,28 @@
             title.insertAdjacentElement('afterend', box);
         }
 
-        box.textContent = text((this.total === 1) ? this.texts.countOne : this.texts.countMany, this.total.toLocaleString(document.documentElement.lang || undefined));
+        box.textContent = text((count === 1) ? this.texts.countOne : this.texts.countMany, count.toLocaleString(document.documentElement.lang || undefined));
+    };
+
+    /** The line above the rows on paper, taken away when every row is there. */
+    Driver.prototype.paperNote = function () {
+        var held = this.order().length;
+        // Rows on other pages: a search of this page says nothing of them.
+        var unknown = this.uncounted || (this.outside && (held !== this.tbody.rows.length));
+        var words = paperWords(held, unknown ? null : headTotal(this.total, held, this.outside || 0), !!(this.next || this.outside), this.texts);
+
+        if (!this.paper) {
+            this.paper = document.createElement('p');
+            this.paper.className = 'pg-paper-note px-3';
+        }
+
+        this.paper.textContent = words;
+
+        if (words) {
+            this.root.insertBefore(this.paper, this.root.firstChild);
+        } else if (this.paper.parentNode) {
+            this.paper.parentNode.removeChild(this.paper);
+        }
     };
 
     /**
@@ -3784,6 +3862,8 @@
         sortEdit: sortEdit,
         sortMarks: sortMarks,
         allSelected: allSelected,
+        headTotal: headTotal,
+        paperWords: paperWords,
         tapToggles: tapToggles,
         holdSlipped: holdSlipped,
         holdHintDue: holdHintDue,

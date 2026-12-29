@@ -32,7 +32,8 @@ $queries = 0;
 $tables = array(
 	'countries' => 'id INTEGER PRIMARY KEY, code, name, default_selected INTEGER DEFAULT 0',
 	'states' => 'id INTEGER PRIMARY KEY, country_id INTEGER, code, name',
-	'contacts' => 'id INTEGER PRIMARY KEY, business_address_1, business_address_2, business_city, business_state, business_zip_code, business_country',
+	'contacts' => 'id INTEGER PRIMARY KEY, business_address_1, business_address_2, business_city, business_state, business_zip_code, business_country,'
+		. ' company, home_address_1, home_address_2, home_city, home_state, home_zip_code, home_country',
 	'erp_accounts' => 'id INTEGER PRIMARY KEY, contact_id INTEGER DEFAULT 0, is_person INTEGER DEFAULT 1, address DEFAULT \'\', district DEFAULT \'\','
 		. ' city DEFAULT \'\', state DEFAULT \'\', postcode DEFAULT \'\', country_code DEFAULT \'\'',
 );

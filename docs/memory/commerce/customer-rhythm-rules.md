@@ -11,6 +11,7 @@ module: customer_rhythm
 
 ## Which orders are read where?
 - A product's rhythm reads marketplace purchases too; a customer's rhythm and the due products skip `type = 'marketplace'`, so a marketplace buyer is never a target.
+- A gift an offer put in at no price is no purchase (`pg_customer_rhythm_lines_sql()`): before #22675 a sample in every order was named as due, and the link sold it.
 - Purchases or orders less than a day apart are one visit: their quantities add up and they make no gap. An order with `order_date` 0 is skipped.
 
 ## How is a product's rhythm worked out?

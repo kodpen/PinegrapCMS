@@ -96,13 +96,31 @@ function pg_withdrawal_exempt_reasons()
 }
 
 /**
- * A typed or sent reason as products.withdrawal_exempt holds it. Pure.
+ * What a product's mark says, for its kind. "purchase" is no reason: it says
+ * that a product whose amount the buyer types is bought all the same, so the
+ * buyer has the right. On any other kind, which is a purchase anyway, it reads
+ * as empty. Pure.
+ *
+ * @param mixed $mark           products.withdrawal_exempt
+ * @param mixed $selection_type products.selection_type
+ * @return string
+ */
+function pg_withdrawal_exempt_mark($mark, $selection_type)
+{
+    $mark = trim((string) $mark);
+
+    return (($mark === 'purchase') && ((string) $selection_type !== 'donation')) ? '' : $mark;
+}
+
+/**
+ * A typed or sent mark as products.withdrawal_exempt holds it. Pure.
  *
  * @param mixed $value
- * @return string|null a code, '' for a product that has the right, null for
- *                     a word that is neither
+ * @param mixed $selection_type the kind of the product, which alone takes
+ *                              "purchase" when it is "donation"
+ * @return string|null a code, '' for none, null for a word that is neither
  */
-function pg_withdrawal_exempt_code($value)
+function pg_withdrawal_exempt_code($value, $selection_type = '')
 {
     if (($value !== null) && !is_scalar($value)) {
         return null;
@@ -110,25 +128,47 @@ function pg_withdrawal_exempt_code($value)
 
     $code = strtolower(trim((string) $value));
 
+    if (($code === 'purchase') && ((string) $selection_type === 'donation')) {
+        return $code;
+    }
+
     return (($code === '') || array_key_exists($code, pg_withdrawal_exempt_reasons())) ? $code : null;
 }
 
 /**
- * The options of the select "Right of withdrawal" on the product screen.
+ * What an empty mark says, by the kind of the product: a donation or a
+ * payment on an account is not withdrawn from, a purchase is. Pure but for
+ * lang().
  *
- * @param string $selected products.withdrawal_exempt
+ * @param mixed $selection_type products.selection_type
+ * @return string plain text
+ */
+function pg_withdrawal_exempt_none($selection_type)
+{
+    return ((string) $selection_type === 'donation') ? lang('A donation or a payment on an account: no withdrawal') : lang('The buyer has it');
+}
+
+/**
+ * The options of the select "Right of withdrawal" on the product screen. The
+ * two that follow the kind of the product carry what the screen's script needs
+ * when another kind is chosen there.
+ *
+ * @param string $selected       products.withdrawal_exempt
+ * @param string $selection_type products.selection_type
  * @return string HTML
  */
-function pg_withdrawal_exempt_options($selected)
+function pg_withdrawal_exempt_options($selected, $selection_type = '')
 {
-    $selected = (string) pg_withdrawal_exempt_code($selected);
+    $selected = (string) pg_withdrawal_exempt_code($selected, $selection_type);
+    $typed = ($selection_type === 'donation');
     $options = '';
 
     foreach (pg_withdrawal_exempt_reasons() as $code => $words) {
         $options .= '<option value="' . h($code) . '"' . (($code === $selected) ? ' selected' : '') . '>' . h($words) . '</option>';
     }
 
-    return '<option value=""' . (($selected === '') ? ' selected' : '') . '>' . h(lang('The buyer has it')) . '</option>'
+    return '<option value=""' . (($selected === '') ? ' selected' : '') . ' data-pg-words="' . h(pg_withdrawal_exempt_none('')) . '" data-pg-words-donation="' . h(pg_withdrawal_exempt_none('donation')) . '">' . h(pg_withdrawal_exempt_none($selection_type)) . '</option>'
+        . '<option value="purchase"' . (($selected === 'purchase') ? ' selected' : '') . ($typed ? '' : ' hidden disabled') . '>' . h(lang('It is a purchase: the buyer has it')) . '</option>'
         . '<optgroup label="' . h(lang('No right of withdrawal, because:')) . '">' . $options . '</optgroup>';
 }
 
@@ -150,8 +190,8 @@ function pg_withdrawal_exempt_conditions()
  * Why a line of an order carries no right of withdrawal: the mark its product
  * has at this moment, for orders already placed too, or that it is no
  * purchase. A donation and a payment on an account are one kind of product,
- * the one whose amount the buyer types. A line whose product is gone has the
- * right, as nothing can be read. Whatever says that a buyer has the right or
+ * the one whose amount the buyer types, unless the shop marked it as a
+ * purchase. A line whose product is gone has the right, as nothing can be read. Whatever says that a buyer has the right or
  * not asks here. Pure.
  *
  * @param array $line the line joined with its product (LEFT JOIN):
@@ -161,6 +201,10 @@ function pg_withdrawal_exempt_conditions()
 function pg_withdrawal_line_exempt($line)
 {
     $mark = trim((string) ($line['withdrawal_exempt'] ?? ''));
+
+    if ($mark === 'purchase') {
+        return '';
+    }
 
     return (($mark === '') && (($line['selection_type'] ?? '') === 'donation')) ? 'no_purchase' : $mark;
 }
@@ -1165,6 +1209,17 @@ function pg_withdrawal_pieces_left($id)
         return array();
     }
 
+    return _pg_withdrawal_lines_less_returned($statement);
+}
+
+/**
+ * The pieces a statement names, less those a return opened from it holds.
+ *
+ * @param array $statement pg_withdrawal_load()
+ * @return array order line id => pieces
+ */
+function _pg_withdrawal_lines_less_returned(array $statement)
+{
     $left = $statement['lines'];
 
     foreach ((array) db_items(
@@ -1172,7 +1227,7 @@ function pg_withdrawal_pieces_left($id)
             order_return_items.order_item_id, order_return_items.quantity
         FROM order_returns
         INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
-        WHERE order_returns.withdrawal_id = '" . (int) $id . "' AND order_returns.order_id = '" . (int) $statement['order_id'] . "'") as $row) {
+        WHERE order_returns.withdrawal_id = '" . (int) $statement['id'] . "' AND order_returns.order_id = '" . (int) $statement['order_id'] . "'") as $row) {
         if (isset($left[(int) $row['order_item_id']]) && pg_return_holds_goods($row)) {
             $left[(int) $row['order_item_id']] = max(0, $left[(int) $row['order_item_id']] - (int) $row['quantity']);
         }
@@ -1183,18 +1238,36 @@ function pg_withdrawal_pieces_left($id)
 
 /**
  * The lines a return opened from a statement may take: at most the pieces the
- * statement names and no return of it holds.
+ * statement names and no return of it holds, without those that never left
+ * the shop. Of a line sent in part the pieces that stayed are the ones
+ * withdrawn first, by the earliest statement; a line nobody recorded the
+ * sending of (sent null) is not cut.
  *
  * @param array $lines pg_return_order_lines()'s, read without the statement
  * @param int   $id
- * @return array the same lines, returnable cut
+ * @return array the same lines, returnable cut, with unsent (the pieces of
+ *               the statement that were not sent)
  */
 function pg_withdrawal_return_lines(array $lines, $id)
 {
     $left = pg_withdrawal_pieces_left($id);
+    $before = array();
+
+    if ($left && array_filter($lines, function ($line) { return isset($line['sent']) && ((int) $line['sent'] < (int) $line['quantity']); })) {
+        foreach (pg_withdrawals_of_order(pg_withdrawal_load($id)['order_id']) as $other_id => $other) {
+            if (($other_id < (int) $id) && ((string) $other['status'] !== 'refused')) {
+                foreach (_pg_withdrawal_lines_less_returned($other) as $item_id => $pieces) {
+                    $before[$item_id] = ($before[$item_id] ?? 0) + $pieces;
+                }
+            }
+        }
+    }
 
     foreach ($lines as $item_id => $line) {
-        $lines[$item_id]['returnable'] = min((int) $line['returnable'], $left[$item_id] ?? 0);
+        $stated = $left[$item_id] ?? 0;
+        $unsent = isset($line['sent']) ? min($stated, max(0, (int) $line['quantity'] - (int) $line['sent'] - ($before[$item_id] ?? 0))) : 0;
+        $lines[$item_id]['unsent'] = $unsent;
+        $lines[$item_id]['returnable'] = min((int) $line['returnable'], $stated - $unsent);
     }
 
     return $lines;

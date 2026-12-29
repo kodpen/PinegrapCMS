@@ -62,7 +62,8 @@ function test_api_console_conventions_match_the_code()
 	pg_assert_contains('dry_run_unsupported', $text['dry-run']);
 	pg_assert_contains('If-None-Match', $text['etag']);
 	pg_assert_contains('If-Match', $text['etag']);
-	pg_assert_contains('no lock', $text['etag']);
+	pg_assert_contains('updates of one record through the API wait for each other', $text['etag']);
+	pg_assert_contains('a change made on a panel screen in between is not caught', $text['etag']);
 	pg_assert_contains('X-RateLimit-Remaining', $text['rate-limit']);
 	pg_assert_contains('Retry-After', $text['rate-limit']);
 	pg_assert_contains('X-HTTP-Method-Override', $text['post-twins']);

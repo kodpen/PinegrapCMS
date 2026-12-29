@@ -79,7 +79,7 @@ function test_workspace_change_order_documents_are_a_persons_press()
 	$apply = pg_test_function_source('ws_change_apply');
 	pg_assert_contains("(\$by_kind !== '') && ws_change_document_is(\$type, \$action)", $apply, 'a tier, a leave, a job and an application are refused');
 	pg_assert_contains('$as_job && ws_change_document_is($type, $action)', pg_test_function_source('ws_change_write'), 'so are a flow, a bulk and a scheduled change');
-	pg_assert_contains("ws_order_documents_refused(\$viewer, \$type, (string) \$row['action']) === ''", pg_test_function_source('ws_changes_map'), 'the button asks for the right');
+	pg_assert_contains("ws_order_documents_refused(\$viewer, \$type, (string) \$row['action'], (array) json_decode((string) \$row['fields'], true)) === ''", pg_test_function_source('ws_changes_map'), 'the button asks for the right');
 	pg_assert_true(strpos(ws_order_document_way_back('edocument'), 'cannot be cancelled') !== false);
 	pg_assert_true(strpos(ws_order_document_way_back('waybill'), 'no e-Delivery Note is sent') !== false);
 }
@@ -312,7 +312,9 @@ function erp_stock_fraction_warnings($id) { return array(); }
 function erp_returnable_lines($id) { return array(array('id' => 1, 'line_total' => 500, 'remaining_qty' => '2.000'), array('id' => 2, 'line_total' => -100, 'remaining_qty' => '1.000')); }
 function erp_invoice_return($data) { $GLOBALS['sent'][] = $data; return array('success' => true, 'invoice_id' => 12, 'full_number' => 'R1', 'error' => ''); }
 $sent = array();
-require $pg_dir . '/includes/erp/order_flow_returns.php';
+define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/includes/erp/order_flow.php';
+require_once $pg_dir . '/includes/erp/order_flow_returns.php';
 $state = array('order' => array('status' => 'complete', 'refunded_amount' => 300), 'invoice' => array('id' => 9, 'grand_total' => 400, 'currency' => 'TRY'), 'steps' => array('reverse' => array('goto' => array('url' => 'add_erp_return.php?id=9'))));
 $part = erp_order_flow_return_rest($state, 3);
 $state['order']['refunded_amount'] = 400;

@@ -142,6 +142,36 @@ PHP
 	pg_assert_same(array('status', 'sent_at', 'updated_at'), $answer, 'marking it sent is not a change of the form');
 }
 
+// An order the supplier already holds, rewritten: the screen only said
+// "saved", and the supplier went on with the lines they were sent.
+function test_erp_po_meanwhile_a_change_after_it_was_sent_is_told()
+{
+	$answer = erp_po_meanwhile_test_run(<<<'PHP'
+$resend = function ($change, $notes = 'Ring first') {
+	$GLOBALS['read'] = $GLOBALS['locked'] = row($change);
+	$GLOBALS['log'] = array();
+	$saved = erp_purchase_order_save(array('account_id' => 3, 'issue_date' => '2026-12-18', 'due_date' => '', 'currency' => 'USD', 'exchange_rate' => 1, 'notes' => $notes,
+		'lines' => array(array('source_line' => 'a1', 'description' => 'Paper', 'total' => 10000))), 7, 1);
+	return $saved['resend'];
+};
+$kept = json_encode(array(array('source_line' => 'a1', 'description' => 'Paper', 'total' => 10000, 'line_no' => 1)));
+return array(
+	$resend(array('status' => 'sent', 'sent_at' => '5', 'line_data' => $kept, 'notes' => 'Ring first')),
+	$resend(array('status' => 'sent', 'sent_at' => '5', 'line_data' => $kept, 'notes' => 'Ring first', 'exchange_rate' => '1.20000000')),
+	$resend(array('status' => 'sent', 'sent_at' => '5', 'line_data' => $kept)),
+	$resend(array('status' => 'sent', 'sent_at' => '5', 'line_data' => str_replace('Paper', 'Ink', $kept), 'notes' => 'Ring first')),
+	$resend(array('status' => 'open', 'sent_at' => '0', 'line_data' => str_replace('Paper', 'Ink', $kept))),
+);
+PHP
+	);
+
+	pg_assert_same(array(false, false, true, true, false), $answer, 'nothing changed, our own rate, the notes, the lines, never sent');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_purchase_order.php');
+
+	pg_assert_contains("if (!empty(\$result['resend'])) {", $screen, 'and the screen says it');
+}
+
 function test_erp_po_meanwhile_the_screen_names_the_order_it_showed()
 {
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_purchase_order.php');

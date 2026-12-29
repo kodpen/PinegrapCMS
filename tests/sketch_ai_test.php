@@ -428,6 +428,36 @@ JS
 }
 
 /**
+ * "Undo" of a drawn sketch takes back the sketch's last step, so its line
+ * goes once anything of the sketch changed, a box of another page too.
+ */
+function test_sketch_ai_draw_undo_goes_with_a_later_step_of_another_page()
+{
+	$out = sketch_ai_test_node(array('status' => 'success', 'boxes' => array(array('x' => 0, 'y' => 0, 'w' => 100, 'h' => 20, 'kind' => 'intro'))), <<<'JS'
+var kept = foots(frame());
+stamp = 'page 1 drawn, a box on page 2';
+var later = foots(frame());
+out = [kept.length, kept[0] ? kept[0].acts : null, later.length];
+JS
+		, <<<'JS'
+var stamp = 'before';
+host.limits = function () { return { w: 480, grid: 8, min: 24, text: 80, boxes: 200 }; };
+host.keep = function (p, boxes) { p.boxes = boxes; stamp = 'page 1 drawn'; };
+host.sketchStamp = function () { return stamp; };
+host.undoSketch = function () { calls.undo++; };
+part.draw(host, 1, 'A bakery');
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, array('Undo'), 0), $out, 'the line with Undo while the sketch is as drawn, gone after a step elsewhere');
+	pg_assert_contains('h.sketchStamp = function () { return _sdSketchStamp(); };', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'), 'the editor gives the stamp');
+}
+
+/**
  * A line of the AI actions never hides the "Read the picture" proposal's
  * foot with its "Keep" and "Discard", nor draws a second foot beside it.
  */

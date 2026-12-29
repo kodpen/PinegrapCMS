@@ -8,7 +8,7 @@ description: An assistant reads back a card it made in a talk (PP15): the card h
 
 ## What is a card's handle?
 - `ws_ai_card_handle()` in `includes/workspace/ai_cards.php`: `c<id>` a proposal (`ws_ai_changes` row, a draft flow too); `t<id>` a proposed task (`ws_ai_drafts`); `d<request>.<n>`, `p…`, `v…`, `g…` the n-th (from 1) document, picture, video or design in the request's work file; `s<id>` a Studio proposal (`assistant-reads-drafts.md`).
-- The told block (`assistant-talk-told.md`) writes it after each card's state: `Card "…" (pending) [card c12]`, and in a one-line turn. Work-file cards are told too now (`ws_ai_card_work_told()`): a document's first lines and length, a file's id, name and size.
+- The told block (`assistant-talk-told.md`) writes it after each card's state: `Card "…" (pending) [card c12]`, and in a one-line turn. The state (`ws_talk_card_state()`, #22697) names the step of a chain and why a card did not run: "stale, step 2 of one job, not done because: …"; no reason to one who may not open the record. Work-file cards are told too now (`ws_ai_card_work_told()`): a document's first lines and length, a file's id, name and size.
 
 ## What does a read give?
 - `ws_ai_card_read()`: handle, kind (change, flow, document, picture, video, design), title, state, text, rows, file (id, name, url; id 0 when none or gone).

@@ -7,6 +7,9 @@ description: How the software update check reports a failed answer (HTTP status,
 - `pg_update_check_error_text($details)` (`includes/fn/update.php`, pure, tested in `tests/update_test.php`) gives the one sentence for `curl_missing`, `curl_error`, `http_error`, `invalid_response` and `checks_off`. The Site Log and the settings screen show the same sentence; each starts with a capital letter and none says "daily".
 - `software_update_check()` writes the one Site Log line of a failed check; `software_update.php` only shows it (`mark_error('update', …)` on the Updates and maintenance pane). Before #6013 the screen logged the same event a second time, and the function called a manual check "daily".
 
+- An unreachable server (cURL 6, 7, 28) adds what to ask the host for: outgoing HTTPS to api.kodpen.com (`pg_update_check_host_hint()`).
+- `software_update.php` returns to `settings_maintenance.php` with no card named: with `pgset-channel` the pane scrolled the answer out of view (#22989).
+
 ## How is an error page told apart from a bad answer?
 - Since P9 (#12212) only the Kodpen API is asked: `pg_vendor_release_read()` reads the status and problem code. An unusable answer is named by `pg_update_server_error($status, $errno)`: `curl_error` when none came, `http_error` with `http_status` for an error page (500, 503, a 404 without `release_not_found`), `invalid_response` for a 200 that holds no release. `pg_vendor_release_check()` returns the kept answer's `status` for it.
 - The update steps' check shows the same sentence. Before, an error page read as `invalid_response` in the Site Log and "No response from the update server." on the Software Updater.

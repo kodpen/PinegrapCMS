@@ -10,6 +10,7 @@ description: The names Page Design Studio, Artifact Canvas (was Design Canvas), 
 - The site's edit button on an image keeps the Pinegrap mascot (`ui/brand-logo.md`); its title and alt text say Artifact Canvas.
 - `changelog.txt` got no `[NEW]` line for the rename; its earlier lines keep Design Canvas.
 - A sentence is rewritten around the name, not patched ("Edit in the Page Design Studio", "Yapıt Tuvali'nde kaydedildi"). Third-party names stay ("Pintura Image Editor").
+- The last panel texts saying "visual designer" or "Visual Page Editor" were renamed too (`tests/page_design_studio_name_test.php`); the AI agent guide's topic keeps its title Visual Page Editor.
 - A new text uses these names, as a new key with `php tools/tr_add.php`.
 
 - `legacy` → "eski", `checkbox` → "onay kutusu", `alert` → "uyarı", `Attribute` → "Özellik", `Breadcrumb(s)` → "Sayfa Yolu". A file name (`forgot_password.php`) is never shown: say what the page is ("yerleşik parola sıfırlama sayfası").

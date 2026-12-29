@@ -1,6 +1,6 @@
 ---
 name: product-change-all-fields
-description: A product change by Pinegrap AI or Claude takes barcode, HS code, country of origin, pre-order date, gives tickets, bundle, stock by location and shelf, and the shipping, quantity and tax class fields
+description: A product change by Pinegrap AI or Claude takes barcode, content, HS code, origin, pre-order date, gives tickets, bundle, stock by location, shelf, shipping, quantity and tax class fields
 module: product_parts
 ---
 
@@ -10,6 +10,7 @@ module: product_parts
 - A field whose column the site's database lacks is taken out by `ws_pf_not_ready()`.
 
 ## In what shape?
+- `content`: one text, "250 g", for both columns (`commerce/product-content-doors.md`).
 - `stock_by_location`: an object location id => units; `shelf`: the same with a shelf, or one text for a shop without locations (the default location where there are some). Only the locations named change, and only those are compared when the card is applied, so a sale elsewhere does not make it stale (`ws_pf_now()`).
 - `bundle_items`: the whole list of {product_id, quantity}. `origin_country`: a two-letter code; the card shows the country's name.
 - A barcode, an HS code and a VAT exemption code are marked `'whole'` in their row (fifth item): one past its column is refused, while a common text is cut.

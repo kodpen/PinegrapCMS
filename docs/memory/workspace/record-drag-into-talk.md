@@ -10,7 +10,7 @@ description: A Workspace record dragged into a channel box or a talk's field put
 - Not a note or a flow: neither has a tag kind (`ws_tag_type_keys()`); their drag waits for one, added as PP3 adds kinds.
 
 ## How is the drag told apart?
-- `assets/js/workspace_ref_drag.js` (`window.PGWsRefDrag`, in the panel's bundle, `record-drag-from-panel-lists.md`): `mark(node, kind, id, label, icon)` sets `data-pg-ref`, `-label`, `-icon`; a document `dragstart` adds the type `application/x-pg-ref` (JSON `{token, label, icon}`) beside what the row's own drag sets. A drop elsewhere does nothing new: no `text/plain` is added.
+- `assets/js/workspace_ref_drag.js` (`window.PGWsRefDrag`, in the panel's bundle, `record-drag-from-panel-lists.md`): `mark(node, kind, id, label, icon)` sets `data-pg-ref`, `-label`, `-icon`; a document `dragstart` adds the type `application/x-pg-ref` (JSON `{token, label, icon}`, of several picked `refs` and `left` besides: `record-drag-several-picked.md`) beside what the row's own drag sets. A drop elsewhere does nothing new: no `text/plain` is added.
 - A Board card keeps its own drag (`effectAllowed = 'move'`, `self.drag`): the board's columns still take it; a writing box asks the effect the drag allows (`dropEffect()`: move for the card, else copy).
 - No drag on a touch screen: `draggable` only under `(hover: hover) and (pointer: fine)`. The `#` list and "Ask the assistant" are the other roads.
 - Each press decides (`rowDrags()`, a capturing `mousedown` on a `.ws-ref-drag` row): the row drags only while a box on the page takes a record, and never from a message's words (`.ws-msg-body`), which a press selects; its face, name and time drag it. A Board card keeps its own drag.

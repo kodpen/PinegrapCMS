@@ -9,7 +9,7 @@ module: calendar_event_waits, calendar_event_back, contacts
 - The answer names such a parcel in one sentence (the writer's `notice`: the decision and the warning beside the card).
 
 ## When does a proposal to delete a contact get refused?
-- When a user account or an ERP account holds the contact: `ws_change_delete_blocked()` asks `pg_contact_delete_refusals()` when the proposal is made and when it is applied, and `ws_change_write_contact()` asks again before the DELETE. The sentences are the shared ones of Edit Contact (#19128).
+- When a user account or an ERP account holds the contact, or a finished order of it has no invoice yet (#22804; its number is told to the asker alone): `ws_change_delete_blocked()` asks `pg_contact_delete_refusals()` when the proposal is made and when it is applied, and `ws_change_write_contact()` asks again before the DELETE. The sentences are the shared ones of Edit Contact (#19128).
 
 ## Who hears of a calendar event saved unpublished by a proposal or the API?
 - Those who may publish it, by the bell line "Event waits for being published": `pg_calendar_event_waits_saved()` runs after the write in `ws_change_write_calendar_event()` and in the create, update and delete of `api/resources/calendars.php`, as in Add Event and Edit Event (#19624). The person is the one the change is written for; for the API it is the application's owner.

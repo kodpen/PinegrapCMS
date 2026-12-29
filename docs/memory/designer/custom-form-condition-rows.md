@@ -19,7 +19,9 @@ module: custom_form
 
 ## What moves a rule?
 - Renaming a field (`_cfRenameField()`) moves every rule naming it, in either shape (`_cfRuleRenameField()`).
-- Changing an option's value in the Options panel (`_sdBindChoices()` commit, `_cfMoveRuleAnswers()` before `_sdWriteChoices()`) moves the answer in every rule on that field (`_cfRuleRenameAnswer()`), in either shape. Only a row-by-row change of the same count of options is followed; the bulk editor with a changed count is not. A label change keeps the value, so nothing moves.
+- Changing an option's value in the Options panel (`_sdBindChoices()` commit, `_cfMoveRuleAnswers()` before `_sdWriteChoices()`) moves the answer in every rule on that field (`_cfRuleRenameAnswer()`), in either shape.
+- Only a row-by-row change of the same count of options is followed; the bulk editor with a changed count is not. Only an answer that is gone moves, to one that is new, so options put in another order keep their rules (`_cfMoveRuleTexts()`). A label change keeps the value, so nothing moves.
+- A renamed column of a table question moves the rules of each of its rows, from the panel or typed in the head's cell (`custom-form-table.md`).
 
 ## Tests?
 - `tests/custom_form_condition_rows_test.php` runs the pure helpers under Node (old shape read untouched, store per test, both renames) and reads the wiring; `tests/custom_form_shown_when_test.php` the panel row.

@@ -306,6 +306,22 @@
         return out;
     }
 
+    // The last day of a series once its newest copy goes to another day, as
+    // ws_recurrence_moved_end() finds it: as many copies follow as before.
+    function movedEnd(series, from, to) {
+        // Days and weeks are all of one length.
+        if ((series.frequency !== 'monthly') && (series.frequency !== 'yearly')) {
+            return addDays(series.end_date, between(from, to));
+        }
+
+        var rule = { frequency: series.frequency, interval: series.interval || 1, weekdays: [], anchor: series.anchor_date || from, after: from, end: series.end_date };
+        var left = upcoming(rule, 800).length;
+
+        rule.anchor = to;
+
+        return nth(rule, left);
+    }
+
     // The next copies one at a time, the way the server hands them out: each
     // counted as done on its due date, a copy whose start falls within the
     // days of the one before is passed over.
@@ -374,8 +390,9 @@
      * @param {Object}      helpers   api, ask, toast, done (close and refresh), open (another task)
      * @param {Object}      dates     start, due (the date inputs), startRow, dueRow (their form
      *                                rows), department (the department select, whose days off count)
-     * @return {{node: HTMLElement, words: function, value: function}}  words: the rule as a
-     *                                sentence, '' without one
+     * @return {{node: HTMLElement, words: function, takes: function, value: function}}  words:
+     *                                the rule as a sentence, '' without one; takes: what the next
+     *                                copy takes from this task, '' where none is made from it
      */
     function field(task, defaults, editable, helpers, dates) {
         var current = (task && task.recurrence) ? task.recurrence : null;
@@ -385,6 +402,8 @@
         var id = 'ws-repeat-' + (++uid);
         var start = dates.start;
         var due = dates.due;
+
+        var taken = '';
 
         var wrap = el('div', 'ws-when mb-5');
         var head = el('div', 'ws-when-head');
@@ -580,6 +599,8 @@
         var initialStart = start.value;
         var initialDue = due.value;
         var savedDue = dueDate();
+        // The last day was chosen here: it stays as it was chosen.
+        var endChosen = false;
 
         function department() {
             return (dates.department && parseInt(dates.department.value, 10)) || 0;
@@ -720,6 +741,29 @@
             return (unchanged() && current.label) ? current.label : describe(shape);
         }
 
+        // The due date takes the copies after it along, so the last day goes
+        // with them, as on the Planning Board. Days chosen by name stay, and
+        // so does their last day.
+        function followEnd() {
+            if (!active || older || endChosen || !current.end_date) {
+                return;
+            }
+
+            var shape = rule();
+            var to = dueDate();
+            var goes = shape && (to !== savedDue) && (shape.frequency === current.frequency) && (shape.interval === (current.interval || 1))
+                && ((choice.value === 'weekly') || !shape.weekdays.length);
+            var end = goes ? movedEnd(current, current.base_date || savedDue, to) : current.end_date;
+
+            if (until.value !== end) {
+                until.value = end;
+
+                if (window.pgFields && window.pgFields.refresh) {
+                    window.pgFields.refresh(until);
+                }
+            }
+        }
+
         // ── Drawing ──
 
         function relabel() {
@@ -798,6 +842,7 @@
         }
 
         function refresh() {
+            followEnd();
             relabel();
             dayOffNote();
 
@@ -811,14 +856,31 @@
             summary.classList.toggle('d-none', !on);
             help.classList.toggle('d-none', !on);
 
+            var gap = gapDays();
+            // No copy comes within this task's days, done or not.
+            var held = due.value || '';
+            var next = [];
+
+            if (on) {
+                next = (unchanged() && current.upcoming && current.upcoming.length) ? current.upcoming.slice() : coming(shape, 3, gap, held, department());
+            }
+
             var notes = [];
 
             if (filled) {
                 notes.push(text('repeat_due_filled', dayLabel(filled)));
             }
 
+            // The next copy is made from this one, so what is changed for one
+            // visit goes on to it.
+            taken = (active && !older && editable && next.length) ? text('repeat_next_takes') : '';
+
             if (active && !older && on) {
                 notes.push(text('repeat_follows_date'));
+            }
+
+            if (taken) {
+                notes.push(taken);
             }
 
             notice.textContent = notes.join(' ');
@@ -835,18 +897,7 @@
             line.appendChild(document.createTextNode(' ' + words()));
             summary.appendChild(line);
 
-            var gap = gapDays();
             summary.appendChild(el('div', 'ws-when-span', gap > 0 ? text('repeat_opens_start', gap + 1) : text('repeat_opens_due')));
-
-            // No copy comes within this task's days, done or not.
-            var held = due.value || '';
-            var next = [];
-
-            if (unchanged() && current.upcoming && current.upcoming.length) {
-                next = current.upcoming.slice();
-            } else {
-                next = coming(shape, 3, gap, held, department());
-            }
 
             if (next.length) {
                 var list = el('div', 'ws-when-next');
@@ -930,6 +981,8 @@
         });
 
         ends.addEventListener('change', function () {
+            endChosen = true;
+
             if (ends.value === 'on' && !until.value) {
                 if (window.pgFields) {
                     window.pgFields.focus(until);
@@ -939,6 +992,10 @@
             }
 
             refresh();
+        });
+
+        ['input', 'change'].forEach(function (name) {
+            until.addEventListener(name, function () { endChosen = true; });
         });
 
         [start, due, interval, until].forEach(function (input) {
@@ -982,6 +1039,7 @@
         return {
             node: wrap,
             words: words,
+            takes: function () { return taken; },
             value: function () {
                 if (older) {
                     return null;

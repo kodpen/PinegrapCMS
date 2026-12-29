@@ -21,6 +21,7 @@ $user = validate_user();
 validate_ecommerce_access($user);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_moves.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 
 if (!pg_stock_moves_user_may($user)) {
     output_error(lang('Access denied'));
@@ -47,12 +48,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$stock_product) {
         $liveform->mark_error('transfer_product', pg_stock_transfer_error_text('product'));
     } else {
-        $stock_done = pg_stock_transfer(
-            (int) $stock_product['id'],
-            $_POST['transfer_from'] ?? '',
-            $_POST['transfer_to'] ?? '',
-            $_POST['transfer_quantity'] ?? '',
-            mb_substr(trim((string) ($_POST['transfer_note'] ?? '')), 0, PG_STOCK_NOTE_LENGTH));
+        // The same dialog sent again, its first answer lost, is answered as
+        // before; the units move once.
+        $stock_done = pg_form_saved_once_answer('stock_transfer', function () use ($stock_product) {
+            $done = pg_stock_transfer(
+                (int) $stock_product['id'],
+                $_POST['transfer_from'] ?? '',
+                $_POST['transfer_to'] ?? '',
+                $_POST['transfer_quantity'] ?? '',
+                mb_substr(trim((string) ($_POST['transfer_note'] ?? '')), 0, PG_STOCK_NOTE_LENGTH));
+
+            return $done + array('success' => $done['ok']);
+        });
 
         if ($stock_done['ok']) {
             $liveform->remove_form('view_stock_moves');
@@ -251,7 +258,7 @@ echo
             <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
         </div>
         <div class="dialog-body">
-            ' . get_token_field() . '
+            ' . get_token_field() . pg_form_saved_once_field() . '
             <input type="hidden" name="filters_query" value="' . h($stock_filters_query) . '" />
             <p class="form-text mt-0">' . (pg_stock_closed_ids($stock_locations)
                 ? lang('Moves units of one product from one location to another. At a location closed to sale they leave the product\'s stock; moved to an open one they are for sale again.')

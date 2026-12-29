@@ -13,7 +13,7 @@ description: Proofs of order lines outside the panel: the Site API's routes and 
 ## How is a version sent or approved?
 - By the panel's own functions (`pg_order_proof_panel_send()`, `_approve()`) under the order's ship mark lock, as the application's owner; then `pg_order_proof_tell_buyer()`. The answer has `buyer_mailed`, `not_mailed` (`address`, `page`, `closed`, `failed`) and `not_mailed_text`.
 - The file: a form part `file`, `content_base64` with `name`, or `file_id`. `file_id` needs `files:read` and takes only what `GET /files/{id}` gives (public, no attachment), and the owner must be able to open it: otherwise a key would read a private file through a proof's copy. Owners below Manager cannot hold `files:read`, so their keys upload.
-- 409 `proof_changed`: another version was sent since (`version_was`, or of two senders at once); also the approval of a version that is not the newest. 409 `proof_answered`, `proof_answered_often`, `order_busy`, `order_cancelled`, `order_line_given_back` (refunded in full), `order_incomplete`.
+- 409 `proof_changed`: another version was sent since (`version_was`, or of two senders at once); also the approval of a version that is not the newest. 409 `proof_answered`, `proof_answered_often`, `order_busy`, `order_cancelled`, `order_line_given_back` (refunded in full), `order_booking_over` (its booking is over), `order_incomplete`.
 - The ids end in `send` and `approve`, never `create`: a tool ending so is marked as only adding, and a client would not ask its person.
 
 ## How is a waiting line shipped over the API?

@@ -99,7 +99,50 @@ function api_http_ipv4_in_blocked_range($ip) {
 
 }
 
-// Answers array('ok' => bool, 'ip' => string, 'error' => string).
+// A host as it is looked up and called: a name written in letters of its own
+// language (çiçek.com.tr) in its ASCII form (xn--...), any other as it is.
+// '' for one that has no such form, or none here (no intl extension), and for
+// one with a character no host name has. Pure.
+function api_http_ascii_host($host) {
+
+	$host = (string)$host;
+
+	if (preg_match('/[\x80-\xFF]/', $host)) {
+
+		$ascii = (function_exists('idn_to_ascii') && defined('INTL_IDNA_VARIANT_UTS46') && mb_check_encoding($host, 'UTF-8'))
+			? @idn_to_ascii(mb_strtolower($host, 'UTF-8'), IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46)
+			: false;
+
+		$host = is_string($ascii) ? $ascii : '';
+
+	}
+
+	return preg_match('/\A(?:[a-z0-9._-]+|\[[0-9a-f:.]+\])\z/i', $host) ? $host : '';
+
+}
+
+// An address with its host in that form, everything else as written; '' when
+// the host has none. An address with no host is left to its own check. Pure.
+function api_http_ascii_url($url) {
+
+	$url = (string)$url;
+
+	// The host stands behind the last @ of the part before the path.
+	if (!preg_match('~\A([a-z][a-z0-9+.-]*://(?:[^/?#]*@)?)(\[[^/?#\]]*\]|[^/?#:@]+)(.*)\z~is', $url, $match)) {
+
+		return $url;
+
+	}
+
+	$host = api_http_ascii_host($match[2]);
+
+	return ($host === '') ? '' : $match[1] . $host . $match[3];
+
+}
+
+// Answers array('ok' => bool, 'ip' => string, 'error' => string) and, for an
+// address that may be called, 'url': the address in the form that was checked
+// (api_http_ascii_url()), which is the one to call.
 //
 // $allow_http lets a caller that reads public pages rather than sending
 // credentials (the site importer) accept plain http; the address check is the
@@ -111,6 +154,16 @@ function api_http_check_url($url, $allow_http = false) {
 	if (!is_array($parts) || !isset($parts['scheme']) || !isset($parts['host'])) {
 
 		return array('ok' => false, 'ip' => '', 'error' => 'The address is not a valid URL.');
+
+	}
+
+	$url = api_http_ascii_url($url);
+
+	$parts = ($url === '') ? false : @parse_url($url);
+
+	if (!is_array($parts) || !isset($parts['host']) || (api_http_ascii_host($parts['host']) !== $parts['host'])) {
+
+		return array('ok' => false, 'ip' => '', 'error' => 'The name in this address cannot be used here as it is written. Write its xn-- form.');
 
 	}
 
@@ -150,7 +203,7 @@ function api_http_check_url($url, $allow_http = false) {
 
 	}
 
-	return array('ok' => true, 'ip' => $ip, 'error' => '');
+	return array('ok' => true, 'ip' => $ip, 'error' => '', 'url' => $url);
 
 }
 
@@ -257,7 +310,7 @@ function api_http_request($method, $url, $options = array()) {
 
 	}
 
-	$handle = api_http_curl_handle($url, $settings, $check);
+	$handle = api_http_curl_handle($check['url'], $settings, $check);
 
 	$received = array();
 
@@ -442,7 +495,7 @@ function api_http_request_group($requests) {
 
 		}
 
-		$handle = api_http_curl_handle($request['url'], $settings, $check);
+		$handle = api_http_curl_handle($check['url'], $settings, $check);
 
 		if (!empty($options['response_headers'])) {
 

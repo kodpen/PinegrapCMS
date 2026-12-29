@@ -567,7 +567,7 @@ function ws_runs_ai_list_waiting($asker, &$state, $args)
             'closes'  => ((int) $approval['closes_at'] > 0) ? date('d.m.Y H:i', (int) $approval['closes_at']) : '',
         );
 
-        if (count($approvals) >= $limit) {
+        if (count($approvals) > $limit) {
             break;
         }
     }
@@ -586,12 +586,19 @@ function ws_runs_ai_list_waiting($asker, &$state, $args)
             'date'     => ((int) ($question['created_at'] ?? 0) > 0) ? date('Y-m-d H:i', (int) $question['created_at']) : '',
         );
 
-        if (count($questions) >= $limit) {
+        if (count($questions) > $limit) {
             break;
         }
     }
 
-    $inbox = ws_runs_ai_inbox($asker, $limit);
+    // One more than are told says whether there are others.
+    $inbox = ws_runs_ai_inbox($asker, $limit + 1);
+    $more = array_keys(array_filter(array('approvals' => $approvals, 'questions' => $questions, 'inbox' => $inbox), function ($list) use ($limit) {
+        return count($list) > $limit;
+    }));
+    $approvals = array_slice($approvals, 0, $limit);
+    $questions = array_slice($questions, 0, $limit);
+    $inbox = array_slice($inbox, 0, $limit);
     $tags = array();
 
     foreach (array($approvals, $questions, $inbox) as $list) {
@@ -606,8 +613,9 @@ function ws_runs_ai_list_waiting($asker, &$state, $args)
         'approvals' => $approvals,
         'questions' => $questions,
         'inbox'     => $inbox,
+    ) + ($more ? array('more' => 'Only the first ' . $limit . ' are listed of: ' . implode(', ', $more) . '. There are more, so ' . $limit . ' is not their number.') : array()) + array(
         'note'      => (empty($approvals) && empty($questions) && empty($inbox))
-            ? 'Nothing waits for the person who asked here.'
-            : 'Read only: nothing was approved, answered or marked read. The person answers an approval or a question on its message in the channel.',
+            ? 'Nothing waits for the person who asked here. Unread direct messages are not looked at.'
+            : 'Read only: nothing was approved, answered or marked read. The person answers an approval or a question on its message in the channel. Unread direct messages are not looked at.',
     );
 }

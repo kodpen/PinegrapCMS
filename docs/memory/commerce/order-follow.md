@@ -8,7 +8,7 @@ module: order_follow
 - An exchange order made from a return (`follows_kind` `exchange`) and an order sent again (`resend_broken`, `resend_lost`, `resend_wrong`, `resend_other`). The rules: `order-exchanges-scope.md`. The doors that make them load the file with `require_once`; `functions.php` never does.
 
 ## Why is it not made by Create Order?
-- Create Order makes a counter sale: no recipient, the base currency, no order mail. `pg_order_follow_write()` is built like a subscription's renewal order (`pg_subscription_renewal_*`): the first order's buyer, billing and delivery addresses, tax details, `prices_include_tax`, language, market, currency and rate. No new rate: what was paid then is worth the same now.
+- Create Order makes a counter sale: no recipient, the base currency, no order mail. `pg_order_follow_write()` is built like a subscription's renewal order (`pg_subscription_renewal_*`): the first order's buyer, billing and delivery addresses, tax details, the ERP account it is billed to (`erp_account_id`: the mother who pays), `prices_include_tax`, language, market, currency and rate. No new rate: what was paid then is worth the same now.
 
 ## Who decides its prices?
 - The caller. Nothing in the file applies an offer, a coupon, points or a gift card, and `pg_order_complete()` takes the sums as given: tried on 2026-12-26 with an automatic 10% offer and a free shipping offer switched on, the order kept its prices and total.

@@ -423,15 +423,19 @@ function pg_oss_rate_label($rate, $decimal)
 
 /**
  * Minor units as the screen writes them, in the panel's separators: 123456
- * is "1.234,56" on a Turkish panel. Pure.
+ * is "1.234,56" on a Turkish panel, and a whole amount of a currency without
+ * decimals has none. Pure.
  *
- * @param int   $cents
- * @param array $separators pg_number_separators()
+ * @param int    $cents
+ * @param array  $separators pg_number_separators()
+ * @param string $currency   its code
  * @return string plain text
  */
-function pg_oss_money_text($cents, array $separators)
+function pg_oss_money_text($cents, array $separators, $currency = 'EUR')
 {
-    return number_format((int) $cents / 100, 2, (string) $separators['decimal'], (string) $separators['thousands']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+
+    return number_format((int) $cents / 100, pg_money_decimals((int) $cents / 100, $currency), (string) $separators['decimal'], (string) $separators['thousands']);
 }
 
 /**

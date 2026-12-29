@@ -359,7 +359,7 @@ $gift_cards = array(
 $figures = array(
     array('value' => '6', 'label' => lang('Destinations on four continents')),
     array('value' => '12', 'label' => lang('Travellers at most in a group')),
-    array('value' => '4.9', 'label' => lang('Average traveller rating')),
+    array('value' => lang('4.9'), 'label' => lang('Average traveller rating')),
     array('value' => '15', 'label' => lang('Years of guiding')),
 );
 

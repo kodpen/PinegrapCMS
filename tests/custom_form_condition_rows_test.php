@@ -183,3 +183,72 @@ function test_custom_form_condition_rows_wiring()
 	$rename = cf_cond_rows_test_function($source, '_cfRulesRename');
 	pg_assert_contains('_cfRuleRenameField(rules[kind], was, name)', $rename);
 }
+
+// A form of a table question (rows "quick" and "polite") and a field shown
+// when "quick" is answered Disagree; the JSON $body prints, run with the
+// designer's own helpers, or null without Node.
+function cf_cond_rows_test_table($body)
+{
+	$source = cf_cond_rows_test_source();
+	$defs = "var type = 0; function gid() { return 'n' + (++type); }\nfunction _sdT(s) { return s; }\n"
+		. "function createNode(type, props, children) { return { _id: gid(), type: type, props: props, children: children || [] }; }\n"
+		. "var _cfTableUid = gid, _cfWidgetOf = function () { return { tree: form }; }, _cfControlName = function (n) { return _cfNodeAttr(n, 'name'); };\n";
+
+	foreach (array('_cfTableKids', '_cfTableParts', '_cfTableCols', '_cfTableRowHead', '_cfTableRadios', '_cfTableHeadCell', '_cfTableCell', '_cfTableRow', '_cfTableAnswer', '_cfTableEdit', '_cfTableSync', '_cfNodeText', '_cfSetNodeText', '_cfNodeAttr', '_cfHasAttr', '_cfSetAttr', '_cfInputType', '_cfTagOf', '_cfTableRowClean', '_cfTableIdClean', '_cfIsTableQ', '_cfRec', '_cfRulesOf', '_cfWriteRules', '_cfRuleNodesOf', '_cfMoveRuleAnswers', '_cfMoveRuleTexts') as $name) {
+		$defs .= (strpos($source, '    function ' . $name . '(') === false) ? "function " . $name . "() {}\n" : cf_cond_rows_test_function($source, $name) . "\n";
+	}
+
+	return cf_cond_rows_test_node($defs . <<<'JS'
+var cols = ['Disagree', 'Neutral', 'Agree'];
+var head = createNode('semantic', { tag: 'tr' }, [createNode('semantic', { tag: 'td' })].concat(cols.map(_cfTableHeadCell)));
+var table = createNode('semantic', { tag: 'table', _attrs: [{ name: 'data-pg-table', value: 'tq1' }] }, [
+    createNode('semantic', { tag: 'thead' }, [head]),
+    createNode('semantic', { tag: 'tbody' }, [_cfTableRow('tq1', 'Quick', 'quick', cols, false), _cfTableRow('tq1', 'Polite', 'polite', cols, false)])
+]);
+var why = createNode('semantic', { tag: 'input', _attrs: [{ name: 'name', value: 'why' }] });
+why.props._cf = { rules: { shown_when: { join: 'all', conds: [{ field: 'quick', op: 'is', answers: ['Disagree'] }] } } };
+var form = createNode('root', {}, [table, why]);
+var waits = function () { return why.props._cf.rules.shown_when.conds[0].answers; };
+var stored = function () { return _cfTableRadios(_cfTableParts(table).rows[1]).map(function (r) { return _cfNodeAttr(r, 'value'); }); };
+JS
+	. $body);
+}
+
+// A renamed column of a table question takes the rules that wait for it.
+function test_custom_form_condition_rows_table_column_renamed()
+{
+	$got = cf_cond_rows_test_table("_cfTableEdit(form, table, 'col-set', 0, 'Not happy'); return [waits(), stored()];");
+
+	if ($got !== null) {
+		pg_assert_same(array(array('Not happy'), array('Not happy', 'Neutral', 'Agree')), $got);
+	}
+}
+
+// A column's head typed over in its own cell is the answer that is stored.
+function test_custom_form_condition_rows_table_head_typed_over()
+{
+	$got = cf_cond_rows_test_table("head.children[1].props.text = 'Not happy'; var on = _cfTableSync(form); return [on, waits(), stored(), _cfTableSync(form)];");
+
+	if ($got !== null) {
+		pg_assert_same(array(true, array('Not happy'), array('Not happy', 'Neutral', 'Agree'), false), $got);
+	}
+
+	// A head taken out alone, or two alike, names no column.
+	$got = cf_cond_rows_test_table("head.children.splice(1, 1); _cfTableSync(form); var a = stored(); head.children[1].props.text = 'Agree'; _cfTableSync(form); return [a, stored(), waits()];");
+
+	if ($got !== null) {
+		$cols = array('Disagree', 'Neutral', 'Agree');
+		pg_assert_same(array($cols, $cols, array('Disagree')), $got);
+	}
+}
+
+// Options put in another order keep their rules; a renamed one takes them.
+function test_custom_form_condition_rows_options_reordered()
+{
+	$list = "var l = function (a) { return a.map(function (v) { return { value: v }; }); }, q = _cfTableRadios(_cfTableParts(table).rows[0])[0];";
+	$got = cf_cond_rows_test_table($list . "_cfMoveRuleAnswers(q, l(['Agree', 'Disagree']), l(['Disagree', 'Agree'])); var a = waits(); _cfMoveRuleAnswers(q, l(['Agree', 'Disagree']), l(['Agree', 'No'])); return [a, waits()];");
+
+	if ($got !== null) {
+		pg_assert_same(array(array('Disagree'), array('No')), $got);
+	}
+}

@@ -7,6 +7,7 @@ module: privacy_gift_recipients
 ## What do the two screens name? (architect, 2026-12-25, #20736)
 - Personal data erasure and Personal data export name, as a count with a link to each order, other people's orders whose recipient has the person's name together with their phone number or their full address. Never the name alone. The card is "Other people's orders sent to this person".
 - The export's file stays as it is; its screen says the count and that these orders are not in the file.
+- Places of other people's orders that carry the e-mail address have a card and ticks of their own, and a ticked place is in the file: `privacy-order-places.md`.
 
 ## When is a recipient a match?
 - The name: one of the person's names (`pg_privacy_person_names()`) and nothing more, in any case, with or without Turkish letters.

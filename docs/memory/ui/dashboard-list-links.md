@@ -9,8 +9,9 @@ description: Dashboard greeting and card links open their list on the period and
 - Forms this week, the "N new forms" chip, the Pending forms tile, the "Forms · N" shortcut and the pipeline card's Forms box: `pg_form_visitor_list_url()`, what visitors sent, dates by submission, every other filter reset (`greeting-forms-from-visitors.md`).
 - Refunds (greeting and Operations Desk "N more waiting"): `reset=true&status=refund_pending&type=any` from the oldest waiting order's `order_date`; the count is all time and all types, the list's own default is a month of every type (orders-list-hidden-by-filters.md).
 - Pending shipments: `reset=true&type=any&quick=to_ship` over the same 30 days the greeting counted (`pg_order_to_ship_list_url()`), the quick filter it counts with.
-- New dashboard: the Orders today tile, the "Orders · N" shortcut and the "N new orders" chip through `pg_dashboard_v2_counted_list_url()` (`includes/dashboard/v2/figures.php`): orders `reset=true&type=any`; "N tasks done" opens My Tasks with `status=closed` (`dashboard-v2-walk-head.md`).
+- New dashboard: the Orders today tile, the "Orders · N" shortcut and the "N new orders" chip through `pg_dashboard_v2_counted_list_url()` (`includes/dashboard/v2/figures.php`): orders `reset=true&status=placed&type=any`; "N tasks done" opens My Tasks with `status=closed` (`dashboard-v2-walk-head.md`).
 - Baskets: the greeting's "N baskets" (the week) and the new dashboard's Carts box (its period, `pg_dashboard_v2_pipeline_carts_url()`) open `reset=true&status=incomplete&type=any` over what they counted (#12950). Before, the list's default month: "Today: 2 left" listed a month of carts beside an Orders box that opened its period.
+- `status=placed` ("All but incomplete" in the Orders list's Status filter) is what the order figures count: every order but the carts, cancelled ones too. The Orders card's See all and the Activity card's All Orders send it as well. Before, the links sent no status, the list opened on complete or exported, and a cancelled order was counted but not listed.
 - Left as it is: the welcome card.
 
 ## Which screen does a named shortcut open?

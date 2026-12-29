@@ -328,6 +328,49 @@ function ws_task_reader_today()
 }
 
 /**
+ * The hour of the reader's own clock, 0 to 23, for a greeting: their time
+ * zone when they have one, else the site's.
+ *
+ * @param int|null $now unix time, now when null
+ * @return int
+ */
+function ws_task_reader_hour($now = null)
+{
+    $date = new DateTime('@' . (int) (($now === null) ? time() : $now));
+    $date->setTimezone(pg_timezone_object(pg_time_uses_user_zone(array()) ? (string) USER_TIMEZONE : (string) date_default_timezone_get()));
+
+    return (int) $date->format('G');
+}
+
+/**
+ * Today where a person is, who need not be the one signed in: a line of the
+ * bell or a push is worded for its reader, whoever's request wrote it.
+ *
+ * @param int $user_id
+ * @return string Y-m-d, the site's day for a person with no time zone
+ */
+function ws_task_today_of($user_id)
+{
+    if (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID') && ((int) USER_ID === (int) $user_id)) {
+        return ws_task_reader_today();
+    }
+
+    return ws_task_day_in_zone(time(), (string) db_value("SELECT timezone FROM user WHERE user_id = '" . (int) $user_id . "'"));
+}
+
+/**
+ * A task as a panel answers it to the person who asked: its due text and
+ * "overdue" by their own day, as in the list the answer is drawn into.
+ *
+ * @param array $task ws_tasks row
+ * @return array ws_task_brief()
+ */
+function ws_task_brief_reader($task)
+{
+    return ws_task_brief(array('_ws_today' => ws_task_reader_today()) + $task, ws_task_assignee_ids($task['id']));
+}
+
+/**
  * Task rows with what ws_task_brief() reads beside the row handed in, read
  * for all of them at once: the time spent, the open tasks they wait for,
  * the proposals waiting, labels, files, fields and parents.
@@ -527,6 +570,9 @@ function ws_task_brief($task, $assignees)
  */
 function ws_task_detail($viewer, $task)
 {
+    // The drawer says "Today" and "overdue" by the reader's own day, as the
+    // list it was opened from.
+    $task['_ws_today'] = ws_task_reader_today();
     $assignees = ws_task_assignee_ids($task['id']);
     $before = ws_tasks_ahead($viewer, array($task), array((int) $task['id'] => $assignees));
     $detail = ws_task_brief($task, $assignees);
@@ -914,12 +960,30 @@ function ws_task_create_check($viewer, $data)
 }
 
 /**
+ * When a task was finished and by whom, for the status it gets: a task made
+ * as done is finished the moment it is made, or the lists and figures of
+ * finished work, which count from this time, never show it. Pure.
+ *
+ * @param string $status
+ * @param int    $user_id
+ * @param int    $now
+ * @return int[] completed_at, completed_by
+ */
+function ws_task_finished_fields($status, $user_id, $now)
+{
+    $done = ($status === 'done');
+
+    return array('completed_at' => $done ? (int) $now : 0, 'completed_by' => $done ? (int) $user_id : 0);
+}
+
+/**
  * Creates a task.
  *
  * @param array $viewer
  * @param array $data    title, description, status, priority, start_date, due_date,
  *                       estimate_minutes, department_id, channel_id, source_message_id,
- *                       assignees (ids), refs (tokens), app_id (the application
+ *                       assignees (ids), refs (tokens), stage_id (the column of its channel's
+ *                       board, of the task's status), app_id (the application
  *                       that creates it, 0 for a person; left out: the request's)
  * @return array ok, error, field, task_id
  */
@@ -935,12 +999,13 @@ function ws_task_create($viewer, $data)
     $clean = $check['clean'];
     $assignees = $clean['assignees'] ?? array();
     $now = time();
+    $finished = ws_task_finished_fields((string) ($clean['status'] ?? 'todo'), (int) $viewer['id'], $now);
     $date = function ($value) {
         return ($value === null) ? 'NULL' : "'" . e($value) . "'";
     };
 
     db("INSERT INTO ws_tasks (title, description, channel_id, source_message_id, creator_id, department_id,
-            status, priority, start_date, due_date, estimate_minutes, created_at, updated_at)
+            status, priority, start_date, due_date, estimate_minutes, completed_at, completed_by, created_at, updated_at)
         VALUES (
             '" . e($clean['title']) . "',
             '" . e($clean['description'] ?? '') . "',
@@ -953,6 +1018,8 @@ function ws_task_create($viewer, $data)
             " . $date($clean['start_date'] ?? null) . ",
             " . $date($clean['due_date'] ?? null) . ",
             '" . (int) ($clean['estimate_minutes'] ?? 0) . "',
+            '" . $finished['completed_at'] . "',
+            '" . $finished['completed_by'] . "',
             '" . $now . "',
             '" . $now . "')");
 
@@ -1177,6 +1244,103 @@ function ws_task_update_check($viewer, $task, $data)
     }
 
     return $check + array('assignees' => $assignees, 'added' => $added);
+}
+
+/**
+ * What a form changed since it was opened: the fields it sends that differ
+ * from the ones it was opened with. A form sent without its opening values
+ * is taken as it is. Pure.
+ *
+ * @param array      $sent the form's fields
+ * @param array|null $was  the same fields as the form opened with them
+ * @return array
+ */
+function ws_form_changes($sent, $was)
+{
+    $said = function ($value) {
+        return is_array($value) ? (string) json_encode($value) : (is_bool($value) ? (string) (int) $value : (string) $value);
+    };
+    $changed = array();
+
+    foreach ((array) $sent as $field => $value) {
+        if (!is_array($was) || !array_key_exists($field, $was) || ($said($value) !== $said($was[$field]))) {
+            $changed[$field] = $value;
+        }
+    }
+
+    return $changed;
+}
+
+/**
+ * A list a form changed, laid over the list as it is stored now: what the
+ * form added goes in, what it took out goes, and the rest stays as somebody
+ * else left it meanwhile. Pure.
+ *
+ * @param array $stored
+ * @param array $was  the list the form opened with
+ * @param array $sent the list the form sends
+ * @return array
+ */
+function ws_form_list($stored, $was, $sent)
+{
+    $kept = array_diff((array) $stored, array_diff((array) $was, (array) $sent));
+
+    return array_values(array_unique(array_merge($kept, array_diff((array) $sent, (array) $was))));
+}
+
+/**
+ * A task form's request as only what the person changed on it, so a save
+ * leaves alone what a colleague changed while the form was open. The form
+ * sends the values it opened with as 'was'; without them nothing changes
+ * here. The repeat goes along with a date: it moves the series with it.
+ *
+ * @param array    $request
+ * @param int[]    $people the people on the task now
+ * @param string[] $refs   the tags of the records on the task now
+ * @return array
+ */
+function ws_task_form_request($request, $people, $refs)
+{
+    if (!isset($request['was']) || !is_array($request['was'])) {
+        return $request;
+    }
+
+    $was = $request['was'];
+    $changed = ws_form_changes($request, $was);
+
+    if ((array_key_exists('due_date', $changed) || array_key_exists('start_date', $changed)) && array_key_exists('recurrence', $request)) {
+        $changed['recurrence'] = $request['recurrence'];
+    }
+
+    if (isset($changed['assignees'], $was['assignees'])) {
+        $changed['assignees'] = ws_form_list(array_map('intval', $people), array_map('intval', (array) $was['assignees']), array_map('intval', (array) $changed['assignees']));
+    }
+
+    if (isset($changed['refs'], $was['refs'])) {
+        $changed['refs'] = ws_form_list($refs, (array) $was['refs'], (array) $changed['refs']);
+    } elseif (!empty($changed['files_out'])) {
+        // The files taken out of the description leave this list.
+        $changed['refs'] = $refs;
+    }
+
+    // Always part of the request, also where the form opened with the same.
+    $changed['task_id'] = $request['task_id'] ?? 0;
+    unset($changed['was']);
+
+    return $changed;
+}
+
+/**
+ * The tags of the records on a task, as its form holds them: the people and
+ * the departments its words name are not among them.
+ *
+ * @param int $task_id
+ * @return string[]
+ */
+function ws_task_form_refs($task_id)
+{
+    return array_map('strval', (array) db_values("SELECT CONCAT('<#', ref_type, ':', ref_id, '>') FROM ws_refs
+        WHERE source_type = 'task' AND source_id = '" . (int) $task_id . "' AND ref_type NOT IN ('user', 'dept')"));
 }
 
 /**
@@ -1410,6 +1574,21 @@ function ws_task_set_status_check($viewer, $task, $status)
 }
 
 /**
+ * After a move that found the task no longer in the status it was read in:
+ * is there still something to move? Not where somebody else brought it to
+ * the status asked, nor where it reads as it did. Pure.
+ *
+ * @param string $read  the status it was read in
+ * @param string $now   the status it has now
+ * @param string $asked the status asked for
+ * @return bool
+ */
+function ws_task_status_moved($read, $now, $asked)
+{
+    return ($now !== $asked) && ($now !== $read);
+}
+
+/**
  * Moves a task to another status and says so where it matters: the person
  * who created it hears that it is done, and the channel it came from gets a
  * line when it is finished. The task goes to the given column of its
@@ -1437,15 +1616,26 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
 
     $now = time();
     $done = ($status === 'done');
+    $finished = ws_task_finished_fields($status, (int) $viewer['id'], $now);
 
     db("UPDATE ws_tasks SET
             status = '" . e($status) . "',
-            completed_at = '" . ($done ? $now : 0) . "',
-            completed_by = '" . ($done ? (int) $viewer['id'] : 0) . "',
+            completed_at = '" . $finished['completed_at'] . "',
+            completed_by = '" . $finished['completed_by'] . "',
             " . (ws_channel_stages_ready() ? "stage_id = '" . (int) $stage_id . "'," : '') . "
             " . (ws_board_place_ready() ? "board_position = 0," : '') . "
             updated_at = '" . $now . "'
-        WHERE id = '" . (int) $task['id'] . "'");
+        WHERE id = '" . (int) $task['id'] . "' AND status = '" . e((string) $task['status']) . "'");
+
+    // Somebody else moved it since it was read: a task they moved here is
+    // told by them alone, any other is moved from where it stands now.
+    if (mysqli_affected_rows(db::$con) < 1) {
+        $now_task = ws_task($task['id']);
+
+        return ($now_task && ws_task_status_moved((string) $task['status'], (string) $now_task['status'], $status))
+            ? ws_task_set_status($viewer, $now_task, $status, $stage_id)
+            : array('ok' => true, 'error' => '');
+    }
 
     // Each person's own place of it on My Tasks belonged to the column left.
     if (ws_board_mine_ready()) {
@@ -1931,6 +2121,13 @@ function ws_tasks_filters_sql($filters)
             AND r.ref_type = '" . e($filters['ref_type']) . "' AND r.ref_id = '" . (int) $filters['ref_id'] . "'";
     }
 
+    // Beside another scope than their own.
+    foreach (array('in_department' => 't.department_id', 'in_channel' => 't.channel_id') as $key => $column) {
+        if ((int) ($filters[$key] ?? 0) > 0) {
+            $where[] = $column . " = '" . (int) $filters[$key] . "'";
+        }
+    }
+
     if (!empty($filters['updated_since'])) {
         $where[] = "t.updated_at >= '" . (int) $filters['updated_since'] . "'";
     }
@@ -2016,7 +2213,9 @@ function ws_tasks_filters_sql($filters)
  * @param array $viewer
  * @param array $filters scope (mine | created | department | channel | all),
  *                       status (open | done | all | a status), department_id,
- *                       channel_id, from, to (due date range), ref_type, ref_id,
+ *                       channel_id (each read by its own scope;
+ *                       in_department and in_channel narrow any scope),
+ *                       from, to (due date range), ref_type, ref_id,
  *                       updated_since, delegate (any | none | an assistant's
  *                       key), limit, agent_channels ('' | include |
  *                       only; only the readers that pass it leave agent
@@ -2539,7 +2738,7 @@ function ws_task_card_html($viewer, $task, $assignees)
         return '<div class="ws-task-card ws-task-card-hidden">' . h(ws_task_number($task['id'])) . '</div>';
     }
 
-    $brief = ws_task_brief($task, $assignees);
+    $brief = ws_task_brief(array('_ws_today' => ws_task_reader_today()) + $task, $assignees);
     $can_edit = ws_can_edit_task($viewer, $task, $assignees);
 
     $people = '';

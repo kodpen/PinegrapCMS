@@ -111,7 +111,7 @@ function pg_booking_agenda_rooms($scope, $asked, $start, $end, $under_way, $stat
 
 /**
  * What stands in the way of a booking's rooms and devices (pure but for
- * lang()): one switched off, or out of use while the booking lasts. A booking
+ * lang()): one switched off, or out of use in what is left of the booking. A booking
  * that is over, or stands no more, needs nobody to act and has none.
  *
  * @param array $rooms     what it took: rows with id
@@ -143,7 +143,7 @@ function pg_booking_agenda_room_faults($rooms, $resources, $booking, $now)
         }
 
         foreach (pg_booking_resource_closed($resource['exceptions'], new DateTimeZone(date_default_timezone_get())) as $range) {
-            if (((int) $booking['start_at'] < $range[1]) && ((int) $booking['end_at'] > $range[0])) {
+            if ((max((int) $booking['start_at'], (int) $now) < $range[1]) && ((int) $booking['end_at'] > $range[0])) {
                 $faults[] = lang(array('string' => '{var:1} is out of use at this time', 'vars' => $resource['name']));
                 break;
             }
@@ -350,7 +350,7 @@ function pg_booking_agenda_rooms_open($booking, $now)
 
 /**
  * The needs of an existing booking's service with what may be chosen for
- * each at the booking's own time: the free ones of the group, and the first
+ * each at the booking's time, or what is left of it: the free ones of the group, and the first
  * one it has of it. Pure but for lang().
  *
  * @param array $service   with needs and needs_busy, as long as the booking
@@ -399,13 +399,14 @@ function pg_booking_agenda_need_choices($service, $rooms, $resources, $start)
  */
 function pg_booking_agenda_booking_needs($booking, $service, $resources, $now)
 {
-    if (!pg_booking_agenda_rooms_open($booking, $now) || ((int) ($service['needs_resources'] ?? 0) !== 1)) {
-        $service = array();
-    } else {
+    $rest = array('start' => (int) $booking['start_at'], 'service' => array());
+
+    if (pg_booking_agenda_rooms_open($booking, $now) && ((int) ($service['needs_resources'] ?? 0) === 1)) {
         $service = pg_booking_service_with_needs(pg_booking_service_as_booked($service, $booking), (int) $booking['start_at'], (int) $booking['end_at'], $now, (int) $booking['id'], $resources);
+        $rest = pg_booking_service_rest($service, (int) $booking['start_at'], $now);
     }
 
-    return pg_booking_agenda_need_choices($service, $booking['rooms'] ?? array(), $resources, (int) $booking['start_at']);
+    return pg_booking_agenda_need_choices($rest['service'], $booking['rooms'] ?? array(), $resources, $rest['start']);
 }
 
 /**

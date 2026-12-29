@@ -213,3 +213,48 @@ function test_ws_task_refs_without_files()
 	pg_assert_same(array('<#file:12>', '<#order:1>'), ws_task_refs_without_files($refs, array('1'), array('see <#file:12>')), 'another file\'s note does not hold it');
 	pg_assert_same($refs, ws_task_refs_without_files($refs, array(), array()), 'nothing taken out');
 }
+
+// A canvas is tagged while its picture is blank and drawn a moment later
+// over the same name: the address has to change with it, and only then.
+function test_ws_task_files_picture_address_changes_when_it_is_drawn()
+{
+	$resolved = array(
+		'file:9' => array('label' => 'canvas.png', 'url' => '/canvas.png', 'known' => true),
+		'file:5' => array('label' => 'offer.pdf', 'url' => '/offer.pdf', 'known' => true),
+		'file:6' => array('label' => 'File', 'url' => '', 'known' => false),
+	);
+	$list = function ($timestamp) use ($resolved) {
+		$rows = array(
+			array('id' => 9, 'size' => 1, 'folder' => 2, 'timestamp' => $timestamp),
+			array('id' => 5, 'size' => 2, 'folder' => 2, 'timestamp' => $timestamp),
+			array('id' => 6, 'size' => 3, 'folder' => 2, 'timestamp' => $timestamp),
+		);
+
+		return ws_task_files_list(array(9, 5, 6), $resolved, ws_task_files_alive($rows, array()), array(), ws_task_files_stamps($rows));
+	};
+	$blank = $list(1700000000);
+	$drawn = $list(1700000007);
+
+	pg_assert_same('/canvas.png?v=1700000000', $blank[0]['url'], 'the change time is in the address');
+	pg_assert_same('/canvas.png?v=1700000000&w=320', $blank[0]['thumb'], 'and in the 320 px copy\'s');
+	pg_assert_same('/canvas.png?v=1700000007', $drawn[0]['url'], 'drawn: another address');
+	pg_assert_same('/canvas.png?v=1700000007&w=320', $drawn[0]['thumb'], 'drawn: another copy');
+	pg_assert_same('/canvas.png?v=1700000007', ws_task_cover_choice(0, $drawn)['url'], 'the cover follows');
+	pg_assert_same($drawn, $list(1700000007), 'untouched: the same address');
+	pg_assert_same('/offer.pdf', $drawn[1]['url'], 'a file that is no picture stays bare');
+	pg_assert_same('', $drawn[2]['url'], 'a file the reader may not open has no address');
+	pg_assert_same('/canvas.png', $list(0)[0]['url'], 'no change time: bare');
+}
+
+// An open board reads its tasks again when their updated_at moves, so every
+// way a canvas's picture is drawn moves it.
+function test_ws_task_files_drawn_is_told_by_every_drawing()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
+
+	foreach (array('pg_picture_drawing_claim', 'ws_canvas_picture_take', 'ws_canvas_draw_now') as $function) {
+		pg_assert_contains('ws_task_files_drawn(', pg_test_function_source($function), $function);
+	}
+}

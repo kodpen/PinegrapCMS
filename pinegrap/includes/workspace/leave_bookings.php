@@ -4,7 +4,7 @@
  *
  * Workspace - a leave or a holiday saved on the plan over bookings already
  * made: the item is saved as it is, and the answer says how many bookings of
- * the people it covers start inside its days, with the way to them on the
+ * the people it covers have a part inside its days, with the way to them on the
  * bookings agenda. Only somebody who may see those bookings there is told.
  *
  *   ws_leave_bookings_answer($answer, $user)   the calendar's save, called by

@@ -894,6 +894,84 @@ function pg_course_member_pairs($pairs)
 }
 
 /**
+ * When each member's access to a course ends: the latest day of the rights
+ * on its folder and the folders above. An editor's right and a staff
+ * account's have no end. Pure.
+ *
+ * @param array $rows user_id, user_role, aclfolder_rights, expiration_date
+ *                    (null rights: the account holds none)
+ * @return array account id => Y-m-d, '' without an end; no entry: no access
+ */
+function pg_course_access_ends(array $rows)
+{
+    $ends = array();
+
+    foreach ($rows as $row) {
+        $user_id = (int) $row['user_id'];
+        $rights = (int) $row['aclfolder_rights'];
+        $day = (string) $row['expiration_date'];
+
+        if (((int) $row['user_role'] < 3) || ($rights === 2) || (($rights === 1) && in_array($day, array('', '0000-00-00'), true))) {
+            $ends[$user_id] = '';
+        } elseif (($rights === 1) && (($ends[$user_id] ?? $day) !== '')) {
+            $ends[$user_id] = max($ends[$user_id] ?? $day, $day);
+        }
+    }
+
+    return $ends;
+}
+
+/**
+ * pg_course_access_ends() of a course's members, or null when its folder is
+ * not private: a right has no say there.
+ *
+ * @param array $ids       account ids
+ * @param int   $folder_id
+ * @return array|null
+ */
+function pg_course_access_ends_of(array $ids, $folder_id)
+{
+    if (!$ids || (get_access_control_type((int) $folder_id) !== 'private')) {
+        return null;
+    }
+
+    $rows = db_items(
+        "SELECT user.user_id, user.user_role, aclfolder.aclfolder_rights, aclfolder.expiration_date
+        FROM user
+        LEFT JOIN aclfolder ON (aclfolder.aclfolder_user = user.user_id)
+            AND (aclfolder.aclfolder_folder IN (" . implode(', ', array_map('intval', pg_course_folder_ids($folder_id))) . "))
+        WHERE user.user_id IN (" . implode(',', array_map('intval', $ids)) . ")");
+
+    return is_array($rows) ? pg_course_access_ends($rows) : null;
+}
+
+/**
+ * The Access ends on cell of the learners list.
+ *
+ * @param string|null|false $ends  access_ends of a learner's row
+ * @param string            $today Y-m-d
+ * @return array pg_list_cell()
+ */
+function pg_course_access_cell($ends, $today)
+{
+    if (($ends === false) || ($ends === null) || ($ends === '')) {
+        $text = ($ends === null) ? lang('No access') : (($ends === '') ? lang('No end date') : '');
+
+        return pg_list_cell('<span class="pg-text-meta">' . h($text) . '</span>', 'align-middle', array('data-pg-sort-value' => ($ends === '') ? 99999999 : 0));
+    }
+
+    // The short date in the pill: the long one is cut off on a phone.
+    $html = ($ends < $today)
+        ? '<span class="pg-pill pg-tone-rose">' . h(lang(array('string' => 'Ended on {var:1}', 'vars' => array(prepare_form_data_for_output($ends, 'date', false))))) . '</span>'
+        : h(get_absolute_time(array('timestamp' => strtotime($ends . ' 12:00:00'), 'type' => 'date', 'format' => 'plain_text', 'timezone_type' => 'site')));
+
+    return pg_list_cell_export(pg_list_cell(
+        $html,
+        'align-middle',
+        array('data-pg-sort-value' => str_replace('-', '', $ends))), 'date', $ends);
+}
+
+/**
  * One learner's row from what was read for the list. Pure.
  *
  * @param array $member         user_id, username, email, and the contact's
@@ -902,10 +980,12 @@ function pg_course_member_pairs($pairs)
  *                              (the earliest row of any kind)
  * @param int   $first_order_at the first counting order's time, 0 for none
  * @param int   $lesson_count
- * @return array user_id, name, email, enrolled (Y-m-d or ''), done, lessons,
- *               last_at, completed_at
+ * @param array|null $access_ends   pg_course_access_ends_of()
+ * @return array user_id, name, email, enrolled (Y-m-d or ''), access_ends
+ *               (Y-m-d, '' without an end, null for no access, false when
+ *               the folder is not private), done, lessons, last_at, completed_at
  */
-function pg_course_learner_row(array $member, array $progress, $first_order_at, $lesson_count)
+function pg_course_learner_row(array $member, array $progress, $first_order_at, $lesson_count, $access_ends = null)
 {
     $orders = ((int) $first_order_at > 0) ? array(array('status' => 'complete', 'order_date' => (int) $first_order_at)) : array();
     $first_open_at = (int) ($progress['first_open_at'] ?? 0);
@@ -924,6 +1004,7 @@ function pg_course_learner_row(array $member, array $progress, $first_order_at, 
         'name'         => ($name !== '') ? $name : (string) ($member['username'] ?? ''),
         'email'        => (string) ($member['email'] ?? ''),
         'enrolled'     => pg_course_enrolment_day($orders, (int) ($progress['since'] ?? $first_open_at)),
+        'access_ends'  => is_array($access_ends) ? ($access_ends[(int) $member['user_id']] ?? null) : false,
         'done'         => min((int) $lesson_count, (int) ($progress['done'] ?? 0)),
         'lessons'      => (int) $lesson_count,
         'last_at'      => $last_at,
@@ -1079,6 +1160,8 @@ function pg_course_learners(array $course)
     // pg_course_member_orders() reads it.
     $first_orders = pg_course_first_orders($ids, $folder_id);
 
+    $access_ends = pg_course_access_ends_of($ids, $folder_id);
+
     $lesson_count = count($lesson_ids);
     $out = array();
 
@@ -1090,7 +1173,7 @@ function pg_course_learners(array $course)
         WHERE user.user_id IN (" . $in . ")
         ORDER BY contacts.last_name, contacts.first_name, user.user_username") as $member) {
         $user_id = (int) $member['user_id'];
-        $out[] = pg_course_learner_row($member, $progress[$user_id] ?? array(), $first_orders[$user_id] ?? 0, $lesson_count);
+        $out[] = pg_course_learner_row($member, $progress[$user_id] ?? array(), $first_orders[$user_id] ?? 0, $lesson_count, $access_ends);
     }
 
     return $out;
@@ -1105,13 +1188,14 @@ function pg_course_learners(array $course)
  */
 function pg_course_learners_csv_rows(array $rows)
 {
-    $out = array(array(lang('Member'), lang('E-mail'), lang('Enrolled'), lang('Lessons done'), lang('Lessons'), lang('Last activity'), lang('Completed')));
+    $out = array(array(lang('Member'), lang('E-mail'), lang('Enrolled'), lang('Access ends on'), lang('Lessons done'), lang('Lessons'), lang('Last activity'), lang('Completed')));
 
     foreach ($rows as $row) {
         $out[] = array(
             $row['name'],
             $row['email'],
             $row['enrolled'],
+            ($row['access_ends'] === null) ? lang('No access') : (($row['access_ends'] === '') ? lang('No end date') : (string) $row['access_ends']),
             (string) $row['done'],
             (string) $row['lessons'],
             ($row['last_at'] > 0) ? pg_csv_export_time($row['last_at']) : '',

@@ -2084,12 +2084,14 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
                 'optimization_percent' => 0);
 
             if ($image_report['changed']) {
-                log_activity(pg_log_lang(array(
-                    'string' => 'image ({var:1}) was optimized on upload ({var:2} -> {var:3})',
-                    'vars'   => array(
-                        $file_name,
-                        convert_bytes_to_string($image_report['bytes_before'], 'auto'),
-                        convert_bytes_to_string($image_report['bytes_after'], 'auto')))));
+                log_activity(pg_staff_lang(function () use ($file_name, $image_report) {
+                    return lang(array(
+                        'string' => 'image ({var:1}) was optimized on upload ({var:2} -> {var:3})',
+                        'vars'   => array(
+                            $file_name,
+                            convert_bytes_to_string($image_report['bytes_before'], 'auto'),
+                            convert_bytes_to_string($image_report['bytes_after'], 'auto'))));
+                }));
             }
         }
 
@@ -3064,10 +3066,11 @@ function pg_design_files_bin_where($bin_folder_ids = null)
 
 // The name a panel user is shown by beside a change: the first and last name
 // of the user's contact (user.user_contact), else the username, as the
-// Workspace writes a person.
-function pg_user_display_name($first_name, $last_name, $username)
+// Workspace writes a person. $country is that contact's business_country,
+// which says whether the family name stands first; '' takes the site's.
+function pg_user_display_name($first_name, $last_name, $username, $country = '')
 {
-    $name = pg_person_name($first_name, $last_name);
+    $name = pg_person_name($first_name, $last_name, $country);
 
     return ($name !== '') ? $name : (string) $username;
 }

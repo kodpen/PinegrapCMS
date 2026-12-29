@@ -129,6 +129,24 @@ function test_erp_order_profit_refund_and_return_of_the_same_money_count_once()
 	pg_assert_same(array('amount' => 5000, 'used' => 'return', 'once' => true, 'split' => false), erp_order_profit_given_back($shipped, $returns), 'equal amounts paid are equal');
 }
 
+function test_erp_order_profit_all_money_back_leaves_no_revenue()
+{
+	// A mug of 9.99 and shipping of 5.00, 19% tax inside: 14.99 paid, all of it
+	// given back, and a return invoice for the mug alone.
+	$order = array('id' => 16, 'status' => 'complete', 'total' => 1499, 'gift_card_discount' => 0, 'tax' => 160, 'refunded_amount' => 1499, 'shipping' => 500);
+	$returns = array(
+		'lines' => array(1 => array('units' => 1.0, 'net' => 839, 'gross' => 999, 'cost' => 333, 'gift_card' => false)),
+		'sold' => array(1 => array('units' => 1.0, 'gross' => 999, 'item' => 25), 2 => array('units' => 1.0, 'gross' => 500, 'item' => 0)),
+		'refunds' => array(array('amount' => 1499, 'lines' => array(1 => 1), 'lump' => true)),
+	);
+	$back = erp_order_profit_given_back($order, $returns, 79);
+	pg_assert_same(1260, erp_order_profit_revenue(array('refunded_amount' => 0) + $order, 79));
+	pg_assert_same(array(1260, 'both'), array($back['amount'], $back['used']), 'no cent stays behind');
+
+	$back = erp_order_profit_given_back(array('gift_card_discount' => 5000) + $order, $returns, 79);
+	pg_assert_true($back['amount'] < 6260, 'what a gift card paid was not given back');
+}
+
 function test_erp_order_profit_refund_by_lines_is_tied_to_the_return()
 {
 	$order = erp_order_profit_returns_test_order(array('refunded_amount' => 11000));

@@ -13,6 +13,7 @@ description: The assistant plans for people, a department or the whole company, 
 ## When does an item without an end end?
 - An hour after its start, in `ws_event_save_check()`: 15:00 ends 16:00, 23:30 ends 00:30 the next day. With a later end day named, it ends on that day at the hour after the start's.
 - Before, it ended at 10:00, so an afternoon start was refused with "The end has to come after the start.". An end that is given and lies before the start is still refused.
+- A timed item proposed without a start time starts at 09:00, and its card says so. A time beside a whole-day item (leave, a holiday, `all_day`) is refused when proposed, not dropped in silence (`ws_ai_pk_plan_sent()`, #22659).
 
 ## What is left out in silence?
 - What the route leaves out too: a person who is not on the team, a customer on an item that is no visit, people on an item for a department or the company. The kind's guide says which field counts when, and no second check refuses it, so the three doors answer alike.

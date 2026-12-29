@@ -1205,6 +1205,10 @@ if (ECOMMERCE == true) {
         // If order was not found (e.g. deleted), or has already been completed, then this order
         // is not allowed to be active for the visitor, so remove it from session.
         if (!$order or $order['status'] != 'incomplete') {
+            if ($order) {
+                pg_cart_quote_visit_ordered((int) $order['id']);
+            }
+
             unset($_SESSION['ecommerce']['order_id']);
 
         // A form may write the customer or the billing details: an order under a payment takes

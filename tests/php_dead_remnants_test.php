@@ -63,7 +63,14 @@ function php_dead_remnants_test_found()
 
 	foreach ($paths as $path) {
 		$relative = substr($path, strlen($root) + 1);
-		$tokens = token_get_all((string) file_get_contents($path));
+		$source = (string) file_get_contents($path);
+
+		// No token below is there without its text: most files need no more.
+		if (!preg_match('/mysql_|DB_LEGACY|magic_quotes/i', $source)) {
+			continue;
+		}
+
+		$tokens = token_get_all($source);
 		$count = count($tokens);
 
 		for ($i = 0; $i < $count; $i++) {

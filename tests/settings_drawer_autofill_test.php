@@ -360,6 +360,59 @@ JS
 	pg_assert_same(array('300', '5', ''), array_slice($result['sent'], 0, 3), 'Enter sends what is typed, not what was filled');
 }
 
+// A slider writes its number into an <output>, one of form.elements: the
+// bubble is nobody's field, on the page and in the dialog alike.
+function test_settings_drawer_autofill_a_sliders_bubble_is_not_held()
+{
+	$js = settings_drawer_autofill_test_source('assets/js/backend.src.js');
+	$dialog = (int) strpos($js, 'var pgSettingsModal = (function () {');
+	$from = strpos($js, "    function keep(control) {\n", $dialog);
+	$to = strpos($js, "\n    }\n", (int) $from);
+	pg_assert_true(($from !== false) && ($to !== false), 'the dialog\'s keep() is in backend.src.js');
+	$keep = substr($js, (int) $from, (int) $to - (int) $from) . "\n    }\n";
+
+	$result = settings_drawer_autofill_test_node(<<<'JS'
+var out = {};
+var quality = el('INPUT', 'range', { name: 'quality', value: '82', offsetParent: {} });
+var bubble = el('OUTPUT', 'output', { value: '%82', offsetParent: {} });
+[quality, bubble].forEach(function (control) { control.form = form; form.elements.push(control); });
+pass(1000);
+
+// Held for two seconds, then moved on: the slider is the hand's own, and its
+// bubble follows it.
+press(quality); pass(2000); quality.value = '50'; bubble.value = '%50'; raise('input', quality, true); pass(1500);
+out.moved = [quality.value, bubble.value, toasts.length];
+// A script fills the slider and names it, with nobody's hand on the page.
+raise('focusout', quality, true); pass(3000);
+quality.value = '65'; bubble.value = '%65'; window.pgSettingsAdopt([quality]); pass(1500);
+out.filled = [quality.value, bubble.value, toasts.length];
+// A field a manager fills is still put back.
+user.value = 'admin'; pass(1500);
+out.fill = [user.value, toasts.length];
+
+out.dialog = (function () {
+	var held = [], heldSet = new Set();
+	function valueOf(control) { return String(control.value); }
+	function latch() {}
+JS
+		. "\n" . $keep . <<<'JS'
+	[quality, bubble, goal].forEach(keep);
+	return held.map(function (entry) { return entry[0].name; });
+})();
+console.log(JSON.stringify(out));
+JS
+	, true);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('50', '%50', 0), $result['moved'], 'a slider held and moved on');
+	pg_assert_same(array('65', '%65', 0), $result['filled'], 'a slider a script fills');
+	pg_assert_same(array('', 1), $result['fill'], 'a fill is still put back');
+	pg_assert_same(array('quality', 'goal'), $result['dialog'], 'the dialog holds the slider, not its bubble');
+}
+
 function test_settings_drawer_autofill_the_dialog_settles_a_box_as_it_is_left()
 {
 	$js = settings_drawer_autofill_test_source('assets/js/backend.src.js');

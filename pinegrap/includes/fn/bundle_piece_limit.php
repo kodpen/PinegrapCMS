@@ -80,8 +80,8 @@ function pg_bundle_piece_error(array $set, array $limit, $reader = '')
     $staff = in_array($reader, array('staff', 'quote'), true);
     $most = pg_bundle_piece_most($limit);
     $vars = array(
-        pg_product_store_name($set['short_description'] ?? '', $set['name'] ?? ''),
-        pg_product_store_name($limit['short_description'], $limit['name']),
+        pg_tr_data_text(pg_product_store_name($set['short_description'] ?? '', $set['name'] ?? '')),
+        pg_tr_data_text(pg_product_store_name($limit['short_description'], $limit['name'])),
         pg_product_form_pieces('One Form per Quantity', PHP_INT_MAX, 0),
         $most,
     );

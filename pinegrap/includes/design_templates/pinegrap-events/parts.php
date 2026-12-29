@@ -218,7 +218,7 @@ $session_kinds = array(
     'workshop' => array('icon' => 'bi-tools', 'label' => lang('Workshop')),
     'panel'    => array('icon' => 'bi-chat-square-quote', 'label' => lang('Panel')),
     'break'    => array('icon' => 'bi-cup-hot', 'label' => lang('Break')),
-    'social'   => array('icon' => 'bi-stars', 'label' => lang('Social')),
+    'social'   => array('icon' => 'bi-stars', 'label' => lang('Social event')),
 );
 
 // The venue and how to get there.

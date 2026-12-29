@@ -43,11 +43,11 @@ class PgTestOrderLinesRead
 		self::$pdo->exec("
 			CREATE TABLE order_items (id INTEGER, order_id INTEGER);
 			CREATE TABLE order_item_gift_cards (order_item_id INTEGER, quantity_number INTEGER);
-			CREATE TABLE products (id INTEGER, name TEXT, short_description TEXT, image_name TEXT, inventory INTEGER);
+			CREATE TABLE products (id INTEGER, name TEXT, short_description TEXT, image_name TEXT, inventory INTEGER, shippable INTEGER);
 			CREATE TABLE order_item_components (id INTEGER, order_item_id INTEGER, product_id INTEGER, quantity INTEGER, stock_taken INTEGER);
 			INSERT INTO order_items VALUES (1, 9), (2, 9), (3, 9), (4, 9), (5, 8);
 			INSERT INTO order_item_gift_cards VALUES (2, 1), (2, 2), (5, 6);
-			INSERT INTO products VALUES (70, 'CUP', 'Cup', '', 1), (71, 'BOX', 'Box', '', 1);
+			INSERT INTO products VALUES (70, 'CUP', 'Cup', '', 1, 1), (71, 'BOX', 'Box', '', 1, 1);
 			INSERT INTO order_item_components VALUES (3, 3, 71, 2, 1), (1, 3, 70, 1, 2), (2, 4, 72, 1, 0), (4, 5, 70, 5, 5);");
 		$code = 'namespace PgTestOrderLinesRun;
 			function db_items($sql) { return \PgTestOrderLinesRead::rows($sql); }

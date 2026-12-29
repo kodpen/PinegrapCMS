@@ -101,6 +101,7 @@ function pg_erp_order_invoice_list_rows(array $records, $back)
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
 
     $rows = array();
+    $bookings_gone = pg_booking_cancel_order_marks(array_column($records, 'id'));
 
     foreach ($records as $order) {
         $id = (int) $order['id'];
@@ -122,7 +123,8 @@ function pg_erp_order_invoice_list_rows(array $records, $back)
                 'date' => pg_list_cell_export(pg_list_cell(h(prepare_form_data_for_output($day, 'date', false)), 'align-middle text-nowrap'), 'date', $day),
                 'customer' => pg_list_cell(h(erp_order_buyer_name($order))),
                 'total' => $total,
-                'payment' => pg_list_cell(pg_order_awaiting_payment($order) ? pg_pill(lang('Awaiting payment'), 'warning') : ''),
+                'payment' => pg_list_cell(trim((pg_order_awaiting_payment($order) ? pg_pill(lang('Awaiting payment'), 'warning') : '')
+                    . (isset($bookings_gone[$id]) ? ' ' . pg_booking_cancel_order_mark_html() : ''))),
             ),
         );
     }

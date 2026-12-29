@@ -44,6 +44,7 @@ require_once(dirname(__FILE__) . '/seo.php');
 require_once(dirname(__FILE__) . '/seo_structure.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_content_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_several_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_sample.php');
 
@@ -169,18 +170,7 @@ function pg_pb_save_zones($product_id, $zone_ids)
 {
     $product_id = (int) $product_id;
 
-    if (!$product_id || !db_q("DELETE FROM products_zones_xref WHERE product_id = ?", array($product_id))) {
-        return false;
-    }
-
-    foreach (array_unique(array_filter(array_map('intval', (array) $zone_ids))) as $zone_id) {
-        pg_pb_insert_row('products_zones_xref', array(
-            'product_id' => $product_id,
-            'zone_id'    => $zone_id,
-        ));
-    }
-
-    return true;
+    return $product_id && pg_store_links_write('products_zones_xref', 'product_id', $product_id, 'zone_id', array_filter(array_map('intval', (array) $zone_ids)));
 }
 
 /**
@@ -1082,7 +1072,8 @@ function pg_pb_managed_product_columns()
 {
     return array(
         'name', 'enabled', 'short_description', 'full_description', 'details',
-        'code', 'keywords', 'image_name', 'price', 'compare_at_price', 'taxable', 'tax_rate', 'selection_type',
+        'code', 'keywords', 'image_name', 'price', 'compare_at_price', 'content_amount', 'content_unit',
+        'taxable', 'tax_rate', 'selection_type',
         'default_quantity', 'minimum_quantity', 'maximum_quantity',
         'title', 'meta_description', 'address_name',
         'inventory', 'inventory_quantity', 'backorder', 'out_of_stock_message',
@@ -1343,7 +1334,7 @@ function pg_pb_common_from_post($metric = null)
     // "Right of withdrawal" (includes/fn/withdrawals.php).
     if (pg_schema_has('products', 'withdrawal_exempt')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
-        $common['withdrawal_exempt'] = (string) pg_withdrawal_exempt_code($post('withdrawal_exempt'));
+        $common['withdrawal_exempt'] = (string) pg_withdrawal_exempt_code($post('withdrawal_exempt'), $post('selection_type'));
     }
 
     /* ---------------------------------------------------- checkout */
@@ -1593,9 +1584,10 @@ function pg_pb_untouched_columns($product, $post, $kinds)
     }
 
     // A pre-order is its switch, its date and its limit, and it switches the
-    // back order on with it.
+    // back order on with it. A content's amount says nothing without its unit.
     return pg_form_opened_untouched($post['opened_values'] ?? null, $product, $kinds, array(
         array('preorder', 'preorder_date', 'preorder_limit', 'backorder'),
+        array('content_amount', 'content_unit'),
     ));
 }
 
@@ -2269,6 +2261,8 @@ function pg_pb_save_new_product()
             output_error(h($created['errors'][0]['message']) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
+        pg_audit_record('create', 'product_groups', (int) $created['group_id']);
+
         // What the products are, not what they are chosen by: every variant
         // gets the same ticks.
         $several_note = '';
@@ -2317,6 +2311,11 @@ function pg_pb_save_new_product()
     // being built, and each variant gets its own on its edit screen.
     if (pg_compare_at_price_ready()) {
         $product['compare_at_price'] = pg_pb_compare_at_price_posted();
+    }
+
+    // The content is one article's as well.
+    if (pg_product_content_ready()) {
+        $product = (pg_content_columns($_POST) ?: array()) + $product;
     }
 
     if ($ai_posted !== NULL) {
@@ -3035,7 +3034,9 @@ function pg_pb_delete_variant_set($group_id, $delete_products = TRUE)
         delete_tag_cloud_keywords_for_search_results_page($affected_page['page_id']);
     }
 
+    $audit_before = pg_audit_fetch('product_groups', $group_id);
     db("DELETE FROM product_groups WHERE id = '$group_id'");
+    pg_audit_record('delete', 'product_groups', $group_id, $audit_before);
 
     // Stored SEO structure findings, guarded the same way as the product
     // path above.
@@ -3091,11 +3092,14 @@ function pg_pb_bin_variant_set($group_id, $user_id)
     // and the root refusal is the group helper's.
     $products = pg_pb_group_products($group_id);
 
+    $group_before = pg_audit_fetch('product_groups', $group_id);
     $name = pg_catalog_bin_group($group_id, $user_id);
 
     if ($name === false) {
         return $result;
     }
+
+    pg_audit_record('recycle', 'product_groups', $group_id, $group_before);
 
     foreach ($products as $product) {
         // A bundle component stays in the shop (pg_catalog_bin_product()
@@ -3438,9 +3442,9 @@ function pg_pb_render_attribute_card($attribute, $selected_option_ids = array(),
                 </div>
 
                 ' . pg_pb_render_number_box($attribute, $setting) : '
-                    <span class="pg-pb-option-add d-inline-flex align-items-center gap-1">
+                    <span class="pg-pb-option-add d-inline-flex align-items-center gap-1 max-w-100">
                         <button type="button" class="btn btn-sm btn-outline theme-secondary rounded-pill pg-pb-option-add-open" title="' . lang('Add Option') . '"><i class="bi bi-plus-lg"></i></button>
-                        <span class="pg-pb-option-add-form d-none input-group input-group-sm" style="width:16rem;">
+                        <span class="pg-pb-option-add-form d-none input-group input-group-sm min-w-0" style="width:16rem;">
                             <input type="text" class="form-control pg-pb-option-add-input" maxlength="255" placeholder="' . lang('Label') . '" aria-label="' . h(lang(array('string' => 'New option for {var:1}', 'vars' => array($attribute['name'])))) . '" />
                             <button type="button" class="btn btn-solid theme-primary pg-pb-option-add-save" title="' . lang('Save') . '"><i class="bi bi-check-lg"></i></button>
                             <button type="button" class="btn btn-outline theme-secondary pg-pb-option-add-cancel" title="' . lang('Cancel') . '"><i class="bi bi-x-lg"></i></button>
@@ -4372,9 +4376,12 @@ function pg_pb_render_customer_quantity($v)
  *
  * @param string $exempt     products.withdrawal_exempt, or what was typed
  * @param int    $product_id 0 for a new product
+ * @param string $selection_type its kind, or the one chosen: for a product
+ *                           whose amount the buyer types the choices differ,
+ *                           and they follow the select "Selection Type"
  * @return string HTML, '' before the update that adds the column
  */
-function pg_pb_render_withdrawal_part($exempt, $product_id)
+function pg_pb_render_withdrawal_part($exempt, $product_id, $selection_type = '')
 {
     if (!pg_schema_has('products', 'withdrawal_exempt')) {
         return '';
@@ -4382,11 +4389,17 @@ function pg_pb_render_withdrawal_part($exempt, $product_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
 
-    $exempt = (string) pg_withdrawal_exempt_code($exempt);
+    $exempt = (string) pg_withdrawal_exempt_code($exempt, $selection_type);
     $ordered = pg_withdrawal_product_ordered($product_id);
     // A form that comes back with an error shows what was typed: whether the
     // mark changed is asked of what is stored.
-    $stored = $ordered ? (string) db_value("SELECT withdrawal_exempt FROM products WHERE id = '" . (int) $product_id . "'") : $exempt;
+    $stored = $exempt;
+
+    if ($ordered) {
+        $product = (array) db_item("SELECT withdrawal_exempt, selection_type FROM products WHERE id = '" . (int) $product_id . "'");
+        $stored = pg_withdrawal_exempt_mark($product['withdrawal_exempt'] ?? '', $product['selection_type'] ?? '');
+    }
+
     $hints = '';
 
     foreach (pg_withdrawal_exempt_conditions() as $code => $sentence) {
@@ -4403,7 +4416,7 @@ function pg_pb_render_withdrawal_part($exempt, $product_id)
                                                 <div class="row">
                                                     <div class="col-12 my-3">
                                                         <label class="form-label" for="withdrawal_exempt">' . lang('Right of withdrawal') . '</label>
-                                                        <select id="withdrawal_exempt" name="withdrawal_exempt" class="form-control" aria-describedby="withdrawal_exempt_help">' . pg_withdrawal_exempt_options($exempt) . '</select>
+                                                        <select id="withdrawal_exempt" name="withdrawal_exempt" class="form-control" aria-describedby="withdrawal_exempt_help">' . pg_withdrawal_exempt_options($exempt, $selection_type) . '</select>
                                                         <div class="form-text" id="withdrawal_exempt_help">' . lang('A buyer may withdraw from what was bought at a distance within the legal period, without giving a reason. Choose a reason here only where the law of the countries you sell to leaves this product out.') . '</div>
                                                         <div id="withdrawal_exempt_hints" class="small" role="status">' . $hints . '</div>
                                                         <script>
@@ -4415,6 +4428,26 @@ function pg_pb_render_withdrawal_part($exempt, $product_id)
                                                                         : (hint.getAttribute("data-pg-withdrawal-reason") !== value);
                                                                 });
                                                             });
+                                                            // The choices follow the kind of the product: only one whose amount
+                                                            // the buyer types can be said to be a purchase.
+                                                            (function () {
+                                                                var kind = document.getElementById("selection_type");
+                                                                var mark = document.getElementById("withdrawal_exempt");
+                                                                if (!kind) {
+                                                                    return;
+                                                                }
+                                                                kind.addEventListener("change", function () {
+                                                                    var typed = (kind.value === "donation");
+                                                                    var none = mark.querySelector("option[value=\'\']");
+                                                                    var purchase = mark.querySelector("option[value=purchase]");
+                                                                    if (!typed && (mark.value === "purchase")) {
+                                                                        mark.value = "";
+                                                                        mark.dispatchEvent(new Event("change", { bubbles: true }));
+                                                                    }
+                                                                    none.textContent = none.getAttribute(typed ? "data-pg-words-donation" : "data-pg-words");
+                                                                    purchase.hidden = purchase.disabled = !typed;
+                                                                });
+                                                            })();
                                                         </script>
                                                     </div>
                                                 </div>
@@ -4924,6 +4957,14 @@ function pg_pb_render_styles()
                 align-items: end;
             }
             .pg-pb-adv-wide { grid-column: 1 / -1; }
+
+            /* How many fields share a row from 768px up is the shared rule of
+               the add and edit screens (pg-measure-edit, backend.src.css).
+               It leaves phones out: two halves (col-6 lg:col-3) in a row
+               under 19.5rem stand one under the other here. */
+            @media (max-width: 767.98px) {
+                .order-1 .card-body .row > .col-6[class*=":col-3"] { min-width: min(100%, (19.5rem - 100%) * 999); }
+            }
 
             /* The box a switch opens stands in the page\'s flow, and its
                arrow reaches .5rem above it: that much room, or the arrow
@@ -5813,7 +5854,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                             <label class="form-label" for="submit_form_custom_form_page_id">' . lang('Custom Form') . '</label>
                                                             ' . pg_picker_field('page_custom_form', 'submit_form_custom_form_page_id', $v('submit_form_custom_form_page_id'), array('value_attributes' => array('class' => 'collapse-if-selected', 'data-bs-target' => '#submit_form_custom_form_page_row', 'onchange' => 'product_submit_form_update_custom_form_fields()'), 'describedby' => 'submit_form_custom_form_page_id_help')) . '
                                                             <div class="form-text" id="submit_form_custom_form_page_id_help">' . lang('The form the record belongs to.') . '</div>
-                                                            <script>product_submit_form_update_custom_form_fields();</script>
+                                                            <script>
+                                                                var pg_submit_form_fields_missing_text = "' . escape_javascript(lang('The fields of the custom form could not be loaded. The ones stored here are kept; reload the page to change them.')) . '";
+                                                                product_submit_form_update_custom_form_fields();
+                                                            </script>
                                                             <div class="collapse popover fade bs-popover-bottom p-0 mb-3 w-100" id="submit_form_custom_form_page_row">
                                                                 <div class="popover-arrow" style="position: absolute; left: 0px; transform: translate(59px, 0px);"></div>
                                                                 <div class="popover-body">
@@ -6291,6 +6335,17 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             '</div>';
     }
 
+    // What one of the product contains, for the price per kilo or litre.
+    $output_content_row = pg_content_row(array(
+        'price'          => $v('price', '0'),
+        'content_amount' => $v('content_amount', ''),
+        'content_unit'   => $v('content_unit', ''),
+        'selection_type' => $v('selection_type', 'quantity'),
+        'gift_card'      => $v('gift_card', ''),
+        'bundle'         => $v('bundle', ''),
+        'bundle_pricing' => $v('bundle_pricing', 'fixed'),
+    ), ($pg_mode === 'edit') ? $pg_product_id : 0);
+
     // Customs data for parcels sent abroad, on a site that has the columns.
     // Empty is the shop default of the label driver's settings, which the
     // hint says, so an empty field is not read as "no customs data".
@@ -6639,6 +6694,11 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'Create'             => lang('Create'),
         'Create & Continue'  => lang('Create & Continue'),
         'days_for_two'       => lang('A quantity adds the days up: two give 2 × {days} = {sum} days.'),
+        'access_no_days'     => lang('leave blank for no expiration'),
+        // With PayPal Payments Pro the product's own switch decides it.
+        'access_no_days_recurring' => ($output_recurring_profile_disabled === '')
+            ? lang('Left blank, the access ends with the subscription. Enter days only for an access that ends earlier or later.')
+            : lang('leave blank for no expiration'),
         'membership_summary' => lang('Buying this extends the customer\'s membership by {days} days.'),
         'single_summary'     => lang('A single product will be created. No catalog group is added.'),
         'group_summary'      => lang('{count} products and one product group covering them will be created.'),
@@ -6942,6 +7002,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                             )) .
                                             $output_on_behalf_row .
                                             $output_compare_at_price .
+                                            $output_content_row .
                                             // Recurring lives here rather than in a card of its own:
                                             // it changes what the variant rows offer, so it has to be
                                             // decided before the operator gets to them.
@@ -7434,7 +7495,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                             <option value="">-' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('Folder')))) . '-</option>' . $private_folder_options . '
                                                         </select>
                                                     </div>
-                                                    <div class="col-12 md:col-3">
+                                                    <div class="col-12 md:col-6">
                                                         <label for="private_days" class="form-label">' . lang('Access duration') . '</label>
                                                         <label class="form-control form-adorn form-adorn-end">
                                                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
@@ -7558,7 +7619,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                             </div>
                                     </details>
     ' : '') . '
-    ' . pg_pb_render_withdrawal_part($v('withdrawal_exempt'), ($pg_mode === 'edit') ? (int) (isset($context['product_id']) ? $context['product_id'] : $v('id', 0)) : 0) . '
+    ' . pg_pb_render_withdrawal_part($v('withdrawal_exempt'), ($pg_mode === 'edit') ? (int) (isset($context['product_id']) ? $context['product_id'] : $v('id', 0)) : 0, (string) $v('selection_type', 'quantity')) . '
                                     <details class="accordion-item">
                                         <summary class="accordion-header"><i class="bi bi-bag-check me-3"></i>' . lang('Order Complete Options') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
                                             <div class="accordion-body">
@@ -7998,6 +8059,10 @@ function pg_pb_load_product($product_id)
     $row['compare_at_price_enabled'] = is_int($compare_at);
     $row['compare_at_price']         = is_int($compare_at) ? pg_money_box($compare_at, pg_shop_currency_code()) : '';
 
+    if (isset($row['content_amount'])) {
+        $row['content_amount'] = pg_content_box($row['content_amount']);
+    }
+
     $row = pg_pb_blank_unlimited_zeros($row);
 
     // The cover is products.image_name and the rest live in the xref, in the
@@ -8192,6 +8257,11 @@ function pg_pb_update_product($product_id)
         $product['compare_at_price'] = pg_pb_compare_at_price_posted();
     }
 
+    // So does the content's switch.
+    if (pg_product_content_ready()) {
+        $product = (pg_content_columns($_POST) ?: array()) + $product;
+    }
+
     // A price or the Enabled switch nobody changed on the screen keeps what
     // is stored now, which may not be what the screen opened with.
     $product = pg_pb_drop_unchanged_columns($product, $_POST);
@@ -8284,6 +8354,7 @@ function pg_pb_update_product($product_id)
     $stock_action     = 'write';
     $stock_guarded    = FALSE;
     $stock_kept       = NULL;
+    $bundle_refused   = '';
 
     // On a site with stock locations the screen posts one quantity per
     // location and no total (pg_pb_render_stock_quantity()): the stored total
@@ -8435,7 +8506,7 @@ function pg_pb_update_product($product_id)
     // The contents were checked by pg_pb_validate_product_post(). Switching
     // the bundle off empties them, so nothing refreshes the row any more.
     if ($bundle_posted) {
-        pg_bundle_items_save($product_id, $product['bundle'] ? pg_pb_bundle_items_posted() : array());
+        $bundle_refused = pg_bundle_items_save($product_id, $product['bundle'] ? pg_pb_bundle_items_posted() : array());
         pg_bundle_refresh($product_id);
     }
 
@@ -8523,7 +8594,8 @@ function pg_pb_update_product($product_id)
 
     // stock_kept: the stored count a changed count was not written over;
     // several_note: what became of ticks that could not all be saved.
-    return array('name' => $product['name'], 'stock_kept' => $stock_kept, 'several_note' => $several_note);
+    // bundle_refused: why the contents stay as they were, in English for lang().
+    return array('name' => $product['name'], 'stock_kept' => $stock_kept, 'several_note' => $several_note, 'bundle_refused' => $bundle_refused);
 }
 
 
@@ -8917,6 +8989,14 @@ function pg_pb_validate_product_post($user, $product_id = 0)
     }
 
     if ($product_id || (pg_pb_mode($variant_rows) === 'single')) {
+        // A content that is no amount, or an amount without its unit. A new
+        // variant set hides the row, so nothing in it is looked at.
+        $content_problem = pg_product_content_ready() ? pg_content_refusal($_POST) : '';
+
+        if ($content_problem !== '') {
+            output_error(h(lang('Content') . ': ' . $content_problem) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+        }
+
         $variant_problem = pg_pb_variant_set_problem(
             $product_id,
             $variant_rows,

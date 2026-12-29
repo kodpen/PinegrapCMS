@@ -289,6 +289,33 @@ PHP
 	pg_assert_false(strpos($result['last']['message'], $result['root']) !== false, 'upgrade_last.json holds no server path');
 }
 
+// The server names a table when its disk is full, so the failure says what to do first.
+function test_upgrade_runner_a_full_disk_is_said_in_words()
+{
+	$result = upgrade_runner_test_run(<<<'PHP'
+function pg_restore_disk_error($error) { return strpos($error, 'No more room') !== false; }
+$out = array();
+foreach (array('full' => 'errno: 135 "No more room in record file"', 'other' => 'Unknown column x') as $key => $message) {
+	$e = new InstallQueryException($message);
+	$e->statement = 'CREATE TABLE a (id INT)';
+	$out[$key] = install_describe_error($e);
+}
+return $out;
+PHP
+	);
+
+	pg_assert_true(isset($result['full']), 'the helper answers: ' . (isset($result['raw']) ? $result['raw'] : ''));
+
+	if (!isset($result['full'])) {
+		return;
+	}
+
+	pg_assert_contains('most likely full. Nothing is lost. Make room', $result['full']['message']);
+	pg_assert_contains('No more room in record file', $result['full']['message'], 'the server\'s own words stay');
+	pg_assert_same('CREATE TABLE a (id INT)', $result['full']['statement']);
+	pg_assert_same('Unknown column x', $result['other']['message'], 'another error is left alone');
+}
+
 // A step that lacks something says so: its version is written, the result names it, and it
 // is kept for the next run, which runs it again though its version is behind.
 function test_upgrade_runner_keeps_a_step_that_lacked_something()

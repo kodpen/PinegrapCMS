@@ -3012,7 +3012,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $price_cents          = $shown['price'];
         $price_decimal        = $price_cents / 100;
         $original_price_dec   = $original_price_cents / 100;
-        $tax_note             = pg_tax_note_html($pid);
+        // The price per kilo, litre, metre or piece, and "Tax included".
+        $tax_note             = pg_unit_price_html($pid, $price_cents) . pg_tax_note_html($pid);
         $price_formatted      = pg_shown_money($price_cents, $currency_symbol) . $tax_note;
         $has_discount         = ($price_cents < $original_price_cents) ? 1 : 0;
         $disc_save_cents      = $original_price_cents - $price_cents;
@@ -3119,6 +3120,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             // Physical
             '__weight'              => pg_sw_entity_measure($p['weight'] ?? '', 'weight'),
             '__weight_with_unit'    => pg_sw_entity_measure($p['weight'] ?? '', 'weight', true),
+        ) + pg_unit_price_tokens($pid, $price_cents) + array(
             '__shippable'           => !empty($p['shippable']) ? '1' : '0',
             '__taxable'             => !empty($p['taxable'])  ? '1' : '0',
 
@@ -3179,6 +3181,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
 
         // The card of this product's rating, bundle and row state.
         $rendered = _pg_catalog_card_for($_pg_cards, $rating['__rating_count'] !== '', _pg_catalog_bundle_flags($bundle), $_pg_row_flags);
+        $values = pg_unit_price_once($rendered, $values);
         // Longest tokens first so '^^foo_bar^^' isn't truncated by '^^foo^^';
         // a format after a token is read (pg_sw_fill_longest()).
         $rendered = pg_sw_fill_longest($rendered, $values);
@@ -3644,6 +3647,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             $_pg_grp_price = array();   // gid => [min, max, count, discounted, original]
             if ($_pg_subtree) {
                 pg_tax_note_read(array_column($_pg_pp_rows, 'pid'));
+                pg_unit_price_products(array_column($_pg_pp_rows, 'pid'));
+                $_pg_sets = array_column($children, 'display_type', 'id');
                 $_pg_prod_by_group = array();   // gid => [pid => original price cents]
                 foreach ($_pg_pp_rows as $_pg_pp) {
                     if (isset($_pg_pp['selection_type']) && $_pg_pp['selection_type'] === 'donation') continue;
@@ -3675,7 +3680,15 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                     // The member with the color chosen in the filter, at its own price.
                     if (isset($_pg_choice['picks'][$_root])) $_seen = array_intersect_key($_seen, array($_pg_choice['picks'][$_root]['id'] => 1));
                     $_pg_folded = pg_catalog_group_card_price($_seen, $_pg_grp_now);
-                    if ($_pg_folded !== null) $_pg_grp_price[(int)$_root] = $_pg_folded + array('tax_note' => pg_tax_note_html(array_keys($_seen)));
+                    if ($_pg_folded === null) continue;
+                    $_pg_lowest = null;
+                    if (($_pg_sets[$_root] ?? '') === 'select') {
+                        foreach ($_seen as $_pid => $_price) {
+                            $_price = isset($_pg_grp_now[$_pid]) ? (int)round($_pg_grp_now[$_pid]) : $_price;
+                            if ($_price === $_pg_folded['min']) $_pg_lowest = pg_unit_price_lowest($_pg_lowest, $_price, pg_unit_price_of($_pid, $_price));
+                        }
+                    }
+                    $_pg_grp_price[(int)$_root] = $_pg_folded + array('unit_price' => $_pg_lowest['text'] ?? '', 'tax_note' => pg_unit_price_markup($_pg_lowest['text'] ?? '') . pg_tax_note_html(array_keys($_seen)));
                 }
             }
             $g_rows = '';
@@ -3746,6 +3759,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                     '__price_min'         => $_pg_gp ? number_format($_pg_min_cents / 100, 2, '.', '') : '',
                     '__price_max'         => $_pg_gp ? number_format($_pg_max_cents / 100, 2, '.', '') : '',
                     '__price_range'       => $_pg_range_str,
+                    '__unit_price'        => html_entity_decode($_pg_gp['unit_price'] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                    '__content'           => '',   // each product of the group has its own
                     // Discount tokens — parity with the product loop so a
                     // designer's "indirim" markup works on group cards too.
                     '__has_discount'             => $_pg_grp_disc ? '1' : '0',
@@ -3773,6 +3788,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 // no rating or bundle state.
                 $g_rendered = empty($_pg_cards['row_flagged']) ? $loop_template_group
                     : _pg_catalog_card_for($_pg_cards, false, array('no_rating' => false, 'is_bundle' => false, 'has_bundle_saving' => false), $_pg_g_flags);
+                $g_values = pg_unit_price_once($g_rendered, $g_values);
                 // Longest keys first so '__short_description' is replaced before '__description'.
                 $g_rendered = pg_sw_fill_longest($g_rendered, $g_values);
                 // Product-only tokens (inventory, mpn, gallery, …) have no answer
@@ -5535,6 +5551,7 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
     }
     $has_d     = ($eff_cents < $orig_cents) ? 1 : 0;
     $tax_note  = $is_group ? (pg_tax_note_range_html($range) !== '') : pg_tax_note_due($pid);
+    $unit_price = $is_group ? ($range['unit_price']['text'] ?? '') : pg_unit_price_of($pid, $eff_cents);
 
     $image_name = isset($it['image_name']) ? (string)$it['image_name'] : '';
     $image_url  = pg_file_page_address($image_name, $base_path);
@@ -5561,7 +5578,9 @@ function _civ_normalize_xsell_item($it, $url_prefix, $disc_prices)
         'discount_amount_formatted'=> $has_d ? pg_shown_money($orig_cents - $eff_cents, $currency) : '',
         'discount_percent'         => ($has_d && $orig_cents > 0) ? (string)((int)round((($orig_cents - $eff_cents) / $orig_cents) * 100)) : '',
         'price_block_html'         => pg_shown_price_block($orig_cents, $eff_cents, $currency)
-            . pg_tax_note_markup($tax_note),
+            . pg_unit_price_markup($unit_price) . pg_tax_note_markup($tax_note),
+        // The price per kilo, litre, metre or piece, '' for none.
+        'unit_price'               => $unit_price,
         // Whether "Tax included" goes beside the price.
         'tax_note'                 => $tax_note,
         // Set by _civ_xsell_with_references(): the price before the
@@ -5696,7 +5715,7 @@ function pg_civ_product_line_row($short_description, $price_html, $out_of_stock_
 // A line's markup from its pieces (pg_civ_product_line_row()).
 function pg_civ_product_line_markup(array $row)
 {
-    return h($row['__product_line_name']) . ' (' . $row['__product_line_price_html'] . ')'
+    return h($row['__product_line_name']) . (($row['__product_line_price_html'] !== '') ? ' (' . $row['__product_line_price_html'] . ')' : '')
         . ($row['__product_line_stock'] !== '' ? ' - ' . h($row['__product_line_stock']) : '')
         . h(pg_preorder_list_text($row['__product_line_preorder']));
 }
@@ -5716,7 +5735,7 @@ function _civ_product_line_rows($p, array $products, $currency_symbol)
     $shown = pg_product_price_shown((int)$p['id'], $p['price'], $disc[(int)$p['id']] ?? null);
     $out = (!empty($p['inventory']) && (int)$p['inventory_quantity'] <= 0 && empty($p['backorder'])) ? (string)$p['out_of_stock_message'] : '';
     return array(pg_civ_product_line_row(pg_product_store_name($p['short_description'], $p['name'] ?? ''),
-        _civ_price_shown($shown['list'], $shown['price'], $currency_symbol) . pg_tax_note_html((int)$p['id']) . pg_withdrawal_exempt_note_html((int)$p['id']), $out, pg_preorder_label($p, pg_preorder_today())));
+        _civ_price_shown($shown['list'], $shown['price'], $currency_symbol) . pg_unit_price_html((int)$p['id'], $shown['price']) . pg_tax_note_html((int)$p['id']) . pg_withdrawal_exempt_note_html((int)$p['id']), $out, pg_preorder_label($p, pg_preorder_today())));
 }
 
 // The products of a group shown without a choice (none can be ordered),
@@ -6720,10 +6739,13 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_donation_box.php');
     $product_group_id = (int)$product_group_id;  // 0 = no group filter
     $widget_id        = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
+    // An add sent back with a refusal: the Messages node empties it below.
+    $_civ_sent_back = $_SESSION['software']['liveforms']['catalog_detail'][0] ?? null;
 
     // ── Config resolution ─────────────────────────────────────────────────
     $not_found_message = (isset($cfg['not_found_message']) && is_string($cfg['not_found_message']) && $cfg['not_found_message'] !== '')
@@ -6910,7 +6932,10 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // before the product is read, so the elements are marked here and kept
     // or cut once the product is known (below). Another widget's flag stays
     // drawn.
-    _pg_sw_mark_visibility($tree_decoded, array('has_rating', 'no_rating', 'can_notify', 'is_bundle', 'has_bundle_saving'));
+    // quantity_asked: the quantity box, which gives way to an amount box for a
+    // donation without a price.
+    pg_product_quantity_condition($tree_decoded);
+    _pg_sw_mark_visibility($tree_decoded, array('has_rating', 'no_rating', 'can_notify', 'is_bundle', 'has_bundle_saving', 'quantity_asked'));
     // A classic layout's conditions (pg_civ_layout_flags()) likewise.
     _pg_sw_mark_visibility($tree_decoded, array_merge(array_keys(pg_civ_layout_flags(false, 0, 1, false, '')), array('has_keywords', 'has_currency_choice', 'no_currency_choice')));
     // The boxes the variant script redraws for the variant picked: the
@@ -7008,7 +7033,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.id, products.name, products.address_name,
                  products.short_description, products.full_description,
                  products.details, products.code,
-                 products.price, products.image_name, products.timestamp,
+                 products.price, products.selection_type, products.image_name, products.timestamp,
                  products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
@@ -7080,7 +7105,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                          products.id, products.name, products.address_name,
                          products.short_description, products.full_description,
                          products.details, products.code,
-                         products.price, products.image_name, products.timestamp,
+                         products.price, products.selection_type, products.image_name, products.timestamp,
                          products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                          products.out_of_stock_message,
                          products.mpn, products.gtin, products.brand, products.weight,
@@ -7105,7 +7130,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.id, products.name, products.address_name,
                  products.short_description, products.full_description,
                  products.details, products.code,
-                 products.price, products.image_name, products.timestamp,
+                 products.price, products.selection_type, products.image_name, products.timestamp,
                  products.inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder,
                  products.out_of_stock_message,
                  products.mpn, products.gtin, products.brand, products.weight,
@@ -7213,6 +7238,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.full_description  AS product_full_desc,
                  products.details       AS product_details,
                  products.price         AS product_price_cents,
+                 products.selection_type AS product_selection_type,
                  products.image_name    AS product_image,
                  products.inventory     AS product_inv,
                  " . pg_stock_web_sql() . " AS product_inv_qty,
@@ -7301,7 +7327,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                     // Drawn by a script when the variant is picked, so with its
                     // version here: the page's output does not reach it.
                     $_p_image_url   = pg_file_page_address((string)$_vr['product_image'], $base_path);
-                    $_p_tax_note    = pg_tax_note_html($_pid) . pg_withdrawal_exempt_note_html($_pid);
+                    $_p_tax_note    = pg_unit_price_html($_pid, $_p_disc_cents) . pg_tax_note_html($_pid) . pg_withdrawal_exempt_note_html($_pid);
+                    $_p_unit_price  = pg_unit_price_tokens($_pid, $_p_disc_cents);
                     $_p_rating      = _pg_catalog_rating_values($_vr['product_rating_avg'], $_vr['product_rating_count']);
                     // Plain text stays raw: pg_civ_variants.js writes a value
                     // as text unless its key holds markup (HTML_FIELDS there:
@@ -7331,6 +7358,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         // The price to pay as plain text, for the words said
                         // when the variant is picked.
                         'price_text'      => pg_shown_money_text($_p_disc_cents, $currency_symbol),
+                        'unit_price'      => $_p_unit_price['__unit_price'],
+                        'content'         => $_p_unit_price['__content'],
                         'original_price'           => number_format($_p_orig_cents / 100, 2, '.', ''),
                         'original_price_cents'     => $_p_orig_cents,
                         'original_price_formatted' => pg_shown_money($_p_orig_cents, $currency_symbol),
@@ -7393,7 +7422,13 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         // How often this variant is charged; empty for one
                         // sold once.
                         'renewal_words'      => pg_renewal_product_words(array('price' => $_vr['product_price_cents']) + $_vr),
+                        // '1' for a donation whose amount the visitor types.
+                        'amount_asked'       => pg_product_donation_asked(array('id' => $_pid, 'selection_type' => $_vr['product_selection_type'], 'price' => $_vr['product_price_cents'])) ? '1' : '0',
                     );
+                    // It has no price to show, only the notes under one.
+                    if ($vproducts[$_pid]['amount_asked'] === '1') {
+                        $vproducts[$_pid] = array_merge($vproducts[$_pid], array('price_formatted' => $_p_tax_note, 'price_range' => $_p_tax_note, 'price_block_html' => $_p_tax_note, 'price_text' => ''));
+                    }
                 }
                 $_aid = isset($_vr['attr_id']) ? (int)$_vr['attr_id'] : 0;
                 $_oid = isset($_vr['option_id']) ? (int)$_vr['option_id'] : 0;
@@ -7649,6 +7684,22 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     if ($_civ_variants_scripted && ($_civ_notify_form !== '') && _pg_catalog_stock_states_differ($variant_data['products'])) {
         $_civ_switched[] = 'can_notify';
     }
+    // Which products are given by an amount the visitor types: the one shown,
+    // or those the visitor can pick on the page.
+    $_civ_asks    = $p ? array((int)$p['id'] => pg_product_donation_asked($p)) : array();
+    $_civ_amount  = in_array(true, $_civ_asks, true);
+    $_civ_ask_names = array();
+    if ($_civ_variants_scripted || preg_match('/<select\b[^>]*\sname="product_id"/', $loop_template . $static_html) === 1) {
+        foreach ($_civ_products as $_civ_vp) {
+            $_civ_asks[(int)$_civ_vp['id']]      = ($_civ_vp['amount_asked'] === '1');
+            $_civ_ask_names[(int)$_civ_vp['id']] = array('name' => $_civ_vp['short_description'], 'asked' => $_civ_vp['amount_asked'] === '1');
+        }
+    }
+    $_civ_ask_any = in_array(true, $_civ_asks, true);
+    $_civ_ask_all = $_civ_ask_any && !in_array(false, $_civ_asks, true);
+    $_civ_ask_switched = $_civ_variants_scripted && $_civ_ask_any && !$_civ_ask_all;
+    $_civ_flags['quantity_asked'] = !($_civ_ask_switched ? $_civ_amount : $_civ_ask_all);
+    if ($_civ_ask_switched) $_civ_switched[] = 'quantity_asked';
     if ($_civ_switched) {
         $loop_template = _pg_catalog_variant_flags_keep($loop_template, $_civ_flags, $_civ_switched);
         $static_html   = _pg_catalog_variant_flags_keep($static_html, $_civ_flags, $_civ_switched);
@@ -7898,8 +7949,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_shown               = pg_product_price_shown($p_id, $p['price'], $_civ_disc_prices[$p_id] ?? null);
         $original_price_cents     = $_civ_shown['list'];
         $price_cents              = $_civ_shown['price'];
-        // "Tax included", and "No right of withdrawal" on a line under it.
-        $_civ_tax_note            = pg_tax_note_html($p_id) . pg_withdrawal_exempt_note_html($p_id);
+        // The price per kilo, litre, metre or piece, "Tax included", and "No
+        // right of withdrawal", each on a line under the price.
+        $_civ_tax_note            = pg_unit_price_html($p_id, $price_cents) . pg_tax_note_html($p_id) . pg_withdrawal_exempt_note_html($p_id);
         $price_decimal            = $price_cents / 100;
         $original_price_decimal   = $original_price_cents / 100;
         $has_discount             = ($price_cents < $original_price_cents) ? 1 : 0;
@@ -7939,6 +7991,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // The lines and the keywords, as their sections print them and as
         // rows of their lists.
         $_civ_line_rows  = _civ_product_line_rows($p, $_civ_products, $currency_symbol);
+        // The line of a donation whose amount the visitor types, alone on its page.
+        if ($_civ_amount && !$_civ_products) $_civ_line_rows[0]['__product_line_price_html'] = $_civ_tax_note;
         $_civ_search_url = $_civ_catalog ? $_civ_catalog['url'] . '?' . $_civ_catalog['param'] . '=' : '';
         // The variant script asks the server to draw the cross-sell part
         // again with cards linking to the same page.
@@ -7969,10 +8023,11 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             //     still sees the discount visual without composing two
             //     spans.
             '__price'                => number_format($price_decimal, 2, '.', ''),
-            '__price_formatted'      => _civ_price_shown($original_price_cents, $price_cents, $currency_symbol) . $_civ_tax_note,
+            // No "0.00" for a donation whose amount the visitor types.
+            '__price_formatted'      => ($_civ_amount ? '' : _civ_price_shown($original_price_cents, $price_cents, $currency_symbol)) . $_civ_tax_note,
             '__price_min'            => number_format($price_decimal, 2, '.', ''),
             '__price_max'            => number_format($price_decimal, 2, '.', ''),
-            '__price_range'          => _civ_price_shown($original_price_cents, $price_cents, $currency_symbol) . $_civ_tax_note,
+            '__price_range'          => ($_civ_amount ? '' : _civ_price_shown($original_price_cents, $price_cents, $currency_symbol)) . $_civ_tax_note,
             // Price — sticker (pre-discount, for strike-through display).
             // EMPTY when no discount applies → the designer's bound
             // strike-through element auto-hides (via CSS :empty rule).
@@ -7993,7 +8048,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // across catalog/cart/cross-sell/upsell. Drop this single
             // token in place of __price_formatted to get the discount
             // strike-through "for free" (red strike + green discounted).
-            '__price_block_html'         => pg_shown_price_block($original_price_cents, $price_cents, $currency_symbol) . $_civ_tax_note,
+            '__price_block_html'         => ($_civ_amount ? '' : pg_shown_price_block($original_price_cents, $price_cents, $currency_symbol)) . $_civ_tax_note,
             '__has_variants'         => '0',
             '__variant_count'        => '0',
 
@@ -8038,6 +8093,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // Physical
             '__weight'               => pg_sw_entity_measure($p['weight'] ?? '', 'weight'),
             '__weight_with_unit'     => pg_sw_entity_measure($p['weight'] ?? '', 'weight', true),
+        ) + pg_unit_price_tokens($p_id, $price_cents) + array(
             '__shippable'            => !empty($p['shippable']) ? '1' : '0',
             '__taxable'              => !empty($p['taxable'])   ? '1' : '0',
 
@@ -8235,6 +8291,18 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // (widgets_parts.php), which the old content type, section binding and
     // tokens are given before this render. Never auto-injected.
 
+    // A design that writes the unit price itself has none under its prices,
+    // for a variant picked neither (unit_price_placed in the script).
+    if (pg_unit_price_placed($loop_template . $static_html)) {
+        $values = pg_unit_price_once($loop_template . $static_html, $values);
+        if (!empty($variant_data['products'])) {
+            $variant_data['unit_price_placed'] = 1;
+            foreach ($variant_data['products'] as $_civ_i => $_civ_row) {
+                $variant_data['products'][$_civ_i] = pg_unit_price_once($loop_template . $static_html, $_civ_row);
+            }
+        }
+    }
+
     // ── Apply tokens to template + static_html (single render, NO loop) ──
     // Longest keys first so '^^__out_of_stock_message^^' is replaced before
     // '^^__out_of_stock^^' (prefix-safe replacement order).
@@ -8317,6 +8385,19 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         }
     }
 
+    // The amount box of a donation without a price, above Add to Cart.
+    if ($_civ_ask_any) {
+        $_civ_typed = pg_product_donation_typed($_civ_sent_back, array_keys($_civ_asks));
+        $_civ_html  = pg_product_donation_place($_civ_html, pg_product_donation_box_html(array(
+            'id'       => 'pg-donation-amount-' . $widget_id,
+            'symbol'   => defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '',
+            'code'     => defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : '',
+            'for'      => $_civ_ask_switched ? '' : pg_product_donation_box_for($_civ_ask_names),
+            'switched' => $_civ_ask_switched,
+            'hidden'   => $_civ_ask_switched && !$_civ_amount,
+        ) + $_civ_typed), '/<button\b[^>]*\sdata-pg-civ-action="add_to_cart"/');
+    }
+
     // ── Auto-wrap in <form> targeting catalog_detail.php ──────────────────
     // Every catalog_item_view widget is wrapped — designer doesn't need to
     // place a form node. The wrapper carries the hidden fields catalog_detail
@@ -8384,7 +8465,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '24';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '26';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }
@@ -8419,13 +8500,19 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_once['attribute_options'] = true;
     }
 
-    // A set drawn at an address of its own or of one variant: stock_notify.php
-    // sends the visitor back to the variant asked for. Not where the widget's
+    // A set drawn at an address of its own or of one variant: stock_notify.php,
+    // and catalog_detail.php with an amount it refuses, send the visitor back
+    // to the variant asked for. Not where the widget's
     // group filter leaves a variant without a page of its own.
     $_civ_drawn_address = ($_civ_variants_scripted && ($product_address_name !== '')
             && (($product_group_id <= 0) || !array_diff(array_keys($vproducts), array_map('intval', db_values(
                 "SELECT product FROM products_groups_xref WHERE product_group = '" . $product_group_id . "'")))))
         ? $product_address_name : '';
+
+    // A refused amount comes back to the variant it was typed for.
+    if ($_civ_ask_any && ($_civ_drawn_address !== '')) {
+        $_civ_hidden .= '<input type="hidden" name="drawn_address" value="' . h($_civ_drawn_address) . '">';
+    }
 
     // The back-in-stock form, when a field or a button of it is drawn: the
     // controls sit in the add-to-cart form and name this one (form=""). On a
@@ -8866,7 +8953,8 @@ function _pg_product_is_out_of_stock($product)
 // included, and used as the first path segment). Feeds this to <g:product_type>,
 // which Google Shopping expects as a ' > '-delimited category trail — legacy
 // builds the same string while recursing in get_products_in_product_group().
-function _pg_catalog_group_paths($root_id)
+// $say gives each group's name another wording (pg_jsonld_page_text()).
+function _pg_catalog_group_paths($root_id, $say = null)
 {
     $root_id = (int)$root_id;
     if ($root_id <= 0) return array();
@@ -8876,7 +8964,7 @@ function _pg_catalog_group_paths($root_id)
     $kids  = array();
     if (is_array($rows)) {
         foreach ($rows as $r) {
-            $by_id[(int)$r['id']] = (string)$r['name'];
+            $by_id[(int)$r['id']] = ($say === null) ? (string)$r['name'] : (string)$say((string)$r['name']);
             $kids[(int)$r['parent_id']][] = (int)$r['id'];
         }
     }
@@ -8903,10 +8991,10 @@ function _pg_catalog_group_paths($root_id)
 // A product can belong to several groups in the same subtree; we keep the
 // DEEPEST path, since the most specific category is the useful one for a
 // shopping feed (an office chair variant reads "Ofis Malzemeleri > Ofis
-// Sandalyesi", not just "Ofis Malzemeleri").
-function _pg_catalog_product_group_paths($root_id)
+// Sandalyesi", not just "Ofis Malzemeleri"). $say as in _pg_catalog_group_paths().
+function _pg_catalog_product_group_paths($root_id, $say = null)
 {
-    $paths = _pg_catalog_group_paths($root_id);
+    $paths = _pg_catalog_group_paths($root_id, $say);
     if (!$paths) return array();
 
     $id_list = implode(',', array_map('intval', array_keys($paths)));
@@ -8940,6 +9028,8 @@ function _pg_catalog_product_group_paths($root_id)
 //   'gallery'          — gallery file names (_pg_product_rss_galleries()) for
 //                        <g:additional_image_link>; given only under the
 //                        Structured data switch
+//   'content'          — the product's row of pg_unit_price_feed_products()
+//                        for <g:unit_pricing_measure>
 // A donation with an open amount has no price to name, and a feed item may
 // not go without one or say 0.00: no item ('').
 function _pg_build_product_rss_item($product, $detail_url, $extra = array())
@@ -8957,9 +9047,11 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
     // Offer-driven sale price. Only emitted when it actually undercuts the
     // sticker price, so a same-value offer doesn't produce a pointless tag.
     $sale_price = '';
+    $paid_cents = (int)$product['price'];
     if (isset($extra['sale_price_cents'])) {
         $_sale_cents = (int)round($extra['sale_price_cents']);
         if ($_sale_cents > 0 && $_sale_cents < (int)$product['price']) {
+            $paid_cents = $_sale_cents;
             $sale_price = '<g:sale_price>' . sprintf('%01.2f', $_sale_cents / 100) . ' ' . h($currency_code) . '</g:sale_price>';
         }
     }
@@ -9000,7 +9092,7 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             <description>' . h($description) . '</description>
             ' . $image_link . '
             <g:price>' . $price_decimal . ' ' . h($currency_code) . '</g:price>
-            ' . $sale_price . '
+            ' . $sale_price . pg_unit_price_google_xml($extra['content'] ?? null, $paid_cents, $currency_code) . '
             <g:condition>new</g:condition>
             <g:id>' . (int)$product['id'] . '</g:id>
             ' . $category . '
@@ -9153,6 +9245,7 @@ function _pg_build_catalog_listing_rss_parts($page_id, $page_name, $widget)
         // No picture whose file was deleted and no placeholder, asked once for the feed.
         $products = pg_shop_rows_pictures_given($products);
         $_gallery = _pg_product_rss_galleries(array_column($products, 'id'));
+        $_contents = pg_unit_price_feed_products(array_column($products, 'id'));
         foreach ($products as $product) {
             $_pid = (int)$product['id'];
             $items .= _pg_build_product_rss_item(
@@ -9162,6 +9255,7 @@ function _pg_build_catalog_listing_rss_parts($page_id, $page_name, $widget)
                     'sale_price_cents' => isset($_disc[$_pid]) ? $_disc[$_pid] : null,
                     'product_type'     => isset($_paths[$_pid]) ? $_paths[$_pid] : '',
                     'gallery'          => isset($_gallery[$_pid]) ? $_gallery[$_pid] : array(),
+                    'content'          => $_contents[$_pid] ?? null,
                 )
             );
         }
@@ -9199,6 +9293,7 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
             'sale_price_cents' => isset($_disc[$_pid]) ? $_disc[$_pid] : null,
             'product_type'     => isset($_paths[$_pid]) ? $_paths[$_pid] : '',
             'gallery'          => isset($_gallery[$_pid]) ? $_gallery[$_pid] : array(),
+            'content'          => pg_unit_price_feed_products(array($_pid))[$_pid] ?? null,
         ));
         $title  = _pg_product_rss_title($product);
     }
@@ -9228,6 +9323,8 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
 // (pg_product_question_jsonld()), carried as the Product's subjectOf.
 // $category_root: the group the page's products come from; the trail down to
 // the product's group is its category (pg_product_jsonld_category()).
+// On a page in another language the name, the description and the category
+// are the words that page shows (pg_jsonld_page_text()); codes and brand stay.
 function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = false, $questions = array(), $category_root = 0)
 {
     $description = pg_product_jsonld_description($product);
@@ -9235,7 +9332,7 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     $data = array(
         '@context'    => 'https://schema.org/',
         '@type'       => 'Product',
-        'name'        => _pg_product_rss_title($product),
+        'name'        => pg_jsonld_product_name($product),
     );
     if ($description !== '') $data['description'] = $description;
     $data['sku'] = isset($product['name']) ? $product['name'] : '';
@@ -9293,6 +9390,7 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
         'category'          => pg_product_jsonld_category($product_id, $category_root),
         'meanings'          => pg_product_jsonld_meanings($product_id),
         'price_valid_until' => $price['valid_until'],
+        'unit_price'        => pg_product_jsonld_unit_price($product_id, $price),
     ));
 }
 

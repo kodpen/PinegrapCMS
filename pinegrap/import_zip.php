@@ -241,6 +241,7 @@ if (!$_POST) {
                         UNIX_TIMESTAMP())");
 
                 $import_zip_file_folder_id = mysqli_insert_id(db::$con);
+                pg_audit_record('create', 'folder', (int) $import_zip_file_folder_id);
             }
 
             $import_zip_file_folder_level = db_value("SELECT folder_level FROM folder WHERE folder_id = '$import_zip_file_folder_id'");
@@ -274,6 +275,7 @@ if (!$_POST) {
                     UNIX_TIMESTAMP())");
 
             $folder_id = mysqli_insert_id(db::$con);
+            pg_audit_record('create', 'folder', (int) $folder_id);
         }
 
         $url = 'http://example.com/' . $archive_item['filename'];
@@ -639,10 +641,11 @@ if (!$_POST) {
 
 
     // Back to the screen that asked for the import when one named itself, and
-    // to the page list otherwise -- which is where this screen has always
-    // finished. The File Manager posts its own form here rather than carrying
-    // a second copy of any of the above.
-    go(pg_send_to_url(PATH . SOFTWARE_DIRECTORY . '/view_pages.php?query=' . urlencode($import_name)));
+    // to the folder the items were filed in otherwise (the page list when
+    // nothing was imported); both print the notices left above. The File
+    // Manager posts its own form here rather than carrying a second copy of
+    // any of the above.
+    go(pg_send_to_url(PATH . SOFTWARE_DIRECTORY . ($folder_id ? '/view_folders.php?folder=' . (int) $folder_id : '/view_pages.php')));
 }
 
 function get_protocol_relative_url($url)

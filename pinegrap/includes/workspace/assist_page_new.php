@@ -211,27 +211,11 @@ function ws_assist_pn_publishes($type)
  */
 function ws_assist_pn_own_draft($job, $page_id)
 {
-    return ((int) $page_id > 0) && (((int) ($job['made_page'] ?? 0) === (int) $page_id)
+    $making = ws_assist_pn_making();
+
+    return ((int) $page_id > 0) && (((int) ($job['made_page'] ?? 0) === (int) $page_id) || (($making['page'] === (int) $page_id) && ($making['job'] === (int) ($job['id'] ?? 0)))
         || ((int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) ($job['id'] ?? 0) . "' AND record_type = 'page_new' AND action = 'create'
             AND status = 'applied' AND record_id = '" . (int) $page_id . "'") > 0));
-}
-
-/**
- * The page whose making is being written now, its change not marked applied
- * yet (ws_assist_pn_publish_after()); 0 for none.
- *
- * @param int|null $page_id to keep it
- * @return int
- */
-function ws_assist_pn_made_now($page_id = null)
-{
-    static $made = 0;
-
-    if ($page_id !== null) {
-        $made = (int) $page_id;
-    }
-
-    return $made;
 }
 
 /**
@@ -249,8 +233,15 @@ function ws_assist_pn_held_why($job, $change)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
 
-    return !ws_assist_pn_own_draft($job, (int) $change['record_id']) ? 'not_own' : (ws_outside_words_read($job) ? 'outside_words' : '');
+    if (ws_keeper_after_web_lets($job, $change)) {
+        return '';
+    }
+
+    $own = ws_assist_pn_own_draft($job, (int) $change['record_id']) || (pg_user_id_is_keeper($job['actor_id'] ?? 0) && ws_keeper_after_web_draft($job, (int) $change['record_id']));
+
+    return !$own ? 'not_own' : (ws_outside_words_read($job) ? 'outside_words' : '');
 }
 
 /**
@@ -473,7 +464,10 @@ function ws_assist_pn_check($viewer, $type, $action, $record, $values)
 
         // A draft an open experiment or release bundle holds stays a draft,
         // as the Page Design Studio's own save refuses it.
-        return pg_experiment_variant_hold_message((int) ($record['id'] ?? 0), (string) ($record['page_name'] ?? ''));
+        $held = pg_experiment_variant_hold_message((int) ($record['id'] ?? 0), (string) ($record['page_name'] ?? ''));
+
+        // So does one whose folder a person has to choose.
+        return ($held !== '') ? $held : pg_page_draft_folder_said((int) ($record['id'] ?? 0), (string) ($record['page_name'] ?? ''))['refusal'];
     }
 
     if ($action === 'delete') {
@@ -708,12 +702,14 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     }
 
     $page_id = (int) $saved['page_id'];
+    pg_announce('page.created', array('id' => $page_id, 'name' => $address));
     ws_change_log(lang(array('string' => 'Page ({var:1}) was made as a draft in the Workspace, on an assistant\'s proposal.', 'vars' => $address)));
 
     if (!empty($values['publish'])) {
-        ws_assist_pn_made_now($page_id);
+        $up = ws_assist_up_in_hand();
+        ws_assist_pn_making(array('job' => (int) ($up['assist_job_id'] ?? 0), 'page' => $page_id, 'change' => (int) ($up['id'] ?? 0)));
         ws_assist_pn_publish_after($page_id);
-        ws_assist_pn_made_now(0);
+        ws_assist_pn_making(array());
     }
 
     return array('ok' => true, 'error' => '', 'id' => $page_id);
@@ -749,11 +745,71 @@ function ws_assist_pn_publish_after($page_id)
     $job = function_exists('ws_assist_job') ? ws_assist_job((int) ($request['assist_job_id'] ?? 0)) : null;
     $row = $job ? db_item("SELECT * FROM ws_ai_changes WHERE request_id = '" . (int) $request['id'] . "' AND record_type = 'page_publish' AND record_id = '" . (int) $page_id . "' AND status = 'pending' ORDER BY id DESC LIMIT 1") : null;
 
-    if (is_array($row)) {
+    // The Site keeper's follows once the draft itself is written
+    // (ws_keeper_after_web_follow()).
+    if (is_array($row) && !pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
         $was = ws_assist_applying();
         ws_assist_apply_at_once(array('made_page' => (int) $page_id) + $job, ws_ai_viewer((int) $job['actor_id']), $row, 0);
         ws_assist_applying($was);
     }
+}
+
+/**
+ * The page whose making is still being written, while its publication is
+ * asked: the journal names no page for it yet, and whoever reads the job anew
+ * has no made_page.
+ *
+ * @param array|null $making job, page, change (ids), array() for none; null to read
+ * @return array job, page, change
+ */
+function ws_assist_pn_making($making = null)
+{
+    static $now = array();
+
+    if ($making !== null) {
+        $now = $making;
+    }
+
+    return $now + array('job' => 0, 'page' => 0, 'change' => 0);
+}
+
+/**
+ * What the proposal or the job that made a page did at once to put it on the
+ * site, and still stands, newest first.
+ *
+ * @param array $change the page_new row of ws_ai_changes
+ * @return array[] id
+ */
+function ws_assist_pn_own_publishing($change)
+{
+    $job_id = (int) ($change['assist_job_id'] ?? 0);
+
+    return (array) db_items("SELECT id FROM ws_ai_changes WHERE (request_id = '" . (int) $change['request_id'] . "'" . (($job_id > 0) ? " OR assist_job_id = '" . $job_id . "'" : '') . ")
+        AND record_type = 'page_publish' AND record_id = '" . (int) $change['record_id'] . "' AND status = 'applied'
+        AND applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "') ORDER BY decided_at DESC, id DESC");
+}
+
+/**
+ * Why the undo of a new page would be refused for where the page is now, so
+ * that a card offers none: a person put it on the site or into the Recycle
+ * Bin since. The page its own job published comes off the site with the undo.
+ *
+ * @param array $change a row of ws_ai_changes
+ * @return string the reason, '' where nothing holds it and for another kind
+ */
+function ws_assist_pn_undo_held($change)
+{
+    if ((string) $change['record_type'] !== 'page_new') {
+        return '';
+    }
+
+    $record = ws_assist_pn_record_of('page_new', array('id' => (int) $change['record_id']));
+
+    if ($record['__pn_live'] && ws_assist_pn_own_publishing($change)) {
+        return '';
+    }
+
+    return ws_assist_pn_check(null, 'page_new', 'delete', $record, array());
 }
 
 /**
@@ -770,10 +826,7 @@ function ws_assist_pn_publish_after($page_id)
 function ws_assist_pn_undo_publishing($viewer, $change)
 {
     $page_id = (int) $change['record_id'];
-    $job_id = (int) ($change['assist_job_id'] ?? 0);
-    $rows = (array) db_items("SELECT id FROM ws_ai_changes WHERE (request_id = '" . (int) $change['request_id'] . "'" . (($job_id > 0) ? " OR assist_job_id = '" . $job_id . "'" : '') . ")
-        AND record_type = 'page_publish' AND record_id = '" . $page_id . "' AND status = 'applied'
-        AND applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "') ORDER BY decided_at DESC, id DESC");
+    $rows = ws_assist_pn_own_publishing($change);
 
     if (empty($rows)) {
         return '';
@@ -828,8 +881,10 @@ function ws_change_write_page_publish($viewer, $action, $record, $values)
     // a person, so its Undo still finds the page as the keeper left it.
     $kept = !$on && pg_user_id_is_keeper(db_value("SELECT page_user FROM page WHERE page_id = '" . $id . "'"));
 
+    $said = $on ? pg_page_draft_folder_said($id, (string) ($record['page_name'] ?? '')) : array('refusal' => '', 'note' => '');
+
     if (!pg_page_draft_move($id, !$on, $folder, $kept ? null : (int) $viewer['id'])) {
-        return array('ok' => false, 'error' => $on ? lang('The draft could not be published.') : lang('The page could not be taken off the site.'), 'id' => $id);
+        return array('ok' => false, 'error' => $on ? ($said['refusal'] ?: lang('The draft could not be published.')) : lang('The page could not be taken off the site.'), 'id' => $id);
     }
 
     if (function_exists('pg_page_cache_mark_dirty')) {
@@ -838,6 +893,10 @@ function ws_change_write_page_publish($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => $on ? 'Page ({var:1}) was published in the Workspace, on an assistant\'s proposal.' : 'Page ({var:1}) was taken back to the drafts in the Workspace.',
         'vars' => (string) db_value("SELECT page_name FROM page WHERE page_id = '" . $id . "'"))));
+
+    if ($said['note'] !== '') {
+        ws_change_log($said['note']);
+    }
 
     return array('ok' => true, 'error' => '', 'id' => $id);
 }
@@ -1223,7 +1282,8 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
     $foot = '';
 
     if (!empty($data['may_apply'])) {
-        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and open the draft')) . '</button>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+        $foot .= '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"' . ws_change_asks_attribute($data['asks'] ?? '') . '><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and open the draft')) . '</button>';
     }
 
     if ($edit) {

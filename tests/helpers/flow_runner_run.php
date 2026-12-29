@@ -164,6 +164,7 @@ $read('flow_records_find', array('ws_step_records_find_outputs'));
 $read('flow_loops');
 $read('flow_message_ceiling');
 $read('flow_runs');
+$read('flow_run_gone');
 
 $flow = function ($id, $nodes, $edges, $owner = 5) use (&$graphs) {
 	$graph = array('nodes' => array(), 'edges' => array());

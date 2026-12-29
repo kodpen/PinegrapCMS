@@ -353,8 +353,12 @@
         turn = this.assistPicTurn = (this.assistPicTurn || 0) + 1;
         scene = this.assistSceneMark();
 
-        this.assistPictureBase().then(function (base) {
-            var lent = self.animBase;
+        Promise.all([this.assistPictureBase(), this.layersLoaded(view, function () {
+            if (turn === self.assistPicTurn) {
+                self.assistPictureSoon();
+            }
+        })]).then(function (got) {
+            var base = got[0], lent = self.animBase;
 
             // A newer drawing, or the export dialog (which owns animBase)
             // open: this one stops.
@@ -773,9 +777,10 @@
     }
 
     function rowText(r) {
-        var key = r.ok ? DID[r.did] : WHY[r.reason];
+        var key = r.ok ? DID[r.did] : WHY[r.reason], text = t(key || 'assistRefused').replace('{name}', function () { return r.name || t('assistLayer'); });
 
-        return t(key || 'assistRefused').replace('{name}', function () { return r.name || t('assistLayer'); });
+        // A look says how many locked layers it left as they are.
+        return r.kept ? text + '. ' + ((r.kept === 1) ? t('lookLeftOne') : t('lookLeft').replace('{n}', r.kept)) : text;
     }
 
     // Runs fn on doc with the scene id open, then opens again the scene that

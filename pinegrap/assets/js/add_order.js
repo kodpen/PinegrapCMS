@@ -370,18 +370,67 @@
     // The screen may no longer match the server after a failed request, so
     // it is redrawn from the server rather than guessed. It names the cart it
     // shows: one completed meanwhile comes back as the sale
-    // (local_sale_finished()).
+    // (local_sale_finished()). Resolves to whether an answer came.
     function refresh() {
         return getJson({ request: 'state', cart_id: state.cartId }).then(function (answer) {
             apply(answer, { quiet: true });
-        }).catch(function () {});
+            return true;
+        }).catch(function () {
+            return false;
+        });
+    }
+
+    // A request without an answer may have done its work, so until the cart
+    // has come again the screen says that it may be out of date, and takes no
+    // further product: the last one, scanned again, would be sold twice.
+    // behind: the sentence for when the cart is there; '' when it is.
+    var behind = '';
+    var reloadTimer = null;
+    var reloading = false;
+
+    function reloadCart() {
+        clearTimeout(reloadTimer);
+
+        if ((behind === '') || reloading) {
+            return;
+        }
+
+        reloading = true;
+
+        refresh().then(function (came) {
+            reloading = false;
+
+            if (!came) {
+                reloadTimer = setTimeout(reloadCart, 3000);
+                return;
+            }
+
+            productError(behind);
+            behind = '';
+        });
     }
 
     function fault(error) {
-        productError((error && error.kind === 'bad') ? t.badAnswer : t.offline);
+        behind = (error && error.kind === 'bad') ? t.badAnswer : t.offline;
+        productError(t.behind);
         beep();
-        refresh();
+        reloadCart();
     }
+
+    // Whether a product has to wait for the cart; says so.
+    function heldBack() {
+        if (behind === '') {
+            return false;
+        }
+
+        productError(t.behind);
+        beep();
+        reloadCart();
+
+        return true;
+    }
+
+    window.addEventListener('online', reloadCart);
 
     function showSession(message) {
         productError(message || t.session);
@@ -565,6 +614,7 @@
         }
 
         refreshButtons();
+        applyWhen();
         refreshChange();
         refreshSplit();
         refreshSavebar();
@@ -584,6 +634,7 @@
         if (el.limit) {
             el.limit.innerHTML = (limit && limit.html) || '';
         }
+        refreshPayCard();
         state.limitKey = (limit && limit.key) || '';
     }
 
@@ -648,6 +699,7 @@
         }
         if (nextSaleMethod(state.method) !== state.method) {
             setMethod(nextSaleMethod(state.method), false);
+            pickTill(state.method, true);
         }
         refreshChange();
         refreshSavebar();
@@ -697,9 +749,15 @@
         return String(list || '').split(/\s+/).indexOf(state.method) > -1;
     }
 
+    // Lines in the cart and a total of 0 (a free visit under guarantee): no
+    // money is taken, owed or recorded.
+    function nothingToPay(sale) {
+        return (sale.count > 0) && (sale.total === 0);
+    }
+
     function isHiddenByMethod(node) {
         var box = node.closest('[data-sale-when-not]');
-        return !!box && methodIn(box.getAttribute('data-sale-when-not'));
+        return !!box && (nothingToPay(state) || methodIn(box.getAttribute('data-sale-when-not')));
     }
 
     function refreshButtons() {
@@ -742,13 +800,30 @@
 
     /* ── Payment: method, till, amount received, change ───────────────── */
 
+    // Every part that shows by the way of paying is about money, so none of
+    // them shows while there is nothing to pay.
     function applyWhen() {
+        var nothing = nothingToPay(state);
         root.querySelectorAll('[data-sale-when]').forEach(function (node) {
-            node.hidden = !methodIn(node.getAttribute('data-sale-when'));
+            node.hidden = nothing || !methodIn(node.getAttribute('data-sale-when'));
         });
         root.querySelectorAll('[data-sale-when-not]').forEach(function (node) {
-            node.hidden = methodIn(node.getAttribute('data-sale-when-not'));
+            node.hidden = nothing || methodIn(node.getAttribute('data-sale-when-not'));
         });
+        refreshPayCard();
+    }
+
+    // With accounting off the card holds the amount received alone. With
+    // nothing to pay its heading goes; below lg, where its button goes too,
+    // the bare card is not drawn (CSS, .is-bare), unless it says something
+    // about a product's maximum.
+    function refreshPayCard() {
+        if (!el.pay) {
+            return;
+        }
+        var idle = !cfg.erp && nothingToPay(state);
+        el.pay.querySelector('.card-header').hidden = idle;
+        el.pay.classList.toggle('is-bare', idle && !(el.limit && el.limit.innerHTML));
     }
 
     var tillKinds = {
@@ -759,8 +834,17 @@
         other: ['cash', 'bank', 'pos', 'credit_card']
     };
 
-    function pickTill(method) {
-        if (!el.till || state.tillTouched) {
+    // Whether the till picked in this list can hold money paid that way.
+    function tillFits(select, method) {
+        var option = select.options[select.selectedIndex];
+        var kinds = tillKinds[method];
+        return !kinds || (!!option && (kinds.indexOf(option.getAttribute('data-kind')) !== -1));
+    }
+
+    // A till picked by hand, or left from the sale before (keep), stays while
+    // it can hold the money: cash never stays on the card terminal.
+    function pickTill(method, keep) {
+        if (!el.till || ((keep || state.tillTouched) && tillFits(el.till, method))) {
             return;
         }
         pickTillIn(el.till, method);
@@ -936,6 +1020,7 @@
     });
 
     function setMethod(method, fromUser) {
+        var again = (state.method === method);
         state.method = method;
         if (payBody) {
             payBody.setAttribute('data-method', method);
@@ -954,7 +1039,7 @@
                 }
             }
         }
-        if (fromUser) {
+        if (fromUser && !(again && state.tillTouched)) {
             pickTill(method);
         }
         applyWhen();
@@ -1050,6 +1135,9 @@
 
     function addItem(what, quantity) {
         if ((quantity === null) && !qtyOk()) {
+            return;
+        }
+        if (heldBack()) {
             return;
         }
         newSale();
@@ -1716,6 +1804,19 @@
         return (received > 0) ? Math.max(0, Math.min(state.total, cashOf(state.total)) - received) : 0;
     }
 
+    // The payment as the server is told it. With nothing to pay, what was
+    // typed before the total became 0 stays out: a split without an amount
+    // is refused, and cash received would be told as change due.
+    function paymentSent(sale, received, parts) {
+        var nothing = nothingToPay(sale);
+        var method = (nothing && (sale.method === 'split')) ? 'cash' : sale.method;
+        return {
+            method: method,
+            received: nothing ? 0 : received,
+            parts: (method === 'split') ? JSON.stringify(parts) : ''
+        };
+    }
+
     function complete() {
         if (state.done || state.completing || ((state.count === 0) && (state.pending === 0))) {
             return;
@@ -1730,12 +1831,13 @@
         }
         state.completing = true;
         refreshButtons();
+        var payment = paymentSent(state, el.received ? parseAmount(el.received.value) : 0, splitParts());
 
         send('complete', {
-            pay_method: state.method,
+            pay_method: payment.method,
             pay_till: el.till ? el.till.value : 0,
-            received: el.received ? parseAmount(el.received.value) : 0,
-            pay_parts: (state.method === 'split') ? JSON.stringify(splitParts()) : '',
+            received: payment.received,
+            pay_parts: payment.parts,
             credit_seen: state.creditKey,
             limit_seen: state.limitKey
         }).then(function () {
@@ -1916,6 +2018,12 @@
     }
 
     function sendList(action) {
+        // The text stays in the window, which opens again from its button.
+        if ((action === 'add_list') && heldBack()) {
+            pgUI.dialog.hide(list.window);
+            return;
+        }
+
         list.check.disabled = true;
         list.add.disabled = true;
         list.text.readOnly = true;

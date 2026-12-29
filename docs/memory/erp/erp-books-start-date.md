@@ -5,7 +5,7 @@ description: Accounting switched on in a shop that sold for years: the day the b
 
 ## Which orders are still to be invoiced?
 - One answer, `includes/erp/books_start.php`: a complete or exported order with no invoice here, placed on or after the day the books start, not marked "Invoiced outside Pinegrap" and not goods sent again at no price (`sent_again`, `commerce/order-sent-again.md`). In PHP `erp_order_to_invoice()` and `erp_order_kept_out()`, in SQL `erp_order_to_invoice_sql('waiting' | 'before' | 'outside')`; a test holds the two together.
-- A new screen, report or job that counts or offers an order without an invoice asks there, never `erp_invoice_id = 0` alone.
+- A new screen, report or job that counts or offers an order without an invoice asks there, never `erp_invoice_id = 0` alone. So does the delete of a contact (`core/contact-delete-refusals.md`).
 
 ## What is the day the books start?
 - Site Settings › Accounting › Web orders, "The day the books start": the `config_text` row `erp_books_start_date` (Y-m-d; no row = no day, every order waits as before). Read and written only by `erp_books_start_date()` and `erp_books_start_save()`, which logs the change (site log, ERP audit trail).
@@ -28,5 +28,6 @@ description: Accounting switched on in a shop that sold for years: the day the b
 ## What else reads the mark?
 - The unpaid transfer sweep (`job.php`) does not cancel a marked order: it has an invoice, as one invoiced here.
 - The account's credit limit at checkout: a marked order on account no longer holds the limit; one before the day stops holding it once the account's opening balance is dated on or after the order's day, since the balance holds the debt then (`erp_storefront_opened_sql()`).
+- The personal data erasure names the person's orders that still wait, before it takes the contact off them (`core/erasure-open-books.md`).
 
 Related: docs/memory/erp/erp-auto-invoice.md, docs/memory/erp/erp-start-mid-year-hunt.md, docs/memory/erp/erp-profit-report.md

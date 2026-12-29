@@ -5,11 +5,11 @@ module: image_editor
 ---
 
 ## Why does a canvas line carry a picture?
-- The outline names a photo's box, never what it shows. Every line from the tab carries it, for both assistants: rules and Claude's route in `workspace/assistant-canvas-picture.md`.
+- The outline names a photo's box, not what it shows. Every line carries it, for both assistants: rules, Claude's route in `workspace/assistant-canvas-picture.md`.
 
 ## How is it drawn?
-- `assistPictureDraw()` (`pg_image_editor_assistant.js`): the open scene at rest (`M.sceneView(doc, M.sceneIndex(doc))`) through `renderFrame()`, flattened on white, a JPEG.
-- `renderFrame()` paints a photo only from `animBase`: without it the picture came out white. `assistPictureBase()` fetches it with `fetchBase()`, cached by the file, the version drawn on (`versionBase`), the document minus its layers and the masks, and lends it to `animBase` while drawing (skipped while the export dialog, which owns it, is open).
+- `assistPictureDraw()` (`pg_image_editor_assistant.js`): the open scene at rest (`M.sceneView(doc, M.sceneIndex(doc))`) after `layersLoaded()` through `renderFrame()`, on white, a JPEG.
+- `renderFrame()` paints a photo only from `animBase`. `assistPictureBase()` fetches it with `fetchBase()`, cached by the file, the version drawn on (`versionBase`), the document minus its layers and the masks, and lends it to `animBase` while drawing (skipped while the export dialog, which owns it, is open).
 - Size: `M.assistPictureSize(M.saveBox(view))`, the long side at most 1024 px (`ASSIST_PICTURE_EDGE`), never drawn larger; `scale` = canvas units a picture pixel, `x`, `y` the box's top left.
 - Bytes: at most 400 KB (`ASSIST_PICTURE_BYTES`); `M.assistPictureFit()` tries quality 0.85, 0.75, 0.65, 0.5, 0.35; none fits, or no JPEG (a tainted canvas throws), means no picture.
 - The talk asks for the line's fields synchronously (`opts.extra`) while `renderFrame()` is a promise, so the picture is drawn ahead: 300 ms after each `renderView()` and when the tab is drawn without one, only while the Assistant tab shows. `assistExtra()` adds the last one, unless of another scene (`assistPicScene`).
@@ -30,4 +30,4 @@ module: image_editor
 ## Tests?
 - `tests/assistant_canvas_test.php`: `test_assistant_canvas_picture_*`.
 
-Related: image-editor-assistant-picture-hunt.md, workspace/assistant-canvas-picture.md, image-editor-assistant.md, workspace/assistant-talk-canvas.md, workspace/workspace-ai-channel-images.md
+Related: image-editor-layers-loaded.md, image-editor-assistant-picture-hunt.md, workspace/assistant-canvas-picture.md, image-editor-assistant.md, workspace/assistant-talk-canvas.md, workspace/workspace-ai-channel-images.md

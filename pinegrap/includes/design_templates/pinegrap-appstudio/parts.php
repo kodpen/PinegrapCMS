@@ -318,7 +318,7 @@ $experience = array(
 $figures = array(
     array('value' => '5', 'label' => lang('Apps of my own in the stores')),
     array('value' => '1.2M', 'label' => lang('Downloads')),
-    array('value' => '4.7', 'label' => lang('Average store rating')),
+    array('value' => lang('4.7'), 'label' => lang('Average store rating')),
     array('value' => '30+', 'label' => lang('Apps built for clients')),
 );
 

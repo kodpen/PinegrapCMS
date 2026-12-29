@@ -28,3 +28,7 @@ description: A checklist item of a Workspace message made into a task (ws_checkl
 
 ## Tests?
 - `tests/workspace_item_task_test.php`: the fields read from an item, pairing after edits and duplicates, which messages offer it, the tag and button drawn. The action and the button were not run on a live instance.
+
+## Which item does a press on an old drawing reach? (#22971)
+- The one whose words were pressed: a box carries `data-ws-item-mark` (`ws_checklist_mark()`), sent beside its number, and `ws_checklist_item_now()` finds it in the text as it is now. Ticks in a channel, in a guest's room and on a task, and "Make a task" go this way; the API names the number alone.
+- Words gone, or two items reading the same at other places: refused. Before, a line put in above made the press reach the line above the one pressed.

@@ -72,7 +72,7 @@ if (($_GET['export'] ?? '') === 'csv') {
 $money = function ($cents) use ($currency) {
     $cents = (int) $cents;
 
-    return '<span class="text-nowrap">' . h(pg_oss_money_text($cents, pg_number_separators()) . ' ' . $currency) . '</span>';
+    return '<span class="text-nowrap">' . h(pg_oss_money_text($cents, pg_number_separators(), $currency) . ' ' . $currency) . '</span>';
 };
 
 // One part's table: member state, supply, rate, lines, taxable amount, VAT,

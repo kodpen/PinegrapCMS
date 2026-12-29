@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for a tag that holds an order's number in place of its id
- * (includes/workspace/order_number_tags.php): put right only where it opens
- * nothing and the card made with the answer says which order was meant.
+ * (includes/workspace/order_number_tags.php): put right where a card, a side
+ * read or what the assistant was told says that it is a number.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -179,4 +179,95 @@ function test_a_tag_that_opens_an_order_stays_where_it_is_not_certain()
 function test_a_number_put_right_stays_as_it_is_the_second_time()
 {
 	pg_assert_same('<#order:1048> (1746)', pg_test_order_number_twice('<#order:1048> (1746)'));
+}
+
+// The words of an answer after what the assistant was told; $orders: the
+// orders of the shop by id with their numbers, $open: those the asker opens.
+function pg_test_order_number_told($text, $told, $more = array(), $orders = array(1098 => '1790', 1790 => '2400'), $open = array(1098, 1790))
+{
+	$messages = array(array('role' => 'system', 'content' => 'Rules.'));
+
+	foreach ((array) $told as $said) {
+		$messages[] = is_array($said) ? $said : array('role' => 'tool', 'content' => $said);
+	}
+
+	return pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+function ws_ai_viewer($id) { return array("id" => $id); }
+function db_items($sql) {
+	$out = array();
+	foreach (' . var_export($orders, true) . ' as $id => $number) {
+		if (preg_match("/\bid IN \([^)]*\b" . $id . "\b/", $sql) || (($number !== "") && preg_match("/order_number IN \([^)]*\b" . $number . "\b/", $sql))) { $out[] = array("id" => (string) $id, "order_number" => ($number === "") ? null : $number); }
+	}
+	return $out;
+}
+function ws_refs_resolve($asker, $tokens) {
+	$out = array();
+	foreach ($tokens as $token) { $out["order:" . $token["id"]] = array("known" => ($asker["id"] === 7) && in_array($token["id"], ' . var_export($open, true) . ', true)); }
+	return $out;
+}
+require $pg_dir . "/includes/workspace/order_number_tags.php";
+echo json_encode(ws_answer_told_numbers_said(array("requested_by" => "7"), ' . var_export($more + array('messages' => $messages), true) . ', ' . var_export($text, true) . '));');
+}
+
+// The warning of a booking's card names its order by the number alone; the
+// same number is the id of another customer's order.
+function test_a_number_told_beside_a_card_opens_its_own_order()
+{
+	$card = '{"ok":true,"card_warns":{"says":["Its unpaid order #1790 is cancelled too."]}}';
+	$text = 'Ödenmemiş <#order:1790> numaralı sipariş de iptal edilecek.';
+
+	pg_assert_same('Ödenmemiş <#order:1098> numaralı sipariş de iptal edilecek.', pg_test_order_number_told($text, $card), 'where the number is another order\'s id');
+	pg_assert_same('Ödenmemiş <#order:1098> numaralı sipariş de iptal edilecek.', pg_test_order_number_told($text, $card, array(), array(1098 => '1790'), array(1098)), 'where it is no id');
+	pg_assert_same('<#order:1098>, <#order:1098>', pg_test_order_number_told('<#order:1790>, <#order:1790>', $card));
+
+	foreach (array('Order 1790 was made in exchange for this return: cancel that order first.', '{"order_number":"1790"}', '{"rows":"{\\"order_number\\": 1790}"}', 'Bu iadeye karşılık 1790 numaralı değişim siparişi oluşturuldu.', 'FT-1 faturası 1790 numaralı siparişin.', 'La commande 1790 a été créée.') as $told) {
+		pg_assert_same('<#order:1098>', pg_test_order_number_told('<#order:1790>', $told), $told);
+	}
+
+	pg_assert_same('<#order:1098>', pg_test_order_number_told('<#order:1790>', array(array('role' => 'user', 'content' => array(array('type' => 'text', 'text' => 'Sipariş 1790 ne oldu?'))))), 'the words of the person');
+}
+
+// An order the asker may not open and a number of no order read the same.
+function test_a_number_told_that_opens_nothing_for_the_asker_is_written_as_it_stands()
+{
+	$card = 'Its unpaid order #1790 is cancelled too.';
+
+	pg_assert_same('Order #1790.', pg_test_order_number_told('Order <#order:1790>.', $card, array(), array(1098 => '1790', 1790 => '2400'), array()), 'none may be opened');
+	pg_assert_same('Order #1790.', pg_test_order_number_told('Order <#order:1790>.', $card, array(), array(1790 => '2400'), array(1790)), 'no order has the number');
+	pg_assert_same('Order #1790.', pg_test_order_number_told('Order #<#order:1790>.', $card, array(), array(), array()), 'one sign');
+	pg_assert_same('#1790', pg_test_order_number_told('<#order:1790>', $card, array(), array(1098 => '1790', 1099 => '1790'), array(1098, 1099)), 'two orders of one number');
+}
+
+function test_a_tag_whose_id_was_told_or_may_have_been_stays()
+{
+	$card = 'Its unpaid order #1790 is cancelled too.';
+	$same = function ($why, $told, $more = array(), $orders = array(1098 => '1790', 1790 => '2400')) {
+		pg_assert_same('<#order:1790>', pg_test_order_number_told('<#order:1790>', $told, $more, $orders, array(1098, 1790)), $why);
+	};
+
+	$same('never told as a number', 'Nothing of it.');
+	$same('a longer number', 'Order #17901 and #21790, 21790 numaralı sipariş.');
+	$same('the number of something else', '1790 numaralı görev.');
+	$same('only the assistant wrote it', array(array('role' => 'assistant', 'content' => $card)));
+	$same('its tag was told', array($card, 'The order <#order:1790> is new.'));
+	$same('its record was read', $card, array('seen' => array('order:1790')));
+	$same('its id was told', array($card, '{"order_id":1790}'));
+	$same('its id was told, inside a text', array($card, '{"rows":"{\\"id\\":\\"1790\\"}"}'));
+	$same('looked at by a side read', $card, array('asides_done' => array(array('orders' => array(1790 => '2400')))));
+	$same('what was read first is no longer known', $card, array('seen' => array_map(function ($id) { return 'product:' . $id; }, range(1, 500))));
+	$same('the conversation was made shorter', $card, array('shortened' => 1));
+	$same('an order without a number is named by its id', $card, array(), array(1790 => ''));
+
+	pg_assert_same('<#contact:1790>, #1790', pg_test_order_number_told('<#contact:1790>, #1790', $card), 'another kind and a plain number');
+}
+
+function test_every_answer_is_read_for_a_number_that_was_told()
+{
+	foreach (array('ws_ai_final', 'ws_ai_finish_answer') as $function) {
+		$source = pg_test_function_source($function);
+
+		pg_assert_contains('ws_answer_told_numbers_said($row, $state, ws_answer_aside_numbers_said($row, $state, $text))', $source);
+		pg_assert_contains("if (strpos(\$text, '<#order:') !== false) {", $source, 'with or without a side read');
+	}
 }

@@ -54,7 +54,7 @@ function test_erp_bank_statement_build_and_delete_hold_the_statement()
 	// Two "Take the lines in" at once (two tabs) both read the statement as
 	// waiting for its columns: the second, with other columns, added every
 	// line again under other hashes, or reset the line count to 0.
-	$build = substr($import, strpos($import, 'function erp_bank_statement_build('), 6000);
+	$build = substr($import, strpos($import, 'function erp_bank_statement_build('), 7000);
 	pg_assert_contains("SELECT status FROM erp_bank_statements WHERE id = '\" . (int) \$statement['id'] . \"' LIMIT 1 FOR UPDATE", $build, 'build claims the statement');
 	pg_assert_true(strpos($build, 'erp_tx_begin()') !== false, 'build runs in a transaction');
 	pg_assert_true(strpos($build, 'erp_bank_statement_match((int) $statement[\'id\']);') < strpos($build, 'erp_tx_commit()'), 'lines are matched before the commit');

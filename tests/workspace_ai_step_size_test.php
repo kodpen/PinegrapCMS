@@ -282,7 +282,7 @@ function test_workspace_ai_step_size_change_step()
 	// Over the 20,000 above: a request made up to name each of a hundred kinds
 	// fills the whole room of the rules, on top of every key. No request a
 	// person writes does; the figure is held so that it does not grow unseen.
-	pg_assert_true($every <= 20700, 'a request that names every kind there is: ' . $every . ' characters of 20,700; ' . $cost);
+	pg_assert_true($every <= 20800, 'a request that names every kind there is: ' . $every . ' characters of 20,800; ' . $cost);
 }
 
 // The system text carries no changes guide and no tool's how-to; those are

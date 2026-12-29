@@ -5109,7 +5109,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Café Newsletter'),
-            'description'  => lang('The addresses left on the letter form of the café.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

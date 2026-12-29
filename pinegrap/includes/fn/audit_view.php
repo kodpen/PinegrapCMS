@@ -657,8 +657,17 @@ function pg_audit_view_labels($kind)
             'style'        => lang('Design'),
             'release_bundle' => lang('Release bundle'),
             'shared_component' => lang('Shared component'),
+            'product_group' => lang('Product Group'),
+            'product_attribute' => lang('Product Attribute'),
+            'calendar_event' => lang('Calendar Event'),
+            'folder'       => lang('Folder'),
+            'menu'         => lang('Menu'),
+            'menu_item'    => lang('Menu Item'),
+            'short_link'   => lang('Short Link'),
             'audit'        => lang('Audit trail'),
             'submitted_form' => lang('Submitted form'),
+            // A list imported into them (includes/fn/form_app_saves.php).
+            'form_records' => lang('Records of a form'),
             'ticked_consent' => lang('Ticked consent box'),
         ),
         'action' => array(
@@ -684,6 +693,9 @@ function pg_audit_view_labels($kind)
             'mail_held' => lang('Automatic e-mails held back'),
             // A form saved for later (includes/fn/form_finish.php).
             'saved_for_later' => lang('Form saved for later'),
+            // Over the API or by an assistant (includes/fn/form_app_saves.php).
+            'import'    => lang('Imported'),
+            'saved_by_app' => lang('Saved by an application'),
             'finished'  => lang('Finished by its sender'),
             // A fee order that stayed (includes/fn/form_fee_delete.php).
             'record_deleted' => lang('Submitted form is gone'),
@@ -717,6 +729,9 @@ function pg_audit_view_labels($kind)
             // A release bundle (includes/fn/page_bundles_again.php).
             'carried_over'    => lang('Changes carried over'),
             'try_again'       => lang('Tried again'),
+            // An event place that came back (includes/fn/reservation_spots.php).
+            'place_covered'   => lang('Event place received'),
+            'place_passed'    => lang('Event place passed on'),
         ),
         'source' => array(
             'panel' => lang('Panel'),

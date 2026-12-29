@@ -58,6 +58,7 @@ foreach ($case['rows'] as $row) {
 class db { public static $con = null; }
 
 // Rows read at once: SQLite does not count the rows of a SELECT.
+function pg_record_likes_forget_own($record_id) { return true; }
 function db_q($sql, $params = array())
 {
 	global $pdo, $affected;

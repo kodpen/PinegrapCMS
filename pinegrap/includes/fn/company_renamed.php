@@ -443,13 +443,15 @@ function pg_company_renamed_places()
     }
 
     return array_merge($places, array(
-        array('page', $page_live, array('page_tree_json', 'page_title', 'page_meta_description', 'comments_administrator_email_to_email_address'), lang('Pages'), 'open'),
+        array('page', $page_live, array('page_tree_json', 'page_title', 'page_meta_description', 'page_meta_tags', 'custom_jsonld', 'comments_label', 'comments_message',
+            'comments_disallow_new_comment_message', 'comments_administrator_email_subject', 'comments_submitter_email_subject', 'comments_watcher_email_subject', 'comments_administrator_email_to_email_address'), lang('Pages'), 'open'),
         array('style', pg_tree_search_design_where(pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false)), array('style_tree_json'), lang('Visual Designs'), 'open'),
         array('shared_components', '1', array('tree_json'), lang('Shared Components'), 'open'),
         array('auto_dialogs', '1', array('content'), lang('Auto Dialogs'), 'open'),
         array('custom_form_pages INNER JOIN page ON custom_form_pages.page_id = page.page_id', $page_live, array('submitter_email_from_email_address', 'submitter_email_subject', 'submitter_email_body',
             'administrator_email_to_email_address', 'administrator_email_bcc_email_address', 'administrator_email_subject', 'administrator_email_body', 'confirmation_message', 'return_message'), lang('Custom Forms'), 'open'),
         array('form_fields INNER JOIN page ON form_fields.page_id = page.page_id', $page_live, array('form_fields.label', 'form_fields.information'), lang('Form Fields'), 'open'),
+        array('form_field_options INNER JOIN page ON form_field_options.page_id = page.page_id', $page_live, array('form_field_options.label'), lang('Form Fields'), 'open'),
         array('order_preview_pages INNER JOIN page ON order_preview_pages.page_id = page.page_id', $page_live, $receipt, lang('Order Preview'), 'open'),
         array('express_order_pages INNER JOIN page ON express_order_pages.page_id = page.page_id', $page_live, $receipt, lang('Express Order'), 'open'),
         array('form_list_view_pages INNER JOIN page ON form_list_view_pages.page_id = page.page_id', $page_live, array('form_list_view_pages.header', 'form_list_view_pages.footer'), lang('Form List View'), 'open'),
@@ -457,6 +459,17 @@ function pg_company_renamed_places()
             lang('Products') . ' (' . lang('Web Browser Title') . ', ' . lang('Web Browser Description') . ', ' . lang('Order Receipt Page Message') . ', ' . lang('Out of Stock Message') . ', ' . lang('Gift Card') . ')', 'open'),
         array('product_groups', '1' . pg_catalog_bin_live_sql('product_groups'), array('title', 'meta_description'),
             lang('Product Groups') . ' (' . lang('Web Browser Title') . ', ' . lang('Web Browser Description') . ')', 'open'),
+        array('menu_items', '1', array('name'), lang('Menus'), 'open'),
+        array('offers', "status = 'enabled'", array('description', 'upsell_message'), lang('Offers'), 'open'),
+        array('stock_locations', 'enabled = 1', array('name', 'address'), lang('Stock locations'), 'open'),
+        array('booking_services', 'enabled = 1', array('name', 'description', 'place'), lang('Bookings'), 'open'),
+        array('waiting_places', '1', array('name', 'address'), lang('Queue'), 'open'),
+        array('volunteer_shifts', 'end_time > NOW()', array('place', 'note'), lang('Volunteering'), 'open'),
+        array('calendar_event_locations', '1', array('name'), lang('Event Locations'), 'open'),
+        array('ws_profiles', '1', array('mail_signature'), lang('Workspace') . ' (' . lang('My signature') . ')', 'open'),
+        // A label service that is sent the sender's address with each parcel
+        // prints it on the label from its own settings.
+        array('connect_apps', "provider LIKE 'label\\_%' AND enabled = 1", array('options'), lang('Connections') . ' (' . lang('Sender Company') . ')', 'open'),
         array('shipping_methods', '1', array('name', 'description'), lang('Shipping Methods'), 'open'),
         array('login_regions', '1', array('not_logged_in_header', 'not_logged_in_footer', 'logged_in_header', 'logged_in_footer'), lang('Login Regions'), 'open'),
         array('calendar_events', '1', array('name', 'short_description', 'full_description', 'location', 'no_remaining_spots_message'), lang('Calendar Events'), 'open'),
@@ -519,6 +532,7 @@ function pg_company_renamed_texts()
     return array(
         'ecommerce_kvkk_consent_text' => lang('Explicit Consent Sentence'),
         'booking_texts'               => lang('Bookings'),
+        'booking_contact'             => lang('Contact for bookings'),
         'a11y_statement'              => lang('Accessibility Statement'),
         'ap_settings'                 => lang('Fediverse account'),
     );

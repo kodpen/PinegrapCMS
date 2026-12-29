@@ -33,7 +33,7 @@ description: Trial of the ERP on MySQL 8.0 before the release (2026-12-26): one 
 - Looks only: #21486 (a dot in a receipt's Allocate boxes on a comma site; mended in its own PR), #21505 (the heading row counted in a bank statement's "Lines").
 
 ## What was not tried?
-- MySQL 8.4, an update from an older version on MySQL, PHP 7.1 with MySQL.
+- PHP 7.1 with MySQL.
 - Real e-document, bank, exchange rate and mail accounts.
 - Wages (no such part yet) and made products (#20547).
 - Returns, struck prices, fees and renewals of a shop: a trial of their own (#21430).

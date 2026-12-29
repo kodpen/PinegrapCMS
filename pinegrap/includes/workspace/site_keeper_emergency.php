@@ -5,7 +5,8 @@
  * beforehand for the keeper as a whole, bound to the one alert that starts
  * it. There is one, the maintenance page on when files of the software were
  * changed. The site takes it itself as the alert is raised
- * (pg_ops_alerts_check_integrity()); no assistant is asked. It closes and
+ * (pg_ops_alerts_check_integrity()), once nobody writes the files any more;
+ * no assistant is asked. It closes and
  * never opens, never loosens a guard and never deletes; a person takes it
  * back with Undo on its card. After that, and after somebody changed the
  * mode by hand, it rests until an administrator turns it on again.
@@ -257,9 +258,11 @@ function ws_keeper_emergency_switch($viewer, $code, $on, $now)
  * not.
  *
  * @param string   $code  the alert
- * @param callable $still whether what raised it is still so, asked last
+ * @param callable $still how sure what raised it is, asked last:
+ *                        pg_ops_integrity_sure(). Unsure, a person decides
  * @param int      $now
- * @return array done ('' | closed | card | failed), why, change
+ * @return array done ('' | closed | card | failed), why (wait: to be tried
+ *               again), change
  */
 function ws_keeper_emergency($code, $still, $now)
 {
@@ -272,7 +275,7 @@ function ws_keeper_emergency($code, $still, $now)
     $keeper = ws_site_keeper();
     $facts = isset(ws_keeper_emergency_steps()[$code]) ? ws_keeper_emergency_facts($keeper, $code) : null;
     $why = $facts ? ws_keeper_emergency_held($facts) : 'off';
-    $alone = $keeper && WS_SITE_KEEPER_ALONE && (ws_keeper_permission($keeper)['trial_until'] <= (int) $now);
+    $alone = $keeper && ws_keeper_acts_alone($keeper) && (ws_keeper_permission($keeper)['trial_until'] <= (int) $now);
 
     if ($why !== '') {
         return $nothing($why);
@@ -283,8 +286,16 @@ function ws_keeper_emergency($code, $still, $now)
         return $nothing('waits');
     }
 
-    if (!$still()) {
-        return $nothing('gone');
+    $sure = $still();
+
+    if (($sure === '') || ($sure === 'wait')) {
+        return $nothing(($sure === '') ? 'gone' : 'wait');
+    }
+
+    $alone = $alone && ($sure === 'so');
+
+    if (($facts['waits'] > 0) && !$alone) {
+        return $nothing('waits');
     }
 
     $as_job = pg_audit_as_job(true);

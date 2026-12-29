@@ -85,7 +85,8 @@ function pg_comment_list_columns($edit)
  * What a comment is written under on a page that draws many items, as a
  * SELECT expression over `comments`: the title of a form's record (its
  * first Title field with a value), the name of a product, a product group
- * or a calendar event; '' for a comment on the page itself. Pure.
+ * or a calendar event; NULL for a comment on the page itself and for an
+ * empty name. Pure.
  *
  * @return string
  */
@@ -97,10 +98,10 @@ function pg_comment_subject_sql()
                     INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
                     WHERE (form_data.form_id = comments.item_id) AND (form_fields.rss_field = 'title') AND (form_data.data != '')
                     ORDER BY form_fields.sort_order, form_data.id LIMIT 1)
-                WHEN 'product' THEN (SELECT IF(products.short_description != '', products.short_description, products.name) FROM products WHERE products.id = comments.item_id)
-                WHEN 'product_group' THEN (SELECT IF(product_groups.short_description != '', product_groups.short_description, product_groups.name) FROM product_groups WHERE product_groups.id = comments.item_id)
-                WHEN 'calendar_event' THEN (SELECT calendar_events.name FROM calendar_events WHERE calendar_events.id = comments.item_id)
-                ELSE '' END)";
+                WHEN 'product' THEN (SELECT NULLIF(IF(products.short_description != '', products.short_description, products.name), '') FROM products WHERE products.id = comments.item_id)
+                WHEN 'product_group' THEN (SELECT NULLIF(IF(product_groups.short_description != '', product_groups.short_description, product_groups.name), '') FROM product_groups WHERE product_groups.id = comments.item_id)
+                WHEN 'calendar_event' THEN (SELECT NULLIF(calendar_events.name, '') FROM calendar_events WHERE calendar_events.id = comments.item_id)
+                ELSE NULL END)";
 }
 
 /**

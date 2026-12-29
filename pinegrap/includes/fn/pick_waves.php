@@ -26,29 +26,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_pack.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
+// PG_PICK_WAITING_DAYS and pg_pick_waves_ready().
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
-
-// How far back an address is looked for: order_date is indexed, paid_at
-// is not.
-if (!defined('PG_PICK_WAITING_DAYS')) {
-    define('PG_PICK_WAITING_DAYS', 90);
-}
-
-/**
- * Whether the pick and pack tables are there (step 11.0.264).
- *
- * @return bool
- */
-function pg_pick_waves_ready()
-{
-    static $ready = null;
-
-    if ($ready === null) {
-        $ready = pg_schema_has('pick_waves') && pg_schema_has('pick_wave_orders') && pg_schema_has('order_packs');
-    }
-
-    return $ready;
-}
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_switch.php');
 
 /**
  * Whether a user may open the pick wave screens: Manager and up, the orders
@@ -956,7 +937,7 @@ function pg_pick_wave_order_codes(array $addresses)
  * and pack show them: each row shaped like an order line read with its
  * product (product_id, quantity per bundle unit, product_name, catalog_id,
  * code, short_description, image_name), with stock_taken (what the sale took,
- * null when not recorded) and stock_tracked. short_description is the name
+ * null when not recorded), stock_tracked and shippable. short_description is the name
  * the part was sold under (pg_order_part_title_sql()), catalog_title the
  * product's of today. Lines with no rows are left out.
  *
@@ -975,7 +956,7 @@ function pg_pick_pack_bundle_components(array $item_ids)
     foreach (db_items(
         "SELECT order_item_components.order_item_id, order_item_components.product_id, order_item_components.quantity,
             '' AS product_name, products.id AS catalog_id, products.name AS code, " . pg_order_part_title_sql() . " AS short_description,
-            products.short_description AS catalog_title, products.image_name,
+            products.short_description AS catalog_title, products.image_name, products.shippable,
             " . (pg_schema_has('order_item_components', 'stock_taken') ? 'order_item_components.stock_taken' : 'NULL AS stock_taken') . ", products.inventory AS stock_tracked
         FROM order_item_components
         LEFT JOIN products ON products.id = order_item_components.product_id
@@ -1029,7 +1010,7 @@ function pg_pick_wave_lines($wave_id, &$refunded = null)
         $items = pg_pack_items_with_units($items, $line_units);
     }
 
-    $items = pg_pick_pack_expand_bundles($items, pg_pick_pack_bundle_components(array_column($items, 'item_id')));
+    $items = pg_pick_pack_expand_bundles($items, pg_pick_pack_goods(pg_pick_pack_bundle_components(array_column($items, 'item_id'))));
 
     if ($open) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');

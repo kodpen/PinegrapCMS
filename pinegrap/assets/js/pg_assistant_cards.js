@@ -557,7 +557,18 @@
                     one.setAttribute("aria-label", one.title);
                     one.appendChild(icon(what === "take_out" ? "bi-x-lg" : "bi-check2"));
                     one.addEventListener("click", function () {
-                        act(what + ":" + row.row, takes, takes.indexOf(one));
+                        // A step that is not undone asks with its own sentence.
+                        var go = (what === "apply_row" && row.asks) ? askQuestion(row.asks, words, "", true) : null;
+
+                        if (!go) {
+                            act(what + ":" + row.row, takes, takes.indexOf(one));
+                            return;
+                        }
+                        go.then(function (yes) {
+                            if (yes) {
+                                act(what + ":" + row.row, takes, takes.indexOf(one));
+                            }
+                        });
                     });
                     takes.push(one);
                     held.appendChild(one);
@@ -812,7 +823,12 @@
         }
         if (data.can_undo) {
             var undo = {text: words.undo, run: function () {
-                act("undo", [undo.node]);
+                // A record with no Recycle Bin asks first.
+                (data.undo_asks ? askQuestion(data.undo_asks, words, words.undo, true) : Promise.resolve(true)).then(function (yes) {
+                    if (yes) {
+                        act("undo", [undo.node]);
+                    }
+                });
             }};
             ways.push(undo);
         }
@@ -1335,8 +1351,9 @@
             } else {
                 channel.appendChild(el("option", "", words.doc_no_channel));
             }
-        }, function () {
-            channel.appendChild(el("option", "", words.doc_no_channel));
+        }, function (message) {
+            // Not read is not "no channel"; the window opened again asks again.
+            channel.appendChild(el("option", "", message || words.failed));
         });
     }
 

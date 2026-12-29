@@ -18,6 +18,9 @@
 - agent-channel-steps-7.md: Step A22 of plans/agent-channel.md (owner 2026-11-12, #8880): a channel's agents among its members in the head's faces and in Channel info, last seen for people and agents
 - agent-channel-trial.md: Live trial of the agent channel on dev (2026-11-10): what is still to try and what the trial found wrong, fixed or not
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
+- agent-marks-shapes.md: The agent marks as drawn: the hexagon frame on a 64 box, its facet, the ten shapes with their paths, the colours of our own palette and the four sizes
+- agent-marks-steps.md: Steps AG1-AG4 of the plan agent-marks: the marks and their one function, the Workspace's lists and faces, the small mark on a channel line, the settings rows; each screen in words
+- agent-marks.md: Plan agent-marks (AG1-AG4): a drawn mark for every assistant and agent, a hexagon for someone else's model, a shape from the name and never the logo, the small mark before a channel line's model
 - agent-question-stack-phone.md: Plan agent-question-stack: the folded line, the phone's line and sheet (never over the message box), the height rule, "Waiting for you" on the stack and the bar's chip, the owner's words
 - agent-question-stack-pictures.md: Plan agent-question-stack: how the stack draws a question whose options carry pictures (split on a wide screen, a thumbnail on each row on a phone)
 - agent-question-stack-rules.md: Plan agent-question-stack, what holds for every step: the head band and a person's poll unchanged, the answer's line, no schema or API change, shared poll code, bundled sources
@@ -64,6 +67,12 @@
 - assistants-any-model-steps.md: Steps AM1-AM11 of the plan assistants-any-model: the provider registry, the Responses translation, pictures, the test, the talk, the setup card, the simple setup, the guides, the trial
 - assistants-any-model-test.md: The ability and security test of the plan assistants-any-model: what a model assistant is asked to do, how it is judged, where a passed result is kept, and what a pass opens
 - assistants-any-model.md: Plan (owner 2026-12-26): a model assistant of any provider reaches the level of Claude and Pinegrap AI; a named assistant that is not set up shows a setup card; AM1-AM11
+- assistants-pane-parts.md: Plan assistants-pane, the map: every part the pane Assistants and agents has today, by its row and English label, with its new place: stays, moves or goes
+- assistants-pane-permissions.md: Plan assistants-pane in words: the Permissions row with seven access tiles, the window as in Application Access with four stops, the Site keeper's row, the dashboard strip
+- assistants-pane-screen.md: Plan assistants-pane, the screen in words: the pane's five groups and their rows, the one list of assistants and agents with its pills, the Add window's four cards and three steps, the Turkish labels
+- assistants-pane-steps.md: Steps AP1-AP9 of the plan assistants-pane: the five groups, the one list, the Add window, the permission row and window, Do not touch, what runs by itself, the dashboard strip, the close-out
+- assistants-pane-true.md: Plan assistants-pane, what must be true: lines a test can count in the pane, the list, the Add window, the permission window and the dashboard strip, and what does not change
+- assistants-pane.md: Plan assistants-pane (AP1-AP9): Assistants and agents in Site Settings in one order: five groups, one list, one Add window, permissions as in Application Access, the keeper's row and dashboard strip
 - automation-platforms-features.md: Plan automation-platforms, features A1 to A13: the contract the apps rely on, newest-first lists, the subscription limit, event fields and samples, the panel's subscription form, the guide
 - automation-platforms-rules.md: Plan automation-platforms: what the API and Application Access do today that no step may lose (K1 to K9), the rules every step keeps, what a step's PR body carries
 - automation-platforms-steps-2.md: Plan automation-platforms, steps AU8 to AU10 and the order of all ten: the panel's sheet for the owner, the panel build (starting point, subscription form, sample, guide), the pages and close-out
@@ -102,9 +111,6 @@
 - file-screens-removal.md: Plan (owner 2026-12-14): Edit File, Edit Design File and Upload File are removed once the File Manager does everything they alone do; the order and the steps
 - flow-draft-in-assistant-steps.md: Steps FA1-FA5 of plans/flow-draft-in-assistant.md: the permission card, the tools that raise it, the Flows gallery card, the windows' list of abilities
 - flow-draft-in-assistant.md: Plan (owner 2026-12-24): an assistant asks for a permission it lacks with a card in every assistant window; the Flows gallery card opens the Assistant column; steps FA1-FA5
-- flow-job-same-abilities-page-design.md: Step FJ5 of plans/flow-job-same-abilities.md cut in three (the area, Applies and its Undo, live pages), who decides a design proposal, what a job does with a live page
-- flow-job-same-abilities-steps.md: Steps FJ1-FJ9 of plans/flow-job-same-abilities.md: what each builds for a flow's assistant job, what stays left out of a job and why, what is open
-- flow-job-same-abilities.md: Plan (owner 2026-12-25): the assistant of a flow's "Complete with an assistant" box gets what an assistant window has: canvas, pictures, photos, 3D, documents, page design; steps FJ1-FJ9
 - flow-ready-setups-recipes.md: The recipes the plan flow-ready-setups adds to Flows quick setup, by area: start, then steps; thirty-eight, five with an assistant
 - flow-ready-setups-steps.md: Steps RS1-RS10 of the plan flow-ready-setups: the "Ready setups" entry, three rounds of recipes, the assistant as a recipe's step, two rounds of templates, the box Find records, close-out
 - flow-ready-setups-templates.md: The flow templates the plan flow-ready-setups adds: seven complex ones (content calendar, triage, weekly round, win-back, launch, first week, checked daily job) and eight plain
@@ -150,6 +156,9 @@
 - pinegrap-ai-icon.md: Plan (owner 2026-12-10): Pinegrap AI gets its own picture, the mascot's helmet crop, in the Workspace and on the dashboard's Assistant card instead of the sparkle; steps PA1-PA2
 - pinegrap-ai-mail-actions.md: Plan (owner 2026-12-23): Pinegrap AI closes, reopens and hands on e-mail conversations, many at once, and names an e-mail by its subject and sender, never by a number; steps MA1-MA3
 - pinegrap-ai-product-pictures.md: Plan (owner 2026-12-22): Pinegrap AI makes products with pictures: guide lines and name fields, pictures in bulk rows, a placeholder, a no-picture warning, pictures for many products; AP1-AP5
+- pinegrap-ai-research-writing-platform.md: RW0 of the plan pinegrap-ai-research-writing: what is asked of the gateway ai.pinegrap.com, the proposed search endpoint and how an advisor's tokens are counted apart; proposals, not fixed
+- pinegrap-ai-research-writing-steps.md: Steps RW2-RW4 of the plan pinegrap-ai-research-writing in words: the advisor's line on the licence card and the settings row, the writing duty's three passes and its source sheet, its ceiling
+- pinegrap-ai-research-writing.md: Plan pinegrap-ai-research-writing (RW0-RW4), shut: Pinegrap AI reaches the internet through the gateway, an advisor counted apart, an article written from a source sheet in three passes
 - product-attribute-kinds-rules.md: Rules every step of the plan product-attribute-kinds keeps: the columns of poll 519, what a kind, a use and a meaning may change, one reader, what is refused
 - product-attribute-kinds-screens.md: How the panel screens of the plan product-attribute-kinds are put together: the Product Attributes list, Create and Edit Product Attribute, the attribute and picture cards of Edit Product
 - product-attribute-kinds-shop.md: What the shop's pages do in the plan product-attribute-kinds: selectors by kind on the product page, dots on a list's cards and filter, the view switch, what leaves the shop
@@ -176,6 +185,7 @@
 - site-keeper-before-start.md: Site keeper, what is made firm before a step starts: the guards tried to breaking, the plan's untried assumptions, the four plans it waits for; what counts as proof for each (step SK0)
 - site-keeper-care.md: Site keeper, its habits: a lesson from an Undo, hand-over as a task, quiet hours, the site's voice, least customer data, a duty's worth, a restore point, emergency steps, the record lock
 - site-keeper-context.md: Site keeper, a lean context and nothing invented: what a wake reads, the ceilings, a report line or a change rests on a record read in that run, "Not verified", the checks the site makes
+- site-keeper-coordinator-direction.md: Direction, shut and not a plan yet (owner 2026-12-28): the Site keeper as a coordinator that runs agents of their own role, abilities and permissions; what is said, what waits for the owner
 - site-keeper-digest.md: Site keeper, the daily digest as one of its duties: what happens to the digest's own setting, one digest a day, the sheet the site gathers as the keeper's first reading
 - site-keeper-edges.md: Site keeper, the edges: who may give it an order, the whole site down, "Seen" and escalation, "Do not touch" by default, an act done once, updates, connected accounts, planned articles, the share
 - site-keeper-lifecycle.md: Site keeper, its life: the first day and the site's profile, languages, the calendar, an assistant out of reach, the permission's history, removal, what leaves the site, how long things are kept
@@ -220,6 +230,8 @@
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from
 - user-docs-2026-11.md: Plan (owner 2026-11-23): pinegrap.com docs from #500 to 2026.11.0; features, help anchors, how-to pass and three new pages done; left the smaller changes and UD15
 - visitor-ai-assistant.md: Plan (approved 2026-10-19; after the launch, a release of its own): visitor-facing AI assistant in the site bubble answering from the site's own content with hand-over to Live Chat
+- visitors-by-record-screens.md: Plan visitors-by-record, its screens in words: the one row of controls, the six tabs, the Overview and Content tabs, a record's own view, the dashboard card, the phone width; the drawing they follow
+- visitors-by-record.md: Plan (owner 2026-12-29): Visitors counts clicks by record (an article, a product), shows what rises and falls, and opens in six tabs with one row of controls; steps CI1-CI8
 - widget-options-beside-part.md: Plan (owner 2026-12-20): Delete on a part its system widget cannot do without asks to delete the widget; the widget's options are reached from a selected part by a switch; steps WB1, WB2
 - widget-parts-selectable.md: Plan (owner 2026-12-20): system widget parts still drawn as one piece are opened into elements picked in the tree, the HTML and by a click; census done (WS1), opening steps WS2-WS9, one at a time
 - workspace-assistant-column.md: Plan (owner 2026-12-26): in the Workspace an assistant's row opens the Assistant column on the right, the talk in the centre goes, and the flow card opens the column too; AC1-AC2

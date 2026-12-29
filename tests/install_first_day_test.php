@@ -241,7 +241,7 @@ function test_install_order_shipped_profile_in_every_language()
 		'fr' => 'Votre commande 1001 a été expédiée',
 	);
 	$for = array('en' => 'For: ', 'tr' => 'Alıcı: ', 'de' => 'Für: ', 'es' => 'Para: ', 'fr' => "Pour\u{00A0}: ");
-	$lines = array('Hello,', 'Tracking number: {var:1}', 'Track your parcel: {var:1}', 'Thank you for shopping with us.');
+	$lines = array('Hello,', 'Tracking number: {var:1}', 'Track your parcel: {var:1}', 'Thank you for shopping with us.', 'This is a part of your order. Still to come: {var:1}');
 	$merge = function ($text, $values) {
 		$fields = array();
 
@@ -251,8 +251,8 @@ function test_install_order_shipped_profile_in_every_language()
 
 		return replace_variables(array('content' => $text, 'fields' => $fields, 'format' => 'plain_text'));
 	};
-	$sent = array('order_number' => '1001', 'tracking_numbers' => 'TRK77', 'tracking_url' => 'https://carrier.example/TRK77', 'recipient_names' => '');
-	$unsent = array('order_number' => '1001', 'tracking_numbers' => '', 'tracking_url' => '', 'recipient_names' => '');
+	$sent = array('order_number' => '1001', 'tracking_numbers' => 'TRK77', 'tracking_url' => 'https://carrier.example/TRK77', 'recipient_names' => '', 'still_to_come' => '');
+	$unsent = array('order_number' => '1001', 'tracking_numbers' => '', 'tracking_url' => '', 'recipient_names' => '', 'still_to_come' => '');
 
 	pg_assert_same(array(), array_diff(array_keys(pg_software_languages()), array_keys($subjects)), 'every offered language is read here');
 
@@ -274,6 +274,9 @@ function test_install_order_shipped_profile_in_every_language()
 		pg_assert_same(
 			$say($lines[0]) . "\n\n" . $subject . ".\n" . $for[$language] . "Ava Miller, Acme Inc.\n\n" . $say($lines[1], 'TRK77') . "\n" . $say($lines[2], 'https://carrier.example/TRK77') . "\n\n" . $say($lines[3]),
 			$merge($profile['body'], array('recipient_names' => 'Ava Miller, Acme Inc.') + $sent), $language . ': an order to several addresses names them on a line of its own');
+		pg_assert_same(
+			$say($lines[0]) . "\n\n" . $subject . ".\n\n" . $say($lines[1], 'TRK77') . "\n" . $say($lines[2], 'https://carrier.example/TRK77') . "\n\n" . $say($lines[4], '6 × Red wine') . "\n\n" . $say($lines[3]),
+			$merge($profile['body'], array('still_to_come' => '6 × Red wine') + $sent), $language . ': a part shipment says what waits');
 
 		if ($language !== 'en') {
 			foreach (array_merge(array('Order Shipped'), $lines) as $line) {
@@ -367,7 +370,26 @@ function test_install_url_scheme()
 
 	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_contains('url_scheme = ?, hostname = ?, path = ?', $installer, 'written with the host name and the path');
-	pg_assert_contains('pg_install_url_scheme(db_value("SELECT url_scheme FROM config"))', $installer);
+	pg_assert_contains('pg_install_url_scheme(db_value("SELECT url_scheme FROM config"), $install_plain)', $installer);
+}
+
+// A Secure Mode backup set up on a new server that has no certificate yet: every
+// address, the panel's too, went to an https address nobody answered.
+function test_install_restore_on_a_new_server_over_http()
+{
+	pg_assert_same('http://', pg_install_url_scheme('https://', true), 'the site starts on http there');
+
+	pg_assert_true(pg_install_restore_plain(false, true, false), 'another address, opened over http');
+	pg_assert_true(pg_install_restore_plain(false, false, true), 'the same address on a new server');
+	pg_assert_false(pg_install_restore_plain(false, false, false), 'a restore in place keeps Secure Mode');
+	pg_assert_false(pg_install_restore_plain(true, true, true), 'opened over https it stays');
+
+	pg_assert_contains('Secure Mode is off here', pg_install_restore_plain_line());
+
+	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
+	pg_assert_contains('$install_plain = ($install_cli == false)', $installer, 'the command line keeps the backup\'s');
+	pg_assert_contains('h(pg_install_restore_plain_line())', $installer, 'the result says it');
+	pg_assert_true(strpos($installer, "\$install_restore['new_server'] = ") < strpos($installer, "\$install_restore['key_missing'] = "), 'asked before the key is written');
 }
 
 // An unfinished run of a new site (the baseline) is continued from the new
@@ -425,4 +447,46 @@ function test_install_posted_from_screen()
 	$back = strpos($source, 'function return_to_form()');
 
 	pg_assert_true(($back !== false) && (strpos($source, 'pg_install_posted_from_screen($_POST)', $back) !== false), 'a refused post from the screen is answered in its frame, not redirected');
+}
+
+function test_install_restore_scheduler_line_on_a_new_server_alone()
+{
+	pg_assert_contains('until you add it on this server', pg_install_restore_scheduler_line());
+
+	$installer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	pg_assert_same(1, preg_match("/if \\(!empty\\(\\\$install_restore\\['new_server'\\]\\)\\) \\{\\s+array_unshift\\(\\\$install_result_moved, h\\(pg_install_restore_scheduler_line\\(\\)\\)\\);/", $installer));
+}
+
+function test_install_restore_keeps_the_settings_of_config()
+{
+	$own = "<?php\r\n// set by hand\r\ndefine('DB_HOST', 'localhost');\r\ndefine('DB_USERNAME', 'shop');\ndefine('DB_PASSWORD', 'o\\'ld?>');\r\ndefine('DB_DATABASE', 'shop');\r\ndefine('ENCRYPTION_KEY', 'OLDKEY0123456789'); // DO NOT MODIFY OR SHARE\r\n// define('PHP_REGIONS', true);\r\ndefine('PHP_REGIONS', false);\r\ndefine('SYSTEM_SMTP_HOSTNAME', 'mail.example.test');\r\ndefine('EMAIL_CAMPAIGN_JOB', false);\r\ndefine('JOB_TIME_LIMIT', 30);\r\n?>";
+	$defined = array('DB_HOST' => 'localhost', 'DB_USERNAME' => 'shop', 'DB_PASSWORD' => "o'ld?>", 'DB_DATABASE' => 'shop', 'ENCRYPTION_KEY' => 'OLDKEY0123456789');
+	$fields = array('db_host' => 'localhost', 'db_username' => 'shop', 'db_password' => 'n$1\\w\'?>', 'db_database' => 'shop2', 'default_software_language' => 'de');
+	$fresh = pg_config_install_content(function ($name) use ($fields) {
+		return $fields[$name] ?? '';
+	}, 'OLDKEY0123456789');
+
+	$text = pg_install_config_content('', $own, $fresh, $defined);
+
+	pg_assert_contains("define('SYSTEM_SMTP_HOSTNAME', 'mail.example.test');", $text, 'the mail server stays');
+	pg_assert_contains("define('JOB_TIME_LIMIT', 30);", $text, 'and so does every line the installer knows nothing of');
+	pg_assert_contains("define('EMAIL_CAMPAIGN_JOB', false);", $text);
+	pg_assert_contains("\ndefine('PHP_REGIONS', false);", $text, 'a switch of the site stays as it was set');
+	pg_assert_contains("define('DB_DATABASE', 'shop2');", $text, 'the form names the database');
+	pg_assert_contains("define('DB_PASSWORD', " . pg_config_php_string($fields['db_password']) . ');', $text, 'the password reads back as it was typed');
+	pg_assert_contains("define('DEFAULT_SOFTWARE_LANGUAGE', 'de');\r\n?>", $text, 'what the file did not have is added at its end');
+	pg_assert_same(1, substr_count($text, "define('ENCRYPTION_KEY'"));
+	pg_assert_same(1, substr_count($text, "define('DB_HOST'"));
+
+	pg_assert_same($fresh, pg_install_config_content('en', $own, $fresh, $defined), 'a new site starts with a file of its own');
+	pg_assert_same($fresh, pg_install_config_content('', '<?php ?>', $fresh, array()), 'a new server has nothing to keep');
+	pg_assert_same($fresh, pg_install_config_content('', '', $fresh, $defined), 'a file that could not be read is written whole');
+
+	$computed = str_replace("define('DB_DATABASE', 'shop');", "define('DB_DATABASE', getenv('SHOP_DB'));", $own);
+
+	pg_assert_same($fresh, pg_install_config_content('', $computed, $fresh, $defined), 'a line that cannot be rewritten must not lead to the wrong database');
+	pg_assert_contains("getenv('SHOP_DB')", pg_install_config_content('', $computed, $fresh, array('DB_DATABASE' => 'shop2') + $defined), 'it stays when it already names the right one');
+
+	pg_assert_contains('$config_data = pg_install_config_content($install_new_site_language,', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php'), 'the installer writes it');
 }

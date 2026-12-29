@@ -45,7 +45,7 @@ if (!$_POST) {
     validate_token_field();
     
     // if at least one file was selected then continue
-    if ($_POST['files']) {
+    if (!empty($_POST['files'])) {
 
         // A document the ERP module keeps has no folder, which the folder
         // right below lets staff write to: it is refused by name, before any
@@ -77,6 +77,13 @@ if (!$_POST) {
                     // and if user does not have access to the folder that he/she is trying to move files to, output error
                     if (($_POST['move_to_folder']) && (check_edit_access($_POST['move_to_folder']) == false)) {
                         output_error(lang('You do not have access to move files to the folder that you selected') . '. <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+                    }
+
+                    // A folder deleted or sent to the Recycle Bin since the
+                    // list was drawn takes no file: it would be in no list,
+                    // and gone when the bin is emptied.
+                    if ($_POST['move_to_folder'] && !pg_upload_folder_open($_POST['move_to_folder'])) {
+                        output_error(lang('The folder you selected no longer exists. Please select another folder.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
                     }
 
                     // 'resize' also scales images down; anything else truthy

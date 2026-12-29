@@ -77,6 +77,7 @@ function pg_list_table_definitions()
         'erp_waybills' => array('file' => 'includes/fn/erp_waybill_list.php', 'source' => 'pg_erp_waybill_list_source'),
         'erp_orders_to_invoice' => array('file' => 'includes/fn/erp_order_invoice_list.php', 'source' => 'pg_erp_order_invoice_list_source'),
         'erp_stock' => array('file' => 'includes/fn/erp_stock_list.php', 'source' => 'pg_erp_stock_list_source'),
+        'erp_makes' => array('file' => 'includes/fn/erp_make_list.php', 'source' => 'pg_erp_make_list_source'),
         'customer_rhythm' => array('file' => 'includes/fn/customer_rhythm_report.php', 'source' => 'pg_customer_rhythm_list_source'),
     );
 }
@@ -331,6 +332,10 @@ function pg_list_table_sort_columns(array $columns)
  *                    for reading on from a cursor, where only a batch is
  *                    read; not asked for the first batch, which counts,
  *                    nor for a search),
+ *                    'count_where' (callable: 'where', the source => the
+ *                    same condition written for a count, where every row
+ *                    is read, with the same params; not asked for a search,
+ *                    nor read with 'joins' or 'branches'),
  *                    'params_out' (the list parameters the browser sends
  *                    back with every rows request), 'edit' (quick edit:
  *                    array('url' => the screen pg_list_edit_request()
@@ -391,6 +396,7 @@ function pg_list_table_source(array $spec)
         'all' => !empty($spec['all']),
         'page' => (isset($spec['page']) && is_callable($spec['page'])) ? $spec['page'] : null,
         'next_where' => (isset($spec['next_where']) && is_callable($spec['next_where'])) ? $spec['next_where'] : null,
+        'count_where' => (isset($spec['count_where']) && is_callable($spec['count_where'])) ? $spec['count_where'] : null,
         // The line shown with no row, as HTML; '' for "No records found.".
         'empty' => (string) ($spec['empty'] ?? ''),
         'params_out' => isset($spec['params_out']) && is_array($spec['params_out']) ? $spec['params_out'] : array(),
@@ -919,6 +925,8 @@ function pg_list_table_search_terms(array $source, $search)
     $phones = false;
 
     foreach ($source['search']['columns'] ?? array() as $column) {
+        // The phone column of another table stands inside its subquery.
+        $column = (is_array($column) && is_array($column['expr'] ?? null)) ? $column['expr'] : $column;
         $phones = $phones || (is_array($column) && (($column['term'] ?? '') === 'pg_phone_search_national'));
     }
 
@@ -992,8 +1000,27 @@ function pg_list_table_count_from(array $source, $searched)
 }
 
 /**
+ * The condition a list's rows are counted by: the one they are read by with
+ * the search, or without a search the spec's 'count_where' form of it.
+ *
+ * @param array  $source pg_list_table_source()
+ * @param string $search pg_list_table_search_where()'s SQL, '' for none
+ * @return string
+ */
+function pg_list_table_count_where(array $source, $search)
+{
+    if ($search !== '') {
+        return '(' . $source['where'] . ') AND ' . $search;
+    }
+
+    return '(' . (($source['count_where'] ?? null) ? call_user_func($source['count_where'], $source['where'], $source) : $source['where']) . ')';
+}
+
+/**
  * One batch of a list's rows: the first when there is no cursor, with the
- * count of the condition; else the rows after the cursor, uncounted.
+ * count of the condition; else the rows after the cursor, uncounted. The
+ * first batch is counted only when there is a next one: else it holds the
+ * list, and a search with no result is read once.
  *
  * @param array       $source pg_list_table_source()
  * @param array       $terms  pg_list_table_search_terms()
@@ -1038,14 +1065,7 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
 
     if ($after === null) {
         $counted = time();
-
-        $count = pg_list_table_count($source, pg_list_table_count_from($source, $search['sql'] !== ''), $where, $params);
-
-        if ($count === false) {
-            return false;
-        }
-
-        list($total, $newest) = $count;
+        $count_params = $params;
     } else {
         if (($source['next_where'] ?? null) && ($search['sql'] === '')) {
             $where = call_user_func($source['next_where'], $where);
@@ -1071,9 +1091,37 @@ function pg_list_table_page(array $source, array $terms, $cursor = null, $batch 
         return false;
     }
 
-    $page = pg_list_table_page_answer($source, $result, $limit, $total, ($cursor !== null) && ($after === null));
+    list($records, $next) = pg_list_table_cut($source, pg_list_table_records($result), $limit);
+
+    if ($after === null) {
+        $count = ($next === null)
+            ? pg_list_table_count_read($source, $records)
+            : pg_list_table_count($source, pg_list_table_count_from($source, $search['sql'] !== ''), pg_list_table_count_where($source, $search['sql']), $count_params);
+
+        if ($count === false) {
+            return false;
+        }
+
+        list($total, $newest) = $count;
+    }
+
+    $page = pg_list_table_page_records($source, $records, $next, $total, ($cursor !== null) && ($after === null));
 
     return ($page === false) ? false : $page + array('counted' => $counted, 'newest' => $newest);
+}
+
+/**
+ * pg_list_table_count() of a list whose every record was read. Pure.
+ *
+ * @param array $source  pg_list_table_source()
+ * @param array $records the records, each with its id as 'pg_lt_id'
+ * @return array array(int, int or null)
+ */
+function pg_list_table_count_read(array $source, array $records)
+{
+    $ids = array_unique(array_column($records, 'pg_lt_id'));
+
+    return array(count($ids), ($ids && ($source['created'] === '')) ? max(array_map('intval', $ids)) : null);
 }
 
 /**
@@ -1117,15 +1165,24 @@ function pg_list_table_count(array $source, $from, $where, array $params)
  */
 function pg_list_table_page_answer(array $source, $result, $limit, $total, $restarted)
 {
+    list($records, $next) = pg_list_table_cut($source, pg_list_table_records($result), $limit);
+
+    return pg_list_table_page_records($source, $records, $next, $total, $restarted);
+}
+
+/**
+ * @param mysqli_result $result
+ * @return array its rows
+ */
+function pg_list_table_records($result)
+{
     $records = array();
 
     while ($record = mysqli_fetch_assoc($result)) {
         $records[] = $record;
     }
 
-    list($records, $next) = pg_list_table_cut($source, $records, $limit);
-
-    return pg_list_table_page_records($source, $records, $next, $total, $restarted);
+    return $records;
 }
 
 /**
@@ -1216,8 +1273,7 @@ function pg_list_table_joined_page(array $source, $where, array $params, $after,
 
     if ($after === null) {
         if ($next === null) {
-            $total = count($places);
-            $newest = ($places && ($source['created'] === '')) ? max(array_map('intval', array_column($places, 'pg_lt_id'))) : null;
+            list($total, $newest) = pg_list_table_count_read($source, $places);
         } else {
             $count = pg_list_table_count($source, pg_list_table_joined($source['tables'], $source['joins'], $count_where), $count_where, $count_params);
 
@@ -1320,7 +1376,8 @@ function pg_list_table_select_sql(array $source)
  * One batch of a source read as branches: every branch gets the
  * condition, the keyset bound, the order and the batch's limit inside
  * itself (a derived table the server merges, so the bound and the order
- * reach the branch's index), and the count is the sum of each branch's.
+ * reach the branch's index), and the count is the sum of each branch's,
+ * asked only when there is a next batch.
  * The rows of the branches are then sorted once more and cut to a batch.
  *
  * @param array       $source pg_list_table_source() with branches
@@ -1334,25 +1391,16 @@ function pg_list_table_select_sql(array $source)
 function pg_list_table_branch_page(array $source, $after, $where, array $params, $cursor, $batch = null)
 {
     $total = null;
+    $counts = array();
+    $count_params = array();
 
     if ($after === null) {
-        $counts = array();
-        $count_params = array();
-
         foreach ($source['branches'] as $branch) {
             // A branch holds each of its rows once, so COUNT(*) is exact and
             // spares the temporary table DISTINCT builds on a computed id.
             $counts[] = '(SELECT COUNT(*) AS pg_lt_n FROM (' . $branch['sql'] . ') AS pg_lt_b WHERE ' . $where . ')';
             $count_params = array_merge($count_params, $branch['params'], $params);
         }
-
-        $result = db_q('SELECT SUM(pg_lt_n) FROM (' . implode(' UNION ALL ', $counts) . ') AS pg_lt_c', $count_params);
-
-        if (!$result) {
-            return false;
-        }
-
-        $total = (int) mysqli_fetch_row($result)[0];
     } else {
         $keyset = pg_list_table_keyset_where($source, $after);
         $where .= ' AND ' . $keyset['sql'];
@@ -1381,7 +1429,21 @@ function pg_list_table_branch_page(array $source, $after, $where, array $params,
         return false;
     }
 
-    return pg_list_table_page_answer($source, $result, $limit, $total, ($cursor !== null) && ($after === null));
+    list($records, $next) = pg_list_table_cut($source, pg_list_table_records($result), $limit);
+
+    if (($after === null) && ($next === null)) {
+        $total = count($records);
+    } elseif ($after === null) {
+        $result = db_q('SELECT SUM(pg_lt_n) FROM (' . implode(' UNION ALL ', $counts) . ') AS pg_lt_c', $count_params);
+
+        if (!$result) {
+            return false;
+        }
+
+        $total = (int) mysqli_fetch_row($result)[0];
+    }
+
+    return pg_list_table_page_records($source, $records, $next, $total, ($cursor !== null) && ($after === null));
 }
 
 /**
@@ -1592,6 +1654,9 @@ function pg_list_table_texts()
         'failed' => lang('The list could not be loaded.'),
         'retry' => lang('Try again'),
         'loaded' => lang(array('string' => '{var:1} rows loaded', 'vars' => array('%n'))),
+        // On paper, while the list goes on past the rows loaded.
+        'paper' => lang(array('string' => 'This print holds {var:1} of {var:2} rows.', 'vars' => array('%n', '%t'))),
+        'paperMore' => lang(array('string' => 'This print holds {var:1} rows and the list goes on.', 'vars' => array('%n'))),
         'countOne' => lang(array('string' => '{var:1} record', 'vars' => array('%n'))),
         'countMany' => lang(array('string' => '{var:1} records', 'vars' => array('%n'))),
         'selected' => lang(array('string' => '{var:1} selected', 'vars' => array('%n'))),

@@ -22,7 +22,7 @@ description: Ready setups of Customers, Reservations, Volunteers, By time and By
 - That event is a hot contact's new visit, up to once a day: the customer would get an e-mail a day. It starts on `customer.rhythm_stage_changed` with the stage `won_back`, once an order; the e-mail is marketing.
 
 ## When do the booking and the consent ones start?
-- `booking_tell` on `booking.confirmed` alone: `booking.created` also comes for a request the team has not answered, and `pg_booking_created()` announces both for one confirmed at once.
+- `booking_tell` on `booking.confirmed` alone: `booking.created` also comes for a request the team has not answered, and `pg_booking_created()` announces both for one confirmed at once. A site whose own mail profile for a confirmed booking is on sends that too: the help line says the guest gets two (#22582).
 - `consent_withdrawn` leaves out the sources signup, checkout and form: a box left empty there is kept as "refused" too, and the event does not say whether there was a yes before. A yes taken back in one of those places is missed.
 
 ## What do the clock's ones hold?

@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function subscription_skip_test_now()
 {
 	return (int) mktime(9, 0, 0, 2, 10, 2097);
@@ -31,7 +33,7 @@ function subscription_skip_test_row(array $over = array())
 		'driver' => 'stripe', 'status' => 'active', 'period' => 'monthly', 'amount' => '1000', 'currency' => 'TRY',
 		'next_charge_at' => (string) mktime(10, 0, 0, 2, 28, 2097), 'retry_count' => '0', 'card_last4' => '4242',
 		'card_ref' => '', 'created_at' => (string) mktime(10, 0, 0, 1, 31, 2097), 'cancelled_at' => '0', 'ended_at' => '0',
-		'skip_ship_to_id' => '31', 'recurring_start_date' => '', 'skip_last_kind' => '', 'skip_last_detail' => '', 'skip_charge_sent' => '0',
+		'skip_ship_to_id' => '31', 'recurring_start_date' => '', 'skip_last_kind' => '', 'skip_last_detail' => '', 'skip_charge_sent' => '0', 'told' => array(),
 	), $over);
 }
 
@@ -41,7 +43,7 @@ function subscription_skip_test_io(array &$store, array &$calls)
 		'read' => function ($id) use (&$store) {
 			return ((int) $id === (int) $store['id']) ? $store : null;
 		},
-		'move' => function ($id, $from, $to, $now) use (&$store, &$calls) {
+		'skip_move' => function ($id, $from, $to, $now) use (&$store, &$calls) {
 			if (((int) $store['next_charge_at'] !== (int) $from) || ($store['status'] !== 'active')) {
 				return false;
 			}
@@ -54,6 +56,10 @@ function subscription_skip_test_io(array &$store, array &$calls)
 			$store['skip_last_detail'] = $detail;
 			$calls[] = array('event', $kind, $detail);
 			return 1;
+		},
+		'announce' => function ($id, $kind, $before, $after, $order_id, $beside) use (&$calls) {
+			$calls[] = array('announce', $kind, $beside['skipped_date']);
+			return true;
 		},
 		'set_status' => function () use (&$calls) {
 			$calls[] = array('set_status');
@@ -68,6 +74,9 @@ function subscription_skip_test_io(array &$store, array &$calls)
 		},
 		'unlock' => function ($id) use (&$calls) {
 			$calls[] = array('unlock');
+		},
+		'mail' => function ($id, $day) use (&$calls) {
+			$calls[] = array('mail', $day);
 		},
 	);
 }
@@ -146,7 +155,7 @@ function test_subscription_skip_from_my_account_once()
 
 	pg_assert_true(in_array('skip', pg_subscription_customer_actions($store), true), 'offered');
 	pg_assert_same('done', pg_subscription_customer_action(17, 7, 'skip', '', $io, '2097-02-28')['result']);
-	pg_assert_same(array(array('lock'), array('move', '2097-03-31 10:00'), array('event', 'skipped', '2097-02-28 customer'), array('unlock')), $calls,
+	pg_assert_same(array(array('lock'), array('move', '2097-03-31 10:00'), array('event', 'skipped', '2097-02-28 customer'), array('announce', 'skipped', '2097-02-28'), array('unlock')), $calls,
 		'inside the lock, no status, no service called');
 
 	$calls = array();
@@ -175,11 +184,19 @@ function test_subscription_skip_lost_to_another_move()
 	$store = subscription_skip_test_row();
 	$calls = array();
 	$io = subscription_skip_test_io($store, $calls);
-	$io['move'] = function () {
+	$io['skip_move'] = function () {
 		return false;
 	};
 	pg_assert_false(pg_subscription_store_move($row, 'skip', 'customer', $io), 'the write found another row');
 	pg_assert_same(array(array('lock'), array('unlock')), $calls, 'no event');
+
+	$io = subscription_skip_test_io($store, $calls);
+	$io['event'] = function () {
+		return 0;
+	};
+	$calls = array();
+	pg_assert_true(pg_subscription_store_move($row, 'skip', 'customer', $io));
+	pg_assert_false(in_array('announce', array_column($calls, 0), true), 'an event that was not written is not announced');
 }
 
 function test_subscription_skip_by_staff_and_its_history()
@@ -206,16 +223,54 @@ function test_subscription_skip_by_staff_and_its_history()
 	pg_assert_same('', pg_subscription_mail_action('skipped', 'active', 'active'), 'no mail, as for a pause');
 }
 
+function test_subscription_skip_says_whose_it_is()
+{
+	$is = function ($detail, $kind = 'skipped') {
+		return pg_subscription_skip_is_customers(array('skip_last_kind' => $kind, 'skip_last_detail' => $detail));
+	};
+
+	pg_assert_true($is('2097-02-28 customer'));
+	pg_assert_true($is('2097-02-28 ') && $is(''), 'nobody named: counted as the customer\'s');
+	pg_assert_false($is('2097-02-28 operator: ayse (#3)'));
+	pg_assert_false($is('2097-02-28 api: ERP (#4)'));
+	pg_assert_false($is('2097-02-28 customer', 'skip_taken_back'), 'none stands');
+
+	// A mail sent while the shop's own skip stood named the later day.
+	$heard = function ($detail, $told, $kind = 'skipped') {
+		return pg_subscription_skip_customer_heard(array('skip_last_kind' => $kind, 'skip_last_detail' => $detail, 'skip_told' => $told));
+	};
+	pg_assert_true($heard('2097-02-28 customer', '0'));
+	pg_assert_true($heard('2097-02-28 operator: ayse (#3)', '1') && $heard('2097-02-28 api: ERP (#4)', '1'));
+	pg_assert_false($heard('2097-02-28 operator: ayse (#3)', '0'));
+	pg_assert_false($heard('2097-02-28 operator: ayse (#3)', '1', 'skip_taken_back'), 'none stands');
+	pg_assert_same('subscription_updated', pg_subscription_mail_action('charge_moved', 'active', 'active'));
+	pg_assert_same('', pg_subscription_webhook_event('charge_moved', 'active', 'active'), 'the take back\'s own webhook has gone out');
+}
+
 function test_subscription_skip_is_asked_with_both_dates()
 {
 	$html = pg_subscription_customer_actions_html(subscription_skip_test_row(), '/s', '/account', 'tok');
 
 	pg_assert_contains('<details class="pg-sw-subscription-skip">', $html);
 	pg_assert_contains('name="action" value="skip"', $html);
+	$back = pg_subscription_skip_back_shop_question(subscription_skip_test_row(), function ($time) {
+		return date('Y-m-d', $time);
+	});
+	pg_assert_contains(date('Y-m-d', (int) subscription_skip_test_row()['next_charge_at']), $back, 'the shop reads the day the customer has seen');
+
 	$asked = pg_subscription_skip_question(subscription_skip_test_row(), function ($time) {
 		return date('j/n/Y', $time);
 	});
 	pg_assert_true((strpos($asked, '28/2/2097') !== false) && (strpos($asked, '31/3/2097') !== false), $asked);
+
+	// An amount told stays with its day: the question says what the new day takes.
+	$date = function ($time) { return date('Y-m-d', $time); };
+	$figure = function ($amount) { return pg_money_figure($amount, 'USD') . ' USD'; };
+	$row = array('amount' => '2000', 'currency' => 'USD', 'told' => array(array('amount' => 3000, 'detail' => '2097-03-31; stands'), array('amount' => 2500, 'detail' => '2097-02-28; stands'))) + subscription_skip_test_row();
+	pg_assert_contains($figure(30), pg_subscription_skip_question($row, $date), 'told for the day after the skip');
+	pg_assert_contains($figure(20), pg_subscription_skip_question(array('told' => array()) + $row, $date), 'nothing told');
+	$row = array('next_charge_at' => (string) mktime(10, 0, 0, 3, 31, 2097), 'skip_last_kind' => 'skipped', 'skip_last_detail' => '2097-02-28 customer') + $row;
+	pg_assert_contains($figure(25), pg_subscription_skip_back_question($row, $date), 'the day it goes back to');
 	pg_assert_same(false, strpos(pg_subscription_customer_actions_html(subscription_skip_test_row(array('skip_last_kind' => 'skipped')), '/s', '/account', 'tok'), 'pg-sw-subscription-skip'));
 }
 
@@ -259,10 +314,22 @@ function test_subscription_skip_taken_back_and_skipped_again()
 
 	$calls = array();
 	pg_assert_same('done', $press('unskip', '2097-02-28'));
-	pg_assert_same(array(array('lock'), array('move', '2097-02-28 10:00'), array('event', 'skip_taken_back', '2097-02-28 customer'), array('unlock')), $calls);
+	pg_assert_same(array(array('lock'), array('move', '2097-02-28 10:00'), array('event', 'skip_taken_back', '2097-02-28 customer'), array('announce', 'skip_taken_back', '2097-02-28'), array('unlock')), $calls);
 	pg_assert_same('refused', $press('unskip', '2097-02-28'), 'a second press');
 	pg_assert_same('done', $press('skip', '2097-02-28'), 'skipped again');
 	pg_assert_same('done', pg_subscription_operator_action(array('id' => 3, 'username' => 'ayse'), 7, 'unskip', $io, '2097-02-28')['result'], 'staff take it back');
+	pg_assert_same(array(array('unlock'), array('mail', '2097-03-31')), array_slice($calls, -2), 'the customer hears that the day told has moved, with the lock let go');
+
+	$staff = array('id' => 3, 'username' => 'ayse');
+	pg_assert_same('done', pg_subscription_operator_action($staff, 7, 'skip', $io, '2097-02-28')['result'], 'staff skip');
+	pg_assert_same('done', pg_subscription_operator_action($staff, 7, 'unskip', $io, '2097-02-28')['result'], 'and take their own back');
+	pg_assert_same(array('unlock'), end($calls), 'no mail about it');
+
+	pg_assert_same('done', pg_subscription_operator_action($staff, 7, 'skip', $io, '2097-02-28')['result'], 'staff skip again');
+	$store['skip_told'] = '1';
+	pg_assert_same('done', pg_subscription_operator_action($staff, 7, 'unskip', $io, '2097-02-28')['result'], 'and take it back after a mail');
+	pg_assert_same(array(array('unlock'), array('mail', '2097-03-31')), array_slice($calls, -2), 'the mail named the later day, so another one names the earlier');
+	$store['skip_told'] = '0';
 	pg_assert_same(lang('Skip taken back'), pg_subscription_operator_event_label('skip_taken_back'));
 	pg_assert_same('28/2/2097. ' . lang('Customer'), pg_subscription_operator_event_detail('skip_taken_back', '2097-02-28 customer', function ($time) {
 		return date('j/n/Y', $time);
@@ -296,4 +363,15 @@ function test_subscription_skip_take_back_lost_to_another_move()
 
 	pg_assert_false(pg_subscription_store_move($row, 'unskip', 'customer', subscription_skip_test_io($store, $calls)));
 	pg_assert_same(array(array('lock'), array('unlock')), $calls);
+}
+
+// Both are read from one list: the first of a name shared would stand for the
+// other, and a customer's new card at another service would never be taken.
+function test_subscription_skip_hides_no_step_of_a_card_move()
+{
+	$source = pg_test_function_source('pg_subscription_customer_io');
+
+	foreach (array_keys(pg_subscription_card_move_io()) as $name) {
+		pg_assert_same(false, strpos($source, "'" . $name . "' =>"), $name . ' is the card move\'s alone');
+	}
 }

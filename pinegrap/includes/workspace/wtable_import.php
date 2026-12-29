@@ -93,15 +93,22 @@ function ws_wtable_import_names($header)
 
 /**
  * A number as written in a file, as the store takes it ("1234.5"), or null
- * (pg_import_cell_number()). A lone mark before three digits groups
- * thousands when the site does not write decimals with it, as
- * ws_calc_number() reads it.
+ * (pg_import_cell_number(); (200,00) and 200,00- are negative,
+ * pg_import_cell_minus()). A lone mark before three digits groups thousands
+ * when the site does not write decimals with it, as ws_calc_number() reads it.
  *
  * @param string $text
  * @return string|null
  */
 function ws_wtable_import_number($text)
 {
+    // A small figure as a spreadsheet saves it to a CSV: 0,00004 as 4E-05.
+    if (preg_match('/^[-+]?[1-9](?:[.,][0-9]+)?E-[0-9]{2}$/', trim((string) $text))) {
+        return ltrim(pg_sheet_small_number_text(str_replace(',', '.', trim((string) $text))), '+');
+    }
+
+    $text = pg_import_cell_minus($text);
+
     return pg_import_cell_number($text, ws_calc_decimal_comma() ? '.' : ',');
 }
 
@@ -115,7 +122,7 @@ function ws_wtable_import_number($text)
 function ws_wtable_import_money($text)
 {
     $signs = array('₺' => 'TRY', 'TL' => 'TRY', '$' => 'USD', '€' => 'EUR', '£' => 'GBP');
-    $text = trim((string) $text);
+    $text = pg_import_cell_minus($text);
     $currency = '';
     $minus = '';
 
@@ -236,14 +243,17 @@ function ws_wtable_import_checkbox($text, $digits = true)
  * Is a value written as a code rather than a quantity: a leading + or 0
  * before a digit (a phone number, a postal code), or digits grouped by
  * spaces other than in thousands (532 123 45 67)? Read as a number it
- * would lose the zero and the spacing. Pure.
+ * would lose the zero and the spacing. A code in brackets or with a minus
+ * behind, (0212), is one too. Pure.
  *
  * @param string $text
  * @return bool
  */
 function ws_wtable_import_code_like($text)
 {
-    $text = trim(str_replace(array("\u{00A0}", "\u{2009}", "\u{202F}"), ' ', (string) $text));
+    $text = trim(str_replace(array("\u{00A0}", "\u{2009}", "\u{202F}", "\u{2212}"), array(' ', ' ', ' ', '-'), (string) $text));
+    $text = preg_replace(array('/^\((.*)\)$/', '/-$/'), '$1', $text);
+    $text = trim($text);
 
     if (preg_match('/^(?:\+|0[0-9])/', $text)) {
         return true;
@@ -253,10 +263,34 @@ function ws_wtable_import_code_like($text)
 }
 
 /**
+ * Do all the filled cells of a column read as numbers or amounts? Brackets
+ * and a minus behind count as a sign only beside a cell written without
+ * them: (12), (13) alone are the numbers of notes. Pure but for $read.
+ *
+ * @param string[] $values the filled cells
+ * @param callable $read   ws_wtable_import_number() or ws_wtable_import_money()
+ * @return bool
+ */
+function ws_wtable_import_all_read($values, $read)
+{
+    $plain = false;
+
+    foreach ((array) $values as $value) {
+        if ($read($value) === null) {
+            return false;
+        }
+
+        $plain = $plain || !preg_match('/\(|[0-9]\D*[-\x{2212}]\D*$/u', (string) $value);
+    }
+
+    return $plain;
+}
+
+/**
  * The type a column's values suggest, with the options it is made with.
  * Every non-empty value must read as the type: a tick word, a date, an
- * amount with a currency, a number not written as a code
- * (ws_wtable_import_code_like()) and inside the number column's range
+ * amount with a currency, a number (both by ws_wtable_import_all_read()) not
+ * written as a code (ws_wtable_import_code_like()) and inside the number column's range
  * (under 10^15); few labels repeated make a status;
  * anything else is text. People and record links are never guessed.
  *
@@ -314,12 +348,12 @@ function ws_wtable_import_guess($values, $known = null)
 
             // Amounts in two currencies are no one column's money: text
             // keeps both.
-            if ((count($marked) !== 1) || !$all('ws_wtable_import_money')) {
+            if ((count($marked) !== 1) || !ws_wtable_import_all_read($filled, 'ws_wtable_import_money')) {
                 continue;
             }
         } elseif (($type === 'date') && !$all('ws_wtable_import_date')) {
             continue;
-        } elseif (($type === 'number') && (!$all('ws_wtable_import_number') || array_filter($filled, 'ws_wtable_import_code_like')
+        } elseif (($type === 'number') && (!ws_wtable_import_all_read($filled, 'ws_wtable_import_number') || array_filter($filled, 'ws_wtable_import_code_like')
             || array_filter($filled, function ($value) { return abs((float) ws_wtable_import_number($value)) >= 1e15; }))) {
             // A figure the number column refuses (out_of_range), an order
             // or card number of 16 digits, keeps the column text.
@@ -384,13 +418,7 @@ function ws_wtable_import_options($type, $values, $currency = '')
                 $items = array_merge($items, ws_wtable_import_list_items($value));
             }
 
-            foreach ($items as $item) {
-                if (ws_wtable_import_number($item) === null) {
-                    return array('of' => 'text');
-                }
-            }
-
-            return array('of' => empty($items) ? 'text' : 'number');
+            return array('of' => ws_wtable_import_all_read($items, 'ws_wtable_import_number') ? 'number' : 'text');
 
         case 'number':
             $decimals = 0;
@@ -1385,6 +1413,61 @@ function ws_wtable_import_people($viewer = null, $columns = array())
 }
 
 /**
+ * The columns of a file row whose figure has more decimals than they keep,
+ * so that the store rounds it: read as ws_wtable_import_cell() reads them.
+ * Pure.
+ *
+ * @param array $row     the file's row
+ * @param array $map     file column index => column id
+ * @param array $columns column id => column
+ * @return string[] the columns' names
+ */
+function ws_wtable_import_rounded($row, $map, $columns)
+{
+    $names = array();
+
+    foreach ($map as $index => $column_id) {
+        $column = $columns[$column_id] ?? array();
+        $decimals = ws_wtable_screen_decimals_kept($column);
+        $text = trim((string) ($row[$index] ?? ''));
+
+        if (($decimals === null) || ($text === '')) {
+            continue;
+        }
+
+        if ($column['type'] === 'money') {
+            $money = ws_wtable_import_money($text);
+            $figure = ($money === null) ? null : $money['amount'];
+        } else {
+            $figure = ws_wtable_import_number($text);
+        }
+
+        if (($figure !== null) && ws_wtable_screen_figure_rounds((float) $figure, $decimals)) {
+            $names[] = (string) $column['name'];
+        }
+    }
+
+    return $names;
+}
+
+/**
+ * The figures an import rounded, in words. Pure but for lang().
+ *
+ * @param array $rounded column name => how many figures
+ * @return string
+ */
+function ws_wtable_import_rounded_text($rounded)
+{
+    $counts = array();
+
+    foreach ((array) $rounded as $name => $count) {
+        $counts[] = $name . ' (' . (int) $count . ')';
+    }
+
+    return lang(array('string' => 'Figures with more decimals than their column keeps were rounded: {var:1}. How many a column keeps is its Decimals, under Columns.', 'vars' => implode(', ', $counts)));
+}
+
+/**
  * Add the file's rows to a table, each through ws_wtable_row_create() as
  * one person's add, none announced. A refused row is reported with its
  * number (the header is row 1) and its cells' codes by column name; at the row limit the rest
@@ -1394,7 +1477,7 @@ function ws_wtable_import_people($viewer = null, $columns = array())
  * @param array $table ws_wtable()
  * @param array $rows  the file's rows, header left out
  * @param array $map   file column index => column id
- * @return array added, updated (rows changed by their key), refused (list of line, error, errors), refused_count, erased (rows of the kept file left out for an erasure, when there are any)
+ * @return array added, updated (rows changed by their key), refused (list of line, error, errors), refused_count, erased (rows of the kept file left out for an erasure, when there are any), rounded (column name => figures its decimals rounded, when there are any)
  */
 function ws_wtable_import_rows($viewer, $table, $rows, $map)
 {
@@ -1461,6 +1544,10 @@ function ws_wtable_import_rows($viewer, $table, $rows, $map)
 
         if ($result['ok']) {
             $report[$stored ? 'updated' : 'added']++;
+
+            foreach (ws_wtable_import_rounded($row, $map, $columns) as $name) {
+                $report['rounded'][$name] = ($report['rounded'][$name] ?? 0) + 1;
+            }
 
             if (!$stored && ($value !== null)) {
                 $keyed[$value] = (int) $result['row_id'];
@@ -2038,6 +2125,13 @@ function ws_wtable_import_report_text($report)
         unset($report['erased']);
 
         return ws_wtable_import_report_text($report) . ' ' . $erased;
+    }
+
+    if (!empty($report['rounded'])) {
+        $rounded = ws_wtable_import_rounded_text($report['rounded']);
+        unset($report['rounded']);
+
+        return ws_wtable_import_report_text($report) . ' ' . $rounded;
     }
 
     return ($updated > 0)

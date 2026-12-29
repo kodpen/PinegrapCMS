@@ -336,7 +336,7 @@ function pg_sw_unnamed_inputs($html, $name_re)
 // rows are told apart, or "Quantity" where no product is known.
 function pg_sw_quantity_label($product = '')
 {
-    $product = trim((string)$product);
+    $product = (string)pg_tr_data_text(trim((string)$product));
     return (string)(($product !== '') ? lang(array('string' => 'Quantity of {var:1}', 'vars' => array($product))) : lang('Quantity'));
 }
 
@@ -345,14 +345,14 @@ function pg_sw_quantity_label($product = '')
 // product is known.
 function pg_sw_remove_label($product = '')
 {
-    $product = trim((string)$product);
+    $product = (string)pg_tr_data_text(trim((string)$product));
     return (string)(($product !== '') ? lang(array('string' => 'Remove {var:1} from the cart', 'vars' => array($product))) : lang('Remove'));
 }
 
 // The name of a donation's amount box, plain text: "Amount: <product>".
 function pg_sw_amount_label($product = '')
 {
-    $product = trim((string)$product);
+    $product = (string)pg_tr_data_text(trim((string)$product));
     return lang('Amount') . (($product !== '') ? ': ' . $product : '');
 }
 

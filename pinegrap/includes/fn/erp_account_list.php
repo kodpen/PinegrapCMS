@@ -421,6 +421,7 @@ function pg_erp_account_list_page(array $source, array $terms, $cursor, $batch)
 function pg_erp_account_list_rows(array $records, $user, $contacts_access, $list_url)
 {
     $kind_labels = pg_erp_account_list_kinds();
+    $deposits = erp_held_deposit_beside(array_column($records, 'balance', 'id'));
     $rows = array();
 
     foreach ($records as $account) {
@@ -450,6 +451,12 @@ function pg_erp_account_list_rows(array $records, $user, $contacts_access, $list
         // minus sign the reader has to read the sign convention off.
         $balance_class = ($balance > 0) ? 'fg-success' : (($balance < 0) ? 'fg-danger' : 'fg-secondary');
         $balance_side = ($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : '');
+
+        // As the credit flag: the pill for the eye, the sentence for all.
+        $output_deposit_flag = '';
+        if (isset($deposits[$id])) {
+            $output_deposit_flag = ' ' . pg_pill(lang('Deposit held'), 'info', 'title="' . h($deposits[$id]) . '"') . '<span class="visually-hidden"> ' . h($deposits[$id]) . '</span>';
+        }
 
         // A foreign-currency account shows its own-currency position too; the
         // base figure stays the one the list sorts on.
@@ -485,7 +492,7 @@ function pg_erp_account_list_rows(array $records, $user, $contacts_access, $list
                 'tax_number' => pg_list_cell(h($account['tax_number']), 'align-middle text-nowrap'),
                 'city' => pg_list_cell(h($account['city'])),
                 'balance' => pg_list_cell(h(erp_money_out(abs($balance))) . $output_balance_fc, 'align-middle ' . $balance_class),
-                'direction' => pg_list_cell(h($balance_side) . $output_credit_flag),
+                'direction' => pg_list_cell(h($balance_side) . $output_deposit_flag . $output_credit_flag),
                 'actions' => pg_list_cell(erp_drawer_button($id)),
             ), $account),
         );

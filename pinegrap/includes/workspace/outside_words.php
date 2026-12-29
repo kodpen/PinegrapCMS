@@ -32,7 +32,7 @@ function ws_outside_words_inside()
         'starts'  => array('manual', 'schedule'),
         'boxes'   => array('constants'),
         'tools'   => array('propose_change', 'write_translation', 'propose_page_text', 'propose_form', 'propose_record', 'propose_page', 'mark_checks', 'ask_question',
-            'note_for_next_time', 'keeper_note', 'hand_over', 'set_wake', 'load_tools', 'read_memory', 'read_flow', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d',
+            'note_for_next_time', 'keeper_note', 'hand_over', 'set_wake', 'propose_rhythm', 'load_tools', 'read_memory', 'read_flow', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d',
             'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'replace_text_many', 'find_components',
             'find_collections', 'read_recipe', 'check_design', 'place_component', 'bind_list', 'place_photo', 'draw_illustration', 'make_live_page', 'edit_live_page',
             'write_document', 'propose_task', 'add_task_note', 'propose_scheduled_action', 'draft_post',
@@ -43,7 +43,7 @@ function ws_outside_words_inside()
             'read_site'   => array('pages', 'folders', 'menus', 'short_links', 'files', 'artifacts', 'products', 'products_picture_no_text', 'product_groups', 'product_attributes', 'inventory', 'offers'),
             'read_report' => array('top_content', 'vitals', 'seo_issues'),
             // Counts and ids; an opened record is outside (below).
-            'read_watch'  => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state'),
+            'read_watch'  => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state', 'orders_waiting'),
         ),
     );
 }
@@ -78,11 +78,11 @@ function ws_outside_words_tool($name, $args)
  * Whether a job begins with words from outside: by what started its run, the
  * values its instruction is filled with and the records its list goes
  * through. An event is inside when its name begins with an inside kind of
- * record (product.updated). Pure.
+ * record (product.updated); of the flow's variables, a number alone is. Pure.
  *
  * @param array  $run         ws_flow_runs: subject_type
  * @param array  $context     ws_flow_run_context(): trigger, event
- * @param array  $graph       the run's graph
+ * @param array  $graph       the run's graph, its variables declared in it
  * @param string $instruction as the box holds it, its values not filled
  * @param string $list        the kind of record of its list, '' for none
  * @return bool
@@ -108,15 +108,34 @@ function ws_outside_words_start($run, $context, $graph, $instruction, $list)
         }
     }
 
+    // A variable of the flow is not placed inside, whoever wrote it last; a
+    // number alone carries no words.
+    foreach (ws_flow_variable_names_read((string) $instruction) as $name) {
+        if (ws_flow_variable_kind_in($graph, $name) !== 'number') {
+            return true;
+        }
+    }
+
     return false;
 }
 
-// Marks a job as one that knows words from outside.
-function ws_outside_words_mark($job)
+/**
+ * Marks a job as one that knows words from outside.
+ *
+ * @param array $job
+ * @param bool  $else they are not a web page's that the job's own list names
+ *                    (site_keeper_after_web.php)
+ * @param bool  $own  they are titles of the articles its duty wrote
+ * @param string $record the one record they stand in (kind:id), '' for none
+ */
+function ws_outside_words_mark($job, $else = true, $own = false, $record = '')
 {
-    if (empty(json_decode((string) ($job['config'] ?? ''), true)['outside_words'])) {
-        ws_assist_config_change((int) $job['id'], function ($config) {
-            return array('outside_words' => 1) + $config;
+    $marks = array('outside_words' => 1) + ($else ? array('outside_else' => 1) : array()) + ($own ? array('outside_own' => 1) : array());
+
+    if (array_diff_key($marks, array_filter((array) json_decode((string) ($job['config'] ?? ''), true)))) {
+        ws_assist_config_change((int) $job['id'], function ($config) use ($marks, $record) {
+            // The first one stays: it is what makes the run wait.
+            return $marks + $config + ((($record !== '') && empty($config['outside_else'])) ? array('outside_record' => $record) : array());
         });
     }
 }

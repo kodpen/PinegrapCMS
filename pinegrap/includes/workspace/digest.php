@@ -349,13 +349,7 @@ function ws_digest_channels($writers)
         $let[(int) $row['agent_id']][(int) $row['channel_id']] = $row;
     }
 
-    foreach ((array) db_values("SELECT id FROM ws_channels WHERE kind IN ('public', 'private') AND archived_at = 0 ORDER BY name LIMIT 200") as $id) {
-        $channel = ws_channel($id);
-
-        if (!$channel) {
-            continue;
-        }
-
+    foreach ((array) db_items("SELECT * FROM ws_channels WHERE kind IN ('public', 'private') AND archived_at = 0 ORDER BY name") as $channel) {
         foreach (array_keys($out) as $writer) {
             $model = ws_talk_model_id($writer);
 

@@ -95,6 +95,14 @@ function test_order_cancel_effects_payment_lines()
 	$manual = pg_order_cancel_effects(array('payment' => array('action' => 'manual', 'remaining' => 5000, 'refunded' => 0), 'transfer' => true));
 	pg_assert_same('The payment will NOT be refunded automatically. Send the amount back to the customer by bank transfer.', _order_cancel_effects_text($manual, 'payment'), 'a received transfer goes back by transfer');
 
+	// Money taken at the counter: a booking's deposit paid on arrival, a counter sale.
+	foreach (array(true, false) as $transfer) {
+		$manual = pg_order_cancel_effects(array('payment' => array('action' => 'manual', 'remaining' => 5000, 'refunded' => 0), 'transfer' => $transfer, 'counter' => true));
+		pg_assert_same('The payment will NOT be refunded automatically. Give the amount back to the customer.', _order_cancel_effects_text($manual, 'payment'), 'given back at the counter');
+		$manual = pg_order_cancel_effects(array('payment' => array('action' => 'manual', 'remaining' => 3000, 'refunded' => 2000), 'transfer' => $transfer, 'counter' => true));
+		pg_assert_same('{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Give it back to the customer.', _order_cancel_effects_text($manual, 'payment'), 'the rest of it');
+	}
+
 	$manual = pg_order_cancel_effects(array('payment' => array('action' => 'manual', 'remaining' => 5000, 'refunded' => 0)));
 	pg_assert_same('The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.', _order_cancel_effects_text($manual, 'payment'), 'a card payment in the provider\'s panel');
 
@@ -226,6 +234,48 @@ function test_order_view_counter_payment_with_erp()
 	$sale = pg_order_view_counter_payment(array('erp' => true, 'receipts' => $receipts, 'total' => 12000, 'cancelled' => true));
 	pg_assert_same('Paid at the counter: give the money back by hand. Receipts {var:1} stay in the ERP.', $sale['note']['string'], 'two receipts');
 	pg_assert_same(array('#41, #42'), $sale['note']['vars'], 'both named');
+}
+
+// A colleague who opens the order later must not give the money back again.
+function test_order_view_counter_payment_note_follows_the_refund()
+{
+	$one = array(array('id' => 41, 'method' => 'cash', 'amount' => 7000));
+	$two = array_merge($one, array(array('id' => 42, 'method' => 'card', 'amount' => 5000)));
+	$cases = array(
+		'with a receipt' => array('erp' => true, 'receipts' => $one, 'total' => 7000),
+		'with two receipts' => array('erp' => true, 'receipts' => $two, 'total' => 12000),
+		'paid with no receipt written' => array('erp' => true, 'receipts' => array(), 'total' => 7000, 'paid_now' => true),
+		'without the ERP' => array('erp' => false, 'total' => 7000),
+	);
+
+	foreach ($cases as $label => $sale) {
+		$sale['cancelled'] = true;
+		$asked = pg_order_view_counter_payment($sale)['note'];
+
+		pg_assert_same(null, pg_order_view_counter_payment($sale + array('back' => 0))['note'], $label . ': refunded, nothing is asked');
+		pg_assert_same($asked, pg_order_view_counter_payment($sale + array('back' => 7000))['note'], $label . ': nothing went back yet');
+		pg_assert_same($asked, pg_order_view_counter_payment($sale + array('back' => null))['note'], $label . ': not known');
+
+		$part = pg_order_view_counter_payment($sale + array('back' => 2000, 'back_text' => '$20.00'))['note'];
+		pg_assert_true(strpos($part['string'], 'Paid at the counter: {var:1} is still to be given back by hand.') === 0, $label . ': a part went back');
+		pg_assert_same('$20.00', $part['vars'][0], $label . ': what is left is named');
+	}
+
+	$part = pg_order_view_counter_payment($cases['with two receipts'] + array('cancelled' => true, 'back' => 2000, 'back_text' => '$20.00'))['note'];
+	pg_assert_same(array('$20.00', '#41, #42'), $part['vars'], 'the receipts are still named');
+	pg_assert_same(null, pg_order_view_counter_payment($cases['with a receipt'] + array('back' => 2000, 'back_text' => '$20.00'))['note'], 'no note while the sale stands');
+}
+
+// What the Payment card is told of the money still to go back.
+function test_order_view_counter_back()
+{
+	$money = function ($cents) { return '$' . number_format($cents / 100, 2); };
+
+	pg_assert_same(array('back' => 0, 'back_text' => ''), pg_order_view_counter_back('refunded', 0, array('payment' => 7000, 'sent' => 0), $money), 'marked as processed: no amount is written');
+	pg_assert_same(array('back' => 7000, 'back_text' => ''), pg_order_view_counter_back('manual_required', 0, array('payment' => 7000, 'sent' => 0), $money), 'nothing went back');
+	pg_assert_same(array('back' => 5000, 'back_text' => '$50.00'), pg_order_view_counter_back('', 2000, array('payment' => 5000, 'sent' => 0), $money), 'a part refunded before the cancel');
+	pg_assert_same(array('back' => 4000, 'back_text' => '$40.00'), pg_order_view_counter_back('manual_required', 0, array('payment' => 4000, 'sent' => 3000), $money), 'a part paid out of a till');
+	pg_assert_same(array('back' => 0, 'back_text' => ''), pg_order_view_counter_back('', 0, array('payment' => 0, 'sent' => 7000), $money), 'all of it paid out of a till');
 }
 
 // The buyer paid at the till and the store has yet to record it: never called

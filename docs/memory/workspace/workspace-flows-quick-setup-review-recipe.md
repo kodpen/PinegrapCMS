@@ -12,7 +12,7 @@ module: messages_automatic
 ## What of a shop that started the old one?
 - A made flow is tied to no recipe, so nothing of it changes: it runs, is paused and started again in its row on Communication › Automatic sends. No card offers the old recipe any more.
 - Its row says under the name that it writes again so many days after the order, delivered or not (`ws_flow_quick_after_order_days()`, read from the boxes: `order.created` → e-mail to the record's person → Wait for days → marketing e-mail to them).
-- A card names the live flow that already writes to the customer at that moment, before a second one is started (`ws_flow_quick_overlaps()`). A paused flow is not named: it sends nothing.
+- A card names the live flow that already writes to the customer at that moment, before a second one is started (`ws_flow_quick_overlaps()`). A paused flow is not named: it sends nothing. `win_back` is noted beside a live flow that starts when a customer stops ordering (#22814).
 
 ## Which delivered orders get no review e-mail?
 - `ws_flow_mail_delivery_refusal()` is asked as a marketing e-mail to the record's person goes out in a run that `order.delivered` started, in any flow: nothing is sent once the order is cancelled, all of it was returned and refunded, or it is no longer marked delivered.

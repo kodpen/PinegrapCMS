@@ -92,7 +92,7 @@ function pg_shipping_refused_names($items, $country, $state, $goes = null)
 
     foreach ((array) $items as $item) {
         if (!call_user_func($goes, $item['product_id'], $country, $state)) {
-            $names[(int) $item['product_id']] = pg_product_pair_name($item['name'], $item['short_description']);
+            $names[(int) $item['product_id']] = pg_product_pair_name($item['name'], pg_tr_data_text((string) $item['short_description']));
         }
     }
 

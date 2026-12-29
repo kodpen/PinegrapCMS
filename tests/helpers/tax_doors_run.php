@@ -42,7 +42,7 @@ $pdo->exec("CREATE TABLE config_text (name TEXT PRIMARY KEY, value TEXT)");
 $pdo->exec("CREATE TABLE countries (id INTEGER, code TEXT, default_selected INTEGER)");
 $pdo->exec("CREATE TABLE orders (id INTEGER, status TEXT, prices_include_tax INTEGER, charged_currency TEXT)");
 $pdo->exec("CREATE TABLE products (id INTEGER, name TEXT, short_description TEXT, image_name TEXT, enabled INTEGER, required_product INTEGER DEFAULT 0, recycled INTEGER DEFAULT 0, inventory INTEGER, inventory_quantity INTEGER,
-	backorder INTEGER, taxable INTEGER, tax_rate TEXT, tax_class TEXT, gift_card INTEGER, selection_type TEXT, price INTEGER)");
+	backorder INTEGER, taxable INTEGER, tax_rate TEXT, tax_class TEXT, gift_card INTEGER, selection_type TEXT, form INTEGER DEFAULT 0, price INTEGER)");
 $pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, product_id INTEGER, product_name TEXT, quantity INTEGER, price INTEGER, added_by_offer INTEGER, offer_id INTEGER, saved_for_later INTEGER, calendar_event_id INTEGER, recurrence_number INTEGER)");
 $pdo->exec("INSERT INTO countries VALUES (1, '" . $shop['country'] . "', 1)");
 $pdo->exec("INSERT INTO orders VALUES (50, 'incomplete', 0, '')");

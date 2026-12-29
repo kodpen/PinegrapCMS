@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once __DIR__ . '/helpers/function_text.php';
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
 
@@ -155,8 +156,37 @@ function test_returns_without_delivery_tickets_alone()
 	pg_assert_false(pg_return_tickets_alone(null, array($ticket)));
 }
 
+// Places nobody came to are written as received at once: their refund mail
+// names no goods that arrived.
+function test_returns_without_delivery_refund_mail_of_tickets_says_no_goods_came()
+{
+	$mail = pg_test_function_text('includes/fn/returns.php', 'pg_return_send_refund_mail');
+
+	pg_assert_contains("|| pg_return_tickets_alone(pg_return_delivery_state(\$context['return']['order_id'], \$context['return']['ship_to_id']), \$context['lines']);", $mail);
+	pg_assert_contains("'without_goods' => \$without_goods,", $mail);
+
+	$data = array('customer' => 'Emma', 'order_number' => '1001', 'lines' => array(), 'amount' => '$240.00', 'from_name' => 'Shop');
+	pg_assert_contains('We received the items', pg_return_refund_mail_body($data + array('without_goods' => false)));
+	pg_assert_false(strpos(pg_return_refund_mail_body($data + array('without_goods' => true)), 'We received the items'));
+}
+
 // functions.php does not load the file, so a visitor's page does not carry
 // it: whoever calls one of its functions loads it first.
+function test_returns_without_delivery_the_erp_return_names_the_tickets()
+{
+	pg_assert_same('', pg_return_erp_tickets_html(0, 12, true), 'an order without a valid ticket reads nothing');
+
+	$note = pg_return_erp_tickets_html(80, 12, true);
+	pg_assert_contains(': 80.', $note);
+	pg_assert_contains('the tickets stay valid', $note);
+	pg_assert_contains('href="add_return.php?order_id=12"', $note);
+	pg_assert_false(strpos(pg_return_erp_tickets_html(80, 12, false), 'add_return.php'), 'no way to a screen this person may not open');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_return.php');
+	pg_assert_contains("(\$refund_key === '') && (\$back_order_id < 1)) ? pg_return_erp_tickets_note(", $screen, 'after a refund on the order nothing is asked again');
+	pg_assert_contains('output_notices() . $output_tickets', $screen);
+}
+
 function test_returns_without_delivery_file_is_loaded_where_it_is_called()
 {
 	$file = '/includes/fn/return_tickets.php';
@@ -197,5 +227,5 @@ function test_returns_without_delivery_file_is_loaded_where_it_is_called()
 	$callers = array_values(array_unique($callers));
 	sort($callers);
 
-	pg_assert_same(array('add_return.php', 'change_return_open.php', 'orders.php', 'return_pieces.php', 'returns.php', 'returns_stock.php', 'view_return.php', 'withdrawal_panel.php', 'withdrawal_staff.php'), $callers);
+	pg_assert_same(array('add_erp_return.php', 'add_return.php', 'change_return_open.php', 'order_refund.php', 'orders.php', 'return_pieces.php', 'returns.php', 'returns_stock.php', 'view_return.php', 'withdrawal_panel.php', 'withdrawal_receipt.php', 'withdrawal_staff.php'), $callers);
 }

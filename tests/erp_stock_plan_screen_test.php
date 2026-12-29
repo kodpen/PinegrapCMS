@@ -120,7 +120,7 @@ function test_erp_stock_plan_screen_posted_quantities()
 function test_erp_stock_plan_screen_line_quantity()
 {
 	pg_assert_same(12, erp_purchase_order_product_quantity(array(4 => 12), 4, 10, 2));
-	pg_assert_same(8, erp_purchase_order_product_quantity(array(4 => 12), 5, 10, 2));
+	pg_assert_same(9, erp_purchase_order_product_quantity(array(4 => 12), 5, 10, 2));
 	pg_assert_same(1, erp_purchase_order_product_quantity(array(), 5, 0, 2));
 }
 

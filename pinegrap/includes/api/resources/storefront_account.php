@@ -369,7 +369,7 @@ function api_storefront_order_due($payment, $row) {
 
 	if ($payment['awaiting_payment'] !== null) {
 
-		$payment['amount_due'] = $payment['awaiting_payment'] ? api_money(pg_order_cod_remainder($row)) : 0;
+		$payment['amount_due'] = $payment['awaiting_payment'] ? api_money(pg_order_amount_due($row)) : 0;
 
 	}
 

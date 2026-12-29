@@ -22,6 +22,7 @@ module: order_access_account
 ## What was left?
 - #19419 a designed order page and receipt say nothing of the opened account or of access that waits; #19420 "Summarize with AI" under a private article; #19421 the tab title of a refusal.
 - With a decision: #19422 quantity 8 for eight people; #19423 how a visitor learns that an article is for subscribers and where to subscribe; #19425 sign-up ends on My Account.
-- Not tried: card payment and renewals, a site in two languages, the page cache switched on, ActivityPub, a campaign sent for real.
+- Not tried: card payment and renewals, a site in two languages, ActivityPub.
+- Walked since: The page cache on, campaigns sent into a mail sink: `core/site-walks-left-untried-hunt.md`.
 
 Related: docs/memory/commerce/product-access-grants-hunt.md, docs/memory/commerce/membership-one-year-hunt.md, docs/memory/designer/design-template-magazine-refresh.md

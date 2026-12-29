@@ -121,6 +121,19 @@ function test_event_ticket_fewer_refused_where_the_amounts_do_not_add_up()
 	pg_assert_same('delivery', event_ticket_fewer_test_refusal(array(), array('settles' => true)));
 }
 
+// The checkout writes no rate on a line while the Commerce tax is off.
+function test_event_ticket_fewer_a_shop_that_charges_no_tax()
+{
+	$order = array('tax' => '0', 'total' => '5000');
+	$line = array('tax_rate' => null, 'tax_total' => '0');
+
+	pg_assert_same('', event_ticket_fewer_test_refusal($order, array(), $line));
+	pg_assert_same('amounts', event_ticket_fewer_test_refusal(array('tax' => '0', 'total' => '5001'), array(), $line), 'the amounts still have to add up');
+	pg_assert_same(array('taxes' => array(5 => 0), 'subtotal' => 3000, 'tax' => 0, 'total' => 3500),
+		pg_event_ticket_fewer_amounts(array('prices_include_tax' => '0', 'shipping' => '500'), array(5 => array('price' => '1500', 'quantity' => '3') + $line), array(5 => 2), 1));
+	pg_assert_same(null, pg_event_ticket_fewer_amounts(array(), array(5 => array('price' => '1500', 'quantity' => '3', 'tax_rate' => null, 'tax_total' => '900')), array(), 1), 'a tax with no rate behind it');
+}
+
 function test_event_ticket_fewer_every_refusal_has_its_words()
 {
 	$words = array();
@@ -130,7 +143,10 @@ function test_event_ticket_fewer_every_refusal_has_its_words()
 	}
 
 	pg_assert_same(19, count(array_unique($words)));
-	pg_assert_contains('return in the ERP', pg_event_ticket_fewer_refusal_text('document'));
+	$document = pg_event_ticket_fewer_refusal_text('document');
+	pg_assert_contains('cancel it', $document, 'without the invoice the reservation can be made smaller');
+	pg_assert_contains('return recorded on the order', $document, 'the return that voids the tickets and frees the places');
+	pg_assert_contains('alone leaves the tickets valid', $document, 'the ERP\'s return touches neither');
 }
 
 function test_event_ticket_fewer_equals_an_order_placed_small()
@@ -323,6 +339,7 @@ function test_event_ticket_fewer_a_return_lists_the_tickets_still_on_the_line()
 	$run = pg_test_php_run(<<<'PHP'
 $GLOBALS['quantity'] = 1;
 function pg_event_tickets_ready() { return true; }
+function pg_return_event_lines(array $lines) { return $lines; }
 function pg_event_ticket_checkins(array $ids) { return array(); }
 function pg_return_pieces_held(array $ids, $except) { return array(); }
 function pg_return_pieces_list($pieces) { return array_values(array_unique(array_map('intval', (array) $pieces))); }

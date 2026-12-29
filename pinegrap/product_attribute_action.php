@@ -255,6 +255,8 @@ switch ($action) {
             $output_options[] = pg_paa_insert_option($attribute_id, $option['label'], $option['no_value'], $sort_order);
         }
 
+        pg_audit_attribute_record('create', $attribute_id);
+
         log_activity(
             lang(array('string' => 'product attribute ({var:1}) was created', 'vars' => array($name))),
             $_SESSION['sessionusername']);
@@ -359,6 +361,7 @@ switch ($action) {
             pg_paa_error($kind_refusal);
         }
 
+        $audit_before = pg_audit_attribute($attribute_id);
         $option = pg_paa_insert_option(
             $attribute_id,
             $label,
@@ -371,6 +374,7 @@ switch ($action) {
                 last_modified_user_id = '" . (defined('USER_ID') ? USER_ID : 0) . "',
                 last_modified_timestamp = UNIX_TIMESTAMP()
             WHERE id = '" . $attribute_id . "'");
+        pg_audit_attribute_record('update', $attribute_id, $audit_before);
 
         log_activity(
             lang(array(

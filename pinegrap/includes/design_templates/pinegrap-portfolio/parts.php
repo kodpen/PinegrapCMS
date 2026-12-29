@@ -264,7 +264,7 @@ $figures = array(
     array('value' => '12', 'label' => lang('Years of designing for the web')),
     array('value' => '140+', 'label' => lang('Websites and shops launched')),
     array('value' => '9', 'label' => lang('Countries clients work from')),
-    array('value' => '5.0/5', 'label' => lang('Client rating')),
+    array('value' => lang('5.0/5'), 'label' => lang('Client rating')),
 );
 
 // The clients whose names the home shows in a row (sample names).

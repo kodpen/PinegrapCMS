@@ -56,6 +56,7 @@ function ws_bulk_reminders_find($bulk, $limit)
         return $gone ? $fail(lang('The account could not be found.') . ' (id ' . implode(', ', $gone) . ')') : array('error' => '', 'accounts' => $titles, 'over' => 0);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $found = array();
 
     foreach (erp_overdue_notify_candidates(time(), 0, true) as $rows) {
@@ -306,6 +307,7 @@ function ws_bulk_reminders_settle($spec, &$state)
             continue;
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
         $seen = array_column((array) $row['fields'], 'seen', 'name')['reminder'] ?? array();
 
         if ((int) (erp_overdue_customers_mailed_at(array((int) $row['id']))[(int) $row['id']] ?? 0) > (int) ($seen['mailed'] ?? 0)) {

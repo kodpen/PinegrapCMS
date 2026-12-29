@@ -287,3 +287,20 @@ function test_record_import_given_up_restores_what_was_done()
 	pg_assert_true(pg_record_import_written(array('values' => array(5 => array(array('new', 'standard', 0)))), $fields, $entry, false));
 	pg_assert_false(pg_record_import_written(array('values' => array(5 => array(array('old', 'standard', 0)))), $fields, $entry, false));
 }
+
+// An answer behind the field's "Other" is one the form itself takes.
+function test_record_import_takes_an_other_answer()
+{
+	$field = record_import_test_field('check box', array(
+		'required' => 0, 'rss_field' => '', 'options' => array('Blue', 'Red'), 'labels' => array('Blue' => 'Blue', 'Red' => 'Red'),
+		'rules' => json_encode(array('other' => array('label' => 'Other')))));
+	$refusal = function ($field, $values) {
+		return pg_record_import_check(array('page_id' => 0, 'pretty' => false), array(1 => $field), array('id' => 0, 'values' => array()), array(1 => $values), false)[0];
+	};
+
+	pg_assert_same(array('Blue', 'Other: pink, green'), record_import_test_cell('Blue, Other: pink, green', $field, array('Blue')));
+	pg_assert_same('', $refusal($field, array('Blue', 'Other: pink, green')), 'a typed answer');
+	pg_assert_same('', $refusal(array('type' => 'radio button') + $field, array('Other: pink')), 'of a radio group');
+	pg_assert_true($refusal($field, array('Blue', 'Pink')) !== '', 'an answer behind nothing');
+	pg_assert_true($refusal(array('rules' => '') + $field, array('Other: pink')) !== '', 'a field without the option');
+}

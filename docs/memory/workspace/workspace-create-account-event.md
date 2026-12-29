@@ -9,7 +9,7 @@ description: /create account (/oluştur cari) and /create event (/oluştur etkin
 - Create alone writes, through `ws_quick_create_save()` and the catalogue's `ws_change_write_erp_account()`, which saves with `erp_account_save()` (add_erp_account.php's save) and refuses a tax number that fails `erp_tax_number_check()` or an active account holds. It opens as a company customer, active; the rest is on the account card.
 
 ## What does /create event do?
-- `/oluştur etkinlik yarın 14:00 Açılış` (also `event`): `ws_command_parse_event()` reads the day and time first as /remind does (`ws_command_remind_data()`); the rest is the name. A day alone is an all-day event; a time alone is today's.
+- `/oluştur etkinlik yarın 14:00 Açılış` (also `event`): `ws_command_parse_event()` reads the day and time first as /remind does (`ws_command_remind_data()`); the rest is the name. A day alone is an all-day event (stored 00:00 to 23:59, `assistant-agenda-cards-hunt.md`); a time alone is today's.
 - It goes on the person's calendar when they may use exactly one (`ws_quick_create_calendars()`, the event screens' rule `ws_change_calendar_access()`). Written by `ws_change_write_calendar_event()` with the event screen's starting values: unpublished, no repeat, no reservations. The command never sends `published`.
 
 ## What if the line leaves something out?

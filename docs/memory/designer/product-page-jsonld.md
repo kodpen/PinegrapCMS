@@ -19,6 +19,9 @@ module: seo
 ## When is priceValidUntil written?
 - Only when an offer price is the price shown, from that offer's `offers.end_date` (`pg_product_jsonld_price_valid_until()`; `get_discounted_product_prices(false, $offer_ends)` fills the end per product). The product's own price has no end: no `priceValidUntil`. Today plus a year was invented data and is gone.
 
+## Where is the price of a product with a content?
+- In `offers.priceSpecification`, not in `offers.price`: `commerce/unit-price-feeds.md`.
+
 ## What is the breadcrumb?
 - Home > list page > product (`pg_product_breadcrumb_jsonld()`), a second script in the same Structured Data splice. The list page (`pg_product_list_page()`): a page with a Catalog widget whose detail page this is (or none picked while this is `pg_sw_auto_catalog_detail_page()`), or a classic catalog page naming it; picked by `pg_record_list_page_pick()`. A list on the home page is the home step. No list page: no breadcrumb.
 

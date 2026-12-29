@@ -284,6 +284,19 @@ function ws_flow_web_secret_matches($kept, $given)
 }
 
 /**
+ * The key a call sends: the address's, else the X-Flow-Key header's; an
+ * empty key= in the address does not hide the header. Pure.
+ *
+ * @param array $query  $_GET
+ * @param array $server $_SERVER
+ * @return mixed null for none
+ */
+function ws_flow_web_given_key($query, $server)
+{
+    return (isset($query['key']) && ($query['key'] !== '')) ? $query['key'] : ($server['HTTP_X_FLOW_KEY'] ?? null);
+}
+
+/**
  * The config_text row a flow's sealed secret is kept in. Pure.
  *
  * @param int $flow_id
@@ -603,9 +616,7 @@ function ws_flow_web_receive()
     }
 
     $flow_id = (isset($_GET['flow']) && is_string($_GET['flow']) && ctype_digit($_GET['flow'])) ? (int) $_GET['flow'] : 0;
-    // The address's key, else the X-Flow-Key header: an empty key= in the
-    // address does not hide the header.
-    $given = (isset($_GET['key']) && ($_GET['key'] !== '')) ? $_GET['key'] : ($_SERVER['HTTP_X_FLOW_KEY'] ?? null);
+    $given = ws_flow_web_given_key($_GET, $_SERVER);
     $flow = ($flow_id > 0) ? ws_flow($flow_id) : null;
 
     if (!is_array($flow) || ((string) $flow['status'] === 'binned') || !ws_flow_web_secret_matches(ws_flow_web_secret($flow_id), $given)) {

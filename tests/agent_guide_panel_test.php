@@ -57,12 +57,15 @@ function test_agent_guide_panel_administrator_sees_every_screen()
 	$text = agent_guide_panel_test_text(agent_guide_panel_test_gate(0));
 
 	foreach (pg_panel_search_screens() as $screen) {
-		if (substr($screen['url'], 0, 1) !== '#') {
+		if ($screen['more']) {
+			pg_assert_false(strpos($text, '(' . $screen['url'] . ')') !== false, $screen['url'] . ' is left to the search box');
+		} elseif (substr($screen['url'], 0, 1) !== '#') {
 			pg_assert_contains(pg_panel_search_screen_label($screen) . ' (' . $screen['url'] . ')', $text, $screen['url']);
 		}
 	}
 
 	pg_assert_contains('Create Page (add_page.php)', $text, 'the noun filled in');
+	pg_assert_contains('neither listed here nor found by Ctrl+K', $text, 'the list says where the rest is found');
 	pg_assert_contains('Addresses are under /pinegrap/.', $text);
 	pg_assert_contains('Site Settings dialog', $text);
 	pg_assert_false(strpos($text, '#keyboard-shortcuts') !== false, 'a dialog of the header is no address');

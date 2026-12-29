@@ -19,3 +19,7 @@ description: Panel chat send rules (body check before the row, 2000-character li
 
 ## Does the count move while a conversation is open?
 - Yes. The list beside the talk refreshes every `POLL.list` (15) seconds and hands its `unread` to `window.pgChatUnread()` (backend.src.js), which redraws the menu row's count, the title's "(n)" and the phone's menu dot (#5964, page since #12558).
+
+## What happens when a reply or a file gets no answer?
+- It is asked for once more by itself, and the person is told when there is still none; before #22872 nothing was said. The text stays in the box; for a file or a recording "Try again?" is asked, as a recording cannot be picked again.
+- Sent again it is the same message (`sentOnce()` in `chat_backend.src.js`, `workspace/panel-write-sent-again.md`): before, a reply whose answer alone was lost reached the customer twice.

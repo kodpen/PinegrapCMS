@@ -349,7 +349,7 @@ function pg_settings_categories()
             ),
             'keywords' => array(
                 'pgset-store'     => pg_settings_keywords(lang('store, commerce, ecommerce, order number, tax, vat, barcode, currency, product images, photo reviews, custom product field, label, pack, low stock, stock threshold')),
-                'pgset-payments'  => pg_settings_keywords(lang('payment, card, credit card, iyzico, iyzipay, paypal, stripe, installment, wire transfer, cash on delivery, 3d secure')),
+                'pgset-payments'  => pg_settings_keywords(lang('payment, card, credit card, iyzico, iyzipay, paypal, stripe, installment, wire transfer, cash on delivery, 3d secure') . ', ideal, bancontact, eps, przelewy24, klarna, afterpay, clearpay'),
                 'pgset-shipping'  => pg_settings_keywords(lang('shipping, cargo, delivery, ups, fedex, usps, recipient, address verification, units, kg, kilograms, centimetres, pounds, inches')),
                 'pgset-address-autocomplete' => pg_settings_keywords(lang('address, autocomplete, suggestions, google places, mapbox, photon, openstreetmap')),
                 'pgset-stock-locations' => pg_settings_keywords(lang('stock location, location, warehouse, shop, store, consignment, transfer, stock history')),
@@ -601,6 +601,7 @@ function pg_settings_categories()
                 'pgset-ws-agents'            => lang('Workspace agents'),
                 'pgset-ws-use'               => lang('Use by person'),
                 'pgset-ws-ai'                => lang('Pinegrap AI in the channels'),
+                'pgset-ws-keeper'            => lang('Site keeper'),
                 'pgset-ws-digest'            => lang('Daily digest'),
                 'pgset-ws-content-rules'     => lang('Content rules'),
                 'pgset-ws-voice'             => lang('Voice message transcripts'),
@@ -614,6 +615,7 @@ function pg_settings_categories()
                 'pgset-ws-agents'            => pg_settings_keywords(lang('workspace, agent, agents, handle, push door, poll door, model, provider, token limit')),
                 'pgset-ws-use'               => pg_settings_keywords(lang('workspace, assistant, use by person, tokens, requests, may use assistants, usage')),
                 'pgset-ws-ai'                => pg_settings_keywords(lang('workspace, pinegrap ai, assistant, licence, subscription key, key, connection')),
+                'pgset-ws-keeper'            => pg_settings_keywords(lang('workspace, site keeper, assistant, duty, duties, permission, trial week')),
                 'pgset-ws-digest'            => pg_settings_keywords(lang('workspace, daily digest, daily summary, claude, pinegrap ai, channel, hour')),
                 'pgset-ws-content-rules'     => pg_settings_keywords(lang('workspace, assistant, content rules, blog, post, page text, product description, cover, style')),
                 'pgset-ws-voice'             => pg_settings_keywords(lang('workspace, voice, transcript, speech, spoken answers, key')),
@@ -1344,6 +1346,27 @@ function pg_settings_saved_line($language = '')
     return ($language !== '')
         ? lang(array('string' => 'The Site Settings have been saved.', 'language' => $language))
         : lang('The Site Settings have been saved.');
+}
+
+
+/**
+ * Marks a save during which the database refused a write, so that neither
+ * door says "saved" over a setting that stayed as it was. A save module
+ * writes most settings one by one and does not read each answer.
+ *
+ * @param liveform $liveform
+ * @param int      $before   pg_db_refused() before the module ran
+ * @return bool  whether something was refused
+ */
+function pg_settings_mark_refused($liveform, $before)
+{
+    if (pg_db_refused() <= (int) $before) {
+        return false;
+    }
+
+    $liveform->mark_error('_error', h(lang('Some of the settings could not be saved. Please save them again.')));
+
+    return true;
 }
 
 

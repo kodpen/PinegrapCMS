@@ -360,7 +360,8 @@ if (!$_POST) {
             user_set_page_type_order_preview,
             user_set_page_type_order_receipt,
             contacts.first_name,
-            contacts.last_name" . (pg_user_has_disabled_at() ? ", user.user_disabled_at" : "") . "
+            contacts.last_name,
+            contacts.business_country" . (pg_user_has_disabled_at() ? ", user.user_disabled_at" : "") . "
         FROM user
         LEFT JOIN contacts ON user.user_contact = contacts.id
         WHERE user_id = ?";
@@ -422,6 +423,7 @@ if (!$_POST) {
     // Contact columns come from a LEFT JOIN and are NULL for a user without a contact.
     $first_name = trim((string) $row['first_name']);
     $last_name = trim((string) $row['last_name']);
+    $contact_country = (string) $row['business_country'];
     $person_records = pg_person_records('user_account', $id, array('direct_names' => true) + pg_person_viewer($user));
 
     $output_login_as_user_button = '';
@@ -649,7 +651,7 @@ if (!$_POST) {
     // Selection markup for the permission panels, built with this user's current
     // selections so the panels open on what they already have.
     $permission_panels = array(
-        'edit_tree'      => get_acl_folder_tree('edit', 0, 0, array(), $folders_that_user_has_edit_access_to),
+        'edit_tree'      => pg_user_form_folders_shown_field($user) . get_acl_folder_tree('edit', 0, 0, array(), $folders_that_user_has_edit_access_to),
         'page_types'     => get_page_type_checkboxes_and_labels($set_page_type_values),
         'common_regions' => get_checkboxes_for_items_user_can_edit('common_regions', $common_regions_user_can_edit),
         'shared_components' => get_checkboxes_for_items_user_can_edit('shared_components', $shared_components_user_can_edit),
@@ -805,7 +807,7 @@ if (!$_POST) {
     // Who this account is, and the actions that act on the account rather than
     // on the form. They used to be a row of link buttons above the form with no
     // frame around them and no picture to anchor them.
-    $identity_name = pg_person_name($first_name, $last_name);
+    $identity_name = pg_person_name($first_name, $last_name, $contact_country);
 
     if ($identity_name == '') {
         $identity_name = $username;

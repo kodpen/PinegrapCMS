@@ -84,6 +84,31 @@ function test_site_keeper_own_draft_as_its_run_left_it()
 	pg_assert_same(false, ws_keeper_own_draft_holds(array('entries' => array(array('snapshot' => null) + $facts['entries'][0])) + $facts), 'one a person applied has no mark');
 }
 
+// A draft written after the web is this duty's own, but only where the web is asked for; every other proof stands.
+function test_site_keeper_own_draft_of_a_run_that_read_the_web()
+{
+	$web = array('job' => array('outside' => true));
+	pg_assert_same(false, ws_keeper_own_draft_holds(_site_keeper_own_draft_facts($web)), 'opened it is a reading from outside');
+	pg_assert_same(true, ws_keeper_own_draft_holds(array('web' => true) + _site_keeper_own_draft_facts($web)));
+
+	foreach (array(
+		'one letter changed'    => array('marks' => array('answers' => 'a2')),
+		'saved by a person'     => array('record' => array('last_modified_timestamp' => '1005')),
+		'on the site already'   => array('record' => array('complete' => '1')),
+		'taken back before'     => array('later' => 1),
+		'another duty\'s'       => array('duty' => 'd_shop'),
+		'another permission'    => array('keeper' => array('rev' => 5)),
+		'a trial'               => array('job' => array('trial' => '1')),
+	) as $why => $more) {
+		pg_assert_same(false, ws_keeper_own_draft_holds(array('web' => true) + _site_keeper_own_draft_facts(array_replace_recursive($web, $more))), $why);
+	}
+
+	// Without the right nothing is even looked up.
+	foreach (array(null, array(), array('after_web' => false), array('after_web' => 1), array('after_web' => 'yes')) as $duty) {
+		pg_assert_same(false, ws_keeper_own_web_draft($duty, array('node_id' => 'd_blog'), 5));
+	}
+}
+
 /** ws_keeper_own_held() and ws_keeper_own_opened() with the proof answered. */
 function _site_keeper_own_draft_of($function)
 {
@@ -93,6 +118,8 @@ function _site_keeper_own_draft_of($function)
 			function ws_assist_job_settings($job) { return array("outside_texts" => S::$switch); }
 			function ws_keeper_own_draft($id, $duty) { return S::$own && ($duty === "d_blog"); }
 			function ws_keeper_job_is($job) { return $job["id"] === 7; }
+			function ws_keeper_look_mending($config) { return \ws_keeper_look_mending($config); }
+			function ws_keeper_look_mend_is($looks, $change) { return \ws_keeper_look_mend_is($looks, $change); }
 			function ws_assist_config_change($id, $change) { S::$kept = $change(S::$kept); }');
 	}
 
@@ -115,6 +142,13 @@ function test_site_keeper_own_draft_only_its_publication_goes_on()
 	pg_assert_same('own', $held($job, $change(array('complete'), array('action' => 'delete'))));
 	pg_assert_same('', $held($job, $change(array('answers'), array('record_id' => 6))), 'one it did not open as its own is held by the words from outside');
 	pg_assert_same('', $held($job, $change(array('title'), array('record_type' => 'page'))));
+
+	// Broken for a visitor once it was published: its mend is a part of that publication.
+	$mends = array('config' => json_encode(array('keeper_own' => array(5), 'keeper_looks' => array(95 => array('state' => 'mend', 'type' => 'form', 'record' => 5))))) + $job;
+	pg_assert_same('', $held($mends, $change(array('answers'))), 'the mend of what it has just published');
+	pg_assert_same('own', $held($mends, $change(array('answers', 'complete'))));
+	pg_assert_same('own', $held($mends, $change(array('answers'), array('action' => 'delete'))));
+	pg_assert_same('own', $held(array('config' => str_replace('"mend"', '"fine"', $mends['config'])) + $mends, $change(array('answers'))), 'the look is over');
 
 	\PgKeeperOwnTest\S::$switch = true;
 	pg_assert_same('', $held($job, $change(array('answers'))), 'a person turned the duty\'s switch on');
@@ -148,8 +182,8 @@ function test_site_keeper_own_draft_stands_where_words_are_marked_and_before_the
 	$run = pg_test_function_source('ws_assist_tool_run');
 	// The mark of all rows is no field: among the run's own marks a deletion would find it changed.
 	$written = pg_test_function_source('ws_keeper_written');
-	pg_assert_true((strpos($written, '\'wrote\' => $now + $rows)') !== false) && (substr_count($written, '$rows') === 3));
-	pg_assert_true(strpos($run, 'if (!ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {') !== false);
+	pg_assert_true((strpos($written, '\'wrote\' => $now + $rows)') !== false) && (substr_count($written, '$rows') === 4));
+	pg_assert_true(strpos($run, 'if (!$judged && !ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {') !== false);
 	pg_assert_true(strpos(pg_test_function_source('ws_keeper_held_more'), 'ws_keeper_own_held($job, $change)') !== false, 'asked before the write and once more right at it');
 	pg_assert_true(strpos(pg_test_function_source('ws_keeper_apply_why'), 'ws_keeper_outside_waits(') < strpos(pg_test_function_source('ws_keeper_apply_why'), 'ws_keeper_held_more('), 'words from outside read beside it still hold');
 }

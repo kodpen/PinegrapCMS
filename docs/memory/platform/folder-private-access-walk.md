@@ -17,6 +17,7 @@ description: Who opens a private folder: a valid aclfolder row on it or on any f
 
 ## Which walks decide it on their own?
 - `api_folder_readers_walk()` (`includes/api/resources/folders.php`; also used by `workspace/change_page.php`) lists the readers with the same rule, and their last day: the latest of a user's valid rows on the way up (`api/api-folder-readers-ended-access.md`).
+- `pg_course_access_ends()` (`fn/courses_admin.php`) reads each learner's last day with the same rule (#22977).
 - `pg_course_member_acl_sql()` (`fn/courses_admin.php`) is a list of learners, ended ones too, not an access answer. `pg_folder_edit_access()` reads rights 2 only, which have no end date.
 
 Tests: `tests/folder_private_access_test.php` (every combination of rows over three folders, the API's reader list held to the same answer).

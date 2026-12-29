@@ -44,6 +44,7 @@ function test_workspace_part_job_loads_the_module_behind_a_look()
 			'ws_agent_wakes_due()' => 'ws_agent_wakes_run(',
 			'ws_agent_waiting_due()' => 'ws_agent_waiting_run(',
 			'ws_ref_sources_backfill_due()' => 'ws_ref_sources_backfill_run(',
+			'ws_link_preview_due()' => 'ws_link_preview_run(',
 		),
 		'workspace_mail_send' => array(
 			'ws_mail_send_orphans_due(time())' => 'ws_mail_send_orphans_run(',

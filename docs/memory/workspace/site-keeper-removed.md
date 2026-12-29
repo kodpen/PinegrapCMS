@@ -7,7 +7,7 @@ description: What a removed Site keeper leaves (site_keeper_removed.php): duties
 - The day and the person: `ended_at` and `updated_by` of its row in `ws_site_keepers`. Every other write of that table asks `living = 1`, so they stay as the removal wrote them; a test holds that. No column or setting was added for it.
 
 ## Who reads what is left, and how long?
-- An administrator, 30 days (`WS_KEEPER_REMOVED_KEPT`), also where the keeper is no longer offered: `ws_keeper_removed_list()`, `ws_keeper_removed()` (duties with what each was allowed, history, notebook) and `ws_keeper_removed_runs()` (50 a time, the newest first). No screen draws them yet (SK14d).
+- An administrator, 30 days (`WS_KEEPER_REMOVED_KEPT`), also where the keeper is no longer offered: `ws_keeper_removed_list()`, `ws_keeper_removed()` (duties with what each was allowed, history, notebook) and `ws_keeper_removed_runs()` (50 a time, the newest first). `keeper-left-screen.md` draws them.
 - The notebook is the lines that stood at the removal, not those the upkeep had taken out before.
 - A run's log names a record by kind and number; titles, questions, answers, notes, summaries and error texts are left out, as they may be a customer's words.
 
@@ -17,7 +17,7 @@ description: What a removed Site keeper leaves (site_keeper_removed.php): duties
 ## How does a new keeper get the notebook?
 - It starts with an empty one. `ws_keeper_notebook_keep()`, for an administrator once the new keeper is set up and while the 30 days run, writes the row `ws_site_keeper_kept` of `config_text` (the new keeper's number and the second its lines count from), which `ws_keeper_lines_from()` reads. The lines keep their day, their mark of words from outside and their lessons.
 - Refused when a page would pass its size: no line goes silently.
-- A page is read by the duty of the same key, and a new duty gets a random key. So the set-up has to offer the removed keeper's duties with their old keys (`ws_keeper_removed()` gives them); the page of a duty not taken over goes with the weekly upkeep.
+- A page is read by the duty of the same key, and a new duty gets a random key. So the set-up offers the removed keeper's duties with their old keys (`keeper-setup-screen.md`); the page of a duty not taken over goes with the weekly upkeep.
 - From then on the lines are the new keeper's: the removed one shows none, and its end deletes none of them.
 
 ## What is deleted after 30 days?

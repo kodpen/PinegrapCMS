@@ -52,10 +52,8 @@ function pg_booking_settings_int($value, $min, $max)
 }
 
 /**
- * A typed text as plain text on one line, at most $length characters. Tags
- * are taken out, but a "<" that opens no tag (followed by no letter, "/",
- * "!" or "?") is text: strip_tags() alone took "<3 you" or "<12" and
- * everything after it. Such a "<" opens no tag in HTML either. Pure.
+ * A typed text as plain text on one line, at most $length characters
+ * (pg_text_without_tags()). Pure.
  *
  * @param mixed $value
  * @param int   $length
@@ -63,22 +61,7 @@ function pg_booking_settings_int($value, $min, $max)
  */
 function pg_booking_settings_plain($value, $length)
 {
-    $value = str_replace("\x01", '', is_scalar($value) ? (string) $value : '');
-
-    // Again until nothing changes: taking "<b>" out of "<<b>i>" leaves "<i>".
-    for ($pass = 0; $pass < 10; $pass++) {
-        $kept = str_replace("\x01", '<', strip_tags((string) preg_replace('/<(?![a-zA-Z\/!?])/', "\x01", $value)));
-
-        if ($kept === $value) {
-            break;
-        }
-
-        $value = $kept;
-    }
-
-    if ($pass === 10) {
-        $value = strip_tags($value);
-    }
+    $value = pg_text_without_tags(is_scalar($value) ? $value : '');
 
     return mb_substr(trim((string) preg_replace('/\s+/u', ' ', $value)), 0, (int) $length, 'UTF-8');
 }
@@ -416,11 +399,11 @@ function pg_booking_settings_price_text($cents, $separators)
 
 /**
  * The products a service's deposit may name, as the deposit picker lists
- * them: id => name, the first 2000 by name (the designed form's fee product
- * list, list_fee_products) without the Recycle Bin, and every product a
- * service's deposit already names, a deleted one included, so a picker never
- * loses its stored product (pg_booking_settings_deposit_choices() keeps the
- * deleted one to that service).
+ * them: id => name, the first 2000 by name without the Recycle Bin, and every
+ * product a service's deposit already names, a deleted one included, so a
+ * picker never loses its stored product
+ * (pg_booking_settings_deposit_choices() keeps the deleted one to that
+ * service).
  *
  * @return array
  */
@@ -1198,7 +1181,7 @@ function pg_booking_settings_staff()
 {
     $rows = (array) db_items(
         "SELECT booking_staff.*, user.user_id AS account_user_id, user.user_username"
-            . (pg_user_has_disabled_at() ? ', user.user_disabled_at' : '') . ", contacts.first_name, contacts.last_name
+            . (pg_user_has_disabled_at() ? ', user.user_disabled_at' : '') . ", contacts.first_name, contacts.last_name, contacts.business_country
         FROM booking_staff
         LEFT JOIN user ON user.user_id = booking_staff.user_id
         LEFT JOIN contacts ON contacts.id = user.user_contact
@@ -1224,12 +1207,13 @@ function pg_booking_settings_staff()
  * username; a member whose panel user was deleted is named by the id, as
  * the row has no name left and drew an empty row and drawer title. Pure.
  *
- * @param array $row booking_staff row with user_username, first_name, last_name
+ * @param array $row booking_staff row with user_username, first_name, last_name,
+ *                   business_country
  * @return string
  */
 function pg_booking_settings_staff_person($row)
 {
-    $name = pg_user_display_name($row['first_name'] ?? '', $row['last_name'] ?? '', (string) ($row['user_username'] ?? ''));
+    $name = pg_user_display_name($row['first_name'] ?? '', $row['last_name'] ?? '', (string) ($row['user_username'] ?? ''), $row['business_country'] ?? '');
 
     if (trim($name) !== '') {
         return $name;
@@ -1297,9 +1281,33 @@ function pg_booking_settings_remove_staff($user_id)
 }
 
 /**
+ * The days a booking touches, each with the part of it that lies there: one
+ * that runs over midnight has two, one that ends exactly at midnight is not
+ * on the next. Pure.
+ *
+ * @param array        $row  start_at, end_at
+ * @param DateTimeZone $zone
+ * @return array 'YYYY-MM-DD' => [start, end]
+ */
+function pg_booking_settings_day_parts($row, $zone)
+{
+    $parts = array();
+    $at = (int) $row['start_at'];
+
+    do {
+        $day = (new DateTime('@' . $at))->setTimezone($zone)->format('Y-m-d');
+        $end = pg_booking_wall_time($day, '24:00', $zone);
+        $parts[$day] = array($at, min($end, (int) $row['end_at']));
+        $at = $end;
+    } while ($at < (int) $row['end_at']);
+
+    return $parts;
+}
+
+/**
  * How many of a staff member's bookings do not fit the dated exceptions a
- * save brings: those on a day whose exception is new or changed that do not
- * lie inside one of its ranges (none on a day off). Pure.
+ * save brings: those with a part on a day whose exception is new or changed
+ * that does not lie inside one of its ranges (none on a day off). Pure.
  *
  * @param array        $rows   bookings with start_at, end_at
  * @param mixed        $before stored exceptions
@@ -1314,20 +1322,22 @@ function pg_booking_settings_time_off_conflicts($rows, $before, $after, $zone)
     $count = 0;
 
     foreach ((array) $rows as $row) {
-        $day = (new DateTime('@' . (int) $row['start_at']))->setTimezone($zone)->format('Y-m-d');
+        foreach (pg_booking_settings_day_parts($row, $zone) as $day => $part) {
+            if (!isset($after[$day]) || (isset($before[$day]) && ($before[$day] === $after[$day]))) {
+                continue;
+            }
 
-        if (!isset($after[$day]) || (isset($before[$day]) && ($before[$day] === $after[$day]))) {
-            continue;
+            $fits = false;
+
+            foreach ($after[$day] as $range) {
+                $fits = $fits || (($part[0] >= pg_booking_wall_time($day, $range[0], $zone)) && ($part[1] <= pg_booking_wall_time($day, $range[1], $zone)));
+            }
+
+            if (!$fits) {
+                $count++;
+                break;
+            }
         }
-
-        $fits = false;
-
-        foreach ($after[$day] as $range) {
-            $fits = $fits || (((int) $row['start_at'] >= pg_booking_wall_time($day, $range[0], $zone))
-                && ((int) $row['end_at'] <= pg_booking_wall_time($day, $range[1], $zone)));
-        }
-
-        $count += $fits ? 0 : 1;
     }
 
     return $count;
@@ -1368,10 +1378,11 @@ function pg_booking_settings_leave_bookings($rows, $exceptions, $kind, $from, $t
     $found = array('count' => 0, 'first' => 0);
 
     foreach ((array) $rows as $row) {
-        $day = (new DateTime('@' . (int) $row['start_at']))->setTimezone($zone)->format('Y-m-d');
+        $off = array_filter(array_keys(pg_booking_settings_day_parts($row, $zone)), function ($day) use ($from, $to, $worked) {
+            return ($day >= $from) && ($day <= $to) && !isset($worked[$day]);
+        });
 
-        if (($day < $from) || ($day > $to) || isset($worked[$day])
-            || (pg_booking_settings_time_off_conflicts(array($row), array(), array($day => array()), $zone) === 0)) {
+        if (!$off) {
             continue;
         }
 
@@ -1428,7 +1439,7 @@ function pg_booking_settings_time_off_warnings($staff, $saved, $now)
 function pg_booking_settings_candidates($staff)
 {
     $rows = (array) db_items(
-        "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name
+        "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name, contacts.business_country
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
         WHERE user.user_role < 3" . pg_user_enabled_sql('user') . "
@@ -1438,7 +1449,7 @@ function pg_booking_settings_candidates($staff)
 
     foreach ($rows as $row) {
         if (!isset($staff[(int) $row['user_id']])) {
-            $people[(int) $row['user_id']] = pg_user_display_name($row['first_name'], $row['last_name'], (string) $row['user_username']);
+            $people[(int) $row['user_id']] = pg_user_display_name($row['first_name'], $row['last_name'], (string) $row['user_username'], $row['business_country']);
         }
     }
 

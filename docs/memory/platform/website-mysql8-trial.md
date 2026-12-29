@@ -29,6 +29,6 @@ description: The website side walked on MySQL 8 before 2026.11.0 in Turkish and 
 - Not a fault: a job run by cron waits up to 40 s on purpose (`platform/cron-start-wait.md`; `--now` skips it).
 
 ## What was not tried?
-- MySQL 8.0, an update from an older version, PHP 7.1 in a browser, real mail servers, social sign-in, map and CDN accounts, real phones, Safari and Firefox. These stay on the release list.
+- MySQL 8.0, PHP 7.1 in a browser, real mail servers, social sign-in, map and CDN accounts, real phones, Safari and Firefox. These stay on the release list.
 
 Related: docs/memory/data/sql-mysql8-reserved-words.md, docs/memory/release/database-server-compatibility.md

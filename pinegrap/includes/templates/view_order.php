@@ -965,10 +965,18 @@ if (!defined('PG_INIT_LOADED')) {
 	<dt><?=h(lang('Payment Method'))?></dt>
 	<dd><?=h($payment_method_label)?></dd>
 	<?php if ($payment_method == 'Credit/Debit Card'): ?>
+	<?php if (!empty($paid_with)): ?>
+	<dt><?=h(lang('Paid with'))?></dt>
+	<dd><?=h($paid_with)?></dd>
+	<?php endif ?>
+	<?php if (empty($paid_with) and $card_type != ''): ?>
 	<dt><?=h(lang('Card Type'))?></dt>
 	<dd><?=h($card_type)?></dd>
+	<?php endif ?>
+	<?php if ($card_number != ''): ?>
 	<dt><?=h(lang('Card Number'))?></dt>
 	<dd><?=h($card_number)?></dd>
+	<?php endif ?>
 	<?php endif ?>
 </dl>
 <?php if ($payment_confirming_note !== ''): ?>

@@ -238,10 +238,15 @@ if (!$_POST) {
 } else {
     validate_token_field();
 
-    $name = trim($_POST['name']);
+    // The form draws no list: a field posted as one is refused before it
+    // reaches the session.
+    pg_request_refuse_lists($liveform, 'add_field.php?' . $form_type_identifier_id . '=' . urlencode((string) ($_POST[$form_type_identifier_id] ?? '')) . pg_field_form_express_query($page_type, $form_type) . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
+
+    $name = trim($_POST['name'] ?? '');
     
     pg_field_form_validate_name($liveform, $name, pg_field_form_names_in_use($form_type_filter, 0, $name));
     pg_field_form_validate_type($liveform, $_POST['type'] ?? '', $form_type);
+    pg_field_form_validate_choices($liveform, $_POST);
     $numbers = pg_field_form_validate_numbers($liveform, $_POST);
     pg_field_form_validate_quiz($liveform, $_POST);
     pg_field_form_validate_contact_field($liveform, $_POST['contact_field'] ?? '');
@@ -252,7 +257,7 @@ if (!$_POST) {
     // if there are errors in the liveform then send the user back to the add field screen
     if ($liveform->check_form_errors()) {
         $liveform->add_fields_to_session();
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_field.php?' . $form_type_identifier_id . '=' . urlencode($_POST[$form_type_identifier_id]) . $url_form_type . '&send_to=' . urlencode($_POST['send_to']));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/add_field.php?' . $form_type_identifier_id . '=' . urlencode($_POST[$form_type_identifier_id] ?? '') . $url_form_type . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
         exit();
     }
 
@@ -333,7 +338,7 @@ if (!$_POST) {
                 timestamp)
             VALUES (
                 '" . e($form_type) . "',
-                '" . escape($_POST[$form_type_identifier_id]) . "',
+                '" . escape($_POST[$form_type_identifier_id] ?? '') . "',
                 '" . escape($name) . "',
                 '" . escape($_POST['rss_field'] ?? '') . "',
                 '" . escape($_POST['label'] ?? '') . "',
@@ -367,9 +372,9 @@ if (!$_POST) {
         $_POST['type'],
         $_POST['options'] ?? '',
         $form_type_filter,
-        array($form_type_identifier_id => $_POST[$form_type_identifier_id]),
+        array($form_type_identifier_id => ($_POST[$form_type_identifier_id] ?? '')),
         $form_type_identifier_id,
-        $_POST[$form_type_identifier_id]);
+        ($_POST[$form_type_identifier_id] ?? ''));
 
     pg_field_form_update_sort_order($form_field_id, $_POST['position'], $form_type_filter);
     
@@ -387,6 +392,11 @@ if (!$_POST) {
     if (function_exists('pg_tr_owner_auto_saved') && ((int) ($_POST['page_id'] ?? 0) > 0)) {
         pg_tr_owner_auto_saved('form', (int) $_POST['page_id'], (int) $user['id']);
     }
+
+    // A product form's goes with its product.
+    if (function_exists('pg_tr_owner_auto_saved') && ($form_type === 'product')) {
+        pg_tr_owner_auto_saved('product', (int) ($_POST['product_id'] ?? 0), (int) $user['id']);
+    }
     
     $liveform->add_notice(pg_field_form_saved_notice(lang('The field has been created.'), $invalid_email_address, $invalid_trigger));
     pg_field_form_option_notices($liveform);
@@ -399,5 +409,5 @@ if (!$_POST) {
     }
 
     // forward user to view fields screen
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_fields.php?' . $form_type_identifier_id . '=' . $_POST[$form_type_identifier_id] . $url_form_type . '&send_to=' . urlencode($_POST['send_to']));
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_fields.php?' . $form_type_identifier_id . '=' . ($_POST[$form_type_identifier_id] ?? '') . $url_form_type . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
 }

@@ -160,6 +160,29 @@ function erp_account_country($country_code = '')
 }
 
 /**
+ * Why a country cannot be given to an account, or '': the store's country
+ * list does not hold it, so neither the account screen's select nor a printed
+ * address can name it. An empty code is the store's country; the one the
+ * account has already is no change, so it keeps no other field from a save.
+ *
+ * @param string $code
+ * @param string $stored the account's own code, '' for a new account
+ * @return string
+ */
+function erp_account_country_refusal($code, $stored = '')
+{
+    $code = strtoupper(trim((string) $code));
+
+    if (($code === '') || ($code === strtoupper(trim((string) $stored)))) {
+        return '';
+    }
+
+    $known = preg_match('/^[A-Z]{2}$/', $code) && ((int) db_value("SELECT COUNT(*) FROM countries WHERE code = '" . escape($code) . "'") > 0);
+
+    return $known ? '' : lang('The country is not known.');
+}
+
+/**
  * Whether a payment term or reminder threshold is refused. Either is whole
  * days from 0 to 3650: ten years is more than any trade or reminder needs.
  * An empty value is not refused (no term). Shared by the account screens
@@ -1243,8 +1266,9 @@ function erp_account_data_with_order($data, $order, $contact_id)
     $street = trim(trim((string) ($order['billing_address_1'] ?? '')) . ' ' . trim((string) ($order['billing_address_2'] ?? '')));
 
     // The address moves as a whole: a street from the order under the card's
-    // city would be an address nobody lives at.
-    if (($other_buyer || (trim((string) $data['address']) === '')) && ($street !== '')) {
+    // city would be an address nobody lives at. The order was billed to its
+    // own address, not to the home the card names for want of another.
+    if (($other_buyer || !empty($data['home_address']) || (trim((string) $data['address']) === '')) && ($street !== '')) {
         $country_code = (trim((string) ($order['billing_country'] ?? '')) !== '')
             ? strtoupper(trim((string) $order['billing_country']))
             : (string) $data['country_code'];
@@ -1389,17 +1413,23 @@ function erp_account_keep_taxpayer_answer($account_id, $lookup)
  * one, because that is who the invoice is made out to, the person's name
  * otherwise. The two address lines are one address, joined as the order's
  * are (erp_account_data_with_order()). The checkout's city and state fields
- * are read by the contact's country (erp_address_from_checkout()).
+ * are read by the contact's country (erp_address_from_checkout()). A person
+ * whose business address is empty is read by the home address
+ * (pg_contact_postal_block()), and 'home_address' says so; the home phone is
+ * the last one asked.
  *
  * @param int $contact_id
  * @return array|null  Fields for erp_account_save(), or null when the contact does not exist
  */
 function erp_account_data_from_contact($contact_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_postal_block.php');
+
     $contact_id = (int) $contact_id;
 
-    $contact = db_item("SELECT id, first_name, last_name, company, email_address, business_phone, mobile_phone,
+    $contact = db_item("SELECT id, first_name, last_name, company, email_address, business_phone, mobile_phone, home_phone,
             business_address_1, business_address_2, business_city, business_state, business_zip_code, business_country,
+            home_address_1, home_address_2, home_city, home_state, home_zip_code, home_country,
             tax_number, tax_office
         FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1");
 
@@ -1407,6 +1437,9 @@ function erp_account_data_from_contact($contact_id)
         return null;
     }
 
+    $home_address = pg_contact_postal_is_home($contact);
+    $contact = pg_contact_postal_block($contact);
+    $phones = array_values(array_filter(array_map('trim', array((string) $contact['business_phone'], (string) $contact['mobile_phone'], (string) ($contact['home_phone'] ?? ''))), 'strlen'));
     $company = trim((string) $contact['company']);
     $person = trim(trim((string) $contact['first_name']) . ' ' . trim((string) $contact['last_name']));
     $country_code = (trim((string) $contact['business_country']) !== '') ? strtoupper(trim((string) $contact['business_country'])) : erp_default_country_code();
@@ -1419,7 +1452,8 @@ function erp_account_data_from_contact($contact_id)
         'tax_number' => (string) $contact['tax_number'],
         'tax_office' => (string) $contact['tax_office'],
         'email' => (string) $contact['email_address'],
-        'phone' => (trim((string) $contact['business_phone']) !== '') ? (string) $contact['business_phone'] : (string) $contact['mobile_phone'],
+        'phone' => $phones[0] ?? '',
+        'home_address' => $home_address,
         'address' => trim(trim((string) $contact['business_address_1']) . ' ' . trim((string) $contact['business_address_2'])),
         'city' => $place['city'],
         'district' => $place['district'],

@@ -680,3 +680,41 @@ function test_waf_rules_corpus_scores_unchanged()
 
 	pg_assert_same(32, count($scores), 'no rule removed');
 }
+
+// The editor writes a letter or an ampersand as an entity: the semicolon that
+// ends it is no command separator (#22633).
+function test_waf_rules_corpus_an_entity_in_rich_text()
+{
+	$honest = array(
+		'<p>Write your name &amp; id</p>',
+		'<p>Please bring your passport &amp; id</p><p>Thank you</p>',
+		'<p>K&oslash;ls ring, s&oslash;ls</p>',
+		'<p>Name&nbsp;&amp;&nbsp;id</p>',
+		'<p>cp&eacute;rm &#38; id &#x26; id</p>',
+		'Tom &amp; id',
+	);
+
+	foreach ($honest as $value) {
+		foreach (array('BODY:message', 'ARGS:q') as $target) {
+			list($score, $rules) = waf_rules_corpus_test_scan($target, $value);
+			pg_assert_same(0, $score, $target . ' ' . $value . ' ' . $rules);
+		}
+	}
+
+	$attacks = array(
+		'x &amp;&amp; id', 'x &#38;&#x26; id', 'x &amp;& id', 'x &&amp; id',
+		'x&#59; id', 'x&semi;id', 'x&#x3b;&#32;id', 'x&#124;id', 'x&vert;ls', 'x&#96;id&#96;', 'x&#36;(id)', 'x&dollar;(id)',
+		'x&#10;id', 'x&#x0a;id', 'x&NewLine;id', 'x&#13;id',
+		'x; id', 'x&amp;; id', 'x;id&nbsp;', 'x;ls&eacute;', 'x&#59;ls&nbsp;', 'x; cat &#47;etc/hosts',
+		'x&unknown;id', 'x&;id', 'x& amp;id', 'x&#;id', 'x&#x;id', 'x&#9999999;id', 'x&#0;id', 'x&amp;semi;id',
+	);
+
+	foreach ($attacks as $value) {
+		foreach (array('BODY:message', 'ARGS:q') as $target) {
+			list($score, $rules) = waf_rules_corpus_test_scan($target, $value);
+			pg_assert_true($score >= waf_rules_corpus_test_threshold(), $target . ' ' . $value . ' ' . $score . ' ' . $rules);
+			list($score) = waf_rules_corpus_test_scan($target, rawurlencode($value));
+			pg_assert_true($score >= waf_rules_corpus_test_threshold(), $target . ' encoded ' . $value);
+		}
+	}
+}

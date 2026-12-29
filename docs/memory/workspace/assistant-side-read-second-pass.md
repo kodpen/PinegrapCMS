@@ -5,6 +5,7 @@ description: When a side read may go through a list it went through already: for
 
 ## May a side read go through the same list twice?
 - Yes, for a field not read yet. Each pass keeps the fields it read (`fields` in `$aside['lists']`); one that asks only for fields read of those rows is refused (`ws_side_read_passes()`, `ws_side_read_unread()`). A row's id and name come by themselves, so a pass for those alone is refused too.
+- The same list is the same tool and arguments, without those that say nothing: `drafts` that is false, null, an empty text (`ws_side_read_list_key()`). Before, `drafts: false` made it another list and its second walk took right marks off (#22923).
 - A pass that asks for an old and a new field reads both: a question may judge them together.
 - Asked again without `fields`, the refusal lists the ones left in `not_read_yet`.
 - A second side read of the same request gets the first one's result only for the same fields; for others it reads.
@@ -14,6 +15,7 @@ description: When a side read may go through a list it went through already: for
 
 ## What happens to the notes?
 - A later pass's note on a record is put behind the earlier one ("no word in the short text; two years"). Within one pass a new note replaces the old.
+- A yes or no from a text an earlier pass read to its end stands where a later pass shows that text cut: neither `open` nor `rest` takes it, only a new yes or no of the reader (`ws_side_read_read_to_its_end()`).
 
 ## What is the request told?
 - Beside how many rows were looked at, what was read of each: "All 121 products were looked at. Read of each: short_description, nothing else." Before, "121 products read" was taken for the whole record.

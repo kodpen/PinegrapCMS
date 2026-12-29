@@ -9,7 +9,7 @@ description: Add-on hook system AH1 census from the code: announced events, driv
 
 ## How do the plan's hook points map onto the code?
 - Order placed, order status changed, product saved: covered by `order.created`, `order.status_changed`, `product.created`/`product.updated` (several doors: `addon-hook-system-census-events.md`).
-- Page published: no publish event; `page.created` (`add_page.php`, API design) and `page.updated` (API pages/design, Workspace) are what exists.
+- Page published: no publish event; `page.created` and `page.updated` are what exists, told by every door that makes or changes one page (`workspace/workspace-flows-people-content-start-events.md`).
 - User signed in: no event. The session is made in `pg_session_sign_in($user_id, $username)` (`includes/authentication.php`).
 - Settings saved: no event. Each category's `includes/settings/<key>.save.php` is included by `includes/settings/screen.php` and `includes/settings/fragment.php`, after `pg_audit_fetch('config')`.
 - Cron tick: no event; `job.php` and `pg_cron_jobs()` are in `addon-hook-system-census-registries.md`.

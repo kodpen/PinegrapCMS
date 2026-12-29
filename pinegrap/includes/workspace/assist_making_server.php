@@ -117,6 +117,34 @@ function ws_assist_making_offer_text($can = null)
         : lang('This server cannot make pictures or designs. The assistant can only use free photos and write documents.');
 }
 
+/**
+ * Whether a job that was to draw made a new record without a picture as this
+ * server draws nothing. Pure.
+ *
+ * @param string  $cause   ws_assist_making_cause()
+ * @param string  $words   the job's instruction
+ * @param array[] $changes its new records: fields (JSON)
+ * @return bool
+ */
+function ws_assist_making_missed($cause, $words, $changes)
+{
+    if (($cause === '') || !$changes || !ws_assist_making_named($words)) {
+        return false;
+    }
+
+    foreach ($changes as $change) {
+        $files = array_filter((array) json_decode((string) ($change['fields'] ?? ''), true), function ($field) {
+            return is_array($field) && (($field['name'] ?? '') === 'files') && !empty($field['to']);
+        });
+
+        if (!$files) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /* ---------------------------------------------------------------------------
    A design it refused
    --------------------------------------------------------------------------- */

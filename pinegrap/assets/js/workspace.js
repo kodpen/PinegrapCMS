@@ -63,13 +63,19 @@
     // page left open overnight "tomorrow" was still today. Counted from the
     // server's clock, so a wrong one on the computer changes nothing.
     if (CFG.today && CFG.now) {
-        (function (printed, ahead) {
+        (function (printed, reader, ahead) {
             Object.defineProperty(CFG, 'today', {
                 get: function () {
                     return siteDay(Date.now() + ahead, CFG.timezone, printed);
                 }
             });
-        })(CFG.today, CFG.now * 1000 - Date.now());
+            // The day where the reader is, by which a task is due "Today".
+            Object.defineProperty(CFG, 'reader_today', {
+                get: function () {
+                    return siteDay(Date.now() + ahead, CFG.reader_timezone || CFG.timezone, reader);
+                }
+            });
+        })(CFG.today, CFG.reader_today || CFG.today, CFG.now * 1000 - Date.now());
     }
 
     var S = CFG.strings || {};
@@ -1475,7 +1481,7 @@
 
     // One request with the token the page holds now.
     function apiOnce(action, data, options) {
-        var payload = { action: action, token: CFG.token };
+        var payload = { action: action, token: CFG.token, page_person: window.software_user || 0 };
 
         Object.keys(data || {}).forEach(function (key) {
             payload[key] = data[key];
@@ -1499,6 +1505,8 @@
                 var error = new Error((json && json.message) ? json.message : t('error_generic'));
                 error.field = json ? json.field : '';
                 error.code = (json && json.code) ? json.code : '';
+                // The page is another account's: the server's words say so.
+                error.other = !!(json && json.other);
                 // The first request still runs: its answer is not known yet.
                 error.lost = (error.code === 'still_running');
                 error.stale = !!(json && json.stale);
@@ -1577,6 +1585,7 @@
 
         form.append('action', action);
         form.append('token', CFG.token);
+        form.append('page_person', window.software_user || 0);
         Object.keys(fields || {}).forEach(function (key) {
             form.append(key, fields[key]);
         });
@@ -1611,6 +1620,7 @@
                     : ((xhr.status === 413 || xhr.status === 404) ? t('upload_too_large_server') : t('error_generic')));
 
                 error.code = (json && json.code) ? json.code : '';
+                error.other = !!(json && json.other);
                 error.lost = (error.code === 'still_running');
                 reject(error);
             });
@@ -2027,17 +2037,39 @@
 
     // One modal reused for every question the screens ask. askUp holds from
     // its show until its hidden event: while it fades out it is no longer
-    // open, yet it cannot be opened again.
+    // open, yet it cannot be opened again. A question asked meanwhile waits
+    // in askQueue, and askUp holds on until none is left there.
     var dialog = null;
     var askUp = false;
+    var askQueue = [];
+
+    // Opens the question that waited longest. On to the one after it where
+    // its dialog did not open.
+    function askNext() {
+        askUp = false;
+
+        while (askQueue.length && !askUp) {
+            askQueue.shift()();
+        }
+    }
 
     // options.info: a notice with nothing to cancel (a link already made)
     // shows only its OK button; options.cancel names the other answer
     // where it is a choice of its own, not a cancel. options.answers: the
     // ways a yes may go, [{ value, label, help, fill }], each a button over
     // its sentence in place of OK; the answer is the value of the one pressed.
+    // Asked while another question is open or closing, it opens after that
+    // one: a caller cannot count on the dialog being its own when this returns.
     function ask(message, okLabel, danger, details, options) {
         var run = options && options.run;
+
+        if (askUp) {
+            return new Promise(function (resolve, reject) {
+                askQueue.push(function () {
+                    ask(message, okLabel, danger, details, options).then(resolve, reject);
+                });
+            });
+        }
 
         return new Promise(function (resolve) {
             if (!dialog) {
@@ -2056,8 +2088,14 @@
                 pgUI.dialog.on(dialog, 'show', function () {
                     askUp = true;
                 });
+                // The next question only after this event has run its course:
+                // the focus is back where it was and this answer is handled.
                 pgUI.dialog.on(dialog, 'hidden', function () {
-                    askUp = false;
+                    if (askQueue.length) {
+                        window.setTimeout(askNext, 0);
+                    } else {
+                        askUp = false;
+                    }
                 });
             }
 
@@ -4764,18 +4802,17 @@
 
     var EMOJI_RECENT_KEY = 'ws-emoji-recent';
 
-    // Lower case, with the Turkish letters as their plain Latin ones, so
-    // "gulen" finds "gülen" and "I" finds "ı".
+    // Lower case, with the marked Latin letters as their plain ones, so
+    // "gulen" finds "gülen", "elise" finds "Élise" and "I" finds "ı".
     function foldText(value) {
-        return String(value || '').toLocaleLowerCase('tr')
-            .replace(/ı/g, 'i').replace(/\u0307/g, '').replace(/ş/g, 's').replace(/ğ/g, 'g')
-            .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c')
-            .replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u');
+        return String(value || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/ı/g, 'i').replace(/ł/g, 'l').replace(/đ/g, 'd').replace(/ø/g, 'o')
+            .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ß/g, 'ss').normalize('NFC');
     }
 
     // How a name's marked letters are written with two (ö as oe): the pairs
     // of pg_name_search_rules(), all languages at once.
-    var NAME_PAIRS = { ae: 'äæ', oe: 'öø', ue: 'ü', ss: 'ß', aa: 'å', th: 'þ' };
+    var NAME_PAIRS = { ae: 'äæ', oe: 'öøœ', ue: 'ü', ss: 'ß', aa: 'å', th: 'þ' };
 
     // The marked letters of the given pairs written with two.
     function namePairs(text, pairs) {
@@ -6192,9 +6229,18 @@
     // (ws_task_delete). The drawer open on it shuts and the list behind it
     // is drawn again; the toast's "Undo" brings the task back.
     function deleteTask(task, onChange) {
-        var note = el('p', 'fg-secondary mb-0', t('task_delete_note', CFG.task_bin_days || 30));
+        // What stops with it: asked of the server, as a card in a channel or
+        // a list row does not know its repeat.
+        api('ws_task_delete', { task_id: task.id, ask: 1 }).then(function (data) {
+            var details = el('div', 'fg-secondary');
+            details.appendChild(el('p', data.repeat ? 'mb-2' : 'mb-0', t('task_delete_note', CFG.task_bin_days || 30)));
 
-        ask(t('task_delete_ask'), t('delete'), true, note).then(function (yes) {
+            if (data.repeat) {
+                details.appendChild(el('p', 'mb-0', data.repeat));
+            }
+
+            return ask(t('task_delete_ask'), t('delete'), true, details);
+        }).then(function (yes) {
             if (!yes) {
                 return;
             }
@@ -6224,7 +6270,7 @@
                     }).catch(fail);
                 } });
             }).catch(fail);
-        });
+        }).catch(fail);
     }
 
     // "Deleted tasks": the binned tasks the reader may bring back (all of
@@ -8520,6 +8566,12 @@
         return window.PGWsDates.text(timestamp, 'time', CFG.timezone);
     }
 
+    // The hour of a task before its title on the Work Calendar and the
+    // Planning Board, '' without one.
+    function taskHour(task) {
+        return task.time ? window.PGWsDates.clock(task.time) + ' ' : '';
+    }
+
     // A file of a group sent together (ws_file_groups.php) that is not its
     // head: drawn inside the head's message, never as a message of its own.
     function groupMember(message) {
@@ -10181,19 +10233,30 @@
     function hashMarked(text, query) {
         var box = document.createDocumentFragment();
         var source = String(text || '');
-        var hay = foldText(source);
+        var hay = '';
+        var from = [];
         var places = [];
         var at = 0;
 
-        // A fold that changes the length (a dotted capital I outside
-        // Turkish) would put the marks in the wrong place: none then.
-        ((hay.length === source.length) ? [].concat(query) : []).forEach(function (words) {
+        // Folded letter by letter: a fold may be longer or shorter than its
+        // letter (œ is oe), so each folded one remembers where it came from.
+        source.split('').forEach(function (letter, index) {
+            foldText(letter).split('').forEach(function (part) {
+                hay += part;
+                from.push(index);
+            });
+        });
+
+        [].concat(query).forEach(function (words) {
             var needle = foldText(String(words || '').trim());
             var found = needle ? hay.indexOf(needle) : -1;
 
             while (found !== -1) {
-                places.push([found, found + needle.length]);
-                found = hay.indexOf(needle, found + needle.length);
+                // Up to the next folded letter: an accent written as a
+                // character of its own stays with its letter.
+                var end = found + needle.length;
+                places.push([from[found], Math.max(from[end - 1] + 1, (end < from.length) ? from[end] : source.length)]);
+                found = hay.indexOf(needle, end);
             }
         });
 
@@ -11217,12 +11280,19 @@
         helpers.taskMenu = taskMenu;
         helpers.warningList = warningList;
         helpers.dateShown = dateShown;
+        helpers.today = function () { return CFG.reader_today; };
         // "Files": the writing box's upload, its card and its sizes.
         helpers.apiUpload = apiUpload;
         helpers.uploadCard = uploadCard;
         helpers.sizeLabel = sizeLabel;
 
         return helpers;
+    }
+
+    // An estimate as the hours its box shows: at two decimals they are read
+    // back to the same minutes, also when it is no quarter of an hour.
+    function estimateHours(minutes) {
+        return minutes ? String(Math.round(minutes / 0.6) / 100) : '';
     }
 
     // A writing box of the task drawer keeps its text at every key
@@ -11277,8 +11347,11 @@
         open: function (taskId, defaults, onSaved) {
             var self = this;
 
+            // Only the task asked for last is drawn: a late answer would take
+            // the place of another task, or of a new one being typed.
+            var asked = self.asked = (self.asked || 0) + 1;
+
             self.build();
-            self.onSaved = onSaved || null;
 
             if (taskId) {
                 api('ws_task_get', { task_id: taskId }).then(function (data) {
@@ -11293,10 +11366,16 @@
                         window.PGWsMyTasks.read(taskId);
                     }
 
+                    if (asked !== self.asked) {
+                        return;
+                    }
+
+                    self.onSaved = onSaved || null;
                     self.render(data.task, {});
                     showOffcanvas(self.node);
                 }).catch(fail);
             } else {
+                self.onSaved = onSaved || null;
                 self.render(null, defaults || {});
                 showOffcanvas(self.node);
             }
@@ -11312,6 +11391,7 @@
             self.task = task;
             self.refsChanged = null;
             self.notesDrawn = null;
+            self.figuresChanged = null;
             // New task's part "Fields" (workspace_task_read.js) sets these.
             self.newFieldValues = null;
             self.fieldRefused = null;
@@ -11503,9 +11583,9 @@
             f.estimate = el('input', 'pg-input pg-input-sm');
             f.estimate.type = 'number';
             f.estimate.min = '0';
-            f.estimate.step = '0.25';
+            f.estimate.step = (task && (task.estimate_minutes % 15)) ? 'any' : '0.25';
             f.estimate.id = nextId('ws-task-est-');
-            f.estimate.value = task && task.estimate_minutes ? String(Math.round(task.estimate_minutes / 15) / 4) : (defaults.estimate_hours || '');
+            f.estimate.value = task && task.estimate_minutes ? estimateHours(task.estimate_minutes) : (defaults.estimate_hours || '');
             col(formRow(t('estimate_hours'), f.estimate, t('estimate_help')));
 
             f.priority = select(Object.keys(BOOT.priorities).map(function (key) { return [key, BOOT.priorities[key]]; }), task ? task.priority : (defaults.priority || 'normal'));
@@ -11618,19 +11698,31 @@
                 body.appendChild(self.delegatePart.node);
             }
 
+            // A part that saved something draws itself again; the figure
+            // beside its heading is the read page's.
+            var figuresDrawn = function () {
+                if (self.figuresChanged) {
+                    self.figuresChanged();
+                }
+            };
+            var partChanged = function () {
+                figuresDrawn();
+                self.changed();
+            };
+
             // The time spent and the tasks it waits for: their own rights,
             // their own requests (workspace_task_time.js, workspace_task_links.js).
             if (task && task.time && window.PGWsTaskTime) {
-                body.appendChild(window.PGWsTaskTime.drawer(task, partHelpers(), function () { self.changed(); }));
+                body.appendChild(window.PGWsTaskTime.drawer(task, partHelpers(), partChanged));
             }
 
             if (task && task.links && window.PGWsTaskLinks) {
-                body.appendChild(window.PGWsTaskLinks.drawer(task, partHelpers(), function () { self.changed(); }));
+                body.appendChild(window.PGWsTaskLinks.drawer(task, partHelpers(), partChanged));
             }
 
             // The customer asked to approve the task (workspace_task_approval.js).
             if (task && task.approvals && window.PGWsTaskApproval) {
-                body.appendChild(window.PGWsTaskApproval.drawer(task, partHelpers()));
+                body.appendChild(window.PGWsTaskApproval.drawer(task, partHelpers(), figuresDrawn));
             }
 
             // The survey answer a low score's follow-up is about.
@@ -11651,13 +11743,17 @@
 
             var save = button('pg-button pg-button-fill pg-button-sm', task ? t('save') : t('create_task'), 'bi-check2');
             save.disabled = !editable;
-            save.addEventListener('click', function () { self.save(false); });
+            save.addEventListener('click', function () { self.save(); });
 
             var cancel = button('pg-button pg-button-ghost pg-button-sm', t('cancel'));
             cancel.setAttribute('data-bs-dismiss', 'drawer');
 
             footer.appendChild(cancel);
             footer.appendChild(save);
+
+            // The form as it opened: a save says it, and the server writes
+            // only what the person changed since (ws_task_form_request()).
+            self.valuesStart = task ? self.values() : null;
 
             if (editable) {
                 self.check();
@@ -11774,9 +11870,13 @@
             }).catch(function () {});
         },
 
-        save: function (force) {
+        save: function () {
             var self = this;
             var data = self.values();
+            var fields = self.fields;
+            var made = !self.task;
+            var onSaved = self.onSaved;
+            var defaults = self.defaults;
 
             if (data.title === '') {
                 self.fields.title.focus();
@@ -11784,9 +11884,21 @@
                 return;
             }
 
-            data.force = force ? 1 : 0;
+            if (self.valuesStart) {
+                data.was = self.valuesStart;
+            }
 
-            api('ws_task_save', data).then(function (result) {
+            // The drawer may hold another form by the time the answer comes:
+            // that one is not closed, and its opener is told nothing.
+            var here = function () { return self.fields === fields; };
+
+            var send = function (force) {
+                data.force = force ? 1 : 0;
+
+                return api('ws_task_save', data).then(answered).catch(refused);
+            };
+
+            var answered = function (result) {
                 if (result.needs_confirm) {
                     var hard = result.check.hard;
 
@@ -11797,21 +11909,21 @@
 
                     ask(t('save_despite'), t('save_anyway'), true, warningList(result.check)).then(function (yes) {
                         if (yes) {
-                            self.save(true);
+                            send(true);
                         }
                     });
                     return;
                 }
 
-                hideOffcanvas(self.node);
+                if (here()) {
+                    hideOffcanvas(self.node);
+                }
 
                 // A cleared due date took the reminder with it
                 // (ws_task_reminder_clears_with_due()): the line says so.
                 // An opener that marks its onSaved with saysMade says "created"
                 // itself, once it knows whether its list shows the task.
-                var made = !self.task;
-
-                if (!made || !self.onSaved || !self.onSaved.saysMade) {
+                if (!made || !onSaved || !onSaved.saysMade) {
                     toast(made
                         ? t('task_created')
                         : (result.reminder_cleared ? t('task_saved') + ' ' + t('remind_removed_with_due') : t('task_saved')), 'success');
@@ -11820,17 +11932,24 @@
                 // A duplicate's task field values are written once the copy
                 // is made, on its own write path (task_fields.php), unless
                 // New task's part "Fields" sent them with the task.
-                var copied = (!self.task && !data.field_values && self.defaults && self.defaults.fields) ? self.defaults.fields : null;
+                var copied = (made && !data.field_values && defaults && defaults.fields) ? defaults.fields : null;
                 var after = (copied && Object.keys(copied).length && result.task_id)
                     ? api('ws_task_field_value', { task_id: result.task_id, values: JSON.stringify(copied) }).catch(fail)
                     : Promise.resolve();
 
                 after.then(function () {
-                    if (self.onSaved) {
-                        self.onSaved(result.task_id, made);
+                    if (onSaved) {
+                        onSaved(result.task_id, made);
                     }
                 });
-            }).catch(function (error) {
+            };
+
+            var refused = function (error) {
+                if (!here()) {
+                    fail(error);
+                    return;
+                }
+
                 // A channel field's refusal stands under its control.
                 if (error && error.field && (String(error.field).indexOf('tf-') === 0) && self.fieldRefused && self.fieldRefused(String(error.field), error.message)) {
                     return;
@@ -11845,7 +11964,9 @@
                         field.focus();
                     }
                 }
-            });
+            };
+
+            send(false);
         },
 
         // The work box: how far the checklist has got, the task's own list
@@ -11978,6 +12099,10 @@
                     if (field) {
                         field.set(data.task.description, data.task.description_labels);
                         self.fields.descriptionStart = data.task.description;
+
+                        if (self.valuesStart) {
+                            self.valuesStart.description = data.task.description;
+                        }
                     }
 
                     self.drawWork(data.task);
@@ -12015,10 +12140,11 @@
             Array.prototype.forEach.call(container.querySelectorAll('input[data-ws-check]'), function (input) {
                 input.addEventListener('change', function () {
                     var item = parseInt(input.getAttribute('data-ws-check'), 10);
+                    var mark = input.getAttribute('data-ws-item-mark') || '';
                     var checked = input.checked ? 1 : 0;
                     var request = (kind === 'task')
-                        ? api('ws_task_tick', { task_id: id, item: item, checked: checked })
-                        : api('ws_check', { message_id: id, item: item, checked: checked }).then(function () {
+                        ? api('ws_task_tick', { task_id: id, item: item, mark: mark, checked: checked })
+                        : api('ws_check', { message_id: id, item: item, mark: mark, checked: checked }).then(function () {
                             return api('ws_task_get', { task_id: self.task.id });
                         });
 
@@ -13043,6 +13169,26 @@
         return box;
     }
 
+    // What a settings window changed since it opened, so that its save leaves
+    // what somebody else changed meanwhile. The customer's type and number
+    // are one value.
+    function changedValues(opened, now) {
+        var out = {};
+
+        Object.keys(now).forEach(function (key) {
+            if (now[key] !== opened[key]) {
+                out[key] = now[key];
+            }
+        });
+
+        if (('customer_type' in out) || ('customer_id' in out)) {
+            out.customer_type = now.customer_type;
+            out.customer_id = now.customer_id;
+        }
+
+        return out;
+    }
+
     function channelForm(channel, defaults, onDone) {
         var node = offcanvas('ws-channel-form', '');
         var body = clear(node.querySelector('.drawer-body'));
@@ -13524,7 +13670,7 @@
         }
 
 
-        save.addEventListener('click', function () {
+        function formValues() {
             var data = {
                 name: name.value,
                 topic: topic.value,
@@ -13553,6 +13699,14 @@
             if (agentSwitch) {
                 data.agent_channel = agentSwitch.checked ? 1 : 0;
             }
+
+            return data;
+        }
+
+        var opened = channel ? formValues() : null;
+
+        save.addEventListener('click', function () {
+            var data = opened ? changedValues(opened, formValues()) : formValues();
 
             if (!channel && defaults.group_id) {
                 data.group_id = defaults.group_id;
@@ -15686,6 +15840,20 @@
 
             self.pane.classList.toggle('ws-pane-selecting', !!self.selecting);
 
+            // The messages chosen, for a drag of one of them into a writing
+            // box (workspace_ref_drag.js).
+            self.pane.pgRefPicked = function (node) {
+                var chosen = self.selectedMessages();
+                var id = parseInt(node.getAttribute('data-ws-message'), 10);
+
+                return !chosen.some(function (message) { return message.id === id; }) ? null : {
+                    refs: chosen.map(function (message) {
+                        return { token: '<#message:' + message.id + '>', label: t('mr_label', message.id), icon: 'bi-chat-quote' };
+                    }),
+                    count: chosen.length
+                };
+            };
+
             Array.prototype.forEach.call(self.pane.querySelectorAll('.ws-msg[data-ws-message]'), function (node) {
                 var message = self.findMessage(parseInt(node.getAttribute('data-ws-message'), 10));
                 var on = !!self.selecting && self.selectable(message);
@@ -16660,7 +16828,14 @@
             showOffcanvas(node);
         },
 
-        reloadChannels: function (openId) {
+        // The list again, and the channel something was changed in, drawn
+        // anew only while it is still the one open: the person may have gone
+        // to another channel before the answer came.
+        reloadHere: function (channelId) {
+            this.reloadChannels(channelId, true);
+        },
+
+        reloadChannels: function (openId, onlyHere) {
             var self = this;
 
             api('ws_channels').then(function (data) {
@@ -16669,7 +16844,7 @@
                 BOOT.threads = data.threads || BOOT.threads || [];
                 self.drawSide();
 
-                if (openId) {
+                if (openId && (!onlyHere || (self.channel && (self.channel.id === openId) && (!self.openAsked || (self.openAsked === openId))))) {
                     self.open(openId, 0);
                 }
             }).catch(fail);
@@ -16994,7 +17169,7 @@
             }
 
             var serial = self.homeSerial = (self.homeSerial || 0) + 1;
-            self.homeDay = CFG.today;
+            self.homeDay = CFG.today + CFG.reader_today;
 
             api('ws_home', { tables: homeTablesKept() }).then(function (data) {
                 if ((serial !== self.homeSerial) || (self.view !== 'home')) {
@@ -17442,13 +17617,15 @@
         // events (home.php) as the new dashboard's list rows: a time box
         // (the start hour, or "all day") in front of the title and its
         // span; the one going on now framed in the accent with its badge and
-        // a meeting's call to join, the ones over dimmed.
+        // a meeting's call to join, the ones over dimmed. The day is the site's;
+        // a reader on another one is told its date instead of "today".
         homeCalendar: function (data) {
-            var card = todayCard('calendar', t('home_calendar'), 'bi-calendar-event', 'S', 'team', CFG.urls.calendar || '', t('home_calendar_more'));
+            var title = data.calendar_date ? t('home_calendar_day').replace('{date}', data.calendar_date) : t('home_calendar');
+            var card = todayCard('calendar', title, 'bi-calendar-event', 'S', 'team', CFG.urls.calendar || '', t('home_calendar_more'));
             var items = data.calendar || [];
 
             if (!items.length) {
-                card.body.appendChild(el('p', 'pg-dash-item-none', t('home_calendar_empty')));
+                card.body.appendChild(el('p', 'pg-dash-item-none', t(data.calendar_date ? 'home_calendar_day_empty' : 'home_calendar_empty')));
                 return card.node;
             }
 
@@ -17821,10 +17998,15 @@
             // answer for the one pressed before it may come after it.
             var opening = self.opening = (self.opening || 0) + 1;
 
+            // The channel on its way, 0 once it came or did not.
+            self.openAsked = channelId;
+
             api('ws_channel_open', { channel_id: channelId, message_id: messageId || 0, era_id: eraId || 0, keep_unread: keepUnread ? 1 : 0 }).then(function (data) {
                 if (opening !== self.opening) {
                     return;
                 }
+
+                self.openAsked = 0;
 
                 // A discussion asked for as a channel: its channel, with the
                 // discussion beside it.
@@ -17850,6 +18032,9 @@
                 // Another channel: a discussion of the one before closes.
                 if (self.threadView && self.threadView.channel && (self.threadView.channel.thread || {}).channel_id !== channelId) {
                     self.closeThread();
+                } else if (self.threadView && self.channel && (self.channel.id !== data.channel.id)) {
+                    // Nor does one still on its way open beside this one.
+                    self.threadView.drop();
                 }
 
                 self.view = 'channel';
@@ -17996,6 +18181,7 @@
                     return;
                 }
 
+                self.openAsked = 0;
                 fail(error);
 
                 // No answer: the channel on the screen stays, and goes on.
@@ -18081,7 +18267,7 @@
 
                             api('ws_guest_end', { channel_id: channel.id }).then(function () {
                                 toast(t('guest_ended_toast'), 'success');
-                                self.reloadChannels(channel.id);
+                                self.reloadHere(channel.id);
                             }).catch(fail);
                         });
                     });
@@ -18171,7 +18357,7 @@
                         var chosen = fields.value();
 
                         api('ws_share_relink', { channel_id: channel.id, guest_id: guest.id, mode: chosen.mode, duration: chosen.duration }).then(function (result) {
-                            self.reloadChannels(channel.id);
+                            self.reloadHere(channel.id);
                             guestLinkShow(result.url, result.qr || '');
                         }).catch(fail);
                     });
@@ -18189,7 +18375,7 @@
 
                             api('ws_share_end', { channel_id: channel.id, guest_id: guest.id }).then(function () {
                                 toast(t('share_ended_toast'), 'success');
-                                self.reloadChannels(channel.id);
+                                self.reloadHere(channel.id);
                             }).catch(fail);
                         });
                     });
@@ -18204,7 +18390,7 @@
                 var add = button('pg-button pg-button-fill pg-button-sm', t('share_add'), 'bi-plus-lg');
                 add.addEventListener('click', function () {
                     hideOffcanvas(node);
-                    shareForm(channel, function () { self.reloadChannels(channel.id); });
+                    shareForm(channel, function () { self.reloadHere(channel.id); });
                 });
                 footer.appendChild(add);
             } else {
@@ -18226,7 +18412,7 @@
                 var chosen = fields.value();
 
                 api('ws_guest_relink', { channel_id: channel.id, mode: chosen.mode, duration: chosen.duration }).then(function (result) {
-                    self.reloadChannels(channel.id);
+                    self.reloadHere(channel.id);
                     guestLinkShow(result.url, result.qr || '');
                 }).catch(fail);
             });
@@ -18579,7 +18765,7 @@
                 joinBar.appendChild(el('span', 'flex-grow-1', t('not_joined')));
                 var join = button('pg-button pg-button-fill pg-button-sm', t('join'));
                 join.addEventListener('click', function () {
-                    api('ws_channel_join', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                    api('ws_channel_join', { channel_id: channel.id }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                 });
                 joinBar.appendChild(join);
                 card.appendChild(joinBar);
@@ -19084,7 +19270,7 @@
             if (channel.joined) {
                 [['all', t('notify_all')], ['mentions', t('notify_mentions')], ['none', t('notify_none')]].forEach(function (option) {
                     item(option[1], option[0] === 'none' ? 'bi-bell-slash' : 'bi-bell', function () {
-                        api('ws_channel_notify', { channel_id: channel.id, notify: option[0] }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                        api('ws_channel_notify', { channel_id: channel.id, notify: option[0] }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                     }, '', channel.notify === option[0], true);
                 });
                 divider();
@@ -19127,7 +19313,7 @@
 
                     asked.then(function (yes) {
                         if (yes) {
-                            api('ws_channel_claude', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_claude', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 }, '', !!channel.claude.allowed);
@@ -19141,7 +19327,7 @@
 
                     asked.then(function (yes) {
                         if (yes) {
-                            api('ws_channel_ai', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_ai', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 }, '', !!channel.ai.allowed);
@@ -19158,7 +19344,7 @@
 
                     asked.then(function (yes) {
                         if (yes) {
-                            api('ws_channel_voice', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_voice', { channel_id: channel.id, allowed: allow ? 1 : 0 }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 }, '', !!channel.voice.allowed);
@@ -19169,7 +19355,7 @@
                 item(t('make_private'), 'bi-lock', function () {
                     ask(((channel.members || []).length === 1) ? t('make_private_confirm_one') : t('make_private_confirm', (channel.members || []).length), t('make_private'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_make_private', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_make_private', { channel_id: channel.id }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 });
@@ -19179,7 +19365,7 @@
                 item(t('make_public'), 'bi-unlock', function () {
                     ask(t('make_public_confirm'), t('make_public'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_make_public', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                            api('ws_channel_make_public', { channel_id: channel.id }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                         }
                     });
                 });
@@ -19193,7 +19379,7 @@
             if (window.PGWsTemplates && CFG.templates && CFG.templates.ready && !self.era && (channel.kind === 'public' || channel.kind === 'private')) {
                 if (channel.can_post && !channel.archived) {
                     item(t('tpl_apply'), 'bi-layout-text-window', function () {
-                        window.PGWsTemplates.applyDialog(channel, { api: api, toast: toast, fail: fail, done: function () { self.reloadChannels(channel.id); } });
+                        window.PGWsTemplates.applyDialog(channel, { api: api, toast: toast, fail: fail, done: function () { self.reloadHere(channel.id); } });
                     });
                 }
 
@@ -19210,7 +19396,7 @@
                     if (channel.shares && channel.shares.guests.length) {
                         self.shareManage(channel);
                     } else {
-                        shareForm(channel, function () { self.reloadChannels(channel.id); });
+                        shareForm(channel, function () { self.reloadHere(channel.id); });
                     }
                 });
             }
@@ -19234,13 +19420,13 @@
                     if (channel.archived) {
                         window.PGWsChannelBack.bring(channel).then(function (done) {
                             if (done) {
-                                self.reloadChannels(channel.id);
+                                self.reloadHere(channel.id);
                             }
                         }).catch(fail);
                         return;
                     }
 
-                    api('ws_channel_archive', { channel_id: channel.id, archive: 1 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                    api('ws_channel_archive', { channel_id: channel.id, archive: 1 }).then(function () { self.reloadHere(channel.id); }).catch(fail);
                 });
             }
 
@@ -19249,9 +19435,12 @@
                     ask(channel.kind === 'private' ? t('leave_private_confirm') : t('leave_confirm'), t('leave_channel'), true).then(function (yes) {
                         if (yes) {
                             api('ws_channel_leave', { channel_id: channel.id }).then(function (result) {
-                                self.channel = null;
+                                if (self.channel && (self.channel.id === channel.id)) {
+                                    self.channel = null;
+                                    self.drawEmptyCenter();
+                                }
+
                                 self.reloadChannels(0);
-                                self.drawEmptyCenter();
                                 staysOn(result.stays_on);
                             }).catch(fail);
                         }
@@ -20211,6 +20400,7 @@
                 var older = button('pg-button pg-button-ghost pg-button-sm d-block mx-auto mb-3', t('older_messages'), 'bi-arrow-up');
                 older.addEventListener('click', function () { self.loadOlder(older); });
                 pane.appendChild(older);
+                pane.appendChild(el('div', 'pg-paper-note', t('older_on_paper')));
             }
 
             var previous = null;
@@ -24561,6 +24751,12 @@
                         } else if (field.steps) {
                             value.appendChild(self.changeSteps(change, field));
                         } else if (field.html) {
+                            // The page or folder it pointed at before.
+                            if (field.was && field.from) {
+                                value.appendChild(el('span', 'ws-change-from', field.from));
+                                value.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
+                            }
+
                             // Records the change names: products, a parent group.
                             var chips = el('span', 'ws-change-to');
                             setHtml(chips, field.html);
@@ -24736,6 +24932,13 @@
 
                                 self.sync();
                             }).catch(function (error) {
+                                // A refused change may wait on, unchanged, and its
+                                // card is then not drawn again.
+                                [apply, forGood, dismiss].forEach(function (one) {
+                                    if (one) {
+                                        one.disabled = false;
+                                    }
+                                });
                                 fail(error);
                                 self.sync();
                             });
@@ -24878,7 +25081,7 @@
                         var undo = button('pg-button pg-button-quiet pg-button-sm mt-2', t('change_undo'), 'bi-arrow-counterclockwise');
 
                         undo.addEventListener('click', function () {
-                            ask(t('change_undo_ask'), t('change_undo'), true).then(function (yes) {
+                            ask(change.undo_asks || t('change_undo_ask'), t('change_undo'), true).then(function (yes) {
                                 if (!yes) {
                                     return;
                                 }
@@ -25235,8 +25438,11 @@
 
             button.disabled = true;
 
+            var box = button.closest('li') ? button.closest('li').querySelector('[data-ws-item-mark]') : null;
+
             api('ws_check_task', {
                 message_id: message.id,
+                mark: box ? box.getAttribute('data-ws-item-mark') : '',
                 item: parseInt(button.getAttribute('data-ws-item-task'), 10)
             }).then(function (result) {
                 self.replaceMessage(result.message);
@@ -25306,6 +25512,7 @@
                     api('ws_check', {
                         message_id: message.id,
                         item: parseInt(box.getAttribute('data-ws-check'), 10),
+                        mark: box.getAttribute('data-ws-item-mark') || '',
                         checked: box.checked ? 1 : 0
                     }).then(function (result) {
                         self.replaceMessage(result.message);
@@ -27052,25 +27259,45 @@
 
             // The list as it now stands, so the next draw does not jump back.
             var position = {};
+            var place = function (places) {
+                BOOT.channels.forEach(function (item) {
+                    if (places[item.id] !== undefined) {
+                        item.sort = places[item.id];
+                    }
+                });
+                BOOT.channels.sort(function (a, b) {
+                    return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((a.sort || 9999) - (b.sort || 9999)) || byName(a.name, b.name);
+                });
+            };
+            var mine = self.orderAsked = (self.orderAsked || 0) + 1;
+
+            // The places the server keeps, until the last order is answered.
+            if (!self.orderKept) {
+                self.orderKept = {};
+                BOOT.channels.forEach(function (item) { self.orderKept[item.id] = item.sort || 0; });
+            }
 
             ids.forEach(function (id, index) { position[id] = index + 1; });
-            BOOT.channels.forEach(function (item) {
-                if (position[item.id]) {
-                    item.sort = position[item.id];
+            place(position);
+
+            api('ws_channel_order', { ids: ids }).then(function () {
+                self.orderKept = (mine === self.orderAsked) ? null : position;
+            }).catch(function (error) {
+                fail(error);
+
+                if (mine === self.orderAsked) {
+                    place(self.orderKept);
+                    self.orderKept = null;
+                    self.drawSide();
                 }
             });
-            BOOT.channels.sort(function (a, b) {
-                return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || ((a.sort || 9999) - (b.sort || 9999)) || byName(a.name, b.name);
-            });
-
-            api('ws_channel_order', { ids: ids }).catch(fail);
         },
 
         // A channel in the sidebar: open it, how loud it is, leave it.
         channelActions: function (channel) {
             var self = this;
             var items = [{ header: '#' + channel.name }];
-            var reload = function () { self.reloadChannels(self.channel ? self.channel.id : 0); };
+            var reload = function () { self.reloadHere(self.channel ? self.channel.id : 0); };
             var mayManage = channel.owner || BOOT.me.rights.staff;
 
             items.push({ icon: 'bi-box-arrow-in-right', label: t('open_channel'), action: function () { self.open(channel.id, 0); } });
@@ -28811,7 +29038,7 @@
         sendFailed: function (error) {
             if (error && (error.code === 'session')) {
                 this.flushDraft();
-                toast(t('send_signed_out'), 'danger');
+                toast((error.other || (error.answer && error.answer.other)) ? error.message : t('send_signed_out'), 'danger');
                 return;
             }
 
@@ -29473,6 +29700,11 @@
                     (result.command.warnings || []).forEach(function (line) {
                         toast(line, 'warning', { delay: 20000 });
                     });
+
+                    // A figure of a new row rounded to its column's decimals.
+                    if (result.command.rounded) {
+                        toast(result.command.rounded, 'warning', { delay: 20000 });
+                    }
 
                     // The card is gone and no drawer opens: the line and its
                     // way to the picture stay a little longer.
@@ -31066,6 +31298,9 @@
             var argument = self.argument;
             var source = self.argumentSource(argument);
             var values = BOOT.command_values || {};
+            // A task's day counts from the reader's own today, the others from
+            // the site's (ws_command_suggestions()).
+            var dates = ((argument.entry.key === 'task') || (argument.entry.key === 'postpone')) ? (values.task_dates || values.dates) : values.dates;
             var typed = foldText(query);
             var first = query.charAt(0);
 
@@ -31106,7 +31341,7 @@
                         }
                     } else if (arg.suggest === 'dates') {
                         if ((first !== '~') && (first !== '!')) {
-                            rows = rows.concat(fixed(values.dates, 'bi-calendar-event'));
+                            rows = rows.concat(fixed(dates, 'bi-calendar-event'));
                         }
                     } else if (arg.suggest === 'estimates') {
                         if (!query) {
@@ -31130,7 +31365,7 @@
             }
 
             if (source === 'dates') {
-                show(fixed(values.dates, 'bi-calendar-event'));
+                show(fixed(dates, 'bi-calendar-event'));
                 return;
             }
 
@@ -33267,8 +33502,12 @@
                     var save = button('pg-button pg-button-fill pg-button-sm', t('save'), 'bi-check2');
                     save.addEventListener('click', function () {
                         api('ws_channel_summary', { channel_id: channel.id, summary: rich ? rich.value() : area.value }).then(function (data) {
-                            self.channel = data.channel;
-                            self.drawCenter();
+                            // Another channel may be open by now.
+                            if (self.channel && (self.channel.id === channel.id)) {
+                                self.channel = data.channel;
+                                self.drawCenter();
+                            }
+
                             toast(t('summary_saved'), 'success');
                         }).catch(fail);
                     });
@@ -33504,7 +33743,7 @@
             if (!self.channel) {
                 // Today was drawn on another day: its date, tasks and
                 // calendar are asked again.
-                if ((self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today)) {
+                if ((self.view === 'home') && self.homeDay && (self.homeDay !== CFG.today + CFG.reader_today)) {
                     self.showHome(false);
                 }
 
@@ -34217,8 +34456,13 @@
             }
         });
 
+        // Only the discussion asked for last is drawn: a late answer would
+        // take its place, and what was typed in it.
+        var asked = 0;
+
         view.load = function (threadId, messageId) {
             var self = this;
+            var mine = ++asked;
 
             self.stop();
             self.reply = null;
@@ -34236,6 +34480,10 @@
             self.newRead = {};
 
             api('ws_channel_open', { channel_id: threadId, message_id: messageId || 0, as_thread: 1 }).then(function (data) {
+                if (mine !== asked) {
+                    return;
+                }
+
                 self.channel = data.channel;
                 self.about = data.about || null;
                 self.messages = data.messages;
@@ -34290,12 +34538,20 @@
                 main.syncAddress();
                 self.schedule();
             }).catch(function (error) {
+                if (mine !== asked) {
+                    return;
+                }
+
                 fail(error);
                 self.close();
             });
         };
 
+        // A discussion on its way is not wanted any more.
+        view.drop = function () { asked++; };
+
         view.close = function () {
+            this.drop();
             this.stop();
             this.channel = null;
             this.messages = [];
@@ -34872,69 +35128,209 @@
     // Scheduled actions (includes/workspace/scheduled.php): staff only
     // ═══════════════════════════════════════════════════════════════════
 
+    // The one record whose whole name is the typed text, null for none or for
+    // two. The name as it is typed comes first, then upper and lower case and
+    // the Turkish dotted and dotless i read as one.
+    function recordNamed(items, typed) {
+        var plain = function (text) { return String(text || '').trim().replace(/\s+/g, ' '); };
+        var fold = function (text) { return plain(text).replace(/[\u0130I\u0131]/g, 'i').toLowerCase(); };
+        var same = items.filter(function (item) { return plain(item.label) === plain(typed); });
+
+        if (!same.length) {
+            same = items.filter(function (item) { return fold(item.label) === fold(typed); });
+        }
+
+        return (same.length === 1) ? same[0] : null;
+    }
+
     // A search box for one record of one kind (#-tags' search): the id and
-    // the name it is shown with.
+    // the name it is shown with. Arrow keys move, Enter or a click takes the
+    // marked record, Escape closes the list alone. The form asks settle()
+    // before it reads value(): a name typed and not chosen is taken when it
+    // is one record's whole name, or it is not a record.
     function saRecordPicker(tag, id, label) {
         var box = el('div', 'ws-sa-picker');
         var input = el('input', 'pg-input pg-input-sm');
         var list = el('div', 'ws-sa-picker-list');
+        var why = el('div', 'pg-field-help pg-field-error d-none', t('sa_record_choose'));
         var chosen = { id: id || 0, label: label || '' };
+        var items = [];
+        var index = -1;
+        var asked = 0;
 
         input.type = 'search';
+        input.autocomplete = 'off';
         input.placeholder = t('sa_record_search');
         input.value = chosen.label;
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        list.id = nextId('ws-sa-picker-');
         list.hidden = true;
+        list.setAttribute('role', 'listbox');
+        list.setAttribute('aria-label', t('sa_record_search'));
+        input.setAttribute('aria-controls', list.id);
+        input.setAttribute('aria-expanded', 'false');
+        why.id = nextId('ws-sa-picker-why-');
+        why.setAttribute('role', 'alert');
         box.appendChild(input);
         box.appendChild(list);
         // A press anywhere in the list (its scrollbar, its padding) keeps the
-        // focus in the input, or the input's blur hides the list.
+        // focus in the input, or the input's blur closes the list.
         list.addEventListener('mousedown', function (event) {
             event.preventDefault();
         });
 
+        function close() {
+            // An answer on its way opens nothing either.
+            asked += 1;
+            list.hidden = true;
+            index = -1;
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+        }
+
+        function mark(next) {
+            index = next;
+            input.removeAttribute('aria-activedescendant');
+            Array.prototype.forEach.call(list.children, function (row, at) {
+                row.classList.toggle('active', at === index);
+                row.setAttribute('aria-selected', at === index ? 'true' : 'false');
+
+                if (at === index) {
+                    input.setAttribute('aria-activedescendant', row.id);
+                    row.scrollIntoView({ block: 'nearest' });
+                }
+            });
+        }
+
+        function take(item) {
+            chosen = { id: item.id, label: item.label };
+            input.value = item.label;
+            refused(false);
+            close();
+            box.dispatchEvent(new Event('change'));
+        }
+
+        function refused(on) {
+            why.classList.toggle('d-none', !on);
+
+            if (on) {
+                input.setAttribute('aria-invalid', 'true');
+                input.setAttribute('aria-describedby', why.id);
+            } else {
+                input.removeAttribute('aria-invalid');
+                input.removeAttribute('aria-describedby');
+            }
+        }
+
+        function draw(found) {
+            clear(list);
+            items = found;
+
+            if (!items.length) {
+                close();
+                return;
+            }
+
+            items.forEach(function (item, at) {
+                var row = el('div', 'ws-sa-picker-item');
+
+                row.id = list.id + '-' + at;
+                row.setAttribute('role', 'option');
+                row.appendChild(icon(item.icon || 'bi-dot'));
+                row.appendChild(el('span', '', item.label));
+
+                if (item.meta) {
+                    row.appendChild(el('small', 'fg-secondary ms-auto', item.meta));
+                }
+
+                row.addEventListener('mousedown', function (event) {
+                    event.preventDefault();
+                    take(item);
+                });
+                list.appendChild(row);
+            });
+
+            list.hidden = false;
+            input.setAttribute('aria-expanded', 'true');
+
+            // The record chosen, else the first match of what is typed.
+            var own = items.map(function (item) { return item.id; }).indexOf(chosen.id);
+
+            mark((own === -1 && input.value.trim() !== '' && !chosen.id) ? 0 : own);
+        }
+
         var search = debounce(function () {
+            var mine = ++asked;
             var query = input.value.trim();
 
-            api('ws_ref_search', { type: box.tag, q: query }).then(function (data) {
-                clear(list);
-                list.hidden = !(data.items || []).length;
-
-                (data.items || []).forEach(function (item) {
-                    var row = button('ws-sa-picker-item', item.label, item.icon || 'bi-dot');
-
-                    if (item.meta) {
-                        row.appendChild(el('small', 'fg-secondary ms-auto', item.meta));
-                    }
-
-                    row.addEventListener('mousedown', function (event) {
-                        event.preventDefault();
-                        chosen = { id: item.id, label: item.label };
-                        input.value = item.label;
-                        list.hidden = true;
-                        box.dispatchEvent(new Event('change'));
-                    });
-                    list.appendChild(row);
-                });
+            api('ws_ref_search', { type: tag, q: query }).then(function (data) {
+                // Only the answer to the latest text, while the field is in use.
+                if (mine === asked && document.activeElement === input) {
+                    draw(data.items || []);
+                }
             }).catch(function () {});
         }, 250);
 
-        box.tag = tag;
         input.addEventListener('input', function () {
             chosen = { id: 0, label: '' };
+            refused(false);
+            // The rows are of the text before this letter until its answer.
+            asked += 1;
+            mark(-1);
             search();
         });
         input.addEventListener('focus', search);
-        input.addEventListener('blur', function () {
-            setTimeout(function () { list.hidden = true; }, 150);
+        input.addEventListener('blur', close);
+        input.addEventListener('keydown', function (event) {
+            if (event.isComposing) {
+                return;
+            }
+
+            if (list.hidden) {
+                if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    search();
+                }
+
+                return;
+            }
+
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                mark((event.key === 'ArrowDown') ? (index + 1) % items.length : ((index < 1) ? items.length : index) - 1);
+            } else if (event.key === 'Enter' && index > -1) {
+                event.preventDefault();
+                take(items[index]);
+            } else if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                close();
+            }
         });
 
+        box.why = why;
         box.value = function () { return chosen.id; };
-        box.setTag = function (next) {
-            if (next !== box.tag) {
-                box.tag = next;
-                chosen = { id: 0, label: '' };
-                input.value = '';
+        box.settle = function () {
+            var typed = input.value.trim();
+
+            if (chosen.id || typed === '') {
+                return Promise.resolve(true);
             }
+
+            return api('ws_ref_search', { type: tag, q: typed }).then(function (data) {
+                var item = (input.value.trim() === typed) ? recordNamed(data.items || [], typed) : null;
+
+                if (item && !chosen.id) {
+                    take(item);
+                }
+
+                return !!chosen.id || input.value.trim() === '';
+            });
+        };
+        box.refuse = function () {
+            refused(true);
+            input.focus();
         };
 
         return box;
@@ -35133,7 +35529,7 @@
     }
 
     function saLabelled(label, node, help) {
-        var wrap = el('div', 'ws-sa-field');
+        var wrap = el('div', 'mb-4');
         var caption = el('label', 'pg-field-label', label);
         var field = labelTarget(node);
 
@@ -35149,7 +35545,7 @@
         wrap.appendChild(node);
 
         if (help) {
-            wrap.appendChild(el('div', 'form-text mt-0', help));
+            wrap.appendChild(el('div', 'pg-field-help', help));
         }
 
         return wrap;
@@ -37091,8 +37487,8 @@
                         // A copy of a repeating task that is not handed out
                         // yet: shown where it will run, not moved from here.
                         if (task.upcoming) {
-                            var coming = button('ws-board-item ws-item-upcoming' + (task.due ? ' ws-item-due' : '') + (task.waits_for ? ' ws-item-waits' : ''), task.title, 'bi-arrow-repeat');
-                            coming.title = t('upcoming_copy', dmy(task.due_date)) + (task.moved_from ? ' (' + t('moved_from', dmy(task.moved_from)) + ')' : '') + ' · ' + task.repeat + ' · ' + t('minutes_short', task.minutes) + '\n' + (task.waits_for ? t('upcoming_waits', task.waits_for) + '\n' : '') + t('upcoming_hint');
+                            var coming = button('ws-board-item ws-item-upcoming' + (task.due ? ' ws-item-due' : '') + (task.waits_for ? ' ws-item-waits' : ''), taskHour(task) + task.title, 'bi-arrow-repeat');
+                            coming.title = task.title + ' · ' + t('upcoming_copy', dmy(task.due_date)) + (task.moved_from ? ' (' + t('moved_from', dmy(task.moved_from)) + ')' : '') + ' · ' + task.repeat + ' · ' + t('minutes_short', task.minutes) + '\n' + (task.waits_for ? t('upcoming_waits', task.waits_for) + '\n' : '') + t('upcoming_hint');
                             coming.addEventListener('click', function () { taskDrawer.open(task.id, null, load); });
                             onContext(coming, function () {
                                 return [
@@ -37105,7 +37501,7 @@
                             return;
                         }
 
-                        var item = button('ws-board-item' + (task.due ? ' ws-item-due' : ''), task.title);
+                        var item = button('ws-board-item' + (task.due ? ' ws-item-due' : ''), taskHour(task) + task.title);
                         item.title = task.title + ' · ' + t('minutes_short', task.minutes) + (task.estimated ? '' : ' · ' + t('not_estimated'));
 
                         // An urgent card in the narrow column: the state's
@@ -37307,10 +37703,15 @@
                     // Work on a day off is named as such: its load is the
                     // grid's internal marker, not a percentage.
                     var away = (item.type === 'leave') || item.day_off;
-                    row.appendChild(el('span', 'ws-load ' + (away ? 'ws-load-away' : 'ws-load-over'), item.type === 'leave' ? t('away') : (item.day_off ? t('not_workday') : t('percent', item.load))));
+                    row.appendChild(el('span', 'ws-load flex-shrink-0 text-nowrap ' + (away ? 'ws-load-away' : 'ws-load-over'), item.type === 'leave' ? t('away') : (item.day_off ? t('not_workday') : t('percent', item.load))));
                     var text = el('div');
                     text.appendChild(el('div', 'fw-semibold', item.name + ' · ' + item.day));
-                    text.appendChild(el('small', 'fg-secondary', item.tasks.map(function (task) { return task.title; }).join(', ')));
+                    // What meets on the day: its plan items with their hour,
+                    // then its tasks.
+                    var names = item.events.map(function (event) {
+                        return (event.time ? window.PGWsDates.clock(event.time) + ' ' : '') + event.title;
+                    }).concat(item.tasks.map(function (task) { return task.title; }));
+                    text.appendChild(el('small', 'fg-secondary', names.join(', ')));
                     row.appendChild(text);
                     body.appendChild(row);
                 });
@@ -37646,7 +38047,7 @@
                 if (hot) {
                     chip.appendChild(stateDot(task.priority === 'urgent' ? 'pg-tone-rose' : 'pg-tone-amber', hotWord));
                 }
-                chip.appendChild(el('span', 'ws-cal-task-title', task.title));
+                chip.appendChild(el('span', 'ws-cal-task-title', taskHour(task) + task.title));
 
                 var calDots = window.PGWsTaskLabels ? window.PGWsTaskLabels.dots(task.labels) : null;
 
@@ -37868,7 +38269,7 @@
                 }).concat(day.tasks).filter(taskShown).forEach(function (task) {
                     items.push({
                         icon: task.upcoming ? icon('bi-arrow-repeat', 'fg-secondary') : el('span', 'ws-status-dot ws-s-' + task.status),
-                        title: task.title,
+                        title: taskHour(task) + task.title,
                         time: task.upcoming ? '' : task.number,
                         sub: (task.upcoming ? comingText(task) : BOOT.statuses[task.status]) + (task.span_start ? ' · ' + t('task_span', dmy(task.span_start), dmy(task.span_end)) : '') + ((task.people || []).length ? ' · ' + peopleNames(task.people) : ''),
                         done: !task.open,
@@ -38570,11 +38971,8 @@
 
         if (!event || event.can_edit) {
             var save = part.save(t('save'));
-            save.addEventListener('click', function () {
-                // One click makes one item: a second click while the request
-                // runs would post another insert.
-                save.disabled = true;
-                api('ws_event_save', {
+            var formValues = function () {
+                return {
                     id: event ? event.id : 0,
                     kind: kind.value,
                     title: title.value,
@@ -38589,7 +38987,20 @@
                     note: note.value,
                     meeting_url: meeting ? meeting.value.trim() : undefined,
                     contact_id: (customer && customer.changed) ? customer.id : undefined
-                }).then(function (answer) {
+                };
+            };
+            // The form as it opened: what the person leaves alone keeps what
+            // a colleague stored meanwhile (ws_event_form_request()).
+            var opened = event ? formValues() : undefined;
+
+            save.addEventListener('click', function () {
+                var sent = formValues();
+
+                // One click makes one item: a second click while the request
+                // runs would post another insert.
+                sent.was = opened;
+                save.disabled = true;
+                api('ws_event_save', sent).then(function (answer) {
                     save.disabled = false;
                     hideOffcanvas(node);
                     planItemSaved(answer);
@@ -39048,7 +39459,7 @@
         var head = el('div', 'd-flex align-items-center justify-content-between');
         var title = el('div', 'ws-record-title mb-0', t('qe_title'));
         var toggle = button('pg-button pg-button-ghost pg-button-sm', open ? t('close') : t('qe_edit'), open ? 'bi-chevron-up' : 'bi-pencil-square');
-        var form = el('div', 'ws-qe-form mt-3' + (open ? '' : ' d-none'));
+        var form = el('div', 'mt-3' + (open ? '' : ' d-none'));
         var fields = data.fields.slice();
         var short = data.short || [];
         var inputs = {};
@@ -39138,7 +39549,7 @@
         form.appendChild(shortBox);
 
         if (moreBox.childNodes.length) {
-            var more = button('pg-button pg-button-ghost pg-button-sm mb-3', short.length ? t('qe_more') : t('qe_fewer'), 'bi-chevron-down');
+            var more = button('pg-button pg-button-ghost pg-button-sm mb-4', short.length ? t('qe_more') : t('qe_fewer'), 'bi-chevron-down');
 
             if (!short.length) {
                 moreBox.classList.remove('d-none');
@@ -39161,7 +39572,7 @@
         var channelId = decisionChannelId((CFG.mode === 'channels') ? app.channel : null);
 
         if (channelId) {
-            var tick = el('div', 'form-field mt-1 mb-3');
+            var tick = el('div', 'form-field mb-4');
             decision = el('input', 'check');
             decision.type = 'checkbox';
             decision.checked = true;
@@ -39173,7 +39584,7 @@
             form.appendChild(tick);
         }
 
-        var bar = el('div', 'd-flex align-items-center gap-3 mt-1');
+        var bar = el('div', 'd-flex align-items-center gap-3');
         var save = button('pg-button pg-button-fill pg-button-sm', t('qe_save'), 'bi-check2');
         var status = el('span', 'small fg-secondary');
         bar.appendChild(save);
@@ -39253,7 +39664,8 @@
     // the records they pick, options.channelId is the channel its decision
     // goes to (the card's composer), options.decision false starts the
     // decision tick unticked (the card's own tick), options.onCreated is
-    // told the new record.
+    // told the new record. What the create has to say (a product that takes
+    // over a list of one) stands over the new record's fields.
     function openRecordNew(type, options) {
         var node = offcanvas('ws-record', t('workspace'));
         var body = clear(node.querySelector('.drawer-body'));
@@ -39278,7 +39690,7 @@
                     options.onCreated(created);
                 }
 
-                openRecord(type, created.id, created.name);
+                openRecord(type, created.id, created.name, { said: quickEditSaid(created) });
             }));
         }).catch(function (error) {
             clear(body);
@@ -39298,8 +39710,10 @@
         var required = data.required || [];
         var inputs = {};
         var metas = {};
+        var pickers = [];
         var shortBox = el('div');
         var moreBox = el('div', 'd-none');
+        var showMore = null;
         var inShort = function (name) { return short.indexOf(name) !== -1; };
         var ordered = data.fields.filter(function (meta) { return inShort(meta.name); }).sort(function (a, b) { return short.indexOf(a.name) - short.indexOf(b.name); })
             .concat(data.fields.filter(function (meta) { return !inShort(meta.name); }));
@@ -39320,7 +39734,7 @@
             var row;
 
             if (meta.name === 'enabled') {
-                row = el('div', 'form-field mb-3');
+                row = el('div', 'form-field mb-4');
                 input = el('input', 'check');
                 input.type = 'checkbox';
                 input.checked = given === true;
@@ -39329,7 +39743,7 @@
                 tickLabel.htmlFor = input.id;
                 row.appendChild(input);
                 row.appendChild(tickLabel);
-                row.appendChild(el('div', 'form-text mt-0', t('qc_unticked')));
+                row.appendChild(el('div', 'pg-field-help mt-0', t('qc_unticked')));
 
                 if (data.picture) {
                     row.appendChild(pictureTick(input, data.picture));
@@ -39352,7 +39766,7 @@
                     return id ? [id] : [];
                 };
                 input = select;
-                row = lookField(label, select, select, '');
+                row = saLabelled(label, select, '');
             } else if (meta.kind === 'ids') {
                 // One record, picked among those the person may tag.
                 var first = (Array.isArray(given) && given.length) ? parseInt(given[0], 10) : 0;
@@ -39363,6 +39777,8 @@
                 };
                 input = picker;
                 row = saLabelled(label, picker, '');
+                row.appendChild(picker.why);
+                pickers.push(picker);
             } else {
                 input = saValueInput(meta, given);
                 row = saLabelled(label, input, help(meta.name));
@@ -39377,14 +39793,16 @@
         section.appendChild(shortBox);
 
         if (moreBox.childNodes.length) {
-            var more = button('pg-button pg-button-ghost pg-button-sm mb-3', t('qe_more'), 'bi-chevron-down');
+            var more = button('pg-button pg-button-ghost pg-button-sm mb-4', t('qe_more'), 'bi-chevron-down');
 
-            more.addEventListener('click', function () {
-                var showing = moreBox.classList.contains('d-none');
+            showMore = function (showing) {
                 moreBox.classList.toggle('d-none', !showing);
                 more.textContent = '';
                 more.appendChild(icon(showing ? 'bi-chevron-up' : 'bi-chevron-down'));
                 more.appendChild(document.createTextNode(showing ? t('qe_fewer') : t('qe_more')));
+            };
+            more.addEventListener('click', function () {
+                showMore(moreBox.classList.contains('d-none'));
             });
 
             section.appendChild(more);
@@ -39397,7 +39815,7 @@
         var channelId = (options.channelId > 0) ? options.channelId : decisionChannelId((CFG.mode === 'channels') ? app.channel : null);
 
         if (channelId) {
-            var tick = el('div', 'form-field mt-1 mb-3');
+            var tick = el('div', 'form-field mb-4');
             decision = el('input', 'check');
             decision.type = 'checkbox';
             // A /product card hands over its own tick; otherwise ticked.
@@ -39410,7 +39828,7 @@
             section.appendChild(tick);
         }
 
-        var bar = el('div', 'd-flex align-items-center gap-3 mt-1');
+        var bar = el('div', 'd-flex align-items-center gap-3');
         var save = button('pg-button pg-button-fill pg-button-sm', t('qc_create'), 'bi-plus-lg');
         var status = el('span', 'small fg-secondary');
         bar.appendChild(save);
@@ -39418,10 +39836,41 @@
         section.appendChild(bar);
 
         save.addEventListener('click', function () {
+            save.disabled = true;
+            status.textContent = '';
+
+            // A record's name typed and not chosen is read before the rest.
+            Promise.all(pickers.map(function (picker) { return picker.settle(); })).then(function (settled) {
+                var picker = pickers[settled.indexOf(false)];
+
+                if (picker) {
+                    if (moreBox.contains(picker) && moreBox.classList.contains('d-none')) {
+                        showMore(true);
+                    }
+
+                    pickers.forEach(function (one, at) {
+                        if (!settled[at] && one !== picker) {
+                            one.refuse();
+                        }
+                    });
+                    picker.refuse();
+                    save.disabled = false;
+                    return;
+                }
+
+                create();
+            }).catch(function (error) {
+                save.disabled = false;
+                status.textContent = (error && error.message) ? error.message : t('error_generic');
+            });
+        });
+
+        function create() {
             var fields = {};
             var unread = unreadField(inputs, metas, null);
 
             if (unread) {
+                save.disabled = false;
                 status.textContent = unread;
                 return;
             }
@@ -39440,9 +39889,6 @@
                 }
             });
 
-            save.disabled = true;
-            status.textContent = '';
-
             api('ws_record_create', {
                 type: type, fields: fields,
                 channel_id: channelId, decision: !!(decision && decision.checked)
@@ -39454,7 +39900,7 @@
                 save.disabled = false;
                 status.textContent = (error && error.message) ? error.message : t('error_generic');
             });
-        });
+        }
 
         return section;
     }
@@ -40604,12 +41050,13 @@
                 meta.appendChild(el('span', 'text-truncate', '#' + note.source.channel.name));
             }
 
-            // Claude: still on a line asked in it, or its answer waiting
+            // An assistant: still on a line asked in it, or its answer waiting
             // to be written in when the note is opened.
             if (note.claude_state === 'answered' || note.claude_state === 'waiting') {
                 var claudeTag = el('span', 'ws-nb-item-claude ws-nb-item-claude-' + note.claude_state);
                 claudeTag.appendChild(icon(note.claude_waits ? 'bi-hourglass-split' : 'bi-stars'));
-                claudeTag.appendChild(document.createTextNode(' ' + t(note.claude_state === 'answered' ? 'notes_claude_answered' : (note.claude_waits ? 'notes_claude_held' : 'notes_claude_working'))));
+                claudeTag.appendChild(document.createTextNode(' ' + (note.claude_waits ? t('notes_claude_held')
+                    : (note.claude_says || t(note.claude_state === 'answered' ? 'notes_claude_answered' : 'notes_claude_working')))));
                 claudeTag.title = note.claude_waits || '';
                 meta.appendChild(claudeTag);
             }
@@ -41281,18 +41728,22 @@
             });
         }
 
-        // The lines that ask Claude are sent when one of them is finished with
-        // Enter; the same line is never asked twice.
-        function askClaude() {
-            var tokens = assistantTokens();
+        // The names a line may ask by when typed by hand: @ai and @claude
+        // where the site knows them, connected or not (the server then says
+        // how to set them up), and the model assistants' handles.
+        function assistantNames() {
+            return { ai: !!BOOT.ai, claude: !!BOOT.claude, handles: (BOOT.models || []).map(function (model) { return model.handle; }), fold: foldText };
+        }
 
-            if (!current || !field || !tokens.length) {
+        // A line that asks an assistant is sent when Enter has ended it;
+        // before: the text up to where Enter was pressed
+        // (workspace_note_ask.js). The same line is never asked twice.
+        function askClaude(before) {
+            if (!current || !field) {
                 return;
             }
 
-            var lines = field.value().split('\n').filter(function (line) {
-                return tokens.some(function (token) { return line.indexOf(token) !== -1; });
-            });
+            var lines = window.PGWsNoteAsk.ended(before, field.value(), assistantTokens(), assistantNames());
 
             if (!lines.length) {
                 return;
@@ -41646,6 +42097,7 @@
             var view = node.querySelector('.ws-nb-versions-view');
             var footer = node.querySelector('.dialog-footer');
             var chosen = null;
+            var asked = 0;
 
             view.appendChild(el('div', 'small fg-secondary', t('notes_version_pick')));
 
@@ -41659,10 +42111,12 @@
             footer.appendChild(restore);
 
             restore.addEventListener('click', function () {
+                var picked = chosen;
+
                 // By its id: somebody else's change drawn meanwhile makes
                 // the open note another object.
                 var here = function () {
-                    return chosen && field && current && current.id === note.id && editable();
+                    return picked && field && current && current.id === note.id && editable();
                 };
 
                 if (!here()) {
@@ -41677,14 +42131,14 @@
                         return null;
                     }
 
-                    field.rich.setMarkup(chosen.body || '', chosen.labels || {}, true);
-                    current.titleInput.value = chosen.title || '';
+                    field.rich.setMarkup(picked.body || '', picked.labels || {}, true);
+                    current.titleInput.value = picked.title || '';
 
                     if (head) {
                         head.setName(current.titleInput.value.trim() || t('notes_untitled'));
                     }
 
-                    current.putBack = chosen.id;
+                    current.putBack = picked.id;
                     dirty = true;
                     pgUI.dialog.hide(node);
 
@@ -41727,7 +42181,18 @@
 
                         item.classList.add('active');
 
+                        // Until the picked version is read, none can be put
+                        // back; a late answer of another one is not drawn.
+                        var mine = ++asked;
+
+                        chosen = null;
+                        restore.disabled = true;
+
                         api('ws_note_get', { note_id: note.id, version: version.id }).then(function (got) {
+                            if (mine !== asked) {
+                                return;
+                            }
+
                             chosen = got.version;
                             clear(view);
 
@@ -41740,7 +42205,12 @@
                             chipMenus(html);
                             view.appendChild(html);
                             restore.disabled = false;
-                        }).catch(fail);
+                        }).catch(function (error) {
+                            if (mine === asked) {
+                                clear(view);
+                                fail(error);
+                            }
+                        });
                     });
 
                     list.appendChild(item);
@@ -43772,12 +44242,10 @@
                 // A picture pasted into the note is attached, as a dropped one.
                 pasteFiles: function (files) { attach(files); },
                 onKeydown: function (event) {
-                    if (event.key === 'Enter' && !event.shiftKey && assistantTokens().length) {
-                        setTimeout(function () {
-                            if (field && assistantTokens().some(function (token) { return field.value().indexOf(token) !== -1; })) {
-                                askClaude();
-                            }
-                        }, 0);
+                    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing && (BOOT.claude || BOOT.ai || (BOOT.models || []).length)) {
+                        var before = field.rich.markupBefore();
+
+                        setTimeout(function () { askClaude(before); }, 0);
                     }
 
                     return false;
@@ -44086,6 +44554,7 @@
             }), channels.length ? channels[0].id : 0);
             var list = el('div');
             var picked = [];
+            var seen = '';
 
             node.querySelector('.drawer-title').textContent = t('meeting_transfer_title');
             choice.id = nextId('ws-mt-channel-');
@@ -44127,11 +44596,13 @@
 
             function load() {
                 go.disabled = true;
+                seen = '';
                 picked = [];
                 clear(list);
                 list.appendChild(skeleton(2, 'ws-skeleton-sm'));
 
                 api('ws_meeting_transfer', { note_id: note.id, channel_id: parseInt(choice.value, 10) || 0 }).then(function (data) {
+                    seen = data.seen || '';
                     clear(list);
 
                     if (!data.decisions.length && !data.actions.length) {
@@ -44177,7 +44648,7 @@
 
                 go.disabled = true;
 
-                api('ws_meeting_transfer', { note_id: note.id, channel_id: channelId, confirm: 1, decisions: chosen.decisions, actions: chosen.actions }).then(function (data) {
+                api('ws_meeting_transfer', { note_id: note.id, channel_id: channelId, confirm: 1, decisions: chosen.decisions, actions: chosen.actions, seen: seen }).then(function (data) {
                     hideOffcanvas(node);
                     toast(t('meeting_transfer_result', data.decisions, data.tasks), 'success', { label: t('open_channel'), href: CFG.urls.workspace + '?channel=' + channelId });
 
@@ -44190,6 +44661,11 @@
                 }).catch(function (error) {
                     go.disabled = false;
                     fail(error);
+
+                    // The rows are others now: the list is drawn again.
+                    if (error && (error.field === 'changed_meanwhile')) {
+                        load();
+                    }
                 });
             });
 
@@ -44822,6 +45298,8 @@
                 return {
                     id: app.channel.id,
                     name: app.channel.name,
+                    // A conversation of two people has no channel name to print.
+                    direct: !!app.channel.direct,
                     canPost: !!app.channel.can_post && !app.era,
                     openChannel: function (channelId, messageId) { app.open(channelId, messageId || 0); },
                     insert: function (text) {

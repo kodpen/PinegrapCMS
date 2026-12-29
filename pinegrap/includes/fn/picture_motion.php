@@ -1093,6 +1093,45 @@ function pg_picture_motion_frame($doc, $t, $w = 0.0, $h = 0.0)
 }
 
 /**
+ * Whether anything of a canvas moves: more than one scene, a layer's or its
+ * group's own motion (twins of M.sceneCount() and M.hasMotion()), or a video
+ * clip. The length says nothing of it: a still canvas has one too. A base
+ * move is a photo's alone and is not asked here. Pure.
+ *
+ * @param mixed $doc a canvas document, arrays
+ * @return bool
+ */
+function pg_picture_motion_moves($doc)
+{
+    $scenes = pg_picture_motion_scenes(is_array($doc) ? $doc : array());
+
+    if (count($scenes) > 1) {
+        return true;
+    }
+
+    foreach ($scenes[0]['layers'] as $l) {
+        if (!is_array($l)) {
+            continue;
+        }
+
+        $a = isset($l['anim']) ? $l['anim'] : null;
+
+        if ((isset($l['type']) && $l['type'] === 'video') || pg_picture_motion_phase($a, 'in') || pg_picture_motion_phase($a, 'loop')
+            || pg_picture_motion_phase($a, 'out') || pg_picture_motion_key_list(pg_picture_motion_layer_keys($l))) {
+            return true;
+        }
+
+        foreach (pg_picture_motion_group_path($l) as $g) {
+            if (!empty($l['gfx'][$g]['keys']) && is_array($l['gfx'][$g]['keys'])) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/**
  * Why this twin does not hold a document's motion, '' when it holds all of
  * it: 'video' for a video clip (its frames and timing are the clip's own)
  * unless the caller reads clips' frames, 'kind' for an in, loop or out kind

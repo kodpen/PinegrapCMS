@@ -4,7 +4,7 @@ description: How İşbaşı keeps a product card per item code and reads the wit
 ---
 
 ## What does İşbaşı do with a line's item code?
-- `productDetail.itemCode` names a product card. The first line with a new code opens the card with that line's `productDetail` (name, unit, VAT, withholding); later lines with the same code use the card.
+- `productDetail.itemCode` names a product card. The first line with a new code opens the card with that line's `productDetail` (name, unit, VAT, withholding); later lines with the same code use the card. A line of an event's date gives the card the product's name without the date (erp-order-line-event-date.md).
 - An empty item code opens a new card with a random code on every line (seen in the test environment); not changed yet.
 
 ## Which code does a product go with?

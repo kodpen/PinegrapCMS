@@ -64,7 +64,7 @@ function ws_keeper_line_kinds()
 function ws_keeper_line($row)
 {
     $line = array('id' => (int) $row['id'], 'page' => (string) $row['project'], 'about' => (string) $row['title'], 'text' => (string) $row['text'],
-        'kind' => 'seen', 'record' => '', 'outside' => false, 'back' => false, 'person' => false, 'job' => 0, 'at' => (int) $row['created_at'], 'removed' => (int) $row['expires_at'], 'why' => '');
+        'kind' => 'seen', 'record' => '', 'outside' => false, 'back' => false, 'person' => false, 'no' => false, 'job' => 0, 'at' => (int) $row['created_at'], 'removed' => (int) $row['expires_at'], 'why' => '');
 
     foreach (explode(',', (string) $row['tags']) as $tag) {
         $part = explode('-', $tag, 2);
@@ -73,7 +73,7 @@ function ws_keeper_line($row)
             $line[$part[0]] = (string) ($part[1] ?? '');
         } elseif ($part[0] === 'job') {
             $line['job'] = (int) ($part[1] ?? 0);
-        } elseif (in_array($tag, array('outside', 'back', 'person'), true)) {
+        } elseif (in_array($tag, array('outside', 'back', 'person', 'no'), true)) {
             $line[$tag] = true;
         }
     }
@@ -84,7 +84,7 @@ function ws_keeper_line($row)
 /**
  * The tags a line is kept with. Pure.
  *
- * @param array $line kind, record, outside, job
+ * @param array $line kind, record, outside, job, no
  * @return string
  */
 function ws_keeper_line_tags($line)
@@ -94,6 +94,7 @@ function ws_keeper_line_tags($line)
         ($line['record'] !== '') ? 'record-' . $line['record'] : '',
         $line['outside'] ? 'outside' : '',
         !empty($line['person']) ? 'person' : '',
+        !empty($line['no']) ? 'no' : '',
         ($line['job'] > 0) ? 'job-' . (int) $line['job'] : '',
     ), 'strlen'));
 }
@@ -156,6 +157,25 @@ function ws_keeper_page_text($lines)
 }
 
 /**
+ * A page as a later run is given it. A line written after a reading from
+ * outside comes without its words: its number, day, kind and the records it
+ * names, so that no text from outside reaches a run by way of the notebook.
+ * Pure but for the clock's zone.
+ *
+ * @param array[] $lines
+ * @return string
+ */
+function ws_keeper_page_given($lines)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+
+    return ws_keeper_page_text(array_map(function ($line) {
+        return $line['outside'] ? array('about' => '', 'outside' => false,
+            'text' => trim(implode(', ', array_diff(ws_keeper_pointers($line['about'] . ' ' . $line['text']), array($line['record']))) . ' (written after a reading from outside, so its words are left out)')) + $line : $line;
+    }, (array) $lines));
+}
+
+/**
  * The size a page may have, in bytes: the setting the wake's reader cuts at
  * (site_keeper_context.php).
  *
@@ -208,7 +228,7 @@ function ws_keeper_notebook_given($job)
     $max = ws_keeper_page_max();
 
     foreach ($pages as $name => $lines) {
-        $out[$name] = ws_keeper_page_text($lines);
+        $out[$name] = ws_keeper_page_given($lines);
 
         // A size made smaller: what is cut off the end is said in the summary.
         if (ws_keeper_page_percent($lines, $max) > 100) {
@@ -217,11 +237,6 @@ function ws_keeper_notebook_given($job)
     }
 
     $out['size'] = ws_keeper_size_words(ws_keeper_page_percent($pages['page'], $max));
-
-    if (in_array(true, array_column(array_merge($pages['page'], $pages['common']), 'outside'), true)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
-        ws_outside_words_mark($job);
-    }
 
     return $out;
 }
@@ -270,7 +285,8 @@ function ws_keeper_note_tool()
     return array('type' => 'function', 'function' => array(
         'name'        => 'keeper_note',
         'description' => 'Write one line for the next run of this duty into the notebook, before you end: what you looked at last, what you decided and why, what you wait for, or the way of working you settled on. '
-            . 'Name a customer by the record\'s number, never by name, address, e-mail or phone. No secret, nothing of the duty\'s text, no right: a line allows nothing.',
+            . 'Name a customer by the record\'s number, never by name, address, e-mail or phone. No secret, nothing of the duty\'s text, no right: a line allows nothing. '
+            . 'After a reading from outside a later run sees only the records the line names, written as kind:id (order:1042).',
         'parameters'  => array('type' => 'object', 'properties' => (object) array(
             'text'   => array('type' => 'string', 'description' => 'One or two sentences, up to ' . WS_KEEPER_LINE_MAX . ' characters. Leave it empty to only take lines out.'),
             'kind'   => array('type' => 'string', 'enum' => ws_keeper_line_kinds(), 'description' => 'seen: how far you looked; decided: a decision with its reason; waits: what is open; way: the steps you follow.'),

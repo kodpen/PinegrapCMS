@@ -73,7 +73,9 @@ function test_booking_contact_on_the_page()
 	pg_assert_contains('&lt;b&gt;', pg_booking_contact_html(booking_contact_test_contact(array('name' => '<b>'))));
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/booking_manage.php');
-	pg_assert_same(3, substr_count($page, '. $bm_reach'), 'the closed window, and both places that name a paid deposit');
+	pg_assert_same(1, substr_count($page, '. $bm_reach'), 'the closed window');
+	pg_assert_same(1, substr_count($page, '? $bm_reach :'), 'and beside a paid deposit or an order that stays');
+	pg_assert_same(2, substr_count($page, "'</p>' . \$bm_money") + substr_count($page, "'</div>' . \$bm_money"), 'said in the question and after the cancel');
 	pg_assert_false(strpos($page, 'changed online. Please contact us.') !== false, 'never "contact us" alone');
 }
 

@@ -194,7 +194,7 @@ function pg_email_design_starter_tree()
  */
 function pg_email_design_page_name($words, $taken, $is_taken = null)
 {
-    $base = trim(str_replace('_', '-', pg_sw_slugify((string) $words)), '-');
+    $base = trim(str_replace('_', '-', pg_sw_slugify(pg_transliterate_to_ascii($words))), '-');
     if ($base === '') {
         $base = 'email-design';
     }

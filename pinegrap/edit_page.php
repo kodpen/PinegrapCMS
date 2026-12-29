@@ -51,6 +51,14 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM page WHERE page_id = '" .
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
+// The view of the Pages list this screen was opened from: the back arrow, the
+// breadcrumb and a deletion return to it. It is not send_to, which would also
+// take a Save to the list instead of the page.
+$pages_filter = is_string($_REQUEST['filter'] ?? null) ? $_REQUEST['filter'] : '';
+$pages_filter = preg_match('/^[a-z0-9_]+$/', $pages_filter) ? $pages_filter : '';
+$pages_url = PATH . SOFTWARE_DIRECTORY . '/view_pages.php' . (($pages_filter !== '') ? '?filter=' . $pages_filter : '');
+$pages_filter_query = ($pages_filter !== '') ? '&filter=' . $pages_filter : '';
+
 // get page's folder in order to validate folder access
 $result = db_q("SELECT page_id, page_folder FROM page WHERE page_id = ?", array((string) $requested_page_id)) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
@@ -306,7 +314,8 @@ if (!$_POST) {
         $form_check_boxes[] = 'noarchive';
     }
 
-    // A draft's Folder is the one it goes to when it is published.
+    // A draft's Folder is the one it goes to when it is published: 0, an
+    // empty field, while its own is gone and a person has to choose one.
     $stored_form_folder = pg_page_is_draft($page_folder) ? (int) pg_page_draft_publish_folder($page_id) : (int) $page_folder;
 
     // What these fields are stored as now, posted along with the form: the
@@ -837,6 +846,13 @@ if (!$_POST) {
         return $option[0] . ' data-access="' . h(get_access_control_type((int) $option[1])) . '"';
     }, pg_page_select_folder($form_values['folder'], $kept_form_folder));
 
+    $output_folder_hint = '';
+
+    if ($stored_form_folder === 0) {
+        $output_folder_options = '<option value="0" data-access="private"' . ((int) $form_values['folder'] === 0 ? ' selected' : '') . '>' . h(lang('Choose a folder')) . '</option>' . $output_folder_options;
+        $output_folder_hint = '<div class="form-text fg-warning">' . h(pg_page_draft_folder_hint($page_id)) . '</div>';
+    }
+
     // "Write with AI" beside the browser title and description
     // (includes/fn/ai_write.php): the model reads them and the page's name
     // from the form, the page's folder, headings and text from the site.
@@ -892,9 +908,9 @@ if (!$_POST) {
             'heading_description' => lang('View and update the page, move it to another folder, or change its built-in features.'),
             // Cancel and the breadcrumb go back where the operator came from,
             // when the screen that opened this one said where that was.
-            'cancel'=>array('enable' => 'true', 'url' => pg_send_to_url(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_pages.php')),
+            'cancel'=>array('enable' => 'true', 'url' => pg_send_to_url($pages_url)),
             'breadcrumb' => array(
-                array('label' => lang('Pages'), 'url' => pg_send_to_url(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_pages.php')),
+                array('label' => lang('Pages'), 'url' => pg_send_to_url($pages_url)),
                 array('label' => $page_shown_name),
             ),
         )
@@ -915,6 +931,7 @@ if (!$_POST) {
                 <form name="form" action="edit_page.php" method="post"' . pg_record_form_attributes('page', $id, (bool) $posted) . '>
                     ' . get_token_field() . '
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
+                    <input type="hidden" name="filter" value="' . h($pages_filter) . '" />
                     <input type="hidden" name="id" value="' . h($_GET['id']) . '" />
                     ' . pg_page_form_was_fields($opened_values, $posted) . '
                     ' . ($ai_marks_ready ? pg_ai_fields_input('page', $ai_marks) : '') . '
@@ -950,7 +967,7 @@ if (!$_POST) {
                                                     <label for="folder" class="form-label">' . lang('Folder') . '</label>
                                                     <select class="form-control" id="folder" name="folder">' . $output_folder_options . '</select>
                                                     <div class="form-text">' . lang('Page Access Control, Design &amp; Common Content') . '</div>
-                                                    ' . (pg_page_is_draft($page_folder) ? '<div class="form-text">' . lang('This page is a draft. It goes to this folder when it is published.') . '</div>' : '') . '
+                                                    ' . (pg_page_is_draft($page_folder) ? '<div class="form-text">' . lang('This page is a draft. It goes to this folder when it is published.') . '</div>' : '') . $output_folder_hint . '
                                                     ' . ($page_binned ? '<div class="form-text">' . h(pg_page_form_binned_text()) . '</div>' : '') . '
                                                 </div>
                                             </div>
@@ -1198,7 +1215,7 @@ if (!$_POST) {
 
     if ($page_lists) {
         $liveform->add_error(lang(array('string' => 'Sorry, the value you entered for {var:1} is not valid.', 'vars' => h(implode(', ', $page_lists)))));
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $id . ((($_POST['send_to'] ?? '') !== '') ? '&send_to=' . urlencode((string) $_POST['send_to']) : ''));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $id . $pages_filter_query . ((($_POST['send_to'] ?? '') !== '') ? '&send_to=' . urlencode((string) $_POST['send_to']) : ''));
         exit();
     }
 
@@ -1301,7 +1318,7 @@ if (!$_POST) {
                 $liveform_view_pages->add_notice(lang('The page was moved to the Recycle Bin.')
                     . ($recycled['home'] ? ' ' . lang('It was the home page: the site has no home page until another page is marked as home.') : ''));
 
-                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_pages.php');
+                header('Location: ' . URL_SCHEME . HOSTNAME . $pages_url);
                 exit();
             }
         }
@@ -1316,7 +1333,7 @@ if (!$_POST) {
             $liveform->mark_error('', pg_page_form_submissions_text(pg_folder_holds_binned_row($current_page_folder, pg_recycle_bin_folder_id())));
             
             // forward user to edit page screen
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['id'] . '&send_to=' . urlencode($_POST['send_to']));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['id'] . $pages_filter_query . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
             exit();
         }
         
@@ -1500,7 +1517,7 @@ if (!$_POST) {
         $liveform_view_pages->add_notice(lang('The page has been deleted.'));
         
         // forward user to view pages
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_pages.php');
+        header('Location: ' . URL_SCHEME . HOSTNAME . $pages_url);
         exit();
         
     // else page was edited, not deleted
@@ -1547,7 +1564,7 @@ if (!$_POST) {
         if ($name == '') {
             $liveform->add_fields_to_session();
             $liveform->mark_error('name', lang('The page must have a name. Please type in a name for the page.'));
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['id'] . '&send_to=' . urlencode($_POST['send_to']));
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['id'] . $pages_filter_query . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
             exit();
         }
 
@@ -1582,7 +1599,7 @@ if (!$_POST) {
             }
 
             if (!$canonical_check['ok'] || !$max_snippet_check['ok']) {
-                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . (int) $page_id . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
+                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . (int) $page_id . $pages_filter_query . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
                 exit();
             }
         }
@@ -1610,11 +1627,15 @@ if (!$_POST) {
         // read from $_POST in every step below, so it is corrected there.
         $_POST['type'] = pg_page_type_posted($_POST['type'] ?? null, $current_page_type);
 
-        $form_url = URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . (int) $_POST['id'] . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? ''));
+        $form_url = URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . (int) $_POST['id'] . $pages_filter_query . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? ''));
 
         // A folder that is not there, or a move into the Workspace folder or
         // the Recycle Bin, would leave the page where nobody sees it.
-        pg_page_form_refuse($liveform, pg_page_form_folder_errors($_POST['folder'] ?? '', (int) $current_form_folder), $form_url);
+        // A draft's empty Folder left empty is no choice: the page's other
+        // fields are saved, and it stays a draft until one is chosen.
+        if (((int) $current_form_folder !== 0) || ((int) ($_POST['folder'] ?? 0) !== 0)) {
+            pg_page_form_refuse($liveform, pg_page_form_folder_errors($_POST['folder'] ?? '', (int) $current_form_folder), $form_url);
+        }
 
         // A page in the Recycle Bin takes no other name either: a restore
         // gives it its own back.
@@ -1751,6 +1772,11 @@ if (!$_POST) {
                 // if new page type has a table for properties, create record in page type table
                 if (check_for_page_type_properties($_POST['type']) == true) {
                     create_or_update_page_type_record($_POST['type'], $properties);
+
+                    // Translate on save: a form's title, button and messages go to the engine.
+                    if (($_POST['type'] == 'custom form') && function_exists('pg_tr_owner_auto_saved')) {
+                        pg_tr_owner_auto_saved('form', (int) $_POST['id'], (int) $user['id']);
+                    }
                 }
                 
                 // A layout edited for the old type is not drawn for the new one.
@@ -1913,9 +1939,9 @@ if (!$_POST) {
 
         // A draft's Folder is where Publish puts it; a draft moved into the
         // Drafts folder by hand has no row yet. An untouched Folder leaves the
-        // row as it is, also while the folder it names is in the Recycle Bin
-        // and the screen shows the root folder in its place.
-        if ($folder_write['draft_folder'] !== null) {
+        // row as it is, also while the folder it names is gone and the screen
+        // shows the root folder or none in its place.
+        if ((int) $folder_write['draft_folder'] > 0) {
             db("INSERT INTO page_drafts (page_id, folder_id, drafted_at, drafted_by)
                 VALUES ('" . (int) $page_id . "', '" . (int) $folder_write['draft_folder'] . "', UNIX_TIMESTAMP(), '" . (int) $user['id'] . "')
                 ON DUPLICATE KEY UPDATE folder_id = " . ($folder_unmoved ? 'folder_id' : 'VALUES(folder_id)'));
@@ -1974,8 +2000,11 @@ if (!$_POST) {
         log_activity(lang(array('string' => '{var:1} ({var:2}) was modified', 'vars' => array(lang('page'), $page_binned ? $current_shown_name : $name))), $_SESSION['sessionusername']);
 
         pg_audit_record('update', 'page', $page_id, $audit_before);
-        
-        $send_to = $_POST['send_to'];
+
+        // As the same settings saved through the API or in the Workspace.
+        pg_announce('page.updated', array('id' => (int) $page_id, 'name' => (string) ($page_binned ? $current_shown_name : $name)));
+
+        $send_to = $_POST['send_to'] ?? '';
         
         // If there is not a send to value
         if ((isset($send_to) == FALSE) || ($send_to == '')) {
@@ -2020,14 +2049,14 @@ if (!$_POST) {
         }
 
         if ($save_refused_part) {
-            $location = URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . (int) $_POST['id'] . '&send_to=' . urlencode($send_to);
+            $location = URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . (int) $_POST['id'] . $pages_filter_query . '&send_to=' . urlencode($send_to);
         }
 
         // A site page shows no panel notice, so a save with something to
         // say about the old address comes back to this screen; its back
         // arrow still leads where the save was going.
         $rename_notice = pg_page_rename_notice($renamed_said, $location,
-            URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . (int) $_POST['id'] . '&send_to=' . urlencode($send_to));
+            URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . (int) $_POST['id'] . $pages_filter_query . '&send_to=' . urlencode($send_to));
 
         if ($rename_notice['form'] !== '') {
             $liveform_next = new liveform($rename_notice['form']);

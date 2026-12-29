@@ -39,7 +39,7 @@ function test_company_tax_number_settings_kept_as_texts_are_looked_through()
 {
 	$texts = pg_company_renamed_texts();
 
-	foreach (array('ecommerce_kvkk_consent_text', 'booking_texts', 'a11y_statement', 'ap_settings') as $name) {
+	foreach (array('ecommerce_kvkk_consent_text', 'booking_texts', 'booking_contact', 'a11y_statement', 'ap_settings') as $name) {
 		pg_assert_true(isset($texts[$name]), $name . ' is looked through for the old name');
 	}
 
@@ -58,6 +58,13 @@ function test_company_tax_number_places_that_reach_a_customer_are_looked_through
 	foreach (array('express_order_pages INNER JOIN page', 'order_preview_pages INNER JOIN page', 'offline_payment_label', 'order_receipt_message', 'gift_card_email_body',
 		'erp_quote_templates', 'erp_invoice_recurrences', 'form_fields INNER JOIN page', 'calendar_events', 'shipping_methods', 'login_regions', 'ws_saved_replies',
 		'ws_mail_boxes', 'ws_flows', 'sms_campaigns', 'sms_templates', 'feedback_surveys', 'volunteer_programmes', 'application_programs') as $place) {
+		pg_assert_contains($place, $places, $place . ' is looked through');
+	}
+
+	// A second reading of what the public pages, messages and labels print.
+	foreach (array("'page_meta_tags'", "'custom_jsonld'", "'comments_message'", 'form_field_options.label', "array('menu_items'", "array('offers'", 'upsell_message',
+		"array('stock_locations'", "array('booking_services'", "array('waiting_places'", "array('volunteer_shifts'", "array('calendar_event_locations'",
+		'mail_signature', "provider LIKE 'label") as $place) {
 		pg_assert_contains($place, $places, $place . ' is looked through');
 	}
 }

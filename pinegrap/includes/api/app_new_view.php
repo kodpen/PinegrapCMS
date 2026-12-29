@@ -79,7 +79,7 @@ function api_app_new_card_html($card, $checked) {
 // (data-pg-form-saved, pg_form_keeper.js), whatever else the page reports.
 // $agent_html is the agent's fields for "Agent in a channel"
 // (api_app_agent_sheet_html()), '' when that card is not offered.
-function api_app_new_view($cards, $permission_rows, $start_note, $connect = null, $agent_html = '') {
+function api_app_new_view($cards, $permission_rows, $start_note, $connect = null, $agent_html = '', $rate_note = '') {
 
 	$card_html = '';
 
@@ -184,7 +184,7 @@ function api_app_new_view($cards, $permission_rows, $start_note, $connect = null
 					<div class="form-field">
 						<label class="form-label pg-field-label" for="n_rate">' . lang('Requests per minute') . '</label>
 						<input type="number" class="form-control form-control-sm" name="rate_limit_per_min" id="n_rate" min="1" max="6000" aria-describedby="n_rate_help">
-						<div class="form-text" id="n_rate_help">' . lang('When an application asks for more than this in one minute, the rest of that minute is refused and it is told how long to wait.') . '</div>
+						<div class="form-text" id="n_rate_help">' . lang('When an application asks for more than this in one minute, the rest of that minute is refused and it is told how long to wait.') . '</div>' . $rate_note . '
 					</div>
 				</details>
 			</div>

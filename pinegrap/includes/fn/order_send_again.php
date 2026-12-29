@@ -123,7 +123,8 @@ function pg_order_send_again_any_left($order_id)
  * @param int $order_id
  * @return array ship_to_id => address (the ship_tos row), most (units that
  *               may be sent again), lines (order item id => the line of
- *               pg_return_order_lines() with ticket, goods_left, most, why)
+ *               pg_return_order_lines() with ticket, goods_left, most, why,
+ *               stock_parts)
  */
 function pg_order_send_again_deliveries($order_id)
 {
@@ -175,9 +176,119 @@ function pg_order_send_again_deliveries($order_id)
         $deliveries[$to]['most'] += $line['most'];
     }
 
+    $wanted = array();
+
+    foreach ($deliveries as $delivery) {
+        foreach ($delivery['lines'] as $id => $line) {
+            if ($line['most'] > 0) {
+                $wanted[$id] = (int) $line['product_id'];
+            }
+        }
+    }
+
+    foreach (pg_order_send_again_stock_parts($order_id, $wanted) as $id => $parts) {
+        $deliveries[(int) $lines[$id]['ship_to_id']]['lines'][$id]['stock_parts'] = $parts;
+    }
+
     return array_filter($deliveries, function ($delivery) {
         return (bool) $delivery['lines'];
     });
+}
+
+/**
+ * What a unit of each line takes from the stock: the product itself, a set as
+ * the parts it goes out with (pg_bundle_items_to_send()).
+ *
+ * @param int   $order_id the order the goods were first sold with
+ * @param int[] $products order item id => product id
+ * @return array order item id => list of product_id, name, each (units of it
+ *               in one of the line), stock (null when it is not counted)
+ */
+function pg_order_send_again_stock_parts($order_id, array $products)
+{
+    $sets = pg_bundle_ids_among($products);
+    $each = array();
+
+    foreach ($products as $id => $product_id) {
+        $each[$id] = array($product_id => 1);
+
+        if (isset($sets[$product_id])) {
+            $each[$id] = array();
+
+            foreach (pg_bundle_items_to_send(array('follows_order_id' => $order_id, 'follows_kind' => 'resend_other'), $product_id) as $part) {
+                $each[$id][(int) $part['product_id']] = ($each[$id][(int) $part['product_id']] ?? 0) + max(1, (int) $part['quantity']);
+            }
+        }
+    }
+
+    $ids = array();
+
+    foreach ($each as $units) {
+        $ids += $units;
+    }
+
+    $rows = $ids ? array_column((array) db_items(
+        "SELECT id, name, short_description, inventory, inventory_quantity FROM products WHERE id IN (" . implode(',', array_map('intval', array_keys($ids))) . ")"), null, 'id') : array();
+    $parts = array();
+
+    foreach ($each as $id => $units) {
+        foreach (array_intersect_key($units, $rows) as $product_id => $quantity) {
+            $row = $rows[$product_id];
+            $title = trim((string) $row['short_description']);
+            $parts[$id][] = array(
+                'product_id' => $product_id,
+                'name'       => ($title !== '') ? $title : (string) $row['name'],
+                'each'       => $quantity,
+                'stock'      => !empty($row['inventory']) ? (int) $row['inventory_quantity'] : null,
+            );
+        }
+    }
+
+    return $parts;
+}
+
+/**
+ * How many of a line the stock covers now, a set by its scarcest part. Pure.
+ *
+ * @param array $parts pg_order_send_again_stock_parts()'s, of one line
+ * @return int|null null when nothing of it is counted
+ */
+function pg_order_send_again_stock(array $parts)
+{
+    $covered = array();
+
+    foreach ($parts as $part) {
+        if ($part['stock'] !== null) {
+            $covered[] = (int) floor(max(0, $part['stock']) / max(1, $part['each']));
+        }
+    }
+
+    return $covered ? min($covered) : null;
+}
+
+/**
+ * The products the stock does not cover, the lines taken together. Pure.
+ *
+ * @param array $wanted list of quantity, parts (pg_order_send_again_stock_parts()'s)
+ * @return array product id => name, stock (what there is of it)
+ */
+function pg_order_send_again_short(array $wanted)
+{
+    $units = array();
+    $short = array();
+
+    foreach ($wanted as $line) {
+        foreach ($line['parts'] as $part) {
+            $id = (int) $part['product_id'];
+            $units[$id] = ($units[$id] ?? 0) + $line['quantity'] * $part['each'];
+
+            if (($part['stock'] !== null) && ($units[$id] > max(0, $part['stock']))) {
+                $short[$id] = array('name' => $part['name'], 'stock' => max(0, $part['stock']));
+            }
+        }
+    }
+
+    return $short;
 }
 
 /**
@@ -315,6 +426,10 @@ function pg_order_send_again_address(array $typed, array $first, array $states)
         }
     }
 
+    if ($address['zip_code'] !== trim((string) ($first['zip_code'] ?? ''))) {
+        $address['zip_code'] = pg_address_postcode_tidy($address['zip_code'], $country);
+    }
+
     foreach ($states as $state) {
         if (pg_state_is($state, $address['state'])) {
             $address['state'] = (string) $state['code'];
@@ -438,6 +553,11 @@ function pg_order_send_again_line_html(array $line, $quantity, array $ticked)
 
     if ($line['most'] > 0) {
         $meta[] = lang(array('string' => 'at most {var:1}', 'vars' => array($line['most'])));
+        $stock = pg_order_send_again_stock($line['stock_parts'] ?? array());
+
+        if ($stock !== null) {
+            $meta[] = lang(array('string' => 'In stock: {var:1}', 'vars' => array($stock)));
+        }
 
         foreach (pg_order_send_again_pieces($line) as $piece) {
             $field = 'send_again_piece_' . $id . '_' . $piece;
@@ -478,9 +598,9 @@ function pg_order_send_again_address_html($ship_to_id, array $address, $typed)
         $id = 'send_again_' . $column . '_' . (int) $ship_to_id;
         $name = 'send_again_address[' . $column . ']';
         $value = is_scalar($values[$column] ?? null) ? (string) $values[$column] : '';
-        // The city and the state follow the address's country, as in the checkout.
-        $label = in_array($column, array('city', 'state'), true)
-            ? pg_address_labels_html($widths[$column][1], $column, 'send_again_address[country]', $country)
+        // The city, the state and the zip follow the address's country, as in the checkout.
+        $label = in_array($column, array('city', 'state', 'zip_code'), true)
+            ? pg_address_labels_html($widths[$column][1], ($column === 'zip_code') ? 'zip' : $column, 'send_again_address[country]', $country)
             : array('text' => h(($column === 'country') ? lang('Country') : $widths[$column][1]), 'attrs' => '');
         $required = in_array($column, array('address_1', 'city', 'country'), true) ? ' required' : '';
         $boxes .= '<div class="col-12 md:col-' . ($spans[$column] ?? 6) . '">
@@ -640,7 +760,7 @@ function pg_order_send_again_script()
             event.target.closest("[data-send-again=\"address\"]").querySelectorAll("[data-pg-addr-label]").forEach(function (label) {
                 var turkish = label.getAttribute("data-pg-addr-codes").split(",").indexOf(event.target.value) !== -1;
                 // The text alone: the panel adds the mark of a required box to the label.
-                label.firstChild.nodeValue = label.getAttribute(turkish ? "data-pg-addr-tr" : "data-pg-addr-other");
+                label.firstChild.nodeValue = label.getAttribute(turkish ? "data-pg-addr-tr" : (event.target.value === "GB" ? "data-pg-addr-gb" : "data-pg-addr-other"));
             });
         }
         if (event.target.name === "send_again_kind") {

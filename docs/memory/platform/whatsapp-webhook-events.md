@@ -1,6 +1,6 @@
 ---
 name: whatsapp-webhook-events
-description: whatsapp_webhook.php events (WA4, #9351): delivery states, template changes, a customer's message into whatsapp_inbox (11.0.198), its bell notice and customer-history line
+description: whatsapp_webhook.php events (WA4, #9351): delivery states, template changes, a customer's message into whatsapp_inbox, whose it is, its bell notice
 module: whatsapp_webhook
 ---
 
@@ -15,19 +15,18 @@ module: whatsapp_webhook
 - `message_template_status_update` sets `status` (Meta's event) by `meta_id`; REINSTATED is written as APPROVED (`whatsapp-hunt.md`); the reason (with `other_info`'s description) is kept for REJECTED, PAUSED, DISABLED, FLAGGED, else cleared. DELETED removes the row. `template_category_update` sets `category`. Between refreshes only.
 
 ## What happens to a customer's message?
-- `whatsapp_inbox` (step 11.0.198, approved in #9085): one row per wamid (`INSERT IGNORE` on the UNIQUE key, so Meta's second delivery is neither kept nor announced again). Kept only while the card's switch is on.
-- Text: the text, a caption, a document's name, a button's or list item's title, a reaction's emoji, a place's name; cut at 4096. Media keeps Meta's media id and type only (not downloaded).
-- Contact: the newest contact whose mobile phone is the number however typed (`pg_sms_number_variants()`, `pg_sms_number_sql()`), else the contact of the same WhatsApp user id's last message (a username without a number).
+- `whatsapp_inbox` (step 11.0.198): one row per wamid (`INSERT IGNORE` on the UNIQUE key, so Meta's second delivery is neither kept nor announced again). Kept only while the card's switch is on.
+- Text: the text, a caption, a document's name, a button's or list item's title, a reaction's emoji, a place's name; cut at 4096. Media keeps the media id and type only.
+- Contact: of the contacts whose mobile phone is the number however typed (`pg_sms_number_sql()`), the one the profile name fits (`pg_whatsapp_contact_pick()`), else the newest (#22902); with none, the contact of the same WhatsApp user id's last message (a username without a number).
 - Bell only without a Workspace conversation (`workspace/mail-unheld-told.md`): action `whatsapp_message` (title the text, order_total the sender, form_id the row), role below 3; the user role needs the contacts right and the row's contact in one of its contact groups (`pg_notification_whatsapp_visible()`, `pg_contact_owner_sql()`), so an unmatched number is staff only; module Shop; it opens the contact, else Contacts.
 - Devices: `workspace/customer-message-wakes-device.md`.
 - History: source `whatsapp` of the Workspace customer history (`workspace-customer-history.md`), contacts right and a contact the reader may open (`ws_customer_history_whatsapp_contact()`; `customers:read` over the API), detail sender and text.
 - A new text, tapped button or list item (`text`, `button`, `interactive`) that is a stop word alone (`pg_whatsapp_inbox_stops()`, `pg_sms_is_stop_word()`) from a number writes the SMS marketing refusal (`pg_sms_stop_refusal()`, owner #9286); a second delivery writes none.
 - With the Workspace on and a channel named on the card it also becomes a conversation there (`workspace/mail-phone-conversations.md`).
 - Kept two years (`pg_whatsapp_inbox_sweep()`, 1000 rows a run); a contact holder (merge, erase) and erased by number or contact as "WhatsApp messages received".
-
 - A new wamid's message is announced as `whatsapp.received` after the bell notice (WA7, #9372): flows start on "A WhatsApp message arrived" and the API's webhooks get it (`workspace/workspace-flows-whatsapp-box.md`).
 
 ## How was it verified?
-- `tests/whatsapp_webhook_test.php`, `privacy_erase_test.php`, `contact_holders_test.php`. Sandbox posts ran; no Meta account.
+- `tests/whatsapp_webhook_test.php`, `whatsapp_shared_number_test.php`, `privacy_erase_test.php`, `contact_holders_test.php`. No Meta account.
 
 Related: docs/memory/platform/whatsapp-connection.md, docs/memory/platform/whatsapp-outbox-queue.md, docs/memory/platform/whatsapp-cloud-api-webhooks.md

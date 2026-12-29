@@ -403,7 +403,7 @@ function pg_cart_recovery_touch_rows($from, $to, $now)
             orders.status AS order_status,
             orders.cancelled_at AS order_cancelled_at,
             orders.total AS order_total,
-            orders.refunded_amount AS order_refunded_amount,
+            " . pg_customer_value_order_back_sql('orders', true) . " AS order_refunded_amount,
             orders.order_date AS order_date
         FROM cart_recovery_touch
         LEFT JOIN orders ON orders.id = cart_recovery_touch.order_id

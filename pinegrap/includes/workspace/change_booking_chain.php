@@ -74,8 +74,8 @@ function ws_booking_link_write($record)
 
 /**
  * The line of a waiting card about the customer: what a booking made,
- * confirmed or cancelled sends, and the mail that carries the link. '' for
- * any other change.
+ * confirmed or cancelled sends, and the mail that carries the link; for a
+ * cancel also what becomes of its deposit order. '' for any other change.
  *
  * @param string $action
  * @param int    $booking_id 0 for a booking the change makes
@@ -90,7 +90,28 @@ function ws_booking_chain_warning($action, $booking_id, $values)
 
     $ways = ws_booking_told_ways($action, $booking_id, $values);
 
-    return ($ways !== null) ? pg_booking_message_ahead_text($ways) : '';
+    if ($ways === null) {
+        return '';
+    }
+
+    $order = ws_booking_chain_order($action, $booking_id, $values);
+
+    return trim(pg_booking_message_ahead_text($ways) . ' ' . (($order !== null) ? pg_booking_cancel_order_ahead_text($order) : ''));
+}
+
+/**
+ * The deposit order the card of a booking's cancel speaks of.
+ *
+ * @param string $action
+ * @param int    $booking_id
+ * @param array  $values the change's fields
+ * @return array|null pg_booking_cancel_order_read(); null for none and for
+ *                    any other change
+ */
+function ws_booking_chain_order($action, $booking_id, $values)
+{
+    return (((string) $action === 'update') && (($values['status'] ?? '') === 'cancelled'))
+        ? pg_booking_cancel_order_read((array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $booking_id . "'")) : null;
 }
 
 /**

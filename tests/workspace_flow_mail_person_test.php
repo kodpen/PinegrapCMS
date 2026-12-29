@@ -95,3 +95,23 @@ function test_workspace_flow_mail_person_iys_refusal_is_reached()
 	pg_assert_contains('if (pg_iys_email_refused($email)) {', $source, 'the refusal is asked every time');
 	pg_assert_false(strpos($source, "function_exists('pg_iys_email_refused')") !== false, 'no guard that turns the check off');
 }
+
+// A visit cancelled while a flow waited: the reminder still went out.
+function test_workspace_flow_mail_person_booking_cancelled()
+{
+	$read = function ($id, $status) {
+		return json_encode(array('text' => 'read', 'data' => array('record_id' => $id, 'found' => 1, 'status' => $status)));
+	};
+
+	pg_assert_true(ws_flow_booking_over('booking.confirmed', 7, 'cancelled', array()), 'nothing more about a visit that was cancelled');
+	pg_assert_true(ws_flow_booking_over('booking.created', '7', 'cancelled', array($read(7, 'confirmed'), $read(8, 'cancelled'), '')), 'read before the cancel, or another booking');
+	pg_assert_true(ws_flow_booking_over('booking.rescheduled', 7, 'cancelled', array()), 'a moved one as well');
+	pg_assert_false(ws_flow_booking_over('booking.confirmed', 7, 'cancelled', array($read('7', 'cancelled'))), 'a flow that read it as cancelled has its own words for it');
+	pg_assert_false(ws_flow_booking_over('booking.cancelled', 7, 'cancelled', array()), 'the flow for a cancelled booking writes');
+	pg_assert_false(ws_flow_booking_over('booking.confirmed', 7, 'confirmed', array()), 'one that stands');
+	pg_assert_false(ws_flow_booking_over('booking.confirmed', 7, 'no_show', array()), 'one whose person did not come');
+
+	foreach (array('ws_flow_mail_person', 'ws_step_sms_person') as $function) {
+		pg_assert_contains("ws_flow_reservation_over_line(ws_flow_run_context(\$run), (int) (\$run['id'] ?? 0))", pg_test_function_source($function), $function . ' asks with its run');
+	}
+}

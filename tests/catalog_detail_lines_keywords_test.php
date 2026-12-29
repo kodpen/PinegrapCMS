@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_donation_box.php');
 
 // The lines each product page draws: name, price markup, out of stock
 // message, pre-order note.
@@ -54,10 +55,11 @@ function civ_parts_test_keywords()
 	);
 }
 
-// The sections as the widget has always printed them.
+// The sections as the widget has always printed them; a line without a price
+// has no brackets.
 function civ_parts_test_line_before($name, $price, $message, $preorder)
 {
-	$line = h((string) $name) . ' (' . (string) $price . ')';
+	$line = h((string) $name) . (((string) $price === '') ? '' : ' (' . (string) $price . ')');
 	$words = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $message), ENT_QUOTES, 'UTF-8')));
 	if ($words !== '') {
 		if (mb_strlen($words, 'UTF-8') > 50) $words = mb_substr($words, 0, 50, 'UTF-8') . '...';
@@ -146,7 +148,7 @@ function test_civ_opened_lines_print_the_same()
 	foreach (civ_parts_test_lines() as $case => $lines) {
 		if (!$lines) continue;
 		$drawn = civ_parts_test_draw('product_lines', 'product.lines', civ_parts_test_rows($lines));
-		pg_assert_same(civ_parts_test_words(civ_parts_test_lines_before($lines)), civ_parts_test_words($drawn), $case);
+		pg_assert_same(civ_parts_test_words(civ_parts_test_lines_before($lines)), civ_parts_test_words(pg_product_donation_no_brackets($drawn)), $case);
 		pg_assert_false(strpos($drawn, '<script') !== false || strpos($drawn, '^^') !== false || strpos($drawn, 'pg-l') !== false, $case . ': no script, no token, no marker');
 	}
 }

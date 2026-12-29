@@ -946,7 +946,7 @@ function pg_stock_notify_send_rows($product_id, array $product, $queued, $limit)
                 'subject'            => $mail['subject'],
                 'format'             => 'html',
                 'body'               => $mail['body'],
-                'queue'              => $queued,
+                'queue'              => $queued ? 'wait' : false,
             ));
 
             // A mail that failed told nobody: the row waits for the general
@@ -1870,7 +1870,7 @@ function pg_stock_notify_event_send($event_id, $date)
                 'subject'            => $mail['subject'],
                 'format'             => 'html',
                 'body'               => $mail['body'],
-                'queue'              => $queued,
+                'queue'              => $queued ? 'wait' : false,
             ));
 
             // A mail that failed in the request told nobody: the row waits

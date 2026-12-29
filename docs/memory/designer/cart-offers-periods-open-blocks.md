@@ -11,7 +11,7 @@ module: widgets_cart, widgets_lists_cart
 
 ## Where do the rows come from?
 - The lists `cart.offers` and `cart.periods`, of the family `cart` ([[widget-lists-cart]]), filed from what the widget has already read for its sections: no query more, and none of them in a tree without the lists.
-- The offers are the ones the cart's own box names: those applied, then those the cart has earned by itself. The amounts are the cart's own; nothing is counted again.
+- The offers are the ones the cart's own box names: those a line, the order or a delivery took ([[cart-applied-offers-taken]]). The amounts are the cart's own; nothing is counted again.
 - Order Preview, Express Order and the cart share the row makers `pg_sw_list_offer_rows()` and `pg_sw_list_period_rows()`. The mini cart and Express Order are not offered the two lists.
 
 ## What do the pieces stand on?

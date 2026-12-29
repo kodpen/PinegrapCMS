@@ -239,3 +239,32 @@ function test_affiliate_sign_up_name_and_company_stay_apart()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/affiliate_sign_up_form.php');
 	pg_assert_contains('pg_aff_company($liveform->get_field_value(\'affiliate_name\'), $existing_affiliate_name, $existing_company)', $source, 'the handler asks it');
 }
+
+function test_affiliate_company_is_shortened_on_purpose()
+{
+	$long = str_repeat('ş', 49) . ' Blog';
+
+	pg_assert_same(str_repeat('ş', 49), pg_aff_company($long, '', ''), 'contacts.company holds 50 characters');
+	pg_assert_same('Ada', pg_aff_company('Ada', $long, str_repeat('ş', 49)), 'the shortened company follows the affiliate name');
+	pg_assert_same('Ada Ltd', pg_aff_company($long, $long, 'Ada Ltd'));
+}
+
+class _aff_lengths_form
+{
+	public $errors = array('city' => 'required');
+	public $values;
+	public function __construct($values) { $this->values = $values; }
+	public function get_field_value($name) { return $this->values[$name] ?? ''; }
+	public function check_field_error($name) { return isset($this->errors[$name]); }
+	public function mark_error($name, $text) { $this->errors[$name] = $text; }
+}
+
+function test_affiliate_long_texts_are_refused()
+{
+	$form = new _aff_lengths_form(array('zip_code' => '01310-100 SP', 'city' => str_repeat('a', 60), 'affiliate_name' => str_repeat('a', 100), 'affiliate_website' => 'http://' . str_repeat('a', 255), 'phone_number' => '5551234'));
+	pg_aff_text_lengths($form);
+
+	pg_assert_same(array('city', 'affiliate_website', 'zip_code'), array_keys($form->errors));
+	pg_assert_same('required', $form->errors['city'], 'an error the box has stays');
+	pg_assert_contains('10', $form->errors['zip_code']);
+}

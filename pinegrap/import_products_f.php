@@ -46,6 +46,48 @@ function pg_products_import_is_spreadsheet($file_name)
     return in_array($extension, array('xlsx', 'xlsm', 'xls', 'ods'));
 }
 
+/**
+ * Why a row's minimum, maximum and default quantity cannot be stored, by the
+ * product screen's own rule (needs product_builder.php), or ''. An empty cell
+ * is never written, so an updated product's stored value stands for it. A row
+ * that changes none of the three is not asked: what the file only gives back
+ * keeps no other change of its product out. Pure.
+ *
+ * @param array $row
+ * @param array $positions pg_products_import_quantity_columns() name => position in $row
+ * @param array $stored    the product's own values, none for a new product
+ * @return string
+ */
+function pg_products_import_quantities_problem($row, $positions, $stored = array())
+{
+    $values = array();
+    $changed = false;
+
+    foreach (pg_products_import_quantity_columns() as $name) {
+        $was = (string) ($stored[$name] ?? '');
+        $cell = isset($positions[$name]) ? trim((string) ($row[$positions[$name]] ?? '')) : '';
+
+        if ($cell !== '') {
+            $changed = $changed || ($cell !== $was);
+            $values[$name] = $cell;
+        } elseif ((int) $was > 0) {
+            $values[$name] = $was;
+        }
+    }
+
+    return $changed ? pg_pb_number_fields_problem($values, '', true) : '';
+}
+
+/**
+ * The columns pg_products_import_quantities_problem() reads together.
+ *
+ * @return string[]
+ */
+function pg_products_import_quantity_columns()
+{
+    return array('minimum_quantity', 'maximum_quantity', 'default_quantity');
+}
+
 // A row read from the file with the formula guard of the products export
 // taken off every cell (pg_csv_formula_unguard()), so an unchanged export
 // imports back as stored: '+90 532 becomes +90 532, '-5 becomes -5.
@@ -218,17 +260,75 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
 // when the file has no such column), or false when the cell is no reason
 // there is. "0" and "none" take the reason off; an empty cell is left empty,
 // which leaves the product as it is, the rule of every column. 'none' stands
-// in the row for that, as an empty cell is not written.
-function pg_products_import_withdrawal_row($row, $position)
+// in the row for that, as an empty cell is not written. $selection_type is
+// the kind the product has after the row: "purchase" is for "donation" alone.
+function pg_products_import_withdrawal_row($row, $position, $selection_type = '')
 {
     if (($position === false) || !isset($row[$position])) {
         return $row;
     }
 
     $cell = strtolower(trim((string) $row[$position]));
-    $row[$position] = in_array($cell, array('0', 'none'), true) ? 'none' : pg_withdrawal_exempt_code($cell);
+    $row[$position] = in_array($cell, array('0', 'none'), true) ? 'none' : pg_withdrawal_exempt_code($cell, $selection_type);
 
     return ($row[$position] === null) ? false : $row;
+}
+
+// The kind a row's product has after the import, asked only where the cell
+// says "purchase": the row's own selection_type cell, else the stored one,
+// '' for a new product, whose kind is then no donation.
+function pg_products_import_withdrawal_kind($row, $position, $kind_position, $name)
+{
+    if (($position === false) || (strtolower(trim((string) ($row[$position] ?? ''))) !== 'purchase')) {
+        return '';
+    }
+
+    $kind = ($kind_position === false) ? '' : strtolower(trim((string) ($row[$kind_position] ?? '')));
+
+    return ($kind !== '') ? $kind : (string) db_value("SELECT selection_type FROM products WHERE name = '" . e($name) . "'");
+}
+
+// The two columns of a product's content, written together.
+function pg_products_import_content_columns()
+{
+    return array('content_amount', 'content_unit');
+}
+
+// What a row says its product contains: 'columns' as they are written, null
+// when the row says nothing (an empty cell leaves the product as it is), or
+// false when the cells are no content. An amount of 0 takes the content off.
+// The amount cell may hold its unit too ("750 ml"); a cell left out or empty
+// is completed by what the product has ($stored; empty for a new one). Pure.
+function pg_products_import_content($row, $column_names, $stored)
+{
+    $cells = array();
+
+    foreach (pg_products_import_content_columns() as $column) {
+        $position = array_search($column, $column_names, true);
+        $cells[] = ($position === false) ? '' : trim((string) ($row[$position] ?? ''));
+    }
+
+    list($amount, $unit) = $cells;
+
+    if (($amount === '') && ($unit === '')) {
+        return null;
+    }
+
+    if (preg_match('/^0+([.,]0+)?$/D', $amount) === 1) {
+        return pg_product_content_columns(null);
+    }
+
+    if ($amount === '') {
+        $amount = trim((string) ($stored['content_amount'] ?? ''));
+    }
+
+    $content = pg_product_content_read($amount, $unit);
+
+    if (!$content && ($unit === '')) {
+        $content = pg_product_content_read($amount, $stored['content_unit'] ?? '');
+    }
+
+    return $content ? pg_product_content_columns($content) : false;
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
@@ -431,6 +531,29 @@ function pg_products_import_side_state($product_id)
     return serialize($state);
 }
 
+// A row whose cells that differ from the stored text in line ends alone hold
+// the stored text (pg_import_line_ends_kept()), so they change nothing.
+// $positions are the file's columns by name; $read is given the names of those
+// whose cell has a line break and returns what is stored in them by name.
+function pg_products_import_line_ends_row($row, $positions, $read)
+{
+    $positions = array_filter($positions, function ($position) use ($row) {
+        return strpbrk((string) ($row[$position] ?? ''), "\r\n") !== false;
+    });
+
+    if (!$positions) {
+        return $row;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+
+    foreach ((array) $read(array_keys($positions)) as $column => $stored) {
+        $row[$positions[$column]] = pg_import_line_ends_kept($row[$positions[$column]], $stored);
+    }
+
+    return $row;
+}
+
 // Writes the submit form values of a row (the sfc_ and sfu_ columns, $fields
 // as pg_products_import_headings() lists them). Only a field whose cell holds a
 // value is written; a field without a column and an empty cell, one emptied
@@ -474,6 +597,18 @@ function pg_products_import_submit_form_write($product_id, $fields, $row)
 
         if (!$field_id) {
             continue;
+        }
+
+        if (strpbrk($value, "\r\n") !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+
+            $value = pg_import_line_ends_kept($value, db_value(
+                "SELECT value
+                FROM product_submit_form_fields
+                WHERE
+                    (product_id = '" . $product_id . "')
+                    AND (action = '" . e($field['action']) . "')
+                    AND (form_field_id = '" . $field_id . "')"));
         }
 
         db(

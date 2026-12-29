@@ -174,7 +174,7 @@ $comment_label = get_comment_label(array('label' => $question_post
     ? ((pg_product_question_state(pg_comment_parent_posted_id($parent_id_posted))['kind'] === 'question') ? lang('Answer') : lang('Question'))
     : $comments_label));
 $output_comment_label = h($comment_label);
-$comment_label_lowercase = mb_strtolower($comment_label);
+$comment_label_lowercase = pg_comment_label_in_sentence($comment_label);
 $output_comment_label_lowercase = h($comment_label_lowercase);
 
 // Asked before anything the page itself says (its fields' errors, the text it
@@ -1031,7 +1031,7 @@ if (count($administrator_email_addresses) > 0) {
         // The label in the software language: the one worked out above for
         // the visitor's messages is in the page's.
         $comment_label = get_comment_label(array('label' => pg_product_question_mail_label($comment_kind, $comments_label)));
-        $comment_label_lowercase = mb_strtolower($comment_label);
+        $comment_label_lowercase = pg_comment_label_in_sentence($comment_label);
 
         // A product question has a subject of its own.
         $question_subject = pg_product_question_mail_subject($comment_kind, ($comment_kind === 'question') ? pg_comment_item_name($item_type, $item_id) : '');
@@ -1039,6 +1039,9 @@ if (count($administrator_email_addresses) > 0) {
         if ($question_subject !== '') {
             $comments_administrator_email_subject = $question_subject;
         }
+
+        // What the comment is written on: its name and a record's code.
+        $thread = pg_comment_admin_mail_thread($page_id, $item_type, $item_id);
 
         $attachment_line = '';
     
@@ -1066,13 +1069,14 @@ if (count($administrator_email_addresses) > 0) {
         
             // else use the default subject
             } else {
-                $subject = lang(array('string'=>'A {var:1} has been added and published.','vars'=>$comment_label_lowercase));
+                $subject = pg_comment_admin_mail_subject(lang(array('string'=>'A {var:1} has been added and published.','vars'=>$comment_label_lowercase)), $thread);
             }
         
             // set body message
             $body .=
                 lang(array('string'=>'The following {var:1} has been added and published','vars'=>$comment_label_lowercase)) . ':' . "\n" .
                 "\n" .
+                pg_comment_admin_mail_about($thread) .
                 lang('Display Name') . ': ' . $name . $output_submitter_name . "\n" .
                 "\n" .
                 pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id)) .
@@ -1096,7 +1100,7 @@ if (count($administrator_email_addresses) > 0) {
         
             // else use the default subject
             } else {
-                $subject = lang(array('string'=>'A {var:1} has been added, but it has not been published yet.','vars'=>$comment_label_lowercase));
+                $subject = pg_comment_admin_mail_subject(lang(array('string'=>'A {var:1} has been added, but it has not been published yet.','vars'=>$comment_label_lowercase)), $thread);
 
             }
 
@@ -1141,6 +1145,7 @@ if (count($administrator_email_addresses) > 0) {
                 $output_schedule .
                 $output_dashes .
                 "\n" .
+                pg_comment_admin_mail_about($thread) .
                 lang('Display Name') . ': ' . $name . $output_submitter_name . "\n" .
                 "\n" .
                 pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id)) .
@@ -1161,7 +1166,7 @@ if (count($administrator_email_addresses) > 0) {
             "\n" .
             lang(array('string'=>'The {var:1} appears at the link below.','vars'=>$comment_label_lowercase)) . "\n" .
             "\n" .
-            URL_SCHEME . HOSTNAME_SETTING . PATH . get_page_name($page_id) . $query_string . '#c-' . $comment_id;
+            URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(get_page_name($page_id)) . $query_string . '#c-' . $comment_id;
 
         return array($subject, $body);
     });

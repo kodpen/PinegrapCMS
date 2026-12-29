@@ -192,6 +192,7 @@ function _preview_path_doc($raw, $css, $js, $base = '/', $widgets = array())
 	return _preview_root_node(
 		'var window = { OUTPUT_PATH: ' . json_encode($base) . ' }, location = { protocol: "https:", host: "example.test" }, software_directory = "pinegrap";'
 		. 'var canvasDarkTheme = false;'
+		. 'var _SD_OFFCANVAS_RESP = { pattern: /(?!)/, css: "" };'
 		. 'function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); }'
 		. 'function _sdT(s) { return s; } function _sdSetLookAttr(h) { return h; } function _sdThemeWornLook() { return ""; }'
 		. 'function _sdMetaTagsEffective() { return [{ name: "og:image", content: "{path}share.jpg" }]; } function _sdMetaTagAttr() { return "property"; }'

@@ -502,6 +502,7 @@ function ws_record_ai_targets($asker, $columns)
 function ws_record_ai_cells($columns, $cells, $short, $targets = array())
 {
     $out = array();
+    $names = ws_ai_wk_cell_names($columns);
 
     foreach ($columns as $column_id => $column) {
         $value = $cells[(string) $column_id] ?? null;
@@ -534,8 +535,7 @@ function ws_record_ai_cells($columns, $cells, $short, $targets = array())
             $value = mb_substr($value, 0, WS_RECORD_AI_CELL_SHORT) . '…';
         }
 
-        $name = (string) ($column['name'] ?? '');
-        $out[($name !== '') ? $name : ('column ' . (int) $column_id)] = $value;
+        $out[$names[(string) $column_id]] = $value;
     }
 
     return $out;

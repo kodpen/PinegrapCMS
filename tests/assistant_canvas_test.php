@@ -901,6 +901,7 @@ e.ready = true;
 e.doc = { artboard: { width: 10, height: 10 }, layers: [] };
 e.opts = {};
 e.animBase = null;
+e.layersLoaded = function () { return Promise.resolve(); };
 e.renderFrame = function () { return new Promise(function (resolve) { done = resolve; }); };
 e.assistPictureDraw();
 setImmediate(function () {

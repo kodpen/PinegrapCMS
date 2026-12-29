@@ -725,6 +725,7 @@ function pg_coll_rows_write($spec, $stored_value, $posted, $complete, $ops, $kep
  */
 function pg_coll_rows_db_ops($spec, $form_id, $field, $user_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answer_replace.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
     $form_id = (int)$form_id;
@@ -734,23 +735,21 @@ function pg_coll_rows_db_ops($spec, $form_id, $field, $user_id)
     $all_fields = is_array($child) ? $child['fields'] : array();
     $pretty = is_array($child) && !empty($child['pretty_urls']);
 
-    $insert_values = function ($row_id, $f, $value) {
+    $value_rows = function ($f, $value) {
         $type = (string)$f['type'];
         $data_type = in_array($type, array('date', 'date and time', 'time'), true) ? $type : 'standard';
-        $ok = true;
+        $rows = array();
         foreach ((is_array($value) ? $value : array($value)) as $one) {
-            $ok = db_q(
-                "INSERT INTO form_data (form_id, form_field_id, data, name, type) VALUES (?, ?, ?, ?, ?)",
-                array((string)$row_id, (string)$f['id'], (string)prepare_form_data_for_input($one, $type), (string)$f['name'], $data_type)) && $ok;
+            $rows[] = array('data' => (string)prepare_form_data_for_input($one, $type), 'name' => (string)$f['name'], 'type' => $data_type);
         }
-        return $ok;
+        return $rows;
     };
     $row_id = function ($code) use ($child_page_id) {
         return (int)db_value("SELECT id FROM forms WHERE page_id = '$child_page_id' AND reference_code = '" . e((string)$code) . "' LIMIT 1");
     };
 
     return array(
-        'create' => function ($values) use ($child_page_id, $user_id, $all_fields, $pretty, $insert_values) {
+        'create' => function ($values) use ($child_page_id, $user_id, $all_fields, $pretty, $value_rows) {
             $code = generate_form_reference_code();
             if (!db_q(
                 "INSERT INTO forms (page_id, complete, user_id, reference_code, submitted_timestamp, last_modified_user_id, last_modified_timestamp)
@@ -765,7 +764,7 @@ function pg_coll_rows_db_ops($spec, $form_id, $field, $user_id)
                     $ok = db_q("INSERT INTO form_data (form_id, form_field_id, file_id, name) VALUES (?, ?, '0', ?)",
                         array((string)$id, (string)$f['id'], (string)$f['name']));
                 } else {
-                    $ok = $insert_values($id, $f, isset($values[(int)$f['id']]) ? $values[(int)$f['id']] : '');
+                    $ok = pg_form_answer_replace($id, $f['id'], $value_rows($f, isset($values[(int)$f['id']]) ? $values[(int)$f['id']] : ''));
                 }
                 if (!$ok) {
                     pg_submitted_form_delete($id);
@@ -775,7 +774,7 @@ function pg_coll_rows_db_ops($spec, $form_id, $field, $user_id)
             if ($pretty) update_submitted_form_address_name($id);
             return (string)$code;
         },
-        'update' => function ($code, $values) use ($spec, $pretty, $user_id, $row_id, $insert_values) {
+        'update' => function ($code, $values) use ($spec, $pretty, $user_id, $row_id, $value_rows) {
             $id = $row_id($code);
             if ($id <= 0) return false;
             $stored = array();
@@ -798,10 +797,7 @@ function pg_coll_rows_db_ops($spec, $form_id, $field, $user_id)
                     $before = pg_record_revision_before($id);
                     $changed = true;
                 }
-                if (!db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0') AND (form_field_id = ?)", array((string)$id, (string)$fid))
-                    || !$insert_values($id, $f, $values[$fid])) {
-                    return false;
-                }
+                if (!pg_form_answer_replace($id, $fid, $value_rows($f, $values[$fid]))) return false;
             }
             if (!$changed) return true;
             db_q("UPDATE forms SET last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
@@ -811,12 +807,7 @@ function pg_coll_rows_db_ops($spec, $form_id, $field, $user_id)
             return true;
         },
         'set' => function ($value) use ($form_id, $field) {
-            if (!db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0') AND (form_field_id = ?)",
-                array((string)$form_id, (string)(int)$field['id']))) {
-                return false;
-            }
-            return (bool)db_q("INSERT INTO form_data (form_id, form_field_id, data, name, type) VALUES (?, ?, ?, ?, 'standard')",
-                array((string)$form_id, (string)(int)$field['id'], (string)$value, (string)$field['name']));
+            return pg_form_answer_replace($form_id, $field['id'], array(array('data' => (string)$value, 'name' => (string)$field['name'], 'type' => 'standard')));
         },
         'held' => function ($codes) use ($child_page_id, $form_id, $field) {
             return pg_coll_rows_held_elsewhere($codes, $child_page_id, $form_id, (int)$field['id']);

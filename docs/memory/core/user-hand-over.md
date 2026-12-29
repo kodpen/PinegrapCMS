@@ -7,7 +7,7 @@ module: user_hand_over
 ## What does the screen do?
 - A tick each for the open tasks and the customer visits ahead of one person, one colleague, one press. Architect (2026-12-25): through the functions the task and plan forms use, everybody told once; bookings stay one by one.
 - Reached from Edit User (button "Hand over the work"), from its questions before deleting and before disabling, and from the notice after disabling. For a disabled person too.
-- What is not handed over (bookings, flows, scheduled messages, campaigns, applications) is listed under "Not handed over here".
+- What is not handed over (bookings, flows, scheduled messages, campaigns, applications, submitted forms they are Form Editor of) is listed under "Not handed over here".
 - What the person holds is read by `pg_user_left_behind_queries()`, never by a second condition (`user-held-records.md`).
 
 ## Who may?

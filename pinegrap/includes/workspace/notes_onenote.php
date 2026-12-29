@@ -80,7 +80,7 @@ function ws_note_onenote_state($app_ready, $connection_id)
     if (!$app_ready) {
         return array(
             'state'   => 'missing',
-            'message' => lang('OneNote is not set up on this site. An administrator sets up the Microsoft application under Settings › Connections.'),
+            'message' => lang('OneNote is not set up on this site. An administrator sets up the Microsoft application under System tools › Connections.'),
             'connect' => null,
         );
     }
@@ -654,7 +654,9 @@ function ws_note_onenote_download_images($connection, $html, &$budget)
  * Fetches the pages picked and lays them out in a stage as Markdown files
  * and their pictures, as notes_notion.php does: from there the file
  * import's plan, batches and finish take them. A page that cannot be read
- * is left out and named in the warnings; nothing is written as a note yet.
+ * is left out and named in the warnings, as are pictures that did not come
+ * and the pages not tried after OneNote stopped answering; nothing is
+ * written as a note yet.
  *
  * @param array    $viewer
  * @param string[] $ids   page ids, as the picker listed them
@@ -708,8 +710,10 @@ function ws_note_onenote_stage($viewer, $ids, $token)
     $budget = WS_NOTE_IMPORT_FILES_BYTES;
     $files = 0;
     $notes = 0;
+    $tried = 0;
 
     foreach (array_keys($picked) as $id) {
+        $tried++;
         $base = WS_NOTE_ONENOTE_GRAPH . '/me/onenote/pages/' . rawurlencode($id);
         $meta = ws_note_onenote_get($status['connection'], $base . '?$select=id,title,createdDateTime,lastModifiedDateTime');
         $content = $meta['ok'] ? ws_note_onenote_get($status['connection'], $base . '/content', WS_NOTE_HTML_MAX + 1) : $meta;
@@ -719,8 +723,9 @@ function ws_note_onenote_stage($viewer, $ids, $token)
         }
 
         $number = $notes + 1;
+        $images = $content['ok'] ? ws_note_onenote_download_images($status['connection'], $content['body'], $budget) : array();
         $note = $content['ok']
-            ? ws_note_onenote_note((array) $meta['data'], $content['body'], ws_note_onenote_download_images($status['connection'], $content['body'], $budget), $number)
+            ? ws_note_onenote_note((array) $meta['data'], $content['body'], $images, $number)
             : array('ok' => false, 'error' => $content['error']);
 
         if (!$note['ok']) {
@@ -729,10 +734,20 @@ function ws_note_onenote_stage($viewer, $ids, $token)
 
             // Throttled or signed out: the next pages would only fail too.
             if (!empty($meta['wait']) || !empty($content['wait']) || !empty($meta['reauth']) || !empty($content['reauth'])) {
+                if ($tried < count($picked)) {
+                    $warnings[] = lang(array('string' => 'The {var:1} page(s) picked after it were not fetched. Import them again later.', 'vars' => count($picked) - $tried));
+                }
+
                 break;
             }
 
             continue;
+        }
+
+        $images_left = count(ws_note_onenote_image_urls($content['body'])) - count($images);
+
+        if ($images_left > 0) {
+            $warnings[] = lang(array('string' => 'Page {var:1}: {var:2}', 'vars' => array(ws_note_onenote_line($meta['data']['title'] ?? $id), lang(array('string' => '{var:1} picture(s) could not be fetched and are left out.', 'vars' => $images_left)))));
         }
 
         $text = ws_note_onenote_file($note, $id);

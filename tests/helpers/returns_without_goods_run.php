@@ -177,6 +177,7 @@ function pg_order_auto_receipt_back($order_id) { db::$followed['receipt'] = $ord
 function pg_order_cancel_commissions($order_id, $user_id) { db::$followed['commissions'] = (int) $order_id; return array('voided' => 1, 'stopped' => 0); }
 function pg_booking_deposit_order_refunded($order_id) { return false; }
 function pg_log_lang($text) { return lang($text); }
+function pg_staff_lang(callable $build) { return $build(); }
 function pg_order_log_number($order) { return $order['order_number']; }
 function pg_order_money($order, $cents) { return number_format($cents / 100, 2); }
 function pg_payment_log_name($driver) { return 'Bank'; }
@@ -226,11 +227,13 @@ eval('function pg_announce() {}');
 eval('function pg_transliterate_to_ascii($text) { return $text; }');
 eval('function pg_schema_has($table, $column = "") { return PgReturnsWithoutGoods\\pg_schema_has($table, $column); }');
 eval('function pg_shipment_rows_ready() { return false; }');
+// returns_kept.php is loaded as it is and asks before it reads the parts of a set.
+eval('function pg_returns_ready() { return true; }');
 // return_payment.php is loaded as it is: with no order read, the payment
 // counts as recorded.
 eval('function pg_order_list_ids($ids) { return array(); }');
 
-foreach (array('returns', 'return_pieces', 'return_exchange', 'order_refund_attempts', 'return_mail_tick') as $module) {
+foreach (array('order_line_apart', 'returns', 'return_pieces', 'return_exchange', 'order_refund_attempts', 'return_mail_tick') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	// The parts that read the whole shop have a stand-in above.
 	$source = preg_replace('/^function (pg_return_(pieces_lines|order_lines|delivery_state|refund_plan|money_text|refund_lock_names|customer_id|order_fully_refunded|came_back))\(/m', 'function shop_$1(', $source);
@@ -497,6 +500,12 @@ $wrote = function () {
 waiting($freed, array());
 $out['freed']['asked'] = $wrote();
 $out['freed']['paid'] = settled($settle(true)) + array('wrote' => $wrote());
+// The exchange order left a part to give back, so the return was never
+// refunded before that order was cancelled.
+shop();
+db_q("UPDATE order_returns SET status = 'received', exchange_order_id = 77 WHERE id = 1");
+pg_return_refund(1, array('method' => 'manual', 'reference' => 'By hand') + $money, 3);
+$out['freed']['first_refund'] = $wrote();
 waiting($freed, array());
 $out['freed']['not_paid'] = settled($settle(false)) + array('wrote' => $wrote());
 waiting($freed, array());

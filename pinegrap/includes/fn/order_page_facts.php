@@ -115,17 +115,48 @@ function pg_order_page_refund_words(array $order)
 }
 
 /**
+ * What is left of an order's total, and what came off it: the money refunded
+ * and, beside it, the goods its return invoices credit above that money. The
+ * two are never added up twice, as the goods of a refund and of its return
+ * invoice are the same goods (pg_customer_value_order_back()). View Order,
+ * its print and My Account's order page all read it from here.
+ *
+ * @param array    $order the orders row: id, total, refunded_amount, erp_invoice_id
+ * @param int|null $back  what came off the order when it is known, read when null
+ * @return array refunded, credited, net; in the order's own minor units
+ */
+function pg_order_net_of(array $order, $back = null)
+{
+    $total = (int) ($order['total'] ?? 0);
+    $refunded = max(0, (int) ($order['refunded_amount'] ?? 0));
+
+    if ($back === null) {
+        $back = pg_customer_value_order_back($order);
+    }
+
+    $credited = max(0, min($total, (int) $back) - $refunded);
+
+    return array(
+        'refunded' => $refunded,
+        'credited' => $credited,
+        'net' => $total - $refunded - $credited,
+    );
+}
+
+/**
  * The notice of a cancelled or refunded order at the top of My Account's
  * order page. Drawn by the page and not by its layout, so that a custom
  * layout saved earlier carries it. Amounts print as the page's totals do.
  *
  * @param array $order the orders row: status, total, and once the schema has
  *                     them refunded_amount, refund_status, cancellation_reason,
- *                     and what else pg_order_refund_state() reads
+ *                     what else pg_order_refund_state() reads, and the id
+ *                     its return invoices are found by
  * @param callable|null $money minor units to HTML; null prints as the page does
+ * @param int|null      $back  what came off the order (pg_order_net_of())
  * @return string HTML, '' when there is nothing to say
  */
-function pg_order_page_state_html($order, $money = null)
+function pg_order_page_state_html($order, $money = null, $back = null)
 {
     if ($money === null) {
         $money = function ($minor) {
@@ -140,8 +171,7 @@ function pg_order_page_state_html($order, $money = null)
     }
 
     $cancelled = ($status === 'cancelled');
-    $total = (int) ($order['total'] ?? 0);
-    $refunded = max(0, (int) ($order['refunded_amount'] ?? 0));
+    $net = pg_order_net_of($order, $back);
     $refund_words = pg_order_page_refund_words($order);
     $reason = trim((string) ($order['cancellation_reason'] ?? ''));
     $lines = array();
@@ -158,9 +188,16 @@ function pg_order_page_state_html($order, $money = null)
         $lines[] = $cancelled ? h($refund_words) : '<strong>' . h($refund_words) . '</strong>';
     }
 
-    if ($refunded > 0) {
-        $lines[] = h(lang('Total Refunded')) . ': ' . $money($refunded);
-        $lines[] = h(lang('Net Total')) . ': ' . $money(max(0, $total - $refunded));
+    if ($net['refunded'] > 0) {
+        $lines[] = h(lang('Total Refunded')) . ': ' . $money($net['refunded']);
+    }
+
+    if ($net['credited'] > 0) {
+        $lines[] = h(lang('Credited on return invoices')) . ': ' . $money($net['credited']);
+    }
+
+    if (($net['refunded'] > 0) || ($net['credited'] > 0)) {
+        $lines[] = h(lang('Net Total')) . ': ' . $money(max(0, $net['net']));
     }
 
     if (!$lines) {

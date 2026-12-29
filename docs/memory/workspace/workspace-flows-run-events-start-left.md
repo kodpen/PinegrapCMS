@@ -11,7 +11,7 @@ description: GF5's flow run webhooks: workspace.flow.run.started and .left, wher
 - The run body of the other run events plus `start` (node_id and kind of its start box, `ws_flow_run_started_box()`; kind '' for a box the version no longer holds) and `source_run_id` (the run whose start-a-flow box began it, null otherwise).
 
 ## Where is a leave announced?
-- `ws_flow_run_announce_left($run_id, $event)` at the end of `ws_flow_run_leave()` (`flow_leave.php`), after its counted UPDATE to left and the skipped boxes. `ws_flow_leave()` hands it the rule's event; the body adds `left_on`, that event (order.cancelled, …). The owner gets no inbox line, as for a cancel.
+- `ws_flow_run_announce_left($run_id, $event)` at the end of `ws_flow_run_leave()` (`flow_leave.php`), after its counted UPDATE to left and the skipped boxes. `ws_flow_leave()` hands it the rule's event; the body adds `left_on`, that event (order.cancelled, …), empty for a run about somebody gone. The owner gets no inbox line, as for a cancel.
 
 ## What does waiting.for say for an assistant?
 - `ws_flow_run_waiting_for()` reads the wait keys by pattern, staying pure: `assist:<job>` gives `for` assistant and `job_id` (`GET /workspace/assist-jobs/{id}`, GF3), `agent:<request>` gives agent and `request_id`, `ai:<step>` gives ai. Before GF5 these said `''`.

@@ -441,6 +441,7 @@ function pg_explorer_handle_catalog_create_group($type, $request, $user)
             UNIX_TIMESTAMP())");
 
     $group_id = mysqli_insert_id(db::$con);
+    pg_audit_record('create', 'product_groups', (int) $group_id);
 
     log_activity(lang(array('string' => 'The product group, {var:1}, was added.', 'vars' => $name)), $_SESSION['sessionusername']);
 
@@ -505,7 +506,10 @@ function pg_explorer_handle_catalog_rename($type, $request, $user)
             $sql_address_name = "address_name = '" . e(prepare_catalog_item_address_name($name, $item_id, 'product_group')) . "',";
         }
 
+        $audit_before = pg_audit_fetch('product_groups', $item_id);
         db("UPDATE product_groups SET name = '" . e($name) . "', " . $sql_short_description . $sql_address_name . " timestamp = UNIX_TIMESTAMP() WHERE id = '" . e($item_id) . "'");
+
+        pg_audit_record('update', 'product_groups', (int) $item_id, $audit_before);
 
         $old_name = (string) $group_row['name'];
 
@@ -902,7 +906,9 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                     'source_group_id' => $target_id,
                     'items' => array(array('kind' => 'group', 'id' => $item_id)));
 
+                $audit_before = pg_audit_fetch('product_groups', $item_id);
                 db("UPDATE product_groups SET parent_id = '" . e($target_id) . "' WHERE id = '" . e($item_id) . "'");
+                pg_audit_record('update', 'product_groups', $item_id, $audit_before);
 
                 $moved_groups[] = $item_id;
 
@@ -955,14 +961,6 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                     FROM products_groups_xref
                     WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')
                     LIMIT 1")));
-
-                db(
-                    "DELETE FROM products_groups_xref
-                    WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')");
-
-                if (mysqli_affected_rows(db::$con) > 0) {
-                    $listing_groups[$source_id] = $source_id;
-                }
             }
 
             $undo_steps = array_merge($undo_steps, pg_explorer_catalog_product_paste_undo($mode, $item_id, $source_id, $target_id, ($exists > 0), $listing_left));
@@ -985,7 +983,20 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 db(
                     "INSERT INTO products_groups_xref (product, product_group, sort_order, featured, featured_sort_order, new_date)
                     VALUES ('" . e($item_id) . "', '" . e($target_id) . "', '" . e($listing['sort_order']) . "', '" . e($listing['featured']) . "', '" . e($listing['featured_sort_order']) . "', '" . e($listing['new_date']) . "')");
+            }
 
+            // It leaves the group it was cut from once it is in the other.
+            if ($listing_left !== null) {
+                db(
+                    "DELETE FROM products_groups_xref
+                    WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')");
+
+                if (mysqli_affected_rows(db::$con) > 0) {
+                    $listing_groups[$source_id] = $source_id;
+                }
+            }
+
+            if ($exists == 0) {
                 // A variant added to a set gets the set's form.
                 pg_variant_set_form_joined($target_id, array($item_id));
 
@@ -1113,9 +1124,13 @@ function pg_explorer_handle_catalog_recycle($type, $request, $user)
             // to, so a group that arrives here twice in one batch does
             // not leave two records behind. The same statements every
             // other delete of a group writes (pg_catalog_bin_statements()).
+            $audit_groups = pg_audit_fetch_many('product_groups', $subtree);
+
             foreach (pg_catalog_bin_statements('product_group', $item_id, $subtree, (int) $map[$item_id]['parent_id'], $user['id']) as $statement) {
                 db($statement);
             }
+
+            pg_audit_record_many('recycle', 'product_groups', $audit_groups);
 
             log_activity(lang(array('string' => 'The product group, {var:1}, was moved to the Recycle Bin.', 'vars' => $map[$item_id]['name'])), $_SESSION['sessionusername']);
 
@@ -1251,6 +1266,7 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
             // would be in no list; it comes back under the root group, and
             // the answer says so.
             $target = pg_catalog_restore_target($item_id, $live_map, $binned_map, $root_id, $restoring);
+            $audit_groups = pg_audit_fetch_many('product_groups', $subtree);
 
             if ($target['reason'] !== '') {
                 db("UPDATE product_groups SET parent_id = '" . e($target['id']) . "' WHERE id = '" . e($item_id) . "'");
@@ -1272,6 +1288,8 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
                     seo_analysis_current = '0',
                     timestamp = UNIX_TIMESTAMP()
                 WHERE id IN (" . $sql_ids . ")");
+
+            pg_audit_record_many('restore', 'product_groups', $audit_groups);
 
             // The descendants carry no record of their own, but one may
             // have been binned in its own right before its parent was;
@@ -1485,6 +1503,26 @@ function pg_explorer_handle_catalog_purge($type, $request, $user)
 // it was, and turning it back on here would put a deleted product on
 // sale while it still sits in the bin.
 
+// The answer names the rows whose switch really changed ('switched'), and an
+// Undo sends those back with 'exact': each named row alone, no cascade, so a
+// product that was already off inside an unpublished group stays off.
+
+// The rows a status switch changed, of the items it wrote
+// (update_product_group_status()).
+function pg_explorer_catalog_enable_switched($written_items)
+{
+    $switched = array();
+
+    foreach ((array) $written_items as $written) {
+
+        if (!empty($written['changed'])) {
+            $switched[] = array('kind' => ($written['type'] === 'product_group') ? 'group' : 'product', 'id' => (int) $written['id']);
+        }
+    }
+
+    return $switched;
+}
+
 // The selected groups that no other selected group holds, in the order they
 // were asked for: a group under a selected one is written by that one's
 // cascade, so it is written once. A group outside the live map (binned or
@@ -1539,6 +1577,8 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
     }
 
     $changed = 0;
+    $exact = !empty($request['exact']);
+    $switched = array();
     $map = pg_catalog_group_map();
 
     // Where the products switched off go on being sold, selected themselves
@@ -1561,9 +1601,11 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
     }
 
     $written_products = array();
-    $top_groups = pg_explorer_catalog_enable_top_groups($group_ids, $map);
+    $top_groups = $exact
+        ? array_values(array_filter(array_unique($group_ids), function ($group_id) use ($map) { return isset($map[$group_id]); }))
+        : pg_explorer_catalog_enable_top_groups($group_ids, $map);
 
-    if (($enabled === '0') && $top_groups) {
+    if (($enabled === '0') && $top_groups && !$exact) {
         $on_sale_before = array_values(array_unique(array_merge($on_sale_before, pg_product_groups_going_off($top_groups))));
     }
 
@@ -1579,7 +1621,10 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
             $written_items = update_product_group_status(array(
                 'id' => $group_id,
                 'status' => ($enabled == '1') ? 'enabled' : 'disabled',
-                'user' => (int) $user['id']));
+                'user' => (int) $user['id'],
+                'alone' => $exact));
+
+            $switched = array_merge($switched, pg_explorer_catalog_enable_switched($written_items));
 
             foreach ((array) $written_items as $written) {
 
@@ -1637,6 +1682,7 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
             // (update_product_group_status()).
             if ((string) $product['enabled'] !== $enabled) {
 
+                $switched[] = array('kind' => 'product', 'id' => $item_id);
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
                 pg_tag_cloud_follow_products($item_id);
             }
@@ -1680,6 +1726,7 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
         'status' => ($changed > 0) ? 'success' : 'error',
         'request' => $type,
         'count' => $changed,
+        'switched' => $switched,
         'message_html' => $message_html,
         'message' => $message));
 }

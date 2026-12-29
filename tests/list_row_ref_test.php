@@ -155,7 +155,8 @@ function test_list_row_ref_file_manager()
 	pg_assert_contains("token: '<#' + item.kind + ':' + item.id + '>'", $explorer);
 	pg_assert_contains("(item.kind !== 'file') && (item.kind !== 'page')", $explorer);
 	pg_assert_contains("document.body.classList.contains('pg-assistant-on')", $explorer);
-	pg_assert_contains("window.pgAssistantPanel.ask(assistantRef(item),", $explorer);
+	pg_assert_contains("window.pgAssistantPanel.ask(asked,", $explorer);
+	pg_assert_contains("menuItem('bi-stars', L.ask_assistant, 'ask_assistant');", $explorer, 'with several picked too');
 	pg_assert_contains("'ask_assistant' => lang('Ask the assistant'),", $explorer);
 	pg_assert_contains("if (event.target.closest && event.target.closest('#assistant_panel')) { clearDropTargets(); return; }", $explorer);
 }

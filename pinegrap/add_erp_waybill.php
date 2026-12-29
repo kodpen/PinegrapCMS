@@ -323,9 +323,10 @@ if (!$_POST) {
     $addresses = ($noted_order_id > 0) ? erp_waybill_addresses_read($noted_order_id) : null;
     if (($addresses !== null) && $addresses['missing']) {
         $part = (count($addresses['rows']) === 1) ? erp_waybill_addresses_part($addresses['rows'][0]) : '';
+        $held = erp_waybill_addresses_held($addresses);
         $liveform_document->add_notice(h(($part !== '') ? lang(array('string' => 'The goods of the order: {var:1}.', 'vars' => $part))
             : lang(array('string' => 'Addresses of the order with goods on no delivery note yet: {var:1}.', 'vars' => (string) count($addresses['missing']))))
-            . ' <a href="add_erp_waybill.php?order_id=' . $noted_order_id . '">' . lang('Write the next one') . '</a>');
+            . ' ' . (($held !== null) ? h(erp_waybill_units_held_text($held)) : '<a href="add_erp_waybill.php?order_id=' . $noted_order_id . '">' . lang('Write the next one') . '</a>'));
     }
 
     // What the note filled in elsewhere, said once.

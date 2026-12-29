@@ -153,7 +153,6 @@
                     return h.api('ws_task_delegation', { task_id: task.id });
                 }).then(function (data) {
                     var was = state.open;
-                    var files = filesMade(state);
 
                     // Nothing new: an open live page or a playing video of
                     // an earlier run goes on.
@@ -168,10 +167,6 @@
                         remade(data.delegation);
                     } else {
                         update(data.delegation);
-                    }
-
-                    if (filesMade(state) > files) {
-                        h.freshTask(task.id);
                     }
 
                     if (was && !state.open && onChange) {
@@ -268,10 +263,23 @@
             return box;
         }
 
-        // The runs' cards that changed, in place; the rest is not touched.
-        function remade(delegation) {
+        // The new state, whoever brought it: the reading above, an action's
+        // answer, a posted note. The open task is drawn anew when a run's
+        // file joined it, for "Files", the cover and the description.
+        function take(delegation) {
+            var files = filesMade(state);
+
             state = delegation;
             task.delegation = delegation;
+
+            if (visible() && (filesMade(state) > files)) {
+                h.freshTask(task.id);
+            }
+        }
+
+        // The runs' cards that changed, in place; the rest is not touched.
+        function remade(delegation) {
+            take(delegation);
             state.runs.forEach(function (item) {
                 var old = madeBoxes[item.id];
                 var now = old ? madeBox(item) : null;
@@ -286,17 +294,11 @@
 
         // Read at once: a piece was finished, or a new run started.
         function reread() {
-            var files = filesMade(state);
-
             h.api('ws_task_delegation', { task_id: task.id }).then(function (data) {
                 if (!state.open && !data.delegation.open) {
                     remade(data.delegation);
                 } else {
                     update(data.delegation);
-                }
-
-                if (visible() && (filesMade(state) > files)) {
-                    h.freshTask(task.id);
                 }
             }).catch(function () {});
         }
@@ -616,8 +618,7 @@
                 return;
             }
 
-            state = delegation;
-            task.delegation = delegation;
+            take(delegation);
             draw();
             schedule();
         }

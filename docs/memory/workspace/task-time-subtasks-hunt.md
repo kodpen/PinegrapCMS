@@ -13,6 +13,10 @@ description: Bug hunt of Workspace task time logs and sub-tasks (task_time.php, 
 
 - Later (2026-12-16): Add time and the edit form refused "2 hours", "30 mins" and "45 minutes", words a task's estimate takes (`ws_parse_estimate_words()`); `ws_task_time_parse()` now reads hour(s), hrs, mins and minute(s) too. Days stay refused.
 
+## What do two calls on one task at the same moment do? (#22922)
+- One checklist item made a task twice at once (a double tap, two people, an assistant's parallel calls) is made once: `ws_checklist_in_turn()` (`task_work.php`) lets the writes of one list wait for each other, for `ws_subtask_create()`, `ws_checklist_item_task()` and `ws_task_item_add()`; the second is told a task was already made. Before, 12 of 15 pairs made two sub-tasks and 4 of 15 two tasks from a message.
+- A repeat set twice at once on a task with no date left two running series in 19 of 30 tries, each handing out its own copies: `ws_recurrence_save()` read the task again after giving it today and compared the tie with the other call's series. It now compares with the series read at the start. A task doubled before the fix keeps its second series until that is ended.
+
 ## What was opened as an issue?
 - #15341: a cancelled sub-task leaves its item on the parent unticked and locked, so the bar never reaches n/n, while `subtasks_completed` counts it closed. Which behaviour is right is a product decision.
 

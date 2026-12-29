@@ -220,7 +220,7 @@ $construction_css = implode("\n", array(
 
 return array(
     'name'        => lang('Construction Firm'),
-    'version'     => '2.1.12',
+    'version'     => '2.1.13',
     'framework'   => 'bootstrap5',
     'order'       => 89,
     'icon'        => 'bi-bricks',
@@ -277,7 +277,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Construction Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the construction firm.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

@@ -483,7 +483,7 @@ $people = array(
 $figures = array(
     array('value' => '2', 'label' => lang('Stages under one roof')),
     array('value' => '400', 'label' => lang('Performances a year')),
-    array('value' => '180,000', 'label' => lang('Seats sold each season')),
+    array('value' => lang('180,000'), 'label' => lang('Seats sold each season')),
     array('value' => '600', 'label' => lang('Young people in the youth theatre')),
 );
 

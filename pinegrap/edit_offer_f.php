@@ -1591,7 +1591,6 @@ function _pg_offer_save($clean, $user, $username = null, $activity = null, &$war
         $offer_id = (int) mysqli_insert_id(db::$con);
     } else {
         db("UPDATE offers SET " . implode(', ', $assignments) . " WHERE id = '" . e($offer_id) . "'");
-        db("DELETE FROM offers_offer_actions_xref WHERE offer_id = '" . e($offer_id) . "'");
     }
 
     // Key codes point at an offer by its code, so a changed code takes them
@@ -1613,15 +1612,13 @@ function _pg_offer_save($clean, $user, $username = null, $activity = null, &$war
             $warnings[] = _pg_offer_whatsapp_unfit_warning($unfit);
         }
     }
-    foreach ($action_ids as $action_id) {
-        db("INSERT INTO offers_offer_actions_xref (offer_id, offer_action_id)
-            VALUES ('" . e($offer_id) . "', '" . e($action_id) . "')");
-    }
 
     // Conditions that do not fit the offer_rules row live in their own table,
     // keyed by the offer, so they are never shared with another offer and are
-    // rewritten wholesale here.
+    // rewritten wholesale here. Before the links to the actions: a new offer
+    // whose conditions are refused then gives no discount.
     _pg_offer_conditions_write($offer_id, $clean['conditions'], $clean['actions']);
+    _pg_offer_links_write('offers_offer_actions_xref', 'offer_id', $offer_id, 'offer_action_id', $action_ids);
 
     if ($activity !== null) {
         log_activity($activity, $who);
@@ -1683,6 +1680,16 @@ function _pg_offer_cart_conditions($conditions)
     return $kept;
 }
 
+// Puts the ids of a link table in place of the ones it has; a refused write
+// leaves those and stops the save.
+function _pg_offer_links_write($table, $key, $id, $column, $values)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+    if (!pg_list_links_replace($table, $key, $id, $column, $values)) {
+        output_error(lang('Query failed.'));
+    }
+}
+
 // Rewrites the offer_conditions rows of one offer. Called on every save, so a
 // condition the operator removed disappears with it. Silent on an installation
 // that has not run the 2026.4.4 upgrade yet: there the type is not offered
@@ -1692,53 +1699,35 @@ function _pg_offer_conditions_write($offer_id, $conditions, $actions = array())
     if (!_pg_offer_conditions_table()) {
         return;
     }
-    db("DELETE FROM offer_conditions WHERE offer_id = '" . e($offer_id) . "'");
+    $rows = array();
     $tiers = _pg_offer_action_tiers($actions);
     if ($tiers) {
-        db("INSERT INTO offer_conditions (offer_id, type, int_value, text_value)
-            VALUES (
-                '" . e($offer_id) . "',
-                'tiers',
-                '0',
-                '" . e(_pg_offer_tiers_text($tiers)) . "')");
+        $rows[] = array('type' => 'tiers', 'int_value' => 0, 'text_value' => _pg_offer_tiers_text($tiers));
     }
     foreach ($conditions as $condition) {
         if ($condition['type'] == 'product group') {
-            db("INSERT INTO offer_conditions (offer_id, type, int_value, text_value)
-                VALUES (
-                    '" . e($offer_id) . "',
-                    'product group',
-                    '" . e((int) $condition['quantity']) . "',
-                    '" . e(implode(',', array_map('intval', $condition['group_ids']))) . "')");
+            $int_value = $condition['quantity'];
+            $text_value = implode(',', array_map('intval', $condition['group_ids']));
         } elseif ($condition['type'] == 'cart quantity') {
-            db("INSERT INTO offer_conditions (offer_id, type, int_value, text_value)
-                VALUES (
-                    '" . e($offer_id) . "',
-                    'cart quantity',
-                    '" . e((int) $condition['quantity']) . "',
-                    '')");
+            $int_value = $condition['quantity'];
+            $text_value = '';
         } elseif ($condition['type'] == 'usage limit') {
-            db("INSERT INTO offer_conditions (offer_id, type, int_value, text_value)
-                VALUES (
-                    '" . e($offer_id) . "',
-                    'usage limit',
-                    '" . e((int) $condition['total_limit']) . "',
-                    '" . e((int) $condition['customer_limit']) . "')");
+            $int_value = $condition['total_limit'];
+            $text_value = (string) (int) $condition['customer_limit'];
         } elseif ($condition['type'] == 'new customer') {
-            db("INSERT INTO offer_conditions (offer_id, type, int_value, text_value)
-                VALUES (
-                    '" . e($offer_id) . "',
-                    'new customer',
-                    '" . e((int) $condition['days']) . "',
-                    '" . e($condition['mode']) . "')");
+            $int_value = $condition['days'];
+            $text_value = (string) $condition['mode'];
         } elseif ($condition['type'] == 'contact group') {
-            db("INSERT INTO offer_conditions (offer_id, type, int_value, text_value)
-                VALUES (
-                    '" . e($offer_id) . "',
-                    'contact group',
-                    '" . e((int) $condition['group_id']) . "',
-                    '')");
+            $int_value = $condition['group_id'];
+            $text_value = '';
+        } else {
+            continue;
         }
+        $rows[] = array('type' => $condition['type'], 'int_value' => (int) $int_value, 'text_value' => $text_value);
+    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+    if (!pg_list_rows_replace('offer_conditions', 'offer_id', $offer_id, $rows)) {
+        output_error(lang('Query failed.'));
     }
 }
 
@@ -1781,7 +1770,9 @@ function _pg_offer_rule_write($offer_id, $current_rule_id, $conditions, $offer_c
         }
     }
 
+    // The products first, so a refused one leaves the rule as it was.
     if ($target_id > 0) {
+        _pg_offer_links_write('offer_rules_products_xref', 'offer_rule_id', $target_id, 'product_id', $product_ids);
         db("UPDATE offer_rules SET
                 name = '" . e($name) . "',
                 required_subtotal = '" . e($subtotal) . "',
@@ -1789,7 +1780,6 @@ function _pg_offer_rule_write($offer_id, $current_rule_id, $conditions, $offer_c
                 user = '" . e($user['id']) . "',
                 timestamp = UNIX_TIMESTAMP()
             WHERE id = '" . e($target_id) . "'");
-        db("DELETE FROM offer_rules_products_xref WHERE offer_rule_id = '" . e($target_id) . "'");
     } else {
         db("INSERT INTO offer_rules (name, required_subtotal, required_quantity, user, timestamp)
             VALUES (
@@ -1799,10 +1789,7 @@ function _pg_offer_rule_write($offer_id, $current_rule_id, $conditions, $offer_c
                 '" . e($user['id']) . "',
                 UNIX_TIMESTAMP())");
         $target_id = (int) mysqli_insert_id(db::$con);
-    }
-    foreach ($product_ids as $product_id) {
-        db("INSERT INTO offer_rules_products_xref (offer_rule_id, product_id)
-            VALUES ('" . e($target_id) . "', '" . e($product_id) . "')");
+        _pg_offer_links_write('offer_rules_products_xref', 'offer_rule_id', $target_id, 'product_id', $product_ids);
     }
     return $target_id;
 }
@@ -1919,15 +1906,12 @@ function _pg_offer_action_write($offer_id, $action, $offer_code, $products, $use
     $assignments[] = "user = '" . e($user['id']) . "'";
     $assignments[] = "timestamp = UNIX_TIMESTAMP()";
     if ($target_id > 0) {
+        _pg_offer_links_write('offer_actions_shipping_methods_xref', 'offer_action_id', $target_id, 'shipping_method_id', $action['shipping_method_ids']);
         db("UPDATE offer_actions SET " . implode(', ', $assignments) . " WHERE id = '" . e($target_id) . "'");
-        db("DELETE FROM offer_actions_shipping_methods_xref WHERE offer_action_id = '" . e($target_id) . "'");
     } else {
         db("INSERT INTO offer_actions SET " . implode(', ', $assignments));
         $target_id = (int) mysqli_insert_id(db::$con);
-    }
-    foreach ($action['shipping_method_ids'] as $method_id) {
-        db("INSERT INTO offer_actions_shipping_methods_xref (offer_action_id, shipping_method_id)
-            VALUES ('" . e($target_id) . "', '" . e($method_id) . "')");
+        _pg_offer_links_write('offer_actions_shipping_methods_xref', 'offer_action_id', $target_id, 'shipping_method_id', $action['shipping_method_ids']);
     }
     return $target_id;
 }

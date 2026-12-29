@@ -153,6 +153,7 @@ function erp_drawer_account($account_id)
     $balance = (int) $statement['closing'];
     $balance_class = ($balance > 0) ? 'fg-success' : (($balance < 0) ? 'fg-danger' : 'fg-secondary');
     $balance_side = ($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : '');
+    $deposit = erp_held_deposit_beside(array($account_id => $balance))[$account_id] ?? '';
 
     // An account kept in another currency also shows its own-currency
     // position, as the list and the account screen do: from the same ledger,
@@ -180,7 +181,7 @@ function erp_drawer_account($account_id)
         <span class="fg-secondary">' . h($balance_side) . '</span>
         ' . $output_balance_fc . '
         ' . (((string) $account['status'] === 'passive') ? '<span class="badge theme-secondary ms-auto">' . lang('Passive') . '</span>' : '') . '
-    </div>' . erp_drawer_facts(array(
+    </div>' . (($deposit !== '') ? '<p class="small mb-5">' . h($deposit) . '</p>' : '') . erp_drawer_facts(array(
         lang('Type') => h($kinds[$account['kind']] ?? $account['kind']),
         erp_tax_id_label((string) $account['country_code']) => h((string) $account['tax_number'])
             . (((int) $account['einvoice_user'] === 1) ? ' <span class="badge theme-success">' . lang('e-Invoice taxpayer') . '</span>' : ''),

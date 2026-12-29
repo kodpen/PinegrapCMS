@@ -15,5 +15,5 @@ description: Contacts and Products exports write every column their importer rea
 - 1 or 0, and an empty cell for a contact nobody asked (`opt_in_unasked`): a 0 is a clear no to the importer and opts out every contact of the address (`contact-import-opt-in.md`).
 
 ## Where does a new column go?
-- At the end: contacts after the affiliate columns, products after the customs block. No older column moves; the importers read headings, not positions (`csv-exports.md`).
-- A column the importer reads only where the table has it (`compare_at_price`, `hs_code`, `origin_country`) is exported on the same `*_ready()` condition.
+- At the end: contacts after the affiliate columns, products after the last one there. No older column moves; the importers read headings, not positions (`csv-exports.md`).
+- A column the importer reads only where the table has it (`compare_at_price`, `hs_code`, `origin_country`, `content_amount`, `content_unit`) is exported on the same `*_ready()` condition.

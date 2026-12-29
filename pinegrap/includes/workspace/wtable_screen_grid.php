@@ -201,6 +201,104 @@ function ws_wtable_grid_cell_change($column_id, $column, $raw, $revision)
 }
 
 /**
+ * What a person changed on a row that somebody else may have written since:
+ * the cells typed other than they stood when the form was drawn, those of
+ * them that may be laid over the row as it is now, and those the other
+ * person changed too, to another value. A cell both gave the same value is
+ * neither. A cell whose earlier value is not known counts as the other's
+ * when it differs from what is stored. Pure.
+ *
+ * @param array $columns column id => column
+ * @param array $stored  column id => value the row holds now
+ * @param array $was     column id => the field's value when it was drawn
+ * @param array $typed   column id => the field's value as posted
+ * @return array changed (ids), cells (id => value to write), clash (ids)
+ */
+function ws_wtable_grid_cells_onto($columns, $stored, $was, $typed)
+{
+    $out = array('changed' => array(), 'cells' => array(), 'clash' => array());
+
+    foreach ($columns as $id => $column) {
+        $id = (string) $id;
+
+        if (!isset($typed[$id]) || !is_string($typed[$id]) || !ws_wtable_type_stores((string) $column['type'])) {
+            continue;
+        }
+
+        // Read as the store would be given them, so that a browser's line
+        // breaks or a figure written another way are no change.
+        $read = function ($raw) use ($column) {
+            return json_encode(ws_wtable_screen_cell_from_form($column, str_replace(array("\r\n", "\r"), "\n", $raw)), JSON_PARTIAL_OUTPUT_ON_ERROR);
+        };
+        $now = $read(ws_wtable_screen_cell_to_form($column, $stored[$id] ?? null));
+        $before = (isset($was[$id]) && is_string($was[$id])) ? $read($was[$id]) : null;
+        $mine = $read($typed[$id]);
+
+        if ($mine === (($before === null) ? $now : $before)) {
+            continue;
+        }
+
+        $out['changed'][] = $id;
+
+        if ($mine === $now) {
+            continue;
+        }
+
+        if ($before === $now) {
+            $out['cells'][$id] = ws_wtable_screen_cell_from_form($column, $typed[$id]);
+        } else {
+            $out['clash'][] = $id;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Write a change made in the grid or the row drawer. When the row was
+ * written meanwhile, the cells the person changed are laid over it as it
+ * is now, so that two people filling two cells of one row both keep their
+ * figure; a cell both changed is refused (clash) and nothing is written.
+ *
+ * @param array      $viewer
+ * @param array      $table
+ * @param array      $row     ws_wtable_row()
+ * @param array      $change  cells, revision (ws_wtable_row_update() input)
+ * @param array      $columns column id => column
+ * @param array      $typed   column id => the field's value as posted
+ * @param array|null $was     column id => the field's value when it was
+ *                            drawn; null when the form did not say
+ * @return array ws_wtable_row_update()'s answer; clash: ids both changed
+ */
+function ws_wtable_grid_row_save($viewer, $table, $row, $change, $columns, $typed, $was)
+{
+    $result = ws_wtable_row_update($viewer, $table, $row, $change);
+
+    // Another write may come between the read and the write: read again.
+    for ($try = 0; ($try < 3) && is_array($was) && ($result['error'] === 'changed_meanwhile'); $try++) {
+        $now = ws_wtable_row((int) $table['id'], (int) $row['id']);
+
+        if (!$now) {
+            return ws_wtable_refusal('not_found', '', 404);
+        }
+
+        $onto = ws_wtable_grid_cells_onto($columns, ws_wtable_cells_decode($now['cells'] ?? null), $was, $typed);
+
+        if (!empty($onto['clash'])) {
+            return $result + array('clash' => $onto['clash']);
+        }
+
+        if (empty($onto['cells'])) {
+            return array('ok' => true, 'error' => '', 'field' => '', 'status' => 200, 'revision' => (int) $now['revision']);
+        }
+
+        $result = ws_wtable_row_update($viewer, $table, $now, array('cells' => $onto['cells'], 'revision' => (int) $now['revision']));
+    }
+
+    return $result;
+}
+
+/**
  * A refused cell in the store's words: the code the store gave that cell,
  * else the refusal as a whole (a key taken names its rows). Pure but for
  * lang().
@@ -566,12 +664,15 @@ function ws_wtable_grid_text_rows($value, $per_line = 56, $max = 30)
  *
  * @param array $drawer action, title, icon, form (hidden fields and fields,
  *                      HTML), submit (the button's text), delete (HTML, or
- *                      empty on a new row)
+ *                      empty on a new row), refused (why the last save was
+ *                      refused, said above the fields: the page's notice
+ *                      stands behind the drawer)
  * @return string HTML
  */
 function ws_wtable_grid_row_drawer($drawer)
 {
     $new = ((string) $drawer['delete'] === '');
+    $refused = (string) ($drawer['refused'] ?? '');
 
     return '
     <dialog class="drawer drawer-end ws-wt-drawer" id="ws-wt-row-form" aria-labelledby="ws-wt-row-form-title"' . ($new ? ' data-ws-wt-new="1"' : '') . '>
@@ -581,7 +682,7 @@ function ws_wtable_grid_row_drawer($drawer)
                 <h5 class="drawer-title flex-grow-1 mb-0" id="ws-wt-row-form-title">' . h((string) $drawer['title']) . '</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
-            <div class="drawer-body">' . $drawer['form'] . '</div>
+            <div class="drawer-body">' . (($refused !== '') ? '<div class="alert theme-danger small mb-3" role="alert">' . h($refused) . '</div>' : '') . $drawer['form'] . '</div>
             <div class="drawer-footer d-flex align-items-center gap-3">'
                 . ($new ? '<span class="flex-grow-1"></span>' : '<span class="me-auto">' . $drawer['delete'] . '</span>')
                 . '<button type="submit" class="pg-button pg-button-fill pg-button-sm">' . h((string) $drawer['submit']) . '</button>
@@ -650,7 +751,7 @@ function ws_wtable_grid_totals_html($columns, $rows, $can_write)
 
     foreach (ws_wtable_rows_totals($columns, $rows) as $column_id => $totals) {
         foreach ($names as $key => $label) {
-            $texts[(string) $column_id][$key] = ws_wtable_query_total_text($columns[$column_id], $totals[$key]);
+            $texts[(string) $column_id][$key] = ws_wtable_query_total_text($columns[$column_id], ($key === 'avg') ? ws_wtable_average_short($columns[$column_id], $totals[$key]) : $totals[$key]);
         }
     }
 
@@ -785,10 +886,15 @@ function ws_wtable_grid_style()
         font-size: var(--pg-text-meta);
         font-weight: var(--pg-weight-regular);
         color: var(--pg-fg-3);
+        /* A collapsed border stays behind when the foot is held at the edge
+           and the rows show through its place: the line is drawn in the
+           cells, and one above them covers the top edge of the foot. */
+        border-block: 0;
+        box-shadow: inset 0 -1px 0 var(--pg-border-color), 0 -1px 0 var(--pg-border-color);
     }
     .ws-wt-total-name > span {
         position: absolute;
-        inset-block: 0;
+        inset-block: 0 1px;
         inset-inline-start: 0;
         display: flex;
         align-items: center;
@@ -879,6 +985,11 @@ function ws_wtable_grid_style()
         max-width: 24rem;
         white-space: normal;
     }
+    /* Narrower than its column, a figure still ends at the edge of its cell. */
+    .ws-wt-grid td.text-end > .ws-wt-cell,
+    .ws-wt-grid td.text-end > .ws-wt-cell-note {
+        margin-inline-start: auto;
+    }
     .ws-wt-col-button {
         display: inline-flex;
         align-items: center;
@@ -914,6 +1025,106 @@ function ws_wtable_grid_style()
     }
 }
 </style>';
+}
+
+/**
+ * The grid on paper, printed after ws_wtable_grid_style(): the panel's own
+ * print rules (backend.src.css, "A panel screen on paper") do not know its
+ * scroll box, so every row and column is let out of it, nothing is held at
+ * an edge, a long text goes on in the next line and what is only there to
+ * be pressed is left out. Pure.
+ *
+ * @return string a <style> element
+ */
+function ws_wtable_grid_paper_style()
+{
+    return '<style>
+.ws-wt-paper {
+    display: none;
+}
+@layer custom {
+    @media print {
+        .ws-wt-paper {
+            display: block !important;
+        }
+        .ws-wt-grid {
+            overflow: visible !important;
+            max-height: none !important;
+        }
+        .ws-wt-grid > .table {
+            width: 100% !important;
+        }
+        /* The room under the card could make an empty last sheet. */
+        #ws-wt-rows {
+            margin-bottom: 0 !important;
+        }
+        .ws-shell-main:has(.ws-wt-grid) {
+            padding-bottom: 0 !important;
+        }
+        .ws-wt-grid tr > :first-child,
+        .ws-wt-grid thead th,
+        .ws-wt-grid tfoot,
+        .ws-wt-total-name > span {
+            position: static !important;
+        }
+        .ws-wt-grid tr > :first-child::after {
+            content: none !important;
+        }
+        .ws-wt-total-name > span {
+            padding: 0 !important;
+        }
+        /* Paper has no shadows: the lines of the totals are borders again. */
+        .ws-wt-totals > tr > * {
+            border-bottom: 1px solid var(--pg-border-color) !important;
+            box-shadow: none !important;
+        }
+        .ws-wt-grid > .table > * > tr > :is(th, td) {
+            width: auto !important;
+            height: auto !important;
+            padding: 3px 4px !important;
+            font-size: 11px !important;
+            line-height: 1.3 !important;
+            vertical-align: top;
+        }
+        .ws-wt-grid .ws-wt-cell {
+            min-width: 0 !important;
+            max-width: none !important;
+            overflow: visible;
+            white-space: normal;
+            overflow-wrap: break-word;
+        }
+        .ws-wt-col-button {
+            display: contents !important;
+        }
+        .ws-wt-col-caret,
+        .ws-wt-handle,
+        .ws-wt-cell-note,
+        .ws-wt-pager,
+        .ws-wt-grid:has(.ws-wt-add-head) > .table > * > tr > :nth-last-child(-n+2) {
+            display: none !important;
+        }
+    }
+}
+</style>';
+}
+
+/**
+ * What the paper says while the page lists some of the rows alone: how many
+ * of how many, and what lists them all. '' when every row is listed. Pure
+ * but for lang().
+ *
+ * @param int $listed the rows on the page
+ * @param int $kept   the rows of the view: all, or those the filter keeps
+ * @return string HTML, seen on paper only
+ */
+function ws_wtable_grid_paper_note($listed, $kept)
+{
+    if ((int) $listed >= (int) $kept) {
+        return '';
+    }
+
+    return '<p class="ws-wt-paper p-4">' . h(lang(array('string' => 'This print holds {var:1} of {var:2} rows. "List every row" under the table prints them all.',
+        'vars' => array((int) $listed, (int) $kept)))) . '</p>';
 }
 
 /**

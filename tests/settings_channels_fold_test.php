@@ -84,6 +84,11 @@ function test_settings_channels_fold_switch_lines()
 	pg_assert_same(lang('Voice and video calls') . ' · ' . lang('your own relay server'), $relay['line'], 'calls with a relay of the site\'s own');
 	pg_assert_same(array(lang('On'), 'pg-tone-teal'), $relay['pill'], 'calls on');
 
+	$lost = ws_channels_fold_calls(true, true, true);
+	pg_assert_contains('cannot be read', $lost['line'], 'a relay whose secret does not open is not used by any call');
+	pg_assert_true($lost['attention']);
+	pg_assert_false(ws_channels_fold_calls(false, true, true)['attention'], 'nothing is missed while calls are off');
+
 	$none = ws_channels_fold_calls(false, false);
 	pg_assert_same(lang('Voice and video calls') . ' · ' . lang('no relay of your own'), $none['line'], 'calls without a relay');
 	pg_assert_same(array(lang('Off'), 'pg-tone-gray'), $none['pill'], 'calls off');

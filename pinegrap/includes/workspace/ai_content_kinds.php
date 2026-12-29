@@ -67,9 +67,9 @@ function ws_ai_content_kinds()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'       => array('text', 100, lang('Menu Item Name'), 'name'),
+                'name'       => array('text', 100, lang('Menu Item Name'), 'name', 'whole'),
                 'page_id'    => array('int', array(0, 2147483647), lang('Page'), 'link_page_id'),
-                'url'        => array('text', 255, lang('URL'), 'link_url'),
+                'url'        => array('text', 255, lang('URL'), 'link_url', 'whole'),
                 'new_window' => array('bool', 0, lang('Open in a new window'), '__new_window'),
                 'parent_id'  => array('int', array(0, 2147483647), lang('Parent Menu Item'), 'parent_id'),
             ),
@@ -90,14 +90,14 @@ function ws_ai_content_kinds()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'             => array('text', 100, lang('Name'), 'name'),
+                'name'             => array('text', function_exists('pg_short_link_name_max') ? pg_short_link_name_max() : 100, lang('Name'), 'name', 'whole'),
                 'destination_type' => array('enum', $destinations, lang('Destination Type'), 'destination_type'),
                 'page_id'          => array('int', array(0, 2147483647), lang('Page'), 'page_id'),
                 'product_group_id' => array('int', array(0, 2147483647), lang('Product Group'), 'product_group_id'),
                 'product_id'       => array('int', array(0, 2147483647), lang('Product'), 'product_id'),
-                'url'              => array('text', 255, lang('Destination URL'), 'url'),
+                'url'              => array('text', function_exists('pg_short_link_url_max') ? pg_short_link_url_max() : 255, lang('Destination URL'), 'url', 'whole'),
                 'file_id'          => array('int', array(0, 2147483647), lang('File'), 'file_id'),
-                'tracking_code'    => array('text', 100, lang('Tracking Code'), 'tracking_code'),
+                'tracking_code'    => array('text', 100, lang('Tracking Code'), 'tracking_code', 'whole'),
             ),
             'tier3'    => array('name', 'destination_type', 'page_id', 'product_group_id', 'product_id', 'url', 'file_id'),
             'guide'    => 'A link that opens for good under its name (an address at the root of the site, shared with pages and files). destination_type page (page_id), product_group (product_group_id and page_id: its catalog or catalog detail page), product (product_id and page_id: its catalog detail page), url (an address) or file (file_id). tracking_code is read by a page only. delete sends it to the Recycle Bin where the site has one. One-time and timed links are made on the short links screen',
@@ -114,7 +114,7 @@ function ws_ai_content_kinds()
             'required' => array('name'),
             'names'    => array('folder_name'),
             'fields'   => array(
-                'name' => array('text', 100, lang('Name'), 'folder_name'),
+                'name' => array('text', 100, lang('Name'), 'folder_name', 'whole'),
             ),
             'create'   => array(
                 'parent_id' => array('int', array(1, 2147483647), lang('Parent Folder'), ''),
@@ -167,6 +167,41 @@ function ws_ai_content_menu_link($values)
     }
 
     return $out;
+}
+
+/**
+ * The fields of a menu item's change with what its link takes with it: the
+ * address as it is stored, so the card and an Undo hold what the item will,
+ * and the page or address the new link takes the place of, so the card says
+ * it goes and an Undo brings it back. Pure.
+ *
+ * @param array      $fields field => value, as they were sent
+ * @param array|null $record the item before the change, null for a new one
+ * @param string     $path   the site's path, ending with /
+ * @return array
+ */
+function ws_ai_content_menu_link_fill($fields, $record, $path)
+{
+    $url = is_string($fields['url'] ?? null) ? trim($fields['url']) : '';
+
+    if (($url !== '') && (mb_strlen($url, 'UTF-8') <= 255)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php');
+        $fields['url'] = pg_menu_item_url_stored($url, $path);
+    }
+
+    if (!is_array($record)) {
+        return $fields;
+    }
+
+    if (($url !== '') && !isset($fields['page_id']) && ((int) ($record['link_page_id'] ?? 0) > 0)) {
+        $fields['page_id'] = 0;
+    }
+
+    if (is_scalar($fields['page_id'] ?? null) && ((int) $fields['page_id'] > 0) && !isset($fields['url']) && ((string) ($record['link_url'] ?? '') !== '')) {
+        $fields['url'] = '';
+    }
+
+    return $fields;
 }
 
 /**
@@ -250,6 +285,34 @@ function ws_ai_content_short_link_request($values, $record = null)
     }
 
     return $request;
+}
+
+/**
+ * The first value a short link of this destination type would not keep: the
+ * writer empties what the type does not use, so the change would be told as
+ * applied with the link as it was. An empty value loses nothing. Pure.
+ *
+ * @param array  $values the values given
+ * @param string $type   the destination type the link has afterwards
+ * @return string the field, or ''
+ */
+function ws_ai_content_short_link_unkept($values, $type)
+{
+    $kept = array(
+        'page'          => array('page_id', 'tracking_code'),
+        'product_group' => array('page_id', 'product_group_id', 'tracking_code'),
+        'product'       => array('page_id', 'product_id', 'tracking_code'),
+        'url'           => array('url'),
+        'file'          => array('file_id'),
+    );
+
+    foreach (array('page_id', 'product_group_id', 'product_id', 'url', 'file_id', 'tracking_code') as $name) {
+        if (isset($kept[$type]) && !empty($values[$name]) && !in_array($name, $kept[$type], true)) {
+            return $name;
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -434,7 +497,15 @@ function ws_ai_content_short_link_columns($values, $record = null)
     $destination = array('destination_type', 'page_id', 'product_group_id', 'product_id', 'url', 'file_id', 'tracking_code');
 
     if (!is_array($record) || array_intersect($destination, array_keys((array) $values))) {
-        $read = pg_short_link_read_request(ws_ai_content_short_link_request((array) $values, $record), null, $record);
+        $request = ws_ai_content_short_link_request((array) $values, $record);
+        $unkept = ws_ai_content_short_link_unkept((array) $values, (string) $request['destination_type']);
+
+        if ($unkept !== '') {
+            return array('error' => lang(array('string' => 'A short link whose destination type is {var:1} does not use {var:2}. Give destination_type with it, or leave it out.',
+                'vars' => array((string) $request['destination_type'], $unkept))));
+        }
+
+        $read = pg_short_link_read_request($request, null, $record);
 
         if (isset($read['error'])) {
             return array('error' => $read['message']);

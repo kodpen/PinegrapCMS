@@ -10,7 +10,8 @@ description: How the assistant box's trial writes nothing: one guard in propose_
 - Never pending: the job does not wait, apply-at-once skips it, `ws_assist_counts()` counts it rejected. The read says the arrow a run would leave by in the record's "Job ended" line, and drops the job's pill.
 - No hourly look waits on a trial: a read past the box's Longest time stops it (`ws_assist_job_stop()`, `time`); records not reached read "Not reached".
 - `ask_question` and `note_for_next_time` call `ws_assist_trial_held()` at their own case: the question is logged (`question` with `text`), nobody is asked, the item is not marked; a note is not kept. So do the makers (pictures, designs, live pages, documents, a post's draft, a scheduled action, a bulk change), logged as `would`.
-- A bulk change and an edit of a live page are held after their limits and refusals, so a trial is refused what a run is.
+- A bulk change and an edit of a live page are held after their limits and refusals, so a trial is refused what a run is. A bulk change is kept in `$state['trial_changes']` with its number of records, so the most changes of the box hold several together.
+- "Made things a run" holds in a trial too: each new thing takes a place in `$state['trial_made']` (`ws_assist_trial_made()`), the same call again and a change of a design none. Before #22806 a trial never met either limit and promised more than a run gives.
 - `ws_assist_trial_tool_kinds()` names every tool (read, end, propose, send); the test walks `ws_assist_tools()` and the cases of `ws_assist_tool_run()` and fails for a tool it does not name.
 
 ## Where is a trial proposal refused?

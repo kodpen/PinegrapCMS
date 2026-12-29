@@ -510,6 +510,15 @@ function pg_panel_software_update($request, $action)
             // it left goes before the backup needs the disk.
             pg_extract_archive_unfinished(pg_update_run_key(), true);
 
+            $server_error = pg_vendor_update_server_error();
+
+            if ($server_error !== '') {
+                respond(array(
+                    'status' => 'error',
+                    'message' => $server_error
+                ));
+            }
+
             $server = pg_update_server_version($repair ? 'repair' : 'update');
 
             if ($server['error'] === 'curl_missing') {

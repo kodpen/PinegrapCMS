@@ -580,7 +580,7 @@ function pg_data_rows_limits()
  */
 function pg_data_rows_kind($do)
 {
-    $kinds = array('start' => 'start', 'list' => 'read', 'mine' => 'read', 'add' => 'write', 'update' => 'write', 'delete' => 'write');
+    $kinds = array('start' => 'start', 'who' => 'start', 'list' => 'read', 'mine' => 'read', 'add' => 'write', 'update' => 'write', 'delete' => 'write');
 
     return (is_string($do) && isset($kinds[$do])) ? $kinds[$do] : '';
 }
@@ -1034,7 +1034,7 @@ function pg_data_rows_people($table_id)
 /**
  * A refusal as data_rows.php sends it.
  *
- * @param string $code   closed, sign_in, token, invalid, not_found,
+ * @param string $code   closed, sign_in, token, person, invalid, not_found,
  *                       changed_meanwhile, limit or captcha
  * @param string $message
  * @param int    $column the column a value or a condition is refused on, 0 for none
@@ -1042,12 +1042,13 @@ function pg_data_rows_people($table_id)
  */
 function pg_data_rows_refused($code, $message = '', $column = 0)
 {
-    $statuses = array('closed' => 403, 'sign_in' => 401, 'token' => 403, 'invalid' => 422,
+    $statuses = array('closed' => 403, 'sign_in' => 401, 'token' => 403, 'person' => 403, 'invalid' => 422,
         'not_found' => 404, 'changed_meanwhile' => 409, 'limit' => 409, 'captcha' => 422);
     $messages = array(
         'closed' => lang('This table is not open to you.'),
         'sign_in' => lang('Sign in to see this table.'),
         'token' => lang('The page has been open too long. Reload it and try again.'),
+        'person' => pg_page_person_message(),
         'invalid' => lang('Invalid request.'),
         'not_found' => lang('This row is not there, or it is not yours to change.'),
         'changed_meanwhile' => lang('This row was changed meanwhile. Load it again and try again.'),
@@ -1098,7 +1099,12 @@ function pg_data_rows_sign_in_message($do)
  * the columns shown are worked out here. The Workspace's functions are
  * loaded (includes/workspace/bootstrap.php).
  *
- * start -> {ok, token, expires_at, may: {view, add, update, delete}, columns: [{id, name, type}]}
+ * who   -> {ok, person}: the name the page is kept under (pg_page_person()),
+ *        for a page that starts no table as it loads; a page that names
+ *        another account is refused with "person", as by start
+ * start -> {ok, token, expires_at, may: {view, add, update, delete}, columns: [{id, name, type}]};
+ *        refused with "person" when it names another account; data_rows.php
+ *        adds the page's name to every other answer of it
  * list  -> {ok, rows: [{column id: value}], next}, for whoever may view
  * mine  -> {ok, rows: [{id, revision, cells}], next}, the signed-in member's own rows
  * add, update, delete -> pg_data_rows_write(); an add that set an elapsed
@@ -1111,6 +1117,16 @@ function pg_data_rows_sign_in_message($do)
  */
 function pg_data_rows_answer($do, $request, $now)
 {
+    $user_id = pg_data_rows_user_id();
+
+    if ((($do === 'start') || ($do === 'who')) && pg_page_person_other(isset($request['person']) ? $request['person'] : '', $user_id)) {
+        return pg_data_rows_refused('person');
+    }
+
+    if ($do === 'who') {
+        return array('status' => 200, 'body' => array('ok' => true, 'person' => pg_page_person($user_id)));
+    }
+
     if (!function_exists('pg_data_enabled') || !pg_data_enabled() || !pg_data_site_ready()) {
         return pg_data_rows_refused('closed');
     }
@@ -1122,7 +1138,6 @@ function pg_data_rows_answer($do, $request, $now)
         return pg_data_rows_refused('closed');
     }
 
-    $user_id = pg_data_rows_user_id();
     $people = pg_data_rows_people($table_id);
     $key = pg_encryption_key_own();
     $rules = pg_data_site_rules_read(isset($table['site_rules']) ? $table['site_rules'] : null);
@@ -1554,7 +1569,8 @@ function pg_data_rows_add_repeat($do, $request, $now)
  * The first value the rules' checks refuse, with its column: min and max
  * on a number or money, max_length in characters and pattern on a text,
  * one_of on any value. Values are those ws_wtable_row_cells_check() kept;
- * an emptied cell passes. Pure but for lang().
+ * an emptied cell passes. A limit is named as the column's cell is shown,
+ * in the language of the visitor's page. Pure but for lang().
  *
  * @param array $rules
  * @param array $columns
@@ -1575,11 +1591,11 @@ function pg_data_rows_checks_refusal($rules, $columns, $cells)
         };
 
         if ((is_int($value) || is_float($value)) && isset($checks['min']) && ($value < $checks['min'])) {
-            return $refuse(lang(array('string' => 'The value is below {var:1}.', 'vars' => array($checks['min']))));
+            return $refuse(lang(array('string' => 'The value is below {var:1}.', 'vars' => array(pg_data_site_limit_text($columns[(string) $id] ?? array(), $checks['min'])))));
         }
 
         if ((is_int($value) || is_float($value)) && isset($checks['max']) && ($value > $checks['max'])) {
-            return $refuse(lang(array('string' => 'The value is above {var:1}.', 'vars' => array($checks['max']))));
+            return $refuse(lang(array('string' => 'The value is above {var:1}.', 'vars' => array(pg_data_site_limit_text($columns[(string) $id] ?? array(), $checks['max'])))));
         }
 
         if (is_string($value) && isset($checks['max_length']) && (pg_data_rows_length($value) > (int) $checks['max_length'])) {
@@ -2142,12 +2158,13 @@ function pg_data_site_column_kinds($columns)
  * is kept as it was typed, so the checks refuse it and say so; a check of a
  * column the site does not write is dropped, as it would guard nothing. The
  * captcha switch counts only while Add is open to Everyone (it is hidden
- * otherwise); the events are not on the tab and keep what is stored.
- * Pure.
+ * otherwise); the events are not on the tab and keep what is stored. The
+ * fixed values are as typed, which typed says: the save reads them by their
+ * columns (pg_data_site_fixed_read()). Pure but for the site's separators.
  *
  * @param array $post   the posted fields
  * @param array $stored pg_data_site_rules_read() of the table
- * @return array levels, people, rules
+ * @return array levels, people, rules, typed
  */
 function pg_data_site_form_read($post, $stored)
 {
@@ -2166,17 +2183,6 @@ function pg_data_site_form_read($post, $stored)
 
         return array_values(array_unique($list));
     };
-    // A number as typed: an int, a decimal, or the text itself to be refused.
-    $number = function ($text) {
-        $text = trim((string) $text);
-
-        if (preg_match('/^-?\d{1,15}$/', $text)) {
-            return (int) $text;
-        }
-
-        return is_numeric($text) ? (float) $text : $text;
-    };
-
     $levels = array();
     $people = array();
     $posted_levels = $field('site_level');
@@ -2234,7 +2240,7 @@ function pg_data_site_form_read($post, $stored)
 
         foreach (array('min', 'max') as $key) {
             if (isset($checks[$key]) && is_scalar($checks[$key]) && (trim((string) $checks[$key]) !== '')) {
-                $kept[$key] = $number($checks[$key]);
+                $kept[$key] = pg_data_site_figure_read((string) $checks[$key]);
             }
         }
 
@@ -2267,7 +2273,7 @@ function pg_data_site_form_read($post, $stored)
         }
     }
 
-    return array('levels' => $levels, 'people' => $people, 'rules' => $rules);
+    return array('levels' => $levels, 'people' => $people, 'rules' => $rules, 'typed' => true);
 }
 
 /**
@@ -2605,6 +2611,10 @@ function ws_wtable_site_save_check($viewer, $table, $input)
  */
 function ws_wtable_site_save($viewer, $table, $input)
 {
+    if (!empty($input['typed']) && !empty($input['rules']['fixed'])) {
+        $input['rules']['fixed'] = pg_data_site_fixed_read($input['rules']['fixed'], ws_wtable_columns((int) ($table['id'] ?? 0)));
+    }
+
     $check = ws_wtable_site_save_check($viewer, $table, $input);
 
     if (!$check['ok']) {
@@ -2631,10 +2641,8 @@ function ws_wtable_site_save($viewer, $table, $input)
     $text = pg_data_site_rules_text($input['rules']);
     $sets[] = 'site_rules = ' . (($text === null) ? 'NULL' : "'" . e($text) . "'");
 
-    db("UPDATE ws_wtables SET " . implode(', ', $sets) . " WHERE id = '" . $table_id . "'");
-    db("DELETE FROM ws_wtable_site_people WHERE table_id = '" . $table_id . "'");
-
     $values = array();
+    $kept = array();
 
     foreach ((array) ($input['people'] ?? array()) as $action => $ids) {
         if (((int) $input['levels'][$action] !== PG_DATA_SITE_NAMED) || empty($ids)) {
@@ -2644,13 +2652,19 @@ function ws_wtable_site_save($viewer, $table, $input)
         $known = (array) db_values("SELECT user_id FROM user WHERE user_id IN ('" . implode("', '", array_map('intval', $ids)) . "')");
 
         foreach ($known as $user_id) {
-            $values[] = "('" . $table_id . "', '" . (int) pg_data_site_actions()[$action] . "', '" . (int) $user_id . "')";
+            $kept[] = "('" . (int) pg_data_site_actions()[$action] . "', '" . (int) $user_id . "')";
+            $values[] = "('" . $table_id . "', " . substr(end($kept), 1);
         }
     }
 
     if ($values) {
         db("INSERT IGNORE INTO ws_wtable_site_people (table_id, action, user_id) VALUES " . implode(', ', $values));
     }
+
+    // The people go in before the levels that ask for them, and whoever is
+    // taken out goes last: a refused write shuts nobody out.
+    db("UPDATE ws_wtables SET " . implode(', ', $sets) . " WHERE id = '" . $table_id . "'");
+    db("DELETE FROM ws_wtable_site_people WHERE (table_id = '" . $table_id . "')" . ($kept ? " AND ((action, user_id) NOT IN (" . implode(', ', $kept) . "))" : ''));
 
     log_activity(lang(array('string' => 'site access of workspace table ({var:1}) was changed', 'vars' => (string) $table['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 
@@ -2755,7 +2769,7 @@ function pg_data_site_people_named($table_id)
         return $named;
     }
 
-    $rows = (array) db_items("SELECT p.action, p.user_id, u.user_username, c.first_name, c.last_name
+    $rows = (array) db_items("SELECT p.action, p.user_id, u.user_username, c.first_name, c.last_name, c.business_country
         FROM ws_wtable_site_people AS p
         JOIN user AS u ON u.user_id = p.user_id
         LEFT JOIN contacts AS c ON c.id = u.user_contact
@@ -2765,7 +2779,7 @@ function pg_data_site_people_named($table_id)
     foreach ($rows as $row) {
         if (isset($names[(int) $row['action']])) {
             $named[$names[(int) $row['action']]][(int) $row['user_id']] = function_exists('pg_user_picker_text')
-                ? pg_user_picker_text($row['first_name'], $row['last_name'], $row['user_username'])
+                ? pg_user_picker_text($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country'])
                 : (string) $row['user_username'];
         }
     }

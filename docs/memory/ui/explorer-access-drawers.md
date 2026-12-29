@@ -5,6 +5,7 @@ description: File Manager access drawers (folder and commerce) list only rights 
 
 ## Which users do the access drawers list?
 - Customers and members are role 3 like basic users, so listing every role-3 account drew thousands of rows on a store (#5480). Now the folder drawer lists users with a direct or inherited right (`aclfolder_rights > 0` on the folder or a parent); the commerce drawer lists users with any commerce right.
+- A view right inherited from a parent counts through its last day (`pg_explorer_folder_right_open()`, #22977); before, its badge stayed for good, and a buyer whose days were over read as having access.
 - The others are added from the Add a user box: `explorer_access_user_search` (`pg_explorer_access_user_search_rows()`, role <= 2, username, e-mail, contact first or last name, 20 rows, `pg_list_like_pattern()` with placeholders). It is a page cache "clean" read.
 
 ## What does a save write?

@@ -19,6 +19,9 @@ module: reseal
 - Since #19953 `pg_reseal_form_signatures()` does the same for `form_signatures.seal` (`pg_signature_seal($record, $key = null)`), area `form_signatures`, label "Form signatures". Both go through `pg_reseal_signature_table()`, which reads 200 records at a time.
 - A column added to what `pg_signature_seal()` signs is added to `PG_RESEAL_FORM_SIGNATURE_COLUMNS` too, or its seals stay behind at a reset.
 
+## And without the old key?
+- Nothing can carry a seal over. A record signed before `site_key_lost_at` reads "cannot be checked here" instead of "edited": `restore-without-key-mends.md`.
+
 ## How is it tested?
 - `tests/reseal_test.php`: an old-key record checks with the new key after the step; a tampered one is skipped with its seal unchanged; the counts of written, skipped, failed and gone records; the run's `erp_signatures` area and its label.
 

@@ -13,7 +13,7 @@ module: access_ending_mails
 - The schedule is stored as `after` / `action` like the other actions; the form, the list and the API text say "before the last day".
 
 ## Who gets it?
-- The account whose folder row a purchase wrote: a view right with an end date, and an order of that account that sold the folder. An edit right, a row staff gave, a disabled account, access held longer another way, and an account whose active subscription renews that access get none.
+- The account whose folder row a purchase wrote: a view right with an end date, and an order of that account that sold the folder. An edit right, a row staff gave, a disabled account, access held longer another way, and an account whose active subscription renews that access (a product that opens the folder or one above it, `pg_access_ending_grants_sql()`; before #22977 the folder itself only, so a subscriber to the parent was told their access ends) get none.
 - A date staff moved on a bought row reads as the purchase's: only a column could tell them apart. Comparing with the days the order sold was rejected, as access that waited for a confirmation starts later than the order date.
 
 ## How does it go once, with no column for a mark?

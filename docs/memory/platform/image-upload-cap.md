@@ -26,7 +26,7 @@ module: image
 - Not told yet: the product screens' Pictures card with compression off (its line "Stored as sent, without compression." is then untrue for a shrunk picture), the picker dialog, `editor_add_file.php`, the Canva and Figma starts.
 
 ## Where is it shown?
-- Site Settings › Features › Image Optimization ("Shrink Pictures On Upload Above"), hidden until the column exists (`pg_schema_has()`). The Artifact Canvas's largest upload in MB follows it on the card (`ui/image-editor-upload-setting.md`).
+- Site Settings › Features › Images ("Shrink Pictures On Upload Above"), hidden until the column exists (`pg_schema_has()`). The Artifact Canvas's largest upload in MB follows it on the card (`ui/image-editor-upload-setting.md`).
 - The dashboard's file widget (`widget_18.php`) says whether it is on and links to the card, for roles that may open Settings (≤ 2).
 
 Related: image-settings-and-product-upload.md, image-processing-engine.md

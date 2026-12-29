@@ -202,6 +202,19 @@ $empty_text = empty($all_rows)
     ? (($marks['planned'] === '') ? lang('The plan is worked out every night once the daily record has begun; come back tomorrow.') : lang('No product that tracks stock is planned yet.'))
     : lang('No product matches the filters.');
 
+// No plan yet, and nothing runs the job that writes it: tomorrow brings none.
+$output_unkept = '';
+
+if ($ready && ($marks['planned'] === '')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_cron_list.php');
+    $output_unkept = pg_maintenance_cron_unkept_now('erp_stock_plan_job', $user['role']);
+
+    if ($output_unkept !== '') {
+        $empty_text = lang('No product that tracks stock is planned yet.');
+        $output_unkept = '<div class="alert theme-warning mt-7 mb-0" role="status">' . $output_unkept . '</div>';
+    }
+}
+
 // The plan is a nightly copy: with the job stopped, "5 days left" stays as it
 // was on the last night and an order would take that night's quantity.
 $stopped_on = erp_stock_plan_stopped_on($marks['planned'], $today);
@@ -227,7 +240,7 @@ pg_page_shell([
     ' . $liveform->output_errors() . '
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
-    ' . $output_stopped . '
+    ' . $output_stopped . $output_unkept . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             <div class="card my-7">
@@ -253,7 +266,7 @@ pg_page_shell([
                             <dd class="col-4 text-end mb-2">' . h(erp_money_out(pg_round_to_step($dead_value, erp_home_unit()))) . '</dd>
                         </dl>
                         ' . ($dead_unknown ? '<div class="form-text">' . h(lang(array('string' => '{var:1} dead products have no cost yet and are not in the value.', 'vars' => $dead_unknown))) . '</div>' : '') . '
-                        <div class="form-text mt-5">' . h(lang(array('string' => 'Safety {var:1} days, cover {var:2} days; dead stock after {var:3} days without a sale.', 'vars' => array($settings['safety'], $settings['cover'], $settings['dead'])))) . '</div>
+                        <div class="form-text mt-5">' . h(lang(array('string' => 'Safety {var:1} days, cover {var:2} days; dead stock after {var:3} days without a sale or a use in a make.', 'vars' => array($settings['safety'], $settings['cover'], $settings['dead'])))) . '</div>
                         ' . (($settings_url !== '') ? '<a class="pg-button pg-button-ghost mt-3" href="' . h($settings_url) . '"><i class="bi bi-gear" aria-hidden="true"></i>' . h(lang('Stock Planning settings')) . '</a>' : '') . '
                     </div>
                 </div>

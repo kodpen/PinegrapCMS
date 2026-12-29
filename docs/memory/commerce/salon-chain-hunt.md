@@ -20,7 +20,7 @@ description: Bug hunt of a hair salon chain with three branches over two months:
 ## What was left, known or decided?
 - A booking names the place of its service, not a branch (`booking-service-place.md`); hours are of a stylist, not of a branch; no package of visits is counted; no report of income by stylist or by stock location; a counter sale takes from the default location (#5042).
 - The price left to pay after a deposit is not on the booking. A stylist's full day is handed over one booking at a time.
-- An order that is deleted leaves its number in `bookings.order_id`; nothing reads wrong from it.
+- An order that is deleted leaves its number in `bookings.order_id`; what the booking said of its refund is kept (`booking-deposit-given-back.md`).
 
 ## Traps?
 - `pg_form_payment_order_insert()` writes the order of a deposit or a fee: `incomplete`, `last_modified_timestamp` set, `order_date` empty. A reader of "carts" asks `pg_cart_started_sql()`.

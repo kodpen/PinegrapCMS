@@ -72,7 +72,8 @@ function pg_booking_deposit_back(array $order)
 
 /**
  * The deposit orders of booking rows as pg_booking_deposit_rows() lays them
- * on the rows, one query for all of them.
+ * on the rows, one query for all of them. An order that was deleted answers
+ * with what pg_booking_deposit_end_keep() kept of it.
  *
  * @param int[] $ids orders.id
  * @return array order id => order_number and deposit_back
@@ -111,7 +112,49 @@ function pg_booking_deposit_orders(array $ids)
         $orders[(int) $order['id']] = array('order_number' => (string) $order['order_number'], 'deposit_back' => $back);
     }
 
+    $gone = array_diff($ids, array_keys($orders));
+
+    if ($gone) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
+        pg_config_text_ahead(array_map(function ($id) { return 'booking_deposit_ended_' . $id; }, $gone));
+
+        foreach ($gone as $id) {
+            $kept = json_decode(pg_config_text('booking_deposit_ended_' . $id), true);
+
+            if (is_array($kept) && is_array($kept['deposit_back'] ?? null)) {
+                $orders[$id] = array('order_number' => (string) ($kept['order_number'] ?? ''), 'deposit_back' => $kept['deposit_back']);
+            }
+        }
+    }
+
     return $orders;
+}
+
+/**
+ * Keeps what became of a deposit's money before its order is deleted, or the
+ * booking would read "Deposit paid" again: bookings.paid_at alone is left
+ * then. Nothing is kept for a deposit that stands or was never paid.
+ *
+ * @param int $order_id
+ */
+function pg_booking_deposit_end_keep($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || !pg_booking_deposit_ready()) {
+        return;
+    }
+
+    $paid_at = db_value("SELECT MAX(paid_at) FROM bookings WHERE order_id = '" . $order_id . "'");
+    $order = ((string) $paid_at !== '') ? (pg_booking_deposit_orders(array($order_id))[$order_id] ?? null) : null;
+    $state = $order ? $order['deposit_back']['state'] : '';
+
+    if (($state === '') || (($state === 'unpaid') && ((int) $paid_at === 0))) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
+    pg_config_text_save('booking_deposit_ended_' . $order_id, json_encode($order));
 }
 
 /**

@@ -23,22 +23,38 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Folder 1 is the root, 2 a folder, 90 the bin with folder 91 in it. File 5
 // and page 5 are in folder 2, file 6 is in the bin, file 7 in folder 91.
-function explorer_bin_gone_run($items)
+// "Restore" on the same items with $do restore; none of them holds a bin
+// record. File 10 is in folder 2 too. $held: file id => the reason
+// pg_files_refusals() answers for it; the answer's "asked" lists the ids of
+// each call to it, "moved" the rows put in the bin.
+function explorer_bin_gone_run($items, $do = 'delete', $held = array())
 {
 	$file = tempnam(sys_get_temp_dir(), 'pgbg');
+	$asking = '';
+
+	foreach (array('pg_explorer_refused_files', 'pg_files_held_ids', 'pg_files_refused_ids', 'pg_file_held_message') as $function) {
+		$asking .= pg_test_function_source($function) . "\n";
+	}
 
 	file_put_contents($file, '<?php
 		define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
 		$_SESSION = array("sessionusername" => "test");
+		$held = ' . var_export($held, true) . ';
+		$asked = array();
+		$moved = array();
 		$rows = array(
-			"files" => array(5 => 2, 6 => 90, 7 => 91),
+			"files" => array(5 => 2, 6 => 90, 7 => 91, 10 => 2),
 			"page" => array(5 => 2),
 			"folder" => array(1 => 0, 2 => 1, 90 => 1, 91 => 90));
 		function lang($text) { if (!is_array($text)) { return $text; } foreach ((array) ($text["vars"] ?? array()) as $n => $var) { $text["string"] = str_replace("{var:" . ($n + 1) . "}", $var, $text["string"]); } return $text["string"]; }
 		function pg_format_number($number) { return (string) $number; }
 		function e($value) { return $value; }
-		function db($sql) { return true; }
-		function db_value($sql) { return 0; }
+		function db($sql) {
+			global $moved;
+			if (preg_match("/^UPDATE (files|page) SET\s+(?:page_)?folder = \'90\'.*WHERE (?:page_)?id = \'(\d+)\'/s", $sql, $m)) { $moved[] = $m[1] . " " . $m[2]; }
+			return true;
+		}
+		function db_value($sql) { $row = db_item($sql); return preg_match("/^SELECT (\w+) FROM/", $sql, $m) ? ($row[$m[1]] ?? 0) : 0; }
 		function db_item($sql) {
 			global $rows;
 			if (!preg_match("/FROM (files|page|folder) WHERE \w+ = \'(\d+)\'/", $sql, $m) || !isset($rows[$m[1]][$m[2]])) { return null; }
@@ -50,7 +66,19 @@ function explorer_bin_gone_run($items)
 		function pg_recycle_is_inside($id) { return in_array((int) $id, array(90, 91), true); }
 		function check_edit_access($id) { return true; }
 		function pg_page_edit_access($page, $folder) { return check_edit_access($folder); }
-		function pg_explorer_refused_files($items, $user, $held) { return array(); }
+		function pg_files_refusals($ids, $person = null) { global $held, $asked; $asked[] = $ids; return array_intersect_key($held, array_flip($ids)); }
+		' . $asking . '
+		function pg_folders_right_refused_ids() { return array(); }
+		function db_items($sql) { return array(); }
+		function pg_recycle_item_types() { return array("folder", "page", "file", "short_link", "style"); }
+		function pg_recycle_style_ready() { return true; }
+		function pg_recycle_style_record($id) { return null; }
+		function pg_recycle_style_folders($id) { return array(); }
+		function pg_recycle_style_pages($id) { return array(); }
+		function pg_explorer_root_folder_id() { return 1; }
+		function pg_folders_hidden_ids() { return array(); }
+		function pg_recycle_display_name($kind, $id) { return "n" . $id; }
+		function pg_recycle_entry_in_bin($kind, $id, $map = null) { return pg_explorer_lies_in_bin($kind, $id); }
 		function pg_explorer_folder_map() { return array(); }
 		function pg_explorer_own_name($name, $id) { return $name; }
 		function pg_audit_fetch($table, $id) { return array(); }
@@ -67,9 +95,9 @@ function explorer_bin_gone_run($items)
 		function pg_cloudflare_note_files($file_ids, $folder_ids = array()) {}
 		function pg_explorer_change_level($id, $level) {}
 		function log_activity($text, $user) {}
-		function respond($answer) { print json_encode($answer); exit; }
+		function respond($answer) { global $asked, $moved; print json_encode($answer + array("asked" => $asked, "moved" => $moved)); exit; }
 		require(PG_FUNCTIONS_DIR . "/includes/explorer/handle_recycle.php");
-		pg_explorer_handle_recycle_delete("explorer_recycle_delete", array("items" => json_decode(' . var_export(json_encode($items), true) . ', true)), array("id" => 1, "role" => 0));
+		pg_explorer_handle_recycle_' . $do . '("explorer_recycle_' . $do . '", array("items" => json_decode(' . var_export(json_encode($items), true) . ', true)), array("id" => 1, "role" => 0));
 	');
 
 	$out = array();
@@ -120,6 +148,60 @@ function test_explorer_bin_without_a_missing_item_answers_as_before()
 	$answer = explorer_bin_gone_run(array(array('kind' => 'file', 'id' => 5), array('kind' => 'page', 'id' => 5)));
 
 	pg_assert_same(array('success', 2, 0, '2 item(s) moved to the Recycle Bin'), array($answer['status'], $answer['binned'], $answer['gone'], $answer['message']));
+}
+
+// A page before a file in the selection ended the delete there with an error,
+// after the page had gone: nothing was told, and the rest stayed.
+function test_explorer_bin_takes_a_file_after_a_page()
+{
+	$file = array('kind' => 'file', 'id' => 5);
+	$page = array('kind' => 'page', 'id' => 5);
+
+	foreach (array(array($page, $file), array($file, $page)) as $items) {
+		$answer = explorer_bin_gone_run($items);
+		pg_assert_same(array('success', 2), array($answer['status'], $answer['binned']), 'whatever the order');
+	}
+}
+
+// A file in use is refused in a mixed selection too: every file chosen is
+// asked about, in one question, and the rest of the selection goes.
+function test_explorer_bin_refuses_a_file_in_use_in_a_mixed_selection()
+{
+	$page = array('kind' => 'page', 'id' => 5);
+	$held = array('kind' => 'file', 'id' => 10);
+	$free = array('kind' => 'file', 'id' => 5);
+
+	foreach (array(
+		'page, held file' => array(array($page, $held), array($page), array('page 5'), array(10)),
+		'held file, page' => array(array($held, $page), array($page), array('page 5'), array(10)),
+		'page, held file, free file' => array(array($page, $held, $free), array($page, $free), array('page 5', 'files 5'), array(10, 5)),
+	) as $case => $expected) {
+		$answer = explorer_bin_gone_run($expected[0], 'delete', array(10 => 'workspace'));
+
+		pg_assert_same($expected[1], $answer['binned_items'], $case . ': what went');
+		pg_assert_same($expected[2], $answer['moved'], $case . ': the rows put in the bin');
+		pg_assert_same(array('partial', count($expected[1]), 0), array($answer['status'], $answer['binned'], $answer['gone']), $case);
+		pg_assert_same(array('You may not open f10, so it stays where it is.'), $answer['errors'], $case . ': the refusal');
+		pg_assert_same($answer['errors'][0], $answer['message'], $case . ': what is told');
+		pg_assert_same(array($expected[3]), $answer['asked'], $case . ': one question for every file');
+	}
+}
+
+// Restored in another tab, or deleted for good: "0 item(s) were restored"
+// was told as a success, and one missing among others was not told at all.
+function test_explorer_bin_restore_tells_the_items_that_are_gone()
+{
+	$answer = explorer_bin_gone_run(array(array('kind' => 'file', 'id' => 5), array('kind' => 'page', 'id' => 8), array('kind' => 'style', 'id' => 3), array('kind' => 'short_link', 'id' => 4)), 'restore');
+
+	pg_assert_same(array('error', 0, 4), array($answer['status'], $answer['restored'], $answer['gone']));
+	pg_assert_same('4 of the selected rows were no longer in this list, so nothing was done to them.', $answer['message']);
+
+	$answer = explorer_bin_gone_run(array(array('kind' => 'file', 'id' => 7)), 'restore');
+	pg_assert_same(0, $answer['gone'], 'inside a folder of the bin it is there, and refused by name');
+	pg_assert_contains('n7 is inside a folder in the Recycle Bin', $answer['message']);
+
+	pg_assert_contains("pushUndo({ undo: { type: 'bin', items: moved }, redo: { type: 'restore', items: moved } })",
+		(string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php'), 'an undo bins only what came back');
 }
 
 // The screen takes back only what this delete moved: an item somebody else
@@ -202,6 +284,8 @@ function explorer_bin_purge_run($items, $all = false, $bin_id = 90, $ready = tru
 		}
 		function pg_delete_folder_recursive($id, $user, &$errors, &$removed, &$forms, &$theme) { global $touched; $touched[] = "folder " . $id; }
 		function log_activity($text, $user) {}
+		function pg_audit_fetch($table, $id = 0) { return array(); }
+		function pg_audit_record($action, $table, $id, $before = array()) { return true; }
 		function respond($answer) { global $touched; $answer["touched"] = $touched; print json_encode($answer); exit; }
 		' . $code . '
 		require(PG_FUNCTIONS_DIR . "/includes/explorer/handle_recycle.php");

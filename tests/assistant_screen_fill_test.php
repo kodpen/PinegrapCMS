@@ -28,7 +28,7 @@ function assistant_screen_fill_test_look($change = array())
 		array('key' => 'country', 'label' => 'Country', 'type' => 'select', 'choices' => array(array('TR', 'Turkey'), array('DE', 'Germany')), 'more' => 0),
 		array('key' => 'tags', 'label' => 'Tags', 'type' => 'chips'),
 		array('key' => 'about', 'label' => 'About', 'type' => 'rich'),
-		array('key' => 'opt_in', 'label' => 'E-mail', 'type' => 'checkbox'),
+		array('key' => 'affiliate_approved', 'label' => 'E-mail', 'type' => 'checkbox'),
 		array('key' => 'groups[]', 'label' => 'Groups', 'type' => 'multi', 'choices' => array(array('1', 'A'), array('2', 'B'))),
 		array('key' => 'photo', 'label' => 'Photo', 'type' => 'file'),
 		array('key' => 'pass', 'label' => 'Password', 'type' => 'password'),
@@ -40,7 +40,7 @@ function test_assistant_screen_fill_look_is_cleaned()
 {
 	$look = ws_ai_fill_look_clean(assistant_screen_fill_test_look());
 
-	pg_assert_same(array('first_name', 'price', 'country', 'tags', 'about', 'opt_in', 'groups[]'), array_keys($look['fields']));
+	pg_assert_same(array('first_name', 'price', 'country', 'tags', 'about', 'affiliate_approved', 'groups[]'), array_keys($look['fields']));
 	pg_assert_same('edit_contact.php', $look['screen']);
 	pg_assert_same(null, ws_ai_fill_look_clean('no json'));
 	pg_assert_same(null, ws_ai_fill_look_clean(array('fields' => array())));
@@ -91,7 +91,7 @@ function test_assistant_screen_fill_check()
 		array('key' => 'token', 'value' => 'x'),
 		array('key' => 'tags', 'value' => '["red", "blue", "red"]'),
 		array('key' => 'groups[]', 'value' => 'A, 2'),
-		array('key' => 'opt_in', 'value' => true),
+		array('key' => 'affiliate_approved', 'value' => true),
 		array('key' => 'country', 'value' => 'france'),
 		array('key' => 'about', 'value' => '<p onclick="x()">Hi<script>alert(1)</script></p>'),
 	));
@@ -100,7 +100,7 @@ function test_assistant_screen_fill_check()
 	pg_assert_same('Ada Lovelace', $got['fields']['first_name']);
 	pg_assert_same(array('red', 'blue'), $got['fields']['tags']);
 	pg_assert_same(array('A', '2'), $got['fields']['groups[]']);
-	pg_assert_same('on', $got['fields']['opt_in']);
+	pg_assert_same('on', $got['fields']['affiliate_approved']);
 	pg_assert_same('<p>Hi</p>', $got['fields']['about'], 'rich text is cleaned');
 	pg_assert_same(array('photo', 'token'), array_keys($got['refused']));
 	pg_assert_same(array('country'), array_keys($got['unsure']));
@@ -223,4 +223,34 @@ function test_assistant_screen_fill_values_under_node()
 	pg_assert_same(array(1234.56, 1234.56, null), $got['number']);
 	pg_assert_same(array(null, '2026-12-24', null, '2026-12-24 09:05', '2026-12-24 00:00', null, '09:05', null), $got['iso']);
 	pg_assert_same(array(true, true, false, false, true), $got['closed']);
+}
+
+// Rows of one label are told apart in the list the model reads, in what the
+// tool says it wrote and in the report; what is no row is left out.
+function test_assistant_screen_fill_rows()
+{
+	$look = ws_ai_fill_look_clean(assistant_screen_fill_test_look(array('fields' => array(
+		array('key' => 'qty[]', 'label' => 'Qty', 'type' => 'number', 'row' => array('Blue shirt')),
+		array('key' => 'qty[]~2', 'label' => 'Qty', 'type' => 'number', 'row' => array('Summer', 2)),
+		array('key' => 'note', 'label' => 'Note', 'type' => 'text', 'row' => array()),
+		array('key' => 'a', 'label' => 'A', 'type' => 'text', 'row' => 'x'),
+		array('key' => 'b', 'label' => 'B', 'type' => 'text', 'row' => array(0, -1, array('x'), "\n", 1.5)),
+		array('key' => 'c', 'label' => 'C', 'type' => 'text', 'row' => array(1, 2, 3, 4)),
+		array('key' => 'd', 'label' => 'D', 'type' => 'text', 'row' => array(str_repeat('n', 90))),
+	))));
+
+	pg_assert_same(array('Qty (Blue shirt)', 'Qty (Summer, Row 2)', 'Note', 'A', 'B', 'C (Row 1, Row 2, Row 3)', 'D (' . str_repeat('n', 39) . "\u{2026})"), array_column($look['fields'], 'label'));
+	pg_assert_contains('qty[]~2 | number | Qty (Summer, Row 2)', ws_ai_fill_look_text($look));
+	pg_assert_same('Qty (Blue shirt)', ws_ai_fill_written($look, array('qty[]' => '4'))[0]['label']);
+
+	$fill = ws_ai_fill_merge(null, $look, array('qty[]~2' => '5'));
+	$report = ws_ai_fill_report_clean($fill, json_encode(array('state' => 'done', 'rows' => array(array('key' => 'qty[]~2', 'from' => '1', 'to' => '5')))));
+	pg_assert_same('Qty (Summer, Row 2)', $report['rows'][0]['label']);
+	pg_assert_same('Row {n}', ws_ai_fill_card_words()['row']);
+
+	// The product screen's own name for its field holds beside a row's word.
+	$product = ws_ai_fill_look_clean(assistant_screen_fill_test_look(array('fields' => array(
+		array('key' => 'short_description', 'label' => 'Product Name', 'type' => 'text', 'row' => array(1)),
+	))));
+	pg_assert_contains('product_name | text | Product Name (Row 1)', ws_ai_fill_look_text($product));
 }

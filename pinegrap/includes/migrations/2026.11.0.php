@@ -442,6 +442,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_product_content();        // 11.0.453
 	upgrade_2026_11_0_subscription_line();      // 11.0.454
 	upgrade_2026_11_0_page_messages_redraw();   // 11.0.455
+	upgrade_2026_11_0_erp_opening_lines();      // 11.0.456
+	upgrade_2026_11_0_version_end();            // 11.0.457
 
 }
 
@@ -849,15 +851,7 @@ function upgrade_2026_11_0_shipments() {
 
 	install_add_index('shipping_tracking_numbers', 'uk_parcel', "UNIQUE KEY uk_parcel (ship_to_id, number)");
 
-	// The backfill is written as WHERE shipped_at = 0, so a run that was cut
-	// off continues where it stopped and a second run changes nothing.
-	db("UPDATE shipping_tracking_numbers
-		INNER JOIN ship_tos ON (ship_tos.id = shipping_tracking_numbers.ship_to_id)
-		SET shipping_tracking_numbers.shipped_at = UNIX_TIMESTAMP(ship_tos.ship_date)
-		WHERE (shipping_tracking_numbers.shipped_at = 0)
-			AND (TRIM(shipping_tracking_numbers.number) != '')
-			AND (ship_tos.ship_date != '0000-00-00')
-			AND (ship_tos.ship_date <= CURDATE())");
+	upgrade_2026_11_0_shipped_days();
 
 	install_add_column('shipping_methods', 'carrier', "VARCHAR(20) NOT NULL DEFAULT ''");
 
@@ -888,6 +882,44 @@ function upgrade_2026_11_0_shipments() {
 
 }
 
+
+// The day an old parcel left, as noon in the site's own time zone, the moment
+// pg_shipment_day_time() writes for a day. The update screen runs without
+// init.php, in the server's time zone: midnight there is the day before on a
+// site west of the server, and every screen reads the column in the site's
+// zone. The day is therefore counted from the date alone (719528 is
+// TO_DAYS('1970-01-01')); an hour of daylight saving time leaves noon on its
+// day, so the offset of this moment serves every row.
+//
+// Written where shipped_at is 0, so a run that was cut off continues where it
+// stopped. An earlier build of this version wrote the server's midnight; such
+// a row, which no save has touched since (created_at is 0), is put right too.
+function upgrade_2026_11_0_shipped_days() {
+
+	try {
+
+		$zone = new DateTimeZone(trim((string) db_value("SELECT timezone FROM config")));
+
+	} catch (Exception $exception) {
+
+		// The site has no zone of its own and uses the server's.
+		$zone = new DateTimeZone(date_default_timezone_get());
+
+	}
+
+	$now = time();
+	$offset = $zone->getOffset(new DateTime('@' . $now));
+
+	db("UPDATE shipping_tracking_numbers AS parcels
+		INNER JOIN ship_tos ON (ship_tos.id = parcels.ship_to_id)
+		SET parcels.shipped_at = LEAST((TO_DAYS(ship_tos.ship_date) - 719528) * 86400 + 43200 - (" . $offset . "), " . $now . ")
+		WHERE ((parcels.shipped_at = 0)
+				OR ((parcels.created_at = 0) AND (parcels.shipped_at = UNIX_TIMESTAMP(ship_tos.ship_date))))
+			AND (TRIM(parcels.number) != '')
+			AND (ship_tos.ship_date != '0000-00-00')
+			AND (ship_tos.ship_date <= '" . gmdate('Y-m-d', $now + $offset) . "')");
+
+}
 
 // Customer returns (2026.11.0, 11.0.11; includes/fn/returns.php).
 //
@@ -1499,7 +1531,7 @@ function upgrade_2026_11_0_erp_efatura_threshold() {
 	install_add_column('config', 'erp_efatura_web_threshold', "BIGINT UNSIGNED NOT NULL DEFAULT 50000000");
 	install_add_column('config', 'erp_efatura_general_threshold', "BIGINT UNSIGNED NOT NULL DEFAULT 300000000");
 
-	install_note(lang('ERP: System Status warns when the year\'s sales come near the e-Fatura limit. You can change the amounts in the ERP settings.'));
+	install_note(lang('ERP: System Status warns when the year\'s sales come near the e-Fatura limit. You can change the amounts in Site Settings › Accounting › e-Fatura threshold.'));
 
 }
 
@@ -13920,8 +13952,10 @@ function upgrade_2026_11_0_held_deposit() {
 // What is taken back or added after the period closed is a row of its own on
 // the first open day, so the unique key takes the day in. The new key is
 // there before the old one goes: at no moment can a pair be written twice.
-// No row is changed. The key is built over the whole table, so a spent pass
-// leaves it to the next one.
+// opening_txn_id is the ledger row of the opening line the money was put on,
+// where it is no invoice (11.0.456); the key takes it in too. No row is
+// changed. The key is built over the whole table, so a spent pass leaves it to
+// the next one.
 function upgrade_2026_11_0_settlement_change_day() {
 
 	if (!install_table_exists('erp_settlements')) {
@@ -13931,14 +13965,16 @@ function upgrade_2026_11_0_settlement_change_day() {
 	}
 
 	install_add_column('erp_settlements', 'changed_on', "DATE NOT NULL DEFAULT '0000-00-00' AFTER doc_date");
+	install_add_column('erp_settlements', 'opening_txn_id', "BIGINT(20) UNSIGNED NOT NULL DEFAULT 0 AFTER invoice_id");
 
-	if (!install_index_exists('erp_settlements', 'uniq_pair_day') && install_pass_spent()) {
+	if (!install_index_exists('erp_settlements', 'uniq_target_day') && install_pass_spent()) {
 
-		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'erp_settlements.uniq_pair_day')));
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'erp_settlements.uniq_target_day')));
 
 	}
 
-	install_add_index('erp_settlements', 'uniq_pair_day', 'UNIQUE KEY uniq_pair_day (invoice_id, account_txn_id, changed_on)');
+	install_add_index('erp_settlements', 'uniq_target_day', 'UNIQUE KEY uniq_target_day (invoice_id, opening_txn_id, account_txn_id, changed_on)');
+	install_add_index('erp_settlements', 'idx_opening', 'INDEX idx_opening (opening_txn_id)');
 
 	install_drop_index('erp_settlements', 'uniq_pair');
 
@@ -16278,7 +16314,7 @@ function upgrade_2026_11_0_ws_site_keeper_wakes() {
 		KEY idx_due (status, due_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	install_note(lang('The Site keeper can keep the times it asks to be woken at once more.'));
+	install_note(lang('The Site keeper can remember the times at which it asks to be woken once more.'));
 
 }
 
@@ -16384,5 +16420,105 @@ function upgrade_2026_11_0_page_messages_redraw() {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_messages_redraw.php');
 
 	pg_page_messages_redraw_run();
+
+}
+
+// 11.0.456 - An account's opening balance in lines, one ledger row for each
+// document that was open on the day the books start: its number, its date and
+// its due date on erp_account_transactions. A due date is what makes a row a
+// line; the zero date is an opening in one amount, as every row there is
+// today, and no row is filled. erp_settlements.opening_txn_id and its keys are
+// in 11.0.395 for a site that has not run it yet; here they reach the one that
+// has, whose key without the line goes once the new one stands.
+function upgrade_2026_11_0_erp_opening_lines() {
+
+	if (install_table_exists('erp_account_transactions')) {
+
+		install_add_columns('erp_account_transactions', array(
+			'opening_number'   => "VARCHAR(32) NOT NULL DEFAULT ''",
+			'opening_date'     => "DATE NOT NULL DEFAULT '0000-00-00'",
+			'opening_due_date' => "DATE NOT NULL DEFAULT '0000-00-00'",
+		));
+
+	}
+
+	upgrade_2026_11_0_settlement_change_day();
+
+	if (install_table_exists('erp_settlements')) {
+
+		install_drop_index('erp_settlements', 'uniq_pair_day');
+
+	}
+
+}
+
+// 11.0.457 - The end of the version: every other step stands before this one.
+// The steps 11.0.394 to 11.0.441 that brought the tables and columns of a
+// feature before the feature itself told nothing; its notes are here. Then the
+// search index is asked for anew and the kept pages are made old, once, after
+// all that may change what a page shows (config.page_cache_generation comes
+// with 11.0.29). No schema change and no row of the site's own is written: a
+// second run asks for one more index and one more drawing of the pages.
+function upgrade_2026_11_0_version_end() {
+
+	install_note(lang('Calendar events: an event can sell several kinds of ticket that share its places, and its bookings can close before it starts. The events you already have stay as they are.'));
+	install_note(lang('Products: a product can be marked as having no right of withdrawal, with the reason. No product is marked yet.'));
+	install_note(lang('Returns: a buyer can ask for another size or colour instead of their money back. The returns already recorded stay money back.'));
+	install_note(lang('Orders: cancelling an order lets its one-use key code be used again. Orders placed before this update do not name their key code, so theirs stays used.'));
+	install_note(lang('Orders: an order now keeps the tax number and tax office it was placed with. Existing orders took the ones on their contact card, so a card changed later no longer changes an old order.'));
+	install_note(lang('Orders and submitted forms: an order names the form record a product made in it, and the record names its order, from the orders completed after this upgrade.'));
+	install_note(lang('Workspace: how often an agent may be woken in an hour is typed on its form. The agents already there keep 30.'));
+	install_note(lang('Orders: each order line keeps why it was sold without tax. The lines of earlier orders stay as they are.'), 'work');
+	install_note(lang('Orders: a refund is written down before the payment service is asked, so none is sent twice after a lost answer. The refunds you already have stay as they are.'));
+
+	// The two services' webhooks are new in this version, so only a site that set
+	// one up with an earlier build of it has one without the message.
+	$services = install_table_exists('connect_apps')
+		? (array) db_values("SELECT provider FROM connect_apps WHERE (provider IN ('payment_stripe', 'payment_paypal')) AND (secret <> '')")
+		: array();
+
+	if (in_array('payment_stripe', $services, true)) {
+
+		install_note(lang('Stripe: add the event refund.failed to your webhook if it does not have it yet. Without it the shop is not told when a refund fails later.'), 'do');
+
+	}
+
+	if (in_array('payment_paypal', $services, true)) {
+
+		install_note(lang('PayPal: add the event Payment refund failed to your webhook if it does not have it yet. Without it the shop is not told when a refund fails later.'), 'do');
+
+	}
+
+	install_note(lang('Each option of a gender or an age group can say which of Google\'s values it is. The options already there go out as before.'));
+	install_note(lang('Fediverse accounts whose addresses differ only in a letter\'s case or accent are now told apart among followers, reactions, comments, blocks and deliveries.'));
+	install_note(lang('Workspace: an agent can vote in the polls of its agent channel, and the result tells people and agents apart. The votes already there stay as they are.'));
+	install_note(lang('Bookings: a service can need a room or a device, and a time is offered only when one is free. The services already there need none.'));
+	install_note(lang('Submitted forms: the Summary adds up a number box. For a form whose design could not be read, the totals come when the design is saved.'));
+	install_note(lang('Workspace: a connected application changes and deletes the task notes it writes. The notes already there stay as they are.'));
+	install_note(lang('ERP: a receipt or a payment can be marked as a deposit that is to be given back; it then covers no open invoice until it is set against one.'));
+	install_note(lang('ERP: on an account that holds a deposit in another currency, the deposit and the open invoices each have an exchange difference of their own. One written while both were open is taken back at the account\'s next movement, or on its Balance card.'));
+	install_note(lang('ERP allocations of a closed period stay as they were filed. What is taken back or added later is dated the first open day.'));
+	install_note(lang('Cash and Bank: a new receipt or payment takes a number of its own. Those recorded before the update stay without one.'));
+	install_note(lang('ERP: a unit price can be typed with up to four decimals, and stock costs are kept finer than a hundredth. The prices already there are not changed.'));
+	install_note(lang('Cash and Bank: a bank account can hold an account number in place of an IBAN, the bank\'s local code and its SWIFT code. A buyer who pays by transfer reads those that are filled in.'));
+	install_note(lang('ERP: money paid on the customer\'s behalf can be marked on products, invoice lines and expenses. Nothing already there is marked.'));
+	install_note(lang('Accounting: an invoice made from an order now names each of its taxes. The invoices you already have stay as they are.'));
+	install_note(lang('Accounting: while a deposit is held, the reconciliation letter asks for the debt and for each deposit by itself. A letter template you saved tells both in its sentence but keeps its one reply row; reset it to get a reply for each.'));
+	install_note(lang('Accounting: cancelling a return to a supplier brings the average cost back to where it stood before the return. For returns made before this update it is worked out as before.'));
+	install_note(lang('Likes of a record: with the Likes setting of a Form Item View on, signed-in members can like the record on its page, and the page shows how many do. It is off until you switch it on.'));
+	install_note(lang('Accounting: goods can be made from other goods: what goes in leaves the stock at its cost, and what comes out takes that cost. The stock moves you already have stay as they are.'));
+	install_note(lang('Products: a product can say what it contains, and its price per kilo, litre, metre or piece then stands beside its price. No product has a content yet.'));
+
+	if (function_exists('pg_search_index_rebuild_soon')) {
+
+		pg_search_index_rebuild_soon();
+
+	}
+
+	if (function_exists('pg_page_cache_bump')) {
+
+		pg_page_cache_bump();
+
+	}
 
 }

@@ -137,7 +137,8 @@ function test_dealership_data_hangs_together()
 		if ($v['condition'] === 'new') pg_assert_true($v['mileage'] < 100, "vehicle $key: a new car has delivery miles only");
 		else pg_assert_true($v['mileage'] >= 1000, "vehicle $key: a used or demonstrator car has been driven");
 		pg_assert_true(is_int($v['price']) && $v['price'] > 0, "vehicle $key: price is a whole number");
-		pg_assert_same('$' . number_format($v['price']), $v['price_label'], "vehicle $key: the label says the price");
+		pg_assert_same(array('USD', 'EUR', 'GBP', 'TRY'), array_keys($v['prices']), "vehicle $key: a price per currency");
+		pg_assert_contains(pg_format_number($v['price'], 0), $v['price_label'], "vehicle $key: the label says the price");
 		foreach (array('model', 'colour', 'summary', 'description') as $f) pg_assert_true(trim($v[$f]) !== '', "vehicle $key: $f");
 		pg_assert_true(count($v['features']) >= 3, "vehicle $key: features");
 		pg_assert_same(0, strpos($d['titles'][$key], $d['makes'][$v['make']]['title'] . ' '), "vehicle $key: the title starts with the make");
@@ -280,4 +281,39 @@ function test_dealership_finance_card_chooses_the_plan()
 		parse_str(substr($hrefs[0], strlen('{{page:finance_apply}}?')), $q);
 		pg_assert_true(in_array($q['plan'], $d['plan_choices'], true), "plan $key: the link names a Way to Pay answer");
 	}
+}
+
+// The cards said "$21,900" on every site, beside a workshop that charged
+// euro. A fresh PHP: the currency and the language are the site's constants.
+function _test_dl_prices($language, $code, $symbol)
+{
+	$script = <<<'PHP'
+require PG_FUNCTIONS_DIR . '/functions.php';
+include PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-dealership/parts.php';
+$out = array();
+foreach ($vehicles as $key => $v) $out[$key] = array($v['price'], $v['price_label']);
+echo json_encode($out);
+PHP;
+	$head = '';
+	foreach (array('PG_FUNCTIONS_DIR' => PG_FUNCTIONS_DIR, 'SOFTWARE_LANGUAGE' => $language, 'DATE_FORMAT' => 'day_month', 'BASE_CURRENCY_CODE' => $code, 'BASE_CURRENCY_SYMBOL' => $symbol) as $name => $value) {
+		$head .= 'if (!defined(' . var_export($name, true) . ')) define(' . var_export($name, true) . ', ' . var_export($value, true) . ");\n";
+	}
+	$file = tempnam(sys_get_temp_dir(), 'pgdealer');
+	file_put_contents($file, "<?php\n" . $head . $script);
+	$answer = (string)shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1');
+	unlink($file);
+	$out = json_decode($answer, true);
+	pg_assert_true(is_array($out), $answer);
+	return $out;
+}
+
+function test_dealership_prices_follow_the_site()
+{
+	pg_assert_same(array(21900, '$21,900'), _test_dl_prices('en', 'USD', '$')['aster-city'], 'dollars in English');
+	pg_assert_same(array(21900, 'CHF 21,900'), _test_dl_prices('en', 'CHF', 'CHF ')['aster-city'], 'a currency without its own figure');
+	$euro = _test_dl_prices('fr', 'EUR', '€')['aster-city'];
+	pg_assert_same(array(20900, '20 900 €'), array($euro[0], preg_replace('/[\x{00A0}\x{202F}]/u', ' ', $euro[1])), 'euro in French');
+	$lira = _test_dl_prices('tr', 'TRY', '&#8378;')['aster-city'];
+	pg_assert_contains('790.000', $lira[1], 'lira in Turkish');
+	pg_assert_contains('₺', $lira[1], 'the sign as a character');
 }

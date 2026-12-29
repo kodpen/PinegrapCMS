@@ -149,3 +149,22 @@ function test_calendar_event_exceptions_go_when_the_repeat_days_move()
 		pg_test_exception_event('2027-07-05 10:00:00', 'week', array('mon' => '1')),
 		pg_test_exception_event('2027-07-05 10:00', 'week', array('fri' => '1'))));
 }
+
+// A visitor's calendar takes a file again only when its SEQUENCE has grown,
+// and that number is the event's last save.
+function test_calendar_event_exception_taken_off_or_put_back_counts_as_a_save()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_remove.php');
+	$insert = strpos($source, 'INSERT INTO calendar_event_exceptions');
+	pg_assert_true($insert !== false);
+	pg_assert_true(strpos($source, 'pg_calendar_event_dates_changed($event_id);', $insert) !== false, 'a date taken off');
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/update_calendar_event_exception.php');
+	$back = strpos($screen, 'if ($put_back) {');
+	pg_assert_true($back !== false);
+	pg_assert_same(0, strpos(ltrim(substr($screen, $back + 16)), 'pg_calendar_event_dates_changed($calendar_event_id);'), 'a date put back');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_remove.php');
+	pg_assert_true(function_exists('pg_calendar_event_dates_changed'));
+	pg_assert_true(strpos($source, 'GREATEST(UNIX_TIMESTAMP(), last_modified_timestamp + 1)') !== false, 'grows within one second too');
+}

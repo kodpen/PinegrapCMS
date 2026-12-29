@@ -226,7 +226,7 @@ if (!empty($_POST['quick_add'])) {
                 
             // else the product is not available, so add error
             } else {
-                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($short_description, $name)))), false);
+                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_tr_data_text(pg_product_store_name($short_description, $name))))), false);
             }
             
         // else product was not found, so prepare error
@@ -523,8 +523,8 @@ foreach ($order_items as $order_item) {
 
         // If this order item is a gift card, then save gift card data.
         if ($order_item['gift_card'] == 1) {
-            // Delete existing gift card data for this order item, so that we can easily insert new data.
-            db("DELETE FROM order_item_gift_cards WHERE order_item_id = '" . $order_item['id'] . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
+            $pg_gift_cards = array();
 
             // If the quantity is 100 or less, then set the number of gift cards to the quantity.
             if ($new_quantity <= 100) {
@@ -570,33 +570,11 @@ foreach ($order_items as $order_item) {
                     }
                 }
 
-                $delivery_date = prepare_form_data_for_input($liveform->get_field_value('order_item_' . $order_item['id'] . '_quantity_number_' . $quantity_number . '_gift_card_delivery_date'), 'date');
-
-                // If the delivery date is less than or equal to today, then store blank (immediate)
-                // value in the database.
-                if ($delivery_date <= date('Y-m-d')) {
-                    $delivery_date = '';
-                }
-
-                // Save gift card data in database.
-                db(
-                    "INSERT INTO order_item_gift_cards (
-                        order_id,
-                        order_item_id,
-                        quantity_number,
-                        from_name,
-                        recipient_email_address,
-                        message,
-                        delivery_date)
-                    VALUES (
-                        '" . ($_SESSION['ecommerce']['order_id'] ?? '') . "',
-                        '" . $order_item['id'] . "',
-                        '" . $quantity_number . "',
-                        '" . escape($liveform->get_field_value('order_item_' . $order_item['id'] . '_quantity_number_' . $quantity_number . '_gift_card_from_name')) . "',
-                        '" . escape($liveform->get_field_value('order_item_' . $order_item['id'] . '_quantity_number_' . $quantity_number . '_gift_card_recipient_email_address')) . "',
-                        '" . escape($liveform->get_field_value('order_item_' . $order_item['id'] . '_quantity_number_' . $quantity_number . '_gift_card_message')) . "',
-                        '" . escape($delivery_date) . "')");
+                $pg_gift_cards[$quantity_number] = pg_gift_card_recipient_posted($liveform, $pg_prefix, $_POST, date('Y-m-d'));
             }
+
+            // The recipients given before stay when the new ones are refused.
+            pg_order_item_gift_cards_write($_SESSION['ecommerce']['order_id'] ?? 0, $order_item['id'], $pg_gift_cards, true) or output_error('Query failed.');
         }
         
         // Save the form data of the order item: its own form, then those of the
@@ -671,7 +649,7 @@ foreach ($order_items as $order_item) {
                         
                         // if there is a field label, then prepare error message
                         if ($form_field['label']) {
-                            $error_message = lang(array('string' => '{var:1} is required.', 'vars' => h($form_field['label'])));
+                            $error_message = lang(array('string' => '{var:1} is required.', 'vars' => h(pg_tr_label($form_field['label']))));
                         }
                         
                         $liveform->validate_required_field($html_field_name, $error_message);
@@ -682,7 +660,7 @@ foreach ($order_items as $order_item) {
                         case 'date':
                             // if value is not blank and date is not valid, then mark error
                             if (($liveform->get_field_value($html_field_name) != '') && (validate_date($liveform->get_field_value($html_field_name)) == false)) {
-                                $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid date for {var:1}', 'vars' => h($form_field['label']))));
+                                $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid date for {var:1}', 'vars' => h(pg_tr_label($form_field['label'])))));
                             }
                             
                             break;
@@ -690,7 +668,7 @@ foreach ($order_items as $order_item) {
                         case 'date and time':
                             // if value is not blank and date and time is not valid, then mark error
                             if (($liveform->get_field_value($html_field_name) != '') && (validate_date_and_time($liveform->get_field_value($html_field_name)) == false)) {
-                                $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid date &amp; time for {var:1}', 'vars' => h($form_field['label']))));
+                                $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid date &amp; time for {var:1}', 'vars' => h(pg_tr_label($form_field['label'])))));
                             }
                             
                             break;
@@ -698,7 +676,7 @@ foreach ($order_items as $order_item) {
                         case 'email address':
                             // if value is not blank and e-mail address is not valid, then mark error
                             if (($liveform->get_field_value($html_field_name) != '') && (validate_email_address($liveform->get_field_value($html_field_name)) == false)) {
-                                $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid e-mail address for {var:1}', 'vars' => h($form_field['label']))));
+                                $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid e-mail address for {var:1}', 'vars' => h(pg_tr_label($form_field['label'])))));
                             }
                             
                             break;
@@ -706,7 +684,7 @@ foreach ($order_items as $order_item) {
                         case 'time':
                             // if value is not blank and time is not valid, then mark error
                             if (($liveform->get_field_value($html_field_name) != '') && (validate_time($liveform->get_field_value($html_field_name)) == false)) {
-                                $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid time for {var:1}', 'vars' => h($form_field['label']))));
+                                $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid time for {var:1}', 'vars' => h(pg_tr_label($form_field['label'])))));
                             }
                             
                             break;
@@ -737,7 +715,7 @@ foreach ($order_items as $order_item) {
 
                         // If the reference code was not found, then it is not valid, so output error.
                         if (!$reference_code) {
-                            $liveform->mark_error($html_field_name, lang(array('string' => 'Sorry, the value you entered for {var:1} is not valid.', 'vars' => h($form_field['label']))));
+                            $liveform->mark_error($html_field_name, lang(array('string' => 'Sorry, the value you entered for {var:1} is not valid.', 'vars' => h(pg_tr_label($form_field['label'])))));
                         }
                     }
                     
@@ -1020,24 +998,15 @@ foreach ($order_items as $order_item) {
     }
     // if product has a required product, then make sure required product is in cart
     if ($order_item['required_product']) {
-        // find out if required product is in cart
-        $query =
-            "SELECT id
-            FROM order_items
-            WHERE
-                (order_id = ?)
-                AND (product_id = ?)" . pg_order_item_active_sql('order_items');
-        $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $order_item['required_product'])) or output_error('Query failed.');
-
         // if required product is not in cart, add product to cart and add notice, so user knows that required product was added to cart
-        if (mysqli_num_rows($result) == 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
+        if (!isset(pg_required_products_held($_SESSION['ecommerce']['order_id'] ?? 0)[(int) $order_item['required_product']])) {
             // get information about required product
             $query = "SELECT name, short_description FROM products WHERE id = ?";
             $result = db_q($query, array((string) $order_item['required_product'])) or output_error('Query failed.');
             $required_product = (array) mysqli_fetch_assoc($result);
 
             // add required product to cart, unless it cannot be bought now
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
             if (!pg_required_product_add($order_item['required_product'], $order_item['id'])) {
                 $liveform->mark_error('required_product', pg_required_product_error(($order_item['short_description'] != '') ? $order_item['short_description'] : $order_item['name']));
                 continue;
@@ -1058,7 +1027,7 @@ foreach (pg_cart_free_lines_alone($_SESSION['ecommerce']['order_id'] ?? '') as $
     if (pg_stock_pickup_free_lines_alone($free_line['ship_to_id'], false)) {
         continue;
     }
-    $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_line['short_description'] != '' ? $free_line['short_description'] : $free_line['product_name'])))));
+    $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h(pg_tr_data_text($free_line['short_description'] != '' ? $free_line['short_description'] : $free_line['product_name']))))));
     break;
 }
 

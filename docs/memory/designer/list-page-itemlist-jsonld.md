@@ -16,7 +16,7 @@ module: seo
 - A product address on a page with a Catalog Detail widget writes the Product block instead: [[product-page-jsonld]].
 
 ## When does a form list write an ItemList?
-- `pg_sw_form_list_jsonld()` (`includes/fn/widgets.php`): the records the page's first form list widget showed on this request, each at its record page's address (`pg_sw_record_url()`, pretty or `?r=`), named by the form's RSS title fields (`pg_sw_submitted_form_rss_text()`).
+- `pg_sw_form_list_jsonld()` (`includes/fn/widgets.php`): the records the page's first form list widget showed on this request, each at its record page's address (`pg_sw_record_url()`, pretty or `?r=`), named by the form's RSS title fields (`pg_sw_submitted_form_rss_text()`), each field in the page's language: [[structured-data-open-graph]].
 - Only when the list is public (`pg_sw_form_widget_public()`), has a record page (`pg_sw_list_detail_target()`), and the form's schema type is not `none`. A record page behind sign-in still gets names and addresses: the list shows them already.
 - Not on a page with a record view (`form_item_view`) or one that writes a Product block: such a page describes its one item.
 

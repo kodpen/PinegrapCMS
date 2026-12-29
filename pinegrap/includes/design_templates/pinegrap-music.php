@@ -219,7 +219,7 @@ $music_css = implode("\n", array(
 
 return array(
     'name'        => lang('Music Artist'),
-    'version'     => '2.2.14',
+    'version'     => '2.2.15',
     'framework'   => 'bootstrap5',
     'order'       => 91,
     'icon'        => 'bi-music-note-beamed',
@@ -280,7 +280,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Music Mailing List'),
-            'description'  => lang('The addresses left on the mailing list form of the band.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

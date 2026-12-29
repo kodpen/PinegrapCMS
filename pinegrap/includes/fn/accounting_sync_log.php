@@ -231,7 +231,8 @@ function pg_accounting_sync_try_again_sql()
  * The statement that reads the Events card's newest rows, with the order or
  * ERP invoice each came from. Values: service, company. Queue rows only: a
  * row of local_table erp_settlements is Xero's pairing of a receipt's extra
- * settlement (kind payment, kept as sent), not a send of its own. Pure.
+ * settlement and one of erp_payouts which credit note a payment took (kind
+ * payment, kept as sent), not a send of its own. Pure.
  *
  * @param int $limit
  * @return string
@@ -239,14 +240,16 @@ function pg_accounting_sync_try_again_sql()
 function pg_accounting_sync_log_sql($limit)
 {
     return "SELECT s.*,
-            CASE s.local_table WHEN 'orders' THEN s.local_id WHEN 'order_refunds' THEN r.order_id ELSE 0 END AS order_id,
+            CASE s.local_table WHEN 'orders' THEN s.local_id WHEN 'order_refunds' THEN r.order_id
+                WHEN 'erp_cash_transactions' THEN COALESCE(c.order_id, 0) ELSE 0 END AS order_id,
             CASE s.local_table WHEN 'erp_invoices' THEN i.full_number ELSE o.order_number END AS number
         FROM accounting_sync s
         LEFT JOIN order_refunds r ON s.local_table = 'order_refunds' AND r.id = s.local_id
-        LEFT JOIN orders o ON o.id = IF(s.local_table = 'orders', s.local_id, r.order_id)
+        LEFT JOIN erp_cash_transactions c ON s.local_table = 'erp_cash_transactions' AND c.id = s.local_id
+        LEFT JOIN orders o ON o.id = CASE s.local_table WHEN 'orders' THEN s.local_id WHEN 'order_refunds' THEN r.order_id ELSE c.order_id END
         LEFT JOIN erp_invoices i ON s.local_table = 'erp_invoices' AND i.id = s.local_id
         WHERE s.service = ? AND s.company = ? AND s.kind IN ('sale', 'payment', 'refund')
-            AND s.local_table <> 'erp_settlements'
+            AND s.local_table <> 'erp_settlements' AND s.local_table <> 'erp_payouts'
         ORDER BY s.updated_at DESC, s.id DESC LIMIT " . max(1, (int) $limit);
 }
 
@@ -264,7 +267,7 @@ function pg_accounting_sync_counts_sql($since, $now)
     return "SELECT status, " . pg_site_day_number_sql("IF(status = 'sent', sent_at, updated_at)", $since, $now) . " AS day, COUNT(*) AS n
         FROM accounting_sync
         WHERE service = ? AND company = ? AND status IN ('sent', 'failed') AND kind IN ('sale', 'payment', 'refund')
-            AND local_table <> 'erp_settlements'
+            AND local_table <> 'erp_settlements' AND local_table <> 'erp_payouts'
             AND IF(status = 'sent', sent_at, updated_at) >= ?
         GROUP BY status, day";
 }

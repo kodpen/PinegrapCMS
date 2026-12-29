@@ -99,7 +99,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?=$address?><br>
 		<?php endif ?>
 		<?php if ($business_phone): ?>
-		<?=h(lang('Main'))?>: <?=h($business_phone)?><br>
+		<?=h(lang('Main Phone'))?>: <?=h($business_phone)?><br>
 		<?php endif ?>
 		<?php if ($mobile_phone): ?>
 		<?=h(lang('Mobile'))?>: <?=h($mobile_phone)?><br>

@@ -56,7 +56,7 @@ function workspace_app_record_names_test_run()
 		'tables'  => array(
 			'products'             => array(array('id' => 7, 'name' => 'Sku7', 'short_description' => 'Bluebike', 'enabled' => 1, 'price' => 0, 'recycled' => 0, 'timestamp' => 0)),
 			'user'                 => array(array('user_id' => 1, 'user_username' => 'ada', 'user_role' => 0, 'user_contact' => 0, 'manage_workspace' => 1, 'user_disabled_at' => 0)),
-			'contacts'             => array(array('id' => 0, 'first_name' => '', 'last_name' => '')),
+			'contacts'             => array(array('id' => 0, 'first_name' => '', 'last_name' => '', 'business_country' => '')),
 			'ws_profiles'          => array(array('user_id' => 0, 'excluded' => 0, 'display_name' => '')),
 			'ws_channels'          => array(array('id' => 1, 'name' => 'sales', 'kind' => 'public', 'topic' => '', 'icon' => '', 'department_id' => 0, 'contact_id' => 0, 'archived_at' => 0, 'agent_channel' => 0)),
 			'ws_channel_members'   => array(array('channel_id' => 1, 'user_id' => 1, 'via_group' => 0)),

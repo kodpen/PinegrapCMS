@@ -77,7 +77,18 @@ function pg_tr_data_text($text) { return $text; }
 function pg_market_cart($order_id) { return null; }
 function pg_market_cart_codes($order_id) { return db::$market; }
 function pg_market_visitor_offers($for_member) { return db::$offers; }
-function pg_market_product_price_for($state, $base, $fixed, $offers) { return array('price' => (int) $base - (int) ($offers['amount'] ?? 0)); }
+function pg_market_product_price_for($state, $base, $fixed, $offers, $member = null)
+{
+	$price = (int) $base - (int) ($offers['amount'] ?? 0);
+
+	return array('price' => ($member !== null) ? min($price, $member['price']) : $price);
+}
+function erp_price_lists_ready() { return true; }
+function erp_account_price_terms($account_id, $product_id)
+{
+	return ($product_id === 7) ? null : array('price' => 1600, 'rate' => 0, 'account' => $account_id);
+}
+function erp_storefront_price($list, $terms) { return (($terms !== null) && ($terms['price'] < $list)) ? array('price' => $terms['price'], 'source' => 'account') : array('price' => $list, 'source' => 'list'); }
 function pg_order_money($order, $amount) { return '$' . number_format($amount / 100, 2); }
 
 $source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php'));
@@ -85,14 +96,17 @@ eval('namespace PgReturnExchange; ' . preg_replace('/^<\?php/', '', $source));
 
 db::$con = new \PDO('sqlite::memory:');
 db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-db::$con->exec('CREATE TABLE orders (id INT, charged_currency TEXT)');
-db::$con->exec("INSERT INTO orders VALUES (5, ''), (6, '')");
+db::$con->exec('CREATE TABLE orders (id INT, charged_currency TEXT, contact_id INT, user_id INT, erp_account_id INT)');
+db::$con->exec("INSERT INTO orders VALUES (5, '', 0, 0, 0), (6, '', 0, 0, 0), (70, '', 3, 9, 0), (71, '', 3, 0, 0), (72, '', 4, 9, 0), (73, '', 0, 0, 1), (74, '', 5, 9, 0)");
+// The first account is a member's, the second is closed, the third buys only for us.
+db::$con->exec('CREATE TABLE erp_accounts (id INT, contact_id INT, kind TEXT, status TEXT)');
+db::$con->exec("INSERT INTO erp_accounts VALUES (1, 3, 'customer', 'active'), (2, 4, 'customer', 'passive'), (3, 5, 'supplier', 'active')");
 db::$con->exec('CREATE TABLE marketplace_order_map (id INT, order_id INT)');
 db::$con->exec('INSERT INTO marketplace_order_map VALUES (1, 6)');
 db::$con->exec('CREATE TABLE product_groups (id INT, display_type TEXT)');
 db::$con->exec("INSERT INTO product_groups VALUES (1, 'browse'), (2, 'select'), (3, 'select'), (4, 'select')");
 db::$con->exec('CREATE TABLE products_groups_xref (product INT, product_group INT, sort_order INT)');
-db::$con->exec('CREATE TABLE products (id INT, name TEXT, short_description TEXT, price INT, enabled INT, selection_type TEXT, gift_card INT, inventory INT, backorder INT, recycled INT, inventory_quantity INT)');
+db::$con->exec('CREATE TABLE products (id INT, name TEXT, short_description TEXT, price INT, enabled INT, selection_type TEXT, gift_card INT, inventory INT, backorder INT, recycled INT, inventory_quantity INT, recurring INT DEFAULT 0)');
 
 // The shirt's set: S (1), M (2), L (3, dearer), XL (4, sold out), XXL (5, off
 // sale), 3XL (6, in the bin), 4XL (7, sold out but on back order), 5XL (8,
@@ -104,8 +118,17 @@ foreach (array(
 	array(7, '4XL', 'Four', 1500, 1, 0, 1, 0), array(8, '5XL', 'Five', 2000, 1, 5, 0, 0), array(9, 'M-B', 'Medium', 2000, 1, 1, 0, 0),
 	array(20, 'MUG', 'Mug', 900, 1, 5, 0, 0), array(21, 'ONE', 'Alone', 900, 1, 5, 0, 0), array(30, 'CAP-R', 'Red cap', 700, 1, 5, 0, 0), array(31, 'CAP-B', 'Blue cap', 700, 1, 5, 0, 0),
 ) as $at => list($id, $name, $title, $price, $enabled, $stock, $backorder, $recycled)) {
-	db::$con->exec("INSERT INTO products VALUES (" . $id . ", '" . $name . "', '" . $title . "', " . $price . ", " . $enabled . ", 'quantity', 0, 1, " . $backorder . ", " . $recycled . ", " . $stock . ")");
+	db::$con->exec("INSERT INTO products (id, name, short_description, price, enabled, selection_type, gift_card, inventory, backorder, recycled, inventory_quantity) VALUES (" . $id . ", '" . $name . "', '" . $title . "', " . $price . ", " . $enabled . ", 'quantity', 0, 1, " . $backorder . ", " . $recycled . ", " . $stock . ")");
 	db::$con->exec('INSERT INTO products_groups_xref VALUES (' . $id . ', ' . (($id < 10) ? 2 : (($id === 20) ? 1 : (($id === 21) ? 3 : 4))) . ', ' . $at . ')');
+}
+
+// A refill sold once (50) and in rose (51), and as a subscription in two
+// shades (52, 53), all in one set.
+db::$con->exec("INSERT INTO product_groups VALUES (5, 'select')");
+
+foreach (array(50 => array(3000, 0), 51 => array(3200, 0), 52 => array(2500, 1), 53 => array(2500, 1)) as $id => list($price, $recurring)) {
+	db::$con->exec("INSERT INTO products VALUES (" . $id . ", 'R" . $id . "', 'Refill " . $id . "', " . $price . ", 1, 'quantity', 0, 1, 0, 0, 5, " . $recurring . ")");
+	db::$con->exec('INSERT INTO products_groups_xref VALUES (' . $id . ', 5, ' . $id . ')');
 }
 
 function line($id, $product, array $change = array())
@@ -156,6 +179,24 @@ db::$market = 'eu';
 $out['not_priceable'] = array_unique(array_column(pg_return_exchange_lines(array(line(11, 1)), 5)[0]['exchanges'], 'difference_text'));
 db::$market = '';
 db::$offers = array();
+
+$out['refills'] = array();
+
+foreach (array(50, 52) as $id) {
+	$out['refills'][$id] = array_column(pg_return_exchange_lines(array(line(11, $id)), 5)[0]['exchanges'], 'product_id');
+}
+
+$out['refill_wish'] = array(wish(array(11 => 1), array(11 => 52), array(11 => 50)), wish(array(11 => 1), array(11 => 53), array(11 => 52)));
+
+// What the order's customer has agreed prices the variants, while the shop
+// charges agreed prices: nobody's before the setting is on.
+$agreed = function ($order_id) {
+	return array_column(pg_return_exchange_lines(array(line(11, 1)), $order_id)[0]['exchanges'], 'difference', 'product_id');
+};
+$out['agreed'] = array('off' => $agreed(70));
+define('ERP_ENABLED', true);
+define('ERP_STOREFRONT_ACCOUNT_PRICES', true);
+$out['agreed'] += array('member' => $agreed(70), 'guest' => $agreed(71), 'closed' => $agreed(72), 'named' => $agreed(73), 'supplier' => $agreed(74));
 
 db::$ready = false;
 $out['before_update'] = array(pg_return_exchange_lines($lines, 5) === $lines, wish(array(11 => 1), array(11 => 2)), wish(array(11 => 1), array(11 => 0)));

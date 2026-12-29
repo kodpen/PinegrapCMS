@@ -1134,6 +1134,8 @@ function pg_privacy_erase_tables()
             'user_id'    => 0,
             // The entry goes with the address book.
             'address_book_id' => null,
+            // The person's own words, as the answers of their orders.
+            'line_answers' => null,
         )),
         // The site log's lines written with a line of the trails about the
         // person (includes/fn/privacy_copied_texts.php). Before those trails,
@@ -1267,6 +1269,14 @@ function pg_privacy_erase_tables()
         )),
         'erp_quotes' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
             'form_data' => '',
+        )),
+        // A repeat would go on billing the emptied account, from its own copy
+        // of the invoice's lines and note
+        // (_pg_privacy_erase_apply_erp_invoice_recurrences()).
+        'erp_invoice_recurrences' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
+            'status'     => 'stopped',
+            'form_data'  => '',
+            'last_error' => '',
         )),
         'erp_waybills' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
             'ship_to_title'      => '{name}',
@@ -1537,6 +1547,9 @@ function pg_privacy_erase_tables()
             'manage_token' => '',
             'user_id'      => 0,
         )),
+        // One the person made for somebody else is that one's: it stays as it
+        // is and lets go of the account (_pg_privacy_erase_apply_other_bookings()).
+        'other_bookings' => array('last' => 2, 'table' => 'bookings', 'find' => array('id' => 'other_booking_ids'), 'action' => 'anonymise', 'categories' => array('identity', 'contact'), 'fields' => array('user_id' => 0)),
         // A satisfaction survey's answer keeps its score, band and dates for
         // the report; whom it went to and what they wrote go, and so does
         // the answer link's hash, so the link left in the person's mailbox
@@ -1585,7 +1598,9 @@ function pg_privacy_erase_tables()
         'contact_scores'               => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'lead_browsers'                => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'email_recipients'             => array('find' => array('contact_id' => 'contact_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
-        'mail_outbox'                  => array('find' => array('recipient' => 'emails'), 'action' => 'delete', 'fields' => array()),
+        // With the notices about the person's submissions and orders that
+        // went to the staff.
+        'mail_outbox'                  => array('last' => 1, 'find' => array('recipient' => 'emails', 'id' => 'mail_ids'), 'action' => 'delete', 'fields' => array()),
         'mail_bounces'                 => array('find' => array('address' => 'bounce_keys'), 'action' => 'delete', 'fields' => array()),
         'sms_outbox'                   => array('last' => 1, 'find' => array('recipient' => 'phones', 'id' => 'booking_sms_ids'), 'action' => 'delete', 'fields' => array()),
         'whatsapp_outbox'              => array('find' => array('recipient' => 'phones', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
@@ -1819,6 +1834,7 @@ function pg_privacy_erase_labels()
         'erp_accounts'                 => lang('Current accounts'),
         'erp_invoices'                 => lang('Invoices'),
         'erp_quotes'                   => lang('Quotes'),
+        'erp_invoice_recurrences'      => lang('Repeating invoices, which stop'),
         'erp_waybills'                 => lang('Waybills'),
         'erp_cash_transactions'        => lang('Receipts and payments'),
         'erp_cheques'                  => lang('Cheques and notes'),
@@ -1878,6 +1894,7 @@ function pg_privacy_erase_labels()
         'stock_notify'                 => lang('Back-in-stock requests'),
         'customer_rhythm'              => lang('Order rhythm'),
         'bookings'                     => lang('Appointment bookings'),
+        'other_bookings'               => lang('Bookings made for somebody else, which stay'),
         'feedback_responses'           => lang('Satisfaction survey answers'),
         'ws_channel_memory'            => lang('Own assistant memory'),
         'volunteer_signups'            => lang('Volunteer shifts and hours'),
@@ -1960,7 +1977,14 @@ function pg_privacy_erase_where(array $find, array $scope, $table = '')
             }
         }
 
-        $conditions[] = _pg_privacy_export_in($column, isset($scope[$key]) ? (array) $scope[$key] : array());
+        $condition = _pg_privacy_export_in($column, isset($scope[$key]) ? (array) $scope[$key] : array());
+
+        // A booking the account made for somebody else is that one's.
+        if (($table === 'bookings') && ($column === 'user_id') && ($condition !== '') && !empty($scope['other_booking_ids'])) {
+            $condition = '(' . $condition . ' AND NOT (' . _pg_privacy_export_in('id', $scope['other_booking_ids']) . '))';
+        }
+
+        $conditions[] = $condition;
     }
 
     return _pg_privacy_export_any($conditions);
@@ -2123,14 +2147,15 @@ function pg_privacy_fediverse_ids(array $actors)
  *                kept_form_ids stay with other people's answers (threads,
  *                pg_privacy_kept_threads()), shared_row_ids (rows another
  *                record keeps, pg_privacy_erase_form_scope()), of which
- *                linked_row_ids point to the person, account_ids,
+ *                linked_row_ids point to the person, account_ids and
+ *                left_account_ids (pg_privacy_person_accounts()),
  *                conversation_ids, file_ids,
  *                return_ids, audit_ids, cell_ids, revision_form_ids,
  *                wtable_row_ids, wtable_bin_ids, wtable_added_ids,
  *                wtable_bin_added_ids, wtable_form_rows
  *                (pg_privacy_wtable_form_tables()), application_entry_ids,
  *                feedback_hashes, volunteer_ids, ad_conversion_ids,
- *                customer_keys, bounce_keys, document_mail_ids,
+ *                customer_keys, bounce_keys, document_mail_ids, mail_ids,
  *                remote_comment_ids, ap_follower_ids, ap_reaction_ids
  *                (pg_privacy_fediverse_ids()), erp_audit_ids and request_ids
  *                (filled by pg_privacy_erase())
@@ -2163,6 +2188,7 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         'kept_form_ids'    => array(),
         'threads'          => array('kept' => array(), 'gone' => array()),
         'account_ids'      => array(),
+        'left_account_ids' => array(),
         'conversation_ids' => array(),
         'file_ids'         => array(),
         'return_ids'       => array(),
@@ -2180,7 +2206,9 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         'document_mail_ids' => array(),
         'erp_audit_ids'    => array(),
         'booking_ids'      => array(),
+        'other_booking_ids' => array(),
         'booking_sms_ids'  => array(),
+        'mail_ids'         => array(),
         'customer_keys'    => pg_privacy_customer_keys($plain, $person['contact_ids']),
         // The bounce record keys an IDN domain in punycode; an old row may
         // hold the Unicode spelling.
@@ -2251,29 +2279,6 @@ function pg_privacy_erase_scope(array $found, $listed = false)
 
     $scope['revision_form_ids'] = pg_privacy_erase_revision_form_ids($scope['form_ids'], $cell_form_ids);
 
-    // ERP accounts: the contacts', the person's orders' (not a counter sale
-    // rung up by them), and those naming the contact or the address; never
-    // the shared walk-in account of counter sales.
-    if (pg_schema_has('erp_accounts', 'is_person')) {
-        $linked = _pg_privacy_export_column(array_values($found['contacts']), 'erp_account_id');
-        $mine = pg_privacy_erase_named_orders_where($scope);
-
-        if ($scope['order_ids'] && ($mine !== '') && pg_schema_has('orders', 'erp_account_id')) {
-            $linked = array_merge($linked, db_values("SELECT DISTINCT erp_account_id FROM orders WHERE " . _pg_privacy_export_in('id', $scope['order_ids']) . " AND " . $mine));
-        }
-
-        $where = _pg_privacy_export_any(array(_pg_privacy_export_in('id', _pg_privacy_export_ids($linked)), pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'email' => 'emails'), $scope, 'erp_accounts')));
-        $walkin = defined('ERP_WALKIN_ACCOUNT_ID') ? (int) ERP_WALKIN_ACCOUNT_ID : 0;
-
-        if ($where !== '') {
-            $scope['account_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM erp_accounts WHERE (is_person = 1) AND (id <> '" . $walkin . "') AND " . $where));
-        }
-    }
-
-    if (pg_schema_has('erp_document_mails', 'to_address')) {
-        $scope['document_mail_ids'] = _pg_privacy_export_column(_pg_privacy_erase_document_mail_rows($scope), 'id');
-    }
-
     if (pg_schema_has('chat_conversations', 'party_email')) {
         $where = _pg_privacy_export_any(array(
             pg_privacy_address_where('chat_conversations', 'party_email', $scope['emails'], $meant),
@@ -2343,9 +2348,12 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
 
         $scope['booking_ids'] = pg_booking_ids_by_phone(array_values($found['contacts']));
+        $scope['other_booking_ids'] = pg_booking_ids_of_others($scope['user_ids'], array_values($found['contacts']), $scope['emails'], pg_privacy_people_other_names($found));
         $where = pg_privacy_erase_where(array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'), $scope, 'bookings');
         $scope['booking_sms_ids'] = ($where !== '') ? pg_booking_sms_ids(_pg_privacy_export_ids(db_values("SELECT id FROM bookings WHERE " . $where))) : array();
     }
+
+    $scope['mail_ids'] = pg_mail_about_ids(array('form' => $scope['form_ids'], 'order' => $scope['order_ids']));
 
     // Lead and sign-up rows of the ad services have no order: they are found
     // by the person's e-mail hashed as the queue hashes it.
@@ -2381,6 +2389,19 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         if ($conditions) {
             $scope['audit_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM audit_log WHERE " . _pg_privacy_export_any($conditions)));
         }
+    }
+
+    // ERP accounts that are the person's own, by one rule for the export and
+    // the erasure; it reads the names the trail kept.
+    if (pg_schema_has('erp_accounts', 'is_person')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
+        $accounts = pg_privacy_person_accounts($found, $scope);
+        $scope['account_ids'] = $accounts['own'];
+        $scope['left_account_ids'] = $accounts['left'];
+    }
+
+    if (pg_schema_has('erp_document_mails', 'to_address')) {
+        $scope['document_mail_ids'] = _pg_privacy_export_column(_pg_privacy_erase_document_mail_rows($scope), 'id');
     }
 
     // Workflow table rows linked to the person's submissions: those a flow
@@ -3483,6 +3504,33 @@ function _pg_privacy_erase_write($table, $where, array $fields, $name)
 }
 
 /**
+ * The bookings the person made for somebody else let go of the account, and
+ * of the person's own number where that was given for them.
+ *
+ * @param string $where
+ * @param array  $fields
+ * @param array  $scope
+ * @param string $name
+ */
+function _pg_privacy_erase_apply_other_bookings($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
+
+    // A number the other person has too stays with their booking.
+    $phones = array_diff((array) ($scope['phones'] ?? array()), (array) ($scope['meant']['others_phones'] ?? array()));
+
+    foreach ((array) db_items("SELECT id, phone FROM bookings WHERE " . $where) as $booking) {
+        foreach ($phones as $phone) {
+            if (pg_booking_phone_same($booking['phone'], $phone)) {
+                db("UPDATE bookings SET phone = '' WHERE id = '" . (int) $booking['id'] . "'");
+            }
+        }
+    }
+
+    _pg_privacy_erase_write('bookings', $where, $fields, $name);
+}
+
+/**
  * An erasure's step for privacy_requests: an answered information request
  * keeps the person's export as a file behind its signed link for 7 days
  * (includes/fn/privacy_request_link.php). The files of the rows found are
@@ -3559,8 +3607,9 @@ function _pg_privacy_erase_apply_email_recipients($where, array $fields, array $
  * without the mails: the person is being erased. A hold already cancelled
  * when its time was given back loses its hold_until too, so a deposit paid
  * later records the payment and books nothing. Then the personal columns of
- * all their bookings are replaced, and the staff hears of each one cancelled
- * as of one the customer cancels, by then without the person's name.
+ * all their bookings are replaced, the unpaid deposit order of each one
+ * cancelled goes with it, and the staff hears of it as of one the customer
+ * cancels, by then without the person's name.
  */
 function _pg_privacy_erase_apply_bookings($where, array $fields, array $scope, $name)
 {
@@ -3575,6 +3624,7 @@ function _pg_privacy_erase_apply_bookings($where, array $fields, array $scope, $
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_staff_bell.php');
 
     foreach ($cancelled as $id) {
+        pg_booking_cancel_order_end((array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $id . "'"));
         pg_booking_staff_bell((int) $id, 'cancelled');
     }
 }
@@ -3710,6 +3760,23 @@ function _pg_privacy_erase_apply_comments($where, array $fields, array $scope, $
     }
 
     _pg_privacy_erase_write('comments', $where, $fields, $name);
+}
+
+/**
+ * A site chat goes with the bell line that told the operator of it and quotes
+ * the visitor's words, as pg_chat_delete() does.
+ */
+function _pg_privacy_erase_apply_chat_conversations($where, array $fields, array $scope, $name)
+{
+    require_once(PG_FUNCTIONS_DIR . '/chat.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    foreach (array_chunk((array) db_values("SELECT id FROM chat_conversations WHERE " . $where), 500) as $chunk) {
+        $marks = array_map('pg_chat_bell_mark', $chunk);
+        pg_notification_delete((array) db_values("SELECT id FROM notifications WHERE (action = 'custom') AND " . _pg_privacy_export_in('send_to', $marks)));
+    }
+
+    _pg_privacy_erase_write('chat_conversations', $where, array(), $name);
 }
 
 /**
@@ -3933,6 +4000,24 @@ function _pg_privacy_erase_apply_store_credit($where, array $fields, array $scop
     }
 
     _pg_privacy_erase_write('gift_cards', '(' . $where . ') AND (balance = 0)', $fields, $name);
+}
+
+/**
+ * An erasure's step for erp_invoice_recurrences: a repeat still running
+ * stops today, one that ended before keeps the day it did. The write waits
+ * for a run that is making the repeat's invoice, which holds the row
+ * (erp_invoice_recurring_write()).
+ *
+ * @param string $where
+ * @param array  $fields
+ * @param array  $scope
+ * @param string $name
+ */
+function _pg_privacy_erase_apply_erp_invoice_recurrences($where, array $fields, array $scope, $name)
+{
+    db("UPDATE erp_invoice_recurrences SET stopped_at = '" . time() . "', updated_at = '" . time() . "' WHERE (" . $where . ") AND (status = 'active')");
+
+    _pg_privacy_erase_write('erp_invoice_recurrences', $where, $fields, $name);
 }
 
 /**

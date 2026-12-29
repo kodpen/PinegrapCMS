@@ -119,6 +119,37 @@ function test_geo_country_label_used_by_the_express_order()
 	pg_assert_true(strpos($page, "\$country_options[\$country['name']]") === false, 'the classic page keys no option by the stored name');
 }
 
+// The options of a country select are named and ordered by the label, and a
+// label two rows share keeps both of them.
+function test_geo_country_select_values()
+{
+	$options = pg_geo_country_select_values(array(
+		array('name' => 'Zimbabwe', 'code' => 'ZW'),
+		array('name' => 'My Own Name', 'code' => 'BR'),
+		array('name' => 'My Own Name', 'code' => 'AR'),
+	));
+
+	pg_assert_same(array('BR', 'AR', 'ZW'), array_values($options), 'in the order of the labels');
+	pg_assert_same(array('My Own Name', 'My Own Name (AR)'), array_slice(array_keys($options), 0, 2), 'both rows of a shared label');
+	pg_assert_same(pg_geo_country_label('Zimbabwe', 'ZW'), array_search('ZW', $options, true));
+	pg_assert_same(array(), pg_geo_country_select_values(array()));
+}
+
+// The shipping address page and the affiliate sign-up form name their
+// countries as the billing page does, the verified addresses included.
+function test_geo_country_label_used_by_the_shipping_address_and_the_affiliate_form()
+{
+	foreach (array('get_shipping_address_and_arrival.php', 'get_affiliate_sign_up_form_screen_content.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_true(strpos($source, '+= pg_geo_country_select_values($countries)') !== false, $file . ' names and orders the countries');
+		pg_assert_true(strpos($source, "\$country_options[\$country['name']]") === false, $file . ' keys no option by the stored name');
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_shipping_address_and_arrival.php');
+	pg_assert_true(strpos($source, "h(\$country['name'])") === false, 'the verified addresses print no stored name');
+	pg_assert_true(strpos($source, "escape_javascript(\$verified_shipping_address['country_name'])") === false, 'nor does the address they show');
+}
+
 // Rows with the same label keep their order, so states already ordered by
 // name stay ordered within their country.
 function test_geo_sort_by_label_keeps_the_order_of_equal_labels()
@@ -216,4 +247,33 @@ function test_geo_label_disambiguate()
 
 	pg_assert_same(array('Vatikan (VA)', 'Almanya', 'vatikan (XV)'), array_column(pg_geo_label_disambiguate($rows), 'label'));
 	pg_assert_same(array(), pg_geo_label_disambiguate(array()));
+}
+
+// A server without PHP's intl names countries in the page's language too: the
+// list of codes is English, so a Turkish site's orders read "Turkey" although
+// the site's own row says "Türkiye". The two functions run here in a
+// namespace whose class_exists() knows no Locale and whose page is Turkish.
+function test_geo_country_names_without_intl_are_in_the_page_language()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/geo.php');
+	$code = 'namespace PgGeoNoIntl;'
+		. ' function class_exists($name) { return ($name !== \'Locale\') && \class_exists($name); }'
+		. ' function function_exists($name) { return ($name === \'pg_page_language\') || \function_exists($name); }'
+		. ' function pg_page_language() { return \'tr\'; } ';
+
+	foreach (array('pg_geo_country_name', 'pg_geo_country_label') as $name) {
+		pg_assert_true(preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $match) === 1, $name . ' is found');
+		$code .= $match[0] . "\n";
+	}
+
+	eval($code);
+
+	pg_assert_same('Almanya', \PgGeoNoIntl\pg_geo_country_name('DE'));
+	pg_assert_same('Türkiye', \PgGeoNoIntl\pg_geo_country_label('Türkiye', 'TR'));
+	pg_assert_same('Türkiye', \PgGeoNoIntl\pg_geo_country_label('Turkey', 'TR'));
+	pg_assert_same('ZZ', \PgGeoNoIntl\pg_geo_country_name('ZZ'), 'an unknown code stays the code');
+
+	// The list of codes spells this one "Kyrgystan", which has no translation.
+	$seeded = lang(array('string' => 'Kyrgyzstan', 'language' => 'tr'));
+	pg_assert_same($seeded, \PgGeoNoIntl\pg_geo_country_label($seeded, 'KG'), 'the site\'s own wording stays');
 }

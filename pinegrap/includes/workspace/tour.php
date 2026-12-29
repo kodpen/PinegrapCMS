@@ -89,7 +89,7 @@ function ws_tour_steps($viewer)
             'target'    => array('#ws-root .ws-composer'),
             'placement' => 'top',
             'title'     => lang('The writing box'),
-            'text'      => lang('Write here and press Enter to send. @ mentions a person, # tags an order, a product, a customer or a task, and / starts a command such as /gorev for a new task. Tables, checklists, polls, formulas and files go in from the buttons.'),
+            'text'      => lang('Write here and press Enter to send. @ mentions a person, # tags an order, a product, a customer or a task, and / starts a command such as /task for a new task. Tables, checklists, polls, formulas and files go in from the buttons.'),
         ),
         array(
             'art'       => 'actions',

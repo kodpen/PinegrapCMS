@@ -30,9 +30,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param array|null $keeper ws_site_keeper()
  * @param array      $paused duty key => when, ws_keeper_stops()
  * @param array      $viewer the application's owner, whose words name a wake's place
+ * @param array      $flows  duty key => ws_flows row, ws_site_keeper_live_flows()
  * @return array state, duties
  */
-function ws_api_keeper_duties_present($keeper, $paused, $viewer)
+function ws_api_keeper_duties_present($keeper, $paused, $viewer, $flows = array())
 {
     $out = array('state' => (string) $keeper['state'], 'duties' => array());
     $plan = ws_site_keeper_acts($keeper) ? ws_keeper_permission($keeper)['allowed'] : null;
@@ -50,6 +51,7 @@ function ws_api_keeper_duties_present($keeper, $paused, $viewer)
                 return (string) ws_keeper_wake_text($viewer, $wake);
             }, array_values((array) $duty['wakes'])),
             'paused' => isset($paused[$duty['key']]),
+            'rhythm' => (int) ($flows[$duty['key']]['id'] ?? 0),
         );
     }
 
@@ -68,7 +70,8 @@ function ws_api_keeper_duties($params)
         api_fail(403, 'forbidden', lang('This agent is not the Site keeper.'));
     }
 
-    api_ok(ws_api_keeper_duties_present($keeper, ws_keeper_stops($keeper['id'])['stops']['paused'], ws_api_viewer()));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
+    api_ok(ws_api_keeper_duties_present($keeper, ws_keeper_stops($keeper['id'])['stops']['paused'], ws_api_viewer(), ws_site_keeper_live_flows()));
 }
 
 /**
@@ -105,14 +108,14 @@ function ws_api_keeper_notebook($params)
 /**
  * What a function of a run answered, as the API gives it.
  *
- * @param array  $done  note, or error
- * @param string $field
+ * @param array  $done  note, or error and the field it is about
+ * @param string $field where it names none
  * @param string $would what a rehearsal says would have happened
  */
 function ws_api_keeper_said($done, $field, $would)
 {
     if (isset($done['error'])) {
-        api_fail_validation(ws_keeper_outside_words($done['error']), $field);
+        api_fail_validation(ws_keeper_outside_words($done['error']), $done['field'] ?? $field);
     }
 
     api_dry_run_stop($would, 'workspace_site_keeper', array());

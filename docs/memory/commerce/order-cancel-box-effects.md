@@ -24,3 +24,6 @@ module: order_view
 - Order Information: a row "Cancelled" with `cancelled_at` and "By <username>" from `cancelled_by` (none when 0: a marketplace's own cancel, the unpaid transfer sweep); "Cancellation reason" is a row only when one was typed (before, a "-" reason row carried the date); "Stock put back" only when the cancel put units back (`order-cancel-stock.md`).
 
 Related: commerce/order-cancellation-flow.md, commerce/order-cancel-refunded-payment.md, commerce/counter-sale-order-screen.md
+
+## What does the Orders list say of a used gift card? (#22883)
+- Its Cancel and Cancel Selected show no such box, so the outcome carries one warning: the orders whose sold cards were used and the sum spent (`pg_order_cancelled_cards_spent()`). Before, the list asked staff to return the whole amount and named no used card.

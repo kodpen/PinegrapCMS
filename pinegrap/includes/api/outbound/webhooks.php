@@ -160,6 +160,8 @@ function api_webhook_core_events() {
 		'subscription.cancelled' => 'A subscription was cancelled and is not charged again; it runs until next_charge_at, which is null when a payment was due or being settled (its end is not announced)',
 		'subscription.paused'    => 'A subscription was paused: nothing is charged until it is resumed',
 		'subscription.resumed'   => 'A paused subscription was resumed and is charged again from next_charge_at',
+		'subscription.skipped'   => 'The next delivery of a subscription was skipped: nothing is charged or sent on skipped_date, the next charge is on next_charge_at',
+		'subscription.skip_taken_back' => 'A skipped delivery is made after all: skipped_date, the day that was left out, is charged again, on next_charge_at',
 		// A customer's store credit (includes/fn/store_credit_events.php): id is
 		// the card's (GET /gift-cards/{id}); account_id, customer_id, kind,
 		// reason, amount, balance, expires_at, source (the kind's name) and
@@ -266,7 +268,7 @@ function api_webhook_core_events() {
 		// not a start.
 		'experiment.started'   => 'A page experiment was started for the first time',
 		'experiment.ended'     => 'A page experiment was ended, with or without a winner',
-		'page.updated'         => 'A page was changed through the API',
+		'page.updated'         => 'A page was changed',
 		// Prototype review (includes/fn/prototype_events.php): a guest's answer on
 		// a prototype share link, through the viewer only. The guest's name,
 		// note and words follow as data, with no tag or markup.
@@ -340,7 +342,7 @@ function api_webhook_core_events() {
 		// An order line that reserved a calendar event, once its order is
 		// placed (includes/fn/order_completion.php,
 		// pg_order_complete_line_reservation()): id is the event's;
-		// recurrence_number, quantity, order_item_id, order_id, order_number,
+		// recurrence_number, quantity, places, order_item_id, order_id, order_number,
 		// contact_id, start_at and end_at (the reserved repeat's start and end, UTC) follow. GET /calendars/events/{id}/reservations lists
 		// them. A cancellation does not give the spots back and is not
 		// announced here (order.cancelled is).
@@ -447,6 +449,8 @@ function api_webhook_core_event_scopes() {
 		'subscription.cancelled'         => 'customers:read',
 		'subscription.paused'            => 'customers:read',
 		'subscription.resumed'           => 'customers:read',
+		'subscription.skipped'           => 'customers:read',
+		'subscription.skip_taken_back'   => 'customers:read',
 		'affiliate.applied'              => 'customers:read',
 		'affiliate.approved'             => 'customers:read',
 		'mail.bounced'                   => 'customers:read',
@@ -592,11 +596,31 @@ function api_webhook_hook_blocked($events, $granted, $map) {
 
 }
 
+// Loads the modules, the whole Workspace and the ERP with them (40 MB without
+// OPcache).
 function api_webhook_event_is_valid($event) {
 
 	$events = api_webhook_events();
 
 	return isset($events[$event]);
+
+}
+
+// Whether one of these subscriptions (rows with their events as stored)
+// listens to $event. Pure.
+function api_webhook_event_listened($hooks, $event) {
+
+	foreach ((array)$hooks as $hook) {
+
+		if (in_array($event, (array)json_decode((string)$hook['events'], true), true)) {
+
+			return true;
+
+		}
+
+	}
+
+	return false;
 
 }
 
@@ -612,7 +636,7 @@ function api_webhook_event_is_valid($event) {
 // still wants to hear about the order.
 function api_webhook_enqueue($event, $payload, $recorded = false) {
 
-	if (!defined('DB_CONNECTED') || !api_webhook_event_is_valid($event)) {
+	if (!defined('DB_CONNECTED') || (!$recorded && !api_webhook_event_is_valid($event))) {
 
 		return 0;
 
@@ -661,7 +685,10 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 		INNER JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
 		WHERE api_webhooks.status IN ('active', 'failing') AND api_apps.status = 'active'");
 
-	if (!is_array($hooks) || empty($hooks)) {
+	// The name is checked last, for an event somebody listens to: on a server
+	// with little memory a save that asked the modules first stopped after its
+	// record was written, and the person got an empty page.
+	if (!is_array($hooks) || !api_webhook_event_listened($hooks, $event) || !api_webhook_event_is_valid($event)) {
 
 		return 0;
 

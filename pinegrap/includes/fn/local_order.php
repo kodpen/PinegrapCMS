@@ -163,7 +163,7 @@ function pg_local_order_tax_parts_save($order_id, array $lines)
 function pg_local_order_exempt_refusal($contact_id)
 {
     if (!pg_tax_exempt_offered()) {
-        return lang('This shop does not sell without tax: Allow tax-exempt is off in the Commerce settings.');
+        return lang('This shop does not sell without tax: Allow tax-exempt is off in Site Settings › Ecommerce › Store.');
     }
 
     return pg_local_order_tax_exempt($contact_id, true) ? '' : lang('This shop sells without tax only to customers with a tax exemption certificate that holds here today.');
@@ -284,6 +284,34 @@ function local_sale_account_buys($account, $walkin_id)
         && ((int) $account['id'] !== (int) $walkin_id)
         && ((string) $account['status'] === 'active')
         && in_array((string) $account['kind'], array('customer', 'both'), true);
+}
+
+/**
+ * The Customer box's contacts, those that read the same told apart: a member
+ * by the member number, any other by the contact's own number. A member who
+ * once ordered without signing in has two contacts of one name and address,
+ * and the sale's days, points and account go to the one that is picked. Pure.
+ *
+ * @param array[] $rows contact_id, label, sub, member (the member number, ''
+ *                      for none; taken off the rows)
+ * @return array[] the rows in their order
+ */
+function pg_local_order_customer_rows_told(array $rows)
+{
+    $same = array_count_values(array_map(function ($row) {
+        return $row['label'] . "\n" . $row['sub'];
+    }, $rows));
+
+    foreach ($rows as $key => $row) {
+        if ($same[$row['label'] . "\n" . $row['sub']] > 1) {
+            $told = ((string) $row['member'] !== '') ? lang('Member ID') . ': ' . $row['member'] : '#' . (int) $row['contact_id'];
+            $rows[$key]['sub'] = trim($row['sub'] . ' · ' . $told, ' ·');
+        }
+
+        unset($rows[$key]['member']);
+    }
+
+    return $rows;
 }
 
 /**
@@ -877,11 +905,42 @@ function pg_local_order_cash_short_text($amount, $can_split)
 }
 
 /**
+ * Why the money of a sale cannot go into the tills it names, or '': a till
+ * kept in another currency refuses the receipt, and the sale would already be
+ * complete by then. A till that is not there is told as before, and an
+ * operator whose payments are not recorded names none.
+ *
+ * @param string     $pay_method pg_local_order_pay_method()
+ * @param int        $pay_till   the till of a payment in one part
+ * @param array|null $split      local_sale_split_parts()
+ * @param int        $total      the sale's total, minor units
+ * @return string
+ */
+function pg_local_order_till_refusal($pay_method, $pay_till, $split, $total)
+{
+    if (is_array($split)) {
+        $ids = array_column($split['parts'], 'till');
+    } else {
+        $ids = pg_local_order_paid_now(true, $pay_method, $total) ? array($pay_till) : array();
+    }
+
+    foreach (array_filter(array_map('intval', $ids)) as $id) {
+        $till = db_item("SELECT id, currency FROM erp_cash_accounts WHERE id = '" . $id . "' AND is_active = 1 LIMIT 1");
+        $refusal = is_array($till) ? local_sale_till_refusal($till) : '';
+
+        if ($refusal !== '') {
+            return $refusal;
+        }
+    }
+
+    return '';
+}
+
+/**
  * Everything a completion checks before it writes: an order with lines, the
  * stock (another till may have sold the last units since they were added),
- * the total the screen showed, cash received short of the total, and a split
- * payment's parts. A dry run
- * stops after it.
+ * the total the screen showed, cash received short of the total, a split
+ * payment's parts and the currency of the tills. A dry run stops after it.
  *
  * @param array $user
  * @param int   $order_id  the incomplete order, 0 while the lines are not written yet
@@ -935,7 +994,15 @@ function pg_local_order_check($user, $order_id, $lines, $input)
     // for the new one before the money is recorded. The answer draws the
     // cart again, and the next press completes it.
     $shown_total = (string) ($input['shown_total'] ?? '');
-    $total = (int) local_sale_totals($lines)['gross'];
+    $sums = local_sale_totals($lines);
+    $total = (int) $sums['gross'];
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
+    $total_refusal = pg_order_total_refusal(array((int) $sums['amount'], $total));
+
+    if ($total_refusal !== '') {
+        return local_sale_fail($total_refusal, array('level' => 'warning'));
+    }
 
     if (($shown_total !== '') && ((int) $shown_total !== $total)) {
         return local_sale_fail(lang(array(
@@ -969,6 +1036,14 @@ function pg_local_order_check($user, $order_id, $lines, $input)
         if ($split['error'] !== '') {
             return local_sale_fail($split['error'], array('level' => 'warning'));
         }
+    }
+
+    $till_refusal = (local_sale_erp_on() && local_sale_can_cash($user))
+        ? pg_local_order_till_refusal(pg_local_order_pay_method($pay_method_in), (int) ($input['pay_till'] ?? 0), $split, $total)
+        : '';
+
+    if ($till_refusal !== '') {
+        return local_sale_fail($till_refusal, array('field' => 'pay_till', 'level' => 'warning'));
     }
 
     // What stays owed is weighed against the credit limit before the sale is

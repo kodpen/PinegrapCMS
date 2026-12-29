@@ -190,3 +190,45 @@ function test_returns_kept_amount_points_of_the_part_stay()
 	pg_assert_same(5, pg_credit_points_without_kept($lines, array(1 => 2, 2 => 1), array(1 => 1.0)));
 	pg_assert_same(5, pg_credit_points_without_kept($lines, array(2 => 1), array(1 => 0.5)), 'a unit counted before takes nothing off');
 }
+
+// A set of a machine that cost 300.00 and an installation that cost nothing.
+// The machine came back for 90% of the price, the installation was kept.
+function returns_kept_amount_test_set_cost($kept, $components, $sets = 1, $came = 1)
+{
+	$returns = array(
+		'lines' => array(7 => array('units' => (float) $came, 'net' => 57600 * $came, 'gross' => 57600 * $came, 'cost' => null, 'gift_card' => false)),
+		'sold' => array(7 => array('units' => (float) $sets, 'gross' => 64000 * $sets, 'item' => 11, 'gift_card' => false)),
+		'refunds' => array(),
+	);
+	$returns['kept'] = erp_order_profit_returned_kept($returns, array(11 => array(array('quantity' => $came, 'whole' => false,
+		'parts' => array_map(function ($units) {
+			return array('kept_quantity' => $units, 'kept_amount' => 6400);
+		}, $kept)))));
+
+	return array_sum(array_column(erp_order_profit_product_rows(array(
+		'order' => array('id' => 1),
+		'items' => array(array('id' => 11, 'product_id' => 5, 'price' => 64000, 'quantity' => $sets)),
+		'components' => array(11 => $components),
+		'costless' => array(3 => true),
+		'returns' => $returns,
+	))['rows'], 'amount'));
+}
+
+function test_returns_kept_amount_the_cost_follows_the_parts_that_came_back()
+{
+	$machine = array('product_id' => 2, 'quantity' => 1, 'unit_cost' => 30000);
+	$fitting = array('product_id' => 3, 'quantity' => 1, 'unit_cost' => 0);
+
+	pg_assert_same(0, returns_kept_amount_test_set_cost(array(3 => 1), array($machine, $fitting)), 'the machine is back and the service cost nothing');
+	pg_assert_same(30000, returns_kept_amount_test_set_cost(array(2 => 1), array($machine, $fitting)), 'the machine was kept');
+	pg_assert_same(4000, returns_kept_amount_test_set_cost(array(3 => 1), array($machine, array('unit_cost' => 4000) + $fitting)), 'a kept part that cost something stays');
+	pg_assert_same(30000, returns_kept_amount_test_set_cost(array(3 => 1), array($machine, $fitting), 2), 'one of two sets');
+	pg_assert_same(4000, returns_kept_amount_test_set_cost(array(3 => 1), array($machine, array('unit_cost' => 4000) + $fitting), 2, 2), 'one fitting kept of two sets');
+}
+
+function test_returns_kept_amount_is_in_the_profits_basis()
+{
+	$order = array('id' => 1, 'returns' => array(9 => 57600));
+
+	pg_assert_same(false, erp_order_profit_basis($order) === erp_order_profit_basis($order + array('returns_kept' => array('11:3' => 1))));
+}

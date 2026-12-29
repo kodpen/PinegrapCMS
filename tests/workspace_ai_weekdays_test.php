@@ -49,6 +49,7 @@ function test_workspace_ai_weekdays_stand_beside_the_dates()
 		ws_ai_days_beside(array('id' => 5, 'start' => '2027-01-03T10:00:00', 'end' => '2027-01-05T10:00:00', 'created_at' => '2026-12-28T10:00:00')), 'the date stays, a time of writing has none');
 	pg_assert_same(array('start_at' => '2027-01-04T10:00:00+03:00', 'start_at_weekday' => 'Monday', 'end_at' => '2027-01-04T11:00:00+03:00'),
 		ws_ai_days_beside(array('start_at' => '2027-01-04T10:00:00+03:00', 'end_at' => '2027-01-04T11:00:00+03:00')), 'the same day is named once');
+	pg_assert_same(array('worked_on' => '2026-12-27', 'worked_on_weekday' => 'Sunday', 'minutes' => 90), ws_ai_days_beside(array('worked_on' => '2026-12-27', 'minutes' => 90)), 'the day somebody worked');
 	pg_assert_same(array('start_date' => null, 'due_date' => '2027-01-05', 'due_date_weekday' => 'Tuesday'), ws_ai_days_beside(array('start_date' => null, 'due_date' => '2027-01-05')));
 
 	$rows = array('day' => '2027-01-04', 'slots' => array(array('start_at' => '2027-01-04T10:00:00+03:00')));

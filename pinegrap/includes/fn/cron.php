@@ -62,12 +62,41 @@ function pg_cron_ran($job_name)
         $values .= ", ('" . e($marker) . "', UNIX_TIMESTAMP())";
     }
 
+    foreach (pg_cron_kept_runs($job_name) as $to => $from) {
+        db_q(
+            "INSERT INTO cron_runs (job_name, last_run_at)
+             SELECT '" . e($to) . "', earlier.last_run_at FROM (SELECT last_run_at FROM cron_runs WHERE job_name = '" . e($from) . "') AS earlier
+             ON DUPLICATE KEY UPDATE last_run_at = VALUES(last_run_at)");
+    }
+
     db(
         "INSERT INTO cron_runs (job_name, last_run_at)
          VALUES " . $values . "
          ON DUPLICATE KEY UPDATE last_run_at = VALUES(last_run_at)");
 
     return true;
+}
+
+/**
+ * The marker rows that keep the three runs before a job's last one, for the
+ * two jobs that work the mail queue: how often they come decides whether an
+ * e-mail may wait for them (pg_mail_job_comes_soon()). In the order they are
+ * written at a run, the oldest first. Pure.
+ *
+ * @param string $job_name
+ * @return array<string,string> row to write => row it is taken from
+ */
+function pg_cron_kept_runs($job_name)
+{
+    if (!in_array($job_name, array('job', 'mail_job'), true)) {
+        return array();
+    }
+
+    return array(
+        $job_name . '_before3' => $job_name . '_before2',
+        $job_name . '_before2' => $job_name . '_before1',
+        $job_name . '_before1' => $job_name,
+    );
 }
 
 /**
@@ -405,6 +434,12 @@ function pg_cron_last_runs()
  *               long heavy job (a backup, a full SEO pass) runs alongside the
  *               short light ones instead of holding them all up, while two
  *               heavy jobs never overlap. Missing means 'light'.
+ * - sends       True for a job that sends e-mail, text messages or notices to
+ *               people: while work of an assistant waits it is picked before a
+ *               job due longer (pg_cron_dispatch_next()). The queues of
+ *               job.php itself are worked on every tick and take no turn.
+ * - after       Jobs whose result this one reads: while one of them is due it
+ *               waits, a day at most (pg_cron_after_wait()).
  * - lock        Optional dispatch lock length in seconds, for a job that can
  *               outlast JOB_DISPATCH_LOCK_SECONDS. The lock is the safety net
  *               for a process killed outright; a lock shorter than the run
@@ -441,6 +476,7 @@ function pg_cron_jobs()
             'stale_after' => 21600,
             'dispatch'    => true,
             'lane'        => 'light',
+            'sends'       => true,
         ),
         'recurring_payment_job' => array(
             'label'       => lang('Recurring payments'),
@@ -449,6 +485,7 @@ function pg_cron_jobs()
             'stale_after' => 172800,
             'dispatch'    => true,
             'lane'        => 'light',
+            'sends'       => true,
         ),
         'membership_job' => array(
             'label'       => lang('Memberships'),
@@ -457,6 +494,7 @@ function pg_cron_jobs()
             'stale_after' => 172800,
             'dispatch'    => true,
             'lane'        => 'light',
+            'sends'       => true,
         ),
         'update_exchange_rates' => array(
             'label'       => lang('Exchange rates'),
@@ -648,6 +686,7 @@ function pg_cron_jobs()
             'stale_after' => 172800,
             'dispatch'    => true,
             'lane'        => 'light',
+            'sends'       => true,
         ),
         // The accountant's monthly pack. Daily, and the script decides: it
         // builds last month's pack once, on the first run of a month that
@@ -659,6 +698,10 @@ function pg_cron_jobs()
             'stale_after' => 172800,
             'dispatch'    => true,
             'lane'        => 'light',
+            'sends'       => true,
+            // Last month's pack is built once: a repeat of the month's last
+            // days written after it would be left out of it for good.
+            'after'       => array('erp_invoice_recurring_job', 'erp_expense_recurring_job'),
         ),
         // Repeating invoices (maintenance contracts, rents): writes each one
         // that has come due. Daily; a visit to the invoice list runs it too.
@@ -682,6 +725,7 @@ function pg_cron_jobs()
             'stale_after' => 172800,
             'dispatch'    => true,
             'lane'        => 'light',
+            'sends'       => true,
         ),
         // The daily stock record behind stock planning (erp_stock_days):
         // yesterday's units and stock, the last 14 days counted again, and
@@ -803,6 +847,7 @@ function pg_cron_jobs()
             'stale_after' => 172800,
             'dispatch'    => true,
             'lane'        => 'light',
+            'sends'       => true,
         ),
         // Product feeds for shopping agents and Merchant Center: each feed
         // that is on is rebuilt into data/feeds/. Daily, as the platforms
@@ -844,6 +889,7 @@ function pg_cron_jobs()
             'stale_after' => 172800,
             'dispatch'    => true,
             'lane'        => 'light',
+            'sends'       => true,
         ),
     );
 }
@@ -1468,9 +1514,10 @@ function pg_cron_lane($job)
  * @param array    $runs    name => array('last_run_at' => int, 'locked_until' => int).
  * @param int      $now     Unix time.
  * @param array|null $allowed Names that may be chosen; null for all.
+ * @param string[] $first   Names picked before the others while they are due.
  * @return array{light:string|null,heavy:string|null}
  */
-function pg_cron_pick($jobs, $runs, $now, $allowed = null)
+function pg_cron_pick($jobs, $runs, $now, $allowed = null, $first = array())
 {
     $now = (int) $now;
     $locked = array('light' => false, 'heavy' => false);
@@ -1508,6 +1555,7 @@ function pg_cron_pick($jobs, $runs, $now, $allowed = null)
         $due[$lane][$name] = $last_run + (int) $job['interval'];
     }
 
+    $due = pg_cron_after_wait($jobs, $due, $now);
     $pick = array('light' => null, 'heavy' => null);
 
     foreach (array('light', 'heavy') as $lane) {
@@ -1516,18 +1564,144 @@ function pg_cron_pick($jobs, $runs, $now, $allowed = null)
             continue;
         }
 
-        $selected_due = 0;
+        $pick[$lane] = pg_cron_due_choice($due[$lane], $first);
+    }
 
-        foreach ($due[$lane] as $name => $due_at) {
+    return $pick;
+}
 
-            if (($pick[$lane] === null) || ($due_at < $selected_due)) {
-                $pick[$lane] = $name;
-                $selected_due = $due_at;
+/**
+ * The due job that goes next: one of $first before every other, and among
+ * equals the one due longest, the catalogue order deciding a tie. Pure.
+ *
+ * @param array    $due   name => the time it became due, in catalogue order
+ * @param string[] $first names that go before the others
+ * @return string|null null when none is due
+ */
+function pg_cron_due_choice($due, $first = array())
+{
+    $ahead = array_intersect_key($due, array_flip($first));
+    $selected = null;
+
+    foreach ($ahead ? $ahead : $due as $name => $due_at) {
+        if (($selected === null) || ($due_at < $due[$selected])) {
+            $selected = $name;
+        }
+    }
+
+    return $selected;
+}
+
+/**
+ * The due lists without the jobs that wait for another one that is due
+ * ('after' in the catalogue). A day at most, so a job that comes back every
+ * minute with work it cannot finish does not hold them for good; one that
+ * never ran waits as well. Pure.
+ *
+ * @param array $jobs pg_cron_jobs()
+ * @param array $due  lane => (name => the time it became due)
+ * @param int   $now
+ * @return array $due
+ */
+function pg_cron_after_wait($jobs, $due, $now)
+{
+    $all = array_merge(...array_values($due));
+
+    foreach ($due as $lane => $names) {
+        foreach ($names as $name => $due_at) {
+            $before = array_intersect_key($all, array_flip($jobs[$name]['after'] ?? array()));
+
+            $never_ran = ($due_at <= (int) $jobs[$name]['interval']);
+
+            if ($before && ($never_ran || (($now - $due_at) < 86400))) {
+                unset($due[$lane][$name]);
             }
         }
     }
 
-    return $pick;
+    return $due;
+}
+
+/** Ticks in a row in which the job due longest may be left without its turn, for an assistant's work or a sending job. */
+define('PG_CRON_ORDER_MOST', 3);
+
+/** Seconds past its time after which the job due longest goes before both. */
+define('PG_CRON_ORDER_LATE', 43200);
+
+/** Ticks in a row in which it goes first for being that late; the next one is the assistants'. */
+define('PG_CRON_ORDER_LATE_ROW', 2);
+
+/** The row of config_text with the count; none while it is nought. */
+define('PG_CRON_ORDER_ROW', 'cron_order');
+
+/**
+ * How many ticks in a row the job due longest was left without its turn, as
+ * it stands now: another tick may have changed it while this one waited for
+ * an assistant. Below nought: ticks in a row in which it went first for being
+ * late (PG_CRON_ORDER_LATE_ROW).
+ *
+ * @return int
+ */
+function pg_cron_order_now()
+{
+    $kept = &pg_config_texts_kept();
+    unset($kept[PG_CRON_ORDER_ROW]);
+
+    return (int) pg_config_text(PG_CRON_ORDER_ROW);
+}
+
+/**
+ * Keeps that count.
+ *
+ * @param int $count
+ * @return void
+ */
+function pg_cron_order_count($count)
+{
+    if (pg_cron_order_now() !== (int) $count) {
+        pg_config_text_save(PG_CRON_ORDER_ROW, $count ? (string) (int) $count : '');
+    }
+}
+
+/**
+ * Whether the job due longest goes before an assistant's work and before a
+ * job that sends. One count for both: two limits side by side would multiply.
+ * On a site whose cron runs each hour the ticks alone would let a daily job
+ * come days late, so the time it waits counts too, two ticks in a row at most:
+ * the assistants' work keeps every third one. Pure.
+ *
+ * @param int $count  pg_cron_order_now()
+ * @param int $waited seconds past its time
+ * @return bool
+ */
+function pg_cron_order_job_first($count, $waited)
+{
+    return ($count >= PG_CRON_ORDER_MOST) || (($waited >= PG_CRON_ORDER_LATE) && ($count > -PG_CRON_ORDER_LATE_ROW));
+}
+
+/**
+ * The count after a tick in which that job went first. Pure.
+ *
+ * @param int $count  pg_cron_order_now()
+ * @param int $waited seconds past its time
+ * @return int
+ */
+function pg_cron_order_job_went($count, $waited)
+{
+    return ($waited >= PG_CRON_ORDER_LATE) ? min(0, (int) $count) - 1 : 0;
+}
+
+/**
+ * The jobs of the catalogue that send something to people. Pure.
+ *
+ * @param array $jobs pg_cron_jobs()
+ * @return string[]
+ */
+function pg_cron_senders($jobs)
+{
+    return array_keys(array_filter($jobs, function ($job) {
+        return !empty($job['sends']);
+    }));
 }
 
 /**
@@ -1541,9 +1715,10 @@ function pg_cron_pick($jobs, $runs, $now, $allowed = null)
  * @param array $jobs Catalogue in pg_cron_jobs() form.
  * @param array $runs name => array('last_run_at' => int, ...).
  * @param array $pick pg_cron_pick().
+ * @param string[] $first names that go before the others, as given to pg_cron_pick()
  * @return string|null
  */
-function pg_cron_lane_choice($jobs, $runs, $pick)
+function pg_cron_lane_choice($jobs, $runs, $pick, $first = array())
 {
     if (($pick['light'] === null) || ($pick['heavy'] === null)) {
         return ($pick['light'] !== null) ? $pick['light'] : $pick['heavy'];
@@ -1553,51 +1728,41 @@ function pg_cron_lane_choice($jobs, $runs, $pick)
 
     foreach (array('light', 'heavy') as $lane) {
         $name = $pick[$lane];
-        $due[$lane] = (isset($runs[$name]['last_run_at']) ? (int) $runs[$name]['last_run_at'] : 0) + (int) $jobs[$name]['interval'];
+        $due[$name] = (isset($runs[$name]['last_run_at']) ? (int) $runs[$name]['last_run_at'] : 0) + (int) $jobs[$name]['interval'];
     }
 
-    return ($due['heavy'] < $due['light']) ? $pick['heavy'] : $pick['light'];
+    return pg_cron_due_choice($due, $first);
 }
 
 /**
- * Choose the job the general job should run in this tick, and take its lock.
+ * Whether an e-mail campaign has a message to send now: a recipient that is
+ * free, or one that waits for the pick at its sending time.
  *
- * Returns a path rather than running anything itself, because the caller has
- * to include it at global scope: included from inside a function, a job's
- * top-level code would execute in that function's local scope and every
- * variable it sets would be invisible to the functions it calls.
- *
- * Still one job per tick, though two lanes may be busy at once. Several of the
- * dispatched scripts call exit() from inside their own flow, and each one is
- * written as a whole request, so two of them cannot be included one after the
- * other in the same process. Parallelism comes from the ticks instead: tick N
- * starts the backup in the heavy lane, tick N+1 finds that lane locked and
- * hands a light job its turn while the backup is still running.
- *
- * @return string Absolute path of the script to include, or '' for nothing.
+ * @return bool
  */
-function pg_cron_dispatch_next()
+function pg_cron_campaign_waits()
 {
-    $allowed = pg_cron_dispatch_list();
+    $free = pg_email_retry_ready()
+        ? ' AND (email_recipients.claimed_at = 0) AND (email_recipients.next_attempt_at <= UNIX_TIMESTAMP())'
+        : '';
 
-    if (!$allowed) {
-        return '';
-    }
+    return (bool) db_value("SELECT email_campaigns.id FROM email_campaigns
+        WHERE (email_campaigns.status = 'ready') AND (email_campaigns.start_time <= NOW())
+            AND EXISTS (SELECT 1 FROM email_recipients
+                WHERE (email_recipients.email_campaign_id = email_campaigns.id) AND (email_recipients.complete = '0')" . $free . ')
+        LIMIT 1');
+}
 
-    if (!pg_cron_lock_ready()) {
-        return pg_cron_dispatch_next_legacy();
-    }
-
-    // null means the cron_runs table does not exist, and that table is the
-    // whole basis of the decision below. Without it every job would look
-    // overdue on every tick.
-    $runs = pg_cron_run_rows();
-
-    if ($runs === null) {
-        return '';
-    }
-
-    $jobs = pg_cron_jobs();
+/**
+ * The jobs that may run in this tick, due or not: switched on, on disk, their
+ * own config gate open and not held back by maintenance.
+ *
+ * @param array    $jobs    pg_cron_jobs()
+ * @param string[] $allowed pg_cron_dispatch_list()
+ * @return string[]
+ */
+function pg_cron_candidates($jobs, $allowed)
+{
     $candidates = array();
 
     foreach ($jobs as $name => $job) {
@@ -1630,9 +1795,116 @@ function pg_cron_dispatch_next()
         $candidates[] = $name;
     }
 
-    $pick = pg_cron_pick($jobs, $runs, time(), $candidates);
+    return $candidates;
+}
 
-    $selected = pg_cron_lane_choice($jobs, $runs, $pick);
+/**
+ * Seconds the job due longest is past its time.
+ *
+ * @return int|null null when no job is due, 0 where the times are not known
+ */
+function pg_cron_order_waited()
+{
+    $allowed = pg_cron_dispatch_list();
+    $runs = $allowed ? pg_cron_run_rows() : null;
+
+    if ($runs === null) {
+        return null;
+    }
+
+    if (!pg_cron_lock_ready()) {
+        return 0;
+    }
+
+    $jobs = pg_cron_jobs();
+    $now = time();
+    $name = pg_cron_lane_choice($jobs, $runs, pg_cron_pick($jobs, $runs, $now, pg_cron_candidates($jobs, $allowed)));
+
+    return ($name === null) ? null : pg_cron_overdue($jobs, $runs, $name, $now);
+}
+
+/**
+ * Seconds a job is past its time. One that never ran has no time to be late
+ * against and counts as half a day late: it is always the one due longest, and
+ * the jobs behind it would wait for days. Pure.
+ *
+ * @param array  $jobs pg_cron_jobs()
+ * @param array  $runs name => array('last_run_at' => int, ...)
+ * @param string $name
+ * @param int    $now
+ * @return int
+ */
+function pg_cron_overdue($jobs, $runs, $name, $now)
+{
+    $last = (int) ($runs[$name]['last_run_at'] ?? 0);
+
+    return ($last > 0) ? max(0, (int) $now - $last - (int) $jobs[$name]['interval']) : PG_CRON_ORDER_LATE;
+}
+
+/**
+ * Choose the job the general job should run in this tick, and take its lock.
+ *
+ * Returns a path rather than running anything itself, because the caller has
+ * to include it at global scope: included from inside a function, a job's
+ * top-level code would execute in that function's local scope and every
+ * variable it sets would be invisible to the functions it calls.
+ *
+ * Still one job per tick, though two lanes may be busy at once. Several of the
+ * dispatched scripts call exit() from inside their own flow, and each one is
+ * written as a whole request, so two of them cannot be included one after the
+ * other in the same process. Parallelism comes from the ticks instead: tick N
+ * starts the backup in the heavy lane, tick N+1 finds that lane locked and
+ * hands a light job its turn while the backup is still running.
+ *
+ * After a tick that carried an assistant's work on ($senders_first) a due job
+ * that sends goes before one due longer, the campaign job only while it has
+ * something to send. How often is for the caller to limit
+ * (pg_cron_order_job_first()).
+ *
+ * @param bool $senders_first
+ * @return string Absolute path of the script to include, or '' for nothing.
+ */
+function pg_cron_dispatch_next($senders_first = false)
+{
+    $allowed = pg_cron_dispatch_list();
+
+    if (!$allowed) {
+        return '';
+    }
+
+    if (!pg_cron_lock_ready()) {
+        return pg_cron_dispatch_next_legacy();
+    }
+
+    // null means the cron_runs table does not exist, and that table is the
+    // whole basis of the decision below. Without it every job would look
+    // overdue on every tick.
+    $runs = pg_cron_run_rows();
+
+    if ($runs === null) {
+        return '';
+    }
+
+    $jobs = pg_cron_jobs();
+    $candidates = pg_cron_candidates($jobs, $allowed);
+    $now = time();
+    $longest = pg_cron_lane_choice($jobs, $runs, pg_cron_pick($jobs, $runs, $now, $candidates));
+    $selected = $longest;
+
+    if ($senders_first) {
+        $first = pg_cron_senders($jobs);
+
+        if (!pg_cron_campaign_waits()) {
+            $first = array_diff($first, array('email_campaign_job'));
+        }
+
+        $selected = pg_cron_lane_choice($jobs, $runs, pg_cron_pick($jobs, $runs, $now, $candidates, $first), $first);
+
+        // The count was raised before the assistants' calls and stays so.
+        if ($selected === $longest) {
+            pg_cron_order_count(0);
+        }
+    }
 
     if ($selected === null) {
         return '';

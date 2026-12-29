@@ -226,6 +226,35 @@ function pg_sw_list_order_sources()
         // The return request form part (pg_sw_part_order_return_form()):
         // one form per delivery a return may still be asked for, whose
         // controls are the system's (pg_sw_order_return_form_wire()).
+        'order.withdrawals' => array(
+            'family'       => 'order',
+            'key'          => '__ship_to_key',
+            'label'        => lang('Withdrawals of the order'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__withdrawal_id', lang('Withdrawal ID')),
+                array('__withdrawal_title', lang('Heading (The whole order, Only some items)')),
+                array('__withdrawal_stated', lang('Date stated (Stated on …)')),
+                array('__withdrawal_status', lang('Status code (received, handled, refused)')),
+                array('__withdrawal_status_label', lang('Status')),
+                array('__withdrawal_has_lines', lang('Has products (1 or empty)')),
+                array('__withdrawal_reason', lang('Why it was not accepted')),
+                array('__withdrawal_reason_html', lang('Why it was not accepted (HTML)')),
+                array('__withdrawal_answered', lang('Date answered (Answered on …)')),
+            ),
+        ),
+        'order.withdrawal_lines' => array(
+            'family'       => 'order',
+            'key'          => '__withdrawal_id',
+            'label'        => lang('Products of the withdrawal'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__withdrawal_line_name', lang('Product name')),
+                array('__withdrawal_line_qty', lang('Quantity')),
+            ),
+        ),
         'order.return_deliveries' => array(
             'family'       => 'order',
             'key'          => '__ship_to_key',
@@ -332,6 +361,7 @@ function pg_sw_list_order_sources()
                 array('__subscription_status', lang('Status (raw text)')),
                 array('__subscription_status_label', lang('Status')),
                 array('__subscription_tone', lang('Status colour (warning, success or secondary)')),
+                array('__subscription_quantity', lang('Quantity')),
                 array('__subscription_next', lang('Next charge or the last day')),
                 array('__subscription_price', lang('Price change notice')),
                 array('__subscription_card', lang('Card')),

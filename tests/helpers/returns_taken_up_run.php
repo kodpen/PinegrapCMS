@@ -108,9 +108,11 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 
 // The modules ask function_exists(), which names the global one.
 eval('function pg_announce() {}');
+// returns_kept.php is loaded as it is and asks before it reads the parts of a set.
+eval('function pg_returns_ready() { return true; }');
 eval('function pg_schema_has($table, $column = "") { return PgReturnsTakenUp\\pg_schema_has($table, $column); }');
 
-foreach (array('returns', 'return_pieces', 'return_exchange') as $module) {
+foreach (array('order_line_apart', 'returns', 'return_pieces', 'return_exchange') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	eval('namespace PgReturnsTakenUp; ' . preg_replace('/^<\?php/', '', $source));
 }

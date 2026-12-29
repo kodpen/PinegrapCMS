@@ -1177,6 +1177,8 @@ function api_calendar_events_create($params) {
 
 	}
 
+	pg_audit_record('create', 'calendar_events', $id);
+
 	foreach ($calendar_ids as $calendar_id) {
 
 		api_exec("INSERT INTO calendar_events_calendars_xref (calendar_event_id, calendar_id)
@@ -1313,6 +1315,11 @@ function api_calendar_events_update($params) {
 
 		$waiting_messages = $moved ? pg_calendar_event_messages_waiting($id) : array();
 
+		// So do the door's entries of a series, which are kept by date number.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_checkins_moved.php');
+
+		$entered_days = pg_event_checkins_before($id);
+
 		$columns = array();
 
 		foreach ($set as $column => $value) {
@@ -1321,9 +1328,13 @@ function api_calendar_events_update($params) {
 
 		}
 
+		$audit_before = pg_audit_fetch('calendar_events', $id);
+
 		api_exec("UPDATE calendar_events SET " . implode(', ', $columns) . ",
 				last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'");
+
+		pg_audit_record('update', 'calendar_events', $id, $audit_before);
 
 	} else {
 
@@ -1347,6 +1358,8 @@ function api_calendar_events_update($params) {
 	if (!empty($set)) {
 
 		pg_calendar_event_messages_follow($id, $waiting_messages);
+
+		pg_event_checkins_follow($id, $entered_days);
 
 	}
 
@@ -1422,7 +1435,11 @@ function api_calendar_events_delete($params) {
 
 	$reserved_orders = pg_calendar_event_orders_reserved($id);
 
+	$audit_before = pg_audit_fetch('calendar_events', $id);
+
 	api_exec("DELETE FROM calendar_events WHERE id = '" . $id . "'");
+
+	pg_audit_record('delete', 'calendar_events', $id, $audit_before);
 
 	api_exec("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = '" . $id . "'");
 
@@ -1929,6 +1946,7 @@ function api_calendar_reservation_present($row, $with_customer) {
 		'order_status'      => (string)$row['status'],
 		'recurrence_number' => (int)$row['recurrence_number'],
 		'quantity'          => (int)$row['quantity'],
+		'places'            => max(0, (int)$row['quantity'] - (int)($row['returned'] ?? 0)) * max(0, (int)($row['piece_places'] ?? 1)),
 		'reserved_at'       => api_time($row['order_date']),
 		'customer'          => $customer
 	);
@@ -1944,6 +1962,7 @@ function api_calendar_reservation_schema() {
 		'order_status'      => 'string',
 		'recurrence_number' => 'integer',
 		'quantity'          => 'integer',
+		'places'            => 'integer',
 		'reserved_at'       => 'datetime?',
 		'customer'          => 'CalendarReservationCustomer?'
 	);
@@ -2006,7 +2025,11 @@ function api_calendar_event_reservations_for($owner, $params) {
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
 	$rows = api_rows("SELECT order_items.id, order_items.order_id, order_items.recurrence_number, order_items.quantity,
+			" . pg_event_ticket_places_sql((int)$event['id']) . " AS piece_places,
+			" . pg_calendar_event_returned_sql("order_items.calendar_event_id = '" . (int)$event['id'] . "'") . " AS returned,
 			orders.order_number, orders.status, orders.order_date, orders.contact_id,
 			orders.billing_first_name, orders.billing_last_name, orders.billing_email_address
 		FROM order_items

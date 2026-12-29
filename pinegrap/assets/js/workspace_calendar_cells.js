@@ -63,6 +63,13 @@
         sideCol.id = sideCol.id || 'ws-cal-figures';
         toggle.setAttribute('aria-controls', sideCol.id);
 
+        // Does the side column stand under the grid? In a narrow window, and
+        // in a wide one when the open Assistant column leaves the row too
+        // little (backend.src.css, .ws-cal-side).
+        function under() {
+            return sideCol.offsetTop > mainCol.offsetTop;
+        }
+
         function apply() {
             sideCol.classList.toggle('d-none', !shown);
             mainCol.classList.toggle('xl:col-9', shown);
@@ -81,7 +88,7 @@
 
             apply();
 
-            if (shown && stacked()) {
+            if (shown && under()) {
                 sideCol.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             }
         });

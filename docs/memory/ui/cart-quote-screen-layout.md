@@ -1,6 +1,6 @@
 ---
 name: cart-quote-screen-layout
-description: The new cart quote screen (add_cart_quote.php) on the product_builder pattern: which card holds what, the Summary that follows the boxes, the boxes' searches
+description: The new cart quote screen (add_cart_quote.php) on the product_builder pattern: which card holds what, the Summary that follows the boxes, the boxes' searches, a contact found by its linked ERP account
 ---
 
 ## How is the screen laid out?
@@ -12,5 +12,10 @@ description: The new cart quote screen (add_cart_quote.php) on the product_build
 
 ## Where do the boxes search?
 - Both are `data-pg-combobox` with the screen's own JSON search: `?request=contacts` (name, company, e-mail, phone however it is written) and `?request=products` (enabled, no donations), 20 hits, 403 without the e-commerce right.
+
+## Is a firm found there by the title of an account linked to a contact?
+- Yes, with accounting on: by what Create Order finds it by, the title, e-mail address or phone of an active customer account and the tax number of the contact or of any linked account (`local_sale_account_or_sql()`, `commerce/counter-sale-who-owes.md`), inside the rule of the contact groups (`pg_cart_quote_contact_scope_sql()`). Before, only the contact's own card was asked, so a contact with no company was not found by the firm's name.
+- One row for one contact, ending with "Ledger account: <title>" (`local_sale_contact_account_text()`, shared with Create Order), left out when the title is the contact's name or company. With several accounts the lowest id is named, the one Create Order bills to.
+- The chosen contact keeps that text in the box and the Summary when the screen is drawn again. An account with no contact is not offered: a quote is made for a contact.
 
 Related: docs/memory/commerce/cart-quotes.md

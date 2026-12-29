@@ -630,7 +630,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                 </div>';
     }
     if ($output_erp_fx_currencies === '') {
-        $output_erp_fx_currencies = '<div class="form-text">' . lang('Add the currencies you invoice in under E-Commerce > Currencies first.') . '</div>';
+        $output_erp_fx_currencies = '<div class="form-text">' . lang('Add the currencies you invoice in under Shipping › All Currencies first.') . '</div>';
     }
     // Overdue receivable reminders. The switches read as on when the column has
     // not arrived yet, the same default the upgrade writes.
@@ -1786,7 +1786,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
     $chat_operator_users = db_items("
         SELECT user.user_id AS id, user.user_username AS username,
-            contacts.first_name AS first_name, contacts.last_name AS last_name
+            contacts.first_name AS first_name, contacts.last_name AS last_name, contacts.business_country
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
         WHERE user.user_role <= 2
@@ -1798,7 +1798,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
         $output_chat_operator_options .= '<option value="' . (int) $chat_operator_user['id'] . '"'
             . ($chat_operator_chosen ? ' selected="selected"' : '')
-            . '>' . h(pg_user_picker_text($chat_operator_user['first_name'], $chat_operator_user['last_name'], $chat_operator_user['username'])) . '</option>';
+            . '>' . h(pg_user_picker_text($chat_operator_user['first_name'], $chat_operator_user['last_name'], $chat_operator_user['username'], $chat_operator_user['business_country'])) . '</option>';
     }
 
     if (($chat_operator_user_id > 0) && !$chat_operator_listed) {

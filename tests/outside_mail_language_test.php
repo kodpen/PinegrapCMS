@@ -443,7 +443,7 @@ function test_outside_mail_language_every_sender_says_whose()
 	$holders = '~\b(pg_outside_mail_lang|pg_outside_mail_account_lang|pg_order_mail_lang|pg_site_lang|pg_staff_lang|pg_tr_hold_language|pg_tr_in_language)\(~';
 	$known = array(
 		// Staff read it.
-		'chat.php:pg_chat_site_send' => true,
+		'chat.php:pg_chat_site_offline_alert' => true,
 		'mailchimp.php:mailchimp_email_error' => true,
 		'includes/workspace/reminders.php:ws_task_reminders_run' => true,
 		'includes/workspace/note_lock.php:ws_note_lock_code_send' => true,

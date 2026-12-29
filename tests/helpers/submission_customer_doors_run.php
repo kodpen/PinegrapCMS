@@ -42,6 +42,7 @@ $pg_doors_db->exec("CREATE TABLE user (user_id INTEGER, user_username TEXT, user
 	CREATE TABLE page (page_id INTEGER, page_name TEXT, page_folder INTEGER);
 	CREATE TABLE custom_form_pages (page_id INTEGER, form_name TEXT, enabled INTEGER, contact_group_id INTEGER, double_opt_in INTEGER);
 	CREATE TABLE form_fields (id INTEGER, page_id INTEGER, name TEXT, label TEXT, type TEXT, contact_field TEXT, multiple INTEGER DEFAULT 0, required INTEGER DEFAULT 0, office_use_only INTEGER DEFAULT 0);
+	CREATE TABLE form_field_options (id INTEGER, page_id INTEGER, form_field_id INTEGER, value TEXT, sort_order INTEGER DEFAULT 0);
 	CREATE TABLE forms (id INTEGER PRIMARY KEY, page_id INTEGER, complete INTEGER, user_id INTEGER, reference_code TEXT, submitted_timestamp INTEGER, last_modified_user_id INTEGER, last_modified_timestamp INTEGER, contact_id INTEGER DEFAULT 0, ip_address INTEGER DEFAULT 0);
 	CREATE TABLE form_data (id INTEGER PRIMARY KEY, form_id INTEGER, form_field_id INTEGER, data TEXT, name TEXT, file_id INTEGER DEFAULT 0);
 	INSERT INTO user VALUES (1, 'manager', 2, 'no', 0), (2, 'colleague', 2, 'no', 0), (3, 'customer', 3, 'no', 30), (5, 'grouped', 3, 'yes', 0), (6, 'forms-only', 3, 'yes', 0);
@@ -51,7 +52,7 @@ $pg_doors_db->exec("CREATE TABLE user (user_id INTEGER, user_username TEXT, user
 	INSERT INTO users_contact_groups_xref VALUES (5, 8);
 	CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER, expiration_date TEXT);
 	CREATE TABLE folder (folder_id INTEGER, folder_parent INTEGER);
-	CREATE TABLE audit_log (id INTEGER PRIMARY KEY, entity_type TEXT, entity_id INTEGER, action TEXT, after_json TEXT, request_id TEXT);
+	CREATE TABLE audit_log (id INTEGER PRIMARY KEY, entity_type TEXT, entity_id INTEGER, action TEXT, after_json TEXT, request_id TEXT, label TEXT, created_at INTEGER);
 	INSERT INTO aclfolder VALUES (5, 1, 2, '0000-00-00'), (6, 1, 2, '0000-00-00');
 	INSERT INTO folder VALUES (1, 0);
 	INSERT INTO page VALUES (7, 'repair', 1);
@@ -108,6 +109,7 @@ function pg_submitted_form_field_writable($field, $office) { return true; }
 function pg_submitted_form_save_value($liveform, $form_id, $field) { db_q('INSERT INTO form_data (form_id, form_field_id, data, name) VALUES (?, ?, ?, ?)', array($form_id, $field['id'], (string) $liveform->get_field_value($field['id']), $field['name'])); }
 function pg_page_person_edit_access($page_id, $page_folder, $user_id, $role) { return ($role < 3) || pg_folder_edit_access($page_folder, $user_id, $role); }
 function pg_folder_hidden($id, $person = null) { return false; }
+function pg_audit($action, $type, $id, $before, $after, $label = '') { return (bool) db_q('INSERT INTO audit_log (entity_type, entity_id, action, label) VALUES (?, ?, ?, ?)', array($type, $id, $action, $label)); }
 function pg_form_page_sql($alias = 'page') { return '1 = 1'; }
 function generate_form_reference_code() { return 'ABC123'; }
 function check_if_pretty_urls_are_enabled($page_id) { return false; }

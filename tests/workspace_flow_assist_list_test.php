@@ -253,7 +253,7 @@ function test_workspace_flow_assist_list_filters()
 	$context = array('flow_id' => 4, 'node_id' => 'n7', 'now' => 1000000, 'today' => '2026-12-03');
 	$filters = ws_assist_filters();
 
-	pg_assert_same(array('review_due', 'not_looked', 'changed', 'translation_missing', 'unanswered', 'awaiting', 'asked'), array_keys($filters));
+	pg_assert_same(array('review_due', 'not_looked', 'changed', 'new', 'translation_missing', 'unanswered', 'awaiting', 'asked'), array_keys($filters));
 
 	$review = $filters['review_due']['sql']($source, array('kind' => 'review_due', 'days' => 0), $context);
 	pg_assert_contains("cr.item_kind = 'record' AND cr.item_id = forms.id", $review);
@@ -293,6 +293,31 @@ function test_workspace_flow_assist_list_filters()
 	pg_assert_same(1, ws_assist_filters_normalize(array(array('kind' => 'not_looked', 'days' => -4)))[0]['days']);
 }
 
+// "New since the flow was published": a record its page shows now, that went
+// on the site after the flow's first publication and was never looked at.
+function test_workspace_flow_assist_list_new_records()
+{
+	$source = array('type' => 'form', 'form' => 5, 'id' => 'forms.id');
+	$plain = ws_assist_new_sql($source, array('since' => 900000, 'join' => '', 'where' => '', 'field' => 0));
+
+	pg_assert_contains('forms.complete = 1', $plain, 'a saved draft is not on the site');
+	pg_assert_contains("forms.submitted_timestamp > '900000'", $plain, 'the archive is left out');
+	pg_assert_false(strpos($plain, 'form_data') !== false, 'no date field, no date read');
+
+	$held = ws_assist_new_sql($source, array('since' => 900000, 'join' => ' LEFT JOIN x ON 1 = 1', 'where' => " AND (x.data <= 'now')", 'field' => 9));
+	pg_assert_contains("forms.page_id = '5'", $held);
+	pg_assert_contains("AND (x.data <= 'now')", $held, 'the record page\'s own filters: one whose date is ahead waits');
+	pg_assert_contains("form_data.form_field_id = '9'", $held);
+	pg_assert_contains("> '" . date('Y-m-d H:i:s', 900000) . "'", $held, 'written before, on the site after');
+
+	$filter = ws_assist_filters()['new'];
+	pg_assert_true($filter['fits']($source));
+	pg_assert_false($filter['fits'](array('type' => 'page', 'id' => 'page.page_id')), 'a page keeps no date it went on the site');
+	pg_assert_contains("\$looked(\$source, \$context, '0')", workspace_flow_assist_list_test_source('ws_assist_filters'), 'never looked at, however long ago');
+	pg_assert_same(array(array('kind' => 'new', 'days' => 0)), ws_assist_filters_normalize(array(array('kind' => 'new'))));
+	pg_assert_contains('MIN(published_at)', workspace_flow_assist_list_test_source('ws_assist_new_facts'), 'publishing the flow again skips no post');
+}
+
 // The source registry: a form's records and the pages, each row made the
 // same way, readable only as the actor may read them.
 function test_workspace_flow_assist_list_registry()
@@ -317,7 +342,7 @@ function test_workspace_flow_assist_list_registry()
 
 	$offer = ws_assist_list_offer(array('page' => array('key' => 'page', 'label' => 'Pages', 'kind' => 'page', 'review' => '', 'changed' => 'page.page_timestamp')));
 	pg_assert_same(array('not_looked', 'changed'), $offer['sources'][0]['filters'], 'no review filter without review dates');
-	pg_assert_same(7, count($offer['filters']));
+	pg_assert_same(8, count($offer['filters']));
 
 	pg_assert_contains('needs the records it goes through', implode(' ', ws_step_assist_problems(ws_step_assist_normalize(array('mode' => 'list', 'assistant' => 'ai', 'instruction' => 'x', 'channel_id' => 2)), 'B')));
 	pg_assert_same('Choose the records the box goes through.', ws_assist_list_refusal(array('mode' => 'list', 'source' => '', 'filters' => array()), array()));

@@ -221,6 +221,7 @@ if (!$_POST) {
             contacts.business_country AS contact_country,
             submitted_user.user_username as submitted_username,
             forms.submitted_timestamp,
+            forms.last_modified_user_id,
             last_modified_user.user_username as last_modified_username,
             forms.last_modified_timestamp,
             custom_form_pages.label_column_width
@@ -303,19 +304,11 @@ if (!$_POST) {
     }
     
 
-    if ($submitted_username) {
-        $submitted_username = ' ' . lang(array('string'=>'by {var:1}','vars'=>array( h($submitted_username) ) ) );
-    }else{
-        $submitted_username = ' ' . lang(array('string'=>'by [{var:1}]','vars'=>lang('Unknown') ) );
-    }
+    // Nobody is named where no account sent or changed the record.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+    $output_submitted = pg_list_when($submitted_timestamp, pg_submitted_form_person($submitter_id, $submitted_username));
+    $output_last_modified = pg_list_when($last_modified_timestamp, pg_submitted_form_person($row['last_modified_user_id'], $last_modified_username));
 
-    if ($last_modified_username) {
-        $last_modified_username = ' ' . lang(array('string'=>'by {var:1}','vars'=>array( h($last_modified_username) ) ) );
-    }else{
-        $last_modified_username = ' ' . lang(array('string'=>'by [{var:1}]','vars'=>lang('Unknown') ) );
-    }
-
-    
     // Whether the form is filled from the stored item (no posted values
     // waiting from a save that came back with errors). Only the screen's own
     // save stores posted values (add_fields_to_session()); a notice or a
@@ -696,10 +689,10 @@ if (!$_POST) {
                                 . (($ticket_state !== '') ? pg_submitted_form_status_row(lang('Ticket'), $ticket_state) : '')
                                 . $output_payment
                                 . (($address_limit_note !== '') ? pg_submitted_form_status_row(lang('Automatic e-mails'), h($address_limit_note)) : '')
-                                . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username)
+                                . pg_submitted_form_status_row(lang('Submitted Date'), $output_submitted)
                                 . $given_row
                                 . (($first_saved > 0) ? pg_submitted_form_status_row(lang('First Saved'), get_relative_time(array('timestamp' => $first_saved))) : '')
-                                . pg_submitted_form_status_row(lang('Last Modified Date'), get_relative_time(array('timestamp' => $last_modified_timestamp)) . $last_modified_username) . '
+                                . pg_submitted_form_status_row(lang('Last Modified Date'), $output_last_modified) . '
                                         </dl>'
                                 . (($output_summary_buttons !== '') ? '
                                         <div class="mt-4 d-flex flex-wrap gap-2">' . $output_summary_buttons . '</div>' : ''))
@@ -797,21 +790,28 @@ if (!$_POST) {
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 
         $reply_message = is_string($_POST['reply_message'] ?? null) ? $_POST['reply_message'] : '';
 
-        // A colleague answered after this screen was opened: their reply is
-        // shown and the text stays; the next press sends it.
-        $reply_newer = pg_form_reply_newer(pg_form_reply_rows($id), $_POST['reply_seen'] ?? null, (int) $user['id']);
+        // Sent once more after the first answer was lost: one e-mail, one
+        // reply in the thread.
+        $reply_error = pg_form_saved_once_answer('form_reply', function () use ($id, $user, $reply_message) {
+            // A colleague answered after this screen was opened: their reply is
+            // shown and the text stays; the next press sends it.
+            $reply_newer = pg_form_reply_newer(pg_form_reply_rows($id), $_POST['reply_seen'] ?? null, (int) $user['id']);
 
-        if ($reply_newer !== null) {
-            $reply_error = lang(array('string' => '{var:1} has already answered this submission. Read that reply below; press Send reply again to send yours too.', 'vars' => array(pg_form_reply_who($reply_newer))));
-        } elseif (pg_form_reply_request_newer(pg_form_reply_request($id), $_POST['request_seen'] ?? null)) {
-            // The same for an answer sent from the submission's support request.
-            $reply_error = lang('The support request of this submission has already been answered. Press Send reply again to send yours too.');
-        } else {
-            $reply_error = pg_form_reply_send($id, (int) $user['id'], $reply_message);
-        }
+            if ($reply_newer !== null) {
+                $error = lang(array('string' => '{var:1} has already answered this submission. Read that reply below; press Send reply again to send yours too.', 'vars' => array(pg_form_reply_who($reply_newer))));
+            } elseif (pg_form_reply_request_newer(pg_form_reply_request($id), $_POST['request_seen'] ?? null)) {
+                // The same for an answer sent from the submission's support request.
+                $error = lang('The support request of this submission has already been answered. Press Send reply again to send yours too.');
+            } else {
+                $error = pg_form_reply_send($id, (int) $user['id'], $reply_message);
+            }
+
+            return array('success' => ($error === ''), 'error' => $error);
+        })['error'];
 
         if ($reply_error === '') {
             $liveform->add_notice(h(lang('The reply was sent.')));
@@ -1162,8 +1162,13 @@ if (!$_POST) {
         // was posted for it.
         $not_written = array();
 
+        // The signature its sender still owes a form saved for later.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+        $to_sign = pg_form_finish_to_sign($id, $fields, $complete, $user['id'], $submitter_id);
+
         foreach ($fields as $field) {
-            if ((($field['office_use_only'] != 0) && !$office_use_only_access) || !pg_submitted_form_edit_writes_field($field)) {
+            if ((($field['office_use_only'] != 0) && !$office_use_only_access)
+                || (!pg_submitted_form_edit_writes_field($field) && !in_array((int) $field['id'], $to_sign, true))) {
                 $not_written[] = $field['id'];
             }
         }
@@ -1264,6 +1269,13 @@ if (!$_POST) {
 
             if (in_array($field['id'], $untouched_answers, true)) {
                 continue;
+            }
+
+            if (in_array((int) $field['id'], $to_sign, true)
+                && !$liveform->check_field_error($field['id'])
+                && ($liveform->get_field_value($field['id']) != '')
+                && (pg_signature_png_from_data_url($liveform->get_field_value($field['id'])) === false)) {
+                $liveform->mark_error($field['id'], pg_signature_refusal_message($liveform->get_field_value($field['id'])));
             }
 
             pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls, (string) $id);
@@ -1510,14 +1522,12 @@ if (!$_POST) {
                                 $replaced_changes[] = pg_submitted_form_replaced_item($field, $stored_answer);
                             }
 
-                            // delete existing values for this field
-                            $query = "DELETE FROM form_data
-                                     WHERE (form_id = ?) AND (form_id != '0') AND (form_field_id = ?)";
-                            $result = db_q($query, array((string) $id, (string) $field['id'])) or output_error('Query failed.');
-                            
+                            $replaced_rows = pg_submitted_form_answer_rows($id, $field['id']);
+
                             // A visitor's rich text is filtered as the site's
                             // form filters it; a forms manager's is kept.
                             pg_submitted_form_save_value($liveform, $id, $field, !$submitted_forms_manager);
+                            pg_submitted_form_answer_rows_delete($replaced_rows) or output_error('Query failed.');
                         }
                     }
                 }
@@ -1537,6 +1547,9 @@ if (!$_POST) {
             // The rows of its rows fields, before the record's revision is
             // taken, so its History holds the list as saved.
             $rows_failed = array_merge($uploads_failed, pg_coll_rows_screen_write($liveform, $page_id, $id, ($new_complete == 1), $user['id'], $office_use_only_access, !$submitted_forms_manager));
+
+            // Once every answer is stored: the signature covers them.
+            pg_form_finish_sign($liveform, $id, $page_id, $fields, $to_sign);
 
             pg_record_revision_after($id, $revision_before, $restore_revision ? 'restore' : 'edit', $user['id']);
 

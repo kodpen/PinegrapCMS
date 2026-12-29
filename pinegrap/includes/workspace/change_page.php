@@ -330,7 +330,9 @@ function ws_page_reach_folder_check($viewer, $record, $folder_id)
         return lang('You may not edit that folder.');
     }
 
-    $before = ws_page_reach_folder_access($current);
+    // A draft whose folder is gone, and who could open it not known: every
+    // open folder is wider, and choosing one is the page screen's.
+    $before = ($current > 0) ? ws_page_reach_folder_access($current) : array('type' => 'private', 'viewers' => array());
     $after = ws_page_reach_folder_access($folder_id);
     $widens = ws_page_reach_access_widens($before['type'], $after['type'], $before['viewers'], $after['viewers']);
 
@@ -350,7 +352,8 @@ function ws_page_reach_folder_check($viewer, $record, $folder_id)
 
 /**
  * A field of this file as the card shows it, or null for any other field:
- * a folder by its name and who may open a page in it, a style by its name.
+ * a folder by its name and who may open a page or a file in it, a style by
+ * its name.
  *
  * @param string $type
  * @param string $name
@@ -359,7 +362,8 @@ function ws_page_reach_folder_check($viewer, $record, $folder_id)
  */
 function ws_page_reach_show($type, $name, $value)
 {
-    if ($type !== 'page') {
+    // A file is served with its folder's access too.
+    if (($type !== 'page') && (($type !== 'file') || ($name !== 'folder_id'))) {
         return null;
     }
 
@@ -386,6 +390,34 @@ function ws_page_reach_show($type, $name, $value)
     }
 
     return null;
+}
+
+/**
+ * The rows of a page's change with the search switch that goes with noindex:
+ * closed to search engines a page leaves the site map, opened again it
+ * follows its links again (ws_change_write_page()). The card says so and an
+ * Undo brings the switch back. Pure.
+ *
+ * @param array[]  $list    name, from, to
+ * @param array    $record  the page before the change
+ * @param string[] $fields  the page's fields on this site
+ * @return array[]
+ */
+function ws_page_reach_search_fill($list, $record, $fields)
+{
+    $to = array_column($list, 'to', 'name');
+
+    if (!array_key_exists('noindex', $to)) {
+        return $list;
+    }
+
+    $name = $to['noindex'] ? 'sitemap' : 'nofollow';
+
+    if (!array_key_exists($name, $to) && in_array($name, $fields, true) && !empty($record[$name])) {
+        $list[] = array('name' => $name, 'from' => true, 'to' => false);
+    }
+
+    return $list;
 }
 
 /**

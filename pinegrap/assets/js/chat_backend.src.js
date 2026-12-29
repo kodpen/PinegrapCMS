@@ -140,6 +140,7 @@ function pgChatMount(options) {
         // left open, and the request is made once more.
         function request() {
             payload.token = config.token;
+            payload.page_person = window.software_user || 0;
 
             return Promise.resolve($.ajax({
                 url: config.api_url,
@@ -165,6 +166,31 @@ function pgChatMount(options) {
                 fail();
             }
         });
+    }
+
+    // A reply or a file under one key (workspace_send_key.js, loaded before
+    // this script): when its answer is lost it is asked for once more, and
+    // the same thing sent again is the same message, not a second one.
+    // sign: what makes it the same.
+    var sentKeys = null;
+
+    function sentOnce(action, data, sign, done, fail) {
+        if (!window.PGWsSendKey) {
+            api(action, data, done, fail);
+            return;
+        }
+
+        sentKeys = sentKeys || window.PGWsSendKey.keeper();
+        sentKeys.send(sign, function (key) {
+            return new Promise(function (resolve, reject) {
+                api(action, Object.assign({ send_key: key }, data), resolve, function () {
+                    var error = new Error('');
+
+                    error.lost = true;
+                    reject(error);
+                });
+            });
+        }).then(done, fail);
     }
 
     // ── Emoji palette ───────────────────────────────────────────────────
@@ -1183,13 +1209,15 @@ function pgChatMount(options) {
     }
 
     // The talk part with nothing chosen.
-    function renderEmptyTalk() {
+    // The talk's place with no talk in it. said: why the one asked for is not
+    // there; without it, the invitation to choose one.
+    function renderEmptyTalk(said) {
         if (!hasTalk) {
             return;
         }
 
         panel.textContent = '';
-        panel.appendChild(el('div', 'pg-chat-empty', STR.choose_conversation));
+        panel.appendChild(el('div', 'pg-chat-empty', said || STR.choose_conversation));
         root.classList.remove('pg-chat-talking');
     }
 
@@ -1598,7 +1626,7 @@ function pgChatMount(options) {
                 peer_read_id: data.peer_read_id || 0,
                 messages: data.messages || []
             });
-        });
+        }, alertRequestFailed);
     }
 
     function openConversationView(conversation) {
@@ -2043,17 +2071,18 @@ function pgChatMount(options) {
             }
 
             var reader = new FileReader();
+            var conversation = state.conversation;
 
-            reader.onload = function () {
+            function upload() {
                 if (attachButton) {
                     attachButton.disabled = true;
                 }
 
-                api('chat_attach', {
-                    conversation_id: state.conversation.id,
+                sentOnce('chat_attach', {
+                    conversation_id: conversation.id,
                     name: name,
                     data: reader.result
-                }, function (response) {
+                }, ['file', conversation.id, name, blob.size, blob.lastModified || 0].join('|'), function (response) {
                     if (attachButton) {
                         attachButton.disabled = false;
                     }
@@ -2063,14 +2092,22 @@ function pgChatMount(options) {
                         return;
                     }
 
-                    appendMessages(body, [response.data], true);
+                    if (state.conversation === conversation) {
+                        appendMessages(body, [response.data], true);
+                    }
                 }, function () {
                     if (attachButton) {
                         attachButton.disabled = false;
                     }
-                });
-            };
 
+                    // A recording cannot be picked again: it waits here.
+                    if (window.confirm(STR.file_no_answer)) {
+                        upload();
+                    }
+                });
+            }
+
+            reader.onload = upload;
             reader.readAsDataURL(blob);
         }
 
@@ -2253,6 +2290,7 @@ function pgChatMount(options) {
             sending = true;
             sendButton.disabled = true;
 
+            var talk = state.conversation;
             var payload = { conversation_id: state.conversation.id, body: body_text };
 
             // First message from a draft: the server creates the
@@ -2261,12 +2299,18 @@ function pgChatMount(options) {
                 payload.target_user_id = state.conversation.peer.id;
             }
 
-            api('chat_send', payload, function (response) {
+            sentOnce('chat_send', payload, ['text', payload.conversation_id, payload.target_user_id || 0, body_text].join('|'), function (response) {
                 sending = false;
                 sendButton.disabled = false;
 
                 if (response.status !== 'success') {
                     window.alert(response.message || '');
+                    return;
+                }
+
+                // Left while the answer was on its way: that talk's screen
+                // is gone, and this answer is not another one's.
+                if (state.conversation !== talk) {
                     return;
                 }
 
@@ -2287,6 +2331,7 @@ function pgChatMount(options) {
             }, function () {
                 sending = false;
                 sendButton.disabled = false;
+                window.alert(STR.no_answer);
             });
         }
 
@@ -2561,8 +2606,8 @@ function pgChatMount(options) {
     }
 
     // Who wrote a line: the person themselves, the visitor (the
-    // conversation's title), the other account, or the operator of a site
-    // conversation that is not the viewer's. key groups one author's lines.
+    // conversation's title), the other account, or in a site conversation the
+    // colleague who answered (sender_name). key groups one author's lines.
     function lineAuthor(message, mine) {
         var talk = state.conversation || {};
 
@@ -2576,6 +2621,12 @@ function pgChatMount(options) {
 
         if (talk.peer && (talk.peer.id === message.sender_user_id)) {
             return { key: 'u' + talk.peer.id, name: talk.peer.name || '', person: talk.peer };
+        }
+
+        // Several people answer a site chat: a colleague's line never stands
+        // under the customer's name.
+        if (message.sender_name) {
+            return { key: 'u' + message.sender_user_id, name: message.sender_name, person: null };
         }
 
         var operator = (talk.operator && (talk.operator.id === message.sender_user_id)) ? talk.operator.username : '';
@@ -2964,10 +3015,9 @@ function pgChatMount(options) {
     // The id is all that is given; everything openConversationView needs
     // (title, peer, authority) is server-derived, so the list is fetched
     // and matched rather than trusted from the page. A conversation that is
-    // no longer in the list — closed in another tab, or past the list's own
-    // limit — leaves the page with nothing chosen, which is the honest
-    // result; an error dialog would say the click failed when the
-    // conversation simply is not waiting any more.
+    // no longer in the list — deleted, cleared by its retention rule, or
+    // not the person's to read — leaves the page with nothing chosen and
+    // says so in the talk's place: a mailed link is often pressed later.
     function openById(conversationId) {
         conversationId = parseInt(conversationId, 10);
 
@@ -2979,8 +3029,16 @@ function pgChatMount(options) {
             return;
         }
 
+        // The list did not come: the talk asked for may well be there.
+        function notRead(response) {
+            if (!state.conversation) {
+                renderEmptyTalk((response && response.message) || STR.request_failed);
+            }
+        }
+
         api('chat_bootstrap', {}, function (response) {
             if (response.status !== 'success') {
+                notRead(response);
                 return;
             }
 
@@ -3008,10 +3066,12 @@ function pgChatMount(options) {
                 }
             }
 
-            // No longer the person's to answer: in the frame, nothing chosen.
-            if (frame) {
-                renderEmptyTalk();
+            // A talk opened while the list was asked for stays.
+            if (!state.conversation) {
+                renderEmptyTalk(STR.conversation_missing);
             }
+        }, function () {
+            notRead(null);
         });
     }
 

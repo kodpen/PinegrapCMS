@@ -6,8 +6,8 @@ module: image_editor
 
 ## How is a frame drawn?
 - `renderFrame(t, w, h, canvas)` (`assets/js/pg_image_editor_render.js`) answers a promise of the canvas: `paintBase()`, then `paintLayers(g, box, w, h, t)`, then the sticker part's `paintFrame()`. Without `t` paintLayers paints at rest, as the save's overlay always did.
-- With a time each layer goes through `paintMoving()`: `M.motionAt()`'s transform around the box's centre, opacity, the wipe as a clip (after the transform, as the stage's clip-path), typed letters as a cut copy. A redaction never moves.
-- A stroke drawn on has no path length on a canvas: `frameCutsAt()` draws its SVG node with the stage's dash (`pathLength=1`) into a picture first, which `paintMoving()` lays in its place.
+- With a time each layer goes through `paintMoving()`: `M.motionAt()`'s transform around the box's centre, typed letters as a cut copy; `paintLayers()` puts on the opacity, the wipe's clip and the looks (`image-editor-looks-in-motion.md`). A redaction never moves.
+- A stroke drawn on has no path length on a canvas: `frameCutsAt()` draws its SVG node with the stage's dash (`pathLength=1`) into a picture first (`drawCut()`), its opacity in it, which `paintMoving()` lays in its place.
 - The base: an artboard's background; else the server's picture without layers on its canvas (`M.saveLayout()`: fill, then the picture at x, y) with the document's move (`M.baseAt()`, the picture only, clipped to its place).
 
 ## Where does the base come from?
@@ -21,7 +21,7 @@ module: image_editor
 
 ## What does the dialog offer?
 - The dialog opens from the Save arrow's "Save as a video…" (MP4) and "Save as an animated picture (GIF)…" rows, shown while a layer or the base moves or there are two scenes or more (`animMoves()`), only where the editor saves into Files (`replace`, `copy`, `new`); not with `save.url` or a callback; the top bar's button was removed (owner 2026-12-01, `image-editor-presentation-save.md`).
-- Format (those this browser can make, `ui/image-editor-encode.md`), longest edge (240-800, 1080 for APNG and WebP, never past the picture's, `M.animEdges()`), frame rate 10-25, repeat (forever, once, three times, the document's own), dithering (GIF only), the estimate (header plus an average sample frame encoded whole times the frames, so it errs high), Download.
+- Format (those this browser can make, `ui/image-editor-encode.md`), longest edge (240-800, 1080 for APNG and WebP, never past the picture's, `M.animEdges()`), frame rate 10-25, repeat (forever, once, three times, the document's own), dithering (GIF only), the estimate (it errs high), Download.
 - A device with `navigator.deviceMemory` 4 or less starts at 240. An animation longer than the format's 15 s is refused with a note, not cut.
 - Working: the file name, a bar, the steps (picture from the server, frames n / count, encoding; a video with sound adds the mix and the sound's encoding, `ui/image-editor-mix.md`), Cancel (stops the worker; nothing is written). At the end the browser downloads the file and a toast says so.
 - Save to Files and the upload limit: `image-editor-animation-save.md`; MP4 and WebM: `image-editor-video-export.md`.

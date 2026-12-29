@@ -22,7 +22,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // The handlers need a database, so their refusals are read in the source.
 function test_cart_refusals_name_the_product_as_the_store_does()
 {
-	$places = array('cart_action.php' => 2, 'shopping_cart.php' => 1, 'order_form.php' => 6);
+	$places = array('cart_action.php' => 2, 'shopping_cart.php' => 1, 'order_form.php' => 5);
 
 	foreach ($places as $file => $count) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
@@ -44,7 +44,7 @@ function test_add_to_cart_names_the_product_as_the_store_does()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_to_cart.php');
 
-	pg_assert_contains("'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name(\$product['short_description'], \$product['name'])))", $source);
+	pg_assert_contains("'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_tr_data_text(pg_product_store_name(\$product['short_description'], \$product['name']))))", $source);
 	pg_assert_false(strpos($source, '$product_description') !== false, 'no SKU in front of the name');
 }
 

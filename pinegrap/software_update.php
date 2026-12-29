@@ -99,7 +99,7 @@ if (defined('VERSION') && VERSION === '2026') {
 	    include_once('liveform.class.php');
 	    $liveform = new liveform('settings');
 	    $liveform->add_notice("Pre-upgrade preparation failed: " . $e->getMessage());
-	    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('maintenance', 'pgset-channel'));
+	    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('maintenance'));
 	exit();
 
     }
@@ -143,7 +143,7 @@ if ($software_update_check['error'] !== '') {
 
     $liveform = new liveform('settings');
     $liveform->mark_error('update', pg_update_check_error_text($software_update_check));
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('maintenance', 'pgset-channel'));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('maintenance'));
     exit();
 }
 
@@ -159,7 +159,7 @@ if (isset($software_update_check['decision'])) {
 
         $liveform = new liveform('settings');
         $liveform->mark_error('update', pg_vendor_release_message($decision, VERSION));
-        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('maintenance', 'pgset-channel'));
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('maintenance'));
         exit();
     }
 }
@@ -191,7 +191,7 @@ if($software_update_available == 0){
 	}
 
 	$liveform->add_notice($no_update_notice);
-	header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('maintenance', 'pgset-channel'));
+	header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('maintenance'));
 	exit();
 }
 

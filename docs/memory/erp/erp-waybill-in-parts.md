@@ -5,9 +5,9 @@ module: units_to_send
 ---
 
 ## Which units does the next note of an address list?
-- Architect (2026-12-25, #20475): the units on none of the address's open notes, less those refunded before they were sent. Once some have left and others have not, those that left; where these are all noted, or nothing is recorded as sent, all that are left.
+- Architect (2026-12-25, #20475): the units on none of the address's open notes, less those refunded before they were sent. Once some have left and others have not, those that left; else all that are left.
+- Goods that wait for their proof are on no note: [[order-line-proofs-delivery-note]].
 - The figures come from `pg_orders_units_to_send()` (`commerce/units-to-send.md`); `erp_waybill_units_state()` (`includes/erp/waybill_units.php`) sets the notes' lines against them. No column ties a note's line to an order line: they are matched by product, or by description where one of the two has no product.
-- Before, a note listed every unit of the address and one open note stood in the way of a second: 8 of 10 boxes sent today were a paper that said 10, and the other 2 had none.
 
 ## What may a note not pass?
 - The open notes of an address never list more than was ordered less what was refunded before it was sent. A quantity above it, or a product the address did not order, is refused with the figures (`erp_waybill_units_refusal()`, asked under the order's lock). More goods than ordered are an order sent again (`commerce/order-follow.md`).
@@ -19,7 +19,8 @@ module: units_to_send
 - A unit refunded after its note stays on that note, and nothing is then missing.
 
 ## Which orders take one note, as before?
-- A counter sale, an order without a shipping address, a note written for the whole order (`ship_to_id` 0), and an address with a line whose units are not known (older than 90 days, nothing recorded).
+- A counter sale, an order without a shipping address, a note written for the whole order (`ship_to_id` 0), and an address with a line whose units are not known (older than 90 days, a pre-order counted from its own day; nothing recorded).
+- The order list of Delivery Notes narrows by the same days first (`erp_waybill_units_part_sql()`); it left out advance orders placed more than 90 days ago (#23113).
 - An address whose goods were all refunded before they were sent takes none: `no_goods`.
 
 ## What does a note do once for its own units, and what not at all?

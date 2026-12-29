@@ -27,6 +27,9 @@ module: order_made_state
 - Contact groups by rules ("Sent a form", a form's answer), a waiting survey about the form, and the messages of a flow started by `form.submitted`: always out.
 - API and MCP: `ticket_state`, `ticket_units_back`, `ticket_units` in a submission, the filter `ticket_state` (every record by default); an assistant's read_module takes it as `status`.
 
+## And the answers on the order itself?
+- View Order, Print Order, the orders export (#22969), the customer's order page in every layout and the packing slip (#23155) mark a returned piece's answers "Returned" (`pg_orders_units_back()`). The API's `answers` do not.
+
 ## What still counts them, and why?
 - The dashboard's Forms card and a goal on forms count what was sent, not who comes.
 - A waiting campaign of a "form submitted" profile names a contact, not the record, so it cannot be told.

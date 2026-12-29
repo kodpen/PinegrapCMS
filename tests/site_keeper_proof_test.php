@@ -267,13 +267,41 @@ PHP
 	pg_assert_same("Order 100234 waits. Not verified. All else is well.\nNot verified.", preg_replace('/ +/', ' ', $out[0] ?? json_encode($out)));
 	pg_assert_same(array(array('refused', 'unsaid', 'record'), array('refused', 'unsaid', 'amount'), array('refused', 'unsaid', 'link')), $out[1]);
 	pg_assert_same(false, $out[2]);
-	pg_assert_same(array(array('code' => 'order_late', 'type' => 'order', 'id' => 7), array('code' => 'stock_low', 'count' => 12), array('code' => 'stock_low', 'count' => 1)), array_values($out[3]['saw']));
+	pg_assert_same(array(array('code' => 'order_late', 'type' => 'order', 'id' => 7), array('code' => 'stock_low', 'count' => 12)), array_values($out[3]['saw']), 'a number no tool gave stands for no product');
 	pg_assert_same(2, $out[4]);
 	pg_assert_same(false, $out[5], 'what a report or a mail may not say is taken out and makes no run a failed one');
 	pg_assert_same(false, $out[7], 'four refused changes');
 	pg_assert_same(true, $out[8], 'five refused changes make a run a failed one');
 	pg_assert_same('Not verified.', $out[6], 'an answer written before anything was read');
 	pg_assert_same('Change #9: suitable', $out[9], 'the second check names the changes it was given');
+}
+
+// A run cut at its ceiling ends with the site's sentence, whose figures no
+// tool gave: it is not the assistant's and stands as it is.
+function test_site_keeper_proof_the_sites_own_sentence_of_a_cut_stands()
+{
+	$out = site_keeper_proof_test_run(<<<'PHP'
+function ws_ai_clean($text) { return trim($text); }
+function ws_assist_card_stop_reason($log) { return 'It stopped at 24000 tokens; it had spent 60050 TL.'; }
+require $pg_dir . '/includes/workspace/site_keeper_allowance.php';
+$row = array('assist_job_id' => 1, 'ai_state' => null);
+$stop = array('why' => 'share', 'looked' => 0);
+ws_assist_log(1, 'stopped', $stop); $log = array();
+$said = ws_keeper_cut_said($stop);
+$out[] = array(ws_keeper_words_said($row, $said) === $said, count($log));
+$out[] = ws_keeper_words_said($row, $said . ' It lost 900 TL.') === $said . ' It lost 900 TL.';
+$pdo->exec("UPDATE ws_assist_jobs SET log = ''");
+$out[] = ws_keeper_words_said($row, $said) === $said;
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, 0), $out[0] ?? $out);
+	pg_assert_same(false, $out[1], 'anything beside it is judged');
+	pg_assert_same(false, $out[2], 'the same words from an assistant whose run was not cut are judged');
 }
 
 function test_site_keeper_proof_mails_take_nothing_from_the_keeper()

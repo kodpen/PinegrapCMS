@@ -1005,6 +1005,12 @@
         // A text appearing or leaving by word or by letter: a node per unit.
         var unit = ((l.type === 'text') && this.textLayout) ? M.motionSplitAt(l, this.motionNow(), this.motionEnd()) : null;
         var cut = unit ? 'u-' + unit : ((st.chars !== null) ? 'c' + st.chars : '') + ((st.draw < 1) ? 'd' : '');
+        // A texture over it is made again whenever what it is cut to changes.
+        var again = !!l.texture && !!this.textureAgain && (unit || (st.draw < 1) || ((g.pgCut || '') !== cut));
+
+        if (again) {
+            this.textureAgain(g, l, true);
+        }
 
         if (moved) {
             g.setAttribute('transform', 'translate(' + (cx + st.x) + ' ' + (cy + st.y) + ') rotate(' + st.rot + ') scale(' + st.scale + ') translate(' + (-cx) + ' ' + (-cy) + ')');
@@ -1027,6 +1033,11 @@
         if (unit) {
             this.motionUnitsGroup(g, l, unit, (g.pgCut || '') !== cut, st);
             g.pgCut = cut;
+
+            if (again) {
+                this.textureAgain(g, l);
+            }
+
             return;
         }
 
@@ -1051,6 +1062,8 @@
             g.pgCut = cut;
         }
 
+        this.motionShadows(g, st.rot);
+
         // The masks clipping it lie inside its group: each goes where it
         // stands itself.
         if (this.clipMoved && M.clipMasks(this.doc.layers, l).length) {
@@ -1070,6 +1083,19 @@
                 s.setAttribute('stroke-dashoffset', String(1 - st.draw));
                 s.setAttribute('fill-opacity', String(st.draw));
             });
+        }
+
+        if (again) {
+            this.textureAgain(g, l);
+        }
+    };
+
+    // The shadows in g fall the same way while its motion turns it by deg
+    // (shadowsTurned()), as in a frame's picture.
+    Editor.prototype.motionShadows = function (g, deg) {
+        if (this.shadowsTurned && (deg || g.pgTurned)) {
+            this.shadowsTurned(g, deg);
+            g.pgTurned = !!deg;
         }
     };
 
@@ -1110,6 +1136,8 @@
             } else {
                 ug.removeAttribute('opacity');
             }
+
+            self.motionShadows(ug, st.rot + ((state && state.rot) || 0));
 
             if (over) {
                 self.clipMoved(ug, l, M.mul(over, M.motionMatrix({ x: p[0], y: p[1] }, st)), now);

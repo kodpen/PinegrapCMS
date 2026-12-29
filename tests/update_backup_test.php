@@ -299,8 +299,9 @@ function test_update_rollback_sets_the_database_back()
 // stable release over a beta) sets config.version back one entry so the
 // version's steps run again. When that rerun fails, the archive taken
 // before the reinstall is offered: its version is the code's, the database
-// stands at the entry before it. In no other case is an archive newer than
-// the database offered.
+// stands at the entry before it. The same after a later version over a beta
+// build, which sets the database back to the entry before the beta's version.
+// In no other case is an archive newer than the database offered.
 function test_update_rollback_offers_a_same_version_reinstall()
 {
 	$versions = array('2026.4.9', '2026.4.10', '2026.11.0');
@@ -322,8 +323,19 @@ function test_update_rollback_offers_a_same_version_reinstall()
 		'the reinstall archive and the older one; unrecorded still left out');
 	pg_assert_same(
 		array('pre-update-2026.4.10-20261129090000.zip'),
-		$names(pg_update_rollback_offers($list, '2026.4.10', '2026.12.0', $versions)),
-		'the code is another version: newer than the database is not offered');
+		$names(pg_update_rollback_offers($list, '2026.4.10', '2026.12.0', array_merge($versions, array('2026.12.0')))),
+		'the code is another version and the archive no beta build');
+
+	$list[0]['build'] = 'bbbbbbb.202611051500';
+
+	pg_assert_same(
+		array('pre-update-2026.11.0-20261201090000.zip', 'pre-update-2026.4.10-20261129090000.zip'),
+		$names(pg_update_rollback_offers($list, '2026.4.10', '2026.12.0', array_merge($versions, array('2026.12.0')))),
+		'a later version over a beta build of 2026.11.0 set the database back too');
+	pg_assert_same(
+		array('pre-update-2026.4.10-20261129090000.zip'),
+		$names(pg_update_rollback_offers($list, '2026.4.10', '2026.4.10', $versions)),
+		'an archive newer than the code is not offered');
 	pg_assert_same(
 		array(),
 		$names(pg_update_rollback_offers($list, '2026.4.9', '2026.11.0', $versions)),
@@ -336,7 +348,9 @@ function test_update_rollback_offers_a_same_version_reinstall()
 	// After the rollback the database names the archive's version again.
 	pg_assert_true(pg_update_rollback_version_reset('2026.4.10', '2026.11.0', '2026.11.0', $versions), 'a same-version reinstall');
 	pg_assert_false(pg_update_rollback_version_reset('2026.4.9', '2026.11.0', '2026.11.0', $versions), 'two entries behind');
-	pg_assert_false(pg_update_rollback_version_reset('2026.4.10', '2026.11.0', '2026.12.0', $versions), 'files of another version than the code');
+	pg_assert_true(pg_update_rollback_version_reset('2026.4.10', '2026.11.0', '2026.12.0', array_merge($versions, array('2026.12.0')), 'bbbbbbb.202611051500'), 'an update over a beta build');
+	pg_assert_false(pg_update_rollback_version_reset('2026.4.10', '2026.11.0', '2026.12.0', array_merge($versions, array('2026.12.0'))), 'files of another version than the code');
+	pg_assert_false(pg_update_rollback_version_reset('2026.4.10', '2026.11.0', '2026.4.10', $versions, 'bbbbbbb.202611051500'), 'files newer than the code');
 	pg_assert_false(pg_update_rollback_version_reset('2026.11.0', '2026.11.0', '2026.11.0', $versions), 'already there');
 }
 

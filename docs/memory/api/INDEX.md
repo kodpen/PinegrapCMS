@@ -8,6 +8,7 @@
 - accounting-sync-log.md: A failed accounting sync send (AS5): Events card with Try again on Xero's Connections page, the line on View Order and the ERP invoice, the daily alert, the reauth hold
 - accounting-sync-on-behalf.md: Accounting sync: the account for lines marked "Paid on the customer's behalf" (fifth role, on_behalf), which documents wait for it, returns and refunds, Xero and QuickBooks (#22491) [decision: decisions-made-product-418.md]
 - accounting-sync-queue.md: Accounting sync queue and pairing (table accounting_sync, 11.0.284): what writes a row, the general job's pass, the driver's answer, retries, the key against a second sale, what is not sent
+- accounting-sync-refund-payout.md: Accounting sync, ERP on: the payout of an order's refund goes as the payment of its credit note, found through the order the payout names; what is not guessed, what the past does (#23141) [decision: here]
 - accounting-sync-rules.md: Accounting sync rules: out only, the site's own app, one service at a time, the source record, one record per order, customers, items, currency, tax, refunds, only the job sends [decision: decisions-made-product-250.md, decisions-made-schema-54.md]
 - ad-conversions-click-ids.md: Ad click ids of the landing address (fbclid, gclid, ttclid, #10781): read list, value bound, held in the session only, into a purchase row's ids with consent, cleared on refusal, page cache [decision: here]
 - ad-conversions-counter-sales.md: The choices block of the Meta, GA4 and TikTok pages (event switches, Lead forms, counter sales) and "Send counter sales": a local order's purchase without any personal data [decision: here]
@@ -44,6 +45,7 @@
 - api-affiliate-events.md: affiliate.applied and affiliate.approved: which moments announce them, which of the two the affiliate sign-up form gives, their fields, who receives them, what is open
 - api-announce-door.md: The one door for announced moments: pg_announce() is the only caller of api_webhook_enqueue(); the listeners option keeps the quiet callers as they were; erp_event() goes through it
 - api-answer-check.md: tools/check_api_answers.php, the read-only check that calls every GET route of a running site and compares each answer with the site's OpenAPI document; how it is run, what it flags and skips
+- api-app-rate-limit-firewall.md: Application Access, "Requests per minute": the firewall's All Requests limit holds an address before the application's own; the line that says so and when it shows (#22632) [decision: decisions-made-waf-3.md]
 - api-app-token.md: An application key and its secret as one token (Authorization: Bearer pgkt_<key>.<secret>, feature U10): format, where it is read, same path as HTTP Basic, never from the query string
 - api-assistant-tool-routes.md: The routes that give an application what only Pinegrap AI could do: records searched by words, a panel screen found, a post's homes and a draft, its own message changed, deleted or pinned
 - api-batch-reads.md: POST /batch (M8b): up to 20 GETs of the API in one request, each checked as its own call; which routes are no entry, rate limit, 304, headers, page cache, no MCP tool
@@ -52,7 +54,7 @@
 - api-bookings.md: Bookings API (BK8): list, get, free slots, staff-made create, status, move and cancel through the agenda's write path, bookings:* for roles 0-2 and role-3 staff (own rows), events
 - api-calendar-event-move.md: External API POST /calendars/events/{id}: what moving an event (start, end, all_day) does to its cancelled repeats and its room bookings
 - api-calendar-events-window.md: GET /calendars/events with from and to finds a repeating event on each of its days in the window, with in_window on every event; the limits, the order and cursor, how read_module uses it
-- api-calendar-locations-reservations.md: /calendars/locations CRUD (fn/calendar_writes.php, role 3 refused), GET /calendars/events/{id}/reservations, the calendar_event.reserved webhook
+- api-calendar-locations-reservations.md: /calendars/locations CRUD (fn/calendar_writes.php, role 3 refused), GET /calendars/events/{id}/reservations, the calendar_event.reserved webhook, quantity against places
 - api-calendar-reserved-places.md: External API, reserved_places: how many places of a calendar event are reserved, answered by its deletes and by a change that moves it, dry runs too
 - api-calendar-writes.md: Calendar create, rename, delete over the API (calendars:write) through fn/calendar_writes.php shared with the screens; role-3 rules, name_taken, calendar_has_events
 - api-calendars-hunt.md: Bug hunt of the external API calendars and events (includes/api/resources/calendars.php, 2026-12-05, PR #13609): the three faults fixed and what read clean
@@ -85,7 +87,7 @@
 - api-customer-credit.md: Store credit over the API: GET/POST /customers/{id}/credit and void under gift_cards:*, the account pick, credit.* events, export and erasure of a customer's cards [decision: decisions-made-product-27.md, decisions-made-product-29.md, decisions-made-product-52.md]
 - api-customer-mail-suppression.md: email_suppressed on the Customer answer (the suppressed badge of the contact screens) and POST /customers/{id}/allow-mail, the contact card's "Allow again" with dry_run
 - api-customer-rhythm-report.md: GET /reports/customer-rhythm (RY5, orders:read, an MCP tool): customers per stage, the customers a page at a time, ?stage= and ?contact_id=, names with customers:read and the user role's reach
-- api-customer-subscriptions.md: GET /customers/{id}/subscriptions, the pause/resume/cancel moves with dry_run (PR #4399), and the subscription.* webhooks announced from pg_subscription_mail_send()
+- api-customer-subscriptions.md: GET /customers/{id}/subscriptions, the pause/resume/skip/unskip/cancel moves with dry_run
 - api-customers-hunt.md: Bug hunt of the external API customers resource, 2026-12-05, #13610: zip limit, search by every word with Turkish folding, opt-in for the whole address; what read clean, what was left
 - api-customers-phone.md: GET /customers?phone= finds a customer by a phone number in any spelling: which columns, what is refused, whose customers, the + of a query string, the MCP tool
 - api-database-unavailable.md: External API and MCP 503 database_unavailable (a lost database connection, with Retry-After) versus 503 service_unavailable (a feature waiting for its database update)
@@ -112,6 +114,7 @@
 - api-edocument-and-label-cancel.md: An invoice sent to the e-document provider, its state read, and a shipping label cancelled over the Site API and MCP (#21830): the codes, an unclear answer
 - api-endpoint-rules.md: Writing an external API endpoint: one route row, one presenter, list paging and batch reads, body checks, nullable fields, error codes, formats, partial updates, mirroring panel changes [decision: decisions-made-schema-9.md]
 - api-erp-order-profit-routes.md: GET /erp/orders/{id}/profit and GET /erp/profitability (#10736): erp:read, what each answers, the period, channel and product filters, the break-even on a product row, the MCP tools [decision: here]
+- api-every-answer-walk.md: Every API route called on a filled sandbox and its answer held against its declaration (2026-12-29, #23489): how it is done again, what was mended, what is left
 - api-experiments-feedback-review-hunt.md: Bug hunt of the Site API's experiments, feedback and content review resources (2026-12-22): six faults fixed, what read clean, what was left
 - api-experiments.md: The experiments API resource (PX7, #6295; dry_run #8099): list, get with figures and the z-test, start/pause/end via the sheet move (dry_run), experiments:read/write for roles 0-1, two events
 - api-fault-envelope.md: An uncaught Throwable or a fatal error inside integration.php or mcp.php answers 500 server_error as JSON with request_id and X-Request-Id, never PHP's message; the error log line carries the same id
@@ -140,8 +143,9 @@
 - api-github-channel-lines-read.md: The GitHub application's channel lines read back into their parts, and the Activity tab's repository numbers of today counted from them (KA4, #10803) [decision: decisions-made-product-128.md, decisions-made-product-181.md]
 - api-github-channel-links.md: GitHub repository links of a Workspace channel (G2): link tables, the settings card, hook creation and removal, github_webhook.php, the GitHub application, the [ci]/[pr]/[label] lines [decision: decisions-made-product-128.md]
 - api-http-manners.md: External API manners (#10142): HEAD as GET without a body, Location on a 201, Content-Language on an error, exposed headers, the Basic challenge on credentials_missing
-- api-idempotency-key.md: External API Idempotency-Key: reservation row before the write, 409 idempotency_in_progress on an overlapping retry, errors give the key back, 300 s stale take-over, secrets kept out of the record
-- api-if-match.md: If-Match on an update of the external API: 412 precondition_failed when the record changed since, which updates honour it (GET twin), how the tag is read, no lock [decision: here]
+- api-idempotency-key.md: External API Idempotency-Key: reservation row before the write, 409 idempotency_in_progress on an overlapping retry, errors give the key back, 300 s stale take-over, secrets not recorded
+- api-idempotency-written.md: A write done before its call failed keeps its Idempotency-Key: api_idempotency_written(), status_code 1, the function that answers the retry, one failed item of a stock batch
+- api-if-match.md: If-Match on an update of the external API: 412 precondition_failed when the record changed since, which updates honour it (GET twin), how the tag is read; two updates of one record wait for each other [decision: here]
 - api-inbox-direct-reach.md: The API inbox's read mark and unread counts per caller: a key or an OAuth connection neither marks nor counts a direct message's lines; the person's own team devices session does both (#14479)
 - api-inbox-hunt.md: Bug hunt of the Workspace inbox in the external API (GET /workspace/inbox, its line, POST /workspace/inbox/read, 2026-12-05): what was fixed for Claude's application, what read clean, what was left
 - api-inventory-locations.md: Stock per location in the external API and MCP: GET /inventory/locations, /inventory, /inventory/moves, POST /inventory/transfer; scopes, refusals, dry run, inventory.changed
@@ -167,6 +171,7 @@
 - api-moves-money-path.md: 'moves_money_path' => true: a route moving money on one path (ERP till, an order cancel that voids the payment); over MCP a sign-in connection gets 403 moves_money_closed there [decision: here]
 - api-native-push.md: Native push for team devices (M7a #9703, M7b #9720): /push/devices routes, the broker call, push_subscriptions.provider (11.0.215), PG_PUSH_BROKER_URL, the badge body, 429 hold, forget on revoke
 - api-notifications-group-fold.md: GET /notifications group filter (site or workspace, applied in SQL before paging) and the fold key on every Notification row, the panel bell's chips and flow-run folding (#5085)
+- api-null-in-an-update.md: A null for a body field that is not nullable counts as not sent; an update (PATCH) names such fields in warnings, a create does not, and a nullable field is cleared by null
 - api-oauth-client-compat.md: What keeps real OAuth/MCP clients (Cursor, VS Code, Gemini CLI, Codex, mcp-remote, Claude) connecting: lenient registration, app schemes, loopback matching, unknown scopes, discovery, panel guide
 - api-oauth-codes-forget-user.md: Ending all of a person's devices (password change or reset, sign out everywhere, a blocked or deleted account) also removes their OAuth codes not yet exchanged
 - api-oauth-consent-log-in-as.md: The OAuth consent screen refuses a connection while an operator is signed in as another person through "Log in as" (bug hunt 2026-12-10), as device pairing does
@@ -248,6 +253,7 @@
 - api-storefront-payment-services.md: Paying at Stripe or PayTR over the storefront API, not built yet: when a service may be turned on, what the two drivers give, what is missing, what a round in test mode has to show [decision: here]
 - api-storefront-return-hosts.md: Return addresses after a payment on Application Access: the hosts an application may send a shopper back to, where the list is kept, how an address is compared, what a test key may do [decision: here]
 - api-submission-for-the-customer.md: contact_id of POST /forms/{id}/submissions and of an assistant's new submission: the customer it is made for, as the box "For the customer"; refusals, scope, what follows, a merged contact [decision: here]
+- api-subscription-webhooks.md: The subscription.* webhooks: which written event is announced as which, from where, once each, what the payload holds, and the skipped_date of a skip and its take back
 - api-subscriptions-list.md: GET /subscriptions and /subscriptions/{id} (customers:read): every store-run subscription with its customer, the filters, updated_since on subscriptions.updated_at, the user-role row rule
 - api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows [decision: decisions-made-product-53.md]
 - api-text-field-limits.md: External API text limits must fit their varchar column (the non-strict session cuts in silence): product and group limits, and the test against the setup SQL [decision: decisions-made-schema-80.md]
@@ -260,6 +266,7 @@
 - api-visitor-reports.md: The visitor report routes under visitors:read (traffic, top-content, visitors, search, pages, ai-visibility, vitals, page-clicks): what each reads, the window, linked false
 - api-volunteers.md: GET /volunteer/programmes, GET /volunteer/shifts and GET /volunteer/hours (VS8, customers:read, MCP tools): fields, filters, coordinator rule for the user role, what is never given
 - api-walk-in-queue-routes.md: Walk-in queue API routes (WQ8): places, a day's numbers, kiosk join, Call next at a desk, Finish; scope queue, role-3 rows, 409 codes, the link given once
+- api-walks-left-untried-hunt.md: The lines the December hunts of the Site API, storefront API, webhooks and MCP named and did not walk, run on a sandbox (2026-12-28): what came out, what was fixed, what is still untried
 - api-webhook-dispatch-run.md: One run of the webhook dispatcher: a receiver that failed is left for the rest of the run, and a delivery's answer never switches a disabled subscription back on
 - api-webhook-event-payloads.md: Fields and samples of webhook events (api_webhook_event_payloads()), GET /webhooks/events, POST /webhooks/{id}/test with event, the test that reads the announcing code
 - api-webhook-event-scopes.md: Webhook events follow the read scope of their data: the event → scope map, the 403 on create/change/sample, the skip at enqueue, the Events tab line and the one bell row per subscription [decision: here]

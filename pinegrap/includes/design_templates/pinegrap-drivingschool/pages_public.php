@@ -241,7 +241,7 @@ $theory_signs = function ($id, $title, $lead, $class = 'py-5')
                     $para($lead, 'text-body-secondary mb-4'),
                     $el('div', 'p-4 rounded-4 border border-primary border-2 mb-4', lang('Practice App'), array(
                         $span(lang('Practice questions'), 'd-block small fw-semibold text-uppercase text-primary mb-1', lang('Label')),
-                        $span('1,000+', 'pdr-stat d-block display-5 fw-bold lh-1 mb-2', lang('Value')),
+                        $span(lang('1,000+'), 'pdr-stat d-block display-5 fw-bold lh-1 mb-2', lang('Value')),
                         $para(lang('In the practice app every course learner gets, with a mock test timed like the real one.'), 'small text-body-secondary mb-0'),
                     )),
                     $link(lang('Enrol Now'), '{{page:enrol}}', 'btn btn-primary px-4'),

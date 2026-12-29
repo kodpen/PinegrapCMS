@@ -414,10 +414,67 @@ function pg_order_access_membership_waits($order_id, $contact_id, $user_id)
 }
 
 /**
+ * The last day of what an order's lines sell on each folder, counted from
+ * the day of the order: the days of several lines add up, and a line that
+ * sells the folder without an end makes it 9999-12-31. Pure.
+ *
+ * @param array  $lines      pg_order_folder_access_lines()
+ * @param string $order_date Y-m-d
+ * @return string[] Y-m-d by folder id
+ */
+function pg_order_access_sold_until(array $lines, $order_date)
+{
+    $days = array();
+    $endless = array();
+
+    foreach ($lines as $line) {
+        foreach (pg_order_access_folders(array($line)) as $folder) {
+            $given = (int) ($line['private_days'] ?? 0);
+            $days[$folder] = ($days[$folder] ?? 0) + $given * (int) ($line['quantity'] ?? 1);
+
+            if ($given <= 0) {
+                $endless[$folder] = true;
+            }
+        }
+    }
+
+    foreach ($days as $folder => $count) {
+        $days[$folder] = isset($endless[$folder]) ? '9999-12-31' : pg_order_extended_until('', $count, 1, $order_date);
+    }
+
+    return $days;
+}
+
+/**
+ * Whether an account's rights on a folder, or on one above it, reach the
+ * last day an order sold: an edit right, a view right without an end, or one
+ * that ends no sooner. A right that ended before the order was placed gives
+ * nothing of it. Pure.
+ *
+ * @param array  $rows  aclfolder rows: aclfolder_rights, expiration_date
+ * @param string $until pg_order_access_sold_until()'s day
+ * @return bool
+ */
+function pg_order_access_folder_given(array $rows, $until)
+{
+    foreach ($rows as $row) {
+        $rights = (int) $row['aclfolder_rights'];
+        $end = (string) $row['expiration_date'];
+
+        if (($rights === 2) || (($rights === 1) && (in_array($end, array('', '0000-00-00'), true) || ($end >= (string) $until)))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * What an order sold and gave to no account, and why. Read from the order as
  * it stands: a cancelled or incomplete order, a counter sale, goods sent
- * again and lines refunded in full wait for nothing, and what the account with the billing
- * e-mail was given since is left out. Membership days wait only for an
+ * again and lines refunded in full wait for nothing, and a folder the account
+ * with the billing e-mail opens as long as the order sold it is left out
+ * (pg_order_access_folder_given()). Membership days wait only for an
  * account that exists: without one they are the contact's, who becomes a
  * member by registering.
  *
@@ -433,7 +490,7 @@ function pg_order_access_waiting($order_id)
     $nothing = array('folders' => array(), 'membership' => false, 'reason' => '', 'user_id' => 0, 'order_id' => $order_id);
 
     $order = db_item(
-        "SELECT status, user_id, contact_id, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type")
+        "SELECT status, user_id, contact_id, order_date, billing_email_address" . (pg_schema_has('orders', 'type') ? ", type" : ", '' AS type")
             . (pg_schema_has('orders', 'follows_kind') ? ", follows_kind" : '') . "
         FROM orders
         WHERE id = '$order_id'");
@@ -459,25 +516,28 @@ function pg_order_access_waiting($order_id)
     $user_id = is_array($account) ? (int) $account['user_id'] : 0;
 
     $reason = pg_order_access_reason($user_id, is_array($account) ? $account['user_email_verified_at'] : null);
-    $folders = pg_order_access_folders(pg_order_folder_access_lines($order_id));
+    $sold = pg_order_access_sold_until(pg_order_folder_access_lines($order_id), date('Y-m-d', (int) $order['order_date']));
+    $folders = array_keys($sold);
 
     $rows = ($folders === array()) ? array() : db_items(
         "SELECT folder_id, folder_name
         FROM folder
-        WHERE
-            (folder_id IN (" . implode(', ', $folders) . "))
-            AND NOT EXISTS (
-                SELECT 1 FROM aclfolder
-                WHERE
-                    (aclfolder_user = '$user_id')
-                    AND (aclfolder_folder = folder.folder_id)
-                    AND (aclfolder_rights > 0))
+        WHERE folder_id IN (" . implode(', ', $folders) . ")
         ORDER BY folder_name ASC");
 
     $names = array();
 
     foreach ((is_array($rows) ? $rows : array()) as $row) {
-        $names[(int) $row['folder_id']] = (string) $row['folder_name'];
+        $held = ($user_id <= 0) ? array() : db_items(
+            "SELECT aclfolder_rights, expiration_date
+            FROM aclfolder
+            WHERE
+                (aclfolder_user = '$user_id')
+                AND (aclfolder_folder IN (" . implode(', ', pg_order_access_folder_and_above($row['folder_id'])) . "))");
+
+        if (!pg_order_access_folder_given(is_array($held) ? $held : array(), $sold[(int) $row['folder_id']])) {
+            $names[(int) $row['folder_id']] = (string) $row['folder_name'];
+        }
     }
 
     $membership = ($reason === 'unproven') && pg_order_access_membership_waits($order_id, (int) $order['contact_id'], $user_id);
@@ -499,7 +559,7 @@ function pg_order_access_waiting($order_id)
  * What the receipt page, the receipt e-mail in both its halves and My
  * Account's order print in place of the products' own receipt messages: one
  * sentence while what the order sold is not open yet, the last day once it
- * has ended, or that the order is cancelled. A product's message is written
+ * has ended, or that it was refunded or the order cancelled. A product's message is written
  * for a purchase that is open ("Download now"), so it must not be shown
  * before or after that.
  *
@@ -525,6 +585,8 @@ function pg_order_access_line_messages($order_id)
 {
     $lines = db_items(
         "SELECT
+            order_items.id AS order_item_id,
+            order_items.quantity,
             order_items.product_id,
             products.grant_private_access,
             products.private_folder,
@@ -545,7 +607,30 @@ function pg_order_access_line_messages($order_id)
         $lines,
         $same ? array() : pg_order_access_waiting($order_id),
         (string) db_value("SELECT status FROM orders WHERE id = '$order_id'") === 'cancelled',
-        $same ? array() : pg_order_access_ended_folders($order_id, $lines));
+        $same ? array() : pg_order_access_ended_folders($order_id, $lines),
+        pg_order_access_refunded_products(pg_order_folder_access_held($lines, pg_credit_points_order_refunded($order_id)['returned'])));
+}
+
+/**
+ * The products that sell access and have no unit left on any line, once the
+ * refunds are counted. Pure.
+ *
+ * @param array $lines pg_order_folder_access_held() rows: product_id,
+ *                     quantity (the units held), grant_private_access,
+ *                     private_folder, membership_renewal
+ * @return array product id => true
+ */
+function pg_order_access_refunded_products(array $lines)
+{
+    $held = array();
+
+    foreach ($lines as $line) {
+        if ((!empty($line['grant_private_access']) && ((int) $line['private_folder'] > 0)) || ((int) $line['membership_renewal'] > 0)) {
+            $held[(int) $line['product_id']] = ($held[(int) $line['product_id']] ?? 0) + (int) $line['quantity'];
+        }
+    }
+
+    return array_fill_keys(array_keys($held, 0, true), true);
 }
 
 /**
@@ -622,9 +707,10 @@ function pg_order_access_ended_since($until, $order_date)
  * @param array $waiting   pg_order_access_waiting()
  * @param bool  $cancelled the order is cancelled
  * @param array $ended     pg_order_access_ended_folders()
+ * @param array $refunded  pg_order_access_refunded_products()
  * @return array product id => HTML
  */
-function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled, array $ended = array())
+function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled, array $ended = array(), array $refunded = array())
 {
     $text = $cancelled
         ? lang('This order was cancelled.')
@@ -649,6 +735,8 @@ function pg_order_access_receipt_texts(array $lines, array $waiting, $cancelled,
 
         if ($cancelled || $waits) {
             $sentence = $text;
+        } elseif (isset($refunded[$product_id])) {
+            $sentence = lang('The access you bought was refunded.');
         } elseif (isset($ended[$folder_id])) {
             $sentence = lang(array('string' => 'Your access to what you bought ended on {var:1}.', 'vars' => array(prepare_form_data_for_output($ended[$folder_id], 'date', false))));
         } else {
@@ -922,7 +1010,7 @@ function pg_order_access_order_link_html($order_number, $order_url)
 
 /**
  * What the account page lists of the access an account bought: the products
- * of its orders whose folder it holds, with the last day, then what waits
+ * of its orders not refunded whose folder it holds, with the last day, then what waits
  * for its payment, and what it bought on pre-order that is not out, with the
  * day it opens.
  *
@@ -941,7 +1029,10 @@ function pg_order_access_bought($user_id, $today)
             products.id,
             " . pg_order_line_title_sql() . " AS name,
             aclfolder.expiration_date,
-            MAX(order_items.id) AS line_id
+            order_items.id AS line_id,
+            order_items.order_id,
+            order_items.id AS order_item_id,
+            order_items.quantity
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
@@ -952,14 +1043,39 @@ function pg_order_access_bought($user_id, $today)
             AND (products.grant_private_access = '1')
             AND (products.private_folder > 0)
             AND (aclfolder.aclfolder_rights = 1)" . pg_order_gave_sql() . pg_preorder_access_open_sql() . "
-        GROUP BY products.id, " . pg_order_line_title_sql() . ", aclfolder.expiration_date
         ORDER BY name ASC, products.id ASC");
-    $rows = pg_order_access_newest_names(is_array($rows) ? $rows : array());
+    $rows = is_array($rows) ? $rows : array();
+    $returned = array();
+
+    foreach ($rows as $row) {
+        $order_id = (int) $row['order_id'];
+
+        if (!isset($returned[$order_id])) {
+            $returned[$order_id] = pg_credit_points_order_refunded($order_id)['returned'];
+        }
+    }
+
+    $rows = pg_order_access_newest_names(pg_order_access_lines_kept($rows, $returned));
 
     return array_merge(
         pg_order_access_bought_rows($rows, $today),
         pg_order_paid_access_bought_rows($user_id),
         pg_preorder_bought_rows($user_id, $today));
+}
+
+/**
+ * The lines that still hold a unit once their orders' refunds are counted.
+ * Pure.
+ *
+ * @param array $lines    rows with order_id, order_item_id and quantity
+ * @param array $returned order id => (order item id => quantity refunded)
+ * @return array
+ */
+function pg_order_access_lines_kept(array $lines, array $returned)
+{
+    return array_values(array_filter($lines, function ($line) use ($returned) {
+        return (int) pg_order_folder_access_held(array($line), $returned[(int) $line['order_id']] ?? array())[0]['quantity'] > 0;
+    }));
 }
 
 /**

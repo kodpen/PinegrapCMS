@@ -20,7 +20,7 @@ module: designer_ai_details
 - Ctrl+Z takes back the tree only; the toast says so ("Applied on screen, the details in the settings…").
 
 ## How is it applied to the saved page?
-- `pg_design_ai_apply_to_page()` (a set's card, Apply all, the Workspace, the API) merges `page_details` over the stored row and hands them to `pg_design_ai_write_page()`, which saves them with the tree. The values before go to the proposal's `steps.details_before`; Take back writes them back with the tree.
+- `pg_design_ai_apply_to_page()` (a set's card, Apply all, the Workspace, the API) merges `page_details` over the stored row and hands them to `pg_design_ai_write_page()`, which saves them with the tree. Take back: `proposal-take-back-details.md`.
 - `design_details` is refused there ("This change has design details: open the page in the Page Design Studio and apply it there."): the design's row is written by the Studio's Save alone, which holds every field of it.
 
 ## What does the card show (board B3)?

@@ -177,7 +177,8 @@ function ws_mp_keepers_own($change)
 
 /**
  * May the person decide on the keeper's own closing: an administrator who
- * reads its channel, as on every proposal of the keeper.
+ * reads its channel, as on every proposal of the keeper. The keeper itself
+ * passes only while its emergency step applies this very change.
  *
  * @param array $viewer
  * @param array $change ws_ai_changes row
@@ -187,6 +188,10 @@ function ws_mp_keeper_decides($viewer, $change)
 {
     if (!ws_mp_keepers_own($change)) {
         return false;
+    }
+
+    if (pg_user_id_is_keeper($viewer['id'] ?? 0) && ws_mp_emergency_writes($change, 'assist')) {
+        return true;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');

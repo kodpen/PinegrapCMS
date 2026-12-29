@@ -262,3 +262,45 @@ function test_picture_motion_server_verdict()
 	pg_assert_same(null, $frames['plan'], 'nothing planned');
 	pg_assert_false(pg_picture_tr_server_plan($doc, $texts, $can)['error'] === 'motion', 'a still is not asked about motion');
 }
+
+// Whether a canvas moves at all, asked of whole documents: the same answer
+// as the editor's model gives, a base move on a canvas and a layer's empty
+// motion being none. A video clip is the twin's own question.
+function test_picture_motion_moves()
+{
+	$text = array('id' => 'a', 'type' => 'text', 'text' => 'Sale', 'x' => 10, 'y' => 10, 'w' => 200, 'h' => 60);
+	$doc = function ($layers, $more = array()) {
+		return array('artboard' => array('width' => 600, 'height' => 400, 'background' => '#ffffff'), 'layers' => $layers) + $more;
+	};
+	$scenes = function ($n) use ($text) {
+		return array('scene' => 's1', 'scenes' => array_slice(array(array('id' => 's1'), array('id' => 's2', 'layers' => array($text))), 0, $n));
+	};
+	$cases = array(
+		'one still layer'   => array(false, $doc(array($text))),
+		'no layer'          => array(false, $doc(array())),
+		'a length alone'    => array(false, $doc(array($text), array('motion' => array('duration' => 8000, 'loop' => 0, 'base' => 'zoomin')))),
+		'one scene'         => array(false, $doc(array($text), $scenes(1))),
+		'an empty motion'   => array(false, $doc(array(array('anim' => array('in' => array('kind' => ''), 'keys' => array())) + $text))),
+		'two scenes'        => array(true, $doc(array($text), $scenes(2))),
+		'an entrance'       => array(true, $doc(array(array('anim' => array('in' => array('kind' => 'fade'))) + $text))),
+		'an exit'           => array(true, $doc(array(array('anim' => array('out' => array('kind' => 'slide'))) + $text))),
+		'a loop'            => array(true, $doc(array($text, array('id' => 'b', 'anim' => array('loop' => array('kind' => 'pulse'))) + $text))),
+		'own keys'          => array(true, $doc(array(array('anim' => array('keys' => array(array('t' => 0, 'x' => 0), array('t' => 900, 'x' => 80)))) + $text))),
+		'a group\'s keys'   => array(true, $doc(array(array('grp' => array('g1'), 'gfx' => array('g1' => array('keys' => array(array('t' => 0, 'rot' => 9))))) + $text))),
+		'a left group'      => array(false, $doc(array(array('grp' => array(), 'gfx' => array('g1' => array('keys' => array(array('t' => 0, 'rot' => 9))))) + $text))),
+	);
+
+	foreach ($cases as $about => $case) {
+		pg_assert_same($case[0], pg_picture_motion_moves($case[1]), $about);
+	}
+
+	pg_assert_same(true, pg_picture_motion_moves($doc(array(array('id' => 'v', 'type' => 'video', 'src' => '/a.mp4', 'w' => 100, 'h' => 100)))), 'a video clip');
+	pg_assert_same(false, pg_picture_motion_moves(null), 'no document');
+
+	$got = picture_motion_node('var cases = ' . json_encode(array_column(array_values($cases), 1)) . ';
+process.stdout.write(JSON.stringify(cases.map(function (doc) { return M.hasMotion(doc) || (M.sceneCount(doc) > 1); })));');
+
+	if ($got !== null) {
+		pg_assert_same(array_column(array_values($cases), 0), $got, 'as the editor\'s model');
+	}
+}

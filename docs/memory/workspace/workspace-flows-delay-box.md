@@ -5,9 +5,8 @@ description: The Wait box ("Bekle", kind delay) of a flow (F5b #2135, until mode
 
 ## What does it do?
 - Kind `delay` in `ws_flow_kinds()` (not a step): outcome `done` only, output `waited_until` (text, ISO UTC from `ws_flow_time()`; conditions compare that).
-- Filled into a message, chat post, notice or e-mail it, like a start value named `…_at`, is the site's date and time in the site's zone (`ws_step_values_local_times()` in `ws_step_fill_action()`, `30.10.2026 03:50`); a generic webhook body, MCP arguments and table cells keep ISO (#3515, bug #3373). Helpers in `includes/workspace/flow_runs.php`; tests `tests/workspace_flow_delay_test.php`.
+- Filled into a message, chat post, notice or e-mail it, like a start value named `…_at`, is the site's date and time (`ws_step_values_local_times()` in `ws_step_fill_action()`; in the waiting task box `ws_flow_task_texts()`, #22814); `…_date` its day; a generic webhook body, MCP arguments and table cells keep ISO (#3515, bug #3373). Helpers in `includes/workspace/flow_runs.php`; tests `tests/workspace_flow_delay_test.php`.
 - Settings `{mode, side, at, amount, unit, time, passed}` (`ws_flow_delay_normalize()`): mode `for` (default, a time to wait) or `until`; `at` one line of 200; unit minutes, hours or days; amount '' when unset (in until mode the time before or after the date, may be empty or 0); `time` '' or HH:MM; `passed` `go` (default) or `end`.
-
 - Time of day and "If the moment has passed": [[workspace-flows-delay-time]]. `side` (until mode: before the date or after it): [[workspace-flows-delay-after]].
 
 ## What range, and why?
@@ -21,9 +20,9 @@ description: The Wait box ("Bekle", kind delay) of a flow (F5b #2135, until mode
 - Publish check: no `at`; a written `at` that is no date. `ws_flow_node_texts()` gives `at` only in until mode (reference check).
 
 ## How does it wait?
-- `ws_flow_delay_run()`: one conditional UPDATE (running → waiting) writes effect and wait_key `delay:<until>`, `wait_event` '', `wake_at` = until, result "Waits until 24.12.2026 09:00." (the run view shows it; the date, never Tomorrow: `workspace-flows-wait-date.md`). No sleep; a time needs nobody's rights.
-- `ws_flow_due()` and `ws_flow_steps_recheck()` see it when `wake_at` passes; `ws_flow_step_recheck()` hands a `delay:` key to `ws_flow_delay_recheck()`, which settles it done/done (or puts `wake_at` back if the time has not come). A waiting box keeps the boxes after it unready and the run `waiting`.
-- No event wakes it (`ws_flow_effect_wait()` null). Cancel skips it like any open box.
+- `ws_flow_delay_run()`: one conditional UPDATE (running → waiting) writes effect and wait_key `delay:<until>`, `wait_event` '', `wake_at` = until, result "Waits until 24.12.2026 09:00." (the run view shows it; the date, never Tomorrow: `workspace-flows-wait-date.md`). A time needs nobody's rights.
+- `ws_flow_due()` and `ws_flow_steps_recheck()` see it when `wake_at` passes; `ws_flow_step_recheck()` hands a `delay:` key to `ws_flow_delay_recheck()`, which settles it done/done. A waiting box keeps the boxes after it unready and the run `waiting`.
+- No event wakes it; a moved booking moves it ([[workspace-flows-booking-wait-moved]]). Cancel skips it like any open box.
 
 ## Try and canvas?
 - `ws_flow_box_try()`: the problem as refusal, else outcome done, "Waits 2 hours, …" and `next` = the moment it would end if reached now; until mode fills `at` from the chosen run (none: no date, a refusal); nothing waits.

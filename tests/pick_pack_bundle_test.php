@@ -93,3 +93,33 @@ function test_pick_bundle_contents_count_the_whole_line()
 		pg_assert_contains('pg_pick_bundle_contents(', $source, $file);
 	}
 }
+
+// A set of a machine and its installation: the fitting is not on a shelf and
+// has no barcode, so the pick list and Pack ask for the machine alone.
+function test_pick_pack_bundle_service_is_no_goods()
+{
+	$components = array(
+		7 => array(
+			array('product_id' => 11, 'quantity' => 1, 'shippable' => '1'),
+			array('product_id' => 12, 'quantity' => 1, 'shippable' => '0'),
+			array('product_id' => 13, 'quantity' => 2, 'shippable' => null),
+		),
+		8 => array(array('product_id' => 12, 'quantity' => 1, 'shippable' => '0')),
+	);
+	$goods = pg_pick_pack_goods($components);
+
+	pg_assert_same(array(11, 13), array_column($goods[7], 'product_id'), 'a product deleted since the sale stays');
+	pg_assert_same(array(0, 1), array_keys($goods[7]), 'numbered from 0: the slip matches its parts by their place');
+	pg_assert_same(false, isset($goods[8]), 'a set of services alone is picked as itself');
+
+	// A part made while shipping was off is not marked as shipped; its counted stock tells that it is goods.
+	$counted = pg_pick_pack_goods(array(7 => array(array('product_id' => 14, 'quantity' => 1, 'shippable' => '0', 'stock_tracked' => '1'))));
+	pg_assert_same(array(14), array_column($counted[7] ?? array(), 'product_id'), 'a part whose stock is counted is goods');
+	pg_assert_contains('shippable = 0 AND bundle_service.inventory = 0', pg_pick_units_sql('order_items', true), 'the units leave out the same parts');
+
+	pg_assert_contains('shippable = 0', pg_pick_units_sql('order_items', true), 'the units counted are those of the pick list');
+
+	foreach (array('/print_packing_slip.php', '/includes/fn/pick_waves.php', '/includes/fn/pack.php', '/includes/fn/pack_line_state.php', '/includes/fn/pack_parcels.php', '/includes/fn/shipping_import.php') as $file) {
+		pg_assert_contains('pg_pick_pack_goods(pg_pick_pack_bundle_components(', file_get_contents(PG_FUNCTIONS_DIR . $file), $file);
+	}
+}

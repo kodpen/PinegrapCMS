@@ -800,18 +800,28 @@ function pg_volunteer_application_record($page_id, $form_id, $contact_id, $progr
     foreach ((array) db_items("SELECT * FROM volunteer_programmes WHERE " . $where) as $row) {
         $programme = pg_volunteer_programme_decode($row);
 
-        if ((int) db_value("SELECT COUNT(*) FROM volunteers WHERE programme_id = '" . $programme['id'] . "' AND contact_id = '" . (int) $contact_id . "'") > 0) {
-            continue;
-        }
-
         $answers = pg_application_entry_answers((array) db_items("SELECT name, data, file_id FROM form_data WHERE form_id = '" . (int) $form_id . "' ORDER BY id"));
         $values = pg_volunteer_application_values($answers, $programme['form_fields']);
 
-        if (db_q("INSERT INTO volunteers (programme_id, contact_id, form_id, state, skills, hours, applied_at, updated_at) VALUES (?, ?, ?, 'applied', ?, ?, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())", array(
-            $programme['id'], (int) $contact_id, (int) $form_id, json_encode($values['skills'], JSON_UNESCAPED_UNICODE), json_encode((object) $values['hours']),
-        ))) {
+        // Two submissions of one contact at one moment take turns, so the
+        // second finds the first one's profile. GET_LOCK names belong to the
+        // whole database server.
+        $lock = "CONCAT('pg_volunteer_', MD5(CONCAT(DATABASE(), ':" . $programme['id'] . ":" . (int) $contact_id . "')))";
+        db_value("SELECT GET_LOCK(" . $lock . ", 5)");
+        $volunteer_id = 0;
+
+        if (((int) db_value("SELECT COUNT(*) FROM volunteers WHERE programme_id = '" . $programme['id'] . "' AND contact_id = '" . (int) $contact_id . "'") === 0)
+            && db_q("INSERT INTO volunteers (programme_id, contact_id, form_id, state, skills, hours, applied_at, updated_at) VALUES (?, ?, ?, 'applied', ?, ?, UNIX_TIMESTAMP(), UNIX_TIMESTAMP())", array(
+                $programme['id'], (int) $contact_id, (int) $form_id, json_encode($values['skills'], JSON_UNESCAPED_UNICODE), json_encode((object) $values['hours']),
+            ))) {
+            $volunteer_id = (int) mysqli_insert_id(db::$con);
+        }
+
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+
+        if ($volunteer_id > 0) {
             $made++;
-            pg_volunteer_announce('volunteer.applied', (int) mysqli_insert_id(db::$con));
+            pg_volunteer_announce('volunteer.applied', $volunteer_id);
         }
     }
 

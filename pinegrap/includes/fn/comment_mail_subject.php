@@ -98,6 +98,27 @@ function pg_comment_mail_line($text, $max = PG_COMMENT_MAIL_LINE_MAX)
 }
 
 /**
+ * A subject whose bare date fields are written as the e-mail's text writes
+ * them (pg_sw_default_date_format()); a token without a format would read
+ * "10/1/2027" on a site that writes "10.01.2027". A format the site gave
+ * stays. Pure but for the site's date format.
+ *
+ * @param string $subject
+ * @param array  $types   the form's fields, name => type
+ * @return string
+ */
+function pg_comment_mail_subject_dated($subject, array $types)
+{
+    foreach ($types as $name => $type) {
+        if (in_array($type, array('date', 'date and time'), true)) {
+            $subject = pg_cf_subject_date_format($subject, array($name), pg_sw_default_date_format($type));
+        }
+    }
+
+    return $subject;
+}
+
+/**
  * The subject of a record's comment e-mail: its fields filled in, as one line.
  *
  * @param int    $page_id the page the thread belongs to
@@ -107,6 +128,14 @@ function pg_comment_mail_line($text, $max = PG_COMMENT_MAIL_LINE_MAX)
  */
 function pg_comment_mail_subject_filled($page_id, $form_id, $subject)
 {
+    if (is_string($subject) && (strpos($subject, '^^') !== false)) {
+        $rows = db_items("SELECT form_fields.name, form_fields.type
+            FROM form_fields
+            INNER JOIN forms ON forms.page_id = form_fields.page_id
+            WHERE (forms.id = '" . (int) $form_id . "') AND form_fields.type IN ('date', 'date and time')");
+        $subject = pg_comment_mail_subject_dated($subject, array_column($rows, 'type', 'name'));
+    }
+
     return pg_comment_mail_line(get_variable_submitted_form_data_for_content($page_id, $form_id, $subject, false));
 }
 
@@ -175,4 +204,65 @@ function pg_comment_mail_item_name($page_id, $item_type, $item_id)
     $rows = db_items(pg_comments_recent_titles_sql(array((int) $item_id), array($title_field)));
 
     return pg_comment_mail_line(pg_comments_recent_title($view['cfg'], $rows, '', '', ''));
+}
+
+/**
+ * What the staff's e-mail about a comment is about: the thread's name and,
+ * for a record, its reference code. Several requests of one day share a name
+ * (the service asked for), so the code is what tells them apart.
+ *
+ * @param int    $page_id
+ * @param string $item_type comments.item_type
+ * @param int    $item_id
+ * @return array{0: string, 1: string} name, reference code
+ */
+function pg_comment_admin_mail_thread($page_id, $item_type, $item_id)
+{
+    $item_type = is_string($item_type) ? $item_type : '';
+    $code = ($item_type === 'submitted_form')
+        ? (string) db_value("SELECT reference_code FROM forms WHERE id = '" . (int) $item_id . "'")
+        : '';
+
+    return array(pg_comment_mail_item_name($page_id, $item_type, $item_id), $code);
+}
+
+/**
+ * The subject of that e-mail when the page gives none: the sentence, then the
+ * record's code, else the thread's name. A record's name stays out of it: it
+ * may tell of a private matter, and a locked phone shows the subject. Pure
+ * but for the translation.
+ *
+ * @param string $sentence translated
+ * @param array  $thread   as pg_comment_admin_mail_thread() gives it
+ * @return string
+ */
+function pg_comment_admin_mail_subject($sentence, array $thread)
+{
+    $mark = ($thread[1] !== '') ? $thread[1] : $thread[0];
+
+    if ($mark === '') {
+        return $sentence;
+    }
+
+    return pg_comment_mail_line(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(rtrim($sentence, " .:"), $mark))));
+}
+
+/**
+ * The line of that e-mail's text that names the thread, with the empty line
+ * after it, or '' for a thread without a name. Pure but for the translation.
+ *
+ * @param array $thread as pg_comment_admin_mail_thread() gives it
+ * @return string
+ */
+function pg_comment_admin_mail_about(array $thread)
+{
+    list($name, $code) = $thread;
+
+    if (($name !== '') && ($code !== '') && ($name !== $code)) {
+        $name = lang(array('string' => '{var:1} ({var:2})', 'vars' => array($name, $code)));
+    } elseif ($name === '') {
+        $name = $code;
+    }
+
+    return ($name === '') ? '' : lang(array('string' => 'About: {var:1}', 'vars' => $name)) . "\n\n";
 }

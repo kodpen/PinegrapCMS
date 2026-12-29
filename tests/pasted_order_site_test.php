@@ -90,6 +90,14 @@ function test_pasted_site_box()
 	pg_assert_contains('<option value="Ayşe" selected>', $html);
 }
 
+// The box follows the widget, outside its container: without one of its own it
+// ran from one edge of the window to the other.
+function test_pasted_site_box_keeps_the_page_width()
+{
+	$html = pg_pasted_site_box_html(9, 7, '', null, '', '', array('ship_to' => '', 'add_name' => '', 'options' => array(), 'cart' => ''));
+	pg_assert_contains('class="pg-order-list container mt-4"', $html);
+}
+
 // Off for every page that exists, read from a post alone, and asked again by
 // the handler.
 function test_pasted_site_is_off_unless_switched_on()

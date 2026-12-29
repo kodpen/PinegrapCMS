@@ -24,7 +24,9 @@ function test_panel_shell_search_and_bell_are_named()
 {
 	$header = pg_test_function_source('output_header');
 
-	pg_assert_same(2, substr_count($header, 'data-pg-search-open aria-haspopup="dialog" aria-label="\' . lang(\'Search\') . \'"'), 'the field and the button open the search box and are named');
+	pg_assert_same(2, substr_count($header, 'data-pg-search-open aria-haspopup="dialog"'), 'the field and the button open the search box');
+	pg_assert_same(1, substr_count($header, 'data-pg-search-open aria-haspopup="dialog" aria-label="\' . lang(\'Search\') . \'"'), 'the button, an icon alone, is named');
+	pg_assert_contains('<span class="pg-searchbar-text">\' . lang(\'Search...\') . \'</span>', $header, 'the field is named by the text it shows');
 	pg_assert_false(strpos($header, 'SearchBox') !== false, 'the box is drawn by its script, no markup of its own');
 	pg_assert_contains('<span class="visually-hidden">\' . h(lang(\'Notifications\')) . \'</span>', $header, 'the bell is named beside its count');
 	pg_assert_false(strpos($header, '⌘+Q') !== false, 'Command+Q quits the browser: not offered');

@@ -484,8 +484,12 @@ if ($_POST) {
     // (see $mail_result below), not at the page top out of sight.
     if (($_POST['erp_action'] ?? '') === 'mail') {
 
-        $sent = erp_mail_invoice_send($invoice_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''),
-            (string) ($_POST['mail_message'] ?? ''), (int) $user['id']);
+        // Sent once more after the first answer was lost: one e-mail.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+        $sent = pg_form_saved_once_answer('erp_invoice_mail', function () use ($invoice_id, $user) {
+            return erp_mail_invoice_send($invoice_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''),
+                (string) ($_POST['mail_message'] ?? ''), (int) $user['id']);
+        });
 
         $_SESSION['software']['erp_invoice_mail_result'][$invoice_id] = array(
             'type' => $sent['success'] ? 'notice' : 'error',
@@ -1156,7 +1160,8 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
 // sits here; the note opens filled in from the invoice (its order's goods and
 // address, or its own lines) and ties itself to the invoice. An order whose
 // goods go to several addresses has a card instead, with each one's note. An
-// invoice of nothing but donations delivers no goods and has no button.
+// invoice of nothing but donations delivers no goods and has no button; goods
+// that wait for a proof have a card that says so.
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
 $output_waybill_button = '';
 $output_waybill_card = '';
@@ -1179,8 +1184,11 @@ if (((string) $invoice['direction'] === 'sales') && !$is_return && !$is_cancelle
         $output_waybill_button .= '<a class="pg-button pg-button-ghost" href="edit_erp_waybill.php?id=' . (int) $invoice_waybill['id'] . '"><i class="bi bi-truck" aria-hidden="true"></i>' . h($invoice_waybill['full_number']) . '</a>';
     }
 
-    if (($output_waybill_button === '') && ($output_waybill_card === '') && !$erp_readonly
-        && ((erp_waybill_data_from_invoice($invoice_id, 0, false)['code'] ?? '') !== 'no_goods')) {
+    $waybill_read = (($output_waybill_button === '') && ($output_waybill_card === '') && !$erp_readonly) ? erp_waybill_data_from_invoice($invoice_id, 0, false) : null;
+
+    if (($waybill_read !== null) && (($waybill_read['code'] ?? '') === 'proof_waits')) {
+        $output_waybill_card = erp_waybill_invoice_card('', $waybill_read['error']);
+    } elseif (($waybill_read !== null) && (($waybill_read['code'] ?? '') !== 'no_goods')) {
         $output_waybill_button = '<a class="pg-button pg-button-ghost" href="add_erp_waybill.php?invoice_id=' . $invoice_id . '"><i class="bi bi-truck" aria-hidden="true"></i>' . lang('Issue the Delivery Note') . '</a>';
     }
 }
@@ -1648,9 +1656,10 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
         $mail_address = pg_erp_account_address_html(pg_erp_account_address((int) $invoice['account_id']), pg_erp_account_address_may_use($user), true);
         $mail_address = ($mail_address === '') ? '' : '<div class="col-12"><button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>' . $mail_address . '</div>';
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
         $output_mail_form = '
             <form name="mail_form" action="' . $self_action . '" method="post" class="row g-3" data-erp-send-once>
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 <input type="hidden" name="id" value="' . $invoice_id . '" />
                 <input type="hidden" name="erp_action" value="mail" />
                 ' . $mail_address . '
@@ -1733,15 +1742,22 @@ if (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_read
         // Started again after a stop: the stopped repeat's period, and the
         // date it was due next, so no period it wrote is billed twice.
         $recur_stopped = erp_invoice_recurrence_stopped_of($invoice_id);
-        $recur_first_default = is_array($recur_stopped)
-            ? erp_invoice_recurring_first_default((string) $invoice['issue_date'], date('Y-m-d'), (string) $recur_stopped['next_date'], (int) $recur_stopped['every_months'], (int) $recur_stopped['day_of_month'])
-            : erp_invoice_recurring_first_default((string) $invoice['issue_date'], date('Y-m-d'));
-        $recur_first_min = min($recur_first_default, date('Y-m-d', strtotime('+1 day')));
+        // The date proposed for each period; the script below moves the box to
+        // the chosen period's.
+        $recur_periods = erp_expense_recurring_periods();
+        $recur_firsts = array();
+        foreach ($recur_periods as $months => $label) {
+            $recur_firsts[(int) $months] = is_array($recur_stopped)
+                ? erp_invoice_recurring_first_default((string) $invoice['issue_date'], date('Y-m-d'), (string) $recur_stopped['next_date'], (int) $months, (int) $recur_stopped['day_of_month'])
+                : erp_invoice_recurring_first_default((string) $invoice['issue_date'], date('Y-m-d'), '', (int) $months);
+        }
         $recur_every_value = $recur_kept('recur_every', is_array($recur_stopped) ? (string) (int) $recur_stopped['every_months'] : '');
+        $recur_first_default = $recur_firsts[(int) $recur_every_value] ?? reset($recur_firsts);
+        $recur_first_min = min($recur_first_default, date('Y-m-d', strtotime('+1 day')));
         $recur_mode_value = $recur_kept('recur_mode', '');
         $period_options = '';
-        foreach (erp_expense_recurring_periods() as $months => $label) {
-            $period_options .= '<option value="' . (int) $months . '"' . (((string) (int) $months === $recur_every_value) ? ' selected' : '') . '>' . h($label) . '</option>';
+        foreach ($recur_periods as $months => $label) {
+            $period_options .= '<option value="' . (int) $months . '" data-recur-first="' . h($recur_firsts[(int) $months]) . '"' . (((string) (int) $months === $recur_every_value) ? ' selected' : '') . '>' . h($label) . '</option>';
         }
         $mode_options = '';
         foreach (erp_invoice_recurring_modes() as $mode => $label) {
@@ -2121,6 +2137,26 @@ pg_page_shell([
             if (status) { status.textContent = ""; }
         });
         sent = [];
+    });
+})();
+(function () {
+    // The next invoice is one period after this one: another period moves the
+    // date with it, unless somebody chose a date of their own.
+    var every = document.getElementById("recur_every");
+    var first = document.getElementById("recur_first");
+    if (!every || !first) { return; }
+    var proposal = function () {
+        var option = every.options[every.selectedIndex];
+        return option ? (option.getAttribute("data-recur-first") || "") : "";
+    };
+    var last = proposal();
+    every.addEventListener("change", function () {
+        var next = proposal();
+        var now = window.pgDatePicker ? window.pgDatePicker.get(first) : first.value;
+        if (next && (!now || now === last)) {
+            if (window.pgDatePicker) { window.pgDatePicker.set(first, next); } else { first.value = next; }
+        }
+        last = next;
     });
 })();
 </script>

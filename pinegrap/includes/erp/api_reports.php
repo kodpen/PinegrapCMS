@@ -846,7 +846,7 @@ function erp_api_accounts_late_fee_invoice($params)
     }
 
     if (erp_late_fee_settings()['rate'] <= 0) {
-        api_fail_validation(lang('Late payment fees are switched off: set a monthly rate in the ERP settings first.'));
+        api_fail_validation(lang('Late payment fees are switched off: set a monthly rate in Site Settings › Accounting › Late payment fee first.'));
     }
 
     $fee = erp_late_fee_account($account_id, $period['from'], $period['as_of']);
@@ -902,9 +902,10 @@ function erp_api_accounts_late_fee_invoice($params)
  * falls due within the week, by age, and the accounts owing the oldest money.
  *
  * @param array $summary  erp_aging_summary()
+ * @param array $openings erp_openings_left() of the same side and day
  * @return array
  */
-function erp_api_dashboard_side_present($summary)
+function erp_api_dashboard_side_present($summary, $openings)
 {
     return array(
         'total' => api_money($summary['total_base']),
@@ -913,6 +914,8 @@ function erp_api_dashboard_side_present($summary)
         'overdue_count' => (int) $summary['overdue_count'],
         'due_soon' => api_money($summary['due_soon_base']),
         'due_soon_count' => (int) $summary['due_soon_count'],
+        'openings' => api_money($openings['amount']),
+        'openings_count' => count($openings['accounts']),
         'buckets' => erp_api_aging_buckets_present($summary['buckets']),
         'top_overdue' => array_values(array_map('erp_api_aging_account_present', $summary['top'])),
     );
@@ -928,6 +931,8 @@ function erp_api_dashboard_side_schema()
         'overdue_count' => 'integer',
         'due_soon' => 'integer',
         'due_soon_count' => 'integer',
+        'openings' => 'integer',
+        'openings_count' => 'integer',
         'buckets' => erp_api_aging_buckets_schema(),
         'top_overdue' => array(array(
             'account_id' => 'integer',
@@ -1014,8 +1019,8 @@ function erp_api_dashboard_present($data)
     return array(
         'as_of' => (string) $data['as_of'],
         'currency' => erp_base_currency(),
-        'receivables' => erp_api_dashboard_side_present($data['receivables']),
-        'payables' => erp_api_dashboard_side_present($data['payables']),
+        'receivables' => erp_api_dashboard_side_present($data['receivables'], $data['receivables_openings']),
+        'payables' => erp_api_dashboard_side_present($data['payables'], $data['payables_openings']),
         'month' => array(
             'from' => (string) $month['from'],
             'to' => (string) $month['to'],
@@ -1118,11 +1123,17 @@ function erp_api_dashboard_for($owner, $params)
     $cash_visible = api_has_scope(api_current_scopes(), 'erp_cash:read') && erp_api_owner_from($owner)['cash'];
 
     $open_documents = erp_aging_invoices('', $today);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+    // The open lines of the opening balances are read once for both directions.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+    $open_rows = erp_opening_lines_joined($open_documents, $today);
 
     $data = array(
         'as_of' => $today,
-        'receivables' => erp_aging_summary('sales', $today, $top, $open_documents),
-        'payables' => erp_aging_summary('purchase', $today, $top, $open_documents),
+        'receivables' => erp_aging_summary('sales', $today, $top, $open_rows),
+        'payables' => erp_aging_summary('purchase', $today, $top, $open_rows),
+        'receivables_openings' => erp_openings_left('sales', $today, 0, $open_documents),
+        'payables_openings' => erp_openings_left('purchase', $today, 0, $open_documents),
         'month' => erp_profit_report(date('Y-m-01'), date('Y-m-t'), array('orders' => !empty($params['orders']))),
         'unpaid' => function_exists('erp_expense_unpaid_summary') ? erp_expense_unpaid_summary() : array('count' => 0, 'total' => 0, 'overdue' => 0),
         'low_stock' => function_exists('erp_stock_low_count') ? erp_stock_low_count() : 0,

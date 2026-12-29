@@ -30,6 +30,6 @@ module: bundles, order_view
 - Best sellers, Order Reports and Edit Product's Performance card count a bundle by its own line, as decided (`product-insights.md`).
 
 ## What was not tried?
-- A marketplace listing, an affiliate's commission, store credit and a card refund on a bundle; an order in another currency; two parcels.
+- A marketplace listing and a card refund on a bundle; two parcels. In EUR with an affiliate and store credit it ran clean later: `shop-walks-left-untried-hunt.md`.
 
 Tests: `tests/product_bundle_life_test.php`. Related: [[product-bundles]], [[product-bundles-hunt]], [[pick-pack-bundles]].

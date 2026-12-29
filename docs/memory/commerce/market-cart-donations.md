@@ -13,7 +13,7 @@ module: market_cart
 ## A fixed-price donation (the product's price times the quantity)?
 - `pg_market_cart_sync()`, then `pg_market_cart_price($price, $product_id) * $quantity`: the product's fixed market price when it has one, else converted by the market's rule, as the product page prints it.
 - The sync comes first because `initialize_order()` writes no market: without it the first line of a new cart is priced in base.
-- An amount of 0 (an open-amount donation posted to `catalog_detail.php`) writes no line: the visitor is sent to the product page (#15076, `list-add-to-cart-open-amount-donation.md`).
+- A donation without a price is typed on the product page and converted as a typed one (`product-page-donation-amount.md`).
 - Writers: the product page's Add to Cart (`catalog_detail.php`, #13904) and the order form's drop-down layout (`order_form.php`, #13901).
 
 ## A donation carried by the order history's Reorder?

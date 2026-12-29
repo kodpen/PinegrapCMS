@@ -900,6 +900,7 @@
         var id = 'ws-cn-versions-' + (++seq);
         var editable = mayEdit(card);
         var chosen = null;
+        var asked = 0;
 
         node.tabIndex = -1;
         node.setAttribute('aria-labelledby', id);
@@ -949,7 +950,18 @@
             });
             row.classList.add('is-active');
 
+            // Until the picked version is read, none can be put back; a late
+            // answer of another one is not drawn.
+            var mine = ++asked;
+
+            chosen = null;
+            putBack.disabled = true;
+
             kit.api('ws_note_get', { note_id: card.id, version: version.id }).then(function (got) {
+                if (mine !== asked) {
+                    return;
+                }
+
                 chosen = got.version;
                 kit.clear(view);
                 view.classList.remove('d-none');
@@ -966,7 +978,13 @@
                 hooks.chipMenus(text);
                 view.appendChild(text);
                 putBack.disabled = !editable;
-            }).catch(kit.fail);
+            }).catch(function (error) {
+                if (mine === asked) {
+                    kit.clear(view);
+                    view.classList.add('d-none');
+                    kit.fail(error);
+                }
+            });
         };
 
         putBack.addEventListener('click', function () {

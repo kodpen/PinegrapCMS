@@ -390,7 +390,13 @@
     // there, then its shadow, and the whole goes on g with its transform
     // and opacity.
     Editor.prototype.lightPaint = function (g, l, paint) {
-        var o = bareOf(l), s = ownShadow(l), reach = M.lightReach(l), text = (l.type === 'text'), box, r, k, c, cg, w, p, sd;
+        var o = bareOf(l), s = ownShadow(l), reach = M.lightReach(l), text = (l.type === 'text'), at = g.getTransform(), box, r, k, c, cg, w, p, sd;
+
+        // The shadow is laid on in the layer's space: turned back where a
+        // motion turns that space.
+        if (s && at.b) {
+            s = M.shadowTurned(s, Math.atan2(at.b, at.a) * 180 / Math.PI);
+        }
 
         // The box the text is laid out in, not one estimated elsewhere.
         if (text && this.textLayout) {

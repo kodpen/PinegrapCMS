@@ -22,7 +22,6 @@ description: Bug hunt of a record dragged into a talk or a channel box and of "A
 - "Ask the assistant" on the five lists at both widths: no sideways scroll, the tag in the field, the focus there. Cancel Order is delegated, so a row read later has it; Experiments shows only to the roles that may open it.
 
 ## What was left?
-- Several picked rows or files dragged together put in one tag: #22640 (a product call).
 - Not tried: Firefox and Safari, a real phone, a message's box in edit mode, each role in a browser (read in the code only).
 
-Related: docs/memory/workspace/record-drag-into-talk.md, docs/memory/workspace/record-drag-from-file-manager.md
+Related: docs/memory/workspace/record-drag-several-picked.md, docs/memory/workspace/record-drag-into-talk.md, docs/memory/workspace/record-drag-from-file-manager.md

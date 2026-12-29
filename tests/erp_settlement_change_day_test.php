@@ -47,8 +47,8 @@ $pdo->exec("INSERT INTO config VALUES ('" . $case['lock'] . "')");
 $pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title, balance INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER PRIMARY KEY, name)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, doc_date, direction, amount INTEGER, currency, exchange_rate, amount_base INTEGER, account_id INTEGER, doc_type, doc_id INTEGER, order_id INTEGER DEFAULT 0)");
-$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER, doc_date, kind, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date DEFAULT '', exchange_rate_source DEFAULT '', amount_base INTEGER, held_deposit INTEGER DEFAULT 0, doc_type, doc_id INTEGER, description DEFAULT '', created_by, created_at)");
-$pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER, account_txn_id INTEGER, account_id INTEGER, doc_date, " . ($case['column'] ? "changed_on DEFAULT '0000-00-00', " : '') . "amount INTEGER, amount_base INTEGER, created_by, created_at, UNIQUE (invoice_id, account_txn_id" . ($case['column'] ? ', changed_on' : '') . "))");
+$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER, doc_date, kind, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date DEFAULT '', exchange_rate_source DEFAULT '', amount_base INTEGER, held_deposit INTEGER DEFAULT 0, doc_type, doc_id INTEGER, description DEFAULT '', created_by, created_at, opening_number DEFAULT '', opening_date DEFAULT '0000-00-00', opening_due_date DEFAULT '0000-00-00')");
+$pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER, account_txn_id INTEGER, account_id INTEGER, doc_date, " . ($case['column'] ? "changed_on DEFAULT '0000-00-00', opening_txn_id INTEGER DEFAULT 0, " : '') . "amount INTEGER, amount_base INTEGER, created_by, created_at, UNIQUE (invoice_id, account_txn_id" . ($case['column'] ? ', changed_on, opening_txn_id' : '') . "))");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, account_id INTEGER, account_title DEFAULT '', direction DEFAULT 'sales', doc_type DEFAULT 'invoice', full_number, currency, exchange_rate, issue_date, due_date, payment_date DEFAULT '0000-00-00', grand_total INTEGER, grand_total_base INTEGER, paid_total INTEGER DEFAULT 0, status DEFAULT 'issued', order_id INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0, is_internet_sale DEFAULT 0, updated_at)");
 $pdo->exec("CREATE TABLE currencies (id INTEGER PRIMARY KEY, name, code, symbol, base DEFAULT 0, exchange_rate)");
 $GLOBALS['refused'] = '';
@@ -72,7 +72,7 @@ function log_activity($text) {}
 function h($text) { return htmlspecialchars((string) $text); }
 function prepare_form_data_for_output($value) { return (string) $value; }
 function waf_table_has_column() { return true; }
-function pg_schema_has($table, $column = '') { return ($column !== 'changed_on') || $GLOBALS['case']['column']; }
+function pg_schema_has($table, $column = '') { return !in_array($column, array('changed_on', 'opening_txn_id'), true) || $GLOBALS['case']['column']; }
 function pg_config_text($name) { return ''; }
 function pg_base_move_erp_carried($code) { return false; }
 function pg_order_cod_on_road_sql() { return ''; }
@@ -309,4 +309,61 @@ function test_erp_settlements_have_one_reader_and_one_writer()
 		'includes/erp/remainder.php' => 1,
 		'includes/erp/settlement.php' => 4,
 	), $other, 'every other reader takes its SQL from includes/fn/erp_settled.php');
+}
+
+/**
+ * The account's opening balance in two lines beside the receipt of 100.00
+ * that is on the invoice: 60.00 the account owes, 20.00 owed to it.
+ */
+const ERP_SETTLEMENT_OPENING_LINE_STEPS = <<<'PHP'
+require_once $pg_dir . '/includes/fn/erp_opening_lines.php';
+$pdo->exec("INSERT INTO erp_account_transactions (id, account_id, doc_date, kind, direction, amount, currency, exchange_rate, amount_base, doc_type, doc_id, opening_number, opening_date, opening_due_date) VALUES
+	(90, 3, '2026-10-31', 'opening', 'debit', 6000, 'TRY', 1, 6000, '', 0, 'OLD-1', '2026-09-01', '2026-10-01'),
+	(91, 3, '2026-10-31', 'opening', 'credit', 2000, 'TRY', 1, 2000, '', 0, 'OLD-2', '2026-09-01', '2026-10-01')");
+$line = function ($id, $amount) { return erp_opening_line_allocate(array('opening_txn_id' => $id, 'account_txn_id' => 70, 'amount' => $amount, 'created_by' => 1))['error']; };
+$paid = function () { return (int) erp_opening_lines_rows(' AND t.id = 90')[0]['paid']; };
+PHP;
+
+function test_erp_settlement_names_an_invoice_or_an_opening_line_never_both()
+{
+	erp_settlement_change_day_test_check(array('both' => false, 'neither' => false, 'rows' => 1), ERP_SETTLEMENT_OPENING_LINE_STEPS . <<<'PHP'
+
+$row = array('account_txn_id' => 70, 'account_id' => 3, 'doc_date' => '2026-12-02', 'created_by' => 1);
+$out['both'] = erp_settlement_write($row + array('invoice_id' => 6, 'opening_txn_id' => 90), 100, 100);
+$out['neither'] = erp_settlement_write($row, 100, 100);
+$out['rows'] = count($rows());
+PHP
+	, array('lock' => '0000-00-00'));
+}
+
+function test_erp_opening_line_takes_money_as_an_invoice_does()
+{
+	erp_settlement_change_day_test_check(array(
+		'nothing left' => 'That amount is more than is unallocated on this receipt.',
+		'other side' => 'That line cannot be closed by this kind of movement.',
+		'no line' => 'That line does not belong to this account.',
+		'too much' => 'That amount is more than the line is short of.',
+		'part' => array('', 2500),
+		'raised' => array('', 6000),
+		'invoice untouched' => 'issued|0',
+		'named' => array('OLD-1', 'paid', 'opening', 6000),
+		'taken off' => array(true, 0),
+		'withdrawn' => array(array(), 0),
+	), ERP_SETTLEMENT_OPENING_LINE_STEPS . <<<'PHP'
+
+$out['nothing left'] = $line(90, 100);
+erp_unsettle(9, 1);
+$out['other side'] = $line(91, 100);
+$out['no line'] = $line(1, 100);
+$out['too much'] = $line(90, 6001);
+$out['part'] = array($line(90, 2500), $paid());
+$out['raised'] = array($line(90, 6000), $paid());
+$out['invoice untouched'] = $state(6);
+$settled = erp_txn_settlements(70)[0];
+$out['named'] = array($settled['full_number'], $settled['invoice_status'], $settled['invoice_doc_type'], (int) $settled['amount']);
+$out['taken off'] = array(erp_settlement_remove((int) $settled['id'], 1)['success'], $paid());
+$line(90, 4000);
+$out['withdrawn'] = array(erp_txn_unsettle_all(70, 1, '2026-12-05'), $paid());
+PHP
+	, array('lock' => '0000-00-00'));
 }

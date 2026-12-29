@@ -6,7 +6,7 @@ module: site_content
 
 ## How does an assistant know what the site already says?
 - `read_site` kind `site_content`, the route `GET /site-content` (`pages.content`, scope `pages:read`), so Claude and an application get the same over the API and MCP. Code: `includes/fn/site_content.php`, `pg_site_content_list($about, $limit, $after)`.
-- Each row: title, address, kind (page or record), language, date, summary, key words. Without a subject the newest in the index first; with `search` (a subject, or a text of up to 4,000 characters) the nearest first, at most 60.
+- Each row: title, address, kind (page or record), language, date, summary, key words. Without a subject the newest in the index first, then what the site search leaves out; with `search` (a subject, or a text of up to 4,000 characters) the nearest first, at most 60.
 - Every window that has `read_site` has it; a flow's assistant job reads it under the area `page_info`.
 
 ## Where do the summary and the key words come from?
@@ -20,7 +20,7 @@ module: site_content
 
 ## What is left out?
 - Drafts, the bin, archived folders, noindex, member, registration, guest and private folders, records that are not complete or that no list shows, files, calendar events.
-- A page the site keeps out of its own search (`page_search` off): it is not in the index.
+- Not a page whose "Include in site search" is off: `site-content-unticked.md`.
 - A classic record changed since the index read it, until the next hourly run.
 
 ## What does it cost?
@@ -37,4 +37,4 @@ module: site_content
 
 Tests: `tests/site_content_test.php` (each closed door, on SQLite). On a sandbox all 32 addresses listed opened signed out with 200 and no noindex.
 
-Related: site-content-look.md, workspace-ai-read-site.md, assistant-windows-list.md, docs/memory/designer/site-search-query-and-freshness.md, docs/memory/designer/site-search-index-text.md
+Related: site-content-unticked.md, site-content-look.md, workspace-ai-read-site.md, assistant-windows-list.md, docs/memory/designer/site-search-query-and-freshness.md, docs/memory/designer/site-search-index-text.md

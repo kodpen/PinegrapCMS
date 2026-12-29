@@ -43,7 +43,7 @@ function assistant_screen_fill_claude_test_look($screen = 'edit_contact.php')
 {
 	return json_encode(array('look' => 'abcdef12-1', 'screen' => $screen, 'title' => 'Edit Contact', 'fields' => array(
 		array('key' => 'first_name', 'label' => 'First Name', 'type' => 'text'),
-		array('key' => 'opt_in', 'label' => 'E-mail', 'type' => 'checkbox'),
+		array('key' => 'affiliate_approved', 'label' => 'E-mail', 'type' => 'checkbox'),
 		array('key' => 'country', 'label' => 'Country', 'type' => 'select', 'choices' => array(array('TR', 'Turkey'))),
 		array('key' => 'pass', 'label' => 'Password', 'type' => 'password'),
 	)));
@@ -155,7 +155,7 @@ function test_assistant_screen_fill_claude_shape()
 {
 	$item = array('key' => 'first_name', 'value' => 'Ada');
 
-	foreach (array('text', array(), array('first_name' => 'Ada'), $item, array($item, 'junk'), array($item, array('key' => 'opt_in')), array(array('key' => 5, 'value' => 'x')), array(array('key' => 'opt_in', 'value' => null))) as $index => $wrong) {
+	foreach (array('text', array(), array('first_name' => 'Ada'), $item, array($item, 'junk'), array($item, array('key' => 'affiliate_approved')), array(array('key' => 5, 'value' => 'x')), array(array('key' => 'affiliate_approved', 'value' => null))) as $index => $wrong) {
 		pg_assert_contains('Nothing was posted', ws_claude_fill_shape($wrong), 'shape ' . $index);
 	}
 }
@@ -168,13 +168,13 @@ function test_assistant_screen_fill_claude_partly_refused()
 		$checked = ws_claude_fill_check($row, array(
 			array('key' => 'first_name', 'value' => 'Ada'),
 			array('key' => 'pass', 'value' => 'x'),
-			array('key' => 'opt_in', 'value' => 'maybe'),
+			array('key' => 'affiliate_approved', 'value' => 'maybe'),
 			array('key' => 'country', 'value' => 'FR'),
 		));
 
 		pg_assert_same('', $checked['error']);
 		pg_assert_same(2, $checked['told']['fields']);
-		pg_assert_same(array('pass', 'opt_in'), array_column($checked['told']['not_written'], 'key'));
+		pg_assert_same(array('pass', 'affiliate_approved'), array_column($checked['told']['not_written'], 'key'));
 		pg_assert_contains('is no field of the last look at the screen (the nearest: ', $checked['told']['not_written'][0]['why']);
 		pg_assert_same('takes on or off', $checked['told']['not_written'][1]['why']);
 		pg_assert_same('country', $checked['told']['unsure'][0]['key']);

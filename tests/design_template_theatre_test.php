@@ -443,3 +443,14 @@ function test_theatre_turkish_words()
 		if (preg_match('/^Hire\b|\bHire (a Space|Enquir)/', $key)) pg_assert_true(mb_stripos($tr, 'kirala', 0, 'UTF-8') !== false, "'$key' says kiralama");
 	}
 }
+
+// The price of a seat carries the "Tax included" note, a long line in French:
+// one line that may not wrap ran off a phone's screen.
+function test_theatre_seat_price_may_wrap_under_its_tax_note()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-theatre/shop.php');
+	$at = strpos($source, "'pth-price fs-4 fw-semibold text-body-emphasis'");
+	pg_assert_true($at !== false, 'the seat line has its price');
+	$line = strrpos(substr($source, 0, $at), "\$el('p', ");
+	pg_assert_same(false, strpos(substr($source, $line, $at - $line), 'text-nowrap'), 'its line may wrap');
+}

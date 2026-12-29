@@ -211,7 +211,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Car Dealership'),
-    'version'     => '2.2.14',
+    'version'     => '2.2.15',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the stock and the contact page are, and the contact page's
     // map.
@@ -272,7 +272,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Showroom Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the car dealership.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

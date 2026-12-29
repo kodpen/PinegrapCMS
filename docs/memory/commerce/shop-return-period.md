@@ -8,6 +8,7 @@ module: return_period
 - Until the later of two days, both counted from the day the address was delivered: the legal period of the shop's country and the shop's own return period (Site Settings, E-Commerce, "Returns and cancellation").
 - `pg_return_period_days_of($delivered)` (`includes/fn/return_period.php`) alone answers; `pg_return_window()` calls it, so My Account, the staff screens and the API read the same day. Never add days to a delivery date elsewhere.
 - The day of delivery is read in one place too: `pg_return_delivery_state()` ([[order-returns]]).
+- The setting is read live, no order keeps the period it was placed under: a shorter one also shortens the time of orders already placed, never below the legal period. The field's help line says so (#23049); before, a shop that ended a longer holiday period learnt it from its buyers.
 - The legal documents (right of withdrawal card and text) read the legal last day alone: a longer period of the shop is its own promise, not the law ([[order-withdrawal-deadline]]).
 
 ## Which countries have a legal period?

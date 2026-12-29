@@ -142,6 +142,33 @@ function pg_booking_manage_months($now, $horizon_days, $zone)
 }
 
 /**
+ * The month the reschedule calendar opens at: the one asked for, else the
+ * booking's own in the site's zone, else the first. Pure.
+ *
+ * @param mixed    $asked    the address's month
+ * @param string[] $months   pg_booking_manage_months()
+ * @param int      $start_at the booking's start
+ * @param string   $zone
+ * @return string 'YYYY-MM'
+ */
+function pg_booking_manage_month($asked, array $months, $start_at, $zone)
+{
+    if (is_string($asked) && in_array($asked, $months, true)) {
+        return $asked;
+    }
+
+    try {
+        $tz = new DateTimeZone((string) $zone);
+    } catch (Exception $exception) {
+        $tz = new DateTimeZone(date_default_timezone_get());
+    }
+
+    $own = (new DateTime('@' . (int) $start_at))->setTimezone($tz)->format('Y-m');
+
+    return in_array($own, $months, true) ? $own : $months[0];
+}
+
+/**
  * The words a customer reads for a booking's status.
  *
  * @param string $status
@@ -363,7 +390,8 @@ function pg_booking_manage_other_starts($starts, $own)
 
 /**
  * Cancels a booking for its customer: one UPDATE from the status read, the
- * slot freed in it, then booking.cancelled with its mail and text.
+ * slot freed in it, then booking.cancelled with its mail and text. Its unpaid
+ * deposit order goes with it (pg_booking_cancel_order_end()).
  *
  * @param array $row
  * @param int   $now
@@ -385,7 +413,7 @@ function pg_booking_manage_cancel($row, $now)
         return false;
     }
 
-    pg_booking_changed((int) $row['id'], 'cancelled');
+    pg_booking_changed((int) $row['id'], 'cancelled', true, array(), array('by_customer' => true));
     pg_booking_staff_bell((int) $row['id'], 'cancelled');
 
     return true;
@@ -482,8 +510,31 @@ function pg_booking_manage_cancelled_text($mailed)
 }
 
 /**
+ * Which of a member's bookings a part of their list reads, and in what order:
+ * every one still to come or under way, however many, as each may be moved or
+ * cancelled there; of the others the newest 50 by start. A hold, and one given
+ * back (cancelled with its hold_until kept), is in neither. Pure.
+ *
+ * @param int    $user_id
+ * @param string $part    'upcoming' or 'past', as pg_booking_customer_split() names them
+ * @param int    $now
+ * @return string WHERE … ORDER BY …
+ */
+function pg_booking_customer_part_sql($user_id, $part, $now)
+{
+    $ahead = "bookings.status IN ('requested', 'confirmed') AND bookings.end_at > " . (int) $now;
+
+    return "WHERE bookings.user_id = '" . (int) $user_id . "' AND bookings.status <> 'held'
+            AND (bookings.status <> 'cancelled' OR bookings.hold_until = 0)
+            AND " . (($part === 'upcoming')
+                ? '(' . $ahead . ') ORDER BY bookings.start_at'
+                : 'NOT (' . $ahead . ') ORDER BY bookings.start_at DESC LIMIT 50');
+}
+
+/**
  * A signed-in member's bookings with the service's and staff member's
- * names and those of the rooms and devices they took, the latest 50.
+ * names and those of the rooms and devices they took: all to come, and the
+ * newest 50 of the others (pg_booking_customer_part_sql()).
  *
  * @param int $user_id
  * @return array
@@ -496,22 +547,24 @@ function pg_booking_customer_rows($user_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-    $rows = (array) db_items(
-        "SELECT
-            bookings.*,
-            booking_services.name AS service_name,
-            user.user_username AS staff_username,
-            contacts.first_name AS staff_first_name,
-            contacts.last_name AS staff_last_name" . pg_booking_row_took_sql() . "
-        FROM bookings
-        LEFT JOIN booking_services ON booking_services.id = bookings.service_id
-        LEFT JOIN booking_staff ON booking_staff.id = bookings.staff_id
-        LEFT JOIN user ON user.user_id = booking_staff.user_id
-        LEFT JOIN contacts ON contacts.id = user.user_contact
-        WHERE bookings.user_id = '" . (int) $user_id . "' AND bookings.status <> 'held'
-            AND (bookings.status <> 'cancelled' OR bookings.hold_until = 0)
-        ORDER BY bookings.start_at DESC
-        LIMIT 50");
+    $now = time();
+    $rows = array();
+
+    foreach (array('upcoming', 'past') as $part) {
+        $rows = array_merge($rows, db_items(
+            "SELECT
+                bookings.*,
+                booking_services.name AS service_name,
+                user.user_username AS staff_username,
+                contacts.first_name AS staff_first_name,
+                contacts.last_name AS staff_last_name" . pg_booking_row_took_sql() . "
+            FROM bookings
+            LEFT JOIN booking_services ON booking_services.id = bookings.service_id
+            LEFT JOIN booking_staff ON booking_staff.id = bookings.staff_id
+            LEFT JOIN user ON user.user_id = booking_staff.user_id
+            LEFT JOIN contacts ON contacts.id = user.user_contact
+            " . pg_booking_customer_part_sql($user_id, $part, $now)) ?: array());
+    }
 
     foreach ($rows as $index => $row) {
         // The contact's name only: a login name never reaches the site.
@@ -523,8 +576,43 @@ function pg_booking_customer_rows($user_id)
 }
 
 /**
+ * Whom each of a member's bookings is for, where the member booked for more
+ * than one person: id => name, none when all are in one name. Pure.
+ *
+ * @param array $rows pg_booking_customer_rows()
+ * @return string[]
+ */
+function pg_booking_customer_persons($rows)
+{
+    $names = array_values(array_unique(array_map('strval', array_column($rows, 'name'))));
+    $told = array();
+
+    foreach ($names as $name) {
+        foreach ($names as $other) {
+            if (($name !== $other) && pg_booking_names_differ($name, $other)) {
+                $told[$name] = pg_booking_person_text($name);
+                break;
+            }
+        }
+    }
+
+    $persons = array();
+
+    foreach ($rows as $row) {
+        $person = $told[(string) ($row['name'] ?? '')] ?? '';
+
+        if ($person !== '') {
+            $persons[(int) $row['id']] = $person;
+        }
+    }
+
+    return $persons;
+}
+
+/**
  * The member's bookings as the my_account widget shows them, split into
- * upcoming and past: each with its service, status (its words and its
+ * upcoming and past: each with its service (and whom it is for, when the
+ * member books for several), status (its words and its
  * badge's tone: warning, success or secondary), when it is, its staff, room
  * and deposit in one line, and for an upcoming one with a manage token the
  * manage page's address, its button words and the .ics address. What the
@@ -546,6 +634,7 @@ function pg_booking_customer_view_rows($rows, $now)
     $context = pg_booking_message_context(array('id' => 0, 'end_at' => 0, 'status' => 'cancelled'));
     $policy = pg_booking_policy();
     $tones = array('requested' => 'warning', 'confirmed' => 'success');
+    $persons = pg_booking_customer_persons(array_merge($split['upcoming'], $split['past']));
 
     foreach (array('upcoming', 'past') as $part) {
         foreach ($split[$part] as $row) {
@@ -554,10 +643,11 @@ function pg_booking_customer_view_rows($rows, $now)
             $deposit = pg_booking_deposit_words(pg_booking_deposit_view($row));
             $resources = pg_booking_resources_told($row);
             $view = array(
-                'id' => (int) $row['id'], 'service' => (string) $row['service_name'], 'status' => $status,
+                'id' => (int) $row['id'], 'status' => $status,
+                'service' => pg_booking_service_for(pg_tr_data_text((string) $row['service_name']), $persons[(int) $row['id']] ?? ''),
                 'status_label' => pg_booking_customer_status_label($status),
                 'tone' => isset($tones[$status]) ? $tones[$status] : 'secondary',
-                'details' => $times['date'] . ' ' . $times['time']
+                'details' => $times['date'] . ' ' . pg_booking_with_zone($times['time'], $times['zone'])
                     . (((string) $row['staff_name'] !== '') ? ' · ' . (string) $row['staff_name'] : '')
                     . (($resources !== '') ? ' · ' . $resources : '')
                     . (($deposit !== '') ? ' · ' . $deposit : ''),

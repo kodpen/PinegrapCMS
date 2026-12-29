@@ -72,7 +72,8 @@ function ws_talk_think_asked($request)
 
 /**
  * Keeps the mark on the requests the line just made, before any of them
- * ran: the asker's own queued requests of that line.
+ * ran: the asker's own waiting requests of that line, or beside the line in
+ * the running work it joined.
  *
  * @param int  $message_id
  * @param int  $user_id
@@ -85,13 +86,8 @@ function ws_talk_think_keep($message_id, $user_id, $on)
         return;
     }
 
-    foreach ((array) db_items("SELECT id FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status = 'queued'") as $request) {
-        ws_talk_work_file_change((int) $request['id'], function ($file) {
-            $file['think'] = 1;
-
-            return $file;
-        });
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    ws_talk_added_with((int) $message_id, (int) $user_id, array('think' => 1));
 }
 
 /**

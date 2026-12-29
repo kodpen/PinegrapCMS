@@ -162,3 +162,13 @@ function test_workspace_flow_contact_group_named_contact_left_empty()
 	pg_assert_contains("'named'", ws_flow_contact_group_test_source('ws_step_contact_group_check'));
 	pg_assert_contains('ws_step_contact_group_from_run($action)', ws_flow_contact_group_test_source('ws_step_contact_group_do'));
 }
+
+// A run about a booking puts in the group the contact the booking was made
+// by, read with the owner's rights as an order's and a form's are.
+function test_workspace_flow_contact_group_booking_person()
+{
+	$source = ws_flow_contact_group_test_source('ws_step_contact_group_run_contact');
+
+	pg_assert_contains("case 'booking':", $source);
+	pg_assert_contains("ws_flow_leave_contact_of('booking', (int) \$id)", $source);
+}

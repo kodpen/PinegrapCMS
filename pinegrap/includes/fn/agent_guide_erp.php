@@ -50,6 +50,7 @@ function pg_agent_guide_erp_sections() {
 				'Money in: {tool:erp.receipts.create} with invoice_id to close that invoice. Paying an expense: {tool:erp.expenses.pay}.',
 				'One receipt over several invoices, or money recorded before its invoice: {tool:erp.receipts.allocate}; wrong invoice: {tool:erp.receipts.unallocate}. Never cancel and record it again for that.',
 				'Shelf count: {tool:erp.stock_counts.create}, add items, then apply.',
+				'Goods made from others: {tool:erp.makes.create}, dry run first; a wrong one is undone with {tool:erp.makes.cancel}, never edited.',
 				'Reports: {tool:erp.reports.vat}, {tool:erp.reports.profit}, {tool:erp.reports.aging}, {tool:erp.reports.cashflow}.'
 			)
 		),

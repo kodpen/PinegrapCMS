@@ -25,6 +25,6 @@ module: sketch_ai
 ## What was read clean or left?
 - The unsure list (settle, keys, Cancel keeping settled kinds as drawn), `plan()`'s sorting, the History snapshot before "Build again", the reader's caching, `_saBoxes()`, `_srBoxes()`, the server's checks and limits.
 - The texts request now sends the section's `kind`, kept by the build in the root's `secs` (a page built before that sends ''); fixed by the form band hunt.
-- Not fixed: "Undo" of "Describe the page" undoes the sketch's last step even when another page changed since; a failed build may leave the new header, footer or widget rows it made. Not run in a browser.
+- "Undo" of "Describe the page" undid the sketch's last step even when another page changed since; fixed (`december-studio-walks-left-untried-hunt.md`). Not fixed: a failed build may leave the new header, footer or widget rows it made. Not run in a browser.
 
 Related: docs/memory/designer/sketch-ai.md, docs/memory/designer/sketch-build-again.md

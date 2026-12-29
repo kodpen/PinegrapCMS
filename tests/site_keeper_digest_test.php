@@ -136,6 +136,10 @@ function test_site_keeper_digest_part_is_names_with_the_reason_behind_a_link()
 	pg_assert_contains('[Watch the site](/pinegrap/workspace.php?channel=7&message=29)', $text);
 	pg_assert_contains('[Mend the pages](/pinegrap/workspace.php?channel=7&message=30)', $text, 'a name breaks neither its link nor its line');
 
+	$stuck = ws_keeper_digest_part_lines($part, '/pinegrap/', false, array('bb' => 'It was cut.', 'cc' => 'It was cut too.'));
+	pg_assert_same(4, count($stuck), 'and one for a duty that does not move on, where it could not finish');
+	pg_assert_same('Watch the site: It was cut.', $stuck[2]);
+
 	foreach (array('Daily digest', 'Quiet one', 'gone', 'failed') as $word) {
 		pg_assert_false(strpos($text, $word) !== false, $word . ' is not told in the channel');
 	}
@@ -203,6 +207,24 @@ function test_site_keeper_digest_is_the_days_only_one()
 	$look = strpos($post, 'ws_keeper_digest_written(');
 	pg_assert_contains('ws_digest_queue_once($post)', $post, 'the look and the message are one step under the lock');
 	pg_assert_true(($look !== false) && (strpos($post, 'ws_message_send(') > $look), 'the look, then the message');
+}
+
+// A job begun before midnight and answered after it writes the old day's
+// digest: the new day still gets its own.
+function test_site_keeper_digest_answered_after_midnight_is_the_old_days()
+{
+	$job = array('id' => 1, 'created_at' => site_keeper_digest_test_at('23:50', '2026-12-31'));
+	$after = ws_keeper_digest_moment($job, site_keeper_digest_test_at('00:02', '2027-01-01'));
+	pg_assert_same('2026-12-31 23:59:59', date('Y-m-d H:i:s', $after));
+
+	$same = site_keeper_digest_test_at('23:58', '2026-12-31');
+	pg_assert_same($same, ws_keeper_digest_moment($job, $same), 'on its own day: now');
+	pg_assert_same($same, ws_keeper_digest_moment(array('id' => 1), $same), 'a job with no time: now');
+
+	pg_assert_contains('ws_keeper_digest_moment($job, $now)', pg_test_function_source('ws_keeper_digest_answered'));
+	$ends = pg_test_function_source('ws_keeper_digest_ends');
+	pg_assert_contains('ws_keeper_digest_written($day)', $ends);
+	pg_assert_contains('ws_digest_sheet_mark_quiet($day)', $ends, 'the new day is not marked quiet for the old one');
 }
 
 // The setting's row and the dashboard name who writes it now.

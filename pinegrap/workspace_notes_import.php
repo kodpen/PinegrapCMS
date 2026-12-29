@@ -118,7 +118,7 @@ function ws_notes_import_files($field)
  * @param array    $viewer
  * @param string   $token
  * @param string   $empty    the refusal when no note file was found
- * @param string[] $warnings said above the rows (pages not fetched)
+ * @param string[] $warnings said above the rows (pages or notes not read)
  */
 function ws_notes_import_staged($viewer, $token, $empty, $warnings = array())
 {
@@ -250,7 +250,7 @@ if ($step === 'upload') {
         ws_notes_import_refuse($staged['error']);
     }
 
-    ws_notes_import_staged($viewer, $staged['token'], lang('No notes were found in the upload: it holds no Markdown (.md) or text (.txt) files.'));
+    ws_notes_import_staged($viewer, $staged['token'], lang('No notes were found in the upload: it holds no Markdown (.md) or text (.txt) files.'), $staged['warnings']);
 }
 
 // ── Notion pages, through the person's own notion MCP connection ────────

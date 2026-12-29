@@ -4,7 +4,8 @@
  * The permission picker of Application Access
  * (includes/api/app_permissions_view.php): an area's rail that sets its
  * permissions, the mixed state, the search, the three bulk buttons and
- * "What this application can do". bulkChoice(), areaChoice() and
+ * "What this application can do", and the firewall's limit under "Requests
+ * per minute" (rateNotes()). bulkChoice(), areaChoice() and
  * moneyCount() are the twins of api_app_bulk_choice(), api_app_area_choice()
  * and api_app_bulk_money_count() in includes/api/app_access.php.
  *
@@ -284,6 +285,15 @@
 		refresh(picker);
 	}
 
+	// The line under "Requests per minute" (api_app_rate_note_html()) stands
+	// while the number typed is above the firewall's own limit.
+	function rateNotes() {
+		document.querySelectorAll('[data-pg-rate-note]').forEach(function (note) {
+			var field = document.getElementById(note.getAttribute('data-pg-rate-note'));
+			note.hidden = !field || !(Number(field.value) > Number(note.getAttribute('data-over')));
+		});
+	}
+
 	function start() {
 		var pickers = document.querySelectorAll('[data-pg-app-access]');
 		pickers.forEach(init);
@@ -293,7 +303,10 @@
 		var later = function () { window.setTimeout(function () { pickers.forEach(refresh); }, 0); };
 		// The same on request, for a script that sets the radios with no
 		// click or key around it (the drawer opened again on page load).
-		root.pgAppAccess.refreshAll = function () { pickers.forEach(refresh); };
+		root.pgAppAccess.refreshAll = function () { pickers.forEach(refresh); rateNotes(); };
+		document.addEventListener('input', rateNotes);
+		document.addEventListener('change', rateNotes);
+		rateNotes();
 		document.addEventListener('click', later, true);
 		document.addEventListener('keyup', later, true);
 	}

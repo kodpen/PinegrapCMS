@@ -9,6 +9,7 @@ description: Single source for ERP due dates and aging (includes/erp/aging.php):
 - `open_base` is the open part's share of the booked total, so at the invoice's own rate (`erp_aging_open_base()`), in whole units of a home currency without decimals. Before PR #20438 it was the booked total less the payments' home figures: with 0.07 USD left of 1,072.50 it read 746.02 TRY, or 0 after payments at higher rates.
 - `open_ledger` is that old difference, unclamped: only for a figure set against the ledger's balance (`erp_storefront_paid_orders_off()`).
 - Buckets by `erp_aging_bucket()`: ≤0 / 1-30 / 31-60 / 61-90 / 90+.
+- The report, the summary and the unallocated money also count the open lines of an opening balance (`erp_opening_lines_joined()`); `erp_aging_invoices()` returns invoices only.
 - `due_date = 0000-00-00` counts as the invoice date (`erp_aging_due_sql()`).
 - Readers of these functions: report `erp_aging.php` (`?csv=1` same table, no log; `erp_aging_csv()` passes the account title through `pg_csv_formula_guard()`, never the amounts), list badges, filters `?filter=overdue|due_week|open` plus `direction` / `account_id` / `bucket` / `as_of`, and dashboard cards.
 - The report reads only `due_date`. Its Unallocated column is the money on the account (`erp_aging_report()`, `erp-money-on-account.md`).

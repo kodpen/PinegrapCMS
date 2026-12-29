@@ -122,13 +122,37 @@ function test_erp_stock_draft_short_adds_up_the_lines()
 	}
 }
 
+// A set is sold out of its parts: the draft counts what issuing it would move.
+function test_erp_stock_draft_short_counts_the_parts_of_a_set()
+{
+	$machine = array('product_id' => '5', 'product_name' => 'Washing machine', 'product_sku' => 'WM', 'inventory' => '1', 'inventory_quantity' => '1', 'backorder' => '0');
+	$single = $machine + array('quantity' => '1.0000', 'bundle' => '0');
+	$set = array('product_id' => '9', 'product_name' => 'Machine installed', 'product_sku' => 'SET', 'quantity' => '2.0000', 'inventory' => '1', 'inventory_quantity' => '0', 'backorder' => '0', 'bundle' => '1');
+	$contents = array(9 => array(
+		array('product_id' => '5', 'short_description' => 'Washing machine', 'name' => 'WM', 'quantity' => '1', 'inventory' => '1', 'inventory_quantity' => '1', 'backorder' => '0'),
+		array('product_id' => '6', 'short_description' => 'Installation', 'name' => 'INST', 'quantity' => '1', 'inventory' => '0', 'inventory_quantity' => '0', 'backorder' => '0'),
+	));
+
+	pg_assert_same(
+		array(5 => array('name' => 'Washing machine', 'asked' => 3, 'taken' => 1)),
+		erp_stock_draft_short_rows(erp_stock_draft_part_lines(array($single, $set), $contents)),
+		'one machine alone and two in sets, one in the stock; the installation is no stock'
+	);
+	pg_assert_same(
+		array(),
+		erp_stock_draft_short_rows(erp_stock_draft_part_lines(array(array('quantity' => '1.0000') + $set), $contents)),
+		'the one machine is there: the set\'s own figure is not asked'
+	);
+	pg_assert_same(array($single), erp_stock_draft_part_lines(array($single, $set), array(9 => array())), 'a set with no contents moves nothing');
+}
+
 function test_erp_stock_sale_short_texts()
 {
 	$rows = array(5 => array('name' => 'Camera <M6>', 'asked' => 1, 'taken' => 0));
 
-	pg_assert_same(array(), erp_stock_sale_short_texts(array(), '', 'erp_stock_counts.php', true), 'nothing was short');
+	pg_assert_same(array(), erp_stock_sale_short_texts(array(), '', 'erp_stock_counts.php', 'make_undone'), 'nothing was short');
 
-	$issued = erp_stock_sale_short_texts($rows, '', 'erp_stock_counts.php', true);
+	$issued = erp_stock_sale_short_texts($rows, '', 'erp_stock_counts.php', 'make_undone');
 	pg_assert_same(2, count($issued), 'a line for the product, then what is left to do');
 	pg_assert_contains('Camera &lt;M6&gt;', $issued[0], 'the name is escaped');
 	pg_assert_contains('href="erp_stock_counts.php"', $issued[1], 'where the stock is corrected');
@@ -145,4 +169,39 @@ function test_erp_stock_sale_short_is_said_where_an_invoice_is_issued()
 	}
 
 	pg_assert_contains('erp_stock_draft_short_warnings($invoice)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice_draft.php'), 'the draft says it before it is issued');
+}
+
+function test_erp_stock_shortage_of_a_make_undone_names_the_next_make()
+{
+	$rows = array(5 => array('name' => 'Bar', 'asked' => 94, 'taken' => 64));
+	$texts = erp_stock_shortage_texts($rows, '', 'erp_stock_counts.php', 'make_undone');
+
+	pg_assert_same(2, count($texts));
+	pg_assert_same(erp_stock_shortage_texts($rows, '', 'erp_stock_counts.php')[0], $texts[0], 'the pieces missing are said in the same words');
+	pg_assert_contains(h(lang('If you enter this make again, the stock will be too high by the missing pieces. Correct it with a stock count.')), $texts[1]);
+	pg_assert_contains('href="erp_stock_counts.php"', $texts[1]);
+}
+
+function test_erp_make_undone_says_which_made_goods_were_gone()
+{
+	$source = function ($file) {
+		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	};
+
+	$undo = substr($source('includes/erp/makes.php'), strpos($source('includes/erp/makes.php'), 'function erp_make_undo('));
+	pg_assert_contains("\$undone['short'] = erp_stock_shortage_rows(", $undo, 'the undo answers what the stock did not give');
+	pg_assert_contains("erp_stock_shortage_texts(\$undone['short'], \$place, 'erp_stock_counts.php', 'make_undone')", $source('erp_make.php'), 'and the screen says it');
+}
+
+function test_erp_stock_shortage_of_a_make_saved_asks_for_a_count()
+{
+	$rows = array(5 => array('name' => 'Trial sugar', 'asked' => 7, 'taken' => 2));
+	$texts = erp_stock_shortage_texts($rows, '', 'erp_stock_counts.php', 'make_saved');
+
+	pg_assert_same(2, count($texts));
+	pg_assert_same(erp_stock_shortage_texts($rows, '', 'erp_stock_counts.php')[0], $texts[0], 'the pieces missing are said in the same words');
+	pg_assert_contains(h(lang('The make keeps the quantities you entered. Count these goods and correct their stock with a stock count.')), $texts[1]);
+	pg_assert_false(strpos($texts[1], h(lang('If you enter these goods again on a new invoice, the stock will be too high by the missing pieces. Correct it with a stock count.'))), 'no invoice is to be entered again');
+	pg_assert_contains('href="erp_stock_counts.php"', $texts[1]);
+	pg_assert_contains("erp_stock_shortage_texts(\$saved['short'], \$place, 'erp_stock_counts.php', 'make_saved')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_make.php'), 'the screen says it of a make just saved');
 }

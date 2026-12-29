@@ -312,8 +312,7 @@ function erp_cheque_totals()
 function erp_cheque_till_rate($till_id, $date)
 {
     $base = erp_base_currency();
-    $currency = erp_fx_enabled() ? strtoupper(trim((string) db_value("SELECT currency FROM erp_cash_accounts WHERE id = '" . (int) $till_id . "' LIMIT 1"))) : $base;
-    $currency = ($currency !== '') ? $currency : $base;
+    $currency = erp_till_id_money_currency($till_id);
 
     if ($currency === $base) {
         return array('currency' => $base, 'rate' => 1.0, 'rate_date' => $date, 'source' => 'base', 'error' => '');
@@ -758,14 +757,8 @@ function erp_cheque_bank_till_id_refusal($bank_till_id, $cheque)
 {
     $bank_row = db_item("SELECT id, is_active, currency FROM erp_cash_accounts WHERE id = '" . (int) $bank_till_id . "' LIMIT 1");
     $portfolio_row = db_item("SELECT id, currency FROM erp_cash_accounts WHERE id = '" . (int) ($cheque['portfolio_till_id'] ?? 0) . "' LIMIT 1");
-    $base = erp_base_currency();
-    $currency_of = function ($row) use ($base) {
-        $currency = (is_array($row) && erp_fx_enabled()) ? strtoupper(trim((string) ($row['currency'] ?? ''))) : '';
 
-        return ($currency !== '') ? $currency : $base;
-    };
-
-    return erp_cheque_bank_till_refusal($bank_row, $cheque, $currency_of($portfolio_row), $currency_of($bank_row));
+    return erp_cheque_bank_till_refusal($bank_row, $cheque, erp_till_money_currency($portfolio_row), erp_till_money_currency($bank_row));
 }
 
 /**

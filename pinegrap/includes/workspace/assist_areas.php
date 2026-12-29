@@ -145,8 +145,8 @@ function ws_assist_areas()
 {
     $words = array(
         'page_info'    => array(lang('Page information'), lang('title, description, search')),
-        'page_text'    => array(lang('Page text'), lang('the words in the visual designer')),
-        'page_design'  => array(lang('Page design'), lang('layout, sections and look in the visual designer')),
+        'page_text'    => array(lang('Page text'), lang('the words in the Page Design Studio')),
+        'page_design'  => array(lang('Page design'), lang('layout, sections and look in the Page Design Studio')),
         'page_new'     => array(lang('New page'), lang('always opened as a draft')),
         'records'      => array(lang('Blog and collection records'), lang('update, new record')),
         'form_new'     => array(lang('Creating forms and fields'), ''),
@@ -957,6 +957,12 @@ function ws_assist_scope_reaches($scope, $type, $action, $id, $fields = array(),
     } elseif (isset($narrowed['folder'])) {
         $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $id . "'");
         $record['folder'] = ($folder === null || $folder === false) ? -1 : (int) $folder;
+
+        // A draft lies in the drafts' folder; its publication is judged by the folder it goes to.
+        if (((string) $type === 'page_publish') && ($record['folder'] >= 0)) {
+            $record['folder'] = (int) pg_page_judged_folder((int) $id, $record['folder']);
+        }
+
         $record['folders'] = ws_assist_folder_tree((int) $narrowed['folder']);
     }
 

@@ -19,7 +19,7 @@ description: MA0 census (2026-11-13): what the e-mail queue, SMS queue, WhatsApp
 ## Which sends leave no row in a queue?
 - Campaign e-mails: the campaign job and the Send window send from `email_recipients` directly (`core/email-campaign-send.md`).
 - Flow e-mails: the E-mail box sends through `ws_scheduled_mail()` without `queue` (`includes/workspace/scheduled.php`); the run's own log keeps the count.
-- Any `email()` call with `queue` while no job ran in 15 minutes (`pg_mail_job_alive()` false): it sends at once and writes no row. A site without cron has an empty e-mail queue.
+- Any `email()` call with `queue` while no job ran in 15 minutes (`pg_mail_job_alive()` false), or none comes soon (`core/mail-queue-hourly-job.md`): it sends at once and writes no row. A site without cron has an empty e-mail queue.
 - One-time codes, order texts and campaigns' texts always go through the SMS queue.
 
 ## What is known about delivery?

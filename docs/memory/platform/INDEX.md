@@ -27,7 +27,7 @@
 - activitypub-reactions.md: Fediverse likes and boosts of a page or record shown by the Comments widget: its tokens, which objects a thread counts, page cache.
 - activitypub-reply-edit.md: An edited Fediverse reply (Update of the Note): which comment it changes, the text only, moderation on a held page, no Edited mark (#16963) [decision: here]
 - ad-region-hunt.md: Auto dialogs and ad regions bug hunt: the dynamic ad region script's jQuery 3 fade fault and the address fragment rule (software_ad_region_hash_ad()); what read clean
-- app-manifest-name-icon.md: The installed panel's manifest (manifest.php): its name "Pinegrap <site title>" and the Application Icon's addresses, which carry the picture's version
+- app-manifest-name-icon.md: The installed panel's manifest (manifest.php): its name "Pinegrap <site title>" and the Application Icon's addresses, which carry the picture's version [decision: decisions-made-product-447.md]
 - article-published-date.md: Which day an article's share card, structured data and sitemap line name (article:published_time, datePublished, dateModified, lastmod): the moment the post went live, by the Fediverse's rule
 - audit-rule-registry.md: Audit rule registry (includes/fn/audit_rules.php): per concept the SEO and a11y codes, WCAG criterion, severities, editor rule ids, document/browser flags; tools/check_audit_rules.php
 - audit-rules-run-hunt.md: Bug hunt of the audit rule registry (includes/fn/audit_rules.php, tools/check_audit_rules.php) and the panel's audit buttons (audit_run.php), 2026-12-09: faults fixed, what read clean
@@ -62,6 +62,7 @@
 - backups-hunt.md: Third bug hunt of Backup Manager and Settings › Backups (2026-12-12), on the sandbox at 1,440 and 390 px, light and dark: six faults fixed, what read clean, what was left
 - binned-file-keeps-its-rule.md: Who may open a file in the Recycle Bin: the rule of the place it came from, deleting it gives nobody a right; how the place is found, the strictest case, who restores it and where to [decision: here]
 - browser-image-preshrink.md: Browser-side pre-shrink of images over server upload limits: when, EXIF orientation check, quality-before-pixels order, shrinkTo/shrinkQuality, blob name.
+- bulk-edits-and-merge-hunt.md: Bug hunt of the bulk edits of orders, files, forms, pages and ERP invoices, the API and Workspace doors for many records, and Merge Contacts against every table
 - busy-news-day-hunt.md: Bug hunt of a local news site on a very busy day (2026-12-24, #19344): one story written, corrected, moved, taken back and shared; what each list, feed, card and mail says of it
 - ca-bundle-panel-update.md: Panel CA bundle update (ca_bundle_update, pg_ca_bundle_update): https-only source, validation checks, atomic write to data/cacert.pem.
 - ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record. [decision: decisions-made-product-153.md, decisions-made-product-19.md]
@@ -214,6 +215,8 @@
 - file-replaced-same-name-hunt.md: Bug hunt of a file or picture replaced under its name (2026-12-23): documents, CSS backgrounds, posters, panel thumbnails, turned pictures; read clean, left
 - file-write-keeps-old.md: Writing over a stored file goes through pg_file_write_whole(): the screens and passes that do, what a failed write leaves, and the writers not yet moved
 - find-and-replace-architecture.md: find_and_replace.php table definition shape ($all_table_defs fields), url_raw URL rules, ECOMMERCE/ADS gating, and the refusals that keep a replace from writing where it should not.
+- firm-changes-hands-hunt.md: Bug hunt of a small shop sold with its running site (PR 22998): the old company's İşbaşı cards, Stripe refunds, old name in more places, old carrier parcels; clean, left
+- first-week-on-an-updated-site-hunt.md: Bug hunt (2026-12): a shop filled on 2026.4.10, updated to 2026.11.0 and used for a week: half-done orders, old records on new screens, rights, own layouts, personal data, backup and restore
 - folder-access-readers-hunt.md: Bug hunt of folder access types in the site readers other than get_page.php (2026-12-15): classic gallery albums, search page message, if tag; what read clean
 - folder-private-access-walk.md: Who opens a private folder: a valid aclfolder row on it or on any folder above; an ended row counts as no row; "expired" only when nothing gives access; who asks, and the walks that differ
 - folder-rights-read-once.md: A user's folder rights and the folders' parents are read once, not once a folder and row: which functions ask, the two seconds the reading is used, what drops it, queries before and after a screen
@@ -257,7 +260,7 @@
 - image-optimize-messages.md: What Optimize and Resize say when they leave a picture alone, per reason (pg_optimize_failure_message()); a .jpg that is no picture is unreadable, not a download
 - image-panel-thumbnails.md: Panel lists draw pictures from their 320 px WebP derivative (pg_image_panel_thumb_url(), thumbUrl()): which lists and files, 320 kept out of page srcset, warm-up pass, jpeg:size
 - image-processing-engine.md: Single image engine pg_process_image_file(): optimize vs resize jobs and the nine invariants (size guard, atomic write, EXIF, CMYK, GIF, memory, pixels, GIF transparency).
-- image-same-address-switches.md: WebP at a picture's own address: bits 4 and 8 of config.image_derivative_formats, the two Image Optimization switches, clamp, new-install default, System Status line (#5350, #6144, #6667) [decision: decisions-made-product-21.md]
+- image-same-address-switches.md: WebP at a picture's own address: bits 4 and 8 of config.image_derivative_formats, the two switches of the Images card, clamp, new-install default, System Status line (#5350, #6144, #6667) [decision: decisions-made-product-21.md]
 - image-same-address-why.md: Why a JPEG/PNG keeps its address and file and WebP is negotiated there: options weighed, outside facts, owner decisions, the bytes-match-extension rule [decision: decisions-made-product-17.md]
 - image-same-address.md: JPEG/PNG answered with its WebP derivative at its own address: switch bits, Vary, private caching behind an unconfirmed CDN, f=original in downloads and mails, no renames [decision: decisions-made-product-21.md]
 - image-server-draw-data.md: The server's draw of a Design Canvas data layer (DV1b): the PHP port of the model's marks, the reader the caller hands in, what waits for a browser, the one row read with the reader's rights
@@ -336,7 +339,7 @@
 - install-overview.md: Start file of the installer's memory (install/index.php): five steps, the baseline a new site starts from, Design step, design later, run, owed last steps, command line, decisions [decision: decisions-made-product-151.md, decisions-made-product-203.md, decisions-made-product-206.md]
 - install-owed-design-day.md: A design template an installation still owes is given up after a day, with a warning line, instead of being installed over a site worked on since (bug hunt, installer continued run)
 - install-owed-panel.md: A design template stays owed while its note waits (the state and continue_id are kept, a cut last request gets a new key); the panel sends an administrator once a session to the installer's owed run
-- install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632) [decision: here]
+- install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; the panel sends to the run (#12603, #12632) [decision: here]
 - install-region-built.md: A new site in a country without a region file: currency and time zone from countries.php (ISO 4217, CLDR, IANA), no tax or shipping; the suggested country; currencies the shop cannot hold
 - install-region-currencies.md: A new site starts with its base currency only (its country's; the classic sample site USD), no rates fetched, no rate job; the 2021 rates of issue #15291 gone (PR #15352) [decision: decisions-made-product-223.md]
 - install-region-euro-countries.md: The region files of Germany, Spain and France (regions/de.php, es.php, fr.php): VAT rate and source, one home zone with Standard Shipping, Spain's provinces, places outside the country's VAT area
@@ -356,6 +359,7 @@
 - install-starter-leftovers.md: ND10: which starter menu items, common regions and folders a template at installation takes after the starter's pages, and what keeps each
 - install-starter-samples-owner.md: Who the classic starter's sample posts, team members and tickets belong to after an installation (the administrator, not counted as sent by visitors), and why its public layouts name no author [decision: decisions-made-data.md]
 - install-starter-turkish-old-name.md: turkish_default left the package (IB7, PR #14979): the command line takes PG_INSTALL_STARTER=turkish_default as an old name, the tests read its dump from tests/fixtures, what still names the folder [decision: decisions-made-product-206.md]
+- install-upgrade-run-states.md: What the upgrade screen says while it runs and after - heading, moving bar with the seconds, second tab, reload, failure (#23462)
 - install-version-news.md: The upgrade screen's "Added since" list says each version in the reader's language, and its times stand in the person's own time zone, before the database is upgraded
 - install-wizard-hunt.md: Bug hunt of the installer's steps (2026-12-15): administrator field limits, a server refusal shown in the run area, the replaced site's status caches
 - integrity-beta-build-update.md: Integrity check and Security Scan across a beta-to-beta update (PR #17242): reference, refresh, when the result turned to missing_or_tampered_files, the update_replacing mark
@@ -377,6 +381,8 @@
 - language-redirect-choice-cache.md: The automatic language redirect's remembered choice (pg_language cookie) and the page cache: a language switch is never answered from a stored copy; what the 2026-12-18 hunt of the redirect read clean
 - language-redirect-hunt.md: Second hunt of the automatic language redirect (2026-12-18): a page shown at a short link's address now keeps that address in the other languages; what read clean
 - language-redirect-matching.md: How the automatic language redirect reads a browser language tag: regions, Chinese script before region, aliases
+- late-december-site-api-hunt.md: Bug hunt (2026-12-28, #23060) of the changes that landed from 26 December on in pages, widgets, forms, the designer and the API, walked together on one site: fixed, clean, left
+- late-december-untried-hunt.md: "Bug hunt (2026-12-28) of what the late-December site walk left untried: messages and page cache, JSON refusals, saved signed forms, .ics files, short translations, scheduled jobs"
 - left-folder-at-the-deletion.md: What deleting a channel or a note does to the folder it leaves behind (private, nobody's right but the author's), which deletions there are, why 9999-12-31 is never an end date of a folder right [decision: here]
 - left-folder-rights.md: Who may give, change or take a right on a folder left behind by a deleted note or conversation, which doors ask it, what the user form, a form and an order do there
 - licence-kept-without-answer.md: A licence confirmed before stays on the licence card until its last day when the licence server does not answer (pg_license_state_kept()), and is asked again after 15 minutes
@@ -386,9 +392,12 @@
 - link-resolve-router-forms.md: Address forms the link resolver answers as the router does (#13373, #13374): other schemes, old /pages/ addresses, short link stored form, panel directory, language directory
 - list-excel-export-limits.md: When Export to Excel sends the CSV instead (memory, 1,048,575 rows) and the text it cleans (UTF-8, 32,767 characters); the bug hunt of #10619 [decision: decisions-made-product-178.md]
 - list-excel-export.md: Export to Excel beside a panel list's CSV export (OS1, #10483): the capture helper, column types, the toolbar action, which lists have it, what passes through [decision: decisions-made-product-186.md]
+- list-replace-keeps-old-rows.md: Saves that write a record's list anew (field choices, offer conditions, filters, cut-offs, IP lists): new rows first, the old ones go after
+- list-replace-more-saves.md: Rights, order tax parts, gift card recipients, product options, pictures and record answers written anew, new rows first and the old ones after; the saves that still delete first and what a loss does
 - mail-domain-change-hunt.md: Bug hunt of a firm that moves to a new e-mail domain and sending service in one week: other sender domains, last test, queued mail; fixed, clean, left
 - mail-domain-health-hunt.md: Bug hunt of the e-mail sending domain health card (2026-12-05, #13796): the SPF, DKIM and DMARC checks of Site Settings › E-mail sending › Sending domain; five fixes, what read clean, what is left
 - mail-domain-health.md: The "Sending domain" card of E-mail sending (SPF, DKIM, DMARC from DNS, the record to copy, 7-day bounce and complaint rates) and the mail_reputation operations alert
+- mail-notice-links-hunt.md: Bug hunt (2026-12-29) of where the link in every mail and notice leads: how to build a mailed address (language, page name, #part), what was fixed, tried, read clean and left
 - mail-reputation-rates.md: Bounce and complaint rates of the Sending domain card and the mail_reputation alert: one 7-day window for sends, bounces and complaints, the limits, why not 30 days (#13372) [decision: here]
 - main-host-redirect.md: Redirect to the main host (config.main_host_redirect, 11.0.52, #2179): which requests get a 301 to config.hostname, which never do, why it starts off everywhere
 - maintenance-mode-end-time.md: How Settings › General reads the maintenance end time (the zone of the same save) and when a passed end time refuses the save (only switching on or a new end)
@@ -407,12 +416,14 @@
 - messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue and automatic messages by send time (#18850): the 300 ms limit, keyset bounds per branch, measured batches, what is still slow [decision: here]
 - messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it [decision: here]
 - messages-sends-hunt.md: The bug hunt of Communication › Sends, its list and its figures (2026-12-05): four faults fixed, the Run now question left as #13748, what was read clean
+- mysql-updated-site-trial.md: "A site updated from an older release read side by side on MySQL 8.0, MySQL 8.4 and MariaDB (2026-12-28): the update, API, panel, website, assistant's tools and an order; no difference but ties"
 - new-site-campaign-job.md: A new installation has the e-mail campaign job on and in the general job's list, so campaigns and Order Shipped go out from the first day; an unattended install, a restore, a running site
 - new-site-census-deletes.md: Census ND1, fixed by ND2 (#12621): pages with submitted forms, their folder and page styles that cannot be deleted; the Empty Recycle Bin and Edit Page Style refusals now
 - new-site-census-leftovers.md: What a template at installation leaves of the starter site since ND10 (menu items, regions, folders taken; products, contacts, calendars, files kept) and a second template of the first
 - new-site-census-starts.md: Census ND1 (sandbox): where a new site's sign-in, account, cart, search and e-mail pages come from per design start, and what a site with none of them answers
 - new-site-closed-to-search.md: A new site starts open to visitors and closed to search engines (robots.txt "Disallow: /") until "Go live"; the installer's last step search_closed, which starts get it, who never does [decision: decisions-made-product-324.md]
 - new-site-design-choice-hunt.md: The bug hunt of the new site's design choice and install steps (ND2-ND10), 2026-12-03, #13101: one fault fixed in the run's percentage; what read clean and what was left
+- new-version-new-year-hunt.md: Bug hunt of 2026.11.0 over New Year (2026-12-28): what landed since 22 December, played from 29 December to 5 January on a moved clock; fixed, read clean, left [decision: decisions-made-product-433.md]
 - not-found-log-hunt.md: Bug hunt of the 404 log (2026-12-17, #16144): a one-time link's token kept out of the log, the dashboard card's Recycle Bin state; what read clean, what is left
 - not-found-log-screen.md: The 404 log screen (view_not_found_log.php): rows and their state, the search in the stored form with the Turkish rule, wrapping cells, Create redirect
 - not-found-log-slash-variants.md: 404 log and a trailing or doubled slash: slash variants of live addresses stay out; an old address under a live page is recorded when no item has its name (#15094) [decision: decisions-made-product-260.md]
@@ -533,14 +544,18 @@
 - office-xls-preview.md: .xls as a workbook in Quick Look, the file window and a channel's Preview (PR #10542), read through the sheet reader, view only; Save a copy as .xlsx beside the file or as a new message
 - office-xlsx-cell-values.md: How the Excel preview reads workbooks not written by Excel: prefixed elements, cells without r, times and durations (#1118), the styles part the relationships name (#10765)
 - office-xlsx-phonetic-reading.md: A Japanese Excel's phonetic reading (rPh) beside a text is left out of every xlsx text read: the preview, the importers and the editor (#13548, PR #13559)
+- one-bad-record-2-hunt.md: Second half of the hunt for lists one broken row stops (2026-12-29): shipping labels, ERP and customer figures, marketplace pulls, seo jobs, page bundles, Workspace imports, bulk actions
+- one-bad-record-hunt.md: Bug hunt of lists one broken row stopped (2026-12-29): an e-mail page that throws in a job, an order or a renewal; MailChimp's refused product; what read clean
+- one-bad-row-bulk-hunt.md: Bug hunt of bulk actions and note imports with one row among the good that cannot be done (PR #23490, 2026-12-29): what was mended, what read clean, what was left
 - openssl-key-generation.md: Why openssl_pkey_new()/openssl_pkey_export() fail without an OpenSSL config file; pg_openssl_key_new() retries with includes/openssl.cnf; DKIM keeps the old pair; Apple sign-in needs none.
 - ops-alerts-bell.md: Who sees an operations alert on the bell, the device banner and the API, where its bell row opens, how it names a webhook (pg_ops_alert_visible(), pg_ops_alert_bell_url(), pg_ops_alert_mask_url())
 - ops-alerts-hunt.md: The first bug hunt of the operations alerts module (includes/fn/ops_alerts.php): what was fixed, what read clean, what was left open
 - ops-alerts-status-chip.md: The System Status Alerts chip on both dashboards: a record of what was sent, Sent / Still open / Resolved per row by the code's holds fact, the link by role, when the chip warns [decision: decisions-made-product-152.md]
 - ops-alerts-wording.md: How an operations alert's detail names a moment (pg_ops_alert_moment(), day and hour in the site's zone) and why the alert mail_failures opens Sends on 30 days
-- ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits [decision: decisions-made-product-231.md, decisions-made-product-84.md]
+- ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits [decision: decisions-made-product-231.md, decisions-made-product-437.md, decisions-made-product-84.md]
 - organization-phone.md: The organization's phone number (Site Settings, General, Organization): where it is kept, the one function that reads it, when it is a link that dials, which papers, mails and structured data show it [decision: here]
 - outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
+- outgoing-host-name.md: "The host name of an outgoing request: a name in letters of its own language is turned into its xn-- form once, and that form is checked and called; what a new caller does"
 - outside-call-double-press.md: The locks that keep a second press of a panel button from sending twice to an outside service: labels, marketplace packages, returns, questions, webhooks, connections, feeds, Cloudflare
 - outside-call-session-release.md: Panel pages that call an outside service let the session go first: the rule for a new one, the pages, what was not changed, what guards it
 - outside-service-down-hunt.md: Bug hunt of outside services that are slow, closed or answer something else (2026-12-22, #18279): address and map lookups, exchange rates, carriers, translation, AI, Kodpen API; fixed, clean, left
@@ -602,21 +617,22 @@
 - pptx-picture-turn.md: A phone photo (a JPEG with an EXIF orientation) in a .pptx opened in the Artifact Canvas or previewed as slides loses its tag, not its pixels: the file's drawing turns it
 - pptx-slides-narrow-changed.md: The .pptx Slides tab in a narrow view, a file saved over while open (stamp, changed), pictures it cannot show told, and the wrap's speed on very long text (bug hunt 2026-12-04)
 - pptx-write-hunt.md: Bug hunt of the .pptx writer (Artifact Canvas presentation save, 2026-12-19): three values PowerPoint's schema refuses fixed, what read clean, what was left
+- problem-report-at-install.md: The installer's Summary step asks "Send a problem report to Kodpen", ticked, Send it as on Anonymous; how the answer is kept until the versions ran, and what a backup, the command line and hosting do [decision: here]
 - problem-report-first-reading.md: The first problem reports read as a whole (beta sites, 2026-12-13 to 2026-12-20): how their signatures were sorted, what was not worked and why, where each fix is written, what a report still lacks
 - problem-report-host-names.md: The problem report's folding rule for host names: <host> in both choices, how a host is told from a file, version or code name, the shared pattern
 - problem-report-js-errors.md: The problem report's js_errors section: panel JavaScript error signatures of the period from js_errors.json, cap and more, every field folded again, its card row
-- problem-report-question.md: The problem report's question under Update Channel (SR3b): switch and Send it as opening on Anonymous, the consent words, the one place of the choice, the Privacy centre row [decision: here]
+- problem-report-question.md: The problem report's question under Update Channel (SR3b): switch and Send it as opening on Anonymous, the consent words, where else it is asked, the Privacy centre row [decision: decisions-made-product-450.md]
 - problem-report-send-check.md: The problem report's first end-to-end send (2026-12-13): what the site sends, the answers seen, what is still unseen
 - problem-report-send-hunt.md: Bug hunt of the problem report's send, its question under Update Channel and Send now (2026-12-15): what was fixed, what read clean, what was left
 - problem-report-send.md: Problem report send (SR3a): the choice in config_text problem_report (not a config column), data/problem_report.json, daily pass, Send now, headers by choice, 256 KB cut, each answer [decision: decisions-made-product-221.md, decisions-made-product-224.md]
 - problem-report-summary-hunt.md: Bug hunt of the problem report's summary, its folding, the last scrub, js_errors and the Problem report card (2026-12-19): what was fixed, what read clean, what was left
 - problem-report-summary.md: The problem report's summary (SR1; start at problem-report.md): sources, signatures, folding, the last scrub, the Problem report card with Download JSON
-- problem-report.md: Start file of the site problem report and Send feedback: what the owner decided, what a report holds and never holds, the rules every part keeps, which file holds what, what is still open [decision: decisions-made-product-154.md, decisions-made-product-155.md, decisions-made-product-220.md, decisions-made-product-221.md, decisions-made-product-224.md, decisions-made-product-235.md]
+- problem-report.md: Start file of the site problem report and Send feedback: what the owner decided, what a report holds and never holds, the rules every part keeps, which file holds what, what is still open [decision: decisions-made-product-154.md, decisions-made-product-155.md, decisions-made-product-220.md, decisions-made-product-221.md, decisions-made-product-224.md, decisions-made-product-235.md, decisions-made-product-450.md]
 - product-import-sheets.md: How the product import turns a .xlsx, .ods or .xls upload into its CSV (pg_products_import_to_csv(), import_products_f.php): its own .xlsx walk, the sheet reader for .ods and .xls, the refusal texts
 - proxy-https-trust.md: HTTPS behind a proxy: pg_forwarded_https() parses the headers, pg_https_peer_trusted() says whose word counts (Trusted Proxies, Cloudflare, the constant); who asks which. [decision: decisions-made-product-19.md]
 - queue-attempt-counted-in-claim.md: A queue of the general job that sends to the outside counts the attempt in its claim, before the send, so a row whose outcome cannot be written stops at the limit; how each queue gives such a row up
 - record-breadcrumb-list-step.md: The middle step of a record's BreadcrumbList JSON-LD (pg_record_list_page()): the list that shows the record, its own section first (#19353), how one is picked, when there is none
-- record-live-time.md: A post whose planned minute passes without a save: the general job's look at date fields compared with now, which makes kept pages and sitemap.xml old and sends the Fediverse sweep
+- record-live-time.md: A post whose planned minute passes without a save: the general job's look at date fields compared with now, which makes kept pages and sitemap.xml old and sends the Fediverse sweep [decision: decisions-made-product-433.md]
 - record-page-schema-type.md: A custom form chooses the schema.org type of its record pages (BlogPosting, Article, NewsArticle, ItemPage, none) and their author; what each writes, where each is stored, read and set.
 - record-rename-address.md: A renamed record (post, category) keeps its old pretty address: form_old_address (11.0.279), the 301 from /<page>/<old name>, ?category=<old name>, live names first, 20 a record (#11439) [decision: decisions-made-schema-52.md]
 - record-without-address-name.md: A record whose title gives no address name (Arabic, Hebrew, Chinese, emoji) on a form with pretty URLs: never "already in use", opened by its reference code (#19061)
@@ -629,18 +645,23 @@
 - renamed-records-hunt.md: Bug hunt (2026-12-23) of a page, product, category, file, form, offer code or contact group renamed: what was fixed, read clean, left [decision: here]
 - request-memory-ceilings.md: The ceilings of the five measured loads: never raised for new code, where a new file is loaded, how a cut is proved, the Site API's 136 until 2026.11.0 is cut, a train red on a ceiling [decision: decisions-made-product-370.md]
 - request-memory-limit.md: What an ordinary request takes under the default memory_limit of 128 MB without OPcache, the one function that raises it, the words read from an index, the tests that warn early [decision: decisions-made-product-370.md]
+- restore-campaigns-sent-again.md: After a restore the result screen says how many campaigns of the backup were not finished and may be sent again, by themselves or only by a person, with a link to the Sends list
 - restore-closing-line-and-floor.md: A new dump ends with a counted closing line, eleven tables are the floor of any restore, and a restore cut before its files is named on both screens (#21028, #21029)
 - restore-cut-off-backup.md: The install-screen restore refuses a cut-off sql.sql before the site is touched, asks before a dump of unknown end drops tables, and opens without the user table (#21028, PR #21036)
 - restore-files-placement.md: How a restore brings files/ and layouts/: copied beside the site's before the load, moved right after the swap while the site answers 503, counted, and only then the old side goes [decision: decisions-made-product-386.md]
 - restore-keeps-site-state.md: A restore keeps the backup's e-mail addresses and row times and the site's encryption key; a new site's run state is written only for a starter folder or the baseline [decision: decisions-made-product-289.md]
 - restore-newer-version-refused.md: The install-screen restore refuses a backup taken with a newer software version, after loading and before the swap, so the site is never changed (pg_restore_version_newer())
 - restore-site-key.md: A backup restored on another server can be given the encryption key of the site it was taken from: the installer's field, the check row site_key_check, the refusal, the result screen
+- restore-without-key-mends.md: A backup restored without its ENCRYPTION_KEY: what the site makes again by itself (link hashes, the tickets key), what the last screen counts as lost, how a seal of before is worded
 - return-address-send-to.md: send_to of the Sign in, Forgot password, Sign up and Log out links: one return address, never a nested one (pg_visitor_return_url()); the 301 of old nested addresses of membership pages [decision: here]
 - router-no-functions-php.md: What runs before functions.php is loaded (router.php, the firewall's router phase, get_file.php), why lang() is unavailable there, and the waf_text() / get_file_text() wrappers.
+- saved-but-not-written-hunt.md: Bug hunt over saves that say "saved" while nothing, or half, was written (2026-12-29, #23443): what was fixed, how a list is replaced now, what read clean
 - scheduled-comment-claim.md: How job.php publishes scheduled comments: a conditional claim (pg_comment_schedule_claim_sql) so overlapping job runs never send the comment e-mails twice
 - scheduled-job-joins-once.md: One rule for a feature that brings its scheduled job (pg_cron_job_join()): only the save that switches the feature on adds it, so a job switched off under Scheduled jobs stays off
 - scheduled-job-light-budgets.md: Which dispatched jobs cap their own time budget by pg_cron_time_left(), and why a light job that does not can shut the whole light lane for an hour
+- scheduled-job-order-assistant-first.md: The order inside a tick of job.php while work of an assistant waits: the requests, then a job that sends mail or notices, then the job due longest; the limits against starving, measured times [decision: here]
 - scheduled-job-resume.md: Resumable dispatched passes (#4744): tick budget inside job.php's time limit, pg_cron_due_again(), the _done completion markers the health screens read, minute locks
+- scheduled-job-unkept-note.md: Stock Planning and Profitability say that nothing runs the job behind their figures, with a link to its row under Scheduled jobs, instead of promising tomorrow or the next hour
 - scheduled-jobs-command-line-render.md: Why the search index and SEO structure jobs render pages from the command line (crontab or general job) without PHP warnings, and what a command line render lacks.
 - search-and-audits-screen.md: Search and audits screen (search_audits.php): engine cards, state, progress and failure sources, Scheduled or Not scheduled with the way to the job's switch, Run now, where it is linked [decision: decisions-made-product-18.md]
 - search-audits-run-hunt.md: Bug hunt of the Search and audits screen and its Run now endpoint (search_audits.php, search_audits_run.php, includes/fn/search_audits.php), 2026-12-09: faults fixed, what read clean, what was left
@@ -666,6 +687,7 @@
 - share-card-page.md: The share card's switch and colours in Site Settings, SEO, Social Sharing, which pages print a card as og:image, the sample and the record warning
 - share-card.md: The share card (og:image drawn from the title, logo and site name for a page with no share picture): what it is, each feature with the PR that built it, the decisions, what was left out [decision: here]
 - share-image-size.md: Share pictures (og:image, Twitter card, record JSON-LD image) wider than 1,440 px go out at their ?w=1440 copy with its size; feeds keep the original
+- shared-hosting-hunt.md: Bug hunt of a whole site on ordinary shared hosting (128 MB, 30 s, disabled functions, open_basedir, 8 MB uploads, mail() alone): what was fixed, what read clean, what was left
 - sheet-formulas-2-hunt.md: Second bug hunt of the sheet's simple formulas after the calculator-level plan SC1-SC5 (2026-12-01, PR #12760): five faults fixed, what read clean, issue #12770
 - sheet-import-door-safety.md: The spreadsheet import door's guards from the bug hunt (#10619): reader by content, the CSV written row by row, waiting workbooks swept by age
 - sheet-import-upload.md: How the CSV-only importers take .xlsx, .ods and .xls (pg_sheet_import_upload(), OS2a #10523); the sheet question, also on Products > Import and the bank import (OS2c)
@@ -687,7 +709,9 @@
 - short-link-redirects.md: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301/302, * patterns tried only at 404, loop checks on every entry point; names in short-link-names.md. [decision: decisions-made-product-299.md]
 - sign-in-cookie-per-install.md: An install in a subfolder keeps a sign-in of its own: the name and path of its sign-in cookie, the one reader and writer, and how a sign-in from before the update is taken over
 - signature-drawings-left.md: Site Settings, Maintenance scan, Tools offers the signature drawings no record points at: which files it looks at, what counts as pointing, how they go to the bin, who may [decision: here]
-- site-copy-warning.md: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there.
+- signed-update-hunt.md: Bug hunt of an honest site taking a release with two signatures (#22707), panel and Download Assistant: what was run on a made-up release, the faults fixed, what is left
+- site-api-29-december-hunt.md: Bug hunt (2026-12-29, #23335) of the site, mail, personal data and API changes that landed from 28 December 12:00Z on, walked together on one florist's site: fixed, read clean, left
+- site-copy-warning.md: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there. [decision: here]
 - site-icon-hunt.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
 - site-icon.md: The site icon (favicon sizes, apple-touch-icon, site.webmanifest): setting in config_text, sizes drawn by the image engine, router addresses, head links.
 - site-in-subfolder-hunt.md: Bug hunt of a site installed in a subfolder of its domain (2026-12-22, #17943): the rule for a path an owner types, five fixes, what read clean, what is left
@@ -695,10 +719,13 @@
 - site-key-at-the-update.md: Every site has its own ENCRYPTION_KEY: the update sets one where none is, a new installation never ends without one, and an existing key is never changed by either
 - site-key-own-marks.md: Which signed marks need an encryption key of the site's own (pg_encryption_key_own), which take the key as it is (pg_encryption_key_now), and how stored link hashes follow a first key
 - site-left-alone-hunt.md: Bug hunt of the owner's return after half a year (#19088): links that show less than the figure counts, daily figures that stopped, what read clean, what was left
+- site-move-server-hunt.md: Bug hunt of a whole site moved to another server, path and address (2026-12-28): how it is tried on one machine, what was fixed, what read clean, what was left and not tried
 - site-moved-address-hunt.md: What follows a site to a new Hostname (or a backup restored on another address), what the save and the restore say still holds the old one, and what is left as it is.
+- site-new-domain-hunt.md: Bug hunt of a running site that takes a new domain name on the same installation while the old name still answers (2026-12-28): what was fixed, what read clean, what was not walked
+- small-host-campaign-restore-hunt.md: Bug hunt of two long jobs on small shared hosting: a campaign to 3,000 contacts from the Send Campaign window, and a restore of the shop's own backup on the same and on a new host
 - sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left [decision: decisions-made-product-91.md]
 - sms-campaign-limit-and-labels.md: SMS campaign text limit and no maxlength, status labels, xref rows on group delete, save after the job claim, cancel confirm, read-only times, cut list name
-- sms-campaign-pace.md: How fast the SMS queue sends a large campaign (time-budgeted pass, 60 marketing a pass, #15138), the edit screen's "how many will make it" sentence, the Result without expired messages [decision: here]
+- sms-campaign-pace.md: How fast the SMS queue sends a large campaign (60 marketing a pass, #15138), the "how many will make it" sentence, the Result without expired messages, the reasons of failed ones [decision: here]
 - sms-campaign-scheduler-right.md: A scheduled SMS campaign is sent with the right of the person who scheduled it; without that right it is held (paused with a reason) until a person with the right sends it or schedules it again [decision: here]
 - sms-campaigns-hunt.md: Bug hunt of SMS campaigns (2026-12-12): service SMS before marketing in the queue, the save's group writes checked, campaign.sent id text; what read clean and what was left
 - sms-campaigns-module-load.md: functions.php does not load fn/sms_campaigns.php: a reader of SMS campaigns loads it itself, or a function_exists() check drops them silently (Sends lost them)
@@ -774,6 +801,7 @@
 - update-status-tile.md: When the Software Update tile of System Status may say "up to date": only from a recent check the update server answered, never from a failed, old or switched-off one.
 - update-tls-verification.md: TLS on outgoing cURL: pg_curl_tls() / da_curl_tls(), no silent downgrade, the store from pg_ca_bundle_effective(), ALLOW_INSECURE_UPDATE_TLS; who uses it (classic Stripe and iyzico do not). [decision: decisions-made-access.md]
 - updated-while-open-hunt.md: Pages, forms and payments open while the software is updated (PR #18216): what the old page, the gap before the upgrade steps and a second updater did, what was fixed, what read clean, what is left
+- upgrade-dashboard-note-shown.md: The upgrade screen shows the administrators' note of the old dashboard, which 2026.4.2 removes, as text to copy
 - upload-base64-decode.md: Base64 uploads (panel upload_file, chat attachments) decode with pg_upload_base64_decode(), cut at the first "base64,", strict; one whose text held "base64" was stored cut short (#8385)
 - upload-drop-area-sizes.md: Upload Design Files writes the drop-area sizes and the too-big refusal in the panel's units and decimal mark, not Dropzone's
 - upload-folder-in-recycle-bin.md: Where chat, product and API uploads (POST /files) go when their folder is in the Recycle Bin or deleted: pg_default_upload_folder(), "Private uploads", the API's 422 [decision: decisions-made-product-294.md]
@@ -829,8 +857,9 @@
 - whatsapp-template-parameter-order.md: In which order the WhatsApp template designer lists a template's examples for review and the test send's parameters: positional by number, named as they appear
 - whatsapp-template-variable-names.md: Which name a WhatsApp template's variable row shows (the designer's label from the samples column), matched to the body's variables in the order they stand in the message (#14360)
 - whatsapp-templates.md: WhatsApp templates (whatsapp_templates, step 11.0.197, WA3): read from Meta page by page, the refresh plan, the job every six hours and after a card save, the readers
-- whatsapp-webhook-events.md: whatsapp_webhook.php events (WA4, #9351): delivery states, template changes, a customer's message into whatsapp_inbox (11.0.198), its bell notice and customer-history line [decision: decisions-made-workspace-23.md]
+- whatsapp-webhook-events.md: whatsapp_webhook.php events (WA4, #9351): delivery states, template changes, a customer's message into whatsapp_inbox, whose it is, its bell notice [decision: decisions-made-workspace-23.md]
 - windows-folder-is-writable.md: Ask pg_dir_writable(), never is_writable(), about a folder: PHP on Windows reads its read-only attribute (OneDrive, Explorer), which stops nothing; where it bit, how each check asks now
+- workspace-job-joins.md: Switching the Workspace on puts "Repeating tasks" into the general job's list; where the Workspace is on and nothing runs that job, two settings screens say so with one button [decision: here]
 - workspace-recurring-job-hunt.md: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy stopped by an assignee who left, twin holiday days from overlapping reads; a copy made as an assignee once the setter left (#14887)
 - x-rewrite-url-iis-only.md: X-Rewrite-URL chooses the request's address only on IIS when REQUEST_URI is the running script (the ISAPI_Rewrite shape); else a client header could replace it [decision: here]
 - xlsx-early-1900-dates.md: Dates of January and February 1900 in a .xlsx, read by the product import and the file preview as Excel shows them (#17866); the 1,462 days of a 1904 workbook, Excel's day 60

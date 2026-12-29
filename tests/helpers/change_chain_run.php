@@ -176,7 +176,16 @@ function ws_change_types()
 	);
 }
 
-function ws_change_record($type, $id) { return db_item("SELECT * FROM records WHERE kind = '" . e($type) . "' AND id = " . (int) $id); }
+function ws_change_record($type, $id)
+{
+	// A scene's kind may read its record itself.
+	if (isset($GLOBALS['kinds'][$type]['record'])) {
+		return $GLOBALS['kinds'][$type]['record']((int) $id);
+	}
+
+	return db_item("SELECT * FROM records WHERE kind = '" . e($type) . "' AND id = " . (int) $id);
+}
+
 function ws_change_allowed($viewer, $type, $id = 0) { return $GLOBALS['rights'][$type] ?? true; }
 function ws_change_viewer_for_id($id) { return array('id' => (int) $id, 'role' => 0, 'member' => true) + $GLOBALS['holds']; }
 function ws_change_person_only($type, $types = null) { return !empty(ws_change_types()[$type]['person_only']); }
@@ -186,7 +195,7 @@ function ws_change_fields_off_card($kind, $action) { return $kind['fields']; }
 function ws_change_field($kind, $name) { return $kind['fields'][$name] ?? $kind['create'][$name] ?? null; }
 function ws_change_value_refusal($field, $value, $label) { return $label . ' refused'; }
 function ws_change_record_name($type, $record) { return (string) ($record['title'] ?? ''); }
-function ws_change_show($type, $name, $value, $most) { return (string) $value; }
+function ws_change_show($type, $name, $value, $most) { return is_array($value) ? implode(' ', $value) : (string) $value; }
 function ws_change_create_check($type, $list) { return ''; }
 function ws_change_delete_blocked($type, $record) { return ''; }
 function ws_change_erp_readonly_refusal($asker, $type) { return empty($asker['reads']) ? '' : 'Read only.'; }
@@ -209,7 +218,10 @@ function ws_change_value($field, $value)
 	$ids = array_values(array_filter(array_map('intval', is_array($value) ? $value : explode(',', (string) $value))));
 
 	foreach ($ids as $id) {
-		if (!ws_change_record($field[1], $id)) {
+		// A scene may keep the rows of a kind in the product's own table.
+		$table = $GLOBALS['tables'][$field[1]] ?? '';
+
+		if (($table !== '') ? !db_item("SELECT id FROM " . $table . " WHERE id = " . $id) : !ws_change_record($field[1], $id)) {
 			return null;
 		}
 	}
@@ -220,6 +232,10 @@ function ws_change_value($field, $value)
 function ws_change_current_value($field, $record)
 {
 	$value = $record[$field[3]] ?? '';
+
+	if (is_array($value)) {
+		return $value;
+	}
 
 	return ($field[0] === 'ids') ? array_values(array_filter(array((int) $value))) : (string) $value;
 }
@@ -326,7 +342,12 @@ function ws_ways_in_after($viewer, $type, $action, $record, $values) { return ''
 function ws_ai_tw_undone() { return array(); }
 function ws_ai_voice($text, $row) { return $text; }
 function ws_assist_tr_kinds() { return array(); }
-function ws_pf_now($field, $now, $was) { return $now; }
+function ws_pf_now($field, $now, $was)
+{
+	// A row's cells at those a change names (product_reach_fields.php).
+	return ($field[3] === '__cells') ? array_merge(array_fill_keys(array_keys((array) $was), null), array_intersect_key((array) $now, (array) $was)) : $now;
+}
+
 function ws_pf_pair($field, $from, $to) { return array('from' => $from, 'to' => $to); }
 function ws_answer_tags_said($text) { return $text; }
 function ws_channel($id) { return ((int) $id > 0) ? array('id' => (int) $id) + ($GLOBALS['room'] ?? array()) : null; }
@@ -337,7 +358,7 @@ function ws_channel_is_guest($channel) { return ($channel['kind'] ?? '') === 'gu
 function ws_guests_ready() { return false; }
 function ws_can_read_channel($viewer, $channel) { return true; }
 function ws_changes_map($viewer, $ids, $by = 'message_id') { return $GLOBALS['cards'] ? $GLOBALS['cards']($ids) : array(); }
-function ws_refs_resolve($viewer, $tokens) { return array_fill_keys($GLOBALS['known'] ?? array(), array('known' => true, 'meta' => '')); }
+function ws_refs_resolve($viewer, $tokens) { return ($GLOBALS['refs'] ?? array()) + array_fill_keys($GLOBALS['known'] ?? array(), array('known' => true, 'meta' => '')); }
 function ws_render_inline($text, $refs) { return h($text); }
 function ws_plain_text($viewer, $text, $refs) { return $text; }
 function ws_time_label($at) { return 'now'; }
@@ -395,6 +416,7 @@ function take($file, $names = null, $script = '')
 }
 
 take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_dismiss_check', 'ws_change_stood_on'), $argv[1]);
+take('answer_fields', array('ws_answers_now'), $argv[1]);
 take('assist_card', array('ws_assist_decide_all_takes'), $argv[1]);
 take('proposals', array('ws_proposal_changes_flat'), $argv[1]);
 // The scene and the tests call these files themselves.

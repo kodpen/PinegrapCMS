@@ -254,7 +254,7 @@ if ($order_id <= 0) {
         $left = (int) $line['returnable'];
 
         $output_box = ($left > 0)
-            ? '<label for="qty_' . $id . '" class="visually-hidden">' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '</label>'
+            ? '<label for="qty_' . $id . '" class="visually-hidden">' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'] . (((string) ($line['event'] ?? '') !== '') ? ' – ' . $line['event'] : ''))))) . '</label>'
                 . $liveform->output_field(array('type' => 'text', 'name' => 'qty_' . $id, 'id' => 'qty_' . $id, 'value' => '0', 'maxlength' => '20', 'inputmode' => 'numeric', 'class' => 'form-control form-control-sm text-end', 'autocomplete' => 'off'))
             : '<span class="fg-secondary">&mdash;</span>';
 
@@ -267,7 +267,8 @@ if ($order_id <= 0) {
                                     <td class="text-break" style="min-width:6.5rem">' . h((string) $line['name']) . ((($line['code'] !== '') && ($line['code'] !== $line['name'])) ? '<div class="small fg-secondary">' . h((string) $line['code']) . '</div>' : '')
                                         . pg_return_sent_html($line, 'small fg-secondary') . pg_return_pieces_form_html($line, pg_return_pieces_kept($line, $liveform), true) . '</td>
                                     <td class="text-end">' . (int) $line['quantity'] . '</td>
-                                    <td class="text-end">' . (((int) $line['held'] > 0) ? (int) $line['held'] : '<span class="fg-secondary">0</span>') . '</td>
+                                    <td class="text-end">' . (((int) $line['held'] > 0) ? (int) $line['held'] : '<span class="fg-secondary">0</span>')
+                                        . (!empty($line['withdrawn']) ? '<div class="small fg-secondary text-wrap">' . h(lang('Already withdrawn')) . '</div>' : '') . '</td>
                                     <td style="width:8rem">' . $output_box . '</td>
                                 </tr>' . (($output_exchange !== '') ? '
                                 <tr>
@@ -280,6 +281,9 @@ if ($order_id <= 0) {
     $kept = array_filter($delivery['lines'], function ($line) { return (int) $line['held'] > 0; })
         ? pg_return_kept_hint(array_filter(pg_returns_of_order($order_id), function ($row) use ($ship_to_id) { return (int) $row['ship_to_id'] === $ship_to_id; }))
         : '';
+
+    // A set with nothing left because it came back without a part.
+    $kept = trim(pg_return_kept_part_names($delivery['lines']) . ' ' . $kept);
 
     // Where goods received at once go: they are here already.
     $output_stock = '';

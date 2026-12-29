@@ -130,7 +130,8 @@ function test_workspace_change_tier_of_a_sale()
 // The kinds held irreversible as a whole are kinds of the catalogue.
 function test_workspace_change_tier3_types_are_in_the_catalogue()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php')
+		. str_replace("array('erp_make'", "        'erp_make'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_make.php'));
 
 	foreach (ws_change_tier3_types() as $type) {
 		pg_assert_true(strpos($source, "        '" . $type . "' => array(") !== false, $type . ' is a kind');
@@ -186,7 +187,9 @@ function test_workspace_agent_undo_reverse()
 	$create = ws_agent_undo_reverse(workspace_agent_undo_test_row('product', 'create', array(array('name' => 'name', 'from' => '', 'to' => 'New'))), $t);
 	pg_assert_same(array('action' => 'delete', 'fields' => array(array('name' => 'name', 'from' => 'New', 'to' => ''))), $create, 'a new record is deleted');
 
-	pg_assert_same(null, ws_agent_undo_reverse(workspace_agent_undo_test_row('note', 'create', array(array('name' => 'title', 'from' => '', 'to' => 'N'))), $t), 'a kind that cannot delete');
+	pg_assert_same(array('action' => 'delete', 'fields' => array()), ws_agent_undo_reverse(workspace_agent_undo_test_row('note', 'create', array(array('name' => 'title', 'from' => '', 'to' => 'N'))), $t), 'a new note goes by its own rule (workspace_made_undo_test.php)');
+	$t['label'] = array('actions' => array('create', 'update')) + $t['product'];
+	pg_assert_same(null, ws_agent_undo_reverse(workspace_agent_undo_test_row('label', 'create', array(array('name' => 'name', 'from' => '', 'to' => 'N'))), $t), 'a kind that cannot delete');
 	pg_assert_same(null, ws_agent_undo_reverse(workspace_agent_undo_test_row('product', 'update', array(array('name' => 'price', 'from' => 1, 'to' => 2))), $t), 'tier 3 is irreversible');
 	pg_assert_same(null, ws_agent_undo_reverse(workspace_agent_undo_test_row('product', 'update', array(array('name' => 'tags', 'from' => '', 'to' => array(1)))), $t), 'a value the record does not keep');
 	pg_assert_same(null, ws_agent_undo_reverse(workspace_agent_undo_test_row('product', 'update', array(array('name' => 'name', 'from' => 'A', 'to' => 'B')), array('record_id' => 0)), $t));
@@ -248,6 +251,34 @@ function test_workspace_channel_agent_tier_sql()
 
 // Undoing an agent's new record deletes it: a contact or an event a person
 // edited since is not deleted with their work (kinds without a bin).
+/**
+ * A kind an agent makes at once and whose deletion is final keeps a person's
+ * later edits: its last-change column is known, or the table keeps none.
+ */
+function test_workspace_agent_undo_keeps_later_edits_of_every_kind_without_a_bin()
+{
+	// Kinds with a bin or an undo of their own, and tables with no time of a change.
+	$without = array('product', 'product_group', 'file', 'glossary_term', 'plan_item', 'task_time', 'board_field', 'memory_record', 'task', 'page_new', 'form_new', 'short_link');
+
+	foreach (ws_change_types() as $type => $kind) {
+		$actions = (array) ($kind['actions'] ?? array());
+
+		if (!in_array('create', $actions, true) || !in_array('delete', $actions, true) || ws_change_binned($type) || !empty($kind['ask_always']) || in_array($type, $without, true)) {
+			continue;
+		}
+
+		$row = array('record_type' => $type, 'action' => 'create', 'record_id' => 7, 'fields' => json_encode(array(array('name' => 'name', 'to' => 'x'))));
+
+		if (ws_change_row_tier($row) === WS_TIER_REVERSIBLE) {
+			pg_assert_true(isset(ws_agent_undo_stamps()[$type]), $type . ': its Undo would delete what a person wrote on it since');
+		}
+	}
+
+	pg_assert_true(ws_agent_undo_touched('shipping_method', array('timestamp' => 5000), 1000), 'a rate was typed since');
+	pg_assert_true(!ws_agent_undo_touched('shipping_method', array('timestamp' => 1003), 1000));
+	pg_assert_true(ws_agent_undo_touched('menu_item', array('last_modified_timestamp' => 5000), 1000));
+}
+
 function test_workspace_agent_undo_touched()
 {
 	pg_assert_true(ws_agent_undo_touched('contact', array('timestamp' => 1000 + 3600), 1000), 'a person edited the contact later');

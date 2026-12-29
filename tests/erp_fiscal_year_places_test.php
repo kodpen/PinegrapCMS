@@ -168,6 +168,7 @@ function erp_fiscal_year_places_test_list()
 			'includes/erp/remainder.php' => array('erp_remainder_late_fee_sql' => 1),
 			'includes/erp/statement_pdf.php' => array('erp_statement_pdf_data' => 1),
 			'includes/erp/stock_plan.php' => array('erp_stock_plan_day_sort_value' => 1),
+			'includes/erp/storefront.php' => array('erp_storefront_unallocated' => 1),
 		),
 	);
 }

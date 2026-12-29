@@ -398,6 +398,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
+    // On again: what a restore over http said about it is answered.
+    if ($url_scheme === 'https://') {
+        pg_config_text_save('secure_mode_off_by_restore', '');
+    }
+
     // The System Info page's switch, a config_text row; the card draws it only
     // once the table exists, so nothing is written before.
     if (pg_schema_has('config_text')) {
@@ -442,13 +447,16 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $waf_ip_columns_ready = (function_exists('waf_table_has_column')
         && waf_table_has_column('banned_ip_addresses', 'list_type'));
 
-    if ($waf_ip_columns_ready) {
-        $query = "DELETE FROM banned_ip_addresses WHERE source = 'manual'";
-    } else {
+    // With the columns the old entries go after the new ones are written, so a
+    // refused write leaves the lists the site had. Only those from before the
+    // first new one go: two saves at once, each deleting all but its own,
+    // would leave no address at all.
+    if (!$waf_ip_columns_ready) {
         $query = "TRUNCATE banned_ip_addresses";
+        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
     }
 
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+    $written_ids = array();
 
     // The lists that held an entry that is not an address, by list type, for
     // the notice that names them.
@@ -492,14 +500,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
         foreach ($valid_entries as $entry) {
             if ($waf_ip_columns_ready) {
-                // ON DUPLICATE KEY so the unique index added in 2026.2.7
-                // cannot turn a re-saved settings screen into a hard
-                // "Query failed" error. Re-saving simply refreshes the row.
-                $query = "INSERT INTO banned_ip_addresses
+                // REPLACE, as the unique index added in 2026.2.7 holds one
+                // row an address: an entry that is there is written anew in
+                // one statement and the lists keep the order they were typed.
+                $query = "REPLACE INTO banned_ip_addresses
                             (ip_address, list_type, source, created_at)
                           VALUES
-                            (?, ?, 'manual', ?)
-                          ON DUPLICATE KEY UPDATE created_at = VALUES(created_at)";
+                            (?, ?, 'manual', ?)";
                 $query_values = array((string) $entry, (string) $list_type, time());
             } else {
                 $query = "INSERT INTO banned_ip_addresses (ip_address) VALUES(?)";
@@ -507,7 +514,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             }
 
             $result = db_q($query, $query_values) or output_error('Query failed.');
+            $written_ids[] = (int) mysqli_insert_id(db::$con);
         }
+    }
+
+    if ($waf_ip_columns_ready) {
+        $query = "DELETE FROM banned_ip_addresses WHERE (source = 'manual')" . ($written_ids ? " AND (id < " . $written_ids[0] . ")" : '');
+        $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
     }
 
     // Each list with an invalid entry is named: the notice used to name the

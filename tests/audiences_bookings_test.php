@@ -45,7 +45,7 @@ function _audiences_bookings_rows()
 		array(1, 50, '', $now - 30 * $day, $now - 30 * $day + 1800, 'done'),
 		array(3, 70, 'elif@firma.test', $now - 400 * $day, $now - 400 * $day + 1800, 'done'),
 		array(1, 0, 'chair@firma.test', $now - 600, $now + 1200, 'confirmed'),
-		// A phone number alone names nobody.
+		// Without an address and an account: taken by phone, see the last test.
 		array(1, 0, '', $now - 5 * $day, $now - 5 * $day + 1800, 'done'),
 	);
 }
@@ -281,4 +281,46 @@ log.push(part(rows()[0], "service") === undefined);
 	pg_assert_same(array('key' => 'booking_visited', 'op' => 'within', 'value' => 180, 'service' => 4), $log[1], 'another operator keeps the service');
 	pg_assert_same(array('key' => 'booking_visited', 'op' => 'within', 'value' => 180), $log[2], 'emptied: any service');
 	pg_assert_true($log[3], 'a no-show is asked for no service');
+}
+
+// The rules against bookings taken by phone, with $others more customers of
+// that kind; null when the helper cannot run here.
+function _audiences_bookings_phone($others)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$lines = array();
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg(__DIR__ . '/helpers/audiences_bookings_phone_run.php') . ' ' . (int) $others . ' 2>&1', $lines);
+	$answer = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($answer), 'the helper answers: ' . substr(implode("\n", $lines), 0, 600));
+
+	return (is_array($answer) && !isset($answer['skipped'])) ? $answer : null;
+}
+
+function test_audiences_bookings_taken_by_phone_are_the_cards()
+{
+	$few = _audiences_bookings_phone(0);
+	$many = _audiences_bookings_phone(40);
+
+	if (($few === null) || ($many === null)) {
+		pg_assert_true(true, 'SQLite is not here');
+
+		return;
+	}
+
+	pg_assert_same(array(1), $few['rules']['visited']['yes'], 'the number and the whole name; not who shares one of them');
+	pg_assert_same(array(1, 4), $few['rules']['service']['yes']);
+	pg_assert_same(array(4), $few['rules']['ahead']['yes']);
+	pg_assert_same(array(6), $few['rules']['missed']['yes']);
+
+	foreach (array($few, $many) as $run) {
+		foreach ($run['rules'] as $key => $rule) {
+			pg_assert_same($rule['card'], $rule['yes'], $key . ': the contacts whose Bookings card shows one');
+			pg_assert_same(array_values(array_diff($run['everybody'], $rule['card'])), $rule['no'], $key . ', the other side: the rest');
+		}
+	}
+
+	pg_assert_same(1, $many['rules']['visited']['reads'], 'many numbers take one read of the contacts');
 }

@@ -315,27 +315,32 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             $store_vals[] = (string)prepare_form_data_for_input(trim((string)$_pv), $f_type);
         }
 
-        // Upsert: DELETE then INSERT so we never end up with multiple rows
-        // for the same (item, qty, field) — keeps form_data clean across
-        // repeated cart updates by the same visitor. An answer stored while
-        // the field was a File Upload takes its file with it, or the file
-        // stays in Files with no answer, out of reach of the sweep.
-        $_pg_answer_where = "(form_data.order_item_id = '" . (int)$iid . "')"
-            . " AND (form_data.quantity_number = '" . (int)$qn . "')"
-            . " AND (form_data.form_field_id = '" . (int)$fid . "')";
-        pg_pfu_remove_files_where($_pg_answer_where);
-        db("DELETE FROM form_data WHERE " . $_pg_answer_where);
+        // The new rows go in first and the old ones after them, so (item,
+        // piece, field) never ends up with two answers and a refused write
+        // leaves the one it had. An answer stored while the field was a File
+        // Upload takes its file with it, or the file stays in Files with no
+        // answer, out of reach of the sweep.
+        $_pg_old_ids = array_map('intval', (array) db_values("SELECT id FROM form_data WHERE (order_item_id = '" . (int)$iid . "')"
+            . " AND (quantity_number = '" . (int)$qn . "')"
+            . " AND (form_field_id = '" . (int)$fid . "')"));
         // The row carries the field's name, as the classic cart writes it:
         // View Order, the CSV export and order completion read the label there.
+        $_pg_rows = array();
         foreach ($store_vals as $store_val) {
-            $_pg_row = pg_product_form_answer_row(
+            $_pg_rows[] = pg_product_form_answer_row(
                 is_array($f_meta) ? $f_meta : array('id' => $fid),
                 $oid, $iid, $qn, $store_val, $store_type
-            );
-            db_q("INSERT INTO form_data
-                    (form_id, form_field_id, data, file_id, order_id, order_item_id,
-                     quantity_number, name, type, ship_to_id" . ($f_part ? ', part_product_id' : '') . ")
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?" . ($f_part ? ", '" . $f_part_id . "'" : '') . ")", array_values($_pg_row));
+            ) + ($f_part ? array('part_product_id' => $f_part_id) : array());
+        }
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+        if (pg_list_rows_insert('form_data', $_pg_rows) === false) {
+            $lf->mark_error($key, h(lang('Your answer could not be saved. Please try again later.')));
+            continue;
+        }
+        if ($_pg_old_ids) {
+            $_pg_answer_where = "form_data.id IN (" . implode(', ', $_pg_old_ids) . ")";
+            pg_pfu_remove_files_where($_pg_answer_where);
+            db("DELETE FROM form_data WHERE " . $_pg_answer_where);
         }
         $_pg_form_saved++;
     }
@@ -405,20 +410,10 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 if ($delivery !== '' && $delivery <= date('Y-m-d')) $delivery = '';
             }
 
-            // Upsert — DELETE then INSERT keeps one row per (item, qty)
-            // however many times the visitor presses Update.
-            db("DELETE FROM order_item_gift_cards
-                WHERE order_item_id = '" . (int)$iid . "'
-                  AND quantity_number = '" . (int)$qn . "'");
-            db("INSERT INTO order_item_gift_cards
-                    (order_id, order_item_id, quantity_number,
-                     from_name, recipient_email_address, message, delivery_date)
-                VALUES
-                    ('" . (int)$oid . "', '" . (int)$iid . "', '" . (int)$qn . "',
-                     '" . e(isset($cols['from_name']) ? $cols['from_name'] : '') . "',
-                     '" . e(isset($cols['recipient_email_address']) ? $cols['recipient_email_address'] : '') . "',
-                     '" . e(isset($cols['message']) ? $cols['message'] : '') . "',
-                     '" . e($delivery) . "')");
+            // One row per (item, qty) however many times the visitor presses
+            // Update.
+            pg_order_item_gift_cards_write($oid, $iid, array((int)$qn => (isset($cols['delivery_date']) ? array('delivery_date' => $delivery) : array()) + $cols), false)
+                or output_error('Query failed.');
             $_pg_gc_saved++;
         }
     }
@@ -662,7 +657,7 @@ if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('ad
         $lf->mark_error('quick_add_product_id', lang('The item that you selected could not be found. Please select a different item to add.'));
     } elseif (($qa_product['enabled'] != 1)
               || (($qa_product['inventory'] == 1) && ($qa_product['inventory_quantity'] <= 0) && ($qa_product['backorder'] != 1))) {
-        $lf->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($qa_product['short_description'], $qa_product['name'])))), false);
+        $lf->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_tr_data_text(pg_product_store_name($qa_product['short_description'], $qa_product['name']))))), false);
     } else {
         // A shippable product on a multi-recipient site has to say who it is
         // for; everywhere else the question does not exist.
@@ -772,7 +767,7 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
                         require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
                         $_save_date = ((int)$_save_line['calendar_event_id'] === 0) ? pg_event_ticket_only_refusal($_save_line['product_id'], $_save_unavailable) : '';
                         $lf->mark_error('save_item_id', ($_save_date !== '') ? pg_event_ticket_only_html($_save_date)
-                            : lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($_save_unavailable))), false);
+                            : lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_tr_data_text($_save_unavailable)))), false);
                     } else {
                         pg_cart_restore_line($_save_iid);
                         $lf->add_notice(lang('Item restored to cart.'));

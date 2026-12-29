@@ -1382,7 +1382,7 @@ if (!defined('PG_INIT_LOADED')) {
                     ?>
                         <p class="text-muted">
                             <small>
-                                <?=h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array($surcharge_percentage))))?>
+                                <?=h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array(str_replace('.', pg_number_separators()['decimal'], (string) $surcharge_percentage)))))?>
                             </small>
                         </p>
                     <?php endif ?>

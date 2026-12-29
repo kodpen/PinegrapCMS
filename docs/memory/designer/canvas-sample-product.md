@@ -9,7 +9,7 @@ description: The sample product the designer canvas draws in the catalog listing
 - Canvas only: never in a tree, never on the site.
 
 ## Which values agree?
-- Price 450, original 500, discount 50 = 10%, range 450 – 520, reference price 480; stock 12 of 12, three variants, category Shirts. `tests/designer_canvas_product_sample_test.php` checks the prices and that every yes/no is `'1'` or `'0'`, as `widgets_catalog.php` writes them (a `'0'` is not empty: a condition reads it with eq 1).
+- Price 450, original 500, discount 50 = 10%, range 450 – 520, reference price 480, content 300 g and so 1,500 / kg; stock 12 of 12, three variants, category Shirts. `tests/designer_canvas_product_sample_test.php` checks the prices and that every yes/no is `'1'` or `'0'`, as `widgets_catalog.php` writes them (a `'0'` is not empty: a condition reads it with eq 1).
 - The flags of `_SD_FLAG_TOKENS` (`__has_discount`, `__has_related`, `__has_active_filters` …) stay out of the record, so a discount or related block follows the canvas state.
 
 ## Which value is drawn though the page leaves it empty?

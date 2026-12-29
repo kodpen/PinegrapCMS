@@ -1029,6 +1029,8 @@ function pg_sw_raw_token_keys()
         // Order view: a proof's note and answer with their line breaks.
         '__proof_note_html',
         '__proof_answer_note_html',
+        // Order view: why a withdrawal was not accepted, with its line breaks.
+        '__withdrawal_reason_html',
         // My account: a volunteer's buttons and forms, with the form token
         // (widgets_volunteering.php).
         '__volunteer_shift_actions_html',
@@ -1141,12 +1143,17 @@ function pg_sw_sweep_tokens($html)
 // file's name and its type stays, and pg_sw_apply_tokens() prints the picture.
 // Two signatures under one label are joined like other values; a signature
 // and another answer never are, the first that was given stands.
+//
+// A row that says its field's form (field_page_id) answers the label's
+// spelling with plain letters too (prenom for "Prénom",
+// pg_sw_filter_form_fields()), after every other identifier.
 function pg_sw_index_form_data($data_rows)
 {
     $index = array();
     $file_names = array();
     $players = array();
     $titles = array();
+    $spelled = array();
     if (!is_array($data_rows)) return $index;
 
     foreach ($data_rows as $data_row) {
@@ -1186,6 +1193,10 @@ function pg_sw_index_form_data($data_rows)
         // this the value was appended to itself ("Başlık, Başlık").
         $keys = array_unique(array_map(function ($k) { return mb_strtolower(trim($k), 'UTF-8'); }, $keys));
         if (isset($data_row['field_rss']) && $data_row['field_rss'] === 'title' && !isset($titles[$form_id])) $titles[$form_id] = (string)reset($keys);
+        if (!empty($data_row['field_page_id']) && !empty($data_row['field_name']) && preg_match('/[^\x00-\x7F]/', (string)($data_row['field_label'] ?? ''))) {
+            $field = pg_sw_filter_form_fields($data_row['field_page_id'])[mb_strtolower((string)$data_row['field_name'], 'UTF-8')] ?? array();
+            if (!empty($field['spelled'])) $spelled[$form_id][$field['spelled']] = (string)reset($keys);
+        }
         $is_video = !empty($data_row['field_rules'])
             && pg_cf_field_kind(array('type' => $type, 'rules' => $data_row['field_rules']))['is'] === 'video';
         foreach ($keys as $key) {
@@ -1227,6 +1238,16 @@ function pg_sw_index_form_data($data_rows)
         foreach ($entries as $key => $entry) {
             if (isset($index[$form_id][$key])) continue;
             $index[$form_id][$key] = $entry + array('title_key' => isset($titles[$form_id]) ? $titles[$form_id] : '');
+        }
+    }
+
+    foreach ($spelled as $form_id => $names) {
+        foreach ($names as $name => $key) {
+            foreach (array('', pg_sw_file_name_suffix(), pg_sw_player_suffix()) as $suffix) {
+                if (isset($index[$form_id][$key . $suffix]) && !isset($index[$form_id][$name . $suffix])) {
+                    $index[$form_id][$name . $suffix] = $index[$form_id][$key . $suffix];
+                }
+            }
         }
     }
 
@@ -1283,9 +1304,11 @@ function pg_sw_file_link_names($template, $custom)
     return is_string($out) ? $out : $template;
 }
 
-// "Açıklama Alanı" → "aciklama_alani". Turkish letters and the common accents
-// are folded first so a label written in the site's own language still yields
-// an identifier a designer can type.
+// "Açıklama Alanı" → "aciklama_alani". Turkish letters are folded first so a
+// label written in the site's own language still yields an identifier a
+// designer can type. Another accented letter leaves a hole ("Prénom" →
+// "pr_nom"): designs name fields that way, so it stays, and a new name is made
+// from pg_transliterate_to_ascii($string) instead.
 function pg_sw_slugify($string)
 {
     $string = trim((string)$string);
@@ -1331,12 +1354,12 @@ function _pg_sw_current_page_id()
 
 // The record statistics a form_list_view can order by, beside the built-ins
 // and the form's own fields: the detail page's counters and the record's
-// newest activity and star rating. They win over a form field of the same
+// newest activity, star rating and likes. They win over a form field of the same
 // name, as a standard field does in pg_sw_apply_tokens(). style_designer.js
 // keeps the same list in _SW_FORM_ORDER_COUNTERS.
 function pg_sw_form_order_counters()
 {
-    return array('number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average');
+    return array('number_of_views', 'number_of_comments', 'recent_views', 'newest_activity_date_and_time', 'comment_rating_average', 'record_like_count');
 }
 
 // The window of the recent_views order, in days: today and the days before
@@ -1377,6 +1400,12 @@ function pg_sw_counter_order_sql($field, $direction, $detail_page_id, $recent_da
     if ($field === 'comment_rating_average') return '';
 
     $dir = (strtoupper((string)$direction) === 'ASC') ? 'ASC' : 'DESC';
+
+    // How many members like the record (includes/fn/record_likes.php), counted
+    // from the rows: a like belongs to the record, not to the detail page.
+    if ($field === 'record_like_count') {
+        return pg_record_likes_ready() ? "(SELECT COUNT(*) FROM record_likes pg_ord_l WHERE pg_ord_l.form_id = forms.id) $dir" : '';
+    }
 
     // The same source as the ^^newest_activity_date_and_time^^ token and the
     // classic list's order: submitted_form_info.newest_comment_id. MAX()
@@ -1751,8 +1780,17 @@ function pg_sw_filter_form_fields($custom_form_page_id)
            AND type != 'information'
            AND name != ''"
     );
+    // 'spelled' is the label's slug with its accented letters kept as plain
+    // ones ("Prénom" is prenom, where pg_sw_slugify() gives pr_nom), or ''
+    // when it says nothing new: an identifier of any field of the form comes
+    // first, then the first field spelled so, and a standard name that yields
+    // to a form's field never yields to a spelling.
+    $taken = pg_sw_form_field_identifiers($rows);
     foreach ((array)$rows as $row) {
-        $custom[mb_strtolower((string)$row['name'], 'UTF-8')] = $row;
+        $spelled = pg_sw_slugify(pg_transliterate_to_ascii((string)$row['label']));
+        if ($spelled === '' || isset($taken[$spelled]) || pg_sw_form_field_wins($spelled)) $spelled = '';
+        else $taken[$spelled] = true;
+        $custom[mb_strtolower((string)$row['name'], 'UTF-8')] = $row + array('spelled' => $spelled);
     }
     return $forms[$custom_form_page_id] = $custom;
 }
@@ -2104,7 +2142,12 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
             }
         }
 
-        $out['where'] .= ' AND (' . prepare_sql_operation($operator, $operand_1, $operand_2) . ')';
+        // A record without the number is neither below nor above one: its
+        // empty text would be compared as 0.
+        $answered = ($number_field && in_array($operator, $size_operators, true) && is_numeric($operand_2))
+            ? "IFNULL(" . $operand_1 . ", '') != '' AND " : '';
+
+        $out['where'] .= ' AND (' . $answered . prepare_sql_operation($operator, $operand_1, $operand_2) . ')';
     }
 
     return $out;
@@ -2183,7 +2226,8 @@ function pg_sw_list_viewer_edits($custom_form_page_id)
 //   order_by_field      string  submitted_date_and_time | submitted_form_id |
 //                               number_of_views | number_of_comments |
 //                               recent_views | newest_activity_date_and_time |
-//                               comment_rating_average | form_fields.name (the record statistics need
+//                               comment_rating_average | record_like_count |
+//                               form_fields.name (the record statistics need
 //                               detail_page_id, whose counters and newest
 //                               comment they read: pg_sw_counter_order())
 //   order_by_direction  ASC | DESC (default DESC)
@@ -2955,7 +2999,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // A filter on a standard field needs that field's table joined too.
     // A standard name the form has its own field for is not selected, so the
     // token prints that field or nothing (pg_sw_yielded_standard_names()).
-    $standard_skip   = array_merge(array('reference_code', 'address_name'), pg_sw_form_yields($template_tokens, $custom_form_page_id));
+    $form_yields     = pg_sw_form_yields($template_tokens, $custom_form_page_id);
+    $standard_skip   = array_merge(array('reference_code', 'address_name'), $form_yields);
     $standard_sql    = pg_sw_standard_sql($template_tokens + $filter_sql['tokens'], $detail_page_id, $standard_skip);
 
     // 1. Pull submitted form rows (the `forms` table) for this custom form,
@@ -3009,7 +3054,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             form_fields.type    AS field_type,
             form_fields.wysiwyg AS field_wysiwyg,
             form_fields.office_use_only AS field_office_use,
-            form_fields.rss_field AS field_rss,"
+            form_fields.rss_field AS field_rss,
+            form_fields.page_id AS field_page_id,"
             . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
             . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
             . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
@@ -3043,6 +3089,11 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     }
     pg_coll_ref_fill($refs, $by_form, $by_form_source);
 
+    // The members' likes of the records shown, when a card prints them and
+    // the form has no field of that name.
+    $like_counts = (isset($template_tokens['record_like_count']) && !in_array('record_like_count', $form_yields, true))
+        ? pg_record_like_counts($form_ids) : array();
+
     // 3. Render each submission by cloning the LOOP template and replacing tokens.
     //    An identifier this form does not answer is swept after the pass, so a
     //    raw "^^something^^" never leaks into the page.
@@ -3072,6 +3123,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         $extra['__detail_url'] = $extra['form_item_view'];
         $extra['__filter_value'] = pg_sw_filter_value_html($filter_value);
         $extra['__result_count'] = $result_count_html;
+        if (isset($like_counts[$fid])) $extra['record_like_count'] = h(pg_record_like_count_shown($like_counts[$fid]));
         $extra += $paging_tokens;
         // Links to another page, valued from this record (its address as a
         // whole address, pg_sw_page_link_record_value()).
@@ -4710,7 +4762,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
                 form_fields.wysiwyg AS field_wysiwyg,
                 form_fields.office_use_only AS field_office_use,
                 form_fields.rss_field AS field_rss,
-                form_fields.contact_field AS field_contact,"
+                form_fields.contact_field AS field_contact,
+                form_fields.page_id AS field_page_id,"
                 . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
                 . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
                 . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
@@ -4838,6 +4891,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     $likes = array('count' => 0, 'liked' => false, 'ok' => false);
     if ($like_mode !== '' && $found_and_allowed && !$staff_preview && pg_record_like_drawn($loop_template . $static_html)) {
         $likes = pg_record_like_state($form_row);
+        // The end of the voting is told to the record's sender too.
+        $likes['ok'] = $likes['ok'] || ($like_mode === 'ended');
     }
     if ($like_mode !== '') {
         $extra['pg_record_like_action']  = $likes['liked'] ? 'unlike' : 'like';
@@ -5267,7 +5322,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
                 "SELECT page_name FROM page WHERE page_id = '" . (int)$login_page_id . "' LIMIT 1"
             );
             if ($login_page_name !== '') {
-                $login_url = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($login_page_name);
+                $login_url = _pg_sw_page_base() . encode_url_path($login_page_name);
                 go($login_url);
                 return '';
             }
@@ -5847,6 +5902,13 @@ function _pg_member_form_wrap($rendered, $action, $hidden, $class)
         $open .= '<input type="hidden" name="' . h($k) . '" value="' . h((string)$v) . '">';
     }
     $script = function_exists('pg_cf_validation_script') ? pg_cf_validation_script() : '';
+
+    // Opened from a link with "#...": a sign-in form keeps that part too.
+    if (isset($hidden['send_to'], $_GET['send_to'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/sign_in_fragment.php');
+        $script .= pg_sign_in_fragment_script();
+    }
+
     return $open . $rendered . $script . '</form>';
 }
 
@@ -6297,12 +6359,7 @@ function _render_system_widget_forgot_password($tree_json, $widget_id, $cfg = ar
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
     if ($send_to === '') $send_to = defined('PATH') ? PATH : '/';
 
-    $back_url = '';
-    if (!empty($cfg['login_page_id'])) $back_url = _pg_member_page_url($cfg['login_page_id']);
-    if ($back_url === '' && function_exists('get_page_type_url')) {
-        $legacy = get_page_type_url('login');
-        if ($legacy !== false && $legacy !== '') $back_url = (string)$legacy;
-    }
+    $back_url = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
     $back_url = pg_url_with_send_to($back_url, pg_visitor_return_url());
     if ($back_url === '') $back_url = $send_to;
 
@@ -6585,7 +6642,8 @@ function pg_sw_page_list_feeds($page_id)
 
 // The ItemList of the records the page's first form list showed on this
 // request (pg_jsonld_list_shown()), each named by the form's RSS title
-// fields: only for a list every visitor sees alike (pg_sw_form_widget_public())
+// fields in the page's language (pg_jsonld_page_text()): only for a list every
+// visitor sees alike (pg_sw_form_widget_public())
 // that links to a record page, of a form whose record pages are described
 // (schema type not 'none'). A record page a visitor must sign in for gives
 // the names and addresses the list itself shows, nothing more. null otherwise.
@@ -6600,7 +6658,7 @@ function pg_sw_form_list_jsonld($page_id)
         if (pg_form_page_schema_type($shown['form_page_id']) === 'none') return null;
         $records = array();
         foreach ($shown['records'] as $record) {
-            $text = pg_sw_submitted_form_rss_text($record['id']);
+            $text = pg_sw_submitted_form_rss_text($record['id'], array(), 'pg_jsonld_page_text');
             $records[] = array(
                 'reference_code' => (string)$record['reference_code'],
                 'address_name'   => isset($record['address_name']) ? (string)$record['address_name'] : '',
@@ -6618,9 +6676,10 @@ function pg_sw_form_list_jsonld($page_id)
 // the page title does) and "description" (the first). Rich-text values are
 // flattened: neither tag takes markup. $figures names the fields
 // (pg_sw_feed_figure_tokens()) written with the marks of the page's language;
-// without it a number stays as stored, as structured data reads it.
+// without it a number stays as stored, as structured data reads it. $say
+// gives each value another wording (pg_jsonld_page_text()).
 // Returns array('title' => string, 'description' => string).
-function pg_sw_submitted_form_rss_text($form_id, $figures = array())
+function pg_sw_submitted_form_rss_text($form_id, $figures = array(), $say = null)
 {
     return pg_sw_rss_text_of_rows(db_items(
         "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only, form_fields.id AS field_id, form_fields.name AS field_name, form_fields.type AS field_type"
@@ -6630,13 +6689,13 @@ function pg_sw_submitted_form_rss_text($form_id, $figures = array())
          WHERE form_data.form_id = '" . (int)$form_id . "'
            AND form_fields.rss_field IN ('title', 'description')
          ORDER BY form_fields.sort_order ASC, form_data.id ASC"
-    ), $figures);
+    ), $figures, $say);
 }
 
 // pg_sw_submitted_form_rss_text() of the values read, those of the fields
 // everybody may read (pg_form_list_view_search_fields()), a number of the
 // fields $figures names as a figure.
-function pg_sw_rss_text_of_rows($rows, $figures = array())
+function pg_sw_rss_text_of_rows($rows, $figures = array(), $say = null)
 {
     $out = array('title' => '', 'description' => '');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
@@ -6649,6 +6708,7 @@ function pg_sw_rss_text_of_rows($rows, $figures = array())
             $name = trim((string)$row['field_name']);
             if (in_array(($name !== '') ? mb_strtolower($name, 'UTF-8') : 'field_' . (int)$row['field_id'], $figures, true)) $text = pg_sw_fill_figure($text);
         }
+        if ($say !== null) $text = (string)$say($text);
         if ($row['rss_field'] == 'title') {
             $out['title'] .= ($out['title'] !== '' ? ' ' : '') . $text;
         } elseif ($out['description'] === '') {
@@ -8463,7 +8523,8 @@ function _pg_sw_search_groups_read($group_ids)
 // The price of a product group's row as HTML, from its get_price_range().
 function _pg_sw_search_group_price($range)
 {
-    $tax_note = pg_tax_note_range_html($range);
+    // The groups found are variant sets.
+    $tax_note = pg_unit_price_range_html($range, 'select') . pg_tax_note_range_html($range);
     $range = pg_price_range_shown($range);
     if (empty($range['non_donation_products_exist'])) return '';
     $discounted = !empty($range['discounted_products_exist']);
@@ -9353,12 +9414,7 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
     if ($refused_return !== '') $send_to = $refused_return;
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
 
-    $login_url = '';
-    if (!empty($cfg['login_page_id'])) $login_url = _pg_member_page_url($cfg['login_page_id']);
-    if ($login_url === '' && function_exists('get_page_type_url')) {
-        $legacy = get_page_type_url('login');
-        if ($legacy !== false && $legacy !== '') $login_url = (string)$legacy;
-    }
+    $login_url = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
     if ($login_url === '') $login_url = $software . '/';
     $login_url = pg_url_with_send_to($login_url, pg_visitor_return_url());
 
@@ -9621,6 +9677,35 @@ function pg_ov_stamp_surcharge_row(&$node)
     unset($child);
 }
 
+// Order view trees saved before the starter's tax row carried shows_tax printed
+// "Tax (VAT) 0,00" in a shop that charges none. The outermost node that holds
+// the tax's amount and no other figure, with no eo_visible_if of its own, gets
+// shows_tax where it is a line of one label and that amount
+// (pg_ov_gift_card_row_from() reads the same line). A table's cell, or an
+// amount whose label stands beside it, is left alone: without it the cells
+// would shift or the label would stand over nothing.
+function pg_ov_stamp_tax_row(&$node)
+{
+    if (!is_array($node)) return;
+    if (isset($node['props']['_bindings']['eo_visible_if']) && (string)$node['props']['_bindings']['eo_visible_if'] !== '') {
+        return;
+    }
+    $marks = _pg_op_subtree_marks($node);
+    if (!isset($marks['tokens']['__order_tax'])) return;
+    if (count($marks['tokens']) === 1) {
+        $tag = isset($node['props']['tag']) ? strtolower((string)$node['props']['tag']) : '';
+        if ($tag === 'td' || $tag === 'th' || pg_ov_gift_card_row_from($node) === null) return;
+        if (!isset($node['props']['_bindings']) || !is_array($node['props']['_bindings'])) $node['props']['_bindings'] = array();
+        $node['props']['_bindings']['eo_visible_if'] = 'shows_tax';
+        return;
+    }
+    if (empty($node['children']) || !is_array($node['children'])) return;
+    foreach ($node['children'] as &$child) {
+        pg_ov_stamp_tax_row($child);
+    }
+    unset($child);
+}
+
 // The text bindings (tokens) and control names in a node's subtree.
 function _pg_op_subtree_marks($node)
 {
@@ -9853,6 +9938,10 @@ function pg_ov_layout_flags_named($tree_json)
 //
 //   Proofs of the order's lines (includes/fn/order_proofs_buyer.php): the list
 //     order.proofs; visibility flag: has_proofs. Signed-in owner only.
+//
+//   Withdrawals stated online (includes/fn/withdrawal_told.php): the list
+//     order.withdrawals; visibility flag: has_withdrawals. Signed-in owner
+//     only. A layout without the list gets its card after the widget.
 //
 //   What the order brought beside its lines (includes/fn/widgets_order_told.php):
 //     __new_account_email      the account the order opened, on the receipt only
@@ -10240,6 +10329,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
 
     $items = array();
     $_ov_today = pg_preorder_today();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+    $_ov_gone = pg_order_lines_not_coming($order_id);
     // The price before an offer is looked up only for a design that shows it.
     $_ov_was_named = strpos($tree_json, '__item_original_price') !== false;
     // The page a line's product opens on, as the cart links it.
@@ -10298,9 +10389,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 'ship_to'           => $item_ship_to,
                 'ship_to_id'        => (int)$r['ship_to_id'],
                 // "Pre-order, ships from <date>" when the line was sold on
-                // pre-order (its stored date, includes/fn/preorder.php), else ''.
+                // pre-order (its stored date, includes/fn/preorder.php) and
+                // still to come, else ''.
                 'preorder_label'    => pg_order_gift_card_label_with(
-                    pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
+                    isset($_ov_gone[(int) $r['item_id']]) ? '' : pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
                     $_ov_cards_waiting = $_ov_cards_waiting ?? pg_order_gift_card_waiting_labels((int) $order_id),
                     $r['item_id']),
                 'entity'            => $item_entity,
@@ -10709,6 +10801,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         $_ov_proof_rows = pg_sw_list_order_proof_rows(pg_order_proof_buyer_rows($order_id, !$shop_off));
     }
 
+    // The withdrawals the customer stated online, for the same reader.
+    $_ov_withdrawal_rows = array('order.withdrawals' => array());
+    if ($is_owner && empty($sw_ctx['email']) && (strpos($tree_json, 'has_withdrawals') !== false || strpos($tree_json, 'order.withdrawals') !== false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_told.php');
+        $_ov_withdrawal_rows = pg_sw_list_order_withdrawal_rows(pg_withdrawals_told($order_id));
+    }
+
     $_ov_vis_ctx = array(
         'has_shipping'             => (bool)$has_shipping,
         'has_notes'                => trim($order_notes) !== '',
@@ -10731,7 +10830,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'has_discount'             => (int)$order['discount']  > 0,
         'has_applied_offers'       => $_ov_offer_rows !== array(),
         'has_proofs'               => !empty($_ov_proof_rows['order.proofs'][0]),
+        'has_withdrawals'          => !empty($_ov_withdrawal_rows['order.withdrawals'][0]),
         'has_tax'                  => (int)$order['tax']       > 0,
+        // The starter's tax row: 0 too while the shop charges tax.
+        'shows_tax'                => pg_order_view_period_tax_shown(pg_tax_switched_on(), (int)$order['tax']),
         'has_shipping_cost'        => (int)$order['shipping']  > 0,
         'has_surcharge'            => (int)$order['surcharge'] > 0,
         // Cancellation gates
@@ -10851,6 +10953,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // The button says which document it opens: the order's ERP invoice where
     // the buyer can open one, else the summary.
     pg_order_summary_button_stamp($tree_decoded, $can_print_invoice ? pg_order_customer_invoice_url((int)$order['id']) : '');
+    pg_ov_stamp_tax_row($tree_decoded);
     pg_ov_stamp_payment_card($tree_decoded);
     pg_ov_stamp_tracking_block($tree_decoded);
     pg_ov_stamp_surcharge_row($tree_decoded);
@@ -10914,7 +11017,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         }
         // First: it marks the items that have form answers or gift cards.
         $_ov_item_rows = pg_sw_list_order_item_parts_read($items, $_ov_listed, $fmt_money, $fmt_gc_date);
-        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows + $_ov_proof_rows
+        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows + $_ov_proof_rows + $_ov_withdrawal_rows
             + array('order.offers' => array(0 => $_ov_offer_rows)));
     }
 
@@ -11236,12 +11339,7 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
     if ($refused_return !== '') $send_to = $refused_return;
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
 
-    $login_url = '';
-    if (!empty($cfg['login_page_id'])) $login_url = _pg_member_page_url($cfg['login_page_id']);
-    if ($login_url === '' && function_exists('get_page_type_url')) {
-        $legacy = get_page_type_url('login');
-        if ($legacy !== false && $legacy !== '') $login_url = (string)$legacy;
-    }
+    $login_url = _pg_acct_page_url(isset($cfg['login_page_id']) ? $cfg['login_page_id'] : 0, 'login');
     if ($login_url === '') $login_url = $software . '/';
     $login_url = pg_url_with_send_to($login_url, pg_visitor_return_url());
 

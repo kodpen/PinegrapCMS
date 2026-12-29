@@ -459,7 +459,7 @@ $explorer_lang = array(
     'upload_read_failed' => lang('The browser could not read the file, so it was not sent.'),
     'upload_unanswered' => lang('No answer came back for {var:1}. It may have arrived all the same: look in the folder before you send it again.'),
     'upload_done' => lang('{var:1} file(s) were uploaded.'),
-    'uploaded_shrunk' => lang('{var:1} picture(s) were made smaller, to {var:2} px on the longest edge. The limit is in Site Settings, Features, Image Optimization.'),
+    'uploaded_shrunk' => lang('{var:1} picture(s) were made smaller, to {var:2} px on the longest edge. The limit is in Site Settings › Features › Images.'),
     'extracted_renamed' => lang('Extracted under a new name: {var:1}. A file name is its address, so a taken name gets a number and letters an address cannot carry are replaced.'),
     'uploaded_renamed' => lang('Uploaded under a new name: {var:1}. A file name is its address, so a taken name gets a number and letters an address cannot carry are replaced.'),
     'renamed_as' => lang('Saved as {var:1}: a file name is its address, so letters an address cannot carry are replaced and a taken name gets a number.'),
@@ -4259,19 +4259,20 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         var payload = items.map(function (entry) { return { kind: entry.kind, id: entry.id }; });
 
-        // What each row was, so one step back puts every one of them back the
-        // way it was rather than all the same way.
-        var previous = items.map(function (entry) {
-            return { kind: entry.kind, id: entry.id, enabled: (entry.enabled !== false) };
-        });
-
         api({ type: 'explorer_catalog_enable', items: payload, enabled: enabled }, function (response) {
 
             if (response.status === 'error') { toast(response.message || L.request_failed, false); return; }
 
+            // A group takes what is in it along, so the server names the rows
+            // it really switched, and one step back switches those and no
+            // other: what was already off inside the group stays off.
+            var switched = response.switched || [];
+
+            if (switched.length === 0) { toast(response.message || L.updated); reload(); return; }
+
             var entry = pushUndo({
-                undo: { type: 'catalog_enable_restore', states: previous },
-                redo: { type: 'catalog_enable', items: payload, enabled: enabled }
+                undo: { type: 'catalog_enable', items: switched, enabled: !enabled, exact: true },
+                redo: { type: 'catalog_enable', items: switched, enabled: enabled, exact: true }
             });
 
             // A product switched off that is still sold elsewhere: the
@@ -5105,7 +5106,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // manager is the screen that sent it.
         document.getElementById('import_zip_send_to').value = sendTo;
         document.getElementById('import_design_zip_send_to').value = sendTo;
-        document.getElementById('new_page_button').href = (insideCatalog() ? 'add_product.php?send_to=' : 'add_page.php?send_to=') + encodeURIComponent(sendTo);
+        document.getElementById('new_page_button').href = (insideCatalog() ? 'add_product.php?send_to=' : 'add_page.php?folder=' + (state.mode === 'all' ? 0 : state.folderId) + '&send_to=') + encodeURIComponent(sendTo);
         // New Page belongs with the other three: everything under "New" needs a folder to
         // create into, and Files / Images / Pages, Shared and Backups are views across
         // folders rather than a folder of their own.  Left out of this list it stayed the one
@@ -7105,6 +7106,24 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (insideBin() || insideBackups() || insideErp() || insideCatalog() || insideShortLinks()) { return null; }
 
         return { token: '<#' + item.kind + ':' + item.id + '>', label: String(item.name || ''), icon: (item.kind === 'page') ? 'bi-window' : 'bi-file-earmark' };
+    }
+
+    // The tags of the picked items and how many are picked, in the order of
+    // the list; null for an item that is not one of them.
+    function assistantPicked(item) {
+        if (!item || !state.selection[itemKey(item)]) { return null; }
+
+        var picked = selectedItems();
+
+        return { refs: picked.map(assistantRef).filter(Boolean), count: picked.length };
+    }
+
+    // What "Ask the assistant" carries: the picked items' tags, else the
+    // item's own; null with none.
+    function assistantAsked(item) {
+        var picked = assistantPicked(item);
+
+        return (picked && window.PGWsRefDrag) ? window.PGWsRefDrag.gather(picked.refs, picked.count) : assistantRef(item);
     }
 
     function assistantRefAttrs(item) {
@@ -9710,8 +9729,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             }
 
             // Only on a screen that draws the Assistant column (output.php).
-            if (assistantRef(item) && window.pgAssistantPanel && document.body.classList.contains('pg-assistant-on')) {
-                html += menuItem('bi-stars', L.ask_assistant, 'ask_assistant', multi);
+            if (assistantAsked(item) && window.pgAssistantPanel && document.body.classList.contains('pg-assistant-on')) {
+                html += menuItem('bi-stars', L.ask_assistant, 'ask_assistant');
             }
 
             // A folder is edited here, with no screen of its own: renamed in
@@ -10083,9 +10102,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             case 'tree_pin_toggle': if (node) { togglePin(node.id, node.name); } break;
             case 'ws_send': if (item) { openWsSend(item); } break;
             case 'ask_assistant':
-                if (assistantRef(item) && window.pgAssistantPanel) {
+                var asked = assistantAsked(item);
+
+                if (asked && window.pgAssistantPanel) {
                     // Focus comes back to the row when the column shuts.
-                    window.pgAssistantPanel.ask(assistantRef(item), document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]'));
+                    window.pgAssistantPanel.ask(asked, document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]'));
                 }
                 break;
             case 'where_used':
@@ -10554,25 +10575,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     return { type: op.endpoint, item_kind: step.kind, item_id: step.id, name: step.name };
                 });
 
-            // Back the way they were: at most two calls, one for the rows that were
-            // published and one for the rows that were not.
-            case 'catalog_enable_restore':
-                return [true, false].map(function (enabled) {
-                    return {
-                        type: 'explorer_catalog_enable',
-                        items: op.states.filter(function (entry) { return !!entry.enabled === enabled; }).map(function (entry) { return { kind: entry.kind, id: entry.id }; }),
-                        enabled: enabled
-                    };
-                }).filter(function (request) { return request.items.length > 0; });
-
             // The catalog has its own pair: the flag and the published state travel
             // together, so it cannot ride on the folder bin's endpoints.
             case 'catalog_restore': return [{ type: 'explorer_catalog_restore', items: op.items }];
             case 'catalog_recycle': return [{ type: 'explorer_catalog_recycle', items: op.items }];
 
             case 'catalog_rename': return [{ type: 'explorer_catalog_rename', item_kind: op.kind, item_id: op.id, name: op.name }];
-            case 'catalog_enable': return [{ type: 'explorer_catalog_enable', items: op.items, enabled: op.enabled }];
-            case 'catalog_field': return [{ type: 'explorer_catalog_quick_edit', item_id: op.id, field: op.field, value: op.value }];
+            case 'catalog_enable': return [{ type: 'explorer_catalog_enable', items: op.items, enabled: op.enabled, exact: !!op.exact }];
+            case 'catalog_field': return [{ type: 'explorer_catalog_quick_edit', item_id: op.id, field: op.field, value: op.value, was: op.was }];
 
             case 'restore': return [{ type: 'explorer_recycle_restore', items: op.items }];
             case 'bin': return [{ type: 'explorer_recycle_delete', items: op.items }];
@@ -12906,13 +12916,20 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         startCellEdit(element, original, quickEditShown(item, field), (field !== 'short_description'), quickEditLabel(field), function (value, restore) {
 
-            api({ type: 'explorer_catalog_quick_edit', item_id: item.id, field: field, value: value }, function (response) {
+            api({ type: 'explorer_catalog_quick_edit', item_id: item.id, field: field, value: value, was: original }, function (response) {
 
-                if (response.status !== 'success') { toast(response.message || L.request_failed, false); restore(); return; }
+                if (response.status !== 'success') {
+                    toast(response.message || L.request_failed, false);
+                    restore();
+
+                    // The row holds another value than the list shows.
+                    if (response.moved) { reload(); }
+                    return;
+                }
 
                 var entry = pushUndo({
-                    undo: { type: 'catalog_field', id: item.id, field: field, value: original },
-                    redo: { type: 'catalog_field', id: item.id, field: field, value: value }
+                    undo: { type: 'catalog_field', id: item.id, field: field, value: original, was: value },
+                    redo: { type: 'catalog_field', id: item.id, field: field, value: value, was: original }
                 });
 
                 // A new price that subscriptions follow: the server's own
@@ -13478,8 +13495,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         api({ type: 'explorer_recycle_restore', items: payload }, function (response) {
             restoreToast(response);
 
-            if (response.status !== 'error') {
-                pushUndo({ undo: { type: 'bin', items: payload }, redo: { type: 'restore', items: payload } });
+            // An item somebody else restored meanwhile is not put back in the bin.
+            var back = response.restored_items || [];
+            var moved = payload.filter(function (item) {
+                return back.some(function (done) { return done.kind === item.kind && Number(done.id) === Number(item.id); });
+            });
+
+            if (moved.length) {
+                pushUndo({ undo: { type: 'bin', items: moved }, redo: { type: 'restore', items: moved } });
             }
 
             reload();
@@ -13517,17 +13540,16 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     }
 
     // The answer of a permanent delete. A page refused for its submitted
-    // forms offers the Forms screen, filtered to that form when there is one,
-    // where those submissions are deleted before the page can go.
+    // forms offers the Forms screen on those submissions, where they are
+    // deleted before the page can go.
     function binDeleteToast(response, fallback) {
-        var formPages = response.forms_page_ids || [];
         var action = liveThemeAction(response);
 
-        if (formPages.length > 0) {
+        if (response.forms_url) {
             action = {
                 label: L.open_forms,
                 run: function () {
-                    window.location.href = 'view_submitted_forms.php?custom_form=' + encodeURIComponent(formPages.length === 1 ? String(formPages[0]) : '[All]');
+                    window.location.href = response.forms_url;
                 }
             };
         }
@@ -13894,6 +13916,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function attachDragHandlers() {
         var content = document.getElementById('explorer_content');
 
+        // The items picked, for a drag into a writing box
+        // (workspace_ref_drag.js).
+        content.pgRefPicked = function (element) {
+            return assistantPicked(findItem(element.getAttribute('data-kind'), element.getAttribute('data-id')));
+        };
+
         content.addEventListener('dragstart', function (event) {
             var element = event.target.closest('.explorer-item');
             if (!element) { return; }
@@ -13913,18 +13941,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // While the browser is capturing the drag image and entering the
             // native drag loop, the page must hold still: restyling the
             // dragged tile or loading a preview here has frozen the tab on
-            // Windows. Selection is therefore updated a tick later, and the
-            // preview pane stays untouched until the drag ends.
+            // Windows. The preview pane stays untouched until the drag ends.
             dragPreviewHold = true;
 
-            var items;
-
-            if (state.selection[itemKey(item)]) {
-                items = selectedItems();
-            } else {
-                items = [item];
-                window.setTimeout(function () { if (dragState) { setSelection([item], item); } }, 0);
-            }
+            // One of the picked takes them all along; any other goes alone
+            // and leaves the picking as it was.
+            var items = state.selection[itemKey(item)] ? selectedItems() : [item];
 
             items = items.filter(function (selectedItem) {
                 if (selectedItem.kind === 'file') { return selectedItem.can_edit; }

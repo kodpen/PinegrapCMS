@@ -16,7 +16,7 @@ description: Bug hunt of one assistant card that changes many records (orders, r
 ## What was read and is right?
 - Two presses of one card, two Undos, two workers: one wins (`ws_change_apply()`, `ws_agent_change_undo()`, `ws_bulk_step()`'s lock).
 - A row changed, deleted or no longer allowed since: left out or failed, row by row. A paid account gets no reminder.
-- A made task taken back goes to the Recycle Bin with what was added to it; a plan item is compared field by field first.
+- A made task taken back goes to the Recycle Bin, unless somebody else worked on it since (#23520); a plan item is compared field by field first.
 - A record written as the request dies may be made and not counted: decided (`workspace-bulk-create.md`).
 
 ## What is left, and small?

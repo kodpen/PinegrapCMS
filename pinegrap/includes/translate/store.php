@@ -795,12 +795,15 @@ function pg_tr_string_upsert($normalized, $format = 'text', $kind = 'content')
 }
 
 /**
- * The rows of translation_strings for a set of hashes.
+ * The rows of translation_strings for a set of hashes. A text that was
+ * changed on the site keeps its row, with no place that uses it: $in_use
+ * leaves those out, since a translation written there shows nowhere.
  *
  * @param array $hashes
+ * @param bool  $in_use
  * @return array hash => row
  */
-function pg_tr_strings_by_hash($hashes)
+function pg_tr_strings_by_hash($hashes, $in_use = false)
 {
     $out = array();
     $hashes = array_values(array_unique(array_filter(array_map('strval', (array) $hashes))));
@@ -811,7 +814,8 @@ function pg_tr_strings_by_hash($hashes)
 
     foreach (array_chunk($hashes, 500) as $chunk) {
         $list = "'" . implode("','", array_map('e', $chunk)) . "'";
-        $rows = db_items("SELECT * FROM translation_strings WHERE hash IN ($list)");
+        $rows = db_items("SELECT * FROM translation_strings s WHERE s.hash IN ($list)"
+            . ($in_use ? " AND EXISTS (SELECT 1 FROM translation_uses u WHERE u.string_id = s.id)" : ''));
 
         if (is_array($rows)) {
             foreach ($rows as $row) {
@@ -1345,15 +1349,18 @@ function pg_tr_translated_ids($string_ids)
  * @param string $owner_type page | shared | menu_item | page_seo | widget_config
  * @param int    $owner_id
  * @param array  $segments   array of array(string_id, node_id, field, position)
+ * @param string $part       only the owner's rows whose field starts so are
+ *                           replaced ("r12:", one record of a form); '' for all
  */
-function pg_tr_uses_rewrite($owner_type, $owner_id, $segments)
+function pg_tr_uses_rewrite($owner_type, $owner_id, $segments, $part = '')
 {
     $owner_id = (int) $owner_id;
     $now = time();
+    $where = "owner_type = '" . e($owner_type) . "' AND owner_id = '$owner_id'" . (($part !== '') ? " AND LEFT(field, " . strlen($part) . ") = '" . e($part) . "'" : '');
 
     $previous = array();
     $rows = db_items("SELECT string_id, node_id, field, prev_string_id FROM translation_uses
-                      WHERE owner_type = '" . e($owner_type) . "' AND owner_id = '$owner_id'");
+                      WHERE " . $where);
 
     if (is_array($rows)) {
         foreach ($rows as $row) {
@@ -1361,7 +1368,7 @@ function pg_tr_uses_rewrite($owner_type, $owner_id, $segments)
         }
     }
 
-    db("DELETE FROM translation_uses WHERE owner_type = '" . e($owner_type) . "' AND owner_id = '$owner_id'");
+    db("DELETE FROM translation_uses WHERE " . $where);
 
     // Only a changed text that had an earlier wording needs the question.
     $asked = array();

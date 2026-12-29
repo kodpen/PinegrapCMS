@@ -239,7 +239,7 @@ function ws_assist_lines_as_read($reader, $lines)
  * @param array   $viewer
  * @param array   $job    ws_assist_jobs
  * @param array[] $items  ws_assist_items of the job, as read
- * @param array[] $rows   the records the job worked on: items and changes
+ * @param array[] $rows   the records the job worked on: items and changes (with action, status, fields)
  * @param array   $data   ws_assist_result_data() as stored
  * @return array words (key => the value as read, for those that differ), lost ("type:id" => true)
  */
@@ -270,7 +270,12 @@ function ws_assist_result_as_read($viewer, $job, $items, $rows, $data)
         }
     }
 
-    foreach (array_slice($items, 0, WS_FLOW_LOOP_ITEMS_MAX) as $item) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+    $changes = array_filter((array) $rows, function ($row) {
+        return isset($row['action']);
+    });
+
+    foreach (ws_assist_work_items_each(array_slice($items, 0, WS_FLOW_LOOP_ITEMS_MAX), $changes) as $item) {
         $type = (string) $item['record_type'];
         $id = (int) $item['record_id'];
         $open = ws_assist_record_open($reader, $type, $id);
@@ -414,7 +419,7 @@ function ws_assist_runs_as_read($viewer, $runs)
         $items[(int) $item['job_id']][] = $item;
     }
 
-    foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id FROM ws_ai_changes WHERE assist_job_id IN (" . $ids . ") ORDER BY id") as $change) {
+    foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, action, status, CASE WHEN action IN ('create', 'bulk') THEN fields ELSE '' END AS fields FROM ws_ai_changes WHERE assist_job_id IN (" . $ids . ") ORDER BY id") as $change) {
         $changes[(int) $change['assist_job_id']][] = $change;
     }
 

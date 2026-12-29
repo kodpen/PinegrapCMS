@@ -218,3 +218,34 @@ function test_change_plain_fields_wired()
 	pg_assert_contains("? 'html' : 'standard'", pg_test_function_source('ws_change_write_form'), 'HTML of a rich text is stored as HTML');
 	pg_assert_contains('ws_plain_fields_told(', pg_test_function_source('ws_ai_record_present'), 'and told where a record is read');
 }
+
+// A step on what its chain makes is refused with the proposal: at its own
+// press the steps before it are written already.
+function test_change_plain_fields_in_a_chain()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
+	eval('namespace pg_test_plain_chain;
+		function pg_schema_has($table, $column) { return true; }
+		function ws_change_allowed($asker, $type, $id) { return true; }
+		function ws_booking_chain_cancelled($asker, $chain) { return array(); }
+		function ws_change_currency_apply($type, $action, $record, $fields, $currency) { return array("error" => "", "named" => array(), "fields" => $fields); }
+		function ws_plain_fields_worded($asker, $type, $record, $fields, $allowed) { return $fields; }
+		function ws_change_chain_followed() { return array("error" => "", "after" => 0); }
+		function ws_change_chain_about($types, $row, $record, $position, $on) { return array("own" => "step:" . $position, "hangs" => array()); }
+		function ws_change_chain_related($abouts) { return "step:1"; }
+		function ws_changes_input($changes) { return array("ok" => true, "error" => "", "rows" => array(array("type" => $changes[0]["type"], "action" => $changes[0]["action"], "record_id" => 0, "fields" => array(), "reason" => "", "snapshot" => null))); }
+		' . pg_test_function_source('ws_change_chain_later') . pg_test_function_source('ws_change_chain_input'));
+
+	$chain = function ($title) {
+		return \pg_test_plain_chain\ws_change_chain_input(array(
+			array('type' => 'product', 'action' => 'create', 'fields' => array('name' => 'A')),
+			array('type' => 'product', 'action' => 'update', 'id' => 'step:1', 'fields' => array('title' => $title)),
+		), array('id' => 9), 0, 0, false);
+	};
+
+	$refused = $chain('<b>B</b>');
+	pg_assert_same(false, $refused['ok'], 'HTML in a plain field');
+	pg_assert_contains('chain[1]: ', $refused['error'], 'the step is named');
+	pg_assert_contains('<b>', $refused['error'], 'and the tag');
+	pg_assert_same('', $chain('a < b')['error'], 'a lone sign is text');
+}

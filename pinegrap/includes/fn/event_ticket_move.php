@@ -206,6 +206,22 @@ function pg_event_ticket_move_full($pieces, array $kind, $spots, $left)
 }
 
 /**
+ * The pieces of a kind a date still sells: its places, and the kind's most
+ * per date. Pure.
+ *
+ * @param array    $kind  places
+ * @param int|null $spots
+ * @param int|null $left  pg_event_kind_left()
+ * @return int|null null for no limit
+ */
+function pg_event_ticket_move_pieces_left(array $kind, $spots, $left)
+{
+    $fits = (($spots === null) || ((int) $kind['places'] < 1)) ? null : (int) floor(max(0, (int) $spots) / (int) $kind['places']);
+
+    return (($fits === null) || ($left === null)) ? ($fits ?? $left) : min($fits, (int) $left);
+}
+
+/**
  * The dates of an event a place can be booked on, as the order line keeps
  * them: each date of a series that counts them apart, else date 0, which is
  * the whole of a series that shares its places. Dates that are over or off
@@ -317,7 +333,8 @@ function pg_event_ticket_move_held(array $lines, $event_id, array $kinds, $produ
  * @param int    $now
  * @param bool   $full  the dates without enough places too
  * @return array dates (list of event_id, number, windows, event, spots: null
- *               for no limit, full: pg_event_ticket_move_full()) and more
+ *               for no limit, full: pg_event_ticket_move_full(), pieces:
+ *               pg_event_ticket_move_pieces_left()) and more
  */
 function pg_event_ticket_move_dates(array $line, array $user, $from, $limit, $now, $full = false)
 {
@@ -365,7 +382,8 @@ function pg_event_ticket_move_dates(array $line, array $user, $from, $limit, $no
             $why = pg_event_ticket_move_full($line['pieces'], $kind, $spots, $sold);
 
             if ($full || ($why === '')) {
-                $dates[] = array('event_id' => $event_id, 'number' => $number, 'windows' => $windows, 'spots' => $spots, 'full' => $why);
+                $dates[] = array('event_id' => $event_id, 'number' => $number, 'windows' => $windows, 'spots' => $spots, 'full' => $why,
+                    'pieces' => pg_event_ticket_move_pieces_left($kind, $spots, $sold));
             }
         }
     }
@@ -548,7 +566,7 @@ function pg_event_ticket_move_stored($order_item_id, array $from, array $to, arr
     $old_date = pg_stock_notify_event_date($old, $was[1]);
 
     if (((int) ($old['reservations'] ?? 0) === 1) && ((int) ($old['limit_reservations'] ?? 0) === 1) && ($open > 0)
-        && pg_reservation_spots_write($was[0], $old_date, 'give', $open)) {
+        && pg_reservation_spots_write($was[0], $old_date, 'give', $open, 0, $had, $id)) {
         $out['freed'][] = array($was[0], $old_date);
     }
 
@@ -599,6 +617,7 @@ function pg_event_ticket_move($order_item_id, array $from, array $to, $tell, arr
 
     $steps = array(
         function () use ($line, $from, $to, $after) {
+            $line['piece_places'] = pg_event_ticket_piece_places($to[0], $line['product_id']);
             pg_announce('calendar_event.reservation_moved', pg_event_ticket_line_event($line, $to[0], $to[1], $after) + array('from_id' => $from[0], 'from_recurrence_number' => $from[1]));
         },
         function () use ($line, $from, $to) {
@@ -634,7 +653,8 @@ function pg_event_ticket_move($order_item_id, array $from, array $to, $tell, arr
  * What an event about a changed reservation line carries of it, as
  * calendar_event.reserved does (pg_order_reservation_event()). Pure.
  *
- * @param array $line   pg_event_ticket_move_line()
+ * @param array $line   pg_event_ticket_move_line(), with piece_places (1 when
+ *                      left out)
  * @param int   $event_id the event it is on now
  * @param int   $number
  * @param array $side   pg_calendar_event_notice_side() of that event
@@ -651,6 +671,7 @@ function pg_event_ticket_line_event(array $line, $event_id, $number, array $side
         'id'                => (int) $event_id,
         'recurrence_number' => (int) $number,
         'quantity'          => (int) $line['pieces'],
+        'places'            => (int) $line['pieces'] * max(0, (int) ($line['piece_places'] ?? 1)),
         'order_item_id'     => (int) $line['order_item_id'],
         'order_id'          => (int) $line['order_id'],
         'order_number'      => pg_event_number($line['order_number']),

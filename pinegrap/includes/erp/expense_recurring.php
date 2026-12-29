@@ -401,7 +401,7 @@ function erp_expense_recurrence_create_locked($expense_id, $options, $user_id, $
     $method = $pay ? (string) ($options['payment_method'] ?? 'cash') : '';
 
     if ($pay) {
-        if (($refusal = erp_expense_till_refusal($cash_account_id, strtoupper((string) $expense['currency']))) !== '') {
+        if (($refusal = erp_expense_till_refusal($cash_account_id, strtoupper((string) $expense['currency']), $expense['exchange_rate'] ?? 1)) !== '') {
             return $fail($refusal);
         }
         if (!in_array($method, erp_cash_payment_methods(), true)) {

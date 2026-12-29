@@ -168,6 +168,7 @@ function erp_order_flow_state($order_id)
             " . (erp_invoiced_outside_ready() ? 'erp_invoiced_outside' : '0 AS erp_invoiced_outside') . ",
             " . (pg_schema_has('orders', 'follows_kind') ? 'follows_kind' : "'' AS follows_kind") . ",
             payment_method, transaction_id, refunded_amount, refund_status, tax,
+            " . erp_order_flow_gift_refunded_sql(pg_schema_has('order_refunds', 'refund_type')) . " AS refunded_gift_card,
             billing_company, billing_first_name, billing_last_name, billing_address_1, billing_address_2,
             billing_city, billing_state, billing_zip_code, billing_country, billing_email_address, billing_phone_number
         FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
@@ -366,7 +367,7 @@ function erp_order_flow_state($order_id)
 
     if ($provider === '' && (!is_array($invoice) || ((string) ($invoice['edoc_status'] ?? 'none') === 'none'))) {
         $step['state'] = 'unavailable';
-        $step['reason'] = lang('No e-document provider is selected on the E-Invoice card of the commerce settings; the invoice stays a PDF.');
+        $step['reason'] = lang('No e-document provider is selected on the E-Invoice card of the accounting settings; the invoice stays a PDF.');
     } elseif ((!is_array($invoice) || ((string) $invoice['status'] === 'draft')) && ((string) $order['status'] === 'cancelled')) {
         // A cancelled order is not invoiced (the invoice step says so), so
         // nothing is waiting to be made official either.
@@ -483,11 +484,16 @@ function erp_order_flow_state($order_id)
     } elseif (($delivery = erp_waybill_order_address($order_id))['code'] === 'no_goods') {
         $step['state'] = 'unavailable';
         $step['reason'] = $delivery['error'];
+    } elseif ($delivery['code'] === 'proof_waits') {
+        $step['state'] = 'blocked';
+        $step['disabled_action'] = 'waybill';
+        $step['reason'] = $delivery['error'];
     } else {
         $step['state'] = 'ready';
         $step['action'] = 'waybill';
         $step['reason'] = lang('The note takes the order\'s items, its first recipient and the carrier recorded on the order.')
-            . ((is_array($delivery['units']) && ($delivery['units']['offered'] < $delivery['units']['left']))
+            . ((is_array($delivery['units']) && $delivery['units']['waits']) ? ' ' . erp_waybill_units_waits_text($delivery['units']) : '')
+            . ((is_array($delivery['units']) && !$delivery['units']['waits'] && ($delivery['units']['offered'] < $delivery['units']['left']))
                 ? ' ' . lang(array('string' => 'Recorded as sent: {var:1} of {var:2}. The note lists those.', 'vars' => array(erp_quantity_text($delivery['units']['offered']), erp_quantity_text($delivery['units']['left'])))) : '');
         $step['links'][] = array('label' => lang('Write it on the form'), 'url' => is_array($invoice) ? ('add_erp_waybill.php?invoice_id=' . (int) $invoice['id']) : ('add_erp_waybill.php?order_id=' . $order_id));
     }
@@ -519,9 +525,13 @@ function erp_order_flow_state($order_id)
     // either has happened, the card adds the two steps that put the books
     // right - the document, then the money - each a click, prefilled.
     $cancelled = ((string) $order['status'] === 'cancelled');
-    $refunded = (int) ($order['refunded_amount'] ?? 0);
+    $refunded = erp_order_flow_refunded($order);
 
-    if (($cancelled || ($refunded > 0)) && is_array($invoice_row) && ((string) $invoice_row['status'] !== 'draft')) {
+    $reversed = ($cancelled || ($refunded > 0));
+
+    // So does a return closed with no refund, of an order nothing was paid on
+    // yet: its return invoice is the customer's credit.
+    if (is_array($invoice_row) && ((string) $invoice_row['status'] !== 'draft') && ($reversed || erp_order_flow_returned_unpaid($order_id))) {
         foreach (erp_order_flow_reverse_steps($order, $invoice_row, $account, $provider_label) as $key => $reverse_step) {
             $steps[$key] = $reverse_step;
         }
@@ -640,6 +650,33 @@ function erp_order_flow_invoice_row($order)
 }
 
 /**
+ * What returns gave back of the part a gift card or store credit paid, in
+ * minor units. orders.refunded_amount holds payment money alone.
+ *
+ * @param bool $ready order_refunds.refund_type exists
+ * @return string SQL expression over the orders row
+ */
+function erp_order_flow_gift_refunded_sql($ready)
+{
+    return $ready
+        ? "(SELECT COALESCE(SUM(order_refunds.amount_cents), 0) FROM order_refunds WHERE order_refunds.order_id = orders.id AND order_refunds.refund_type = 'return_gift_card')"
+        : '0';
+}
+
+/**
+ * Everything given back of an order: the payment money and the gift card
+ * part. The invoice carries both, so its return invoices are measured
+ * against both. Pure.
+ *
+ * @param array $order refunded_amount, refunded_gift_card
+ * @return int minor units
+ */
+function erp_order_flow_refunded($order)
+{
+    return max(0, (int) ($order['refunded_amount'] ?? 0)) + max(0, (int) ($order['refunded_gift_card'] ?? 0));
+}
+
+/**
  * Whether the returns raised against an invoice have taken all of it back.
  *
  * Measured in money: the returns that stand give back the invoice's total.
@@ -682,7 +719,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     $currency = strtoupper(trim((string) $invoice['currency']));
     $returned = erp_invoice_returned_total($invoice_id);
     $grand = (int) $invoice['grand_total'];
-    $refunded = (int) ($order['refunded_amount'] ?? 0);
+    $refunded = erp_order_flow_refunded($order);
     $steps = array();
 
     // ------------------------------------------------------ the document
@@ -762,9 +799,12 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         } else {
             $step['reason'] = trim((($has_edoc && ((string) $cancellable['reason'] !== '')) ? (string) $cancellable['reason'] . ' ' : '') . lang('The form comes up with every line.'));
         }
-    } elseif ($refunded > $returned) {
+    } elseif (($refunded > $returned) && (erp_order_flow_refund_uncovered($order_id, $refunded, $returned) > 0)) {
         $step['goto'] = array('label' => lang('Issue the return invoice'), 'url' => $return_url, 'icon' => 'bi-arrow-counterclockwise');
         $step['reason'] = erp_order_flow_refund_cover_reason($refunded, $returned, $currency);
+    } elseif (($refunded === 0) && erp_order_flow_credit_open($order_id, $returned)) {
+        $step['goto'] = array('label' => lang('Issue the return invoice'), 'url' => $return_url, 'icon' => 'bi-arrow-counterclockwise');
+        $step['reason'] = lang('Goods came back with no refund, and no return invoice takes them off the customer\'s account yet. The return form comes up with them.');
     } else {
         $step['state'] = 'done';
         $step['title'] = lang('The refunds are covered by return invoices');
@@ -783,7 +823,11 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         $step['facts'][] = lang(array('string' => '{var:1} paid back on {var:2}', 'vars' => array(erp_money_out_currency((int) ($refund['cash'] ?? $refund['amount']), (string) $refund['currency']), prepare_form_data_for_output($refund['doc_date'], 'date'))));
     }
 
-    if ($steps['reverse']['state'] !== 'done') {
+    // Goods that came back unpaid are credited on the account alone, unless
+    // money came in for the order since.
+    $unpaid = !$cancelled_order && ($refunded === 0) && ($money['in'] === 0) && empty($money['refunds']);
+
+    if (($steps['reverse']['state'] !== 'done') && !$unpaid) {
         $step['reason'] = empty($money['refunds'])
             ? lang('Recorded once the sale has been taken back.')
             : lang('This payment is in the till already. The step is finished once the sale has been taken back.');
@@ -792,6 +836,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         // so here rather than sending the clerk to a refusal.
         $step['state'] = 'blocked';
         $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back.', 'vars' => erp_money_out_currency($money['owed'], $money['currency']))) . ' ' . erp_order_flow_refund_refusal(false);
+        $step['reason'] = rtrim($step['reason'] . ' ' . erp_order_flow_refund_marked($order));
     } elseif ($money['owed'] > 0) {
         $step['state'] = 'ready';
         $step['goto'] = array(
@@ -805,12 +850,12 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         if ($money['guessed']) {
             $step['reason'] .= ' ' . lang('The figure is the account\'s credit; if part of it belongs to another sale, change it on the form.');
         }
-        if ((string) ($order['refund_status'] ?? '') === 'refunded') {
-            $step['reason'] .= ' ' . lang('The card payment has already been refunded through the payment provider.');
-        }
+        $step['reason'] = rtrim($step['reason'] . ' ' . erp_order_flow_refund_marked($order));
     } elseif (($money['in'] === 0) && empty($money['refunds'])) {
         $step['state'] = 'unavailable';
-        $step['reason'] = lang('No receipt was recorded for this order, so there is no money to record going back. A card payment that reached the bank without a receipt in the ERP is not in the tills either.');
+        $step['reason'] = (($money['return_paid'] ?? 0) > 0)
+            ? lang('A return paid this order, so there is no money to record going back here: the first order gives it back, once that return is refunded.')
+            : lang('No receipt was recorded for this order, so there is no money to record going back. A card payment that reached the bank without a receipt in the ERP is not in the tills either.');
     } else {
         $step['state'] = 'done';
         $step['title'] = lang('Nothing is owed to the customer');
@@ -821,12 +866,72 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
 }
 
 /**
+ * What the money step adds once the order says its refund was made: only the
+ * till's record is missing, and the money must not go back again.
+ *
+ * @param array $order
+ * @return string '' while the refund is not recorded
+ */
+function erp_order_flow_refund_marked($order)
+{
+    if ((string) ($order['refund_status'] ?? '') !== 'refunded') {
+        return '';
+    }
+
+    return erp_order_flow_paid_by_card($order)
+        ? lang('The card payment has already been refunded through the payment provider.')
+        : lang('On the order the refund is marked as processed.');
+}
+
+/**
+ * erp_order_refund_uncovered(), its file read only when it is asked.
+ *
+ * @param int $order_id
+ * @param int $refunded
+ * @param int $returned
+ * @return int
+ */
+function erp_order_flow_refund_uncovered($order_id, $refunded, $returned)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+
+    return erp_order_refund_uncovered($order_id, $refunded, $returned);
+}
+
+/**
+ * erp_order_returned_unpaid(), its file read only when it is asked.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function erp_order_flow_returned_unpaid($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+
+    return erp_order_returned_unpaid($order_id);
+}
+
+/**
+ * erp_order_credit_open(), its file read only when it is asked.
+ *
+ * @param int $order_id
+ * @param int $returned
+ * @return bool
+ */
+function erp_order_flow_credit_open($order_id, $returned)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+
+    return erp_order_credit_open($order_id, $returned);
+}
+
+/**
  * What the reverse step says of a refund the return invoices do not cover
  * yet. Both amounts are in the order's currency, which is its invoice's
  * (erp_order_invoice_currency()): printed with the home currency's symbol, a
  * refund of 25.00 EUR read as 25.00 in the home currency.
  *
- * @param int    $refunded  orders.refunded_amount
+ * @param int    $refunded  erp_order_flow_refunded()
  * @param int    $returned  What the invoice's returns give back (erp_invoice_returned_total())
  * @param string $currency  The invoice's currency
  * @return string
@@ -877,9 +982,19 @@ function erp_order_flow_refund_method(array $receipts, array $refunds, $order)
         return (string) key($methods);
     }
 
-    $card = ((string) ($order['transaction_id'] ?? '') !== '') || (stripos((string) ($order['payment_method'] ?? ''), 'card') !== false);
+    return erp_order_flow_paid_by_card($order) ? 'card' : 'cash';
+}
 
-    return $card ? 'card' : 'cash';
+/**
+ * Whether an order was paid through a payment provider, by its own row: a
+ * bank transfer and money taken by hand leave no transaction. Pure.
+ *
+ * @param array $order orders row
+ * @return bool
+ */
+function erp_order_flow_paid_by_card($order)
+{
+    return ((string) ($order['transaction_id'] ?? '') !== '') || (stripos((string) ($order['payment_method'] ?? ''), 'card') !== false);
 }
 
 /**
@@ -888,8 +1003,9 @@ function erp_order_flow_refund_method(array $receipts, array $refunds, $order)
  * receipts: allocated to the invoice, plus recorded from the order's card
  *      (order_id) and not allocated to it, plus what went back to the customer
  *      while it pays another invoice (pg_refund_elsewhere_gone());
- * worth: what the sale is still worth - nothing once the invoice is
- *      cancelled, otherwise the invoice less its returns;
+ * worth: what the sale is still worth in payment money - nothing once the
+ *      invoice is cancelled, otherwise the invoice less its returns and less
+ *      what gift cards still pay of it (erp_order_flow_money_worth());
  * refunds: payments recorded from the order's card. Payment money a return
  *      gave back as store credit is not owed any more either.
  *
@@ -900,11 +1016,12 @@ function erp_order_flow_refund_method(array $receipts, array $refunds, $order)
  * An invoice cancelled from the card frees its allocations first, so the
  * money that paid it is no longer tied to it. Then the account's credit is
  * the only measure left, and the figure is marked as a guess for the form.
- * An invoice of 0.00 took no money, so nothing is guessed for it.
+ * An invoice of 0.00 took no money, so nothing is guessed for it, and of an
+ * exchange order no more than what its buyer paid beside the return.
  *
  * @param array $order
  * @param array $invoice
- * @return array ['currency' => string, 'in' => int, 'worth' => int, 'receipts' => array, 'refunds' => array, 'owed' => int, 'guessed' => bool]
+ * @return array ['currency' => string, 'in' => int, 'worth' => int, 'receipts' => array, 'refunds' => array, 'owed' => int, 'guessed' => bool, 'return_paid' => int]
  *               in, worth and owed in minor units of currency; each refund in its own currency
  */
 function erp_order_flow_money($order, $invoice)
@@ -925,17 +1042,25 @@ function erp_order_flow_money($order, $invoice)
     $store_credit = erp_store_credit_posted($order_id);
     $cancelled = ((string) $invoice['status'] === 'cancelled');
     $worth = $cancelled ? 0 : max(0, (int) $invoice['grand_total'] - erp_invoice_returned_total($invoice_id));
+
+    // The invoice carries the whole sale, the receipts the payment money alone:
+    // what gift cards and store credit still pay of it is no payment money's.
+    if (($worth > 0) && ((int) ($invoice['gift_card_total'] ?? 0) > 0)) {
+        $worth = erp_order_flow_money_worth($worth, (int) $invoice['gift_card_total'],
+            (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . $order_id . "'")), pg_order_gift_card_owed($order_id));
+    }
+
     $base = erp_base_currency();
     $rate = (float) $invoice['exchange_rate'];
 
     // What a return paid of an exchange order is not owed back here.
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
-    $settled = $store_credit['amount'] + erp_order_exchange_owed_off($order_id, $invoice);
+    $settled = $store_credit['amount'] + erp_order_exchange_owed_off($order_id, $invoice) + erp_order_exchange_given($order_id);
 
     $money = erp_order_flow_money_count($receipts, $refunds, $worth, $settled, $currency, function ($code, $date) use ($currency, $rate) {
         return erp_fx_day_rate($code, $date, $currency, $rate);
     });
-    $money += array('receipts' => $receipts, 'refunds' => $refunds, 'guessed' => false);
+    $money += array('receipts' => $receipts, 'refunds' => $refunds, 'guessed' => false, 'return_paid' => pg_order_return_paid(array('id' => $order_id)));
 
     // A cancelled invoice has no allocations left to count. If nothing tied
     // to the order says what came in, the account's credit stands in for it
@@ -948,6 +1073,11 @@ function erp_order_flow_money($order, $invoice)
         && !(pg_schema_has('order_refunds', 'refund_type') && ((int) db_value("SELECT COUNT(*) FROM order_refunds
             WHERE order_id = '" . $order_id . "' AND refund_type = 'credit'") > 0))) {
         $owed = 0;
+        $grand = (int) $invoice['grand_total'];
+
+        // The account's credit is the first order's as far as a return paid
+        // this one, and that order offers it itself.
+        $exchanged = min($grand, erp_order_exchange_guess_off($order_id));
 
         // The credit in the invoice's own currency; without one the money
         // came in the home currency.
@@ -955,7 +1085,7 @@ function erp_order_flow_money($order, $invoice)
             $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount ELSE -amount END), 0)
                 FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'
                   AND currency = '" . escape($currency) . "' AND kind <> 'fx_diff'") - erp_held_deposit_position((int) $invoice['account_id'], $currency);
-            $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total'] - $store_credit['amount']);
+            $owed = erp_order_flow_guessed_owed($balance, $grand - $store_credit['amount'] - $exchanged);
         }
 
         if ($owed > 0) {
@@ -963,7 +1093,8 @@ function erp_order_flow_money($order, $invoice)
         } else {
             $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
                 FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'") - erp_held_deposit_position((int) $invoice['account_id']);
-            $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base'] - $store_credit['base']);
+            $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base'] - $store_credit['base']
+                - (int) round((int) $invoice['grand_total_base'] * $exchanged / $grand));
             $money['currency'] = ($owed > 0) ? $base : $currency;
         }
 
@@ -975,6 +1106,25 @@ function erp_order_flow_money($order, $invoice)
     }
 
     return $money;
+}
+
+/**
+ * What of an invoice still stands on payment money: the sale less the part
+ * its gift cards and store credit still pay. A refund gives payment money
+ * back first, so that part stays on the goods kept until the money is gone.
+ * Pure.
+ *
+ * @param int $worth     the invoice less its returns
+ * @param int $gift_card the invoice's gift card part, in its currency
+ * @param int $redeemed  what the cards gave, in the order's currency
+ * @param int $left      what of that no return gave back
+ * @return int minor units of the invoice's currency
+ */
+function erp_order_flow_money_worth($worth, $gift_card, $redeemed, $left)
+{
+    $held = ((int) $redeemed > 0) ? (int) round(max(0, (int) $gift_card) * min(1, max(0, (int) $left) / (int) $redeemed)) : 0;
+
+    return max(0, (int) $worth - $held);
 }
 
 /**

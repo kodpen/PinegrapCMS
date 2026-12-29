@@ -20,6 +20,7 @@ module: mail_queue_list
 
 ## What does Retry do while the queue is inactive?
 - With neither the general job nor `mail_job.php` run in 15 minutes (`pg_mail_job_alive()` false) nothing works the queue, so a requeued row waited for Run now while the notice said "next run" (#5954). Retry now sends that one row at once: `pg_mail_queue_run(1, 20, $id)` (the third argument limits the run to that id). Sent: "The message was sent."; not sent: a warning that it waits until Run now.
+- The same while a job runs but does not come soon (`core/mail-queue-hourly-job.md`): Retry sends at once, and the state line reads "Queue for bulk e-mail only".
 
 ## Other fixes on the screen?
 - A non-string `mail_action` reads as empty (`is_string()`, like `sms_action`); `mail_action[]=` printed "Array to string conversion" (#5952).

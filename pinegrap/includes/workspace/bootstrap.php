@@ -25,6 +25,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// A tool or a test may load the module without functions.php.
+if (function_exists('pg_memory_limit_load')) {
+    pg_memory_limit_load(__FILE__);
+}
+
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/rows_ahead.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');

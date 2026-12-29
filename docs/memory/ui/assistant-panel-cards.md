@@ -23,6 +23,7 @@ module: assistant_panel
 
 ## What are the link buttons?
 - `ws_talk_link_buttons()`: first the panel screens of the reports the request read (`ws_talk_report_screens()`: visitors, traffic, top content, page clicks open `visitors.php`; the others their own), then the reader's screens the answer links (`workspace/assistant-screen-links.md`), then the records the answer tags that resolve for the reader with an address (`ws_refs_resolve()`: known, not gone); people, groups, applications and messages give none. Each target once, at most 4, same tab.
+- A report's button opens its screen on the days that were read (`ws_talk_report_link()`, #22697): before, only the page report did, and "last month's VAT" opened this month. The Search Console and not found screens take no days.
 - Any other web address in the answer is never a button.
 
 ## Tests?

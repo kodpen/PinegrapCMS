@@ -2352,7 +2352,8 @@ Work through the queue:
           object of market id => minor units, only the markets to change; null
           takes one off), address (the last part of its page's address, which
           no other product or product group has), barcode (only added,
-          never taken off), hs_code, origin_country (2-letter code),
+          never taken off), content (what one of it contains, an amount with
+          its unit such as "250 g", "0.75 l" or "6 piece"; "" takes it off), hs_code, origin_country (2-letter code),
           preorder_date (YYYY-MM-DD, the day it ships from; "" ends the
           pre-order), stock_by_location (an object of stock location id =>
           units there), shelf (an object of stock location id => shelf address,
@@ -2362,7 +2363,9 @@ Work through the queue:
           access it sells open when the order is paid, on for a new product),
           proof_required (an order of it waits for an approved proof),
           withdrawal_exempt (why the buyer has no right of withdrawal, a code
-          such as made_to_order; "" is that they have it),
+          such as made_to_order; "" is that they have it, but for the
+          selection_type donation, a donation or a payment on an account, which
+          has none; there "purchase" says that the buyer has it),
           primary_weight_points, secondary_weight_points,
           container_required, preparation_time (days), selection_type
           (checkbox, quantity, donation or autoselect), default_quantity and
@@ -2427,9 +2430,13 @@ Work through the queue:
           one's). After a cancelling step: can_now.after_cancelled. label
           buys the shipping label of one address (address_id; where the order
           has several, ask the person which) and takes the store's right alone;
-          the service may charge for it. paid (records the payment it waits for)
-          and credit (what a cancelled order owes, as store credit) take no
-          field, refund (money back through the payment service, of an order
+          the service may charge for it. paid (records the payment it waits for:
+          no field for the whole; for a part of it, the rest after one or a
+          named till amount, minor units, and cash_account_id as for an
+          invoice's payment, with the ERP and cash rights and an issued
+          invoice; after a part the order goes on waiting) and
+          credit (what a cancelled order owes, as store credit; no field),
+          refund (money back through the payment service, of an order
           not cancelled) amount or nothing for all that is left, which cancels
           the order: the site puts the amount on the card; all mail by
           themselves.
@@ -2489,6 +2496,13 @@ Work through the queue:
           ask, or why it cannot be recorded. An order's invoice is made by the
           order's action invoice and paid here too; an order that waits for its
           payment takes the order's action paid instead.
+        erp_make (create, update): goods used up and the goods made from them.
+          used and made, each a list of texts "product_id x quantity" ("88 x 3",
+          "88 x 1.5"), a product once in all; optional make_date (YYYY-MM-DD,
+          today when left out, never later), share_by (weight|quantity) and
+          note (255). A saved one is only undone: update with status cancelled
+          and cancel_reason, then a new one. A person applies each. Read them
+          with GET /erp/makes.
         product_group (update, create, delete, add, remove): name, title,
           short_description, full_description, meta_description, meta_keywords,
           keywords, enabled. A new one also takes parent_id (a group id; the top of
@@ -2510,8 +2524,9 @@ Work through the queue:
           need are not deleted.
         form (update, reply, contact): complete, answers - a submitted form (a
           #form tag); answers is an object of field name => new answer for its
-          text fields (text box, text area, e-mail address), only the ones to
-          change. reply e-mails its sender message, plain text. contact ties it
+          text fields (text box, text area, e-mail address) and its dates and
+          times (YYYY-MM-DD, HH:MM, YYYY-MM-DD HH:MM in the site's time zone) and
+          choices of one answer (one of the options), only the ones to change. reply e-mails its sender message, plain text. contact ties it
           to the contact it is from: contact, one contact id with its e-mail
           address; where several have it, ask which, then add chosen true.
         file (update, delete): description, folder_id (moves it), content (the

@@ -150,6 +150,8 @@ function api_send($status_code, $body, $error_code = '') {
 
 		$body = api_unread_answered($body, api_unread_note());
 
+		$body = api_null_answered($body, api_null_note());
+
 	}
 
 	// Anything the shared code printed on the way here - a notice out of
@@ -467,7 +469,10 @@ function api_response_fields($body) {
 
 	}
 
-	return $trim($body);
+	$kept = $trim($body);
+
+	// A record with none of the named fields and no id is still an object.
+	return (($kept === array()) && !empty($body) && (array_values($body) !== $body)) ? (object)array() : $kept;
 
 }
 

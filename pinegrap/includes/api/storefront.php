@@ -334,7 +334,7 @@ function api_storefront_routes() {
 			'status'  => array(201, 200),
 			'summary' => 'Ask to send back goods of an order',
 			'description' => 'Records the request as the website\'s order page does, by the same rules: the customer gets the same e-mail and the shop the same notice. What can be asked for is in return_options of GET /storefront/customer/orders/{number}. The same request sent again within a minute is 200 with the return it repeats. The customer has ten return actions an hour, the website\'s included, then 429 with Retry-After.',
-			'details' => '409 returns_off: customers cannot ask for returns on this site. 409 not_sent: the goods have not left yet. 409 delivery_date_unknown: the delivery date is not known yet. 409 return_period_ended: the last day has passed. 409 order_not_returnable: a cancelled order. 409 no_shipping_address: nothing of the order was shipped. 409 return_in_progress: another request for the order is being written, try again. More of a line than is left is 422 on items.',
+			'details' => '409 returns_off: customers cannot ask for returns on this site. 409 not_sent: the goods have not left yet. 409 delivery_date_unknown: the delivery date is not known yet. 409 return_period_ended: the last day has passed. 409 order_not_returnable: a cancelled order. 409 no_shipping_address: nothing of the order was shipped. 409 return_in_progress: another request for the order is being written, try again. More of a line than is left is 422 on items, and so is a line with withdrawal_exempt in return_options (a product without the right of withdrawal) with a reason whose shop_fault is false.',
 			'params'  => array(
 				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
 				array('name' => 'shipment_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The delivery the goods came in. Optional while the order went to one address.'),
@@ -409,7 +409,7 @@ function api_storefront_routes() {
 			'dry_run' => true,
 			'returns' => 'StorefrontProof',
 			'summary' => 'Approve a proof or ask for changes',
-			'description' => 'Records the customer\'s answer as the website\'s proof page does and mails the shop. Show the customer the file first: an approval is what the goods are made by, and an answer is given once. The same answer sent again is 200 and mailed once. 409 proof_changed: a newer version was sent, read the order again. 409 proof_answered: it was answered already. 409 proof_file_gone: the file is no longer there, the shop has to send it again. 409 proof_answered_often: ten answers to one line within an hour. 409 order_cancelled. 409 order_line_given_back: the item was refunded in full.',
+			'description' => 'Records the customer\'s answer as the website\'s proof page does and mails the shop. Show the customer the file first: an approval is what the goods are made by, and an answer is given once. The same answer sent again is 200 and mailed once. 409 proof_changed: a newer version was sent, read the order again. 409 proof_answered: it was answered already. 409 proof_file_gone: the file is no longer there, the shop has to send it again. 409 proof_answered_often: ten answers to one line within an hour. 409 order_cancelled. 409 order_line_given_back: the item was refunded in full. 409 order_booking_over: the booking this order is the deposit of was cancelled or has ended.',
 			'params'  => array(
 				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The version whose can_answer is true.'),
@@ -547,6 +547,7 @@ function api_storefront_routes() {
 			'id'      => 'storefront.cart.shipping_methods',
 			'method'  => 'GET',
 			'path'    => '/storefront/cart/shipping-methods',
+			'also_answers' => array('409' => 'nothing_to_ship: the cart holds nothing that is shipped, or the site does not ship. address_undeliverable: an item of the cart cannot be shipped to this address. arrival_date_unavailable: not by the arrival day asked for.'),
 			'scope'   => 'storefront:read',
 			'handler' => 'api_storefront_cart_shipping_methods',
 			'cart_token' => true,
@@ -666,6 +667,7 @@ function api_storefront_routes() {
 			'id'      => 'storefront.checkout.documents',
 			'method'  => 'GET',
 			'path'    => '/storefront/checkout/documents',
+			'also_answers' => array('409' => 'checkout_incomplete: the checkout is not filled in yet; field names what is left.'),
 			'scope'   => 'storefront:checkout',
 			'handler' => 'api_storefront_checkout_documents',
 			'cart_token' => true,
@@ -725,7 +727,7 @@ function api_storefront_checkout_params() {
 		'zip'        => array(50, 'Asked for where the country has one.'),
 		'phone'      => array(50, '4 to 15 digits with spaces, + - . / ( ) between them.'),
 		'po_number'  => array(50, 'The buyer\'s own purchase order number.'),
-		'tax_number' => array(50, 'For the invoice: VKN or TCKN in Turkey, the VAT number in the EU, where a confirmed one of another member state than the shop\'s means no VAT on what is delivered there.'),
+		'tax_number' => array(20, 'For the invoice: VKN or TCKN in Turkey, the VAT number in the EU, where a confirmed one of another member state than the shop\'s means no VAT on what is delivered there.'),
 		'tax_office' => array(100, 'Sent with tax_number: a new number clears the office.'),
 		'note'       => array(1000, 'The buyer\'s note to the shop, plain text.')
 	) as $name => $rule) {

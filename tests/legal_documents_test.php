@@ -92,6 +92,21 @@ function test_legal_documents_line_names_the_repeat()
 	pg_assert_false(strpos(pg_legal_document_lines_html(array($line + array('repeat' => '')), 'legal_documents_test_money'), '<small>'), 'a line sold once');
 }
 
+// Two dates of one event are told apart by the event and its hours.
+function test_legal_documents_line_names_the_reserved_event()
+{
+	$line = array('name' => 'Adult', 'quantity' => 2, 'unit_price' => 2500, 'line_total' => 5000);
+	$html = pg_legal_document_lines_html(array($line + array('event' => 'Viewing <night>, 8 January 2027 22:30 - 01:30', 'repeat' => 'Every month.')), 'legal_documents_test_money');
+
+	pg_assert_contains('<td>Adult<br><small>Viewing &lt;night&gt;, 8 January 2027 22:30 - 01:30</small><br><small>Every month.</small></td>', $html, 'the event under the name');
+	pg_assert_same(pg_legal_document_lines_html(array($line), 'legal_documents_test_money'), pg_legal_document_lines_html(array($line + array('event' => '')), 'legal_documents_test_money'), 'a line that reserves nothing');
+
+	$section = legal_documents_test_function_source((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'pg_legal_documents_for_order');
+
+	pg_assert_contains('order_items.calendar_event_id', $section);
+	pg_assert_contains("pg_calendar_event_reserved((int) \$item['calendar_event_id'], (int) \$item['recurrence_number'])", $section, 'as the cart and the order read it');
+}
+
 // Zero amounts leave their field empty (so [[...]] drops the row), the total
 // and subtotal always print, and both discounts add up.
 function test_legal_documents_values_from_order()
@@ -528,7 +543,7 @@ function test_legal_documents_time_text()
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
 
-	pg_assert_false(strpos($source, "'date and time'"), 'no time is printed with the legacy formatter');
+	pg_assert_same(0, preg_match("/prepare_form_data_for_output\([^;]*'date and time'/", $source), 'no time is printed with the legacy formatter');
 	pg_assert_contains('pg_legal_document_time_text($accepted)', legal_documents_test_function_source($source, 'pg_legal_documents_panel_card'), 'the panel card prints it the same way');
 }
 

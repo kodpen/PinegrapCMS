@@ -23,6 +23,6 @@ donation line of price 0 (bug #7744).
 
 ## What does the drop-down layout do with a donation of price 0?
 
-It refuses it ("Sorry, … is not currently available." on `product_id`):
-the layout has no amount box, so the line would be of amount 0. The price
-is read after `pg_market_cart_sync()` ([[order-form-hunt]]).
+It takes the amount typed in the page's box (`donation_amount`, #22836) and
+says why when it cannot (`product-page-donation-amount.md`). The price is read
+after `pg_market_cart_sync()` ([[order-form-hunt]]).

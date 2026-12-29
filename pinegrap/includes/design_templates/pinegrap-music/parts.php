@@ -1392,7 +1392,7 @@ $press_kit = function ($id, $class = 'py-5')
     $line_up = array();
     foreach ($members as $m) $line_up[] = $m['name'];
     $shots = array();
-    foreach (array('live' => lang('Live'), 'portrait' => lang('Portrait'), 'studio' => lang('Studio')) as $seed => $caption) {
+    foreach (array('live' => lang('On stage'), 'portrait' => lang('Portrait'), 'studio' => lang('Studio')) as $seed => $caption) {
         $src = $photo('press-' . $seed, 1800, 1350);
         $shots[] = $el('figure', 'col mb-0', $caption, array(
             $el('div', 'ratio ratio-4x3 rounded-3 overflow-hidden bg-body-tertiary mb-2', lang('Picture'), array(

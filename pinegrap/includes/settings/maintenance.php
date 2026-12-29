@@ -65,6 +65,7 @@ $maintenance_parts['channel'] = array('html' => '
 // opens that job's numbered steps; the drawers are printed outside the form,
 // so they travel in $pg_settings_modals.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_cron_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_job.php');
 
 $maintenance_cron_runs = pg_cron_last_runs();
 $maintenance_cron_jobs = pg_cron_jobs();
@@ -100,6 +101,7 @@ $maintenance_parts['cron'] = array('html' => '
                                     <div class="row">' . pg_maintenance_settings_switch('job_dispatch_enabled', ($job_dispatch_enabled == 1), lang('Run the jobs with the general job'), lang('A job switched on below runs with the general job, one at a time, and needs no task of its own.')) . '
                                     </div>
                                     <h4 class="pg-group-label mt-5">' . lang('Jobs') . '</h4>
+                                    ' . pg_workspace_job_line($user, false) . '
                                     ' . pg_maintenance_cron_list_html(pg_maintenance_cron_rows($maintenance_cron_jobs, $job_dispatch_selection, $maintenance_cron_inactive), ($job_dispatch_enabled == 1)) . '
                                 </div>
                             </div>
@@ -911,7 +913,7 @@ if ($maintenance_ready) {
                         // Behind a tunnel or a proxy that is not declared,
                         // the address shown is the one every visitor has.
                         . ($maintenance_my_ip_shared ? '
-                        <div class="alert theme-warning mt-3 mb-0 py-3 small">' . lang('This is the server or a proxy, not your own address: every visitor reaches the site through it, so listing it lets everyone see the site. Add it to Trusted Proxies on the Firewall card first; then this line shows your own address.') . '</div>' : '') . '
+                        <div class="alert theme-warning mt-3 mb-0 py-3 small">' . lang('This is the server or a proxy, not your own address: every visitor reaches the site through it, so listing it lets everyone see the site. Add it to Trusted Proxies in Site Settings › Firewall and HTTPS first; then this line shows your own address.') . '</div>' : '') . '
                     </div>' . pg_maintenance_settings_group(lang('Health address')) . '
                     <div class="col-12">
                         <p class="d-flex align-items-center gap-2 mb-1"><code class="text-break" id="maintenance_health_address">' . h($maintenance_health) . '</code><span class="pg-copy">' . pg_copy_button($maintenance_health, lang('Copy the address'), 'maintenance_health_address') . '</span></p>

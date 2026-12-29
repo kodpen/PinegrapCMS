@@ -69,7 +69,6 @@ $array = [
     "display_override" => ["standalone", "minimal-ui"],
     "background_color" => "#ffffff",
     "theme_color" => "#1a73e8",
-    "orientation" => "portrait-primary",
     "categories" => ["productivity"],
     "prefer_related_applications" => false,
 

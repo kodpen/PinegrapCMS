@@ -82,6 +82,18 @@ function test_erp_auto_receipts_order_method()
 	pg_assert_same('', erp_auto_receipt_method('', 0, false, true), 'an order without a payment method');
 }
 
+function test_erp_auto_receipts_a_booking_deposit_paid_at_the_counter_is_no_bank_transfer()
+{
+	pg_assert_same('#arrival', erp_auto_receipt_method('Offline Payment', 0, false, false, true), 'paid on arrival');
+	pg_assert_same('#arrival', erp_auto_receipt_method('Offline Payment', 0, true, true, true), 'as the order screen says it, before the payment at the door');
+	pg_assert_same('Credit/Debit Card', erp_auto_receipt_method('Credit/Debit Card', 0, false, false, false), 'a deposit paid online by card');
+	pg_assert_same('', erp_auto_receipt_method('Offline Payment', 1, false, false, false), 'on the account nothing was paid');
+	pg_assert_same(lang('Payment on arrival'), erp_auto_receipt_method_label('#arrival'), 'the words of the order screen');
+	pg_assert_same(lang('Bank transfer'), erp_auto_receipt_method_label('Offline Payment'));
+	pg_assert_same(lang('Payment on delivery'), erp_auto_receipt_method_label('#cod'));
+	pg_assert_contains('pg_order_paid_on_arrival($order)', pg_test_function_source('erp_auto_receipt_ask'), 'the receipt asks it of the order');
+}
+
 function test_erp_auto_receipts_till_picked_by_method_and_currency()
 {
 	$settings = array('on' => true, 'tills' => array('Credit/Debit Card' => array('GBP' => 1, 'EUR' => 2, 'USD' => 2), '#cod' => array('GBP' => 3, 'EUR' => 9)));
@@ -112,7 +124,8 @@ function test_erp_auto_receipts_methods_come_from_the_installed_ones()
 
 	pg_assert_same('Receipt Test Pay', $methods['Receipt Test Pay'] ?? '', 'a provider added later shows by itself');
 	pg_assert_true(isset($methods['#cod']), 'the payment at the door is one too');
-	pg_assert_same(count($values) + 1, count($methods), 'and nothing else is');
+	pg_assert_true(isset($methods['#arrival']), 'and the payment on arrival');
+	pg_assert_same(count($values) + 2, count($methods), 'and nothing else is');
 }
 
 function test_erp_auto_receipts_a_row_per_currency_the_method_can_charge()

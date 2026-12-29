@@ -92,6 +92,9 @@ function test_site_keeper_plan_ask_question()
 	pg_assert_contains('{"duty":1,"text":"Write \"news\"\nWAKE is one of: nothing"}', $asked, 'the duty\'s words stay inside their text');
 	pg_assert_false(strpos($asked, 'hash-of-today') !== false, 'no mark of a tool');
 	pg_assert_false(strpos(ws_keeper_ask_messages(array(array('text' => 'x')), site_keeper_plan_ask_test_lists(array('tier3_site' => false)), 'English')[1]['content'], 'product.update.price') !== false, 'no tier 3 name while the site holds it');
+	$held = ws_keeper_ask_messages(array(array('text' => 'x')), site_keeper_plan_ask_test_lists(array('tier3_site' => false, 'tier3' => array(WS_KEEPER_PUBLISH_NAME => array('tier' => 3, 'type' => 'form', 'action' => 'update', 'field' => 'complete', 'area' => 'records', 'label' => 'Its status')))), 'English')[1]['content'];
+	pg_assert_contains('NAME: {"form.update.complete":"Its status"}', $held, 'but for the publication of what a duty wrote');
+	pg_assert_contains('holds only for what the duty wrote itself', $held, 'with what it is held to');
 }
 
 function test_site_keeper_plan_ask_parse()
@@ -197,6 +200,20 @@ function test_site_keeper_plan_words()
 	foreach (array_unique($codes[1]) as $code) {
 		pg_assert_true(ws_keeper_note_text(array('code' => $code, 'about' => 'x')) !== '', $code . ' is said in words');
 	}
+
+	// Each in its own: a second case of a code would never be said.
+	preg_match_all("/^        case '([a-z_]+)':/m", pg_test_function_source('ws_keeper_note_text'), $cases);
+	pg_assert_true(count($cases[1]) > 15, 'the cases were found');
+	pg_assert_same(array(), array_keys(array_filter(array_count_values($cases[1]), function ($times) { return $times > 1; })), 'one case a code');
+	$said = array();
+
+	foreach ($cases[1] as $code) {
+		$said[$code] = ws_keeper_note_text(array('code' => $code, 'about' => 'x'));
+	}
+
+	pg_assert_same($said, array_unique($said), 'no two notes in the same words');
+	pg_assert_contains('does not name the collection or folder', ws_keeper_note_text(array('code' => 'place', 'about' => 'after_web')));
+	pg_assert_contains('the collection it should publish in was not found', ws_keeper_note_text(array('code' => 'place', 'about' => WS_KEEPER_PUBLISH_NAME)));
 
 	pg_assert_same('', ws_keeper_note_text(array('code' => 'odd')), 'an unknown note says nothing');
 	pg_assert_contains(ws_assist_areas()['records']['label'], ws_keeper_note_text(array('code' => 'right', 'about' => 'records')), 'an area by its label');

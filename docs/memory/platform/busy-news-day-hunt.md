@@ -26,5 +26,6 @@ module: site_search, site_push_panel
 - #19355: no "Updated" time on an article. #19356: no way to put a video into a story.
 - #19357: two editors' changes of one text overwrite each other unseen. #19358: a replaced photo's old address dies at once.
 - Not tried: a real CDN, mail, feed reader or push service; the newsletter flow; the Fediverse; a German panel.
+- Walked since: the page cache on with an article corrected, planned and deleted: `core/site-walks-left-untried-hunt.md`.
 
 Related: docs/memory/platform/record-live-time.md, docs/memory/designer/design-template-news-publishing.md

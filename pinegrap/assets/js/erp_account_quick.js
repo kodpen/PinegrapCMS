@@ -169,6 +169,18 @@
         return !!(node.closest('[data-pg-picker-field]') && window.pgPicker && window.pgPicker.set);
     }
 
+    // The key of one opened window (includes/fn/form_saved_once.php): the same
+    // window sent again after a lost answer gets the account it opened.
+    function newKey() {
+        if (!window.crypto || !window.crypto.getRandomValues) {
+            return '';
+        }
+
+        return Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(16)), function (byte) {
+            return ('0' + byte.toString(16)).slice(-2);
+        }).join('');
+    }
+
     function open(trigger) {
         var selector = trigger.getAttribute('data-target') || '';
         var select = selector ? document.querySelector(selector) : null;
@@ -181,6 +193,7 @@
         clearAnswer();
         var kind = kindFor(trigger);
         form.elements.kind.value = kind;
+        form.elements.saved_once_key.value = newKey();
         // A supplier is usually a firm; a person is the usual buyer.
         form.querySelector('input[name="is_person"][value="' + (kind === 'supplier' ? '0' : '1') + '"]').checked = true;
         pgUI.dialog.show(modal);

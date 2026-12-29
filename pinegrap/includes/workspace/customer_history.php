@@ -266,6 +266,13 @@ function ws_customer_history_build($rights, $data, $money, $base, $limit)
             $total = ws_customer_minor($row['grand_total'] ?? 0);
             $number = ((string) $row['full_number'] !== '') ? (string) $row['full_number'] : '#' . (int) $row['id'];
             $kind = (($row['direction'] ?? '') === 'purchase') ? lang('Purchase invoice') : lang('Invoice');
+
+            // Its total has no sign: the word tells what came back from what
+            // was sold.
+            if (($row['doc_type'] ?? '') === 'return') {
+                $kind = lang('Return invoice');
+            }
+
             $detail = implode(' · ', array_filter(array((string) ($row['account_title'] ?? ''), ws_customer_date_text($row['issue_date'] ?? '')), 'strlen'));
 
             $entries[] = $entry('invoice', $row['id'], $row['created_at'] ?? 0, $kind . ' ' . $number, $detail,
@@ -475,7 +482,7 @@ function ws_customer_history_cart_quote_rows($identity, $before, $limit)
  * @param array $identity ws_customer_identity()
  * @param int   $before   0 for none
  * @param int   $limit
- * @return array[] id, direction, full_number, status, issue_date, currency, grand_total, account_title, created_at
+ * @return array[] id, direction, doc_type, full_number, status, issue_date, currency, grand_total, account_title, created_at
  */
 function ws_customer_history_invoice_rows($identity, $before, $limit)
 {
@@ -485,7 +492,7 @@ function ws_customer_history_invoice_rows($identity, $before, $limit)
         return array();
     }
 
-    return (array) db_items("SELECT i.id, i.direction, i.full_number, i.status, i.issue_date, i.currency, i.grand_total, i.created_at,
+    return (array) db_items("SELECT i.id, i.direction, i.doc_type, i.full_number, i.status, i.issue_date, i.currency, i.grand_total, i.created_at,
             a.title AS account_title
         FROM erp_invoices i
         LEFT JOIN erp_accounts a ON a.id = i.account_id

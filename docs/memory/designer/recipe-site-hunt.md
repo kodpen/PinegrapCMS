@@ -25,7 +25,8 @@ module: record_import, widgets_list_search, collection_rows
 
 ## What was left?
 - The rows' text in the site search came with #20706 (`site-search-record-rows.md`). Issues: a renamed choice in an address filter (#20707), comments without an account in an erasure (#20708).
-- Not walked: the cookbook sold as a PDF, a real mail, the page cache switched on.
+- Not walked: the cookbook sold as a PDF, a real mail.
+- Walked since: The page cache switched on: `core/site-walks-left-untried-hunt.md`.
 
 Tests: `tests/form_list_search_rows_test.php`, `tests/record_import_test.php`.
 

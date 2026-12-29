@@ -981,8 +981,8 @@ function ws_mail_away_inbox_describe($row, $actor, $base)
  */
 function ws_mail_away_days_text($away)
 {
-    // The year is said when the days run into the next one.
-    $year = (substr($away['start'], 0, 4) !== substr($away['end'], 0, 4));
+    // The year is said when one of the days is not of this one.
+    $year = (substr($away['start'], 0, 4) !== date('Y')) || (substr($away['end'], 0, 4) !== date('Y'));
     $first = ws_day_label($away['start'], $year);
 
     return ($away['start'] === $away['end']) ? $first

@@ -50,6 +50,7 @@ function e($value) { return addslashes((string) $value); }
 function pg_schema_has($table, $column = '') { return true; }
 function db($sql) { $GLOBALS['sql'][] = $sql; return true; }
 function db_item($sql) { return null; }
+function db_value($sql) { $GLOBALS['locks'][] = (strpos($sql, 'RELEASE_LOCK(') !== false) ? 'back' : 'taken'; if ((end($GLOBALS['locks']) === 'taken') && isset($GLOBALS['meanwhile'])) { $GLOBALS['task'] = $GLOBALS['meanwhile']; } return 1; }
 function db_values($sql) { return (strpos($sql, 'checklist_message_id') !== false) ? array((int) $GLOBALS['task']['id']) : array(); }
 function db_items($sql)
 {
@@ -112,11 +113,17 @@ if ($case === 'notes_newest') {
 
 	echo json_encode(array('count' => count($ids), 'first' => $ids[0], 'last' => end($ids)));
 } elseif ($case === 'item_add_after_open_code') {
-	$task = array('id' => 1, 'description' => "Run this:\n```\nphp tools/test.php");
+	$task = $GLOBALS['task'] = array('id' => 1, 'description' => "Run this:\n```\nphp tools/test.php");
 	$result = ws_task_item_add($viewer, $task, 'Check the output');
 	$items = ws_checklist_items($GLOBALS['updated']['description'] ?? '');
 
 	echo json_encode(array('ok' => $result['ok'], 'items' => array_column($items, 'text'), 'description' => $GLOBALS['updated']['description'] ?? ''));
+} elseif ($case === 'item_add_at_once') {
+	// While this one waited, another item went in.
+	$GLOBALS['meanwhile'] = array('id' => 1, 'description' => '- [ ] Of a colleague');
+	$result = ws_task_item_add($viewer, array('id' => 1, 'description' => ''), 'Mine');
+
+	echo json_encode(array('ok' => $result['ok'], 'description' => $GLOBALS['updated']['description'] ?? '', 'locks' => $GLOBALS['locks'] ?? array()));
 } elseif (($case === 'detail_guest_author') || ($case === 'detail_past_message')) {
 	$GLOBALS['past'] = ($case === 'detail_past_message');
 	$GLOBALS['message'] = array('id' => 40, 'channel_id' => 3, 'sender_kind' => ($case === 'detail_guest_author') ? 'guest' : 'user', 'sender_id' => 12,
@@ -187,6 +194,19 @@ function test_workspace_task_work_item_added_after_open_code_block()
 	pg_assert_true(strpos($result['description'], "php tools/test.php\n```") !== false, 'the code keeps its lines');
 }
 
+// Two items added to one task at the same moment are both kept.
+function test_workspace_task_work_two_items_added_at_once()
+{
+	$result = workspace_task_work_hunt_run('item_add_at_once');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, "- [ ] Of a colleague\n- [ ] Mine"), array($result['ok'] ?? null, $result['description']));
+	pg_assert_same(array('taken', 'back'), $result['locks']);
+}
+
 // A checklist a guest wrote in a guest room is shown by the guest's name.
 function test_workspace_task_work_detail_names_a_guest_author()
 {
@@ -238,4 +258,36 @@ function test_workspace_task_work_detach_keeps_whole_items()
 
 	pg_assert_same(array('Bring the form'), $result['items'] ?? null, (string) ($result['error'] ?? ''));
 	pg_assert_true($result['length'] <= 8000, 'the description stays within 8,000 characters');
+}
+
+// An item two calls make a task of at the same moment is made one: what was
+// made while the second waited is read after the wait.
+function test_workspace_task_work_item_made_a_task_once()
+{
+	$source = '
+define("PG_FUNCTIONS_DIR", sys_get_temp_dir() . "/pg-none");
+$made = false; $out = array(); $locks = array();
+function e($text) { return addslashes($text); }
+function db($sql) { return true; }
+function db_value($sql) { $GLOBALS["locks"][] = (strpos($sql, "RELEASE_LOCK(") !== false) ? "back" : "taken"; if (end($GLOBALS["locks"]) === "taken") { $GLOBALS["made"] = true; } return 1; }
+function ws_task($id) { return array("id" => $id); }
+function pg_test_check() { return $GLOBALS["made"] ? array("ok" => false, "error" => "made", "data" => array()) : array("ok" => true, "error" => "", "data" => array(), "parsed" => array()); }
+function ws_subtask_check($viewer, $task, $item) { return pg_test_check(); }
+function ws_checklist_item_task_check($viewer, $message, $item) { return pg_test_check(); }
+function ws_task_create($viewer, $data) { return array("ok" => false, "error" => "a second one", "task_id" => 0); }
+';
+
+	foreach (array('ws_checklist_in_turn', 'ws_subtask_create', 'ws_checklist_item_task') as $name) {
+		$source .= str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_work.php');", '', (string) pg_test_function_source($name)) . "\n";
+	}
+
+	$out = pg_test_php_run($source . '
+foreach (array("ws_subtask_create", "ws_checklist_item_task") as $make) { $made = false; $out[] = $make(array("id" => 1), array("id" => 5), 0)["error"]; }
+echo json_encode(array($out, $locks));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('made', 'made'), array('taken', 'back', 'taken', 'back')), $out);
 }

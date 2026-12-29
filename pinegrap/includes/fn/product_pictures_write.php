@@ -40,16 +40,19 @@ function pg_product_picture_alt_text($text)
 
 /**
  * The statements that rewrite a product's pictures: the main picture on the
- * row, the gallery rewritten (an empty list takes every picture off). Pure
- * but for the escaping.
+ * row, the gallery rewritten (an empty list takes every picture off). The new
+ * gallery goes in before the old one goes, so a refused write leaves the
+ * pictures there were; before the update the rows have no id to tell the two
+ * apart by, and the old gallery goes first. Pure but for the escaping.
  *
  * @param int        $product_id
  * @param string[]   $images file names, the main picture first
  * @param array|null $alts   pg_product_picture_key() => alt text, null before
  *                           the update that adds the order and the texts
+ * @param int        $last   the highest row id of the gallery there is now
  * @return string[]
  */
-function pg_product_images_statements($product_id, $images, $alts = null)
+function pg_product_images_statements($product_id, $images, $alts = null, $last = 0)
 {
     $product_id = (int) $product_id;
     $images = array_values(array_map('strval', (array) $images));
@@ -57,17 +60,17 @@ function pg_product_images_statements($product_id, $images, $alts = null)
         return "'" . e($alts[pg_product_picture_key($image)] ?? '') . "'";
     };
     $cover = $images ? $images[0] : '';
-    $out = array(
-        "UPDATE products SET image_name = '" . e($cover) . "'" . (($alts === null) ? '' : ', image_alt = ' . $alt($cover)) . " WHERE id = '" . $product_id . "' LIMIT 1",
-        "DELETE FROM products_images_xref WHERE product = '" . $product_id . "'",
-    );
+    $main = array("UPDATE products SET image_name = '" . e($cover) . "'" . (($alts === null) ? '' : ', image_alt = ' . $alt($cover)) . " WHERE id = '" . $product_id . "' LIMIT 1");
+    $gone = array("DELETE FROM products_images_xref WHERE product = '" . $product_id . "'" . (($alts === null) ? '' : " AND id <= '" . (int) $last . "'"));
+    $rows = array();
 
     foreach (array_slice($images, 1) as $index => $image) {
-        $out[] = "INSERT INTO products_images_xref (product, file_name" . (($alts === null) ? '' : ', sort_order, alt') . ")
-            VALUES ('" . $product_id . "', '" . e($image) . "'" . (($alts === null) ? '' : ", '" . ($index + 1) . "', " . $alt($image)) . ")";
+        $rows[] = "('" . $product_id . "', '" . e($image) . "'" . (($alts === null) ? '' : ", '" . ($index + 1) . "', " . $alt($image)) . ")";
     }
 
-    return $out;
+    $gallery = $rows ? array("INSERT INTO products_images_xref (product, file_name" . (($alts === null) ? '' : ', sort_order, alt') . ") VALUES " . implode(', ', $rows)) : array();
+
+    return ($alts === null) ? array_merge($main, $gone, $gallery) : array_merge($gallery, $main, $gone);
 }
 
 /**
@@ -100,7 +103,9 @@ function pg_product_images_write($product_id, $images, $exec = 'db', $moved = ar
         }
     }
 
-    foreach (pg_product_images_statements($product_id, $images, $texts) as $sql) {
+    $last = ($texts === null) ? 0 : (int) db_value("SELECT MAX(id) FROM products_images_xref WHERE product = '" . (int) $product_id . "'");
+
+    foreach (pg_product_images_statements($product_id, $images, $texts, $last) as $sql) {
         call_user_func($exec, $sql);
     }
 

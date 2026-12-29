@@ -111,6 +111,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             $job_dispatch_posted = array();
         }
 
+        // The button of the line that says the Workspace's job is off.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_job.php');
+
+        if (post_value(PG_WORKSPACE_JOB_BUTTON) === '1') {
+            $job_dispatch_posted[PG_WORKSPACE_JOB] = '1';
+        }
+
         // Filtered against the catalogue rather than stored as posted. The
         // dispatcher turns these names into file paths, so nothing that is not
         // a job this software ships may reach the column.
@@ -488,7 +495,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
         if (pg_maintenance_list_opens_to_all($maintenance_allow_posted, $maintenance_my_ip, pg_maintenance_ip_is_shared($maintenance_my_ip))) {
             $liveform->add_warning(lang(array(
-                'string' => '{var:1} is on the list, but it is the server or a proxy every visitor arrives through, so everyone sees the site during maintenance. Add it to Trusted Proxies on the Firewall card and list your own address instead.',
+                'string' => '{var:1} is on the list, but it is the server or a proxy every visitor arrives through, so everyone sees the site during maintenance. Add it to Trusted Proxies in Site Settings › Firewall and HTTPS and list your own address instead.',
                 'vars'   => array(h($maintenance_my_ip)),
             )));
         }

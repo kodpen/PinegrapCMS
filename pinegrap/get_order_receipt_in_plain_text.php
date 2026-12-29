@@ -1088,10 +1088,10 @@ function get_order_receipt_in_plain_text_content($order_id)
         if (pg_order_paid_with_method($payment_method, $card_type)) {
             $output_credit_debit_card_information = "\n" . lang('Paid with') . ': ' . $card_type;
         } elseif ($payment_method == 'Credit/Debit Card') {
+            // A renewal's order keeps neither: the card was given at the first order.
             $output_credit_debit_card_information =
-                "\n" .
-                lang('Card Type') . ': ' . $card_type . "\n" .
-                lang('Card Number') . ': ' . $card_number;
+                (((string) $card_type !== '') ? "\n" . lang('Card Type') . ': ' . $card_type : '')
+                . (((string) $card_number !== '') ? "\n" . lang('Card Number') . ': ' . $card_number : '');
         }
 
         $output_payment_information .=

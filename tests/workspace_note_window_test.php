@@ -138,7 +138,7 @@ function test_workspace_note_window_refused_share_stays_open()
 	pg_assert_true($ask !== '', 'ask() is found');
 
 	$answer = workspace_note_window_test_node(<<<'JS'
-var log = [], corner = [], nodes = {}, listeners = {}, dialog = null, askUp = false;
+var log = [], corner = [], nodes = {}, listeners = {}, dialog = null, askUp = false, askQueue = [];
 function node() {
 	var on = {};
 	return {

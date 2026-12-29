@@ -40,6 +40,7 @@ function workspace_my_day_questions_test_day($questions)
 {
 	return array(
 		'date'             => '2026-11-17',
+		'tasks_date'       => '2026-11-17',
 		'left_out'         => array(),
 		'tasks_open'       => 0,
 		'tasks_overdue'    => 0,

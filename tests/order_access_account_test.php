@@ -198,6 +198,31 @@ function test_order_access_membership_waits()
 	pg_assert_same(false, pg_order_access_membership_missing(array('member_id' => '', 'expiration_date' => ''), null), 'the order gave none');
 }
 
+// A right the account had before counts only when it lasts as long as what
+// the order sold: one that ended is the reason the customer bought again.
+function test_order_access_folder_given_until()
+{
+	$line = function ($folder, $days, $quantity) {
+		return array('grant_private_access' => '1', 'private_folder' => $folder, 'private_days' => $days, 'quantity' => $quantity);
+	};
+
+	$sold = pg_order_access_sold_until(array($line('7', '90', 1), $line('7', '30', 2), $line('8', '0', 1), $line('8', '30', 1), $line('9', '30', 0)), '2026-01-01');
+
+	pg_assert_same(array(7 => '2026-05-31', 8 => '9999-12-31'), $sold, 'days add up, a line without an end never ends, a refunded one sells nothing');
+
+	$row = function ($rights, $end) {
+		return array('aclfolder_rights' => $rights, 'expiration_date' => $end);
+	};
+
+	pg_assert_same(false, pg_order_access_folder_given(array(), '2026-05-31'), 'no right');
+	pg_assert_same(false, pg_order_access_folder_given(array($row('1', '2025-12-01')), '2026-05-31'), 'ended before the order');
+	pg_assert_same(false, pg_order_access_folder_given(array($row('0', '0000-00-00')), '2026-05-31'), 'taken away');
+	pg_assert_same(true, pg_order_access_folder_given(array($row('1', '2025-12-01'), $row('1', '2026-05-31')), '2026-05-31'), 'staff gave it');
+	pg_assert_same(true, pg_order_access_folder_given(array($row('1', '0000-00-00')), '9999-12-31'), 'never ends');
+	pg_assert_same(true, pg_order_access_folder_given(array($row('2', '0000-00-00')), '9999-12-31'), 'edits the folder');
+	pg_assert_same(false, pg_order_access_folder_given(array($row('1', '2027-01-01')), '9999-12-31'), 'ends, the order sold it for good');
+}
+
 // The order screen says each thing that waits in its own words.
 function test_order_access_membership_waiting_html()
 {
@@ -358,4 +383,39 @@ function test_order_access_receipt_places()
 	foreach (array('get_order_receipt.php' => 2, 'get_view_order_screen_content.php' => 2, 'get_order_receipt_in_plain_text.php' => 1) as $path => $places) {
 		pg_assert_same($places, substr_count(order_access_account_test_source($path), 'pg_order_access_receipt_messages($order_id)'), $path);
 	}
+}
+
+// "Start here" is not what a refunded course says on its order.
+function test_order_access_refunded_product_says_so()
+{
+	$line = function ($product, $quantity, $folder, $days = 0) {
+		return array('product_id' => $product, 'quantity' => $quantity, 'grant_private_access' => ($folder > 0) ? '1' : '0', 'private_folder' => $folder, 'membership_renewal' => $days, 'order_receipt_message' => '<p>Start here</p>');
+	};
+
+	$lines = array($line('1', 0, '7'), $line('2', 1, '8'), $line('3', 0, '9'), $line('3', 1, '9'), $line('4', 0, '0', '30'), $line('5', 0, '0'));
+	$refunded = pg_order_access_refunded_products($lines);
+
+	pg_assert_same(array(1 => true, 4 => true), $refunded, 'no unit left on any line; goods without access say what they said');
+
+	$texts = pg_order_access_receipt_texts($lines, array(), false, array(7 => '2026-05-31'), $refunded);
+
+	pg_assert_contains(h(lang('The access you bought was refunded.')), $texts[1]);
+	pg_assert_same('', $texts[4], 'said once');
+	pg_assert_same(false, isset($texts[2]), 'the course that is kept');
+	pg_assert_contains(h(lang('This order was cancelled.')), pg_order_access_receipt_texts($lines, array(), true, array(), $refunded)[1]);
+}
+
+// Purchased Access lists what is still bought: the extra month that was
+// refunded is not, though the course it belongs to keeps the folder open.
+function test_order_access_bought_leaves_refunded_lines_out()
+{
+	$line = function ($order, $item, $quantity) {
+		return array('order_id' => (string) $order, 'order_item_id' => (string) $item, 'line_id' => (string) $item, 'quantity' => (string) $quantity);
+	};
+
+	$kept = pg_order_access_lines_kept(
+		array($line(1, 10, 1), $line(2, 20, 1), $line(2, 21, 2), $line(3, 30, 1)),
+		array(1 => array(), 2 => array(20 => 1, 21 => 1)));
+
+	pg_assert_same(array('10', '21', '30'), array_column($kept, 'line_id'));
 }

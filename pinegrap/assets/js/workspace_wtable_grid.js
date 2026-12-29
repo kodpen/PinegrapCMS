@@ -764,6 +764,9 @@
         body.append('wt_row', row.dataset.wsWtRow);
         body.append('revision', row.dataset.wsWtRevision || '0');
         body.append('value', value);
+        // What the cell held when its field opened: the server tells the
+        // person's change from one somebody else made on the row meanwhile.
+        body.append('was', state.cell.dataset.wsWtValue || '');
 
         // With totals lines under the grid: over which rows they stand.
         if (grid.querySelector('tfoot')) {
@@ -873,14 +876,15 @@
 
                 var cell = row.querySelector('td[data-ws-wt-col="' + columnId + '"]');
 
-                if (!answer.ok && cell) {
+                // Refused, or saved rounded to the column's decimals.
+                if ((!answer.ok || answer.rounded) && cell) {
                     var note = document.createElement('div');
-                    note.className = 'ws-wt-cell-note small fg-danger';
+                    note.className = 'ws-wt-cell-note small ' + (answer.ok ? 'fg-secondary' : 'fg-danger');
                     note.textContent = answer.message || '';
                     cell.appendChild(note);
                 }
 
-                say(answer.ok ? texts.saved : answer.message);
+                say(answer.ok && !answer.rounded ? texts.saved : answer.message);
 
                 if (answer.ok && direction) {
                     goTo(row, columnId, direction);

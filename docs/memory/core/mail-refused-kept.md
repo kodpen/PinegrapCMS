@@ -5,7 +5,7 @@ module: mail_queue
 ---
 
 ## What happens to a refused e-mail on a site without a scheduled job?
-- `email()` with `'queue' => true` sends at once while no job is alive (`pg_mail_job_alive()`). Refused, the message is kept by `pg_mail_keep_refused()` as a `mail_outbox` row and shown on Communication › Sends with its reason and Retry. Before, only the Site Log had a line (#18248).
+- `email()` with `'queue' => true` sends at once while no job is alive (`pg_mail_job_alive()`; a job that runs but not soon: `mail-queue-hourly-job.md`). Refused, the message is kept by `pg_mail_keep_refused()` as a `mail_outbox` row and shown on Communication › Sends with its reason and Retry. Before, only the Site Log had a line (#18248).
 - The row is `failed`, never `queued`: nothing would send a waiting row, and a job set up weeks later must not send old mail unasked. A refusal that may pass has `attempts` 0, one for good (wrong address) has 1 and reads "Permanent" (`pg_mail_refused_state()`, `pg_mail_failed_permanently()`).
 - Old rows are swept there too (`pg_mail_queue_sweep()`): the queue's run, which sweeps otherwise, may never run on such a site.
 - An `email()` call without `queue` keeps nothing: its sender reads the answer on the screen.

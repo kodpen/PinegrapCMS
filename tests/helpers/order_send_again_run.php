@@ -90,8 +90,9 @@ function db_items($sql)
 
 function pg_schema_has($table, $column = '') { return true; }
 function pg_privacy_order_erased($order) { return !empty($order['erased']); }
+function pg_address_postcode_tidy($postcode, $country) { return ($country === 'GB') ? strtoupper($postcode) : $postcode; }
 function pg_address_labels($country) { return ($country === 'TR') ? array('city' => 'District', 'state' => 'Province') : array('city' => 'City', 'state' => 'State / Province'); }
-function pg_address_required_error($slot, $country) { return pg_address_labels($country)[$slot] . ' is required.'; }
+function pg_address_required_error($slot, $country) { return ($slot === 'zip') ? 'Zip/Postal Code is required.' : pg_address_labels($country)[$slot] . ' is required.'; }
 function pg_address_labels_html($current, $slot, $country_field, $country) { return array('text' => pg_address_labels($country)[$slot], 'attrs' => ' data-pg-addr-label="' . $country_field . '"'); }
 function pg_address_text_fields($country = '')
 {
@@ -168,7 +169,7 @@ function pg_order_send_again_deliveries($order_id)
 
 	return array(3 => array('address' => array('id' => 3, 'first_name' => 'Ada', 'last_name' => 'B', 'company' => '', 'address_1' => 'Street 1', 'address_2' => '', 'city' => 'Austin',
 		'state' => 'TX', 'zip_code' => '78701', 'country' => 'US', 'phone_number' => ''), 'goods_left' => true, 'most' => 4, 'lines' => array(
-		7 => array('id' => 7, 'name' => 'Cup', 'product_id' => 8) + $line, 8 => array('id' => 8, 'name' => 'Plate', 'product_id' => 9) + $line)));
+		7 => array('id' => 7, 'name' => 'Cup', 'product_id' => 8, 'stock_parts' => array(array('product_id' => 8, 'name' => 'CUP', 'each' => 1, 'stock' => 0))) + $line, 8 => array('id' => 8, 'name' => 'Plate', 'product_id' => 9) + $line)));
 }
 
 function press(array $sent, array $order = array(), $only_check = false)

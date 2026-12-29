@@ -7,6 +7,7 @@ module: ws_task_bin
 ## Where is "Delete" on a task?
 - Last in `taskMenu()` (workspace.js), under a divider, in the danger colour, when the task carries `can_delete`: every task menu (the task page's "⋯", the Board card, list rows, the card in a channel, the phone sheet). `can_delete` comes from `ws_task_can_delete()` on `ws_tasks_list()` rows, `ws_task_detail()` and `ws_channel_board_task_card()`; a caller building its own task object passes it on.
 - It asks first with `ask()`: "Delete this task?", "It can be brought back for N days." (`CFG.task_bin_days`, the Recycle Bin's days), "Delete" / "Cancel".
+- Before it opens, `deleteTask()` asks `ws_task_delete` with `ask`, which deletes nothing and answers `repeat`: for the newest copy of a running repeat the dialog adds that no next copy is made while the task is deleted, that the repeat ends when it is deleted for good, and that "Cancelled" skips only this copy (`ws_task_bin_repeat_line()`, #22788).
 - After `ws_task_delete` the drawer open on the task shuts, the list behind it is drawn again (the drawer's `onSaved`, not the task page's onChange, which would open the task again), and a toast says "Task deleted" with "Undo" (`ws_task_restore`).
 
 ## Where is "Deleted tasks"?

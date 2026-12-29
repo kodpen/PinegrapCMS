@@ -27,7 +27,7 @@ module: form_payments
 - What the form gives and its e-mails wait until the record is marked paid: `custom-form-fee-gives.md`, `custom-form-mails.md`.
 
 ## Where does the designer set it?
-- Custom Form Settings, last rows (`_cfPaymentRows()`): the fee product (`list_fee_products`, the first 2000 by name), the amount source, the field and min/max in major units (stored in minor units), offline. Drawn only when `formMeta.payment` (store on and columns there). Written as one `payment` object (`.sd-cf-pay` handler).
+- Custom Form Settings, last rows (`_cfPaymentRows()`): the fee product (`custom-form-fee-product.md`), the amount source, the field and min/max in major units (stored in minor units), offline. Drawn only when `formMeta.payment` (store on and columns there). Written as one `payment` object (`.sd-cf-pay` handler).
 
 ## Tested?
 - `tests/custom_form_payment_test.php`: the fee (product, field, bounds, unreadable), the setting and its JSON, the order's columns, the once-only paid statement.

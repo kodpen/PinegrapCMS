@@ -78,7 +78,9 @@ function ws_flow_row_whats()
 /**
  * The values a row box gives {{trigger.<field>}}: the table, the row, who
  * wrote it, then one value per column of the table (cell_<column id>, the
- * column's name as its label), as ws_wtable_row_present() keys the cells.
+ * column's name as its label), as ws_wtable_row_present() keys the cells,
+ * and beside a choice, money or date one the value as the table writes it
+ * (cell_<column id>_text, ws_flow_row_cell_written()).
  * A lookup or rollup only when the box reads the row itself ($joined): the
  * event a row start box hears is built once, for no reader, without them.
  * Pure.
@@ -100,10 +102,112 @@ function ws_flow_row_outputs($columns, $joined = false)
         if (((int) ($column['id'] ?? 0) > 0) && ($joined || !ws_wtable_joined_type($column['type'] ?? ''))) {
             $number = in_array((string) ($column['type'] ?? ''), array('number', 'money', 'rollup'), true);
             $out[] = array('key' => 'cell_' . (int) $column['id'], 'type' => $number ? 'number' : 'text', 'label' => (string) ($column['name'] ?? ''));
+
+            // What a joined column shows is known only to its reader, so it
+            // always has the written value.
+            if (ws_flow_row_written_type($column['type'] ?? '') || ws_wtable_joined_type($column['type'] ?? '')) {
+                $out[] = array('key' => 'cell_' . (int) $column['id'] . '_text', 'type' => 'text',
+                    'label' => lang(array('string' => '{var:1}, as the table writes it', 'vars' => (string) ($column['name'] ?? ''))));
+            }
         }
     }
 
     return $out;
+}
+
+/**
+ * Does the table keep a cell of this type another way than it writes it: a
+ * choice by its key, money in minor units, a date as YYYY-MM-DD? Pure.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_flow_row_written_type($type)
+{
+    return in_array((string) $type, array('status', 'money', 'date'), true);
+}
+
+/**
+ * A cell as the text {{trigger.cell_<id>_text}} gives, as the table's
+ * screen writes it: a choice's name, money with its currency, a date in
+ * the site's format; '' for an empty cell and for a choice deleted since.
+ * A lookup or rollup is written by the column it shows, one of any other
+ * kind as ws_flow_row_cell_text() says it. Pure but for the site's formats.
+ *
+ * @param array      $column id, type, options
+ * @param mixed      $value  a cell of ws_wtable_row_present()
+ * @param array|null $target the column a lookup or rollup shows (ws_wtable_joined_targets()), null when its reader reads none
+ * @return string
+ */
+function ws_flow_row_cell_written($column, $value, $target = null)
+{
+    if (ws_wtable_joined_type($column['type'] ?? '')) {
+        if (!is_array($target)) {
+            return '';
+        }
+
+        $column = $target;
+    }
+
+    if (!ws_flow_row_written_type($column['type'] ?? '')) {
+        return ws_flow_row_cell_text($value);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen.php');
+
+    // A waiting run may hold a value from before the column became money.
+    if (!is_scalar($value) || (($column['type'] === 'money') && !is_numeric($value))) {
+        return '';
+    }
+
+    return ws_wtable_screen_cell_text($column, $value);
+}
+
+/**
+ * The columns whose written value (cell_<id>_text) a flow reads: named in a
+ * text of a box or among the fields of a For each box. Pure.
+ *
+ * @param array $graph ws_flow_graph_normalize()
+ * @return int[] column ids
+ */
+function ws_flow_row_written_reads($graph)
+{
+    $text = (string) json_encode(array_column((array) ($graph['nodes'] ?? array()), 'config'), JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+    preg_match_all('/(?<![a-z0-9_])cell_(\d+)_text(?![a-z0-9_])/', $text, $found);
+
+    return array_values(array_unique(array_map('intval', $found[1])));
+}
+
+/**
+ * A figure as a flow's texts give it: with the point, written out in full.
+ * PHP writes one below 0.0001 as 4.0E-5 and one from 1.0E+15 on the same
+ * way; every other figure stays as PHP writes it. Pure.
+ *
+ * @param float $value
+ * @return string
+ */
+function ws_flow_figure_text($value)
+{
+    // Before PHP 8 a server's locale can give the decimal mark.
+    $text = str_replace(',', '.', (string) $value);
+
+    if (!preg_match('/^(-?)(\d)(?:\.(\d+))?E([+-]\d+)$/', $text, $match)) {
+        return $text;
+    }
+
+    $exponent = (int) $match[4];
+
+    if ($exponent < 0) {
+        return $match[1] . '0.' . str_repeat('0', -$exponent - 1) . rtrim($match[2] . ($match[3] ?? ''), '0');
+    }
+
+    // Read from the number itself, whose text above was cut at 14 digits; a
+    // float holds 15, so decimals are left only below that.
+    $decimals = max(0, 14 - $exponent);
+    $text = sprintf('%.' . $decimals . 'F', $value);
+
+    return ($decimals > 0) ? rtrim(rtrim($text, '0'), '.') : $text;
 }
 
 /**
@@ -119,6 +223,10 @@ function ws_flow_row_cell_text($value)
 {
     if (is_bool($value)) {
         return $value ? '1' : '';
+    }
+
+    if (is_float($value)) {
+        return ws_flow_figure_text($value);
     }
 
     if (is_scalar($value)) {
@@ -466,15 +574,17 @@ function ws_flow_event_outputs()
         $value('product_name', 'text', lang('The name of the product')), $value('order_number', 'text', lang('Order number')),
         $value('amount', 'number', lang('Amount in minor units')), $value('currency', 'text', lang('Currency')), $value('next_charge_at', 'text', lang('Next charge')));
     // The values a shipment mail fills: the tracking values
-    // (pg_shipment_event_values()) and whose parcel it is, empty for an order
-    // with one address (pg_event_workspace_payload()).
+    // (pg_shipment_event_values()), whose parcel it is, empty for an order
+    // with one address, and what has not left yet, empty when all of it has
+    // (pg_event_workspace_payload()).
     $tracking = array($value('tracking_numbers_text', 'text', lang('Tracking numbers')), $value('carrier_name', 'text', lang('Carrier')),
         $value('tracking_url', 'text', lang('Tracking link')),
-        $value('recipient_names', 'text', lang('Recipient names (order to several addresses)')));
+        $value('recipient_names', 'text', lang('Recipient names (order to several addresses)')),
+        $value('still_to_come', 'text', lang('Still to come (what has not been sent yet)')));
     // A delivery problem (pg_delivery_tower_event_payload()); usual_days may
     // be a fraction or empty, so it is offered as text.
     $problem = array($order, $coded('order_type', 'order_type', lang('Order type')), $value('number', 'text', lang('Tracking number')),
-        $coded('carrier', 'carrier', lang('Carrier')), $coded('kind', 'problem_kind', lang('Kind of problem')), $value('province', 'text', lang('Province')),
+        $coded('carrier', 'carrier', lang('Carrier')), $coded('kind', 'problem_kind', lang('Kind of problem')), $value('province', 'text', lang(pg_address_state_words()[0])),
         $value('days_in_transit', 'number', lang('Days in transit')), $value('usual_days', 'text', lang('Usual days')));
     // Customer rhythm (pg_customer_rhythm_event_payload()); the amounts in
     // minor units are not offered.
@@ -503,11 +613,11 @@ function ws_flow_event_outputs()
     // An affiliate's application or approval (pg_affiliate_applied_event()).
     $affiliate = array($value('affiliate_code', 'text', lang('Affiliate code')), $value('affiliate_name', 'text', lang('Affiliate name')));
     // A reservation of an event's date (pg_event_ticket_line_event()).
-    $reservation = array($value('recurrence_number', 'number', lang('Repeat')), $value('quantity', 'number', lang('Quantity')), $value('order_id', 'number', lang('Order')), $order, $value('contact_id', 'number', lang('Contact')),
+    $reservation = array($value('recurrence_number', 'number', lang('Repeat')), $value('quantity', 'number', lang('Quantity')), $value('places', 'number', lang('Places')), $value('order_id', 'number', lang('Order')), $order, $value('contact_id', 'number', lang('Contact')),
         $value('start_at', 'text', lang('The reserved start')), $value('end_at', 'text', lang('The reserved end')), $start_text, $end_text);
     // A walk-in queue number (pg_waiting_event_payload()).
     $queue = array($value('number', 'text', lang('Queue number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
-        $value('desk_name', 'text', lang('Desk')), $coded('state', 'queue_state', lang('Status')), $value('name', 'text', lang('Name')),
+        $value('desk_name', 'text', (lang(array('string' => 'Desk (of a queue)', 'if_known' => true)) ?? lang('Desk'))), $coded('state', 'queue_state', lang('Status')), $value('name', 'text', lang('Name')),
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));
 
@@ -549,6 +659,7 @@ function ws_flow_event_outputs()
         'subscription.renewed'   => $subscription,
         'subscription.failed'    => $subscription,
         'subscription.cancelled' => $subscription,
+        'subscription.skipped'   => array_merge($subscription, array($value('skipped_date', 'text', lang('Delivery left out')))),
         'product.review.created' => array($value('item_id', 'number', lang('Product')), $value('rating', 'number', lang('Rating')), $coded('status', 'review_status', lang('Status'))),
         'form.paid'              => array($value('reference_code', 'text', lang('Reference code')), $value('contact_id', 'number', lang('Contact')), $order),
         'inventory.changed'      => array($value('product_id', 'number', lang('Product')), $value('quantity', 'number', lang('Quantity'))),
@@ -1209,6 +1320,11 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
     // Who pressed Run now (ws_flow_run_starter()).
     if (!empty($fill['by_hand']) && ((int) ($fill['by_user'] ?? 0) > 0)) {
         $context['by_hand'] = (int) $fill['by_user'];
+
+        // What a person told the Site keeper (site_keeper_person.php).
+        if ((string) ($fill['told'] ?? '') !== '') {
+            $context['told'] = (string) $fill['told'];
+        }
     }
 
     // A converted action's run: its steps write as the action, and the end
@@ -1325,11 +1441,16 @@ function ws_flow_anchor_start($viewer, $row, $fill)
         return $refuse(lang('The owner of this flow is no longer on the staff, so it cannot run.'));
     }
 
-    // A duty of the Site keeper whose channel may take no card any more.
-    if (pg_user_id_is_keeper($flow['owner_id']) && (($viewer['report_channel'] ?? 0) <= 0)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
+    // A duty of the Site keeper whose channel may take no card any more. One
+    // that is shut by the site's own line is not told of its channel.
+    if (pg_user_id_is_keeper($flow['owner_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
 
-        return $refuse(ws_site_keeper_channel_lost($flow, time()));
+        if (WS_SITE_KEEPER_OPEN && (($viewer['report_channel'] ?? 0) <= 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
+
+            return $refuse(ws_site_keeper_channel_lost($flow, time()));
+        }
     }
 
     $version = ws_flow_version($flow['version_id']);
@@ -1339,8 +1460,8 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     // A duty does not begin past what the Site keeper may spend: it waits
     // for its next time, which is no failure.
     if (pg_user_id_is_keeper($flow['owner_id'])) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
-        $waits = ws_keeper_start_waits($graph, time());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_week.php');
+        $waits = ws_keeper_wake_skipped($graph, $row, $fill, time()) ? lang('A person skipped this wake.') : ws_keeper_start_waits($graph, time(), !empty($fill['by_hand']));
 
         // The duty that follows sources begins only when one has news.
         if ($waits === '') {
@@ -1452,6 +1573,8 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     // A run an event started is about what the event names (its person's
     // contact first), so a leave rule finds it (flow_leave.php).
     list($subject_type, $subject_id) = ws_flow_leave_run_subject((string) ($fill['event'] ?? ''), (array) ($fill['event_payload'] ?? array()), 'ws_flow_leave_contact_of');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_run_gone.php');
+    list($subject_type, $subject_id) = ws_flow_run_start_subject(array($subject_type, $subject_id), (string) ($fill['event'] ?? ''), (array) ($fill['event_payload'] ?? array()));
 
     // Not db(): the duplicate start key of a step carried out twice is an
     // answer here.

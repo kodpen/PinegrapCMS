@@ -14,5 +14,6 @@ description: Page design in the Site keeper's permission: held by the ready duty
 ## What is written?
 - Architect (2026-12-28): "Applies" writes at once: a restore point, the second check, one page a run, the version back on day 5 when the count is not lower. "Proposes" leaves a card and no waiting run.
 - What holds a job's design back holds the keeper too (the page open in the Studio, an address, a text the content rules hold). It asks nobody, so such a write is not done and gets its "Not done" line with the reason, no card.
+- How it is done: `site-keeper-page-mending-mend.md`.
 
 Tests: `tests/site_keeper_page_design_test.php`.

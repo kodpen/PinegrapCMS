@@ -41,7 +41,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *                   (a partial audit line is written), whole, siblings (the
  *                   person's other erasure requests, answered together),
  *                   names_left (pg_privacy_names_left() of every run), gifts
- *                   (pg_privacy_gift_kept()), fediverse (listed: the ids
+ *                   (pg_privacy_gift_kept()), places
+ *                   (pg_privacy_places_kept()), fediverse (listed: the ids
  *                   hold the records of a Fediverse account; none: no
  *                   account was given; '': not known); and of
  *                   this run alone cannot (entries the dry run saw fail),
@@ -57,7 +58,7 @@ function pg_privacy_erase_work(array $kept = array())
 
     foreach (array('id' => '', 'request' => 0, 'at' => 0, 'by' => 0, 'tokens' => array(), 'contact_ids' => array(), 'user_ids' => array(), 'choice' => array(), 'language' => '',
         'ids' => array(), 'done' => array(), 'part' => array(), 'owed' => array(), 'failed' => array(), 'roots' => false, 'sending' => false, 'mailed' => false, 'unsent' => false, 'told' => false,
-        'whole' => false, 'siblings' => array(), 'names_left' => array(), 'gifts' => array(), 'fediverse' => '') as $key => $empty) {
+        'whole' => false, 'siblings' => array(), 'names_left' => array(), 'gifts' => array(), 'places' => array(), 'fediverse' => '') as $key => $empty) {
         $value = array_key_exists($key, $kept) ? $kept[$key] : $empty;
         $work->$key = (gettype($value) === gettype($empty)) ? $value : $empty;
     }
@@ -540,14 +541,21 @@ function pg_privacy_erase_scope_kept(array $scope, $work)
     foreach ($work->ids as $key => $ids) {
         $now = (isset($scope[$key]) && is_array($scope[$key])) ? $scope[$key] : array();
 
-        // A submission stays or goes as it was decided the first time.
-        $other = array('gone_form_ids' => 'kept_form_ids', 'kept_form_ids' => 'gone_form_ids');
+        // A submission, and an account, stays or goes as it was decided the
+        // first time.
+        $other = array('gone_form_ids' => 'kept_form_ids', 'kept_form_ids' => 'gone_form_ids', 'account_ids' => 'left_account_ids', 'left_account_ids' => 'account_ids');
 
         if (isset($other[$key])) {
             $now = array_diff($now, (array) ($work->ids[$other[$key]] ?? array()));
         }
 
         $scope[$key] = array_values(array_unique(array_merge(array_map('intval', $now), array_map('intval', $ids))));
+    }
+
+    // An erasure begun before the accounts left out were kept knows only
+    // those it takes.
+    if (!empty($scope['left_account_ids'])) {
+        $scope['left_account_ids'] = array_values(array_diff($scope['left_account_ids'], $scope['account_ids'] ?? array()));
     }
 
     $scope['tokens'] = array_values(array_unique(array_merge($scope['tokens'], $work->tokens)));
@@ -571,7 +579,7 @@ function pg_privacy_erase_keep($work)
 
     $kept = array();
 
-    foreach (array('request', 'at', 'by', 'tokens', 'contact_ids', 'user_ids', 'choice', 'language', 'done', 'part', 'owed', 'failed', 'roots', 'sending', 'mailed', 'unsent', 'told', 'whole', 'siblings', 'names_left', 'gifts', 'fediverse', 'ids') as $key) {
+    foreach (array('request', 'at', 'by', 'tokens', 'contact_ids', 'user_ids', 'choice', 'language', 'done', 'part', 'owed', 'failed', 'roots', 'sending', 'mailed', 'unsent', 'told', 'whole', 'siblings', 'names_left', 'gifts', 'places', 'fediverse', 'ids') as $key) {
         $kept[$key] = $work->$key;
     }
 
@@ -580,7 +588,7 @@ function pg_privacy_erase_keep($work)
 
 /**
  * What an erasure keeps, as text of at most 60,000 bytes. What is too large
- * goes in this order: the names left and the gifts, the lists of ids another
+ * goes in this order: the names left, the gifts and the places, the lists of ids another
  * reading finds again one by one until it fits, every list; a Fediverse account whose list went counts
  * as not known.
  *
@@ -596,9 +604,13 @@ function pg_privacy_erase_kept_json(array $kept)
             $kept['names_left'] = array_map(function ($found) use ($links) {
                 return array('ids' => array_slice((array) $found['ids'], 0, $links)) + $found;
             }, $kept['names_left']);
-            $kept['gifts'] = array_filter($kept['gifts'], function ($gift) {
-                return $gift['is'] !== 'left';
-            });
+
+            foreach (array('gifts', 'places') as $list) {
+                $kept[$list] = array_filter($kept[$list] ?? array(), function ($one) {
+                    return $one['is'] !== 'left';
+                });
+            }
+
             $json = (string) json_encode($kept);
         }
     }
@@ -827,7 +839,7 @@ function pg_privacy_erase_needs_address($work, array $tokens)
  *                            callable that sends the answer), kept (a
  *                            callable run once it has gone), language,
  *                            siblings (request ids), unsent, names_left,
- *                            gifts
+ *                            gifts, places
  * @param int      $by        the user who erases
  * @param int      $request
  */
@@ -854,6 +866,7 @@ function pg_privacy_erase_start($work, array $scope, array $input, $by, $request
     $work->siblings = array_values(array_unique(array_merge($work->siblings, array_map('intval', (array) ($input['siblings'] ?? array())))));
     $work->names_left = (array) ($input['names_left'] ?? $work->names_left);
     $work->gifts = (array) ($input['gifts'] ?? $work->gifts);
+    $work->places = (array) ($input['places'] ?? $work->places);
     $work->tokens = $scope['tokens'];
     $work->ids = pg_privacy_erase_scope_ids($scope);
     $work->contact_ids = $work->ids['contact_ids'] ?? array();
@@ -940,6 +953,22 @@ function pg_privacy_erase_fediverse_text($work, array $actors)
     }
 
     return ($work->fediverse === '') ? lang('If a Fediverse account was given when the erasure began, erase it by its own address too.') : '';
+}
+
+/**
+ * What the screens say of an erasure an order without its invoice holds:
+ * which one and what to do first. Pure but for lang().
+ *
+ * @param array $waiting  pg_contact_orders_to_invoice()
+ * @return string
+ */
+function pg_privacy_erase_invoice_text(array $waiting)
+{
+    $named = array(pg_contact_orders_named_text($waiting));
+
+    return (array_sum(array_column($waiting, 'count')) === 1)
+        ? lang(array('string' => 'Order {var:1} of this person has no invoice yet, and nobody could invoice it once the person is erased. Invoice the order, mark it as invoiced outside Pinegrap or cancel it first, then erase.', 'vars' => $named))
+        : lang(array('string' => 'Orders {var:1} of this person have no invoice yet, and nobody could invoice them once the person is erased. Invoice the orders, mark them as invoiced outside Pinegrap or cancel them first, then erase.', 'vars' => $named));
 }
 
 /**
@@ -1203,7 +1232,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  * @param array|null $held    what the first reading held back of the imports
  *                            (pg_privacy_imports_hold()); given by itself
  * @return array  status (empty | refused | self | choose | request |
- *                link | not_found | address (finishing needs the person's
+ *                link | invoice | not_found | address (finishing needs the person's
  *                address typed again) | unfinished | ok), work
  *                (pg_privacy_erase_work(), with an id when an erasure of
  *                this person is not finished), found, left (records left out as
@@ -1216,12 +1245,15 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  *                submissions of an account that is or was staff, left as
  *                they are, pg_privacy_unsure_forms()),
  *                requests (the open ones that hold the erasure), links (see
- *                pg_privacy_erase_live_links()), erp_audit_left (the ERP
+ *                pg_privacy_erase_live_links()), to_invoice (the orders
+ *                that wait for their invoice and hold the erasure,
+ *                pg_contact_orders_to_invoice()), erp_audit_left (the ERP
  *                audit trail lines that keep a shared address), names_left
  *                (pg_privacy_names_left()), ws_places (the Workspace places
  *                that tag the contact, pg_privacy_ws_places()), scope (what it was read with),
  *                gifts (pg_privacy_gifts(); with refused in it nothing was
- *                erased), ran (the erasure was written, whole or not)
+ *                erased), places (pg_privacy_places(), the same; with
+ *                them alone and none ticked the status is unticked), ran (the erasure was written, whole or not)
  */
 function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0, $held = null)
 {
@@ -1320,6 +1352,16 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         return $result;
     }
 
+    // A finished order without its invoice needs the contact as its buyer.
+    // An erasure that has begun is finished all the same.
+    $result['to_invoice'] = ($work->id === '') ? pg_contact_orders_to_invoice($scope['contact_ids']) : array();
+
+    if ($result['to_invoice']) {
+        $result['status'] = 'invoice';
+
+        return $result;
+    }
+
     // Read here and not with the scope, which the export and the retention
     // rules build too: it looks through the whole trail.
     $trail = _pg_privacy_erase_erp_audit_changes($scope, lang('Deleted customer'));
@@ -1333,6 +1375,9 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_texts.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_vat_ids.php');
     $scope = pg_privacy_vat_scope($scope);
+    // What the books still hold open with them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_open_books.php');
+    $scope = pg_privacy_open_books_scope($scope);
     $scope['line_watcher_ids'] = pg_privacy_line_watcher_ids(array_merge(pg_email_spellings($scope['plain_emails']), $scope['usernames']));
 
     // So is what the flows hold of them.
@@ -1358,10 +1403,15 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
     $result['gifts'] = pg_privacy_gifts($scope, $found, (array) ($input['gift_recipients'] ?? array()));
     $apply = $apply && !$result['gifts']['refused'];
+    // So is a tick that is no place of their orders with the address.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
+    $result['places'] = pg_privacy_places($scope, (array) ($input['order_places'] ?? array()));
+    $apply = $apply && !$result['places']['refused'];
     $result['scope'] = $scope;
     $result['wtables'] = $scope['wtable_form_rows'];
     $result['threads'] = $scope['threads'];
     $result['bookings'] = pg_privacy_erase_coming_bookings($scope, time());
+    $result['coming'] = array_merge($result['coming'], pg_privacy_coming_bookings($scope, time()));
     $result['unsure_forms'] = pg_privacy_unsure_forms($scope);
     $result['tables'] = pg_privacy_erase_run($scope, false);
     $result['left'] = pg_privacy_address_left();
@@ -1394,21 +1444,25 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
 
     $work->steps = pg_privacy_erase_steps($scope, $marks);
 
-    if ($apply && ($result['tables'] || $work->cannot || ($work->id !== ''))) {
+    if ($apply && ($result['tables'] || $work->cannot || ($work->id !== '') || $result['places']['chosen'])) {
         // Done and said already, or said to be left and still so: no second
         // line of the same.
         $closing = $work->whole && !$work->owed;
         $told = $work->told;
-        pg_privacy_erase_start($work, $scope, array('names_left' => $result['names_left'], 'gifts' => pg_privacy_gift_kept($work->gifts, $result['gifts'])) + $input, (int) ($operator['id'] ?? 0), $let_through);
+        pg_privacy_erase_start($work, $scope, array('names_left' => $result['names_left'], 'gifts' => pg_privacy_gift_kept($work->gifts, $result['gifts']), 'places' => pg_privacy_places_kept($work->places, $result['places'])) + $input, (int) ($operator['id'] ?? 0), $let_through);
     }
 
-    if (!$result['tables'] && !$work->cannot && ($work->id === '')) {
-        $result['status'] = 'not_found';
+    if (!$result['tables'] && !$work->cannot && ($work->id === '') && !$result['places']['chosen']) {
+        $result['status'] = $result['places']['rows'] ? 'unticked' : 'not_found';
     } elseif ($apply) {
         $result['ran'] = true;
         pg_privacy_erase_guard($work, 'ship_tos', function () use ($work) {
             pg_privacy_gift_write(pg_privacy_gift_kept_ids($work->gifts, 'chosen'), true, lang('Deleted customer'));
             $work->gifts = pg_privacy_gift_kept_mark($work->gifts, 'chosen', 'replaced');
+        });
+        pg_privacy_erase_guard($work, 'form_data', function () use ($work) {
+            pg_privacy_place_write(array_map('strval', pg_privacy_gift_kept_ids($work->places, 'chosen')), lang('Deleted customer'));
+            $work->places = pg_privacy_gift_kept_mark($work->places, 'chosen', 'replaced');
         });
         $result['tables'] = pg_privacy_erase_run($scope, true);
         pg_privacy_erase_guard($work, 'webhook_queue', function () use ($scope) {
@@ -1420,14 +1474,16 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         // The line and the state that says it is written, together.
         db_q("START TRANSACTION");
 
-        if ($result['tables'] || !($work->whole ? $closing : $told)) {
-            pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left']) + pg_privacy_ws_places_entry($result['ws_places']) + pg_privacy_gift_entry($work->gifts)), '');
+        if ($result['tables'] || pg_privacy_gift_kept_ids($work->places, 'replaced') || !($work->whole ? $closing : $told)) {
+            pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left']) + pg_privacy_ws_places_entry($result['ws_places']) + pg_privacy_gift_entry($work->gifts) + pg_privacy_places_entry($work->places)), '');
             $work->gifts = pg_privacy_gift_kept_mark($work->gifts, 'replaced', 'told');
+            $work->places = pg_privacy_gift_kept_mark($work->places, 'replaced', 'told');
         }
 
         pg_privacy_erase_close($work);
         db_q("COMMIT");
         $result['gifts'] = pg_privacy_gift_result($work->gifts, $result['gifts']);
+        $result['places'] = pg_privacy_places_result($work->places, $result['places']);
     }
 
     if (empty($result['ran'])) {

@@ -74,9 +74,12 @@ function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8')
 function db_page_items($query) { return db_items($query); }
 function pg_catalog_bin_live_sql($table) { return " AND ($table.recycled = '0')"; }
 function encode_url_path($path) { return implode('/', array_map('rawurlencode', explode('/', $path))); }
-function pg_market_prices_read($products) {}
+// Keeps the rows whose prices, tax note and content are read together.
+function pg_market_prices_read($products) { $GLOBALS['prices_read'][] = $products; }
 function pg_market_pricing() { return false; }
 function pg_tax_note_due($product_ids) { return false; }
+function pg_product_price_shown($id, $base, $offer = null) { return array('list' => (int) $base, 'price' => (int) ($offer ?? $base), 'market' => false); }
+function pg_unit_price_of($id, $minor) { return ''; }
 function pg_page_region_read_sql() { return '1'; }
 function pg_page_tree_sql_expr() { return "COALESCE(NULLIF(page.page_tree_json, ''), style.style_tree_json)"; }
 function pg_tree_search_components() { return array(); }
@@ -90,6 +93,7 @@ pg_test_functions_define(array(
 	'includes/fn/core.php' => array('pg_db_counters', 'pg_db_run', 'pg_db_bind', 'db_q', 'pg_db_kept', 'pg_db_is_keeping',
 		'pg_db_keepable', 'pg_db_written_words', 'pg_db_kept_drop', 'pg_db_keep', 'pg_db_kept_answer', 'db_item', 'db_items', 'db_values'),
 	'includes/fn/ecommerce.php' => array('get_product_groups', 'get_price_range'),
+	'includes/fn/unit_price.php' => array('pg_unit_price_lowest'),
 	'includes/fn/content.php' => array('get_catalog_item_address_name_from_id'),
 	'includes/fn/classic_catalog.php' => array('pg_catalog_items_read', 'pg_catalog_items_address', 'pg_catalog_set_on_sale_sql'),
 	'includes/fn/widgets.php' => array('_pg_sw_search_groups_read', 'pg_search_page_collections'),
@@ -191,13 +195,17 @@ foreach ($items as $item) {
 	$expected[] = array(get_catalog_item_address_name_from_id($item['id'], $item['type']), ($item['type'] === 'product') ? null : get_price_range($item['id'], $discounted));
 }
 
+// The products of the groups come first, with the groups' own read.
+$prices_read = array();
 $ran = array();
 $read = pg_catalog_items_read($items);
+$list_prices = array_slice($prices_read, -1);
 
 foreach ($items as $item) {
 	$list[] = array(pg_catalog_items_address($read, $item), ($item['type'] === 'product') ? null : get_price_range($item['id'], $discounted, $read['groups']));
 }
 
+$answer['prices of the list'] = array('list' => $list_prices, 'ran' => 0, 'expected' => array($items));
 $answer['list'] = array('list' => $list, 'ran' => count($ran), 'expected' => $expected);
 
 // The simple search over as many pages: a style of their own with its

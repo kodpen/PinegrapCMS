@@ -5,7 +5,7 @@ module: tax_note
 ---
 
 ## Where does the shop say that a price includes its tax?
-- "Tax included" stands after a price of the product page, a list, a group's range, Favourites, the order form, the classic search, the Search widget and the unit price of a cart line, when the shop's prices hold their tax (PR #20512). Before, a shop that states prices with tax said so nowhere.
+- "Tax included" stands after a price of the product page, a list, a group's range, Favourites, the order form, the classic search, the Search widget and the unit price of a cart line, when the shop's prices hold their tax (PR #20512). Before, a shop that states prices with tax said so nowhere. A price per kilo or litre stands between the two (`unit-price-shop-window.md`).
 - `includes/fn/tax_note.php` writes it: `pg_tax_note_html($ids)` for products, `pg_tax_note_range_html($range)` and `pg_tax_note_range_box()` for `get_price_range()` (its key `holds_tax`), `pg_tax_note_cart_html()` for a cart line. `pg_product_price_output()` in `html` adds it itself; `plain_text` (a pick list) never has it.
 - The designed pages carry it inside `__price_formatted`, `__price_range`, `__price_block_html` and `__item_price`, so a published design needs no change. In "Products bought together" and the cart's list part the price is plain text, and the words are part of that text.
 

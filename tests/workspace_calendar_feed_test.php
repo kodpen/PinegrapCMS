@@ -125,6 +125,29 @@ function test_workspace_calendar_feed_timed_event()
 	pg_assert_contains('DTSTAMP:20000101T000000Z', $stampless, 'a fixed stamp when the record has none');
 }
 
+// A yearly item at a clock time is written in the site's own time, as a
+// repeating site event is: a rule counts its days from DTSTART, and in UTC an
+// item just after midnight stood on the day before it (29 February's on
+// 1 March), or an hour off once the clocks changed on another date.
+function test_workspace_calendar_feed_yearly_timed_keeps_its_day()
+{
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('Europe/Istanbul');
+	$item = ws_calendar_feed_test_item(array(
+		'all_day' => false,
+		'start'   => strtotime('2028-02-29 01:00:00'),
+		'end'     => strtotime('2028-02-29 02:30:00'),
+		'rrule'   => 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1',
+	));
+	$yearly = ws_ics_event($item, 'example.test');
+	$once = ws_ics_event(array('rrule' => '') + $item, 'example.test');
+	date_default_timezone_set($zone);
+
+	pg_assert_contains('DTSTART:20280229T010000', $yearly, 'the start on its own day');
+	pg_assert_contains('DTEND:20280229T023000', $yearly, 'the end beside it');
+	pg_assert_contains('DTSTART:20280228T220000Z', $once, 'an item held once stays in UTC');
+}
+
 // Summary, description, categories and the yearly rule as written.
 function test_workspace_calendar_feed_event_fields()
 {

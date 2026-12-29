@@ -378,7 +378,7 @@ function api_openapi_build() {
 				'name'        => 'If-Match',
 				'in'          => 'header',
 				'required'    => false,
-				'description' => 'The ETag of GET ' . $route['path'] . ' (read in full, without fields=). When the record has changed since, the answer is 412 precondition_failed and nothing is written; * matches any record that exists. Without it the later write stands. Checked right before the write, with no lock.',
+				'description' => 'The ETag of GET ' . $route['path'] . ' (read in full, without fields=). When the record has changed since, the answer is 412 precondition_failed and nothing is written; * matches any record that exists. Without it the later write stands. Checked right before the write; other updates of the record through the API wait, a change on a panel screen does not.',
 				'schema'      => array('type' => 'string')
 			);
 
@@ -1119,6 +1119,7 @@ function api_openapi_objects()
         'OrderItemFile' => 'api_order_item_file_schema',
         'OrderAnswerPart' => 'api_order_answer_part_schema',
         'OrderShipment' => 'api_order_shipment_schema',
+        'OrderAnswer' => 'api_order_answer_schema',
         'OrderAnswers' => 'api_order_answers_schema',
         'OrderPayment' => 'api_order_payment_schema',
         'OrderPaymentPart' => 'api_order_payment_part_schema',
@@ -1226,9 +1227,14 @@ function api_openapi_objects()
         'WishlistItem'      => 'api_wishlist_item_schema',
         'Consent'           => 'api_consent_schema',
         'Subscription'      => 'api_subscription_schema',
+        'SubscriptionDetail' => 'api_subscription_detail_schema',
         'SubscriptionAddress' => 'api_subscription_address_schema',
         'SubscriptionAddressChoice' => 'api_subscription_address_choice_schema',
         'SubscriptionAddressChange' => 'api_subscription_address_change_schema',
+        'SubscriptionChoice' => 'api_subscription_choice_schema',
+        'SubscriptionChoiceField' => 'api_subscription_choice_field_schema',
+        'SubscriptionChange' => 'api_subscription_change_schema',
+        'SubscriptionToldAmount' => 'api_subscription_told_amount_schema',
         'CustomerCredit'    => 'api_customer_credit_schema',
         'StoreCreditCard'   => 'api_store_credit_card_schema',
         'User'              => 'api_user_schema',
@@ -1308,6 +1314,7 @@ function api_openapi_objects()
         'JourneyEntry'   => 'api_lead_journey_entry_schema',
         'JourneyFirstTouch' => 'api_lead_first_touch_schema',
         'LeadScore'      => 'api_lead_score_schema',
+        'LeadJourneyPage' => 'api_lead_journey_page_schema',
         'LeadSource'     => 'api_lead_source_schema',
         'LeadSourcesReport' => 'api_lead_sources_report_schema',
         'VitalsReport'   => 'api_vitals_report_schema',
@@ -1454,6 +1461,8 @@ function api_openapi_components()
             'message'    => 'string',
             'field'      => 'string?',
             'request_id' => 'string',
+            'id'         => 'integer?',
+            'docs'       => 'string?',
             // Every field the router refused, the first one also above
             // (api_validate_collect()); absent on any other error.
             'errors'     => array(array(
@@ -1573,6 +1582,11 @@ function api_openapi_responses($route) {
 					'message'    => array('type' => 'string'),
 					'field'      => array('type' => 'string'),
 					'request_id' => array('type' => 'string'),
+					// Without a description: this object stands under every refusal
+					// of every route. id: on some conflicts the record already
+					// there; docs: the address of the documentation.
+					'id'         => array('type' => 'integer'),
+					'docs'       => array('type' => 'string'),
 					'limit'      => array('type' => 'integer', 'description' => 'On some quota_exceeded: the day\'s number.'),
 					'resets_at'  => array('type' => 'string', 'format' => 'date-time', 'description' => 'On some quota_exceeded: when the number starts again, in UTC.'),
 					'hint'       => array('type' => 'string', 'description' => 'On some codes: what to do next, one sentence in English.'),
@@ -1613,6 +1627,13 @@ function api_openapi_responses($route) {
 			'description' => 'The file itself; Content-Type and Content-Disposition name it.',
 			'content'     => array('application/octet-stream' => array('schema' => array('type' => 'string', 'format' => 'binary')))
 		);
+
+	}
+
+	// An update names what it got as null and left (api_null_fields()).
+	if (in_array('PATCH', array_merge(array($route['method']), isset($route['also_accepts']) ? $route['also_accepts'] : array()), true)) {
+
+		$success['description'] .= ' null for a field that is not nullable counts as not sent: the field keeps its value and the answer names it in warnings. An empty string clears a field that may be empty.';
 
 	}
 

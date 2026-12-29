@@ -8,7 +8,7 @@ description: Booking prices per base currency in every design template, words th
 ## How is the price of a sample booking service written?
 
 - As an array per currency (USD, EUR, GBP, TRY), read by the template's `$booking_price(...)` closure: minor units of the site's base currency, the dollar's figure for a currency without its own. A bare number (`'price' => 4000`) shows $40 on one site and ₺40 on another; the dealership's 450000 showed as $4,500.
-- A service the template lists with a price takes that array, never a second figure: brewery `$tours`, coworking `$spaces` and `$plans`, pharmacy `$checks` and `$services`, photo `$package_prices`, veterinary `$services`, bikeshop `$fit_prices`.
+- A service the template lists with a price takes that array, never a second figure: brewery `$tours`, coworking `$spaces` and `$plans`, pharmacy `$checks` and `$services`, photo `$package_prices`, veterinary `$services`, bikeshop `$fit_prices`. The dealership's sample cars too (`prices` in `$vehicles`): their cards said "$21,900" on every site.
 - Only the salon keeps its older `$online_price('<key>')`; Ski Resort builds its services from its lesson prices.
 - `tests/design_template_booking_prices_test.php` refuses a bare number in every template.
 
@@ -31,7 +31,7 @@ description: Booking prices per base currency in every design template, words th
 ## Which words are shared and read wrong?
 
 - `lang('Received')` is "Alınan" (goods), `lang('Sold')` "Satılan" (a count), `lang('Update')` "Güncelle" (a button), `lang('Services')` "Servisler". A status or label takes its own key: `Application received`, `Request received`, `Work sold`, `Campaign update`, `Our Services`.
-- A figure in text goes through `lang('48,000')`, so Turkish shows `48.000`.
+- A figure in text goes through `lang('48,000')`, `lang('4.9')`, `lang('87%')`, `lang('24/7')`, so Turkish shows `48.000` and French `4,9`; `tests/design_template_figures_translated_test.php` refuses one written bare in a `'value'`.
 
 ## What does a page say without the shop?
 

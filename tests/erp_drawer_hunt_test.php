@@ -48,6 +48,7 @@ function escape($value) { return addslashes((string) $value); }
 function prepare_form_data_for_output($value, $type) { return (string) $value; }
 function erp_base_currency() { return 'TRY'; }
 function erp_fx_enabled() { return true; }
+function erp_held_deposit_beside(array $balances) { return array_map(function ($balance) { return 'beside ' . $balance; }, $balances); }
 function erp_money_out($amount, $symbol = true) { return number_format($amount / 100, 2, '.', ','); }
 function erp_money_out_currency($amount, $currency, $symbol = true) { return number_format($amount / 100, 2, '.', ',') . ' ' . $currency; }
 // Carries the signed figures it was handed, so a test sees which ones the
@@ -198,6 +199,7 @@ function test_erp_drawer_hunt_account_shows_its_own_currency()
 
 	pg_assert_contains('5,900.00', $html, 'the base balance from the ledger');
 	pg_assert_contains('150.00 EUR', $html, 'the euro position from the euro movements');
+	pg_assert_contains('<p class="small mb-5">beside 590000</p>', $html, 'the deposit in it stands under the balance');
 }
 
 // A euro position running the other way from the base balance reaches the

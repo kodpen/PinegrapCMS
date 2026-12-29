@@ -21,7 +21,7 @@ module: booking_messages
 - A purchase invoice on the buyer's account (type Customer and supplier). To set it against the sale: a receipt and a payment of the same amount through a till kept for it, each closing its invoice. Then every screen says 0.
 
 ## What was left?
-- Until that is done a person who is customer and supplier is reminded of the whole sale, and charged the late fee on it, while the firm owes them on a purchase: their balance may be 0. With the architect.
+- A person who is customer and supplier: what the firm owes them counts against the reminder and the late fee (`docs/memory/erp/erp-own-debt-covers.md`).
 - The mileage "12.000" of an imported file is 12: a lone point is the decimal there (`designer/collection-number-as-typed.md`).
 - Not walked: a leave of the salesperson, a reminder a year later, a review, a mailing to buyers of one make; the bank's file of the transfers.
 

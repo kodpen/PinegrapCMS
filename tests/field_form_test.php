@@ -408,3 +408,66 @@ function test_field_form_sorted_ids_unknown_position()
 	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', ''), 'no position: last');
 	pg_assert_same(array('1', '2', '9'), pg_field_form_sorted_ids(array('1', '2'), '9', '9'), 'its own id: last');
 }
+
+// A required check box saved with no line in Value Options had no box to tick
+// on the site, so the product could not be bought.
+function test_field_form_required_choice_field_needs_a_choice()
+{
+	$marked = function ($post) {
+		$form = new Pg_Field_Form_Marks();
+		pg_field_form_validate_choices($form, $post);
+
+		return array_keys($form->marks);
+	};
+
+	pg_assert_same(array('options'), $marked(array('type' => 'check box', 'required' => '1', 'options' => '')), 'no choice');
+	pg_assert_same(array('options'), $marked(array('type' => 'pick list', 'required' => '1', 'options' => "\n | \n")), 'blank lines are no choice');
+	pg_assert_same(array('options'), $marked(array('type' => 'radio button', 'required' => '1', 'options' => array('x'))), 'a list is no text');
+	pg_assert_same(array(), $marked(array('type' => 'check box', 'required' => '1', 'options' => 'I am 21 or older')), 'one box');
+	pg_assert_same(array(), $marked(array('type' => 'check box', 'options' => '')), 'nobody has to answer it');
+	pg_assert_same(array(), $marked(array('type' => 'date', 'required' => '1', 'options' => '')), 'a type without choices');
+
+	foreach (array('add_field.php', 'edit_field.php') as $screen) {
+		pg_assert_contains('pg_field_form_validate_choices($liveform, $_POST);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), $screen);
+	}
+}
+
+/** Keeps what a check marks. */
+class Pg_Field_Form_Marks
+{
+	public $marks = array();
+
+	public function mark_error($name, $message)
+	{
+		$this->marks[$name] = $message;
+	}
+}
+
+function test_field_form_long_choice()
+{
+	$mails = 'service.istanbul@example.com, service.ankara@example.com, service.izmir@example.com';
+
+	pg_assert_same('', pg_field_form_long_choice(pg_field_form_option_lines(str_repeat('ş', 255) . "\nCars|cars ^^" . $mails . '^^')), 'what fits');
+	pg_assert_contains('100', pg_field_form_long_choice(pg_field_form_option_lines("Bikes\nCars|cars ^^" . $mails . ', service.bursa@example.com^^')), 'the last address would lose its end');
+	pg_assert_contains(str_repeat('ş', 60) . '…', pg_field_form_long_choice(pg_field_form_option_lines(str_repeat('ş', 256) . '|yes')), 'a long label');
+	pg_assert_contains('Yes', pg_field_form_long_choice(pg_field_form_option_lines('Yes|' . str_repeat('y', 256))), 'a long value');
+}
+
+// A pick list stored with a blank first choice kept it only until the field
+// was saved: its line was blank, a blank line is no choice, and the first real
+// choice was then chosen for every customer.
+function test_field_form_blank_first_choice_survives()
+{
+	$blank = array('label' => '', 'value' => '', 'default_selected' => 0, 'upload_folder_id' => 0, 'email_address' => '', 'target_form_field_name' => null);
+	$line = pg_field_form_option_line(pg_field_form_first_choice_named($blank), array());
+	$options = pg_field_form_option_lines("\n" . $line . "\nBlack\nBrown");
+
+	pg_assert_same(array('', 'Black', 'Brown'), array_column($options, 'value'), 'the blank choice stays first');
+	pg_assert_same(lang('-Select-'), $options[0]['label'], 'under a label');
+
+	$named = array('label' => 'Black', 'value' => '') + $blank;
+	pg_assert_same($named, pg_field_form_first_choice_named($named), 'a labelled one is not touched');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/field_form.php');
+	pg_assert_contains("if ((\$type == 'pick list') && (\$text === '')) {", $source, 'the edit screen writes a pick list so');
+}

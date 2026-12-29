@@ -242,6 +242,10 @@ function erp_order_profit_basis($order)
         $parts[] = 'return ' . (int) $return_id . '=' . (int) $total;
     }
 
+    foreach ((array) ($order['returns_kept'] ?? array()) as $part => $units) {
+        $parts[] = 'kept ' . $part . '=' . (int) $units;
+    }
+
     $rate = pg_order_card_rate($order, erp_base_currency());
 
     if ($rate === 1.0) {
@@ -432,6 +436,33 @@ function erp_order_profit_product_rows($input)
     $rows = array();
     $incomplete = false;
 
+    // What one unit of a bundle's part cost, in millionths: 0 for a part that costs
+    // nothing, null when it is not known.
+    $part_cost = function ($part) use ($average_of, $costless, $input) {
+        // The sale kept hundredths. An average of today that still
+        // rounds to them says which finer cost they were.
+        $cost = erp_price_millionths(erp_price_exact(array('unit_cost' => $part['unit_cost'],
+            'unit_cost_fine' => $input['averages_fine'][(int) $part['product_id']] ?? 0), 'unit_cost'));
+
+        // A component sold before it had a cost, or at one below half
+        // a hundredth: its average now.
+        if ((int) $part['unit_cost'] <= 0) {
+            $cost = erp_price_millionths($average_of((int) $part['product_id']));
+
+            if (($cost <= 0) && isset($costless[(int) $part['product_id']])) {
+                return 0;
+            }
+        }
+
+        return ($cost > 0) ? $cost : null;
+    };
+
+    foreach ($returned as $line_id => $back) {
+        if (!empty($back['kept']) && !empty($components[$line_id])) {
+            $returned[$line_id]['cost_units'] = erp_order_profit_returned_by_cost($back['sets'], $back['kept'], $components[$line_id], $part_cost);
+        }
+    }
+
     foreach ($items as $item) {
         $product_id = (int) ($item['product_id'] ?? 0);
         $quantity = (float) ($item['quantity'] ?? 0);
@@ -458,28 +489,14 @@ function erp_order_profit_product_rows($input)
             $known = true;
 
             foreach ($parts as $part) {
-                // The sale kept hundredths. An average of today that still
-                // rounds to them says which finer cost they were.
-                $cost = erp_price_millionths(erp_price_exact(array('unit_cost' => $part['unit_cost'],
-                    'unit_cost_fine' => $input['averages_fine'][(int) $part['product_id']] ?? 0), 'unit_cost'));
+                $cost = $part_cost($part);
 
-                // A component sold before it had a cost, or at one below half
-                // a hundredth: its average now.
-                if ((int) $part['unit_cost'] <= 0) {
-                    $cost = erp_price_millionths($average_of((int) $part['product_id']));
-
-                    if (($cost <= 0) && isset($costless[(int) $part['product_id']])) {
-                        continue;
-                    }
-
-                    $from_snapshot = false;
-                }
-
-                if ($cost <= 0) {
+                if ($cost === null) {
                     $known = false;
                     break;
                 }
 
+                $from_snapshot = $from_snapshot && (($cost === 0) || ((int) $part['unit_cost'] > 0));
                 $unit += $cost * (float) $part['quantity'];
             }
 

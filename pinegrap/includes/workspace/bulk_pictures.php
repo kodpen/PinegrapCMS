@@ -527,8 +527,9 @@ function ws_bulk_pictures_write($viewer, $change_id, $spec, &$state, $id)
         return;
     }
 
-    // The row's place is kept first, as every other bulk write does.
-    ws_bulk_save_state($change_id, $state);
+    // The row's place is kept first with its name, as every other bulk write
+    // does: a request that dies in it has the row told (ws_bulk_cut_off_told()).
+    ws_bulk_save_state($change_id, $state + array('writing' => rtrim($where, ': ')));
 
     $done = ws_change_write($viewer, 'product', 'update', $record, $values, true);
 

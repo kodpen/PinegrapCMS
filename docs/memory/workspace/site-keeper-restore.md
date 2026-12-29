@@ -9,7 +9,7 @@ description: The way back of a large change of the Site keeper (site_keeper_rest
 - Counted over the whole run, a box tried again included; a record changed twice counts once. The job's log says once that the number was passed (`restore`).
 
 ## Why is there none for a page's design?
-- A job never writes one: its page designs wait for a person (`workspace-flows-assist-page-design.md`). A step that lets the keeper apply designs has to bring the page's version here.
+- The proposal holds the page as it was (`before_tree`), and only the duty "Mend the pages" writes one by itself: `site-keeper-page-mending-mend.md`.
 
 Tests: `tests/site_keeper_restore_test.php`, `tests/site_keeper_apply_test.php`.
 Related: docs/memory/workspace/site-keeper-alone.md

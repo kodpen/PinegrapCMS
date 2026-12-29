@@ -5,7 +5,7 @@ description: The Site keeper's emergency step: the maintenance page on when the 
 
 ## What is it?
 - A switch under "Emergency steps" of the Permission step (`ws_keeper_emergency_steps()`, `includes/workspace/site_keeper_emergency.php`), off until an administrator turns it on. One step: the `integrity` alert turns the maintenance page on (`change-kind-maintenance-page.md`).
-- The site takes it itself as the alert is raised: `pg_ops_alerts_check_integrity()` calls `pg_ops_alert_emergency()`. No assistant is asked and no tokens are used.
+- The site takes it itself after the alert: `pg_ops_alerts_check_integrity()` calls `pg_ops_alert_emergency()`. No assistant is asked and no tokens are used.
 - No other alert starts it: what a visitor or a quiet day can bring about never closes a site. Whether `security_finding` may is an open question of the architect.
 - It closes only. It never opens the site, loosens a guard or deletes.
 
@@ -14,8 +14,8 @@ description: The Site keeper's emergency step: the maintenance page on when the 
 - On the keeper's screen its switch stands under "Permission": off takes it out of the permission, on ends its rest. Not allowed, it is turned on at the Permission step alone.
 
 ## What has to hold for it to act?
-- `ws_keeper_emergency_held()`: the keeper is set up, allowed and not paused; the step is allowed; address and channel are there; the site is open; the step does not rest. Then the files are read again, past the hour's kept answer (`pg_integrity_look_again()`).
-- In the trial week, or while `WS_SITE_KEEPER_ALONE` is false, it puts up a card and closes nothing; a waiting card is not doubled. Quiet hours do not hold it.
+- `ws_keeper_emergency_held()`: the keeper is set up, allowed and not paused; the step is allowed; address and channel are there; the site is open; the step does not rest. Then `pg_ops_integrity_sure()` says whether the files are at rest and still differ.
+- In the trial week, or while `ws_keeper_acts_alone()` is false (the switch, and the yes given while it was on), it puts up a card and closes nothing; a waiting card is not doubled. Quiet hours do not hold it.
 - An alert is raised once in 24 hours, so a step turned on after today's alert acts at the next one. With operations alerts off nothing starts it; the screen says so.
 
 ## When does it rest?
@@ -26,8 +26,13 @@ description: The Site keeper's emergency step: the maintenance page on when the 
 - `ws_mp_emergency_writes()` is the one exception: this kind, the keeper's own card with no job, by `assist`, while `ws_keeper_emergency()` names that very change as at work. A test counts its callers.
 - Its card is decided by an administrator who reads the channel (`ws_mp_keeper_decides()`), written in that person's name.
 
-## Does an update of the software close the site?
-- No: while files are written and until the database is upgraded the check raises nothing (`platform/integrity-beta-build-update.md`). Tried on a sandbox (2026-12-28): during the writing, after a new build's tree, during a repair and after it, no alert.
-- A replacement that died half way counts as changed files after 900 s, and so does a tree taken from a build that is not the one installed: both raise the alert, and an allowed step closes the site.
+## Why does it wait after the alert?
+- Half a copy matches no build, so a copy by hand, FTP or git raises the alert while it runs. The step waits until no file of the software was written for `PG_OPS_EMERGENCY_REST` (10 minutes; `pg_integrity_last_written()`, by change time) and no update or database upgrade is open. A known build ends it.
+- A list that may be of an older build (`older_list`, GitHub silent) closes nothing: it waits too. After `PG_OPS_EMERGENCY_WAIT_MAX` (2 hours) it puts up a card instead of closing.
+- The alert goes out once a day, so the waiting step is kept as `emergency` in `ops_alerts_state.json` and tried at each pass.
+
+## Which ordinary acts close the site (tried 2026-12-29)?
+- None closed it: an update from the panel; a slow copy of a published build; a git deploy of a commit of `development` or `main`. The last two raise the alert if checked meanwhile.
+- These do, once written: a file changed by hand, a copy that broke off, a deploy of the site's own branch or of an untagged build.
 
 Related: docs/memory/workspace/change-kind-maintenance-page.md, docs/memory/workspace/site-keeper-gate.md, docs/memory/workspace/site-keeper-report.md, docs/memory/workspace/site-keeper-alone.md

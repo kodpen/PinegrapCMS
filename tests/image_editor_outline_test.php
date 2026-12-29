@@ -8,8 +8,10 @@
  * and a small CFF font (tests/fixtures/outline, made with fontTools: A a
  * triangle with a hole, V a triangle, O a curve, B a composite of V in the
  * TrueType one; kern A V -80 and V A -70 in its kern table, GPOS A V -60
- * and the classes [V O] A -40 in the CFF one), the outline against the
- * text layout, the path layer it makes, and the Google Fonts face helpers.
+ * and the classes [V O] A -40 in the CFF one) and on hebrew.ttf (each letter
+ * a box of its own width and height; kern shin lamed -100), the outline
+ * against the text layout, in both reading directions, the path layer it
+ * makes, and the Google Fonts face helpers.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -49,6 +51,7 @@ function image_editor_outline_node($script)
 
 	file_put_contents($file, 'var M = require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_model.js') . '), fs = require("fs");' . "\n"
 		. 'var ttf = M.fontRead(fs.readFileSync(' . json_encode($fixtures . 'fixture.ttf') . '));' . "\n"
+		. 'var heb = M.fontRead(fs.readFileSync(' . json_encode($fixtures . 'hebrew.ttf') . '));' . "\n"
 		. 'var otf = M.fontRead(fs.readFileSync(' . json_encode($fixtures . 'fixture.otf') . '));' . "\n"
 		. 'var r3 = function (v) { return Math.round(v * 1000) / 1000; };' . "\n"
 		. 'var pts = function (cs) { return cs.map(function (c) { return c.map(function (k) { return [r3(k.x), r3(k.y), r3(k.ix), r3(k.iy), r3(k.ox), r3(k.oy)]; }); }); };' . "\n"
@@ -142,6 +145,42 @@ function test_image_editor_outline_against_layout()
 	pg_assert_same(87, $r['right']['starts'][3][0], 'a line set from the right side');
 	pg_assert_same(70, $r['spaced']['starts'][2][0], 'spaced: where the layout put the letter (60 + 10)');
 	pg_assert_same(array('Z'), $r['missing'], 'letters the font does not have');
+}
+
+// A Hebrew stretch reads from the right as the layout draws it: its first
+// letter at its right end, a number in it from the left, a bracket facing the
+// other way; the same with and without letter spacing. The fixture's boxes are
+// told apart by their heights.
+function test_image_editor_outline_right_to_left()
+{
+	$r = image_editor_outline_node(
+		'var tops = { 700: "ש", 690: "ל", 680: "ו", 670: "ם", 500: "a", 710: "b", 510: "c", 720: "1", 730: "2", 800: "(", 810: ")" };' . "\n"
+		. 'var kern = false, measure = function (font, s) { var gs = Array.from(s).map(function (c) { return M.fontGlyph(heb, c.codePointAt(0)); }), w = 0; gs.forEach(function (g, i) { w += (M.fontAdvance(heb, g) + ((kern && (i + 1 < gs.length)) ? M.fontKerning(heb, g, gs[i + 1]) : 0)) / 10; }); return w; };' . "\n"
+		. 'var at = function (text, set) { var l = Object.assign({ text: text, size: 100, lineHeight: 1.25, align: "left", font: "g:Fixture" }, set || {}), lay, o; lay = M.textLayout(l, measure, null); o = M.outlineText(heb, l, lay);'
+		. ' return { seen: o.contours.map(function (c) { var ys = c.map(function (k) { return k.y; }), xs = c.map(function (k) { return k.x; }); return [tops[Math.round((lay.lines[0].base - Math.min.apply(null, ys)) * 10)], r3(Math.min.apply(null, xs) - 5)]; }).sort(function (a, b) { return a[1] - b[1]; }), missing: o.missing, w: lay.w }; };' . "\n"
+		. 'kern = true; var out = { plain: at("שלום abc 12"), spaced: at("שלום abc 12", { spacing: 0.1 }), number: at("שלום 12"), spacedNumber: at("שלום 12", { spacing: 0.1 }), bracket: at("של (ום)"), spacedBracket: at("של (ום)", { spacing: 0.1 }), right: at("שלום\nשלום שלום", { align: "right" }) };' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+
+	// Widths: shin 80, lamed 50 (10 less after shin), vav 30, mem 60, space 25,
+	// a 55, b 56, c 45, 1 40, 2 52, a bracket 35.
+	pg_assert_same(array(array('ם', 0), array('ו', 60), array('ל', 90), array('ש', 130), array('a', 235), array('b', 290), array('c', 346), array('1', 416), array('2', 456)), $r['plain']['seen'], 'the word from its right end, the kerning kept, the rest from the left');
+	pg_assert_same(array(array('ם', 0), array('ו', 70), array('ל', 110), array('ש', 160), array('a', 285), array('b', 350), array('c', 416), array('1', 506), array('2', 556)), $r['spaced']['seen'], 'spaced, 10 after each letter');
+	pg_assert_same(array('1', '2', 'ם', 'ו', 'ל', 'ש'), array_column($r['number']['seen'], 0), 'a number that ends a Hebrew text stands at its left, read from the left');
+	pg_assert_same(array('1', '2', 'ם', 'ו', 'ל', 'ש'), array_column($r['spacedNumber']['seen'], 0));
+	pg_assert_same(array('(', 'ם', 'ו', ')', 'ל', 'ש'), array_column($r['bracket']['seen'], 0), 'a bracket faces the other way');
+	pg_assert_same(array('(', 'ם', 'ו', ')', 'ל', 'ש'), array_column($r['spacedBracket']['seen'], 0), 'the same spaced');
+	pg_assert_same(array(), $r['spacedBracket']['missing']);
+
+	// The first line, 210 wide, ends where the second one, 445 wide, does.
+	$first = array_values(array_filter($r['right']['seen'], function ($s) { return $s[1] >= 0 && $s[0] !== null; }));
+	pg_assert_same(array(array('ם', 235), array('ו', 295), array('ל', 325), array('ש', 365)), $first, 'set from the right side');
 }
 
 // The path that takes a text's place: its box around the letters, the

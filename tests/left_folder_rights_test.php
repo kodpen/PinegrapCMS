@@ -115,8 +115,7 @@ function test_left_folder_rights_every_writer_is_known()
 
 	sort($found);
 
-	pg_assert_same(array('import_users.php', 'includes/explorer/handle_folder_access.php', 'includes/fn/form_gives.php', 'includes/fn/order_completion.php',
-		'includes/forms/user_form.php', 'includes/workspace/files.php', 'includes/workspace/notes.php'), $found);
+	pg_assert_same(array('import_users.php', 'includes/fn/folder_right_write.php', 'includes/fn/form_gives.php', 'includes/fn/order_completion.php', 'includes/workspace/files.php', 'includes/workspace/notes.php'), $found);
 	pg_assert_contains('pg_user_form_check_expiry_dates($_POST)', left_folder_rights_test_source('import_users.php'), 'the import stops on such a date');
 	pg_assert_contains('pg_user_form_check_expiry_dates($_POST, $audit_user_id)', left_folder_rights_test_source('edit_user.php'), 'Edit User knows the rows there');
 }

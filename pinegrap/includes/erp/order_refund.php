@@ -85,6 +85,9 @@ function erp_order_refund_lines($order_id)
     $built = erp_order_lines($order, $charged);
     $order_lines = erp_order_refund_order_lines($built['lines'], $charged);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    $events = array_column(pg_return_event_lines(array_map(function ($item) { return array('id' => (int) $item['id']); }, $charged)), 'event', 'id');
+
     // The lines of every invoice of this order that a note names, so what was
     // refunded on an invoice since cancelled still counts on the order's line.
     $noted_invoices = array();
@@ -103,10 +106,12 @@ function erp_order_refund_lines($order_id)
             'source' => 'invoice',
             'invoice_id' => (int) $invoice['id'],
             'invoice_number' => (string) $invoice['full_number'],
-            'lines' => erp_order_refund_invoice_lines($invoice_lines,
+            'lines' => erp_order_refund_lines_events(erp_order_refund_invoice_lines($invoice_lines,
                 erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices, (int) $invoice['id'], $invoice_lines), $step),
+                $events, (array) erp_order_refund_align($invoice_lines, $order_lines)),
             'left_out' => $left_out,
             'step' => $step,
+            'codes' => erp_line_product_codes($invoice_lines),
         );
     }
 
@@ -118,8 +123,8 @@ function erp_order_refund_lines($order_id)
         pg_return_refunded_quantities($order_id, 0, true));
 
     return array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
-        'lines' => erp_order_refund_order_lines($built['lines'], $charged, $given, $step),
-        'left_out' => $left_out, 'step' => $step);
+        'lines' => erp_order_refund_lines_events(erp_order_refund_order_lines($built['lines'], $charged, $given, $step), $events),
+        'left_out' => $left_out, 'step' => $step, 'codes' => erp_line_product_codes($order_lines));
 }
 
 /**
@@ -141,6 +146,34 @@ function erp_order_refund_noted_invoices(array $notes)
     }
 
     return array_values($ids);
+}
+
+/**
+ * Refund lines with the event date the order line reserved, so that several
+ * dates of one product can be told apart. A line whose description already
+ * holds those words, as an invoice made from the order writes them
+ * (erp_order_line_description()), gets none; one that says something else (the
+ * event was moved since, or the text was typed by hand) keeps both. Pure.
+ *
+ * @param array      $lines  refund lines with id and description
+ * @param array      $events order item id => the date in words
+ * @param array|null $map    invoice line id => order line id
+ *                           (erp_order_refund_align()); null when the lines
+ *                           are the order's own
+ * @return array the same lines, event ('' for none) added
+ */
+function erp_order_refund_lines_events(array $lines, array $events, $map = null)
+{
+    foreach ($lines as $key => $line) {
+        $id = ($map === null) ? (int) $line['id'] : (int) ($map[(int) $line['id']] ?? 0);
+        $event = (string) ($events[$id] ?? '');
+
+        // Whole words only: "Room 1" is not named by "Room 12".
+        $named = ($event !== '') && preg_match('/(?<![\p{L}\p{N}])' . preg_quote($event, '/') . '(?![\p{L}\p{N}])/u', (string) ($line['description'] ?? ''));
+        $lines[$key]['event'] = $named ? '' : $event;
+    }
+
+    return $lines;
 }
 
 /**
@@ -604,19 +637,17 @@ function erp_order_refund_rest($source, $quantities)
 }
 
 /**
- * What pieces of an order come to on its issued invoice, with everything its
- * return invoices took off already. A piece a return invoice carries is not
- * counted again; shipping counts only where one gives it back.
+ * The pieces of an order given back that no return invoice carries yet.
  *
  * @param array|null $source from erp_order_refund_lines()
  * @param array|null $map    order item id => invoice line id (pg_return_erp_line_map())
  * @param array      $pieces order item id => quantity given back in all
- * @param array      $kept   pg_return_kept_pieces(): what the buyer kept of
- *                           returned sets, counted for the units no return
- *                           invoice carries yet
- * @return int|null  minor units; null when the lines are not known
+ * @param array      $kept   pg_return_kept_pieces()
+ * @return array|null invoice line id => quantity, units (without the sets of
+ *                    which nothing came back), off (what the kept parts take
+ *                    off); null when the lines are not known
  */
-function erp_order_refund_value($source, $map, array $pieces, array $kept = array())
+function erp_order_refund_open_pieces($source, $map, array $pieces, array $kept = array())
 {
     if (!is_array($source) || ($source['source'] !== 'invoice') || ($map === null)) {
         return null;
@@ -633,32 +664,56 @@ function erp_order_refund_value($source, $map, array $pieces, array $kept = arra
         $wanted[(int) $map[$item_id]] = (float) $count;
     }
 
-    $lines = erp_returnable_lines((int) $source['invoice_id']);
-    $rest = array();
-    $off = 0;
+    $open = array();
     $items = array_flip($map);
 
-    foreach ($lines as $line) {
+    foreach (erp_returnable_lines((int) $source['invoice_id']) as $line) {
         $id = (int) $line['id'];
         // What a refund by lines noted counts as back too.
         $back = min((float) $line['quantity'], max($wanted[$id] ?? 0, (float) ($given[$id] ?? 0)));
+        $count = $back - (float) $line['returned_qty'];
 
-        if ($back > (float) $line['returned_qty'] + 0.00001) {
-            $rest[$id] = $back - (float) $line['returned_qty'];
-
-            if (isset($items[$id], $kept[$items[$id]])) {
-                $off += pg_return_kept_over($kept[$items[$id]], (float) $line['returned_qty'], $rest[$id], (int) ($line['money_step'] ?? 1))['amount'];
-            }
+        if ($count > 0.00001) {
+            $over = isset($items[$id], $kept[$items[$id]])
+                ? pg_return_kept_over($kept[$items[$id]], (float) $line['returned_qty'], $count, (int) ($line['money_step'] ?? 1))
+                : array('amount' => 0, 'whole' => 0);
+            $open[$id] = array('quantity' => $count, 'units' => max(0, $count - $over['whole']), 'off' => $over['amount']);
         }
     }
 
+    return $open;
+}
+
+/**
+ * What pieces of an order come to on its issued invoice, with everything its
+ * return invoices took off already. A piece a return invoice carries is not
+ * counted again; shipping counts only where one gives it back.
+ *
+ * @param array|null $source from erp_order_refund_lines()
+ * @param array|null $map    order item id => invoice line id (pg_return_erp_line_map())
+ * @param array      $pieces order item id => quantity given back in all
+ * @param array      $kept   pg_return_kept_pieces(): what the buyer kept of
+ *                           returned sets, counted for the units no return
+ *                           invoice carries yet
+ * @return int|null  minor units; null when the lines are not known
+ */
+function erp_order_refund_value($source, $map, array $pieces, array $kept = array())
+{
+    $open = erp_order_refund_open_pieces($source, $map, $pieces, $kept);
+
+    if ($open === null) {
+        return null;
+    }
+
+    $rest = array_map(function ($line) { return $line['quantity']; }, $open);
+    $off = array_sum(array_column($open, 'off'));
     $returned = erp_invoice_returned_total((int) $source['invoice_id']);
 
     if (!$rest) {
         return $returned;
     }
 
-    $built = erp_order_refund_amount(array('lines' => $lines) + $source, $rest);
+    $built = erp_order_refund_amount(array('lines' => erp_returnable_lines((int) $source['invoice_id'])) + $source, $rest);
 
     return ($built['error'] === '') ? $returned + max(0, (int) $built['amount'] - $off) : null;
 }
@@ -703,22 +758,26 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
         $fraction = erp_order_refund_fraction($refund_line);
         $remaining = $fraction ? erp_quantity_out($refund_line['remaining_qty']) : (int) floor((float) $refund_line['remaining_qty'] + 0.00001);
         $refund_prices[$line_id] = erp_order_refund_line_prices($refund_line, 200, (int) ($source['step'] ?? 1));
+        // Sizes of one product share their name: the code tells them apart.
+        $code = (string) ($source['codes'][(int) ($refund_line['product_id'] ?? 0)] ?? '');
+        $code_shown = erp_line_code_shown($code, $refund_line['description']);
         $refund_rows .= '
                                     <tr>
-                                        <td class="text-break">' . h((string) $refund_line['description']) . '
+                                        <td class="text-break">' . h((string) $refund_line['description']) . erp_line_code_html($code, $refund_line['description']) . (((string) ($refund_line['event'] ?? '') !== '') ? '<div class="small fg-secondary">' . h((string) $refund_line['event']) . '</div>' : '') . '
                                             <div class="small fg-secondary sm:d-none">' . lang('Refundable') . ': ' . h(erp_quantity_text($refund_line['remaining_qty'])) . '</div>
                                             ' . (((float) $refund_line['returned_qty'] > 0) ? '<div class="small fg-secondary">' . lang(array('string' => '{var:1} of {var:2} already returned', 'vars' => array(h(erp_quantity_text($refund_line['returned_qty'])), h(erp_quantity_text($refund_line['quantity']))))) . '</div>' : '') . '
                                             ' . (((int) $refund_line['line_total'] < 0) ? '<div class="small fg-secondary">' . lang('Left empty or at 0, it comes back with the goods in proportion.') . '</div>' : '') . '
                                         </td>
                                         <td class="text-end text-nowrap d-none sm:d-table-cell">' . h(erp_quantity_text($refund_line['remaining_qty'])) . '</td>
-                                        <td style="width:6.5rem"><input type="' . ($fraction ? 'text' : 'number') . '" class="form-control form-control-sm text-end" name="refund_qty[' . $line_id . ']" data-refund-line="' . $line_id . '"' . (((int) $refund_line['line_total'] < 0) ? ' data-refund-credit="1"' : '') . ' min="0" max="' . $remaining . '" step="' . ($fraction ? 'any' : '1') . '" value="0" inputmode="' . ($fraction ? 'decimal' : 'numeric') . '" aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => (string) $refund_line['description']))) . '"></td>
+                                        <td style="width:6.5rem"><input type="' . ($fraction ? 'text' : 'number') . '" class="form-control form-control-sm text-end" name="refund_qty[' . $line_id . ']" data-refund-line="' . $line_id . '"' . (((int) $refund_line['line_total'] < 0) ? ' data-refund-credit="1"' : '') . ' min="0" max="' . $remaining . '" step="' . ($fraction ? 'any' : '1') . '" value="0" inputmode="' . ($fraction ? 'decimal' : 'numeric') . '" aria-label="' . h(lang(array('string' => 'Quantity to refund: {var:1}', 'vars' => (string) $refund_line['description'] . (($code_shown !== '') ? ' (' . $code_shown . ')' : '') . (((string) ($refund_line['event'] ?? '') !== '') ? ' – ' . $refund_line['event'] : '')))) . '"></td>
                                         <td class="text-end text-nowrap" data-refund-line-total="' . $line_id . '">-</td>
                                     </tr>';
     }
 
     $refund_uncovered = 0;
     if ($source['source'] === 'invoice') {
-        $refund_uncovered = $refunded_cents - erp_invoice_returned_total((int) $source['invoice_id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+        $refund_uncovered = erp_order_refund_uncovered((int) $order_id, (int) $refunded_cents, erp_invoice_returned_total((int) $source['invoice_id']));
     }
 
     return '

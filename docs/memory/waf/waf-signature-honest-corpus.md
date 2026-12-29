@@ -26,4 +26,4 @@ description: tests/waf_rules_corpus_test.php: honest sentences stay under the Me
 - In a form field, messages about code, a path, a map or a pasted mail: `waf-honest-code-messages.md`.
 - A bare `<form>`, `cat`/`ping` followed by an ordinary word, and `../` inside a value that is a single `http(s)://`/`ftp://` address (`/etc/passwd` in it is still caught by `lfi-unix`).
 
-Related: docs/memory/waf/waf-score-calibration-and-bot-order.md
+Related: docs/memory/waf/waf-html-entities.md, docs/memory/waf/waf-score-calibration-and-bot-order.md

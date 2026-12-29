@@ -358,7 +358,7 @@ if (!empty($_POST['quick_add'])) {
             } else {
                 // The store name in one plain sentence, as on the product page:
                 // nothing went wrong, so there is no "An error occurred:" above it.
-                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name($short_description, $name))))), false);
+                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_tr_data_text(pg_product_store_name($short_description, $name)))))), false);
             }
             
         // else product was not found, so prepare error
@@ -1181,8 +1181,8 @@ foreach ($order_items as $order_item) {
 
     // If this order item is a gift card, then save gift card data.
     if ($order_item['gift_card'] == 1) {
-        // Delete existing gift card data for this order item, so that we can easily insert new data.
-        db("DELETE FROM order_item_gift_cards WHERE order_item_id = '" . $order_item['id'] . "'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
+        $pg_gift_cards = array();
 
         // If the quantity is 100 or less, then set the number of gift cards to the quantity.
         if ($order_item['quantity'] <= 100) {
@@ -1228,33 +1228,11 @@ foreach ($order_items as $order_item) {
                 }
             }
 
-            $delivery_date = prepare_form_data_for_input($liveform->get_field_value('order_item_' . $order_item['id'] . '_quantity_number_' . $quantity_number . '_gift_card_delivery_date'), 'date');
-
-            // If the delivery date is less than or equal to today, then store blank (immediate)
-            // value in the database.
-            if ($delivery_date <= date('Y-m-d')) {
-                $delivery_date = '';
-            }
-
-            // Save gift card data in database.
-            db(
-                "INSERT INTO order_item_gift_cards (
-                    order_id,
-                    order_item_id,
-                    quantity_number,
-                    from_name,
-                    recipient_email_address,
-                    message,
-                    delivery_date)
-                VALUES (
-                    '" . ($_SESSION['ecommerce']['order_id'] ?? '') . "',
-                    '" . $order_item['id'] . "',
-                    '" . $quantity_number . "',
-                    '" . escape($liveform->get_field_value('order_item_' . $order_item['id'] . '_quantity_number_' . $quantity_number . '_gift_card_from_name')) . "',
-                    '" . escape($liveform->get_field_value('order_item_' . $order_item['id'] . '_quantity_number_' . $quantity_number . '_gift_card_recipient_email_address')) . "',
-                    '" . escape($liveform->get_field_value('order_item_' . $order_item['id'] . '_quantity_number_' . $quantity_number . '_gift_card_message')) . "',
-                    '" . escape($delivery_date) . "')");
+            $pg_gift_cards[$quantity_number] = pg_gift_card_recipient_posted($liveform, $pg_prefix, $_POST, date('Y-m-d'));
         }
+
+        // The recipients given before stay when the new ones are refused.
+        pg_order_item_gift_cards_write($_SESSION['ecommerce']['order_id'] ?? 0, $order_item['id'], $pg_gift_cards, true) or output_error('Query failed.');
     }
     
     // Save the form data of the order item: its own form, then those of the
@@ -1343,7 +1321,7 @@ foreach ($order_items as $order_item) {
                     
                     // if there is a field label, then prepare error message
                     if ($form_field['label']) {
-                        $error_message = lang(array('string' => '{var:1} is required.', 'vars' => h($form_field['label'])));
+                        $error_message = lang(array('string' => '{var:1} is required.', 'vars' => h(pg_tr_label($form_field['label']))));
                     }
                     
                     $liveform->validate_required_field($html_field_name, $error_message);
@@ -1354,7 +1332,7 @@ foreach ($order_items as $order_item) {
                     case 'date':
                         // if value is not blank and date is not valid, then mark error
                         if (($liveform->get_field_value($html_field_name) != '') && (validate_date($liveform->get_field_value($html_field_name)) == false)) {
-                            $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid date for {var:1}', 'vars' => h($form_field['label']))));
+                            $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid date for {var:1}', 'vars' => h(pg_tr_label($form_field['label'])))));
                         }
                         
                         break;
@@ -1362,7 +1340,7 @@ foreach ($order_items as $order_item) {
                     case 'date and time':
                         // if value is not blank and date and time is not valid, then mark error
                         if (($liveform->get_field_value($html_field_name) != '') && (validate_date_and_time($liveform->get_field_value($html_field_name)) == false)) {
-                            $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid date &amp; time for {var:1}', 'vars' => h($form_field['label']))));
+                            $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid date &amp; time for {var:1}', 'vars' => h(pg_tr_label($form_field['label'])))));
                         }
                         
                         break;
@@ -1370,7 +1348,7 @@ foreach ($order_items as $order_item) {
                     case 'email address':
                         // if value is not blank and e-mail address is not valid, then mark error
                         if (($liveform->get_field_value($html_field_name) != '') && (validate_email_address($liveform->get_field_value($html_field_name)) == false)) {
-                            $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid e-mail address for {var:1}', 'vars' => h($form_field['label']))));
+                            $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid e-mail address for {var:1}', 'vars' => h(pg_tr_label($form_field['label'])))));
                         }
                         
                         break;
@@ -1378,7 +1356,7 @@ foreach ($order_items as $order_item) {
                     case 'time':
                         // if value is not blank and time is not valid, then mark error
                         if (($liveform->get_field_value($html_field_name) != '') && (validate_time($liveform->get_field_value($html_field_name)) == false)) {
-                            $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid time for {var:1}', 'vars' => h($form_field['label']))));
+                            $liveform->mark_error($html_field_name, lang(array('string' => 'Please enter a valid time for {var:1}', 'vars' => h(pg_tr_label($form_field['label'])))));
                         }
                         
                         break;
@@ -1419,7 +1397,7 @@ foreach ($order_items as $order_item) {
 
                     // If the reference code was not found, then it is not valid, so output error.
                     if (!$reference_code) {
-                        $liveform->mark_error($html_field_name, lang(array('string' => 'Sorry, the value you entered for {var:1} is not valid.', 'vars' => h($form_field['label']))));
+                        $liveform->mark_error($html_field_name, lang(array('string' => 'Sorry, the value you entered for {var:1} is not valid.', 'vars' => h(pg_tr_label($form_field['label'])))));
                     }
                 }
                 
@@ -1596,7 +1574,7 @@ if (ECOMMERCE_SHIPPING) {
             if ($zip_code_required) {
                 $liveform->validate_required_field(
                     $prefix . 'zip_code',
-                    lang('Zip/Postal Code is required.') . $output_message_ship_to_name);
+                    pg_address_required_error('zip', $country) . $output_message_ship_to_name);
             }
         }
 
@@ -1604,6 +1582,7 @@ if (ECOMMERCE_SHIPPING) {
         // a field that holds a value.
         if (!$is_gateway_return) {
             pg_address_liveform_lengths($liveform, $prefix);
+            $zip_code = $liveform->get($prefix . 'zip_code');
         }
 
         // If the country has been selected and the state has also been selected or the state is not

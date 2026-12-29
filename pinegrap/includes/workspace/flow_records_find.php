@@ -585,6 +585,8 @@ function ws_step_records_find_source($viewer, $kind, $page_id, $now)
             $own['follows_kind'] = $follows ? 'orders.follows_kind' : "''";
             $own['follows_order_number'] = $follows ? '(SELECT followed.order_number FROM orders AS followed WHERE (orders.follows_order_id > 0) AND (followed.id = orders.follows_order_id))' : 'NULL';
             $own['return_paid'] = pg_order_return_paid_ready() ? 'orders.return_paid' : '0';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
+            $own['amount_due'] = pg_order_amount_due_sql();
             break;
 
         case 'product':

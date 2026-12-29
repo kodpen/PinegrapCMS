@@ -249,6 +249,8 @@ function test_withdrawals_mark_of_today()
 	pg_assert_same(array(true, '', '', 1, true, ''), $run['mark taken off'], 'taken off after the order');
 	pg_assert_same(array(false, 'exempt', 'dated', 0, false, 'exempt'), $run['mark set'], 'set after the order');
 	pg_assert_same(array(false, 'exempt', 'no_purchase', 0, false, 'exempt'), $run['donation'], 'a donation or a payment on an account alone');
+	pg_assert_same($run['mark taken off'], $run['donation, a purchase'], 'the shop says that it is a purchase');
+	pg_assert_same($run['mark taken off'], $run['purchase of another kind']);
 	pg_assert_same(array(true, '', '', 1, true, ''), $run['product gone'], 'no mark can be read: the buyer has the right');
 	pg_assert_same(array(true, true, false, false), $run['ordered']);
 	pg_assert_same(true, $run['right before the upgrade']);
@@ -291,16 +293,52 @@ function test_withdrawals_reasons()
 
 	pg_assert_same(array(), array_diff_key(pg_withdrawal_exempt_conditions(), pg_withdrawal_exempt_reasons()), 'a condition belongs to a reason');
 	pg_assert_same(array('', '', null, null), array(pg_withdrawal_exempt_code(''), pg_withdrawal_exempt_code(null), pg_withdrawal_exempt_code('custom'), pg_withdrawal_exempt_code(array('dated'))));
-	pg_assert_contains('<option value="" selected>', pg_withdrawal_exempt_options(''));
+	pg_assert_contains('<option value="" selected ', pg_withdrawal_exempt_options(''));
 	pg_assert_same(1, substr_count(pg_withdrawal_exempt_options('dated'), ' selected'));
 	pg_assert_contains('<option value="dated" selected>', pg_withdrawal_exempt_options('dated'));
+}
+
+// "purchase" is a mark of the kind whose amount the buyer types, and says
+// that the buyer has the right.
+function test_withdrawals_marked_as_a_purchase()
+{
+	pg_assert_false(array_key_exists('purchase', pg_withdrawal_exempt_reasons()), 'no reason of the list');
+	pg_assert_same(array('purchase', null, null), array(pg_withdrawal_exempt_code(' Purchase', 'donation'), pg_withdrawal_exempt_code('purchase', 'quantity'), pg_withdrawal_exempt_code('purchase')));
+	pg_assert_same(array('purchase', '', 'dated', 'dated', ''), array(pg_withdrawal_exempt_mark('purchase', 'donation'), pg_withdrawal_exempt_mark('purchase', 'quantity'), pg_withdrawal_exempt_mark('dated', 'donation'), pg_withdrawal_exempt_mark('dated', 'quantity'), pg_withdrawal_exempt_mark(null, null)));
+
+	foreach (array('donation', 'quantity', null) as $kind) {
+		pg_assert_same('', pg_withdrawal_line_exempt(array('withdrawal_exempt' => 'purchase', 'selection_type' => $kind)), 'never read as "no right"');
+	}
+
+	$typed = pg_withdrawal_exempt_options('', 'donation');
+	pg_assert_contains('>A donation or a payment on an account: no withdrawal</option>', $typed);
+	pg_assert_contains('<option value="purchase">It is a purchase: the buyer has it</option>', $typed);
+	pg_assert_contains('<option value="purchase" selected>', pg_withdrawal_exempt_options('purchase', 'donation'));
+
+	$other = pg_withdrawal_exempt_options('purchase', 'quantity');
+	pg_assert_contains('>The buyer has it</option>', $other);
+	pg_assert_contains('<option value="purchase" hidden disabled>', $other);
+	pg_assert_contains('<option value="" selected ', $other);
+
+	// The products file, there and back.
+	require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
+	require_once(PG_FUNCTIONS_DIR . '/export_products_f.php');
+	pg_assert_same(array('GIFT', 'purchase'), pg_products_import_withdrawal_row(array('GIFT', 'Purchase'), 1, 'donation'));
+	pg_assert_same(false, pg_products_import_withdrawal_row(array('MUG', 'purchase'), 1, 'quantity'));
+	pg_assert_same('donation', pg_products_import_withdrawal_kind(array('GIFT', 'purchase', ' Donation'), 1, 2, 'GIFT'), 'the kind the row itself gives');
+	pg_assert_same('', pg_products_import_withdrawal_kind(array('MUG', 'dated', 'donation'), 1, 2, 'MUG'), 'asked for that word alone');
+
+	$column = array('heading' => 'withdrawal_exempt', 'column' => 'withdrawal_exempt', 'kind' => 'raw');
+	pg_assert_same('purchase', pg_products_export_value(array('withdrawal_exempt' => 'purchase', 'selection_type' => 'donation'), $column));
+	pg_assert_same('', pg_products_export_value(array('withdrawal_exempt' => 'purchase', 'selection_type' => 'quantity'), $column));
+	pg_assert_same('dated', pg_products_export_value(array('withdrawal_exempt' => 'dated', 'selection_type' => 'quantity'), $column));
 }
 
 function test_withdrawals_product_mark()
 {
 	$read = function ($path) { return str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path)); };
 
-	pg_assert_contains("\$common['withdrawal_exempt'] = (string) pg_withdrawal_exempt_code(\$post('withdrawal_exempt'));", $read('product_builder.php'), 'read from the screen');
+	pg_assert_contains("\$common['withdrawal_exempt'] = (string) pg_withdrawal_exempt_code(\$post('withdrawal_exempt'), \$post('selection_type'));", $read('product_builder.php'), 'read from the screen');
 	pg_assert_contains("'heading' => 'withdrawal_exempt'", $read('export_products_f.php'));
 	pg_assert_same('withdrawal_exempt', pg_products_import_fixed_column('Withdrawal_exempt'));
 
@@ -319,7 +357,7 @@ function test_withdrawals_product_mark()
 	// Workspace does not load the module.
 	preg_match("/'withdrawal_exempt' +=> array\('enum', array\((.*?)\), lang/s", $read('includes/workspace/changes.php'), $enum);
 	preg_match_all("/'([a-z_]*)'/", $enum[1] ?? '', $codes);
-	pg_assert_same(array_merge(array(''), array_keys(pg_withdrawal_exempt_reasons())), $codes[1]);
+	pg_assert_same(array_merge(array('', 'purchase'), array_keys(pg_withdrawal_exempt_reasons())), $codes[1]);
 }
 
 // A deleted order takes its statements with it.

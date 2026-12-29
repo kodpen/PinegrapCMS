@@ -146,6 +146,10 @@ foreach ($ask['announce'] as $event) {
 	api_webhook_enqueue($event, array('id' => 1), true);
 }
 
+// Whether queueing alone asked the modules for their events: on a site that
+// means the Workspace's and the ERP's files.
+$out['modules'] = in_array('modules.php', array_map('basename', get_included_files()), true);
+
 if ($ask['waiting'] !== '') {
 	api_webhook_deliver(array('id' => 9, 'webhook_id' => 7, 'event' => $ask['waiting'], 'payload' => '{}', 'attempts' => 0));
 }

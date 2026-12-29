@@ -210,3 +210,43 @@ function test_designer_ai_attach_folder_count_follows_the_picker()
 	pg_assert_true(strpos($source, '"SELECT COUNT(*) FROM files WHERE " . pg_picker_where_for($kinds[\'file\'], $user, $entry[\'id\'])') !== false, 'the count uses the picker\'s condition for the folder');
 	pg_assert_true(strpos($source, "AND attachment = 0 AND name != ''") === false, 'no condition of its own');
 }
+
+// The folder tree is read once per request: a top folder made meanwhile has
+// to be in it, or a file put there counts as closed to visitors.
+function test_designer_ai_attach_new_top_folder_is_public_in_the_same_request()
+{
+	$out = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+$GLOBALS["folders"] = array(array("folder_id" => 1, "folder_parent" => 0, "folder_access_control_type" => "public"));
+class db { public static $con = null; }
+function e($v) { return addslashes((string) $v); }
+function lang($t) { return is_array($t) ? $t["string"] : $t; }
+function log_activity($t, $u = "") { }
+function mysqli_insert_id_stub() { return 9; }
+function pg_recycle_bin_folder_ids() { return array(); }
+function pg_public_folder_ids() { return array_keys(pg_folder_access_tree()["rows"]); }
+function pg_folder_edit_access($f, $u, $r) { return true; }
+function waf_config_row() { return array("recycle_folder_id" => 0); }
+function db_value($sql) { return 1; }
+function db_values($sql) { return array(); }
+function db_items($sql) { return $GLOBALS["folders"]; }
+function db($sql) { $GLOBALS["folders"][] = array("folder_id" => 9, "folder_parent" => 1, "folder_access_control_type" => "public"); }
+$take = function ($file, $name) {
+	$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
+	$start = strpos($source, "function " . $name . "(");
+	eval(str_replace("mysqli_insert_id(", "mysqli_insert_id_stub(", substr($source, $start, strpos($source, "\n}", $start) + 2 - $start)));
+};
+$take("/includes/authentication.php", "pg_folder_access_tree");
+$take("/includes/fn/designer_ai_attach.php", "pg_design_ai_attach_pick_folder");
+$take("/includes/fn/designer_ai_attach.php", "pg_design_ai_attach_top_folder");
+$before = array_keys(pg_folder_access_tree()["rows"]);
+$made = pg_design_ai_attach_top_folder("Photos", array("id" => 2, "role" => 1));
+echo json_encode(array($before, $made["folder"], array_keys(pg_folder_access_tree()["rows"])));
+');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(1), 9, array(1, 9)), $out, 'the tree read after it knows the new folder');
+}

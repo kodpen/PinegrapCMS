@@ -46,6 +46,12 @@ function upgrade_to_2026_3_8() {
         return;
     }
 
+    // Only on the way up from an older version. Run again from Repair
+    // Software, this would throw away what was counted since.
+    if (install_visitor_statistics_kept()) {
+        return;
+    }
+
     db("TRUNCATE visitor_stats_hourly");
     db("TRUNCATE visitor_content_hourly");
 

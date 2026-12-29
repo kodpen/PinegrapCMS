@@ -825,10 +825,10 @@ function pg_sms_marketing_identity_filled($marketing)
 function pg_sms_marketing_identity_missing()
 {
     if (strtoupper(trim(pg_address_default_country())) !== 'TR') {
-        return lang('A marketing SMS needs the sender identity: fill in the trade name in Settings › Communication › SMS Messages.');
+        return lang('A marketing SMS needs the sender identity: fill in the trade name in Site Settings › Communication › SMS messages.');
     }
 
-    return lang('A marketing SMS needs the sender identity: fill in the trade name or the MERSİS number in Settings › Communication › SMS Messages.');
+    return lang('A marketing SMS needs the sender identity: fill in the trade name or the MERSİS number in Site Settings › Communication › SMS messages.');
 }
 
 /**
@@ -2583,7 +2583,7 @@ function pg_sms_settings_fields()
 
     // Messages go out through the general job; without it they only wait.
     if (($warning === '') && $enabled && pg_sms_queue_ready() && !pg_sms_job_alive()) {
-        $warning = lang('The general job has not run in the last 15 minutes, so text messages wait in the queue until it runs. Schedule it under Cron Jobs.');
+        $warning = lang('The general job has not run in the last 15 minutes, so text messages wait in the queue until it runs. Schedule it in Site Settings › Updates and maintenance › Scheduled jobs.');
     }
 
     $options = '';
@@ -2625,8 +2625,8 @@ function pg_sms_settings_fields()
     if (pg_sms_queue_ready()) {
         $html .= '
                                         <div class="col-12 form-text">' . lang(array(
-                                            'string' => 'Messages wait in a queue that the scheduled general job sends; they are listed on the SMS tab of the {var:1}.',
-                                            'vars'   => array('<a href="' . h(PATH . SOFTWARE_DIRECTORY . '/mail_queue.php?tab=sms') . '">' . h(lang('Mail queue')) . '</a>'))) . '</div>';
+                                            'string' => 'Messages wait in a queue that the scheduled general job sends; they are listed under {var:1}.',
+                                            'vars'   => array('<a href="' . h(PATH . SOFTWARE_DIRECTORY . '/mail_queue.php?tab=sms') . '">' . h(lang('Communication') . ' › ' . lang('Sends')) . '</a>'))) . '</div>';
     }
 
     return $html;

@@ -28,7 +28,7 @@ function test_privacy_export_sections_are_pinned()
 		array(
 			'user', 'sessions', 'two_step', 'identities', 'passkeys', 'email_confirmations', 'push_subscriptions', 'site_push',
 			'contact', 'contact_groups', 'tax_exemptions', 'address_book',
-			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'withdrawals', 'refunds', 'order_proofs', 'gift_cards', 'subscriptions', 'event_tickets', 'cart_quotes',
+			'orders', 'order_items', 'ship_tos', 'order_documents', 'returns', 'withdrawals', 'refunds', 'order_proofs', 'gift_cards', 'subscriptions', 'private_access', 'event_tickets', 'cart_quotes',
 			'form_submissions', 'signatures', 'applications', 'comments', 'comment_likes', 'record_likes', 'fediverse', 'prototype_reviews', 'watchers', 'wishlist', 'stock_notify', 'customer_rhythm', 'bookings', 'feedback', 'volunteers', 'volunteer_documents', 'volunteer_hours', 'queue', 'courses', 'journey_visits', 'journey', 'interest_score', 'journey_browsers', 'campaigns', 'consents', 'ad_conversions',
 			'mail', 'mail_bounces', 'sms', 'whatsapp', 'whatsapp_received', 'chats', 'support_requests', 'conversations', 'erp_accounts', 'erp_documents', 'document_mails', 'workspace',
 			'privacy_requests',
@@ -381,6 +381,38 @@ function test_privacy_export_summary_html()
 	}
 }
 
+// The money the books hold for the person is in their file beside the invoices:
+// a receipt, a deposit held for them, what was paid back, a cheque.
+function test_privacy_export_names_receipts_and_deposits()
+{
+	$sql = pg_privacy_export_money_sql('account_id IN (7)', true);
+
+	pg_assert_same(array('receipt', 'cheque'), array_keys($sql), 'both books are read');
+	pg_assert_contains('FROM erp_cash_transactions', $sql['receipt'], 'receipts and payments');
+	pg_assert_contains('held_deposit', $sql['receipt'], 'the mark of a deposit');
+	pg_assert_contains('account_id IN (7)', $sql['receipt'], 'of the person\'s accounts only');
+	pg_assert_contains('account_id IN (7)', $sql['cheque'], 'cheques of the person\'s accounts only');
+	pg_assert_false(strpos(pg_privacy_export_money_sql('account_id IN (7)', false)['receipt'], 'erp_account_transactions') !== false, 'before the site\'s update');
+	pg_assert_same(array(), pg_privacy_export_money_sql('', true), 'no account, nothing read');
+
+	$html = pg_privacy_export_summary_html(pg_privacy_export_document(
+		array('emails' => array('member@example.com')),
+		array('erp_documents' => array('rows' => array(
+			array('document' => 'invoice', 'full_number' => 'INV-1', 'issue_date' => '2026-10-01', 'currency' => 'TRY', 'grand_total' => '1000'),
+			array('document' => 'collection', 'held_deposit' => '1', 'full_number' => 'REC-1', 'issue_date' => '2026-10-02', 'currency' => 'TRY', 'grand_total' => '5000'),
+			array('document' => 'collection', 'held_deposit' => '0', 'full_number' => 'REC-2', 'issue_date' => '2026-10-03', 'currency' => 'TRY', 'grand_total' => '700'),
+			array('document' => 'payment', 'held_deposit' => '2', 'full_number' => 'PAY-1', 'issue_date' => '2026-10-04', 'currency' => 'TRY', 'grand_total' => '3000'),
+			array('document' => 'cancel', 'held_deposit' => '0', 'full_number' => '', 'issue_date' => '2026-10-05', 'currency' => 'TRY', 'grand_total' => '700'),
+			array('document' => 'note', 'full_number' => 'S-9', 'issue_date' => '2026-10-06', 'currency' => 'TRY', 'grand_total' => '900'),
+		))),
+		array('time' => 1760961600, 'site' => 'example.com', 'prepared_by' => 'admin')
+	));
+
+	foreach (array(array('Held deposit', 'REC-1'), array('Receipt', 'REC-2'), array('Payment', 'PAY-1'), array('Cancellation', ''), array('Promissory note', 'S-9')) as $row) {
+		pg_assert_contains('<td>' . h(lang($row[0])) . '</td><td>' . $row[1] . '</td>', $html, $row[0]);
+	}
+}
+
 // A pending group consent (a double opt-in mail not answered) is shown as waiting, never as given.
 function test_privacy_export_summary_pending_consent()
 {
@@ -517,6 +549,31 @@ function test_privacy_export_requests_sql()
 	foreach (array('assigned_user_id', 'created_by', 'verified_at', 'reminded') as $column) {
 		pg_assert_false(strpos($sql, $column) !== false, 'staff column ' . $column . ' not read');
 	}
+}
+
+// The private folders the person's accounts may open are in their file, with
+// what they may do there and the last day; no account, nothing read.
+function test_privacy_export_private_access()
+{
+	pg_assert_same('', pg_privacy_export_access_sql(array()), 'no account');
+
+	$sql = pg_privacy_export_access_sql(array('9', 9, 4));
+
+	pg_assert_contains('FROM aclfolder', $sql, 'the access rows');
+	pg_assert_contains('`aclfolder_user` IN (9, 4)', $sql, 'of the person\'s accounts only');
+	pg_assert_contains('folder.folder_name', $sql, 'the folder by its name');
+
+	pg_assert_same(
+		array(
+			array('user_id' => '9', 'folder_id' => '3', 'folder_name' => 'Archive', 'access' => 'view', 'last_day' => '2027-05-06'),
+			array('user_id' => '9', 'folder_id' => '4', 'folder_name' => 'Drafts', 'access' => 'edit', 'last_day' => ''),
+		),
+		pg_privacy_export_access_rows(array(
+			array('user_id' => '9', 'folder_id' => '3', 'folder_name' => 'Archive', 'access' => '1', 'last_day' => '2027-05-06'),
+			array('user_id' => '9', 'folder_id' => '4', 'folder_name' => 'Drafts', 'access' => '2', 'last_day' => '0000-00-00'),
+		)),
+		'the right in a word, and no day where it never ends'
+	);
 }
 
 // A Fediverse account's follower row and reactions are read by its actor

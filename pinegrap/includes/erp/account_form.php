@@ -446,10 +446,10 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
         </h2>
         <div class="card-body">
             <div class="row">
-                <div class="col-12 md:col-3 my-3">
+                <div class="col-12 md:col-4 my-3">
                     <label for="opening_amount" class="form-label">' . lang('Amount') . '</label>
                     <label class="form-control form-adorn form-adorn-end">
-                        <span class="form-adorn-text" aria-hidden="true">' . (erp_fx_enabled() ? lang('in the account currency') : BASE_CURRENCY_SYMBOL) . '</span>
+                        <span class="form-adorn-text text-truncate" aria-hidden="true">' . (erp_fx_enabled() ? lang('in the account currency') : BASE_CURRENCY_SYMBOL) . '</span>
                         ' . $liveform->output_field(array(
                             'type' => 'text', 'id' => 'opening_amount', 'name' => 'opening_amount',
                             'class' => 'form-ghost text-end', 'maxlength' => (string) erp_account_amount_box_width(),
@@ -464,7 +464,7 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
                         'class' => 'form-control', 'size' => '10', 'maxlength' => '10',
                         'autocomplete' => 'off')) . '
                     ' . get_date_picker_format() . pg_fields_script() . '                </div>
-                <div class="col-12 md:col-6 my-3">
+                <div class="col-12 md:col-5 my-3">
                     <div class="form-text pt-7">' . lang('Recorded as a movement rather than written straight onto the balance, so it can be traced later like any other entry.') . '</div>
                 </div>
             </div>
@@ -491,6 +491,10 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
  * A card that holds no country gets an empty choice first, which the save
  * keeps empty (the store's country applies). Without it the browser chose
  * the first country listed and Save wrote that onto the card.
+ *
+ * A country the list does not hold ("UK") stays the select's choice, as its
+ * code: without an option of its own the browser showed the first country and
+ * Save wrote that one. The save asks for another.
  *
  * @param array  $rows   countries rows (code, name) in id order
  * @param string $value  The country the form holds
@@ -521,6 +525,12 @@ function erp_account_form_country_options(array $rows, $value)
             $label .= ' (' . h($country_row['code']) . ')';
         }
         $options[$label] = $country_row['code'];
+    }
+
+    $held = strtoupper(trim((string) $value));
+
+    if (($held !== '') && !empty($country_rows) && !isset($country_rows[$held])) {
+        $options = array(h($held) => $held) + $options;
     }
 
     return $options;
@@ -854,8 +864,10 @@ function erp_account_form_country($liveform)
         return '';
     }
 
-    if (!preg_match('/^[A-Z]{2}$/', $code) || ((int) db_value("SELECT COUNT(*) FROM countries WHERE code = '" . escape($code) . "'") === 0)) {
-        $liveform->mark_error('country_code', lang('The country is not known.'));
+    $refusal = erp_account_country_refusal($code);
+
+    if ($refusal !== '') {
+        $liveform->mark_error('country_code', $refusal);
         return '';
     }
 

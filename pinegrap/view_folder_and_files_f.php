@@ -466,6 +466,8 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
             UNIX_TIMESTAMP())");
 
     $new_folder_id = (int) mysqli_insert_id(db::$con);
+    pg_audit_record('create', 'folder', $new_folder_id);
+    pg_audit_copied('folder', $new_folder_id, (int) $source_id);
     $copies['folder'][(int) $source_id] = $new_folder_id;
 
     // Only the top-level copy is reported for undo: binning it takes the
@@ -488,6 +490,12 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
         // Without the page creation right each page is skipped by name, the
         // way design files are below; files and subfolders still copy.
         $can_copy_pages = pg_explorer_can_copy_pages($user);
+
+        // Under the Workspace's folder the pages stay behind the same way.
+        if (pg_page_folder_in_workspace($new_folder_id)) {
+            $errors[] = pg_page_workspace_text();
+            $pages = array();
+        }
 
         foreach ($pages as $page) {
 
@@ -666,12 +674,12 @@ function pg_explorer_editor_name($username)
     if ($names === null) {
         $names = array();
         $rows = db_items(
-            "SELECT user.user_username, contacts.first_name, contacts.last_name
+            "SELECT user.user_username, contacts.first_name, contacts.last_name, contacts.business_country
             FROM user
             LEFT JOIN contacts ON contacts.id = user.user_contact");
 
         foreach (($rows ? $rows : array()) as $row) {
-            $names[(string) $row['user_username']] = pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username']);
+            $names[(string) $row['user_username']] = pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country']);
         }
     }
 

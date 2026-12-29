@@ -140,6 +140,8 @@ function test_webhook_payload_values_sample_statuses_are_ones_the_event_can_send
 		'subscription.cancelled'    => array('status', array('cancelled')),
 		'subscription.paused'       => array('status', array('paused')),
 		'subscription.resumed'      => array('status', array('active')),
+		'subscription.skipped'      => array('status', array('active')),
+		'subscription.skip_taken_back' => array('status', array('active')),
 		'order.status_changed'      => array('status', array('complete', 'exported')),
 		'order.cancelled'           => array('refund_status', array('', 'refunded', 'manual_required')),
 		'order.return.requested'    => array('status', array('requested')),

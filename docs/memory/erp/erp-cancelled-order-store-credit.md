@@ -27,4 +27,4 @@ module: store_credit_refunds
 - Posted by the refund itself: `return_credit` and `credit` (payment money as store credit), `return_gift_card` (the gift card part).
 - Not posted, the money out is a payment recorded from the order's card (its Refund step asks for it): `refund` (paid back on the order screen), `return` (paid back by the gateway for a return), `return_manual` (paid back by hand). `points` is no money.
 
-Tests: `tests/erp_store_credit_cancelled_order_test.php`. Related: erp-lock-order.md, erp-order-cancel-and-refund.md, `commerce/store-credit-refunds.md`
+Tests: `tests/erp_store_credit_cancelled_order_test.php`. Related: erp-lock-order.md, erp-order-cancel-and-refund.md, `commerce/store-credit-refunds.md`, docs/memory/commerce/refund-credit-after-till.md

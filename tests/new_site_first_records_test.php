@@ -60,7 +60,7 @@ function test_new_site_first_records_created_product_opens_the_product_view()
 {
 	$part = new_site_first_records_test_part('add_product.php', "new liveform('view_products')", "\n}");
 
-	pg_assert_true(strpos($part, "/view_products.php?mode=products'") !== false);
+	pg_assert_true(strpos($part, "/view_products.php?mode=products&filter=all_products'") !== false);
 }
 
 // The programme's screen without an id goes to the list's Add programme.

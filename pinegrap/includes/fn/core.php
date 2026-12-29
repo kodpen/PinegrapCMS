@@ -1762,10 +1762,12 @@ function escape_csv($string)
 // The signs a spreadsheet program may start a formula with: = + - @, their
 // full-width forms (Japanese, Chinese and Korean keyboards type them, and a
 // spreadsheet set to one of those languages reads them as the plain ones), and
-// a leading tab or carriage return, which it skips.
+// a leading tab or line break, which it skips. LF stands beside CR, as an
+// editor that saves the file turns the one into the other: the guard would be
+// left in the text on the way back.
 function pg_csv_formula_signs()
 {
-    return array('=', '+', '-', '@', "\t", "\r", "\u{FF1D}", "\u{FF0B}", "\u{FF0D}", "\u{FF20}");
+    return array('=', '+', '-', '@', "\t", "\r", "\n", "\u{FF1D}", "\u{FF0B}", "\u{FF0D}", "\u{FF20}");
 }
 
 // Whether a cell starts with such a sign, or with apostrophes and then one.
@@ -2800,6 +2802,14 @@ function output_error($error_message, $response_code = 0)
         pg_db_guard_stop_if_lost();
     }
 
+    // A Site API or MCP client reads JSON: the page below would reach it as
+    // "200" and a piece of HTML, and its Idempotency-Key would stay "in
+    // progress". Thrown, it is the fault's answer: 500 server_error
+    // (includes/api/fault.php).
+    if (defined('PG_API_ENTRY') && function_exists('api_fault_guard')) {
+        throw new RuntimeException(trim(strip_tags((string) $error_message)));
+    }
+
     // A missing address may be one that a short link with a * in its name
     // stands for (includes/fn/short_link_redirects.php); then this does not
     // return. Otherwise it goes into the 404 log (includes/fn/not_found_log.php).
@@ -3602,6 +3612,28 @@ function pg_date_pattern($size, $date_format = null, $year = true, $language = n
 }
 
 /**
+ * The order a written date has for the one who reads it: on a translated page
+ * and in a customer's e-mail or paper the order of that language's own date
+ * format, elsewhere the site's. A German sentence of a month-first shop says
+ * "Montag, 28. Dezember 2026", not "Montag, Dezember 28, 2026".
+ *
+ * @param string      $site   DATE_FORMAT
+ * @param string|null $locale the language's date format; pg_tr_locale()'s when
+ *                            null, '' on the site's own language
+ * @return string 'day_month' or 'month_day'
+ */
+function pg_date_reader_order($site, $locale = null)
+{
+    if ($locale === null) {
+        $locale = function_exists('pg_tr_locale') ? pg_tr_locale('date') : '';
+    }
+
+    $order = (($locale !== '') && function_exists('_pg_sw_date_order')) ? _pg_sw_date_order($locale) : '';
+
+    return ($order !== '') ? $order : (string) $site;
+}
+
+/**
  * Whether a timestamp names no moment: NULL, '' or 0, as the rows written
  * before a date column was filled hold it, false, or what strtotime() makes of
  * '0000-00-00' (before the year 1). Such a date printed 1 January 1970. Pure.
@@ -3717,8 +3749,8 @@ function get_relative_time($properties)
         $relative_time = lang(array('string' => '{var:1} day{suffix:1} {var:2}', 'vars' => array($difference_in_days, $past_or_future_message), 'suffix' => array($plural_suffix)));
         // else the difference is at least 1 month, so return the actual date.
     } else {
-        // The date in the site's order and the panel language's punctuation.
-        $date_pattern = pg_date_pattern('plain', DATE_FORMAT);
+        // The date in the reader's order and their language's punctuation.
+        $date_pattern = pg_date_pattern('plain', pg_date_reader_order(DATE_FORMAT));
         // If we should output date for site's timezone, then do that.
         if ($timezone_type == 'site') {
             $relative_time = date($date_pattern, $timestamp);
@@ -3883,12 +3915,12 @@ function get_absolute_time($properties)
     // If the type is just date, then just get a date.
     if ($type == 'date') {
         if ($size == 'long') {
-            // The date in the site's order and the panel language's punctuation.
-            $date_pattern = pg_date_pattern('long', DATE_FORMAT, $year);
+            // The date in the reader's order and their language's punctuation.
+            $date_pattern = pg_date_pattern('long', pg_date_reader_order(DATE_FORMAT), $year);
             $absolute_time = date($date_pattern, $timestamp);
         } else {
-            // The date in the site's order and the panel language's punctuation.
-            $date_pattern = pg_date_pattern('short', DATE_FORMAT, $year);
+            // The date in the reader's order and their language's punctuation.
+            $date_pattern = pg_date_pattern('short', pg_date_reader_order(DATE_FORMAT), $year);
             $absolute_time = date($date_pattern, $timestamp);
         }
         // else If the type is just time, then just get a time.
@@ -3923,8 +3955,8 @@ function get_absolute_time($properties)
             $timezone_type = 'site';
         }
         if ($size == 'long') {
-            // The date in the site's order and the panel language's punctuation.
-            $date_pattern = pg_date_pattern('long', DATE_FORMAT, $year);
+            // The date in the reader's order and their language's punctuation.
+            $date_pattern = pg_date_pattern('long', pg_date_reader_order(DATE_FORMAT), $year);
             // The date and the time are joined below, after the names are
             // translated, with the language's word for "at".
             // If we should output time for site's timezone, then do that.
@@ -3941,8 +3973,8 @@ function get_absolute_time($properties)
                 $long_time = $date->format($hour_system_format . ' T');
             }
         } else {
-            // The date in the site's order and the panel language's punctuation.
-            $date_pattern = pg_date_pattern('short', DATE_FORMAT, $year);
+            // The date in the reader's order and their language's punctuation.
+            $date_pattern = pg_date_pattern('short', pg_date_reader_order(DATE_FORMAT), $year);
             // If we should output time for site's timezone, then do that.
             if ($timezone_type == 'site') {
                 $absolute_time = date($date_pattern . ' ' . $hour_system_format . ' T', $timestamp);
@@ -5754,6 +5786,33 @@ function autoload_liveform($class)
     if ($class == 'liveform') {
         require(PG_FUNCTIONS_DIR . '/liveform.class.php');
     }
+}
+/**
+ * A comment label written inside a sentence ("Your review is published"): in
+ * small letters, but for German, whose nouns keep their capital. Turkish has
+ * its own pair for I. Pure but for the page's language.
+ *
+ * @param string      $label    get_comment_label()
+ * @param string|null $language null for the language lang() speaks
+ * @return string
+ */
+function pg_comment_label_in_sentence($label, $language = null)
+{
+    if ($language === null) {
+        $language = lang(array('info' => true));
+    }
+
+    $language = strtolower(substr((string) $language, 0, 2));
+
+    if ($language === 'de') {
+        return (string) $label;
+    }
+
+    if ($language === 'tr') {
+        $label = strtr((string) $label, array('İ' => 'i', 'I' => 'ı'));
+    }
+
+    return mb_strtolower((string) $label, 'UTF-8');
 }
 // Takes a comment label, sets it to the default ("Comment") if blank,
 // and pluralizes it if necessary.

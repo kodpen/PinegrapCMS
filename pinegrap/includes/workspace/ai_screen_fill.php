@@ -169,6 +169,31 @@ function ws_ai_fill_words($value, $max)
 }
 
 /**
+ * A label with the row or part of the screen its field stands in, for one
+ * other fields have too: "Qty (Blue shirt)", "Qty (Summer, Row 2)". The
+ * browser reads the row from the screen (placesOf() in
+ * assets/js/pg_assistant_fill.js). Pure but for lang().
+ *
+ * @param string $label
+ * @param mixed  $row   names (text) and places (numbers), the outer one first
+ * @return string the label alone for no row
+ */
+function ws_ai_fill_label($label, $row)
+{
+    $said = array();
+
+    foreach (is_array($row) ? array_slice(array_values($row), 0, 3) : array() as $one) {
+        if (is_int($one) && ($one > 0) && ($one < 100000)) {
+            $said[] = lang(array('string' => 'Row {var:1}', 'vars' => $one));
+        } elseif (is_string($one) && (ws_ai_fill_words($one, 40) !== '')) {
+            $said[] = ws_ai_fill_words($one, 40);
+        }
+    }
+
+    return $said ? $label . ' (' . implode(', ', $said) . ')' : $label;
+}
+
+/**
  * A field's key as it was sent, or '' for one that is no key. Pure.
  *
  * @param mixed $key
@@ -182,7 +207,7 @@ function ws_ai_fill_key($key)
 /**
  * The screen's fields as the browser sent them (JSON), cleaned: what is no
  * field, holds no known type or stands on a security screen is left out.
- * Null when nothing may be filled. Pure.
+ * Null when nothing may be filled. Pure but for lang().
  *
  * @param mixed $raw
  * @return array|null look (the look's id), screen, title, fields: key =>
@@ -237,7 +262,7 @@ function ws_ai_fill_look_clean($raw)
         }
 
         $fields[$key] = array(
-            'label'   => ws_ai_fill_words($field['label'] ?? '', 120),
+            'label'   => ws_ai_fill_label(ws_ai_fill_words($field['label'] ?? '', 120), $field['row'] ?? null),
             'type'    => $type,
             'choices' => $choices,
             'more'    => max(0, (int) (is_scalar($field['more'] ?? null) ? $field['more'] : 0)) + max(0, count($sent) - WS_AI_FILL_CHOICES),
@@ -416,7 +441,90 @@ function ws_ai_fill_look_of($request_id)
 {
     $look = (((int) $request_id > 0) || (ws_ai_outside_user($request_id) > 0)) ? (ws_ai_fill_file($request_id)['screen_form'] ?? null) : null;
 
-    return (is_array($look) && is_array($look['fields'] ?? null) && !ws_ai_fill_screen_closed($look['screen'] ?? '')) ? $look : null;
+    if (!is_array($look) || !is_array($look['fields'] ?? null) || ws_ai_fill_screen_closed($look['screen'] ?? '')) {
+        return null;
+    }
+
+    $asked = array_unique(ws_ai_fill_form_fields($look));
+
+    if ($asked) {
+        $single = array_map('intval', (array) db_values("SELECT form_fields.id FROM form_fields INNER JOIN form_field_options ON form_field_options.form_field_id = form_fields.id
+            WHERE form_fields.id IN (" . implode(', ', $asked) . ") AND form_fields.type = 'check box' GROUP BY form_fields.id HAVING COUNT(*) = 1"));
+        $look = ws_ai_fill_statements_mark($look, $single);
+    }
+
+    $groups = ws_ai_fill_groups($look);
+
+    if ($groups) {
+        $mailing = array_map('intval', (array) db_values("SELECT id FROM contact_groups WHERE id IN (" . implode(', ', array_unique($groups)) . ") AND email_subscription = '1'"));
+
+        foreach (array_keys(array_intersect($groups, $mailing)) as $key) {
+            $look['fields'][$key]['mailing'] = true;
+        }
+    }
+
+    return $look;
+}
+
+/**
+ * The switches of a contact's screen that put the contact into a group. Pure.
+ *
+ * @param array $look ws_ai_fill_look_clean()
+ * @return int[] key => contact_groups.id
+ */
+function ws_ai_fill_groups($look)
+{
+    $ids = array();
+
+    foreach (in_array($look['screen'] ?? '', array('add_contact.php', 'edit_contact.php'), true) ? $look['fields'] : array() as $key => $field) {
+        if (($field['type'] === 'checkbox') && preg_match('/^contact_group_([1-9]\d{0,9})(~\d+)?$/', (string) $key, $match)) {
+            $ids[$key] = (int) $match[1];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * The check boxes of a look that are fields of a site's form: the screens a
+ * record's or an order's answers are written on name them by the field's id.
+ * Pure.
+ *
+ * @param array $look ws_ai_fill_look_clean()
+ * @return int[] key => form_fields.id
+ */
+function ws_ai_fill_form_fields($look)
+{
+    $names = array('add_submitted_form.php' => '', 'edit_submitted_form.php' => '', 'edit_order_answers.php' => 'answer_');
+    $screen = (string) ($look['screen'] ?? '');
+    $ids = array();
+
+    foreach (isset($names[$screen]) ? $look['fields'] : array() as $key => $field) {
+        if (($field['type'] === 'checkbox') && preg_match('/^' . $names[$screen] . '([1-9]\d{0,9})(\[\]|~|=|$)/', (string) $key, $match)) {
+            $ids[$key] = (int) $match[1];
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * Marks the boxes only a person ticks: a check box with one option is a
+ * person's consent or statement ("I wrote this article myself"). Pure.
+ *
+ * @param array $look   ws_ai_fill_look_clean()
+ * @param int[] $single the check box fields with one option
+ * @return array the look, such a field with "statement"
+ */
+function ws_ai_fill_statements_mark($look, $single)
+{
+    foreach (ws_ai_fill_form_fields($look) as $key => $id) {
+        if (in_array($id, $single, true)) {
+            $look['fields'][$key]['statement'] = true;
+        }
+    }
+
+    return $look;
 }
 
 /**
@@ -496,8 +604,15 @@ function ws_ai_fill_look_text($look)
  */
 function ws_ai_fill_called($look, $key)
 {
-    return (((string) $key === 'short_description') && !isset($look['fields']['product_name'])
-        && (ws_ai_fill_fold((string) ($look['fields'][$key]['label'] ?? '')) === ws_ai_fill_fold(lang('Product Name')))) ? 'product_name' : (string) $key;
+    if (((string) $key !== 'short_description') || isset($look['fields']['product_name'])) {
+        return (string) $key;
+    }
+
+    // The label may carry the part of the screen it stands in: "Product Name (Row 1)".
+    $label = ws_ai_fill_fold((string) ($look['fields'][$key]['label'] ?? ''));
+    $name = ws_ai_fill_fold(lang('Product Name'));
+
+    return (($label === $name) || (strpos($label, $name . ' (') === 0)) ? 'product_name' : (string) $key;
 }
 
 /**
@@ -887,6 +1002,42 @@ function ws_ai_fill_value($type, $value)
 }
 
 /**
+ * May a value be written into a contact's opt-in, or into its opt-in to a
+ * mailing group? A no and "Not asked yet"
+ * may, a yes may not: the switch of Edit Contact switched on, or a choice of
+ * Create Contact that is not known to be another one than "Has agreed". Any
+ * other field: yes. Pure.
+ *
+ * @param array  $look  ws_ai_fill_look_clean()
+ * @param string $key
+ * @param mixed  $value ws_ai_fill_value()'s
+ * @return bool
+ */
+function ws_ai_fill_opt_in_stands($look, $key, $value)
+{
+    if (!in_array($look['screen'] ?? '', array('add_contact.php', 'edit_contact.php'), true) || !preg_match('/^(opt_in|contact_group_opt_in_\d+)(~\d+)?$/', (string) $key)) {
+        return true;
+    }
+
+    $field = $look['fields'][$key];
+
+    if ($field['type'] === 'checkbox') {
+        return $value === 'off';
+    }
+
+    $said = mb_strtolower(trim(is_scalar($value) ? (string) $value : ''));
+    $no = array('', '0');
+
+    foreach ($field['choices'] as $choice) {
+        if (in_array($choice[0], $no, true)) {
+            $no[] = mb_strtolower($choice[1]);
+        }
+    }
+
+    return in_array($said, $no, true);
+}
+
+/**
  * The fields of a call checked against the last look: only its keys, each
  * value in its type's shape. Whether a list holds a value is the browser's
  * to say, since another field may change the list; a value that is not
@@ -933,6 +1084,12 @@ function ws_ai_fill_check($look, $given)
             continue;
         }
 
+        // Neither ticked nor cleared: it stays as the person left it.
+        if (!empty($field['statement'])) {
+            $out['refused'][$asked] = 'is a statement only the person ticks for themselves; it stays as it is. Tell them that "' . $field['label'] . '" is theirs to tick';
+            continue;
+        }
+
         $value = ($field['type'] === 'variants') ? ws_ai_fill_variants_value($one['value'], $field) : ws_ai_fill_value($field['type'], $one['value']);
 
         if (!$value['ok']) {
@@ -940,7 +1097,18 @@ function ws_ai_fill_check($look, $given)
             continue;
         }
 
+        // Whether a person agreed to marketing e-mail is staff's to record.
+        if (!ws_ai_fill_opt_in_stands($look, $key, $value['value'])) {
+            $out['refused'][$asked] = 'says that the contact agreed to marketing e-mail, which only the person at the screen records; not agreed can be filled. Tell them that "' . $field['label'] . '" is theirs to set';
+            continue;
+        }
+
         $out['fields'][$key] = $value['value'];
+
+        // The writer turns the group's own opt-in off (mailingSwitch()).
+        if (!empty($field['mailing']) && ($value['value'] === 'on')) {
+            $out['unsure'][$key] = 'is written; where that puts the contact into the group, the group\'s own switch for its e-mails under it is turned off: say so, and that the person turns it on if the contact agreed to them';
+        }
 
         if ($field['choices'] && !$field['more']) {
             $known = array();
@@ -1121,6 +1289,8 @@ function ws_ai_fill_card_words()
         'also'        => lang('Changed with them:'),
         'away'        => lang('Nothing was filled: the screen these values are for is not open, or it was loaded again.'),
         'closed'      => lang('Nothing was filled: an assistant fills nothing on this screen.'),
+        // A repeated field's row, as ws_ai_fill_label() says it.
+        'row'         => lang(array('string' => 'Row {var:1}', 'vars' => '{n}')),
         'empty'       => lang('Empty'),
         'on'          => lang('On'),
         'off'         => lang('Off'),

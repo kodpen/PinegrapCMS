@@ -80,11 +80,11 @@ function pg_event_ticket_fewer_read($order_item_id)
  * rate, the tax over all of them together. Pure.
  *
  * @param array $order      prices_include_tax, shipping
- * @param array $lines      order_items rows by id: price, quantity, tax_rate
+ * @param array $lines      order_items rows by id: price, quantity, tax_rate, tax_total
  * @param array $quantities order item id => quantity in place of the stored one
  * @param int   $step       pg_order_money_step()
  * @return array|null taxes (order item id => int), subtotal, tax and total in
- *                    minor units; null when a line keeps no rate
+ *                    minor units; null when a line keeps a tax without its rate
  */
 function pg_event_ticket_fewer_amounts(array $order, array $lines, array $quantities, $step)
 {
@@ -92,11 +92,15 @@ function pg_event_ticket_fewer_amounts(array $order, array $lines, array $quanti
     $taxed = array();
 
     foreach ($lines as $id => $line) {
-        if (!isset($line['tax_rate']) || ($line['tax_rate'] === '')) {
+        $rate = (string) ($line['tax_rate'] ?? '');
+
+        // The checkout writes no rate while the Commerce tax is off: such a
+        // line was sold without tax. A tax with no rate behind it is unknown.
+        if (($rate === '') && ((int) ($line['tax_total'] ?? 0) !== 0)) {
             return null;
         }
 
-        $taxed[$id] = array('amount' => (int) $line['price'] * (int) ($quantities[$id] ?? $line['quantity']), 'rate' => (float) $line['tax_rate']);
+        $taxed[$id] = array('amount' => (int) $line['price'] * (int) ($quantities[$id] ?? $line['quantity']), 'rate' => (float) $rate);
     }
 
     $taxes = pg_order_line_taxes($taxed, $step, $include);
@@ -209,7 +213,7 @@ function pg_event_ticket_fewer_refusal_text($refusal)
         case 'marketplace':
             return lang('A marketplace sold this order: it is changed on the marketplace.');
         case 'document':
-            return lang('An invoice or a delivery note was issued from this order, so it is not made smaller here. The invoice is corrected with a return in the ERP.');
+            return lang('An invoice or a delivery note was issued from this order, so it is not made smaller here. If the document can still be cancelled, cancel it and then make the reservation smaller. If not, take the tickets back with a return recorded on the order, a web order\'s after its payment: a return in the ERP alone leaves the tickets valid and the places taken.');
         case 'returned':
             return lang('This order has a refund or a return. Give the other tickets back the same way.');
         case 'pending':
@@ -415,7 +419,7 @@ function pg_event_ticket_fewer_stored(array $seen, $was, $total, $keep)
     $freed = array();
 
     if (((int) ($event['reservations'] ?? 0) === 1) && ((int) ($event['limit_reservations'] ?? 0) === 1) && ($open > 0)
-        && pg_reservation_spots_write($date[0], $number, 'give', $open)) {
+        && pg_reservation_spots_write($date[0], $number, 'give', $open, 0, $had, $id)) {
         $freed[] = array($date[0], $number);
     }
 
@@ -491,8 +495,9 @@ function pg_event_ticket_fewer($order_item_id, $was, $total, $keep, $tell, $log_
         },
         function () use ($line, $order, $was, $keep, $done) {
             $side = pg_calendar_event_notice_side((int) $line['calendar_event_id'], (int) $line['recurrence_number']);
-            pg_announce('calendar_event.reservation_reduced', array('quantity' => (int) $keep)
-                + pg_event_ticket_line_event($line, (int) $line['calendar_event_id'], (int) $line['recurrence_number'], $side)
+            $line['pieces'] = (int) $keep;
+            $line['piece_places'] = pg_event_ticket_piece_places((int) $line['calendar_event_id'], $line['product_id']);
+            pg_announce('calendar_event.reservation_reduced', pg_event_ticket_line_event($line, (int) $line['calendar_event_id'], (int) $line['recurrence_number'], $side)
                 + array('quantity_was' => (int) $was, 'total' => $done['amounts']['total'], 'total_was' => (int) $order['total']));
         },
         function () use ($line, $order, $was, $keep) {

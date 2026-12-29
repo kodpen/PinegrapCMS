@@ -330,6 +330,8 @@ function api_gift_cards_create($params) {
 
 	}
 
+	api_idempotency_written('api_gift_card_answer', array($id, 201));
+
 	log_activity(lang(array(
 		'string' => 'Gift card ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array(pg_gift_card_log_code($code), $app['name'], $app['api_key'])

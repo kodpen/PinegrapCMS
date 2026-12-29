@@ -188,7 +188,7 @@ if (S::$in['door'] === 'link') {
 	foreach (array(
 		'includes/fn/privacy.php'         => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_statuses', 'pg_consent_log_sources', 'pg_consent_log_row', 'pg_consent_log_record', 'pg_consent_log_person_where', 'pg_consent_log_rows', 'pg_consent_log_current', 'pg_consent_log_change', 'pg_consent_log_changes', 'pg_consent_log_resubscribes', 'pg_consent_contact_opt_in', 'pg_consent_sms_answers', 'pg_consent_log_source_valid', 'pg_consent_log_submission', 'pg_consent_log_mail_waits', 'pg_consent_answer_origin', 'pg_consent_staff_session', 'pg_consent_log_answers', 'pg_consent_log_proving_sources'),
 		'includes/fn/contact_unasked.php' => array('pg_contact_opt_in_columns', 'pg_contact_opt_in_sql', 'pg_contact_answered_sql', 'pg_contact_refused_sql'),
-		'includes/fn/auth.php'            => array('pg_member_consent_answers', 'pg_member_register_write'),
+		'includes/fn/auth.php'            => array('pg_member_consent_answers', 'pg_member_sign_up_taken', 'pg_member_register_write'),
 		'includes/fn/email_answers_unproven.php' => array('pg_email_unproven_opt_in', 'pg_email_opt_in_write', 'pg_email_answers_kept'),
 		'includes/fn/email_preference_lists.php' => array('pg_email_contacts_where'),
 	) as $file => $names) {

@@ -138,3 +138,44 @@ function test_custom_form_step_buttons_second_design_dropped()
 	$left = json_encode($tree);
 	pg_assert_true(strpos($left, 'form_step_nav') === false, 'every design leaves the tree');
 }
+
+// The canvas counts the steps the site draws: the designed step buttons are
+// taken out before the site splits the form, so a break followed by nothing
+// but them opens no step (_sdFormStepPlan() in style_designer.src.js).
+function test_custom_form_step_buttons_canvas_counts_as_the_site()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) return;
+
+	$js = str_replace("\r\n", "\n", file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/style_designer.src.js'));
+	$cut = '';
+	foreach (array('_sdFormStepNavOf', '_sdIsFormStepBreak', '_sdFormStepPlan') as $name) {
+		$from = strpos($js, "\n    function " . $name . '(');
+		pg_assert_true($from !== false, $name . ' is found');
+		$cut .= substr($js, $from, strpos($js, "\n    }\n", $from) + 7 - $from);
+	}
+
+	$forms = array(
+		'inside'  => array(_test_cf_nav_break('One'), _test_cf_nav_input('a'), _test_cf_nav(), _test_cf_nav_break('Two'), _test_cf_nav_input('b')),
+		'alone'   => array(_test_cf_nav_break('One'), _test_cf_nav_input('a'), _test_cf_nav_break('Two'), _test_cf_nav_input('b'), _test_cf_nav_break('Three'), _test_cf_nav()),
+		'nothing' => array(_test_cf_nav_break('One'), _test_cf_nav()),
+	);
+	$script = "var _sharedCache = { 7: { tree: null } };\nfunction _sdValueSidOf() { return 7; }\nfunction _getSystemWidgetRegionType() { return 'custom_form'; }\n" . $cut
+		. "\nvar forms = " . json_encode($forms) . ", out = {};\nObject.keys(forms).forEach(function (k) { var box = { props: {}, children: forms[k] }; _sharedCache[7].tree = box; var p = _sdFormStepPlan(box); out[k] = [p.steps.map(function (s) { return s.title; }), p.design]; });\nconsole.log(JSON.stringify(out));";
+	$file = tempnam(sys_get_temp_dir(), 'pgsteps');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	$answer = json_decode(implode("\n", $out), true);
+	pg_assert_true(is_array($answer), implode("\n", $out));
+
+	foreach ($forms as $key => $children) {
+		$tree = _test_cf_nav_tree($children);
+		pg_assert_same(pg_cf_apply_steps($tree), count($answer[$key][0]), $key . ': as many steps as the site');
+		pg_assert_same(true, $answer[$key][1], $key . ': the design is found');
+	}
+	pg_assert_same(array('One', 'Two'), $answer['alone'][0], 'the steps by title');
+}

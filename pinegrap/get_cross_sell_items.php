@@ -168,7 +168,7 @@ function get_cross_sell_items($request) {
     }
 
     // Goods sent again would say the same pair twice, and an exchange pairs
-    // what no customer put together.
+    // what no customer put together, as a gift an offer added at no price does.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
 
     // At most 100: each product read below costs a walk of the group tree
@@ -189,6 +189,7 @@ function get_cross_sell_items($request) {
             AND orders.status != 'incomplete'" . pg_order_own_sale_sql() . "
             $sql_timestamp
             $exclusion
+            AND ((order_items_2.added_by_offer = 0) OR (order_items_2.price > 0))
             AND products.enabled = '1'
         GROUP BY order_items_2.product_id
         ORDER BY number DESC

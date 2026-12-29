@@ -223,6 +223,20 @@ function test_api_product_fields_withdrawal_exempt()
 	pg_assert_same('dated', api_product_fields_present(array('withdrawal_exempt' => 'dated') + api_product_field_defaults())['withdrawal_exempt']);
 	api_product_fields_test_refused('withdrawal_exempt', array('withdrawal_exempt' => 'custom'), array(), $ready);
 
+	// "purchase" is for the kind whose amount the buyer types alone, whether
+	// the product has it or the request gives it.
+	$typed = array('selection_type' => 'donation');
+	$bought = $typed + array('withdrawal_exempt' => 'purchase');
+
+	pg_assert_same(array('withdrawal_exempt' => 'purchase'), api_product_fields_test_read(array('withdrawal_exempt' => 'purchase'), $typed, $ready)['columns']);
+	pg_assert_same('purchase', api_product_fields_test_read(array('withdrawal_exempt' => 'purchase') + $typed, array(), $ready)['columns']['withdrawal_exempt']);
+	pg_assert_same(array('withdrawal_exempt' => ''), api_product_fields_test_read(array('withdrawal_exempt' => null), $bought, $ready)['columns']);
+	pg_assert_same(array(), api_product_fields_test_read(array('withdrawal_exempt' => 'purchase'), $bought, $ready)['columns'], 'as GET gave it');
+	api_product_fields_test_refused('withdrawal_exempt', array('withdrawal_exempt' => 'purchase'), array(), $ready);
+	api_product_fields_test_refused('withdrawal_exempt', array('withdrawal_exempt' => 'purchase', 'selection_type' => 'quantity'), $bought, $ready);
+	pg_assert_same('purchase', api_product_fields_present($bought + api_product_field_defaults())['withdrawal_exempt']);
+	pg_assert_same(null, api_product_fields_present(array('withdrawal_exempt' => 'purchase') + api_product_field_defaults())['withdrawal_exempt'], 'on another kind it reads as empty');
+
 	$before = array('withdrawal_ready' => false);
 
 	pg_assert_same(array(), api_product_fields_test_read(array('withdrawal_exempt' => ''), array(), $before)['columns']);

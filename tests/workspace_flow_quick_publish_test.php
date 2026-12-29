@@ -73,12 +73,13 @@ function workspace_flow_quick_publish_test_viewer()
 }
 
 // Both answers for the same choices: the Summary's problems, and what
-// publishing the flow they make says.
-function workspace_flow_quick_publish_test_ask($choices)
+// publishing the flow they make says. Whoever asks many times hands over the
+// catalogue, which takes far longer to put together than the answers do.
+function workspace_flow_quick_publish_test_ask($choices, $catalogue = null)
 {
 	workspace_flow_quick_publish_test_load();
 
-	$catalogue = ws_flow_quick_test_catalogue();
+	$catalogue = $catalogue ?? ws_flow_quick_test_catalogue();
 	$viewer = workspace_flow_quick_publish_test_viewer();
 	$built = ws_flow_quick_graph($catalogue, $choices);
 
@@ -147,8 +148,9 @@ function test_workspace_flow_quick_publish_every_recipe_and_empty_field()
 {
 	$asked = 0;
 	$refused = 0;
+	$catalogue = ws_flow_quick_test_catalogue();
 
-	foreach (ws_flow_quick_test_catalogue()['recipes'] as $recipe) {
+	foreach ($catalogue['recipes'] as $recipe) {
 		$choices = workspace_flow_quick_publish_test_choices($recipe, $recipe['fits'][0]);
 		$tries = array('as shipped' => $choices);
 		// Each field is left empty with all the others filled, so no other
@@ -169,7 +171,7 @@ function test_workspace_flow_quick_publish_every_recipe_and_empty_field()
 		}
 
 		foreach ($tries as $name => $try) {
-			$both = workspace_flow_quick_publish_test_ask($try);
+			$both = workspace_flow_quick_publish_test_ask($try, $catalogue);
 			$label = $recipe['key'] . ', ' . $name;
 			$asked++;
 

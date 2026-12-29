@@ -9,7 +9,11 @@
  *
  *   {"do": "start", "table": id}
  *        -> {"ok": true, "token": "…", "expires_at": unix,
- *            "may": {"view", "add", "update", "delete"}, "columns": [{id, name, type}]}
+ *            "may": {"view", "add", "update", "delete"}, "columns": [{id, name, type}],
+ *            "person": the name the page is kept under (pg_page_person())}; it is
+ *           sent back as "person" by a later start, which is refused with
+ *           "person" 403 when another account is signed in by then
+ *   {"do": "who"} -> {"ok": true, "person"}, for a page that starts no table as it loads
  *   {"do": "list", "table": id, "token": "…", "where"?: [{column, op, value}],
  *    "join"?: "all"|"any", "sort"?: column id, "dir"?: "asc"|"desc", "from"?: offset}
  *        -> {"ok": true, "rows": [{column id: value}], "next": offset|null}
@@ -121,6 +125,10 @@ try {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
     $answer = pg_data_rows_answer($do, $request, time());
+
+    if (($do === 'start') && (($answer['body']['error'] ?? '') !== 'person')) {
+        $answer['body']['person'] = pg_page_person(pg_data_rows_user_id());
+    }
 
     data_rows_answer($answer['body'], $answer['status']);
 } catch (Throwable $error) {

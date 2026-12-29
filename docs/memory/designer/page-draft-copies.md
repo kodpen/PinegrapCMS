@@ -5,7 +5,7 @@ module: designer
 ---
 
 ## Can a draft be copied onto the site?
-- No. Paste, Copy to, a copy drag and Duplicate in the File Manager ask `pg_explorer_copy_page_refusal()` (`includes/explorer/handle_items.php`), which reads Move's `pg_explorer_move_page_refusal()`; a copy in the page's own folder is always allowed. Before #17640 a pasted draft was on the site at once, past the approval, experiment and bundle holds.
+- No. Paste, Copy to, a copy drag and Duplicate in the File Manager ask `pg_explorer_copy_page_refusal()` (`includes/explorer/handle_items.php`), which reads Move's `pg_explorer_move_page_refusal()`; a copy in the page's own folder is allowed, except under the Workspace's folder ([[page-into-workspace-folder]]). Before #17640 a pasted draft was on the site at once, past the approval, experiment and bundle holds.
 - A draft pasted into another folder, and a page pasted into the Drafts folder, are refused for that page with Move's two messages (`pg_explorer_page_refusal_message()`); the other selected items still paste. The answer stays JSON.
 - Why a page is not pasted into Drafts: it would be a draft with no `page_drafts` row, so with no folder to go back to.
 
@@ -17,7 +17,7 @@ module: designer
 - The Site API's `copy_from` always saves the copy as a draft.
 
 ## Why does duplicate_page() refuse only one way?
-- It refuses a draft leaving Drafts. Page bundles and experiments call it to copy a live page into Drafts and write the `page_drafts` row themselves, so the other way is refused in the explorer's paste.
+- It refuses a draft leaving Drafts, and any copy under the Workspace's folder. Page bundles and experiments call it to copy a live page into Drafts and write the `page_drafts` row themselves, so the other way is refused in the explorer's paste.
 - `tests/prototype_approval_hold_test.php` lists every `INSERT INTO page` and fails for a new one: decide there whether the new path can copy a draft.
 
 Related: docs/memory/designer/page-drafts.md, docs/memory/designer/prototype-approval-hold.md, docs/memory/ui/explorer-copy-page-right.md

@@ -31,6 +31,7 @@ description: Site keeper, its habits: a lesson from an Undo, hand-over as a task
 ## What may it do in an emergency?
 - "Emergency steps": a short list the person allows at set-up, each a step the site already has as a record change (examples: the maintenance page on, a form closed, orders held), each bound to the alert that starts it. Nothing outside that list; the mail goes at once, with "Undo".
 - It never loosens a guard in an emergency and never deletes.
+- Owner (2026-12-28): the first of them, the maintenance page at the alert that files were changed, waits for the version after 2026.11.0, until that alert is stable (`decisions-made-product-437.md`).
 
 ## What if two runs meet on one record?
 - A run locks the record it changes until it ends; a second run finds it locked, skips it and notes it. A person's own save always wins: the run reads the record again before it writes and does not write over a change made after its reading.

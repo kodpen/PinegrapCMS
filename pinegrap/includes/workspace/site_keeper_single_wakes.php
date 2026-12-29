@@ -28,6 +28,13 @@ define('WS_SITE_KEEPER_WAKES_ROW', 'ws_site_keeper_wakes');
 define('WS_SITE_KEEPER_WAKE_NOTE', 500);
 define('WS_SITE_KEEPER_WAKE_MATTER', 80);
 
+/**
+ * What the site's own wake for a run that a ceiling cut is about, and its
+ * note. No assistant can name it: a tool's words have no control character.
+ */
+define('WS_SITE_KEEPER_WAKE_CARRY', "\x1Ecarried on");
+define('WS_SITE_KEEPER_WAKE_CARRY_NOTE', 'The site goes on with a run that was cut.');
+
 /** How long overdue a wake may be after a pause, which is also how long its run may take to end; and how long an ended wake is kept, in seconds. */
 define('WS_SITE_KEEPER_WAKE_LATE', 86400);
 define('WS_SITE_KEEPER_WAKE_KEEP', 90 * 86400);
@@ -135,6 +142,30 @@ function ws_site_keeper_wake_matter($duty, $name)
 }
 
 /**
+ * Whether a wake is the site's own, which goes on with a run that was cut
+ * (site_keeper_carry_on.php). Pure.
+ *
+ * @param array $row duty, matter
+ * @return bool
+ */
+function ws_site_keeper_wake_carries($row)
+{
+    return (string) ($row['matter'] ?? '') === ws_site_keeper_wake_matter((string) ($row['duty'] ?? ''), WS_SITE_KEEPER_WAKE_CARRY);
+}
+
+/**
+ * The runs (r, of ws_assist_jobs) a single wake made for one matter alone, as
+ * a condition: not those that go on with their duty's list
+ * (ws_keeper_wake_in_list()).
+ *
+ * @return string SQL
+ */
+function ws_site_keeper_wake_apart_sql()
+{
+    return "(r.start_key LIKE 'wake:%' AND COALESCE(ws_assist_jobs.config, '') NOT LIKE '%\"in_list\":true%')";
+}
+
+/**
  * The moment a run asked for, by the site's clock; 0 for what is none. An
  * hour the clock skips becomes the next one. Pure but for the clock's zone.
  *
@@ -161,7 +192,8 @@ function ws_site_keeper_wake_time($at)
  * @param bool   $outside the run knows words from outside (ws_outside_words_read())
  * @param int    $now
  * @param bool   $keep    false judges it all, answers the same and writes nothing
- * @return array ok, note; or error
+ * @return array ok, note; or error, with wanted where the wake was refused for
+ *               no fault of what was asked
  */
 function ws_site_keeper_wake_set($keeper, $duty, $job, $args, $outside, $now, $keep = true)
 {
@@ -188,10 +220,10 @@ function ws_site_keeper_wake_set($keeper, $duty, $job, $args, $outside, $now, $k
     $chain = $woke ? $woke['chain'] + 1 : 0;
 
     if ($chain > $limits['chain']) {
-        return array('error' => 'This run was woken by ' . $limits['chain'] . ' single wakes in a row already. The duty goes on at its own time.');
+        return array('error' => 'This run was woken by ' . $limits['chain'] . ' single wakes in a row already. The duty goes on at its own time.', 'wanted' => true);
     }
 
-    $full = array('error' => $limits['waiting'] . ' wakes wait already, the most there may be. Go on without one.');
+    $full = array('error' => $limits['waiting'] . ' wakes wait already, the most there may be. Go on without one.', 'wanted' => true);
     $of_matter = function () use ($keeper, $matter) {
         return (int) db_value("SELECT due_at FROM ws_site_keeper_wakes WHERE keeper_id = '" . (int) $keeper['id'] . "' AND matter = '" . e($matter) . "' AND living = 1");
     };
@@ -210,7 +242,7 @@ function ws_site_keeper_wake_set($keeper, $duty, $job, $args, $outside, $now, $k
     if (!$written) {
         $waits = $waits ?: $of_matter();
 
-        return array('error' => $waits ? 'A wake for this matter waits already: ' . date('Y-m-d H:i', $waits) . '. Go on.' : 'The wake could not be set. Go on without one.');
+        return array('error' => $waits ? 'A wake for this matter waits already: ' . date('Y-m-d H:i', $waits) . '. Go on.' : 'The wake could not be set. Go on without one.', 'wanted' => true);
     }
 
     if ($keep && ((int) mysqli_affected_rows(db::$con) !== 1)) {
@@ -246,11 +278,14 @@ function ws_site_keeper_wake_run($job, $args, $now, $keep = true)
     // One character over its most is left on, for the refusal by length.
     $args['matter'] = ws_keeper_one_line($args['matter'] ?? '', WS_SITE_KEEPER_WAKE_MATTER + 1);
     $args['note'] = ws_keeper_one_line($args['note'] ?? '', WS_SITE_KEEPER_WAKE_NOTE + 1);
-    $refused = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => $args['note']), (string) $duty['text'],
-        ws_keeper_opened_names(ws_keeper_run_kept((int) $job['id'])['opened']));
+    $names = ws_keeper_opened_names(ws_keeper_run_kept((int) $job['id'])['opened']);
+    $refused = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => $args['note']), (string) $duty['text'], $names);
 
     if ($refused !== '') {
-        return array('error' => 'Refused: ' . $refused);
+        // Refused without the note too: then it is the matter's.
+        $matter = ws_keeper_line_refusal(array('about' => $args['matter'], 'text' => ''), '', $names) !== '';
+
+        return array('error' => 'Refused: ' . $refused, 'field' => $matter ? 'matter' : 'note');
     }
 
     $said = ws_site_keeper_wake_set(ws_site_keeper(), $duty['key'], $job, $args, ws_outside_words_read($job), $now, $keep);
@@ -258,6 +293,22 @@ function ws_site_keeper_wake_run($job, $args, $now, $keep = true)
     if ($keep && isset($said['ok'])) {
         ws_assist_log((int) $job['id'], 'wake_set', array('at' => ws_site_keeper_wake_time($args['at']), 'note' => mb_substr($args['note'], 0, 160)));
     }
+
+    // A run that goes through its duty's list and asks for a wake leaves the
+    // list open (ws_keeper_pass()), also where no more wakes may follow.
+    if ($keep && (isset($said['ok']) || isset($said['wanted']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+
+        if (ws_keeper_goes_through($job, in_array('at', array_column($duty['wakes'], 'type'), true))) {
+            ws_assist_config_change((int) $job['id'], function ($config) {
+                $config['keeper'] = array('more' => 1) + (array) ($config['keeper'] ?? array());
+
+                return $config;
+            });
+        }
+    }
+
+    unset($said['wanted']);
 
     return $said;
 }
@@ -272,12 +323,20 @@ function ws_site_keeper_wake_note($run_id)
 {
     $woke = ws_site_keeper_wake_of($run_id);
 
-    return $woke ? $woke['note'] : '';
+    // What the site goes on with stands in the run's brief (ws_keeper_pass_said()).
+    if (!$woke || $woke['carries'] || !$woke['outside'] || ($woke['note'] === '')) {
+        return ($woke && !$woke['carries']) ? $woke['note'] : '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+
+    return trim(implode(', ', ws_keeper_pointers($woke['note'])) . ' (written after a reading from outside, so its words are left out)');
 }
 
 /**
- * Whether the run of a single wake begins with words from outside: its note
- * was written after some. A row that cannot be read counts as one.
+ * Whether the run of a single wake counts as one that knows words from
+ * outside from its start: only where its row cannot be read. A note written
+ * after such words comes without them (ws_site_keeper_wake_note()).
  *
  * @param int $run_id
  * @return bool false for a run no single wake made
@@ -286,7 +345,7 @@ function ws_site_keeper_wake_marks($run_id)
 {
     $woke = ws_site_keeper_wake_of($run_id);
 
-    return $woke ? $woke['outside'] : (strpos((string) db_value("SELECT start_key FROM ws_flow_runs WHERE id = '" . (int) $run_id . "'"), 'wake:') === 0);
+    return !$woke && (strpos((string) db_value("SELECT start_key FROM ws_flow_runs WHERE id = '" . (int) $run_id . "'"), 'wake:') === 0);
 }
 
 /**
@@ -309,14 +368,15 @@ function ws_site_keeper_wakes_dropped($keeper_id, $from, $to)
  * of an event.
  *
  * @param int $run_id
- * @return array|null id, note, outside, chain, due_at
+ * @return array|null id, job_id, note, outside, chain, due_at, carries
  */
 function ws_site_keeper_wake_of($run_id)
 {
     $key = ws_site_keeper_wakes_ready() ? (string) db_value("SELECT start_key FROM ws_flow_runs WHERE id = '" . (int) $run_id . "'") : '';
-    $row = preg_match('/\Awake:([1-9][0-9]*)\z/', $key, $found) ? db_item("SELECT id, note, outside, chain, due_at FROM ws_site_keeper_wakes WHERE id = '" . (int) $found[1] . "'") : null;
+    $row = preg_match('/\Awake:([1-9][0-9]*)\z/', $key, $found) ? db_item("SELECT id, job_id, duty, matter, note, outside, chain, due_at FROM ws_site_keeper_wakes WHERE id = '" . (int) $found[1] . "'") : null;
 
-    return is_array($row) ? array('id' => (int) $row['id'], 'note' => (string) $row['note'], 'outside' => ((int) $row['outside'] === 1), 'chain' => (int) $row['chain'], 'due_at' => (int) $row['due_at']) : null;
+    return is_array($row) ? array('id' => (int) $row['id'], 'note' => (string) $row['note'], 'outside' => ((int) $row['outside'] === 1), 'chain' => (int) $row['chain'], 'due_at' => (int) $row['due_at'],
+        'job_id' => (int) $row['job_id'], 'carries' => ws_site_keeper_wake_carries($row)) : null;
 }
 
 /**
@@ -340,9 +400,26 @@ function ws_site_keeper_wakes_run($viewer, $now)
     $flows = ws_site_keeper_live_flows();
     $made = 0;
 
-    foreach ((array) db_items("SELECT id, duty FROM ws_site_keeper_wakes WHERE keeper_id = '" . (int) $keeper['id'] . "' AND status = 'waiting' AND due_at <= '" . (int) $now . "' ORDER BY due_at, id LIMIT 10") as $wake) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
+
+    foreach ((array) db_items("SELECT id, duty, matter, note, job_id FROM ws_site_keeper_wakes WHERE keeper_id = '" . (int) $keeper['id'] . "' AND status = 'waiting' AND due_at <= '" . (int) $now . "' ORDER BY due_at, id LIMIT 10") as $wake) {
         $flow = $flows[(string) $wake['duty']] ?? null;
         $until = $flow ? ws_site_keeper_start_until($flow, $now) : (int) $now + WS_SITE_KEEPER_SPENT_LOOK;
+        // The site's own wake for an article waits for the hour that takes it.
+        $until = ($until > (int) $now) ? $until : ws_keeper_article_until($wake, $now);
+
+        // One that goes on with a run is asked again whether it may.
+        if (($until <= (int) $now) && ws_site_keeper_wake_carries($wake)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_carry_on.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+            $cut = ws_assist_job((int) $wake['job_id']);
+            $until = ws_keeper_carry_may($cut, $cut ? ws_keeper_job_duty($cut) : null) ? $until : -1;
+        }
+
+        if ($until < 0) {
+            db("UPDATE ws_site_keeper_wakes SET status = 'removed', living = NULL, ended_at = '" . (int) $now . "' WHERE id = '" . (int) $wake['id'] . "' AND status = 'waiting'");
+            continue;
+        }
 
         // A duty that is paused by itself is looked at again; the wakes of
         // one that was taken away ended with it (ws_site_keeper_wakes_drop()).
@@ -434,6 +511,39 @@ function ws_site_keeper_wakes_drop($keeper_id, $keys, $by, $now)
 }
 
 /**
+ * Takes waiting wakes away as a person ended the work they go on with.
+ *
+ * @param int[] $ids ws_site_keeper_carries_waiting() or ws_keeper_chain_waiting()
+ * @param int   $by  the person
+ * @param int   $now
+ * @return int how many
+ */
+function ws_site_keeper_waiting_remove($ids, $by, $now)
+{
+    $removed = 0;
+
+    foreach ($ids as $id) {
+        db("UPDATE ws_site_keeper_wakes SET status = 'removed', living = NULL, ended_at = '" . (int) $now . "', ended_by = '" . (int) $by . "' WHERE id = '" . (int) $id . "' AND status = 'waiting'");
+        $removed += ((int) mysqli_affected_rows(db::$con) === 1) ? 1 : 0;
+    }
+
+    return $removed;
+}
+
+/**
+ * The waiting wakes of the site's own (ws_site_keeper_wake_carries()), which
+ * would go on with a run that was cut.
+ *
+ * @return int[]
+ */
+function ws_site_keeper_carries_waiting()
+{
+    $rows = ws_site_keeper_wakes_ready() ? (array) db_items("SELECT id, duty, matter FROM ws_site_keeper_wakes WHERE status = 'waiting'") : array();
+
+    return array_map('intval', array_column(array_filter($rows, 'ws_site_keeper_wake_carries'), 'id'));
+}
+
+/**
  * At the end of a pause: a wake more than a day overdue is dropped and not
  * run, as what it was to look at has passed.
  *
@@ -454,7 +564,7 @@ function ws_site_keeper_wakes_resume($keeper_id, $now)
  *
  * @param array|null $viewer
  * @param array      $names duty key => name (ws_keeper_report_duties())
- * @return array[] id, duty, name, due_at, note, outside, chain, set_at
+ * @return array[] id, duty, name, due_at, note, outside, chain, set_at, carries
  */
 function ws_site_keeper_wakes_waiting($viewer, $names)
 {
@@ -464,9 +574,12 @@ function ws_site_keeper_wakes_waiting($viewer, $names)
         return $out;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
+
     foreach ((array) db_items("SELECT w.* FROM ws_site_keeper_wakes w INNER JOIN ws_site_keepers k ON k.id = w.keeper_id AND k.living = 1 WHERE w.status = 'waiting' ORDER BY w.due_at, w.id LIMIT 200") as $row) {
-        $out[] = array('id' => (int) $row['id'], 'duty' => (string) $row['duty'], 'name' => (string) ($names[$row['duty']] ?? ''), 'due_at' => (int) $row['due_at'], 'note' => (string) $row['note'],
-            'outside' => ((int) $row['outside'] === 1), 'chain' => (int) $row['chain'], 'set_at' => (int) $row['created_at']);
+        $out[] = array('id' => (int) $row['id'], 'duty' => (string) $row['duty'], 'name' => (string) ($names[$row['duty']] ?? ''), 'due_at' => (int) $row['due_at'],
+            'note' => (ws_keeper_article_of($row) > 0) ? lang('To publish the article it wrote, once the second check has read it.') : (string) $row['note'], 'outside' => ((int) $row['outside'] === 1), 'chain' => (int) $row['chain'], 'set_at' => (int) $row['created_at'],
+            'carries' => ws_site_keeper_wake_carries($row));
     }
 
     return $out;

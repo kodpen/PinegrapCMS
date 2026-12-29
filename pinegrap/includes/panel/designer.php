@@ -1216,6 +1216,7 @@ function pg_panel_designer($request, $action)
                 $po_cfg = json_decode((string)db_value("SELECT system_region_config FROM shared_components WHERE id = '" . $po_sid . "' LIMIT 1"), true);
             }
             $po_record = (isset($request['record']) && is_scalar($request['record'])) ? (int)$request['record'] : 0;
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
             respond(array('status' => 'success', 'open' => pg_rec_edit_open($user, $po_cfg, $po_page, $po_record)));
             break;
 
@@ -1380,22 +1381,11 @@ function pg_panel_designer($request, $action)
                 respond(array('status' => 'error', 'message' => lang('The template could not be found.')));
             }
             // A site with a home page or a page of a name the template
-            // brings: the sheet asks first, and "Make this the site's
-            // design" (`replace`) moves those pages to the Recycle Bin
-            // before the save and answers the tabs' names.
-            $ts_replace = $ts_run
-                ? (!empty($request['replace'])
-                    ? pg_design_template_replace_run($ts_tpl, $user,
-                        pg_design_template_replace_tabs(isset($request['tabs']) ? $request['tabs'] : array()),
-                        (isset($request['rows']) && is_array($request['rows'])) ? $request['rows'] : array())
-                    : null)
-                : pg_design_template_replace_preview($ts_tpl, $user,
-                    (isset($request['tabs']) && is_array($request['tabs'])) ? pg_design_template_replace_tabs($request['tabs']) : null);
+            // brings: the sheet asks first. "Make this the site's design"
+            // is done by the save (pg_design_template_replace_run()).
+            $ts_replace = $ts_run ? null : pg_design_template_replace_preview($ts_tpl, $user,
+                (isset($request['tabs']) && is_array($request['tabs'])) ? pg_design_template_replace_tabs($request['tabs']) : null);
             $ts_items = $ts_run ? pg_design_template_publish_run($ts_tpl, $user) : pg_design_template_publish_preview($ts_tpl, $user);
-            if ($ts_run && $ts_replace) {
-                $ts_items = array_merge($ts_replace['items'], $ts_items);
-                unset($ts_replace['items']);
-            }
             respond(array(
                 'status'  => 'success',
                 'items'   => $ts_items,
@@ -1491,6 +1481,8 @@ function pg_panel_designer($request, $action)
             // still answers with after the design came off.
             if ($dp['home'] > 0) $dp_message .= ' ' . pg_designer_home_stays_note($dp['home_names']);
             if ($dp_held !== '') $dp_message = trim($dp_message . ' ' . $dp_held);
+            // The pages whose own folder is in the Recycle Bin.
+            if (!empty($dp['notes'])) $dp_message = trim($dp_message . ' ' . implode(' ', $dp['notes']));
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
             $dp_counts = pg_designer_design_draft_counts(array($dp_style_id));
             $dp_row = array(

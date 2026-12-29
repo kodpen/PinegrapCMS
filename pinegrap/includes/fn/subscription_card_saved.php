@@ -126,7 +126,7 @@ function pg_subscription_card_saved_lines($order_id)
             p.taxable,
             p.tax_rate AS product_tax_rate" . pg_shop_tax_class_sql('p.') . ",
             p.price AS product_price,
-            " . pg_subscription_product_name_sql() . " AS product
+            " . pg_subscription_product_name_sql(false) . " AS product
         FROM order_items AS oi
         INNER JOIN products AS p ON p.id = oi.product_id
         WHERE (oi.order_id = '" . (int) $order_id . "') AND (p.recurring = '1')" . pg_order_item_active_sql('oi') . "

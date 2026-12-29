@@ -144,7 +144,7 @@ function erp_export_columns($profile)
             // exported here can be loaded back.
             return array(lang('Name'), lang('Type'), lang('Taxpayer'), erp_tax_id_label(), lang('Tax Office'), lang('E-mail Address'),
                 lang('Phone Number'), lang('Address'), lang('District'), lang('City'), lang('State / Province'), lang('Postal Code'), lang('Country'),
-                lang('Currency'), lang('Status'), lang('Notes'), lang('Payment Term (days)'), lang('Reminder threshold (days)'), lang('Remind the customer'), lang('Balance'), lang('Account ID'),
+                lang('Currency'), lang('Status'), lang('Notes'), lang('Payment Term (days)'), lang('Reminder threshold (days)'), lang('Remind the customer'), lang('Balance (base currency)'), lang('Account ID'),
                 lang('Document language'));
 
         case 'csv_invoices':
@@ -154,12 +154,18 @@ function erp_export_columns($profile)
                 ? array(lang(array('string' => '{var:1} rate', 'vars' => erp_tax2_name())), erp_tax2_name(), lang(array('string' => 'Invoice {var:1} total', 'vars' => erp_tax2_name())))
                 : array();
 
+            // Outside Turkey no rule of the store is called VAT withholding.
+            // The columns stay, for a program that reads them by place.
+            $withholding = erp_turkish_features()
+                ? array(lang('VAT Withholding Code'), lang('VAT Withholding'), lang('Invoice VAT Withholding'))
+                : array(lang('Withholding Code'), lang('Withholding'), lang('Invoice Withholding'));
+
             return array_merge(array(lang('Invoice Number'), lang('Date'), lang('Due Date'), lang('Direction'), lang('Document Type'), lang('Status'),
                 lang('Account'), erp_tax_id_label(), lang('Tax Office'), lang('Country'), lang('Currency'), lang('Exchange Rate'),
                 lang('Line No'), lang('Description'), lang('Quantity'), lang('Unit'), lang('Unit Price'), lang('Discount'), erp_tax_label('rate'),
                 erp_tax_label('tax'), lang('Line Total'), lang('Invoice Subtotal'), erp_tax_label('invoice_tax'), lang('Invoice Total'),
-                lang('Invoice Total (base currency)'), lang('Paid'), lang('Order Number'), lang('Invoice ID'),
-                lang('VAT Withholding Code'), lang('VAT Withholding'), lang('Invoice VAT Withholding')), $tax2_columns,
+                lang('Invoice Total (base currency)'), lang('Paid'), lang('Order Number'), lang('Invoice ID')),
+                $withholding, $tax2_columns,
                 erp_export_names_taxes() ? array(lang('Taxes by name')) : array());
 
         case 'csv_receipts':
@@ -685,6 +691,10 @@ function erp_export_rows_csv_invoices($invoices, $profile)
     $direction_words = array('sales' => lang('Sales'), 'purchase' => lang('Purchase'));
     $type_words = array('invoice' => lang('Invoice'), 'proforma' => lang('Proforma'), 'return' => lang('Return'));
 
+    // tax_total holds both taxes of a document. The second one stands in its
+    // own columns, so it is taken out of the first one's.
+    $tax2 = erp_tax2_enabled();
+
     foreach ($invoices as $i) {
         $header = erp_export_invoice_party($i);
         $lines = !empty($i['lines']) ? $i['lines'] : array(array('line_no' => 0, 'description' => '', 'quantity' => 0, 'unit_code' => '', 'unit_price' => 0, 'discount_amount' => 0, 'tax_rate' => 0, 'tax_total' => 0, 'line_total' => 0));
@@ -711,10 +721,10 @@ function erp_export_rows_csv_invoices($invoices, $profile)
                 erp_decimal_text(erp_price_exact($line, 'unit_price'), array('decimal' => $profile['decimal'], 'thousands' => ''), 2),
                 erp_export_amount($line['discount_amount'], $profile),
                 erp_export_rate($line['tax_rate'], $profile, 3),
-                erp_export_amount($line['tax_total'], $profile),
+                erp_export_amount((int) $line['tax_total'] - ($tax2 ? (int) ($line['tax2_amount'] ?? 0) : 0), $profile),
                 erp_export_amount($line['line_total'], $profile),
                 erp_export_amount($i['subtotal'], $profile),
-                erp_export_amount($i['tax_total'], $profile),
+                erp_export_amount((int) $i['tax_total'] - ($tax2 ? (int) ($i['tax2_total'] ?? 0) : 0), $profile),
                 erp_export_amount($i['grand_total'], $profile),
                 erp_export_amount($i['grand_total_base'], $profile),
                 erp_export_amount($i['paid_total'], $profile),
@@ -727,7 +737,7 @@ function erp_export_rows_csv_invoices($invoices, $profile)
                 erp_export_amount($i['withholding_total'] ?? 0, $profile),
             );
 
-            if (erp_tax2_enabled()) {
+            if ($tax2) {
                 $row = array_pop($rows);
                 $row[] = erp_export_rate($line['tax2_rate'] ?? 0, $profile, 3);
                 $row[] = erp_export_amount($line['tax2_amount'] ?? 0, $profile);

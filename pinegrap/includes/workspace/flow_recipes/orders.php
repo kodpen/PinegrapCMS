@@ -47,11 +47,15 @@ function ws_flow_recipes_orders($make)
                 lang('We have checked your order {{trigger.order_number}} and are preparing it now.'))),
         ), lang('Only for an order whose total is at least the amount you give.'),
             array('only_when' => array(array('field' => 'record.total', 'op' => 'gte', 'value' => '')))),
+        // The e-mail leaves only for a customer who agreed to marketing; one
+        // it did not reach was not asked back, so nobody is told of it.
         $make->recipe('win_back', lang('Ask the customer back'), 'bi-person-heart', array('no_order'), array(
             $make->mail(lang('We miss you'), array(lang('Hello {{trigger.name}},'),
                 lang('It has been a while since your last order. Have a look at what is new with us.')), 'marketing'),
-            $make->tell(lang('{{trigger.name}} was asked back after {{trigger.days_since}} days without an order.')),
-        )),
+            array('kind' => 'condition', 'config' => array('rule' => array('type' => 'value', 'ref' => '{{node.step1.sent}}', 'op' => 'eq', 'value' => '1')), 'steps' => array(
+                $make->tell(lang('{{trigger.name}} was asked back after {{trigger.days_since}} days without an order.')),
+            )),
+        ), lang('Only a customer who agreed to marketing e-mail is written to.')),
         // A delay is said of a parcel still on its way: one that came back
         // to the shop is a return, not a late delivery.
         $make->recipe('shipment_delay', lang('Tell the customer about a delay'), 'bi-truck', array('event:shipment.problem'), array(

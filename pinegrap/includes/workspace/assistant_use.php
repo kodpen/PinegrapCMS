@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 // People drawn at once; "Show more" draws as many again.
 define('WS_ASSISTANT_USE_PAGE', 25);
 
@@ -86,7 +88,8 @@ function ws_assistant_use_bounds($period, $now)
  * on idx_status (status, created_at) as a range of each; the hint keeps
  * MariaDB from scanning the table, which it chose even for a week of two
  * years' rows (3.8 ms against 48 ms on 100,000). What no person asked is
- * left out: a flow's assistant job, a record change an application proposed
+ * left out: a flow's assistant job (a rehearsal of the Site keeper's duty is
+ * the person's who started it), a record change an application proposed
  * by itself (ws_proposal_where()) and a wake of an agent no person caused
  * (ws_agent_wake_cause()). An assistant woken by the answer to its own
  * question goes on with what it was asked before: its tokens count, a
@@ -105,7 +108,12 @@ function ws_assistant_use_sql($from, $to, $has_job_column, $has_cached_column = 
     // is the agent woken by the answer. ws_polls.message_id is unique.
     $asked = $has_question_column ? "p.id IS NULL" : "1 = 1";
 
-    return "SELECT r.requested_by, SUM(CASE WHEN " . $asked . " THEN 1 ELSE 0 END) AS requests, SUM(r.tokens_in + r.tokens_out) AS tokens, "
+    // A run of the Site keeper that a person asked for is theirs: its mark
+    // names them (ws_keeper_person_mark()), on the keeper's own rows alone.
+    $theirs = "(r.requested_by = " . PG_SITE_KEEPER_ID . " AND r.mcp_task_note LIKE 'person:%')";
+    $who = $has_job_column ? "CASE WHEN " . $theirs . " THEN CAST(SUBSTR(r.mcp_task_note, 8) AS UNSIGNED) ELSE r.requested_by END" : "r.requested_by";
+
+    return "SELECT " . $who . " AS requested_by, SUM(CASE WHEN " . $asked . " THEN 1 ELSE 0 END) AS requests, SUM(r.tokens_in + r.tokens_out) AS tokens, "
         . ($has_cached_column ? "SUM(r.tokens_cached)" : "0") . " AS cached, MAX(CASE WHEN " . $asked . " THEN r.created_at ELSE 0 END) AS last_at
         FROM ws_ai_requests r USE INDEX (idx_status)" . ($has_question_column ? "
         LEFT JOIN ws_polls p ON p.message_id = r.message_id AND p.agent_question = 1 AND r.message_id > 0" : "") . "
@@ -114,9 +122,9 @@ function ws_assistant_use_sql($from, $to, $has_job_column, $has_cached_column = 
             AND r.created_at <= " . (int) $to . "
             AND r.requested_by > 0
             AND " . ws_proposal_where('r', false) . "
-            AND NOT ((r.agent LIKE 'agent:%' OR r.agent LIKE 'model:%' OR r.agent LIKE 'await:%' OR r.agent LIKE 'mwait:%') AND r.mcp_task_note <> 'person')" . ($has_job_column ? "
-            AND r.assist_job_id = 0" : "") . "
-        GROUP BY r.requested_by";
+            AND NOT ((r.agent LIKE 'agent:%' OR r.agent LIKE 'model:%' OR r.agent LIKE 'await:%' OR r.agent LIKE 'mwait:%') AND r.mcp_task_note <> 'person'" . ($has_job_column ? " AND NOT " . $theirs : "") . ")" . ($has_job_column ? "
+            AND (r.assist_job_id = 0 OR " . $theirs . " OR EXISTS (SELECT 1 FROM ws_assist_jobs j WHERE j.id = r.assist_job_id AND j.trial = 1 AND j.node_id LIKE '~k%'))" : "") . "
+        GROUP BY " . $who;
 }
 
 /**

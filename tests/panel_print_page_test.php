@@ -57,6 +57,131 @@ function test_panel_print_page_cuts_nothing()
 	pg_assert_contains(':is(.pg-sort-btn, .pg-list-table-sort) { display: contents !important; }', $block);
 }
 
+// Runs pg_print_light.js under Node over made-up boxes and tells the marks they
+// carry while the page is printed and after it.
+function panel_print_page_marks($boxes)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	@exec('node --version 2>&1', $version, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	$script = 'var on = {}, boxes = ' . json_encode($boxes) . ';'
+		. 'boxes.forEach(function (b) { b.marks = {}; b.querySelector = function () { return null; }; b.setAttribute = function (n) { b.marks[n] = 1; }; b.removeAttribute = function (n) { delete b.marks[n]; };'
+		. ' b.getClientRects = function () { return b.hidden ? [] : [{ width: b.width, height: b.clientHeight }]; }; });'
+		. 'var window = { addEventListener: function (n, f) { on[n] = f; }, getComputedStyle: function (b) { return { overflowX: b.x || "visible", overflowY: b.y || "visible" }; } };'
+		. 'var document = { documentElement: { getAttribute: function () { return null; }, setAttribute: function () {} },'
+		. ' querySelectorAll: function (s) { return /iframe/.test(s) ? [] : boxes; } };'
+		. "\n" . panel_print_page_source('assets/js/pg_print_light.js') . "\n"
+		. 'function told() { return boxes.map(function (b) { return Object.keys(b.marks).sort().join("+") || "-"; }).join(" "); }'
+		. 'on.beforeprint(); var out = told(); on.afterprint(); console.log(out + "|" + told());';
+	$file = tempnam(sys_get_temp_dir(), 'pgprint');
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	unlink($file);
+
+	return implode("\n", $out);
+}
+
+// My Calendar's week printed the hours in view alone: whatever box scrolls on
+// the screen is opened while the page is printed, so a new one needs no rule.
+function test_panel_print_page_opens_every_scroll_box()
+{
+	$told = panel_print_page_marks(array(
+		array('tagName' => 'DIV', 'width' => 900, 'clientHeight' => 600, 'scrollHeight' => 1150, 'y' => 'auto', 'x' => 'auto'),
+		array('tagName' => 'DIV', 'width' => 900, 'clientHeight' => 130, 'scrollHeight' => 130, 'y' => 'auto', 'x' => 'auto'),
+		array('tagName' => 'DIV', 'width' => 600, 'clientHeight' => 130, 'scrollHeight' => 400, 'y' => 'hidden', 'x' => 'hidden'),
+		array('tagName' => 'TEXTAREA', 'width' => 600, 'clientHeight' => 130, 'scrollHeight' => 400, 'y' => 'auto', 'x' => 'auto'),
+		array('tagName' => 'DIV', 'width' => 900, 'clientHeight' => 130, 'scrollHeight' => 400, 'y' => 'auto', 'x' => 'auto', 'hidden' => true),
+	));
+
+	if ($told !== null) {
+		pg_assert_same('data-pg-paper-open+data-pg-paper-tall+data-pg-paper-whole data-pg-paper-open - - -|- - - - -', $told);
+	}
+
+	$block = panel_print_page_block();
+
+	pg_assert_contains('[data-pg-paper-open] { max-height: none !important; overflow: visible !important; }', $block);
+	pg_assert_contains('.ws-mycal-hours { --ws-mycal-hour: 2rem; } @media (orientation: landscape) { .ws-mycal-hours { --ws-mycal-hour: 1.2rem; } }', $block, 'a day of 24 hours fits a sheet');
+	pg_assert_contains('[data-pg-paper-whole] { height: auto !important; }', $block);
+	pg_assert_contains('[data-pg-paper-tall] { break-inside: auto !important; }', $block);
+}
+
+// A card taller than a sheet was moved whole to the next one: the first sheet
+// held the heading alone. The height is reckoned at the width of the paper.
+function test_panel_print_page_lets_a_tall_card_break()
+{
+	$told = panel_print_page_marks(array(
+		array('tagName' => 'DIV', 'width' => 1100, 'clientHeight' => 700, 'scrollHeight' => 700),
+		array('tagName' => 'DIV', 'width' => 1100, 'clientHeight' => 200, 'scrollHeight' => 200),
+		array('tagName' => 'DIV', 'width' => 300, 'clientHeight' => 300, 'scrollHeight' => 300),
+	));
+
+	pg_assert_contains('.ws-shell, .ws-cal.card, #content .row:has(> .col-12:only-child) { display: block; }', panel_print_page_block());
+
+	if ($told !== null) {
+		pg_assert_same('data-pg-paper-tall - -|- - -', $told);
+	}
+}
+
+// The task board: a due date, a title and a figure's name are printed whole,
+// a card stays in one piece, and what is only typed or pressed is left out.
+function test_panel_print_page_board_words_are_whole()
+{
+	$block = panel_print_page_block();
+	$hidden = substr($block, 0, (int) strpos($block, 'display: none !important'));
+
+	foreach (array('.ws-cb-line', '.ws-cb-add-col', '.ws-news') as $part) {
+		pg_assert_contains($part . ',', $hidden, $part);
+	}
+
+	pg_assert_contains('.ws-cal-day, .ws-cb-card, .ws-msg { break-inside: avoid; }', $block);
+	pg_assert_contains('.ws-pane-board :is(.ws-cb-title, .ws-cb-meta > .ws-cb-due, .ws-cb-due-text), .ws-cb-figure-label { overflow: visible; max-width: none; -webkit-line-clamp: none; line-clamp: none; white-space: normal; }', $block);
+	pg_assert_contains(':is(.ws-cal-span, .ws-legend-swatch,', $block, 'the legend keeps its colours');
+	pg_assert_contains('.ws-pane-board .ws-cb-meta > .ws-cb-due { flex: 0 1 auto; }', $block);
+}
+
+// The panes of the flow editor float over its canvas: on paper they covered
+// the boxes.
+function test_panel_print_page_flow_panes_do_not_cover_boxes()
+{
+	$block = panel_print_page_block();
+	$hidden = substr($block, 0, (int) strpos($block, 'display: none !important'));
+
+	foreach (array('.wsf-strip', '.wsf-palette', '.wsf-side', '.wsf-setup', '.wsf-plus') as $part) {
+		pg_assert_contains($part . ',', $hidden, $part);
+	}
+}
+
+// What a list or a conversation leaves off the paper is said on it.
+function test_panel_print_page_says_what_is_missing()
+{
+	$block = panel_print_page_block();
+	$css = panel_print_page_source('assets/css/backend.src.css');
+
+	pg_assert_contains('.pg-paper-note { display: block !important;', $block);
+	pg_assert_true((bool) preg_match('/\.pg-paper-note \{\s*display: none;/', $css), 'not on the screen');
+
+	$js = panel_print_page_source('assets/js/workspace.js');
+	$at = (int) strpos($js, "older.addEventListener('click', function () { self.loadOlder(older); });");
+	pg_assert_contains("el('div', 'pg-paper-note', t('older_on_paper'))", substr($js, $at, 300));
+	pg_assert_contains("'older_on_paper'", panel_print_page_source('includes/workspace/screen.php'));
+
+	require_once dirname(__DIR__) . '/pinegrap/includes/fn/site_log_list.php';
+	$folded = pg_site_log_list_description(str_repeat("A long line of a message.\n", 20), false, 'a');
+	pg_assert_contains('class="pg-paper-note" data-pg-note="', $folded);
+	pg_assert_true(strpos(strip_tags($folded), 'before printing') === false, "the row's search does not read the note");
+	pg_assert_contains('.pg-paper-note[data-pg-note]::before { content: attr(data-pg-note);', $block);
+	pg_assert_contains('.pg-log-msg:not(.pg-log-clip) + .pg-paper-note { display: none !important; }', panel_print_page_source('view_log.php'), 'nor one that is unfolded');
+	pg_assert_true(strpos(pg_site_log_list_description('Short.', false, 'b'), 'pg-paper-note') === false, 'a short message carries no note');
+}
+
 // A portrait page is narrower than the phone width, where a list is drawn as
 // cards: the print block makes it a table again.
 function test_panel_print_page_lists_stay_tables()
@@ -83,6 +208,30 @@ function test_panel_print_page_cards_do_not_overlap()
 	pg_assert_contains('.pg-bookings-week { display: block; }', $block);
 	pg_assert_contains(' tr, .list-group-item,', $block, 'a booking stays whole');
 	pg_assert_contains('.mb-12 { margin-bottom: 1rem !important; }', $block, 'no empty last sheet');
+}
+
+// The margin under the last card stood in a flex column, which keeps it at the
+// foot of a sheet, and the two unseen lines a screen reader hears lay after
+// it: the queue desk printed one more sheet with nothing on it.
+function test_panel_print_page_ends_with_its_last_card()
+{
+	$block = panel_print_page_block();
+	$hidden = substr($block, 0, (int) strpos($block, 'display: none !important'));
+
+	pg_assert_contains('.software-container.expanded, .software-content { display: block !important; }', $block);
+	pg_assert_contains('#pg_live_polite, #pg_live_assertive,', $hidden);
+}
+
+// The shared board's page: the room under its last card, kept by the column,
+// the row of columns and the page, went to a sheet of its own.
+function test_panel_print_page_shared_board_ends_with_its_last_card()
+{
+	$css = panel_print_page_source('assets/css/workspace_guest.css');
+	$print = preg_replace('/\s+/', ' ', preg_replace('~/\*.*?\*/~s', '', substr($css, (int) strrpos($css, '@media print {'))));
+
+	pg_assert_contains('gap: 1.25rem .75rem;', $print);
+	pg_assert_contains('.pg-sb-col { width: auto; min-width: 0; margin-bottom: -.5rem; }', $print);
+	pg_assert_contains('.pg-guest-shared, .pg-sb, .pg-sb-cols, .pg-sb-col { padding-bottom: 0; }', $print);
 }
 
 // The printed order: its payment lines follow the totals, without the gap
@@ -115,7 +264,7 @@ function test_panel_print_page_dark_panel_prints_light()
 	$script = 'var on = {}, attrs = {}, box = { clientHeight: 200, style: { height: "200px" } };'
 		. 'var frame = { parentElement: box, contentDocument: { body: { scrollHeight: 900 } } };'
 		. 'var window = { addEventListener: function (n, f) { on[n] = f; } };'
-		. 'var document = { documentElement: { getAttribute: function (n) { return attrs[n] || null; }, setAttribute: function (n, v) { attrs[n] = v; } }, querySelectorAll: function () { return [frame]; } };'
+		. 'var document = { documentElement: { getAttribute: function (n) { return attrs[n] || null; }, setAttribute: function (n, v) { attrs[n] = v; } }, querySelectorAll: function (s) { return /iframe/.test(s) ? [frame] : []; } };'
 		. "\n" . $source . "\n"
 		. 'var out = [];'
 		. 'function step(n) { on[n](); out.push(attrs["data-bs-theme"] + " " + box.style.height); }'

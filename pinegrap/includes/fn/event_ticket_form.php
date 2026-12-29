@@ -73,7 +73,7 @@ function pg_event_ticket_form_rows(array $kinds, array $products, $spots, array 
             'product_id' => $id,
             'places'     => $kind['places'],
             'kind_left'  => $kind_left,
-            'title'      => ($title !== '') ? $title : trim((string) ($product['name'] ?? '')),
+            'title'      => (string) pg_tr_data_text(($title !== '') ? $title : trim((string) ($product['name'] ?? ''))),
             'state'      => (($places === 0) || ($kind_left === 0)) ? 'full' : (($stock === 0) ? 'out' : 'open'),
             'most'       => $limits ? min($limits) : null,
             'product'    => $product);
@@ -499,14 +499,34 @@ function pg_event_ticket_admits_text(array $ticket)
 }
 
 /**
+ * The reservation lines written with their kind. Pure but for $form_on.
+ *
+ * @param array    $rows    lines with calendar_event_id
+ * @param callable $form_on whether an event has several kinds
+ * @param bool     $whole   every line, once one of them is of such an event
+ * @return array the rows, their keys kept
+ */
+function pg_event_ticket_lines_named(array $rows, callable $form_on, $whole)
+{
+    $named = array_filter($rows, function ($row) use ($form_on) {
+        return $form_on($row['calendar_event_id']);
+    });
+
+    return ($whole && $named) ? $rows : $named;
+}
+
+/**
  * An order's reservation lines of events with several kinds, each naming its
  * kind and pieces: "2 × Adult: Entry 10:00, Saturday 6 February 2027 10:00 -
  * 10:30". Lines of an event with one product are not among them.
  *
- * @param int $order_id
+ * @param int  $order_id
+ * @param bool $whole    beside a count of the order's tickets: once an event
+ *                       with several kinds is among them, every line is
+ *                       written, so that the lines add up to the count
  * @return array order item id => plain text
  */
-function pg_event_ticket_order_lines($order_id)
+function pg_event_ticket_order_lines($order_id, $whole = false)
 {
     $lines = array();
 
@@ -518,16 +538,16 @@ function pg_event_ticket_order_lines($order_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_reserved_events.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
-    foreach ((array) db_items(
+    $rows = array_column((array) db_items(
         "SELECT order_items.id, order_items.calendar_event_id, order_items.recurrence_number, order_items.quantity, " . pg_order_line_name_sql() . " AS title
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . (int) $order_id . "') AND (order_items.calendar_event_id > 0)" . pg_order_item_active_sql() . "
-        ORDER BY order_items.id") as $row) {
-        if (pg_event_ticket_form_on($row['calendar_event_id'])) {
-            $row['calendar_event'] = pg_calendar_event_order_line((int) $row['calendar_event_id'], (int) $row['recurrence_number']);
-            $lines[(int) $row['id']] = implode('', pg_reserved_event_lines(array($row)));
-        }
+        ORDER BY order_items.id"), null, 'id');
+
+    foreach (pg_event_ticket_lines_named($rows, 'pg_event_ticket_form_on', $whole) as $row) {
+        $row['calendar_event'] = pg_calendar_event_order_line((int) $row['calendar_event_id'], (int) $row['recurrence_number']);
+        $lines[(int) $row['id']] = implode('', pg_reserved_event_lines(array($row)));
     }
 
     return array_filter($lines, 'strlen');

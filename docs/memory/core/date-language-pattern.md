@@ -15,10 +15,10 @@ module: core
 ## Which patterns does each language get?
 - English and Turkish, day first: 'l, j F Y', 'D j M Y', 'j M Y'; month first: 'l, F j, Y', 'D M j Y', 'M j Y'.
 - The comma before the year belongs to the month-first order alone ("December 25, 2026"), in every language. Before, a Turkish dashboard read "Cuma, 25 Aralık, 2026" and an English day-first one "Friday, 25 December, 2026".
-- German, day first: 'l, j. F Y', 'D., j. M Y', 'j. M Y' → "Dienstag, 1. Dezember 2026", "Mo., 17. Mai 2021", "31. Okt. – 1. Dez. 2026".
-- Spanish, day first: "martes, 1 de diciembre de 2026", without the year "martes, 1 de diciembre"; the short month name takes no word: "mar 1 dic 2026", "31 oct – 1 dic 2026".
+- German, day first: 'l, j. F Y', 'D., j. M Y', 'j. M Y' → "Dienstag, 1. Dezember 2026", "Mo., 17. Mai 2021", "31. Okt. – 1. Dez.".
+- Spanish, day first: "martes, 1 de diciembre de 2026", without the year "martes, 1 de diciembre"; the short month name takes no word: "mar 1 dic 2026", "31 oct – 1 dic".
 - French, day first: "mardi 1 décembre 2026", no comma; short "mar. 1 déc. 2026".
-- German, Spanish and French with the month-first order the site chose keep the English pattern.
+- German, Spanish and French with the month-first order the site chose keep the English pattern (a buyer: [[visitor-long-date]]).
 
 ## How does a language get the German form?
 - The line in `pg_software_language_catalog()` carries `'day_dot' => true`; `pg_date_day_dot($language, $date_format)` reads it for the day-before-month order only. The language is `lang(['info' => true])` when not given.

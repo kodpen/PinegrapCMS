@@ -396,7 +396,7 @@ function test_contact_list_screen_wiring()
 	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/view_contacts.php');
 
 	pg_assert_contains('pg_contact_list_prepare($user, $contact_groups, $_REQUEST)', $source, 'the screen hands its range to the prepare step');
-	pg_assert_contains("array('filter' => \$filter)", $source, 'the period links keep the view');
+	pg_assert_contains("array('filter' => \$filter, 'list_tab' => \$list_tab)", $source, 'the period links keep the view');
 	pg_assert_contains('csv_cell($value)', $source, 'the export guards formula cells');
 	pg_assert_true(strpos($source, '$show_hide_contact_group_select = ($filter == \'all_duplicate_contacts\')') < strpos($source, '$output_contact_group_selection = \''), 'the duplicates view hides the group picker before its markup is built');
 	pg_assert_contains("ORDER BY contacts.last_name, contacts.first_name, contacts.id\", \$list_filter['params'])", $source, 'the export reads the ids of the view it is on');

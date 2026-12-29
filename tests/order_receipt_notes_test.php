@@ -291,6 +291,6 @@ function test_order_receipt_no_renewal_bell_row()
 // number is never given without the place it is typed in.
 function test_order_receipt_member_number_always_has_a_place()
 {
-	pg_assert_contains("URL_SCHEME . HOSTNAME_SETTING . pg_membership_entrance_url()", pg_test_function_source('pg_order_receipt_notes'));
+	pg_assert_contains("URL_SCHEME . HOSTNAME_SETTING . pg_order_receipt_member_path()", pg_test_function_source('pg_order_receipt_notes'));
 	pg_assert_contains("/membership_entrance.php'", pg_test_function_source('pg_membership_entrance_url'), 'the screen of the software directory');
 }

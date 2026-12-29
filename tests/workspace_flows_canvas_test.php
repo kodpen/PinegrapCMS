@@ -2669,7 +2669,7 @@ console.log(JSON.stringify({ staff: staff, member: kinds(), add: [memberKind("we
 function test_workspace_flows_canvas_row_box()
 {
 	$result = ws_flows_canvas_test_node(
-		array('nodeById', 'kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowMeta', 'rowCellValues', 'boxValues'),
+		array('nodeById', 'kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowMeta', 'rowCellValues', 'cellWritten', 'boxValues'),
 		<<<'JS'
 var KINDS = { row: { into: false, out: ['next'] }, mcp: { into: true, out: ['done', 'failed'] }, post: { into: true, out: ['done', 'failed'] } };
 var PALETTE = [['row', 'fl_kind_row'], ['post', 'fl_add_post'], ['mcp', 'fl_kind_mcp']];
@@ -2703,7 +2703,7 @@ JS
 	pg_assert_same('fl_row_updated · Deals · Amount', $result['meta']);
 	pg_assert_same('fl_row_none', $result['none']);
 	pg_assert_same('fl_row_deleted · #8', $result['gone'], 'a table no longer read is named by its id');
-	pg_assert_same(array('trigger.table_id=Table:text', 'trigger.row_id=Row:text', 'trigger.cell_7=Customer:text', 'trigger.cell_9=Amount:number'), $result['values']);
+	pg_assert_same(array('trigger.table_id=Table:text', 'trigger.row_id=Row:text', 'trigger.cell_7=Customer:text', 'trigger.cell_9=Amount:number', 'trigger.cell_9_text=fl_row_written Amount:text'), $result['values']);
 	pg_assert_same(array('trigger.table_id=Table:text', 'trigger.row_id=Row:text'), $result['goneValues']);
 }
 
@@ -2785,19 +2785,23 @@ JS
 function test_workspace_flows_canvas_row_get_box()
 {
 	$result = ws_flows_canvas_test_node(
-		array('kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowCellValues', 'valueLabel', 'rowWriteMeta', 'boxValues', 'taskFieldValues', 'fieldTexts'),
+		array('kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowCellValues', 'cellWritten', 'valueLabel', 'rowWriteMeta', 'boxValues', 'taskFieldValues', 'fieldTexts'),
 		<<<'JS'
 var KINDS = { row: { into: false, out: ['next'] }, row_add: { into: true, out: ['done', 'failed'] }, row_get: { into: true, out: ['done', 'failed'] } };
 var PALETTE = [['row', 'fl_kind_row'], ['row_add', 'fl_kind_row_add'], ['row_get', 'fl_kind_row_get']];
 var VALUE_FIELDS = { row_get: [['row', 'fl_rows_row', 200]] };
 var FL = { outputs: { row_get: [{ key: 'row_id', type: 'number', label: 'Row' }, { key: 'found', type: 'number', label: 'Row found (1 or 0)' }] }, steps: { tables: [
-    { id: 5, name: 'Counters', edit: false, columns: [{ id: 7, name: 'Name', type: 'text' }, { id: 9, name: 'Count', type: 'number' }] }
+    { id: 5, name: 'Counters', edit: false, columns: [{ id: 7, name: 'Name', type: 'text' }, { id: 9, name: 'Count', type: 'number' },
+        { id: 10, name: 'Deal', type: 'row', options: { table: 6 } }, { id: 11, name: 'Stage', type: 'lookup', options: { link: 10, column: 3 } }, { id: 12, name: 'Note', type: 'lookup', options: { link: 10, column: 4 } },
+        { id: 13, name: 'Sum', type: 'rollup', options: { table: 6, column: 5, op: 'sum' } }, { id: 14, name: 'How many', type: 'rollup', options: { table: 6, column: 5, op: 'count' } }, { id: 15, name: 'Unread', type: 'rollup', options: { table: 8, column: 5, op: 'sum' } }] },
+    { id: 6, name: 'Deals', edit: false, columns: [{ id: 3, name: 'Stage', type: 'status' }, { id: 4, name: 'Note', type: 'text' }, { id: 5, name: 'Amount', type: 'money' }] }
 ] } };
 function valueNames() { return {}; }
 var node = { id: 'get', kind: 'row_get', config: { table_id: 5, row: '12' } };
 var out = {
     palette: paletteItems().map(function (item) { return item[0]; }),
     values: boxValues(node).map(function (item) { return item.token + ':' + item.type; }),
+    started: rowCellValues({ table_id: 5 }, false).map(function (item) { return item.key; }),
     meta: [rowWriteMeta(node), rowWriteMeta({ kind: 'row_get', config: { table_id: 0, row: '' } })],
     texts: fieldTexts(node).map(function (item) { return item.key; })
 };
@@ -2815,8 +2819,12 @@ JS
 	pg_assert_same(array(), $result['none'], 'no table read: no read box');
 	pg_assert_same(array(
 		'{{node.get.text}}:text', '{{node.get.outcome}}:text', '{{node.get.status}}:text',
-		'{{node.get.row_id}}:number', '{{node.get.found}}:number', '{{node.get.cell_7}}:text', '{{node.get.cell_9}}:number',
-	), $result['values'], 'the row, found and every cell of its table');
+		'{{node.get.row_id}}:number', '{{node.get.found}}:number', '{{node.get.cell_7}}:text', '{{node.get.cell_9}}:number', '{{node.get.cell_10}}:text',
+		'{{node.get.cell_11}}:text', '{{node.get.cell_11_text}}:text', '{{node.get.cell_12}}:text',
+		'{{node.get.cell_13}}:text', '{{node.get.cell_13_text}}:text', '{{node.get.cell_14}}:text',
+		'{{node.get.cell_15}}:text', '{{node.get.cell_15_text}}:text',
+	), $result['values'], 'the row, found and every cell of its table, one that shows a choice, money or a table not read also as its table writes it');
+	pg_assert_same(array('cell_7', 'cell_9', 'cell_10'), $result['started'], 'a row start box gives no lookup and no rollup');
 	pg_assert_same(array('fl_rows_meta_id Counters 12', 'fl_row_none'), $result['meta'], 'a box saved before the choice names an id');
 	pg_assert_same(array('row'), $result['texts'], 'its row reads a value');
 
@@ -2892,7 +2900,7 @@ JS
 function test_workspace_flows_canvas_rows_get_box()
 {
 	$result = ws_flows_canvas_test_node(
-		array('nodeById', 'kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowByOptions', 'rowCellValues', 'rowsTotalValues', 'rowsItemLabels',
+		array('nodeById', 'kindOf', 'stepLists', 'rowWriteTables', 'memberKind', 'paletteItems', 'rowTable', 'rowWay', 'rowByOptions', 'rowCellValues', 'cellWritten', 'rowsTotalValues', 'rowsItemLabels',
 			'valueLabel', 'rowWriteMeta', 'whereList', 'oneValue', 'whereShown', 'whereKept', 'cellPlaces', 'siteDecimal', 'siteNumber', 'siteShown', 'cellShown', 'boxValues', 'taskFieldValues', 'fieldTexts', 'listValue', 'fieldTakes'),
 		<<<'JS'
 var KINDS = { rows_get: { into: true, out: ['done', 'failed'] }, row_get: { into: true, out: ['done', 'failed'] }, for_each: { into: true, out: ['each', 'failed'] } };
@@ -2903,7 +2911,7 @@ var FL = { outputs: { rows_get: [{ key: 'count', type: 'number', label: 'Rows fo
 ] } };
 var where = '[{"column":9,"op":"lt","value":"5"},{"column":7,"op":"eq","value":"{{trigger.cell_3}}"}]';
 var rows = { id: 'rows', kind: 'rows_get', config: { table_id: 5, match: 'all', where: where, sort: 0, dir: 'asc', limit: 50 } };
-var loop = { id: 'each', kind: 'for_each', config: { list: '{{node.rows.rows}}', fields: ['cell_7', 'row_id', 'other'] } };
+var loop = { id: 'each', kind: 'for_each', config: { list: '{{node.rows.rows}}', fields: ['cell_7', 'cell_13_text', 'row_id', 'other'] } };
 state = { graph: { nodes: [rows, loop], edges: [] } };
 var price = { id: 11, type: 'money', options: { decimals: 2 } };
 var out = {
@@ -2937,10 +2945,10 @@ JS
 		'{{node.rows.text}}:text:fl_values_text', '{{node.rows.outcome}}:text:fl_values_outcome', '{{node.rows.status}}:text:fl_values_status',
 		'{{node.rows.count}}:number:Rows found', '{{node.rows.rows}}:text:The rows as a list',
 		'{{node.rows.sum_9}}:number:fl_rows_sum Count', '{{node.rows.avg_9}}:number:fl_rows_avg Count', '{{node.rows.min_9}}:number:fl_rows_min Count', '{{node.rows.max_9}}:number:fl_rows_max Count',
-		'{{node.rows.sum_11}}:number:fl_rows_sum Price', '{{node.rows.avg_11}}:number:fl_rows_avg Price', '{{node.rows.min_11}}:number:fl_rows_min Price', '{{node.rows.max_11}}:number:fl_rows_max Price',
+		'{{node.rows.sum_11}}:number:fl_rows_sum Price', '{{node.rows.sum_11_text}}:text:fl_row_written fl_rows_sum Price', '{{node.rows.avg_11}}:number:fl_rows_avg Price', '{{node.rows.avg_11_text}}:text:fl_row_written fl_rows_avg Price', '{{node.rows.min_11}}:number:fl_rows_min Price', '{{node.rows.min_11_text}}:text:fl_row_written fl_rows_min Price', '{{node.rows.max_11}}:number:fl_rows_max Price', '{{node.rows.max_11_text}}:text:fl_row_written fl_rows_max Price',
 		'{{node.rows.sum_12}}:number:fl_rows_sum Total', '{{node.rows.avg_12}}:number:fl_rows_avg Total', '{{node.rows.min_12}}:number:fl_rows_min Total', '{{node.rows.max_12}}:number:fl_rows_max Total',
 	), $result['values'], 'the count, the list, and the totals of the number, money and formula columns');
-	pg_assert_same(array('cell_7:Name', 'row_id:fl_rows_item_row', 'other:other'), $result['loop'], 'a For each box names the fields of a row after its table');
+	pg_assert_same(array('cell_7:Name', 'cell_13_text:fl_row_written State', 'row_id:fl_rows_item_row', 'other:other'), $result['loop'], 'a For each box names the fields of a row after its table');
 	pg_assert_same(array(true, false), $result['takes'], 'a For each box goes through the list, not the count');
 	pg_assert_same(array('fl_rows_meta_where Stock 2', 'Stock', 'fl_rows_meta_where Stock 2', 'fl_row_none'), $result['meta']);
 	pg_assert_same(array('where'), $result['texts'], 'its conditions\' values are threaded');

@@ -607,6 +607,41 @@ function erp_held_deposit_staff_texts($amounts, $direction = 'sales')
 }
 
 /**
+ * What stands beside a balance that has a deposit in it, on a screen that
+ * prints the balance alone: the deposit, and who owes whom without it. A
+ * customer who owes a repair and left a deposit reads "you owe" otherwise.
+ *
+ * @param array $balances  account id => balance, debit less credit in kurus of
+ *                         the base currency
+ * @return string[]  account id => plain text; no account without a deposit
+ */
+function erp_held_deposit_beside(array $balances)
+{
+    if (!$balances || !erp_held_deposit_ready()) {
+        return array();
+    }
+
+    $base = erp_base_currency();
+    $unit = pg_currency_minor_step($base);
+    $texts = array();
+
+    foreach (erp_held_deposit_read(array_keys($balances)) as $account_id => $read) {
+        $held = erp_held_deposit_worth($read[0], $read[1], $unit)['base'];
+
+        if ($held === 0) {
+            continue;
+        }
+
+        $left = (int) $balances[$account_id] - $held;
+        $side = ($left > 0) ? lang('owes you') : (($left < 0) ? lang('you owe') : '');
+        $texts[$account_id] = implode('', erp_held_deposit_staff_texts(array($base => abs($held)), ($held < 0) ? 'sales' : 'purchase'))
+            . ' ' . lang(array('string' => 'Without it: {var:1}.', 'vars' => trim(erp_money_out(abs($left)) . ' ' . $side)));
+    }
+
+    return $texts;
+}
+
+/**
  * The staff's lines with the receipts behind them, where the deposit is given
  * back or set against a document: for an account's Balance card and an open
  * invoice.
@@ -995,7 +1030,9 @@ function erp_held_deposit_mark($cash_id, $on, $created_by = 0)
 
     log_activity(pg_log_lang(array(
         'string' => $on ? 'erp movement (#{var:1}): {var:2} was marked as a deposit to be given back' : 'erp movement (#{var:1}): {var:2} is no longer marked as a deposit',
-        'vars' => array((int) $receipt['id'], erp_money_out_currency((int) $receipt['amount'], (string) $receipt['currency'])),
+        'vars' => array((int) $receipt['id'], pg_staff_lang(function () use ($receipt) {
+            return erp_money_out_currency((int) $receipt['amount'], (string) $receipt['currency']);
+        })),
     )));
 
     return array('success' => true, 'error' => '');
@@ -1195,7 +1232,9 @@ function erp_held_deposit_set_against($cash_id, $invoice_id, $amount, $created_b
 
     log_activity(pg_log_lang(array(
         'string' => 'erp movement (#{var:1}): {var:2} of the deposit was set against invoice ({var:3})',
-        'vars' => array((int) $receipt['id'], erp_money_out_currency((int) $amount, (string) $receipt['currency']),
+        'vars' => array((int) $receipt['id'], pg_staff_lang(function () use ($amount, $receipt) {
+                return erp_money_out_currency((int) $amount, (string) $receipt['currency']);
+            }),
             (string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1")),
     )));
 

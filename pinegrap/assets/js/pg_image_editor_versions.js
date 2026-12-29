@@ -306,14 +306,16 @@
         var previewing = this.versionPreview && (this.versionPreview.id === v.id);
         var actions = el('div', { class: 'pgie-vact' });
 
-        actions.appendChild(el('button', { type: 'button', class: 'pgie-btn sm' + (previewing ? ' on' : ''), 'aria-pressed': previewing ? 'true' : 'false', text: t('versionPreview'), onclick: function () {
-            if (previewing) {
-                self.endVersionPreview();
-                self.renderPanel();
-            } else {
-                self.previewVersion(v);
-            }
-        } }));
+        if (v.preview !== false) {
+            actions.appendChild(el('button', { type: 'button', class: 'pgie-btn sm' + (previewing ? ' on' : ''), 'aria-pressed': previewing ? 'true' : 'false', text: t('versionPreview'), onclick: function () {
+                if (previewing) {
+                    self.endVersionPreview();
+                    self.renderPanel();
+                } else {
+                    self.previewVersion(v);
+                }
+            } }));
+        }
 
         if (mayRestore && !v.current) {
             var ask = (this.versionAsk === v.id);
@@ -339,7 +341,7 @@
                 v.current ? el('span', { class: 'pgie-vbadge', text: t('versionLatest') }) : null
             ]),
             el('div', { class: 'pgie-vmeta', text: M.versionLine(v, t('versionYou')) }),
-            el('div', { class: 'pgie-vkind', text: t(M.versionKindKey(v.kind)) + ' · ' + v.width + ' × ' + v.height + ' px · ' + v.size }),
+            el('div', { class: 'pgie-vkind', text: t(M.versionKindKey(v.kind)) + (v.width ? ' · ' + v.width + ' × ' + v.height + ' px' : '') + ' · ' + v.size }),
             actions
         ]);
     };

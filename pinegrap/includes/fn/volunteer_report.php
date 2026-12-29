@@ -183,6 +183,38 @@ function pg_volunteer_report_hours($minutes)
 }
 
 /**
+ * The filled places as a whole percent of those needed: 100 only when every
+ * place is filled and 0 only when none is. Pure.
+ *
+ * @param int $filled
+ * @param int $needed above 0
+ * @return int
+ */
+function pg_volunteer_report_share($filled, $needed)
+{
+    $filled = (int) $filled;
+    $needed = max(1, (int) $needed);
+    $share = (int) round(100 * $filled / $needed);
+
+    if ($filled < $needed) {
+        $share = min(99, $share);
+    }
+
+    return ($filled > 0) ? max(1, $share) : 0;
+}
+
+/**
+ * A day as the panel writes a date (Site Settings' order of day and month).
+ *
+ * @param string $day 'YYYY-MM-DD'
+ * @return string plain text
+ */
+function pg_volunteer_report_day($day)
+{
+    return ((string) $day !== '') ? prepare_form_data_for_output((string) $day, 'date', false) : '';
+}
+
+/**
  * The report's workbook sheets: Summary, Weeks, Roles, Volunteers, each a
  * head and its rows as pg_xlsx_write_book() typed cells (a number a
  * numeric cell, text never a formula). Pure.
@@ -231,13 +263,13 @@ function pg_volunteer_report_sheets(array $report, array $people, array $period,
     $volunteers = array(array((lang(array('string' => 'Volunteer (a person)', 'if_known' => true)) ?? lang('Volunteer')), lang('Approved hours'), lang('Shifts came'), lang('Did not come'), lang('Late cancels')));
 
     foreach ($report['volunteers'] as $v) {
-        $volunteers[] = array($v['name'], pg_volunteer_report_hours($v['minutes']), $v['came'], $v['no_show'], $v['late']);
+        $volunteers[] = array(($v['name'] !== '') ? $v['name'] : lang('No name'), pg_volunteer_report_hours($v['minutes']), $v['came'], $v['no_show'], $v['late']);
     }
 
     return array(
         array('name' => lang('Summary'), 'rows' => $typed(array(
             array('', lang('Total')),
-            array(lang('Period'), $period['from'] . ' – ' . $period['to']),
+            array(lang('Period'), pg_volunteer_report_day($period['from']) . ' – ' . pg_volunteer_report_day($period['to'])),
             array(lang('Places needed'), $t['needed']),
             array(lang('Places filled'), $t['filled']),
             array(lang('Did not come'), $t['no_show']),
@@ -367,7 +399,9 @@ function pg_volunteer_report_html(array $programme, array $report, array $period
     $names = pg_volunteer_report_role_names($programme);
     $t = $report['total'];
     $hours = function ($minutes) {
-        return h(pg_format_number(pg_volunteer_report_hours($minutes), 1));
+        // Two decimals, as the workbook: quarters of an hour rounded to one
+        // no longer add up to the total.
+        return h(pg_format_number(pg_volunteer_report_hours($minutes), 2));
     };
     $segments = '';
 
@@ -388,11 +422,11 @@ function pg_volunteer_report_html(array $programme, array $report, array $period
             . (($rows !== '') ? $rows : '<tr><td colspan="' . count($head) . '" class="fg-secondary">' . h($empty) . '</td></tr>')
             . '</tbody></table></div></div></section>';
     };
-    $range = $period['from'] . ' – ' . $period['to'];
+    $range = pg_volunteer_report_day($period['from']) . ' – ' . pg_volunteer_report_day($period['to']);
     $week_rows = '';
 
     foreach (array_reverse($report['weeks'], true) as $monday => $w) {
-        $week_rows .= '<tr><th scope="row">' . h($monday) . '</th><td class="text-end">' . (int) $w['filled'] . ' / ' . (int) $w['needed'] . '</td>'
+        $week_rows .= '<tr><th scope="row">' . h(pg_volunteer_report_day($monday)) . '</th><td class="text-end">' . (int) $w['filled'] . ' / ' . (int) $w['needed'] . '</td>'
             . '<td class="text-end">' . (int) $w['no_show'] . '</td><td class="text-end">' . (int) $w['late'] . '</td><td class="text-end">' . $hours($w['minutes']) . '</td></tr>';
     }
 
@@ -405,7 +439,7 @@ function pg_volunteer_report_html(array $programme, array $report, array $period
     $people_rows = '';
 
     foreach ($report['volunteers'] as $v) {
-        $people_rows .= '<tr><th scope="row">' . h($v['name']) . '</th><td class="text-end">' . $hours($v['minutes']) . '</td><td class="text-end">' . (int) $v['came'] . '</td>'
+        $people_rows .= '<tr><th scope="row">' . h(($v['name'] !== '') ? $v['name'] : lang('No name')) . '</th><td class="text-end">' . $hours($v['minutes']) . '</td><td class="text-end">' . (int) $v['came'] . '</td>'
             . '<td class="text-end">' . (int) $v['no_show'] . '</td><td class="text-end">' . (int) $v['late'] . '</td></tr>';
     }
 
@@ -415,8 +449,8 @@ function pg_volunteer_report_html(array $programme, array $report, array $period
         . '<a class="pg-button pg-button-quiet ms-auto" href="' . h($link . '&weeks=' . $period['weeks'] . '&export=xlsx') . '"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>' . h(lang('Excel')) . '</a>'
         . '</div>'
         . '<div class="mb-3">' . pg_report_figures_html(array(
-            pg_report_view_figure(lang('Places filled'), $t['filled'] . ' / ' . $t['needed'], 'bi-people', 'teal', ($t['needed'] > 0) ? lang(array('string' => '{var:1}% of the places needed', 'vars' => array((int) round(100 * $t['filled'] / $t['needed'])))) : ''),
-            pg_report_view_figure(lang('Approved hours'), pg_format_number(pg_volunteer_report_hours($t['minutes']), 1), 'bi-clock-history', 'blue'),
+            pg_report_view_figure(lang('Places filled'), $t['filled'] . ' / ' . $t['needed'], 'bi-people', 'teal', ($t['needed'] > 0) ? lang(array('string' => '{var:1}% of the places needed', 'vars' => array(pg_volunteer_report_share($t['filled'], $t['needed'])))) : ''),
+            pg_report_view_figure(lang('Approved hours'), pg_format_number(pg_volunteer_report_hours($t['minutes']), 2), 'bi-clock-history', 'blue'),
             pg_report_view_figure(lang('Did not come'), (string) $t['no_show'], 'bi-person-x', 'rose', lang(array('string' => '{var:1} late cancels', 'vars' => array($t['late'])))),
             pg_report_view_figure(lang('Active volunteers'), (string) $report['people']['active'], 'bi-person-heart', 'violet', lang(array('string' => '{var:1} left in the period', 'vars' => array($report['people']['left'])))),
         )) . '</div>'

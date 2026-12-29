@@ -86,7 +86,7 @@ function test_mail_encoded_fields_in_a_flow_and_a_hand_made_campaign()
 // before the addresses are made whole and before any value goes in.
 function test_mail_encoded_fields_read_before_values_go_in()
 {
-	$campaigns = array('mail.php' => "\$body = pg_mail_decode_merge_fields(get_page_content(\$email_campaign_profile['page_id']", 'campaign_present_text.php' => "\$body = pg_mail_decode_merge_fields(get_page_content(\$row['profile_page_id']");
+	$campaigns = array('mail.php' => "\$body = pg_mail_decode_merge_fields(\$drawn['html'])", 'campaign_present_text.php' => "\$body = pg_mail_decode_merge_fields(get_page_content(\$row['profile_page_id']");
 
 	foreach ($campaigns as $file => $drawn) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);

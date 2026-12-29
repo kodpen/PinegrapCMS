@@ -19,7 +19,7 @@ module: address_order
 - China, Hong Kong, Japan, both Koreas, Macao, Taiwan and Thailand have a second format for their own letters; one such letter in the address picks it.
 
 ## Which name comes first?
-- `pg_person_name($first, $last, $country, $salutation, $suffix)`; a contact's is `business_country` (`core/contact-one-name.md`); none: the site's.
+- `pg_person_name($first, $last, $country, $salutation, $suffix)`; a contact's, user's: `business_country` (`core/staff-name-country.md`); none: the site's.
 - As CLDR: Han, Kana, Hangul, Khmer, Sinhala, Tamil, Telugu letters put the family name first in every country; in shared letters only HU, VN (Latin) and MN (Cyrillic). "Taro Yamada" in Latin letters keeps the given name first.
 
 ## What did the architect decide?

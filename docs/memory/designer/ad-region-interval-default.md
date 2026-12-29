@@ -5,7 +5,7 @@ module: ads
 ---
 
 ## What does a blank Interval do?
-- The ad region form takes Interval blank or 1–999 seconds and stores blank as 0 (`pg_ad_region_behavior_errors()`). With autoplay on, 0 means five seconds, Bootstrap's carousel default.
+- The ad region form takes Interval blank or 1–999 seconds and stores blank as 0 (`pg_ad_region_behavior_errors()`). The form shows a stored 0 blank (`pg_ad_region_form_stored()`): drawn as "0", every later save of the region was refused (#23507). With autoplay on, 0 means five seconds, Bootstrap's carousel default.
 
 ## Where is the five seconds decided?
 - `pg_ad_region_interval_seconds($stored)` in `includes/fn/ads.php`: below 1 gives 5, else the stored seconds. `pg_aw_rotation()` (the widget) and the classic `<ad>` block of `get_page_content.php` both call it, so `software_initialize_dynamic_ad_region()` never gets 0.

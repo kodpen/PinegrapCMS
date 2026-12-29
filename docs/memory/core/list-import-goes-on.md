@@ -7,7 +7,8 @@ module: list_import_run, list_import_run_rows, list_import_run_screen, list_impo
 ## What does the person see?
 - An import that ends in one go shows nothing new and keeps nothing.
 - One that was cut off stands above the form of Import Contacts / Import Users with Continue and Give Up. The same file sent again asks: Continue (the first time's choices stay in force) or Begin Again (every row anew by the choices made now, today's rules for people on file).
-- A second tab, or the file sent while the import still runs, is told that it runs. Same file means same content, person and screen; a changed file is another import.
+- Where the server fixes `max_execution_time`, the import stops itself at 70% of it between two rows and says to raise it, with a link to Continue (`pg_list_run_time_over()`, #22989). `request_terminate_timeout` shorter than it still cuts.
+- A second tab, or the file sent while the import still runs, is told that it runs. Same file: same content, person and screen.
 - Done, but the connection was lost before the result was seen: the file sent again shows that result instead of importing twice (`pg_list_run_unseen()`).
 - The result's figures, reasons and line numbers are of the whole file.
 
@@ -34,8 +35,8 @@ module: list_import_run, list_import_run_rows, list_import_run_screen, list_impo
 - A changed date order of the site: the remaining dates would be read the other way round.
 
 ## How was it tried?
-- Each SQL send and file write of small imports was made the last one (`strace -e inject=…:signal=KILL:when=N`), then continued and compared with an uncut run. Never two such trials on one database at once.
-- The Site API has no import of contacts or users. Key codes and submitted forms go on too (`list-import-key-codes-and-forms.md`), and products (`list-import-products.md`).
+- Each SQL send and file write of small imports was made the last one (`strace -e inject=…:signal=KILL:when=N`), then continued.
+- Key codes and submitted forms go on too (`list-import-key-codes-and-forms.md`), and products (`list-import-products.md`).
 
 Tests: `tests/list_import_run_test.php`.
 

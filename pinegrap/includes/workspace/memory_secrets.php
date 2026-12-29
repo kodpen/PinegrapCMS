@@ -139,18 +139,22 @@ function ws_memory_secret_key_found($text)
     $shapes = array(
         // This software's own: an application's key, its secret, its token.
         'pg_(?:live|test)_[a-z0-9]{32}', 'pgsk_[A-Za-z0-9]{40,}', 'pg(?:at|kt)_[A-Za-z0-9_.-]{40,}',
-        // Assistants: OpenAI and Anthropic, Hugging Face, Groq, xAI.
-        'sk-(?:ant|proj|svcacct|admin|or)-[A-Za-z0-9_-]{16,}', 'sk-[A-Za-z0-9]{32,}', 'hf_[A-Za-z0-9]{30,}', 'gsk_[A-Za-z0-9]{40,}', 'xai-[A-Za-z0-9]{40,}',
+        // Assistants: OpenAI and Anthropic, Hugging Face, Groq, xAI, Perplexity.
+        'sk-(?:ant|proj|svcacct|admin|or)-[A-Za-z0-9_-]{16,}', 'sk-[A-Za-z0-9]{32,}', 'hf_[A-Za-z0-9]{30,}', 'gsk_[A-Za-z0-9]{40,}', 'xai-[A-Za-z0-9]{40,}', 'pplx-[A-Za-z0-9]{32,}',
         // Payment: Stripe's secret keys (a pk_ key is public), its webhooks.
         '(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}', 'whsec_[A-Za-z0-9+\/=]{24,}',
         // Code and packages: GitHub, GitLab, npm, PyPI.
         'gh[opsur]_[A-Za-z0-9]{30,}', 'github_pat_[A-Za-z0-9_]{40,}', 'glpat-[A-Za-z0-9_-]{20,}', 'npm_[A-Za-z0-9]{36}', 'pypi-[A-Za-z0-9_-]{40,}',
-        // Clouds: AWS, Google, DigitalOcean.
+        // Clouds: AWS, Google with its refresh token and newer key, DigitalOcean, Dropbox.
         '(?:AKIA|ASIA)[0-9A-Z]{16}', 'AIza[0-9A-Za-z_-]{35}', 'GOCSPX-[A-Za-z0-9_-]{20,}', 'ya29\.[A-Za-z0-9_-]{20,}', 'dop_v1_[a-f0-9]{64}',
+        // Of these a number or a path has the beginning too: small and capital letters and a digit.
+        '(?:1\/\/|AQ\.|sl\.(?:u\.)?)(?=[A-Z0-9_-]*[a-z])(?=[a-z0-9_-]*[A-Z])(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{40,}',
+        // Design: Figma.
+        'figd_[A-Za-z0-9_-]{30,}',
         // Messages and mail: Slack, Telegram, SendGrid, Meta.
         'xox[abeprs]-[A-Za-z0-9-]{10,}', 'xapp-[A-Za-z0-9-]{20,}', '\d{8,10}:AA[A-Za-z0-9_-]{33}', 'SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{30,}', 'EAA[A-Za-z0-9]{60,}',
-        // Shops: Shopify.
-        'shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}',
+        // Shops: Shopify, Amazon.
+        'shp(?:at|ss|ca|pa)_[a-fA-F0-9]{32}', 'Atz[ar]\|[A-Za-z0-9_-]{40,}',
         // A JSON Web Token.
         'eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}',
     );

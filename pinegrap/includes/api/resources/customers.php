@@ -56,15 +56,18 @@ function api_customer_present($row) {
 	return array(
 		'id'         => (int)$row['id'],
 		'member_id'  => $row['member_id'],
+		'salutation' => $row['salutation'] ?? null,
 		'first_name' => $row['first_name'],
 		'last_name'  => $row['last_name'],
 		'email'      => $row['email_address'],
 		'opt_in'     => ((int)($row['opt_in'] ?? 0) === 1),
 		'opt_in_unasked' => ((int)($row['opt_in_unasked'] ?? 0) === 1),
 		'company'    => $row['company'],
+		'title'      => $row['title'] ?? null,
 		'phone'      => api_customer_phone($row),
 		'address' => array(
 			'line_1'  => $row['business_address_1'],
+			'line_2'  => $row['business_address_2'] ?? null,
 			'city'    => $row['business_city'],
 			'state'   => $row['business_state'],
 			'zip'     => $row['business_zip_code'],
@@ -380,11 +383,11 @@ function api_customer_create_group($role, $own_group_ids, $sent) {
 
 function api_customer_select() {
 
-	return "SELECT contacts.id, contacts.member_id, contacts.first_name, contacts.last_name,
-			contacts.email_address, contacts.company,
+	return "SELECT contacts.id, contacts.member_id, contacts.salutation, contacts.first_name, contacts.last_name,
+			contacts.email_address, contacts.company, contacts.title,
 			" . api_customer_opt_in_select_sql(pg_contact_unasked_ready()) . "
 			contacts.mobile_phone, contacts.business_phone, contacts.home_phone,
-			contacts.business_address_1, contacts.business_city,
+			contacts.business_address_1, contacts.business_address_2, contacts.business_city,
 			contacts.business_state, contacts.business_zip_code, contacts.business_country,
 			contacts.lead_source,
 			contacts.affiliate_approved, contacts.affiliate_name, contacts.affiliate_code, contacts.affiliate_commission_rate,
@@ -884,7 +887,9 @@ function api_customer_subscriptions_select_sql() {
 
 	return "SELECT s.id, s.user_id, s.product_id, s.order_id, o.order_number, s.driver, s.status, s.period, s.amount, s.currency,
 			s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
-			COALESCE(oi.product_name, p.name, '') AS product_name,
+			" . pg_subscription_skip_facts_sql() . ",
+			" . pg_subscription_product_code_sql() . " AS product_name,
+			COALESCE(" . (pg_subscription_line_ready() ? 's.quantity, ' : '') . "oi.quantity) AS line_quantity,
 			COALESCE(u.user_contact, 0) AS customer_id,
 			TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
 			" . pg_subscription_customer_email_sql() . " AS customer_email
@@ -934,6 +939,8 @@ function api_subscription_present($row, $order_data = false) {
 		'id'             => (int)$row['id'],
 		'product_id'     => (int)$row['product_id'],
 		'product_name'   => (string)$row['product_name'],
+		// How many each renewal holds; null when the first order's line is gone.
+		'quantity'       => ((int)($row['line_quantity'] ?? 0) > 0) ? (int)$row['line_quantity'] : null,
 		'order_id'       => (int)$row['order_id'],
 		// The number people know the order by; 0 is an order not completed.
 		'order_number'   => ($order_data && ((int)($row['order_number'] ?? 0) > 0)) ? (string)$row['order_number'] : null,
@@ -958,6 +965,8 @@ function api_subscription_present($row, $order_data = false) {
 		'new_amount_reason' => $told['new_amount_reason'],
 		'retry_count'    => (int)$row['retry_count'],
 		'card_last4'     => $order_data ? (string)$row['card_last4'] : null,
+		// The day of the delivery left out, until the next charge.
+		'skipped_date'   => (pg_subscription_skip_left_out($row) !== '') ? pg_subscription_skip_left_out($row) : null,
 		'actions'        => array_values(array_diff(pg_subscription_customer_actions($row), array('update_card'))),
 		'delivery_address' => ($order_data && is_array($row['delivery']['address'] ?? null)) ? api_subscription_address_present($row['delivery']) : null,
 		'created_at'     => api_time($row['created_at']),
@@ -975,6 +984,7 @@ function api_subscription_schema() {
 		'id'             => 'integer',
 		'product_id'     => 'integer',
 		'product_name'   => 'string',
+		'quantity'       => 'integer?',
 		'order_id'       => 'integer',
 		'order_number'   => 'string?',
 		'customer_id'    => 'integer?',
@@ -991,6 +1001,7 @@ function api_subscription_schema() {
 		'new_amount_reason' => 'string?',
 		'retry_count'    => 'integer',
 		'card_last4'     => 'string?',
+		'skipped_date'   => 'date?',
 		'actions'        => 'string[]',
 		'delivery_address' => 'SubscriptionAddress?',
 		'created_at'     => 'datetime?',
@@ -1219,6 +1230,233 @@ function api_subscription_address_refuse($code) {
 
 }
 
+// What a subscription can be changed to: the products the customer is offered
+// in My Account, each with its quantities and the fields of its form.
+function api_customers_subscriptions_choices($params) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+
+
+	$row = api_customer_subscription_row_or_fail($params);
+
+	$now = pg_subscription_line_ready() ? call_user_func(pg_subscription_change_io()['read'], (int)$row['id']) : null;
+
+	$out = array();
+
+	if (is_array($now) && (pg_subscription_change_refusal($now) === '')) {
+
+		foreach (pg_subscription_change_products($now) as $product) {
+
+			$out[] = api_subscription_choice_present($product, (int)$product['id'] === (int)$now['change_product_id']);
+
+		}
+
+	}
+
+	api_ok_list($out, max(1, count($out)), null);
+
+}
+
+function api_subscription_choice_present($product, $current) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+
+
+	list($least, $most) = pg_subscription_change_quantity_range($product);
+
+	$fields = pg_subscription_change_fields($product);
+
+	$options = pg_subscription_change_options($fields);
+
+	$out = array();
+
+	foreach ($fields as $field) {
+
+		if (in_array((string)$field['type'], array('information', 'file upload'), true)) {
+
+			continue;
+
+		}
+
+		$out[] = array(
+			'field_id' => (int)$field['id'],
+			'label'    => ((string)$field['label'] !== '') ? (string)$field['label'] : (string)$field['name'],
+			'type'     => (string)$field['type'],
+			'required' => !empty($field['required']),
+			'multiple' => !empty($field['multiple']) || ((string)$field['type'] === 'check box'),
+			'options'  => array_column(isset($options[(int)$field['id']]) ? $options[(int)$field['id']] : array(), 'value')
+		);
+
+	}
+
+	return array(
+		'product_id'      => (int)$product['id'],
+		'product_name'    => pg_product_store_name($product['short_description'], $product['name']),
+		'current'         => (bool)$current,
+		'quantity_min'    => (int)$least,
+		'quantity_max'    => (int)$most,
+		'answers_by_unit' => ((int)$product['form'] === 1) && ((string)$product['form_quantity_type'] === 'One Form per Quantity'),
+		'answer_fields'   => $out
+	);
+
+}
+
+function api_subscription_choice_schema() {
+
+	return array(
+		'product_id'      => 'integer',
+		'product_name'    => 'string',
+		'current'         => 'boolean',
+		'quantity_min'    => 'integer',
+		'quantity_max'    => 'integer',
+		'answers_by_unit' => 'boolean',
+		'answer_fields'   => 'SubscriptionChoiceField[]'
+	);
+
+}
+
+function api_subscription_choice_field_schema() {
+
+	return array(
+		'field_id' => 'integer',
+		'label'    => 'string',
+		'type'     => 'string',
+		'required' => 'boolean',
+		'multiple' => 'boolean',
+		'options'  => 'string[]'
+	);
+
+}
+
+// Changes the product, the quantity or the form answers from the next charge
+// on. The rules, the amount and the write are those of the Subscriptions
+// screen, an amount that goes up told two weeks ahead included.
+function api_customers_subscriptions_change($params) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+
+	$row = api_customer_subscription_row_or_fail($params);
+
+	if (!isset($params['product_id']) && !isset($params['quantity']) && !isset($params['answers'])) {
+
+		api_fail_validation(lang('Send at least one of product_id, quantity and answers.'));
+
+	}
+
+	$plan = pg_subscription_change_shop_plan((int)$row['id'], (int)($params['product_id'] ?? 0), (int)($params['quantity'] ?? 0), $params['answers'] ?? null);
+
+	if (!in_array($plan['result'], array('', 'same'), true)) {
+
+		api_subscription_change_refuse($plan['result'], $plan['errors']);
+
+	}
+
+	$seen = api_subscription_change_present($plan, true);
+
+	// Another amount, day or subscription than the caller looked at is a
+	// question to ask again, never a change.
+	if ((isset($params['state']) && ((string)$params['state'] !== '') && ((string)$params['state'] !== $plan['post']['state']))
+		|| (isset($params['amount']) && ((int)$params['amount'] !== (int)($seen['new_amount'] ?? $seen['amount'])))
+		|| (isset($params['date']) && ((string)$params['date'] !== '') && ((string)$params['date'] !== $plan['post']['day']))) {
+
+		api_subscription_change_refuse('amount', array(pg_subscription_change_refusal_text('amount')));
+
+	}
+
+	$changed = ($plan['result'] === '');
+
+	api_dry_run_stop('changed', 'subscription_change', api_subscription_change_present($plan, $changed));
+
+	if ($changed) {
+
+		$saved = pg_subscription_change_posted(null, (int)$row['id'], $plan['post'], api_subscription_move_detail(api_current_app()));
+
+		$changed = ($saved['result'] === 'done');
+
+		if (!$changed && ($saved['result'] !== 'same')) {
+
+			api_subscription_change_refuse($saved['result'], $saved['errors']);
+
+		}
+
+	}
+
+	api_ok(api_subscription_change_present($plan, $changed));
+
+}
+
+function api_subscription_change_refuse($code, $errors) {
+
+	$fields = array('product' => 'product_id', 'currency' => 'product_id', 'quantity' => 'quantity', 'stock' => 'quantity', 'answers' => 'answers');
+
+	if ($code === 'not_found') {
+
+		api_fail_not_found(lang('Subscription'));
+
+	}
+
+	if (isset($fields[$code])) {
+
+		api_fail_validation(implode(' ', $errors), $fields[$code]);
+
+	}
+
+	api_fail(409, 'subscription_move_refused', implode(' ', $errors));
+
+}
+
+// What the change answers, and what its rehearsal says.
+function api_subscription_change_present($plan, $changed) {
+
+	$effect = $plan['effect'];
+
+	return array(
+		'id'              => (int)$plan['row']['id'],
+		'product_id'      => (int)$plan['product']['id'],
+		'product_name'    => pg_product_store_name($plan['product']['short_description'], $plan['product']['name']),
+		'quantity'        => (int)$plan['quantity'],
+		'changed'         => (bool)$changed,
+		'next_charge_at'  => api_time($plan['row']['next_charge_at']),
+		'amount'          => (int)$effect['until'],
+		'currency'        => (string)$plan['row']['currency'],
+		'new_amount'      => ($effect['from'] > 0) ? (int)$effect['amount'] : null,
+		'new_amount_date' => ($effect['from'] > 0) ? date('Y-m-d', $effect['from']) : null,
+		'amount_stays'    => (bool)$effect['ends'],
+		'told_before'     => array_map(function($step) {
+			return array('amount' => (int)$step['amount'], 'date' => (string)$step['date']);
+		}, $effect['steps']),
+		'state'           => (string)$plan['post']['state']
+	);
+
+}
+
+function api_subscription_change_schema() {
+
+	return array(
+		'id'              => 'integer',
+		'product_id'      => 'integer',
+		'product_name'    => 'string',
+		'quantity'        => 'integer',
+		'changed'         => 'boolean',
+		'next_charge_at'  => 'datetime?',
+		'amount'          => 'integer',
+		'currency'        => 'string',
+		'new_amount'      => 'integer?',
+		'new_amount_date' => 'date?',
+		'amount_stays'    => 'boolean',
+		'told_before'     => 'SubscriptionToldAmount[]',
+		'state'           => 'string'
+	);
+
+}
+
+function api_subscription_told_amount_schema() {
+
+	return array(
+		'amount' => 'integer',
+		'date'   => 'date'
+	);
+
+}
+
 // Each move rehearses with X-Dry-Run: everything above the stop is the real
 // call's checks.
 function api_customers_subscriptions_pause($params) {
@@ -1238,6 +1476,40 @@ function api_customers_subscriptions_resume($params) {
 	api_dry_run_stop('resumed', 'subscription', array('id' => (int)$row['id'], 'status' => 'active'));
 
 	api_customer_subscription_move($row, 'resume');
+
+}
+
+function api_customers_subscriptions_skip($params) {
+
+	$row = api_customer_subscription_move_check($params, 'skip');
+	api_customer_subscription_day_or_fail($row, 'skip', $params['date'] ?? null);
+
+	api_dry_run_stop('skipped', 'subscription', array('id' => (int)$row['id'], 'next_charge_at' => api_time(pg_subscription_skip_date($row))));
+
+	api_customer_subscription_move($row, 'skip');
+
+}
+
+function api_customers_subscriptions_unskip($params) {
+
+	$row = api_customer_subscription_move_check($params, 'unskip');
+	api_customer_subscription_day_or_fail($row, 'unskip', $params['date'] ?? null);
+
+	api_dry_run_stop('unskipped', 'subscription', array('id' => (int)$row['id'], 'next_charge_at' => api_time(pg_subscription_skip_back_date($row))));
+
+	api_customer_subscription_move($row, 'unskip');
+
+}
+
+// Refuses a skip or its take back asked for another day than the row's: a
+// charge or another move came after the caller read it. No day is no question.
+function api_customer_subscription_day_or_fail($row, $action, $day) {
+
+	if (($day !== null) && ($day !== '') && !pg_subscription_skip_shown_fits($row, $action, $day)) {
+
+		api_fail(409, 'subscription_move_refused', lang('The subscription changed meanwhile. Look at it again and retry.'));
+
+	}
 
 }
 
@@ -1272,9 +1544,8 @@ function api_customer_subscription_row_or_fail($params) {
 	api_customer_reachable_or_fail($id, 'contacts.id');
 
 	$row = pg_subscriptions_ready()
-		? api_row("SELECT * FROM subscriptions
-			WHERE (id = '" . (int)$params['subscription_id'] . "')
-				AND user_id IN (SELECT user_id FROM user WHERE user_contact = '" . $id . "')
+		? api_row(pg_subscription_with_skip_facts_sql((int)$params['subscription_id']) . "
+				AND s.user_id IN (SELECT user_id FROM user WHERE user_contact = '" . $id . "')
 			LIMIT 1")
 		: null;
 
@@ -1288,8 +1559,8 @@ function api_customer_subscription_row_or_fail($params) {
 
 }
 
-// Pause, resume or cancel at the period's end: the moves the customer has in
-// My Account, under the same status rules. Answers the row, or refuses with
+// Pause, resume, skip, its take back or cancel at the period's end: the moves
+// the customer has in My Account, under the same status rules. Answers the row, or refuses with
 // 404 (not this customer's subscription) or 409.
 function api_customer_subscription_move_check($params, $action) {
 
@@ -1335,15 +1606,18 @@ function api_customer_schema() {
 	return array(
 		'id'         => 'integer',
 		'member_id'  => 'string?',
+		'salutation' => 'string?',
 		'first_name' => 'string?',
 		'last_name'  => 'string?',
 		'email'      => 'string?',
 		'opt_in'     => 'boolean',
 		'opt_in_unasked' => 'boolean',
 		'company'    => 'string?',
+		'title'      => 'string?',
 		'phone'      => 'string?',
 		'address'    => array(
 			'line_1'  => 'string?',
+			'line_2'  => 'string?',
 			'city'    => 'string?',
 			'state'   => 'string?',
 			'zip'     => 'string?',
@@ -1785,11 +2059,13 @@ function api_customers_update($params) {
 // this exists for is an erasure request: a person asks a shop to forget them,
 // and the system that received the request is not the panel.
 //
-// Two records are refused where the panel would go ahead. A contact that is a
+// Three records are refused, as the panel refuses them. A contact that is a
 // user account's own is the name and address of somebody who signs in, and the
 // account would be left without them. A contact linked to an ERP account
-// carries the ledger's name for that account. Both are decisions an operator
-// makes while looking at the person, so the API says which one it is and stops.
+// carries the ledger's name for that account. A contact whose finished order
+// has no invoice yet is the buyer the invoice is made out to. All are decisions
+// an operator makes while looking at the person, so the API says which one it
+// is and stops.
 //
 // Orders keep their own copy of the billing and shipping details, so an order
 // placed by this customer stays complete; its contact_id points at nothing
@@ -1803,12 +2079,19 @@ function api_customers_delete($params) {
 	$existing = api_customer_reachable_or_fail($id, 'contacts.id, contacts.email_address');
 
 	// The panel's rule (pg_contact_delete_refusals()): a user account's own
-	// contact, or one an ERP account is linked to, stays.
+	// contact, one an ERP account is linked to, or one whose order waits for
+	// its invoice, stays. The order is named to who reads orders.
 	$refusals = pg_contact_delete_refusals(array($id));
 
 	if (isset($refusals[$id]) && ($refusals[$id]['reason'] === 'account')) {
 
 		api_fail(409, 'customer_has_account', lang('This contact belongs to a user account and is not deleted through the API.'));
+
+	}
+
+	if (isset($refusals[$id]) && ($refusals[$id]['reason'] === 'order')) {
+
+		api_fail(409, 'customer_has_order_to_invoice', pg_contact_delete_refusal_text($refusals[$id], api_has_scope(api_current_scopes(), 'orders:read')));
 
 	}
 

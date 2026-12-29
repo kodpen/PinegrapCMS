@@ -86,6 +86,31 @@ function pg_install_schema_warnings()
 }
 
 /**
+ * The administrators' note of the old dashboard as plain text, for the
+ * upgrade screen: version 2026.4.2 removes the column, and while the upgrade
+ * waits every panel screen leads here, so the note can be read nowhere else.
+ *
+ * @param string|null $stored dashboard.notes_widget_data: the editor's HTML,
+ *                            quoted-printable inside base64
+ * @return string '' for an empty note and for the sample every site began with
+ */
+function pg_install_dashboard_note($stored)
+{
+    $stored = trim((string) $stored);
+
+    if (($stored === '') || (sha1($stored) === 'c8caa7b600eb31b8eeeb2a9054661c3ebf4f447b')) {
+        return '';
+    }
+
+    $note = quoted_printable_decode((string) base64_decode($stored));
+    $note = preg_replace('/<li\b[^>]*>/i', '- ', $note);
+    $note = preg_replace('/<br\s*\/?>|<\/(p|div|h[1-6]|li|blockquote|pre|tr)>/i', "\n", $note);
+    $note = str_replace("\xC2\xA0", ' ', html_entity_decode(strip_tags($note), ENT_QUOTES, 'UTF-8'));
+
+    return trim((string) preg_replace("/[ \t]*\r?\n(?:[ \t]*\r?\n){2,}/", "\n\n", $note));
+}
+
+/**
  * What the upgrade's list and the run's steps say of a version that changes
  * the database.
  *

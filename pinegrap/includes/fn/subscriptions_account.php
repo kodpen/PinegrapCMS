@@ -183,7 +183,12 @@ function pg_subscription_customer_io()
         'read' => function ($id) {
             return db_item(pg_subscription_with_skip_facts_sql($id));
         },
-        'move' => 'pg_subscription_skip_move',
+        'skip_move' => 'pg_subscription_skip_move',
+        'announce' => 'pg_subscription_announce',
+        // The day the customer was told, when the shop moved it.
+        'mail' => function ($id, $day) {
+            return pg_subscription_mail_send($id, 1, 'charge_moved', 'active', 'active', 0, $day);
+        },
         // Why a card page cannot be asked for (pg_subscription_renewal_wait_reason()).
         'unreadable' => 'pg_subscription_renewal_card_unreadable',
         'keys_missing' => 'pg_subscription_renewal_keys_missing',
@@ -291,13 +296,22 @@ function pg_subscription_store_move($row, $action, $detail, $io)
         return false;
     }
 
+    $moved = '';
+
     try {
         if ($action === 'skip') {
             return pg_subscription_skip($row, (string) $detail, $io);
         }
 
         if ($action === 'unskip') {
-            return pg_subscription_skip_take_back($row, (string) $detail, $io);
+            $done = pg_subscription_skip_take_back($row, (string) $detail, $io);
+
+            // The shop moves a day the customer chose or was told.
+            if ($done && ((string) $detail !== 'customer') && pg_subscription_skip_customer_heard($row)) {
+                $moved = date('Y-m-d', (int) $row['next_charge_at']);
+            }
+
+            return $done;
         }
 
         // The renewal that held the lock may have replaced the card or left
@@ -332,6 +346,11 @@ function pg_subscription_store_move($row, $action, $detail, $io)
         return true;
     } finally {
         $io['unlock']((int) $row['id']);
+
+        // With the lock let go: a mail never holds up a renewal.
+        if ($moved !== '') {
+            $io['mail']((int) $row['id'], $moved);
+        }
     }
 }
 
@@ -426,9 +445,12 @@ function pg_subscription_customer_rows($user_id)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
+
     $select = "SELECT s.id, s.user_id, s.product_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.cancelled_at, s.ended_at,
             " . pg_subscription_skip_facts_sql() . ",
+            " . (pg_subscription_line_ready() ? pg_subscription_change_facts_sql() . ', ' : '') . "
             " . pg_subscription_product_name_sql() . " AS product_name
         FROM subscriptions AS s
         LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
@@ -446,6 +468,7 @@ function pg_subscription_customer_rows($user_id)
     $last = pg_subscription_last_events($ids, "kind <> 'vat_check'");
     $renewals = pg_subscription_last_events($ids, "kind IN ('renewed', 'renewal_failed', 'confirm_needed')");
     $rows = pg_subscription_rows_price_pending($rows);
+    $unknown = pg_subscriptions_card_unknown($ids);
     $checks = pg_subscription_last_events(array_column(array_filter($rows, function ($row) {
         return !empty($row['price_pending']['reason']);
     }), 'id'), "kind = 'vat_check'");
@@ -456,6 +479,7 @@ function pg_subscription_customer_rows($user_id)
         $rows[$index]['last_at'] = (int) ($last[$id]['created_at'] ?? 0);
         $rows[$index]['renewal_kind'] = (string) ($renewals[$id]['kind'] ?? '');
         $rows[$index]['renewal_detail'] = (string) ($renewals[$id]['detail'] ?? '');
+        $rows[$index]['card_unknown'] = isset($unknown[$id]);
         $rows[$index]['vat_id'] = isset($checks[$id]) ? (string) (pg_subscription_vat_parts($checks[$id]['detail'])['id'] ?? '') : '';
     }
 
@@ -504,6 +528,8 @@ function pg_subscription_customer_event_label($kind)
             return lang('Payment in progress');
         case 'renewal_failed':
             return lang('Payment failed');
+        case 'card_unknown':
+            return lang('Card has to be saved again');
         case 'confirm_needed':
             return lang('Payment needs your confirmation');
         case 'renewal_pending':
@@ -522,6 +548,8 @@ function pg_subscription_customer_event_label($kind)
             return lang('New card saved');
         case 'card_move_dropped':
             return lang('New card not used');
+        case 'changed':
+            return lang('Subscription changed');
         case 'skipped':
             return lang('Delivery skipped');
         case 'skip_taken_back':
@@ -564,6 +592,8 @@ function pg_subscription_customer_event_label($kind)
  */
 function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+
     $date_format = pg_sw_default_date_format('date');
     $view = array();
 
@@ -581,6 +611,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
             'status'       => $status,
             'status_label' => pg_subscription_customer_status_label($status),
             'tone'         => ($status === 'past_due') ? 'warning' : (($status === 'active') ? 'success' : 'secondary'),
+            'quantity'     => pg_subscription_quantity_text($row['change_quantity'] ?? 0),
             'next'         => '',
             'price'        => '',
             'card'         => '',
@@ -589,7 +620,8 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
             'address_note' => (string) ($row['delivery']['address_note'] ?? ''),
             'confirm_url'  => pg_subscription_customer_confirm_url($row, array('kind' => $row['renewal_kind'], 'detail' => $row['renewal_detail'])),
             'actions_html' => pg_subscription_customer_actions_html($row, $action_url, $send_to, $token)
-                . pg_subscription_address_account_html($row['delivery'] ?? array(), $id, (string) $row['product_name'], $action_url, $send_to, $token),
+                . pg_subscription_address_account_html($row['delivery'] ?? array(), $id, (string) $row['product_name'], $action_url, $send_to, $token)
+                . pg_subscription_change_account_html($row['change'] ?? array(), $id, (string) $row['product_name'], $action_url, $send_to, $token),
         );
 
         if (($next > 0) && $running) {
@@ -612,6 +644,10 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
 
         if ((string) $row['card_last4'] !== '') {
             $line['card'] = lang(array('string' => 'Card ending {var:1}', 'vars' => array((string) $row['card_last4'])));
+        }
+
+        if (!empty($row['card_unknown']) && $running) {
+            $line['card'] .= (($line['card'] !== '') ? '. ' : '') . pg_subscription_card_unknown_text();
         }
 
         if ($event !== '') {
@@ -736,8 +772,8 @@ function pg_subscription_customer_view_html($view)
             . '<div class="small text-body-secondary">'
             . '<span class="badge text-bg-' . h($s['tone']) . ' me-2">' . h($s['status_label']) . '</span>';
 
-        foreach (array('next', 'price', 'card') as $key) {
-            if ($s[$key] !== '') {
+        foreach (array('quantity', 'next', 'price', 'card') as $key) {
+            if (($s[$key] ?? '') !== '') {
                 $html .= '<span class="me-2">' . h($s[$key]) . '</span>';
             }
         }

@@ -355,7 +355,7 @@ function ws_erp_invoice_never($action)
     $provider = erp_edoc_active();
 
     if (($action === 'edocument') && ($provider === '')) {
-        return lang('No e-document provider is selected on the E-Invoice card of the commerce settings.');
+        return lang('No e-document provider is selected on the E-Invoice card of the accounting settings.');
     }
 
     if (($action === 'edocument') && !erp_edoc_supports('send_invoice', $provider)) {
@@ -366,7 +366,7 @@ function ws_erp_invoice_never($action)
         return lang('Sending invoices by e-mail comes with the software update; run the update to use it.');
     }
 
-    return (($action === 'email') && (erp_reconciliation_sender() === '')) ? lang('The store has no e-mail address to send from. Set one under Settings.') : '';
+    return (($action === 'email') && (erp_reconciliation_sender() === '')) ? lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.') : '';
 }
 
 /**

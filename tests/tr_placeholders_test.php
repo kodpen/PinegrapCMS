@@ -44,6 +44,13 @@ function test_tr_placeholders_rules_catch_each_break()
 	pg_assert_same(array(), tr_placeholders_test_problems('Terms &amp; Conditions', 'Şartlar ve Koşullar'), '&amp; may become a word');
 	pg_assert_same(array('trailing space'), tr_placeholders_test_problems('Error: ', 'Hata:'), 'a dropped trailing space');
 	pg_assert_same(array('leading space'), tr_placeholders_test_problems(' more', 'daha'), 'a dropped leading space');
+	pg_assert_same(array('order of the sprintf placeholders'), tr_placeholders_test_problems('%d of %s', '%s için %d'), 'swapped placeholders without a number');
+	pg_assert_same(array('line breaks'), tr_placeholders_test_problems('One\\nTwo', "Bir\nİki"), 'a written line break turned into a real one');
+	pg_assert_same(array('line breaks'), tr_placeholders_test_problems("One\nTwo", 'Bir İki'), 'a dropped line break');
+	pg_assert_same(array('a quotation mark left open'), tr_placeholders_test_problems('Open "Menus"', '„Menüs öffnen'), 'a quotation mark left open');
+	pg_assert_same(array(), tr_placeholders_test_problems('Open "Menus"', '„Menüs“ öffnen'), 'German quotation marks');
+	pg_assert_same(array(), tr_placeholders_test_problems('Open "Menus"', '“Menüler” ekranını açın'), 'curly quotation marks');
+	pg_assert_same(array(), tr_placeholders_test_problems('Open "Menus"', '« Menus » à ouvrir'), 'French quotation marks');
 }
 
 // Every key of the Turkish shards passes the rules.

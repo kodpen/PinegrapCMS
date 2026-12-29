@@ -52,11 +52,12 @@
         }));
     }
 
-    // The document with the look applied, one undo step. A shuffle of the
+    // The document with the look applied, one undo step, and how many locked
+    // layers it left as they are. A shuffle of the
     // look last applied starts again from the document it was applied to,
     // when nothing changed since.
     Editor.prototype.applyLook = function (look, shuffle) {
-        var st = this.lookState, base = this.doc, res;
+        var st = this.lookState, base = this.doc, res, left;
 
         if (shuffle && st) {
             base = (JSON.stringify(this.doc) === st.result) ? st.base : this.doc;
@@ -74,6 +75,13 @@
             doc.layers = res.layers;
         });
         st.result = JSON.stringify(this.doc);
+        left = M.lookLeft(base);
+        // The line of the look before is not this one's.
+        this.hideMessage();
+
+        if (left) {
+            this.showMessage((left === 1) ? t('lookLeftOne') : t('lookLeft').replace('{n}', left));
+        }
     };
 
     // The tiles of the looks; "Aa" in each head font, linked as drawn.

@@ -22,7 +22,7 @@ module: form_summary, custom_form_steps
 ## What was left?
 - Advanced filters search inside the answers, so "Satisfied" lists "Dissatisfied" (#19234); Export to Excel writes ratings, scales and dates as text (#19235). Both fixes are written in commits of #19109 and were taken out: #19067 and #19076 change the same files.
 - "Other" reworded: every earlier text is a bar of its own (#19168).
-- A copy shares its form widget with the first page (#19170, needs a decision).
+- A copy shared its form widget with the first page; since #19170 it has its own (`designer/designed-form-answers-kept.md`).
 - The browser's draft lasts as long as the tab: a survey left half done starts empty the next day (`designer/custom-form-steps.md`).
 - Not tried: the mailing to 2,000 contacts, the changes made by hand in the designer, the file opened in Excel itself, a real phone.
 

@@ -7469,7 +7469,7 @@
             }
 
             if (node.kind === 'row') {
-                rowCellValues(node.config).forEach(function (item) { add('trigger.', item); });
+                rowCellValues(node.config, false).forEach(function (item) { add('trigger.', item); });
             }
 
             if (node.kind === 'web') {
@@ -7517,7 +7517,7 @@
         // A box that reads a row gives each cell of its table
         // (ws_step_outputs()).
         if (node.kind === 'row_get') {
-            rowCellValues(node.config).forEach(function (item) { add(prefix, item); });
+            rowCellValues(node.config, true).forEach(function (item) { add(prefix, item); });
         }
 
         // A box that reads rows gives the totals of its table's number
@@ -12694,13 +12694,52 @@
 
     // The values of a row's cells a row box gives beside the server's own
     // (ws_flow_row_outputs()): one per column of its table, by the column's
-    // name; a list column's is a JSON list a For each box goes through.
-    function rowCellValues(config) {
+    // name; a list column's is a JSON list a For each box goes through. A
+    // choice, money or a date has a second one, as the table writes it. A
+    // row start box (joined false) gives no lookup and no rollup.
+    function rowCellValues(config, joined) {
         var table = rowTable(config);
+        var out = [];
 
-        return table ? table.columns.map(function (column) {
-            return { key: 'cell_' + column.id, label: column.name, type: ((column.type === 'number') || (column.type === 'money')) ? 'number' : 'text', list: column.type === 'list' };
-        }) : [];
+        (table ? table.columns : []).forEach(function (column) {
+            if (!joined && (['lookup', 'rollup'].indexOf(column.type) !== -1)) {
+                return;
+            }
+
+            out.push({ key: 'cell_' + column.id, label: column.name, type: ((column.type === 'number') || (column.type === 'money')) ? 'number' : 'text', list: column.type === 'list' });
+
+            if (cellWritten(table, column)) {
+                out.push({ key: 'cell_' + column.id + '_text', label: t('fl_row_written', column.name), type: 'text' });
+            }
+        });
+
+        return out;
+    }
+
+    // Whether a column has a value as its table writes it
+    // (ws_flow_row_written_type()): a choice, money, a date, and a lookup or
+    // rollup that shows one of them, or a column of a table the person does
+    // not read: the flow runs as its owner, who may.
+    function cellWritten(table, column) {
+        var options = column.options || {};
+        var other = 0;
+
+        if (column.type === 'lookup') {
+            other = ((table.columns.filter(function (item) { return item.id === options.link; })[0] || {}).options || {}).table || 0;
+        } else if (column.type === 'rollup') {
+            if (options.op === 'count') {
+                return false;
+            }
+
+            other = options.table;
+        } else {
+            return ['status', 'money', 'date'].indexOf(column.type) !== -1;
+        }
+
+        var from = rowTable({ table_id: other });
+        var shown = from ? from.columns.filter(function (item) { return item.id === options.column; })[0] : null;
+
+        return !from || (!!shown && (['status', 'money', 'date'].indexOf(shown.type) !== -1));
     }
 
     // A row box's table, what happens to the row, and for a change the
@@ -13518,7 +13557,8 @@
 
     // The totals a box that reads rows gives beside its count and list
     // (ws_step_rows_get_outputs()): the sum, average, smallest and largest
-    // value of each number, money and formula column of its table.
+    // value of each number, money and formula column of its table, one of
+    // money a second time as the table writes the amount.
     function rowsTotalValues(config) {
         var table = rowTable(config);
         var words = { sum: 'fl_rows_sum', avg: 'fl_rows_avg', min: 'fl_rows_min', max: 'fl_rows_max' };
@@ -13527,7 +13567,13 @@
         (table ? table.columns : []).forEach(function (column) {
             if (['number', 'money', 'formula'].indexOf(column.type) !== -1) {
                 Object.keys(words).forEach(function (what) {
-                    out.push({ key: what + '_' + column.id, label: t(words[what], column.name), type: 'number' });
+                    var label = t(words[what], column.name);
+
+                    out.push({ key: what + '_' + column.id, label: label, type: 'number' });
+
+                    if (column.type === 'money') {
+                        out.push({ key: what + '_' + column.id + '_text', label: t('fl_row_written', label), type: 'text' });
+                    }
                 });
             }
         });
@@ -13557,6 +13603,10 @@
 
         table.columns.forEach(function (column) {
             labels['cell_' + column.id] = column.name;
+
+            if (cellWritten(table, column)) {
+                labels['cell_' + column.id + '_text'] = t('fl_row_written', column.name);
+            }
         });
 
         return labels;
@@ -20328,6 +20378,11 @@
             K.api('ws_assist_undo_run', { job_id: record.job_id }).then(function (answer) {
                 K.toast(answer.text, answer.failed ? 'warning' : 'success');
 
+                // A run on which nothing changed is not drawn anew.
+                if (answer.failed) {
+                    button.disabled = false;
+                }
+
                 return K.api('ws_flow_run_get', { run_id: run.id });
             }).then(function (data) {
                 if (data && state.run && (state.run.id === run.id)) {
@@ -21946,16 +22001,9 @@
 
     // Cancel the run is asked as any question is (K.ask()), but its way out
     // reads Keep running: a second Cancel beside Cancel the run read as the
-    // same answer. ask() fills its dialog before it returns.
+    // same answer.
     function askCancel() {
-        var asked = K.ask(t('fl_run_cancel_ask'), t('fl_run_cancel'), true);
-        var back = document.querySelector('#ws-ask [data-ws-ask-cancel]');
-
-        if (back) {
-            back.textContent = t('fl_run_keep');
-        }
-
-        return asked;
+        return K.ask(t('fl_run_cancel_ask'), t('fl_run_cancel'), true, null, { cancel: t('fl_run_keep') });
     }
 
     function cancelRun(control) {

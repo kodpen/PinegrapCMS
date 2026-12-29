@@ -44,7 +44,8 @@ function test_erp_editor_hints_script()
 
 	pg_assert_true(strpos($source, 'barcodeInput.title') === false, 'the not-found reason is not a title');
 	pg_assert_true(strpos($source, 'taxRate.title') === false, 'the zone-rate source is not a title on the labelled box');
-	pg_assert_contains('window.pgFieldInvalid(barcodeInput, on, texts.notFound)', $source);
+	pg_assert_contains('window.pgFieldInvalid(barcodeInput, on, message)', $source);
+	pg_assert_contains('markBarcode(true, texts.notFound)', $source);
 	pg_assert_contains('parts.push(texts.zoneRate)', $source);
 }
 

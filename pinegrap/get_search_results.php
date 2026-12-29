@@ -656,7 +656,7 @@ function get_search_results($properties) {
                                 }
                             }
 
-                            $output_price = pg_tax_note_range_box($output_price, $price_range);
+                            $output_price = pg_tax_note_range_box($output_price, $price_range, $item['display_type']);
 
                         // else this item is a product, so if product is not a donation, then output product's price
                         } elseif ($item['selection_type'] != 'donation') {
@@ -943,7 +943,7 @@ function get_search_results($properties) {
                                 }
                             }
 
-                            $output_price = pg_tax_note_range_box($output_price, $price_range);
+                            $output_price = pg_tax_note_range_box($output_price, $price_range, $item['display_type']);
 
                         // else this item is a product, so if product is not a donation, then output product's price
                         } elseif ($item['selection_type'] != 'donation') {
@@ -1061,7 +1061,6 @@ function get_search_results($properties) {
                 // Get prices for products that have been discounted by offers,
                 // so we can show the discounted price.
                 $discounted_product_prices = get_discounted_product_prices();
-                pg_market_prices_read($catalog_items);
 
                 // Their addresses and price ranges, read together.
                 $items_read = pg_catalog_items_read($catalog_items);
@@ -1125,7 +1124,7 @@ function get_search_results($properties) {
                             }
                         }
 
-                        $output_price .= pg_tax_note_range_html($price_range);
+                        $output_price .= pg_unit_price_range_html($price_range, $item['display_type']) . pg_tax_note_range_html($price_range);
 
                     // else this item is a product, so if product is not a donation, then output product's price
                     } elseif ($item['selection_type'] != 'donation') {

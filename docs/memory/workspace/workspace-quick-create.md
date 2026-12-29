@@ -12,13 +12,14 @@ description: A product or group made by a person in the Workspace (ws_quick_crea
 - Kept in `ws_ai_changes`: `applied`, `create`, `request_id 0`, `message_id 0`, the new `record_id`. The decision tick posts a locked "{tag} was added. Label: “value” · …"; it is not the row's `decision_message_id`, or the timeline would show it as an assistant's change.
 
 ## What does the drawer's new mode draw?
-- `openRecord(type, 0, …)` → `openRecordNew()`; the form from `ws_record_fields {type, id: 0}` (`ws_quick_create_fields()` → `ws_quick_create_form()`: the create fields, a group's `product_ids` left out). Short list first, the rest under "More fields". "Enabled" is a tick, unticked; an `ids` field one `saRecordPicker()`, or a `select.pg-input` of its `choices` for calendars, which have no tag (`ws_quick_create_choices()`); the rest `saValueInput()`.
+- `openRecord(type, 0, …)` → `openRecordNew()`; the form from `ws_record_fields {type, id: 0}` (`ws_quick_create_fields()` → `ws_quick_create_form()`: the create fields, a group's `product_ids` left out). Short list first, the rest under "More fields". "Enabled" is a tick, unticked; an `ids` field one `saRecordPicker()` ([[workspace-record-picker]]), or a `select.pg-input` of its `choices` for calendars, which have no tag (`ws_quick_create_choices()`); the rest `saValueInput()`.
 - A product's pictures (no input for them), options, compare-at price, prices by market and catalog name are left out too: `ws_pr_field_names()`. So a variant set chosen as its group is refused, naming the missing attributes (`new-product-options-prices-address.md`).
 - The quantity's help names "Inventory Tracking": Yes with no quantity tracks the stock from 0 (out of stock).
-- It sends what differs from the starting value (`ws_quick_create_default()`: taxable and shippable on, as the writer's row) plus the tick to `ws_record_create`, then shows the new record.
+- It sends what differs from the starting value (`ws_quick_create_default()`: taxable and shippable on, as the writer's row) plus the tick to `ws_record_create`, then shows the new record, with the answer's `warnings` over its fields (`quickEditSaid()`): a new product in a list of one ([[new-item-lists]]). No writer of these five kinds has another sentence on a create.
+- `saLabelled()` draws the row here and in the edit form: 12 px below it (`mb-4`, the Design examples' Form drawer), help as `pg-field-help`. The space is the row's own, never a rule of the form around it: the new mode's fields once touched each other (#23290).
 
 ## What is the palette line?
 - `ws_palette_creates()`, only in the search of everything (no kind, no channel): every word typed starts a word of "New product create yeni ürün oluştur" (`ws_palette_create_matches()`, folded). Group `create` comes after every result: row 0 is active, so Enter on "ürün" opens the first record found, not an empty drawer. The API search names its kinds and never gets it. Chosen: `PGWsKit.openCreate()`.
 
 ## Tests and checks?
-- tests/workspace_quick_create_test.php, workspace_commands_test.php (/create, /product), workspace_audit_test.php (the create call). No running instance: the writes, the decision and the drawer were not tried live.
+- tests/workspace_quick_create_test.php, workspace_commands_test.php (/create, /product), workspace_audit_test.php (the create call). The drawer was opened on a sandbox for all five kinds (#23290); the writes and the decision were not tried live.

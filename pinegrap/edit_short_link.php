@@ -231,8 +231,10 @@ if (!$_POST) {
 
             $delete_notice = lang('The short link was moved to the Recycle Bin.');
         } else {
+            $audit_before = pg_audit_fetch('short_links', $short_link['id']);
             $query = "DELETE FROM short_links WHERE id = ?";
             $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
+            pg_audit_record('delete', 'short_links', (int) $short_link['id'], $audit_before);
 
             log_activity( lang(array('string'=>'short link ({var:1}) was deleted','vars'=>$short_link['name'])), $_SESSION['sessionusername']);
 

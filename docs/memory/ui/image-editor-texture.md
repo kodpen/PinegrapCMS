@@ -12,13 +12,13 @@ module: image_editor
 ## How is the tile made?
 - `M.textureTile(kind, size, seed)` (model, TEXTURE section): 256 x 256 grey bytes (`Uint8Array`), around 128, the same bytes for the same kind, size and seed; it repeats without a seam.
 - Grain: noise in blocks of 1-8 px. Paper: value noise of two scales with a fine grain. Dots: a dark dot every 8-64 px, the grid shifted by the seed.
-- One tile covers `M.textureCell(M.saveBox(doc))`: a quarter of the board's shorter side, at least 16, so the look is the same at any output size. The tile's origin is the board's, not the layer's.
+- One tile covers `M.textureCell(M.saveBox(doc))`: a quarter of the board's shorter side, at least 16, so the look is the same at any output size. The tile's origin is the board's, not the layer's at rest.
 
 ## How is it drawn?
 - Soft light at the amount, over what lies under the layer, cut to the layer's own shape. Soft light leaves pure white and pure black as they are: a paper look wants a ground that is not pure white.
-- Stage (`renderLayers()`): in the layer's `<g>` after its node, `textureNode()` (`pg_image_editor_texture.js`): a rect over the save box filled with an SVG `pattern` of the tile, `mix-blend-mode: soft-light`, opacity the amount, under an alpha mask (`mask-type: alpha`) of a copy of the node. The ground's lies first in the layers' SVG, uncut.
-- Canvas (`paintLayers()`, so saves, frames, video and the artboard picture): `texturedPaint()` paints the layer on a canvas of its own, puts it on, then `paintTexture()` fills the pattern, keeps it where that canvas has pixels (`destination-in`) and lays it in `soft-light` at the amount. The ground's: `paintGroundOn()` wrapped by the texture part. A moving layer's texture follows it (the cut comes from `paintMoving()`).
-- Plain (`paintLayers(…, plain)`) leaves it out; a transparent ground gets none.
+- Stage (`renderLayers()`): in the layer's `<g>` after its node, `textureNode()` (`pg_image_editor_texture.js`): a rect over the save box and as much again around it, filled with an SVG `pattern` of the tile, `mix-blend-mode: soft-light`, opacity the amount, under an alpha mask (`mask-type: alpha`) of a copy of the node. The ground's lies first in the layers' SVG, uncut.
+- Canvas (`paintLayers()`, so saves, frames, video and the artboard picture): `texturedPaint()` paints the layer on a canvas of its own, puts it on, then `paintTexture()` fills the pattern, keeps it where that canvas has pixels (`destination-in`) and lays it in `soft-light` at the amount. The ground's: `paintGroundOn()` wrapped by the texture part.
+- Plain (`paintLayers(…, plain)`) leaves it out; a transparent ground gets none. A moving layer's goes with it (`image-editor-looks-in-motion.md`).
 
 ## Where is it offered?
 - `textureHere()`: where `blendHere()` (a blank canvas; a photo whose save premixes), never on an opened SVG file (`svgFileId`). The SVG file and thumbnails draw none.
@@ -33,7 +33,7 @@ module: image_editor
 
 ## How is it checked?
 - `tests/image_editor_texture_test.php`: the tile's bytes per seed, kind and size, its mean and seam, `textureNorm()`, `textureCell()`, `premixNeeded()`.
-- Sandbox (2026-12-19): a grainy gradient ground, a box with paper, an ellipse with dots: stage and `renderFrame()` within 1 level; a slide-in ellipse keeps its dots in frames; over a photo the premixed overlay laid on the base within 1 level. Panel at 1440 and 390, light and dark.
+- Sandbox (2026-12-19): stage and `renderFrame()` within 1 level at rest, over a photo too.
 
 ## Where did it come from?
 - Plan `image-editor-modern-looks.md`, ML5.

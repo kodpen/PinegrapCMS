@@ -61,8 +61,9 @@ function image_editor_canvas_adjust_head()
 		. 'var node = function (name) { var n = { localName: name, attrs: {}, childNodes: [], firstChild: null, on: {}, style: { setProperty: function () {} }, textContent: "", className: "",'
 		. ' classList: { list: [], add: function (c) { this.list.push(c); }, remove: function () {}, toggle: function () {}, contains: function (c) { return this.list.indexOf(c) >= 0; } },'
 		. ' setAttribute: function (k, v) { this.attrs[k] = String(v); }, getAttribute: function (k) { return this.attrs[k]; }, removeAttribute: function (k) { delete this.attrs[k]; },'
-		. ' addEventListener: function (k, fn) { this.on[k] = fn; }, querySelector: function () { return null; }, querySelectorAll: function () { return []; },'
-		. ' insertBefore: function (c) { return this.appendChild(c); },'
+		. ' addEventListener: function (k, fn) { this.on[k] = fn; }, querySelector: function () { return null; },'
+		. ' querySelectorAll: function (name) { return [].concat.apply([], this.childNodes.map(function (c) { return ((c.localName === name) ? [c] : []).concat(c.querySelectorAll ? c.querySelectorAll(name) : []); })); },'
+		. ' insertBefore: function (c) { this.childNodes.unshift(c); this.firstChild = c; return c; },'
 		. ' appendChild: function (c) { this.childNodes.push(c); this.firstChild = this.childNodes[0]; return c; } };' . "\n"
 		. ' if (name === "canvas") { n.getContext = function () { var px = new Uint8ClampedArray([200, 120, 40, 255]); return { drawImage: function () {}, '
 		. ' getImageData: function () { return { data: new Uint8ClampedArray(px) }; }, putImageData: function (d) { n.pixel = Array.from(d.data); } }; }; }'
@@ -208,8 +209,8 @@ function test_image_editor_canvas_adjust_duotone()
 	pg_assert_same(null, $r['noPair'], 'a duotone without its pair paints as before');
 }
 
-// On an editor: the stage wraps the layer's drawing in a filter of its
-// numbers, a save paints the picture through the same numbers, a layer
+// On an editor: the stage puts a filter of its numbers on the
+// layer's picture, a save paints the picture through the same numbers, a layer
 // without the fields draws and paints as before; a frame the same way.
 function test_image_editor_canvas_adjust_drawing()
 {
@@ -225,14 +226,14 @@ function test_image_editor_canvas_adjust_drawing()
 		. 'var drawn = function (l, type) { var got = []; Editor.layerTypes[type].paint.call(e, { translate: none, rotate: none, scale: none, clip: none,'
 		. ' drawImage: function (i, x, y, w, h) { got.push(i); } }, l); return got[0]; };' . "\n"
 		. 'var g = e.layerNode(pic), f = g.childNodes[0];' . "\n"
-		. 'out.stage = { wrap: g.localName, filter: g.attrs.filter === "url(#" + f.attrs.id + ")", space: f.attrs["color-interpolation-filters"],'
+		. 'out.stage = { wrap: g.localName, filter: g.childNodes[1].attrs.filter === "url(#" + f.attrs.id + ")", space: f.attrs["color-interpolation-filters"],'
 		. ' values: f.childNodes[0].attrs.values.split(" ").map(Number), gamma: f.childNodes[1].childNodes.map(function (n) { return Number(n.attrs.exponent); }), inner: g.childNodes[1].localName };' . "\n"
 		. 'var shown = { matrix: out.stage.values, gamma: out.stage.gamma[0] };' . "\n"
 		. 'var saved = drawn(pic, "image");' . "\n"
 		. 'out.save = { coloured: saved !== e.pictures["/a.jpg"], pixel: saved.pixel, expect: Array.from(M.applyColor(new Uint8ClampedArray([200, 120, 40, 255]), shown)), size: [saved.width, saved.height] };' . "\n"
 		. 'out.matrix = [c.matrix, c.gamma];' . "\n"
 		. 'out.plain = { stage: e.layerNode(plain).localName, attrs: e.layerNode(plain).attrs, save: drawn(plain, "image") === e.pictures["/a.jpg"] };' . "\n"
-		. 'out.frame = { carried: [frame.type, frame.filter, frame.adjust.brightness], stage: e.layerNode(frame).attrs.filter ? true : false, save: drawn(frame, "frame").pixel };' . "\n"
+		. 'out.frame = { carried: [frame.type, frame.filter, frame.adjust.brightness], stage: e.layerNode(frame).querySelectorAll("image").map(function (n) { return !!n.attrs.filter; }), save: drawn(frame, "frame").pixel };' . "\n"
 		. 'out.kept = e.layerColorKept.length;' . "\n"
 		. 'console.log(JSON.stringify(out));'
 	);
@@ -242,8 +243,8 @@ function test_image_editor_canvas_adjust_drawing()
 	}
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
-	pg_assert_same(array('wrap' => 'g', 'filter' => true, 'space' => 'sRGB'), array_slice($r['stage'], 0, 3), 'the stage draws the layer inside a group with its sRGB filter');
-	pg_assert_same('image', $r['stage']['inner'], 'around the picture as drawn before');
+	pg_assert_same(array('wrap' => 'g', 'filter' => true, 'space' => 'sRGB'), array_slice($r['stage'], 0, 3), 'the stage draws the picture with its sRGB filter, in a group beside it');
+	pg_assert_same('image', $r['stage']['inner'], 'the picture as drawn before');
 	pg_assert_same($r['matrix'][0], $r['stage']['values'], 'the filter\'s matrix is the layer\'s numbers');
 	pg_assert_same(array($r['matrix'][1], $r['matrix'][1], $r['matrix'][1]), $r['stage']['gamma'], 'its gamma too');
 	pg_assert_true($r['save']['coloured'], 'a save paints a coloured copy of the picture');
@@ -253,7 +254,7 @@ function test_image_editor_canvas_adjust_drawing()
 	pg_assert_same(array('href' => '/a.jpg', 'x' => '10', 'y' => '20', 'width' => '400', 'height' => '200', 'preserveAspectRatio' => 'none', 'transform' => 'rotate(30 210 120)'), $r['plain']['attrs'], 'with the same attributes');
 	pg_assert_true($r['plain']['save'], 'and paints the loaded picture');
 	pg_assert_same(array('frame', 'cool', 30), $r['frame']['carried'], 'a crop carries the numbers onto the frame');
-	pg_assert_true($r['frame']['stage'], 'the frame draws with its filter');
+	pg_assert_same(array(true), $r['frame']['stage'], 'the frame draws its picture with its filter');
 	pg_assert_same($r['save']['expect'], $r['frame']['save'], 'and paints through the same numbers');
 	pg_assert_same(1, $r['kept'], 'the coloured picture is made once for both');
 }

@@ -99,7 +99,9 @@ function test_workspace_change_required_card_counts_what_it_empties()
 
 	// The channel's card and the assistant's column both ask with it.
 	pg_assert_contains('change.bulk.empties', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
-	pg_assert_contains("\$bulk['empties']", pg_test_function_source('ws_talk_change_card'));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
+	pg_assert_contains('ws_change_press_asks($change)', pg_test_function_source('ws_talk_change_card'));
+	pg_assert_contains(ws_change_empties_said(2), ws_change_press_asks(array('status' => 'pending', 'action' => 'bulk', 'bulk' => array('total' => 2, 'empties' => ws_change_empties_said(2)))));
 }
 
 // A new record's required field may hold a list (a cart quote's products): it

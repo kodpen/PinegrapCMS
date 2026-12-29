@@ -2212,6 +2212,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				// Structured data switch turned off).
 				pg_widget_load('catalog');
 				$rss_product_galleries = _pg_product_rss_galleries(array_column((array) $products, 'id'));
+				$rss_product_contents = pg_unit_price_feed_products(array_column((array) $products, 'id'));
 				// The products' own pictures and their groups', read once: none whose file was deleted and no placeholder.
 				$rss_product_pictures = pg_shop_product_pictures(array_column((array) $products, 'id'));
 				$rss_group_pictures = array_column(pg_shop_rows_pictures_given(db_items("SELECT id, image_name FROM product_groups WHERE id IN (" . implode(',', array_merge(array(0), array_map('intval', array_column((array) $products, 'product_group_id')))) . ")"), ''), 'image_name', 'id');
@@ -2463,7 +2464,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
             <description>' . $output_description . '</description>
             ' . $output_image_link . '
             <g:price>' . sprintf("%01.2lf", $product['price'] / 100) . ' ' . $software_base_code . '</g:price>
-            ' . $output_sale_price . '
+            ' . $output_sale_price . pg_unit_price_google_xml($rss_product_contents[(int) $product['id']] ?? null, $discounted_product_prices[$product['id']] ?? $product['price'], $software_base_code) . '
             <g:condition>new</g:condition>
             <g:id>' . $product['id'] . '</g:id>
             ' . $output_google_product_category . '

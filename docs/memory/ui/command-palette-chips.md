@@ -5,10 +5,11 @@ description: Which screens and settings the panel's Ctrl+K box offers a viewer (
 ## Which chips does a viewer get?
 - The chips follow the main-menu gates: each one is offered under the rule of the `output_menu()` entry (`fn/output.php`) that opens the same screen, module switches included. `pg_panel_search_chip_gates()` (pure) takes the role, the rights and the query-backed rights read once for role 3 (`no_acl_check()`, `validate_contacts_access($user, true)`, `validate_calendars_access($user, true)`, an ad region) and returns one flag per group.
 - Shipping Methods and Shipping Zones have their own flag `shipping`, which also needs `ECOMMERCE_SHIPPING`, as the menu's Shipping entries do.
-- Before, the chips were gated by hand (`role <= 2`, `role <= 1`, or nothing): a Manager got Menus (designers only), a Designer an empty Dynamic Regions list (administrators only), role 3 Pages, Files, Comments, Auto Dialogs, Visitors without the right, all "Access denied"; role 3 with manage_emails, calendars, manage_forms, ad regions or only the order-reports right never got those chips. Pinned by `tests/panel_search_chips_test.php`.
+- Before, the chips were gated by hand and ended on "Access denied" for some and were missing for others. Pinned by `tests/panel_search_chips_test.php`.
 
 ## Where is the list of screen chips?
-- `pg_panel_search_screens()` (`includes/fn/panel_screens.php`): gate, main-menu group, English label (a `lang()` key), icon, address, keys; `pg_panel_search_screen_action()` draws a chip, the settings chips sit between the list's two parts. The gates: `pg_panel_search_viewer_gates($user)` there reads the rights, calls `pg_panel_search_chip_gates()` and adds `content_review`. The guide's panel topic reads the same list (#10725, `api/agent-guide-panel.md`).
+- `pg_panel_search_screens()` (`includes/fn/panel_screens.php`): gate, main-menu group, English label (a `lang()` key), icon, address, keys; `pg_panel_search_screen_action()` draws a chip, the settings chips sit between the list's two parts. The gates: `pg_panel_search_viewer_gates($user)` there reads the rights, calls `pg_panel_search_chip_gates()` and adds `content_review`. The guide's panel topic reads the same list (#10725, `api/agent-guide-panel.md`), less the rows marked `more`.
+- The main menu's own names come from the menu, no list by hand: `ui/command-palette-menu-names.md`. A row here is for a better label or more search words.
 
 ## How is a chip named and found?
 - By the menu's name in its own key, not a shared short one: the states list is `lang('States/Provinces')` ("Eyaletler/İller"), the zones list `lang('Shipping Zones')` ("Nakliye Bölgeleri"); the shared `States`/`Zones` keys ("Şehirler", "Bölgeler") stay for other screens.

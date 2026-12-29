@@ -100,4 +100,11 @@ foreach (array('both' => array($exempt, $taxed), 'taxed' => array($taxed), 'exem
 	}
 }
 
+// The first order was billed to the account of whoever paid it.
+foreach (array('named' => array('erp_account_id' => '31'), 'unnamed' => array('erp_account_id' => '0'), 'no column' => array()) as $name => $account) {
+	Written::$rows = array();
+	pg_order_follow_write(array('order' => $account + $first['order']) + $first, 'exchange', array($taxed), strtotime('2026-12-28'));
+	$out['account'][$name] = Written::$rows['orders'][0]['erp_account_id'] ?? null;
+}
+
 echo '@@RESULT@@' . json_encode($out);

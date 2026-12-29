@@ -157,6 +157,30 @@ async function run() {
     both[1].click();
     out.plain_sent_at_once = (asked.length === 2) && !!t.last("assistant_talk_decide");
 
+    // One row of a card of work: asked with the row's own sentence, a no
+    // sends nothing; a row with none, and one taken out, go at once.
+    var rows = [{row: 1, label: "#1760", to: "Invoice", asks: "It stays issued."}, {row: 2, label: "#1762", to: "Invoice", asks: "It stays issued."}, {row: 3, label: "Task", to: "New"}];
+    asked = [];
+    t = talk([answer(2, [card(21, "pending", {take_out: true, each: true, rows: rows})])]);
+    var takes = t.holder.querySelectorAll("button").filter(function (b) { return !b.textContent; });
+    takes[0].click();
+    out.row_asks = asked.join("|");
+    out.row_waits = !t.last("assistant_talk_decide");
+    yes(false);
+    await settle();
+    out.row_no_sends_nothing = !t.last("assistant_talk_decide") && !takes[0].disabled;
+    takes[0].click();
+    if (asked.length === 2) {
+        yes(true);
+    }
+    await settle();
+    out.row_yes_sends = (t.last("assistant_talk_decide") || {request: {}}).request.decision;
+    [[1, "row_out_at_once", 22], [4, "row_plain_at_once", 23]].forEach(function (one) {
+        t = talk([answer(2, [card(one[2], "pending", {take_out: true, each: true, rows: rows})])]);
+        t.holder.querySelectorAll("button").filter(function (b) { return !b.textContent; })[one[0]].click();
+        out[one[1]] = (t.last("assistant_talk_decide") || {request: {}}).request.decision;
+    });
+
     // "Apply all", and the row under a single press.
     var two = answer(2, [card(12, "pending"), card(13, "pending")], {bulk: {apply: 2, dismiss: 2}});
     t = talk([OTHER, two]);

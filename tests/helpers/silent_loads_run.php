@@ -78,6 +78,24 @@ if ($run === 'notes') {
 	require_once($product . '/includes/fn/maintenance_scan_pane.php');
 	$may_open = pg_maintenance_scan_may_open(array('id' => 5, 'role' => 2));
 	$answer = array($may_open('general'), $may_open('workspace_assistants'));
+} elseif ($run === 'studio') {
+	define('WORKSPACE_ENABLED', true);
+	require_once($product . '/includes/designer_ai.php');
+	$folder = $product . '/data/assistant_talk';
+	$made = !is_dir($folder) && mkdir($folder, 0700, true);
+	$id = 2000000000 + getmypid();
+	$file = $folder . '/request-' . $id . '.json';
+	file_put_contents($file, json_encode(array('lines' => array(), 'settling' => (int) $argv[2])));
+	$row = array('id' => $id, 'page_id' => 3, 'channel_id' => 4, 'message_id' => 5, 'agent' => 'ai', 'status' => 'answered', 'note_text' => '',
+		'node_id' => '', 'requested_by' => 0, 'created_at' => 1, 'answered_at' => 2, 'error' => '', 'note_reply' => '', 'reply_message_id' => 7);
+	$shown = pg_design_ai_request_present($row);
+	unlink($file);
+
+	if ($made) {
+		rmdir($folder);
+	}
+
+	$answer = array($shown['status'], $shown['waiting']);
 } else {
 	exit(1);
 }

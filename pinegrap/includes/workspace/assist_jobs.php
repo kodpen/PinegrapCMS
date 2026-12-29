@@ -152,6 +152,11 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
+    // A duty's rhythm is an administrator's press under every permission.
+    if ($type === 'keeper_rhythm') {
+        return ws_keeper_rhythm_level($job, $action, $id);
+    }
+
     $config = ws_assist_job_settings($job);
     $site = ws_assist_site_settings();
     $change = ($action !== 'read');
@@ -179,10 +184,18 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+    $keeper = ws_keeper_job_is($job);
+    $duty = $keeper ? ws_keeper_job_duty($job) : null;
+
+    if ($designs) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+    } elseif ($keeper && ($type === 'page_text')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+    }
 
     $facts = array(
         'may_read'     => ($id <= 0) || ($tag === '') || (ws_assist_record_ref($actor, $tag, $id) !== null),
-        'may_change'   => $makes || ($drafts && ws_can_schedule($actor)) || ($designs && ws_design_ai() && pg_design_ai_user_may($actor) && (($id <= 0) || ws_change_allowed($actor, 'page', $id))) || (!$designs && $change && (($id > 0) || $made || ($action === 'create')) && ws_change_allowed($actor, $type, $id)),
+        'may_change'   => $makes || ($drafts && ws_can_schedule($actor)) || ($designs && ws_design_ai() && pg_design_ai_user_may(ws_keeper_designer($job, $actor)) && (($id <= 0) || ws_change_allowed($actor, 'page', $id))) || (!$designs && $change && (($id > 0) || $made || ($action === 'create')) && (($keeper && ($type === 'page_text')) ? ws_keeper_words_open($duty, $id) : ws_change_allowed($actor, $type, $id))),
         'never'        => ws_assist_never_has(array_merge((array) $site['never'], $config['never']), $type, $id),
         'kind_level'   => empty($area) ? ws_assist_area_level($config['areas'], $type, 'read') : (string) ($config['areas'][$area] ?? 'read'),
         'action_level' => ($makes || $drafts) ? (string) ($config['areas'][$area] ?? 'off') : ($designs ? (string) $config['areas']['page_design'] : ($change ? ws_assist_area_level($config['areas'], $type, $action) : 'read')),
@@ -191,7 +204,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'action'       => $change ? $action : 'read',
         'tier'         => $change ? ws_assist_change_tier($type, $action, array_map('strval', (array) $fields), $types) : WS_TIER_READ,
         'tier3_box'    => !empty($config['tier3']),
-        'tier3_site'   => !empty($site['tier3']),
+        'tier3_site'   => !empty($site['tier3']) || ($keeper && $change && ws_keeper_publishes_own($job, $duty, $type, $action, $id, array_map('strval', (array) $fields))),
         'hours_open'   => !$change || ws_step_assist_hours_open($config['hours'], time()),
         // Line seven: publishing and "May publish", which reaches the drafts
         // the job made itself (assist_page_new.php).
@@ -211,9 +224,28 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     // The Site keeper's job: no more than its permission names. What is asked
     // of a person every time is done at once where it is named there.
-    $keeper = ws_keeper_job_is($job);
-    $duty = $keeper ? ws_keeper_job_duty($job) : null;
+    $publishes = $duty && $change && ws_keeper_after_web_publishes($duty, $job, $type, $action, $id, (array) $fields);
+
+    // Its own new article or page, by the right that names the place: the
+    // person's own yes, which the site's switch does not hold.
+    if ($publishes) {
+        $duty['tier3'][] = 'form.update.complete';
+        $facts = array('inside' => true, 'may_publish' => true, 'tier3_box' => true, 'tier3_site' => true) + $facts;
+    }
+
+    // A page's draft of this duty, of an earlier run too while nobody touched
+    // it, counts by where it will stand.
+    if ($duty && ($type === 'page_publish') && !empty($config['publish']) && (!$facts['inside'] || !$facts['may_publish'])
+        && ($facts['may_publish'] || ws_keeper_after_web_draft($job, $id))) {
+        $facts = array('inside' => ws_keeper_after_web_inside($duty, $id), 'may_publish' => true) + $facts;
+    }
+
     $allowed = $keeper ? ws_keeper_gate_allows($duty, $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
+
+    // Publishing a page that the permission does not name is no proposal either.
+    if ($keeper && $facts['publishes'] && empty($config['publish']) && !$publishes) {
+        $allowed = ws_assist_level_min($allowed, 'read');
+    }
 
     // Undone by people in two runs of the duty (site_keeper_lesson.php).
     if ($duty && $change) {
@@ -222,16 +254,27 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     }
 
     $facts['person'] = $facts['person'] && !in_array($allowed, array('propose', 'apply'), true);
+    // Nor what it leaves alone whatever is named (site_keeper_guards.php).
+    $facts['never'] = $facts['never'] || ($keeper && $change && (ws_keeper_leaves_alone(ws_keeper_job_duty($job), $type, $action, $id, array_map('strval', (array) $fields), $area) !== ''));
 
     // A job that knows words from outside publishes nothing by itself, the
     // Site keeper's included.
-    if ($facts['publishes'] && $facts['may_publish'] && !$facts['person']) {
+    if ($facts['publishes'] && $facts['may_publish'] && !$facts['person'] && !$publishes) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
         $facts['person'] = ws_outside_words_read($job);
     }
 
     if ($keeper) {
-        return ws_keeper_gate_level($allowed, ws_assist_gate_answer($facts), WS_SITE_KEEPER_ALONE);
+        return ws_keeper_gate_level($allowed, ws_assist_gate_answer($facts), ws_keeper_acts_alone(ws_site_keeper()));
+    }
+
+    // A rehearsal of a duty: what its plan holds, and what the person who
+    // started it may do.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
+    $rehearsed = ws_keeper_rehearsed($job);
+
+    if ($rehearsed) {
+        return ws_assist_level_min(ws_keeper_gate_allows($rehearsed, $type, $action, array_map('strval', (array) $fields), $area, $types), ws_assist_gate_answer($facts));
     }
 
     // An app agent's job: no more than the lower of its tier and this.
@@ -310,8 +353,10 @@ function ws_assist_job_tools($row, $types)
     $areas = ws_assist_site_outside_areas($config['areas'], $site, (string) $job['assistant']);
     $readable = ws_assist_site_outside_readable(ws_assist_readable_in(array_fill_keys(array_values((array) $types), true), $areas), $site, (string) $job['assistant']);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
-    $keeper = ws_keeper_job_is($job);
-    $readable = $keeper ? ws_keeper_readable($readable, ws_keeper_job_duty($job)) : $readable;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
+    $duty = ws_keeper_job_is($job) ? ws_keeper_job_duty($job) : ws_keeper_rehearsed($job);
+    $keeper = ws_keeper_job_is($job) || $duty;
+    $readable = $keeper ? ws_keeper_readable($readable, $duty) : $readable;
     $tools = ws_assist_tools(array_keys($readable), ws_assist_proposable($areas, (string) $site['ceiling'], !empty($config['tier3'])));
     $tools = $keeper ? ws_keeper_tools_given($tools) : $tools;
 
@@ -353,10 +398,16 @@ function ws_assist_job_tools($row, $types)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_hand_over.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
     $wake = ws_site_keeper_wakes_ready() ? array(ws_site_keeper_wake_tool(ws_site_keeper_wake_limits(pg_config_text(WS_SITE_KEEPER_WAKES_ROW)))) : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
 
-    return array_merge(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job)), ws_keeper_tools_given($more), array(ws_keeper_note_tool(), ws_keeper_hand_over_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake);
+    // A rehearsal leaves no note for the next run and sets no wake. A keeper
+    // that does nothing by itself makes no task either.
+    $own = ws_keeper_job_is($job) ? array_merge(array(ws_keeper_note_tool()), ws_keeper_acts_alone(ws_site_keeper()) ? array(ws_keeper_hand_over_tool()) : array(), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake, array(ws_keeper_rhythm_tool())) : array();
+
+    return array_merge(ws_keeper_found_tools(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job))), ws_keeper_tools_given($more), $own);
 }
 
 /**
@@ -378,7 +429,10 @@ function ws_assist_job_readable($row, $readable)
     $readable = ws_assist_site_outside_readable(ws_assist_readable_in($readable, ws_assist_job_settings($job)['areas']), ws_assist_site_settings(), (string) $job['assistant']);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
-    return ws_keeper_job_is($job) ? ws_keeper_readable($readable, ws_keeper_job_duty($job)) : $readable;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
+    $duty = ws_keeper_job_is($job) ? ws_keeper_job_duty($job) : ws_keeper_rehearsed($job);
+
+    return (ws_keeper_job_is($job) || $duty) ? ws_keeper_readable($readable, $duty) : $readable;
 }
 
 /**
@@ -430,12 +484,13 @@ function ws_assist_memory_text($entries, $max)
 
 /**
  * The memory entries a job's memory choice names that the actor may read,
- * live ones only: the general memory, the entries chosen in their order,
- * or those of a tag, each pinned first and then the newest. Never a person's
- * own entry, the actor's neither: what the job writes others read.
+ * live ones only: the general memory, pinned first and then the newest, or
+ * the entries chosen, in their order; those of a tag are named by
+ * ws_assist_memory_tagged(). Never a person's own entry, the actor's
+ * neither: what the job writes others read.
  *
  * @param array $actor
- * @param array $memory  ws_step_assist_normalize() memory
+ * @param array $memory  ws_step_assist_normalize() memory; with a tag ids too
  * @return array[] id, channel_id, title, text
  */
 function ws_assist_memory_entries($actor, $memory)
@@ -450,22 +505,10 @@ function ws_assist_memory_entries($actor, $memory)
 
     if ($kind === 'general') {
         $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = 0 AND " . ws_memory_shared_sql() . " AND " . $live . " ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT 200");
-    } elseif ($kind === 'tag') {
-        $tag = (string) ($memory['tag'] ?? '');
-        $rows = array_filter((array) db_items("SELECT * FROM ws_channel_memory WHERE FIND_IN_SET('" . e($tag) . "', REPLACE(tags, ' ', '')) AND " . ws_memory_shared_sql() . " AND " . $live . "
-            ORDER BY (channel_id = 0) DESC, pinned DESC, updated_at DESC, id DESC LIMIT 200"), function ($row) use ($tag) {
-            return in_array($tag, ws_memory_tags((string) $row['tags']), true);
-        });
     } else {
-        $rows = array();
-
-        foreach ((array) ($memory['ids'] ?? array()) as $id) {
-            $row = ws_memory_row($id);
-
-            if ($row && (((int) $row['expires_at'] === 0) || ((int) $row['expires_at'] > time()))) {
-                $rows[] = $row;
-            }
-        }
+        $ids = array_map('intval', (array) ($memory['ids'] ?? array()));
+        $held = $ids ? array_column((array) db_items("SELECT * FROM ws_channel_memory WHERE id IN (" . implode(', ', $ids) . ") AND " . $live), null, 'id') : array();
+        $rows = array_values(array_intersect_key(array_replace(array_flip($ids), $held), $held));
     }
 
     $out = array();
@@ -480,6 +523,18 @@ function ws_assist_memory_entries($actor, $memory)
 }
 
 /**
+ * The prompt's line of the kinds a job looks up. Pure.
+ *
+ * @param array $readable type => label
+ * @return string
+ */
+function ws_assist_reads_line($readable)
+{
+    return empty($readable) ? '- No kind of record can be looked up in this job: read with the tools you were given.'
+        : '- Records of these kinds can be looked up with search_records and read with read_record: ' . implode(', ', array_keys($readable)) . '. Read a record before you propose a change to it; never guess an id.';
+}
+
+/**
  * The job's system prompt: who the assistant is, the job's rules and its
  * tools, then the rules every prompt ends with. Nothing in it changes from
  * one turn of a job to the next (no moment, no count of changes left: the
@@ -487,7 +542,7 @@ function ws_assist_memory_entries($actor, $memory)
  * starts with the same bytes and the provider reads them from its cache.
  *
  * @param array $asker    the run's actor
- * @param array $readable ws_ai_readable_types()
+ * @param array $readable the kinds the job may read (ws_assist_job_readable())
  * @param bool  $list     a turn of a list: one record, given in the brief
  * @return string
  */
@@ -497,7 +552,7 @@ function ws_assist_system_prompt($asker, $readable, $list = false)
         '',
         'The job:',
         '- You are doing a job of an automated flow of this site, in its name. Nobody reads along while you work: the instruction in the first message says what to do with the site\'s records.',
-        '- Records of these kinds can be looked up with search_records and read with read_record: ' . (empty($readable) ? 'none' : implode(', ', array_keys($readable))) . '. Read a record before you propose a change to it; never guess an id.',
+        ws_assist_reads_line($readable),
         '- Calls for the same record make one change; the end of the first message says how many may still be proposed.',
         '- You only propose; the job\'s permissions decide what becomes of each change, and the site writes it beside your answer. Never write that something was changed, nor that it waits or needs a person\'s approval: say what you propose and why.',
         '- When a record needs a person\'s choice before it can be changed, call ask_question about it with up to ' . WS_ASSIST_CHOICES_MAX . ' short choices, and propose nothing for that record.',
@@ -538,10 +593,11 @@ function ws_assist_system_prompt($asker, $readable, $list = false)
  * @param string $instruction filled with the run's values
  * @param array  $memory      ws_assist_memory_given()
  * @param string $today       Y-m-d
- * @param string $language    the site's language name
+ * @param string $language    the site's language name (ws_ai_site_language_name())
+ * @param string $answer      the language the team reads (ws_ai_language_name()), '' for the site's
  * @return string
  */
-function ws_assist_brief($name, $instruction, $memory, $today, $language)
+function ws_assist_brief($name, $instruction, $memory, $today, $language, $answer = '')
 {
     $parts = array('The instruction of ' . $name . ' for this job:', trim((string) $instruction), '');
 
@@ -553,10 +609,18 @@ function ws_assist_brief($name, $instruction, $memory, $today, $language)
             $parts[] = 'Some entries did not fit and were left out.';
         }
 
+        if (!empty($memory['unlooked'])) {
+            $parts[] = 'Not every entry of the tag was looked at.';
+        }
+
         $parts[] = '';
     }
 
-    $parts[] = 'Today is ' . $today . '. The site is written in ' . $language . '; answer and propose texts in it unless the instruction asks for another language.';
+    // What visitors read stands in the site's language, the job's own answer
+    // in the panel's: the people who run the site read it there.
+    $parts[] = 'Today is ' . $today . '. The site is written in ' . $language . '; ' . ((($answer === '') || ($answer === $language))
+        ? 'answer and propose texts in it unless the instruction asks for another language.'
+        : 'write every text for its visitors in ' . $language . ', and your own answer and the reasons of your proposals, which the team reads, in ' . $answer . ', unless the instruction asks for another language.');
 
     return implode("\n", $parts);
 }
@@ -638,11 +702,13 @@ function ws_assist_tools($types, $changes = null)
         $tool('fail', 'Give the job up, saying why.', array(
             'reason' => array('type' => 'string'),
         ), array('reason')),
-        $tool('search_records', 'Find records by a word, a name or a number. Answers tags with names.', array(
+        // An enum with nothing in it is no valid schema: a job that reads no
+        // kind of record gets none of the tools that name one.
+        !$types ? null : $tool('search_records', 'Find records by a word, a name or a number. Answers tags with names.', array(
             'type'  => array('type' => 'string', 'enum' => array_merge(array('all'), $types)),
             'query' => array('type' => 'string'),
         ), array('type', 'query')),
-        $tool('read_record', 'Read one record: its state and its fields as they are now.', array(
+        !$types ? null : $tool('read_record', 'Read one record: its state and its fields as they are now.', array(
             'type' => array('type' => 'string', 'enum' => $types),
             'id'   => array('type' => 'integer'),
         ), array('type', 'id')),
@@ -671,7 +737,7 @@ function ws_assist_tools($types, $changes = null)
             'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), array('page', 'words')) : null,
-        $tool('ask_question', 'Ask a person for their choice about one record.', array(
+        !$types ? null : $tool('ask_question', 'Ask a person for their choice about one record.', array(
             'type'     => array('type' => 'string', 'enum' => $types),
             'id'       => array('type' => 'integer'),
             'question' => array('type' => 'string'),
@@ -734,6 +800,52 @@ function ws_assist_change_refusal($changes, $key, $max)
 }
 
 /**
+ * The key a proposal of propose_change stands under in the conversation, as
+ * ws_ai_propose_change() gives it: a changed record's is its id. A new record
+ * has none, so the calls that write it one after another share a key: "new",
+ * or for the kinds a job proposes several of, the name of the record the call
+ * goes on. Pure.
+ *
+ * @param array  $changes the conversation's proposed changes, by key
+ * @param array  $args    the call: type, action, id, new, field, value, fields
+ * @param string $last    the new record of the kind the last call went on
+ * @return string type:action:id
+ */
+function ws_assist_change_key($changes, $args, $last = '')
+{
+    $type = strtolower(trim((string) ($args['type'] ?? '')));
+    $action = strtolower(trim((string) ($args['action'] ?? 'update')));
+    $id = (int) ($args['id'] ?? 0);
+    $several = in_array($type, array('task', 'task_note'), true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_new_records.php');
+    $named = ($several && ($id <= 0)) ? ws_ai_new_asked($args) : '';
+
+    if (($action !== 'create') && (($named === '') || ($action !== 'update'))) {
+        return $type . ':' . $action . ':' . $id;
+    }
+
+    if (!$several) {
+        return $type . ':create:new';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $fields = array();
+
+    foreach ((array) ws_ai_fields_sent($args) as $name => $value) {
+        $fields[ws_change_field_key($type, $name)] = $value;
+    }
+
+    $required = (array) (ws_change_types()[$type]['required'] ?? array());
+    $field = ws_ai_fields_lead($fields, $required);
+    $picked = ws_ai_new_pick(array('changes' => $changes), $type, $field, $fields[$field] ?? '', $named, $required, (string) $last);
+
+    // One that could mean two records is sent back by the proposal's own
+    // check, which says so.
+    return $type . ':create:' . (($picked['error'] === '') ? $picked['name'] : (string) $last);
+}
+
+/**
  * The changes a job may reach in all: the box's "Most changes", held to
  * what it has proposed plus what the site's day still allows across every
  * box (changes_day of the site settings). Pure.
@@ -773,13 +885,55 @@ function ws_assist_changes_day_sql($since)
  */
 function ws_assist_changes_cap($box, $proposed)
 {
+    return ws_assist_changes_cap_of($box, $proposed, ws_assist_changes_day_left());
+}
+
+/**
+ * What the site's "Changes a day" has left today, below zero when a person
+ * lowered it since.
+ *
+ * @return int
+ */
+function ws_assist_changes_day_left()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site.php');
     $day = (int) ws_assist_site_settings()['changes_day'];
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
     $used = (int) db_value(ws_assist_changes_day_sql(strtotime('today'))) + ws_assist_design_count(0, '', strtotime('today'))
         + ws_assist_bulk_more("c.assist_job_id > 0 AND c.created_at >= '" . strtotime('today') . "' AND COALESCE(j.trial, 0) = 0");
 
-    return ws_assist_changes_cap_of($box, $proposed, $day - $used);
+    return $day - $used;
+}
+
+/**
+ * Which limit of changes stopped a job, for its line "stopped": the site's
+ * day when that left it less than its box allows, with the figure of the
+ * setting. A site that allows no change at all has no tomorrow to go on, so
+ * it is told as the job's own limit. Pure.
+ *
+ * @param int $box the box's "Most changes"
+ * @param int $cap ws_assist_changes_cap()
+ * @param int $day the site's "Changes a day"
+ * @return array of and day, empty for the box's own limit
+ */
+function ws_assist_changes_stop($box, $cap, $day)
+{
+    return (((int) $cap < (int) $box) && ((int) $day > 0)) ? array('of' => 'day', 'day' => (int) $day) : array();
+}
+
+/**
+ * ws_assist_changes_stop() of a job, read as it stops.
+ *
+ * @param int $job_id
+ * @return array
+ */
+function ws_assist_changes_stop_now($job_id)
+{
+    $config = json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), true);
+    $box = (int) (is_array($config) ? ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT) : WS_ASSIST_CHANGES_DEFAULT);
+
+    return ws_assist_changes_stop($box, ws_assist_changes_cap($box, ws_assist_proposed_count($job_id)), (int) ws_assist_site_settings()['changes_day']);
 }
 
 /**
@@ -901,10 +1055,69 @@ function ws_assist_tokens_spent($agent_refusal, $quota)
 }
 
 /**
- * The counts of a job from its items and the changes it proposed. Pure.
+ * Whether a bulk change was carried out and no record of it changed: they
+ * were gone, or held the value already. Pure.
+ *
+ * @param array $row ws_ai_changes (status, action, snapshot)
+ * @return bool
+ */
+function ws_assist_bulk_wrote_nothing($row)
+{
+    if (((string) ($row['action'] ?? '') !== 'bulk') || ((string) $row['status'] !== 'applied')) {
+        return false;
+    }
+
+    $state = json_decode((string) ($row['snapshot'] ?? ''), true);
+
+    return is_array($state) && isset($state['done']) && ((int) $state['done'] === 0);
+}
+
+/**
+ * The changes of jobs with the bulk ones that wrote nothing marked
+ * (nothing), for ws_assist_counts(): their state alone says applied.
+ *
+ * @param array[]       $changes ws_ai_changes (id, status); a page design's id is negative
+ * @param callable|null $read    ids => their rows (id, status, action, snapshot); null reads the table
+ * @return array[] in the same order
+ */
+function ws_assist_changes_weighed($changes, $read = null)
+{
+    $ids = array();
+
+    foreach ((array) $changes as $change) {
+        if (((string) $change['status'] === 'applied') && ((int) ($change['id'] ?? 0) > 0)) {
+            $ids[] = (int) $change['id'];
+        }
+    }
+
+    if (empty($ids)) {
+        return (array) $changes;
+    }
+
+    $nothing = array();
+    $rows = $read ? $read($ids) : (array) db_items("SELECT id, status, action, snapshot FROM ws_ai_changes WHERE action = 'bulk' AND id IN (" . implode(',', $ids) . ")");
+
+    foreach ($read ? $rows : array_column($rows, null, 'id') as $id => $row) {
+        if (ws_assist_bulk_wrote_nothing($row)) {
+            $nothing[(int) $id] = true;
+        }
+    }
+
+    foreach ($nothing ? $changes : array() as $at => $change) {
+        if (isset($nothing[(int) ($change['id'] ?? 0)])) {
+            $changes[$at]['nothing'] = true;
+        }
+    }
+
+    return $changes;
+}
+
+/**
+ * The counts of a job from its items and the changes it proposed. An applied
+ * bulk change that wrote nothing counts with those not applied. Pure.
  *
  * @param array[] $items   ws_assist_items (status)
- * @param array[] $changes ws_ai_changes (status)
+ * @param array[] $changes ws_ai_changes (status, nothing), ws_assist_changes_weighed()
  * @return array looked (skipped and left out), proposed, applied, rejected,
  *               pending, questions, skipped, left, undone
  */
@@ -913,7 +1126,7 @@ function ws_assist_counts($items, $changes)
     $out = array('looked' => 0, 'proposed' => count((array) $changes), 'applied' => 0, 'rejected' => 0, 'pending' => 0, 'questions' => 0, 'skipped' => 0, 'left' => 0, 'undone' => 0);
 
     foreach ((array) $changes as $change) {
-        $status = (string) $change['status'];
+        $status = empty($change['nothing']) ? (string) $change['status'] : 'nothing';
         // An applied change put back later is neither applied nor rejected.
         $key = ($status === 'applied') ? 'applied' : (in_array($status, array('pending', 'applying'), true) ? 'pending' : (($status === 'undone') ? 'undone' : 'rejected'));
         $out[$key]++;
@@ -1051,6 +1264,20 @@ function ws_assist_recheck_verdict($job, $request, $now)
 
     $config = json_decode((string) ($job['config'] ?? ''), true);
     $time = (int) ($config['time'] ?? WS_ASSIST_TIME);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+
+    // The site makes its calls, some a tick of the general job: the time it
+    // was worked on counts, not the wait between two ticks.
+    if (ws_request_is_carried($request)) {
+        if (ws_request_worked_of($config, (int) ($request['id'] ?? 0)) >= $time) {
+            return 'time';
+        }
+
+        $moved = max((int) ($request['created_at'] ?? 0), (int) ($request['claimed_at'] ?? 0), (int) ($request['sent_at'] ?? 0));
+
+        return ((int) $now - $moved < WS_CARRY_WAIT) ? 'wait' : 'stale';
+    }
+
     // A further request (an answer, a reply on the card) has its own time.
     $from = max((int) $job['started_at'], (int) ($request['created_at'] ?? 0));
 
@@ -1230,6 +1457,11 @@ function ws_assist_job_end_with_run($job, $why = 'run', $by = 0)
     db("UPDATE ws_assist_items SET status = 'left' WHERE job_id = '" . (int) $job['id'] . "' AND status = 'queued'");
     ws_assist_log((int) $job['id'], 'stopped', array('why' => ($why === 'run') ? 'run' : 'person') + (((int) $by > 0) ? array('by' => (int) $by) : array()));
 
+    if ((string) $job['status'] !== 'queued') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+        ws_keeper_card_post((int) $job['id']);
+    }
+
     return true;
 }
 
@@ -1341,7 +1573,10 @@ function ws_assist_config_change($job_id, $change)
 function ws_assist_log($job_id, $kind, $values = array(), $item = 0)
 {
     $now = time();
-    $line = array('t' => $now, 'kind' => (string) $kind, 'values' => (array) $values, 'tokens' => 0, 'item' => (int) $item);
+    // Every way of changing something meets the limit by itself; which of the
+    // two it was is told apart here, for all of them.
+    $values = ((string) $kind === 'stopped') && (($values['why'] ?? '') === 'changes') ? (array) $values + ws_assist_changes_stop_now($job_id) : (array) $values;
+    $line = array('t' => $now, 'kind' => (string) $kind, 'values' => $values, 'tokens' => 0, 'item' => (int) $item);
 
     // Added in one statement, so two decisions at once both keep theirs.
     db_q("UPDATE ws_assist_jobs SET log = CONCAT(COALESCE(log, ''), ?), updated_at = ? WHERE id = ?", array(ws_assist_log_line($line), $now, (int) $job_id));
@@ -1437,8 +1672,9 @@ function ws_assist_started_record($context)
  * @param array $node   the box
  * @param array $actor  the run's actor (ws_change_viewer_for_id())
  * @param array $action ws_step_assist_apart()
+ * @param array $values ws_step_run_values(), those its instruction was filled with
  */
-function ws_assist_job_start($run, $step, $node, $actor, $action)
+function ws_assist_job_start($run, $step, $node, $actor, $action, $values)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
     $fail = function ($said, $refusal = '') use ($step) {
@@ -1457,8 +1693,19 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
         return;
     }
 
+    // What a person told the Site keeper stands in the place of its duty's
+    // text (site_keeper_person.php).
+    $asked = 0;
+
+    if (pg_user_id_is_keeper($actor['id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+        $asked = (int) (ws_flow_run_context($run)['by_hand'] ?? 0);
+        $action = ws_keeper_box_told($action, ws_flow_run_context($run));
+    }
+
     // The settings as this run filled them, with the limits the job keeps.
     $config = ws_step_assist_normalize($action);
+    $config += array_filter(array('asked_by' => $asked));
     // What the instruction's values hold, and the record that started the
     // run by the run's own id, which no text has to name.
     $config += array('values' => (string) ($action['values'] ?? ''), 'started' => ws_assist_started_record(ws_flow_run_context($run)));
@@ -1536,12 +1783,24 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
     $woken = (strpos((string) ($run['start_key'] ?? ''), 'wake:') === 0) && ws_site_keeper_wake_marks((int) $run['id']);
     $graph = ws_flow_run_graph($run);
-    $config += array_filter(array('outside_words' => (!empty(json_decode((string) $before['config'], true)['outside_words']) || $woken
+    $tried = (array) json_decode((string) $before['config'], true);
+    $config += array_filter(array('outside_words' => (!empty($tried['outside_words']) || $woken
         || ws_outside_words_start($run, ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $list ? (string) (ws_assist_sources($actor)[$config['source']]['type'] ?? 'none') : '')) ? 1 : 0));
+    // Those of the try before were a listed web page's alone, or not.
+    $config += (!empty($config['outside_words']) && (empty($tried['outside_words']) || !empty($tried['outside_else']))) ? array('outside_else' => 1) : array();
+
+    // Private material its brief carries, of what started the run or of a box
+    // before it (content_rules.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $config += ws_content_rules_brief_private(ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $values, (int) $run['id'])
+        ? array('read_private' => 1) : array();
 
     // The Site keeper's run: its duty, the permission it began under, its wake.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
     $config += pg_user_id_is_keeper($actor['id']) ? ws_keeper_run_config($run, $actor, (string) $node['id'], ws_site_keeper()) : array();
+    // Words of a known other hand its text is filled with, before it opens anything.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+    $config += pg_user_id_is_keeper($actor['id']) ? ws_keeper_words_start($run, (string) ($node['config']['instruction'] ?? '')) + array_intersect_key($tried, array('outside_record' => true)) : array();
 
     // Tried again on its own: the job before is asked once more, as an
     // answer it was storing while it failed may have come after, and the
@@ -1620,9 +1879,12 @@ function ws_assist_job_begin($job, $actor, $channel, $config)
 {
     $job_id = (int) $job['id'];
     $list = ((string) $config['mode'] === 'list');
-    $quiet = $list && !empty($config['quiet_nothing']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+    $late = ws_keeper_card_late($job);
+    $quiet = $late || ($list && !empty($config['quiet_nothing']));
     $failed = function ($error) use ($job_id) {
         db("UPDATE ws_assist_jobs SET status = 'failed', outcome = 'failed', error = '" . e($error) . "', finished_at = '" . time() . "' WHERE id = '" . $job_id . "'");
+        ws_keeper_card_post($job_id);
 
         return array('state' => 'failed', 'error' => $error);
     };
@@ -1639,7 +1901,7 @@ function ws_assist_job_begin($job, $actor, $channel, $config)
         return array('state' => 'empty', 'error' => '');
     }
 
-    if (!$quiet && !$card()) {
+    if ($late ? !ws_assist_card_writer($job, $channel, (string) $config['assistant']) : (!$quiet && !$card())) {
         return $failed(lang('The assistant cannot write in the report channel.'));
     }
 
@@ -1788,6 +2050,24 @@ function ws_assist_queue_next($flow_id, $node_id)
 }
 
 /**
+ * What a job's request says beside its own columns: whom it counts on, where
+ * a person asked for a run of the Site keeper (site_keeper_person.php).
+ *
+ * @param array $job
+ * @return array columns, values: SQL that follows the others, '' for nothing
+ */
+function ws_assist_request_mark($job)
+{
+    if (!pg_user_id_is_keeper($job['actor_id'])) {
+        return array('', '');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+
+    return array(', mcp_task_note', ", '" . e(ws_keeper_person_mark(ws_keeper_asked_by($job))) . "'");
+}
+
+/**
  * One request to the assistant for a job: asked by the run's actor in the
  * report channel, its text the instruction.
  *
@@ -1797,11 +2077,12 @@ function ws_assist_queue_next($flow_id, $node_id)
  */
 function ws_assist_request_add($job, $config)
 {
+    list($mark_column, $mark_value) = ws_assist_request_mark($job);
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
-    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . ")
+    db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . $mark_column . ")
         VALUES ('" . (int) $job['channel_id'] . "', '0', '" . e(mb_substr((string) $config['instruction'], 0, WS_ASSIST_INSTRUCTION_MAX)) . "', '" . (int) $job['actor_id'] . "',
-            'queued', '" . e((string) $config['assistant']) . "', '" . time() . "', '" . (int) $job['id'] . "'" . $pv_value . ")");
+            'queued', '" . e((string) $config['assistant']) . "', '" . time() . "', '" . (int) $job['id'] . "'" . $pv_value . $mark_value . ")");
     $id = (int) mysqli_insert_id(db::$con);
 
     ws_assist_fallback_schedule((int) $job['id']);
@@ -1811,6 +2092,7 @@ function ws_assist_request_add($job, $config)
 
 /**
  * The turns a job's request may take: its job's, for each record of a list.
+ * A run of the Site keeper has its own (ws_keeper_turns()).
  *
  * @param array $row ws_ai_requests, with assist_job_id
  * @return int
@@ -1823,7 +2105,8 @@ function ws_assist_turns($row)
     if (!isset($turns[$id])) {
         $job = ws_assist_job($id);
         $config = $job ? json_decode((string) $job['config'], true) : null;
-        $turns[$id] = max(2, min(WS_ASSIST_STEPS_SINGLE, (int) ($config['steps'] ?? WS_ASSIST_STEPS_SINGLE)));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+        $turns[$id] = ws_keeper_turns($job) ?: max(2, min(WS_ASSIST_STEPS_SINGLE, (int) ($config['steps'] ?? WS_ASSIST_STEPS_SINGLE)));
     }
 
     return $turns[$id];
@@ -1887,7 +2170,9 @@ function ws_assist_turn_ends($row, $state, $steps, $most)
 
     // A turn the provider did not answer is asked again: one line of it.
     if (($stop === '') && !in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true)) {
-        ws_assist_log((int) $job['id'], 'stopped', array('why' => $why));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+        ws_assist_log((int) $job['id'], 'stopped', ws_keeper_cut_line($job, array('why' => $why) + (pg_user_id_is_keeper($job['actor_id'] ?? 0) ? array('ceiling' => (int) $most) : array()),
+            count((array) ($state['proposals']['changes'] ?? array()))));
     }
 
     if (($stop === '') && ($why !== 'budget')) {
@@ -1926,6 +2211,13 @@ function ws_assist_kick_later()
     $kept = true;
 
     register_shutdown_function(function () {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_carry.php');
+
+        // The general job goes on with them as its tick ends.
+        if (ws_requests_carry_later(false)) {
+            return;
+        }
+
         if ((PHP_SAPI !== 'cli') && function_exists('fastcgi_finish_request')) {
             @fastcgi_finish_request();
         }
@@ -1996,13 +2288,21 @@ function ws_assist_start($row, $asker, $logs = true)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
     $keeper = ws_keeper_job_is($job);
     // A run of the Site keeper starts empty: its wake's brief below is all.
-    $memory = $keeper ? array('text' => '', 'ids' => array(), 'cut' => false, 'rule' => '', 'left' => 0, 'held' => '') : ws_assist_memory_given($row, $job, $asker);
+    $memory = $keeper ? array('text' => '', 'ids' => array(), 'cut' => false, 'rule' => '', 'left' => 0, 'unlooked' => false, 'held' => '') : ws_assist_memory_given($row, $job, $asker);
     $instruction = (string) ($config['instruction'] ?? '');
+    $mends = array();
+
+    // A run that mends what it published is told that alone.
+    if ($keeper) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+        $mends = ws_keeper_look_mending($config);
+        $instruction = $mends ? ws_keeper_look_mend_brief($mends) : $instruction;
+    }
 
     $proposed = ws_assist_proposed_count((int) $job['id']);
     $changes_max = ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed);
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
-    $brief = ws_assist_brief(ws_person_name($asker['id']), $instruction, $memory, date('Y-m-d'), ws_ai_language_name());
+    $brief = ws_assist_brief(ws_person_name($asker['id']), $instruction, $memory, date('Y-m-d'), ws_ai_site_language_name(), ws_ai_language_name());
 
     // An instruction that asks for a picture or a design on a server that
     // draws none, or names 3D on a site that cannot draw it.
@@ -2025,9 +2325,11 @@ function ws_assist_start($row, $asker, $logs = true)
     $keeper_told = array();
 
     // What earlier runs left for a person, beside the wake's own brief.
-    if ($keeper) {
+    if ($keeper && !$mends) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
-        $brief .= ws_keeper_wake_brief($job, $keeper_told) . ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+        $brief .= ws_keeper_order_said($job) . ws_keeper_wake_brief($job, $keeper_told) . ws_keeper_waiting_brief(ws_keeper_waiting_titled(ws_keeper_waiting()), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
     }
 
     $told = strlen($brief);
@@ -2049,8 +2351,8 @@ function ws_assist_start($row, $asker, $logs = true)
     // Memory is read once a job, by its first request.
     $first = $logs && ($follow === null) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")));
 
-    if ($first && ($memory['ids'] || $memory['left'])) {
-        ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut'], 'left' => $memory['left']));
+    if ($first && ($memory['ids'] || $memory['left'] || $memory['unlooked'])) {
+        ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut'], 'left' => $memory['left'], 'unlooked' => $memory['unlooked']));
     }
 
     if ($first && ($memory['held'] !== '')) {
@@ -2076,7 +2378,7 @@ function ws_assist_start($row, $asker, $logs = true)
         if ($keeper) {
             // No more of a customer than its own read_record gives.
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
-            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type']), $fields);
+            $fields = ws_keeper_answer($row, 'read_record', array('type' => (string) $item['record_type'], 'id' => (int) $item['record_id']), $fields);
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
@@ -2103,7 +2405,7 @@ function ws_assist_start($row, $asker, $logs = true)
 
     $state = array(
         'messages'    => array(
-            array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_ai_readable_types($asker), (bool) $item)),
+            array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_assist_job_readable($row, ws_ai_readable_types($asker)), (bool) $item)),
             array('role' => 'user', 'content' => ($rules ? implode("\n", $rules) . "\n" : '') . $brief . "\n\n" . ws_assist_cap_line($changes_max)),
         ),
         'proposals'   => array('changes' => array()),
@@ -2114,6 +2416,7 @@ function ws_assist_start($row, $asker, $logs = true)
 
     if ($keeper) {
         $state['keeper_told'] = $keeper_told;
+        $state['keeper_mends'] = $mends;
     }
 
     if ($rules) {
@@ -2192,6 +2495,15 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rehearsal.php');
+
+    if (((string) $name === 'propose_record') && ws_keeper_job_is($job)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
+        $laid = ws_keeper_article_call($job, (string) $name, (array) $args);
+        $args = $laid['args'];
+        // Told once the record is proposed; a refused call leaves none behind.
+        $state['site_fields'] = $laid['left'];
+    }
 
     $keeper_refusal = ws_keeper_job_is($job) ? ws_keeper_call_refused($job, $state, $name, $args) : '';
 
@@ -2202,14 +2514,29 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     // What it is about to read may be words from outside (outside_words.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
+    // Its duty's articles by title, where their text would take a right away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+    $articles = pg_user_id_is_keeper($job['actor_id']) ? ws_keeper_after_web_articles($job, $name, (array) $args) : null;
+
+    if ($articles !== null) {
+        return $articles;
+    }
+
+    $judged = false;
+
     if (ws_outside_words_tool($name, (array) $args)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_own_draft.php');
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
 
         // What the Site keeper itself wrote, or only staff did, is not from outside.
-        if (!ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
-            ws_outside_words_mark($job);
+        // Which posts a home gives is known once they are read (below).
+        $judged = ws_keeper_posts_judged($job, $name);
+
+        if (!$judged && !ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
+            $listed = ws_keeper_after_web_reads($job, $name, (array) $args);
+            $article = !$listed && ($name === 'read_record') && (strtolower(trim((string) ($args['type'] ?? ''))) === 'form');
+            ws_outside_words_mark($job, !$listed, $listed && (($args['source'] ?? '') === 'list'), $article ? 'form:' . (int) ($args['id'] ?? 0) : '');
         }
     }
 
@@ -2225,7 +2552,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     }
 
     $refused = function ($action, $fields = array()) use ($job, $type, $id, $name) {
-        if (ws_keeper_job_is($job)) {
+        if (ws_keeper_job_is($job) || ws_keeper_rehearsed($job)) {
             ws_keeper_tell_not_done($job, $type, $action, $id, $fields);
         } else {
             ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id) + ws_assist_held($job, $type, $action, $id, $fields));
@@ -2285,6 +2612,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             // A page's or a record's texts, where translations are not off.
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
             $present = ws_assist_tr_read(ws_ai_money_record($type, ws_assist_item_present(ws_ai_asker($row), $type, $id)), $job, $type, $id);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+            $present = ws_keeper_words_read($present, $job, $type, $id);
 
             if (in_array($type, array('order', 'erp_quote'), true)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
@@ -2335,6 +2664,18 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return array('error' => 'fields is a JSON object of field => value.');
             }
 
+            // A Site keeper's run that knows words from outside takes nothing
+            // away from visitors; ws_keeper_rows_kept() asks once more.
+            if (pg_user_id_is_keeper($job['actor_id'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+
+                if (ws_keeper_away_refused($job, $type, $action, $id, $fields)) {
+                    ws_assist_log((int) $job['id'], 'not_done', array('why' => 'away', 'names' => array()));
+
+                    return array('error' => 'Refused: this run read words from outside the team, so it does not propose to delete, unpublish, switch off or move away what visitors see. Name it in your answer instead, and go on.');
+                }
+            }
+
             // Every field of the call is held to the job's permission.
             $fields = array_values(array_filter(array_map('strval', array_keys($fields)), 'strlen'));
             $may = function ($fields) use ($job, $type, $action, $id) {
@@ -2369,7 +2710,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return ws_assist_trial_propose($row, $state, $job, $args);
             }
 
-            $over = ws_assist_change_refusal(ws_assist_design_counted($state), $type . ':' . $action . ':' . $id, (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
+            $key = ws_assist_change_key((array) ($state['proposals']['changes'] ?? array()), $args, (string) ($state['new_last'][$type] ?? ''));
+            $over = ws_assist_change_refusal(ws_assist_design_counted($state), $key, (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
 
             if ($over !== '') {
                 if (empty($state['limit_logged'])) {
@@ -2431,7 +2773,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return array('error' => 'This turn is about the record <#' . $state['record'] . '> only. Leave other records; each one of the list comes in its own turn.');
             }
 
-            $pt = ws_assist_pt_tool_args($args);
+            $pt = ws_assist_pt_tool_args($args, $job);
 
             if (isset($pt['error'])) {
                 return array('error' => $pt['error']);
@@ -2444,7 +2786,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 $state['record'] = 'page_text:' . $page;
             }
 
-            $proposed = ws_assist_tool_run($row, $state, 'propose_change', $pt);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+            $proposed = ws_keeper_words_within($job, array($page), function () use ($row, &$state, $pt) {
+                return ws_assist_tool_run($row, $state, 'propose_change', $pt);
+            });
 
             if ($record !== null) {
                 $state['record'] = $record;
@@ -2509,6 +2854,30 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return empty($job['trial']) ? ws_site_keeper_wake_run($job, $args, time()) : ws_assist_trial_held($job, $name, $args);
 
+        case 'propose_rhythm':
+            $asked = ws_keeper_rhythm_args($job, $args);
+
+            if (isset($asked['error'])) {
+                return $asked;
+            }
+
+            // As propose_change of the run's own duty, whatever record of a
+            // list its turn is about.
+            $record = $state['record'] ?? null;
+
+            if ($record !== null) {
+                $state['record'] = 'keeper_rhythm:' . $asked['id'];
+            }
+
+            ws_ai_seen_record($state, 'keeper_rhythm', $asked['id']);
+            $proposed = ws_assist_tool_run($row, $state, 'propose_change', $asked);
+
+            if ($record !== null) {
+                $state['record'] = $record;
+            }
+
+            return $proposed;
+
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 
         case 'propose_record': case 'mark_checks': return ws_assist_rn_tool_run($row, $state, $name, $args);
@@ -2528,7 +2897,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return $read;
 
-        case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'read_stuck_pages': case 'find_post_homes': case 'read_posts':
+        case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'read_stuck_pages': case 'find_post_homes': case 'read_posts': case 'read_page_as_visitor':
         case 'read_flow': case 'read_flow_runs': case 'list_mail': case 'read_mail_conversation': case 'search_messages':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
@@ -2544,6 +2913,19 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                     pg_site_content_narrow(null);
                 }
             }
+
+            // Before the assistant has them: one of another hand is told by its number.
+            if ($judged && empty($read['error'])) {
+                $given = ws_keeper_posts_given($read, $state['posts_read'] ?? null);
+
+                if ($given === null) {
+                    ws_outside_words_mark($job);
+                }
+
+                $read = $given ?? $read;
+            }
+
+            unset($state['posts_read']);
 
             return ($narrowed && empty($read['error'])) ? array('listed' => WS_KEEPER_SITE_LISTED) + (array) $read : $read;
     }
@@ -2563,6 +2945,8 @@ function ws_assist_changes_input($changes, $row)
 {
     $rows = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+    $job = ws_assist_job((int) ($row['assist_job_id'] ?? 0));
 
     $chains = array_filter((array) $changes, function ($change) {
         return isset($change['chain']);
@@ -2570,8 +2954,10 @@ function ws_assist_changes_input($changes, $row)
 
     // The steps of a chain count, so it is a batch of its own.
     foreach (array_merge(array_chunk($chains, 1), array_chunk(array_diff_key((array) $changes, $chains), WS_CHANGES_PER_ANSWER)) as $batch) {
-        $checked = ws_assist_picture_within((int) ($row['assist_job_id'] ?? 0), function () use ($batch, $row) {
-            return ws_changes_input($batch, (int) $row['requested_by'], (int) $row['channel_id']);
+        $checked = ws_assist_picture_within((int) ($row['assist_job_id'] ?? 0), function () use ($batch, $row, $job) {
+            return ws_keeper_words_within($job, ws_keeper_words_pages($batch), function () use ($batch, $row) {
+                return ws_changes_input($batch, (int) $row['requested_by'], (int) $row['channel_id']);
+            });
         });
 
         if (!$checked['ok']) {
@@ -2639,8 +3025,11 @@ function ws_assist_answered($row, $text, $logged = 0)
         array((int) $row['message_id'], mb_substr((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
+    $told = ((int) $logged > 0);
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' AND id > '" . (int) $logged . "' ORDER BY id") as $change) {
+        // Decided after the answer was written (assist_tools_api.php).
+        $told = false;
         // A translation is an item of its page or record.
         $item_type = ws_assist_item_type((string) $change['record_type']);
         $ref = $actor ? ws_assist_record_ref($actor, $item_type, (int) $change['record_id']) : null;
@@ -2662,7 +3051,7 @@ function ws_assist_answered($row, $text, $logged = 0)
 
     // The job's sentence says what became of its changes (assist_words.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
-    ws_assist_words_kept($row, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), (bool) $logged);
+    ws_assist_words_kept($row, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), $told);
 
     if ($second) {
         ws_assist_second_ask(ws_assist_job((int) $job['id']), $row);
@@ -2847,6 +3236,11 @@ function ws_assist_deliver($row, $text, $rows, $channel, $pages = array())
     if ($job && pg_user_id_is_keeper($job['actor_id'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
         $rows = ws_keeper_rows_kept($job, $rows);
+
+        // Its changes name the card they stand on.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+        $card = ($rows || $pages) ? ws_keeper_card_post((int) $job['id']) : $card;
+        $job['message_id'] = $card;
     }
 
     ws_changes_store($row, $card, $rows);
@@ -2888,14 +3282,7 @@ function ws_assist_request_failed($row, $reason)
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
-    // A list keeps a record's reason on its item; the job's error is the
-    // last request's once every record failed.
-    if (!$item) {
-        db("UPDATE ws_assist_jobs SET error = '" . e(ws_fail_short($reason)) . "' WHERE id = '" . (int) $job['id'] . "'");
-    }
-
     ws_assist_request_tokens($row);
-    ws_assist_log((int) $job['id'], 'failed', array('error' => ws_fail_short($reason)), $item ? (int) $item['id'] : 0);
 
     // Refused for its tokens (a model assistant's month, Pinegrap AI's day):
     // the job is left unfinished rather than failed, a list's records left
@@ -2907,10 +3294,40 @@ function ws_assist_request_failed($row, $reason)
     $spent = ws_assist_tokens_spent($refusal, $ai && function_exists('pg_ai_quota') ? pg_ai_quota() : null)
         || ($ai && !pg_user_id_is_keeper($job['actor_id']) && ws_assist_site_ai_spent());
 
+    // A run the keeper's pause or its ceiling ended did not fail: the stop is
+    // its reason. The paused keeper is no asker any more, so the request says
+    // that somebody left the workspace.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $cut = (!$item && !$spent) ? ws_keeper_job_stop($job, null, time()) : '';
+
+    // Its last turn may end without words: its turns are the reason then.
+    if (($cut === '') && !$item && !$spent && pg_user_id_is_keeper($job['actor_id'] ?? 0) && ((ws_keeper_job_cut($job['id'])['why'] ?? '') === 'steps')) {
+        $cut = 'steps';
+    }
+
+    $late = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_silent.php');
+    $server = !$spent && in_array($cut, array('', 'time'), true) && ws_keeper_server_cut($row, (array) ws_assist_job((int) $job['id']), (string) $reason, $late || ($cut === 'time'));
+    $reason = ($cut !== '') ? ws_keeper_cut_said(ws_keeper_job_cut($job['id'])) : (string) $reason;
+
+    if ($server) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+        $reason = ws_assist_told_kind_said('server');
+    }
+
+    // A list keeps a record's reason on its item; the job's error is the
+    // last request's once every record failed.
+    if (!$item) {
+        db("UPDATE ws_assist_jobs SET error = '" . e(ws_fail_short($reason)) . "' WHERE id = '" . (int) $job['id'] . "'");
+    }
+
+    if ($cut === '') {
+        ws_assist_log((int) $job['id'], 'failed', array('error' => ws_fail_short($reason)), $item ? (int) $item['id'] : 0);
+    }
+
     // The kind of the failure, for whoever is not told the reason itself.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
-    $late = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
-    $failed_by = ws_assist_told_kind($reason, $spent || $late, array(ws_ai_loop_sentence('unreachable'), lang('Pinegrap AI did not answer in time.'), ws_ai_premium_sentence()),
+    $failed_by = $server ? 'server' : ws_assist_told_kind($reason, $spent || $late, array(ws_ai_loop_sentence('unreachable'), lang('Pinegrap AI did not answer in time.'), ws_ai_premium_sentence()),
         array(lang('The record is gone, or the person who runs the flow may not read it.'), lang('Site Settings do not let this record be sent to an outside assistant.'),
             lang('Not everyone who reads this channel may see the record, so the job did not read it. The flow can report in the record\'s own channel or to a person.')));
     ws_assist_config_change((int) $job['id'], function ($config) use ($failed_by) {
@@ -2918,13 +3335,9 @@ function ws_assist_request_failed($row, $reason)
     });
 
     if (!$item) {
-        // A run the keeper's pause ended did not fail either.
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
-
-        if (!$spent) {
-            ws_keeper_job_stop($job, null, time());
-        } else {
-            ws_assist_log((int) $job['id'], 'stopped', array('why' => 'tokens'));
+        if ($spent) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+            ws_assist_log((int) $job['id'], 'stopped', ws_keeper_cut_line($job, array('why' => 'tokens')));
         }
 
         ws_assist_job_settle((int) $job['id']);
@@ -2958,8 +3371,9 @@ function ws_assist_job_changed($change)
         return;
     }
 
-    $status = (string) db_value("SELECT status FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
-    ws_assist_log($job_id, 'decided', array('change' => (int) $change['id'], 'status' => $status));
+    $row = db_item("SELECT status, action, IF(action = 'bulk', snapshot, '') AS snapshot FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
+    $status = (string) ($row['status'] ?? '');
+    ws_assist_log($job_id, 'decided', array('change' => (int) $change['id'], 'status' => $status) + ((is_array($row) && ws_assist_bulk_wrote_nothing($row)) ? array('nothing' => 1) : array()));
 
     // A change the job applied itself: the answer moves the job on.
     if (!ws_assist_applying()) {
@@ -2998,11 +3412,28 @@ function ws_assist_job_settle($job_id)
         return false;
     }
 
+    // What the Site keeper's run published is opened as a visitor first.
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+
+        if (ws_keeper_look_after($job)) {
+            return false;
+        }
+
+        $job = ws_assist_job($job_id);
+    }
+
     // The job's own request decides whether it failed; an answer or a reply
     // on the card (a message of its own) does not.
     $request = db_item("SELECT * FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "' AND message_id = '0'
         AND note_text NOT LIKE '" . e(WS_ASSIST_SECOND_MARK) . "%' ORDER BY id DESC LIMIT 1");
     $status = is_array($request) ? (string) $request['status'] : 'failed';
+
+    // A run of the Site keeper that a ceiling cut is gone on with.
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_carry_on.php');
+        ws_keeper_carry_on($job, $status === 'answered', time());
+    }
 
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position");
     $list = ((string) $job['mode'] === 'list');
@@ -3013,9 +3444,13 @@ function ws_assist_job_settle($job_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-    $changes = array_merge((array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'"),
-        ws_assist_design_rows(array((int) $job['id'])));
+    $changes = ws_assist_changes_weighed(array_merge((array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'"),
+        ws_assist_design_rows(array((int) $job['id']))));
     $counts = ws_assist_counts($items, $changes);
+    // The item of a bulk change that wrote nothing is not an applied one.
+    $changes = array_map(function ($change) {
+        return empty($change['nothing']) ? $change : array('status' => 'nothing') + $change;
+    }, $changes);
     $now = time();
 
     // Proposals pending, or questions open while the decision time runs
@@ -3031,6 +3466,8 @@ function ws_assist_job_settle($job_id)
             ws_assist_log((int) $job['id'], 'waiting', array('pending' => $counts['pending'], 'questions' => $counts['questions'], 'until' => $until));
             db("UPDATE ws_flow_run_steps SET wake_at = '" . min($now + WS_FLOW_RECHECK, $until) . "'
                 WHERE id = '" . (int) $job['step_id'] . "' AND status = 'waiting'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+            ws_keeper_card_post((int) $job['id']);
         }
 
         return false;
@@ -3041,6 +3478,13 @@ function ws_assist_job_settle($job_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     $held = json_decode((string) $job['config'], true);
     $counts['made'] = count(ws_assist_made_done($held)) + count(ws_assist_made_done($held, 'live_pages')) + count(ws_assist_made_done($held, 'posts')) + count((array) ($held['live_edits'] ?? array()));
+
+    // A picture drawn for an article that was refused is no change.
+    if (pg_user_id_is_keeper($job['actor_id']) && ($counts['made'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/keeper_unused_picture.php');
+        $counts['made'] = ws_keeper_run_unused($held, ws_assist_log_lines((string) $job['log']), $counts) ? 0 : $counts['made'];
+    }
+
     $outcome = ws_assist_outcome($counts);
 
     // Each item's state from its changes.
@@ -3079,12 +3523,24 @@ function ws_assist_job_settle($job_id)
 
     ws_assist_log((int) $job['id'], 'ended', array('outcome' => $outcome));
 
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/keeper_unused_picture.php');
+        ws_keeper_pictures_clear($job, $outcome);
+    }
+
     // "No card when there is nothing to do": the card of a job that ended
     // on nothing is taken away; the run's record keeps what it looked at. A
     // card that says why a made file was not saved stays.
     if (($outcome === 'nothing') && !empty(ws_assist_job_settings($job)['quiet_nothing'])
         && (ws_assist_card_unsaved(ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"))) === '')) {
         ws_assist_card_remove($job);
+    }
+
+    // A run of the Site keeper posts its card now, if it has one.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
+
+    if (!ws_keeper_card_none($job, $outcome)) {
+        ws_keeper_card_post((int) $job['id']);
     }
 
     // A dismissal may teach a rule for the working notes (assist_notes.php).
@@ -3142,8 +3598,12 @@ function ws_assist_step_settle($job)
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
     $items = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+    $worked = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position LIMIT " . WS_FLOW_LOOP_ITEMS_MAX);
+    $made = in_array(0, array_map('intval', array_column($worked, 'record_id')), true)
+        ? (array) db_items("SELECT record_type, record_id, action, status, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id") : array();
 
-    foreach ((array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position LIMIT " . WS_FLOW_LOOP_ITEMS_MAX) as $item) {
+    foreach (ws_assist_work_items_each($worked, $made) as $item) {
         $ref = $actor ? ws_assist_record_ref($actor, (string) $item['record_type'], (int) $item['record_id']) : null;
         $question = json_decode((string) $item['question'], true);
         $items[] = array(
@@ -3164,14 +3624,29 @@ function ws_assist_step_settle($job)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
         $job['error'] = ws_fail_job_said($job);
-
-        return ws_flow_step_fail($step, 'waiting', trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => $job['error']))),
-            ws_assist_result_data($job, $items), function () use ($job) {
-                return ws_flow_again_sentence(ws_flow_again_job($job));
-            });
+        $said = trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => $job['error'])));
+    } else {
+        $said = trim(lang(array('string' => 'The assistant\'s job ended: {var:1}.', 'vars' => $label)) . ' ' . ws_assist_stopped_said($job));
     }
 
-    return ws_flow_step_settle($step, 'waiting', 'done', $outcome, trim(lang(array('string' => 'The assistant\'s job ended: {var:1}.', 'vars' => $label)) . ' ' . ws_assist_stopped_said($job)), ws_assist_result_data($job, $items));
+    $data = ws_assist_result_data($job, $items);
+
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_silent.php');
+
+        if (ws_keeper_silent_again($job, $step, $said, $data, time())) {
+            return true;
+        }
+    }
+
+    if ($outcome === 'failed') {
+        return ws_flow_step_fail($step, 'waiting', $said, $data, function () use ($job) {
+            return ws_flow_again_sentence(ws_flow_again_job($job));
+        });
+    }
+
+    return ws_flow_step_settle($step, 'waiting', 'done', $outcome, $said, $data);
 }
 
 /**
@@ -3251,7 +3726,8 @@ function ws_assist_recheck($step)
 
         // An answer or a reply on the card that ran out of time fails alone.
         if (($verdict === 'time') && ((int) $request['message_id'] === 0) && !ws_assist_second_is($request)) {
-            ws_assist_log((int) $job['id'], 'stopped', array('why' => 'time'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+            ws_assist_log((int) $job['id'], 'stopped', ws_keeper_cut_line($job, array('why' => 'time')));
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');

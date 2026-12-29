@@ -452,10 +452,10 @@ $commerce_parts['stock-locations'] = array('html' => '
                                 <label for="stock_location_new_address" class="form-label">' . lang('Address') . '</label>
                                 <input type="text" name="stock_location_new_address" id="stock_location_new_address" class="form-control" maxlength="' . PG_STOCK_ADDRESS_LENGTH . '" value="" aria-describedby="stock_location_new_address_help" />
                                 <div class="form-text" id="stock_location_new_address_help">' . lang('Added when you save.') . '</div>
-                            </div>') . '
+                            </div>') . (pg_stock_moves_user_may($user) ? '
                     <div class="col-12">
                         <a class="pg-button pg-button-ghost pg-button-sm" href="view_stock_moves.php"><i class="bi bi-clock-history" aria-hidden="true"></i>' . lang('Stock history') . '</a>
-                    </div>' : '') . '
+                    </div>' : '') : '') . '
                 </div>
             </div>
         </div>

@@ -1151,7 +1151,9 @@ function workspace_flows_parity_record_types()
 
 	// The function as this reader models it: one loop over the change
 	// catalogue that skips the kinds of one in_array() and drops the fields
-	// of one kind, then the task's own. A condition, a skip or a write added
+	// of one kind, then takes the make entry out (ws_erp_make_kinds() adds
+	// it, so the literal read here has none) and adds the task's own. A
+	// condition, a skip or a write added
 	// to it (any write to $out, a nested key or an unset too) changes this,
 	// and the reader has to learn it first.
 	$flow = workspace_flows_parity_control_flow($source);
@@ -1171,7 +1173,7 @@ function workspace_flows_parity_record_types()
 		return trim($column, " '");
 	}, explode(',', $list[1])) : array();
 
-	if (($flow !== 'foreach if continue return return') || ($writes !== array('$out =', '$out[$type] =', "\$out['task'] =")) || empty($dropped)) {
+	if (($flow !== 'foreach if continue return unset return') || ($writes !== array('$out =', '$out[$type] =', "\$out['erp_make'] unset", "\$out['task'] =")) || empty($dropped)) {
 		throw new RuntimeException('ws_scheduled_record_types() is no longer the loop workspace_flows_parity_record_types() models (control flow "' . $flow . '", writes ' . implode(', ', $writes) . '): teach the reader what it does now.');
 	}
 
@@ -2308,7 +2310,7 @@ function workspace_flows_parity_table()
 			array(array('order.created', 'order.status_changed', 'order.shipped', 'order.delivered', 'order.cancelled', 'order.return.requested', 'stock.low'), 3, 'event trigger box: shop events (with the shop only)'),
 			array(array('customer.created', 'customer.updated', 'form.submitted'), 3, 'event trigger box: site events'),
 			array(array('order.return.approved', 'order.return.received', 'order.return.refunded', 'order.withdrawal.received', 'order.withdrawal.handled', 'order.withdrawal.refused', 'marketplace.order.imported', 'inventory.changed', 'order.packed', 'order.pack_short', 'order.proof.sent', 'order.proof.approved', 'order.proof.changes_requested'), 3, 'event trigger box: shop webhook events (with the shop only; a stock change kept only while a rule names it, pg_event_workspace_on_demand())'),
-			array(array('product.review.created', 'cart_quote.created', 'cart_quote.ordered', 'subscription.renewed', 'subscription.failed', 'subscription.cancelled', 'form.paid'), 3, 'event trigger box: shop webhook events once their tables exist (reviews, cart quotes, subscriptions, form fees); a paid form narrowed to one form'),
+			array(array('product.review.created', 'cart_quote.created', 'cart_quote.ordered', 'subscription.renewed', 'subscription.failed', 'subscription.cancelled', 'subscription.skipped', 'form.paid'), 3, 'event trigger box: shop webhook events once their tables exist (reviews, cart quotes, subscriptions, form fees); a paid form narrowed to one form'),
 			array(array('contact_group.joined'), 3, 'event trigger box: a contact joins a contact group, one start per contact, narrowed to one group'),
 			array(array('calendar_event.reserved', 'credit.issued', 'credit.expired', 'referral.rewarded'), 3, 'event trigger box: shop webhook events about people (with the shop only; store credit once its tables exist, a referral\'s reward once the referral step ran): a reserved calendar event, store credit and a referral\'s reward about the customer\'s contact'),
 			array(array('customer.consent_changed', 'mail.bounced', 'whatsapp.received', 'campaign.sent', 'user.created'), 3, 'event trigger box: people webhook events: a consent laid out flat, a bounce named by its address\'s contact (pg_event_workspace_payload()), a customer\'s WhatsApp message by its number\'s contact, a campaign for the e-mail right, a user account for the managers'),
@@ -2365,7 +2367,7 @@ function workspace_flows_parity_table()
 			array(array('task'), 3, 'condition box: a task (status, priority, due date)'),
 		),
 		'record_fields' => array(
-			array(workspace_flows_parity_prefixed('product', 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category price enabled taxable tax_rate vat_exemption_code shippable free_shipping extra_shipping_cost weight length width height track_stock backorder out_of_stock_message minimum_quantity maximum_quantity reward_points order_receipt_message custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes compare_at_price address barcode hs_code origin_country preorder_date bundle bundle_pricing bundle_discount_bp gives_tickets access_when_paid proof_required primary_weight_points secondary_weight_points container_required preparation_time selection_type default_quantity tax_class on_behalf maximum_quantity_scope maximum_quantity_days'), 3, 'condition box: a field of a product'),
+			array(workspace_flows_parity_prefixed('product', 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category price enabled taxable tax_rate vat_exemption_code shippable free_shipping extra_shipping_cost weight length width height track_stock backorder out_of_stock_message minimum_quantity maximum_quantity reward_points order_receipt_message custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes compare_at_price address barcode content hs_code origin_country preorder_date bundle bundle_pricing bundle_discount_bp gives_tickets access_when_paid proof_required primary_weight_points secondary_weight_points container_required preparation_time selection_type default_quantity tax_class on_behalf maximum_quantity_scope maximum_quantity_days'), 3, 'condition box: a field of a product'),
 			array(workspace_flows_parity_prefixed('product', 'recurring recurring_schedule_editable_by_customer start_days number_of_payments payment_period gift_card gift_card_email_subject gift_card_email_format gift_card_email_body gift_card_email_page_id required_product_id commissionable commission_rate_limit order_receipt_bcc_email_address email_page_id email_bcc contact_group_id submit_form submit_form_custom_form_page_id submit_form_create submit_form_update submit_form_update_where_field submit_form_update_where_value submit_form_quantity_type add_comment add_comment_page_id add_comment_name add_comment_message add_comment_only_for_submit_form_update product_form form_name form_label_column_width form_quantity_type'), 3, 'condition box: a sale setting of a product'),
 			array(array('stock.quantity'), 3, 'condition box: a product\'s stock'),
 			array(array('product.withdrawal_exempt'), 3, 'condition box: why a product has no right of withdrawal'),
@@ -2543,6 +2545,7 @@ function workspace_flows_parity_table()
 			array(array('ws_scheduled_execute((int) $id) in includes/workspace/scheduled.php ws_scheduled_run'), 3, 'driver: each anchor whose time has come'),
 			array(array('ws_scheduled_execute((int) $target[\'id\']) in includes/workspace/scheduled.php ws_scheduled_queue_take'), 3, 'start box, event and join trigger boxes: the waiting starts, taken in turn'),
 			array(array('ws_scheduled_execute((int) $anchor[\'id\']) in includes/workspace/site_keeper_single_wakes.php ws_site_keeper_wake_take'), 3, 'time start box: a single wake a run of the Site keeper set for its duty, through the duty\'s own anchor'),
+			array(array('ws_scheduled_execute((int) $anchor[\'id\']) in includes/workspace/site_keeper_person.php ws_keeper_run_for'), 3, 'Run now: a duty of the Site keeper a person starts, through the duty\'s own anchor'),
 			array(array('ws_events_process() in includes/workspace/scheduled.php ws_scheduled_run', 'ws_events_start((int) $row[\'id\']) in includes/workspace/watch.php ws_events_process'), 3, 'event trigger box: the events kept (pg_event_record(), ws_event()) taken in on each run, each starting the actions that wait on it'),
 			array(array('ws_scheduled_joined(ws_channel($channel[\'id\'])) in includes/workspace/channels.php ws_channel_add_members', 'ws_scheduled_joined($channel) in includes/workspace/channels.php ws_channel_join'), 3, 'join trigger box: people added to a channel, or joining one'),
 			array(array('ws_event(\'workspace.task.completed\') in includes/workspace/tasks.php ws_task_set_status', 'ws_event(\'workspace.task.status_changed\') in includes/workspace/tasks.php ws_task_set_status', 'ws_event(\'workspace.task.overdue\') in includes/workspace/reminders.php ws_task_overdue_run', 'ws_event(\'workspace.approval.decided\') in includes/workspace/approvals.php ws_approval_settle', 'ws_event(\'workspace.guest.message\') in includes/workspace/guests.php ws_guest_send', 'ws_event(\'workspace.mail.received\') in includes/workspace/mail.php ws_mail_ingest', 'ws_event(\'workspace.mail.received\') in includes/workspace/mail_phone.php ws_mail_phone_received_event'), 3, 'event trigger box: the Workspace\'s own events, kept where they happen'),
@@ -2558,7 +2561,7 @@ function workspace_flows_parity_table()
 			array(array('{{result}}', '{{status}}'), 3, 'outcome arrows: what the step did and how it went'),
 			array(array('{{source}}', '{{source_result}}'), 3, 'start box: the action that started this one; in a flow a start a flow box started, that flow and the sentence of the box before it (ws_step_trigger_context())'),
 			array(array('{{newcomer}}', '{{newcomer_name}}', '{{channel}}'), 3, 'join trigger box: who joined, where'),
-			array(array('{{event}}', '{{record}}', '{{record_title}}', '{{record_link}}', '{{record_status}}', '{{customer}}', '{{actor}}', '{{message}}', '{{amount}}', '{{form_fields}}'), 3, 'event trigger box: what happened, to what (ws_events_fill_values())'),
+			array(array('{{event}}', '{{record}}', '{{record_title}}', '{{record_link}}', '{{record_status}}', '{{customer}}', '{{actor}}', '{{message}}', '{{amount}}', '{{amount_due}}', '{{form_fields}}'), 3, 'event trigger box: what happened, to what (ws_events_fill_values())'),
 		),
 		'states' => array(
 			array(array('active', 'paused', 'done', 'failed', 'cancelled'), 5, 'converted anchor keeps its own state (flows: draft, live, paused, binned)'),

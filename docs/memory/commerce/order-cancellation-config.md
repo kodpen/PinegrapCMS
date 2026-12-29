@@ -7,7 +7,7 @@ description: The customer's cancel switch on Site Settings, the other cancel def
 - Site Settings › E-Commerce › Store, "Customers can cancel an order that has not shipped": `config_text` row `customer_order_cancel`, read by `pg_customer_cancel_on()`, off until switched on. `ECOMMERCE_ORDER_CANCEL_ALLOWED` is read by migration step 11.0.381 alone ([[order-returns-customer]]).
 
 ## Which config defines control the rest? (data/config.php)
-- `ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED` (bool, default `true`): `false` lets the customer cancel goods that have left the shop; the other reasons stand (docs/memory/commerce/customer-cancel-nothing-given.md).
+- `ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED` (bool, default `true`): `false` lets the customer cancel goods that have left the shop or whose proof is approved; the other reasons stand (docs/memory/commerce/customer-cancel-nothing-given.md).
 - `ECOMMERCE_CANCEL_EMAIL_NOTIFICATION` (bool, default `true`): customer email on cancel.
 - `ECOMMERCE_ORDER_CANCEL_AUTO_REFUND` (bool, default `false`): opt-in Iyzipay auto-refund.
 

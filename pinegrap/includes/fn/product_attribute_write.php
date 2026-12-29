@@ -431,13 +431,17 @@ function pg_product_attribute_create($name, $label, $options, $user_id, $setting
  * @param array $option label, no_value, and the fields of
  *                      pg_product_attribute_option_fields() where given
  * @param int   $sort_order
+ * @return int the option's id, read before another statement resets it
  */
 function pg_product_attribute_insert_option($attribute_id, $option, $sort_order)
 {
     db("INSERT INTO product_attribute_options (product_attribute_id, label, no_value, sort_order)
         VALUES ('" . (int) $attribute_id . "', '" . e((string) $option['label']) . "', '" . (!empty($option['no_value']) ? '1' : '0') . "', '" . (int) $sort_order . "')");
 
-    pg_product_attribute_option_fields_write(mysqli_insert_id(db::$con), $option, pg_product_attribute_setting($attribute_id)['kind']);
+    $id = (int) mysqli_insert_id(db::$con);
+    pg_product_attribute_option_fields_write($id, $option, pg_product_attribute_setting($attribute_id)['kind']);
+
+    return $id;
 }
 
 /**

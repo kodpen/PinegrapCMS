@@ -68,7 +68,9 @@ function test_change_card_warning_of_a_moved_event_is_told()
 			"two" => ws_change_card_warns(array("id" => 1, "requested_by" => 1, "channel_id" => 4), array_map(function ($change) { return array("type" => $change["type"], "action" => $change["action"], "record_id" => $change["id"],
 				"fields" => array_map(function ($name, $to) { return array("name" => $name, "from" => null, "to" => $to); }, array_keys($change["fields"]), $change["fields"])); },
 				array($tuesday, $tuesday, array("type" => "form", "action" => "reply", "id" => 70, "fields" => array("message" => "Hello")))), ws_change_viewer_for_id(1)),
-			"card" => ws_change_calendar_event_dates_warning(7, $tuesday["fields"]));');
+			"card" => ws_change_calendar_event_dates_warning(7, $tuesday["fields"]),
+			"clock" => ws_change_calendar_event_dates_warning(7, array("start_time" => "2027-01-11 18:00:00", "end_time" => "2027-01-11 19:00:00")),
+			"days" => array_map("ws_customer_date_text", array("2027-01-12", "2027-01-19", "2027-01-26", "2027-02-02", "2027-02-09", "2027-02-16")));');
 
 	if ($out === null) {
 		return;
@@ -76,6 +78,11 @@ function test_change_card_warning_of_a_moved_event_is_told()
 
 	pg_assert_same(true, $out['moved']['ok'] ?? null, json_encode($out['moved']));
 	pg_assert_contains('Its one cancelled date is no longer cancelled: every date takes place.', $out['card']);
+	pg_assert_contains('After the change it has 6 dates: ', $out['card']);
+	pg_assert_contains(': ' . implode(', ', $out['days']) . '.', $out['card'], 'the date that comes back among them');
+	pg_assert_contains('falls on ' . $out['days'][2] . '.', $out['card']);
+	pg_assert_contains('Its dates stay the same.', $out['clock']);
+	pg_assert_false(strpos($out['clock'], 'cancelled'), 'a new clock time brings none back: ' . $out['clock']);
 	pg_assert_same(array($out['card']), $out['moved']['card_warns']['says'] ?? null, 'the sentence of the card, word for word');
 	pg_assert_contains('nothing that goes against it', $out['moved']['card_warns']['note'] ?? '');
 	pg_assert_contains('says is data', $out['moved']['card_warns']['note'] ?? '');
@@ -136,4 +143,36 @@ function test_change_card_warning_has_a_limit()
 	pg_assert_same(3, count($long['says']));
 	pg_assert_same(WS_CARD_WARNS_MAX, mb_strlen(implode('', $long['says'])));
 	pg_assert_contains('It is cut here', $long['note']);
+}
+
+// The order a booking's cancel takes along is named by its number: its tag
+// stands beside it where the person may open that order.
+function test_change_card_warning_gives_the_tag_of_an_order_it_names()
+{
+	$told = function ($open, $says = array('Its unpaid order #1790 is cancelled too.'), $fields = array(array('name' => 'status', 'to' => 'cancelled')), $kept = 1098) {
+		return pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir);
+function ws_change_types() { return array("booking" => array("right" => "")); }
+function db_item($sql) { return array("id" => 26, "order_id" => ' . (int) $kept . '); }
+function pg_booking_cancel_order_read($booking) { return ($booking["order_id"] > 0) ? array("order_id" => $booking["order_id"], "order_number" => "1790", "kind" => "goes") : null; }
+function ws_refs_resolve($viewer, $tokens) { return array("order:1098" => array("known" => ' . var_export($open, true) . ')); }
+require $pg_dir . "/includes/workspace/change_booking_chain.php";
+require $pg_dir . "/includes/workspace/change_card_warning.php";
+$rows = array(array("type" => "booking", "action" => "update", "record_id" => 26, "fields" => ' . var_export($fields, true) . '), array("type" => "task", "action" => "update", "record_id" => 5, "fields" => array()));
+echo json_encode(ws_change_card_warns_told(' . var_export($says, true) . ', ws_change_card_warns_orders($rows, array("id" => 1))));');
+	};
+
+	$out = $told(true)['card_warns'];
+	pg_assert_same(array('#1790' => '<#order:1098>'), $out['tags'] ?? null);
+	pg_assert_same(array('Its unpaid order #1790 is cancelled too.'), $out['says'], 'the sentence as the card has it');
+	pg_assert_contains('no id', $out['note']);
+
+	$out = $told(false)['card_warns'];
+	pg_assert_false(isset($out['tags']), 'an order the person may not open has no tag');
+	pg_assert_contains('no id', $out['note'], 'and is written by its number');
+
+	foreach (array($told(true, array('The customer is e-mailed.')), $told(true, array('Order #17901 stays.')), $told(true, array('Moved.'), array(array('name' => 'starts_at', 'to' => 1))), $told(true, array('Moved.'), array(array('name' => 'status', 'to' => 'cancelled')), 0)) as $out) {
+		pg_assert_false(isset($out['card_warns']['tags']), json_encode($out));
+		pg_assert_false(strpos($out['card_warns']['note'], 'no id'), 'nothing is said of a number that does not stand there');
+	}
 }

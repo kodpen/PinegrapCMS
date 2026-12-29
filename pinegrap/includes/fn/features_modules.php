@@ -79,7 +79,7 @@ function pg_features_module_face($key)
                 'off' => lang('Off: no dialog opens on its own; the dialogs are kept.'));
         case 'sharing':
             return array('name' => lang('Sharing buttons'), 'icon' => 'bi-share', 'tone' => 'pg-tone-violet', 'field' => 'social_networking',
-                'on' => lang('Share buttons on pages, chosen under Settings. Switching it off deletes nothing.'),
+                'on' => lang('Share buttons on pages, chosen in Site Settings › Features › Sharing buttons. Switching it off deletes nothing.'),
                 'off' => lang('Off: pages show no share buttons; their setup is kept.'));
         case 'site_push':
             return array('name' => lang('Visitor notifications'), 'icon' => 'bi-bell', 'tone' => 'pg-tone-amber', 'field' => 'site_push_on',
@@ -174,7 +174,7 @@ function pg_features_tickets_blocked($commerce_on, $key_ok)
     }
 
     if (!$key_ok) {
-        return lang('On, but no ticket is given: the tickets key is missing or does not open with the site\'s encryption key.');
+        return lang('On, but no ticket is given: the tickets key is missing or does not open with the site\'s encryption key. Turn Tickets off and save, then on and save: that makes a new one.');
     }
 
     return '';

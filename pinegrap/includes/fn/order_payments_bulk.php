@@ -675,7 +675,7 @@ function pg_order_payments_fee(array $post, array $sums, array $chosen)
     $checked = erp_expense_save_check($expense);
 
     if ($checked['error'] === '') {
-        $checked['error'] = erp_expense_till_refusal($expense['cash_account_id'], $currency);
+        $checked['error'] = erp_expense_till_refusal($expense['cash_account_id'], $currency, $expense['exchange_rate'] ?? 1);
     }
 
     return ($checked['error'] !== '') ? $fail((string) $checked['error']) : array('error' => '', 'expense' => array('pay' => true) + $expense);
@@ -961,18 +961,22 @@ function pg_order_payments_script()
             confirm.disabled = (kept === 0);
         };
 
-        // The fee kept from the payment, read as the server reads it (the
+        // The fee kept from the payment, read as erp_kurus() reads it (the
         // last separator with one or two digits behind it is the decimal
-        // one), and what is left of the sum.
+        // one, and so is one with three or more that groups no thousands),
+        // and what is left of the sum.
         var fee = function () {
             var input = document.getElementById("order_payments_fee");
             if (!input) { return; }
 
             var text = input.value.replace(/[^0-9.,]/g, "");
             var at = Math.max(text.lastIndexOf(","), text.lastIndexOf("."));
-            var cut = (at > -1) && ((text.length - at - 1 <= 2) || ((input.getAttribute("data-decimals") === "3") && (text.charAt(at) === input.getAttribute("data-mark"))));
+            var cut = (at > -1) && (text.length - at - 1 <= 2);
             var whole = (cut ? text.slice(0, at) : text).replace(/[.,]/g, "");
             var kept = Math.round(parseFloat((whole || "0") + "." + ((cut && text.slice(at + 1)) || "0")) * 100);
+            if ((input.getAttribute("data-decimals") === "3") || (/[.,][0-9]{3,}$/.test(text) && !/^[1-9][0-9]{0,2}[.,][0-9]{3}$/.test(text))) {
+                kept = Math.floor(Math.round((window.pgTypedAmount(text, { decimal: input.getAttribute("data-mark") }) || 0) * 1000) / 10);
+            }
             var sum = Number(input.getAttribute("data-sum"));
             var look = /1([^0-9]*)234[^0-9]*567([^0-9]+)89/.exec(input.getAttribute("data-sample"));
 

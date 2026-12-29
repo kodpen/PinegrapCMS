@@ -741,6 +741,13 @@ function erp_expenses_period($from, $to)
         ORDER BY e.expense_date ASC, e.id ASC");
 }
 
+// The category filter of the "No category" line: the expenses erp_expense_totals()
+// counts there, those with no category and those whose category is gone. 0 is
+// every category.
+if (!defined('ERP_EXPENSE_NO_CATEGORY')) {
+    define('ERP_EXPENSE_NO_CATEGORY', -1);
+}
+
 /**
  * The WHERE of a list or a total, over erp_expenses e.
  *
@@ -760,6 +767,8 @@ function erp_expenses_where($filters)
     }
     if ((int) ($filters['category_id'] ?? 0) > 0) {
         $parts[] = "e.category_id = '" . (int) $filters['category_id'] . "'";
+    } elseif ((int) ($filters['category_id'] ?? 0) === ERP_EXPENSE_NO_CATEGORY) {
+        $parts[] = 'NOT EXISTS (SELECT 1 FROM erp_expense_categories known WHERE known.id = e.category_id)';
     }
 
     $status = (string) ($filters['status'] ?? '');
@@ -784,7 +793,8 @@ function erp_expenses_where($filters)
 /**
  * Totals of a period by category, cancelled expenses left out. Amounts are
  * in the base currency; cost is what the expense costs the store: the net,
- * plus the VAT when it is not taken back.
+ * plus the VAT when it is not taken back. An expense whose category is gone
+ * counts in the one "No category" line, category_id 0.
  *
  * @param string $from
  * @param string $to
@@ -799,7 +809,7 @@ function erp_expense_totals($from, $to)
         return $result;
     }
 
-    foreach ((array) db_items("SELECT e.category_id, c.name AS category_name, c.code AS category_code,
+    foreach ((array) db_items("SELECT COALESCE(c.id, 0) AS category_id, c.name AS category_name, c.code AS category_code,
             COUNT(*) AS count,
             SUM(e.net_base) AS net,
             SUM(e.tax_base) AS tax,
@@ -810,7 +820,7 @@ function erp_expense_totals($from, $to)
         LEFT JOIN erp_expense_categories c ON c.id = e.category_id
         WHERE e.status <> 'cancelled'
           AND e.expense_date BETWEEN '" . escape((string) $from) . "' AND '" . escape((string) $to) . "'
-        GROUP BY e.category_id, c.name, c.code
+        GROUP BY COALESCE(c.id, 0), c.name, c.code
         ORDER BY SUM(e.total_base) DESC") as $row) {
 
         $line = array(
@@ -912,16 +922,28 @@ function erp_expense_period_years($first, $today, $start = null)
 /**
  * Check a till can pay an amount in a currency.
  *
+ * With foreign currencies off, home money still goes out of no till that holds
+ * another currency (erp_till_money_currency()), nor foreign money out of a
+ * home one.
+ *
  * @param int    $cash_account_id
  * @param string $currency
+ * @param mixed  $rate             the expense's exchange rate
  * @return string  Why not, or ''
  */
-function erp_expense_till_refusal($cash_account_id, $currency)
+function erp_expense_till_refusal($cash_account_id, $currency, $rate)
 {
-    return erp_expense_till_row_refusal(
-        db_item("SELECT id, currency, is_active FROM erp_cash_accounts WHERE id = '" . (int) $cash_account_id . "' LIMIT 1"),
-        $currency
-    );
+    $till = db_item("SELECT id, currency, is_active FROM erp_cash_accounts WHERE id = '" . (int) $cash_account_id . "' LIMIT 1");
+
+    if (is_array($till) && !erp_fx_enabled()) {
+        $currency = erp_fx_money_currency(array('currency' => $currency, 'exchange_rate' => $rate), false);
+
+        if ($currency === erp_base_currency()) {
+            $till['currency'] = erp_till_money_currency($till, false);
+        }
+    }
+
+    return erp_expense_till_row_refusal($till, $currency, true);
 }
 
 /**
@@ -1006,7 +1028,7 @@ function erp_expense_payment_refusal($expense, $payment, &$field = null)
 
     $field = 'cash_account_id';
 
-    if (($refusal = erp_expense_till_refusal((int) ($payment['cash_account_id'] ?? 0), (string) $expense['currency'])) !== '') {
+    if (($refusal = erp_expense_till_refusal((int) ($payment['cash_account_id'] ?? 0), (string) $expense['currency'], $expense['exchange_rate'] ?? 1)) !== '') {
         return $refusal;
     }
 
@@ -1250,6 +1272,7 @@ function erp_expense_save_check($data, $id = 0)
         $refusal = erp_expense_payment_refusal(array(
             'expense_date' => $columns['expense_date'],
             'currency' => $columns['currency'],
+            'exchange_rate' => $columns['exchange_rate'],
             'total_amount' => $columns['total_amount'],
         ), erp_expense_save_payment($data, $columns['expense_date']), $refusal_field);
 

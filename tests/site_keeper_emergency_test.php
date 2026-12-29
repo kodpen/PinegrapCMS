@@ -31,6 +31,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function _site_keeper_emergency_plan($more = array())
 {
@@ -130,6 +131,10 @@ function test_site_keeper_emergency_nobody_else_passes()
 	pg_assert_same(false, ws_mp_emergency_writes($mine, 'assist'), 'no step at work');
 	ws_mp_emergency_at_work(12);
 	pg_assert_same(true, ws_mp_emergency_writes($mine, 'assist'));
+	$keeper = array('id' => PG_SITE_KEEPER_ID, 'role' => 2, 'member' => true);
+	pg_assert_same(true, ws_mp_keeper_decides($keeper, $mine), 'the step passes the question who decides');
+	pg_assert_same(false, ws_mp_keeper_decides($keeper, array('id' => 13) + $mine), 'on its own card alone');
+	pg_assert_same(false, ws_mp_keeper_decides(array('id' => 7) + $keeper, $mine), 'and for nobody else');
 
 	foreach (array(
 		'an application'        => array($mine, 'app'),
@@ -143,6 +148,7 @@ function test_site_keeper_emergency_nobody_else_passes()
 	}
 
 	ws_mp_emergency_at_work(0);
+	pg_assert_same(false, ws_mp_keeper_decides($keeper, $mine), 'the keeper decides nothing afterwards');
 	pg_assert_same(false, ws_mp_emergency_writes(array('id' => 0) + $mine, 'assist'));
 
 	$sets = array();
@@ -184,4 +190,78 @@ function test_site_keeper_emergency_only_closes()
 
 	$apply = pg_test_function_source('ws_change_apply');
 	pg_assert_same(2, substr_count($apply, '!$emergency'), 'the two refusals of this kind, and no other');
+}
+
+/**
+ * Runs $script with pg_ops_integrity_sure() and pg_ops_alert_emergency()
+ * beside facts it sets: $written, $off (the check finds files), $older,
+ * $replacing. $step is what the step answers, $calls what it was asked.
+ */
+function _site_keeper_emergency_wait($script)
+{
+	return pg_test_php_run(<<<'PHP'
+$folder = sys_get_temp_dir() . '/pg_keeper_wait_' . bin2hex(random_bytes(6));
+foreach (array('data/temp', 'includes/fn', 'includes/workspace') as $path) { mkdir($folder . '/' . $path, 0777, true); }
+foreach (array('fn/site_keeper_number', 'workspace/bootstrap', 'workspace/site_keeper_emergency') as $path) { file_put_contents($folder . '/includes/' . $path . '.php', '<?php'); }
+define('PG_FUNCTIONS_DIR', $folder);
+$written = 0; $off = true; $older = false; $replacing = false; $works = true; $calls = array(); $looks = 0; $kept = array('sent' => array(), 'pass' => 5);
+function pg_schema_upgrade_pending() { return false; }
+function pg_update_replacing_active() { return $GLOBALS['replacing']; }
+function pg_integrity_last_written($now) { return $GLOBALS['written']; }
+function pg_integrity_look_again() { $GLOBALS['looks']++; file_put_contents(PG_FUNCTIONS_DIR . '/data/temp/hash_reference_state.json', json_encode(array('older_list' => $GLOBALS['older']))); }
+function pg_ops_integrity_differs() { return $GLOBALS['off']; }
+function pg_site_keeper_works() { return $GLOBALS['works']; }
+function pg_ops_alert_state($change = null) { return $change ? ($GLOBALS['kept'] = $change($GLOBALS['kept'])) : $GLOBALS['kept']; }
+function ws_keeper_emergency($code, $still, $now) { $sure = $still(); $GLOBALS['calls'][] = $sure; return array('why' => ($sure === 'wait') ? 'wait' : ''); }
+$code = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/fn/ops_alerts.php'));
+preg_match_all('/^define\(\'PG_OPS_EMERGENCY_\w+\', \d+\);$/m', $code, $found); eval(implode("\n", $found[0]));
+preg_match_all('/^function (pg_ops_integrity_sure|pg_ops_alert_emergency)\(.*?^\}/ms', $code, $found); eval(implode("\n", $found[0]));
+$out = array();
+PHP
+	. "\n" . $script . "\n" . <<<'PHP'
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST) as $path) { $path->isDir() ? rmdir((string) $path) : unlink((string) $path); }
+rmdir($folder); echo json_encode($out);
+PHP
+	);
+}
+
+// Half a copy matches no build: nothing closes while files are written, nor
+// against a list that may be of an older build; a person is asked in the end.
+function test_site_keeper_emergency_waits_for_the_files()
+{
+	$out = _site_keeper_emergency_wait(<<<'PHP'
+$written = 9900; $out['copying'] = array(pg_ops_integrity_sure(10000, 10000), $looks);
+$out['at rest'] = pg_ops_integrity_sure(10500, 10000);
+$older = true; $out['older list'] = pg_ops_integrity_sure(10600, 10000); $out['older list, late'] = pg_ops_integrity_sure(17200, 10000);
+$older = false; $written = 17100; $out['copying, late'] = pg_ops_integrity_sure(17200, 10000);
+$replacing = true; $written = 0; $out['an update'] = pg_ops_integrity_sure(10600, 10000);
+$replacing = false; $off = false; $out['the build is known'] = pg_ops_integrity_sure(10600, 10000);
+PHP
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('copying' => array('wait', 0), 'at rest' => 'so', 'older list' => 'wait', 'older list, late' => 'unsure', 'copying, late' => 'unsure', 'an update' => 'wait', 'the build is known' => ''), $out);
+	}
+}
+
+// The alert goes out once a day, so the step that waits is kept and tried at
+// each pass until it was taken.
+function test_site_keeper_emergency_is_tried_again()
+{
+	$out = _site_keeper_emergency_wait(<<<'PHP'
+pg_ops_alert_emergency('integrity', 10000); $out['no alert'] = $calls;
+$written = 9900; pg_ops_alert_emergency('integrity', 10000, true); $out['raised'] = $kept;
+pg_ops_alert_emergency('integrity', 10400); $out['since'] = $kept['emergency']['integrity'];
+pg_ops_alert_emergency('integrity', 10600); pg_ops_alert_emergency('integrity', 11200); $out['asked'] = $calls; $out['left'] = $kept['emergency'];
+$works = false; $kept['emergency'] = array('integrity' => 1); pg_ops_alert_emergency('integrity', 12000); $out['keeper gone'] = array(count($calls), $kept['emergency']);
+PHP
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(), $out['no alert']);
+		pg_assert_same(array('emergency' => array('integrity' => 10000), 'sent' => array(), 'pass' => 5), $out['raised']);
+		pg_assert_same(10000, $out['since']);
+		pg_assert_same(array('wait', 'wait', 'so'), $out['asked']);
+		pg_assert_same(array(array(), array(3, array())), array($out['left'], $out['keeper gone']));
+	}
 }

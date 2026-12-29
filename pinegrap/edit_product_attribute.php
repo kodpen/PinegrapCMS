@@ -128,11 +128,13 @@ if (!$_POST) {
     
     // If the user selected to delete this product attribute, then delete it.
     if ($liveform->get_field_value('submit_delete') == 'Delete') {
+        $audit_before = pg_audit_attribute($id);
         db("DELETE FROM product_attributes WHERE id = '" . $id . "'");
         db("DELETE FROM product_attribute_options WHERE product_attribute_id = '" . $id . "'");
         db("DELETE FROM products_attributes_xref WHERE attribute_id = '" . $id . "'");
         db("DELETE FROM product_groups_attributes_xref WHERE attribute_id = '" . $id . "'");
         
+        pg_audit_attribute_record('delete', (int) $id, $audit_before);
         log_activity(lang(array('string' => '{var:1} ({var:2}) was deleted', 'vars' => array(lang('product attribute'), $product_attribute['name']))), $_SESSION['sessionusername']);
         
         $liveform_view_product_attributes = new liveform('view_product_attributes');
@@ -169,16 +171,25 @@ if (!$_POST) {
             go($_SERVER['PHP_SELF'] . '?id=' . $id);
         }
 
+        $audit_before = pg_audit_attribute($id);
+
         // The settings first: refused here (another person saved meanwhile),
         // nothing else is written. The lock is held until the options are.
         $settings = pg_product_attribute_form_settings_posted($liveform);
         $options = pg_product_attribute_form_final_options($options, $stored_options);
         $attribute_locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+
+        // The settings and the options are kept whole or not at all: a
+        // refused option must not cost the products the one it replaces.
+        $refused_before = pg_db_refused();
+        db_q("START TRANSACTION");
         $attribute_problem = (!$attribute_locked && pg_product_attribute_several_ready())
             ? array('field' => '', 'text' => lang('Another change to the attributes of the shop is being saved. Please try again in a moment.'))
             : pg_product_attribute_settings_write($id, $settings, $options);
 
         if ($attribute_problem !== null) {
+            db_q("ROLLBACK");
+
             if ($attribute_locked) {
                 pg_product_attribute_several_unlock();
             }
@@ -261,8 +272,19 @@ if (!$_POST) {
             db_q("UPDATE product_groups_attributes_xref SET default_option_id = 0 WHERE (attribute_id = ?) AND (default_option_id IN (" . $in . "))", array($attribute_id));
         }
 
+        $attribute_saved = (pg_db_refused() === $refused_before) && db_q("COMMIT");
+
+        if (!$attribute_saved) {
+            db_q("ROLLBACK");
+        }
+
         if ($attribute_locked) {
             pg_product_attribute_several_unlock();
+        }
+
+        if (!$attribute_saved) {
+            $liveform->mark_error('_error', h(lang('The product attribute could not be saved; nothing was changed. Please try again.')));
+            go($_SERVER['PHP_SELF'] . '?id=' . $id);
         }
 
         // The log names the attribute by its new name, with the old one when
@@ -271,6 +293,7 @@ if (!$_POST) {
         $new_name = (string) $liveform->get_field_value('name');
         $log_name = ($old_name === $new_name) ? $new_name : $old_name . ' → ' . $new_name;
 
+        pg_audit_attribute_record('update', (int) $id, $audit_before);
         log_activity(lang(array('string' => '{var:1} ({var:2}) was modified', 'vars' => array(lang('product attribute'), $log_name))), $_SESSION['sessionusername']);
         
         $liveform_view_product_attributes = new liveform('view_product_attributes');

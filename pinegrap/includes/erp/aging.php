@@ -392,6 +392,8 @@ function erp_on_road_line_html($count, $account_id = 0)
  */
 function erp_aging_unallocated($open_rows, $direction, $as_of)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
     $ids = array();
 
     foreach ($open_rows as $row) {
@@ -405,7 +407,7 @@ function erp_aging_unallocated($open_rows, $direction, $as_of)
     }
 
     return erp_aging_unallocated_fold(
-        $open_rows,
+        erp_opening_lines_joined($open_rows, $as_of, array_keys($ids)),
         $direction,
         (array) db_items(erp_aging_unallocated_sql(array_keys($ids), $direction, erp_aging_as_of($as_of))),
         erp_base_currency(),
@@ -521,8 +523,9 @@ function erp_aging_unallocated_fold($open_rows, $direction, $moves, $base, $fx_o
 }
 
 /**
- * The aging report of one side: its open documents folded per account, with
- * the money each of those accounts holds unallocated.
+ * The aging report of one side: its open invoices and the open lines of
+ * opening balances folded per account, with the money each of those accounts
+ * holds unallocated.
  *
  * @param string $direction   'sales' or 'purchase'
  * @param string $as_of       Y-m-d
@@ -532,7 +535,10 @@ function erp_aging_unallocated_fold($open_rows, $direction, $moves, $base, $fx_o
  */
 function erp_aging_report($direction, $as_of, $account_id = 0)
 {
-    $all = erp_aging_invoices('', $as_of, array('account_id' => (int) $account_id));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
+    $all = erp_opening_lines_joined(erp_aging_invoices('', $as_of, array('account_id' => (int) $account_id)), $as_of,
+        ((int) $account_id > 0) ? array((int) $account_id) : null);
     $rows = array();
 
     foreach ($all as $row) {
@@ -597,7 +603,8 @@ function erp_aging_labelled($accounts)
  *                            back, which covers nothing
  * @param array $own          From erp_own_debt(): what the firm owes them on due
  *                            invoices
- * @return array  ['accounts' => [account_id => [id, title, count, oldest_days,
+ * @return array  ['accounts' => [account_id => [id, title, count, lines (how
+ *                many of them are lines of its opening balance), oldest_days,
  *                buckets => [key => kurus], total, unallocated (base currency),
  *                unallocated_in (currency => kurus), held_deposit (base
  *                currency), held_deposit_in (currency => kurus), own_debt (base
@@ -619,6 +626,7 @@ function erp_aging_by_account($rows, $unallocated = array(), $deposits = array()
                 'id' => $account_id,
                 'title' => (string) $row['title'],
                 'count' => 0,
+                'lines' => 0,
                 'oldest_days' => 0,
                 'buckets' => $empty,
                 'total' => 0,
@@ -654,6 +662,7 @@ function erp_aging_by_account($rows, $unallocated = array(), $deposits = array()
         $accounts[$account_id]['buckets'][$key] += $base;
         $accounts[$account_id]['total'] += $base;
         $accounts[$account_id]['count']++;
+        $accounts[$account_id]['lines'] += ((int) ($row['opening_txn_id'] ?? 0) > 0) ? 1 : 0;
         if ((int) $row['days'] > $accounts[$account_id]['oldest_days']) {
             $accounts[$account_id]['oldest_days'] = (int) $row['days'];
         }
@@ -692,6 +701,9 @@ function erp_aging_summary($direction, $as_of, $top = 5, $all = null)
     if ($all === null) {
         $all = erp_aging_invoices('', $as_of);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+    $all = erp_opening_lines_joined($all, $as_of);
 
     $account_ids = array_column(array_filter($all, function ($row) use ($direction) {
         return ((string) $row['direction'] === (string) $direction) && ((int) $row['days'] > 0);

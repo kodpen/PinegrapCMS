@@ -30,6 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 
 $user = validate_user();
 validate_area_access($user, 'manager');
@@ -52,7 +53,7 @@ if (($qp_id > 0) && ($qp_place === null)) {
 }
 
 $qp_desks = ($qp_place !== null) ? pg_waiting_desks($qp_id) : array();
-$qp_missing_words = array('services' => (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), 'hours' => lang('Hours'), 'ways' => lang('Taking a number'), 'desks' => lang('Desks'));
+$qp_missing_words = array('services' => (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), 'hours' => lang('Hours'), 'ways' => lang('Taking a number'), 'desks' => (lang(array('string' => 'Desks (of a queue)', 'if_known' => true)) ?? lang('Desks')));
 $qp_input = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -61,6 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // A new place: its name and first service, then the place, closed.
     if ($qp_place === null) {
+        pg_form_saved_once_open('queue_place_add');
         $qp_new_name = pg_waiting_text($_POST['name'] ?? '', 150);
         $qp_new_service = pg_waiting_text($_POST['service'] ?? '', 60);
         $qp_new_id = (($qp_new_name !== '') && ($qp_new_service !== '')) ? pg_waiting_place_create($qp_new_name, $qp_new_service, (int) $user['id']) : 0;
@@ -73,6 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         log_activity('queue place "' . $qp_new_name . '" was created');
+        pg_form_saved_once_remember('queue_place_add', $qp_self . '?id=' . $qp_new_id, 'edit_queue_place');
         go($qp_self . '?id=' . $qp_new_id);
     }
 
@@ -490,7 +493,7 @@ $qp_screens_html = ($qp_screen_rows === '') ? '' : '<section class="pg-card p-5 
     . '<div class="pg-card-inner">' . $qp_screen_rows . '</div></section>';
 
 $qp_desks_html = '<form id="qp_desks_form" action="edit_queue_place.php" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $qp_id . '"><input type="hidden" name="view" value="desks"></form>'
-    . '<section class="pg-card p-5 mb-5" aria-labelledby="qp_desks_title"><h2 class="pg-title-section mb-0" id="qp_desks_title">' . h(lang('Desks')) . '</h2>'
+    . '<section class="pg-card p-5 mb-5" aria-labelledby="qp_desks_title"><h2 class="pg-title-section mb-0" id="qp_desks_title">' . h((lang(array('string' => 'Desks (of a queue)', 'if_known' => true)) ?? lang('Desks'))) . '</h2>'
     . '<p class="pg-card-sub mb-5">' . h($qp_desks ? lang('Staff open a desk for their shift; only an open desk is called to.') : lang('No desks yet. Add the desks people are called to.')) . '</p>'
     . $qp_uncovered_html
     . ($qp_desks ? '<div class="pg-card-inner">' . $qp_desk_rows . '</div>' : '') . '</section>'

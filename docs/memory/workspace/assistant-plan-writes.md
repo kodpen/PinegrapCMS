@@ -6,7 +6,7 @@ description: Pinegrap AI proposes a plan item changed or deleted, and the asker'
 ## What can Pinegrap AI write here?
 - Through `propose_change`, as kinds of `ws_change_types()` in `includes/workspace/ai_plan_kinds.php` (joined through `ws_ai_wk_kinds()`), applied by the person who asked with the functions the Site API's routes call:
 - `plan_item` update and delete (`ws_ai_pk_plan_write()`: `ws_event_save()`, `ws_event_delete()`); its create is in `ai_ws_kinds.php` (`pinegrap-ai-workspace-writes-more.md`).
-- `own_status` create: `kind` (a status, or `clear`), `note`, `end`, `until` (a time in the person's zone, stands instead of `end`): `ws_person_status_save()`.
+- `own_status` create: `kind` (a status, or `clear`), `note`, `end`, `until` (stands instead of `end`): `ws_person_status_save()`. `until` is a time in the person's zone; one with an offset or Z is the moment meant, turned into that zone, and the card shows only what will be set (`ws_ai_pk_status_sent()`, #22659).
 - `own_quiet_hours` create: `hours` as `22:00-07:00` or `off`, `off_days` (kept as it is when left out): `ws_quiet_hours_save()`.
 
 ## How is a plan item changed?

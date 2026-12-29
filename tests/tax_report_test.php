@@ -155,6 +155,18 @@ function test_tax_report_refund_stands_on_its_own_day()
 
 }
 
+function test_tax_report_cancelled_order_waiting_for_its_refund_stays()
+{
+	// The money is with the shop until somebody gives it back by hand: the
+	// period filed for the order must not lose it and get it back later.
+	foreach (array('manual_required', 'failed', 'pending') as $status) {
+		$answer = tax_report_run(tax_report_quebec(array('status' => 'cancelled', 'refund_status' => $status)), 1498);
+		pg_assert_same(array(0, 1498), array($answer['total']['back'], $answer['total']['rest']), $status);
+	}
+
+	pg_assert_same(array(), tax_report_run(tax_report_quebec(array('status' => 'cancelled', 'refund_status' => '')), 0)['rows'], 'never paid: in no period');
+}
+
 function test_tax_report_order_cancelled_by_its_refund_stays_in_its_period()
 {
 	$case = tax_report_quebec(array('status' => 'cancelled'));

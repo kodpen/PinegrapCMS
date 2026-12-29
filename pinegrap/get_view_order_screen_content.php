@@ -224,8 +224,11 @@ function get_view_order_screen_body($properties)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
     $line_notes = array('members' => array(), 'no_renewal' => false, 'booking' => null, 'contents' => pg_bundle_order_contents($row['id']));
 
-    // The pre-order notes of the lines, by line: the day each was sold with.
+    // The pre-order notes of the lines, by line: the day each was sold with,
+    // none for a line given back whole or of a cancelled order.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
     $preorder_labels = pg_preorder_order_labels($row['id']);
+    $preorder_labels = $preorder_labels ? array_diff_key($preorder_labels, pg_order_lines_not_coming($row['id'])) : array();
 
     // A bank transfer that came only in part.
     $output_order_state .= pg_order_part_payment_notice(pg_order_part_payment_of($row));
@@ -288,12 +291,17 @@ function get_view_order_screen_body($properties)
         $output_proofs = pg_order_proofs_classic_block(pg_order_proof_buyer_rows($order_id, !pg_shop_off()));
     }
 
-    // The way to withdraw from the order online.
+    // The way to withdraw from the order online, under what was stated already.
     $output_withdrawal = '';
 
     if (empty($render_context['email'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
         $output_withdrawal = pg_withdrawal_classic_block($order_id);
+    }
+
+    if (pg_return_classic_visible(defined('USER_ID') ? USER_ID : 0, $order_user_id, !empty($render_context['email']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_told.php');
+        $output_withdrawal = pg_withdrawals_told_classic_block(pg_withdrawals_told($order_id)) . $output_withdrawal;
     }
 
     // prepare shipped quantity variables
@@ -376,6 +384,8 @@ function get_view_order_screen_body($properties)
             // The product form answers, asked once for all lines.
             $forms_answered = pg_product_form_order_answered($order_id);
             $order_forms = pg_order_form_parts($order_id);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+            $order_units_back = pg_orders_units_back(array($order_id));
             
             // loop through all ship tos
             foreach ($ship_tos as $ship_to_id) {
@@ -426,7 +436,9 @@ function get_view_order_screen_body($properties)
                 $arrival_date_id = $row['arrival_date_id'] ?? '';
                 $shipping_method_id = $row['shipping_method_id'] ?? '';
                 $shipping_method_code = $row['shipping_method_code'] ?? '';
-                $shipping_method_name = $row['shipping_method_name'] ?? '';
+                // On its own here: beside its label the pass over the finished
+                // page no longer finds the name as one text.
+                $shipping_method_name = pg_tr_data_text((string) ($row['shipping_method_name'] ?? ''));
                 $shipping_method_description = pg_stock_pickup_describe($shipping_method_id, $row['shipping_method_description'] ?? '', true, false);
                 // An order still open: without the tax it holds for one who pays none.
                 list($row) = pg_order_ship_to_rows($order_id, array(array('id' => $ship_to_id) + (array) $row));
@@ -734,6 +746,11 @@ function get_view_order_screen_body($properties)
                             // if number of forms is greater than 1, then add quantity number to legend
                             if ($number_of_forms > 1) {
                                 $output_legend_content .= ' (' . lang(array('string' => '{var:1} of {var:2}', 'vars' => array($quantity_number, $number_of_forms))) . ')';
+                            }
+
+                            // the answers of a piece given back
+                            if (pg_order_piece_is_back($order_units_back[(int) $order_item_id] ?? null, $quantity_number, $number_of_forms)) {
+                                $output_legend_content .= ' – ' . h(lang('Returned'));
                             }
                             
                             $output_legend = '';
@@ -1545,11 +1562,15 @@ function get_view_order_screen_body($properties)
             
             $output_credit_debit_card_information = '';
             
-            // if Credit/Debit Card payment method was selected, then prepare to output value for that
-            if ($payment_method == 'Credit/Debit Card') {
+            // A Stripe method that is not a card (iDEAL, Klarna) is kept in
+            // card_type and has no card number: it is named as what paid.
+            if (pg_order_paid_with_method($payment_method, $card_type)) {
+                $output_credit_debit_card_information = h(lang('Paid with')) . ': ' . h($card_type) . '<br />';
+            } elseif ($payment_method == 'Credit/Debit Card') {
+                // A renewal's order keeps neither: the card was given at the first order.
                 $output_credit_debit_card_information =
-                    lang('Card Type') . ': ' . $card_type . '<br />
-                    ' . lang('Card Number') . ': ' . $card_number . '<br />';
+                    (((string) $card_type !== '') ? h(lang('Card Type')) . ': ' . h($card_type) . '<br />' : '')
+                    . (((string) $card_number !== '') ? h(lang('Card Number')) . ': ' . $card_number . '<br />' : '');
             }
             
             $output_payment_information =
@@ -1685,9 +1706,11 @@ function get_view_order_screen_body($properties)
 
         // Each country named in the visitor's language from the stored code,
         // also when the country was deleted after the order.
-        // The pickup place follows the method's description, as on the receipt.
+        // The pickup place follows the method's description, as on the receipt,
+        // and the method's name stands before both in one line.
         foreach ($ship_tos as $key => $ship_to) {
             $ship_tos[$key]['country'] = pg_geo_country_label_site($ship_to['country']);
+            $ship_tos[$key]['shipping_method_name'] = pg_tr_data_text((string) $ship_to['shipping_method_name']);
             $ship_tos[$key]['shipping_method_description'] = pg_stock_pickup_describe($ship_to['shipping_method_id'], $ship_to['shipping_method_description'], false, false);
         }
 
@@ -1777,6 +1800,8 @@ function get_view_order_screen_body($properties)
         // The product form answers, asked once for all lines.
         $forms_answered = pg_product_form_order_answered($order_id);
         $order_forms = pg_order_form_parts($order_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+        $order_units_back = pg_orders_units_back(array($order_id));
 
         foreach ($recipients as $key => $recipient) {
 
@@ -2055,6 +2080,7 @@ function get_view_order_screen_body($properties)
 
                     }
 
+                    $item['forms'] = pg_order_reviews_with_back($item['forms'], $order_units_back[(int) $item['id']] ?? null, $item['number_of_forms']);
                     $item['forms'] = pg_product_form_reviews_with_pieces_without($item['forms'], $item['form_quantity_type'], $item['quantity'], $item['number_of_forms']);
 
                 }
@@ -2557,6 +2583,7 @@ function get_view_order_screen_body($properties)
             'payment_method' => $payment_method,
             'payment_method_label' => $payment_method_label,
             'payment_confirming_note' => $payment_confirming_note,
+            'paid_with' => pg_order_paid_with_method($payment_method, $card_type) ? (string) $card_type : '',
             'card_type' => $card_type,
             'card_number' => $card_number,
             'cardholder' => $cardholder,

@@ -367,3 +367,16 @@ function test_marketplace_orders_write_the_fitted_address()
 	pg_assert_same(0, preg_match_all('/mb_substr\([^;\n]*\[\'address_[12]\'\]/', $source), 'no address line is cut on its own');
 	pg_assert_true(strpos($source, "business_address_2 = '") !== false, 'the contact takes the second line too');
 }
+
+// The panel's bell shows order_total as it is written: a web order's row has
+// "€144.90", so an imported order's has it too, in the order's own currency.
+function test_mp_order_announces_its_total_as_money()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/orders.php');
+	$at = strpos($source, "'action'      => 'new_order'");
+	$row = substr($source, (int) $at, 700);
+
+	pg_assert_true($at !== false, 'the order is announced');
+	pg_assert_contains("'order_total' => pg_order_complete_money_text(\$total, pg_order_money_symbol(array('charged_currency' => \$charged['currency']", $row, 'the total is money text, its currency under the key pg_order_money_symbol() reads');
+	pg_assert_same('€144.90', html_entity_decode(pg_order_complete_money_text(14490, array('symbol' => '€', 'suffix' => ''), '$')));
+}

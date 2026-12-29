@@ -125,6 +125,11 @@ if ($_POST) {
         log_activity(lang(array('string' => 'erp quote ({var:1}) was turned into an invoice draft', 'vars' => $quote['full_number'])), $_SESSION['sessionusername']);
         $liveform_draft = new liveform('edit_erp_invoice_draft');
         $liveform_draft->add_notice(h(lang(array('string' => 'The invoice draft was made from quote {var:1}, at the prices quoted. Check it and issue it.', 'vars' => $quote['full_number']))));
+
+        if ($result['notice'] !== '') {
+            $liveform_draft->add_warning(h($result['notice']));
+        }
+
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice_draft.php?id=' . (int) $result['invoice_id']);
     }
 
@@ -212,7 +217,12 @@ if ($_POST) {
             );
         };
 
-        $sent = erp_quote_mail_send_linked($quote_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''), (string) ($_POST['mail_message'] ?? ''), (int) $user['id'], !empty($_POST['mail_guest_link']));
+        // Sent once more after the first answer was lost: one e-mail, and the
+        // guest link in it goes on working.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+        $sent = pg_form_saved_once_answer('erp_quote_mail', function () use ($quote_id, $user) {
+            return erp_quote_mail_send_linked($quote_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''), (string) ($_POST['mail_message'] ?? ''), (int) $user['id'], !empty($_POST['mail_guest_link']));
+        });
 
         if (!$sent['success']) {
             $keep_mail_draft();
@@ -419,9 +429,10 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
 
     if ($can_mail) {
         $output_mail_button = '<a class="pg-button pg-button-ghost" href="#erp-mail"><i class="bi bi-envelope" aria-hidden="true"></i>' . lang('E-mail') . '</a>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
         $output_mail_form = '
             <form name="mail_form" action="' . $self_action . '" method="post" class="row g-3" data-erp-send-once>
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 <input type="hidden" name="id" value="' . $quote_id . '" />
                 <input type="hidden" name="erp_action" value="mail" />
                 <div class="col-12 md:col-6 lg:col-12">
@@ -479,6 +490,9 @@ $output_signature_icon = '';
 
 if ($signature !== null) {
     $record_intact = erp_signature_verify($signature) && erp_signature_image_matches($signature);
+    // Sealed before the site was set up without its key: no sign of a change.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+    $seal_unknown = !$record_intact && erp_signature_image_matches($signature) && pg_site_key_seal_unknown((int) $signature['signed_at']);
     $document_matches = erp_signature_document_matches($signature, $quote);
     $check = function ($ok, $good, $bad) {
         return '<div class="small ' . ($ok ? 'fg-success' : 'fg-danger') . '"><i class="bi ' . ($ok ? 'bi-check-circle' : 'bi-exclamation-triangle') . ' me-1" aria-hidden="true"></i>' . ($ok ? $good : $bad) . '</div>';
@@ -501,7 +515,7 @@ if ($signature !== null) {
                             <div class="small fg-secondary mb-3">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $signature['signed_at']), 'date and time'))
                                 . (((string) ($signature['username'] ?? '') !== '') ? ' · ' . h(lang(array('string' => 'on the screen of {var:1}', 'vars' => (string) $signature['username']))) : (((int) $signature['user_id'] === 0) ? ' · ' . h(lang('through the guest link')) : ''))
                                 . (((string) $signature['ip_address'] !== '') ? ' · ' . h((string) $signature['ip_address']) : '') . '</div>
-                            ' . $check($record_intact, lang('The signature record is intact.'), lang('The signature record or its drawing was changed after it was written.')) . '
+                            ' . $check($record_intact, lang('The signature record is intact.'), $seal_unknown ? lang('This record was sealed before the site moved to this server without its encryption key, so it cannot be checked here whether it was edited since.') : lang('The signature record or its drawing was changed after it was written.')) . '
                             ' . $check($document_matches !== false, lang('The quote is unchanged since it was signed.'), lang('The quote was changed after it was signed; the signature is no longer printed on it.')) . '
                             <div class="form-text">' . lang('An ordinary electronic signature drawn on the screen; it is not a qualified electronic signature.') . '</div>
                         </div>

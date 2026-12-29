@@ -112,6 +112,55 @@ function ws_ai_public_told($channel)
     return 'public: open to the team\'s members, ' . (ws_change_channel_outsider($channel) ? 'and a guest from outside reads it too' : 'no guest from outside reads it');
 }
 
+// The most names of a channel's people a model is told.
+define('WS_AI_CHANNEL_PEOPLE', 30);
+
+/**
+ * Who is in a channel, for whoever may read it; the team the model is told
+ * beside it is not that. A discussion has its channel's people. Where a guest
+ * reads the answer the number alone is given.
+ *
+ * @param array $viewer
+ * @param array $channel ws_channels row
+ * @return string '' when the reader may not read it
+ */
+function ws_ai_channel_people_told($viewer, $channel)
+{
+    $room = ws_channel_is_thread($channel) ? ws_thread_parent_channel($channel) : $channel;
+
+    if (!$room || !ws_can_read_channel($viewer, $channel) || !ws_can_read_channel($viewer, $room)) {
+        return '';
+    }
+
+    $ids = array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
+        WHERE channel_id = '" . (int) $room['id'] . "' ORDER BY user_id"));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
+    $names = ws_change_channel_outsider($room) ? array() : array_column(ws_people(array_slice($ids, 0, WS_AI_CHANNEL_PEOPLE)), 'name');
+
+    return ws_ai_channel_people_line($names, count($ids), (string) $room['kind'] === 'public');
+}
+
+/**
+ * The line of ws_ai_channel_people_told(). Pure.
+ *
+ * @param string[] $names  those told
+ * @param int      $count  how many are in it
+ * @param bool     $public the rest of the team may open it too
+ * @return string '' for none
+ */
+function ws_ai_channel_people_line($names, $count, $public)
+{
+    if ($count <= 0) {
+        return '';
+    }
+
+    $left = $count - count($names);
+
+    return 'In this channel (' . $count . ' of the team' . ($public ? ', the others may open it' : '') . ')'
+        . ($names ? ': ' . implode(', ', $names) . (($left > 0) ? ' and ' . $left . ' more' : '') : '; their names are not told where a guest reads') . '.';
+}
+
 /**
  * What the model is told where others read its answer: that something may
  * have been left out, never what or that anything was, and the sentence

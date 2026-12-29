@@ -5,7 +5,7 @@
  * fills and removes the duties' boxes, asks for the list of assistants again
  * once a test ended, sends the duties to the keeper's assistant, and sends
  * what a person allows of its plan: the switches, never the plan. Once it
- * runs: its switch, its share, and a duty gone on with or removed.
+ * runs: its switch, its share, a duty started, told, gone on with or removed.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -16,6 +16,11 @@
     'use strict';
 
     var root = document.querySelector('[data-ws-keeper-setup], [data-ws-keeper-running]');
+    var left = document.querySelector('[data-ws-keeper-left]');
+
+    if (left) {
+        removed(left);
+    }
 
     if (!root) {
         return;
@@ -24,6 +29,101 @@
     if (root.hasAttribute('data-ws-keeper-running')) {
         running();
         return;
+    }
+
+    // What a removed keeper left: read as its fold opens, on every state of
+    // the screen.
+    function removed(card) {
+        function says(message, tone) {
+            speak(card.querySelector('[data-ws-keeper-left-says]'), message, tone);
+        }
+
+        function ask(body, button, done) {
+            if (button) {
+                button.disabled = true;
+            }
+
+            window.pgTokenFetch(body).then(function (answer) {
+                if (button) {
+                    button.disabled = false;
+                }
+
+                if (answer && (answer.status === 'success')) {
+                    done(answer.data);
+                } else {
+                    says((answer && answer.message) || card.getAttribute('data-lost'), 'theme-danger');
+                }
+            }, function () {
+                if (button) {
+                    button.disabled = false;
+                }
+
+                says(card.getAttribute('data-lost'), 'theme-danger');
+            });
+        }
+
+        // The file comes as text and is handed over as one.
+        function file(data) {
+            var link = document.createElement('a');
+
+            link.href = window.URL.createObjectURL(new window.Blob([data.text], { type: 'text/plain;charset=utf-8' }));
+            link.download = data.name;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(function () {
+                window.URL.revokeObjectURL(link.href);
+            }, 1000);
+        }
+
+        card.addEventListener('toggle', function (event) {
+            var one = event.target;
+
+            if (one.open && one.matches('[data-ws-keeper-left-one]') && !one.hasAttribute('data-read')) {
+                ask({ action: 'ws_site_keeper_left', key: one.getAttribute('data-ws-keeper-left-one') }, null, function (data) {
+                    one.setAttribute('data-read', '');
+                    one.querySelector('[data-ws-keeper-left-body]').innerHTML = data.html;
+                });
+            }
+        }, true);
+
+        card.addEventListener('click', function (event) {
+            var button = event.target.closest('button');
+            var one = button && button.closest('[data-ws-keeper-left-one]');
+            var body;
+
+            if (!one) {
+                return;
+            }
+
+            body = { key: one.getAttribute('data-ws-keeper-left-one') };
+
+            if (button.hasAttribute('data-ws-keeper-left-runs')) {
+                body.action = 'ws_site_keeper_left_runs';
+                body.before = button.getAttribute('data-ws-keeper-left-runs');
+                ask(body, button, function (data) {
+                    var next = document.createElement('div');
+                    var first;
+
+                    next.innerHTML = data.html;
+                    first = next.querySelector('summary');
+                    button.closest('[data-ws-keeper-left-older]').replaceWith.apply(button.closest('[data-ws-keeper-left-older]'), Array.prototype.slice.call(next.childNodes));
+
+                    if (first) {
+                        first.focus();
+                    }
+                });
+            } else if (button.hasAttribute('data-ws-keeper-left-do')) {
+                body.action = button.getAttribute('data-ws-keeper-left-do');
+                ask(body, button, function (data) {
+                    if (data.url) {
+                        window.location.assign(data.url);
+                    } else {
+                        file(data);
+                    }
+                });
+            }
+        });
     }
 
     // Asks the panel, with the button at rest until the answer: a page to go
@@ -97,14 +197,25 @@
             speak(root.querySelector('[data-ws-keeper-says]'), message, tone);
         }
 
+        // Beside the button that was pressed: the page's own line can be far
+        // above what is on the screen.
+        function answered(fold, message, tone) {
+            var place = fold.querySelector('[data-ws-keeper-run-says]');
+
+            speak(place, message, tone);
+            place.scrollIntoView({ block: 'nearest' });
+        }
+
         function read(fold, body, button) {
             var place = fold.querySelector('[data-ws-keeper-run-body]');
+            var state;
 
             body.key = fold.getAttribute('data-ws-keeper-run');
             fold.setAttribute('data-reads', '');
 
             if (button) {
                 button.disabled = true;
+                speak(fold.querySelector('[data-ws-keeper-run-says]'), '', '');
             }
 
             window.pgTokenFetch(body).then(function (answer) {
@@ -115,6 +226,11 @@
                 if (fine) {
                     place.innerHTML = answer.data.html;
                     fold.setAttribute('data-read', '');
+
+                    // An undo changes what the row says of the run.
+                    state = fold.querySelector('[data-ws-keeper-run-state]');
+                    state.textContent = answer.data.state.label;
+                    state.className = 'pg-pill pg-tone-' + answer.data.state.tone;
                 } else if (button) {
                     button.disabled = false;
                 } else {
@@ -122,15 +238,17 @@
                 }
 
                 if (button) {
-                    told(fine ? answer.data.said : ((answer && answer.message) || root.getAttribute('data-lost')), fine ? 'theme-success' : 'theme-danger');
-                    fold.querySelector('summary').focus();
+                    // Refused, the same button is pressed again; else it is gone.
+                    (fine ? fold.querySelector('summary') : button).focus({ preventScroll: true });
+                    answered(fold, fine ? answer.data.said : ((answer && answer.message) || root.getAttribute('data-lost')), fine ? 'theme-success' : 'theme-danger');
                 }
             }, function () {
                 fold.removeAttribute('data-reads');
 
                 if (button) {
                     button.disabled = false;
-                    told(root.getAttribute('data-lost'), 'theme-danger');
+                    button.focus({ preventScroll: true });
+                    answered(fold, root.getAttribute('data-lost'), 'theme-danger');
                 } else {
                     speak(place, root.getAttribute('data-lost'), 'theme-danger');
                 }
@@ -189,6 +307,7 @@
             var older = event.target.closest('[data-ws-keeper-runs]');
             var undo = event.target.closest('[data-assist-undo-run]');
             var why = event.target.closest('[data-ws-keeper-run-why]');
+            var judge = event.target.closest('[data-ws-keeper-run-judge]');
 
             if (older) {
                 more(older.getAttribute('data-ws-keeper-runs'), older.closest('[data-ws-keeper-older]'));
@@ -200,6 +319,8 @@
                 });
             } else if (why) {
                 read(why.closest('details'), { action: 'ws_site_keeper_run_why', value: why.closest('div').querySelector('input').value }, why);
+            } else if (judge) {
+                read(judge.closest('details'), { action: 'ws_site_keeper_run_judge', good: judge.getAttribute('data-ws-keeper-run-judge') === '1', value: judge.closest('.ws-keeper-judge').querySelector('input').value }, judge);
             }
         });
 
@@ -210,6 +331,21 @@
         }
     }
 
+    // The mark of one press: pressed again after a lost connection the same
+    // order finds the run it made, another order starts its own.
+    function once(control, body) {
+        var said = JSON.stringify(body);
+
+        if (control.getAttribute('data-said') !== said) {
+            control.setAttribute('data-said', said);
+            control.setAttribute('data-token', Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(16)), function (one) {
+                return ('0' + one.toString(16)).slice(-2);
+            }).join(''));
+        }
+
+        return control.getAttribute('data-token');
+    }
+
     // A keeper at work: a press or the switch sends its act, a question first
     // where the control holds one; a refusal puts the switch back.
     function running() {
@@ -218,6 +354,11 @@
             var says = function (message, tone) {
                 if (control.type === 'checkbox') {
                     control.checked = !control.checked;
+                }
+
+                // Done: the next press is an order of its own.
+                if (tone === 'theme-success') {
+                    control.removeAttribute('data-said');
                 }
 
                 speak(root.querySelector('[data-ws-keeper-says]'), message, tone);
@@ -234,6 +375,11 @@
             (form ? form.querySelectorAll('[name]') : []).forEach(function (one) {
                 body[one.name] = one.value;
             });
+
+            if (control.hasAttribute('data-once')) {
+                // start_token, not token: pgTokenFetch() sends the CSRF token as token.
+                body.start_token = once(control, body);
+            }
 
             if (!control.hasAttribute('data-title')) {
                 send(control, says, body);
@@ -272,6 +418,8 @@
     }
 
     var plan = root.querySelector('[data-ws-keeper-allow]');
+
+    gives();
 
     if (plan) {
         permission();
@@ -341,7 +489,24 @@
                     return;
                 }
 
-                off[key] = { areas: {}, tier3: [], alone: [] };
+                off[key] = { areas: {}, tier3: [], alone: [], touch: [], services: [] };
+
+                card.querySelectorAll('[data-service]:not(:checked)').forEach(function (box) {
+                    off[key].services.push(box.getAttribute('data-service'));
+                });
+
+                // One a person had taken off and turns on again.
+                card.querySelectorAll('[data-touch]:checked').forEach(function (box) {
+                    if (!box.defaultChecked) {
+                        off[key].touch.push(box.getAttribute('data-touch'));
+                    }
+                });
+
+                // The person's own figure, sent beside what is taken.
+                if (card.querySelector('[data-ws-keeper-day]')) {
+                    off[key].publish_day = Number(card.querySelector('[data-ws-keeper-day]').value) || 0;
+                }
+
                 card.querySelectorAll('[data-off]:not(:checked)').forEach(function (box) {
                     var kind = box.getAttribute('data-off');
 
@@ -384,6 +549,35 @@
             return chosen;
         }
 
+        // What only a person gives: a duty's own switch, and the lines of "Do
+        // not touch" they turned off, and the connected services they ticked, by its
+        // key; and the emergency steps they turned on.
+        function given(cards) {
+            var on = { touch: {}, services: {} };
+
+            cards.forEach(function (card, at) {
+                var key = card.getAttribute('data-ws-keeper-may');
+
+                if (card.querySelector('[data-on]:checked')) {
+                    on[at] = key;
+                }
+
+                on.services[key] = Array.prototype.map.call(card.querySelectorAll('[data-service]:checked'), function (box) {
+                    return box.getAttribute('data-service');
+                });
+
+                on.touch[key] = Array.prototype.map.call(card.querySelectorAll('[data-touch]:not(:checked)'), function (box) {
+                    return box.getAttribute('data-touch');
+                });
+            });
+
+            emergency(true).forEach(function (code) {
+                on['emergency:' + code] = 'emergency:' + code;
+            });
+
+            return on;
+        }
+
         plan.addEventListener('change', follow);
         follow();
         root.addEventListener('click', function (event) {
@@ -417,15 +611,10 @@
                 action: 'ws_site_keeper_allow',
                 mark: plan.getAttribute('data-mark'),
                 off: taken(),
-                on: left.filter(function (card) {
-                    return card.querySelector('[data-on]:checked');
-                }).map(function (card) {
-                    return card.getAttribute('data-ws-keeper-may');
-                }).concat(emergency(true).map(function (code) {
-                    return 'emergency:' + code;
-                })),
+                on: given(left),
                 pages: pages(),
                 trial: !!(trial && trial.checked),
+                alone: plan.hasAttribute('data-alone'),
                 report_to: document.getElementById('ws-keeper-report-to').value,
                 channel_id: channel.value
             });
@@ -458,6 +647,8 @@
             }
         });
 
+        // Another assistant may have been chosen on the step before.
+        full();
         held();
 
         var title = root.querySelector('[data-ws-keeper-step="' + step + '"] h2');
@@ -474,9 +665,9 @@
         root.querySelector('[data-ws-keeper-own]').disabled = (ready.length >= Number(list.getAttribute('data-max')));
 
         // What a duty may not read is said once it is picked.
-        root.querySelectorAll('[data-ws-keeper-lacks]').forEach(function (one) {
-            one.hidden = ready.indexOf(one.getAttribute('data-ws-keeper-lacks')) === -1;
-        });
+        lacks(ready, chosen());
+
+        marked();
     }
 
     function add(ready, label, text) {
@@ -493,9 +684,108 @@
         name.textContent = label || name.textContent;
         textOf(box).id = id;
         textOf(box).value = text;
+
+        // The ready duty that follows addresses has their list under its words.
+        if (ready === 'news') {
+            box.appendChild(root.querySelector('[data-ws-keeper-sources-blank]').content.cloneNode(true));
+            number(box.querySelector('[data-ws-keeper-source]'));
+            box.querySelectorAll('[data-ws-keeper-ending] input').forEach(function (one) {
+                one.name = 'ws-keeper-ending-new-' + made;
+            });
+        }
+
         list.appendChild(box);
         full();
-        textOf(box).focus();
+        (box.querySelector('[data-ws-keeper-source] input') || textOf(box)).focus();
+    }
+
+    // A row's fields and labels under an id of their own.
+    function number(row) {
+        var id = 'ws-keeper-source-new-' + (++made);
+        var labels = row.querySelectorAll('label');
+        var fields = row.querySelectorAll('input');
+
+        fields[0].id = labels[0].htmlFor = id;
+        fields[1].id = labels[1].htmlFor = id + '-pictures';
+    }
+
+    function sourceRows(part) {
+        return Array.prototype.slice.call(part.querySelectorAll('[data-ws-keeper-source]'));
+    }
+
+    function sourceAdd(part) {
+        var row = sourceRows(part)[0].cloneNode(true);
+
+        row.querySelectorAll('input').forEach(function (field) {
+            field.value = field.type === 'checkbox' ? 'on' : '';
+            field.checked = false;
+        });
+        number(row);
+        part.insertBefore(row, part.lastElementChild);
+        sourceFull(part);
+        row.querySelector('input').focus();
+    }
+
+    // The last row stays and is emptied, so there is always one to write in.
+    function sourceRemove(row) {
+        var part = row.closest('[data-ws-keeper-sources]');
+        var rows = sourceRows(part);
+
+        if (rows.length > 1) {
+            row.remove();
+        } else {
+            row.querySelector('input').value = '';
+            row.querySelector('[type="checkbox"]').checked = false;
+        }
+
+        sourceFull(part);
+        part.querySelector('[data-ws-keeper-source] input').focus();
+    }
+
+    function sourceFull(part) {
+        part.querySelector('[data-ws-keeper-source-add]').disabled = sourceRows(part).length >= Number(part.getAttribute('data-max'));
+    }
+
+    function sourcesOf(box) {
+        var out = { sources: [], pictures: [] };
+
+        box.querySelectorAll('[data-ws-keeper-source]').forEach(function (row) {
+            var url = row.querySelector('input').value.trim();
+
+            if (url) {
+                out.sources.push(url);
+            }
+            if (url && row.querySelector('[type="checkbox"]').checked) {
+                out.pictures.push(url);
+            }
+        });
+
+        return out;
+    }
+
+    function endings(box) {
+        return Array.prototype.slice.call(box.querySelectorAll('[data-ws-keeper-ending] input'));
+    }
+
+    // The chosen ending takes the other one's place in the duty's words, or
+    // stands after them where the person wrote an ending of their own.
+    function endWith(box, radio) {
+        var words = textOf(box);
+        var old = endings(box).map(function (one) {
+            return one.getAttribute('data-text');
+        }).find(function (text) {
+            return words.value.indexOf(text) !== -1;
+        });
+        var next = radio.getAttribute('data-text');
+
+        words.value = old ? words.value.split(old).join(next) : (words.value.trim() + ' ' + next).trim();
+    }
+
+    // Words written by hand show the ending they hold, or none.
+    function endingShown(box) {
+        endings(box).forEach(function (one) {
+            one.checked = textOf(box).value.indexOf(one.getAttribute('data-text')) !== -1;
+        });
     }
 
     function remove(box, focus) {
@@ -523,7 +813,7 @@
             chip.setAttribute('aria-pressed', String(boxes().some(function (one) {
                 return one.getAttribute('data-ready') === key;
             })));
-        } else if (!box.hasAttribute('data-kept') && (textOf(box).value === chip.getAttribute('data-text'))) {
+        } else if (!box.hasAttribute('data-kept') && (textOf(box).value === chip.getAttribute('data-text')) && !sourcesOf(box).sources.length) {
             remove(box, false);
         } else {
             // The person changed its words, or it is allowed already: only its
@@ -532,10 +822,96 @@
         }
     }
 
+    // A duty of the removed keeper comes with its box as it stood, its old key
+    // in it.
+    function again(chip) {
+        var key = chip.getAttribute('data-ws-keeper-again');
+        var box = boxes().find(function (one) {
+            return one.getAttribute('data-key') === key;
+        });
+        var made = document.getElementById('ws-keeper-again-' + key).content.firstElementChild;
+
+        if (box && !box.hasAttribute('data-kept') && (textOf(box).value === textOf(made).defaultValue)) {
+            box.remove();
+            full();
+        } else if (box) {
+            textOf(box).focus();
+        } else if (boxes().length < Number(list.getAttribute('data-max'))) {
+            box = made.cloneNode(true);
+            list.appendChild(box);
+            full();
+            textOf(box).focus();
+        }
+    }
+
+    // The chips say which boxes are there: by the ready duty, and one of the
+    // removed keeper by its key.
+    function marked() {
+        [['data-ws-keeper-ready', 'data-ready'], ['data-ws-keeper-again', 'data-key']].forEach(function (of) {
+            var there = boxes().map(function (box) {
+                return box.getAttribute(of[1]);
+            });
+
+            root.querySelectorAll('[' + of[0] + ']').forEach(function (chip) {
+                chip.setAttribute('aria-pressed', String(there.indexOf(chip.getAttribute(of[0])) !== -1));
+            });
+        });
+    }
+
     function chosen() {
         var radio = root.querySelector('[name="ws_keeper_assistant"]:checked');
 
         return radio ? radio.value : '';
+    }
+
+    // The lines of what these duties cannot read with this assistant.
+    function lacks(ready, assistant) {
+        root.querySelectorAll('[data-ws-keeper-lacks]').forEach(function (one) {
+            one.hidden = (ready.indexOf(one.getAttribute('data-ws-keeper-lacks')) === -1)
+                || (one.getAttribute('data-assistants').split(' ').indexOf(assistant) === -1);
+        });
+    }
+
+    // "Give the permission" of such a line, after a yes; the lines come back
+    // as they are then.
+    function gives() {
+        root.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-ws-keeper-give]');
+
+            if (!button) {
+                return;
+            }
+
+            window.pgConfirm({ title: button.getAttribute('data-title'), message: button.getAttribute('data-message'), confirmText: button.textContent.trim(), variant: 'primary', afterClose: true }).then(function (yes) {
+                if (!yes) {
+                    return;
+                }
+
+                var place = button.closest('[data-ws-keeper-lacks-of]');
+                var failed = function (message) {
+                    button.disabled = false;
+                    speak(button.closest('[data-ws-keeper-lacks]').querySelector('[data-ws-keeper-give-says]'), message || button.getAttribute('data-failed'), 'theme-danger');
+                };
+
+                button.disabled = true;
+                window.pgTokenFetch({ action: 'assistant_permission_give', duty: button.getAttribute('data-ws-keeper-give'), assistant: button.getAttribute('data-assistant'), app: button.getAttribute('data-app') }).then(function (answer) {
+                    if (!answer || (answer.status !== 'success')) {
+                        failed(answer && answer.message);
+                        return;
+                    }
+
+                    place.innerHTML = answer.data.html;
+
+                    if (place.hasAttribute('data-assistant')) {
+                        lacks(place.getAttribute('data-ws-keeper-lacks-of').split(' '), place.getAttribute('data-assistant'));
+                    } else {
+                        full();
+                    }
+                }, function () {
+                    failed('');
+                });
+            });
+        });
     }
 
     // The ready duties the chosen assistant cannot do are named, not offered;
@@ -555,6 +931,9 @@
                 names.push(chip.textContent);
             }
         });
+        root.querySelectorAll('[data-ws-keeper-again]').forEach(function (chip) {
+            chip.disabled = (chip.getAttribute('data-ready') !== '') && (keys.indexOf(chip.getAttribute('data-ready')) !== -1);
+        });
         line.hidden = !names.length;
         line.textContent = line.getAttribute('data-text').replace('{duties}', names.join(', '));
 
@@ -563,7 +942,9 @@
 
     function ask(button) {
         var duties = boxes().map(function (box) {
-            return { key: box.getAttribute('data-key'), ready: box.getAttribute('data-ready'), text: textOf(box).value };
+            var of = sourcesOf(box);
+
+            return { key: box.getAttribute('data-key'), ready: box.getAttribute('data-ready'), text: textOf(box).value, sources: of.sources, pictures: of.pictures };
         }).filter(function (duty) {
             return duty.text.trim() !== '';
         });
@@ -577,6 +958,11 @@
 
         if (!duties.length) {
             say('2', button.getAttribute('data-empty'), 'theme-danger');
+            return;
+        }
+
+        if (duties.some(function (duty) { return (duty.ready === 'news') && !duty.sources.length; })) {
+            say('2', button.getAttribute('data-source'), 'theme-danger');
             return;
         }
 
@@ -607,10 +993,16 @@
             }
         } else if (button.hasAttribute('data-ws-keeper-ready')) {
             pick(button);
+        } else if (button.hasAttribute('data-ws-keeper-again')) {
+            again(button);
         } else if (button.hasAttribute('data-ws-keeper-own')) {
             add('', '', '');
         } else if (button.hasAttribute('data-ws-keeper-remove')) {
             remove(button.closest('[data-ws-keeper-duty]'), true);
+        } else if (button.hasAttribute('data-ws-keeper-source-add')) {
+            sourceAdd(button.closest('[data-ws-keeper-sources]'));
+        } else if (button.hasAttribute('data-ws-keeper-source-remove')) {
+            sourceRemove(button.closest('[data-ws-keeper-source]'));
         } else if (button.hasAttribute('data-ws-keeper-ask')) {
             ask(button);
         } else if (button.hasAttribute('data-ws-keeper-test')) {
@@ -628,6 +1020,18 @@
         } else if (button.getAttribute('data-ws-model-test-do') === 'model') {
             // Its model is a field of its settings, which are not here.
             window.location.assign(button.closest('[data-settings]').getAttribute('data-settings'));
+        }
+    });
+
+    root.addEventListener('change', function (event) {
+        if (event.target.closest('[data-ws-keeper-ending]')) {
+            endWith(event.target.closest('[data-ws-keeper-duty]'), event.target);
+        }
+    });
+
+    root.addEventListener('input', function (event) {
+        if (event.target.matches('[data-ws-keeper-duty] textarea')) {
+            endingShown(event.target.closest('[data-ws-keeper-duty]'));
         }
     });
 
@@ -655,4 +1059,5 @@
 
     full();
     held();
+    root.querySelectorAll('[data-ws-keeper-sources]').forEach(sourceFull);
 })();

@@ -302,6 +302,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $columns = $table ? ws_wtable_columns((int) $table['id']) : array();
             $row = ((int) ($_POST['wt_row'] ?? 0) > 0) ? ws_wtable_row((int) ($table['id'] ?? 0), (int) $_POST['wt_row']) : null;
             $typed = (isset($_POST['cell']) && is_array($_POST['cell'])) ? $_POST['cell'] : array();
+            // The fields as they were drawn: what the person changed.
+            $was = (isset($_POST['cell_was']) && is_array($_POST['cell_was'])) ? $_POST['cell_was'] : null;
             $cells = array();
             $values = array();
 
@@ -318,7 +320,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($row) {
-                $result = ws_wtable_row_update($viewer, $table, $row, array('cells' => $cells, 'revision' => $field('revision')));
+                $result = ws_wtable_grid_row_save($viewer, $table, $row, array('cells' => $cells, 'revision' => $field('revision')), $columns, $values, $was);
             } elseif ((int) ($_POST['wt_row'] ?? 0) > 0) {
                 $result = ws_wtable_refusal('not_found', '', 404);
             } else {
@@ -334,11 +336,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // What was typed comes back into the form with each refused
                 // cell named, unless the row is gone.
                 if ($result['error'] !== 'not_found') {
+                    // On a row there already only what the person changed:
+                    // the other fields show the row as it is now.
+                    if ($row && ($was !== null)) {
+                        $values = array_intersect_key($values, array_flip(ws_wtable_grid_cells_onto($columns, array(), $was, $values)['changed']));
+                    }
+
                     $_SESSION['software']['ws_wtable_row'] = array(
                         'table'  => (int) $table['id'],
                         'row'    => $row ? (int) $row['id'] : 0,
-                        'values' => ($result['error'] === 'changed_meanwhile') ? null : $values,
+                        'values' => (($result['error'] === 'changed_meanwhile') && ($was === null)) ? null : $values,
                         'errors' => (array) ($result['errors'] ?? array()),
+                        'text'   => ws_wtable_screen_refusal_text($result),
+                        'clash'  => (array) ($result['clash'] ?? array()),
                     );
                     $back = $table_url . $back_qs . ($row ? '&row=' . (int) $row['id'] : '') . '#ws-wt-row-form';
                 }
@@ -668,14 +678,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         case 'row_cell':
             // One cell changed in the grid, on the revision its row was
-            // drawn with, answered in JSON with the row's cells as they are
+            // drawn with (another cell somebody wrote meanwhile stays),
+            // answered in JSON with the row's cells as they are
             // now (a formula or a lookup may follow the cell), also when
             // somebody changed the row meanwhile.
             $columns = $table ? ws_wtable_columns((int) $table['id']) : array();
             $column_id = (int) ($_POST['wt_column'] ?? 0);
             $row = ws_wtable_row((int) ($table['id'] ?? 0), (int) ($_POST['wt_row'] ?? 0));
             $change = isset($columns[(string) $column_id]) ? ws_wtable_grid_cell_change($column_id, $columns[(string) $column_id], $field('value'), $field('revision')) : null;
-            $result = ($change && $row) ? ws_wtable_row_update($viewer, $table, $row, $change) : ws_wtable_refusal('not_found', '', 404);
+            $was = is_string($_POST['was'] ?? null) ? array((string) $column_id => $_POST['was']) : null;
+            $result = ($change && $row) ? ws_wtable_grid_row_save($viewer, $table, $row, $change, $columns, array((string) $column_id => (string) $field('value')), $was) : ws_wtable_refusal('not_found', '', 404);
             $answer = array(
                 'ok'      => (bool) $result['ok'],
                 'error'   => (string) $result['error'],
@@ -713,12 +725,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
+            // A figure the column rounded: what was kept, told under the cell.
+            $rounded = $answer['ok'] ? ws_wtable_screen_rounded_text(array_intersect_key($columns, array($column_id => true)), array($column_id => $field('value')), false) : '';
+
+            if ($rounded !== '') {
+                $answer['message'] = $rounded;
+                $answer['rounded'] = true;
+            }
+
             header('Content-Type: application/json; charset=utf-8');
             echo pg_json_encode_answer($answer);
             exit;
 
         default:
             $back = $self_url;
+    }
+
+    // A row saved with a figure its column rounded: what was kept. A
+    // warning, as the head tells a save's notice by its state alone.
+    if (($action === 'row_save') && $result['ok']) {
+        $rounded = ws_wtable_screen_rounded_text($columns, $typed);
+
+        if ($rounded !== '') {
+            $liveform->add_warning(h($rounded));
+        }
     }
 
     go($back);
@@ -1380,6 +1410,12 @@ if (!$table) {
     $query_qs = empty($query_params) ? '' : '&' . http_build_query($query_params);
     $from = 0;
     $query_rows = null;
+    // "List every row": the table view with all its rows on one page, to
+    // read and to print; nothing is changed there, so a row carries no menu
+    // and no field.
+    $every_row = $on_table && (($_GET['rows'] ?? '') === 'all');
+    $grid_write = $can_write && !$every_row;
+    $every_qs = $every_row ? '&rows=all' : '';
 
     // An offset past the last row (the last row of the last page deleted, an
     // old link) steps back to the start of the last page that has rows.
@@ -1395,6 +1431,16 @@ if (!$table) {
         $query_rows = ws_wtable_query_rows($columns, ws_wtable_rows($id, $columns), $query);
         $from = $offset_with_rows($from, count($query_rows), 100);
         $page = $on_table ? ws_wtable_query_page($query_rows, $from, 100) : null;
+
+        if ($every_row) {
+            $from = 0;
+            $page = array('rows' => array_values($query_rows), 'next' => null);
+        }
+    } elseif ($every_row) {
+        $after = 0;
+        $after_id = 0;
+        $query_rows = array_values(ws_wtable_rows($id, $columns));
+        $page = array('rows' => $query_rows, 'next' => null);
     } else {
         $page = $on_table ? ws_wtable_rows_page($id, $columns, $after, 100, $after_id) : null;
 
@@ -1489,7 +1535,7 @@ if (!$table) {
     $people = ws_wtable_people_with_lookups(ws_wtable_people_with_links(empty($person_ids) ? array() : ws_people(array_unique($person_ids)),
         ws_wtable_link_texts($viewer, $columns, array_merge($shown_rows, $bin_rows), $linked_kept)), $lookup_targets);
     $people = ws_wtable_people_with_records($people, ws_wtable_record_names($viewer, $columns, array_merge($shown_rows, $bin_rows)));
-    $link_counts = ($can_write && !empty($page['rows'])) ? ws_wtable_link_counts($id, array_column($page['rows'], 'id')) : array();
+    $link_counts = ($grid_write && !empty($page['rows'])) ? ws_wtable_link_counts($id, array_column($page['rows'], 'id')) : array();
 
     // The rows: each column's cells take the width and alignment of the
     // type they show (a lookup or rollup that of the column it reads).
@@ -1512,12 +1558,12 @@ if (!$table) {
         $icon = array('' => '', 'asc' => ' <i class="bi bi-sort-up" aria-hidden="true"></i>', 'desc' => ' <i class="bi bi-sort-down" aria-hidden="true"></i>')[$sorted];
         // A lookup or rollup is worked out after the rows are sorted: it sorts nothing.
         $sort = ws_wtable_joined_type($column['type']) ? null : array(
-            'asc'  => $table_url . '&' . http_build_query($base_params + array('sort' => (string) (int) $column_id)) . '#ws-wt-rows',
-            'desc' => $table_url . '&' . http_build_query($base_params + array('sort' => (string) (int) $column_id, 'dir' => 'desc')) . '#ws-wt-rows',
+            'asc'  => $table_url . '&' . http_build_query($base_params + array('sort' => (string) (int) $column_id)) . $every_qs . '#ws-wt-rows',
+            'desc' => $table_url . '&' . http_build_query($base_params + array('sort' => (string) (int) $column_id, 'dir' => 'desc')) . $every_qs . '#ws-wt-rows',
             'now'  => $sorted,
         );
         $items = ws_wtable_grid_column_menu_items($column_id, $place, count($columns), $sort, !empty(ws_wtable_where_type_operators($column['type'])),
-            $can_write, $can_write && !empty(ws_wtable_screen_retype_choices($column)), (string) $column['name']);
+            $grid_write, $grid_write && !empty(ws_wtable_screen_retype_choices($column)), (string) $column['name']);
         $menu = ws_wtable_grid_menu('ws-wt-col-button', $column['name'] . ' · ' . lang('Column menu'),
             '<span class="ws-wt-cell">' . h($column['name']) . $icon . '</span><i class="bi bi-chevron-down ws-wt-col-caret" aria-hidden="true"></i>', $items);
 
@@ -1529,7 +1575,7 @@ if (!$table) {
 
     // A "+" head after the last column opens New column in the Columns drawer.
     $order_free = !$query_on;
-    $add_head = $can_write ? '<th scope="col" class="ws-wt-add-head"><button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-wt-goto="ws-wt-new-column" data-ws-wt-focus="ws_wt_new_column_name"'
+    $add_head = $grid_write ? '<th scope="col" class="ws-wt-add-head"><button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-wt-goto="ws-wt-new-column" data-ws-wt-focus="ws_wt_new_column_name"'
         . ' title="' . h(lang('New column')) . '" aria-label="' . h(lang('New column')) . '"><i class="bi bi-plus-lg" aria-hidden="true"></i></button></th>' : '';
 
     // The totals line: sum, average, smallest and largest of each number,
@@ -1539,7 +1585,7 @@ if (!$table) {
     $totals_switch = '';
 
     if (!empty($total_columns) && !empty($page['rows'])) {
-        $totals_foot = ws_wtable_grid_totals_html($columns, $totals_all ? (array) $query_rows : $page['rows'], $can_write);
+        $totals_foot = ws_wtable_grid_totals_html($columns, $totals_all ? (array) $query_rows : $page['rows'], $grid_write);
         $totals_switch = '<div class="pg-seg" role="group" aria-label="' . h(lang('Totals over')) . '">';
 
         foreach (array('page' => lang('Rows shown'), 'all' => $query_on ? lang('All matching rows') : lang('All rows')) as $key => $label) {
@@ -1549,7 +1595,8 @@ if (!$table) {
                 . ($here ? ' aria-current="true"' : '') . '>' . h($label) . '</a>';
         }
 
-        $totals_switch .= '</div>';
+        // With every row listed the two sets are the same.
+        $totals_switch = $every_row ? '' : $totals_switch . '</div>';
     }
 
     $lines = '';
@@ -1557,12 +1604,12 @@ if (!$table) {
     foreach ($page['rows'] as $row) {
         // A writer changes a text, number, money, date, checkbox or status
         // cell in the grid itself (workspace_wtable_grid.js).
-        $line = implode('', ws_wtable_grid_row_cells($columns, $shapes, $row, $people, $can_write));
+        $line = implode('', ws_wtable_grid_row_cells($columns, $shapes, $row, $people, $grid_write));
 
         $tools = '';
         $number = ws_wtable_row_label($row);
 
-        if ($can_write) {
+        if ($grid_write) {
             // A row's click, or Enter on its number, opens it in the row drawer.
             $open = $table_url . '&row=' . (int) $row['id'] . $page_qs . '#ws-wt-row-form';
             $number = '<a class="ws-wt-open" href="' . h($open) . '" aria-label="' . h(lang(array('string' => 'Row {var:1}', 'vars' => ws_wtable_row_label($row)))) . '">' . $number . '</a>';
@@ -1578,12 +1625,23 @@ if (!$table) {
                     ws_wtable_screen_delete_confirm('row', (string) $table['name'], $bin_days, (int) ($link_counts[(int) $row['id']] ?? 0))));
         }
 
-        $lines .= '<tr id="ws-wt-row-' . (int) $row['id'] . '"' . ($can_write ? ' data-ws-wt-open="' . h($open) . '" data-ws-wt-row="' . (int) $row['id'] . '" data-ws-wt-revision="' . (int) $row['revision'] . '"'
+        $lines .= '<tr id="ws-wt-row-' . (int) $row['id'] . '"' . ($grid_write ? ' data-ws-wt-open="' . h($open) . '" data-ws-wt-row="' . (int) $row['id'] . '" data-ws-wt-revision="' . (int) $row['revision'] . '"'
             . ($order_free ? ' data-ws-wt-position="' . (int) $row['position'] . '"' : '') : '') . '><td class="ws-wt-num small fg-secondary">' . $number . '</td>' . $line
-            . ($can_write ? '<td></td><td class="text-end text-nowrap">' . $tools . '</td>' : '') . '</tr>';
+            . ($grid_write ? '<td></td><td class="text-end text-nowrap">' . $tools . '</td>' : '') . '</tr>';
     }
 
     $pager = '';
+    $paper_note = '';
+    // The rows of the view: every one, or those the filter keeps.
+    $kept_count = $query_on ? count((array) $query_rows) : (int) $table['row_count'];
+
+    if ($every_row && ($kept_count > 100)) {
+        $pager .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($table_url . $query_qs) . '#ws-wt-rows">' . h(lang('Show the rows in pages')) . '</a>';
+    } elseif (!$every_row && (count($page['rows']) < $kept_count)) {
+        // Ctrl+P prints the rows of the page: the paper says so.
+        $paper_note = ws_wtable_grid_paper_note(count($page['rows']), $kept_count);
+        $pager .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($table_url . $query_qs . '&rows=all') . '#ws-wt-rows">' . h(lang('List every row')) . '</a>';
+    }
 
     if (($after > 0) || ($from > 0)) {
         $pager .= '<a class="pg-button pg-button-ghost pg-button-sm" href="' . h($table_url . $query_qs) . '#ws-wt-rows"><i class="bi bi-chevron-double-left" aria-hidden="true"></i>' . h(lang('First page')) . '</a>';
@@ -1602,10 +1660,10 @@ if (!$table) {
     } elseif ($lines === '') {
         $rows_body = ws_wtable_screen_rows_empty('rows', $can_write);
     } else {
-        $rows_body = ws_wtable_grid_style() . '<div class="ws-wt-grid" role="region" tabindex="0" aria-label="' . h(lang('Rows')) . '"><table class="table table-sm table-hover align-middle mb-0">
-            <thead><tr><th scope="col" class="ws-wt-num">#</th>' . $head . $add_head . ($can_write ? '<th scope="col" aria-label="' . h(lang('Actions')) . '"></th>' : '') . '</tr></thead>
+        $rows_body = ws_wtable_grid_style() . ws_wtable_grid_paper_style() . $paper_note . '<div class="ws-wt-grid" role="region" tabindex="0" aria-label="' . h(lang('Rows')) . '"><table class="table table-sm table-hover align-middle mb-0">
+            <thead><tr><th scope="col" class="ws-wt-num">#</th>' . $head . $add_head . ($grid_write ? '<th scope="col" aria-label="' . h(lang('Actions')) . '"></th>' : '') . '</tr></thead>
             <tbody>' . $lines . '</tbody>' . $totals_foot . '
-        </table></div>' . ((($pager !== '') || ($totals_switch !== '')) ? '<div class="pg-round d-flex flex-wrap align-items-center gap-3 p-4 border-top">' . $totals_switch . $pager . '</div>' : '');
+        </table></div>' . ((($pager !== '') || ($totals_switch !== '')) ? '<div class="pg-round d-flex flex-wrap align-items-center gap-3 p-4 border-top ws-wt-pager">' . $totals_switch . $pager . '</div>' : '');
         // The grid fills the card: the card's line is its only frame.
         $rows_grid = true;
     }
@@ -1670,10 +1728,20 @@ if (!$table) {
             if (!$edit && !$mine && $on_calendar && ((int) $column_id === $calendar_id)) {
                 $value = ws_wtable_calendar_new_value($column, $_GET['new'] ?? '');
             }
-            $error = ($mine && isset($mine['errors'][$column_id])) ? (string) $mine['errors'][$column_id] : '';
+            $error = ($mine && isset($mine['errors'][$column_id])) ? ws_wtable_screen_error_text((string) $mine['errors'][$column_id]) : '';
+
+            // Two people changed this cell: what the other one left in it.
+            if ($mine && $edit && in_array((string) $column_id, $mine['clash'], true)) {
+                $theirs = ws_wtable_screen_cell_text($column, $edit['cells'][$column_id] ?? null, $people);
+                $error = ($theirs !== '')
+                    ? lang(array('string' => 'Somebody wrote {var:1} here meanwhile. Save again to put yours in its place.', 'vars' => $theirs))
+                    : lang('Somebody emptied this meanwhile. Save again to put yours in its place.');
+            }
+
             $invalid = ($error !== '') ? ' is-invalid' : '';
             $options = (array) $column['options'];
             $hint = '';
+            $unsent = false;
 
             switch ($column['type']) {
                 case 'checkbox':
@@ -1720,6 +1788,7 @@ if (!$table) {
                     $linked = ws_wtable_link_choice_now($viewer, $column, $value, $linked_kept);
 
                     if ($linked === null) {
+                        $unsent = true;
                         $input = '<input type="text" class="pg-input pg-input-sm" id="' . $field_id . '" value="' . h(($value !== '') ? ws_wtable_link_unread_text() : '') . '" disabled>';
                         break;
                     }
@@ -1774,7 +1843,8 @@ if (!$table) {
             $fields .= '<div class="mb-3">'
                 . (($column['type'] !== 'checkbox') ? '<label class="pg-field-label" for="' . $field_id . '">' . h($column['name']) . '</label>' : '')
                 . $input
-                . (($error !== '') ? '<div class="invalid-feedback d-block">' . h(ws_wtable_screen_error_text($error)) . '</div>' : '')
+                . (($edit && !$unsent) ? '<input type="hidden" name="cell_was[' . (int) $column_id . ']" value="' . h(ws_wtable_screen_cell_to_form($column, $edit['cells'][$column_id] ?? null)) . '">' : '')
+                . (($error !== '') ? '<div class="invalid-feedback d-block">' . h($error) . '</div>' : '')
                 . (($hint !== '') ? '<div class="pg-field-help">' . h($hint) . '</div>' : '')
                 . '</div>';
         }
@@ -1785,6 +1855,7 @@ if (!$table) {
         // The row drawer: opened by a row's click, by New row, or by the
         // address's hash when a refused save comes back to it.
         $row_form = ws_wtable_grid_row_drawer(array(
+            'refused' => (string) ($mine['text'] ?? ''),
             'action' => $self_url,
             'title'  => $edit ? lang(array('string' => 'Row {var:1}', 'vars' => ws_wtable_row_label($edit))) : lang('New row'),
             'icon'   => $edit ? 'bi-pencil' : 'bi-plus-lg',
@@ -2443,7 +2514,7 @@ if (!$table) {
         $calendar_rows = $query_on ? $query_rows : ws_wtable_rows($id, $columns);
 
         $calendar_days = ws_wtable_calendar_days($calendar_month, date('Y-m-d'));
-        $placed = ws_wtable_calendar_place($columns, $calendar_rows, $calendar_id, $calendar_days);
+        $placed = ws_wtable_calendar_place($columns, $calendar_rows, $calendar_id, $calendar_days, (int) $screen_query['sort'] > 0);
         $calendar_base = $table_url . $query_qs . $calendar_qs;
         $grid = ws_wtable_calendar_grid_html($calendar_days, $placed,
             ($row_form !== '') ? $calendar_base . '&row=' : '', ($row_form !== '') ? $calendar_base . '&new=' : '');

@@ -97,3 +97,31 @@ function test_set_password_widget_refuses_a_disabled_account_link()
 	$body = substr($code, (int) $at, (int) $end - (int) $at);
 	pg_assert_contains("WHERE token = '\" . e(hash('sha256', \$token)) . \"'\" . pg_user_enabled_sql() . \" LIMIT 1\");", $body, 'a disabled account has no live link');
 }
+
+// The link of a "Forgot password" e-mail in German opened the page in the
+// site's own language: the builder of the e-mail makes it for the language
+// held. The panel's own screen takes none.
+function test_password_reset_link_opens_the_page_in_the_language_of_the_mail()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/password_reset_request.php');
+	$code = pg_test_function_source('pg_password_reset_request');
+	$start = strpos($code, 'pg_outside_mail_account_lang(');
+	$built = substr($code, $start, strpos($code, 'We received a request to reset your password', $start) - $start);
+
+	pg_assert_contains('if (!$kept_to_panel) {', $built);
+	pg_assert_contains('pg_confirm_address_path($set_password_url)', $built, 'a page in its language\'s directory');
+	pg_assert_contains("pg_tr_redirect_script_url(\$reset_link, pg_tr_active() ? pg_tr_language() : '')", $built, 'the built-in screen with pg_lang');
+	pg_assert_true(in_array('set_password.php', pg_tr_visitor_scripts(), true));
+}
+
+// The colon of "Your password must contain at least:" is the screen's own: a
+// pack that writes one too shows two.
+function test_password_rules_line_has_one_colon_in_every_language()
+{
+	pg_assert_contains("lang('Your password must contain at least') . ':", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php'));
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/*/y.json') as $file) {
+		$text = json_decode((string) file_get_contents($file), true)['Your password must contain at least'] ?? '';
+		pg_assert_same(0, preg_match('/[:：]\s*$/u', $text), basename(dirname($file)) . ': ' . $text);
+	}
+}

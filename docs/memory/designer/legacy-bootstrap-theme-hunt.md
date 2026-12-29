@@ -18,7 +18,7 @@ module: legacy_bootstrap_theme
 - Photo twins (address escaping, own style kept, video covers kept), the sheet copies' selectors, slider kinds and shapes, the twin script rows and Fancybox rows, the trial's take-back and its lock, the screen's role gate (`validate_area_access(..., 'designer')`) and token.
 
 ## What is left?
-- A carousel id is only unique within one tree: the same slider in a page and in a shared part placed on it would still share one.
+- A carousel id is only unique within one tree; a shared part whose id the page already holds is drawn with a free one (`shared-component-fresh-ids.md`).
 - A grid link in a twinned `.lightbox-grid` gets `data-lightbox` back from scripts.js; while Lightbox2's row stays on (a lightbox kept elsewhere) Lightbox2 opens it instead of Fancybox. One lightbox, the old one.
 - `pg_lbs_theme_rules()` splits declarations at a `;` inside `url(data:…;base64,…)`; a colour after such a URL in one `background` is not read.
 

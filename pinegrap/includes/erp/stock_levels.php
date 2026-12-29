@@ -189,8 +189,8 @@ function erp_stock_minimums_save($values, $user_id = 0)
 
 /**
  * What a new purchase order asks for of the products that are already on
- * another one: what each needs to get back to its minimum, less what is
- * still to come, and at least one, as an order line holds no less. Pure.
+ * another one: what brings each above its minimum, less what is still to
+ * come, and at least one, as an order line holds no less. Pure.
  *
  * @param array $rows  products rows: id, min_quantity, inventory, inventory_quantity;
  *                     set_minimum, bundle and enabled for what the sets need

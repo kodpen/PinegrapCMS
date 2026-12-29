@@ -1,6 +1,6 @@
 ---
 name: mail-box-drawer
-description: A mailbox's drawer in Site Settings › Mailboxes since #10934: head with the state pill, tabs General / Reading / Answers / Routing, the Advanced fold, routes as rows, the foot with Remove mailbox
+description: A mailbox's drawer in Site Settings › E-mail › Mailboxes: head with the state pill, tabs General / Reading / Answers / Routing, the Advanced fold, routes as rows, the foot with Remove mailbox
 ---
 
 ## How is a box's drawer laid out?

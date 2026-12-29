@@ -47,7 +47,7 @@ function test_workspace_agents_card_heading()
 
 	pg_assert_same('Workspace agents', $key);
 	pg_assert_same('Ajanlar', $turkish[$key] ?? null, 'the card is headed "Ajanlar" in Turkish, as its texts call it');
-	pg_assert_contains('Ajanlar kart', (string) ($turkish['@{var:1} is paused on the Agents card.'] ?? ''), 'which is the name other screens send people to');
+	pg_assert_contains('› Ajanlar', (string) ($turkish['@{var:1} is paused in Site Settings › Assistants and agents › Workspace agents.'] ?? ''), 'and that is the name other screens send people to');
 	pg_assert_false(strpos($card, "lang('Agents')") !== false, 'never the real-estate template\'s key');
 
 	pg_assert_same('Danışmanlar', $turkish['Agents'] ?? null, 'the template\'s estate agents keep their wording');

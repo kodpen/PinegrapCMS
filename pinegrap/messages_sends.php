@@ -219,9 +219,13 @@ if ($sends_manager) {
                 <button type="submit" name="sends_action" value="run_now" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-play" aria-hidden="true"></i>' . lang('Run now') . '</button>
             </form>';
 
-    $sends_state_line = pg_mail_job_alive()
-        ? '<span class="pg-pill pg-tone-teal">' . lang('Queue active') . '</span> ' . lang('E-mail is handed to the scheduled job (the general job or mail_job.php).')
-        : '<span class="pg-pill pg-tone-gray">' . lang('Queue inactive') . '</span> ' . lang('Neither the general job nor mail_job.php has run in the last 15 minutes, so e-mail is sent immediately.');
+    if (!pg_mail_job_alive()) {
+        $sends_state_line = '<span class="pg-pill pg-tone-gray">' . lang('Queue inactive') . '</span> ' . lang('Neither the general job nor mail_job.php has run in the last 15 minutes, so e-mail is sent immediately.');
+    } elseif (!pg_mail_job_soon()) {
+        $sends_state_line = '<span class="pg-pill pg-tone-gray">' . lang('Queue for bulk e-mail only') . '</span> ' . lang('The scheduled job comes less often than every 15 minutes, or its last runs are not known yet, so e-mail is sent immediately; many e-mails at once wait for its next run.');
+    } else {
+        $sends_state_line = '<span class="pg-pill pg-tone-teal">' . lang('Queue active') . '</span> ' . lang('E-mail is handed to the scheduled job (the general job or mail_job.php).');
+    }
 
     $sends_runs = pg_cron_last_runs();
     $sends_run = (is_array($sends_runs) && isset($sends_runs['mail_job'])) ? (int) $sends_runs['mail_job'] : 0;

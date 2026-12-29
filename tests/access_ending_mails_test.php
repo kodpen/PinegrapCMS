@@ -366,3 +366,10 @@ echo json_encode(array(function_exists("pg_order_access_folder_and_above"), func
 
 	pg_assert_same(array(true, true), $out);
 }
+
+// A subscription to a folder above renews what is inside it.
+function test_access_ending_subscription_of_a_parent_folder_renews()
+{
+	pg_assert_contains('products.private_folder IN (12, 7)', pg_access_ending_grants_sql(array(12, 7)));
+	pg_assert_contains('pg_access_ending_grants_sql(pg_order_access_folder_and_above((int) $folder_id))', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php'));
+}

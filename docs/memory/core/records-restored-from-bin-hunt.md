@@ -6,6 +6,7 @@ description: Bug hunt (2026-12-22, #18188) of what a record gets back from a Rec
 ## Does a user keep the rights on a folder while it is in the bin?
 - Yes. `pg_user_form_save_access()` (`includes/forms/user_form.php`) leaves the `aclfolder` rows of the bin and what is in it alone (`pg_user_form_written_folders()`): the folder trees of Edit User do not list them, so the form says nothing about them.
 - Symptom before: any save of Edit User while a folder was in the bin wrote "no rights" for it. The folder came back without the access the user had, a bought access and its expiration date included.
+- A form opened while the folder was in the bin and saved after its restore: the hidden field `folders_shown` names the folders the form could show, and the save leaves the others' rights alone (`pg_user_form_unshown_folders()`, #22687). Before, the restored folder lost them.
 
 ## What happens when two people restore a design at once?
 - It comes back once. `pg_recycle_restore_style()` takes a lock per style and reads the record again under it; the one who waited answers with the style the first brought back. The writes are in `pg_recycle_restore_style_write()`.

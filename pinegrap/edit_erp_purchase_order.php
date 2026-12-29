@@ -49,7 +49,7 @@ if ($_POST) {
     // Every field of the forms but the lines is one value. One posted as an
     // array counts as not given: (int) read an array account as account 1,
     // (string) the others as "Array" with a notice, into the e-mail too.
-    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'd', 'mail_to', 'mail_subject', 'mail_message')));
+    pg_request_single_values(array_merge(erp_invoice_form_single_fields(), array('erp_action', 'd', 'mail_to', 'mail_subject', 'mail_message', 'expected_date')));
 
     $action = (string) ($_POST['erp_action'] ?? 'save');
 
@@ -87,6 +87,27 @@ if ($_POST) {
         log_activity(lang(array('string' => 'erp purchase order ({var:1}) was changed', 'vars' => $order['full_number'])), $_SESSION['sessionusername']);
         $liveform->remove_form();
         $liveform = new liveform('edit_erp_purchase_order');
+        $liveform->add_notice(h(lang(array('string' => 'Purchase order {var:1} saved.', 'vars' => $order['full_number']))));
+        if (!empty($result['resend'])) {
+            $liveform->add_warning(h(lang('This order went to the supplier before the change, and they still have it as it was. E-mail it again so that they deliver the changed order.')));
+        }
+        go($self_url);
+    }
+
+    // Part of the goods has come in: the day the rest is expected still moves.
+    if ($action === 'expected') {
+        $expected_typed = trim((string) ($_POST['expected_date'] ?? ''));
+        $result = (($expected_typed !== '') && (validate_date($expected_typed) == false))
+            ? array('success' => false, 'error' => lang('Please enter a valid date.'))
+            : erp_purchase_order_expected_save($order_id, ($expected_typed === '') ? '' : prepare_form_data_for_input($expected_typed, 'date'));
+
+        if (!$result['success']) {
+            $_SESSION['software']['erp_purchase_order_expected'][$order_id] = mb_substr($expected_typed, 0, 10);
+            $liveform->mark_error('_error', h($result['error']));
+            go($self_url);
+        }
+
+        log_activity(lang(array('string' => 'erp purchase order ({var:1}) was changed', 'vars' => $order['full_number'])), $_SESSION['sessionusername']);
         $liveform->add_notice(h(lang(array('string' => 'Purchase order {var:1} saved.', 'vars' => $order['full_number']))));
         go($self_url);
     }
@@ -137,7 +158,11 @@ if ($_POST) {
     // (see $mail_result below), not at the page top out of sight.
     if ($action === 'mail') {
         $mail_to = (string) ($_POST['mail_to'] ?? '');
-        $sent = erp_purchase_order_mail_send($order_id, $mail_to, (string) ($_POST['mail_subject'] ?? ''), (string) ($_POST['mail_message'] ?? ''), (int) $user['id']);
+        // Sent once more after the first answer was lost: one e-mail.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+        $sent = pg_form_saved_once_answer('erp_purchase_order_mail', function () use ($order_id, $mail_to, $user) {
+            return erp_purchase_order_mail_send($order_id, $mail_to, (string) ($_POST['mail_subject'] ?? ''), (string) ($_POST['mail_message'] ?? ''), (int) $user['id']);
+        });
 
         if (!$sent['success']) {
             $_SESSION['software']['erp_purchase_order_mail_draft'][$order_id] = array(
@@ -294,6 +319,31 @@ if ($editable) {
             </div>';
 }
 
+// Goods still to come on an order that is no longer edited: the supplier's
+// new day for them.
+$output_expected = '';
+
+if (!$readonly && ($status_key === 'partial')) {
+    $expected_typed = $_SESSION['software']['erp_purchase_order_expected'][$order_id] ?? null;
+    unset($_SESSION['software']['erp_purchase_order_expected'][$order_id]);
+    $expected_shown = ((string) $order['expected_date'] > '0000-00-00') ? prepare_form_data_for_output((string) $order['expected_date'], 'date', false) : '';
+
+    $output_expected = '
+            <form method="post" action="' . $self_action . '" class="card my-7" autocomplete="off">
+                ' . get_token_field() . '
+                <input type="hidden" name="id" value="' . $order_id . '" />
+                <input type="hidden" name="erp_action" value="expected" />
+                <div class="card-body">
+                    <label for="expected_date" class="form-label">' . lang('Expected delivery') . '</label>
+                    <div class="d-flex flex-wrap gap-3 align-items-center">
+                        <div><input type="text" class="form-control' . (($expected_typed !== null) ? ' is-invalid' : '') . '" id="expected_date" name="expected_date" data-pg-date value="' . h(($expected_typed !== null) ? (string) $expected_typed : $expected_shown) . '" size="10" maxlength="10" autocomplete="off" aria-describedby="expected_date_help" /></div>
+                        <button type="submit" class="pg-button pg-button-quiet"><i class="bi bi-calendar-check" aria-hidden="true"></i>' . lang('Save') . '</button>
+                    </div>
+                    <div class="form-text" id="expected_date_help">' . lang('The day the rest of the goods should arrive; leave empty when none was agreed.') . '</div>
+                </div>
+            </form>';
+}
+
 // The goods: per line what was ordered, has come and is on drafts, and the
 // purchase invoices made from the order.
 $output_goods = '';
@@ -313,6 +363,7 @@ if (!empty($linked_invoices) || in_array($status_key, array('partial', 'received
     $instead_labels = erp_purchase_order_product_labels($instead_ids);
 
     $goods_rows = '';
+    $goods_codes = erp_line_product_codes($progress);
     foreach ($progress as $row) {
         $output_instead = '';
         foreach ($row['instead'] as $came) {
@@ -324,7 +375,7 @@ if (!empty($linked_invoices) || in_array($status_key, array('partial', 'received
         $goods_rows .= '
             <tr>
                 <td>' . (int) $row['line_no'] . '</td>
-                <td class="text-break">' . h($row['description']) . $output_instead . '</td>
+                <td class="text-break">' . h($row['description']) . erp_line_code_html($goods_codes[(int) $row['product_id']] ?? '', $row['description']) . $output_instead . '</td>
                 <td class="text-end text-nowrap">' . $quantity($row['ordered'], $unit) . '</td>
                 <td class="text-end text-nowrap' . ($full ? ' fg-success fw-semibold' : '') . '">' . $quantity($row['received'], $unit) . '</td>
                 <td class="text-end text-nowrap fg-secondary">' . (((float) $row['drafted'] > 0) ? $quantity($row['drafted'], $unit) : '—') . '</td>
@@ -417,9 +468,10 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
 
     if ($can_mail) {
         $output_mail_button = '<a class="pg-button pg-button-ghost" href="#erp-mail"><i class="bi bi-envelope" aria-hidden="true"></i>' . lang('E-mail') . '</a>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
         $output_mail_form = '
             <form name="mail_form" action="' . $self_action . '" method="post" class="row g-3" data-erp-send-once>
-                ' . get_token_field() . '
+                ' . get_token_field() . pg_form_saved_once_field() . '
                 <input type="hidden" name="id" value="' . $order_id . '" />
                 <input type="hidden" name="erp_action" value="mail" />
                 <div class="col-12 md:col-6 lg:col-12">
@@ -562,6 +614,7 @@ pg_page_shell([
             ' . ((!$editable && !$readonly && ($status_key === 'cancelled')) ? '<div class="form-text mb-3">' . ($received_any
                 ? lang('A cancelled order is not changed. Goods have already come in against it, so "Open again" brings back its received status and its lines stay as they are.')
                 : lang('A cancelled order is not changed; "Open again" makes it editable.')) . '</div>' : '') . '
+            ' . $output_expected . '
             ' . $output_body . '
             ' . $output_goods . '
         </div>

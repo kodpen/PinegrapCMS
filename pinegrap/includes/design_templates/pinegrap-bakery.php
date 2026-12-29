@@ -273,7 +273,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Bakery Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the bakery.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

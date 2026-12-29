@@ -163,7 +163,7 @@ function pg_install_ui_design_chosen($fields, $data)
         . '<button type="button" class="pg-button pg-button-quiet pg-button-sm pg-design-theme-all" id="pg_design_theme_all" aria-haspopup="dialog"><i class="bi bi-grid" aria-hidden="true"></i>' . h(lang('All themes')) . '</button>'
         . '<script type="application/json" id="pg_design_theme_data">' . $data . '</script>'
         . '</div>'
-        . '<div class="pg-field-help">' . h(lang('You can change both later in the editor, under Settings, Design, Theme.')) . '</div>'
+        . '<div class="pg-field-help">' . h(lang('You can change both later in the editor, under Settings › Theme.')) . '</div>'
         . '</div>'
         . '</div>';
 }

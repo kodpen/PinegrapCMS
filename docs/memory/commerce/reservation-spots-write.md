@@ -10,10 +10,11 @@ module: reservation_spots
 - Architect (2026-12-13, #15309): no unique key on the table; each write of a date runs under one named lock, `GET_LOCK(pg_reservation_spots_lock_name(database, event, date), 10)`. A lock not had in 10 seconds stops nothing: the write goes on and one Site Log line says so.
 - Several rows of one date found under the lock are reduced to one (see below). `get_calendar_event()` reads unchanged.
 - Before that, two first reservations of one date completing at once each found no row and inserted one, and the reader took whichever came first, so sold places showed free again.
-- Before PR #1082 (issue #734) the first row was written as initial − 1, so a first booking of 3 seats left 9 of 10 and the event oversold by quantity − 1.
 - Before the reservations hunt (2026-12-12) the take was a plain `number_of_remaining_spots - n` on the unsigned column: a date that sold out while the payment was pending hit MySQL error 1690 and the completion stopped with "Query failed.".
 - An order line named in the call keeps the places it got (`order-places-taken.md`).
 - A write that turns the date full, or opens it, for a ticket kind marks the page cache (`platform/page-cache-customer-posts.md`).
+- A `give` first covers the date's orders sold without a place (`oversold-place-covers-order.md`): `$order_item_id` is then the line that gives, and the return is whether places went on sale.
+- A `give` never lifts the date above the event's initial places (`event-places-restore-note.md`).
 - `$had` is set to the places the date had before the write; an order that asked more raises the `oversold` bell (`paid-order-stock-gone.md`, #18222).
 
 ## How is a date with several rows counted?

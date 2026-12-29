@@ -22,13 +22,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 
 /**
- * Whether a site can have a keeper at all. Off until a keeper can run: no
- * row is drawn, its screen says one sentence and none can be set up. data/config.php names true
- * for a test server. The step that turns it on adds the row pgset-ws-keeper
- * to the search of the settings (includes/settings/registry.php).
+ * Whether a site can have a keeper at all. data/config.php can name false:
+ * then no row is drawn, its screen says one sentence, none can be set up and
+ * one that was set up runs nothing.
  */
 if (!defined('WS_SITE_KEEPER_OPEN')) {
-    define('WS_SITE_KEEPER_OPEN', false);
+    define('WS_SITE_KEEPER_OPEN', true);
 }
 
 /**
@@ -143,7 +142,7 @@ function ws_site_keeper_agent_refusal($key)
     }
 
     if (!ws_agent_asked_only($agent['id'])) {
-        return lang('Turn on "Works only on what it is asked" for this agent first (Settings > Application, AI agent tab).');
+        return lang('Turn on "Works only on what it is asked" for this agent first (System tools › Application Access, the application\'s AI agent tab).');
     }
 
     $app = ws_claude_app((int) $agent['app_id']);
@@ -295,6 +294,13 @@ function ws_site_keeper_move($viewer, $to, $now)
         'ended'  => lang('the Site keeper was removed'),
     );
     log_activity($said[$to]);
+
+    // The next panel page asks the licence again, by which the service hears
+    // of a pause and an end (site_keeper_heartbeat.php).
+    // No session is open under cron, where PHP 7.1 warns at the name alone.
+    if (isset($_SESSION['software']['settings']['license'])) {
+        unset($_SESSION['software']['settings']['license']);
+    }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
     ws_site_keeper_duties_sync($now);

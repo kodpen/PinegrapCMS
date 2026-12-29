@@ -104,6 +104,7 @@ function pg_image_editor_strings_core()
         // Save leaves the canvas open: the line over the stage says it.
         'saved'          => lang('Saved'),
         'saveError'      => lang('The image could not be saved.'),
+        'saveTooLarge'   => lang('This is larger than the server takes, so nothing was saved. Take out some pictures or use smaller ones, then try again.'),
         // A new canvas sent before anything was put on it.
         'canvasEmpty'    => lang('The canvas is empty. Add something to it first.'),
         'done'           => lang('Done'),
@@ -3492,6 +3493,8 @@ function pg_file_versions_entry($row, $current, $user)
         'width'   => (int) $row['width'],
         'height'  => (int) $row['height'],
         'size'    => convert_bytes_to_string((int) $row['size']),
+        // A presentation's version is no picture the stage could show.
+        'preview' => (string) $row['format'] !== 'pptx',
         'current' => $current);
 }
 
@@ -3502,7 +3505,7 @@ function pg_file_versions_entry($row, $current, $user)
  */
 function pg_image_editor_action_versions($request, $user)
 {
-    $file = pg_image_editor_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
+    $file = pg_image_editor_canvas_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
 
     if ($file['refusal']) {
         return $file['refusal'];
@@ -3558,7 +3561,7 @@ function pg_image_editor_action_picture($request, $user)
  */
 function pg_image_editor_action_restore($request, $user)
 {
-    $file = pg_image_editor_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
+    $file = pg_image_editor_canvas_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
 
     if ($file['refusal']) {
         return $file['refusal'];
@@ -3581,7 +3584,9 @@ function pg_image_editor_action_restore($request, $user)
     // first, as a save would keep it.
     $outside = $newest && !pg_file_versions_matches_file($newest, $file['path']);
 
-    if ($outside && !pg_file_versions_add($file_id, $file['path'], '', 'save', $user['id'])) {
+    $pptx = (pg_image_editor_canvas_kind_of((string) $file['row']['name']) === 'pptx') ? 'pptx' : '';
+
+    if ($outside && !pg_file_versions_add($file_id, $file['path'], '', 'save', $user['id'], false, $pptx)) {
         return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));
     }
 
@@ -3605,7 +3610,7 @@ function pg_image_editor_action_restore($request, $user)
         // words over its scenes, a PDF of the scenes none, as action
         // animation writes them.
         $restore = pg_file_versions_restore_row($row);
-        pg_file_versions_add($file_id, $file['path'], $restore['doc_json'], $restore['source'], $user['id'], (int) $row['redacted'] === 1, $restore['format']);
+        pg_file_versions_add($file_id, $file['path'], $restore['doc_json'], $restore['source'], $user['id'], (int) $row['redacted'] === 1, ($restore['format'] !== '') ? $restore['format'] : $pptx);
         pg_file_versions_prune($file_id);
 
         if ($restore['format'] === '') {
@@ -3637,7 +3642,7 @@ function pg_image_editor_action_restore($request, $user)
  */
 function pg_image_editor_action_delete_version($request, $user)
 {
-    $file = pg_image_editor_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
+    $file = pg_image_editor_canvas_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
 
     if ($file['refusal']) {
         return $file['refusal'];
@@ -3719,6 +3724,7 @@ function pg_image_editor_strings_artboard()
         'importSite'        => lang('From the site'),
         'importError'       => lang('This file cannot be imported.'),
         'importRefused'     => lang('{name} cannot be imported: Import takes pictures, SVG drawings, MP4 or WebM videos and sounds.'),
+        'importHeic'        => pg_image_heic_refusal('{name}'),
         'importBroken'      => lang('{name} cannot be opened as a picture.'),
         // The sign over the window while a file is dragged over it.
         'dropLayer'         => lang('Drop to add as a layer'),
@@ -4309,7 +4315,7 @@ function pg_image_editor_pptx_open($file_id, $user)
             'url'     => PATH . encode_url_path($file['row']['name']) . '?v=' . (int) @filemtime($file['path']),
             'replace' => $file['replace'],
             'notice'  => ''),
-        'versions' => 0,
+        'versions' => count(pg_file_versions_rows((int) $file['row']['id'])),
         'doc'      => $doc,
         'base'     => 0,
         'version'  => pg_file_versions_newest_no((int) $file['row']['id']),
@@ -9694,8 +9700,8 @@ function pg_image_editor_strings_resize()
 // -- Looks (pg_image_editor_looks.js) --
 
 /**
- * The Looks part of the Canvas tool's panel: its name, Shuffle and the
- * fixed looks' names.
+ * The Looks part of the Canvas tool's panel: its name, Shuffle, the
+ * fixed looks' names and what an applied look says of locked layers.
  *
  * @return array key => translated text
  */
@@ -9710,6 +9716,9 @@ function pg_image_editor_strings_looks()
         'lookNight'   => lang('Night'),
         'lookPastel'  => lang('Pastel'),
         'lookMono'    => lang('Monochrome'),
+        // After a look is applied, here and by the assistant.
+        'lookLeftOne' => lang('1 locked layer kept its colours and font.'),
+        'lookLeft'    => lang(array('string' => '{var:1} locked layers kept their colours and fonts.', 'vars' => '{n}')),
     );
 }
 

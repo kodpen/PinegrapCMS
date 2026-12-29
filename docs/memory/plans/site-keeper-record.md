@@ -20,7 +20,7 @@ description: Steps SK1 and SK1b of plans/site-keeper.md: the table ws_site_keepe
 
 ## Who reads it, and when is it shown?
 - Administrators alone read and change the keeper, over the API too.
-- The row on Workspace › Assistants stays out on every site until SK14 turns a switch in the code; until then an assistant says nothing of the keeper. From then it answers as `site-keeper-offered.md` says.
+- The row on Workspace › Assistants stays out on every site until SK14 turns a switch in the code. What an assistant says of the keeper, before and after: `workspace/site-keeper-asked.md`.
 
 ## Which channel does the keeper report in?
 - Architect (2026-12-27), met by SK2: the box "Complete with an assistant" must report to a channel, where its work card and proposals stand. One channel for the whole keeper, chosen by the administrator at the set-up beside "Report to", kept in the record's report text; no column. None chosen: no duty is made, and the reason is said. A changed channel is asked again by SK4.

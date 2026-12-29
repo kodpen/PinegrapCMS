@@ -15,7 +15,7 @@ description: Bug hunt of the translations an assistant's job writes (2026-12-19)
 
 ## What was read clean?
 - Merge: ids the record does not use are refused; texts are cleaned as the store writes them, so Undo's stale check passes; length is counted in characters (`mb_strlen`).
-- Stale check on Undo and Apply: a person's edit on the Translations screen is saved `reviewed` with its text, so the whole-map compare refuses, and a reviewed text is refused by the check; a changed source text gets a new string id, so the map differs.
+- Stale check on Undo and Apply: a person's edit on the Translations screen is saved `reviewed` with its text, so the compare of the text refuses, and a reviewed text is refused by the check; a changed source text gets a new string id, so the map differs.
 - Gate: every language of a change must be one the box keeps; scope codes are lowercased on save and all 60 known codes fit its pattern. "Do not touch" maps the kind to its page or record.
 - Who: role 2 or above; `pg_folder_edit_access()` lets roles 0–2 edit every folder, so the folder test adds nothing for them. A record gone meanwhile reads "The record is gone."
 - Write: an empty text deletes only a `machine` row; `pg_tr_save_translation()` keeps a reviewed row; pages and the page cache are marked.

@@ -14,9 +14,12 @@
  *   groups      id => product ids
  *   offers      id => column => value, with 'rule' (products, quantity,
  *               subtotal), 'conditions' (type, int_value, text_value) and
- *               'actions' (offer_actions columns)
+ *               'actions' (offer_actions columns, 'methods': the shipping
+ *               methods a delivery discount names)
  *   lines       product, quantity, to (the recipient's id, 0 for none)
+ *   deliveries  recipient's id => ship_tos columns
  *   code        the order's offer code
+ *   contact     the contact groups of the signed-in customer (a guest)
  *   passes      how often the offers are applied (2)
  *
  * The recipient mode is the second argument: 'multi-recipient' (the default)
@@ -65,6 +68,9 @@ $tables = array(
 	'offer_actions' => "id INTEGER PRIMARY KEY, name DEFAULT '', type DEFAULT 'discount product', discount_order_amount INTEGER DEFAULT 0, discount_order_percentage INTEGER DEFAULT 0, discount_product_product_id INTEGER DEFAULT 0, discount_product_group_id INTEGER DEFAULT 0,"
 		. " discount_product_target DEFAULT '', discount_product_amount INTEGER DEFAULT 0, discount_product_percentage INTEGER DEFAULT 0, add_product_product_id INTEGER DEFAULT 0, add_product_quantity INTEGER DEFAULT 0, add_product_discount_amount INTEGER DEFAULT 0,"
 		. ' add_product_discount_percentage INTEGER DEFAULT 0, discount_shipping_percentage INTEGER DEFAULT 0',
+	'offer_actions_shipping_methods_xref' => 'offer_action_id INTEGER, shipping_method_id INTEGER',
+	'user' => 'user_id INTEGER PRIMARY KEY, user_email DEFAULT \'\', user_contact INTEGER DEFAULT 0',
+	'contacts_contact_groups_xref' => 'contact_id INTEGER, contact_group_id INTEGER',
 );
 
 foreach ($tables as $name => $columns) {
@@ -134,17 +140,24 @@ function array_finder($rows, $key, $value)
 	return null;
 }
 
-// A guest, one currency, no member and no ladder of the ERP.
-function pg_buyer() { return array('named' => false, 'signed_in' => false, 'id' => 0, 'contact_id' => 0, 'member' => false); }
+// A guest, or the customer of the case; one currency, no ladder of the ERP.
+function pg_buyer() { global $buyer_id; return array('named' => ($buyer_id > 0), 'signed_in' => ($buyer_id > 0), 'id' => $buyer_id, 'contact_id' => $buyer_id, 'member' => false); }
 function pg_market_cart_offer_row($row) { return $row; }
 function pg_market_cart_step() { return 1; }
 function pg_market_cart_member_prices($prices) { return $prices; }
 function pg_round_to_step($amount, $step) { return $amount; }
 function pg_market_cart_round($amount) { return $amount; }
 function pg_cart_line_offer_row($row) { return $row; }
+function pg_market_cart() { return array(); }
+// The products track no stock: a gift is given in full.
+function pg_offer_gift_units($order_id, $product_id, $wanted) { return $wanted; }
+function pg_market_cart_tiers_for($market, $tiers) { return $tiers; }
+function pg_cart_new_line_price($product_id, $ship_to_id, $price) { return $price; }
+function pg_cart_line_price($line_id, $price) { return $price; }
 function pg_live_page_name($id) { return ''; }
 
 $source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+$source = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/offer_gift_stock.php');", '', $source);
 $source = str_replace(
 	array('mysqli_fetch_assoc(', 'mysqli_num_rows(', 'mysqli_query(db::$con, ', 'function pg_erp_member_prices(', 'function pg_offer_products_by_group('),
 	array('offer_cart_fetch(', 'offer_cart_count(', 'db_q(', 'function offer_cart_member_prices(', 'function offer_cart_products_by_group('),
@@ -166,6 +179,7 @@ $file = tempnam(sys_get_temp_dir(), 'pgoffer');
 file_put_contents($file, $source);
 require $file;
 unlink($file);
+require PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_checkout.php';
 
 $out = array();
 // Offers, rules and orders keep their ids apart from one case to the next: the
@@ -180,6 +194,16 @@ foreach ($cases as $name => $case) {
 	$offset += 100;
 	$_SESSION = array('ecommerce' => array('order_id' => $offset));
 	offer_cart_insert('orders', array('id' => $offset, 'special_offer_code' => $case['code'] ?? ''));
+
+	$buyer_id = isset($case['contact']) ? $offset : 0;
+
+	if ($buyer_id) {
+		offer_cart_insert('user', array('user_id' => $buyer_id, 'user_contact' => $buyer_id));
+
+		foreach ($case['contact'] as $group_id) {
+			offer_cart_insert('contacts_contact_groups_xref', array('contact_id' => $buyer_id, 'contact_group_id' => $group_id));
+		}
+	}
 
 	foreach ($case['products'] as $id => $product) {
 		offer_cart_insert('products', array('id' => $id, 'name' => 'P' . $id) + (is_array($product) ? $product : array('price' => $product)));
@@ -211,7 +235,12 @@ foreach ($cases as $name => $case) {
 		}
 
 		foreach ($offer['actions'] as $action) {
-			offer_cart_insert('offers_offer_actions_xref', array('offer_id' => $offer_id, 'offer_action_id' => offer_cart_insert('offer_actions', $action)));
+			$action_id = offer_cart_insert('offer_actions', array_diff_key($action, array('methods' => 1)));
+			offer_cart_insert('offers_offer_actions_xref', array('offer_id' => $offer_id, 'offer_action_id' => $action_id));
+
+			foreach ($action['methods'] ?? array() as $method_id) {
+				offer_cart_insert('offer_actions_shipping_methods_xref', array('offer_action_id' => $action_id, 'shipping_method_id' => $method_id));
+			}
 		}
 	}
 
@@ -221,7 +250,7 @@ foreach ($cases as $name => $case) {
 		$to = $line['to'] ?? 0;
 
 		if ($to && !db_value('SELECT id FROM ship_tos WHERE id = ' . (int) $to)) {
-			offer_cart_insert('ship_tos', array('id' => $to, 'order_id' => $offset));
+			offer_cart_insert('ship_tos', array('id' => $to, 'order_id' => $offset) + ($case['deliveries'][$to] ?? array()));
 		}
 
 		$ids[] = offer_cart_insert('order_items', array(
@@ -235,22 +264,16 @@ foreach ($cases as $name => $case) {
 	}
 
 	$offer_ids = array_map('intval', db_values('SELECT DISTINCT offer_id FROM order_items WHERE offer_id > 0 ORDER BY offer_id'));
-	$shown = array();
-
-	foreach (array_keys($case['offers']) as $id) {
-		foreach (db_items('SELECT offer_actions.* FROM offer_actions INNER JOIN offers_offer_actions_xref ON offer_action_id = offer_actions.id WHERE offer_id = ' . ($offset + $id)) as $action) {
-			if ((pg_offer_action_target($action) === 'cheapest') && validate_offer($offset + $id) && pg_offer_cheapest_applies($offset + $id, $case['offers'][$id]['scope'] ?? 'order', $action)) {
-				$shown[] = $id;
-			}
-		}
-	}
 
 	$out[$name] = array(
 		// What each line of the case comes to, in the order it was given.
 		'totals' => array_map(function ($id) { return (int) db_value('SELECT price * quantity FROM order_items WHERE id = ' . $id); }, $ids),
 		'prices' => array_map(function ($id) { return (int) db_value('SELECT price FROM order_items WHERE id = ' . $id); }, $ids),
 		'offers' => array_map(function ($id) use ($offset) { return $id - $offset; }, $offer_ids),
-		'shown'  => $shown,
+		// The offers the cart, the checkout and the storefront API name.
+		'shown'  => array_map(function ($offer) use ($offset) { return (int) $offer['id'] - $offset; }, pg_sw_list_checkout_applied_offers($offset)),
+		'used'   => array_map(function ($offer) use ($offset) { return (int) $offer['id'] - $offset; }, pg_order_used_offers($offset)),
+		'pending' => array_map(function ($id) use ($offset) { return (int) $id - $offset; }, array_keys($result['pending_offers'])),
 		'upsell' => array_map(function ($id) use ($offset) { return (int) $id - $offset; }, array_keys($result['upsell_offers'])),
 	);
 }

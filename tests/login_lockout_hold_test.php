@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/waf.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 // A lock opened 30 seconds before a whole hour still holds after it.
 function test_login_lockout_hold_runs_from_its_start()
@@ -45,4 +46,31 @@ function test_login_lockout_uses_the_hold()
 
 	$state = pg_test_function_source('pg_login_lock_state');
 	pg_assert_contains("waf_rate_hold_state(\$subject, 'locku', \$limits['lockout'])", $state);
+}
+
+// Both logs name a closed address in the panel's language, whatever language
+// the sign-in page of the visitor speaks; an account by what was typed.
+function test_login_lockout_names_the_address_for_the_shop()
+{
+	$out = pg_test_php_run('
+		$page = "de:";
+		$out = array();
+		class LockedOut extends Exception {}
+		function lang($text) { global $page; return $page . (is_array($text) ? str_replace(array("{var:1}", "{var:2}"), $text["vars"] ?? array("", ""), $text["string"]) : $text); }
+		function pg_staff_lang($build) { global $page; $was = $page; $page = ""; $said = $build(); $page = $was; return $said; }
+		function pg_log_lang($text) { return pg_staff_lang(function () use ($text) { return lang($text); }); }
+		function pg_login_throttle_enabled() { return true; }
+		function pg_login_throttle_limits() { return array("attempts" => 10, "attempts_address" => 50, "window" => 900, "lockout" => 3600); }
+		function pg_login_throttle_subjects($name) { return ($name === "") ? array("a" => "203.0.113.9") : array("a" => "203.0.113.9", "u" => $name); }
+		function pg_login_throttle_deny($limits) { throw new LockedOut(); }
+		function waf_rate_sweep() {}
+		function waf_rate_record($subject, $bucket, $window) { return 51; }
+		function waf_rate_hold($subject, $bucket) {}
+		function log_activity($text, $user) { $GLOBALS["out"][] = $text; }
+		function waf_log_event($action, $rule, $category, $score, $target, $matched) { $GLOBALS["out"][] = $target; }
+		' . pg_test_function_source('pg_login_record_failure') . '
+		foreach (array("", "ada") as $name) { try { pg_login_record_failure($name); } catch (LockedOut $e) {} }
+		echo json_encode($out);');
+
+	pg_assert_same(array('sign-in locked for this address after 50 failed attempts', 'this address', 'sign-in locked for ada after 10 failed attempts', 'ada'), $out);
 }

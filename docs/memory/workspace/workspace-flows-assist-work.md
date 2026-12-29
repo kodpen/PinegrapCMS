@@ -8,7 +8,7 @@ description: Tasks with their parts, task notes, scheduled actions and drafted p
 - They come by the instruction's words or `load_tools` (`-reading.md`), the groups `task`, `schedule`, `post`.
 
 ## Which level does each ask?
-- A task and a note are the changes `task` and `task_note` create of the area "Workspace": a row on the work card at "Proposes", written at once at "Applies". The task stands in the report channel; without assignees it is the person's the flow runs for. One written at "Applies" has no Undo, as every new task of a channel.
+- A task and a note are the changes `task` and `task_note` create of the area "Workspace": a row on the work card at "Proposes", written at once at "Applies". The task stands in the report channel; without assignees it is the person's the flow runs for. One written at "Applies" has "Undo" (`undo-new-task-note-event.md`).
 - A scheduled action asks the area "Workspace" to propose and the person's right to build flows. Whatever the level, it waits on the card as a flow draft: only the person the flow runs for sees "Open as a flow" and publishes it on the canvas. "Approve all", the deciders and the end of the time never open it, and the second pair of eyes is not asked about it.
 - A post's draft is written into the site at once, so only where "Blog and collection records" (a folder of article pages: "New page") is at "Applies", inside the box's hours, and with no second pair of eyes. Elsewhere the tool names `propose_record` or `propose_page`, whose post waits as a proposal.
 
@@ -23,5 +23,8 @@ description: Tasks with their parts, task notes, scheduled actions and drafted p
 
 ## What does a trial do?
 - A task and a note are kept as trial proposals; the other tools do nothing and say so.
+
+## How do the boxes after it read what it made?
+- In items, titles and report: new records and bulk changes share an item of record 0: `ws_assist_work_items_each()` gives a row each, named, with the record made (one not made: its kind alone).
 
 Related: docs/memory/workspace/workspace-flows-assist-areas.md, docs/memory/workspace/workspace-flows-assist-made.md, docs/memory/workspace/workspace-scheduled-draft-ai.md, docs/memory/workspace/workspace-ai-post-tools.md

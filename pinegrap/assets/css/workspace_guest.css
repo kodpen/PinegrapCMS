@@ -159,6 +159,7 @@ body.pg-guest {
   color: var(--pg-fg-2);
 }
 
+.pg-guest-note-again,
 .pg-guest-note-closed {
   display: flex;
   flex-direction: column;
@@ -167,6 +168,7 @@ body.pg-guest {
   color: var(--pg-fg-body);
 }
 
+.pg-guest-note-again > .bi,
 .pg-guest-note-closed .bi {
   font-size: 2rem;
   color: var(--pg-fg-2);
@@ -283,7 +285,7 @@ body.pg-guest {
   display: flex;
   min-width: 0;
   max-width: 100%;
-  margin: .25rem 0 .1rem;
+  margin: .3rem 0;
   padding-bottom: .4rem;
 }
 
@@ -2210,7 +2212,7 @@ body.pg-guest:has(> .pg-sb) {
 .pg-sb-tone-rose { --pg-sb-tone: var(--pg-tone-rose); }
 .pg-sb-tone-violet { --pg-sb-tone: var(--pg-tone-violet); }
 
-@media (max-width: 767.98px) {
+@media screen and (max-width: 767.98px) {
   .pg-sb-ends-wide {
     display: none;
   }
@@ -2297,6 +2299,92 @@ body.pg-guest:has(> .pg-sb) {
 
   .pg-sb-pick-item > .pg-sb-count {
     margin-inline-start: auto;
+  }
+}
+
+/* On paper the whole board is handed over: every column, in rows of as many
+   as fit, where a screen scrolls sideways or a phone shows one at a time. */
+@media print {
+  /* The page marks a dark device's look on its root, and Bootstrap's rule for
+     it stands above this layer: ink is dark either way. */
+  html {
+    color-scheme: light !important;
+  }
+
+  /* The guest's conversation: every message, not the window's height. */
+  html,
+  body.pg-guest,
+  .pg-guest-app {
+    height: auto;
+  }
+
+  .pg-guest-app {
+    display: block;
+  }
+
+  .pg-guest-log {
+    display: block;
+    overflow: visible;
+  }
+
+  .pg-guest-msg {
+    margin-bottom: .75rem;
+    break-inside: avoid;
+  }
+
+  .pg-guest-msg.pg-guest-mine {
+    margin-inline-start: auto;
+  }
+
+  .pg-guest-foot,
+  .pg-guest-actions {
+    display: none;
+  }
+
+  /* A box that scrolls on a screen: its rows, columns and lines are all
+     printed; a table wider than the sheet makes the browser scale it down. */
+  .ws-table-wrap,
+  .ws-code pre {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ws-table > :not(caption) > * > * {
+    min-width: 0;
+    padding-inline: .35rem;
+  }
+
+  .ws-code pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  /* Room kept under the last card is carried over to an empty sheet. */
+  .pg-guest-shared,
+  .pg-sb,
+  .pg-sb-cols,
+  .pg-sb-col {
+    padding-bottom: 0;
+  }
+
+  .pg-sb-cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+    gap: 1.25rem .75rem;
+    overflow: visible;
+  }
+
+  /* The gap between two cards is left out where a sheet ends between them,
+     yet counted in the row's height: it is taken off under the column, and
+     the gap between two rows of columns is that much larger. */
+  .pg-sb-col {
+    width: auto;
+    min-width: 0;
+    margin-bottom: -.5rem;
+  }
+
+  .pg-sb-card {
+    break-inside: avoid;
   }
 }
 

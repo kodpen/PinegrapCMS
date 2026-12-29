@@ -344,6 +344,7 @@ function pg_explorer_handle_create_folder($type, $request, $user)
             '" . e($user['id']) . "')");
 
     $new_folder_id = mysqli_insert_id(db::$con);
+    pg_audit_record('create', 'folder', (int) $new_folder_id);
 
     log_activity(lang(array('string' => 'folder ({var:1}) was created', 'vars' => array($name))), $_SESSION['sessionusername']);
 
@@ -601,6 +602,7 @@ function pg_explorer_handle_rename($type, $request, $user)
                 respond(array('status' => 'error', 'message' => lang('That name is already in use. Please choose a different name.')));
             }
 
+            $audit_before = pg_audit_fetch('folder', $item_id);
             db(
                 "UPDATE folder SET
                     folder_name = '" . e($name) . "',
@@ -608,6 +610,7 @@ function pg_explorer_handle_rename($type, $request, $user)
                     folder_user = '" . e($user['id']) . "'
                 WHERE folder_id = '" . e($item_id) . "'");
 
+            pg_audit_record('update', 'folder', (int) $item_id, $audit_before);
             log_activity(lang(array('string' => 'folder ({var:1}) was modified', 'vars' => array($name))), $_SESSION['sessionusername']);
 
             pg_tr_owner_auto_saved('gallery_album', $item_id, $user['id']);
@@ -771,38 +774,39 @@ function pg_explorer_handle_rename($type, $request, $user)
 // Why a page may not be moved, '' when it may: a draft leaves the Drafts
 // folder only through Publish in the Page Design Studio, which reads its
 // approval, experiment and bundle holds; a page moved into the Drafts folder
-// would be a draft with no folder to return to. Pure.
-function pg_explorer_move_page_refusal($page_folder, $target_id, $draft_folder)
+// would be a draft with no folder to return to. No page is filed under the
+// Workspace's folder, as the page form refuses it: $in_workspace is
+// pg_page_folder_in_workspace() of the target. Pure.
+function pg_explorer_move_page_refusal($page_folder, $target_id, $draft_folder, $in_workspace = false)
 {
     $draft_folder = (int) $draft_folder;
 
-    if ($draft_folder <= 0) {
-        return '';
+    if ($draft_folder > 0) {
+        if ((int) $page_folder === $draft_folder) {
+            return 'draft';
+        }
+
+        if ((int) $target_id === $draft_folder) {
+            return 'into_drafts';
+        }
     }
 
-    if ((int) $page_folder === $draft_folder) {
-        return 'draft';
-    }
-
-    if ((int) $target_id === $draft_folder) {
-        return 'into_drafts';
-    }
-
-    return '';
+    return ($in_workspace && ((int) $page_folder !== (int) $target_id)) ? 'workspace' : '';
 }
 
 // Why a page may not be copied into a folder (Paste, Duplicate, a folder's
 // copy), '' when it may: the move's own rule, since a copy of a draft outside
 // the Drafts folder is on the site as a moved one would be. A copy made in
 // its original's folder stays what the original is, so a draft copied among
-// the drafts is a draft. Pure.
-function pg_explorer_copy_page_refusal($page_folder, $target_id, $draft_folder)
+// the drafts is a draft; in the Workspace's folder it would be a new page
+// there, so it is refused beside its original too. Pure.
+function pg_explorer_copy_page_refusal($page_folder, $target_id, $draft_folder, $in_workspace = false)
 {
     if ((int) $page_folder === (int) $target_id) {
-        return '';
+        return $in_workspace ? 'workspace' : '';
     }
 
-    return pg_explorer_move_page_refusal($page_folder, $target_id, $draft_folder);
+    return pg_explorer_move_page_refusal($page_folder, $target_id, $draft_folder, $in_workspace);
 }
 
 // The words of a move's or a copy's refusal, '' for none; $name is the
@@ -815,6 +819,10 @@ function pg_explorer_page_refusal_message($refusal, $name)
 
     if ($refusal === 'into_drafts') {
         return lang(array('string' => '{var:1} was not moved to the Drafts folder. A page becomes a draft in the Page Design Studio.', 'vars' => array($name)));
+    }
+
+    if ($refusal === 'workspace') {
+        return pg_page_workspace_text();
     }
 
     return '';
@@ -869,6 +877,7 @@ function pg_explorer_handle_move($type, $request, $user)
     $held = pg_explorer_refused_files($items, $user, true);
     $unread = pg_explorer_bin_unread($items, $user, pg_explorer_folder_map());
     $origins = ($unread['file'] || $unread['folder']) ? pg_explorer_restore_origins($items) : array();
+    $in_workspace = pg_page_folder_in_workspace($target_id);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 
@@ -951,7 +960,7 @@ function pg_explorer_handle_move($type, $request, $user)
                     break;
                 }
 
-                $refusal = pg_explorer_move_page_refusal($page['page_folder'], $target_id, pg_page_draft_folder_id(false));
+                $refusal = pg_explorer_move_page_refusal($page['page_folder'], $target_id, pg_page_draft_folder_id(false), $in_workspace);
 
                 if ($refusal !== '') {
                     $errors[] = pg_explorer_page_refusal_message($refusal, pg_explorer_own_name($page['page_name'], $item_id));
@@ -1025,6 +1034,12 @@ function pg_explorer_handle_move($type, $request, $user)
                     break;
                 }
 
+                // Its pages would go into the Workspace's folder with it.
+                if (((int) $folder['folder_parent'] != $target_id) && pg_folder_brings_pages($item_id, $target_id)) {
+                    $errors[] = pg_explorer_own_name($folder['folder_name'], $item_id) . ': ' . pg_page_workspace_text();
+                    break;
+                }
+
                 // Two folders of one name side by side cannot be told apart,
                 // so a folder whose name a child of the target already has
                 // stays where it is, compared as Rename compares. Asked per
@@ -1044,6 +1059,7 @@ function pg_explorer_handle_move($type, $request, $user)
 
                     pg_cloudflare_note_files(array(), array($item_id));
 
+                    $audit_before = pg_audit_fetch('folder', $item_id);
                     db(
                         "UPDATE folder SET
                             folder_parent = '" . e($target_id) . "',
@@ -1051,6 +1067,9 @@ function pg_explorer_handle_move($type, $request, $user)
                             folder_timestamp = UNIX_TIMESTAMP(),
                             folder_user = '" . e($user['id']) . "'
                         WHERE folder_id = '" . e($item_id) . "'");
+
+                    // Before the row gets its own name back from the bin.
+                    pg_audit_record($from_bin ? 'restore' : 'update', 'folder', $item_id, $audit_before);
 
                     // Levels below the moved folder shift with it.
                     pg_explorer_change_level($item_id, $target_level + 1);
@@ -1113,6 +1132,9 @@ function pg_explorer_handle_move($type, $request, $user)
             ? lang(array('string' => '{var:1} item was moved to the folder {var:2}', 'vars' => array($moved, $target_name)))
             : lang(array('string' => '{var:1} items were moved to the folder {var:2}', 'vars' => array($moved, $target_name))), $_SESSION['sessionusername']);
     }
+
+    // The Workspace's sentence names no page: said once for all of them.
+    $errors = array_values(array_unique($errors));
 
     $message = (count($errors) > 0)
         ? implode(' ', $errors)

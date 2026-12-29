@@ -196,10 +196,12 @@ function test_order_follow_fields_events_say_what_an_order_follows()
 function test_order_follow_fields_a_flow_reads_them()
 {
 	order_follow_fields_test_check('function ws_change_allowed($owner, $kind, $id) { return !empty($owner["orders"]) && ($kind === "order"); }
+		function pg_order_awaiting_payment(array $order) { return ($order["gift_card_short"] ?? 0) > 0; }
+		function pg_order_line_given_back_sql() { return ""; }
 		$ask = function ($owner, $row) { return array_values(array_diff_key(ws_step_record_get_order_row($owner, $row), $row)); };
-		$row = array("id" => 6, "follows_order_id" => 5, "follows_kind" => "exchange", "return_paid" => 10000);
+		$row = array("id" => 6, "follows_order_id" => 5, "follows_kind" => "exchange", "return_paid" => 10000, "total" => 12000, "paid_at" => 5, "gift_card_short" => 2000);
 		$out = array($ask(array("orders" => 1), $row), $ask(array(), $row), $ask(array("orders" => 1), array("id" => 14)));',
-		array(array(0, 'exchange', '1005', 10000), array(0, 'exchange', '', 10000), array(1, '', '', 0)), 'the other order\'s number only to an owner who may read it');
+		array(array(0, 'exchange', '1005', 10000, 2000), array(0, 'exchange', '', 10000, 2000), array(1, '', '', 0, 0)), 'the other order\'s number only to an owner who may read it; last, what the buyer still pays');
 }
 
 // An assistant reads a return with the exchange order as a tag, as it reads

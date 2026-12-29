@@ -141,7 +141,8 @@ function ws_assist_reply_refusal($replies, $spent, $budget)
 
 /**
  * The pending proposals new ones replace: one for the same record, older
- * than the new. The steps of one chain never replace each other, and a chain
+ * than the new; a change over many records only one that writes a field of
+ * a record it writes too. The steps of one chain never replace each other, and a chain
  * that loses one waiting step loses them all: its later steps count on the
  * earlier ones. Pure.
  *
@@ -152,13 +153,23 @@ function ws_assist_reply_refusal($replies, $spent, $budget)
 function ws_assist_replaced_ids($pending, $new)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
     $newest = array();
+    $bulk = array();
+    $is_bulk = function ($change) {
+        return (string) ($change['action'] ?? '') === 'bulk';
+    };
     $key_of = function ($change) {
         // New tasks, and notes of tasks, are told apart by their names.
         return $change['record_type'] . ':' . (int) $change['record_id'] . (((int) $change['record_id'] === 0) ? ':' . ws_assist_work_name($change['record_type'], $change['fields'] ?? '') : '');
     };
 
     foreach ((array) $new as $change) {
+        if ($is_bulk($change)) {
+            $bulk[(int) $change['id']] = ws_assist_bulk_touches($change['fields'] ?? '');
+            continue;
+        }
+
         $key = $key_of($change);
         $chain = (int) ($change['chain_id'] ?? 0);
         $newest[$key][$chain] = max((int) ($newest[$key][$chain] ?? 0), (int) $change['id']);
@@ -169,6 +180,19 @@ function ws_assist_replaced_ids($pending, $new)
 
     foreach ((array) $pending as $change) {
         $chain = (int) ($change['chain_id'] ?? 0);
+
+        if ($is_bulk($change)) {
+            $touches = ws_assist_bulk_touches($change['fields'] ?? '');
+
+            foreach (((string) $change['status'] === 'pending') ? $bulk : array() as $id => $written) {
+                if (($id > (int) $change['id']) && array_intersect($touches, $written)) {
+                    $ids[(int) $change['id']] = true;
+                }
+            }
+
+            continue;
+        }
+
         $by = $newest[$key_of($change)] ?? array();
 
         if ($chain > 0) {
@@ -536,13 +560,13 @@ function ws_assist_reply_text($message_id)
 function ws_assist_replace_older($job, $row)
 {
     $chain = pg_schema_has('ws_ai_changes', 'chain_id') ? ', chain_id' : '';
-    $new = (array) db_items("SELECT id, record_type, record_id, fields" . $chain . " FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'");
+    $new = (array) db_items("SELECT id, record_type, record_id, action, fields" . $chain . " FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "'");
 
     if (empty($new) || ((int) $row['message_id'] <= 0)) {
         return;
     }
 
-    $pending = (array) db_items("SELECT id, record_type, record_id, status, fields" . $chain . " FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'");
+    $pending = (array) db_items("SELECT id, record_type, record_id, action, status, fields" . $chain . " FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'");
 
     foreach (ws_assist_replaced_ids($pending, $new) as $id) {
         db_q("UPDATE ws_ai_changes SET status = 'dismissed', error = ?, decided_at = ? WHERE id = ? AND status = 'pending'", array(lang('Replaced'), time(), $id));

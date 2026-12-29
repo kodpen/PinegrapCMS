@@ -154,9 +154,8 @@ function get_affiliate_sign_up_form_screen_content($properties)
         db_items("SELECT name, code, zip_code_required AS zip FROM countries ORDER BY name",
             'code');
 
-    foreach ($countries as $country) {
-        $country_options[$country['name']] = $country['code'];
-    }
+    // Named and ordered in the site's language, as on the billing page.
+    $country_options += pg_geo_country_select_values($countries);
 
     $states = pg_state_rows();
 
@@ -244,7 +243,7 @@ function get_affiliate_sign_up_form_screen_content($properties)
                 </tr>
                 <tr>
                     <td>' . lang('Zip / Postal Code') . '<span id="zip_code_required" style="display: none">*</span></td>
-                    <td>' . $liveform->output_field(array('type'=>'text', 'id' => 'zip_code', 'name'=>'zip_code', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                    <td>' . $liveform->output_field(array('type'=>'text', 'id' => 'zip_code', 'name'=>'zip_code', 'maxlength'=>'10', 'class'=>'software_input_text')) . '</td>
                 </tr>
                 <tr>
                     <td>' . lang('Phone') . '*</td>

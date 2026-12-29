@@ -657,7 +657,8 @@ function ws_palette_records($viewer, $query, $limit, $type = '', $only = null)
  * People in the order an @ search lists them: those in the channel open on
  * the screen first, then by name in the Turkish alphabet's order (ç right
  * after c, ı before i, ş after s): a byte order put "Çağla" and "Şule" after
- * "Zeynep". Equal names keep the order they came in. Pure.
+ * "Zeynep". A mark the Turkish alphabet lacks (é, ñ) does not move its
+ * letter: "Élise" stands between "Edith" and "Emma". Equal names keep the order they came in. Pure.
  *
  * @param array[] $people  each with id and name
  * @param array   $members user id => anything, the open channel's people
@@ -668,12 +669,12 @@ function ws_palette_people_order($people, $members)
     $people = array_values((array) $people);
     $keys = array();
     // "{" sorts after every lower-case letter, so "c{" stands between c and d.
-    $letters = array('ç' => 'c{', 'ğ' => 'g{', 'ı' => 'h{', 'ö' => 'o{', 'ş' => 's{', 'ü' => 'u{', 'â' => 'a', 'î' => 'i', 'û' => 'u');
+    $letters = array('ç' => 'c{', 'ğ' => 'g{', 'ı' => 'h{', 'ö' => 'o{', 'ş' => 's{', 'ü' => 'u{');
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     foreach ($people as $index => $person) {
-        $keys[$index] = array(isset($members[(int) $person['id']]) ? 0 : 1, strtr(ws_lower((string) $person['name']), $letters), $index);
+        $keys[$index] = array(isset($members[(int) $person['id']]) ? 0 : 1, pg_transliterate_to_ascii(strtr(ws_lower((string) $person['name']), $letters)), $index);
     }
 
     uksort($people, function ($a, $b) use ($keys) {
@@ -1054,6 +1055,7 @@ function ws_palette_js_strings()
         'pal_placeholder' => lang('Search channels, messages, tasks, notes… # a record, @ a person, / a command'),
         'pal_everywhere'  => lang('Everywhere'),
         'pal_here'        => ws_js_template('Only in #{var:1}', 1),
+        'pal_here_direct' => lang('Only in this conversation'),
         'pal_all_kinds'   => lang('All'),
         'pal_recent'      => lang('Recent searches'),
         'pal_clear_recent' => lang('Forget the recent searches'),

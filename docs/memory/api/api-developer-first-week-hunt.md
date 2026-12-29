@@ -23,6 +23,7 @@ description: Bug hunt of a newcomer's first week with the site API (warehouse cl
 ## What was left?
 - #19202 (fourteen sentences and examples of the reference) and #19203 (the price batch cast an id): PR #19698, `api-openapi-explains.md`, `api-item-ids-whole.md`.
 - #19204 (an unknown field inside a list item) and #19205 (one subscription made twice): `api-unread-list-fields.md`, `api-webhook-subscription-limit.md`.
-- Not tried: a real webhook delivery to a receiver, the application's panel screens, IIS, a 500 after the order was written, marketplace orders (read in the code).
+- Run since (`api-walks-left-untried-hunt.md`): webhooks to a receiver, and a 500 after the order was written, whose retry sold twice (fixed, PR #22893).
+- Not tried: the application's panel screens, IIS, marketplace orders (read in the code).
 
 Related: docs/memory/api/api-orders-create.md, docs/memory/api/api-idempotency-key.md, docs/memory/api/api-webhook-stock-events.md, docs/memory/api/webhook-delivery-hunt.md

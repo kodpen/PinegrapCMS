@@ -84,6 +84,29 @@ $second = state(array(11 => 2), 120);
 $out['two statements'] = array(open($first, 9), open($second, 9), array_column(returns(), 5));
 $out['without a statement'] = array(pg_return_create(5, 9, array(12 => 1), 'changed_mind', '', array('source' => 'withdrawal'))['code'], pg_return_create(5, 9, array(12 => 1), 'changed_mind', '', array('source' => 'withdrawal', 'withdrawal_id' => 99))['code']);
 
+// One of three mugs was sent and the ring was not: a return takes that mug
+// alone, and only once the mugs that stayed cover no more of the statement.
+$part = function () {
+	shop(array(), array(9));
+	db::$con->exec("UPDATE order_items SET shipped_quantity = 1, show_shipped_quantity = 1 WHERE id = 11");
+	db::$con->exec("UPDATE order_items SET show_shipped_quantity = 1 WHERE id = 12");
+};
+$unsent = function ($id) {
+	$delivery = pg_withdrawal_standing(pg_withdrawal_load($id))['deliveries'][9];
+
+	return array(array_map(function ($line) { return $line['quantity']; }, $delivery['lines']), $delivery['unsent']);
+};
+$part();
+$id = state(array(11 => 3, 12 => 1));
+$out['sent in part'] = array($unsent($id), open($id, 9), array_slice(returns()[0], 4), status($id), $unsent($id), open($id, 9)[1]);
+db::$con->exec("UPDATE order_items SET shipped_quantity = 3 WHERE id = 11");
+$out['sent in part'][] = $unsent($id);
+$part();
+$first = state(array(11 => 2, 12 => 1), 120);
+$awaited = function ($id) { return pg_withdrawal_goods_awaited(pg_withdrawal_standing(pg_withdrawal_load($id))); };
+$second = state(array(11 => 1));
+$out['what stayed first'] = array($unsent($first), open($first, 9)[1], count(returns()), $unsent($second), $awaited($first), $awaited($second));
+
 // Nothing sent: the cancellation, from whatever door, answers it.
 shop();
 $id = state('whole');
@@ -192,6 +215,9 @@ $many(106);
 $out['one more than asked'] = pg_withdrawal_open_order_id($now) > 0;
 db::$con->exec("UPDATE products SET selection_type = 'donation'");
 $out['donations alone'] = pg_withdrawal_open_order_id($now);
+db::$con->exec("UPDATE products SET withdrawal_exempt = 'purchase'");
+$out['purchases at a typed amount'] = pg_withdrawal_open_order_id($now) > 0;
+db::$con->exec("UPDATE products SET withdrawal_exempt = ''");
 db::$con->exec("UPDATE products SET selection_type = ''");
 
 // Another run of the job was quicker; one made while the bell rings waits

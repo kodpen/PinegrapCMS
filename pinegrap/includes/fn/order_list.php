@@ -1032,6 +1032,40 @@ function pg_order_line_returned_sql($line = 'l', $which = '')
 }
 
 /**
+ * The condition that units of a line are still to send: pg_units_to_send() in
+ * SQL. A line with no quantity typed has sent none of its own here; beside a
+ * parcel it went with it, which the caller asks.
+ *
+ * The refunds are read only for a line that is not sent in full. A unit
+ * refunded by lines that also came back as a return had been sent, as far as
+ * so many were; of a line given back whole either way nothing is left. The
+ * refunds stand first in a comparison: their SQL is deep, and SQLite's
+ * parser, which the tests read it with, holds a limited stack.
+ *
+ * @param string    $line    the order_items row's alias in the query
+ * @param bool|null $notes   order_refunds.notes exists; null asks the schema
+ * @param bool|null $returns the returns tables exist; null asks the schema
+ * @return string
+ */
+function pg_order_line_units_left_sql($line, $notes = null, $returns = null)
+{
+    $notes = ($notes === null) ? pg_schema_has('order_refunds', 'notes') : (bool) $notes;
+    $unsent = $line . ".quantity > " . $line . ".shipped_quantity";
+
+    if (!$notes) {
+        return $unsent;
+    }
+
+    $returns = ($returns === null) ? pg_returns_ready() : (bool) $returns;
+    $back = $returns ? pg_order_line_returned_sql($line) : '0';
+    $refunded = pg_order_line_refunded_sql($line);
+
+    return $unsent . " AND " . $refunded . " < " . $line . ".quantity"
+        . ($returns ? " AND " . $line . ".quantity > " . $back : '')
+        . " AND " . $refunded . " + " . $line . ".shipped_quantity < " . $line . ".quantity + " . $back;
+}
+
+/**
  * The units of the line l its refunds gave back, by returns and by lines on
  * the order screen, a unit both name once: pg_credit_points_units_taken() in
  * SQL, without its cap at the line's quantity.
@@ -1102,12 +1136,19 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
     // A cancelled one's are asked for by themselves: they may be off its
     // invoice. A page without such a sale asks nothing.
     $cancelled = array();
+    // Goods credited are not owed: asked for the sales the receipts leave short.
+    $short = array();
     foreach ($rows as $row) {
+        if (isset($received[(int) $row['id']]) && ($received[(int) $row['id']] < (int) $row['total'])) {
+            $short[] = (int) $row['id'];
+        }
+
         if (((string) $row['status'] === 'cancelled') && isset($received[(int) $row['id']]) && ((int) ($row['paid_at'] ?? 0) === 0)) {
             $cancelled[] = (int) $row['id'];
         }
     }
     $cancel_received = $paid_known ? pg_counter_sale_cancel_received($cancelled) : array();
+    $returned = pg_counter_sale_returned($short);
     $states = array();
 
     foreach ($rows as $row) {
@@ -1123,7 +1164,7 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
         $row['counter_received'] = $cancel_received[$id] ?? null;
         $pills = pg_order_view_states($row, $addresses[$id] ?? array(), $today);
         $owed = (isset($received[$id]) && ((string) $row['status'] !== 'incomplete'))
-            ? pg_counter_sale_payment_pill($received[$id], (int) $row['total'], (string) $row['status'], (int) ($row['paid_at'] ?? 0) > 0)
+            ? pg_counter_sale_payment_pill($received[$id], (int) $row['total'], (string) $row['status'], (int) ($row['paid_at'] ?? 0) > 0, $returned[$id] ?? 0)
             : null;
         $states[$id] = array(
             'payment' => ($owed !== null) ? $owed : $pills['payment'],
@@ -1445,21 +1486,7 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
     // The lines of the order that go to an address.
     $address = "FROM order_items AS a WHERE a.order_id = orders.id AND a.ship_to_id > 0";
     $left = function ($line) use ($notes_known, $returns_known) {
-        // pg_units_to_send() in SQL: a line with no quantity typed has sent
-        // none of its own; beside a parcel it went with it. The refunds are
-        // read only for a line that is not sent in full. A unit refunded by
-        // lines that also came back as a return had been sent, as far as so
-        // many were; of a line given back whole either way nothing is left.
-        // The refunds stand first in a comparison: their SQL is deep, and
-        // SQLite's parser, which the tests read it with, holds a limited stack.
-        $back = $returns_known ? pg_order_line_returned_sql($line) : '0';
-        $refunded = pg_order_line_refunded_sql($line);
-
-        return $line . ".quantity > " . $line . ".shipped_quantity" . ($notes_known
-            ? " AND " . $refunded . " < " . $line . ".quantity"
-                . ($returns_known ? " AND " . $line . ".quantity > " . $back : '')
-                . " AND " . $refunded . " + " . $line . ".shipped_quantity < " . $line . ".quantity + " . $back
-            : '');
+        return pg_order_line_units_left_sql($line, $notes_known, $returns_known);
     };
     $gone = pg_shipment_left_shop_sql('p', (bool) $status_ready);
     // The addresses a parcel left for are read once as a set, not once a line,

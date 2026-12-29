@@ -2788,13 +2788,7 @@ function pg_cf_write_field_options($page_id, $field_id, $type, $options)
     $list   = pg_cf_type_has_options($type) ? pg_cf_option_list($options) : array();
     $same   = $list ? pg_cf_save_option_names($field_id, $stored, $list) : array();
 
-    // Old rows go whatever the new type is: a field that stopped being a pick
-    // list must not keep choices nothing reads.
-    foreach ((array)db_values("SELECT id FROM form_field_options WHERE form_field_id = '$field_id'") as $old_id) {
-        db("DELETE FROM target_options WHERE trigger_option_id = '" . (int)$old_id . "'");
-    }
-    db("DELETE FROM form_field_options WHERE form_field_id = '$field_id'");
-
+    $choices = array();
     $order = 0;
     foreach ($list as $i => $opt) {
         $label = $opt['label'];
@@ -2856,19 +2850,24 @@ function pg_cf_write_field_options($page_id, $field_id, $type, $options)
         }
 
         $order++;
-        db("INSERT INTO form_field_options
-                (page_id, form_field_id, label, value, email_address, default_selected,
-                 sort_order, target_form_field_id, upload_folder_id)
-            VALUES
-                ('$page_id', '$field_id', '" . e($label) . "', '" . e($value) . "',
-                 '" . e($email_address) . "', '" . (!empty($opt['default']) ? 1 : 0) . "',
-                 '$order', '$target_field_id', '$folder')");
-        $option_id = (int)mysqli_insert_id(db::$con);
+        $choices[] = array(
+            'row' => array(
+                'page_id'              => (string)$page_id,
+                'label'                => $label,
+                'value'                => $value,
+                'email_address'        => $email_address,
+                'default_selected'     => !empty($opt['default']) ? '1' : '0',
+                'sort_order'           => (string)$order,
+                'target_form_field_id' => (string)$target_field_id,
+                'upload_folder_id'     => (string)$folder),
+            'targets' => $target_values);
+    }
 
-        foreach ($target_values as $tv) {
-            db("INSERT INTO target_options (page_id, trigger_form_field_id, trigger_option_id, value)
-                VALUES ('$page_id', '$field_id', '$option_id', '" . e($tv) . "')");
-        }
+    // Old rows go whatever the new type is: a field that stopped being a pick
+    // list must not keep choices nothing reads.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+    if (!pg_form_field_choices_replace($field_id, $choices, array('page_id' => (string)$page_id))) {
+        output_error(lang('Query failed.'));
     }
 }
 
@@ -6635,6 +6634,8 @@ function pg_cf_seed_sample_records($page_id, $source, $user_id)
         $put('cover_image', $cover_data, $cover_file);
 
         if ($pretty && function_exists('update_submitted_form_address_name')) update_submitted_form_address_name($form_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+        pg_form_app_saved($form_id, '', '');
         $copied++;
     }
     return $copied;
@@ -6728,6 +6729,8 @@ function _pg_cf_seed_given_records($page_id, $records, $user_id)
             }
         }
         if ($pretty && function_exists('update_submitted_form_address_name')) update_submitted_form_address_name($form_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+        pg_form_app_saved($form_id, '', '');
         $copied++;
     }
     return $copied;

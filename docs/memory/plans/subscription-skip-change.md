@@ -24,8 +24,9 @@ The plan's holder marks lines `free`; a line without the word waits.
 - SS2 (M) after SS1: skip in the API with `dry_run`, the event `subscription.skipped` for webhooks and flows, the assistant's change kind for a subscription (skip, pause, resume, cancel), asked every time. Its rows go beside the holders as registry rows.
 - SS3 (M) after SS2: the two columns and one reader of a subscription's line, no screen. Every reader of the first order's line asks it, and the export and erasure of a person's data. Over 1,000 lines: two PRs, the columns with the first. Test: NULL rows give today's results.
 - SS4 (M) after SS3: "Change" in My Account with the quote; the quote equals the charge. New `includes/fn/subscription_change.php`.
-- SS5 (M) after SS4: the change for staff, the API and the assistant; the mail, its value in the step's own migration step.
-- SS6 (M) after SS5: skip one delivery, or change the product, for all subscriptions of a product: run in pieces, each under its own lock, a refused one named with its reason and stopping no other, a list at the end. Screen check.
+- SS5a (S) after SS4: the mail `subscription_updated` after the customer's own change. No migration step: the action columns are plain text.
+- SS5b (M) after SS5a: the change for staff, the API and the assistant. Ready by 30 December 12:00Z, else the next version.
+- SS6 (M) after SS5b, next version: skip one delivery, or change the product, for all subscriptions of a product: run in pieces, each under its own lock, a refused one named with its reason and stopping no other, a list at the end. Screen check.
 - SS7 (S) after all, by the architect: the lasting lines to `commerce/`, this file deleted.
 
 ## What is left out?

@@ -146,6 +146,7 @@ function ws_change_named_fields()
         'order'                => array('address_id' => 'order_address'),
         'return'               => array('goods' => 'product', 'lines' => 'product'),
         'cart_quote'           => array('lines' => 'product', 'contact_id' => 'contact'),
+        'subscription'         => array('product_id' => 'product'),
         'shipping_method'      => array('zone_ids' => 'shipping_zone'),
         'state'                => array('country_id' => 'country'),
         'ship_date_adjustment' => array('shipping_method_id' => 'shipping_method'),
@@ -165,6 +166,7 @@ function ws_change_named_fields()
         'booking'              => array('staff_id' => 'booking_staff', 'service_id' => 'booking_service'),
         'task'                 => array('column' => 'board_column', 'department_id' => 'department', 'cover' => 'file', 'fields' => 'person'),
         'plan_item'            => array('department_id' => 'department'),
+        'erp_make'             => array('used' => 'product', 'made' => 'product'),
         'table_row'            => array('table_id' => 'table'),
         'mail_reply'           => array('conversation_id' => 'mail_conversation'),
         'mail_state'           => array('holder' => 'person'),
@@ -341,6 +343,16 @@ function ws_change_named_numbers($name, $field, $value)
 
         foreach (ws_ai_store_cart_quote_lines($value) as $line) {
             $out[] = array((int) $line['product_id'], ' × ' . (int) $line['quantity']);
+        }
+
+        return $out;
+    }
+
+    if (in_array($name, array('used', 'made'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
+        foreach (ws_erp_make_lines($value) as $line) {
+            $out[] = array($line['product_id'], ' × ' . $line['quantity']);
         }
 
         return $out;
@@ -962,7 +974,7 @@ function ws_change_unnamed_text($types, $change, $undone, $told = '')
     }
 
     $way = ($action === 'create') ? 'delete' : 'update';
-    $vars = array(ws_change_undo_name($types[$type], $type, $way, $values, null, $record_id, '', false), ws_change_proposer($change));
+    $vars = array(ws_change_undo_name($types[$type], $type, $way, $values, null, $record_id, '', false), ws_change_maker($change));
 
     return ($way === 'delete')
         ? lang(array('string' => 'Undone: {var:1}, which {var:2} added, was taken away.', 'vars' => $vars))

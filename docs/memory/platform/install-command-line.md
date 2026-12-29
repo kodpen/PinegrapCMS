@@ -6,6 +6,7 @@ description: php install/index.php install (PR #621): a site from PG_INSTALL_* v
 ## What does it do?
 - `php pinegrap/install/index.php install` installs a starter site (default `english_default`) into an empty database with the installation screen's own code; `includes/install_cli.php` turns the `PG_INSTALL_*` variables (`install_cli_variables()`) into the form's fields. The Docker `install` service runs it (`docker/install.sh`, platform/docker.md).
 - Required: `PG_INSTALL_DB_HOST`, `_DB_NAME`, `_DB_USER`, `_ADMIN_EMAIL`, `_ADMIN_PASSWORD`. Database values not set come from a data/config.php that names a database. An empty variable counts as not set.
+- The problem report: `PG_INSTALL_PROBLEM_REPORT` (`problem-report-at-install.md`).
 - A new site in its country's region instead of the starter site (`PG_INSTALL_DESIGN=later`): [[install-command-line-country]].
 
 ## What does it refuse?
@@ -29,4 +30,4 @@ description: php install/index.php install (PR #621): a site from PG_INSTALL_* v
 - In install/index.php: no CSRF check for it; `start_install_stream()` opens no page; `return_to_form()` prints the form's errors and notices; the dump loads step after step in the same process (`pg_restore_step()` loop) instead of ending the request; an upgrade failure gets the automated upgrade's text.
 
 ## Where was it checked?
-- Cloud sandbox, MariaDB 10.11: both starters, nginx rules, config-named database, rerun, wrong password, unreachable server, a site in the variables' database, a failing upgrade step, sign-in as the new administrator, job.php after it; the screen's install (`tools/check_install.sh`) unchanged. Docker: `tools/check_docker.sh` in CI.
+- Cloud sandbox, MariaDB 10.11: both starters, nginx rules, rerun, wrong password, unreachable server, a site in the variables' database, a failing upgrade step, sign-in as the new administrator, job.php after it; the screen's install (`tools/check_install.sh`) unchanged. Docker: `tools/check_docker.sh` in CI.

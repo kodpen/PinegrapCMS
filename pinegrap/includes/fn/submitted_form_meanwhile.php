@@ -211,7 +211,7 @@ function pg_submitted_form_replaced_found($form_id, $item)
     if (($item['field_id'] > 0) && ((int) $form_id > 0) && pg_record_revisions_ready()) {
         $rows = db_items(
             "SELECT record_revisions.revision_no, record_revisions.values_json, record_revisions.user_id,
-                user.user_username, contacts.first_name, contacts.last_name
+                user.user_username, contacts.first_name, contacts.last_name, contacts.business_country
             FROM record_revisions
             LEFT JOIN user ON user.user_id = record_revisions.user_id
             LEFT JOIN contacts ON contacts.id = user.user_contact
@@ -220,7 +220,7 @@ function pg_submitted_form_replaced_found($form_id, $item)
             LIMIT " . PG_SUBMITTED_FORM_MEANWHILE_REVISIONS);
 
         foreach ((array) $rows as $index => $row) {
-            $rows[$index]['name'] = pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username']);
+            $rows[$index]['name'] = pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country']);
         }
     }
 

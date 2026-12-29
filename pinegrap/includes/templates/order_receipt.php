@@ -921,10 +921,14 @@ if (!defined('PG_INIT_LOADED')) {
 	<dt><?=h(lang('Paid with'))?></dt>
 	<dd><?=h($paid_with)?></dd>
 	<?php elseif ($payment_method == 'Credit/Debit Card'): ?>
+	<?php if ((string) $card_type !== ''): ?>
 	<dt><?=h(lang('Card Type'))?></dt>
 	<dd><?=h($card_type)?></dd>
+	<?php endif ?>
+	<?php if ((string) $card_number !== ''): ?>
 	<dt><?=h(lang('Card Number'))?></dt>
 	<dd><?=h($card_number)?></dd>
+	<?php endif ?>
 	<?php endif ?>
 </dl>
 <?php if ($payment_confirming_note !== ''): ?>

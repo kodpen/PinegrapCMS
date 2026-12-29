@@ -21,6 +21,7 @@ module: smtp_tls
 
 ## How long does a send wait for the server?
 - `pg_smtp_tls_waits()`, called by `pg_smtp_tls_prepare()` on every SMTP route: 15 s for the connection; in a web request 60 s for each answer (`SMTP::$Timelimit`, doubled by PHPMailer for the answer to the message). Before, PHPMailer's 300 s for each: a visitor whose form was saved got the web server's error page and sent it again.
+- A message a job can send later (`'sent_again'`, `core/mail-queue-hourly-job.md`) gives the connection and its answers up to the sign-in 10 s (`pg_smtp_tls_connect_short()`); the message keeps the 60.
 - A background job (`pg_cron_is_background_run()`) keeps 300 s for an answer: a message the server takes after the wait would be sent a second time by the retry.
 
 ## How was it verified?

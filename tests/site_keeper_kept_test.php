@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_running.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_kept.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 function site_keeper_kept_test_duty($more = array())
 {
@@ -107,10 +108,18 @@ function test_site_keeper_kept_history_is_drawn_as_text()
 function test_site_keeper_kept_report_shows_who_really_gets_it()
 {
 	$plan = ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => 'ai', 'report_to' => array('a@example.test'), 'duties' => array(site_keeper_kept_test_duty())));
+
+	// Whose account an address is stands in tests/site_keeper_readers_test.php.
+	if (!function_exists('PgKeeperKeptTest\ws_keeper_report_card_html')) {
+		eval('namespace PgKeeperKeptTest; ' . pg_test_function_text('includes/workspace/site_keeper_kept.php', 'ws_keeper_report_card_html') . '
+			function ws_keeper_report_to($keeper) { return ws_keeper_report_named($keeper); }
+			function ws_keeper_readers($to, $whose) { return array_fill_keys($to, "outside"); }');
+	}
+
 	$card = function ($report) use ($plan) {
 		$keeper = array('id' => 3, 'living' => true, 'permission' => array('v' => WS_KEEPER_PERMISSION_VERSION, 'rev' => 1, 'allowed' => $plan), 'report' => $report);
 
-		return ws_keeper_report_card_html(array('id' => 1), $keeper, $plan, true);
+		return \PgKeeperKeptTest\ws_keeper_report_card_html(array('id' => 1), $keeper, $plan, true);
 	};
 	$weekly = $card(array('to' => array('a@example.test', 'b@example.test'), 'every' => 'weekly', 'day' => 3, 'hour' => 17));
 
@@ -123,4 +132,40 @@ function test_site_keeper_kept_report_shows_who_really_gets_it()
 	$none = $card(array('every' => 'daily'));
 	pg_assert_contains('theme-warning', $none);
 	pg_assert_contains('data-ws-keeper-of="day" hidden', $none);
+}
+
+// "Applies" on the keeper's page and at the set-up: what it means follows the
+// switch, in every stage of the opening.
+function test_site_keeper_kept_says_while_every_change_waits()
+{
+	pg_assert_same('', ws_keeper_allow_waits_html(true));
+	pg_assert_contains(h(lang('For now it changes nothing by itself: whatever it would change waits for you on a card.')), ws_keeper_allow_waits_html(false));
+	pg_assert_contains(h(lang('That holds where a duty says “without asking you” too.')), ws_keeper_allow_waits_html(false), 'the lines below it speak of no asking');
+
+	pg_assert_contains('$alone = ws_keeper_acts_alone($keeper);', pg_test_function_source('ws_keeper_kept_html'), 'by the yes that was given');
+	pg_assert_contains('ws_keeper_allow_waits_html($alone)', pg_test_function_source('ws_keeper_kept_html'));
+	pg_assert_contains('$alone ? $duty : ws_keeper_duty_proposing($duty)', pg_test_function_source('ws_keeper_kept_html'), 'and its duties are said as they stand then');
+	pg_assert_contains('ws_keeper_allow_waits_html(WS_SITE_KEEPER_ALONE)', pg_test_function_source('ws_keeper_allow_html'), 'by the yes about to be given');
+}
+
+function test_site_keeper_kept_asks_once_for_an_older_permission()
+{
+	$plan = ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => 'ai', 'duties' => array(site_keeper_kept_test_duty(),
+		site_keeper_kept_test_duty(array('key' => 'b1', 'name' => 'Goods', 'areas' => array('products' => 'apply'), 'publish' => true)), array('key' => 'c1', 'text' => 'x', 'can' => false))));
+	$lines = array(array('name' => '<i>Watch</i>', 'line' => lang('Changes nothing by itself.')), array('name' => 'Goods', 'line' => lang(array('string' => 'By itself: {var:1}', 'vars' => ws_keeper_named('products') . ', ' . ws_keeper_named('publish')))));
+	pg_assert_same($lines, ws_keeper_older_duties($plan), 'each duty that runs, with what it then does');
+
+	$html = ws_keeper_older_html(array('allowed' => $plan, 'alone' => false), true);
+	pg_assert_same(WS_SITE_KEEPER_ALONE, $html !== '', 'asked only where the site has the switch');
+	pg_assert_same('', ws_keeper_older_html(array('allowed' => $plan, 'alone' => true), true), 'a later yes asks for nothing');
+	pg_assert_same('', ws_keeper_older_html(array('allowed' => $plan, 'alone' => false), false), 'no right is given where none can be');
+
+	if (WS_SITE_KEEPER_ALONE) {
+		pg_assert_contains('&lt;i&gt;Watch', $html);
+		pg_assert_contains('data-key="' . ws_keeper_alone_mark($plan) . '"', $html);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_summary.php');
+	pg_assert_same(array(), ws_keeper_older_part(array('allowed' => $plan, 'alone' => true)));
+	pg_assert_same(array(), ws_keeper_older_part(array('allowed' => null, 'alone' => false)));
 }

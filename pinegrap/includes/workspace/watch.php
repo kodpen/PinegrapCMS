@@ -177,13 +177,14 @@ function ws_events_catalog()
             );
         }
 
-        // A renewal is about its order; a failure or a cancellation about
-        // the customer's contact (ws_events_record_of()).
+        // A renewal is about its order; a failure, a cancellation or a skip
+        // about the customer's contact (ws_events_record_of()).
         if (function_exists('pg_subscriptions_ready') && pg_subscriptions_ready()) {
             $catalog += array(
                 'subscription.renewed'   => array('label' => lang('A subscription is renewed'), 'when' => lang('When a subscription is renewed'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
                 'subscription.failed'    => array('label' => lang('A subscription renewal fails'), 'when' => lang('When a subscription renewal fails'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
                 'subscription.cancelled' => array('label' => lang('A subscription is cancelled'), 'when' => lang('When a subscription is cancelled'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
+                'subscription.skipped'   => array('label' => lang('A delivery of a subscription is skipped'), 'when' => lang('When a delivery of a subscription is skipped'), 'record' => 'contact', 'right' => 'ecommerce', 'filter' => ''),
             );
         }
 
@@ -265,7 +266,7 @@ function ws_events_catalog()
         // A page: checked against the pages the creator's tag resolves
         // (ws_events_creator_sees()).
         'page.created'     => array('label' => lang('A page is made'), 'when' => lang('When a page is made'), 'record' => 'page', 'right' => 'member', 'filter' => ''),
-        'page.updated'     => array('label' => lang('A page is changed'), 'when' => lang('When a page is changed in the designer or through the API'), 'record' => 'page', 'right' => 'member', 'filter' => ''),
+        'page.updated'     => array('label' => lang('A page is changed'), 'when' => lang('When a page is changed'), 'record' => 'page', 'right' => 'member', 'filter' => ''),
     );
 
     // A member completed a course, about the member's contact
@@ -1734,6 +1735,7 @@ function ws_events_fill_values($viewer, $event, $payload)
         '{{form_fields}}'   => '',
         '{{customer}}'      => '',
         '{{amount}}'        => '',
+        '{{amount_due}}'    => '',
         '{{record_status}}' => '',
         '{{actor}}'         => '',
         '{{message}}'       => '',
@@ -1775,14 +1777,15 @@ function ws_events_fill_values($viewer, $event, $payload)
 
     switch ($type) {
         case 'order':
-            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company, billing_email_address, billing_country"
-                . (pg_order_charged_ready() ? ", charged_currency" : "") . " FROM orders WHERE id = '" . $id . "'");
+            $order = db_item("SELECT * FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($order)) {
                 $statuses = ws_events_order_statuses();
                 $status = (($event === 'order.status_changed') && ((string) ($payload['status'] ?? '') !== '')) ? (string) $payload['status'] : (string) $order['status'];
                 $values['{{customer}}'] = ws_events_person_name($order['billing_company'], pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country']), pg_privacy_shown_address($order['billing_email_address']));
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
                 $values['{{amount}}'] = ws_order_money_out($order, (int) $order['total']);
+                $values['{{amount_due}}'] = ws_order_money_out($order, pg_order_amount_due($order));
                 $values['{{record_status}}'] = (string) ($statuses[$status] ?? $status);
             }
 
@@ -1979,6 +1982,36 @@ function ws_events_own_values($viewer, $event, $payload, $values, $ref)
 }
 
 /**
+ * The answer of a date, a date and time or a time field as the site writes
+ * it, and any other answer as it stands. The zero date is no answer; words
+ * given before the field became a date stay as they were typed.
+ *
+ * @param string $value the stored answer, trimmed
+ * @param string $type  the field's type
+ * @return string
+ */
+function ws_events_form_moment($value, $type)
+{
+    $shapes = array(
+        'date'          => array('/^\d{4}-\d{2}-\d{2}$/D', 'date'),
+        'date and time' => array('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?$/D', 'date_and_time'),
+        'time'          => array('/^\d{2}:\d{2}(?::\d{2})?$/D', 'time'),
+    );
+
+    if (!isset($shapes[$type]) || !preg_match($shapes[$type][0], $value)) {
+        return $value;
+    }
+
+    if (strpos($value, '0000-00-00') === 0) {
+        return '';
+    }
+
+    $time = strtotime($value);
+
+    return ($time === false) ? $value : pg_short_time_text($time, $shapes[$type][1]);
+}
+
+/**
  * The fields of submitted forms as they were filled in, in the order of the
  * form: a label and a value each, the values of one field (the boxes ticked)
  * joined. A file is never written out - only that one is attached - nor a
@@ -2035,7 +2068,7 @@ function ws_events_form_values($form_ids, $limit = 0)
                 $value = pg_form_rich_answer_text($value);
             }
 
-            $value = trim(preg_replace('/\s+/u', ' ', $value));
+            $value = ws_events_form_moment(trim(preg_replace('/\s+/u', ' ', $value)), $type);
         }
 
         if (($value === '') || ($label === '')) {

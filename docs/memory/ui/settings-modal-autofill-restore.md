@@ -6,6 +6,7 @@ description: Settings defence against password-manager fills, dialog and page sc
 ## Why are unchosen values put back instead of only not counted dirty?
 - Identity-filling managers (Kaspersky) ignore `autocomplete` and vendor opt-outs. Merely "not counting dirty" leaves the value on screen and it enters the database at the next save.
 - The dialog's `hold()` and the page guard's `hold()` keep every non-hidden control of `form.elements` (cards and drawers); `sweep()` writes an ownerless change back. A shut textarea is left out (code editors write it).
+- An `<output>` is left out too: `form.elements` lists a slider's bubble. Held, it was put back when the slider had been held longer than 1200 ms or was filled by the assistant (#22756): a false password manager warning, and the bubble stood still, as writing its `value` replaces the elements inside it.
 - The page guard holds after the page's ready handlers (`setTimeout` 0), so `pgSettingsRestore`'s typed values after a refused save are kept.
 
 ## Who owns a change? (`pgSettingsFill.owns()`)

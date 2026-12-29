@@ -16,6 +16,7 @@ description: Start file for the erp-order-* files: an order's ERP documents (inv
 
 ## Where is each part?
 - The invoice header (amounts, charge lines, gift card, the checks before a number is spent): `erp-order-invoice-header.md`.
+- The event and date in a line's description: `erp-order-line-event-date.md`.
 - Shipping, surcharge and instalment charges and their VAT: `erp-order-charges-vat.md`.
 - Order profit (2026.11.0; what each feature is and its PR: `order-profit.md`):
   - The cost tables, the calculation and the resumable pass: `erp-order-profit-record.md`.

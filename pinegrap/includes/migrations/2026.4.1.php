@@ -69,33 +69,39 @@ function upgrade_to_2026_4_1() {
         pg_sync_mysql_timezone();
     }
 
-    // The ceiling is fixed before anything is written, so the live writer and
-    // the backfill can never cover the same second twice. Views recorded from
-    // this moment go to the rollup; the backfill owns everything before it.
-    $cutover = time();
+    // Only a backfill that never began gets a start. This step runs again after a
+    // cut, and whenever the steps are rerun from Repair Software; a cursor put
+    // back to the first day would add every old view once more.
+    if ((int) db_value("SELECT sfv_rollup_cutover FROM config") === 0) {
 
-    $oldest = 0;
-    if (db_item("SHOW TABLES LIKE 'submitted_form_views'")) {
-        // Served by the `timestamp` index, so this is a lookup, not a scan of
-        // eight million rows.
-        $oldest = (int) db_value("SELECT MIN(timestamp) FROM submitted_form_views WHERE timestamp > 0");
-    }
+        // The ceiling is fixed before anything is written, so the live writer and
+        // the backfill can never cover the same second twice. Views recorded from
+        // this moment go to the rollup; the backfill owns everything before it.
+        $cutover = time();
 
-    if ($oldest > 0) {
-        // Start on a day boundary so every chunk maps to exactly one bucket.
-        $cursor = strtotime(date('Y-m-d', $oldest));
+        $oldest = 0;
+        if (db_item("SHOW TABLES LIKE 'submitted_form_views'")) {
+            // Served by the `timestamp` index, so this is a lookup, not a scan of
+            // eight million rows.
+            $oldest = (int) db_value("SELECT MIN(timestamp) FROM submitted_form_views WHERE timestamp > 0");
+        }
 
-        db("UPDATE config SET
-                sfv_rollup_cutover = '" . (int) $cutover . "',
-                sfv_rollup_cursor  = '" . (int) $cursor . "',
-                sfv_rollup_done    = 0");
-    } else {
-        // Nothing to summarise: a fresh install, or a site whose legacy table
-        // was already retired.
-        db("UPDATE config SET
-                sfv_rollup_cutover = '" . (int) $cutover . "',
-                sfv_rollup_cursor  = '" . (int) $cutover . "',
-                sfv_rollup_done    = 1");
+        if ($oldest > 0) {
+            // Start on a day boundary so every chunk maps to exactly one bucket.
+            $cursor = strtotime(date('Y-m-d', $oldest));
+
+            db("UPDATE config SET
+                    sfv_rollup_cutover = '" . (int) $cutover . "',
+                    sfv_rollup_cursor  = '" . (int) $cursor . "',
+                    sfv_rollup_done    = 0");
+        } else {
+            // Nothing to summarise: a fresh install, or a site whose legacy table
+            // was already retired.
+            db("UPDATE config SET
+                    sfv_rollup_cutover = '" . (int) $cutover . "',
+                    sfv_rollup_cursor  = '" . (int) $cutover . "',
+                    sfv_rollup_done    = 1");
+        }
     }
 
     // Spend a bounded slice here; the form view directory screen carries the

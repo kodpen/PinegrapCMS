@@ -971,7 +971,8 @@ function ws_recurrence_save($viewer, $task, $data, $before = null)
     }
 
     $rule = $check['rule'];
-    $series = ws_recurrence($task['recurrence_id'] ?? 0);
+    $read_series_id = (int) ($task['recurrence_id'] ?? 0);
+    $series = ws_recurrence($read_series_id);
     $active = $series && ((string) $series['status'] === 'active');
     $now = time();
 
@@ -1084,9 +1085,11 @@ function ws_recurrence_save($viewer, $task, $data, $before = null)
 
         // Two saves of the same task at once both read no running series and
         // both insert one: only the first to tie it to the task keeps its
-        // series, the other is taken back, or each would hand out copies.
+        // series, the other is taken back, or each would hand out copies. The
+        // task may have been read again since (a day given to it), with the
+        // other's series on it: what counts is the series read at the start.
         db("UPDATE ws_tasks SET recurrence_id = '" . $series_id . "', updated_at = '" . $now . "'
-            WHERE " . ws_recurrence_attach_where($task['id'], $task['recurrence_id'] ?? 0));
+            WHERE " . ws_recurrence_attach_where($task['id'], $read_series_id));
 
         if (mysqli_affected_rows(db::$con) !== 1) {
             db("DELETE FROM ws_task_recurrences WHERE id = '" . $series_id . "'");
@@ -1138,14 +1141,53 @@ function ws_recurrence_moved_rule($series, $before, $task, $following)
         $days = array();
     }
 
-    $end = (string) ($series['end_date'] ?? '');
-
     return array(
         'frequency' => (string) $series['frequency'],
         'interval'  => max(1, (int) $series['interval_count']),
         'weekdays'  => $days,
-        'end_date'  => (($end !== '') && ($end !== '0000-00-00')) ? $end : '',
+        'end_date'  => ws_recurrence_moved_end($series, ws_recurrence_base_date($before), ws_task_occurrence_date($task), !empty($days)),
     );
+}
+
+/**
+ * The last day of a series whose newest copy moves with the copies after it,
+ * so that as many copies follow as before: kept where it was, a move a day on
+ * takes the last copy past it and may end the series. Moving the last day by
+ * the same days is not enough where a month is short, so the copies left are
+ * counted there. A series kept on chosen weekdays does not move with its
+ * copy, so its last day stays. Pure.
+ *
+ * @param array  $series
+ * @param string $from   Y-m-d, the day of the rule the copy stood for
+ * @param string $to     Y-m-d, its new day
+ * @param bool   $stays  the days of the rule stay as they are
+ * @return string Y-m-d, '' without an end
+ */
+function ws_recurrence_moved_end($series, $from, $to, $stays)
+{
+    $end = (string) ($series['end_date'] ?? '');
+
+    if (($end === '') || ($end === '0000-00-00')) {
+        return '';
+    }
+
+    if ($stays || ((string) $from === '') || ((string) $to === '')) {
+        return $end;
+    }
+
+    $frequency = (string) $series['frequency'];
+
+    // Days and weeks are all of one length: the last day moves as the copy.
+    if (!in_array($frequency, array('monthly', 'yearly'), true)) {
+        return gmdate('Y-m-d', strtotime($end . ' 12:00:00 UTC') + strtotime($to . ' 12:00:00 UTC') - strtotime($from . ' 12:00:00 UTC'));
+    }
+
+    $date = (string) $from;
+    $k = 0;
+
+    for ($left = 0; ($date = ws_recurrence_next($series, $date, $k)) <= $end; $left++);
+
+    return pg_repeat_date((string) $to, $frequency, max(1, (int) $series['interval_count']), $left);
 }
 
 /**
@@ -1417,6 +1459,39 @@ function ws_recurrence_copy_parts($template, $labels, $fields, $description, $ch
 }
 
 /**
+ * The records a copy of a repeating task is tagged with, as tokens: the
+ * newest copy's, less its people, and less the files only a note tags. A
+ * file sent with a note (the photos after the work) belongs to the copy it
+ * was written on; a file of the task's own text goes along. Pure.
+ *
+ * @param array[]  $refs        the newest copy's ws_refs rows: ref_type, ref_id
+ * @param string   $description the copy's description
+ * @param string[] $notes       the texts of the series' notes
+ * @return string[]
+ */
+function ws_recurrence_copy_refs($refs, $description, $notes)
+{
+    $noted = implode("\n", (array) $notes);
+    $kept = array();
+
+    foreach ((array) $refs as $ref) {
+        if (in_array($ref['ref_type'], array('user', 'dept'), true)) {
+            continue;
+        }
+
+        $token = '<#' . $ref['ref_type'] . ':' . (int) $ref['ref_id'] . '>';
+
+        if (($ref['ref_type'] === 'file') && (strpos($noted, $token) !== false) && (strpos((string) $description, $token) === false)) {
+            continue;
+        }
+
+        $kept[] = $token;
+    }
+
+    return $kept;
+}
+
+/**
  * Why a repeat runs in another name than its setter's, as the sentence the
  * first copy's note says: they left the team, they no longer write in the
  * task's channel, or they may no longer give work to anybody on it.
@@ -1468,19 +1543,23 @@ function ws_recurrence_spawn($series, $date)
     $copy = ws_recurrence_copy_dates($date, $lead, (int) $template['department_id']);
     $start = ((string) ($template['start_date'] ?? '') !== '') ? $copy['start'] : null;
 
-    $refs = array();
-
-    foreach ((array) db_items("SELECT ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id = '" . (int) $template['id'] . "'") as $ref) {
-        if (!in_array($ref['ref_type'], array('user', 'dept'), true)) {
-            $refs[] = '<#' . $ref['ref_type'] . ':' . (int) $ref['ref_id'] . '>';
-        }
-    }
-
     // Always the channel of the newest copy, an archived one too
     // (ws_recurrence_actor() may write in it).
     $channel_id = (int) $template['channel_id'];
 
     $description = ws_recurrence_description($template);
+
+    // The notes of every copy, a deleted note's too: its files stand on the
+    // task all the same. The task may be in the bin, its notes still count.
+    $notes = ws_task_work_ready() ? (array) db_values("SELECT n.body FROM ws_task_notes n
+        JOIN ws_tasks nt ON nt.id = n.task_id
+        WHERE nt.recurrence_id = '" . (int) $series['id'] . "' AND n.body LIKE '%<#file:%'") : array();
+
+    $refs = ws_recurrence_copy_refs(
+        (array) db_items("SELECT ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id = '" . (int) $template['id'] . "'"),
+        $description,
+        $notes
+    );
 
     $result = ws_task_create($actor, array(
         'title'            => (string) $template['title'],
@@ -1872,6 +1951,7 @@ function ws_recurrence_js_strings()
         'repeat_overlap'        => ws_js_template('This task runs {var:1} days, longer than the time between copies. No copy is handed out within the days of the one before, so the dates in between are passed over. To repeat for a period instead, put its last day in Repeat ends.', 1),
         'repeat_due_filled'     => ws_js_template('A repeat counts from the due date, so it was set to {var:1}.', 1),
         'repeat_follows_date'   => lang('Moving the due date moves the copies after it as well.'),
+        'repeat_next_takes'     => lang('The next copy takes this one\'s people and description, files in the description included; notes stay with this copy.'),
         'repeat_older_copy'     => ws_js_template('This is an earlier copy. The repeat is changed on the newest one, {var:1}.', 1),
         'repeat_open_latest'    => ws_js_template('Open {var:1}', 1),
         'repeat_late'           => lang('This copy is overdue. The next copies wait for it: none is handed out while it is open, so a date that comes before it is done is passed over.'),

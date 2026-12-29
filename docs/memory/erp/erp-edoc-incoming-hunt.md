@@ -19,6 +19,6 @@ description: Bug hunt of ERP incoming e-invoices (2026-12-18): the zip reader, t
 
 ## What is left?
 - Two documents of a supplier with no account, taken in at the same moment in two tabs, each open a supplier account (the account lookup is outside the lock).
-- A foreign-currency document whose exchange rate names `TL` instead of `TRY` loses the rate; issuing then uses the recorded rate of the issue date.
+- A foreign currency document whose exchange rate names `TL` lost the supplier's rate, and the invoice was booked at the recorded rate of its day: fixed in PR #22896, `erp_edoc_inbox_rate()`.
 - The review screen's Total row marks a difference when the document carries a payable rounding, though the take-in check leaves the rounding out.
 - An incoming `IADE` (a customer's return to the store) is offered as a purchase draft; whether it should be is not decided.

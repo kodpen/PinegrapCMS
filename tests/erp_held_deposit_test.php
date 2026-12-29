@@ -47,8 +47,8 @@ $pdo = pg_test_sqlite(array(
 $pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title, currency DEFAULT 'GBP', status DEFAULT 'active', credit_limit INTEGER DEFAULT 0, balance INTEGER DEFAULT 0, balance_fc INTEGER DEFAULT 0, balance_updated_at, updated_at, tax_number DEFAULT '', kind DEFAULT 'customer')");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER PRIMARY KEY, name, currency, is_active DEFAULT 1, kind DEFAULT 'bank', balance INTEGER DEFAULT 0, opening_balance INTEGER DEFAULT 0, updated_at)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, doc_date, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base INTEGER, account_id INTEGER, doc_type, doc_id INTEGER, payment_method, transfer_pair_id INTEGER, description, created_by, created_at, order_id INTEGER DEFAULT 0, account_title DEFAULT '', account_tax_number DEFAULT '')");
-$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER, doc_date, kind, direction, amount INTEGER, currency, exchange_rate REAL, exchange_rate_date, exchange_rate_source, amount_base INTEGER, doc_type, doc_id INTEGER, description, created_by, created_at, held_deposit INTEGER NOT NULL DEFAULT 0)");
-$pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, account_txn_id INTEGER, account_id INTEGER, doc_date, changed_on DEFAULT '0000-00-00', amount INTEGER, amount_base INTEGER, created_by, created_at, UNIQUE (invoice_id, account_txn_id, changed_on))");
+$pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER, doc_date, kind, direction, amount INTEGER, currency, exchange_rate REAL, exchange_rate_date, exchange_rate_source, amount_base INTEGER, doc_type, doc_id INTEGER, description, created_by, created_at, held_deposit INTEGER NOT NULL DEFAULT 0, opening_number DEFAULT '', opening_date DEFAULT '0000-00-00', opening_due_date DEFAULT '0000-00-00')");
+$pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, opening_txn_id INTEGER NOT NULL DEFAULT 0, account_txn_id INTEGER, account_id INTEGER, doc_date, changed_on DEFAULT '0000-00-00', amount INTEGER, amount_base INTEGER, created_by, created_at, UNIQUE (invoice_id, opening_txn_id, account_txn_id, changed_on))");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER PRIMARY KEY, account_id INTEGER, account_title DEFAULT '', direction, doc_type DEFAULT 'invoice', full_number, currency, exchange_rate REAL, exchange_rate_date DEFAULT '', exchange_rate_source DEFAULT '', issue_date, due_date, payment_date DEFAULT '', grand_total INTEGER, grand_total_base INTEGER, paid_total INTEGER DEFAULT 0, status DEFAULT 'issued', order_id INTEGER DEFAULT 0, parent_invoice_id INTEGER DEFAULT 0, is_internet_sale DEFAULT 0, supplier_invoice_no DEFAULT '', updated_at)");
 $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number)");
 $pdo->exec("CREATE TABLE currencies (id INTEGER PRIMARY KEY, name, code, symbol, base DEFAULT 0, exchange_rate)");
@@ -73,6 +73,7 @@ function mysqli_last() { return (int) $GLOBALS['pdo']->lastInsertId(); }
 function escape($value) { return str_replace("'", "''", (string) $value); }
 function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $text['string']; foreach ((array) ($text['vars'] ?? array()) as $i => $v) { $out = str_replace('{var:' . ($i + 1) . '}', $v, $out); } return $out; }
 function pg_log_lang($text) { return lang($text); }
+function pg_staff_lang(callable $build) { return $build(); }
 function log_activity($text) { $GLOBALS['log'][] = $text; }
 function prepare_form_data_for_output($value, $type = '') { return (string) $value; }
 function pg_schema_has($table, $column = '') { return true; }
@@ -199,6 +200,126 @@ function test_erp_held_deposit_covers_no_rent()
 	pg_assert_same(array(array('GBP' => 200000), array()), array($run['held'], $run['before']), 'held from its own day');
 	pg_assert_same(array(true, array('aging' => array('GBP' => 200000), 'screen' => array('GBP' => 200000), 'fee' => 0)), array($run['off'], $run['ordinary']), 'unmarked money covers both rents');
 	pg_assert_same(array(true, $run['without'], 2), array($run['on'], $run['again'], $run['log']), 'marked later it covers nothing, and both changes are logged');
+}
+
+// A balance printed alone says "you owe" to a customer who owes the rent and
+// left a deposit: what it is without the deposit stands beside it.
+function test_erp_held_deposit_stands_beside_a_bare_balance()
+{
+	$run = erp_held_deposit_test_run('
+		$beside = function () { $GLOBALS["asked"] = array(); $texts = erp_held_deposit_beside(array_column(db_items("SELECT id, balance FROM erp_accounts"), "balance", "id")); return array($texts, count($GLOBALS["asked"])); };
+		list($none, $reads) = $beside();
+		$one = deposit(3, 250000, 5); list($held) = $beside();
+		back($one, 250000); list($gone) = $beside();
+		$answers = array($none, $reads, array_keys($held), $held[3], $gone);');
+
+	if ($run === null) {
+		return;
+	}
+
+	list($none, $reads, $who, $text, $gone) = $run;
+
+	pg_assert_same(array(), $none, 'no deposit, no sentence');
+	pg_assert_same(2, $reads, 'one question beside the balances themselves');
+	pg_assert_same(array(3), $who, 'the account with the deposit alone');
+	pg_assert_contains('Deposit held, to be given back: £2,500.00.', $text);
+	pg_assert_contains('Without it: £2,000.00 owes you.', $text);
+	pg_assert_same(array(), $gone, 'none once it went back');
+}
+
+// The accountant's sheet of balances read "we owe" for a customer whose deposit
+// is larger than the debt, and left out one whose deposit equals it.
+function test_erp_held_deposit_is_named_in_the_accountants_balances()
+{
+	$run = erp_held_deposit_test_run('
+		$pdo->exec("ALTER TABLE erp_accounts ADD COLUMN tax_office DEFAULT \'\'");
+		$pdo->exec("INSERT INTO erp_accounts (id, title) VALUES (6, \'Even\')");
+		function erp_tax_id_label() { return "Tax number"; }
+		$source = file_get_contents($pg_dir . "/includes/erp/accountant.php");
+		$start = strpos($source, "function erp_accountant_balances(");
+		eval(substr($source, $start, strpos($source, "\n}\n", $start) + 3 - $start));
+		$sheet = function ($day) {
+			$read = erp_accountant_balances($day, "GBP");
+			$rows = array();
+			foreach ($read["sheet"]["rows"] as $row) { $rows[$row[0]] = array_slice($row, 3); }
+			return array($rows, $read["receivable"], $read["payable"], $read["deposits"], count($read["sheet"]["columns"]));
+		};
+		$none = $sheet(day(0));
+		invoice(60, 6, 40, 30000);
+		deposit(3, 250000, 5); deposit(6, 30000, 5);
+		$answers = array($none, $sheet(day(0)), $sheet(day(6)));');
+
+	if ($run === null) {
+		return;
+	}
+
+	list($none, $held, $before) = $run;
+	$plain = array('Supplier' => array('', 70000), 'Tenant' => array(200000, ''), 'Without' => array(200000, ''));
+
+	pg_assert_same(array($plain, 400000, 70000, array(), 5), $none, 'no deposit: the sheet as it was');
+	pg_assert_same(array(
+		'Even'     => array('', '', 30000, '', 30000, ''),
+		'Supplier' => array('', 70000, '', '', '', 70000),
+		'Tenant'   => array('', 50000, 250000, '', 200000, ''),
+		'Without'  => array(200000, '', '', '', 200000, ''),
+	), $held[0], 'the deposit and what is owed without it');
+	pg_assert_same(array(200000, 120000), array($held[1], $held[2]), 'the balances stay the ledger\'s');
+	pg_assert_same(array(
+		'Deposits held, to be given back'   => 280000,
+		'Receivables without the deposits'  => 430000,
+		'Payables without the deposits'     => 70000,
+	), $held[3]);
+	pg_assert_same(array($plain + array(), 430000, array(), 5), array(array_diff_key($before[0], array('Even' => 1)), $before[1], $before[3], $before[4]), 'a deposit taken after the period is not in it');
+}
+
+// A tagged account and a channel's customer card read "you owe" of a customer
+// who owes, when the deposit held is larger than the debt.
+function test_erp_held_deposit_stands_beside_the_workspace_balances()
+{
+	$run = erp_held_deposit_test_run('
+		define("ERP_ENABLED", true);
+		$refs = file_get_contents($pg_dir . "/includes/workspace/refs.php");
+		$customer = file_get_contents($pg_dir . "/includes/workspace/customer.php");
+		$cut = function ($source, $from, $to) { $start = strpos($source, $from); return substr($source, $start, strpos($source, $to, $start) + strlen($to) - $start); };
+		function ws_customer_ids($ids) { return $ids; }
+		function ws_erp_deposits_beside($balances) { return erp_held_deposit_beside($balances); }
+		function ws_money_out($minor) { return (string) $minor; }
+		eval($cut($refs, "function ws_erp_balance_out(", "\n}\n"));
+		eval($cut($customer, "function ws_customer_erp_account_rows(", "\n}\n"));
+		$block = $cut($refs, "    if (!empty(\$ids[\'erp_account\'])) {", "\n    }\n");
+		$tag = function ($erp) use ($block) {
+			$metas = array();
+			$ids = array("erp_account" => array(3, 4));
+			$viewer = array("erp" => $erp);
+			$base = "/pg/";
+			$in = function ($type) use ($ids) { return implode(",", $ids[$type]); };
+			$put = function ($type, $id, $label, $url = "", $meta = "") use (&$metas) { $metas[$id] = $meta; };
+			$finish = function () {};
+			eval($block);
+			return $metas;
+		};
+		$card = function () { return array_column(ws_customer_erp_account_rows(array("erp_account_ids" => array(3, 4))), "deposit_text", "id"); };
+		$pdo->exec("UPDATE erp_accounts SET balance = 200000 WHERE id IN (3, 4)");
+		$none = array($tag(true), $card());
+		deposit(3, 250000, 5);
+		$pdo->exec("UPDATE erp_accounts SET balance = -50000 WHERE id = 3");
+		$answers = array($none, $tag(true), $card(), $tag(false));');
+
+	if ($run === null) {
+		return;
+	}
+
+	list($none, $tags, $card, $shut) = $run;
+
+	pg_assert_same(array(3 => 'Customer · 200000 owes you', 4 => 'Customer · 200000 owes you'), $none[0], 'no deposit: the tag as it was');
+	pg_assert_same(array(3 => '', 4 => ''), $none[1]);
+	pg_assert_true(strpos($tags[3], 'Customer · 50000 you owe · ') === 0, 'the balance stays the ledger\'s');
+	pg_assert_contains('Deposit held, to be given back: ', $tags[3]);
+	pg_assert_contains('2,000.00 owes you', $tags[3], 'what is owed without the deposit');
+	pg_assert_same('Customer · 200000 owes you', $tags[4], 'an account without a deposit says no more');
+	pg_assert_same($card[3], substr($tags[3], strlen('Customer · 50000 you owe · ')), 'the customer card says the same');
+	pg_assert_same('', $card[4]);
+	pg_assert_same(array(3 => '', 4 => ''), $shut, 'no amount for a reader without the ERP right');
 }
 
 // Given back in part and then whole; a wrong movement is cancelled first.
@@ -538,6 +659,30 @@ function test_erp_held_deposit_one_reading_of_the_open_documents()
 	pg_assert_same(array(31), $run['road'][1], 'an invoice on the road and not yet due is on neither list');
 	pg_assert_same($run['road'][0], $run['road'][1]);
 	pg_assert_true(!in_array(62, $run['overdue'][1], true), 'the cancelled one is on neither');
+}
+
+// A line of the opening balance is an open document: money on the account waits
+// beside it and holds the late fee off, until it is put on the line.
+function test_erp_held_money_beside_a_line_of_the_opening_balance()
+{
+	$run = erp_held_deposit_test_answers('$answers["without"] = state(3);
+		erp_query("INSERT INTO erp_account_transactions (id, account_id, doc_date, kind, direction, amount, currency, exchange_rate, amount_base, doc_type, doc_id, opening_number, opening_date, opening_due_date)
+			VALUES (900, 3, \'" . day(80) . "\', \'opening\', \'debit\', 40000, \'GBP\', 1, 40000, \'\', 0, \'OLD-7\', \'" . day(100) . "\', \'" . day(75) . "\')");
+		erp_account_refresh_balance(3); $answers["opened"] = state(3);
+		money(3, 40000, 55); $answers["waiting"] = state(3);
+		$sum = erp_aging_summary("sales", day(0), 5); $answers["owed"] = array($sum["total_base"], $sum["count"]);
+		$answers["put"] = erp_opening_line_allocate(array("opening_txn_id" => 900, "account_txn_id" => (int) db_value("SELECT MAX(id) FROM erp_account_transactions WHERE doc_type = \'collection\'"), "amount" => 40000, "created_by" => 1))["success"];
+		$answers["paid"] = state(3); $sum = erp_aging_summary("sales", day(0), 5); $answers["left"] = array($sum["total_base"], $sum["count"]);');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same($run['without'], $run['opened'], 'a line no money covers changes nothing for the invoices');
+	pg_assert_same(array(array('GBP' => 40000), array('GBP' => 40000)), array($run['waiting']['aging'], $run['waiting']['screen']), 'the money waits, in Aging and on the invoice screen');
+	pg_assert_true($run['waiting']['fee'] < $run['without']['fee'], 'and holds the fee off');
+	pg_assert_same(array(true, $run['without']), array($run['put'], $run['paid']), 'put on the line it covers no invoice');
+	pg_assert_same(array(40000, 1), array($run['owed'][0] - $run['left'][0], $run['owed'][1] - $run['left'][1]), 'and the summary counts the line until it is paid');
 }
 
 // The dashboard's overdue list names the deposit apart from the money that is

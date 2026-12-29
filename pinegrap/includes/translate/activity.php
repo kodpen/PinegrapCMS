@@ -260,13 +260,13 @@ function pg_tr_activity_user_names($user_ids)
         return $names;
     }
 
-    $rows = db_items("SELECT u.user_id, u.user_username, c.first_name, c.last_name
+    $rows = db_items("SELECT u.user_id, u.user_username, c.first_name, c.last_name, c.business_country
                       FROM user u
                       LEFT JOIN contacts c ON c.id = u.user_contact
                       WHERE u.user_id IN (" . implode(',', $user_ids) . ")");
 
     foreach ((array) $rows as $row) {
-        $names[(int) $row['user_id']] = pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username']);
+        $names[(int) $row['user_id']] = pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country']);
     }
 
     return $names;

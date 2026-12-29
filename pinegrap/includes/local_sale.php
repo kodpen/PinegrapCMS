@@ -402,7 +402,7 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer, oi.calendar_event_id, oi.recurrence_number,
                 p.name, " . pg_order_line_title_sql('oi', 'p') . " AS short_description, p.image_name, p.enabled,
-                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type, p.price AS list_price" . (pg_bundles_ready() ? ', p.bundle' : '') . "
+                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card, p.selection_type, p.form, p.price AS list_price" . (pg_bundles_ready() ? ', p.bundle' : '') . "
          FROM order_items oi
          LEFT JOIN products p ON p.id = oi.product_id
          WHERE oi.order_id = '" . $order_id . "' AND oi.saved_for_later = '0'
@@ -669,7 +669,8 @@ function local_sale_stock_error($product, $wanted, $completing = false)
  * unit, order_item_gift_cards), which the counter does not have: the scan,
  * the search, the cart and the external API's POST /orders refuse it before
  * any money is taken. A donation without a price has its amount typed by the
- * giver, and the counter has no box for it: it was sold for 0.
+ * giver, and the counter has no box for it: it was sold for 0. A pre-order
+ * whose day is still to come has nothing to hand over yet.
  *
  * @param array $product  keys: gift_card, selection_type, price (the
  *                        product's, or the line's own for a cart line)
@@ -685,15 +686,23 @@ function local_sale_product_refusal($product)
         return lang('A donation without a price cannot be sold at the counter: its amount is entered on the site.');
     }
 
-    // A ticket of an event needs its date (a cart line's id is not the
-    // product's); a line that has one is checked by pg_counter_event_errors().
+    // A cart line's id is not the product's.
+    $product_id = (int) ($product['product_id'] ?? $product['id'] ?? 0);
+    $preorder = pg_preorder_counter_refusal($product_id);
+
+    if ($preorder !== '') {
+        return $preorder;
+    }
+
+    // A ticket of an event needs its date; a line that has one is checked by
+    // pg_counter_event_errors().
     if ((int) ($product['calendar_event_id'] ?? 0) > 0) {
         return '';
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
 
-    return pg_event_ticket_only_reason($product['product_id'] ?? $product['id'] ?? 0);
+    return pg_event_ticket_only_reason($product_id);
 }
 
 /**
@@ -1042,7 +1051,11 @@ function local_sale_set_qty($item_id, $quantity)
     // is above (pg_local_order_line_errors()).
     if ($quantity > (int) $item['quantity']) {
         $others = local_sale_cart_qty($order_id, $item['product_id'], $item['id']);
-        $stock_error = local_sale_stock_error($item, $others + $quantity);
+        $stock_error = pg_preorder_counter_refusal($item['product_id']);
+
+        if ($stock_error === '') {
+            $stock_error = local_sale_stock_error($item, $others + $quantity);
+        }
 
         if ($stock_error === '') {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
@@ -1470,18 +1483,61 @@ function local_sale_quick_account($user, $data)
 
 /**
  * The condition, to append to a search of contacts, that finds a contact by
- * the tax number of the ERP account it is linked to: its own card may hold
- * none. '' for a text that is no tax number.
+ * the ERP account it is linked to: by the title, e-mail address or phone
+ * number of an active customer account, by the tax number of any. Its own
+ * card may hold none of them.
  *
  * @param string $column  the contact id column of the caller's query
  * @param string $text    what was typed
  * @return string
  */
-function local_sale_account_number_or_sql($column, $text)
+function local_sale_account_or_sql($column, $text)
 {
-    $number = erp_tax_number_search_or_sql('a.tax_number', $text);
+    $like = escape(escape_like(mb_substr((string) $text, 0, 100)));
 
-    return ($number === '') ? '' : (' OR ' . $column . ' IN (SELECT a.contact_id FROM erp_accounts a WHERE a.contact_id > 0 AND (1 = 0' . $number . '))');
+    return " OR " . $column . " IN (SELECT a.contact_id FROM erp_accounts a WHERE a.contact_id > 0 AND ("
+        . "(a.status = 'active' AND a.kind IN ('customer', 'both') AND (a.title LIKE '%" . $like . "%' OR a.email LIKE '%" . $like . "%'"
+        . pg_email_search_or_sql(array('a.email'), $text) . pg_phone_search_or_sql(array('a.phone'), $text) . "))"
+        . erp_tax_number_search_or_sql('a.tax_number', $text) . "))";
+}
+
+/**
+ * The second line of a contact in the customer search: company, e-mail
+ * address, phone and state of the card, then the account the sale is billed
+ * to. What the row already says is left out. Pure.
+ *
+ * @param array  $row      the contact
+ * @param string $name     the first line
+ * @param string $account  the account's title, '' for none
+ * @param string $text     what was typed
+ * @return string
+ */
+function local_sale_contact_row_sub($row, $name, $account, $text)
+{
+    $parts = array_diff(array(
+        trim((string) $row['company']),
+        trim((string) $row['email_address']),
+        pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $text),
+        trim((string) $row['business_state']),
+    ), array($name, ''));
+    $parts[] = local_sale_contact_account_text($account, array_merge($parts, array($name)));
+
+    return implode(' · ', array_diff($parts, array('')));
+}
+
+/**
+ * How a contact's row in a search names the ERP account the contact is linked
+ * to; '' when the row already says that title. Pure.
+ *
+ * @param string $account  the account's title, '' for none
+ * @param array  $said     what the row says of the contact: name, company
+ * @return string
+ */
+function local_sale_contact_account_text($account, $said)
+{
+    $account = trim((string) $account);
+
+    return (($account === '') || in_array($account, $said, true)) ? '' : lang('Ledger account') . ': ' . $account;
 }
 
 /**
@@ -1754,7 +1810,25 @@ function local_sale_cash_short($method, $received, $total)
 }
 
 /**
- * Tills and bank accounts money can go to.
+ * Why a till cannot take the money of a counter sale, which is always in the
+ * store's base currency, or '' when it can: the refusal its receipt would
+ * meet once the sale is complete.
+ *
+ * @param array     $till  erp_cash_accounts row: id, currency
+ * @param bool|null $fx_on null asks erp_fx_enabled()
+ * @return string
+ */
+function local_sale_till_refusal($till, $fx_on = null)
+{
+    $fx_on = ($fx_on === null) ? erp_fx_enabled() : $fx_on;
+    $base = erp_base_currency();
+
+    return erp_receipt_till_currency_refusal(erp_till_money_currency($till, $fx_on), $base, $base, $fx_on);
+}
+
+/**
+ * Tills and bank accounts the money of a sale can go to; one kept in a
+ * foreign currency takes none of it.
  *
  * @return array
  */
@@ -1764,7 +1838,11 @@ function local_sale_tills()
         return array();
     }
 
-    return (array) db_items("SELECT id, name, kind FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, id ASC");
+    $tills = (array) db_items("SELECT id, name, kind, currency FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, id ASC");
+
+    return array_values(array_filter($tills, function ($till) {
+        return local_sale_till_refusal($till) === '';
+    }));
 }
 
 /**
@@ -1843,7 +1921,11 @@ function local_sale_complete($user, $input)
     // What the operator picked is remembered for the next sale: the till and
     // the way people pay rarely change between two customers.
     $pay_method = (string) $res['result']['method'];
-    $_SESSION['ecommerce']['local_sale_payment'] = array('method' => local_sale_next_method($pay_method), 'till' => (int) ($input['pay_till'] ?? 0));
+    $_SESSION['ecommerce']['local_sale_payment'] = array(
+        'method' => local_sale_next_method($pay_method),
+        'till' => (int) ($input['pay_till'] ?? 0),
+        'switched' => (local_sale_next_method($pay_method) !== $pay_method),
+    );
 
     return $res;
 }
@@ -1880,6 +1962,47 @@ function local_sale_log_tax_exempt($result, $by)
 function local_sale_next_method($method)
 {
     return in_array((string) $method, array('split', 'later'), true) ? 'cash' : (string) $method;
+}
+
+/**
+ * The till the next sale starts on: the remembered one, unless the way of
+ * paying went back to another ('split' to cash) and that till cannot hold it.
+ * Else the first till of the kind, so cash is not recorded at the bank only
+ * because the bank account stands first. Pure.
+ *
+ * @param array  $tills    local_sale_tills()
+ * @param string $method   the way of paying the sale starts from
+ * @param int    $wanted   the remembered till, 0 for none
+ * @param bool   $switched whether the method is not the last sale's own
+ * @return int  0 without a till
+ */
+function local_sale_start_till(array $tills, $method, $wanted, $switched)
+{
+    // The same table as add_order.js (tillKinds).
+    $kinds = array(
+        'cash' => array('cash'),
+        'card' => array('pos', 'credit_card', 'bank'),
+        'transfer' => array('bank'),
+        'cheque' => array('cash', 'bank'),
+        'other' => array('cash', 'bank', 'pos', 'credit_card'),
+    );
+    $kinds = $kinds[$method] ?? $kinds['other'];
+
+    foreach ($tills as $till) {
+        if (((int) $till['id'] === (int) $wanted) && (!$switched || in_array($till['kind'], $kinds, true))) {
+            return (int) $till['id'];
+        }
+    }
+
+    foreach ($kinds as $kind) {
+        foreach ($tills as $till) {
+            if ($till['kind'] === $kind) {
+                return (int) $till['id'];
+            }
+        }
+    }
+
+    return $tills ? (int) $tills[0]['id'] : 0;
 }
 
 /**
@@ -2004,6 +2127,27 @@ function local_sale_doc_type_label($account_id)
 }
 
 /**
+ * What a cart line says of its product under the stock: the day a pre-order
+ * ships from, as nobody at the till can hand it over, and that the product's
+ * form (a check of the buyer's age) is theirs to ask.
+ *
+ * @param array $line      product_id and form (products.form)
+ * @param array $preorders pg_preorder_labels()
+ * @return string HTML
+ */
+function local_sale_line_notes_html(array $line, array $preorders)
+{
+    $notes = array_filter(array(
+        (string) ($preorders[(int) $line['product_id']] ?? ''),
+        ((int) ($line['form'] ?? 0) === 1) ? lang('Has a product form, which is not filled in here.') : '',
+    ), 'strlen');
+
+    return implode('', array_map(function ($note) {
+        return '<span class="pg-sale-psub">' . h($note) . '</span>';
+    }, $notes));
+}
+
+/**
  * The rows of the cart table. Both views' figures are printed and the
  * stylesheet shows one set: the till view reads prices with VAT, the
  * document view without it.
@@ -2032,6 +2176,7 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
     $lines = pg_product_rows_pictures_shown($lines);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
     $sold = pg_counter_event_sold(array_column($lines, 'product_id'));
+    $preorders = pg_preorder_labels(array_column($lines, 'product_id'), false);
 
     $stocks = local_sale_products_stock(array_filter($lines, function ($line) {
         return (int) $line['inventory'] === 1;
@@ -2071,7 +2216,7 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
         $output .= '<tr data-line="' . $id . '"' . (($classes !== '') ? ' class="' . $classes . '"' : '') . '>'
             . '<td class="pg-sale-c-thumb pg-kasa">' . $image . '</td>'
             . '<td class="pg-sale-c-no pg-belge">' . $number . '</td>'
-            . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>' . pg_counter_event_line_html($line, $sold, $label) . pg_counter_required_text($line)
+            . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>' . local_sale_line_notes_html($line, $preorders) . pg_counter_event_line_html($line, $sold, $label) . pg_counter_required_text($line)
                 . '<span class="pg-sale-unit-inline">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['unit_net']) . '</span> / ' . lang('each') . '</span></td>'
             . '<td class="pg-sale-c-qty"><span class="pg-sale-step">'
                 . '<button type="button" class="no-submit" data-sale-dec="' . $id . '" aria-label="' . h(lang('Decrease')) . '"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>'
@@ -2392,6 +2537,7 @@ function local_sale_render_ledger($user)
     $balance = (int) $statement['closing'];
     $balance_class = ($balance > 0) ? 'fg-success' : (($balance < 0) ? 'fg-danger' : 'fg-secondary');
     $balance_side = ($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : lang('No balance'));
+    $deposit = erp_held_deposit_beside(array($account_id => $balance))[$account_id] ?? '';
 
     $term = (int) $account['payment_days'];
     $facts = '<dt>' . h(function_exists('erp_tax_id_label') ? erp_tax_id_label((string) ($account['country_code'] ?? '')) : lang('VKN / TCKN')) . '</dt><dd>' . ((trim((string) $account['tax_number']) !== '') ? h($account['tax_number']) : '<span class="fg-secondary">—</span>') . '</dd>';
@@ -2419,6 +2565,7 @@ function local_sale_render_ledger($user)
         . '<button type="button" class="btn btn-sm btn-text theme-secondary no-submit" data-sale-ledger="' . $account_id . '"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . lang('Account summary') . '</button></div>'
         . '<div class="card-body">'
         . '<div class="pg-sale-balance"><b class="' . $balance_class . '">' . h(erp_money_out(abs($balance))) . '</b><span class="fg-secondary">' . h($balance_side) . '</span></div>'
+        . (($deposit !== '') ? '<p class="small mb-4">' . h($deposit) . '</p>' : '')
         . '<dl class="pg-sale-facts">' . $facts . '</dl>' . $warning
         . '</div></div>';
 }
@@ -2466,6 +2613,7 @@ function local_sale_render_pay($user)
         if (($default_till <= 0) && defined('ERP_DEFAULT_CASH_ACCOUNT_ID')) {
             $default_till = (int) ERP_DEFAULT_CASH_ACCOUNT_ID;
         }
+        $default_till = local_sale_start_till($tills, $method, $default_till, !empty($remembered['switched']));
         $options = '';
         foreach ($tills as $till) {
             $options .= '<option value="' . (int) $till['id'] . '" data-kind="' . h($till['kind']) . '"' . (((int) $till['id'] === $default_till) ? ' selected' : '') . '>' . h($till['name']) . '</option>';
@@ -2498,7 +2646,10 @@ function local_sale_render_pay($user)
             . '<button type="button" class="pg-sale-link no-submit align-self-start" data-sale-method="cash">' . lang('One way of paying') . '</button>'
             . '</div></div>';
     } elseif ($erp && $can_cash) {
-        $output .= '<div class="pg-sale-note" data-sale-when="cash"' . (($method === 'cash') ? '' : ' hidden') . '><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . lang('No till or bank account is set up, so the money is not recorded; the invoice stays open.') . '</span></div>';
+        $no_till = ((int) db_value("SELECT COUNT(*) FROM erp_cash_accounts WHERE is_active = 1") === 0)
+            ? lang('No till or bank account is set up, so the money is not recorded; the invoice stays open.')
+            : lang(array('string' => 'No till or bank account is kept in {var:1}, so the money is not recorded; the invoice stays open.', 'vars' => erp_base_currency()));
+        $output .= '<div class="pg-sale-note" data-sale-when="cash"' . (($method === 'cash') ? '' : ' hidden') . '><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . h($no_till) . '</span></div>';
     } elseif ($erp) {
         // What stays owed is said by the invoice's own note
         // (local_sale_render_invoice_note()).

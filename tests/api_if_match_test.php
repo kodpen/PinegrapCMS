@@ -261,3 +261,31 @@ function test_api_if_match_answers_through_api_send()
 
 	pg_assert_same($failed, isset($result['inner_error']) ? $result['inner_error'] : null, 'inner 5xx: that error, not 412');
 }
+
+// Two updates of one record wait for each other: the lock is named by the
+// path and the values in it, and no update without a record in its path
+// (a customer's own record, a new record) makes callers wait for each other.
+function test_api_update_lock_names_the_record()
+{
+	$update = array('method' => 'POST', 'also_accepts' => array('PATCH'), 'path' => '/things/{id}');
+
+	pg_assert_same('/things/7', api_update_lock_key($update, array('id' => 7, 'name' => 'Pen')));
+	pg_assert_true(api_update_lock_key($update, array('id' => 7)) !== api_update_lock_key($update, array('id' => 8)), 'another record');
+	pg_assert_same('/things/a%2Fb/parts/3', api_update_lock_key(array('method' => 'PATCH', 'path' => '/things/{code}/parts/{id}'), array('code' => 'a/b', 'id' => 3)));
+	pg_assert_same('', api_update_lock_key(array('method' => 'PATCH', 'path' => '/storefront/customer'), array()), 'no record in the path');
+	pg_assert_same('', api_update_lock_key(array('method' => 'GET', 'path' => '/things/{id}'), array('id' => 7)), 'a read');
+	pg_assert_same('', api_update_lock_key(array('method' => 'POST', 'path' => '/things/{id}/send'), array('id' => 7)), 'an action');
+}
+
+// The REST router and the MCP server take it before the record is read: before
+// the If-Match check and the handler.
+function test_api_update_lock_before_the_record_is_read()
+{
+	$router = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/bootstrap.php');
+	$lock = strpos($router, 'api_update_lock($route, $params);');
+	pg_assert_true(($lock !== false) && ($lock < strpos($router, 'api_if_match_check($route);')), 'the router');
+
+	$mcp = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
+	$lock = strpos($mcp, 'api_update_lock($route, $values);');
+	pg_assert_true(($lock !== false) && ($lock < strpos($mcp, "call_user_func(\$route['handler'], \$values);")), 'the MCP server');
+}

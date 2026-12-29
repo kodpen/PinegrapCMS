@@ -714,7 +714,8 @@ function ws_command_help($viewer = null, $channel = null)
  *
  * @param string|null $language a language code, or null for the active one
  * @param array|null  $viewer   with a person, only the kinds they may make
- * @return array dates, estimates, priorities, statuses, kinds (what /create
+ * @return array dates, task_dates (the days /task and /postpone read, from
+ *               the person's own today), estimates, priorities, statuses, kinds (what /create
  *               makes), healths (the states /update reads), notify (the
  *               choices /notify reads): each a list of value, meta, top
  */
@@ -722,6 +723,7 @@ function ws_command_suggestions($language = null, $viewer = null)
 {
     $turkish = ws_command_turkish($language);
     $today = date('Y-m-d');
+    $tasks_day = function_exists('ws_task_reader_today') ? ws_task_reader_today() : $today;
 
     $days = $turkish
         ? array('bugün', 'yarın', 'cuma', '+2g', 'haftaya', 'pazartesi', 'salı', 'çarşamba', 'perşembe', 'cumartesi', 'pazar', '+1g', '+3g', '+1hafta')
@@ -742,19 +744,21 @@ function ws_command_suggestions($language = null, $viewer = null)
     $kinds = $turkish
         ? array('product' => 'ürün', 'product_group' => 'grup', 'contact' => 'kişi', 'wtable_row' => 'satır', 'erp_account' => 'cari', 'calendar_event' => 'etkinlik')
         : array('product' => 'product', 'product_group' => 'group', 'contact' => 'contact', 'wtable_row' => 'row', 'erp_account' => 'account', 'calendar_event' => 'event');
-    $kind_labels = array('product' => lang('Product'), 'product_group' => lang('Product group'), 'contact' => lang('Contact'), 'wtable_row' => lang('Workflow table row'),
+    $kind_labels = array('product' => lang('Product'), 'product_group' => lang('Product group'), 'contact' => lang('Contact'), 'wtable_row' => lang('Data table row'),
         'erp_account' => lang('ERP account'), 'calendar_event' => lang('Calendar Event'));
 
     if (is_array($viewer) && function_exists('ws_change_allowed')) {
         $kinds = array_intersect_key($kinds, array_flip(ws_command_create_types_for($viewer)));
     }
 
-    $out = array('dates' => array(), 'estimates' => array(), 'priorities' => array(), 'statuses' => array(), 'kinds' => array());
+    $out = array('dates' => array(), 'task_dates' => array(), 'estimates' => array(), 'priorities' => array(), 'statuses' => array(), 'kinds' => array());
 
     foreach ($days as $index => $word) {
-        $date = ws_parse_date_word($word, $today);
+        foreach (array('dates' => $today, 'task_dates' => $tasks_day) as $list => $from) {
+            $date = ws_parse_date_word($word, $from);
 
-        $out['dates'][] = array('value' => $word, 'meta' => function_exists('ws_day_label') ? ws_day_label($date) : $date, 'top' => ($index < 5));
+            $out[$list][] = array('value' => $word, 'meta' => function_exists('ws_day_label') ? ws_day_label($date) : $date, 'top' => ($index < 5));
+        }
     }
 
     foreach ($estimates as $word) {
@@ -908,16 +912,16 @@ function ws_command_split($body)
 }
 
 /**
- * Lower case with the Turkish letters folded to plain ones (ç → c, ğ → g,
- * ı → i, ö → o, ş → s, ü → u), so a name typed without them, or in
- * capitals, still meets it.
+ * Lower case with the marked Latin letters folded to plain ones (ç → c,
+ * ı → i, ş → s, é → e, ñ → n), so a name typed without them, or in capitals,
+ * still meets it.
  *
  * @param string $text
  * @return string
  */
 function ws_command_fold($text)
 {
-    return strtr(ws_lower($text), array('ç' => 'c', 'ğ' => 'g', 'ı' => 'i', 'ö' => 'o', 'ş' => 's', 'ü' => 'u', 'â' => 'a', 'î' => 'i', 'û' => 'u'));
+    return pg_transliterate_to_ascii(ws_lower($text));
 }
 
 /**
@@ -2079,7 +2083,7 @@ function ws_command_run_postpone($viewer, $channel, $rest)
         return array('type' => 'error', 'error' => lang('That task could not be found.'));
     }
 
-    $new_due = ws_command_postpone_due($rest_text, ws_task_date_value($task['due_date']), date('Y-m-d'));
+    $new_due = ws_command_postpone_due($rest_text, ws_task_date_value($task['due_date']), ws_task_reader_today());
 
     if ($new_due === '') {
         return array('type' => 'error', 'error' => lang('Say when: a day, a date or +2d.'));
@@ -2555,7 +2559,7 @@ function ws_command_help_one($viewer, $channel, $word)
  */
 function ws_command_task($viewer, $channel, $text, $options)
 {
-    $parsed = ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($text), ws_team_members()));
+    $parsed = ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($text, ws_task_reader_today()), ws_team_members()));
     $description = null;
 
     // Typed as a reply without a text: the task is made of the answered
@@ -2615,7 +2619,7 @@ function ws_command_task($viewer, $channel, $text, $options)
                 'title'      => $parsed['title'],
                 'people'     => array_values($people),
                 'department' => $department ? $department['name'] : '',
-                'due'        => $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo'), '', true) : lang('No due date'),
+                'due'        => $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo'), ws_task_reader_today(), true) : lang('No due date'),
                 'start'      => $parsed['start_date'] ? ws_day_words($parsed['start_date']) : '',
                 'estimate'   => ($parsed['estimate_minutes'] > 0) ? ws_minutes_label($parsed['estimate_minutes']) : lang(array('string' => 'not estimated (counted as {var:1})', 'vars' => ws_minutes_label(WS_DEFAULT_TASK_MINUTES))),
                 'priority'   => ws_task_priorities()[$parsed['priority']],
@@ -2721,7 +2725,7 @@ function ws_command_task_suggest($viewer, $channel, $rest)
         return $out;
     }
 
-    $parsed = ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($rest), ws_team_members()));
+    $parsed = ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($rest, ws_task_reader_today()), ws_team_members()));
 
     foreach ($parsed['typed_unknown'] as $name) {
         $out['warnings'][] = lang(array('string' => 'Nobody in the team has the username {var:1}, so nobody is assigned by it: pick the person from the @ list.', 'vars' => '@' . $name));
@@ -2758,7 +2762,7 @@ function ws_command_task_suggest($viewer, $channel, $rest)
         $parts[] = lang(array('string' => 'from {var:1}', 'vars' => ws_day_words($parsed['start_date'])));
     }
 
-    $parts[] = $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo'), '', true) : lang('No due date');
+    $parts[] = $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo'), ws_task_reader_today(), true) : lang('No due date');
 
     if ($parsed['estimate_minutes'] > 0) {
         $parts[] = ws_minutes_label($parsed['estimate_minutes']);
@@ -5478,6 +5482,8 @@ function ws_command_row($viewer, $channel, $text, $options)
             'saved'   => true,
             'created' => true,
             'record'  => array('type' => 'wtable_row', 'id' => (int) $result['row_id'], 'name' => (string) $table['name'], 'table_id' => $table_id),
+            // A figure its column rounded: what was kept.
+            'rounded' => ws_wtable_screen_rounded_text($columns, $typed),
         );
     }
 
@@ -5948,6 +5954,11 @@ function ws_command_product($viewer, $channel, $text, $options)
 function ws_command_product_bulk($viewer, $channel, $text, $options)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_sources.php');
+
+    // Refused before it is cut: the rows past the cut would be lost unsaid.
+    if (mb_strlen((string) $text) > WS_BULK_TEXT_MAX) {
+        return array('type' => 'error', 'error' => lang(array('string' => 'The list is too long to read: at most {var:1} characters at a time. Bring it in with the product import (import_products.php).', 'vars' => WS_BULK_TEXT_MAX)));
+    }
 
     // Laid out before the database is asked anything.
     $laid = ws_bulk_table_rows(ws_bulk_text_table($text));

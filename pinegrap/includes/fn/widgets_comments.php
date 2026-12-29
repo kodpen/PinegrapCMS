@@ -4938,7 +4938,7 @@ function pg_comments_email_draw_data($comment, $parent, $page, $cfg, $env)
         $row_flags['comment_has_image'] = false;
     }
     $created = (int) _pg_comments_row_text($comment, 'created_timestamp');
-    $label_lower = mb_strtolower(get_comment_label(array('label' => $settings['label'])));
+    $label_lower = pg_comment_label_in_sentence(get_comment_label(array('label' => $settings['label'])));
 
     $values = array_merge(
         pg_comments_widget_row_values($comment, $row_flags, array('is_staff' => false, 'sees_pending' => false, 'show_date' => false, 'label_lower' => $label_lower, 'badge_label' => $badge_label)),
@@ -5369,10 +5369,12 @@ function _pg_comments_widget_email($tree, $widget_id, $cfg, $ctx)
 
 /**
  * The address of the "Sign in" link for a visitor who must sign in to
- * comment, bringing them back to #software_add_comment: the legacy
- * registration entrance page when the site has one outside the Recycle
- * Bin, else the designed sign-in page of the page's design
- * (pg_sw_sign_in_url()), else the registration_entrance.php screen.
+ * comment, bringing them back to #software_add_comment. On a page of a
+ * visual design, the designed sign-in page (pg_sw_sign_in_url()), as every
+ * other sign-in link of the page; on a classic page, the legacy registration
+ * entrance page when the site has one outside the Recycle Bin (the sample
+ * content of every installation has one). Without the first of the two the
+ * other, without both the registration_entrance.php screen.
  *
  * $back, when given, is where the sign-in leads back to in place of the
  * form (a comment, for the like control).
@@ -5390,11 +5392,12 @@ function pg_comments_widget_login_url($page_id, $back = null)
         return ($row === null) ? null : (string) get_page_name((int) $row['page_id']);
     });
 
-    if ($entrance !== null) {
-        return OUTPUT_PATH . encode_url_path($entrance) . '?send_to=' . urlencode($back);
-    }
+    $screen = ($entrance !== null) ? encode_url_path($entrance) : OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php';
+    $fallback = OUTPUT_PATH . $screen . '?send_to=' . urlencode($back);
 
-    $fallback = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode($back);
+    if (($entrance !== null) && !pg_sw_page_is_visual($page_id)) {
+        return $fallback;
+    }
 
     return pg_sw_sign_in_url($back, $fallback, 'registration entrance', true, (int) $page_id);
 }
@@ -6051,7 +6054,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
 
     // The thread's words and links, raw.
     $label = get_comment_label(array('label' => $settings['label']));
-    $label_lower = mb_strtolower($label);
+    $label_lower = pg_comment_label_in_sentence($label);
     $count = (int) $read['count'];
     $path = _pg_sw_current_path();
     // An open edit form or delete question is no part of any link the

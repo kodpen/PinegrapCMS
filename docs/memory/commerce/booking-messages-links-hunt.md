@@ -15,7 +15,7 @@ description: The bug hunt of booking messages, meeting links and bookings on the
 - #15172: the manage page does not show the meeting address of a link booking; a screen change.
 
 ## What read clean?
-- Times: mails, SMS, the manage page and the link page give the site zone's wall clock (`pg_booking_message_times()`, DateTime in the zone) and name the zone; reminders count absolute hours, so a clock change moves no reminder; the link page's day and month windows step with `modify()`.
+- Times: mails, SMS (since #22980), the manage page and the link page give the site zone's wall clock (`pg_booking_message_times()`, DateTime in the zone) and name the zone; reminders count absolute hours, so a clock change moves no reminder; the link page's day and month windows step with `modify()`.
 - Reminders: the claimed pass time, the nearest passed moment only, no reminder for a booking made or changed after its moment, the query's lower bound matching the pure rule; the SMS references per event, hours and move.
 - The manage link: every mail draws the same one from the row ([[booking-link-lasts]]). A cancelled booking's mail carries none.
 - The .ics: UTC times, one UID, SEQUENCE from the row, CANCELLED and TENTATIVE states, escaping and folding at 75 octets inside UTF-8, a meeting address with a space left out.

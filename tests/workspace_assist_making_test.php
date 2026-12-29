@@ -380,3 +380,24 @@ function test_workspace_assist_making_closed_server()
 	// A document draws nothing, so the server that draws nothing makes it.
 	pg_assert_false(strpos((string) json_encode(workspace_assist_making_call('write_document', array('title' => 'Week', 'text' => 'All well.'))), 'No picture can be made here.') !== false);
 }
+
+// A trial makes nothing, and stops at "Made things a run" where a run does.
+function test_workspace_assist_making_trial_limit()
+{
+	$job = array('id' => 0, 'trial' => 1, 'config' => json_encode(array('assistant' => array('made_max' => 2))));
+	$max = (int) ws_assist_job_settings($job)['made_max'];
+	$state = array('made_logged' => 1);
+
+	for ($n = 1; $n <= $max; $n++) {
+		pg_assert_same(null, ws_assist_trial_made($state, $job, 'write_document', array('title' => 'Week ' . $n)));
+	}
+
+	pg_assert_same(null, ws_assist_trial_made($state, $job, 'write_document', array('title' => 'Week 1')), 'the same one again');
+	pg_assert_same(null, ws_assist_trial_made($state, $job, 'edit_canvas', array('made' => 'x')), 'a change of one');
+	pg_assert_same(null, ws_assist_trial_made($state, $job, 'draw_3d', array('made' => 'x')), 'a drawing changed');
+	pg_assert_contains('its limit of ' . $max . ' made things', ws_assist_trial_made($state, $job, 'draft_post', array('title' => 'News'))['error']);
+
+	foreach (array('ws_assist_making_run', 'ws_assist_live_run', 'ws_assist_work_post') as $function) {
+		pg_assert_contains('ws_assist_trial_made($state, $job,', pg_test_function_source($function), $function);
+	}
+}

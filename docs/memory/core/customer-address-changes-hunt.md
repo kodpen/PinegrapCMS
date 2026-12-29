@@ -32,6 +32,7 @@ module: contact_details_moved
 
 ## What was left?
 - `customer.updated` and `user.updated` are sent for changes made through the API only, as defined.
-- Not walked: course mails, event tickets, push, an import that matches by address, the consent for a text to a new number, Undo in the Workspace.
+- Not walked: course mails, event tickets, push, the consent for a text to a new number, Undo in the Workspace.
+- Walked since: The import by address: `core/site-walks-left-untried-hunt.md`.
 
 Tests: `tests/contact_details_moved_test.php`, `tests/member_account_change_test.php`, `tests/email_address_moved_test.php`.

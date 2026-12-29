@@ -97,6 +97,10 @@ if (($wishlist_method === 'GET') || ($wishlist_method === 'HEAD')) {
 
     if ($action === 'state') {
 
+        if (pg_page_person_other($_SERVER['HTTP_X_PAGE_PERSON'] ?? '', pg_wishlist_user_id())) {
+            wishlist_refuse('person', pg_page_person_message(), 403);
+        }
+
         try {
             pg_wishlist_merge();
             $ids = pg_wishlist_ids();
@@ -108,6 +112,7 @@ if (($wishlist_method === 'GET') || ($wishlist_method === 'HEAD')) {
             'ids'       => $ids,
             'token'     => (string) ($_SESSION['software']['token'] ?? ''),
             'signed_in' => (pg_wishlist_user_id() > 0),
+            'person'    => pg_page_person(pg_wishlist_user_id()),
         ));
     }
 

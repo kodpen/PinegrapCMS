@@ -75,6 +75,28 @@ function test_order_paid_mail_notice_before_the_record()
 	pg_assert_contains('pg_order_mail_address((int) $order[\'id\'])', pg_test_function_source('pg_order_paid_mail_to'), 'a stored order\'s address may be its contact\'s');
 }
 
+// Goods credited on a return invoice before the payment were not paid for:
+// the buyer handed over the rest.
+function test_order_paid_mail_names_what_was_paid_after_a_credit()
+{
+	$order = array('goods_credited' => 30000) + order_paid_mail_test_order();
+
+	pg_assert_same(95050, pg_order_paid_mail_amount($order));
+	pg_assert_same(0, pg_order_paid_mail_amount(array('goods_credited' => 125050) + $order), 'all of it credited: no payment came');
+	pg_assert_same(700, pg_order_paid_mail_amount($order, 700), 'the gift cards\' part is its own payment');
+
+	pg_assert_same(30000, pg_order_paid_mail_credited(30000, 0, 0));
+	pg_assert_same(10000, pg_order_paid_mail_credited(30000, 20000, 0), 'the part given back as money had been paid');
+	pg_assert_same(5000, pg_order_paid_mail_credited(30000, 0, 25000), 'the part that paid another order stays paid');
+	pg_assert_same(0, pg_order_paid_mail_credited(10000, 25000, 0));
+
+	foreach (array('pg_order_paid_mail_send', 'pg_order_paid_mail_notice') as $function) {
+		$source = pg_test_function_source($function);
+		$asked = strpos($source, "['goods_credited'] = pg_order_paid_mail_credited_of(");
+		pg_assert_true(($asked !== false) && ($asked < strpos($source, 'pg_order_paid_mail_amount($order')), $function);
+	}
+}
+
 // The sentence the windows add, in a request of a site that can send.
 function test_order_paid_mail_line_only_when_one_goes()
 {

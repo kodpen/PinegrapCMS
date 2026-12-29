@@ -12,7 +12,7 @@ module: booking_messages
 ## Which mails go out?
 - Campaign profile actions `booking_confirmed`, `booking_reminder`, `booking_rescheduled`, `booking_cancelled` (step `upgrade_2026_11_0_booking_campaigns()`, 11.0.161, widens `email_campaign_profiles.action` and `email_campaigns.action`). Offered on the profile form once `pg_booking_ready()`, without commerce access; `action_item_id` 0. No profile, no mail; how a site gets the four: [[booking-mail-profiles]].
 - `create_auto_email_campaigns()` takes `campaign_item_id`: profiles are matched on item 0, the campaign row keeps the booking id. `pg_email_campaign_mail_properties()` then attaches `pg_booking_ics_attachment()`. A contact with the booking's e-mail is passed so a commercial profile respects opt-out.
-- Fields (`pg_booking_mail_field_meanings()`, listed under the action on the form): `^^booking_service^^`, `_staff`, `_resource` ([[booking-resources-told]]), `_date` (site date format), `_time` (start – end, site clock; a whole day's end dated, a repeated hour's zone named), `_zone` (named), `_start` (takes `%%format%%`), `_place` ([[booking-service-place]]), `_name`, `_reference`, `_manage_url` (`booking_manage.php?b=<id>&t=<token>`, [[booking-manage]]).
+- Fields (`pg_booking_mail_field_meanings()`, listed under the action on the form): `^^booking_service^^`, `_staff`, `_resource` ([[booking-resources-told]]), `_date` (reader's order), `_time` (start – end, site clock; a whole day's end dated, a repeated hour's zone named), `_zone` (named), `_start` (takes `%%format%%`), `_place` ([[booking-service-place]]), `_name`, `_reference`, `_manage_url` (`booking_manage.php?b=<id>&t=<token>`, [[booking-manage]]).
 
 ## Whose name is `staff_name`?
 - `pg_booking_staff_public_name()` (pure): the contact's name only, `''` without one, never the login name (#7752). Empty is left out.
@@ -21,7 +21,7 @@ module: booking_messages
 - `pg_booking_ics()` (pure): METHOD:PUBLISH, one VEVENT, UID ([[booking-calendar-uid]]), UTC times, SEQUENCE `updated_at - created_at`, STATUS CONFIRMED / TENTATIVE / CANCELLED. RFC 5545 escaping, CRLF, folded at 75 octets.
 
 ## Which SMS go out?
-- Events `booking_confirmed`, `booking_reminder`, `booking_rescheduled`, `booking_cancelled` in `pg_sms_message_events()`, kind `booking` (not commercial) in `pg_sms_kinds()`, off until switched on, on the SMS card once the tables exist (`pg_sms_message_event_shown(…, $booking_on)`). To `bookings.phone`; fields store, name, service, resource, date, time, manage_url.
+- Events `booking_confirmed`, `booking_reminder`, `booking_rescheduled`, `booking_cancelled` in `pg_sms_message_events()`, kind `booking` (not commercial) in `pg_sms_kinds()`, off until switched on, on the SMS card once the tables exist (`pg_sms_message_event_shown(…, $booking_on)`). To `bookings.phone`; fields store, name, service, resource, date, time, zone, manage_url, contact; built-in texts name the zone.
 - Reference `booking:<id>:<event>:<start_at>`: a moved booking is told again, a repeat is not. A reminder's names its hours (`reminder-2h`): `sms_outbox.reference` is unique (#10399). A move's adds `:<updated_at>`, so one moved back to an earlier start is told.
 
 ## How do reminders go once without a column?

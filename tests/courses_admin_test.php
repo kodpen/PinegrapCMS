@@ -175,14 +175,15 @@ function test_courses_admin_learners_count_counted_lessons()
 function test_courses_admin_learners_csv_rows()
 {
 	$rows = pg_course_learners_csv_rows(array(array(
-		'user_id' => 5, 'name' => '=HYPERLINK("x")', 'email' => 'a@example.com', 'enrolled' => '2026-11-02',
+		'user_id' => 5, 'name' => '=HYPERLINK("x")', 'email' => 'a@example.com', 'enrolled' => '2026-11-02', 'access_ends' => '2027-01-31',
 		'done' => 2, 'lessons' => 4, 'last_at' => 0, 'completed_at' => 0,
 	)));
 
 	pg_assert_same(2, count($rows), 'a heading row and one learner');
-	pg_assert_same(7, count($rows[0]), 'seven columns');
+	pg_assert_same(8, count($rows[0]), 'eight columns');
+	pg_assert_same('2027-01-31', $rows[1][3], 'the last day of the access');
 	pg_assert_same('=HYPERLINK("x")', $rows[1][0], 'the cell is left for csv_cell() to guard');
-	pg_assert_same(array('2', '4', '', ''), array_slice($rows[1], 3), 'figures, and no times for none');
+	pg_assert_same(array('2', '4', '', ''), array_slice($rows[1], 4), 'figures, and no times for none');
 	pg_assert_same('\'=HYPERLINK(""x"")', csv_cell($rows[1][0]), 'the writer guards a formula');
 }
 
@@ -349,4 +350,30 @@ function test_courses_admin_learner_is_named_as_the_person()
 	pg_assert_same('Łukasz Żółć', pg_course_learner_row($member, array(), 0, 4)['name'], 'the contact\'s name');
 	pg_assert_same('lzolc7', pg_course_learner_row(array('first_name' => ' ', 'last_name' => null) + $member, array(), 0, 4)['name'], 'no name kept: the username');
 	pg_assert_same('lzolc7', pg_course_learner_row(array('user_id' => 5, 'username' => 'lzolc7'), array(), 0, 4)['name'], 'no contact: the username');
+}
+
+// Who can still get in, and until when: the longest right on the course's
+// folder or one above it.
+function test_courses_admin_access_ends()
+{
+	$right = function ($user, $rights, $day, $role = 3) {
+		return array('user_id' => (string) $user, 'user_role' => (string) $role, 'aclfolder_rights' => $rights, 'expiration_date' => $day);
+	};
+
+	$ends = pg_course_access_ends(array(
+		$right(1, '1', '2026-12-01'), $right(1, '1', '2027-02-01'), $right(1, '1', '2027-01-01'),
+		$right(2, '1', '0000-00-00'), $right(2, '1', '2027-01-01'),
+		$right(3, '1', '2026-12-01'), $right(3, '2', '0000-00-00'),
+		$right(4, null, null), $right(5, '0', '0000-00-00'), $right(6, null, null, 1)));
+
+	pg_assert_same(array(1 => '2027-02-01', 2 => '', 3 => '', 6 => ''), $ends);
+
+	$member = array('user_id' => '4', 'username' => 'ada');
+	pg_assert_same(null, pg_course_learner_row($member, array(), 0, 4, $ends)['access_ends'], 'taken away');
+	pg_assert_same('2027-02-01', pg_course_learner_row(array('user_id' => '1') + $member, array(), 0, 4, $ends)['access_ends']);
+	pg_assert_same(false, pg_course_learner_row($member, array(), 0, 4)['access_ends'], 'the folder is not private');
+	pg_assert_contains(h(lang('No access')), pg_course_access_cell(null, '2027-01-01')['html']);
+	pg_assert_contains(h(lang('No end date')), pg_course_access_cell('', '2027-01-01')['html']);
+	pg_assert_contains('pg-tone-rose', pg_course_access_cell('2026-12-31', '2027-01-01')['html'], 'ended yesterday');
+	pg_assert_false(strpos(pg_course_access_cell('2027-01-01', '2027-01-01')['html'], 'pg-pill') !== false, 'the last day is open');
 }

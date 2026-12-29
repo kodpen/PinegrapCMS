@@ -84,6 +84,7 @@ function ws_can_post_channel($viewer, $channel) { return true; }
 function ws_change_new_resolve($change) { return array('ok' => true, 'fields' => $change['fields']); }
 function ws_change_new_decided($key, $message) {}
 function ws_message_touch($id) {}
+function ws_assist_tr_kinds() { return array(); }
 function ws_change_apply_record_check($viewer, $change) { return array('ok' => true, 'error' => '', 'stale' => false, 'record' => array('id' => 7), 'fields' => array(), 'values' => array('title' => 'B')); }
 function ws_change_open_load() {}
 function ws_change_site_before($type, $action, $id) { return array(); }
@@ -99,6 +100,7 @@ function ws_off_sale_facts_after() { return null; }
 function ws_off_sale_said($facts) { return ''; }
 function ws_agent_undo_reverse($change, $types) { return null; }
 function ws_change_proposer($change) { return ''; }
+function ws_change_maker($change) { return 'Claude'; }
 function ws_message_send($viewer, $channel, $body, $more) { $GLOBALS['did'][] = $body; return array('ok' => true, 'message_id' => 11); }
 PHP
 	. "\n" . $extra . "\n" . $code . '$me = array("id" => 1, "role" => 0);' . "\n" . '$out = ' . $call . ';
@@ -219,7 +221,7 @@ function ws_change_item_moved($type, $item, $record) { return false; }
 function ws_assist_tr_kinds() { return array(); }
 function ws_change_check($viewer, $type, $action, $record, $values) { return ''; }
 PHP
-	. "\n" . $code . <<<'PHP'
+	. "\ndefine('PG_FUNCTIONS_DIR', " . var_export(PG_FUNCTIONS_DIR, true) . ");\n" . $code . <<<'PHP'
 $out = array();
 foreach (array('A', 'C') as $now) {
 	foreach (array(null, '{"choices":{"tell":{"set":true,"facts":{"told":3}}}}') as $snapshot) {

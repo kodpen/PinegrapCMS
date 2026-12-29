@@ -12,7 +12,8 @@
  * update_order() check (ship and delivery dates, shipped quantity), the
  * column of cards the screen stacks, and the order lines under them; the
  * side panel's address block, its "Same as the shipping address" check, the
- * count of the contact's orders and the rows of its label and value lists.
+ * count of the contact's orders and the rows of its label and value lists;
+ * the lines whose pre-order is not out.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -160,6 +161,44 @@ function pg_order_view_line_fact($label, $value_html, $for = '', $strong = false
 }
 
 /**
+ * The lines of a placed order whose goods are not out yet: sold on pre-order,
+ * the day still to come and not sent ahead of it. The day is the product's
+ * own, so it follows one that was moved. A line given back whole waits for
+ * nothing.
+ *
+ * @param int  $order_id
+ * @param bool $counter only the lines with no address, as a counter sale's:
+ *                      no pack tells of those (pg_pack_order_view_states())
+ * @return array order_items.id => "Pre-order, ships from <date>", plain text
+ */
+function pg_order_view_preorders($order_id, $counter = false)
+{
+    if (!pg_preorder_address_ready()) {
+        return array();
+    }
+
+    $notes = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, " . pg_preorder_line_day_sql() . " AS day
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . (int) $order_id . "'" . ($counter ? " AND order_items.ship_to_id = 0" : '') . pg_order_item_active_sql() . "
+            AND order_items.shipped_quantity < order_items.quantity
+            AND " . pg_preorder_line_waits_sql(pg_preorder_today())) as $line) {
+        $notes[(int) $line['id']] = lang(array('string' => 'Pre-order, ships from {var:1}', 'vars' => array(pg_preorder_date_text(substr((string) $line['day'], 0, 10)))));
+    }
+
+    if ($notes) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+        $notes = array_diff_key($notes, pg_order_lines_not_coming($order_id));
+    }
+
+    return $notes;
+}
+
+/**
  * A part of a line row's grey line: "label: value", nothing when the value
  * is empty (the payment plan, a custom product field).
  *
@@ -258,6 +297,8 @@ function pg_order_view_contents_fact(array $components, $quantity, $stock = true
  */
 function pg_order_view_lines_read($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
+
     $ids = array_map('intval', (array) db_values("SELECT id FROM order_items WHERE order_id = '" . (int) $order_id . "'"));
 
     return array(
@@ -299,14 +340,16 @@ function pg_order_view_gift_card_pieces(array $order_item_ids)
  * @param int      $asked   the line's quantity
  * @param int|null $tickets the line's tickets, null with tickets off
  * @param int      $places  the places a piece of its kind takes
+ * @param array    $notes   where places went or came from, as HTML
+ *                          (pg_order_view_place_notes())
  * @return string
  */
-function pg_order_view_places_taken_fact($taken, $asked, $tickets = null, $places = 1)
+function pg_order_view_places_taken_fact($taken, $asked, $tickets = null, $places = 1, array $notes = array())
 {
     $asked = (int) $asked * pg_reservation_piece_places($taken, $asked, $places);
 
     if (($taken === null) || ($taken === '') || ((int) $taken >= (int) $asked)) {
-        return '';
+        return pg_order_view_line_meta_part(h(lang('Event places')), implode('; ', $notes));
     }
 
     $text = lang(array('string' => '{var:1} asked, {var:2} free', 'vars' => array((int) $asked, (int) $taken)));
@@ -315,12 +358,68 @@ function pg_order_view_places_taken_fact($taken, $asked, $tickets = null, $place
         $text .= '; ' . lang(array('string' => 'tickets issued: {var:1}', 'vars' => array((int) $tickets)));
     }
 
-    return pg_order_view_line_meta_part(h(lang('Event places')), h($text));
+    return pg_order_view_line_meta_part(h(lang('Event places')), implode('; ', array_merge(array(h($text)), $notes)));
+}
+
+/**
+ * Where the places of an order's lines went, or came from, after the sale
+ * (pg_reservation_cover_write()): the places of one line and one other order
+ * summed, in the order they moved. Pure.
+ *
+ * @param array $rows     the order's audit lines place_passed and
+ *                        place_covered: action, after_json
+ * @param int[] $standing the ids of the named orders that still exist
+ * @return array order item id => list of HTML
+ */
+function pg_order_view_place_notes(array $rows, array $standing)
+{
+    $sums = array();
+
+    foreach ($rows as $row) {
+        $note = json_decode((string) $row['after_json'], true);
+
+        if (!is_array($note) || !isset($note['order_item'], $note['places'], $note['order'], $note['order_number'])) {
+            continue;
+        }
+
+        $key = $row['action'] . ':' . (int) $note['order'];
+        $line = (int) $note['order_item'];
+
+        if (!isset($sums[$line][$key])) {
+            $sums[$line][$key] = array('action' => $row['action'], 'places' => 0, 'order' => (int) $note['order'], 'number' => (string) $note['order_number']);
+        }
+
+        $sums[$line][$key]['places'] += (int) $note['places'];
+    }
+
+    $notes = array();
+
+    foreach ($sums as $line => $moves) {
+        foreach ($moves as $move) {
+            if ($move['order'] === 0) {
+                $notes[$line][] = h(lang(array('string' => '{var:1} added when the event got more places', 'vars' => array($move['places']))));
+                continue;
+            }
+
+            $number = '#' . h($move['number']);
+
+            if (in_array($move['order'], $standing, true)) {
+                $number = '<a href="view_order.php?id=' . $move['order'] . '">' . $number . '</a>';
+            }
+
+            $notes[$line][] = lang(array(
+                'string' => ($move['action'] === 'place_passed') ? '{var:1} went to order {var:2}' : '{var:1} came from order {var:2}',
+                'vars' => array($move['places'], $number)));
+        }
+    }
+
+    return $notes;
 }
 
 /**
  * The event places part of one line (pg_order_view_places_taken_fact()),
- * from one read of the order's lines that got fewer than they asked.
+ * from one read of the order's lines whose places are recorded and one of
+ * the places that went to or came from other orders.
  *
  * @param int $order_id
  * @param int $order_item_id
@@ -337,13 +436,28 @@ function pg_order_view_line_places($order_id, $order_item_id)
 
         if (pg_schema_has('order_items', 'places_taken')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+            $notes = pg_audit_ready() ? (array) db_items("SELECT action, after_json FROM audit_log
+                WHERE (entity_type = 'order') AND (entity_id = '" . $order_id . "') AND (action IN ('place_passed', 'place_covered'))
+                ORDER BY id") : array();
+
+            if ($notes) {
+                $named = array_map(function ($row) {
+                    return (int) (json_decode((string) $row['after_json'], true)['order'] ?? 0);
+                }, $notes);
+                $notes = pg_order_view_place_notes($notes, array_map('intval', (array) db_values("SELECT id FROM orders WHERE id IN (" . implode(', ', array_unique($named)) . ")")));
+            }
+
+            foreach ($notes as $line_id => $line_notes) {
+                $orders[$order_id][$line_id] = pg_order_view_places_taken_fact(null, 0, null, 1, $line_notes);
+            }
+
             $tickets = pg_event_tickets_on() ? "(SELECT COUNT(*) FROM event_tickets WHERE (event_tickets.order_item_id = order_items.id) AND " . pg_event_ticket_unit_stands_sql() . ")" : "NULL";
 
             foreach ((array) db_items("SELECT order_items.id, order_items.calendar_event_id, order_items.product_id, order_items.quantity, order_items.places_taken, " . $tickets . " AS tickets
                 FROM order_items
                 WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.calendar_event_id > 0) AND (order_items.places_taken IS NOT NULL)") as $line) {
                 $orders[$order_id][(int) $line['id']] = pg_order_view_places_taken_fact($line['places_taken'], $line['quantity'], $line['tickets'],
-                    pg_event_ticket_piece_places($line['calendar_event_id'], $line['product_id']));
+                    pg_event_ticket_piece_places($line['calendar_event_id'], $line['product_id']), $notes[(int) $line['id']] ?? array());
             }
         }
     }
@@ -942,9 +1056,11 @@ function pg_order_history_next_page_form($page_id)
  *                               (pg_order_stock_returned_units())
  * @param bool|string $refunded  its money went back in full, or why it is refused
  *                               (pg_order_restore_refused())
+ * @param int    $subscriptions_stopped pg_order_subscriptions_stopped_count()
+ * @param string $preorder_over  pg_preorder_restore_over_text()
  * @return string
  */
-function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false, $subscriptions_stopped = 0)
+function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = false, $subscriptions_stopped = 0, $preorder_over = '')
 {
     if ((string) $status !== 'cancelled') {
         return '';
@@ -971,6 +1087,9 @@ function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = 
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
     $confirm = trim($confirm . ' ' . pg_order_subscriptions_not_restarted_text($subscriptions_stopped));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+    $confirm = trim($confirm . ' ' . pg_preorder_restore_notice($preorder_over));
 
     return '<button type="submit" name="submit_restore_order" value="restore" class="btn my-1 btn-solid theme-warning" data-confirm-content="' . h($confirm) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span></button>';
 }
@@ -1955,6 +2074,7 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  * @param array $facts
  *   'payment'      pg_order_cancel_payment_plan() as the box asks it, or null
  *   'transfer'     the order was paid by bank transfer (Offline Payment)
+ *   'counter'      the money was taken at the counter (pg_order_refund_way())
  *   'driver_label' the payment service a void goes through
  *   'refunded_text', 'remaining_text' those two amounts of the plan, printed
  *   'card_lines'   what is said of the gift card and store credit part
@@ -1971,6 +2091,8 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *   'commissions'  affiliate commissions and recurring commission profiles
  *                  the cancel voids
  *   'event_places' event places the order holds that are given back
+ *   'event_covers' where they go (pg_order_event_places_cover_preview()):
+ *                  orders sold without a place first, the rest on sale
  *   'invoice'      the number of the order's ERP invoice the box may name,
  *                  '' when none
  * @return array list of ['key' => string, 'tone' => 'secondary'|'warning'|'info',
@@ -1986,6 +2108,7 @@ function pg_order_cancel_effects(array $facts)
 
     $plan = (isset($facts['payment']) && is_array($facts['payment'])) ? $facts['payment'] : null;
     $transfer = !empty($facts['transfer']);
+    $counter = !empty($facts['counter']);
 
     if ($plan !== null) {
         $action = (string) ($plan['action'] ?? '');
@@ -1998,9 +2121,9 @@ function pg_order_cancel_effects(array $facts)
             $add('payment', 'secondary', 'bi-credit-card', array('string' => 'This will void the payment via {var:1}.', 'vars' => array((string) ($facts['driver_label'] ?? ''))));
         } elseif (($action === 'manual') && ($refunded > 0)) {
             $add('payment', 'warning', 'bi-exclamation-triangle', array(
-                'string' => $transfer
+                'string' => $counter ? '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Give it back to the customer.' : ($transfer
                     ? '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Send it back to the customer by bank transfer.'
-                    : '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Process the refund in your payment provider dashboard.',
+                    : '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Process the refund in your payment provider dashboard.'),
                 'vars' => array((string) ($facts['refunded_text'] ?? ''), (string) ($facts['remaining_text'] ?? '')),
             ));
         } elseif (($action === 'manual') && !empty($plan['part'])) {
@@ -2009,9 +2132,9 @@ function pg_order_cancel_effects(array $facts)
                 'vars' => array((string) ($facts['remaining_text'] ?? '')),
             ));
         } elseif ($action === 'manual') {
-            $add('payment', 'warning', 'bi-exclamation-triangle', array('string' => $transfer
+            $add('payment', 'warning', 'bi-exclamation-triangle', array('string' => $counter ? 'The payment will NOT be refunded automatically. Give the amount back to the customer.' : ($transfer
                 ? 'The payment will NOT be refunded automatically. Send the amount back to the customer by bank transfer.'
-                : 'The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.'));
+                : 'The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.')));
         } elseif (($remaining <= 0) && ($refunded > 0)) {
             $add('payment', 'secondary', 'bi-credit-card', array('string' => 'The payment was already refunded in full. Cancelling the order does not touch it.'));
         }
@@ -2050,7 +2173,17 @@ function pg_order_cancel_effects(array $facts)
     }
 
     if ((int) ($facts['event_places'] ?? 0) > 0) {
-        $add('event_places', 'secondary', 'bi-calendar-event', array('string' => 'The event places of this order are freed for others.'));
+        $covers = $facts['event_covers']['orders'] ?? array();
+
+        if ($covers) {
+            $add('event_covers', 'secondary', 'bi-calendar-event', array('string' => 'Event places of this order go to orders sold without one: {var:1}.', 'vars' => array(implode(', ', array_map(function ($cover) {
+                return '#' . h($cover['order_number']) . ' (' . (int) $cover['places'] . ')';
+            }, $covers)))));
+        }
+
+        if (!$covers || ((int) $facts['event_covers']['rest'] > 0)) {
+            $add('event_places', 'secondary', 'bi-calendar-event', array('string' => $covers ? 'Its other event places are freed for others.' : 'The event places of this order are freed for others.'));
+        }
     }
 
     $invoice = (string) ($facts['invoice'] ?? '');
@@ -2252,7 +2385,7 @@ function pg_order_print_counter_payment(array $payment, array $receipts, $left, 
  * counter"; with the ERP the receipts written against the order's invoice
  * (pg_local_order_complete()) are the payment, and with none the card says
  * so. A cancelled sale that took money says it goes back by hand, naming the
- * receipts that stay.
+ * receipts that stay, until the refund is recorded.
  *
  * @param array $sale
  *   'erp'       the ERP was on for the sale: its payment is the receipts
@@ -2260,9 +2393,14 @@ function pg_order_print_counter_payment(array $payment, array $receipts, $left, 
  *               'amount' => minor units]
  *   'rounding'  what the receipts stand for less the cash they took
  *   'total'     the order's total, minor units
+ *   'returned'  what went back on return invoices, minor units
+ *               (pg_order_erp_returned()): the sale asks for that much less
  *   'cancelled' the order is cancelled
  *   'paid_now'  the buyer paid in full at the till (orders.paid_at), whether
  *               its receipt was written or not
+ *   'back'      what a cancelled sale still has to give back, minor units;
+ *               0 leaves the note out, null or absent: not known
+ *   'back_text' that amount as money text when a part went back already
  * @return array 'title' lang() argument, 'paid' minor units recorded (null
  *               when nothing records it), 'pill' null or [lang() argument,
  *               tone] for the head, 'note' null or lang() argument,
@@ -2275,7 +2413,11 @@ function pg_order_view_counter_payment(array $sale)
     $total = (int) ($sale['total'] ?? 0);
     $cancelled = !empty($sale['cancelled']);
 
-    $by_hand = array('string' => 'Paid at the counter: give the money back by hand.');
+    $back_text = (string) ($sale['back_text'] ?? '');
+    $asks_back = $cancelled && (!isset($sale['back']) || ((int) $sale['back'] > 0));
+    $by_hand = ($back_text !== '')
+        ? array('string' => 'Paid at the counter: {var:1} is still to be given back by hand.', 'vars' => array($back_text))
+        : array('string' => 'Paid at the counter: give the money back by hand.');
 
     if (!$erp) {
         return array(
@@ -2283,7 +2425,7 @@ function pg_order_view_counter_payment(array $sale)
             'paid' => null,
             'pill' => null,
             'to_record' => false,
-            'note' => ($cancelled && ($total > 0)) ? $by_hand : null,
+            'note' => ($asks_back && ($total > 0)) ? $by_hand : null,
         );
     }
 
@@ -2294,8 +2436,11 @@ function pg_order_view_counter_payment(array $sale)
         $numbers[] = '#' . (int) ($receipt['id'] ?? 0);
     }
 
+    // A sale that took nothing keeps the word of its whole total: goods that
+    // went back do not make it a paid one.
+    $asked = $total - max(0, (int) ($sale['returned'] ?? 0));
     // The buyer owes nothing: the pill asks the store to record the money.
-    $to_record = !empty($sale['paid_now']) && !$cancelled && ($paid < $total);
+    $to_record = !empty($sale['paid_now']) && !$cancelled && ($paid < $asked);
     $record_pill = array(array('string' => 'Payment to record'), 'amber');
 
     if (($numbers === array()) && !empty($sale['paid_now'])) {
@@ -2304,7 +2449,7 @@ function pg_order_view_counter_payment(array $sale)
             'paid' => 0,
             'pill' => $to_record ? $record_pill : null,
             'to_record' => $to_record,
-            'note' => ($cancelled && ($total > 0)) ? $by_hand : null,
+            'note' => ($asks_back && ($total > 0)) ? $by_hand : null,
         );
     }
 
@@ -2321,17 +2466,60 @@ function pg_order_view_counter_payment(array $sale)
     return array(
         'title' => array('string' => 'Paid at the counter'),
         'paid' => $paid,
-        'pill' => $to_record ? $record_pill : pg_order_view_part_paid_pill($paid, $total, $cancelled),
+        'pill' => $to_record ? $record_pill : pg_order_view_part_paid_pill($paid, $asked, $cancelled),
         'to_record' => $to_record,
-        'note' => $cancelled
-            ? array(
-                'string' => (count($numbers) === 1)
-                    ? 'Paid at the counter: give the money back by hand. Receipt {var:1} stays in the ERP.'
-                    : 'Paid at the counter: give the money back by hand. Receipts {var:1} stay in the ERP.',
-                'vars' => array(implode(', ', $numbers)),
-            )
-            : null,
+        'note' => $asks_back ? pg_order_view_counter_receipts_note($numbers, $back_text) : null,
     );
+}
+
+/**
+ * The note of a cancelled counter sale whose receipts stay in the ERP. Pure.
+ *
+ * @param string[] $numbers   the receipts, '#41'
+ * @param string   $back_text what is still to be given back when a part went
+ *                            back already, '' for all of it
+ * @return array lang() argument
+ */
+function pg_order_view_counter_receipts_note(array $numbers, $back_text)
+{
+    $one = (count($numbers) === 1);
+    $names = implode(', ', $numbers);
+
+    if ((string) $back_text !== '') {
+        return array(
+            'string' => $one
+                ? 'Paid at the counter: {var:1} is still to be given back by hand. Receipt {var:2} stays in the ERP.'
+                : 'Paid at the counter: {var:1} is still to be given back by hand. Receipts {var:2} stay in the ERP.',
+            'vars' => array((string) $back_text, $names),
+        );
+    }
+
+    return array(
+        'string' => $one
+            ? 'Paid at the counter: give the money back by hand. Receipt {var:1} stays in the ERP.'
+            : 'Paid at the counter: give the money back by hand. Receipts {var:1} stay in the ERP.',
+        'vars' => array($names),
+    );
+}
+
+/**
+ * What a cancelled counter sale still has to give back, as its Payment card
+ * asks for it. A refund marked as processed writes no amount and is all of
+ * it. Pure.
+ *
+ * @param string   $refund_status orders.refund_status
+ * @param int      $refunded      orders.refunded_amount
+ * @param array    $owed          pg_credit_refund_cancel_owed()
+ * @param callable $money         minor units to money text
+ * @return array 'back' minor units, 'back_text' it as money text when a part
+ *               went back already, else ''
+ */
+function pg_order_view_counter_back($refund_status, $refunded, array $owed, callable $money)
+{
+    $back = ((string) $refund_status === 'refunded') ? 0 : max(0, (int) $owed['payment']);
+    $part = ($back > 0) && (((int) $refunded > 0) || ((int) $owed['sent'] > 0));
+
+    return array('back' => $back, 'back_text' => $part ? $money($back) : '');
 }
 
 /**

@@ -547,11 +547,11 @@ function pg_order_line_answers_check($order_id, $order_item_id, $piece, array $p
 function pg_order_line_answers_save($order_id, $order_item_id, $piece, array $posted, array $was = array(), array $opened = array(), $log = '', $log_user = '')
 {
     if (!pg_order_ship_mark_lock($order_id)) {
-        return array('refusal' => 'busy', 'changed' => 0, 'errors' => array(), 'conflicts' => array(), 'fields' => array());
+        return array('refusal' => 'busy', 'changed' => 0, 'changes' => array(), 'errors' => array(), 'conflicts' => array(), 'fields' => array());
     }
 
     $plan = pg_order_line_answers_check($order_id, $order_item_id, $piece, $posted, $was, $opened);
-    $result = array('refusal' => $plan['refusal'], 'changed' => 0, 'errors' => $plan['errors'], 'conflicts' => $plan['conflicts'], 'fields' => $plan['fields']);
+    $result = array('refusal' => $plan['refusal'], 'changed' => 0, 'changes' => array(), 'errors' => $plan['errors'], 'conflicts' => $plan['conflicts'], 'fields' => $plan['fields']);
 
     if (($plan['refusal'] === '') && $plan['changes'] && !$plan['errors'] && !$plan['conflicts']) {
         $line = $plan['line'];
@@ -561,6 +561,7 @@ function pg_order_line_answers_save($order_id, $order_item_id, $piece, array $po
             $result['refusal'] = 'failed';
         } else {
             $result['changed'] = count($plan['changes']);
+            $result['changes'] = $plan['changes'];
             $audit = pg_order_line_answers_audit($line, $piece, $plan['fields'], $plan['changes'], $stored);
 
             pg_audit('update', 'order', $line['order_id'], $audit['before'], $audit['after'], $line['order_number']);
@@ -571,6 +572,68 @@ function pg_order_line_answers_save($order_id, $order_item_id, $piece, array $po
     pg_order_ship_mark_unlock($order_id);
 
     return $result;
+}
+
+/**
+ * The state of a line's proof while a new version of it can be sent. A proof
+ * closed with its booking or with the line given back takes none. Pure.
+ *
+ * @param array $line a line of pg_order_proofs_of_orders()
+ * @return string pg_order_proof_states(), '' for a closed proof and for none
+ */
+function pg_order_line_answers_proof_open_state(array $line)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    return (pg_order_proof_line_closed($line) === '') ? (string) ($line['state'] ?? '') : '';
+}
+
+/**
+ * The state of a line's open proof, read after its answers were saved.
+ *
+ * @param int $order_id
+ * @param int $order_item_id
+ * @return string pg_order_line_answers_proof_open_state()
+ */
+function pg_order_line_answers_proof_state($order_id, $order_item_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    $orders = pg_order_proofs_of_orders((int) $order_id);
+
+    return pg_order_line_answers_proof_open_state($orders[(int) $order_id]['lines'][(int) $order_item_id] ?? array());
+}
+
+/**
+ * What a save says on View Order. A proof the customer looks at or approved
+ * shows the answers of its day, so staff are told to send a new version; one
+ * the customer wants changed is made anew without a word. A record the line
+ * made when the order was completed keeps its own copy of them. Pure.
+ *
+ * @param int    $changed how many answers the save changed
+ * @param string $proof   pg_order_line_answers_proof_state()
+ * @param int    $records pg_order_made_forms_count()
+ * @return string
+ */
+function pg_order_line_answers_notice($changed, $proof, $records = 0)
+{
+    if ($changed <= 0) {
+        return lang('Nothing was changed.');
+    }
+
+    $notice = lang('The answers have been saved.');
+
+    if ($proof === 'approved') {
+        $notice .= ' ' . lang('The proof the customer approved was made with the earlier answers: send a new version.');
+    } elseif ($proof === 'sent') {
+        $notice .= ' ' . lang('The proof the customer has was made with the earlier answers: send a new version.');
+    }
+
+    if ($records > 0) {
+        $notice .= ' ' . lang('The submitted forms this product made keep the earlier answers: correct them there too.');
+    }
+
+    return $notice;
 }
 
 /**

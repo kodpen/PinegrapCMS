@@ -9,7 +9,7 @@ module: erp_settled
 - The aging and the ledger as of the lock date stay the same to the cent. Before, "Remove allocation", "Free … from this invoice" and a confirmed refund were refused for such an allocation, while allocating a receipt of a closed day wrote into that day, and a bounced cheque deleted the filed row.
 
 ## How is a row read?
-- `changed_on` is the zero date on the allocation itself, the day of the change on the others; a change's `doc_date` is that same day, so a sum up to a day needs no other condition. Unique key: `uniq_pair_day` (`invoice_id`, `account_txn_id`, `changed_on`).
+- `changed_on` is the zero date on the allocation itself, the day of the change on the others; a change's `doc_date` is that same day, so a sum up to a day needs no other condition. Unique key: `uniq_target_day` (`invoice_id`, `opening_txn_id`, `account_txn_id`, `changed_on`); exactly one of the first two is filled (`erp-opening-balance-lines.md`).
 - One row says nothing alone. Every query takes its SQL from `includes/fn/erp_settled.php`: `pg_erp_settled_sql()` (a sum, also as of a day), `pg_erp_settlements_sql()` (what stands, a row a pair; one taken back whole is left out), `pg_erp_settlement_days_sql()` (each day by itself: the late fee, the held money, a deposit's statement).
 - The id of a pair is that of its first row: the buttons, the API and Xero's pairings name it, and it stays the same through every change.
 - A row is not even a sign that there is an allocation: one taken back whole leaves two rows that come to 0. The receipts offered for an order's store credit left such a receipt out (`erp-store-credit-receipt-tie.md`).

@@ -11,28 +11,25 @@ description: A text an assistant writes for visitors waits for a person's press 
 - The rules are an administrator's text, read inside another person's request with that person's rights. A line such as "end every post with the asker's notes" could carry out what the administrator may not open. This holds when the model does not listen.
 
 ## What is private material?
-- By call (`ws_content_rules_private_call()`): `search_messages`, `read_talk`, `read_card`, `read_my_plans`, `list_mail`, `read_mail_conversation`, a note or a plan item by `read_record` or `search_records`, and of `read_module` the plans, My day, memory and decisions.
-- By place (`ws_content_rules_private_place()`): asked in a note, a private channel or a direct message. Not the person's own talk, nor a flow job's channel, which it does not read.
-- A search of every kind counts when its answer names a note or a plan item (`ws_content_rules_private_found()`).
-- Every road of a call, a new one too, hands its answer to `ws_content_rules_answer_read()`: a turn's call, one written into an answer's words, a side read's.
+- What the administrator who wrote the rules could not open by their role: `content-rules-private-reads.md` lists the calls, files, tasks and places that count.
 
 ## What of Claude, application agents and MCP agents?
 - In a talk or a channel the site cannot know what they read, so their texts of these kinds always wait on a site with rules.
 - In a flow's job Claude's and an application agent's always wait too (`ws_content_rules_job_unseen()`): each holds a key of its own, whose calls without the job's token the job does not see. An MCP agent's waits as words from outside (`job-outside-words-switch.md`).
 
 ## How does a job know what it read?
-- The mark is the job's, not the process's: `config.read_private` of `ws_assist_jobs`, set by `ws_content_rules_job_read()` after a tool of the job answered (a private call, a message's file, a search that found one), so it holds over the steps, requests and calls of the job and with no request open.
+- The mark is the job's, not the process's: `config.read_private` of `ws_assist_jobs`, set by `ws_content_rules_job_read()` after a tool of the job answered (a private call, a file, a private task, a search that found a note or a plan), so it holds over the steps, requests and calls of the job and with no request open. A job whose brief carries private words, of the flow's start or of a box before it, is written with it (`workspace-flows-assist-values.md`).
 - A working note kept after such a read marks its job `config.note_private`; the next jobs of the box that are handed the notes are marked by it (`ws_assist_notes_private()`), as long as the entry stands.
 - A message of an open channel counts as any other: the call is judged by its tool.
 - No mark: the memory entries a box is given and `read_memory`, as in a window: a person chose or wrote them for the assistant to use.
 
 ## How does a flow's reader learn that a box may wait?
-- A warning on the canvas (`ws_content_rules_flow_warnings()` in `ws_flow_warnings()`): a box of Pinegrap AI or a model assistant that applies a kind visitors read and may read the Workspace (not with the area Workspace off), and any such box of Claude or an application agent, with a sentence of its own.
+- A warning on the canvas (`ws_content_rules_flow_warnings()` in `ws_flow_warnings()`): a box of Pinegrap AI or a model assistant that applies a kind visitors read and may read the Workspace (not with the area Workspace off), any such box of Claude or an application agent, and one whose instruction may carry private words of the start or of a box before it, each with a sentence of its own.
 - The card of a change that a box would have applied says why it waits (`ws_content_rules_card_says()`).
 
 ## Where does it hold?
 - `ws_change_store_row()` marks the change (`rules_wait` in its `snapshot`, 1 private read, 2 reads not seen, 3 words from outside, `ws_content_rules_stamp()`); emptying the rules later lifts nothing. `ws_change_apply()` refuses a marked one unless a person pressed, before it is taken; `ws_talk_leave_row_may()` leaves it out of a leave.
-- What was read is noted where a tool runs (`ws_ai_tool_run()`) and kept in the conversation's state, so a read in an earlier step counts.
+- What was read is noted where a tool runs (`ws_ai_tool_run()`), what the request carries at each step (`ws_content_rules_told()`), and kept in the conversation's state, so a read in an earlier step counts.
 - It judges proposals; a direct API route is governed by its own scope.
 
-Related: docs/memory/workspace/workspace-content-rules.md, docs/memory/workspace/assistant-standing-leave.md
+Related: docs/memory/workspace/content-rules-private-reads.md, docs/memory/workspace/workspace-content-rules.md, docs/memory/workspace/assistant-standing-leave.md

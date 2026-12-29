@@ -484,3 +484,22 @@ function test_submitted_form_import_reads_a_backslash_as_written()
 		fclose($handle);
 	}
 }
+
+// The text typed beside "Other" is one answer however many commas it holds.
+function test_submitted_form_import_keeps_an_other_answer_with_a_comma()
+{
+	$rules = json_encode(array('other' => array('label' => 'Something else', 'earlier' => array('Other'))));
+	$group = array('type' => 'check box', 'multiple' => 0, 'kind' => '', 'options' => array('Blue', 'Red, dark'), 'labels' => array('Blue' => 'Blue', 'Red, dark' => 'Red, dark'), 'rules' => $rules);
+	$values = function ($cell, $field) {
+		return pg_submitted_form_import_values($cell, $field)['values'];
+	};
+
+	pg_assert_same(array('Blue', 'Something else: pink, green'), $values('Blue, Something else: pink, green', $group), 'the last answer');
+	pg_assert_same(array('Something else: pink, green'), $values('Something else: pink, green', $group), 'the only answer');
+	pg_assert_same(array('Other: pink, green', 'Red, dark', 'Blue'), $values('Other: pink, green, Red, dark, Blue', $group), 'the text the option had before, and the options after it');
+	pg_assert_same(array('Something else: pink, green', 'Blue'), $values('Something else: pink, green, blue', $group), 'an option in another letter case ends it');
+	pg_assert_same(array('Something else', 'Blue'), $values('Something else, Blue', $group), 'no text typed');
+	pg_assert_same(array('Blue', 'Something else: pink', 'green'), $values('Blue, Something else: pink, green', array('rules' => '') + $group), 'a field without the option');
+
+	pg_assert_true(strpos(submitted_form_import_test_source(), "'rules' => \$field['rules']") !== false, 'the screen hands the rules on');
+}

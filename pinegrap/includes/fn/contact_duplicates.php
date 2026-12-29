@@ -35,6 +35,9 @@ const PG_CONTACT_PHONE_GROUPS_MOST = 10;
 /** Contacts such a group may have. */
 const PG_CONTACT_PHONE_GROUP_CONTACTS_MOST = 10;
 
+/** Contacts one page of the duplicates view prints: each row is about 3.4 KB. */
+const PG_CONTACT_DUPLICATES_PAGE = 2000;
+
 /**
  * The phone boxes of a contact, each with the countries that read a number
  * written without a country code, the nearest first.
@@ -446,6 +449,89 @@ function pg_contact_duplicates_read()
     mysqli_free_result($result);
 
     return $groups;
+}
+
+/**
+ * One page of the duplicates view. The groups go in the view's order (by
+ * their first address, those without one last) and a group is never cut in
+ * two, unless it alone is larger than a page. A page past the last one is
+ * the last one. Pure.
+ *
+ * @param array $duplicates pg_contact_duplicate_groups()
+ * @param int   $page       from 1
+ * @param int   $size       contacts a page holds
+ * @return array array('ids', 'page', 'pages', 'first', 'last', 'total')
+ */
+function pg_contact_duplicates_page(array $duplicates, $page, $size = PG_CONTACT_DUPLICATES_PAGE)
+{
+    $size = max(1, (int) $size);
+    $groups = array();
+    $firsts = array();
+
+    foreach ($duplicates as $id => $found) {
+        $groups['g' . $found['group']][] = (int) $id;
+        $firsts['g' . $found['group']] = array(((string) $found['first'] === '') ? 1 : 0, (string) $found['first'], (int) $found['group']);
+    }
+
+    uasort($firsts, function ($one, $other) {
+        return ($one[0] - $other[0]) ?: strcmp($one[1], $other[1]) ?: ($one[2] - $other[2]);
+    });
+
+    $pages = array(array());
+
+    foreach ($firsts as $group => $unused) {
+        foreach (array_chunk($groups[$group], $size) as $ids) {
+            $at = count($pages) - 1;
+
+            if ($pages[$at] && (count($pages[$at]) + count($ids) > $size)) {
+                $at++;
+            }
+
+            $pages[$at] = array_merge($pages[$at] ?? array(), $ids);
+        }
+    }
+
+    $page = max(1, min(count($pages), (int) $page));
+    $before = array_sum(array_map('count', array_slice($pages, 0, $page - 1)));
+    $ids = $pages[$page - 1];
+
+    return array(
+        'ids' => $ids,
+        'page' => $page,
+        'pages' => count($pages),
+        'first' => $ids ? ($before + 1) : 0,
+        'last' => $before + count($ids),
+        'total' => count($duplicates),
+    );
+}
+
+/**
+ * "1–2,000 of 12,000" with Previous and Next over the duplicates view, with
+ * a line that says what the page leaves out; '' when the view is one page.
+ *
+ * @param array  $page     pg_contact_duplicates_page()
+ * @param string $list_tab the page's filters (includes/fn/list_tab.php)
+ * @return string
+ */
+function pg_contact_duplicates_pager_html(array $page, $list_tab)
+{
+    if ($page['pages'] < 2) {
+        return '';
+    }
+
+    $link = function ($number, $label, $icon) use ($page, $list_tab) {
+        if (($number < 1) || ($number > $page['pages'])) {
+            return '<span class="pg-icon-button pg-icon-button-sm disabled" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>';
+        }
+
+        return '<a class="pg-icon-button pg-icon-button-sm" href="' . h('view_contacts.php?filter=all_duplicate_contacts&page=' . (int) $number . '&list_tab=' . rawurlencode((string) $list_tab)) . '" aria-label="' . h($label) . '" title="' . h($label) . '"><i class="bi ' . $icon . '" aria-hidden="true"></i></a>';
+    };
+
+    return '<nav class="d-flex flex-wrap align-items-center justify-content-end gap-2 mb-2" aria-label="' . h(lang('Pages')) . '">'
+        . '<span class="pg-text-meta me-auto">' . h(lang('The search and the selection cover this page only.')) . '</span>'
+        . '<span class="pg-text-meta">' . h(lang(array('string' => '{var:1}–{var:2} of {var:3}', 'vars' => array(pg_format_number($page['first'], 0), pg_format_number($page['last'], 0), pg_format_number($page['total'], 0))))) . '</span>'
+        . $link($page['page'] - 1, lang('Previous page'), 'bi-chevron-left') . $link($page['page'] + 1, lang('Next page'), 'bi-chevron-right')
+        . '</nav>';
 }
 
 /**

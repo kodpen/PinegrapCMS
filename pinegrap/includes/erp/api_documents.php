@@ -1239,7 +1239,7 @@ function erp_api_invoices_email($params)
     }
 
     if (erp_reconciliation_sender() === '') {
-        api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        api_fail_validation(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     $official = erp_mail_invoice_official($invoice);
@@ -1890,6 +1890,13 @@ function erp_api_quotes_invoice($params)
 
     $built = erp_api_document_check($draft, array('account_id' => 'id', 'currency' => 'id', 'exchange_rate' => 'id', 'due_date' => 'id', 'lines' => 'id'));
 
+    // Said by the rehearsal and by the answer of the real request alike.
+    $differs = erp_quote_invoice_differs($quote, (int) $built['totals']['grand_total'], erp_tax2_enabled());
+
+    if ($differs !== '') {
+        api_answer_warnings($differs);
+    }
+
     api_dry_run_stop('created', 'erp_invoice', array('status' => 'draft', 'quote_id' => (int) $quote['id'], 'issue_date' => date('Y-m-d')));
 
     $made = erp_quote_to_invoice((int) $quote['id'], erp_api_owner()['id']);
@@ -1934,7 +1941,7 @@ function erp_api_quotes_email($params)
     }
 
     if (erp_reconciliation_sender() === '') {
-        api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        api_fail_validation(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     erp_pdf_letters_api_warn('quote', (int) $quote['id'], (string) $quote['full_number']);

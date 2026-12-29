@@ -285,7 +285,7 @@ function test_workspace_canvas_attach_in_the_read()
 	pg_assert_same(array(array('id' => 's1', 'name' => 'clip', 'start' => 500, 'from' => 1000, 'to' => 7000, 'volume' => 1, 'muted' => false)), $read['sounds'], 'the sounds');
 	pg_assert_same(array(), ws_canvas_read(array('layers' => array()), array())['sounds'], 'none');
 
-	$shown = ws_canvas_ai_present($read, 5);
+	$shown = ws_canvas_ai_present($read, 5, 6);
 	pg_assert_true(isset($shown['layers'][2]['attached'], $shown['layers'][0]['clip'], $shown['sounds']), 'the model reads them');
 	pg_assert_false(array_key_exists('attached', $shown['layers'][0]), 'and only what a layer has');
 

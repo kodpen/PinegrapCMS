@@ -503,14 +503,14 @@ function ws_checklist_message_for_task($viewer, $message_id)
  * @param string      $text      the item's words (ws_checklist_items())
  * @param int         $author_id who makes the task
  * @param array[]     $team      ws_team_members()
- * @param string|null $today     Y-m-d, the server's day when not given
+ * @param string|null $today     Y-m-d, the author's own day when not given
  * @return array ws_command_parse_task() fields and description
  */
 function ws_checklist_item_task_fields($text, $author_id, $team, $today = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
-    $parsed = ws_command_typed_assignees(ws_command_parse_task($text, $today), $team);
+    $parsed = ws_command_typed_assignees(ws_command_parse_task($text, ($today === null) ? ws_task_reader_today() : $today), $team);
 
     if (empty($parsed['assignees']) && ((int) $parsed['department_id'] === 0)) {
         $parsed['assignees'] = array((int) $author_id);
@@ -722,6 +722,28 @@ function ws_checklist_item_task_check($viewer, $message, $item)
 }
 
 /**
+ * Runs a write of one checklist after the writes of the same list that are
+ * under way, so that what $write reads first is what they left.
+ *
+ * @param string   $of    task | message: whose list it is
+ * @param int      $id
+ * @param callable $write
+ * @return mixed what $write returns
+ */
+function ws_checklist_in_turn($of, $id, $write)
+{
+    // GET_LOCK names belong to the whole database server, hence the database.
+    $lock = "CONCAT('pg_ws_list_', MD5(CONCAT(DATABASE(), ':" . e($of) . ":', " . (int) $id . ")))";
+    db_value("SELECT GET_LOCK(" . $lock . ", 5)");
+
+    try {
+        return $write();
+    } finally {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
+}
+
+/**
  * Makes one item of a message's checklist a task in the message's channel,
  * read as /task reads its words. No card is posted: the item shows the
  * task's tag from then on, for everybody, since the message is redrawn.
@@ -733,24 +755,27 @@ function ws_checklist_item_task_check($viewer, $message, $item)
  */
 function ws_checklist_item_task($viewer, $message, $item)
 {
-    $check = ws_checklist_item_task_check($viewer, $message, $item);
+    // Pressed twice, or by two people at once, it is made once.
+    return ws_checklist_in_turn('message', $message['id'], function () use ($viewer, $message, $item) {
+        $check = ws_checklist_item_task_check($viewer, $message, $item);
 
-    if (!$check['ok']) {
-        return array('ok' => false, 'error' => $check['error'], 'task_id' => 0);
-    }
+        if (!$check['ok']) {
+            return array('ok' => false, 'error' => $check['error'], 'task_id' => 0);
+        }
 
-    $result = ws_task_create($viewer, $check['data']);
+        $result = ws_task_create($viewer, $check['data']);
 
-    if (!$result['ok']) {
-        return array('ok' => false, 'error' => $result['error'], 'task_id' => 0);
-    }
+        if (!$result['ok']) {
+            return array('ok' => false, 'error' => $result['error'], 'task_id' => 0);
+        }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
-    ws_command_task_labels_write($viewer, (int) $result['task_id'], $check['parsed']);
-    ws_message_touch($message['id']);
+        ws_command_task_labels_write($viewer, (int) $result['task_id'], $check['parsed']);
+        ws_message_touch($message['id']);
 
-    return array('ok' => true, 'error' => '', 'task_id' => (int) $result['task_id']);
+        return array('ok' => true, 'error' => '', 'task_id' => (int) $result['task_id']);
+    });
 }
 
 /* ---------------------------------------------------------------------------
@@ -997,7 +1022,9 @@ function ws_task_note_clean($body)
  * Adds an item to a task's own checklist, from the list in its drawer: a
  * "- [ ]" line after the last item of the description, or at its end when it
  * has none yet. The description is saved the usual way (ws_task_update()),
- * so the ticks keep their items and the progress is counted again.
+ * so the ticks keep their items and the progress is counted again. Items added
+ * to one task at the same moment go in one after the other, each after the
+ * one before: the task is read again under the lock.
  *
  * @param array  $viewer
  * @param array  $task
@@ -1007,15 +1034,18 @@ function ws_task_note_clean($body)
  */
 function ws_task_item_add($viewer, $task, $text, $app_id = 0)
 {
-    $check = ws_task_item_add_check($viewer, $task, $text);
+    return ws_checklist_in_turn('task', $task['id'], function () use ($viewer, $task, $text, $app_id) {
+        $task = ws_task((int) $task['id']) ?: $task;
+        $check = ws_task_item_add_check($viewer, $task, $text);
 
-    if (!$check['ok']) {
-        return array('ok' => false, 'error' => $check['error']);
-    }
+        if (!$check['ok']) {
+            return array('ok' => false, 'error' => $check['error']);
+        }
 
-    $result = ws_task_update($viewer, $task, array('description' => $check['description']), $app_id);
+        $result = ws_task_update($viewer, $task, array('description' => $check['description']), $app_id);
 
-    return array('ok' => (bool) $result['ok'], 'error' => (string) ($result['error'] ?? ''));
+        return array('ok' => (bool) $result['ok'], 'error' => (string) ($result['error'] ?? ''));
+    });
 }
 
 /**

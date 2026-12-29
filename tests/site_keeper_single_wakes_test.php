@@ -60,7 +60,7 @@ function ws_site_keeper_start_until($flow, $now) { return $GLOBALS['held'] ? $no
 // The engine: writes the run under the key it is given, unless the start box is busy.
 function ws_scheduled_execute($id, $by_hand, $context) { if ($GLOBALS['box']) { db_q("INSERT INTO ws_flow_runs (flow_id, start_key, status) VALUES (8, ?, 'running')", array($context['start_key'])); } return $GLOBALS['box'] ? 'ran' : ''; }
 define('WS_SITE_KEEPER_SPENT_LOOK', 3600);
-eval(str_replace(array('<?php', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');", 'mysqli_affected_rows(db::$con)'), array('', '', '$GLOBALS["changed"]'), (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_single_wakes.php')));
+foreach (array('site_keeper_single_wakes.php', 'site_keeper_article_wake.php') as $file) { eval(preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR .*$/m', '', str_replace(array('<?php', 'mysqli_affected_rows(db::$con)'), array('', '$GLOBALS["changed"]'), (string) file_get_contents($pg_dir . '/includes/workspace/' . $file)))); }
 $keeper = array('id' => 3, 'state' => 'set_up'); $actor = array('id' => 900); $admin = array('id' => 5, 'role' => 0);
 function wake($at, $matter = 'Order 1042', $set = array()) { return ws_site_keeper_wake_set($GLOBALS['keeper'], $set['duty'] ?? 'a', array('id' => 7, 'run_id' => $set['run_id'] ?? 0), array('at' => is_int($at) ? date('Y-m-d H:i', $at) : $at, 'matter' => $matter, 'note' => $set['note'] ?? 'Has it shipped?'), !empty($set['outside']), $GLOBALS['now']); }
 function rows($columns = 'status, living') { return array_map(function ($row) { return implode(' ', array_map('strval', $row)); }, db_items("SELECT $columns FROM ws_site_keeper_wakes ORDER BY id")); }

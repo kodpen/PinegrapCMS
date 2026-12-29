@@ -73,7 +73,7 @@ function pg_order_access_sales($folder_id)
         $offer = $discounted[$product['id']] ?? null;
 
         $sales[] = array(
-            'name' => ($name !== '') ? $name : (string) $product['name'],
+            'name' => (string) pg_tr_data_text(($name !== '') ? $name : (string) $product['name']),
             'price' => ($priced && ($product['selection_type'] !== 'donation'))
                 ? pg_product_price_output($product['id'], $product['price'], $offer !== null, ($offer !== null) ? $offer : '', 'plain_text')
                 : '',
@@ -289,7 +289,7 @@ function pg_order_access_quantity_html(array $rows)
     $lines = array();
 
     foreach ($rows as $row) {
-        $vars = array($row['name'], pg_format_number($row['quantity'], 0), pg_format_number($row['days'], 0));
+        $vars = array(pg_tr_data_text($row['name']), pg_format_number($row['quantity'], 0), pg_format_number($row['days'], 0));
 
         $lines[] = '<div>' . h(($row['kind'] === 'membership')
             ? lang(array('string' => '{var:1}: {var:2} × {var:3} days of membership for one account', 'vars' => $vars))

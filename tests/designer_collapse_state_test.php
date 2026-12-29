@@ -60,6 +60,7 @@ function designer_collapse_state_run($script)
 		. 'function con(tag, cls, attrs, extra) { var p = { contentType: "heading", tag: tag, text: "Q", cssClass: cls || "", _attrs: attrs || [] }; for (var k in (extra || {})) p[k] = extra[k]; return N("content", p); }'
 		. 'function at(n, name) { var a = (n.props._attrs || []).filter(function (x) { return x.name === name; })[0]; return a ? a.value : null; }'
 		. 'function cls(n) { return n.props.cssClass; }'
+		. 'function _sdCanEditNode() { return true; }'
 		. 'function out(v) { console.log(JSON.stringify(v)); }'
 		. $script;
 

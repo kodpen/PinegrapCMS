@@ -222,8 +222,7 @@ function pg_chat_request_make($conversation_id, $box_id)
         SELECT chat_messages.id, chat_messages.sender_kind, chat_messages.sender_user_id, chat_messages.body, chat_messages.created_at" . $select['cols'] . "
         FROM chat_messages" . $select['join'] . "
         WHERE chat_messages.conversation_id = '" . (int) $chat['id'] . "'
-        ORDER BY chat_messages.id
-        LIMIT 500");
+        ORDER BY chat_messages.id");
 
     $address = mb_strtolower(trim((string) $chat['party_email']));
     $customer = trim((string) $chat['party_name']);
@@ -248,7 +247,7 @@ function pg_chat_request_make($conversation_id, $box_id)
 
             if (!isset($names[$user_id])) {
                 $row = pg_chat_user_row($user_id);
-                $names[$user_id] = $row ? pg_chat_display_name($row['first_name'], $row['last_name'], $row['username']) : lang('Team');
+                $names[$user_id] = $row ? pg_chat_display_name($row['first_name'], $row['last_name'], $row['username'], $row['business_country']) : lang('Team');
             }
 
             $who = $names[$user_id];

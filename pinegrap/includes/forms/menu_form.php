@@ -108,11 +108,11 @@ function pg_menu_form_cards($liveform, $form = array())
                             </div>
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
-                                    ' . lang('Classes') . '
+                                    ' . (lang(array('string' => 'Classes (CSS)', 'if_known' => true)) ?? lang('Classes')) . '
                                 </h2>
                                 <div class="card-body pt-0">
                                     <div class="row">
-                                        ' . pg_menu_form_class_field($liveform, 'class', lang('Classes'), '&lt;ul class="<span class="chip">software_menu</span>', lang('One or More Custom Classes for the Menu. Separate classes with a space')) . '
+                                        ' . pg_menu_form_class_field($liveform, 'class', (lang(array('string' => 'Classes (CSS)', 'if_known' => true)) ?? lang('Classes')), '&lt;ul class="<span class="chip">software_menu</span>', lang('One or More Custom Classes for the Menu. Separate classes with a space')) . '
                                         ' . pg_menu_form_class_field($liveform, 'active_item_class', lang('Active Item Classes'), '&lt;a class="current', lang('One or More Classes for the Active Menu Item. Separate classes with a space')) . '
                                     </div>
                                 </div>
@@ -368,5 +368,9 @@ function pg_menu_form_save($liveform, $id, $user_id)
             last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = ?";
 
-    return (bool) db_q($query, array_merge(pg_menu_form_values($liveform), array((string) (int) $user_id, (string) (int) $id)));
+    $audit_before = pg_audit_fetch('menus', $id);
+    $saved = (bool) db_q($query, array_merge(pg_menu_form_values($liveform), array((string) (int) $user_id, (string) (int) $id)));
+    pg_audit_record('update', 'menus', (int) $id, $audit_before);
+
+    return $saved;
 }

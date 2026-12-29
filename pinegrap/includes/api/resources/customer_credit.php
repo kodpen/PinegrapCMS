@@ -287,6 +287,8 @@ function api_customers_credit_issue($params) {
 
 	}
 
+	api_idempotency_written('api_store_credit_card_answer', array($card_id, 201));
+
 	log_activity(lang(array(
 		'string' => 'Store credit of {var:1} was issued to user #{var:2} through the API by the application {var:3}: {var:4}',
 		'vars'   => array(pg_order_log_money($amount), $account, $app['name'], $reason)

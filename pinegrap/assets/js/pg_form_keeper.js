@@ -127,6 +127,13 @@
         }).join('&');
     }
 
+    // Whether a send waits for session_state.php's answer: typed work always.
+    // A form nobody changed goes out at once, but not without a connection,
+    // where the browser's own error page would take the screen's place.
+    function asksFirst(url, typed, online) {
+        return !!url && (typed || !online);
+    }
+
     // What a save does with session_state.php's answer.
     //   answer: {signed_in, view, user}, or null when the request failed
     //   page:   {view, user} as this page was drawn; user 0 when not known
@@ -294,7 +301,7 @@
 
     var rules = {
         HOLD_MS: HOLD_MS, holds: holds, pressedBy: pressedBy, fileCame: fileCame, tellsError: tellsError, markOf: markOf, sentMark: sentMark, refusedForms: refusedForms, answersSend: answersSend,
-        counts: counts, read: read, snapshot: snapshot, decide: decide, heard: heard
+        counts: counts, read: read, snapshot: snapshot, asksFirst: asksFirst, decide: decide, heard: heard
     };
 
     if (typeof module !== 'undefined' && module.exports) {
@@ -711,7 +718,7 @@
             return;
         }
 
-        if (!stateUrl || !changed(form)) {
+        if (!asksFirst(stateUrl, changed(form), root.navigator.onLine !== false)) {
             it.pressed = pressedBy(e.submitter, changed(form));
             leaves(form);
             it.until = Date.now() + HOLD_MS;
@@ -728,7 +735,7 @@
             if (what === 'send') {
                 it.until = Date.now() + HOLD_MS;
                 held = form;
-                it.pressed = pressedBy(e.submitter, true);
+                it.pressed = pressedBy(e.submitter, changed(form));
                 deliver(form, e.submitter);
                 return;
             }

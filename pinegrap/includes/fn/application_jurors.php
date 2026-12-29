@@ -324,7 +324,9 @@ function pg_application_fix_send(array $application)
     $url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/application_fix.php?t=' . $token;
 
     list($subject, $body) = pg_site_lang(function () use ($program, $labels, $url) {
-        $until = ((int) $program['closes_at'] > 0) ? lang(array('string' => 'The link works until {var:1}.', 'vars' => array(get_absolute_time(array('timestamp' => (int) $program['closes_at'], 'format' => 'plain_text'))))) : '';
+        // The applicant is not the member of staff who sends it: the site's clock,
+        // not the sender's own time zone.
+        $until = ((int) $program['closes_at'] > 0) ? lang(array('string' => 'The link works until {var:1}.', 'vars' => array(get_absolute_time(array('timestamp' => (int) $program['closes_at'], 'format' => 'plain_text', 'timezone_type' => 'site'))))) : '';
 
         return array(
             lang(array('string' => '{var:1}: please correct your application', 'vars' => array($program['name']))),
@@ -509,6 +511,8 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
 {
     $form_id = (int) $fix['entry']['form_id'];
     $written = array();
+    // An answer the database refuses stays as it was; the applicant is told.
+    $refused = array('ok' => false, 'eligible' => false, 'error' => lang('Your corrections could not be saved. Please try again.'));
 
     // Every upload is checked before anything is placed or written, as the
     // site form checks it: a file the web server would run, or one PHP did
@@ -555,8 +559,13 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
                 return array('ok' => false, 'eligible' => false, 'error' => pg_file_not_recorded_message(pg_basename((string) $files[$id]['name'])));
             }
 
-            db_q("DELETE FROM form_data WHERE form_id = ? AND form_field_id = ?", array($form_id, $id));
-            db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, ?, '', ?, 'standard')", array($form_id, $id, $file_id, (string) $field['name']));
+            $replaced_rows = pg_submitted_form_answer_rows($form_id, $id);
+
+            if (!db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, ?, '', ?, 'standard')", array($form_id, $id, $file_id, (string) $field['name']))
+                || !pg_submitted_form_answer_rows_delete($replaced_rows)) {
+                return $refused;
+            }
+
             $written[] = (string) $field['name'];
             continue;
         }
@@ -566,10 +575,16 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
         }
 
         $type = in_array($field['type'], array('date', 'date and time', 'time'), true) ? $field['type'] : 'standard';
-        db_q("DELETE FROM form_data WHERE form_id = ? AND form_field_id = ?", array($form_id, $id));
+        $replaced_rows = pg_submitted_form_answer_rows($form_id, $id);
+        $rows = array();
 
         foreach ($answers[$id] as $value) {
-            db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, 0, ?, ?, ?)", array($form_id, $id, prepare_form_data_for_input($value, $field['type']), (string) $field['name'], $type));
+            array_push($rows, $form_id, $id, prepare_form_data_for_input($value, $field['type']), (string) $field['name'], $type);
+        }
+
+        if (($rows && !db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES " . implode(', ', array_fill(0, count($answers[$id]), '(?, ?, 0, ?, ?, ?)')), $rows))
+            || !pg_submitted_form_answer_rows_delete($replaced_rows)) {
+            return $refused;
         }
 
         $written[] = (string) $field['name'];
@@ -589,7 +604,10 @@ function pg_application_fix_save(array $fix, array $fields, array $answers, arra
         $category = pg_application_fix_category($answers_now, (string) db_value("SELECT name FROM form_fields WHERE id = '" . (int) $fix['program']['category_field_id'] . "'"));
     }
 
-    db_q("UPDATE application_entries SET eligible = ?, eligibility_note = ?, category = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND eligible = 2 AND decision = 0", array($check['eligible'] ? 1 : 2, $note, $category, (int) $fix['entry']['id']));
+    if (!db_q("UPDATE application_entries SET eligible = ?, eligibility_note = ?, category = ?, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND eligible = 2 AND decision = 0", array($check['eligible'] ? 1 : 2, $note, $category, (int) $fix['entry']['id']))) {
+        return $refused;
+    }
+
     pg_audit('fix', 'application_entry', (int) $fix['entry']['id'], array('eligible' => 2), array('eligible' => $check['eligible'] ? 1 : 2, 'fields' => $written));
 
     return array('ok' => true, 'eligible' => $check['eligible'], 'error' => '');

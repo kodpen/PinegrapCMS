@@ -10,7 +10,7 @@ description: Flow box Add to or take out of a contact group (contact_group, #929
 
 ## Whose contact is it?
 - A contact named by a value that is filled in empty (an event or an earlier box with none) finds no contact and fails the box; it never falls back to the run's record (`ws_step_contact_group_from_run()`, the action's `named` flag). Before, it added the record's person, maybe another contact.
-- Empty contact: the run's record as the e-mail box reads its person (`ws_flow_mail_person_source()`): a contact run, an order's or a submitted form's `contact_id`, a received e-mail's conversation. A booking has no contact: the box fails.
+- Empty contact: the run's record as the e-mail box reads its person (`ws_flow_mail_person_source()`): a contact run, an order's or a submitted form's `contact_id`, a received e-mail's conversation. A booking's is found as in `workspace-flows-leave-bookings.md`; before #22871 the box failed on every booking.
 - The contact is read with the owner's rights (`ws_step_record_get_read($owner, 'contact', …)`), so a role-3 owner reaches only contacts of their groups.
 
 ## Which groups?

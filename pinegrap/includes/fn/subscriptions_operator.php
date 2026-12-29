@@ -123,6 +123,18 @@ function pg_subscription_operator_refusal($row, $action)
 }
 
 /**
+ * The filtered Subscriptions list a row was opened from, for the addresses
+ * its page posts and returns to: '&send_to=…', '' when it was not opened from
+ * a list.
+ */
+function pg_subscription_send_to_query()
+{
+    $send_to = pg_send_to_url('');
+
+    return ($send_to !== '') ? '&send_to=' . urlencode($send_to) : '';
+}
+
+/**
  * The list's filters from the request, every unknown value dropped.
  *
  * @param array $input $_GET
@@ -314,13 +326,35 @@ function pg_subscription_operator_action($user, $id, $action, $io = null, $shown
  * first order's line (the product's code, which outlives a deleted product),
  * else the product's own code; '' when nothing is left. Every place that shows
  * a subscription's product reads it here. An SQL expression over the aliases
- * p (products) and oi (order_items), both LEFT JOINed.
+ * p (products) and oi (order_items), both LEFT JOINed. With $own the
+ * alias s (subscriptions) stands beside them, and a subscription changed to
+ * another product is named by that one.
+ *
+ * @param bool $own false for an order's line that is no subscription yet
+ * @return string
+ */
+function pg_subscription_product_name_sql($own = true)
+{
+    $name = "COALESCE(NULLIF(" . pg_order_line_title_sql('oi', 'p') . ", ''), NULLIF(oi.product_name, ''), p.name, '')";
+
+    return ($own && pg_subscription_line_ready())
+        ? "CASE WHEN " . pg_subscription_line_other_product_sql() . " THEN COALESCE(NULLIF(p.short_description, ''), p.name, '') ELSE " . $name . " END"
+        : $name;
+}
+
+/**
+ * The code of a subscription's product: the one the first order's line keeps,
+ * or of the product it was changed to. SQL over the aliases s, oi and p.
  *
  * @return string
  */
-function pg_subscription_product_name_sql()
+function pg_subscription_product_code_sql()
 {
-    return "COALESCE(NULLIF(" . pg_order_line_title_sql('oi', 'p') . ", ''), NULLIF(oi.product_name, ''), p.name, '')";
+    $code = "COALESCE(NULLIF(oi.product_name, ''), p.name, '')";
+
+    return pg_subscription_line_ready()
+        ? "CASE WHEN " . pg_subscription_line_other_product_sql() . " THEN COALESCE(p.name, '') ELSE " . $code . " END"
+        : $code;
 }
 
 /**
@@ -349,7 +383,8 @@ function pg_subscription_operator_select_sql()
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
             " . pg_subscription_skip_facts_sql() . ",
             " . pg_subscription_product_name_sql() . " AS product_name,
-            COALESCE(NULLIF(oi.product_name, ''), p.name, '') AS product_code,
+            " . pg_subscription_product_code_sql() . " AS product_code,
+            COALESCE(" . (pg_subscription_line_ready() ? 's.quantity, ' : '') . "oi.quantity, 0) AS line_quantity,
             o.billing_first_name, o.billing_last_name, o.billing_country,
             COALESCE(o.order_number, '') AS order_number,
             COALESCE(o.id, 0) AS order_row,
@@ -474,8 +509,8 @@ function pg_subscription_operator_deleted_accounts()
 }
 
 /**
- * The product as the list and the row page show it: its name, and its code
- * under it when that is another text. The list's search box matches what a
+ * The product as the list and the row page show it: its name, its code
+ * under it when that is another text, and how many when more than one. The list's search box matches what a
  * row prints, so a subscription is found by either.
  *
  * @param array $row a pg_subscription_operator_select_sql() row
@@ -486,7 +521,8 @@ function pg_subscription_operator_product_html($row)
     $name = (string) ($row['product_name'] ?? '');
     $code = (string) ($row['product_code'] ?? '');
 
-    return h($name) . ((($code !== '') && ($code !== $name)) ? '<div class="small fg-secondary">' . h($code) . '</div>' : '');
+    return h($name) . ((($code !== '') && ($code !== $name)) ? '<div class="small fg-secondary">' . h($code) . '</div>' : '')
+        . (((int) ($row['line_quantity'] ?? 0) > 1) ? '<div class="small fg-secondary">' . h(pg_subscription_quantity_text($row['line_quantity'])) . '</div>' : '');
 }
 
 /**
@@ -561,11 +597,21 @@ function pg_subscription_operator_order_status_label($status)
  * The words staff read for an event in a subscription's history: the
  * customer's words, except where those address the customer.
  *
- * @param string $kind subscription_events.kind
+ * @param string $kind   subscription_events.kind
+ * @param string $detail subscription_events.detail: a card saved again at the
+ *                       same service is no move
  * @return string empty for an unknown kind
  */
-function pg_subscription_operator_event_label($kind)
+function pg_subscription_operator_event_label($kind, $detail = '')
 {
+    if ((string) $kind === 'card_moved') {
+        $parts = pg_subscription_card_move_parts($detail);
+
+        if (($parts !== null) && ($parts[0] === $parts[1])) {
+            return lang('New card saved');
+        }
+    }
+
     if ((string) $kind === 'confirm_needed') {
         return lang('Payment awaits the customer\'s confirmation');
     }
@@ -573,6 +619,7 @@ function pg_subscription_operator_event_label($kind)
     $labels = array(
         'card_moved'      => lang('Moved to another payment service'),
         'renewal_sent'    => lang('Payment asked for, no result yet'),
+        'card_unknown'    => lang('Card has to be saved again'),
         'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
         'renewal_unclear' => lang('No answer from the payment service'),
         'renewal_shop_off' => lang('Not charged: Commerce was switched off'),
@@ -614,6 +661,15 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
         $date = function ($timestamp) {
             return (string) get_absolute_time(array('timestamp' => $timestamp, 'type' => 'date', 'format' => 'plain_text'));
         };
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+
+    $change = pg_subscription_change_detail_parts($kind, $detail);
+
+    if ($change !== null) {
+        return pg_subscription_operator_event_detail('', $change['who'], $date) . '. '
+            . (($change['lines'] !== '') ? pg_subscription_change_lines_text($change['lines']) : lang('The form answers were changed.'));
     }
 
     $skip = pg_subscription_skip_detail_parts($kind, $detail);

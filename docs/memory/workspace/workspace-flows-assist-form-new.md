@@ -16,7 +16,7 @@ description: Creating forms area of the assistant box: kind form_new (a draft pa
 
 ## What does the kind hold?
 - `form_new` (tag `page`, table `page`): `name` (text 100, required), `fields` (value kind `form_fields`, ≤50 fields, ≤50 choices), `message`, `notify_email`. Each field is read back from the made form (`ws_assist_fn_record_of()`: `__fn_name`, `__fn_fields`, `__fn_message`, `__fn_notify`, `__fn_records`), so undo finds it as made or is stale.
-- `ws_assist_fn_fields()`: label (≤255, no `<` `>`), a type of `ws_assist_fn_types()` (the form editor's types without information and file upload, and `number box`), names unique as the database compares them, choices only and always for pick list, radio button, check box. A check box of several choices is never required: the block requires a lone box only.
+- `ws_assist_fn_fields()`: label (≤255, no `<` `>`), a type of `ws_assist_fn_types()` (the form editor's types without information and file upload, and `number box`), names unique as the database compares them, choices only and always for pick list, radio button, check box. Of several choices a check box is never required. Refusals: change-list-refusals.md.
 - `ws_change_check()`: fields given, a message with no `<` `>` (printed as markup; propose_form names it `on_submit.message`), no other form of that name, a design there.
 
 ## Who applies, how is it undone?

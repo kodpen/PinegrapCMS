@@ -231,9 +231,9 @@ $agents = array(
 // The agency in four figures (the home and about pages).
 $figures = array(
     array('value' => '18', 'label' => lang('Years in the city')),
-    array('value' => '2,400+', 'label' => lang('Homes sold and let')),
+    array('value' => lang('2,400+'), 'label' => lang('Homes sold and let')),
     array('value' => '27', 'label' => lang('Days to sell, on average')),
-    array('value' => '4.9/5', 'label' => lang('Client rating')),
+    array('value' => lang('4.9/5'), 'label' => lang('Client rating')),
 );
 
 // What the agency does, in the order the services page lists them. Each

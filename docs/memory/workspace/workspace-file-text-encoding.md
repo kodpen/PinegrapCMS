@@ -17,6 +17,10 @@ description: The text window of a conversation saves a file in the encoding it w
 - The test is a round trip: converted and read back, the words must be the same (a missing character comes out as "?").
 - The written bytes, not the words, are held to `WS_FILE_TEXT_MAX`: UTF-16 takes two bytes a letter, and a larger file would no longer open in the window.
 
+## And a File Manager file changed from an assistant's card?
+- The same rule (kind `file`, `ws_ai_wf_file_bytes()`, #22705): its own encoding, or a refusal. The file's last line end is kept, a blank text empties it, and a file whose words cannot be read (binary, or over `WS_FILE_TEXT_MAX`) is refused, never written over.
+- Before: the card wrote UTF-8 whatever the file was, and an unread file was replaced as if it had been empty.
+
 ## Why?
 - Architect (2026-12-19, agent channel note 39): a file must open in the program it came from as it did before. Before this, a UTF-16 file (Notepad's "Unicode", Excel's "Unicode text") was written back as UTF-8 without a BOM: Pinegrap kept its letters, but Excel reopening the .txt read the Turkish letters wrongly.
 - Tests: `tests/workspace_file_edits_test.php` (`text_encoding`, `text_encode`, `save_wiring`).

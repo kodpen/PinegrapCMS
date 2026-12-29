@@ -7,7 +7,7 @@ description: A loop on the designer canvas draws one line of its grid (the card 
 - As many as one line of its grid holds at the canvas's width, as the page prints them: the card first, hatched copies after it (`_sdMainLoopRowsOfGrid()`). A `col-12 col-md-6 col-lg-4` card: three on a desktop, two on a tablet, one row on a phone.
 - `_sdLoopRowCards(cardCls, rowCls, width)`: the card's `col-<bp>-<n>` of the widest breakpoint that applies; a card without a number (or a bare `col`) takes the row's `row-cols-<bp>-<n>`; `col-auto` or no column class counts as one.
 - `_sdLoopCopyCount(perRow, limit)`: a line less the card; cards that stack keep the old three rows (card and two copies); never more than the widget prints (`items_per_page`, `max_results`: `_sdWidgetRecordLimit()`).
-- Only plain sample rows (`{}`) are resized; rows with values of their own (an order's second line, a list's `SD_LIST_SAMPLE_ROWS`) are drawn as they are. A single-record kind (`_sdLoopIsSingle()`) still draws one card: the page prints one.
+- Only plain sample rows (`{}`) are resized; rows with values of their own (an order's second line, a list's `SD_LIST_SAMPLE_ROWS`) are drawn as they are. A single-record kind (`_sdLoopIsSingle()`) still draws one card: the page prints one. A kind that leaves the loop out draws none (`loop-area-left-out.md`).
 
 ## What does a listing with no record draw?
 - A kind with server ghosts (`_SD_GHOST_TYPES`: form list, blog, catalog listing) drew only the card when the site had no record, as on a new site's "Blogdan" (owner's picture 3 of #9104). Now `_sdAppendGhosts()` draws the card's copies (`_sdAppendLoopCopies()`) until the server answers with real records, which replace them.

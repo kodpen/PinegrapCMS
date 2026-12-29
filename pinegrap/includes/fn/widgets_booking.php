@@ -523,7 +523,8 @@ function pg_booking_widget_answer_lines($answers)
             $value = lang(array('string' => '{var:1} (the file was not sent)', 'vars' => $value));
         }
 
-        $lines[] = ($label !== '') ? $label . ': ' . $value : $value;
+        // A label that ends in a mark of its own gets no colon after it.
+        $lines[] = ($label !== '') ? $label . (preg_match('/[?:!.]$/', $label) ? ' ' : ': ') . $value : $value;
     }
 
     return $lines;
@@ -550,11 +551,11 @@ function pg_booking_widget_details_clean($input)
         return mb_substr($value, 0, $width, 'UTF-8');
     };
 
-    $name = $cut(trim((string) preg_replace('/\s+/u', ' ', strip_tags($text('name')))), 100);
+    $name = $cut(trim((string) preg_replace('/\s+/u', ' ', pg_text_without_tags($text('name')))), 100);
     $email = pg_email_address_pasted(trim($text('email')));
     $phone = pg_phone_number_pasted($text('phone'));
     $notes = str_replace(array("\r\n", "\r"), "\n", $text('notes'));
-    $notes = $cut(trim((string) preg_replace('/[\x00-\x09\x0B-\x1F\x7F]/u', '', strip_tags($notes))), 1000);
+    $notes = $cut(trim((string) preg_replace('/[\x00-\x09\x0B-\x1F\x7F]/u', '', pg_text_without_tags($notes))), 1000);
     $answers = pg_booking_widget_answer_lines($input['answers'] ?? null);
 
     if ($answers) {
@@ -1191,8 +1192,10 @@ function pg_booking_time_labels($starts, $zone)
  *
  * @param array $request decoded body
  * @param int   $now
- * @return array|null null for a request that names no bookable service,
- *                    staff member, month or day
+ * @return array|null null for a request that names no staff member, month
+ *                    or day; error "service" for a service that is not
+ *                    offered to this visitor (pg_booking_offered()), the same
+ *                    as for one that does not exist
  */
 function pg_booking_slots_request($request, $now)
 {
@@ -1206,8 +1209,10 @@ function pg_booking_slots_request($request, $now)
         }
     }
 
-    if ($service === null) {
-        return null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_offered.php');
+
+    if (($service === null) || !pg_booking_offered($service_id)) {
+        return pg_booking_not_offered();
     }
 
     $staff = pg_booking_service_staff($service, $staff);
@@ -1445,11 +1450,23 @@ function pg_booking_cookies_refusal($action, $request, $cookies)
 }
 
 /**
+ * What the widget's doors say of a service this visitor is not offered; the
+ * script writes the message into the status line.
+ *
+ * @return array
+ */
+function pg_booking_not_offered()
+{
+    return array('ok' => false, 'error' => 'service', 'message' => lang('This service cannot be booked from this page now. If you were signed in, please sign in again; otherwise reload the page and pick a service.'));
+}
+
+/**
  * Books the slot this session holds with the visitor's details, when it is
  * the time their form shows; a time held in another tab since is left alone
  * ("other_window"). A hold that ran out is booked anyway while its time is
  * still free; otherwise the answer sends the visitor back to the times
- * ("expired" or "taken").
+ * ("expired" or "taken"). A service no longer offered to the visitor is
+ * "service".
  *
  * @param array $request decoded body: name, email, phone, notes, consent,
  *                       and service, staff, start of the form's time
@@ -1503,6 +1520,13 @@ function pg_booking_confirm_request($request, $now)
     $staff = array_values(array_filter(($service !== null) ? pg_booking_service_staff($service, $staff) : array(), function ($row) use ($staff_id) {
         return (int) $row['id'] === $staff_id;
     }));
+
+    // A page may close, a sign-in end, or a service go, while its time is held.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_offered.php');
+
+    if (($service === null) || !pg_booking_offered($service_id)) {
+        return pg_booking_not_offered();
+    }
 
     if (!$staff) {
         return $expired;

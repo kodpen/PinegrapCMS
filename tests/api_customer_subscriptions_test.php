@@ -193,7 +193,7 @@ function test_api_customer_subscriptions_routes()
 	pg_assert_same('GET', $routes['customers.subscriptions']['method'], 'the read');
 	pg_assert_same('customers:read', $routes['customers.subscriptions']['scope'], 'read scope');
 
-	foreach (array('pause', 'resume', 'cancel') as $action) {
+	foreach (array('pause', 'resume', 'skip', 'unskip', 'cancel') as $action) {
 		$route = $routes['customers.subscriptions.' . $action];
 		pg_assert_same('POST', $route['method'], $action);
 		pg_assert_same('/customers/{id}/subscriptions/{subscription_id}/' . $action, $route['path'], $action . ' path');
@@ -207,7 +207,7 @@ function test_api_customer_subscriptions_routes()
 	pg_assert_contains('pg_subscription_operator_refusal(', api_customer_subscriptions_test_source('api_customer_subscription_move_check'), 'the status rules');
 	pg_assert_contains('pg_subscription_store_move(', api_customer_subscriptions_test_source('api_customer_subscription_move'), 'shared move');
 
-	foreach (array('pause', 'resume', 'cancel') as $action) {
+	foreach (array('pause', 'resume', 'skip', 'unskip', 'cancel') as $action) {
 		$source = api_customer_subscriptions_test_source('api_customers_subscriptions_' . $action);
 		$check = strpos($source, 'api_customer_subscription_move_check(');
 		$stop = strpos($source, 'api_dry_run_stop(');
@@ -227,12 +227,14 @@ function test_subscription_webhook_event_names()
 	pg_assert_same('subscription.paused', pg_subscription_webhook_event('status_paused', 'active', 'paused'), 'paused');
 	pg_assert_same('subscription.resumed', pg_subscription_webhook_event('status_active', 'paused', 'active'), 'resumed');
 	pg_assert_same('subscription.cancelled', pg_subscription_webhook_event('status_cancelled', 'active', 'cancelled'), 'cancelled');
+	pg_assert_same('subscription.skipped', pg_subscription_webhook_event('skipped', 'active', 'active'), 'skipped');
+	pg_assert_same('subscription.skip_taken_back', pg_subscription_webhook_event('skip_taken_back', 'active', 'active'), 'the skip taken back');
 	pg_assert_same('', pg_subscription_webhook_event('status_active', 'past_due', 'active'), 'paid after a failure is the renewed event');
 	pg_assert_same('', pg_subscription_webhook_event('status_ended', 'cancelled', 'ended'), 'the end is not announced');
 	pg_assert_same('', pg_subscription_webhook_event('price_notice', 'active', 'active'), 'price notice');
 	pg_assert_same('', pg_subscription_webhook_event('card_update_opened', 'active', 'active'), 'card page');
 
-	foreach (array('renewed', 'failed', 'cancelled', 'paused', 'resumed') as $name) {
+	foreach (array('renewed', 'failed', 'cancelled', 'paused', 'resumed', 'skipped', 'skip_taken_back') as $name) {
 		pg_assert_true(array_key_exists('subscription.' . $name, api_webhook_events()), 'subscription.' . $name . ' is in the catalogue');
 	}
 }
@@ -303,4 +305,25 @@ function test_subscription_webhook_data_names_no_charge_that_will_not_come()
 	pg_assert_same('2097-03-31T07:00:00Z', $next(array('status' => 'paused'), 'status_paused', 'active'), 'paused');
 	pg_assert_same(null, $next(array('status' => 'paused', 'next_charge_at' => (string) (time() - 40 * 86400)), 'status_paused', 'active'), 'paused past its day: nothing is charged on a date gone by');
 	pg_assert_same(null, $next(array('status' => 'past_due', 'next_charge_at' => '0'), 'confirm_needed', 'active'), 'held');
+}
+
+// What a change does is said in full: what is charged first, each amount told
+// before, the new one, and the mark the write compares.
+function test_api_subscription_change_names_every_amount()
+{
+	$plan = array(
+		'row' => array('id' => '7', 'currency' => 'USD', 'next_charge_at' => (string) strtotime('2027-01-20')),
+		'product' => array('id' => '45', 'short_description' => 'Box', 'name' => 'box'), 'quantity' => 2, 'post' => array('state' => 'ab12'),
+		'effect' => array('amount' => 3000, 'charged' => 2000, 'until' => 2000, 'from' => strtotime('2027-03-20'), 'reason' => '',
+			'steps' => array(array('amount' => 2500, 'date' => '2027-02-20', 'reason' => 'x')), 'ends' => false),
+	);
+	$got = api_subscription_change_present($plan, true);
+
+	pg_assert_same(array(2000, 3000, '2027-03-20', array(array('amount' => 2500, 'date' => '2027-02-20')), 'ab12'),
+		array($got['amount'], $got['new_amount'], $got['new_amount_date'], $got['told_before'], $got['state']));
+	pg_assert_same(array_keys(api_subscription_change_schema()), array_keys($got));
+	pg_assert_same(array_keys(api_subscription_told_amount_schema()), array_keys($got['told_before'][0]));
+
+	$write = api_customer_subscriptions_test_source('api_customers_subscriptions_change');
+	pg_assert_contains("\$params['state'] !== \$plan['post']['state']", $write, 'another state than was read is a conflict');
 }

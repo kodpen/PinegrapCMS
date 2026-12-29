@@ -53,17 +53,14 @@ function erp_api_cash_till($cash_account_id, $field)
 }
 
 /**
- * The currency a till's movements are written in: its own while foreign
- * currency is switched on, the store's otherwise.
+ * The currency a till's movements are written in (erp_till_money_currency()).
  *
  * @param array $till
  * @return string
  */
 function erp_api_cash_till_currency($till)
 {
-    $currency = erp_fx_enabled() ? strtoupper(trim((string) $till['currency'])) : '';
-
-    return ($currency !== '') ? $currency : erp_base_currency();
+    return erp_till_money_currency($till);
 }
 
 /**
@@ -187,7 +184,7 @@ function erp_api_cash_transfers_create($params)
     // Asked before the dry run, so it answers what the real call does and the
     // refusal names the parameter: two tills in two currencies need both
     // amounts, one foreign currency needs a rate (erp_transfer_money()).
-    $money = erp_transfer_money($from['currency'], $to['currency'], $amount, (int) ($params['amount_received'] ?? 0), $date, $params['exchange_rate'] ?? 0);
+    $money = erp_transfer_money(erp_till_money_currency($from), erp_till_money_currency($to), $amount, (int) ($params['amount_received'] ?? 0), $date, $params['exchange_rate'] ?? 0);
 
     if ($money['error'] !== '') {
         // Unlike the screen, a caller can send the rate that is missing.
@@ -236,12 +233,20 @@ function erp_api_cash_transfers_create($params)
         api_fail_validation((string) $moved['error'], ($moved['field'] !== '') ? $moved['field'] : 'amount');
     }
 
+    api_idempotency_written('erp_api_cash_transfer_answer', array((int) $moved['out_id'], 201));
+
     erp_api_log(lang(array(
         'string' => 'ERP transfer #{var:1} from {var:2} to {var:3} was recorded through the API.',
         'vars' => array((int) $moved['out_id'], (string) $from['name'], (string) $to['name']),
     )));
 
-    api_ok(erp_api_cash_transfer_present(erp_api_cash_transfer_row((int) $moved['out_id'])), 201);
+    erp_api_cash_transfer_answer((int) $moved['out_id'], 201);
+}
+
+/** Answers one transfer. */
+function erp_api_cash_transfer_answer($out_id, $status)
+{
+    api_ok(erp_api_cash_transfer_present(erp_api_cash_transfer_row((int) $out_id)), $status);
 }
 
 /* ---------------------------------------------------------------------------
@@ -355,6 +360,8 @@ function erp_api_cheques_create($params)
 
         api_fail_validation((string) $created['error'], $fields[(string) $created['field']] ?? null);
     }
+
+    api_idempotency_written('erp_api_cheque_answer', array((int) $created['id'], 201));
 
     erp_api_log(lang(array(
         'string' => 'ERP cheque or note #{var:1} was recorded through the API.',

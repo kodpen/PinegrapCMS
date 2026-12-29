@@ -92,6 +92,8 @@ function ws_change_decision_left_out($type, $named = true)
         'task_time'      => array('note'),
         // What the customer wrote about their return.
         'return'         => array('customer_note'),
+        // What a duty's rhythm costs follows from the rhythm.
+        'keeper_rhythm'  => array('cost'),
     );
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
@@ -463,7 +465,7 @@ function ws_change_reader_shown($type, $items)
  */
 function ws_change_record_gated()
 {
-    return array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'message_mark', 'message_task', 'task_restore',
+    return array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'keeper_rhythm', 'message_file', 'message_mark', 'message_task', 'task_restore',
         'short_link', 'glossary_term', 'booking_room', 'booking_needs');
 }
 
@@ -1012,10 +1014,10 @@ function ws_change_decision_kinds()
         'open'   => array(
             // The shop.
             'product', 'product_new', 'product_group', 'product_attribute', 'variant_set', 'stock', 'offer', 'order', 'return',
-            'gift_card', 'commission', 'cart_quote', 'referral_source', 'currency', 'exchange_rates', 'tax_zone', 'country', 'state',
+            'gift_card', 'commission', 'cart_quote', 'subscription', 'referral_source', 'currency', 'exchange_rates', 'tax_zone', 'country', 'state',
             'shipping_method', 'shipping_zone', 'arrival_date', 'ship_date_adjustment', 'verified_address',
             // People, customers and accounts.
-            'contact', 'contact_group', 'group_members', 'campaign', 'user', 'erp_account', 'erp_quote', 'erp_invoice',
+            'contact', 'contact_group', 'group_members', 'campaign', 'user', 'erp_account', 'erp_quote', 'erp_invoice', 'erp_make',
             // Calendars and bookings.
             'calendar', 'calendar_day', 'calendar_event', 'event_location', 'booking', 'booking_room', 'booking_needs',
             // The site's content, on its own screens.
@@ -1031,7 +1033,7 @@ function ws_change_decision_kinds()
             'channel_file', 'channel_note', 'channel_message', 'memory', 'note_word',
             'mail_reply', 'mail_state', 'message_file', 'message_mark', 'message_task', 'approval',
         ),
-        'own'    => array('note', 'note_keep', 'note_copy', 'note_group', 'table_row', 'flow_state', 'own_plan', 'own_quiet_hours', 'memory_record'),
+        'own'    => array('note', 'note_keep', 'note_copy', 'note_group', 'table_row', 'flow_state', 'keeper_rhythm', 'own_plan', 'own_quiet_hours', 'memory_record'),
     );
 }
 
@@ -1259,11 +1261,13 @@ function ws_change_undo_name($kind, $type, $action, $values, $record, $record_id
 
 /**
  * What a field that holds a record's number points at: a channel, a file, a
- * contact, a note or a group of notes; '' for any other field. Pure.
+ * contact, a page, a menu, a folder, a note or a group of notes; '' for any
+ * other field. Pure.
  *
  * @param string $type
  * @param string $name
- * @return string channel | file | contact | note | note_group | ''
+ * @return string a kind of ws_change_point_tagged(), message | menu |
+ *                menu_item | folder | note | note_group | ''
  */
 function ws_change_points_to($type, $name)
 {
@@ -1281,9 +1285,24 @@ function ws_change_points_to($type, $name)
         'board_import' => array('file_id' => 'file'),
         'plan_item'    => array('contact_id' => 'contact'),
         'form'         => array('contact_id' => 'contact'),
+        'menu_item'    => array('menu_id' => 'menu', 'parent_id' => 'menu_item', 'page_id' => 'page'),
+        'short_link'   => array('page_id' => 'page', 'product_group_id' => 'product_group', 'product_id' => 'product', 'file_id' => 'file'),
+        'folder'       => array('parent_id' => 'folder'),
+        'redirect'     => array('page' => 'page'),
     );
 
     return $points[(string) $type][(string) $name] ?? '';
+}
+
+/**
+ * The kinds a field points at that have a tag each reader resolves by their
+ * own rights. Pure.
+ *
+ * @return string[]
+ */
+function ws_change_point_tagged()
+{
+    return array('channel', 'file', 'contact', 'message', 'page', 'product', 'product_group');
 }
 
 /**
@@ -1299,7 +1318,7 @@ function ws_change_point_tag($type, $name, $value)
 {
     $point = ws_change_points_to($type, $name);
 
-    return (in_array($point, array('channel', 'file', 'contact', 'message'), true) && is_scalar($value) && ((int) $value > 0)) ? '<#' . $point . ':' . (int) $value . '>' : '';
+    return (in_array($point, ws_change_point_tagged(), true) && is_scalar($value) && ((int) $value > 0)) ? '<#' . $point . ':' . (int) $value . '>' : '';
 }
 
 /**
@@ -1314,12 +1333,29 @@ function ws_change_point_tag($type, $name, $value)
  */
 function ws_change_point_show($viewer, $point, $id, $refs)
 {
-    if (in_array($point, array('channel', 'file', 'contact', 'message'), true)) {
+    if (in_array($point, ws_change_point_tagged(), true)) {
         $ref = $refs[$point . ':' . (int) $id] ?? null;
 
         return (is_array($ref) && !empty($ref['known']))
             ? array('to' => (string) $ref['label'], 'html' => ws_render_inline('<#' . $point . ':' . (int) $id . '>', $refs))
             : null;
+    }
+
+    // A menu and its items as the menu screens open them, a folder as the
+    // file manager does.
+    if (($point === 'menu') || ($point === 'menu_item')) {
+        $row = db_item(($point === 'menu')
+            ? "SELECT id AS menu_id, name FROM menus WHERE id = '" . (int) $id . "'"
+            : "SELECT menu_id, name FROM menu_items WHERE id = '" . (int) $id . "'");
+
+        return (is_array($row) && ws_ai_content_menu_access($viewer, (int) $row['menu_id'])) ? array('to' => (string) $row['name'], 'html' => '') : null;
+    }
+
+    if ($point === 'folder') {
+        $name = db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $id . "'");
+
+        return (((string) $name !== '') && pg_folder_edit_access((int) $id, (int) $viewer['id'], (int) $viewer['role']))
+            ? array('to' => pg_row_own_name((string) $name, (int) $id), 'html' => '') : null;
     }
 
     if ($point === 'note') {
@@ -1359,6 +1395,10 @@ function ws_change_reader_name($viewer, $type, $id)
     // By its service and time, never by its customer.
     if ((string) $type === 'booking') {
         return ws_change_allowed($viewer, 'booking', $id) ? ws_ai_agenda_booking_label($id) : '';
+    }
+
+    if ((string) $type === 'erp_make') {
+        return ws_change_allowed($viewer, 'erp_make', $id) ? ws_change_record_name('erp_make', array('id' => $id)) : '';
     }
 
     $record = ws_change_reader_record($viewer, $type, $id);
@@ -1410,6 +1450,11 @@ function ws_change_reader_record($viewer, $type, $id)
 
         case 'flow_state':
             $record = ws_flow_for($viewer, $id, 'view');
+            break;
+
+        // What the keeper does is an administrator's to read.
+        case 'keeper_rhythm':
+            $record = ws_site_keeper_may($viewer) ? ws_change_record($type, $id) : null;
             break;
 
         case 'mail_state':

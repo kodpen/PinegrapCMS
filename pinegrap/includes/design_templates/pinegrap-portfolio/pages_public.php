@@ -205,7 +205,7 @@ $case_study = function ($key) use ($el, $heading, $para, $link, $span, $containe
                     ))),
                     $el('dl', 'pg-portfolio-results mb-4', lang('Results'), array(
                         $result('2×', lang('Online orders')),
-                        $result('50%', lang('Subscriptions')),
+                        $result(lang('50%'), lang('Subscriptions')),
                         $result(lang('0.9 s'), lang('Page load time')),
                     )),
                     $el('div', 'd-flex flex-wrap align-items-center gap-3', lang('Links'), array(

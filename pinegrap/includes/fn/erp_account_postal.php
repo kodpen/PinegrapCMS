@@ -26,6 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_postal_block.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/country_states.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/typed_date.php');
@@ -107,12 +108,14 @@ function pg_erp_postal_state_index(array $rows)
  *
  * @param array  $contact  business_address_1, business_address_2,
  *                         business_city, business_state, business_zip_code,
- *                         business_country
+ *                         business_country, and with company the home_*
+ *                         ones (pg_contact_postal_block())
  * @param string $home     the store's country, for a contact without one
  * @return array  address, district, city, state, postcode, country_code
  */
 function pg_erp_postal_of_contact(array $contact, $home)
 {
+    $contact = pg_contact_postal_block($contact);
     $country = pg_address_country_code($contact['business_country'] ?? '');
     $country = ($country !== '') ? $country : (string) $home;
     $city = trim((string) ($contact['business_city'] ?? ''));
@@ -228,12 +231,14 @@ function pg_erp_postal_rows($after, $limit, $account_id = 0)
 {
     return (array) db_items("SELECT a.id, a.is_person, a.address, a.district, a.city, "
             . (waf_table_has_column('erp_accounts', 'state') ? 'a.state' : "'' AS state") . ", a.postcode, a.country_code,
-            c.business_address_1, c.business_address_2, c.business_city, c.business_state, c.business_zip_code, c.business_country
+            c.business_address_1, c.business_address_2, c.business_city, c.business_state, c.business_zip_code, c.business_country,
+            c.company, c.home_address_1, c.home_address_2, c.home_city, c.home_state, c.home_zip_code, c.home_country
         FROM erp_accounts a
         INNER JOIN contacts c ON c.id = a.contact_id
         WHERE a.id > " . (int) $after . (((int) $account_id > 0) ? " AND a.id = " . (int) $account_id : '') . "
             AND a.contact_id > 0 AND a.is_person = 1
-            AND (TRIM(COALESCE(c.business_address_1, '')) <> '' OR TRIM(COALESCE(c.business_address_2, '')) <> '')
+            AND (TRIM(COALESCE(c.business_address_1, '')) <> '' OR TRIM(COALESCE(c.business_address_2, '')) <> ''
+                OR TRIM(COALESCE(c.home_address_1, '')) <> '' OR TRIM(COALESCE(c.home_address_2, '')) <> '')
         ORDER BY a.id LIMIT " . (int) $limit);
 }
 

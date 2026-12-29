@@ -603,3 +603,37 @@ function test_shipping_method_form_errors_amount_limits()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
 	pg_assert_same(4, substr_count($source, 'data-inputmask-max="\' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . \'"'), 'each amount box stops at the column\'s largest amount');
 }
+
+// The panel widens the narrow columns of a .row beside an open Assistant
+// column; a column outside a row stayed a sliver.
+function test_shipping_method_form_columns_stand_in_rows()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+	$open = array();
+	$outside = array();
+	$seen = 0;
+
+	preg_match_all('/<div\b[^>]*>|<\/div>/', $source, $tags);
+
+	foreach ($tags[0] as $tag) {
+		if ($tag === '</div>') {
+			array_pop($open);
+			continue;
+		}
+
+		$class = preg_match('/class="([^"]*)"/', $tag, $match) ? ' ' . $match[1] . ' ' : ' ';
+
+		if (preg_match('/ (?:sm|md|lg|xl|2xl):col-\d/', $class)) {
+			$seen++;
+
+			if (strpos((string) end($open), ' col-') !== false) {
+				$outside[] = trim($class);
+			}
+		}
+
+		$open[] = $class;
+	}
+
+	pg_assert_true($seen > 5, 'the form\'s columns are read');
+	pg_assert_same(array(), $outside, 'no column stands straight in another');
+}

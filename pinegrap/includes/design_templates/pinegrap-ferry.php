@@ -214,7 +214,7 @@ $ferry_css = implode("\n", array(
 
 return array(
     'name'        => lang('Ferry'),
-    'version'     => '2.1.12',
+    'version'     => '2.1.13',
     'framework'   => 'bootstrap5',
     // What Publish offers to switch on: the request forms, and the ports
     // page's map (its keyless layer).
@@ -254,7 +254,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Ferry Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the ferry line.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

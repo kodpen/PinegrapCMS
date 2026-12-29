@@ -65,6 +65,12 @@ function test_assistant_card_press_asks_with_its_sentence()
 	assistant_card_press_test_same(array('asks_sentence' => 'Apply/It cannot be undone./danger', 'asks_bulk' => 'All 3?//primary', 'refused_sends_nothing' => true, 'plain_sent_at_once' => true));
 }
 
+function test_assistant_card_press_one_row_asks_its_own_sentence()
+{
+	assistant_card_press_test_same(array('row_asks' => 'Apply/It stays issued./danger', 'row_waits' => true, 'row_no_sends_nothing' => true, 'row_yes_sends' => 'apply_row:1',
+		'row_out_at_once' => 'take_out:1', 'row_plain_at_once' => 'apply_row:3'));
+}
+
 function test_assistant_card_press_apply_all_and_leave()
 {
 	assistant_card_press_test_same(array('all_off' => true, 'all_shown' => true, 'row_follows' => true, 'leave_off' => true, 'leave_said' => true));

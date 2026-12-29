@@ -145,9 +145,29 @@ function pg_duplicate_page_take_back($page_id, $user) {
     db("DELETE FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'");
 }
 
+/**
+ * The person a caller copies a page for, when it names one: a designer or an
+ * administrator, who edits every folder and page type. Anybody else gives
+ * null, and the signed-in panel user is asked instead. Pure.
+ *
+ * @param mixed $person array id, role
+ * @return array|null id, role
+ */
+function pg_duplicate_page_person($person) {
+
+    if (!is_array($person) || ((int) ($person['id'] ?? 0) <= 0) || !isset($person['role']) || ((int) $person['role'] > 1)) {
+        return null;
+    }
+
+    return array('id' => (int) $person['id'], 'role' => (int) $person['role']);
+}
+
 function duplicate_page($request) {
 
-    $user = validate_user();
+    // A designer or administrator the caller has checked (an API request has
+    // no panel session to ask), or else whoever is signed in to the panel.
+    $person = pg_duplicate_page_person($request['person'] ?? null);
+    $user = $person ? $person : validate_user();
 
     // if the user has a user role and has create pages turned off, then output error
     if (($user['role'] == '3') && ($user['create_pages'] == FALSE)) {
@@ -214,7 +234,7 @@ function duplicate_page($request) {
     $page_tree_json = $multi_page_design ? (string) $row['page_tree_json'] : '';
     $page_tree_code = $multi_page_design ? (string) $row['page_tree_code'] : '';
 
-    if (pg_page_edit_access($page_id, $page_folder) == false) {
+    if (!$person && (pg_page_edit_access($page_id, $page_folder) == false)) {
         log_activity(lang('access denied because user does not have access to modify folder'));
         output_error(lang('Access denied.'));
     }
@@ -223,12 +243,15 @@ function duplicate_page($request) {
     // site past the draft's approval, experiment and bundle holds. A page
     // copied into the Drafts folder is a new version or a variant here, whose
     // caller writes its page_drafts row; the File Manager's paste refuses it.
+    // Under the Workspace's folder no page is made.
     require_once(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
 
     $target_folder_id = (int) ($request['folder']['id'] ?? $page_folder);
 
-    if (pg_explorer_copy_page_refusal($page_folder, $target_folder_id, pg_page_draft_folder_id(false)) === 'draft') {
-        return error_response(pg_explorer_page_refusal_message('draft', $page_name));
+    $refusal = pg_explorer_copy_page_refusal($page_folder, $target_folder_id, pg_page_draft_folder_id(false), pg_page_folder_in_workspace($target_folder_id));
+
+    if (($refusal === 'draft') || ($refusal === 'workspace')) {
+        return error_response(pg_explorer_page_refusal_message($refusal, $page_name));
     }
 
     // if the user does not have access to create this type of page, then set the page type to standard
@@ -671,6 +694,7 @@ function duplicate_page($request) {
 
     // Before the layout: a copy taken back below reads as made, then deleted.
     pg_audit_record('create', 'page', (int) $new_page['id']);
+    pg_audit_copied('page', (int) $new_page['id'], (int) $page_id);
 
     // If the page type supports a layout and this page has a custom layout,
     // and there is a layout file on the file system, then duplicate the layout file.

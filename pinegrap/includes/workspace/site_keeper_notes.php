@@ -70,7 +70,7 @@ function ws_keeper_notes_line_html($line, $page = '')
     $lesson = $line['kind'] === 'lesson';
     $removed = $line['removed'] > 0;
     $facts = array_filter(array(
-        ws_keeper_notes_kinds()[$line['kind']] ?? '',
+        !empty($line['no']) ? lang('Learned from a "Dismiss"') : (($lesson && (strpos($line['about'], WS_KEEPER_JUDGED) === 0)) ? lang('Said by a person') : (ws_keeper_notes_kinds()[$line['kind']] ?? '')),
         $page,
         $lesson ? ws_keeper_lesson_label($line['about']) : $line['about'],
         isset($record[1]) ? (ws_change_types()[$record[0]]['label'] ?? $record[0]) . ' #' . (int) $record[1] : '',

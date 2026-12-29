@@ -12,6 +12,7 @@ module: courses_admin
 ## What does a row show?
 - "Member" is the contact's name (`pg_person_name()`), the username when none is kept; the CSV and the search read the same. Before #20416 it was the username, which a checkout makes from the e-mail address.
 - The enrolment day (`course-enrolment-day.md`), lessons done "n of m", last activity ("Not started yet" in quiet ink for a member who never opened a lesson) and the completion day.
+- "Access ends on" (#22977): the longest right on the folder or one above it (`pg_course_access_ends()`): a day, "Ended on …" in a rose pill once it has passed, "No end date" (an editor or staff account too), "No access" when the right was taken away; empty when the course's folder is not private. Before, a paid student, one whose days were over and one refunded looked alike in the list and the CSV.
 - "n of m" counts the lessons the member side counts (`pg_course_progress_lessons()`, draft ones included; `pg_course_learner_done_sql()`): a lesson whose page left the folder is in neither number. Before #13311 it was in both, so a completed member read "4 of 5".
 - Search in the toolbar; "Download CSV" (`&csv=1`, cells through `csv_cell()`).
 

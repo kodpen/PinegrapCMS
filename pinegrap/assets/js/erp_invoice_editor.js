@@ -28,13 +28,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-(function () {
+// A screen may hold several lists of lines, each in a root of its own: a make
+// has the goods that went in and the goods that came out.
+Array.prototype.forEach.call(document.querySelectorAll('[data-erp-editor]'), function (root) {
     'use strict';
-
-    var root = document.querySelector('[data-erp-editor]');
-    if (!root) {
-        return;
-    }
 
     var tbody = root.querySelector('[data-erp-lines]');
     var template = root.querySelector('[data-erp-line-template]');
@@ -80,6 +77,8 @@
         sku: root.getAttribute('data-text-sku') || 'SKU',
         zoneRate: root.getAttribute('data-text-zone-rate') || '',
         notFound: root.getAttribute('data-text-not-found') || '',
+        requestFailed: root.getAttribute('data-text-request-failed') || '',
+        termsMissing: root.getAttribute('data-text-terms-missing') || '',
         overStock: root.getAttribute('data-text-over-stock') || '',
         lastCost: root.getAttribute('data-text-last-cost') || '',
         avgCost: root.getAttribute('data-text-avg-cost') || '',
@@ -466,11 +465,11 @@
     function nextIndex() {
         var highest = -1;
         rows().forEach(function (row) {
-            var input = row.querySelector('[name^="lines["]');
+            var input = row.querySelector('[name*="["]');
             if (!input) {
                 return;
             }
-            var match = /^lines\[(\d+)\]/.exec(input.getAttribute('name'));
+            var match = /^\w+\[(\d+)\]/.exec(input.getAttribute('name'));
             if (match) {
                 highest = Math.max(highest, parseInt(match[1], 10));
             }
@@ -730,6 +729,12 @@
             withholdingTotal += lineTaxes.withholding;
         });
 
+        // For a screen that works something out from the lines by itself: a
+        // picked product and a removed line raise no input event.
+        if (typeof window.CustomEvent === 'function') {
+            root.dispatchEvent(new window.CustomEvent('erp-lines:changed', { bubbles: true }));
+        }
+
         if (!totalsBox) {
             return;
         }
@@ -908,8 +913,10 @@
         return fill(texts.percent, trimNumber(Number(rate).toFixed(3)).replace('.', decimalMark));
     }
 
+    // data-goods="in": a list of goods coming in on a screen without a
+    // direction to choose.
     function isPurchase() {
-        return !!(directionSelect && directionSelect.value === 'purchase');
+        return root.getAttribute('data-goods') === 'in' || !!(directionSelect && directionSelect.value === 'purchase');
     }
 
     function fill(text, value) {
@@ -950,7 +957,9 @@
             } else {
                 parts.push(fill(texts.stock, stock));
             }
-        } else if (texts.noStockTracking) {
+        } else if (row.dataset.erpStock !== undefined && texts.noStockTracking) {
+            // Not said of a line drawn with its code alone: its stock was
+            // not read (erp_invoice_form_line_row()).
             parts.push(texts.noStockTracking);
         }
         if (row.dataset.erpDisabled === '1' && texts.disabled) {
@@ -1274,12 +1283,15 @@
                 item.appendChild(sku);
             }
 
-            var price = document.createElement('span');
-            price.className = 'fg-secondary small ms-3';
             // The product's own price is in the store's main currency,
-            // whatever currency the document is in.
-            price.textContent = formatMoney(product.price, baseCurrency);
-            item.appendChild(price);
+            // whatever currency the document is in. A screen of costs leaves
+            // the sales price out.
+            if (root.getAttribute('data-hide-price') !== '1') {
+                var price = document.createElement('span');
+                price.className = 'fg-secondary small ms-3';
+                price.textContent = formatMoney(product.price, baseCurrency);
+                item.appendChild(price);
+            }
 
             if (product.stock !== null && product.stock !== undefined) {
                 item.appendChild(product.stock > 0
@@ -1379,14 +1391,23 @@
         return target;
     }
 
-    // Marks the barcode box with its "not found" message under it, or clears
-    // both; the class alone when the panel helper is missing.
-    function markBarcode(on) {
+    // Marks the barcode box with a message under it, or clears both; the
+    // class alone when the panel helper is missing.
+    function markBarcode(on, message) {
         if (typeof window.pgFieldInvalid === 'function') {
-            window.pgFieldInvalid(barcodeInput, on, texts.notFound);
+            window.pgFieldInvalid(barcodeInput, on, message);
         } else {
             barcodeInput.classList.toggle('is-invalid', on);
         }
+    }
+
+    // The JSON of an answer; a refused request is a failure, not an answer
+    // without a product.
+    function answerOf(response) {
+        if (!response.ok) {
+            throw new Error('refused');
+        }
+        return response.json();
     }
 
     function scan(code) {
@@ -1398,7 +1419,7 @@
         var askedFor = accountParam();
         fetch(productsUrl + '?barcode=' + encodeURIComponent(code) + askedFor, { credentials: 'same-origin' })
             .then(function (response) {
-                return response.ok ? response.json() : { product: null };
+                return answerOf(response);
             })
             .then(function (data) {
                 // The account changed meanwhile: the answer carries the terms
@@ -1413,13 +1434,15 @@
                     barcodeInput.value = '';
                     placeProduct(data.product);
                 } else {
-                    markBarcode(true);
+                    markBarcode(true, texts.notFound);
                     barcodeInput.select();
                 }
                 barcodeInput.focus();
             })
             .catch(function () {
+                // Not asked at all: the code stays in the box.
                 barcodeInput.disabled = false;
+                markBarcode(true, texts.requestFailed);
                 barcodeInput.focus();
             });
     }
@@ -1495,7 +1518,7 @@
         }
         fetch(productsUrl + '?zone_rate=1' + accountParam(), { credentials: 'same-origin' })
             .then(function (response) {
-                return response.ok ? response.json() : null;
+                return answerOf(response);
             })
             .then(function (data) {
                 if (request !== zoneRequest || !data || data.rate === undefined || data.rate === null) {
@@ -1506,7 +1529,9 @@
                 });
                 recalc();
             })
-            .catch(function () {});
+            .catch(function () {
+                termsNotRead(request === zoneRequest);
+            });
     }
 
     if (accountSelect) {
@@ -1518,11 +1543,26 @@
     var repriceNote = root.querySelector('[data-erp-reprice-note]');
     var repriceRequest = 0;
 
+    // Whether something of the account picked last could not be read.
+    var termsMissing = false;
+
+    // The lines still carry the terms of the account before: it is said in
+    // the note under them. An answer to an earlier choice says nothing.
+    function termsNotRead(latest) {
+        if (latest && !termsMissing) {
+            termsMissing = true;
+            showRepriceNote(0, 0);
+        }
+    }
+
     function showRepriceNote(repriced, differing) {
         if (!repriceNote) {
             return;
         }
         var parts = [];
+        if (termsMissing && texts.termsMissing) {
+            parts.push(texts.termsMissing);
+        }
         if (repriced > 0 && texts.repriced) {
             parts.push(fill(texts.repriced, repriced));
         }
@@ -1542,6 +1582,7 @@
     // path (refreshZoneRates()). A purchase has no terms.
     function repriceForAccount() {
         var request = ++repriceRequest;
+        termsMissing = false;
         showRepriceNote(0, 0);
         if (!productsUrl || isPurchase()) {
             return;
@@ -1559,7 +1600,7 @@
         }
         fetch(productsUrl + '?ids=' + ids.join(',') + accountParam(), { credentials: 'same-origin' })
             .then(function (response) {
-                return response.ok ? response.json() : null;
+                return answerOf(response);
             })
             .then(function (data) {
                 if (request !== repriceRequest || !data || !data.products || isPurchase()) {
@@ -1601,7 +1642,9 @@
                 recalc();
                 showRepriceNote(plan.repriced, plan.differing);
             })
-            .catch(function () {});
+            .catch(function () {
+                termsNotRead(request === repriceRequest);
+            });
     }
 
     if (accountSelect) {
@@ -1645,7 +1688,7 @@
         }
         fetch(productsUrl + '?zone_rate=1' + accountParam(), { credentials: 'same-origin' })
             .then(function (response) {
-                return response.ok ? response.json() : null;
+                return answerOf(response);
             })
             .then(function (data) {
                 if (request !== currencyRequest || !currencyFollows || !data || !data.currency || data.currency === currencySelect.value) {
@@ -1664,7 +1707,9 @@
                 currencySelect.value = data.currency;
                 currencyChanged();
             })
-            .catch(function () {});
+            .catch(function () {
+                termsNotRead(request === currencyRequest);
+            });
     }
 
     if (accountSelect) {
@@ -1689,6 +1734,8 @@
         if (picked) {
             noteProduct(row, picked);
             row.dataset.erpPickPrice = field(row, 'unit_price') ? field(row, 'unit_price').value.trim() : '';
+        }
+        if (row.dataset.erpSku) {
             updateHint(row);
         }
     });
@@ -2023,4 +2070,4 @@
     applyDirection();
     recalc();
     refreshRate();
-}());
+});

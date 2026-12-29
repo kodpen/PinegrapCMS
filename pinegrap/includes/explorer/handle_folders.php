@@ -192,6 +192,7 @@ function pg_explorer_handle_folder_settings_set($type, $request, $user)
             mobile_style_id = '" . e($mobile_style_id) . "',";
     }
 
+    $audit_before = pg_audit_fetch('folder', $folder_id);
     db(
         "UPDATE folder
         SET
@@ -202,6 +203,7 @@ function pg_explorer_handle_folder_settings_set($type, $request, $user)
             folder_user = '" . USER_ID . "'
         WHERE folder_id = '" . e($folder_id) . "'");
 
+    pg_audit_record('update', 'folder', (int) $folder_id, $audit_before);
     log_activity(lang(array('string' => 'folder ({var:1}) was modified', 'vars' => array($folder['folder_name']))), $_SESSION['sessionusername']);
 
     $message = lang('The folder was edited successfully.');

@@ -108,6 +108,13 @@ function ws_memory_person_ready() { return true; }
 function ws_memory_general_can($viewer, $claude = false) { return !empty($GLOBALS['run']['keeper']); }
 function ws_memory_writer_name($kind, $id) { return 'writer'; }
 function ws_memory_row($id) { return isset($GLOBALS['rows'][$id]) ? $GLOBALS['rows'][$id] : null; }
+// Taken in hand: a person's save on the Memory screen that was first is read.
+function ws_memory_in_hand($id, $held = true)
+{
+	if ($held && !empty($GLOBALS['run']['saved_by_person'])) {
+		$GLOBALS['rows'][$id] = $GLOBALS['run']['saved_by_person'] + $GLOBALS['rows'][$id];
+	}
+}
 function ws_memory_note($channel_id, $id, $title, $action, $kind, $by) { $GLOBALS['answer']['notes'][] = $title; return 1; }
 
 function ws_memory_save($channel_id, $values, $kind, $id, $current = null, $via = '')

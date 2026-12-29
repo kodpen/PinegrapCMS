@@ -101,7 +101,8 @@ function test_ws_ai_standing_each_kind_is_proposed_once_through_the_tool()
 	pg_assert_true(is_array($kinds) && (count($kinds) > 50), 'the kinds are read');
 	$proposed = array();
 
-	foreach ($kinds as $type => $kind) {
+	// A job's kind is read as the person's one here.
+	foreach (array_diff_key($kinds, ws_ai_change_kinds_job()) as $type => $kind) {
 		$action = current(array_diff((array) ($kind['actions'] ?? array('update')), array('create')));
 
 		if ($action === false) {

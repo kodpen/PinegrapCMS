@@ -205,7 +205,7 @@ $architecture_css = implode("\n", array(
 
 return array(
     'name'        => lang('Architecture & Interiors Studio'),
-    'version'     => '2.1.12',
+    'version'     => '2.1.13',
     'framework'   => 'bootstrap5',
     'order'       => 97,
     'icon'        => 'bi-rulers',
@@ -263,7 +263,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Architecture Studio Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the architecture studio.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

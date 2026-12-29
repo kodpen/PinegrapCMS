@@ -129,3 +129,16 @@ function test_order_cancel_stock_every_path()
 		pg_assert_false(strpos(_order_cancel_stock_source($path), 'sent_stock_back'), $path . ' asks nobody, so the sent units stay out');
 	}
 }
+
+function test_order_cancel_stock_loose_set_parts_left_with_the_parcel()
+{
+	// Three sets of two pralines, two sent, the third's pralines in the same box.
+	pg_assert_same(array('here' => 0, 'sent' => 6), pg_stock_put_back_parts(6, 2, 2, 0, 2));
+	pg_assert_same(array('here' => 2, 'sent' => 4), pg_stock_put_back_parts(6, 2, 2, 0));
+	pg_assert_same(array('here' => 0, 'sent' => 4), pg_stock_put_back_parts(6, 2, 2, 1, 2), 'one sent set came back');
+	$row = array('item' => 1, 'each' => 2, 'inventory' => '1', 'stock_taken' => 6, 'asked' => 6, 'settled' => 0);
+	pg_assert_same(array('here' => 0, 'sent' => 6), pg_order_cancel_stock_split(array($row + array('loose' => 2)), array(1 => 2)));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
+	$units = array(1 => array('known' => true, 'sent' => 2, 'ordered' => 3));
+	pg_assert_same(0, pg_order_delete_stock_offer(array($row + array('loose' => 2)), $units)['here']);
+}

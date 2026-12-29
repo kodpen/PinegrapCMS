@@ -16,6 +16,7 @@ module: email_preference_lists, form_subscription
 ## What is the hidden field preferences_drawn?
 - `opt_in:0,contact_group_35:1`: the boxes the page really drew and which stood ticked, read from the rendered layout (`pg_email_preferences_drawn_in()`), so a site's own layout without the first box or a list answers nothing for it.
 - The save compares with it, not with the database: a form sent twice, or again after Back, would read its own first save and take the lists still ticked as new, which subscribed a person who had just left.
+- `address:<16 hex>`: a digest of the address the page was drawn with. A member's save that posts that address back leaves the account's as it is. Before (#22890), a page left open in another tab while the address was changed put the old one back with the tick of one list, on the account, its username and the contact, and later mail went there.
 - A page drawn before the field has none: then the stored state and `pg_controls` count.
 
 ## What do rows from before do?
@@ -27,7 +28,9 @@ module: email_preference_lists, form_subscription
 - A guest's newsletter form makes a new contact that starts at 1, as before.
 
 ## What else changed on the page?
-- A list's description is the site owner's own note and is not shown; an older tree's binding to it prints nothing.
+- Nothing in a list's text. It is shown under or beside the list's name on both layouts, escaped, as 2026.4.10 showed it and as the box's label on the contact group says; #19733 had hidden it (architect 2026-12-28, #22657).
+- A list without a text leaves no line, in an older tree that holds `^^__group_description^^` with no condition too (`_pg_email_preferences_drop_text()`). Row flag: `group_has_description`.
+- The shipped designs make their list with one text for the customer, "Our news by e-mail. You can leave this list at any time."; a list already on the site keeps its own.
 - The notice names the lists that were switched on together with campaign e-mails.
 
 Tests: `tests/email_preferences_list_tick_test.php`.

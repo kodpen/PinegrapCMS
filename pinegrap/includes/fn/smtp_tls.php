@@ -78,6 +78,39 @@ function pg_smtp_tls_waits($mail, $background)
 }
 
 /**
+ * Opens the connection of a message a job can send later: ten seconds for
+ * the connection and for each answer up to the sign-in, then the waits
+ * pg_smtp_tls_waits() set. A server that takes the connection and never
+ * greets held the visitor for the whole minute; nothing was handed over by
+ * then, so giving up early sends nothing twice.
+ *
+ * @param object $mail PHPMailer, its message built
+ * @return void
+ * @throws \PHPMailer\PHPMailer\Exception when the server did not answer in time
+ */
+function pg_smtp_tls_connect_short($mail)
+{
+    if ($mail->Mailer !== 'smtp') {
+        return;
+    }
+
+    $smtp = $mail->getSMTPInstance();
+    $limit = $smtp->Timelimit;
+    $smtp->Timelimit = min(10, (int) $limit);
+    $mail->Timeout = min(10, (int) $mail->Timeout);
+
+    try {
+        if (!$mail->smtpConnect($mail->SMTPOptions)) {
+            $texts = $mail->getTranslations();
+
+            throw new \PHPMailer\PHPMailer\Exception(isset($texts['smtp_connect_failed']) ? $texts['smtp_connect_failed'] : 'SMTP connect() failed.');
+        }
+    } finally {
+        $smtp->Timelimit = $limit;
+    }
+}
+
+/**
  * Readies a PHPMailer set to an SMTP server: its connection verifies
  * against $cafile, and port 465 speaks TLS before the greeting. Without
  * that PHPMailer speaks plain text into a TLS socket and times out; 587 and

@@ -15,7 +15,7 @@ module: site_content
 - `pg_site_content_look($title, $text, $now)` (`includes/fn/site_content.php`), code: `includes/workspace/ai_content_look.php`.
 - Titles by their words, folded, without small words, other endings counted as the same word; a word many titles of the site share counts less. From 0.7 the title alone says it; from 0.5 when the texts share half of their twelve main words.
 - The same article in another language is no second one: the language of both texts is told by their small words.
-- Against the newest 5,000 titles of the search index, and the records changed in the last two days as they stand now (`pg_search_open_lists()`), as the index is up to an hour behind; such a record is not read from the index too, where it may have an old title. About 7 ms on 32 rows.
+- Against the newest 5,000 titles of the search index, and the records changed in the last two days as they stand now (`pg_search_open_lists()`), as the index is up to an hour behind; such a record is not read from the index too, where it may have an old title. Pages and records not ticked "Include in site search" are compared too (`site-content-unticked.md`). About 7 ms on 32 rows.
 - A title in quite other words is not found ("Telefon önce gelir" for "Neden önce telefon için tasarlıyorum"): the site does what it can, the reading is there for the rest.
 
 ## What is not held?

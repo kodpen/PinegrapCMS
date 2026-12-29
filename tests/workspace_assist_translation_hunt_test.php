@@ -81,3 +81,51 @@ function test_workspace_assist_translation_hunt_undo_restores_engine()
 	pg_assert_same(WS_ASSIST_TR_ENGINE, ws_assist_tr_engine_for(ws_assist_tr_values_engines(array('de' => array(5 => 'Hallo!')), $applied), 'de', 5));
 	pg_assert_same(WS_ASSIST_TR_ENGINE, ws_assist_tr_engine_for(array('__engines' => array('de' => array(5 => 'no good!'))), 'de', 5), 'a bad name is not written');
 }
+
+function test_workspace_assist_translation_hunt_shared_text()
+{
+	// Text 9 stands in many records. The first one's approval translated it,
+	// and the other proposals of the job were refused as out of date.
+	$item = array('name' => 'de', 'from' => array(5 => '', 6 => 'Welt', 9 => ''), 'to' => array(5 => 'Hallo', 6 => 'Welt', 9 => 'Bild B'));
+	$laid = ws_assist_tr_item_now($item, array(5 => '', 6 => 'Welt', 9 => 'Bild A'));
+
+	pg_assert_same(array(5 => 'Hallo', 6 => 'Welt', 9 => 'Bild A'), $laid['to'], 'its own text is written, the one translated meanwhile is kept');
+	pg_assert_same(array(5), ws_assist_tr_changed($laid['from'], $laid['to']));
+
+	// Undone, it takes away what it wrote and leaves the other's.
+	$laid = ws_assist_tr_item_now(array('name' => 'de', 'from' => $laid['to'], 'to' => $laid['from']), array(5 => 'Hallo', 6 => 'Welt', 9 => 'Bild A'));
+	pg_assert_same(array(5 => '', 6 => 'Welt', 9 => 'Bild A'), $laid['to']);
+
+	// A text the change does not alter may have moved or come new.
+	$laid = ws_assist_tr_item_now($item, array(5 => '', 6 => 'Erde', 7 => '', 9 => ''));
+	pg_assert_same(array(5 => 'Hallo', 6 => 'Erde', 7 => '', 9 => 'Bild B'), $laid['to']);
+
+	// What it replaces was written anew, or its text is gone: out of date.
+	$item = array('name' => 'de', 'from' => array(5 => 'Hallo'), 'to' => array(5 => 'Guten Tag'));
+	pg_assert_same(null, ws_assist_tr_item_now($item, array(5 => 'Servus')), 'another translation is not written over');
+	pg_assert_same(null, ws_assist_tr_item_now($item, array(6 => '')), 'the text left the record');
+	pg_assert_same(array(5 => 'Guten Tag'), ws_assist_tr_item_now($item, array(5 => 'Guten Tag'))['from'], 'already written so');
+
+	// The engines kept for an Undo stay with the change.
+	pg_assert_same(array(5 => 'google'), ws_assist_tr_item_now($item + array('from_engines' => array(5 => 'google')), array(5 => 'Hallo'))['from_engines']);
+}
+
+// A list with "Translation missing" has the texts of its records collected
+// before it picks them: with no language translated on save nothing else
+// does, and a new post was never found.
+function test_workspace_assist_translation_hunt_collects_first()
+{
+	$missing = array(array('kind' => 'new', 'days' => 0), array('kind' => 'translation_missing', 'days' => 0, 'languages' => array()));
+
+	pg_assert_same('records:12', ws_assist_tr_collect_scope(array('translation' => 'record', 'form' => 12), $missing));
+	pg_assert_same('pages', ws_assist_tr_collect_scope(array('translation' => 'page'), $missing));
+	pg_assert_same('', ws_assist_tr_collect_scope(array('translation' => ''), $missing), 'a site of one language');
+	pg_assert_same('', ws_assist_tr_collect_scope(array('translation' => 'record', 'form' => 12), array(array('kind' => 'changed', 'days' => 0))), 'the filter is not asked');
+
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	$start = pg_test_function_source('ws_assist_list_start');
+	$collect = strpos($start, 'ws_assist_tr_collect(');
+
+	pg_assert_true(($collect !== false) && ($collect < strpos($start, 'ws_assist_list_take(')), 'before the records are picked');
+	pg_assert_contains('pg_tr_record_forms()', pg_test_function_source('ws_flow_templates_assist_fill'), 'a form whose records no page translates is no blog to translate');
+}

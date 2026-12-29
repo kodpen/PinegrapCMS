@@ -53,6 +53,44 @@ function test_recurrence_attach_where_guards_the_read_series()
 	pg_assert_same("id = '5' AND COALESCE(recurrence_id, 0) = '12'", ws_recurrence_attach_where('5', '12'));
 }
 
+// A task with no date is given today and read again before the tie: a series
+// another save tied to it in between is not the one it was read with.
+function test_recurrence_tie_counts_the_series_read_at_the_start()
+{
+	$source = '
+namespace pg_repeat_run;
+class db { public static $con = null; }
+$row = array("id" => 7, "due_date" => null, "start_date" => null, "recurrence_id" => 0, "created_at" => 1767225600);
+$tie = "";
+function mysqli_insert_id($con) { return 12; }
+function mysqli_affected_rows($con) { return 0; }
+function lang($text) { return $text; }
+function e($text) { return $text; }
+function db($sql) { if (strpos($sql, "SET recurrence_id") !== false) { $GLOBALS["tie"] = trim(substr($sql, strpos($sql, "WHERE"))); } return true; }
+function ws_task($id) { return array("due_date" => "2027-01-04", "recurrence_id" => 11) + $GLOBALS["row"]; }
+function ws_recurrence($id) { return null; }
+function ws_recurrence_has_lead() { return false; }
+function ws_recurrence_save_check($viewer, $task, $data, $before = null) { return array("ok" => true, "error" => "", "field" => "", "rule" => array("frequency" => "weekly", "interval_count" => 1, "weekdays" => 0, "end_date" => null)); }
+function ws_recurrence_stands($series, $task, $rule, $before = null) { return false; }
+function ws_recurrence_task_after($task, $data, $before = null) { return array("due_date" => "2027-01-04") + $task; }
+function ws_task_occurrence_date($task) { return "2027-01-04"; }
+function ws_recurrence_base_date($task) { return "2027-01-04"; }
+function ws_recurrence_kept_anchor($series, $rule, $date) { return $date; }
+function ws_recurrence_lead($task) { return 0; }
+function ws_recurrence_next($rule, $after, &$k) { $k = 1; return "2027-01-11"; }
+' . pg_test_function_source('ws_recurrence_attach_where') . "\n" . pg_test_function_source('ws_recurrence_save') . '
+ws_recurrence_save(array("id" => 1), $row, array("frequency" => "weekly"));
+echo json_encode(array($tie));';
+	$file = tempnam(sys_get_temp_dir(), 'pgrun');
+
+	file_put_contents($file, "<?php" . $source);
+
+	$out = trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1'));
+
+	unlink($file);
+	pg_assert_same('["WHERE id = \'7\' AND COALESCE(recurrence_id, 0) = \'0\'"]', $out);
+}
+
 // The drawer's timer row: Stop for a timer running on this task even when
 // its person may no longer write time here (taken off the task), Start only
 // for one who may.

@@ -23,6 +23,8 @@ module: list_view_export
 - The rows of the ticket's ids are kept in its order (`pg_list_view_export_rows_by_ids()`), written by `pg_list_view_export_write()`, sent by `pg_list_view_export_send()` (Site Log line, `<list>-<YYYY-MM-DD>.xlsx`), and the request ends.
 - An id the screen no longer prints (deleted, or out of the user's rights): 409 "The list has changed since it was shown. Reload the page and export again.", never a short file. A failed write: 500 as on a server list (`pg_list_view_export_refuse()`).
 
+- All Duplicate Contacts is not built by `pg_list_table_printed()`: `view_contacts.php` calls `pg_list_view_export_printed()` itself. Without that the button failed at every size (#22988).
+
 ## Which screens may print first?
 - None may send output before the list is built: `tests/list_view_export_screens_test.php` finds every screen that calls `pg_list_table_printed()` itself or through a module's function, and fails on an `echo`, `print`, closing PHP tag or HTML before that call.
 - Not counted: an echo in a function, in a block that ends with `exit`/`die` after it (a CSV export, a JSON answer), or in an if-chain branch beside the one building the list (All Orders' exports). At VX3 no screen needed a change; the test's exception list is empty.

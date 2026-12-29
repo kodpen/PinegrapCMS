@@ -280,10 +280,10 @@ function pg_push_subscription_delete($endpoint)
 		WHERE endpoint_hash = '" . escape(hash('sha256', $endpoint)) . "'");
 }
 
-// Does the site send to this endpoint? With a person, only when it is their
-// news it sends there: a browser two people sign in to is one endpoint, held
-// by whoever turned the notifications on last.
-function pg_push_subscription_exists($endpoint, $user_id = 0)
+// Does the site send this person's news to this endpoint? A browser two people
+// sign in to is one endpoint, held by whoever turned the notifications on last.
+// The person is always named: a caller is answered about its own device only.
+function pg_push_subscription_exists($endpoint, $user_id)
 {
 	if (!pg_push_schema_available()) {
 		return false;
@@ -298,12 +298,12 @@ function pg_push_subscription_exists($endpoint, $user_id = 0)
 	return ((int) db_value(pg_push_subscription_exists_sql($endpoint, $user_id)) > 0);
 }
 
-// The count pg_push_subscription_exists() reads; $user_id 0 is anybody. Pure.
+// The count pg_push_subscription_exists() reads; $user_id 0 holds nothing. Pure.
 function pg_push_subscription_exists_sql($endpoint, $user_id)
 {
 	return "SELECT COUNT(*) FROM push_subscriptions
-		WHERE endpoint_hash = '" . hash('sha256', (string) $endpoint) . "'"
-		. (((int) $user_id > 0) ? " AND user_id = '" . (int) $user_id . "'" : '');
+		WHERE endpoint_hash = '" . hash('sha256', (string) $endpoint) . "'
+		AND user_id = '" . (int) $user_id . "'";
 }
 
 function pg_push_subscriptions_for_user($user_id)

@@ -11,7 +11,8 @@
  * [name, arguments]), count of products, and asides (how many side reads the
  * turns are for, 1 when left out) and no_total (the list does not say how
  * many it has) and guest (somebody outside the team reads the answer)
- * and long (the first so many products have a text of 1,200 characters before what stands at its end). Prints as JSON what each turn was answered, what the request
+ * and long (the first so many products have a text of 1,200 characters before what stands at its end)
+ * and judged_by (the question a record is judged by). Prints as JSON what each turn was answered, what the request
  * was told, the conversation each call of the model was sent (role, content), and the
  * reads the site was asked for.
  *
@@ -148,7 +149,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
 $row = array('requested_by' => 1, 'ai_attempts' => 0);
 
 for ($n = 0; $n < (int) ($run['asides'] ?? 1); $n++) {
-	$opened = ws_side_read_open($row, $saved, array('question' => $run['question'] . ($n ? ' Look again, ' . $n . '.' : '')));
+	$opened = ws_side_read_open($row, $saved, array('question' => $run['question'] . ($n ? ' Look again, ' . $n . '.' : '')) + (empty($run['judged_by']) ? array() : array('judged_by' => $run['judged_by'])));
 
 	if (!isset($opened['opened'])) {
 		$told[] = $opened;

@@ -108,6 +108,21 @@ function test_dashboard_v2_figure_seo_without_scored_pages()
 	pg_assert_same('86', pg_dashboard_v2_tile_value($shape['value']));
 }
 
+// "3 pages critical" opens those three pages; with none critical the tile
+// opens every page. Records score too but are on no Pages list, so the
+// count is the pages' alone.
+function test_dashboard_v2_figure_seo_opens_the_critical_pages()
+{
+	$shape = pg_dashboard_v2_figure_shape('seo', array('average' => 61, 'critical' => 3));
+	pg_assert_same('view_pages.php?filter=seo_critical', $shape['url'] ?? null);
+
+	$shape = pg_dashboard_v2_figure_shape('seo', array('average' => 86, 'critical' => 0));
+	pg_assert_false(isset($shape['url']), 'none critical');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
+	pg_assert_true(strpos($source, "'critical' => pg_seo_pages_average(\$site['pages'])['critical']") !== false, 'the pages alone');
+}
+
 // A stored tile the person may not see turns into the next allowed figure
 // not already shown; four tiles at most, no figure twice.
 function test_dashboard_v2_tiles_resolve()
@@ -311,6 +326,13 @@ function test_dashboard_v2_chip_url_resets_the_kept_filters()
 	pg_assert_same('27', $forms['start_day'] ?? null, 'forms from');
 
 	pg_assert_same('view_comments.php', pg_dashboard_v2_chip_url('view_comments.php', $since, $now));
+
+	$chips = pg_dashboard_v2_chip_list();
+	parse_str((string) parse_url(pg_dashboard_v2_chip_url($chips['subscribers']['url'], $since, $now), PHP_URL_QUERY), $contacts);
+	pg_assert_same(array(
+		'filter' => 'my_subscribers', 'advanced_filters' => 'false', 'contact_group' => '', 'query' => '',
+		'start_month' => '11', 'start_day' => '27', 'start_year' => '2026', 'stop_month' => '11', 'stop_day' => '29', 'stop_year' => '2026',
+	), $contacts, 'the subscribers since the sign-in, of every group and with no search');
 }
 
 // The Orders today tile, and the Orders shortcut that shows its number, open
@@ -321,12 +343,16 @@ function test_dashboard_v2_figure_url_opens_the_counted_day()
 	$now = mktime(14, 0, 0, 11, 29, 2026);
 
 	parse_str((string) parse_url(pg_dashboard_v2_figure_url('orders', 'view_orders.php', $midnight, $now), PHP_URL_QUERY), $orders);
+	pg_assert_same('placed', $orders['status'] ?? null, 'the cancelled orders the figure counts are listed too');
 	pg_assert_same('true', $orders['reset'] ?? null, 'reset');
 	pg_assert_same('any', $orders['type'] ?? null, 'type');
 	pg_assert_same(array('11', '29', '2026', '11', '29', '2026'),
 		array($orders['start_month'] ?? '', $orders['start_day'] ?? '', $orders['start_year'] ?? '', $orders['stop_month'] ?? '', $orders['stop_day'] ?? '', $orders['stop_year'] ?? ''), 'today');
 
 	pg_assert_same('view_visitor_report.php?ready=visitors_over_time&p=today', pg_dashboard_v2_figure_url('visits', 'view_visitor_report.php?ready=visitors_over_time&p=today', $midnight, $now));
+	$figures = pg_dashboard_v2_figures();
+	parse_str((string) parse_url(pg_dashboard_v2_figure_url('subscribers', $figures['subscribers']['url'], $midnight, $now), PHP_URL_QUERY), $week);
+	pg_assert_same(array('23', '29', ''), array($week['start_day'] ?? null, $week['stop_day'] ?? null, $week['contact_group'] ?? null), 'New subscribers opens the week it counts');
 	pg_assert_same('view_pages.php', pg_dashboard_v2_figure_url('seo', 'view_pages.php', $midnight, $now));
 }
 

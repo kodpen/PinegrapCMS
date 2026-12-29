@@ -95,7 +95,7 @@ function pg_dashboard_v2_card_comments($user, $period, $compare)
         'rating'  => lang('{var:1} out of 5'),
         'more'    => ($more > 0) ? lang(array('string' => '{var:1} more waiting', 'vars' => pg_format_number($more, 0))) : '',
         'empty'   => ($total === 0) ? lang('No comments are waiting for approval.') : '',
-        'url'     => 'view_comments.php',
+        'url'     => 'view_comments.php?verified=&questions=',
         'link'    => lang('All comments'),
     ));
 }

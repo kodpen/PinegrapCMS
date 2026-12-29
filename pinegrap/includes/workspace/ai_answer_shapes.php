@@ -610,11 +610,13 @@ function ws_ai_answer_outline($lines, $room)
  * @param string[] $tail  the open tasks, their heading first
  * @param string   $rest  "before:ID", "decisions" or "tasks"
  * @param int      $room
+ * @param bool     $older the channel has messages before the ones read
  * @return string
  */
-function ws_ai_answer_channel($head, $lines, $tail, $rest = '', $room = WS_AI_ANSWER_ROOM)
+function ws_ai_answer_channel($head, $lines, $tail, $rest = '', $room = WS_AI_ANSWER_ROOM, $older = false)
 {
-    $title = 'Latest messages (oldest first):';
+    $title = 'Latest messages (oldest first):'
+        . ($older ? ' (the channel has earlier ones that were not read; a higher limit reads up to 100, search_messages finds any)' : '');
     $before = preg_match('/^before:(\d{1,18})$/', $rest, $match) ? (int) $match[1] : 0;
 
     if ($rest === 'decisions') {

@@ -341,6 +341,11 @@ function ws_keeper_told_by($told, $name, $args, $result, $opened)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
     $told = ws_keeper_told_add($told, '', false);
 
+    if (($name === 'read_watch') && empty($result['error'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_watched.php');
+        $told['watched'] = ws_keeper_watched_by((array) ($told['watched'] ?? array()), $result);
+    }
+
     if ($name === 'read_outside_source') {
         $data = (string) ($result['data'] ?? '');
 
@@ -768,7 +773,9 @@ function ws_keeper_article_links_wrong($text, $own)
         }
 
         $language = ($language === null) ? pg_site_content_language(ws_keeper_plain($text)) : $language;
-        $why = ws_keeper_article_link($parsed['item'], $language, 'ws_keeper_content_at');
+        $why = ws_keeper_article_link($parsed['item'], $language, function ($item) use ($link) {
+            return ws_keeper_content_at($item, (string) parse_url($link, PHP_URL_QUERY));
+        });
 
         if ($why !== '') {
             return array('about' => $why, 'what' => $link);
@@ -912,8 +919,9 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
     $changes = $design ? array($design) : (!empty($args['chain']) ? ws_ai_chain_steps($args['chain'])
         : array(array('type' => strtolower(trim((string) ($args['type'] ?? ''))), 'action' => strtolower(trim((string) ($args['action'] ?? 'update'))), 'id' => $args['id'] ?? 0, 'fields' => (array) ws_ai_fields_sent($args))));
+    // The run is told its duty; another rhythm for it holds no word a run reads.
     $changes = array_filter($changes, function ($change) {
-        return $change['type'] !== '';
+        return !in_array($change['type'], array('', 'keeper_rhythm'), true);
     });
 
     if (!$changes) {
@@ -924,15 +932,25 @@ function ws_keeper_unread_refused($job, $state, $name, $args)
 
     foreach ($changes as $change) {
         $change += array('id' => 0);
+        // Words the run is not given would be replaced unread.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_shown.php');
+        $hidden = ws_keeper_change_not_given($change['type'], $change['action'], (int) $change['id'], (array) $change['fields'], false, (string) ($job['node_id'] ?? ''));
+
+        if ($hidden) {
+            ws_keeper_unread_log($job, array('about' => 'field', 'what' => $hidden[0]), $change['type']);
+
+            return 'Refused: "' . mb_substr($hidden[0], 0, 100) . '" is not given to you, so you would replace words you did not read. A person changes it: leave it out, or hand the matter over.';
+        }
+
         $unread = ws_keeper_change_unread($job, (array) ($state['keeper_told'] ?? array()), $opened, $change);
 
         if ($unread) {
             ws_keeper_unread_log($job, $unread, $change['type']);
             $said = array(
                 'record' => 'the record <#' . $unread['what'] . '> was not opened. Open it with read_record first, or leave it out.',
-                'unlisted' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is no content a visitor finds on the site. Take one from read_site kind site_content.',
-                'language' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is in another language than this text. Take one in its language from read_site kind site_content.',
-                'link'   => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is not on the site for any visitor, nor one you read. Leave it out, or take one from read_site kind site_content.',
+                'unlisted' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is no content a visitor finds on the site. Leave it out, or take one from read_site kind site_content or read_posts, where you have them.',
+                'language' => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is in another language than this text. Leave it out, or take one in its language from read_site kind site_content or read_posts, where you have them.',
+                'link'   => 'the address ' . mb_substr($unread['what'], 0, 200) . ' is not on the site for any visitor, nor one you read. Leave it out, or take one from read_site kind site_content or read_posts, where you have them.',
                 'embed'  => 'the text holds ' . mb_substr($unread['what'], 0, 80) . ', which runs, asks a visitor for something or brings another page in. Write it without; put a picture in by its own field.',
                 'number' => 'the number ' . $unread['what'] . ' names a record you did not read. Leave it out, or open the record that has it.',
                 'amount' => 'the amount ' . $unread['what'] . ' stands in nothing you read. Leave it out, or read the record that has it.',
@@ -960,7 +978,7 @@ function ws_keeper_unread_log($job, $unread, $type, $said = false)
     $record = explode(':', ($unread['about'] === 'record') ? $unread['what'] : '') + array('', 0);
 
     ws_assist_log((int) $job['id'], 'refused', array('why' => $said ? 'unsaid' : 'unread', 'about' => $unread['about'], 'record_type' => ($record[0] !== '') ? $record[0] : (string) $type,
-        'record_id' => (int) $record[1]) + (in_array($unread['about'], array('link', 'unlisted', 'language'), true) ? array('what' => mb_substr($unread['what'], 0, 120)) : array()));
+        'record_id' => (int) $record[1]) + (in_array($unread['about'], array('link', 'unlisted', 'language', 'field'), true) ? array('what' => mb_substr($unread['what'], 0, 120)) : array()));
 }
 
 /**
@@ -1038,8 +1056,16 @@ function ws_keeper_sentence_unread($said, $told, $kept, $words)
  */
 function ws_keeper_words_said($row, $text)
 {
-    // The second check answers by the numbers of the changes it was given.
+    // The second check answers by the codes of the items it was given.
     if (ws_assist_second_is($row)) {
+        return (string) $text;
+    }
+
+    // Nor are the site's own words on why it cut the run the assistant's.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $cut = ws_keeper_job_cut((int) $row['assist_job_id']);
+
+    if (isset($cut['looked']) && (trim((string) $text) === ws_ai_clean(ws_keeper_cut_said($cut)))) {
         return (string) $text;
     }
 
@@ -1076,8 +1102,10 @@ function ws_keeper_words_said($row, $text)
 /**
  * The lines of a mail at once as they may go: a record that was not opened
  * in the run takes its line with it, and a count that no tool gave becomes
- * the number of lines, one. Names and amounts are the template's own
- * (ws_keeper_report_sentences()): the lines hold codes and numbers alone.
+ * the number of lines, one. A line that names no record it is about, or a
+ * watcher the run did not read, goes too (site_keeper_watched.php). Names and
+ * amounts are the template's own (ws_keeper_report_sentences()): the lines
+ * hold codes and numbers alone.
  *
  * @param array $job
  * @param array $state  the conversation
@@ -1086,6 +1114,7 @@ function ws_keeper_words_said($row, $text)
  */
 function ws_keeper_matter_read($job, $state, $matter)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_watched.php');
     $opened = ws_keeper_run_kept($job['id'])['opened'];
     $told = ws_keeper_told_add((array) ($state['keeper_told'] ?? array()), '', false);
 
@@ -1093,6 +1122,22 @@ function ws_keeper_matter_read($job, $state, $matter)
         foreach (is_array($matter[$part] ?? null) ? $matter[$part] : array() as $at => $line) {
             $id = is_array($line) && is_scalar($line['id'] ?? null) ? (int) $line['id'] : 0;
             $type = is_array($line) && is_scalar($line['type'] ?? null) ? (string) $line['type'] : '';
+
+            if (($part === 'saw') && is_array($line)) {
+                $stands = ws_keeper_line_bare($line, $told['figures']) ? null : ws_keeper_watched_line($line, (array) ($told['watched'] ?? array()));
+
+                if ($stands === null) {
+                    ws_keeper_unread_log($job, array('about' => 'amount', 'what' => ''), $type, true);
+                    unset($matter[$part][$at]);
+                    continue;
+                }
+
+                // The site's own figure needs no asking.
+                if ($stands !== $line) {
+                    $matter[$part][$at] = $stands;
+                    continue;
+                }
+            }
 
             if (($id > 0) && !in_array($type . ':' . $id, $opened, true)) {
                 ws_keeper_unread_log($job, array('about' => 'record', 'what' => $type . ':' . $id), '', true);

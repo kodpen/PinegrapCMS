@@ -781,6 +781,7 @@ function pg_audit($action, $entity_type, $entity_id = 0, array $before = array()
 function pg_audit_tables()
 {
     $seo = array('seo_');
+    $by = array('created_user_id', 'last_modified_user_id');
 
     return array(
         'config'   => array('type' => 'settings', 'id' => '', 'label' => array(), 'skip' => array('last_modified_user_id', 'last_sitemap_check_hash', 'software_update_available', 'mailchimp_sync_running', 'backup_remote_settings', 'parasut_credentials_enc'), 'skip_prefix' => array()),
@@ -794,6 +795,14 @@ function pg_audit_tables()
         'api_apps' => array('type' => 'api_app', 'id' => 'id', 'label' => array('name'), 'skip' => array('last_used_ip'), 'skip_prefix' => array()),
         'style'    => array('type' => 'style', 'id' => 'style_id', 'label' => array('style_name'), 'skip' => array('style_user'), 'skip_prefix' => array()),
         'shared_components' => array('type' => 'shared_component', 'id' => 'id', 'label' => array('name'), 'skip' => array('updated_at'), 'skip_prefix' => array()),
+        'product_groups'     => array('type' => 'product_group', 'id' => 'id', 'label' => array('short_description', 'name'), 'skip' => array('user'), 'skip_prefix' => $seo),
+        'product_attributes' => array('type' => 'product_attribute', 'id' => 'id', 'label' => array('name', 'label'), 'skip' => $by, 'skip_prefix' => array()),
+        'calendar_events'    => array('type' => 'calendar_event', 'id' => 'id', 'label' => array('name'), 'skip' => $by, 'skip_prefix' => array()),
+        'folder'             => array('type' => 'folder', 'id' => 'folder_id', 'label' => array('folder_name'), 'skip' => array('folder_user'), 'skip_prefix' => array()),
+        'menus'              => array('type' => 'menu', 'id' => 'id', 'label' => array('name'), 'skip' => $by, 'skip_prefix' => array()),
+        'menu_items'         => array('type' => 'menu_item', 'id' => 'id', 'label' => array('name'), 'skip' => $by, 'skip_prefix' => array()),
+        // Its stamps of use are written by visitors.
+        'short_links'        => array('type' => 'short_link', 'id' => 'id', 'label' => array('name'), 'skip' => array_merge($by, array('token_hash', 'token_hint', 'used_at', 'use_count', 'last_used_at')), 'skip_prefix' => array(), 'blank_zero' => array('file_id')),
     );
 }
 
@@ -821,6 +830,13 @@ function pg_audit_volatile($table, array $row)
 
         if ($drop) {
             unset($row[$column]);
+        }
+    }
+
+    // A text column that holds "none" as nothing or as 0, by the screen that saved.
+    foreach ($tables[$table]['blank_zero'] ?? array() as $column) {
+        if ((string) ($row[$column] ?? '') === '0') {
+            $row[$column] = '';
         }
     }
 
@@ -1093,6 +1109,100 @@ function pg_audit_record($action, $table, $id, array $before = array(), $label =
     }
 
     return pg_audit($action, $tables[$table]['type'], $id, $before, $after, $label);
+}
+
+/**
+ * Beside the line of a copy just made, a line of what it was copied from: its
+ * words are another record's, whoever pressed the button.
+ *
+ * @param string $table a key of pg_audit_tables()
+ * @param int    $id    the copy
+ * @param int    $from  the record it was copied from
+ * @param bool   $tab   a designer's tab, copied at one time and saved at another
+ * @return bool whether a line was written
+ */
+function pg_audit_copied($table, $id, $from, $tab = false)
+{
+    $type = pg_audit_tables()[$table]['type'] ?? '';
+
+    return ($type !== '') && ((int) $id > 0) && ((int) $from > 0)
+        && pg_audit('update', $type, (int) $id, array(), array('copied_from' => (int) $from) + ($tab ? array('designer_tab' => 1) : array()), pg_audit_label_of($table, pg_audit_fetch($table, (int) $id)));
+}
+
+/**
+ * A text a person saved as it stood, where no line of the trail holds it yet:
+ * written before the trail kept such records, it is the site's word from this
+ * save on.
+ *
+ * @param string   $table   a key of pg_audit_tables()
+ * @param int      $id
+ * @param string[] $columns the texts on the screen
+ * @return bool whether a line was written
+ */
+function pg_audit_words_saved($table, $id, $columns)
+{
+    $type = pg_audit_tables()[$table]['type'] ?? '';
+    $row = ($type !== '') ? pg_audit_fetch($table, (int) $id) : array();
+    $after = array();
+
+    foreach (($row && pg_audit_ready()) ? $columns : array() as $column) {
+        if (((string) ($row[$column] ?? '') !== '')
+            && !db_value("SELECT id FROM audit_log WHERE entity_type = '" . $type . "' AND entity_id = '" . (int) $id . "' AND after_json LIKE '%\"" . $column . "\":%' LIMIT 1")) {
+            $after[$column] = (string) $row[$column];
+        }
+    }
+
+    return $after && pg_audit('update', $type, (int) $id, array(), $after, pg_audit_label_of($table, $row));
+}
+
+/**
+ * A menu's order as the trail compares it: its items in order, each with the
+ * item it stands under. One value for the menu, so that a drag which renumbers
+ * every item is one line.
+ *
+ * @param int $menu_id
+ * @return array order; empty when the trail is off
+ */
+function pg_audit_menu_order($menu_id)
+{
+    $order = array();
+
+    foreach (pg_audit_ready() ? (array) db_items("SELECT id, parent_id, name FROM menu_items WHERE menu_id = '" . (int) $menu_id . "' ORDER BY parent_id ASC, sort_order ASC, id ASC") : array() as $item) {
+        $order[] = (((int) $item['parent_id'] > 0) ? $item['parent_id'] . ' > ' : '') . $item['id'] . ' ' . $item['name'];
+    }
+
+    return $order ? array('order' => $order) : array();
+}
+
+/**
+ * A product attribute as the trail compares it: its row and its options'
+ * labels, which a save changes with it.
+ *
+ * @param int $id
+ * @return array empty when there is none
+ */
+function pg_audit_attribute($id)
+{
+    $row = pg_audit_fetch('product_attributes', $id);
+
+    return $row ? $row + array('options' => array_map('strval', (array) db_values("SELECT label FROM product_attribute_options
+        WHERE product_attribute_id = '" . (int) $id . "' ORDER BY sort_order ASC, id ASC"))) : array();
+}
+
+/**
+ * Records a change to a product attribute, as pg_audit_record() does a row.
+ *
+ * @param string $action create, update, delete
+ * @param int    $id
+ * @param array  $before pg_audit_attribute(), empty for a create
+ * @return bool whether a line was written
+ */
+function pg_audit_attribute_record($action, $id, array $before = array())
+{
+    $after = ($action === 'delete') ? array() : pg_audit_attribute($id);
+
+    return ($before || $after)
+        && pg_audit($action, 'product_attribute', (int) $id, $before, $after, pg_audit_label_of('product_attributes', $after ? $after : $before));
 }
 
 /**

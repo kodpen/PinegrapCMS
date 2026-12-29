@@ -146,6 +146,27 @@ function pg_pack_line_states(array $ship_to_ids)
 }
 
 /**
+ * Whether goods of an address are on back order: sold while the shop had too
+ * few of them, and not in yet. No day is known for them. Pure.
+ *
+ * @param array $states pg_pack_line_states() of the address
+ * @return array waits (bool, a unit is on back order), all (bool, nothing of
+ *               the address is in the shop, pre-orders included)
+ */
+function pg_pack_back_order_wait(array $states)
+{
+    $back = false;
+    $here = false;
+
+    foreach ($states as $state) {
+        $back = $back || (($state['waits'] > 0) && ($state['preorder'] === ''));
+        $here = $here || ($state['units'] > $state['waits']);
+    }
+
+    return array('waits' => $back, 'all' => $back && !$here);
+}
+
+/**
  * The read of pg_pack_line_states(). The components of a bundle are given
  * the shape of order lines, so that one rule tells of both whether a
  * pre-order is out (pg_preorder_line_waits_sql()). Pure but for the columns
@@ -153,7 +174,7 @@ function pg_pack_line_states(array $ship_to_ids)
  *
  * @param int[]  $ship_to_ids whole numbers above 0
  * @param string $today       YYYY-MM-DD
- * @param bool   $parts       the bundles' components, not the lines
+ * @param bool   $parts       the bundles' goods (pg_pick_pack_goods()), not the lines
  * @return string
  */
 function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts)
@@ -175,6 +196,7 @@ function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts)
                 INNER JOIN orders ON orders.id = line.order_id AND orders.status IN ('complete', 'exported')
                 WHERE line.ship_to_id IN (" . $in . ")" . pg_order_item_active_sql('line') . ") AS order_items
             LEFT JOIN products ON products.id = order_items.product_id
+            WHERE products.shippable IS NULL OR products.shippable != 0 OR products.inventory != 0
             ORDER BY order_items.id";
     }
 
@@ -531,6 +553,44 @@ function pg_pack_slip_parcel(array $items, array $states, array $pack, array $pa
 }
 
 /**
+ * A set's contents in the parcel a packing slip is for: the parts in this box,
+ * and those the slip names as still to come. A part that is neither went with
+ * another parcel. Pure.
+ *
+ * @param array $contents pg_pick_bundle_contents() of the line
+ * @param array $parts    units of each part in this parcel, by its place
+ * @param array $texts    what the slip says under each part, by its place
+ * @return array the contents that stand on the slip, by their place
+ */
+function pg_pack_slip_contents(array $contents, array $parts, array $texts)
+{
+    $out = array();
+
+    foreach ($contents as $index => $content) {
+        $content['units'] = (int) ($parts[$index] ?? 0);
+
+        if (($content['units'] > 0) || (($texts[$index] ?? '') !== '')) {
+            $out[$index] = $content;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The quantity a packing slip prints for a line. A parcel that holds parts of
+ * a set and no whole one prints a dash: its contents tell what is in it. Pure.
+ *
+ * @param int   $quantity whole units of the line in this parcel
+ * @param array $contents pg_pack_slip_contents(); empty for a line of its own
+ * @return string
+ */
+function pg_pack_slip_quantity($quantity, array $contents)
+{
+    return (((int) $quantity === 0) && array_sum(array_column($contents, 'units')) > 0) ? '–' : pg_format_number($quantity, 0);
+}
+
+/**
  * pg_pack_slip_parcel() of a stored address, and what the slip says under its
  * lines.
  *
@@ -548,7 +608,7 @@ function pg_pack_slip_read($ship_to_id)
 
     if (pg_pack_parts_allowed($ship_to_id)) {
         $items = pg_pack_items($ship_to_id, pg_pack_addresses_units(array($ship_to_id))[$ship_to_id]['lines'] ?? array());
-        $components = pg_pick_pack_bundle_components(array_column($items, 'item_id'));
+        $components = pg_pick_pack_goods(pg_pick_pack_bundle_components(array_column($items, 'item_id')));
         $each = array();
         $at = array();
 

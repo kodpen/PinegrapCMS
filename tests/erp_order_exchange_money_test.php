@@ -99,3 +99,101 @@ PHP
     pg_assert_same(array(0, 12000), array($run['no_trace'], $run['filed_before']), 'its allocation removed without a trace: known by its day');
     pg_assert_same(0, $run['off_again']);
 }
+
+// A return of 454.54 paid the exchange order, whole or in part; the account's
+// credit is read as the order's own money up to its total less this.
+function test_the_credit_a_return_paid_is_not_read_as_the_exchange_order_s_money()
+{
+    pg_assert_same(0, 45454 - erp_order_exchange_guess_shift(45454, 0, 0, 0, 0), 'cheaper or equal: the first order offers it');
+    pg_assert_same(6000, 51454 - erp_order_exchange_guess_shift(45454, 0, 0, 0, 0), 'dearer: the difference its buyer paid');
+    pg_assert_same(0, 51454 - erp_order_exchange_guess_shift(45454, 0, 6000, 0, 0), 'dearer, the difference never paid');
+    pg_assert_same(0, 45454 - erp_order_exchange_guess_shift(45454, 45454, 0, 45454, 0), 'its goods were exchanged once more');
+    pg_assert_same(0, erp_order_exchange_guess_shift(0, 0, 0, 0, 0), 'an order without an exchange');
+}
+
+function test_money_paid_out_on_the_exchange_order_is_not_owed_on_the_first_again()
+{
+    pg_assert_same(20000, erp_order_exchange_given_part(26000, 6000, 6000, 20000, 0), 'the difference is its own');
+    pg_assert_same(0, erp_order_exchange_given_part(6000, 6000, 6000, 20000, 0));
+    pg_assert_same(0, erp_order_exchange_given_part(6000, 0, 6000, 20000, 0), 'the difference paid with no receipt');
+    pg_assert_same(10000, erp_order_exchange_given_part(10000, 0, 0, 20000, 0), 'a part of it');
+    pg_assert_same(5000, erp_order_exchange_given_part(15000, 0, 0, 15000, 10000), 'the order counts 100.00 of it already');
+    pg_assert_same(20000, erp_order_exchange_given_part(90000, 0, 0, 20000, 0), 'never more than the return paid');
+}
+
+// First order 5 (600.00), its cancelled exchange order 6 (260.00, of which a
+// return paid 200.00), a plain order 7: each with a cancelled invoice and no
+// receipt, on one account that holds 460.00 of credit.
+function test_a_cancelled_exchange_order_does_not_offer_the_first_order_s_refund()
+{
+    require_once(__DIR__ . '/helpers/php_run.php');
+    $run = !extension_loaded('pdo_sqlite') ? null : pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+define('PG_ERP_ENTRY', true);
+require $pg_dir . '/../tests/helpers/sqlite.php';
+$pdo = pg_test_sqlite(array('GREATEST' => 'max', 'LEAST' => 'min'));
+function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
+function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { return db_items($sql)[0] ?? null; }
+function pg_schema_has($table, $column = '') { return $table === 'orders'; }
+function escape($text) { return $text; }
+function erp_overdue_column_exists() { return true; }
+function erp_base_currency() { return 'USD'; }
+function erp_store_credit_posted() { return array('amount' => 0, 'base' => 0); }
+function erp_held_deposit_position() { return 0; }
+function erp_invoice_returned_total() { return 0; }
+function erp_fx_day_rate() { return 1.0; }
+function erp_fx_money_sum($rows) { return array('amount' => array_sum(array_column($rows, 'amount'))); }
+function erp_order_money_rows($invoice, $order_id) { return array('receipts' => array(), 'refunds' => $GLOBALS['paid_out'][$order_id] ?? array()); }
+$source = file_get_contents($pg_dir . '/includes/erp/order_flow.php');
+foreach (array('erp_order_flow_money', 'erp_order_flow_guessed_owed') as $name) {
+    $from = strpos($source, 'function ' . $name . '(');
+    eval(substr($source, $from, strpos($source, "\n}\n", $from) + 3 - $from));
+}
+function erp_order_flow_money_currency($invoice) { return $invoice['currency']; }
+function erp_order_flow_money_count($receipts, $refunds, $worth, $settled) { return array('in' => array_sum(array_column($receipts, 'amount')), 'owed' => -$settled, 'currency' => 'USD'); }
+function erp_order_flow_invoice_row($order) { return $GLOBALS['invoice']((int) $order['id']); }
+require $pg_dir . '/includes/fn/refund_money_elsewhere.php';
+foreach (array(
+    "CREATE TABLE orders (id INT, follows_order_id INT, follows_kind TEXT, order_date INT, status TEXT, total INT, return_paid INT, gift_card_short INT, refunded_amount INT)",
+    "INSERT INTO orders VALUES (5, 0, '', 100, 'cancelled', 60000, 0, 0, 0), (6, 5, 'exchange', 200, 'cancelled', 26000, 20000, 0, 0), (7, 0, '', 300, 'cancelled', 26000, 0, 0, 0)",
+    "CREATE TABLE erp_invoices (id INT, order_id INT, doc_type TEXT, status TEXT)",
+    "CREATE TABLE erp_cash_transactions (id INT, order_id INT)",
+    "CREATE TABLE erp_settlements (id INT, invoice_id INT, account_txn_id INT, amount INT, amount_base INT, doc_date TEXT, created_at INT)",
+    "CREATE TABLE erp_account_transactions (id INT, account_id INT, direction TEXT, amount INT, amount_base INT, currency TEXT, kind TEXT, doc_type TEXT, doc_id INT, created_at INT)",
+    "INSERT INTO erp_account_transactions VALUES (1, 9, 'credit', 46000, 46000, 'USD', 'collection', '', 0, 0)",
+) as $sql) { $pdo->exec($sql); }
+$invoice = function ($order_id, $currency = 'USD', $rate = 1) {
+    $total = (int) db_value('SELECT total FROM orders WHERE id = ' . $order_id);
+    return array('id' => $order_id, 'order_id' => $order_id, 'account_id' => 9, 'status' => 'cancelled', 'doc_type' => 'invoice',
+        'currency' => $currency, 'exchange_rate' => $rate, 'grand_total' => $total, 'grand_total_base' => $total * $rate);
+};
+$owed = function ($order_id, $currency = 'USD', $rate = 1) use ($invoice) { return erp_order_flow_money(array('id' => $order_id), $invoice($order_id, $currency, $rate))['owed']; };
+$out['dearer'] = $owed(6);
+$out['return_paid'] = array(erp_order_flow_money(array('id' => 6), $invoice(6))['return_paid'], erp_order_flow_money(array('id' => 7), $invoice(7))['return_paid']);
+$out['rate'] = $owed(6, 'EUR', 2);
+$out['plain'] = $owed(7);
+$pdo->exec("UPDATE orders SET gift_card_short = 6000 WHERE id = 6");
+$out['unpaid'] = $owed(6);
+$pdo->exec("UPDATE orders SET total = 20000, gift_card_short = 0 WHERE id = 6");
+$out['equal'] = $owed(6);
+$out['given_none'] = erp_order_exchange_given(5);
+$paid_out = array(6 => array(array('amount' => 15000)));
+$out['given'] = erp_order_exchange_given(5);
+echo json_encode($out);
+PHP
+    );
+
+    if ($run === null) {
+        pg_assert_true(true, 'PHP cannot be started again here');
+
+        return;
+    }
+
+    pg_assert_same(6000, $run['dearer'], 'the difference alone');
+    pg_assert_same(array(20000, 0), $run['return_paid'], 'the card says that a return paid it');
+    pg_assert_same(12000, $run['rate'], 'the same share of an invoice in another currency');
+    pg_assert_same(26000, $run['plain'], 'an order no return paid is offered as before');
+    pg_assert_same(array(0, 0), array($run['unpaid'], $run['equal']), 'a return paid all that was paid');
+    pg_assert_same(array(0, 15000), array($run['given_none'], $run['given']), 'what the till paid out on it is off the first order');
+}

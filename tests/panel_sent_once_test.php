@@ -65,6 +65,40 @@ function test_panel_sent_once_decision()
 	pg_assert_same('run', pg_panel_sent_once_decision(array('status_code' => '200', 'created_timestamp' => '1000'), 5000), 'too long ago');
 }
 
+// A phone in a garden loses the line after the server wrote: each of these
+// makes a row somebody is billed, asked or reminded by.
+function test_panel_sent_once_keeps_what_a_task_and_a_job_gain()
+{
+	$actions = array('ws_approval_create', 'ws_channel_create', 'ws_record_create', 'ws_task_approval_create', 'ws_task_item_add', 'ws_task_note_add', 'ws_task_time_add');
+
+	pg_assert_same(array(), array_values(array_diff($actions, pg_panel_sent_once_actions())));
+
+	foreach ($actions as $action) {
+		pg_assert_true(pg_panel_sent_once_slot($action, array('send_key' => str_repeat('ab', 16)), 7) !== '', $action);
+	}
+}
+
+// Each of these made a second message, task, draft or poll.
+function test_panel_sent_once_keeps_a_forward_a_followup_a_flow_and_a_poll()
+{
+	pg_assert_same(array(), array_values(array_diff(
+		array('ws_channel_customer_followup', 'ws_contact_followup', 'ws_flow_create', 'ws_forward', 'ws_poll_again', 'ws_template_apply'),
+		pg_panel_sent_once_actions())));
+}
+
+// "Remind me" on Hot Contacts asks through the keeper, whose script is loaded
+// before its own.
+function test_panel_sent_once_remind_me_carries_a_key()
+{
+	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_hot_contacts.js');
+	pg_assert_contains('window.PGWsSendKey.keeper()', $script);
+	pg_assert_contains('send_key: key', $script);
+
+	$page = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/contact_list.php');
+	$keeper = strpos($page, '/assets/js/workspace_send_key.js?v=');
+	pg_assert_true(($keeper !== false) && ($keeper < strpos($page, '/assets/js/pg_hot_contacts.js?v=')), 'the keeper is loaded first');
+}
+
 function test_panel_sent_once_answers_every_workspace_action()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/workspace.php');

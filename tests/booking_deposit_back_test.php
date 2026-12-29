@@ -82,12 +82,37 @@ function test_booking_deposit_back_label()
 	pg_assert_same(array(lang('Deposit partly refunded') . $amounts, 'theme-warning', 'partly_refunded'), $label(array('refunded_amount' => '20000')));
 	pg_assert_same(lang('Deposit order cancelled') . $amounts, $label(array('status' => 'cancelled', 'refunded_amount' => '20000'))[0], 'both amounts beside a cancelled order too');
 
-	// A payment taken back; an order that is gone leaves what the booking says.
+	// A payment taken back; an order that is gone with its money in the till leaves what the booking says.
 	pg_assert_same('unpaid', $label(array('paid_at' => '0'))[2]);
 	pg_assert_same('paid', pg_booking_deposit_view(array('order_id' => 40, 'paid_at' => 5, 'status' => 'confirmed', 'deposit_back' => array()))['state']);
 
 	// The coin of the agenda reads the same words.
 	pg_assert_contains(h(lang('Deposit partly refunded') . $amounts), pg_booking_deposit_badge(_booking_deposit_back_row(array('refunded_amount' => '20000'))));
+}
+
+// An order deleted after its money went back: the booking says it still.
+function test_booking_deposit_back_after_its_order_is_deleted()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/booking_deposit_gone_run.php') . ' 2>&1');
+	$run = json_decode((string) substr((string) strstr($output, '@@RESULT@@'), 10), true);
+
+	if (!is_array($run) || (strpos($output, '@@RESULT@@') !== 0)) {
+		throw new Exception('The helper failed: ' . $output);
+	}
+
+	$states = array('1' => 'refunded $500.00', '2' => 'cancelled', '3' => 'partly $200.00', '4' => 'unpaid', '5' => 'paid', '6' => 'unpaid');
+	pg_assert_same($states, array_map('strval', $run['before']));
+	pg_assert_same($states, $run['after'], 'the same once the orders are gone');
+	pg_assert_same(array('booking_deposit_ended_1', 'booking_deposit_ended_2', 'booking_deposit_ended_3', 'booking_deposit_ended_4'), $run['kept'],
+		'nothing for a deposit that stands, one never paid or an order of no booking');
+
+	$delete = (string) file_get_contents(PG_FUNCTIONS_DIR . '/delete_order.php');
+	$keep = strpos($delete, 'pg_booking_deposit_end_keep($order[\'id\']);');
+	pg_assert_true(($keep !== false) && ($keep < strpos($delete, 'DELETE FROM orders WHERE')), 'read while the order is there');
 }
 
 // A request paid after its time was taken: owed until the refund is recorded.

@@ -44,7 +44,7 @@ $pdo->exec("CREATE TABLE orders (id INTEGER, contact_id INTEGER, tax_exempt INTE
 $pdo->exec("CREATE TABLE ship_tos (id INTEGER, country TEXT, state TEXT)");
 $pdo->exec("CREATE TABLE products (id INTEGER, price INTEGER, taxable INTEGER, tax_rate TEXT, tax_class TEXT, selection_type TEXT)");
 $pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, ship_to_id INTEGER, product_id INTEGER, price INTEGER, quantity INTEGER, tax_total INTEGER, tax_rate TEXT, recurring_start_date TEXT)");
-$pdo->exec("CREATE TABLE subscriptions (id INTEGER, order_id INTEGER, order_item_id INTEGER, product_id INTEGER, user_id INTEGER)");
+$pdo->exec("CREATE TABLE subscriptions (id INTEGER, order_id INTEGER, order_item_id INTEGER, product_id INTEGER, user_id INTEGER, quantity INTEGER, line_answers TEXT)");
 $pdo->exec("CREATE TABLE subscription_events (id INTEGER, subscription_id INTEGER, kind TEXT, amount INTEGER, detail TEXT)");
 $pdo->exec("CREATE TABLE countries (id INTEGER, code TEXT, name TEXT, default_selected INTEGER)");
 $pdo->exec("INSERT INTO countries VALUES (1, 'US', 'United States', 1)");
@@ -53,7 +53,7 @@ $pdo->exec("INSERT INTO orders VALUES (50, 9, 1, '" . $case['vat_id'] . "', 1, '
 $pdo->exec("INSERT INTO ship_tos VALUES (1, 'US', 'TX')");
 $pdo->exec("INSERT INTO products VALUES (44, 10000, 1, NULL, 'standard', 'checkbox')");
 $pdo->exec("INSERT INTO order_items VALUES (11, 50, 1, 44, 10000, 1, " . (int) $case['line_tax'] . ", '" . ($case['line_tax'] ? '20.000' : '0.000') . "', '')");
-$pdo->exec("INSERT INTO subscriptions VALUES (5, 50, 11, 44, 3)");
+$pdo->exec("INSERT INTO subscriptions VALUES (5, 50, 11, 44, 3, NULL, NULL)");
 
 if ($case['told'] !== '') {
 	$pdo->exec("INSERT INTO subscription_events VALUES (1, 5, 'price_notice', 12000, '" . date('Y-m-d') . ' ' . $case['told'] . "')");
@@ -78,7 +78,7 @@ function pg_calendar_days_later($days, $now = null) { return strtotime(sprintf('
 function get_tax_rate_for_address($country, $state) { return 20.0; }
 
 foreach (array('tax_inside', 'cart_tax_inside', 'ecommerce', 'tax_eu_rates', 'tax_shop_rate', 'widgets_cart', 'vat_check', 'vat_checkout', 'tax_exemption',
-	'order_currency', 'subscriptions', 'subscription_renewal', 'subscription_vat', 'subscription_own_currency') as $module) {
+	'order_currency', 'subscriptions', 'subscription_line', 'subscription_renewal', 'subscription_vat', 'subscription_own_currency') as $module) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 }
 

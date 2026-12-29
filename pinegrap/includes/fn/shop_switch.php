@@ -64,6 +64,22 @@ function pg_shop_part_open($part, $on = null)
 }
 
 /**
+ * Whether the pick and pack tables are there (step 11.0.264).
+ *
+ * @return bool
+ */
+function pg_pick_waves_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = pg_schema_has('pick_waves') && pg_schema_has('pick_wave_orders') && pg_schema_has('order_packs');
+    }
+
+    return $ready;
+}
+
+/**
  * An order's delivery date was changed, or the order restored: a shop that is
  * switched off looks again whether one can still be withdrawn from
  * (pg_withdrawal_order_still_open()).
@@ -209,7 +225,7 @@ function pg_shop_switch_goes_on_sentence($facts, $on)
     foreach (array(
         'subscriptions' => array('view_subscriptions.php', '1 subscription waits, and a payment that falls due meanwhile is not charged later', '{var:1} subscriptions wait, and a payment that falls due meanwhile is not charged later'),
         'profiles'      => array('', '1 recurring payment is still charged by PayPal until it is ended there', '{var:1} recurring payments are still charged by PayPal until they are ended there'),
-        'returns'       => array('view_returns.php', '1 return stays open', '{var:1} returns stay open'),
+        'returns'       => array('view_returns.php?status=open', '1 return stays open', '{var:1} returns stay open'),
         'marketplaces'  => array('marketplace_settings.php', '1 marketplace gets no new stock from here but goes on selling what it was last told until the listings are closed there', '{var:1} marketplaces get no new stock from here but go on selling what they were last told until the listings are closed there'),
     ) as $kind => $line) {
         $count = (int) ($facts[$kind] ?? 0);

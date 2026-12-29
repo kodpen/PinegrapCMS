@@ -39,7 +39,7 @@ define('WS_STEP_POST_BOX_POSTS', 5);
 /** The tokens an answer may take: a whole article as HTML inside JSON. */
 define('WS_STEP_POST_BOX_TOKENS', 8000);
 
-/** Seconds after which a post the site refused is asked for again. */
+/** Seconds after which a post the site refused, or one that lacks a field, is asked for again. */
 define('WS_STEP_POST_BOX_AGAIN', 60);
 
 /** The forms "Where" offers at most; a model's own list is shorter. */
@@ -795,6 +795,7 @@ function ws_step_post_box_parts($prompt, $values, $name = null)
 function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $today, $refused = '', $rules = '', $by = '')
 {
     $names = array('name' => 1, 'label' => 1, 'type' => 1, 'role' => 1, 'rich_text' => 1, 'required' => 1, 'options' => 1);
+    $needs = ws_step_post_box_needs($home);
     $fills = array();
 
     foreach ((array) $home['__fields'] as $field) {
@@ -808,6 +809,11 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
     foreach ((array) $home['fields'] as $field) {
         if (isset($fills[(string) $field['name']])) {
             $one = array_intersect_key($field, $names);
+
+            if (in_array((string) $field['name'], $needs['fields'], true)) {
+                $one['required'] = true;
+            }
+
             $format = (string) ($fills[(string) $field['name']]['format'] ?? '');
 
             if ($format !== '') {
@@ -832,6 +838,11 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
             ? 'The place has no post yet: write by its fields, in ' . $language . ' unless the instruction asks for another language. '
             : 'The block posts holds the newest posts of the place, a body as its shape: write the new one in the same shape, length, tone and language, on its own subject. ')
         . 'A rich text field takes clean HTML (p, h2, h3, ul, ol, li, strong, em, a, blockquote; no h1, no class, no picture); any other field takes plain text. A choice field takes one of its options exactly, several as a list. A field with choices takes the value of the choice whose label fits. A field with a format takes exactly that (decimal is a plain number with a point, no unit). Today is ' . $today . '. Fill every required field, and leave out a field you have nothing for. '
+        . (!empty($needs['either'])
+            ? 'The text of the post stands in a text area: fill at least one of the fields ' . implode(', ', array_map(function ($name) use ($flags) {
+                return json_encode($name, $flags);
+            }, $needs['either'])) . '. '
+            : '')
         . (isset($fills[$by])
             ? 'The site lists the posts newest first by its field ' . json_encode($by, $flags) . ': when that is the day of the post itself, give today there; when it is the day of an event, only the day the instruction or the values give. '
             : '')
@@ -871,8 +882,8 @@ function ws_step_post_box_line($text)
 /**
  * The values of the model's answer the post is written with: those of the
  * fields the box fills, by name, and nothing else the answer says. Null
- * when it cannot be read, or gives no title or no text. The text may stand
- * in any long field: a form may open with one for a film or a picture. Pure.
+ * when it cannot be read or fills none of them; what a post lacks is told by
+ * ws_step_post_box_missing(). Pure.
  *
  * @param array[] $fields  api_form_fields_present()
  * @param string  $content
@@ -917,16 +928,93 @@ function ws_step_post_box_parse($fields, $content)
         $values[$name] = (is_array($given[$name]) && !empty($field['multiple'])) ? array_map('strval', $list) : (string) $list[0];
     }
 
-    $filled = function ($name) use ($values) {
-        return is_string($values[$name] ?? null) && (trim(strip_tags($values[$name])) !== '');
-    };
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
-    $title = ws_ai_posts_document_fields($fields)['title'];
-    $long = array_filter((array) $fields, function ($field) use ($filled) {
-        return ((string) $field['type'] === 'text area') && $filled((string) $field['name']);
-    });
+    return !empty($values) ? $values : null;
+}
 
-    return ((($title === '') || $filled($title)) && !empty($long)) ? $values : null;
+/**
+ * The fields a post of a home cannot do without. A plain form says so itself,
+ * by its required fields; a blog, a collection, a folder of article pages and
+ * a form that requires nothing keep posts of a title and a text. The text may
+ * stand in any long field: a form may open with one for a film or a picture.
+ * Pure.
+ *
+ * @param array $home ws_ai_posts_all_homes() home
+ * @return array fields (names, each needed), either (names of several long
+ *               fields, one of them needed), title, long (names, '' and none
+ *               where the home has none), body (the name of the text's field)
+ */
+function ws_step_post_box_needs($home)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
+    $fields = array_filter((array) $home['__fields'], 'ws_step_post_box_fills');
+    $document = ws_ai_posts_document_fields($fields);
+    $required = array();
+    $long = array();
+
+    foreach ($fields as $field) {
+        if (!empty($field['required'])) {
+            $required[] = (string) $field['name'];
+        }
+
+        if ((string) $field['type'] === 'text area') {
+            $long[] = (string) $field['name'];
+        }
+    }
+
+    $parts = array('title' => $document['title'], 'long' => $long, 'body' => $document['body']);
+
+    if (((string) ($home['kind'] ?? '') === 'form') && !empty($required)) {
+        return array('fields' => $required, 'either' => array()) + $parts;
+    }
+
+    return array(
+        'fields' => array_merge(($document['title'] !== '') ? array($document['title']) : array(), (count($long) === 1) ? $long : array()),
+        'either' => (count($long) > 1) ? $long : array(),
+    ) + $parts;
+}
+
+/**
+ * The first field an answer left empty that its post needs. An answer with a
+ * title and a text is a post in a plain form too, whatever else the model had
+ * nothing for: a draft may lack it, and the site refuses it live. Pure.
+ *
+ * @param array $home   ws_ai_posts_all_homes() home
+ * @param array $values ws_step_post_box_parse()
+ * @return string the field's label, '' when nothing is missing
+ */
+function ws_step_post_box_missing($home, $values)
+{
+    $needs = ws_step_post_box_needs($home);
+    $filled = function ($name) use ($values) {
+        $value = $values[$name] ?? null;
+
+        return is_array($value) ? !empty($value) : (trim(strip_tags((string) $value)) !== '');
+    };
+    $text = !empty(array_filter($needs['long'], $filled));
+    $missing = '';
+
+    if ((($needs['title'] === '') || $filled($needs['title'])) && $text) {
+        return '';
+    }
+
+    foreach ($needs['fields'] as $name) {
+        if (($missing === '') && !$filled($name)) {
+            $missing = $name;
+        }
+    }
+
+    if (($missing === '') && !empty($needs['either']) && !$text) {
+        $missing = $needs['body'];
+    }
+
+    foreach ((array) $home['__fields'] as $field) {
+        if (($missing !== '') && ((string) $field['name'] === $missing) && (trim((string) ($field['label'] ?? '')) !== '')) {
+            return trim((string) $field['label']);
+        }
+    }
+
+    return $missing;
 }
 
 /**
@@ -1092,6 +1180,15 @@ function ws_step_post_box_call($step, $run, $node)
 
     if ($values === null) {
         return ws_step_ai_ask_later($step, $asked, ws_step_ai_unread($reply), 0, $still);
+    }
+
+    $missing = ws_step_post_box_missing($home, $values);
+
+    // Nothing was written: the model is told what was missing and asked soon.
+    if ($missing !== '') {
+        $why = lang(array('string' => 'The answer left “{var:1}” empty, and the post needs it.', 'vars' => $missing));
+
+        return ws_step_ai_ask_later($step, $asked, $why, time() + WS_STEP_POST_BOX_AGAIN, array('refused' => mb_substr($why, 0, 500, 'UTF-8')));
     }
 
     // The answer took minutes: the run may have ended and the rights may

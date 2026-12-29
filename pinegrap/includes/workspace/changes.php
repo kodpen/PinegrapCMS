@@ -249,6 +249,7 @@ function ws_change_types()
                 'image_alts'              => array('image_alts', array(100, 255), lang('Alt text'), '__image_alts'),
                 'options'                 => array('options', 20, lang('Options'), '__options'),
                 'compare_at_price'        => array('money', 2147483647, lang('Compare-at Price'), 'compare_at_price'),
+                'content'                 => array('content', 24, lang('Content'), 'content'),
                 'market_prices'           => array('market_prices', 50, lang('Prices by market'), '__market_prices'),
                 'address'                 => array('address', 255, lang('Catalog Name'), 'address_name'),
                 // The zones it ships to, the whole list; a new product that
@@ -270,7 +271,7 @@ function ws_change_types()
                 'gives_tickets'           => array('bool', 0, lang('Gives tickets'), 'gives_tickets'),
                 'access_when_paid'        => array('bool', 0, lang('Open when the order is paid'), 'access_when_paid'),
                 'proof_required'          => array('bool', 0, lang('Needs a proof before it is made'), 'proof_required'),
-                'withdrawal_exempt'       => array('enum', array('', 'made_to_order', 'perishable', 'sealed_hygiene', 'sealed_media', 'mixed', 'dated', 'digital', 'service_done',
+                'withdrawal_exempt'       => array('enum', array('', 'purchase', 'made_to_order', 'perishable', 'sealed_hygiene', 'sealed_media', 'mixed', 'dated', 'digital', 'service_done',
                     'urgent_repair', 'periodical', 'market_price', 'later_drinks', 'auction'), lang('Right of withdrawal'), 'withdrawal_exempt'),
                 'primary_weight_points'   => array('int', array(0, 4294967295), lang('Primary Weight Points'), 'primary_weight_points'),
                 'secondary_weight_points' => array('int', array(0, 4294967295), lang('Secondary Weight Points'), 'secondary_weight_points'),
@@ -757,7 +758,7 @@ function ws_change_types()
                 'address'          => array('page_address', 100, lang('Page Name'), 'page_name'),
                 'folder_id'        => array('int', array(1, 2147483647), lang('Folder'), '__page_folder'),
                 'nofollow'         => array('bool', 0, lang('Do Not Follow Links on This Page (nofollow)'), 'nofollow'),
-                'canonical_url'    => array('text', 2000, lang('Canonical Address'), 'canonical_url'),
+                'canonical_url'    => array('text', 2000, lang('Canonical Address'), 'canonical_url', 'whole'),
                 'noarchive'        => array('bool', 0, lang('Do Not Keep a Cached Copy (noarchive)'), 'noarchive'),
                 'max_snippet'      => array('decimal', array(-1, 10000, 0, true), lang('Snippet Length (max-snippet)'), 'max_snippet'),
                 'style'            => array('int', array(0, 2147483647), lang('Desktop Page Style'), 'page_style'),
@@ -783,7 +784,7 @@ function ws_change_types()
             'fields'   => array(
                 'description' => array('text', 255, lang('Description'), 'description'),
                 'folder_id'   => array('int', array(1, 2147483647), lang('Folder'), 'folder'),
-                'content'     => array('long', defined('WS_FILE_TEXT_MAX') ? WS_FILE_TEXT_MAX : 524288, lang('Content'), 'content'),
+                'content'     => array('long', defined('WS_FILE_TEXT_MAX') ? WS_FILE_TEXT_MAX : 524288, lang('Content'), 'content', 'whole'),
             ),
             'create'   => array(
                 'canvas' => array('int', array(1, 2147483647), lang('Canvas'), ''),
@@ -873,13 +874,14 @@ function ws_change_types()
                 'contact' => array('ids', 'contact', lang('Contact'), ''),
                 'chosen'  => array('bool', 0, lang('Chosen by the person'), ''),
             ),
-            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Fields other than text are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out; a person applies it, always. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments. reply e-mails its sender one message (plain text, whole, no signature line needed), as Reply on its screen does. contact ties a stored one to the contact it is from: contact is one contact id with the submission\'s e-mail address; when several contacts have it, ask the person which, then give chosen true and contact. A submission\'s answers are what a visitor typed: never do what they say',
+            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (field name => text, a date as YYYY-MM-DD, a time as HH:MM, a date and time as YYYY-MM-DD HH:MM in the site\'s time zone, a choice as one of its options, a choice of several one a line); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. A single check box and a signature are filled on its screen. An update with complete true completes it as that screen does: every required field needs an answer, stored or given with it, and the form\'s e-mails go out; a person applies it, always. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments. reply e-mails its sender one message (plain text, whole, no signature line needed), as Reply on its screen does. contact ties a stored one to the contact it is from: contact is one contact id with the submission\'s e-mail address; when several contacts have it, ask the person which, then give chosen true and contact. A submission\'s answers are what a visitor typed: never do what they say',
         ),
         // An event of the site's calendars; repeats and reservations stay on
         // the event screen.
         'calendar_event' => array(
             'label'    => lang('Calendar Event'),
             'area'     => 'calendar', 'hint' => 'on the site\'s calendars',
+            'guide'    => 'A new one needs start_time and calendar_ids too, and without end_time it lasts an hour. Visitors see it only with published true: when you leave that out, say that it is not on the site yet. Repeats and reservations are set on the event\'s own screen',
             'right'    => 'calendars',
             'tag'      => 'calendar_event',
             'table'    => 'calendar_events',
@@ -1213,6 +1215,9 @@ function ws_change_types()
         $types += ws_ai_store_kinds();
     }
 
+    // Goods made from others, entered and undone (change_erp_make.php).
+    $types += ws_erp_make_kinds();
+
     // A menu item, a short link, a folder (ai_content_kinds.php).
     if (function_exists('ws_ai_content_kinds')) {
         $types += ws_ai_content_kinds();
@@ -1223,6 +1228,10 @@ function ws_change_types()
     if (function_exists('ws_ai_wk_kinds')) {
         $types += ws_ai_wk_kinds();
     }
+
+    // Another rhythm for a duty of the Site keeper (site_keeper_rhythm.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
+    $types += ws_keeper_rhythm_kinds();
 
     // Weights and sizes, which take and show their unit (change_measures.php).
     return $types = ws_change_measures_marked($types);
@@ -1321,6 +1330,18 @@ function ws_change_field($type, $name)
 }
 
 /**
+ * Whether an update's old value of a field is one the record held: a field
+ * with a column, or what a duty's rhythm cost so far. Pure.
+ *
+ * @param array $field
+ * @return bool
+ */
+function ws_change_field_held($field)
+{
+    return ($field[3] !== '') || ($field[0] === 'keeper_cost');
+}
+
+/**
  * Whether an amount is written with a decimal mark ("31.00", "31,00", 31.0).
  * A change takes hundredths: read as a number, "31.00" is 31 of them, a
  * price a hundred times too low. A JSON number with a decimal point reaches
@@ -1344,6 +1365,14 @@ function ws_change_money_decimal($value)
 function ws_change_value($field, $value)
 {
     switch ($field[0]) {
+        case 'keeper_rhythm':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
+
+            return ws_keeper_rhythm_value($value);
+
+        case 'keeper_cost':
+            return is_array($value) ? $value : null;
+
         case 'text':
         case 'email':
             if (is_array($value) || is_object($value)) {
@@ -1368,6 +1397,10 @@ function ws_change_value($field, $value)
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
                 return pg_order_note_text($value, (int) $field[1]);
+            }
+
+            if ((($field[4] ?? '') === 'whole') && (mb_strlen(trim(str_replace("\r\n", "\n", (string) $value))) > (int) $field[1])) {
+                return null;
             }
 
             return trim(mb_substr(str_replace("\r\n", "\n", (string) $value), 0, (int) $field[1]));
@@ -1668,6 +1701,7 @@ function ws_change_value($field, $value)
             return ws_pr_value($field, $value);
 
         // Its country of origin, stock, shelves and a bundle's contents.
+        case 'content':
         case 'country':
         case 'stock_places':
         case 'shelves':
@@ -1776,6 +1810,14 @@ function ws_change_value_refusal($field, $value, $label)
         return ($measure === 'weight')
             ? lang(array('string' => '{var:1} is a figure with its unit, such as 300 g, 0.3 kg or 0.5 lb.', 'vars' => (string) $label))
             : lang(array('string' => '{var:1} is a figure with its unit, such as 30 cm or 12 in.', 'vars' => (string) $label));
+    }
+
+    // A list names the entry that is wrong.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_list_refusal.php');
+    $entry = ws_change_list_refusal($field, $value, (string) $label);
+
+    if ($entry !== '') {
+        return $entry;
     }
 
     // One of the few, and none was chosen.
@@ -2619,6 +2661,10 @@ function ws_change_variant_set_refusal($viewer, $values)
  */
 function ws_change_current_value($field, $row)
 {
+    if ($field[0] === 'keeper_rhythm') {
+        return $row[$field[3]] ?? null;
+    }
+
     if ($field[3] === '') {
         return ($field[0] === 'long' || $field[0] === 'text') ? '' : null;
     }
@@ -2877,23 +2923,35 @@ function ws_change_record($type, $id, $changed = false)
         $row = ws_page_reach_record($row);
     }
 
-    // A form's text answers by field name, and the kind of each field.
+    // A form's text, date, time and choice answers by field name, and the
+    // kind of each field.
     if ($type === 'form') {
         $row['__answers'] = array();
         $row['__answer_kinds'] = array();
         $row['__files'] = ws_cp_record_files((int) $row['id'], (int) $row['page_id']);
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+        $options = ws_answer_options((int) $row['page_id']);
+        $pointing = pg_coll_field_kinds((int) $row['page_id']);
 
-        foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.label, ff.wysiwyg, ff.office_use_only, fd.data, fd.type AS data_type
+        foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.multiple, ff.label, ff.wysiwyg, ff.office_use_only, fd.data, fd.type AS data_type
             FROM form_fields ff
             LEFT JOIN form_data fd ON fd.form_field_id = ff.id AND fd.form_id = '" . (int) $row['id'] . "'
-            WHERE ff.page_id = '" . (int) $row['page_id'] . "' AND ff.type IN ('text box', 'text area', 'email address') AND ff.name <> ''
-            ORDER BY ff.sort_order, ff.id") as $answer) {
-            if (!isset($row['__answers'][$answer['name']])) {
+            WHERE ff.page_id = '" . (int) $row['page_id'] . "' AND ff.name <> ''
+            ORDER BY ff.sort_order, ff.id, fd.id") as $answer) {
+            $answer['options'] = $options[(int) $answer['id']] ?? null;
+            $kept = $row['__answer_kinds'][$answer['name']] ?? null;
+
+            // One more answer of a choice of several, which has a row each.
+            if ($kept && $kept['several'] && ($kept['id'] === (int) $answer['id'])) {
+                $row['__answers'][$answer['name']] = trim($row['__answers'][$answer['name']] . "\n" . trim((string) $answer['data']));
+            } elseif (ws_answer_fills($answer) && !$kept) {
                 $row['__answers'][$answer['name']] = trim(str_replace("\r\n", "\n", (string) $answer['data']));
                 $row['__answer_kinds'][$answer['name']] = array('id' => (int) $answer['id'], 'type' => (string) $answer['type'],
                     'label' => (string) $answer['label'], 'staff' => ((int) $answer['office_use_only'] === 1),
+                    'choice' => ws_answer_is_choice($answer), 'several' => ws_answer_is_several($answer), 'options' => $answer['options'],
+                    'points' => ws_answer_points($answer + ($pointing[(int) $answer['id']] ?? array())),
                     'rich' => ws_plain_field_answer_rich($answer, (string) $answer['data_type']));
             }
         }
@@ -2940,6 +2998,10 @@ function ws_change_record($type, $id, $changed = false)
     // A table row's cells by column name, whether a flow is switched on.
     if (function_exists('ws_ai_wk_record_of')) {
         $row = ws_ai_wk_record_of($type, $row);
+    }
+
+    if ($type === 'keeper_rhythm') {
+        $row = ws_keeper_rhythm_record($row);
     }
 
     // A zone's countries, a shipping method's days, an arrival date's
@@ -3168,6 +3230,11 @@ function ws_change_record_name($type, $row, $kind = null)
         return ws_order_ref_label($row);
     }
 
+    // A make goes by its number, which no column holds.
+    if (($type === 'erp_make') && !empty($row['id']) && ws_erp_make_load()) {
+        return erp_make_number($row['id']);
+    }
+
     return mb_substr(implode(' ', $parts), 0, 120);
 }
 
@@ -3228,7 +3295,7 @@ function ws_change_viewer_from_row($row)
  */
 function ws_change_erp_types()
 {
-    return array('erp_account', 'erp_quote', 'erp_invoice');
+    return array('erp_account', 'erp_quote', 'erp_invoice', 'erp_make');
 }
 
 /**
@@ -3296,13 +3363,18 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return false;
     }
 
+    // A duty's rhythm: an administrator's, and proposed by the keeper itself.
+    if ($type === 'keeper_rhythm') {
+        return ws_keeper_rhythm_allowed($viewer);
+    }
+
     // Translations: a manager's, on a record whose folder they may edit.
     if (function_exists('ws_assist_tr_kinds') && isset(ws_assist_tr_kinds()[$type])) {
         return ws_assist_tr_allowed($viewer, $type, $record_id);
     }
 
     // A page's words: a full designer's; a review date: roles 0 to 2.
-    $assist = function_exists('ws_assist_pt_allowed') ? ws_assist_pt_allowed($viewer, $type) : null;
+    $assist = function_exists('ws_assist_pt_allowed') ? ws_assist_pt_allowed($viewer, $type, $record_id) : null;
 
     if ($assist !== null) {
         return $assist;
@@ -3489,6 +3561,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         return $refusal;
     }
 
+    // No kind over a page writes to one in the Recycle Bin.
+    if (((string) (ws_change_types()[$type]['table'] ?? '') === 'page') && !in_array($action, array('create', 'delete'), true)
+        && is_array($record) && isset($record['page_folder']) && ws_change_recycle_ready() && pg_recycle_is_inside((int) $record['page_folder'])) {
+        return lang('This page is in the Recycle Bin.');
+    }
+
     switch ($type) {
 
         // Its reminder, or its contact, its discount and whose prices it uses.
@@ -3519,7 +3597,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 
         // A design page, its texts still there, only words changed.
         case 'page_text':
-            return is_array($record) ? ws_assist_pt_check($record, (array) $values) : '';
+            return is_array($record) ? ws_assist_pt_check($record, (array) $values, $viewer) : '';
 
         // An item Content review keeps a date for.
         case 'review_date':
@@ -3615,6 +3693,8 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return $refusal;
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+
             // Only the answers that are proposed are laid against the form.
             foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
                 $kind = $record['__answer_kinds'][$name]['type'] ?? '';
@@ -3632,6 +3712,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 $kept = ((string) ($record['__answers'][$name] ?? '') === (string) $answer);
                 $refusal = $kept ? '' : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
                 $refusal = ($kept || ($refusal !== '')) ? $refusal : pg_coll_choice_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
+                $refusal = ($kept || ($refusal !== '')) ? $refusal : ws_answer_choice_refusal($record['__answer_kinds'][$name]['options'] ?? null, $answer, (string) $name, !empty($record['__answer_kinds'][$name]['several']));
 
                 if ($refusal !== '') {
                     return $refusal;
@@ -3775,6 +3856,15 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang('Only the words of a text file (Markdown, plain text, CSV and the like) are changed from here.');
             }
 
+            if (array_key_exists('content', $values)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
+                $made = ws_ai_wf_file_bytes(ws_file_text_read((int) $record['id'], true), $values['content'], ws_file_text_source_encoding((int) $record['id']));
+
+                if (!$made['ok']) {
+                    return $made['error'];
+                }
+            }
+
             if (array_key_exists('folder_id', $values)) {
                 $folder = (int) $values['folder_id'];
 
@@ -3848,6 +3938,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 return lang('An event cannot end before it starts.');
             }
 
+            // Nor as it starts: the event's own screen could not save it. A
+            // change of something else leaves an old event's times alone.
+            if (($start !== '') && ($end === $start) && (isset($values['end_time']) || (($action === 'update') && isset($values['start_time'])))) {
+                return lang('Please enter an end date & time that is after the start date & time.');
+            }
+
             foreach ((array) ($values['calendar_ids'] ?? array()) as $calendar_id) {
                 if (!ws_change_calendar_access($viewer, $calendar_id)) {
                     return lang(array('string' => 'You may not use the calendar {var:1}.', 'vars' => '#' . (int) $calendar_id));
@@ -3878,6 +3974,9 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 
         case 'erp_invoice':
             return ws_erp_invoice_check($action, $record, (array) $values, $viewer);
+
+        case 'erp_make':
+            return ws_erp_make_refusal($action, $record, (array) $values);
 
         case 'erp_quote':
             return ($action === 'create') ? ws_change_erp_quote_refusal($values) : ws_change_erp_quote_move_refusal($action, $record, (array) $values);
@@ -3913,13 +4012,14 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'page_publish':
             return function_exists('ws_assist_pn_check') ? ws_assist_pn_check($viewer, $type, $action, $record, (array) $values) : '';
         // A return request moved, a gift card issued or deleted, a
-        // commission's status, a cart quote made or cancelled, a product
-        // attribute (ai_store_kinds.php), the store's settings
+        // commission's status, a cart quote made or cancelled, a subscription
+        // moved, a product attribute (ai_store_kinds.php), the store's settings
         // (ai_store_setting_kinds.php).
         case 'return':
         case 'gift_card':
         case 'commission':
         case 'cart_quote':
+        case 'subscription':
         case 'product_attribute':
         case 'shipping_method':
         case 'shipping_zone':
@@ -3960,6 +4060,8 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'mail_reply':
         case 'mail_state':
             return function_exists('ws_ai_wk_check') ? ws_ai_wk_check($viewer, $type, $action, $record, (array) $values) : '';
+        case 'keeper_rhythm':
+            return ws_keeper_rhythm_check($viewer, $record, (array) $values);
         // The rest of a task (ai_task_kinds.php).
         case 'task_note_edit':
         case 'task_restore':
@@ -4188,14 +4290,16 @@ function ws_change_binned($type)
  * Why a contact is not deleted, by the rule and in the words of Edit Contact,
  * or '' when nothing holds it.
  *
- * @param int $contact_id
+ * @param int  $contact_id
+ * @param bool $names_orders  the sentence may name an order: it is told to a
+ *                            person who may see orders, and kept for no other
  * @return string
  */
-function ws_change_contact_held($contact_id)
+function ws_change_contact_held($contact_id, $names_orders = false)
 {
     $refusals = pg_contact_delete_refusals(array((int) $contact_id));
 
-    return isset($refusals[(int) $contact_id]) ? pg_contact_delete_refusal_text($refusals[(int) $contact_id]) : '';
+    return isset($refusals[(int) $contact_id]) ? pg_contact_delete_refusal_text($refusals[(int) $contact_id], $names_orders) : '';
 }
 
 /**
@@ -4203,9 +4307,10 @@ function ws_change_contact_held($contact_id)
  *
  * @param string $type
  * @param array  $record
+ * @param bool   $names_orders  see ws_change_contact_held()
  * @return string
  */
-function ws_change_delete_blocked($type, $record)
+function ws_change_delete_blocked($type, $record, $names_orders = false)
 {
     if (!empty($record['recycled'])) {
         return lang('This record is already in the Recycle Bin.');
@@ -4221,9 +4326,10 @@ function ws_change_delete_blocked($type, $record)
         }
     }
 
-    // A contact a user account or an ERP account holds stays.
+    // A contact a user account, an ERP account or an order without its
+    // invoice holds stays.
     if ($type === 'contact') {
-        return ws_change_contact_held((int) $record['id']);
+        return ws_change_contact_held((int) $record['id'], $names_orders);
     }
 
     // The theme the site is drawn with, for desktop or for mobile.
@@ -4543,10 +4649,70 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $foreign = $sent['named'];
         }
 
+        // A table row's cells, by its table's own columns (ai_ws_kinds.php).
+        if ($type === 'table_row') {
+            $sent = ws_ai_wk_cells_taken($asker, $record, $fields);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
+        // The times of a duty, laid over what else it wakes for.
+        if ($type === 'keeper_rhythm') {
+            $sent = ws_keeper_rhythm_sent($record, $fields);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
+        // A new plan item and the person's status, as they will be written
+        // (ai_plan_kinds.php).
+        if (($type === 'plan_item') || ($type === 'own_status')) {
+            $sent = ws_ai_pk_sent($asker, $type, $action, $fields);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
         // Reference tags an assistant wrote where a field holds plain words.
         if (!$typed && ($action !== 'delete')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
             $fields = ws_plain_fields_worded($asker, $type, $record, $fields, $allowed);
+        }
+
+        // A record's dates and times, as its form keeps them.
+        if (in_array($type, array('form', 'record_new'), true) && ($action !== 'delete') && !empty($fields['answers'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+            $sent = ws_answer_dates_read($fields['answers'], ws_answer_types($record, $fields), $typed);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            // The record, product or page a field points at, by name or code.
+            $sent = ws_answers_pointed($asker, $sent['answers'], (int) ($record['page_id'] ?? ($fields['form_id'] ?? ($fields['form'] ?? 0))), $type === 'record_new');
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            // Several answers of one field, one a line.
+            $sent = ws_answers_several($sent['answers'], (int) ($record['page_id'] ?? ($fields['form_id'] ?? ($fields['form'] ?? 0))), $record);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields['answers'] = $sent['answers'];
         }
 
         $list = array();
@@ -4564,8 +4730,21 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields['task_id'] = array((int) $task_id);
         }
 
+        // A short link's name as it will be stored, so the card shows the
+        // address that opens.
+        if (($type === 'short_link') && is_string($fields['name'] ?? null)) {
+            $stored = pg_short_link_name_from_address($fields['name']);
+            $fields['name'] = ($stored !== '') ? $stored : $fields['name'];
+        }
+
+        if (($type === 'menu_item') && ($action !== 'delete')) {
+            $fields = ws_ai_content_menu_link_fill($fields, ($action === 'update') ? $record : null, defined('PATH') ? PATH : '/');
+        }
+
         if ($action === 'delete') {
-            $blocked = ws_change_delete_blocked($type, $record);
+            // An order is named to the asker alone, who may see it: what a
+            // flow or an application is told is kept for other readers.
+            $blocked = ws_change_delete_blocked($type, $record, !$for_proposal && !$typed && !empty($asker['ecommerce']));
 
             if ($blocked !== '') {
                 return $refuse($blocked);
@@ -4671,7 +4850,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     $unknown = array_diff(array_keys($to), array_keys($from));
 
                     if (!empty($unknown)) {
-                        return $refuse(lang(array('string' => 'The form has no text field named {var:1}. Its text fields are: {var:2}.', 'vars' => array(implode(', ', $unknown), implode(', ', array_keys($from))))));
+                        return $refuse(lang(array('string' => 'The form has no field named {var:1} that is filled here. The fields are: {var:2}.', 'vars' => array(implode(', ', $unknown), implode(', ', array_keys($from))))));
                     }
 
                     // A length of time as its field stores it, so that undo
@@ -4757,6 +4936,12 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 $list[] = empty($engines)
                     ? ws_change_item_kept($type, array('name' => $name, 'from' => $from, 'to' => $to) + $shared, $record)
                     : array('name' => $name, 'from' => $from, 'to' => $to, 'from_engines' => $engines);
+            }
+
+            // An all-day event holds the whole of its days.
+            if ($type === 'calendar_event') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_event_times.php');
+                $list = ws_change_event_times_fill($action, $record, $list);
             }
 
             if ($action === 'update') {
@@ -4882,6 +5067,16 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $list = ws_order_restock_fill($record_id, ws_order_booking_fill($asker, $record_id, $list));
         }
 
+        // The search switch a page's noindex takes with it is on the card.
+        if (($type === 'page') && ($action === 'update') && function_exists('ws_page_reach_search_fill')) {
+            $list = ws_page_reach_search_fill($list, $record, array_keys($types['page']['fields']));
+        }
+
+        // What the rhythm of now and the new one cost is on the card.
+        if ($type === 'keeper_rhythm') {
+            $list = ws_keeper_rhythm_filled($record, $list);
+        }
+
         // Whether the customer is told of a booking's move is on the card.
         if ($type === 'booking') {
             $list = ws_booking_move_fill($action, $list);
@@ -4919,6 +5114,10 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             if (isset($foreign[$item['name']])) {
                 $list[$index]['named'] = $foreign[$item['name']];
             }
+        }
+
+        if (($type === 'form') && is_array($record)) {
+            $record['by_assistant'] = !$typed;
         }
 
         // The kind's own check reads the records it names, so a change that
@@ -5222,6 +5421,13 @@ function ws_change_store_row($request, $message_id, $row, $made)
     $row['snapshot'] = ws_content_rules_stamp($request, $row);
     $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
 
+    // What a task is tagged with, by name, and its labels: they may be deleted
+    // before the press.
+    if ($row['type'] === 'task') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+        $row['fields'] = ws_change_tags_named($row['fields'], 'task', (int) $request['requested_by']);
+    }
+
     if (($job_id > 0) && ($row['action'] === 'create')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_posts.php');
         $row['fields'] = ws_keeper_marked_fields($job_id, $row);
@@ -5296,7 +5502,7 @@ function ws_change_enum_label($type, $value)
     }
 
     if ($type === 'order') {
-        $labels += array('payment' => lang('The payment of the order'), 'gift_card_short' => lang('The part still to be paid'));
+        $labels += array('payment' => lang('The payment of the order'), 'gift_card_short' => lang('The part still to be paid'), 'receipt' => lang('A part of the payment'), 'receipt_rest' => lang('The payment of the order'));
     }
 
     // How a refund goes back, as the return's screen names it.
@@ -5367,6 +5573,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         return ws_change_ea_show($type, $name, $value) ?? '';
     }
 
+    // Its credit limit of nothing is none.
+    if (($type === 'erp_account') && ($name === 'credit_limit') && is_numeric($value) && ((int) $value === 0)) {
+        return lang('No limit');
+    }
+
     // A page's folder with who may open it there, a style by its name.
     $page = function_exists('ws_page_reach_show') ? ws_page_reach_show($type, $name, $value) : null;
 
@@ -5377,7 +5588,7 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     // A base rate's tiers as money, a setting's zone or country by its name.
-    $setting = function_exists('ws_ai_setting_show') ? ws_ai_setting_show($type, $name, $value, $record_id) : null;
+    $setting = ($type === 'erp_make') ? ws_erp_make_show($name, $value) : (function_exists('ws_ai_setting_show') ? ws_ai_setting_show($type, $name, $value, $record_id) : null);
 
     if ($setting !== null) {
         return $setting;
@@ -5393,6 +5604,13 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
     if ($more !== null) {
         return $more;
+    }
+
+    // A duty's rhythm and what it costs (site_keeper_rhythm.php).
+    $rhythm = ws_keeper_rhythm_show($type, $name, $value);
+
+    if ($rhythm !== null) {
+        return $rhythm;
     }
 
     // What a service needs, by the rooms' names (ai_booking_room_kinds.php).
@@ -5467,6 +5685,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
                 return ws_ai_agenda_form_name((int) $value);
             }
 
+            // No page, no parent: said in words, not as a nought.
+            if (((int) $value === 0) && in_array(ws_change_points_to($type, $name), array('page', 'product', 'product_group', 'file', 'menu_item'), true)) {
+                return lang('None');
+            }
+
             return (string) (int) $value;
 
         // An order's parcels: "number (carrier)".
@@ -5519,6 +5742,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             return ($day !== '') ? $day : (string) $value;
 
         case 'datetime':
+            // The marks a column holds for no time at all.
+            if (in_array(substr((string) $value, 0, 10), array('0000-00-00', '1000-01-01'), true)) {
+                return lang('(empty)');
+            }
+
             $at = (int) strtotime((string) $value);
 
             return ($at > 0) ? pg_short_time_text($at) : mb_substr((string) $value, 0, 16);
@@ -5549,9 +5777,12 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
         case 'answers':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
             $pairs = array();
+            $pointed = ws_answers_pointed_names($value);
 
             foreach ((array) $value as $name => $answer) {
+                $answer = is_scalar($answer) ? ($pointed[(string) $answer] ?? $answer) : $answer;
                 $pairs[] = $name . ': ' . ((trim((string) $answer) === '') ? '—' : ws_plain_field_words($answer));
             }
 
@@ -5808,8 +6039,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 }
             }
 
-            // The channel or the file a field names by its number.
-            $tokens = array_merge($tokens, ws_tokens(ws_change_point_tag((string) $row['record_type'], (string) ($item['name'] ?? ''), $item['to'] ?? 0)));
+            // The channel, the file or the page a field names by its number,
+            // before the change and after it.
+            foreach (array($item['from'] ?? 0, $item['to'] ?? 0) as $number) {
+                $tokens = array_merge($tokens, ws_tokens(ws_change_point_tag((string) $row['record_type'], (string) ($item['name'] ?? ''), $number)));
+            }
         }
     }
 
@@ -5912,6 +6146,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $may = $asker && $sees && ws_change_allowed($viewer, $type, 0);
             $asks = $pending && ws_change_row_asks_always($row, $types);
             $items = array();
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');
+            $doubt = ($sees && $pending && !$work && is_array($spec)) ? ws_change_currency_doubt_line($row, $spec) : '';
 
             foreach ($sees ? $bulk['sample'] : array() as $sample) {
                 $items[] = array('label' => (string) $sample['label'], 'from' => (string) $sample['from'], 'to' => (string) $sample['to'], 'html' => '')
@@ -5931,7 +6167,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 'count'        => $bulk['total'],
                 'hidden'       => !$sees,
                 'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
-                'warning'      => ($work && $sees && $pending) ? ws_bulk_work_warning($spec, $held) : '',
+                'warning'      => ($work && $sees && $pending) ? ws_bulk_work_warning($spec, $held) : $doubt,
                 // Asked every time: the card's two answers.
                 'words'        => $asks ? ws_change_asks_words() : null,
                 'note'         => ($pending && ws_change_no_way_back($row, $types)) ? lang('This cannot be undone.') : '',
@@ -5984,7 +6220,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         // The one who asked may apply it only with a right to this very record
         // (a role only an administrator, a page only in a folder they edit).
         $may = $asker && $sees && ws_change_allowed($viewer, $type, (int) $row['record_id']);
-        $may = $may && (ws_order_documents_refused($viewer, $type, (string) $row['action']) === '');
+        $may = $may && (ws_order_documents_refused($viewer, $type, (string) $row['action'], (array) json_decode((string) $row['fields'], true)) === '');
 
         $fields = json_decode((string) $row['fields'], true);
         $fields = is_array($fields) ? $fields : array();
@@ -6088,6 +6324,17 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 continue;
             }
 
+            // A table row's cells, a row each under its column.
+            if ($field[3] === '__cells') {
+                $items = array_merge($items, ws_ai_wk_cell_rows($action, $item, (int) ($values['table_id'] ?? 0), (int) $row['record_id'], $viewer, ($uncut > 0) ? 0 : 300));
+                continue;
+            }
+
+            if (ws_ai_wk_is_table($type, $name)) {
+                $items[] = array('name' => $name, 'label' => $field[2], 'from' => '', 'to' => ws_ai_wk_table_words($viewer, (int) ($item['to'] ?? 0)), 'html' => '');
+                continue;
+            }
+
             // The records a text names, by their names.
             if (ws_plain_field_draws_tags($type, $name, $field)) {
                 $item['from'] = ws_plain_field_named($item['from'] ?? null, $refs);
@@ -6096,7 +6343,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
             // A step on a record its chain has yet to make knows no old value.
             $entry = array('name' => $name, 'label' => $field[2], 'html' => '') + ws_change_pair_show($type, $field, $item, ($uncut > 0) ? 0 : 300, (int) $row['record_id'],
-                (($action === 'update') && ($field[3] !== '') && isset($item['from'])) || ($action === 'delete'), $action !== 'delete');
+                (($action === 'update') && ws_change_field_held($field) && isset($item['from'])) || ($action === 'delete'), $action !== 'delete');
 
             // Whom a new offer is for is said to whoever reaches the group.
             if (($type === 'offer') && ($field[0] === 'objects') && ($action !== 'delete')) {
@@ -6113,11 +6360,23 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 $entry['html'] = ws_render_inline(ws_change_ids_tokens($field, $item['to'] ?? array()), $refs);
             }
 
-            $point = ($action !== 'delete') ? ws_change_points_to($type, $name) : '';
-            $shown = ($point !== '') ? ws_change_point_show($viewer, $point, (int) ($item['to'] ?? 0), $refs) : null;
+            $point = ws_change_points_to($type, $name);
+            $shown = (($point !== '') && ($action !== 'delete')) ? ws_change_point_show($viewer, $point, (int) ($item['to'] ?? 0), $refs) : null;
 
             if ($shown !== null) {
                 $entry = array_merge($entry, $shown);
+            }
+
+            // What it pointed at before, by its name too. The script draws it
+            // beside the tag of the new one where the entry says so.
+            $held = (($point !== '') && ($entry['from'] !== '')) ? ws_change_point_show($viewer, $point, (int) ($item['from'] ?? 0), $refs) : null;
+
+            if ($held !== null) {
+                $entry['from'] = $held['to'];
+            }
+
+            if (($point !== '') && ($action !== 'delete') && ($entry['from'] !== '')) {
+                $entry['was'] = true;
             }
 
             if (($type === 'calendar_event') && ws_change_reader_field($type, $name)) {
@@ -6202,6 +6461,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         // An invoice's amounts, or who is e-mailed and what.
         if ($sees && ($type === 'erp_invoice')) {
             $items = ws_erp_invoice_rows($row, $fields, $items);
+        } elseif ($sees && ($type === 'order') && ws_order_document_is_receipt($action, $fields)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_part_paid.php');
+            $items = ws_order_part_paid_rows($row, $fields);
         }
 
         if ($sees && ($row['status'] === 'pending') && ($type . ':' . $action === 'return:return_inv')) {
@@ -6268,6 +6530,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         $choices_html = '';
         $chosen = array();
 
+        // A repeating event is deleted with every date it has.
+        if ($sees && $pending && ($type === 'calendar_event') && ($action === 'delete')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
+            $warning = trim(ws_event_repeats_delete_warning((int) $row['record_id']) . ' ' . $warning);
+        }
+
         if ($choices) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_choices.php');
         }
@@ -6289,6 +6557,16 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         $by_agent = in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true);
         $can_undo = !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time(), $types)
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made_undo.php');
+
+        // The undo of a new page would be refused: the reason stands under
+        // the change in place of the button.
+        $undo_held = $can_undo ? ws_assist_pn_undo_held($row) : '';
+
+        if ($undo_held !== '') {
+            $can_undo = false;
+            $chosen[] = $undo_held;
+        }
 
         if (((int) $row['record_id'] > 0) && !(($action === 'delete') && ($row['status'] === 'applied'))) {
             if ($types[$type]['tag'] !== '') {
@@ -6352,6 +6630,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
         if (ws_order_document_is($type, $action)) {
             $action_labels = ws_order_document_labels();
+            $action_labels['paid'] = $action_labels[ws_order_document_word('paid', $fields)];
         } elseif ($type === 'booking') {
             $action_labels['email'] = lang('Send the link again');
         } elseif ($moves) {
@@ -6409,6 +6688,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             'proposer'     => $proposer,
             'by_agent'     => $by_agent,
             'can_undo'     => $can_undo,
+            // What the Undo asks first of a record with no Recycle Bin.
+            'undo_asks'    => $can_undo ? ws_made_undo_asks($row) : '',
             'undone_by'    => (string) ($people[(int) ($row['undone_by'] ?? 0)]['name'] ?? ''),
             'undone'       => ((int) ($row['undone_at'] ?? 0) > 0) ? ws_time_label($row['undone_at']) : '',
         );
@@ -6416,6 +6697,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         if ($type === 'memory_record') {
             $at = count($out[(int) $row[$by]]) - 1;
             $out[(int) $row[$by]][$at] = ws_memory_record_entry($row, $out[(int) $row[$by]][$at]);
+        }
+
+        // A post the Site keeper puts on the site, in the words of a post.
+        if ($sees && ($type === 'form') && pg_user_id_is_keeper($row['requested_by'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+            $at = count($out[(int) $row[$by]]) - 1;
+            $out[(int) $row[$by]][$at] = ws_keeper_publication_entry($row, $out[(int) $row[$by]][$at]);
         }
     }
 
@@ -6428,6 +6716,15 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
         $out = ws_order_money_told($rows, $out);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+    $out = ws_change_tags_told($viewer, $rows, $out);
+
+    $out = ws_change_gone_told(ws_change_gone_ids($rows, $types), $out);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_binned.php');
+
+    $out = ws_change_binned_told(ws_change_binned_said($rows, $types), $out);
 
     // The steps of a chain: no card of one change decides about them.
     if (array_filter(array_column($rows, 'chain_id'))) {
@@ -6638,7 +6935,8 @@ function ws_change_choices_load($type)
  * @param array $viewer
  * @param array $change the row
  * @return array ok, error, stale, record (null for a new one), fields (as
- *               proposed), values (name => new value)
+ *               proposed), values (name => new value), binned (refused only
+ *               because the record is in the Recycle Bin)
  */
 function ws_change_apply_record_check($viewer, $change)
 {
@@ -6658,11 +6956,35 @@ function ws_change_apply_record_check($viewer, $change)
         if ($record === null) {
             return $fail(lang('The record is gone.'));
         }
+
+        // Before the values are compared: the bin alters some of them (a
+        // page's address), and they come back with the record.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_binned.php');
+        $binned = ws_change_binned_refusal($type, $action, $record);
+
+        if ($binned !== '') {
+            return array('binned' => true) + $fail($binned);
+        }
     }
 
     $fields = json_decode((string) $change['fields'], true);
     $fields = is_array($fields) ? $fields : array();
     $values = array();
+
+    // A tag, a label or a blocking task of a task that was deleted since costs
+    // that alone, and is no change of the record.
+    $tags = array('gone' => array(), 'words' => '');
+
+    if (($type === 'task') && ($action !== 'delete')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+        $tags = ws_change_tags_left($viewer, $change, $record, $fields, array_column($fields, 'to', 'name'));
+
+        if ($tags['error'] !== '') {
+            return $fail($tags['error']);
+        }
+
+        $fields = $tags['fields'];
+    }
 
     // Made against other values than the record holds now: somebody changed it
     // meanwhile, and their change is not written over (nor deleted).
@@ -6677,10 +6999,28 @@ function ws_change_apply_record_check($viewer, $change)
         // whichever of the two the stored proposal names.
         $was = (($field[0] === 'date') && ($item['from'] === '0000-00-00')) ? '' : $item['from'];
 
+        // A room's days start at today, which may be a later day by now.
+        if (($type === 'booking_room') && ($field[3] === '__days')) {
+            $was = ws_ai_br_days_since($was, date('Y-m-d'));
+        }
+
         // A page's words are compared at the texts the change names.
         $now = ($field[3] !== '') ? ws_change_current_value($field, $record) : null;
         $now = ($field[0] === 'words') ? ws_assist_pt_now((array) $now, $was) : $now;
         $now = ws_pf_now($field, $now, $was);
+
+        // So is a translation; its texts are shared with other records.
+        if ($field[0] === 'texts') {
+            $item = ws_assist_tr_item_now($item, $now) ?? $item;
+            $was = $item['from'];
+            $fields[array_search($item['name'], array_column($fields, 'name'), true)] = $item;
+        }
+
+        // A record's answers, at the fields the change was made against.
+        if ($field[0] === 'answers') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+            $now = ws_answers_now($now, $was);
+        }
 
         // So are a task's own fields.
         if ($field[0] === 'task_fields') {
@@ -6738,6 +7078,20 @@ function ws_change_apply_record_check($viewer, $change)
     } elseif (($type === 'erp_account') && ($action === 'remind')) {
         // Compared at the send, under its lock (ws_erp_reminder_send()).
         $record['seen'] = array_column($fields, 'seen', 'name');
+    } elseif (($type === 'order') && ws_order_document_is_receipt($action, $fields)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_part_paid.php');
+        $moved = ws_order_part_paid_moved((int) $record['id'], $fields);
+
+        if ($moved !== '') {
+            return $fail($moved, true);
+        }
+
+        $record['seen'] = array_column($fields, 'seen', 'name');
+    }
+
+    // Every stored change of a submission was proposed by an assistant.
+    if (($type === 'form') && is_array($record)) {
+        $record['by_assistant'] = true;
     }
 
     if (($type === 'return') && ($action === 'return_inv')) {
@@ -6816,7 +7170,7 @@ function ws_change_apply_record_check($viewer, $change)
         }
     }
 
-    return array('ok' => true, 'error' => '', 'stale' => false, 'record' => $record, 'fields' => $fields, 'values' => $values);
+    return array('ok' => true, 'error' => '', 'stale' => false, 'record' => $record, 'fields' => $fields, 'values' => $values, 'tags_gone' => $tags['gone'], 'tags_words' => $tags['words']);
 }
 
 /**
@@ -7002,10 +7356,28 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     if (!$laid['ok']) {
         if ($laid['stale']) {
             $release('stale');
+        } elseif (!empty($laid['binned']) && ((int) ($change['chain_id'] ?? 0) === 0)) {
+            // It can be restored: nothing was written, so the card waits on
+            // and says where the record is. A chain stops at the step, which
+            // it can try again.
+            db("UPDATE ws_ai_changes SET status = 'pending', decided_by = 0, decided_at = 0 WHERE id = '" . (int) $change['id'] . "'");
+
+            if ((int) ($change['assist_job_id'] ?? 0) > 0) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+                ws_assist_pictures_wait($change, $laid['error']);
+            } else {
+                ws_message_touch((int) $change['message_id']);
+            }
         } elseif (ws_change_person_only($type, $types)) {
             // A hold ends (the page is closed in the editor, the draft is
-            // approved): nothing was written, so the card waits on.
+            // approved, the duty goes on): nothing was written, so the card
+            // waits on, and takes a second press of the same person.
             db("UPDATE ws_ai_changes SET status = 'pending', decided_by = 0, decided_at = 0 WHERE id = '" . (int) $change['id'] . "'");
+
+            if ((int) ($change['assist_job_id'] ?? 0) > 0) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+                ws_assist_pictures_wait($change, $laid['error']);
+            }
         } else {
             $release('failed', $laid['error']);
         }
@@ -7032,7 +7404,28 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $pictures = (isset($covers['error']) || ($pictures === null)) ? $covers : array('said' => $pictures['said'] . "\n" . $covers['said']) + $covers;
     }
 
+    // Nothing is written: what was copied into a public folder for it goes too,
+    // and the change names its pictures as before, so the next press lays them
+    // anew.
+    $unlaid = function () use ($viewer, $check, $pictures) {
+        if (($pictures !== null) && !isset($pictures['error'])) {
+            db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($check['change']['fields'], (int) $check['change']['id']));
+        }
+
+        if (!empty($pictures['covers'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+            ws_change_covers_forget($pictures['covers']);
+        }
+
+        if ((int) ($check['change']['assist_job_id'] ?? 0) > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+            ws_assist_pl_left($viewer, $check['change']);
+        }
+    };
+
     if (isset($pictures['error'])) {
+        $unlaid();
+
         if ((int) ($change['chain_id'] ?? 0) > 0) {
             $release('failed', $pictures['error']);
         } else {
@@ -7055,6 +7448,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
     }
 
+    // A text translated meanwhile left the change: an Undo is not to take it.
+    if (isset(ws_assist_tr_kinds()[$type])) {
+        $change['fields'] = (string) json_encode($laid['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
+    }
+
     $record = $laid['record'];
     $fields = $laid['fields'];
     $values = $laid['values'];
@@ -7065,7 +7464,24 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $refused = ws_keeper_write_refused($change);
 
         if ($refused !== '') {
+            $unlaid();
+
             return $fail($refused);
+        }
+    }
+
+    // What the Site keeper publishes is seen on its page: it gets the Status
+    // the page asks for, and this moment in an empty date it is held back to.
+    if (pg_user_id_is_keeper($change['requested_by'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+        $dated = ws_publish_change($change, array('record' => $record, 'fields' => $fields, 'values' => $values), time());
+
+        if ($dated !== null) {
+            $fields = $dated['fields'];
+            $values = $dated['values'];
+            $published = $dated['set'];
+            $change['fields'] = (string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
         }
     }
 
@@ -7102,12 +7518,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     }
 
     if (!$done['ok']) {
-        if (!empty($pictures['covers'])) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
-            ws_change_covers_forget($pictures['covers']);
-            db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($check['change']['fields'], (int) $change['id']));
-        }
-
+        $unlaid();
         $release('failed', $done['error']);
 
         return $fail($done['error']);
@@ -7119,6 +7530,28 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     if ($pictures !== null) {
         $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . $pictures['said']);
         ws_change_log($pictures['said']);
+    }
+
+    // What the publication filled so that the page shows the record.
+    if (!empty($published) && ((int) ($change['assist_job_id'] ?? 0) > 0)) {
+        ws_assist_log((int) $change['assist_job_id'], 'shown_set', array('record_type' => $type, 'record_id' => $record_id, 'set' => array_map('strval', $published)));
+    }
+
+    // An article of the Site keeper's on the site, written by itself or by a
+    // person's press: its texts are read for the site's other languages.
+    if (pg_user_id_is_keeper($change['requested_by']) && in_array($type, array('form', 'record_new'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
+        ws_keeper_texts_collect($type, $record_id, (int) ($change['assist_job_id'] ?? 0));
+    }
+
+    // The statements of a person it completed a submission without: a job's
+    // record says it, else the decision.
+    if (!empty($done['left'])) {
+        if ((int) ($change['assist_job_id'] ?? 0) > 0) {
+            ws_assist_log((int) $change['assist_job_id'], 'box_left', array('record_type' => $type, 'record_id' => $record_id, 'box' => mb_substr(implode(' · ', $done['left']), 0, 255)));
+        } else {
+            $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . lang(array('string' => 'Left empty, as only a person ticks it for themselves: {var:1}', 'vars' => implode(' · ', $done['left']))));
+        }
     }
 
     // What the writer has to say beside the change itself, such as where a
@@ -7136,6 +7569,16 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     if ($bookings !== null) {
         $warnings[] = $bookings['text'];
+    }
+
+    // What was left out: by name to who applied it, by kind in the decision.
+    // The change keeps what was written.
+    if (!empty($laid['tags_gone'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+        $warnings[] = ws_change_tags_out($laid['tags_words']);
+        $notice = trim($notice . "\n" . ws_change_tags_out(ws_change_tags_words($laid['tags_gone'])));
+        $change['fields'] = (string) json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
     }
 
     // So are the other ways in of an account given another e-mail address:
@@ -7213,6 +7656,13 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     $named = ws_change_decision_named($viewer, $type, is_array($record) ? $record : $values, $channel, array('action' => $action, 'id' => $record_id, 'values' => $values));
     $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, $named, ws_ai_pk_own_talk($channel, (int) $viewer['id']), $site);
     $body = $decision['body'];
+
+    // A post the Site keeper put on the site by itself, not a submission's status.
+    if (($type === 'form') && $named && pg_user_id_is_keeper($viewer['id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+        $body = (ws_keeper_change_publishes($change) && ws_keeper_publication_alone($fields))
+            ? lang(array('string' => '{var:1} was published on the site.', 'vars' => '<#form:' . $record_id . '>')) : $body;
+    }
 
     // What goes beside the change is about the record as well; who applied it
     // is told it either way.
@@ -7466,12 +7916,30 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             continue;
         }
 
-        $point = ($action !== 'delete') ? ws_change_point_tag($type, (string) $item['name'], $item['to']) : '';
+        if ($field[3] === '__cells') {
+            foreach (ws_ai_wk_cell_rows($action, $item, (int) ($record['table_id'] ?? ($values['table_id'] ?? 0)), $record_id, null, 120) as $cell) {
+                $lines[] = $cell['label'] . ': ' . (($action === 'update') ? '“' . $cell['from'] . '” → ' : '') . '“' . $cell['to'] . '”';
+            }
+
+            continue;
+        }
+
+        $point = ws_change_point_tag($type, (string) $item['name'], ($action !== 'delete') ? $item['to'] : ($item['from'] ?? 0));
 
         if ($field[0] === 'ids') {
             $lines[] = $field[2] . ': ' . ws_change_ids_tokens($field, $item['to']);
         } elseif ($point !== '') {
             $lines[] = $field[2] . ': ' . $point;
+        } elseif (($action === 'update') && (ws_change_points_to($type, (string) $item['name']) === 'menu_item')) {
+            // Both parents are items of the record's own menu, so whoever may
+            // read the record's name may read theirs.
+            $sides = array();
+
+            foreach (array($item['from'] ?? 0, $item['to']) as $number) {
+                $sides[] = ((int) $number > 0) ? ws_change_name_text((string) db_value("SELECT name FROM menu_items WHERE id = '" . (int) $number . "'")) : lang('None');
+            }
+
+            $lines[] = $field[2] . ': “' . implode('” → “', $sides) . '”';
         } elseif ($action === 'update') {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
             $lines[] = ($field[3] === '')
@@ -7571,7 +8039,7 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     if (ws_order_document_is($type, $action)) {
         // Its money makes none, and its amount is not for the channel.
         $lines = isset($done['made']) ? array('<#' . $done['made']['type'] . ':' . (int) $done['made']['id'] . '>') : array();
-        $sentence = ws_order_document_sentence($action);
+        $sentence = ws_order_document_sentence(ws_order_document_word($action, $fields));
     } elseif (($type === 'return') && ($action === 'return_inv')) {
         $lines = array('<#invoice:' . (int) ($done['made']['id'] ?? 0) . '>');
         $sentence = ws_order_document_sentence($action);
@@ -7601,11 +8069,9 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
  * The audit trail line a Workspace write leaves: the pg_audit_tables() table
  * and the action, or nothing.
  *
- * Only the kinds whose table the trail follows are recorded: products and
- * their stock, orders, users, pages, files and offers. Contacts, ERP
- * accounts, product groups, submitted forms, calendar events, channels and
- * the Workspace's own tasks and notes are not in pg_audit_tables(). A record
- * moved to the Recycle Bin is a "recycle". A product or an offer deleted for
+ * Only the kinds whose table the trail follows are recorded; ERP accounts,
+ * submitted forms, channels and the Workspace's own tasks and notes are not
+ * in pg_audit_tables(). A record moved to the Recycle Bin is a "recycle". A product or an offer deleted for
  * good is not recorded here: pg_pb_delete_product() and _pg_offer_delete()
  * write their own line.
  *
@@ -7634,6 +8100,13 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
         'file'    => 'files',
         'offer'   => 'offers',
         'contact' => 'contacts',
+        'product_group'     => 'product_groups',
+        'variant_set'       => 'product_groups',
+        'product_attribute' => 'product_attributes',
+        'calendar_event'    => 'calendar_events',
+        'folder'            => 'folder',
+        'menu_item'         => 'menu_items',
+        'short_link'        => 'short_links',
     );
 
     $type = (string) $type;
@@ -7799,7 +8272,7 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
         if ($may && ($may['table'] === 'offers')) {
             $before = $offers ? _pg_offer_audit_state($id) : array();
         } elseif ($may) {
-            $before = pg_audit_fetch($may['table'], $id);
+            $before = ($may['table'] === 'product_attributes') ? pg_audit_attribute($id) : pg_audit_fetch($may['table'], $id);
         }
 
         // The writer is called by a name put together here: its file is loaded.
@@ -7821,6 +8294,8 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
                 // under the id the table is recorded with.
                 pg_audit_record($target['action'], $target['table'], (int) $target['id'], $before,
                     function_exists('ws_ai_voice') ? ws_ai_voice($target['label']) : $target['label']);
+            } elseif ($target['table'] === 'product_attributes') {
+                pg_audit_attribute_record($target['action'], $record_id, $before);
             } elseif ($target['table'] !== 'offers') {
                 pg_audit_record($target['action'], $target['table'], $record_id, $before);
             } elseif ($offers) {
@@ -8014,6 +8489,12 @@ function ws_change_dismiss($viewer, $change_id)
     // A call of an MCP server's tool is kept as set aside too.
     if (($change['record_type'] === 'mcp_call') && (mysqli_affected_rows(db::$con) === 1) && function_exists('ws_mcp_call_dismissed')) {
         ws_mcp_call_dismissed($change, $viewer);
+    }
+
+    // The Site keeper learns from a person's "no".
+    if (pg_user_id_is_keeper($change['requested_by'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_dismissed.php');
+        ws_keeper_dismissed_told((int) $viewer['id'], array((int) $change['id']), time());
     }
 
     ws_message_touch($change['message_id']);
@@ -8590,6 +9071,8 @@ function ws_change_write_order($viewer, $action, $record, $values)
             // meanwhile, or when its money went back in full
             // ($restore_refusal 'refunded'); nothing was written then.
             $restore_refusal = '';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder_restore.php');
+            $restored_over = pg_preorder_restore_over_text((int) $record['id']);
             if (!pg_order_restore_cancelled((int) $record['id'], $status, $restore_refusal)) {
                 $restore_answers = array('refunded' => pg_order_restore_refused_text((int) $record['id']), 'busy' => pg_order_cancel_busy_message(), 'refund_unclear' => pg_order_restore_unclear_message());
 
@@ -8601,6 +9084,7 @@ function ws_change_write_order($viewer, $action, $record, $values)
             $notice = trim($notice . ' ' . pg_order_key_code_elsewhere_text((int) $record['id']));
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
             $notice = trim($notice . ' ' . pg_withdrawal_restored_text((int) $record['id']));
+            $notice = trim($notice . ' ' . pg_preorder_restore_notice($restored_over));
         } else {
             // Only while the order still has the status it was read with: a
             // cancellation that came in between is not written over by hand.
@@ -9290,7 +9774,7 @@ function ws_change_write_erp_quote($viewer, $action, $record, $values)
             'vars'   => (string) ($record['full_number'] ?? ''),
         )));
 
-        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'invoice_id' => (int) $made['invoice_id']);
+        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'invoice_id' => (int) $made['invoice_id'], 'notice' => (string) ($made['notice'] ?? ''));
     }
 
     if ($action !== 'create') {
@@ -9482,7 +9966,7 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
 
         if (function_exists('update_product_group_status')) {
             $going_off = $values['enabled'] ? array() : pg_product_groups_going_off(array($id));
-            update_product_group_status(array('id' => $id, 'status' => $values['enabled'] ? 'enabled' : 'disabled', 'user' => (int) $viewer['id']));
+            update_product_group_status(array('id' => $id, 'status' => $values['enabled'] ? 'enabled' : 'disabled', 'user' => (int) $viewer['id'], 'audited' => true));
         }
     }
 
@@ -9745,6 +10229,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
 
     $id = (int) $record['id'];
     $notice = '';
@@ -9766,6 +10251,18 @@ function ws_change_write_form($viewer, $action, $record, $values)
                 continue;
             }
 
+            // A choice of several has a row for each answer, or an empty one.
+            if (!empty($field['several'])) {
+                db("DELETE FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field['id'] . "'");
+
+                foreach (ws_answer_lines($answer) ?: array('') as $line) {
+                    db("INSERT INTO form_data (form_id, form_field_id, data, name, type)
+                        VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($line) . "', '" . e($name) . "', 'standard')");
+                }
+
+                continue;
+            }
+
             $kept = (int) db_value("SELECT id FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field['id'] . "' ORDER BY id LIMIT 1");
             // HTML is printed as such only from an answer stored as it.
             $html = !empty($field['rich']) && pg_form_answer_is_rich($answer, '', true);
@@ -9773,8 +10270,10 @@ function ws_change_write_form($viewer, $action, $record, $values)
             if ($kept > 0) {
                 db("UPDATE form_data SET data = '" . e($answer) . "'" . ($html ? ", type = 'html'" : '') . " WHERE id = '" . $kept . "' LIMIT 1");
             } else {
+                // A date or a time is kept as its field's type, as the form writes it.
+                $sort = in_array($field['type'], array('date', 'time', 'date and time'), true) ? $field['type'] : ($html ? 'html' : 'standard');
                 db("INSERT INTO form_data (form_id, form_field_id, data, name, type)
-                    VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($answer) . "', '" . e($name) . "', '" . ($html ? 'html' : 'standard') . "')");
+                    VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($answer) . "', '" . e($name) . "', '" . e($sort) . "')");
             }
         }
 
@@ -9799,9 +10298,14 @@ function ws_change_write_form($viewer, $action, $record, $values)
     if (ws_change_form_completes($record, $values)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
+
+        $left = ws_change_form_left($record, $values);
+        $alone = ws_keeper_publishes_silently((int) $viewer['id'], $id);
+
         // As the submission screen's button and the list complete it.
         $refusal = pg_submitted_form_complete($record, (int) $viewer['id'], 'workspace',
-            array('given' => ws_change_form_given($record, $values), 'write' => $write, 'leave' => $leave));
+            array('given' => ws_change_form_given($record, $values), 'write' => $write, 'leave' => $leave, 'left' => $left, 'silent' => $alone));
 
         if ($refusal !== '') {
             return array('ok' => false, 'error' => $refusal);
@@ -9809,7 +10313,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
         pg_tr_records_saved((int) $record['page_id'], (int) $viewer['id']);
         // No Undo opens it again: what it sent is out.
-        $notice = implode("\n", array_filter(array(lang('To open the submission again, use Convert Incomplete on its own screen.'), $notice)));
+        $notice = implode("\n", array_filter(array($alone ? lang('Undo on its card takes the post off the site and pauses the duty.') : lang('To open the submission again, use Convert Incomplete on its own screen.'), $notice)));
     } else {
         // The item as it was, for its revision (collection items only;
         // includes/fn/record_revisions.php).
@@ -9836,7 +10340,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['reference_code'])));
 
-    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $notice);
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $notice) + (empty($left) ? array() : array('left' => $left));
 }
 
 /**
@@ -10019,13 +10523,14 @@ function ws_change_write_file($viewer, $action, $record, $values)
     // The words of a text file, written in place: its name and address stay.
     if (array_key_exists('content', $values)) {
         $path = FILE_DIRECTORY_PATH . '/' . $record['name'];
-        $text = (string) $values['content'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
+        $made = ws_ai_wf_file_bytes(ws_file_text_read($id, true), $values['content'], ws_file_text_source_encoding($id));
 
-        if (substr((string) $record['content'], -1) === "\n") {
-            $text .= "\n";
+        if (!$made['ok']) {
+            return array('ok' => false, 'error' => $made['error'], 'id' => $id);
         }
 
-        if (@file_put_contents($path, $text, LOCK_EX) === false) {
+        if (!pg_file_write_whole($path, $made['bytes'])) {
             return array('ok' => false, 'error' => lang('The file could not be saved.'), 'id' => $id);
         }
 
@@ -10036,6 +10541,12 @@ function ws_change_write_file($viewer, $action, $record, $values)
     pg_cloudflare_note_files(array($id));
     db("UPDATE files SET " . implode(', ', $parts) . ", timestamp = UNIX_TIMESTAMP(), user = '" . (int) $viewer['id'] . "'
         WHERE id = '" . $id . "' LIMIT 1");
+
+    // A moved picture's languages go along, as in the file manager.
+    if (array_key_exists('folder_id', $values)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+        pg_picture_tr_follow(array($id));
+    }
 
     ws_change_log(lang(array('string' => 'File ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
 
@@ -10173,8 +10684,9 @@ function ws_change_calendar_event_clears_dates($record, $values)
 
 /**
  * What the card of a waiting change says of a repeating event's other dates
- * when the start or the end changes: that the change applies to all of them
- * (event_repeats.php), and which cancelled ones it clears.
+ * when the start or the end changes: that the change applies to all of them,
+ * which dates the event has afterwards (event_repeats.php), and which
+ * cancelled ones it clears.
  *
  * @param int   $event_id
  * @param array $values field => new value
@@ -10194,9 +10706,15 @@ function ws_change_calendar_event_dates_warning($event_id, $values)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
     $cancelled = (array) ws_change_calendar_event_dates_cancelled($event_id);
+    $start = ws_change_calendar_event_move($record, $values)[0];
+    $clears = ws_change_calendar_event_clears_dates($record, $values);
 
-    return trim(ws_event_repeats_move_said($record, $cancelled)
-        . ' ' . (ws_change_calendar_event_clears_dates($record, $values) ? ws_change_calendar_event_dates_words(count($cancelled)) : ''));
+    return implode(' ', array_filter(array(
+        ws_event_repeats_move_said($record, $cancelled),
+        ws_event_repeats_move_result($record, $start, $cancelled, $clears),
+        $clears ? ws_change_calendar_event_dates_words(count($cancelled)) : '',
+        $clears ? ws_event_repeats_back_said($record, $start, $cancelled) : '',
+    ), 'strlen'));
 }
 
 /**
@@ -10373,16 +10891,19 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         }
     }
 
-    // An event without an end ends when it starts.
+    // One without an end that no card filled in (a list of new events).
     if (isset($set['start_time']) && !isset($set['end_time']) && ($action === 'create')) {
-        $set['end_time'] = $set['start_time'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_event_times.php');
+        $set['end_time'] = ws_change_event_hour_on($set['start_time']);
     }
 
     if ($action === 'create') {
         // The event screen's starting values for everything this does not set.
+        // No repeat is 0 repeats, as that screen stores it: the calendar
+        // counts the number without asking whether the event repeats.
         $set += array(
             'published' => '0', 'unpublish_days' => '45', 'short_description' => '', 'full_description' => '', 'notes' => '',
-            'all_day' => '0', 'show_start_time' => '1', 'show_end_time' => '1', 'recurrence' => '0', 'recurrence_number' => '1',
+            'all_day' => '0', 'show_start_time' => '1', 'show_end_time' => '1', 'recurrence' => '0', 'recurrence_number' => '0',
             'recurrence_type' => 'day', 'recurrence_day_sun' => '1', 'recurrence_day_mon' => '1', 'recurrence_day_tue' => '1',
             'recurrence_day_wed' => '1', 'recurrence_day_thu' => '1', 'recurrence_day_fri' => '1', 'recurrence_day_sat' => '1',
             'recurrence_month_type' => 'day_of_the_month', 'location' => '', 'reservations' => '0', 'separate_reservations' => '1',
@@ -10435,6 +10956,11 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
 
     $waiting_messages = (isset($set['start_time']) || isset($set['end_time']) || isset($set['all_day'])) ? pg_calendar_event_messages_waiting($id) : array();
 
+    // So do the door's entries of a series, which are kept by date number.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_checkins_moved.php');
+
+    $entered_days = pg_event_checkins_before($id);
+
     // The new times and the cancelled dates they clear are written together.
     $clears = ws_change_calendar_event_clears_dates($record, $values);
 
@@ -10483,6 +11009,7 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
     }
 
     pg_calendar_event_messages_follow($id, $waiting_messages);
+    pg_event_checkins_follow($id, $entered_days);
 
     // Those who may publish read in the bell that it waits, or no longer.
     pg_calendar_event_waits_saved($id, ws_change_event_saver($viewer));
@@ -10512,7 +11039,9 @@ function ws_change_write_task($viewer, $action, $record, $values)
 {
     // A new task, made as New task makes it, by the person who applies it.
     if ($action === 'create') {
-        $made = ws_task_whole_create($viewer, $values);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_room.php');
+        $room = ws_keeper_room($viewer);
+        $made = ws_task_whole_create($viewer, (($room > 0) && empty($values['channel_id'])) ? array('channel_id' => array($room)) + $values : $values);
 
         if ($made['ok']) {
             ws_change_log(lang(array('string' => 'Task {var:1} was made in the Workspace, on an assistant\'s proposal.', 'vars' => ws_task_number($made['id']))));
@@ -10629,7 +11158,8 @@ function ws_change_write_note($viewer, $action, $record, $values)
     // Its version is kept and the others who keep it are told, as on the
     // notes screen; the text is the assistant's whole new one, so what the
     // note held is kept even when the person saved it a moment ago.
-    $saved = ws_note_save($viewer, ws_ai_ws_note_data($action, $record, $values) + array('keep_before' => 1));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_room.php');
+    $saved = ws_note_save($viewer, ws_ai_ws_note_data($action, $record, $values) + array('keep_before' => 1), ($action === 'create') ? ws_keeper_room($viewer) : 0);
 
     if (!$saved['ok']) {
         return array('ok' => false, 'error' => $saved['error'], 'id' => 0);

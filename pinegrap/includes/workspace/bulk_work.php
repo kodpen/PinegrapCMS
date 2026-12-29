@@ -1128,7 +1128,10 @@ function ws_bulk_work_write($viewer, $change, $spec, &$state, $key)
 
     $undo = $done['undo'] ?? ws_bulk_work_changed($before, ws_bulk_work_state($type, $id));
     $state['undo'][$key] = array('id' => $id) + $undo;
-    $say('done');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_gone.php');
+
+    // Every reader of the card reads it: the kind of a tag left out, no name.
+    $say('done', empty($laid['tags_gone']) ? '' : ws_change_tags_out(ws_change_tags_words($laid['tags_gone'])));
 
     if (($type === 'task') && (count($state['lines']) < 30)) {
         $state['lines'][] = '<#task:' . $id . '>';
@@ -1313,11 +1316,17 @@ function ws_bulk_work_undo_allowed($viewer, $change)
 }
 
 /**
- * Puts back one row, unless a part the card wrote was changed since.
+ * Puts back one row, unless a part the card wrote was changed since. A task
+ * it made goes by the rule of one made alone (change_made_undo.php): it stays
+ * when somebody else worked on it.
  *
+ * @param array  $viewer
+ * @param string $type
+ * @param array  $one    id, before (none for a new record), after
+ * @param array  $change ws_ai_changes
  * @return array ok, error
  */
-function ws_bulk_work_back($viewer, $type, $one)
+function ws_bulk_work_back($viewer, $type, $one, $change)
 {
     $id = (int) $one['id'];
     $why = ws_bulk_work_reach($viewer, $type, $id);
@@ -1341,6 +1350,16 @@ function ws_bulk_work_back($viewer, $type, $one)
     }
 
     $record = ws_change_record($type, $id);
+
+    if (($type === 'task') && is_array($record)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made_undo.php');
+        $why = ws_made_undo_worked(array('record_type' => $type, 'record_id' => $id) + $change, $record, array());
+
+        if ($why !== '') {
+            return array('ok' => false, 'error' => $why);
+        }
+    }
+
     $why = ws_change_check($viewer, $type, $action, $record, $values);
 
     return ($why === '') ? ws_change_write($viewer, $type, $action, $record, $values, true) : array('ok' => false, 'error' => $why);
@@ -1370,7 +1389,7 @@ function ws_bulk_work_undo($viewer, $change)
 
     foreach (array_reverse(ws_bulk_work_undo_of($change), true) as $key => $one) {
         ws_task_taken_hold(true);
-        $back = ws_bulk_work_back($viewer, (string) $spec['type'], $one);
+        $back = ws_bulk_work_back($viewer, (string) $spec['type'], $one, $change);
         $taken = ws_task_taken_merge($taken, ws_task_taken_hold(false));
         $state['rows'][$key] = array(!empty($back['ok']) ? 'back' : 'kept', !empty($back['ok']) ? '' : (string) $back['error']);
         $error = !empty($back['ok']) ? $error : (string) $back['error'];

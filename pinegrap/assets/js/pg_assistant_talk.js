@@ -222,16 +222,25 @@
 
     // The talk's lines as rows, oldest first: a line, or a fold holding a
     // run of lines asked in another place than here. A line with no place
-    // stays with the run before it. The Workspace is a screen of the panel:
-    // its lines were asked in the same column. Pure.
+    // stays with the run before it, but for an assistant's own line that
+    // answers none of the run: an answer has its question's place, so this
+    // one tells of a note or a task, and its cards are not hidden there. The
+    // Workspace is a screen of the panel: its lines were asked in the same
+    // column. Pure.
     function rows(lines, here) {
         var out = [];
         var fold = null;
         var day = "";
+        var unplaced = false;
 
         lines.forEach(function (item) {
             if (item.day !== day) {
                 day = item.day;
+                fold = null;
+            }
+            if (item.mine) {
+                unplaced = !item.origin;
+            } else if (!item.origin && !unplaced && (item.mine === false) && !item.quiet) {
                 fold = null;
             }
 
@@ -321,6 +330,17 @@
         } catch (ignore) {
             // Kept for this page only.
         }
+    }
+
+    // The answers whose fill has to be read again, the newest most of them:
+    // those with no report yet, and those another tab told of (told: line
+    // id => a number). Pure.
+    function fillsToRead(lines, told, most) {
+        return lines.filter(function (item) {
+            return !!item.fill && (!item.fill.result || !!told[item.id]);
+        }).map(function (item) {
+            return item.id;
+        }).slice(-most);
     }
 
     // The lines in order, each id once.
@@ -784,7 +804,9 @@
             // What the holder's own place puts under an answer (the canvas:
             // the steps the answer ran on it).
             if (opts.under && !item.mine && !item.quiet) {
-                var own = opts.under(item);
+                var own = opts.under(item, function () {
+                    tellFilled(item.id);
+                });
                 if (own) {
                     node.appendChild(own);
                 }
@@ -2708,6 +2730,9 @@
         // brought; so while the talk is behind.
         var refreshing = false;
         var refreshNext = "";
+        // The answers another tab filled or undid since they were read here.
+        var filledThere = {};
+        var filledCount = 0;
 
         function refresh(always) {
             var open = lines.filter(function (item) {
@@ -2731,7 +2756,11 @@
             var before = JSON.stringify(lines);
             var since = written;
             var pressed = presses;
-            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), since: looked, again: open.concat(drawnOn(open)).join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
+            var toldThen = Object.assign({}, filledThere);
+            var again = open.concat((open.length < 20) ? fillsToRead(lines, filledThere, 20).filter(function (id) {
+                return open.indexOf(id) < 0;
+            }).slice(open.length - 20) : []);
+            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), since: looked, again: again.concat(drawnOn(again)).join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (got && moved(got)) {
@@ -2748,6 +2777,11 @@
                 caughtUp = since;
 
                 var brought = (got.again || []).concat(got.lines || []);
+                brought.forEach(function (item) {
+                    if (filledThere[item.id] === toldThen[item.id]) {
+                        delete filledThere[item.id];
+                    }
+                });
                 var after = designsNow(merge(brought, lines), brought);
                 after = takeReactions(after, got, pressed);
                 running = !!got.running;
@@ -2790,13 +2824,19 @@
         }
 
         // The tabs of one browser tell each other of a decision, of a New
-        // conversation and of a line sent; a tab entered again looks for
-        // itself (another browser, a phone).
+        // conversation, of a line sent and of a fill written or undone; a
+        // tab entered again looks for itself (another browser, a phone).
         var tabs = (!opts.send && window.BroadcastChannel) ? new window.BroadcastChannel("pg_assistant_talk") : null;
 
         function tellTabs() {
             if (tabs) {
                 tabs.postMessage(assistant.key);
+            }
+        }
+
+        function tellFilled(id) {
+            if (tabs) {
+                tabs.postMessage({filled: assistant.key, id: id});
             }
         }
 
@@ -2815,6 +2855,13 @@
                 if (event.data && (event.data.wrote === assistant.key) && (event.data.page !== PAGE) && live && !document.hidden) {
                     written++;
                     refresh();
+                }
+                if (event.data && (event.data.filled === assistant.key)) {
+                    filledThere[event.data.id] = ++filledCount;
+                    if (live && !document.hidden) {
+                        written++;
+                        refresh();
+                    }
                 }
                 if (event.data && (event.data.began === assistant.key)) {
                     // Out of sight nothing is asked: it is read when shown.

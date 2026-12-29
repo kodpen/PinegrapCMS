@@ -554,7 +554,7 @@ function get_usps_delivery_date($properties) {
     // stays in the config table, unread.
     if (!pg_carrier_api_ready('usps')) {
 
-        $message = pg_log_lang(array('string' => 'This website cannot get delivery dates from USPS, because no USPS consumer key and consumer secret are set in the site settings.'));
+        $message = pg_log_lang(array('string' => 'This website cannot get delivery dates from USPS, because no USPS consumer key and consumer secret are set in Connections.'));
 
         log_activity($message);
 
@@ -661,7 +661,7 @@ function get_fedex_delivery_date($properties) {
     $fedex_account = trim((string) db_value("SELECT fedex_account FROM config"));
 
     if (!pg_carrier_api_ready('fedex') or ($fedex_account === '')) {
-        $message = pg_log_lang(array('string' => 'This website cannot get delivery dates from FedEx, because a FedEx API key, secret key or account number is missing from the site settings.'));
+        $message = pg_log_lang(array('string' => 'This website cannot get delivery dates from FedEx, because a FedEx API key, secret key or account number is missing from Connections.'));
 
         log_activity($message);
 
@@ -1295,7 +1295,7 @@ function get_shipping_realtime_rate($properties) {
                 // (includes/fn/carrier_api.php). The user ID of the retired
                 // Web Tools stays in the config table, unread.
                 if (!pg_carrier_api_ready('usps')) {
-                    log_activity(pg_log_lang(array('string' => 'This website cannot get real-time rates from USPS, because no USPS consumer key and consumer secret are set in the site settings.')));
+                    log_activity(pg_log_lang(array('string' => 'This website cannot get real-time rates from USPS, because no USPS consumer key and consumer secret are set in Connections.')));
                     return false;
                 }
 
@@ -1370,7 +1370,7 @@ function get_shipping_realtime_rate($properties) {
                 // The access key, user ID and password of the retired XML
                 // interface stay in the config table, unread.
                 if (!pg_carrier_api_ready('ups')) {
-                    log_activity(pg_log_lang(array('string' => 'This website cannot get real-time rates from UPS, because no UPS client ID and client secret are set in the site settings.')));
+                    log_activity(pg_log_lang(array('string' => 'This website cannot get real-time rates from UPS, because no UPS client ID and client secret are set in Connections.')));
                     return false;
                 }
 
@@ -2598,7 +2598,7 @@ function verify_address($properties) {
         // USPS's Addresses API signs in with the consumer key and secret of an
         // application from the USPS Developer Portal (includes/fn/carrier_api.php).
         if (!pg_carrier_api_ready('usps')) {
-            log_activity(pg_log_lang(array('string' => 'This website cannot verify addresses with USPS, because no USPS consumer key and consumer secret are set in the site settings.')), $_SESSION['sessionusername']);
+            log_activity(pg_log_lang(array('string' => 'This website cannot verify addresses with USPS, because no USPS consumer key and consumer secret are set in Connections.')), $_SESSION['sessionusername']);
             
         // else the application is set, so continue address verification
         } else {

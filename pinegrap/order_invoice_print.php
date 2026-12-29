@@ -100,7 +100,7 @@ $tracking_rows = db_items("SELECT ship_to_id, number FROM shipping_tracking_numb
 // Product ID), the SKU column is the Product ID (order_items.product_name).
 $items = db_items(
     "SELECT oi.id AS item_id, oi.ship_to_id, oi.product_name,
-            oi.quantity, oi.price, oi.recurring_start_date,
+            oi.quantity, oi.price, oi.recurring_start_date, oi.calendar_event_id, oi.recurrence_number,
             " . pg_order_line_title_sql('oi', 'p') . " AS short_description, " . pg_order_line_recurring_sql('oi') . " AS recurring, p.start
      FROM order_items oi
      LEFT JOIN products p ON oi.product_id = p.id
@@ -143,6 +143,19 @@ $line_address = function ($item) use ($shipping) {
     $named = strpos($address['line_label'], $label) === 0;
 
     return '<div class="to">' . ($named ? h($label) . pg_rtl_isolate(h(substr($address['line_label'], strlen($label)))) : h($address['line_label'])) . '</div>';
+};
+
+// Under a line that reserved an event: which date, as the order page names it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_told.php');
+$line_event = function ($item) {
+    if ((CALENDARS != TRUE) || ((int)$item['calendar_event_id'] <= 0)) {
+        return '';
+    }
+
+    $words = pg_order_view_told_event_words(pg_calendar_event_order_line((int)$item['calendar_event_id'], (int)$item['recurrence_number']));
+
+    return '<div class="to">' . pg_rtl_isolate(h($words)) . '</div>';
 };
 
 // What a bundle held when it was sold, under its line.
@@ -345,7 +358,7 @@ header('Content-Type: text/html; charset=utf-8');
                 $line = (int)$it['line_total'];
             ?>
                 <tr>
-                    <td><?= pg_rtl_isolate(h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name'])) ?><?= $line_contents($it) ?><?= $line_address($it) ?></td>
+                    <td><?= pg_rtl_isolate(h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name'])) ?><?= $line_event($it) ?><?= $line_contents($it) ?><?= $line_address($it) ?></td>
                     <td><?= pg_rtl_isolate(h((string)$it['product_name'])) ?></td>
                     <td class="num"><?= h((string)$qty) ?></td>
                     <td class="num"><?= pg_rtl_isolate(h($fmt($unit))) ?></td>
@@ -396,7 +409,7 @@ header('Content-Type: text/html; charset=utf-8');
             <tbody>
                 <?php foreach ($print_lines['later'] as $it): ?>
                     <tr>
-                        <td><?= pg_rtl_isolate(h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name'])) ?><?= $line_contents($it) ?><?= $line_address($it) ?></td>
+                        <td><?= pg_rtl_isolate(h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name'])) ?><?= $line_event($it) ?><?= $line_contents($it) ?><?= $line_address($it) ?></td>
                         <td><?= h($paper_date(strtotime((string)$it['starts']), 'date')) ?></td>
                         <td class="num"><?= h((string)(int)$it['quantity']) ?></td>
                         <td class="num"><?= pg_rtl_isolate(h($fmt((int)$it['price']))) ?></td>

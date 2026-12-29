@@ -355,6 +355,24 @@ function pg_pick_wave_leavers(array $rows)
 }
 
 /**
+ * The components of bundle lines that are goods to pick and pack: a service
+ * sold in the set (a product that is not shipped and has no counted stock,
+ * such as an installation) has no shelf and no barcode. A product deleted
+ * since the sale stays. A bundle of services alone is left out, so its line stands as itself. Pure.
+ *
+ * @param array $components pg_pick_pack_bundle_components()
+ * @return array order_items.id => rows, numbered from 0
+ */
+function pg_pick_pack_goods(array $components)
+{
+    return array_filter(array_map(function ($rows) {
+        return array_values(array_filter($rows, function ($row) {
+            return !isset($row['shippable']) || ((int) $row['shippable'] !== 0) || !empty($row['stock_tracked']);
+        }));
+    }, $components));
+}
+
+/**
  * Order lines with each bundle line replaced by its components, as pick and
  * pack read them: one row per order_item_components row, its units the
  * component's quantity times the bundle line's units. A component row's keys
@@ -458,8 +476,8 @@ function pg_pick_line_names(array $item)
 /**
  * The SQL expression of one order line's units as the pick list counts
  * them (pg_pick_pack_expand_bundles()): a bundle line with component rows
- * is the sum of its components' quantities times its own units; a line
- * with none counts its own units. Sum it over the lines of an address so
+ * is the sum of the quantities of its goods (pg_pick_pack_goods()) times its
+ * own units; a line with none counts its own units. Sum it over the lines of an address so
  * the single-item rule, the drawer's units and the Units columns agree
  * with the pick list. Builds the text only; runs no query.
  *
@@ -476,7 +494,8 @@ function pg_pick_units_sql($item, $ready)
     }
 
     return $item . '.quantity * COALESCE((SELECT SUM(bundle_part.quantity) FROM order_item_components AS bundle_part'
-        . ' WHERE bundle_part.order_item_id = ' . $item . '.id), 1)';
+        . ' WHERE bundle_part.order_item_id = ' . $item . '.id'
+        . ' AND NOT EXISTS (SELECT 1 FROM products AS bundle_service WHERE bundle_service.id = bundle_part.product_id AND bundle_service.shippable = 0 AND bundle_service.inventory = 0)), 1)';
 }
 
 /**

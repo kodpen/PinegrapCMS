@@ -15,7 +15,7 @@ description: Bug hunt of a task's files, cover picture and Customer approval for
 - 18:00 of the day chosen. From 17:58 the calendar starts at tomorrow (`firstDay()`); before, today was offered and refused.
 
 ## What when the e-mail cannot be sent?
-- `ws_approval_create()` answers `unsent`, the names no link went to; the task page warns instead of "The approval request was sent.". "Send the link again" that fails is an error. Happens on a site with no running scheduled job, where the mail is sent at once.
+- `ws_approval_create()` answers `unsent`, the names no link went to; the task page and the channel's "Ask for approval" form warn instead of "The approval request was sent.". "Send the link again" that fails is an error. Happens on a site with no running scheduled job, where the mail is sent at once.
 
 ## What read clean?
 - `ws_task_cover_choice()`, the rights of a cover and a file, the clip's count against "Files", the cover box and its Esc and focus, one refused file of a drop, the request about a task finished or moved.
@@ -23,7 +23,6 @@ description: Bug hunt of a task's files, cover picture and Customer approval for
 
 ## What was left?
 - Cancel in the file chooser closes the whole task page (a panel-wide fault of file inputs in drawers): issue #17590.
-- The channel's own "Ask for approval" form does not read `unsent` yet.
 
 Tests: `tests/workspace_task_approval_test.php`.
 

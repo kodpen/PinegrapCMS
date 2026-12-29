@@ -9,9 +9,16 @@ description: Root download_assistant.php: folder and entries checked before unpa
 - Why: `extractTo()` stops at the first entry it cannot write, so one read-only file left a site half old, half new.
 - Unlike `pg_extract_archive()` it does not chmod or delete a refusing file: the assistant is the manual rescue path and only names what to fix.
 
+- The ZipArchive extension is asked for before the download too.
+
+## What follows the unpacking? (#22707)
+- `da_clear_opcache()`, the twin of `pg_update_clear_opcache()`: without it the upgrade screen ran the previous version's code, for good where `opcache.validate_timestamps` is off.
+- On an installed site with a verified release `pg_vendor_update_record_build()`, as from the panel (`update-beta-builds.md`).
+
 ## How is the package downloaded?
 - In parts of 10 s, or in one request by `da_download()` when the server gives no parts: `download-assistant-parts.md`.
 - cURL speaks https only, redirects included (`CURLOPT_PROTOCOLS`, `CURLOPT_REDIR_PROTOCOLS`, three redirects at most). The stream fallback runs only when `curl_init` is missing, never after a cURL failure (a refused certificate is not retried against PHP's own store), follows no redirect and verifies against the same file as cURL (`da_ca_file()`).
+- Over the stream a body shorter than its Content-Length, or timed out, is no answer (`da_stream_whole()`, #22707): before, a cut signature read as one that does not verify.
 - More than `DA_PACKAGE_MAX_BYTES` (300 MB) is refused while it arrives.
 - The api2 update check and its fixed key are unchanged (`workflow/decisions-made-product-5.md`). The signature check before the download: `download-assistant-signature.md`.
 

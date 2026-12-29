@@ -21,7 +21,7 @@ description: What the assistant job of a flow box makes (photos, a picture, a ca
 ## How is nothing made twice?
 - The job's `config.made` holds each thing with its key (request and place), a sum of what was asked and a token. The place is reserved before the drawing; the same ask answers with the thing already there, and a worker that lost its place throws its file away.
 - "Try again" of a failed box writes a new job of the same run and step, which takes the list along.
-- A made thing stays in its folder when the job ends. Only a photo downloaded for an edit that then failed is removed again.
+- A made thing stays in its folder when the job ends (the Site keeper's unused picture does not: `site-keeper-unused-picture.md`). Only a photo downloaded for an edit that then failed is removed again.
 
 ## What does the card show?
 - The part "Made" above the proposals, drawn for each reader: thumbnail, name, kind, "Open in Artifact Canvas" where they may edit the folder, else "Open it". Who may not open the file reads "A picture" and "You may not open its folder.", with no name and no address in the page.

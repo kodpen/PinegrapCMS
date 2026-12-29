@@ -15,5 +15,6 @@ description: Keeping the two visitor summary tables consistent: both must SUM(pa
 ## What if the summary tables get corrupted?
 - They are derived data and are regenerated. A bucket holds one total with no record of where each half came from, so it cannot be fixed in place. Migration `2026.3.8` `TRUNCATE`s both tables and rebuilds from `visitors`.
 - Cost: the item breakdown collected live since the upgrade drops to page level (`visitors` never knew the item).
+- Only on the way up from an older version. Run again from Repair Software, 2026.3.8 threw away every product and article view counted since, and 2026.3.4 put the backfill back to its start. Both leave the statistics alone now, and say so in the result, once the site has the table of 2026.4.1 (`install_visitor_statistics_kept()`, empty or not). Tests: `tests/visitor_statistics_rerun_test.php`.
 
 Related: docs/memory/visitors/visitor-rollup-backfill-runtime.md

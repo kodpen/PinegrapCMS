@@ -13,7 +13,7 @@ module: page_list, designer
 - Who may view a draft, and who works on its form's records: `designer/draft-view-access.md`.
 
 ## What of a draft without a folder to go to?
-No `page_drafts` row (a page moved in by hand), a folder that is gone, in the Recycle Bin or the Drafts folder itself: the top folder judges it, as Publish would send it there. A page of a design taken off the site has a row and follows it. With no Drafts folder on the site no page is a draft.
+No `page_drafts` row (a page moved in by hand), a folder that is gone, in the Recycle Bin or the Drafts folder itself: the top folder judges it; where Publish sends it: `designer/draft-publish-folder.md`. A page of a design taken off the site has a row and follows it. With no Drafts folder on the site no page is a draft.
 
 ## What did a User see before?
 All My Pages listed no draft for who may edit the folder it goes to, while the Studio opened it. The access views of the list (Public, Private …) still go by the folder the page sits in: a draft is private until it is published.

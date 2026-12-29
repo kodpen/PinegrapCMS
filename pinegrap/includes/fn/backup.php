@@ -388,6 +388,8 @@ function pg_backup_folder_finish($folder)
  */
 function pg_backup_move_in($file, $target)
 {
+    // PHP remembers a size asked for while the file was still being written.
+    clearstatcache(true, $file);
     $size = (int) @filesize($file);
     $part = dirname($target) . '/.' . basename($target) . '.part';
 

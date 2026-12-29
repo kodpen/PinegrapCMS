@@ -224,7 +224,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Florist'),
-    'version'     => '2.2.14',
+    'version'     => '2.2.15',
     // What Publish switches on when it is off (Settings › Features and the
     // shop): the request forms and the shop with its gift card, reviews and
     // Favourites.
@@ -285,7 +285,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Florist Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the florist.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

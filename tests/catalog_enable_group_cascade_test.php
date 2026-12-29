@@ -73,7 +73,7 @@ function test_catalog_enable_group_goes_through_status_switch()
 	$body = catalog_enable_group_cascade_test_body('includes/explorer/handle_catalog.php', 'pg_explorer_handle_catalog_enable');
 
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/update_product_group_status.php')", $body);
-	pg_assert_contains("update_product_group_status(array( 'id' => \$group_id, 'status' => (\$enabled == '1') ? 'enabled' : 'disabled', 'user' => (int) \$user['id']))", $body);
+	pg_assert_contains("update_product_group_status(array( 'id' => \$group_id, 'status' => (\$enabled == '1') ? 'enabled' : 'disabled', 'user' => (int) \$user['id'], 'alone' => \$exact))", $body);
 	pg_assert_contains('pg_explorer_catalog_enable_top_groups(', $body);
 	pg_assert_true(strpos($body, 'UPDATE product_groups') === false, 'no own write of a group row');
 }

@@ -145,3 +145,28 @@ function test_site_keeper_upkeep_the_gate_and_the_tools()
 	pg_assert_true(strpos($tools, 'ws_assist_second_is($row)') < strpos($tools, 'ws_keeper_note_tool()'), 'the second pair of eyes reads only');
 	pg_assert_false(strpos(pg_test_function_source('ws_assist_tools'), 'keeper_note'));
 }
+
+// "Good" and "Not like this" are lines the later runs read; they pause
+// nothing, and one press a morning does not fill the page.
+function test_site_keeper_upkeep_a_run_is_judged()
+{
+	$out = site_keeper_notebook_run('
+		$ended = function ($config = array()) use ($pdo) { $id = job("blog", $config); $pdo->exec("UPDATE ws_assist_jobs SET finished_at = 1500 WHERE id = $id"); return $id; };
+		$one = $ended(); $two = $ended(); $three = $ended(array("opened" => array("order:7")));
+		$out["not ended"] = ws_keeper_judge($admin, job("blog"), true, "", 2000)["ok"]; $out["manager"] = ws_keeper_judge($manager, $one, true, "", 2000)["ok"]; $out["gone"] = ws_keeper_judge($admin, 99, true, "", 2000)["ok"];
+		$out["no words"] = ws_keeper_judge($admin, $one, false, " ", 2000)["ok"]; $out["a name"] = ws_keeper_judge($admin, $three, false, "Do not write to Ayşe Yılmaz", 2000)["ok"];
+		$out["good"] = array(ws_keeper_judge($admin, $one, true, "", 2000)["ok"], ws_keeper_judge($admin, $two, true, "", 2100)["ok"], page("blog"));
+		$out["bad"] = array(ws_keeper_judge($admin, $two, false, "Shorter titles", 2200)["ok"], ws_keeper_judge($admin, $three, false, "Fewer links", 2300)["ok"], page("blog"));
+		$out["paused"] = ws_keeper_paused_of(ws_keeper_lines(ws_site_keeper(), "blog"));
+		say(job("blog"), array("text" => "New", "drop" => array_column(ws_keeper_lines(ws_site_keeper(), "blog"), "id"))); $out["stays"] = count(page("blog"));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, false, false, false, false), array($out['not ended'], $out['manager'], $out['gone'], $out['no words'], $out['a name']));
+	pg_assert_same(array(true, true, array('A person found this run good')), $out['good'], 'a second good takes the place of the first');
+	pg_assert_same(array(true, true, array('A person said of this run: not like this: Shorter titles', 'A person said of this run: not like this: Fewer links')), $out['bad'], 'the same run judged anew');
+	pg_assert_same(array(), $out['paused']);
+	pg_assert_same(3, $out['stays'], 'a run takes none of them out');
+}

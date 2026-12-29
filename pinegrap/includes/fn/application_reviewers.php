@@ -180,7 +180,7 @@ function pg_application_assignment_plan(array $entries, array $reviewers, array 
  * user's "First Last (username)".
  *
  * @param array $row application_reviewers row with username, first_name,
- *                   last_name of its user
+ *                   last_name, business_country of its user
  * @return string
  */
 function pg_application_reviewer_name(array $row)
@@ -189,7 +189,7 @@ function pg_application_reviewer_name(array $row)
         return (string) $row['name'];
     }
 
-    $text = pg_user_picker_text($row['first_name'] ?? '', $row['last_name'] ?? '', $row['username'] ?? '');
+    $text = pg_user_picker_text($row['first_name'] ?? '', $row['last_name'] ?? '', $row['username'] ?? '', $row['business_country'] ?? '');
 
     return ($text !== '') ? $text : '#' . (int) $row['user_id'] . ' ' . lang('(deleted)');
 }
@@ -223,7 +223,7 @@ function pg_application_category_choices(array $program)
  */
 function pg_application_reviewers(array $program)
 {
-    $rows = _pg_application_rows("SELECT application_reviewers.*, user.user_username AS username, contacts.first_name, contacts.last_name,
+    $rows = _pg_application_rows("SELECT application_reviewers.*, user.user_username AS username, contacts.first_name, contacts.last_name, contacts.business_country,
             (SELECT COUNT(*) FROM application_reviews INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id WHERE " . pg_application_entry_counts_sql() . " AND application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = ? AND application_reviews.status IN (0, 1, 2)) AS assigned,
             (SELECT COUNT(*) FROM application_reviews INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id WHERE " . pg_application_entry_counts_sql() . " AND application_reviews.reviewer_id = application_reviewers.id AND application_reviews.round = ? AND application_reviews.status = 2) AS done
         FROM application_reviewers
@@ -452,7 +452,7 @@ function pg_application_assignment_run(array $program)
 function pg_application_conflicts(array $program)
 {
     $rows = _pg_application_rows("SELECT application_reviews.round, application_reviews.conflict_reason, application_entries.form_id, forms.reference_code,
-            application_reviewers.user_id, application_reviewers.name, user.user_username AS username, contacts.first_name, contacts.last_name
+            application_reviewers.user_id, application_reviewers.name, user.user_username AS username, contacts.first_name, contacts.last_name, contacts.business_country
         FROM application_reviews
         INNER JOIN application_reviewers ON application_reviewers.id = application_reviews.reviewer_id
         INNER JOIN application_entries ON application_entries.id = application_reviews.entry_id

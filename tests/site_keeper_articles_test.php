@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_articles.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_site_keeper_articles_the_voice_is_read_by_whoever_writes()
@@ -106,9 +107,47 @@ function test_site_keeper_articles_a_link_goes_to_content_in_the_articles_langua
 	pg_assert_same('unlisted', $why('/thank-you', 'en'), 'a page no visitor finds by itself');
 }
 
+// A post of the default design has its record in the query of its address.
+function test_site_keeper_articles_a_post_named_by_its_code()
+{
+	pg_assert_same(array('blog-post?r=7E2A', 'blog-post'), ws_keeper_content_addresses('blog-post', 'r=7E2A'));
+	pg_assert_same(array('blog-post?r=7E2A', 'blog-post'), ws_keeper_content_addresses('blog-post', 'utm_source=x&amp;r=7E2A'), 'as a text writes it');
+	pg_assert_same(array('blog-post?r=7E2A%26b', 'blog-post'), ws_keeper_content_addresses('blog-post', 'r=7E2A%26b'));
+
+	foreach (array('', 'page=2', 'r=', 'r[]=7E2A') as $query) {
+		pg_assert_same(array('blog'), ws_keeper_content_addresses('blog', $query), $query);
+	}
+
+	$source = pg_test_function_source('ws_keeper_article_links_wrong');
+	pg_assert_true(strpos($source, "ws_keeper_content_at(\$item, (string) parse_url(\$link, PHP_URL_QUERY))") !== false, 'the query is handed over');
+}
+
 function test_site_keeper_articles_stand_in_the_gates_place()
 {
 	$source = pg_test_function_source('ws_keeper_call_refused');
 	pg_assert_true(strpos($source, 'ws_keeper_twin_refused($job, $name, $args)') !== false);
 	pg_assert_true(strpos($source, 'ws_keeper_job_stop(') < strpos($source, 'ws_keeper_twin_refused('), 'a stopped run asks nothing more');
+}
+
+// The refusal of a second article names the first by its address; one of
+// another hand by its number, while the run may still write by itself.
+function test_site_keeper_articles_a_twin_is_named_without_another_hands_words()
+{
+	$named = pg_test_php_run('
+define("PG_FUNCTIONS_DIR", $pg_dir); define("PATH", "/shop/");
+$clean = true;
+function ws_keeper_run_clean($job) { return $GLOBALS["clean"]; }
+function ws_keeper_texts_foreign($ids) { return array_intersect($ids, array(7)); }
+function ws_keeper_words_foreign($kind, $ids) { return array_intersect($ids, array(9)); }
+function ws_keeper_content_at($item, $query) { return array("blog/lamps" => array("form" => 7, "page" => 3), "blog/ours" => array("form" => 8, "page" => 9), "lamps" => array("form" => 0, "page" => 9))[$item . $query] ?? null; }
+$source = substr(file_get_contents(PG_FUNCTIONS_DIR . "/includes/workspace/site_keeper_articles.php"), 5);
+$at = strpos($source, "function ws_keeper_twin_named(");
+eval(preg_replace("~require_once\\([^;]*\\);~", "", substr($source, $at, strpos($source, "\n}\n", $at) - $at) . "\n}"));
+$site = "https://example.com/shop/";
+$out = array(ws_keeper_twin_named(array(), $site . "blog/lamps"), ws_keeper_twin_named(array(), $site . "blog/ours"), ws_keeper_twin_named(array(), $site . "lamps"), ws_keeper_twin_named(array(), $site . "gone"));
+$clean = false;
+$out[] = ws_keeper_twin_named(array(), $site . "blog/lamps");
+echo json_encode($out);
+');
+	pg_assert_same(array('<#form:7>', 'at https://example.com/shop/blog/ours', '<#page:9>', 'one whose address was left out', 'at https://example.com/shop/blog/lamps'), $named);
 }

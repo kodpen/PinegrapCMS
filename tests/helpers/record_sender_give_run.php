@@ -58,6 +58,7 @@ function pg_proven_email_address($user_id, $email) { return ((int) $user_id === 
 function pg_form_account_fee_waits($form_id) { return S::$in['waits'] ? 'ana@example.org' : ''; }
 function pg_form_account_fee_gift($form_id) { return array('kept' => true, 'had' => S::$in['had'], 'user_id' => 9, 'not_given' => array()); }
 function pg_form_gives_keep($form_id, $code, $wait) { S::$done[] = 'gift emptied ' . $form_id; }
+function pg_record_likes_forget_own($record_id) { return true; }
 function pg_record_sender_follow($form_id, $page_id) { S::$done[] = 'follows ' . $form_id . ' page ' . $page_id; return true; }
 function pg_audit($action, $type, $id, $before, $after, $label) { S::$done[] = 'audit ' . $action . ' ' . $id . ' ' . $before['user_id'] . '>' . $after['user_id'] . ' ' . $label; return true; }
 function log_activity($text, $user) { S::$done[] = 'log ' . $user . ': ' . $text; }
@@ -98,7 +99,7 @@ foreach (array(
 	'CREATE TABLE forms (id INTEGER PRIMARY KEY, page_id INT, user_id INT, contact_id INT, reference_code TEXT)',
 	'CREATE TABLE custom_form_pages (page_id INT, form_name TEXT)',
 	'CREATE TABLE user (user_id INTEGER PRIMARY KEY, user_username TEXT, user_email TEXT, user_role INT, user_contact INT, user_disabled_at INT DEFAULT 0)',
-	'CREATE TABLE contacts (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, email_address TEXT)',
+	'CREATE TABLE contacts (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, email_address TEXT, business_country TEXT)',
 	'CREATE TABLE ws_mail_conversations (id INTEGER PRIMARY KEY, source TEXT, source_id INT, customer_email TEXT, user_id INT, contact_id INT)',
 	"INSERT INTO custom_form_pages VALUES (3, 'Workshop')",
 	// 1 a guest's; 2 names another person; 3 has an account; 4 its account is
@@ -107,7 +108,7 @@ foreach (array(
 	"INSERT INTO forms VALUES (1, 3, 0, 0, 'AA11'), (2, 3, 0, 44, 'BB22'), (3, 3, 7, 70, 'CC33'), (4, 3, 99, 0, 'DD44'), (5, 3, 0, 91, 'EE55'), (6, 3, 0, 70, 'FF66')",
 	"INSERT INTO user VALUES (1, 'boss', 'boss@example.org', 0, 0, 0), (2, 'mia', 'mia@example.org', 2, 0, 0), (7, 'jonas', 'jonas@example.org', 3, 70, 0),
 		(8, 'nora', 'nora@example.org', 3, 80, 0), (9, 'ana', 'ana@example.org', 3, 90, 0), (10, 'gone', 'gone@example.org', 3, 0, 1700000000)",
-	"INSERT INTO contacts VALUES (90, 'Ana', 'Lima', 'ana@example.org'), (91, 'Ana', 'Lima', 'ANA@example.org'), (44, 'Tom', 'Reed', 'tom@example.org'), (70, 'Jonas', '', 'ana@example.org')",
+	"INSERT INTO contacts VALUES (90, 'Ana', 'Lima', 'ana@example.org', ''), (91, 'Ana', 'Lima', 'ANA@example.org', ''), (44, 'Tom', 'Reed', 'tom@example.org', ''), (70, 'Jonas', '', 'ana@example.org', '')",
 	"INSERT INTO ws_mail_conversations VALUES (21, 'form', 1, 'Ana@example.org', 0, 0), (22, 'form', 1, 'other@example.org', 0, 0), (23, 'form', 1, 'nora@example.org', 0, 0), (24, 'form', 2, 'ana@example.org', 0, 0)",
 ) as $sql) {
 	S::$pdo->exec($sql);

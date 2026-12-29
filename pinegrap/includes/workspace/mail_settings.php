@@ -580,8 +580,8 @@ function ws_mail_connection_html($viewer, $provider, $count, $ready, $in_box = f
 
     if ((int) $viewer['role'] > 2) {
         $side = '<span class="pg-text-meta">' . h($google
-            ? lang('A Gmail mailbox can be read through a connected account; a manager or an administrator connects it here or in Settings › Connections.')
-            : lang('A Microsoft 365 mailbox is read through a connected account; a manager or an administrator connects it here or in Settings › Connections.')) . '</span>';
+            ? lang('A Gmail mailbox can be read through a connected account; a manager or an administrator connects it here or in System tools › Connections.')
+            : lang('A Microsoft 365 mailbox is read through a connected account; a manager or an administrator connects it here or in System tools › Connections.')) . '</span>';
     } else {
         $side = '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h(ws_mail_connections_url($provider)) . '">'
             . h($connected ? lang('Manage in Connections') : ($other ? lang('Sign in for mailboxes in Connections') : lang('Connect in Connections'))) . '</a>';
@@ -815,6 +815,33 @@ function ws_mail_box_test($box)
 }
 
 /**
+ * Fills a mailbox's empty checking server with the one a test found. The
+ * test takes as long as the mail server does, so the settings are read again
+ * here and written only while they are still those: what somebody saved
+ * meanwhile stays, and a box that now names another server is left alone.
+ *
+ * @param array  $box         ws_mail_boxes row the test began with
+ * @param string $auth_server
+ * @return bool whether it was filled
+ */
+function ws_mail_box_auth_server_fill($box, $auth_server)
+{
+    $now = db_item("SELECT settings FROM ws_mail_boxes WHERE id = '" . (int) $box['id'] . "'");
+    $settings = is_array($now) ? ws_mail_box_settings($now) : array();
+
+    if (!is_array($now) || ((string) ($settings['auth_server'] ?? '') !== '')
+        || ((string) ($settings['host'] ?? '') !== (string) (ws_mail_box_settings($box)['host'] ?? ''))) {
+        return false;
+    }
+
+    $settings['auth_server'] = (string) $auth_server;
+
+    return (bool) db("UPDATE ws_mail_boxes SET settings = '" . e(json_encode($settings)) . "'
+            WHERE id = '" . (int) $box['id'] . "' AND BINARY settings = '" . e((string) $now['settings']) . "'")
+        && (mysqli_affected_rows(db::$con) > 0);
+}
+
+/**
  * What a failed check says, from the error code and the server's words.
  *
  * @param string $error
@@ -941,12 +968,7 @@ function ws_mail_settings_post($viewer, $action, $liveform, $input = null, $file
 
         // The receiving server named by the newest mail fills an empty
         // checking server; one an editor typed is never replaced.
-        $filled = $result['ok'] && ($result['auth_server'] !== '') && ((string) ($settings['auth_server'] ?? '') === '');
-
-        if ($filled) {
-            $settings['auth_server'] = $result['auth_server'];
-            $set .= ", settings = '" . e(json_encode($settings)) . "'";
-        }
+        $filled = $result['ok'] && ($result['auth_server'] !== '') && ws_mail_box_auth_server_fill($box, $result['auth_server']);
 
         db("UPDATE ws_mail_boxes SET " . $set . " WHERE id = '" . $box_id . "'");
 
@@ -2616,8 +2638,8 @@ function ws_mail_account_row($viewer, $provider, $state, $ready)
 
     if (!$manager && !$connected) {
         $line = $google
-            ? lang('A Gmail mailbox can be read through a connected account; a manager or an administrator connects it here or in Settings › Connections.')
-            : lang('A Microsoft 365 mailbox is read through a connected account; a manager or an administrator connects it here or in Settings › Connections.');
+            ? lang('A Gmail mailbox can be read through a connected account; a manager or an administrator connects it here or in System tools › Connections.')
+            : lang('A Microsoft 365 mailbox is read through a connected account; a manager or an administrator connects it here or in System tools › Connections.');
     }
 
     $inner = '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-' . ($google ? 'google' : 'microsoft') . '"></i></span>'

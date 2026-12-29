@@ -10,6 +10,7 @@ module: ecommerce, cash_on_delivery, payments
 - a booking's deposit ("Pay on arrival") while its booking is not `cancelled` or `no_show`. Before, the deposit order was cancelled for a transfer nobody was to make.
 - nothing to pay (`orders.total` 0), whatever method was chosen before the total became 0 (`order-nothing-to-pay-hunt.md`).
 - marked shipped without a tracking number (`order_items.shipped_quantity` > 0). Before, it was cancelled and its stock put back.
+- an order a ticket of which was used at the door, a series ticket's entry too (#23043). Before, the bed a guest had slept in without "Payment Received" pressed was cancelled days later: ticket void, place free, the guest told so by e-mail. A guest who did not come has no entry: that order is cancelled as before.
 - paid, shipped or invoiced while the batch of 50 runs: each order is asked again before its cancellation.
 
 ## What else was fixed?

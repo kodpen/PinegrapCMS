@@ -465,10 +465,12 @@ function erp_invoice_recurrence($id)
  * The recurrences for the list, with their account and invoices, and what
  * the next invoice comes to (erp_invoice_recurrences_today()).
  *
- * @param bool $active_only
+ * @param bool   $active_only
+ * @param int    $limit  0 for all: a sum is never made over a cut list
+ * @param string $until  only those whose next invoice is on or before this day, '' for any
  * @return array
  */
-function erp_invoice_recurrences($active_only = true)
+function erp_invoice_recurrences($active_only = true, $limit = 500, $until = '')
 {
     if (!erp_invoice_recurring_ready()) {
         return array();
@@ -480,9 +482,22 @@ function erp_invoice_recurrences($active_only = true)
         LEFT JOIN erp_accounts a ON a.id = r.account_id
         LEFT JOIN erp_invoices s ON s.id = r.source_invoice_id
         LEFT JOIN erp_invoices l ON l.id = r.last_invoice_id
-        " . ($active_only ? "WHERE r.status = 'active'" : "") . "
-        ORDER BY (r.status = 'active') DESC, r.next_date ASC, r.id DESC
-        LIMIT 500"));
+        WHERE " . ($active_only ? "r.status = 'active'" : "1 = 1") . (($until !== '') ? " AND r.next_date <= '" . escape($until) . "'" : "") . "
+        ORDER BY (r.status = 'active') DESC, r.next_date ASC, r.id DESC" . (((int) $limit > 0) ? "
+        LIMIT " . (int) $limit : "")));
+}
+
+/**
+ * How many recurrences there are, whatever part of them the list draws.
+ *
+ * @param bool $active_only
+ * @return int
+ */
+function erp_invoice_recurrences_count($active_only = true)
+{
+    return erp_invoice_recurring_ready()
+        ? (int) db_value("SELECT COUNT(*) FROM erp_invoice_recurrences" . ($active_only ? " WHERE status = 'active'" : ""))
+        : 0;
 }
 
 /**
@@ -602,7 +617,7 @@ function erp_invoice_recurring_returned_html($row, $url_base)
  * @param string $issue_date    Y-m-d
  * @param string $today         Y-m-d
  * @param string $resume_date   Y-m-d a stopped repeat was due next, or ''
- * @param int    $every_months  The stopped repeat's period
+ * @param int    $every_months  The period chosen
  * @param int    $day           The stopped repeat's day of the month
  * @return string  Y-m-d
  */
@@ -614,7 +629,7 @@ function erp_invoice_recurring_first_default($issue_date, $today, $resume_date =
         return erp_expense_recurring_first_date((string) $issue_date, max(1, (int) $every_months), $day, (string) $resume_date, (string) $today);
     }
 
-    $step = erp_expense_recurring_step((string) $issue_date, 1, (int) substr((string) $issue_date, 8, 2));
+    $step = erp_expense_recurring_step((string) $issue_date, max(1, (int) $every_months), (int) substr((string) $issue_date, 8, 2));
     $tomorrow = date('Y-m-d', strtotime((string) $today . ' +1 day'));
 
     return ($step > $tomorrow) ? $step : $tomorrow;

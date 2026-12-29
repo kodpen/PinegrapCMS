@@ -154,7 +154,42 @@ function ws_keeper_twin_refused($job, $name, $args)
 
     ws_assist_log((int) $job['id'], 'refused', array('why' => 'twin', 'what' => mb_substr((string) $there[0]['url'], 0, 200)));
 
-    return 'Not written: the site already has an article on this subject. Read it and renew it where it needs it, or choose another subject. It is at ' . $there[0]['url'] . '.';
+    return 'Not written: the site already has an article on this subject. Read it and renew it where it needs it, or choose another subject. It is ' . ws_keeper_twin_named($job, (string) $there[0]['url']) . '.';
+}
+
+/**
+ * An article of the site as the refusal names it: by its address, which holds
+ * the words of its title. A run that may still write by itself is given one of
+ * another hand by its number (ws_keeper_posts_given()).
+ *
+ * @param array  $job
+ * @param string $url
+ * @return string
+ */
+function ws_keeper_twin_named($job, $url)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_site_text.php');
+
+    if (!ws_keeper_run_clean($job)) {
+        return 'at ' . $url;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+    $item = (string) parse_url($url, PHP_URL_PATH);
+    $row = ws_keeper_content_at((strpos($item, PATH) === 0) ? (string) substr($item, strlen(PATH)) : $item, (string) parse_url($url, PHP_URL_QUERY));
+    $form = (int) ($row['form'] ?? 0);
+    $page = (int) ($row['page'] ?? 0);
+
+    // One found nowhere is not named: whose it is cannot be told.
+    if (($form <= 0) && ($page <= 0)) {
+        return 'one whose address was left out';
+    }
+
+    if (($form > 0) ? ws_keeper_texts_foreign(array($form)) : ws_keeper_words_foreign('page', array($page))) {
+        return ($form > 0) ? '<#form:' . $form . '>' : '<#page:' . $page . '>';
+    }
+
+    return 'at ' . $url;
 }
 
 // ----------------------------------------------------------------------------
@@ -185,14 +220,32 @@ function ws_keeper_article_link($link, $language, $at)
 }
 
 /**
+ * The addresses of the content list a link may mean, the nearer first: a post
+ * named by its code in the query, then the page alone, which answers for
+ * every other query. A record page without its record is in no list. Pure.
+ *
+ * @param string $name  the path below the site
+ * @param string $query
+ * @return string[]
+ */
+function ws_keeper_content_addresses($name, $query)
+{
+    parse_str(str_replace('&amp;', '&', (string) $query), $asked);
+    $code = is_string($asked['r'] ?? null) ? trim($asked['r']) : '';
+
+    return ($code !== '') ? array($name . '?r=' . rawurlencode($code), $name) : array($name);
+}
+
+/**
  * What stands at an address of the site, as its content list has it; a
  * product, a group and a file have no language. Null for an address that is
  * not in the list.
  *
  * @param string $item  the path below the site (pg_link_parse())
- * @return array|null language (null for none), title
+ * @param string $query the address's query, which may name a record
+ * @return array|null language (null for none), title; form and page of a row of the list
  */
-function ws_keeper_content_at($item)
+function ws_keeper_content_at($item, $query = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_answer.php');
@@ -205,13 +258,18 @@ function ws_keeper_content_at($item)
     }
 
     $folders = pg_site_content_folders();
-    $rows = pg_site_content_open(pg_site_content_rows($folders, '(search_items.url = ? OR search_items.url = ?)', array(encode_url_path($name), $name), 'ORDER BY search_items.id DESC LIMIT 1', '', 700), $folders);
+    $found = null;
 
-    if ($rows) {
-        $row = pg_site_content_present(reset($rows));
+    foreach (ws_keeper_content_addresses($name, $query) as $address) {
+        $found = $found ?? pg_site_content_at($folders, $address, false, 700);
+    }
+
+    if ($found) {
+        $row = pg_site_content_present($found);
 
         // The site gives its translation under the language's own address.
-        return array('language' => ((string) $split['language'] !== '') ? (string) $languages[$split['language']] : (string) $row['language'], 'title' => (string) $row['title']);
+        return array('language' => ((string) $split['language'] !== '') ? (string) $languages[$split['language']] : (string) $row['language'], 'title' => (string) $row['title'],
+            'form' => (int) ($found['form'] ?? 0), 'page' => (int) ($found['page_id'] ?? 0));
     }
 
     $target = pg_short_link_address_target($name);

@@ -9,7 +9,7 @@ description: A proposal's After tree without writing (#15369): pg_design_ai_appl
 ## Which function decides?
 - `pg_design_ai_apply_plan($user, $row, $target)` in `includes/designer_ai.php` works out the apply and writes nothing. `pg_design_ai_apply_to_editor()`, `pg_design_ai_apply_to_page()`, the panel's previews and `POST /design/proposals/{id}/apply` (dry run and real call) all go through it, so a preview cannot differ from Apply.
 - `$target` is read first: `pg_design_ai_apply_target_editor($tree_json, $details_json)` (the tab's tree and settings) or `pg_design_ai_apply_target_page($row)` (the page or shared component, its fields where the proposal has page details, whether a tab holds it). Reads only.
-- Apply then writes what the plan gives: the editor marks the row applied; the page path writes the page or component, `details_before` and the row, or on `stale` marks the row stale with the plan's `stale` text.
+- Apply then writes what the plan gives: the editor marks the row applied; the page path writes the page or component, `details_before` and `details_after` and the row, or on `stale` marks the row stale with the plan's `stale` text.
 
 ## What do the panel actions answer?
 - `ai_preview` (proposal_id, tree_json, details_json: the tab's page) and `ai_preview_page` (proposal_id: the saved page or component). Clean actions in `pg_page_cache_panel_sub_actions()`.

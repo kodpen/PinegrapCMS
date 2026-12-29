@@ -102,8 +102,14 @@
         return days;
     }
 
-    function localToday() {
+    // The reader's day as the server counts it (their own time zone, else the
+    // site's), so "Today" here is the list's; the browser's without it.
+    function localToday(h) {
         var now = new Date();
+
+        if (h && h.today && h.today()) {
+            return h.today();
+        }
 
         return isoDay(new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())));
     }
@@ -303,6 +309,21 @@
         }
 
         return keys;
+    }
+
+    // What stands beside a part's heading: the time logged, else how many it
+    // holds; '' for nothing. A part whose figure is not the task's own has
+    // none here (Tagged records, the survey answer).
+    function partFigure(task, key) {
+        switch (key) {
+            case 'files': return (task.files || []).length || '';
+            case 'time': return (task.time ? task.time.total_label : task.time_label) || '';
+            case 'links': return (task.blocked_by || []).length || '';
+            case 'approval': return ((task.approvals && task.approvals.items) || []).length || '';
+            case 'notes': return (task.notes || []).length || '';
+        }
+
+        return '';
     }
 
     // The tiles of "Files": the cover's first and marked, then the rest in
@@ -694,8 +715,16 @@
             return;
         }
 
-        data.description = withLateFiles(data.description, ctx.drawer.lateFiles);
-        data.files_out = filesOut(task.description, data.description);
+        // The form as it opened: the server writes only what was changed on it.
+        data.was = ctx.drawer.valuesStart || undefined;
+
+        // Words left as they were are not written: a file that came in
+        // meanwhile is in the stored ones already.
+        if (!data.was || (data.description !== data.was.description)) {
+            data.description = withLateFiles(data.description, ctx.drawer.lateFiles);
+            data.files_out = filesOut(task.description, data.description);
+        }
+
         data.force = force ? 1 : 0;
         busy(ctx, key, shown);
 
@@ -1084,7 +1113,7 @@
         var h = ctx.h;
         var input = own || ctx.drawer.fields[key];
         var remind = own ? null : ctx.drawer.fields.remind;
-        var today = localToday();
+        var today = localToday(h);
         var focus = input.value || today;
         var view = focus.split('-').map(Number);
         var sheet = h.el('div', 'ws-tr-month');
@@ -1516,6 +1545,26 @@
         return repeat ? repeat.words() : '';
     }
 
+    // The quiet line under the chips of a repeating task: the next copy is
+    // made from this one, so a change of its people or description goes on to
+    // it. Null where no copy is made from this task, and for a reader.
+    function nextTakes(ctx) {
+        var h = ctx.h;
+        var repeat = ctx.drawer.fields.repeat;
+        var said = repeat ? repeat.takes() : '';
+
+        if (!said) {
+            return null;
+        }
+
+        var line = h.el('div', 'd-flex align-items-baseline gap-2 pt-2 pg-text-meta fg-secondary');
+
+        line.appendChild(h.icon('bi-arrow-repeat'));
+        line.appendChild(h.el('span', '', said));
+
+        return line;
+    }
+
     // The people's faces, then their first names.
     function peopleValue(ctx) {
         var h = ctx.h;
@@ -1562,7 +1611,7 @@
             case 'people':
                 return valueChip(ctx, key, '', peopleValue(ctx), opts('people'));
             case 'due':
-                return valueChip(ctx, key, 'bi-calendar3', task.due_label, opts('due', { tone: dueTone(task, localToday()) }));
+                return valueChip(ctx, key, 'bi-calendar3', task.due_label, opts('due', { tone: dueTone(task, localToday(ctx.h)) }));
             case 'due-add':
                 return valueChip(ctx, 'due', 'bi-calendar3', t('tr_due_add'), opts('due', { tone: 'add' }));
             case 'priority':
@@ -1631,6 +1680,12 @@
             gone.appendChild(ctx.h.icon('bi-bell-slash'));
             gone.appendChild(ctx.h.el('span', '', ctx.h.t('remind_removed_with_due')));
             wrap.appendChild(gone);
+        }
+
+        var takes = nextTakes(ctx);
+
+        if (takes) {
+            wrap.appendChild(takes);
         }
 
         return wrap;
@@ -1823,6 +1878,51 @@
         drawer.changed();
 
         return true;
+    }
+
+    // The files an assistant made on the task whose picture is still blank,
+    // drawn by a tab later. Pure.
+    function blankFiles(delegation) {
+        return ((delegation && delegation.runs) || []).reduce(function (ids, run) {
+            var made = run.made || {};
+
+            return ids.concat((made.designs || []).concat(made.pictures || []).filter(function (item) {
+                return item.pending && item.file_id;
+            }).map(function (item) { return Number(item.file_id); }));
+        }, []);
+    }
+
+    // Whether a file blank before is not blank any more. Pure.
+    function drawnSince(before, now) {
+        return before.some(function (id) { return now.indexOf(id) === -1; });
+    }
+
+    // The assistant's part reads its runs again by itself while a picture is
+    // blank and changes its cards when it is drawn: the cover and "Files"
+    // then take the picture's new address with it, nothing asked before.
+    function watchDrawn(ctx, node) {
+        var blank = blankFiles(ctx.task.delegation);
+
+        if (!window.MutationObserver) {
+            return;
+        }
+
+        var watch = new MutationObserver(function () {
+            if (ctx.drawer.page !== ctx) {
+                watch.disconnect();
+                return;
+            }
+
+            var before = blank;
+
+            blank = blankFiles(ctx.task.delegation);
+
+            if (drawnSince(before, blank)) {
+                again(ctx.drawer, ctx.task.id, '');
+            }
+        });
+
+        watch.observe(node, { childList: true, subtree: true });
     }
 
     // "Change the cover" and the tile "Cover" open the Board card's cover
@@ -2023,20 +2123,22 @@
         }
     }
 
-    // The computer's file chooser, the file then added as "Add a file" adds it.
+    // The computer's file chooser; the files picked are added one after
+    // another, so each is tagged before the next is sent, and one that fails
+    // leaves the others going.
     function chooseFile(ctx) {
         var input = ctx.h.el('input');
 
         input.type = 'file';
+        input.multiple = true;
         input.hidden = true;
         input.addEventListener('change', function () {
-            var file = input.files && input.files[0];
+            var files = Array.prototype.slice.call(input.files || []);
 
             input.remove();
-
-            if (file) {
-                uploadFile(ctx, file);
-            }
+            files.reduce(function (chain, file) {
+                return chain.then(function () { return uploadFile(ctx, file); });
+            }, Promise.resolve());
         });
         ctx.body.appendChild(input);
         input.click();
@@ -2173,7 +2275,7 @@
                 input.disabled = true;
                 input.closest('li').classList.add('is-busy');
 
-                ctx.h.api('ws_task_tick', { task_id: ctx.task.id, item: item, checked: input.checked ? 1 : 0 }).then(function (data) {
+                ctx.h.api('ws_task_tick', { task_id: ctx.task.id, item: item, mark: input.getAttribute('data-ws-item-mark') || '', checked: input.checked ? 1 : 0 }).then(function (data) {
                     if (stillShown(ctx.drawer, ctx.task.id)) {
                         redraw(ctx, data.task, { focus: 'tick-' + item });
                     }
@@ -2194,6 +2296,7 @@
     function subTasks(ctx, container) {
         Array.prototype.forEach.call(container.querySelectorAll('[data-ws-item-task]'), function (button) {
             var item = parseInt(button.getAttribute('data-ws-item-task'), 10);
+            var box = button.closest('li') ? button.closest('li').querySelector('[data-ws-item-mark]') : null;
 
             button.setAttribute('data-ws-tr-key', 'item-task-' + item);
             button.addEventListener('click', function (event) {
@@ -2207,7 +2310,7 @@
                 button.disabled = true;
                 button.closest('li').classList.add('is-busy');
 
-                ctx.h.api('ws_task_item_task', { task_id: ctx.task.id, item: item }).then(function (data) {
+                ctx.h.api('ws_task_item_task', { task_id: ctx.task.id, item: item, mark: box ? box.getAttribute('data-ws-item-mark') : '' }).then(function (data) {
                     if (stillShown(ctx.drawer, ctx.task.id)) {
                         redraw(ctx, data.task, { focus: 'tick-' + item });
                     }
@@ -2475,10 +2578,11 @@
         wrap.setAttribute('aria-labelledby', title.id);
         headRow.appendChild(title);
 
-        if ((count !== '') && (count !== null) && (count !== undefined)) {
-            headRow.appendChild(h.el('span', 'ws-tr-part-count', String(count)));
-        }
-
+        count = ((count === null) || (count === undefined)) ? '' : String(count);
+        // Kept for a part that draws itself again (figures()).
+        ctx.heads[key] = h.el('span', 'ws-tr-part-count', count);
+        ctx.heads[key].hidden = (count === '');
+        headRow.appendChild(ctx.heads[key]);
         headRow.appendChild(h.el('span', 'ws-grow'));
 
         if (action) {
@@ -2491,6 +2595,19 @@
         wrap.hidden = !ctx.held[key] && !opened.keys[key];
 
         return wrap;
+    }
+
+    // The figures beside the headings of the parts that draw themselves again
+    // after their own requests: the page is not drawn for them.
+    function figures(ctx) {
+        ['time', 'links', 'approval'].forEach(function (key) {
+            var count = String(partFigure(ctx.task, key));
+
+            if (ctx.heads[key]) {
+                ctx.heads[key].textContent = count;
+                ctx.heads[key].hidden = (count === '');
+            }
+        });
     }
 
     // A quiet link at a heading's right: "Add", "Show all 4".
@@ -2627,7 +2744,8 @@
     // Sent as the channel's writing box sends a file, with the task's tag for
     // words; then tagged at the end of the description as it is stored by
     // then (workspace_task_cover.js), also when another task was opened
-    // meanwhile: the file is in the channel already.
+    // meanwhile: the file is in the channel already. The promise it returns
+    // ends when the file is done with, sent or not.
     function uploadFile(ctx, file) {
         var h = ctx.h;
         var task = ctx.task;
@@ -2635,7 +2753,7 @@
 
         if (max && (file.size > max)) {
             h.toast(file.name + ': ' + h.t('file_too_large', Math.floor(max / 1048576)), 'danger');
-            return;
+            return Promise.resolve();
         }
 
         var request = null;
@@ -2648,7 +2766,7 @@
         request = h.apiUpload('ws_attach', { task_id: task.id, channel_id: task.channel.id, name: file.name, body: '<#task:' + task.id + '>' }, file, file.name, function (loaded, total) {
             card.progress(loaded, total);
         });
-        request.done.then(function (data) {
+        return request.done.then(function (data) {
             card.remove();
 
             if (!data.file_id) {
@@ -2684,6 +2802,11 @@
             if (error && error.aborted) {
                 h.toast(h.t('upload_cancelled'), 'secondary');
             } else {
+                // Named: several may have been picked at once.
+                if (error && error.message) {
+                    error.message = file.name + ': ' + error.message;
+                }
+
                 h.fail(error);
             }
         });
@@ -2804,6 +2927,9 @@
         var refused = ctx.state.why ? ctx.state.why.key : '';
 
         ctx.held = {};
+        ctx.heads = {};
+        // Time, a dependency or an approval changed in its own part.
+        drawer.figuresChanged = function () { figures(ctx); };
         partKeys(task, { refs: recordCount(drawer) }).forEach(function (key) { ctx.held[key] = true; });
 
         // A refused cover, file or record says why with its part shown.
@@ -2821,7 +2947,7 @@
             }
 
             why(ctx, files, 'files', null);
-            box.appendChild(section(ctx, 'files', t('tr_files'), task.files.length || '', files, add));
+            box.appendChild(section(ctx, 'files', t('tr_files'), partFigure(task, 'files'), files, add));
         }
 
         if (refs) {
@@ -2844,18 +2970,19 @@
 
         if (drawer.delegatePart) {
             box.appendChild(section(ctx, 'assistant', t('tr_assistant'), '', drawer.delegatePart.node, drawer.delegatePart.underHeading()));
+            watchDrawn(ctx, drawer.delegatePart.node);
         }
 
         if (time) {
-            box.appendChild(section(ctx, 'time', t('tt_title'), (task.time && task.time.total_label) || task.time_label || '', time));
+            box.appendChild(section(ctx, 'time', t('tt_title'), partFigure(task, 'time'), time));
         }
 
         if (links) {
-            box.appendChild(section(ctx, 'links', t('tl_title'), (task.blocked_by || []).length || '', links));
+            box.appendChild(section(ctx, 'links', t('tl_title'), partFigure(task, 'links'), links));
         }
 
         if (approvals) {
-            box.appendChild(section(ctx, 'approval', t('tr_approval'), ((task.approvals && task.approvals.items) || []).length || '', approvals));
+            box.appendChild(section(ctx, 'approval', t('tr_approval'), partFigure(task, 'approval'), approvals));
         }
 
         if (feedback) {
@@ -2873,7 +3000,7 @@
                 });
             }
 
-            box.appendChild(section(ctx, 'notes', t('notes'), notes.length || '', notesPart(ctx), all));
+            box.appendChild(section(ctx, 'notes', t('notes'), partFigure(task, 'notes'), notesPart(ctx), all));
 
             // A note written, changed or deleted draws the page again.
             drawer.notesDrawn = function (changed) {
@@ -3068,7 +3195,7 @@
             case 'people-add':
                 return valueChip(ctx, 'people', 'bi-person-plus', t('people'), opts('people', { tone: 'add' }));
             case 'due':
-                var today = localToday();
+                var today = localToday(ctx.h);
                 var time = (f.remind && f.remind.time && f.remind.time.value) ? ' ' + clockText(f.remind.time.value) : '';
 
                 return valueChip(ctx, key, 'bi-calendar3', dayText(values.due_date) + time,

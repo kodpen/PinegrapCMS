@@ -334,7 +334,7 @@ $onboard = array(
 
 // Travelling with us (the travel page): what to know before the sailing.
 $travel_tips = array(
-    array('icon' => 'bi-clock', 'title' => lang('Check-in'),
+    array('icon' => 'bi-clock', 'title' => lang('Check-in at the port'),
         'text' => lang('With a vehicle, check in at least 45 minutes before departure; on foot, 20 minutes. Late arrivals may lose their place.')),
     array('icon' => 'bi-person-vcard', 'title' => lang('Tickets and ID'),
         'text' => lang('Bring your booking reference and an ID card or passport for every adult; island residents show their resident card.')),

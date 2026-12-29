@@ -87,6 +87,7 @@ function db_values($sql) { return S::$pdo->query($sql)->fetchAll(PDO::FETCH_COLU
 function db_value($sql) { return (strpos($sql, '_LOCK(') !== false) ? 1 : (db_values($sql)[0] ?? null); }
 function db_items($sql) { return S::$pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
+function pg_record_likes_forget_own($record_id) { return true; }
 function pg_record_sender_follow($form_id, $page_id) { S::$done[] = 'follows ' . $form_id . ' page ' . $page_id; return true; }
 function pg_email_account_proven($user_id) { return (int) db_value('SELECT user_email_verified_at FROM user WHERE user_id = ' . (int) $user_id) > 0; }
 function pg_user_reset_link_clear_sql($email) { return 'token = NULL, user_email_verified_at = 0,'; }

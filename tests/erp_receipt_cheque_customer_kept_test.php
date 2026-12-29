@@ -117,6 +117,7 @@ function erp_receipt_cheque_kept_cheque($body)
 function erp_post_receipt($data) { $GLOBALS['receipts'][] = $data; return array('success' => empty($GLOBALS['stop']), 'cash_id' => 1, 'amount_base' => $data['amount'], 'error' => 'stopped'); }
 function erp_receipt($id) { return null; }
 function erp_cash_till_refusal($id, $inactive = false) { return ''; }
+function erp_till_id_money_currency($id) { return erp_base_currency(); }
 function erp_till_future_date_refusal($date) { return ''; }
 require $pg_dir . '/includes/erp/cheques.php';
 $cheque = function ($more = array()) use ($last) {

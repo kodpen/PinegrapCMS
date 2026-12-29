@@ -67,6 +67,7 @@ function ws_talk_leave_kinds()
         'erp_account'    => 'asks',
         'erp_quote'      => 'asks',
         'erp_invoice'    => 'asks',
+        'erp_make'       => 'asks',
         'product_group'  => 'may',
         'variant_set'    => 'may',
         'channel'        => 'may',
@@ -107,6 +108,8 @@ function ws_talk_leave_kinds()
         // a drafted answer may go at once.
         'table_row'      => 'may',
         'flow_state'     => 'may',
+        // An administrator's own press (site_keeper_rhythm.php).
+        'keeper_rhythm'  => 'asks',
         'plan_item'      => 'may',
         // Many read it later, a flow's job too: seen before it is written.
         'memory'         => 'asks',
@@ -151,6 +154,9 @@ function ws_talk_leave_kinds()
         // an undo (ai_store_kinds.php).
         'commission'     => 'asks',
         'cart_quote'     => 'asks',
+        // A subscription's move is about the customer's money; a cancel has
+        // no way back (change_subscription.php).
+        'subscription'   => 'asks',
         // An attribute's name and label go back as they came; its options
         // reach every product in them, so they and a delete are tier 3.
         'product_attribute' => 'may',

@@ -151,7 +151,7 @@ function ws_assist_words_counts($job, $request = 0)
         }
     }
 
-    return ws_assist_counts(array(), $rows);
+    return ws_assist_counts(array(), ws_assist_changes_weighed($rows));
 }
 
 /**
@@ -169,7 +169,9 @@ function ws_assist_words_kept($row, $text, $told = false)
 {
     $job = ws_assist_job((int) $row['assist_job_id']);
 
-    if (!$job || (ws_assist_followup_of($row) === 'reply')) {
+    // A run that mends what it published says no more than that: its report
+    // stays, and the look's own lines stand under it.
+    if (!$job || (ws_assist_followup_of($row) === 'reply') || (ws_assist_words_looks($job, 'mend') && isset(json_decode((string) $job['config'], true)['said']))) {
         return;
     }
 
@@ -192,10 +194,37 @@ function ws_assist_words_kept($row, $text, $told = false)
         'short'   => '',
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
+    // Said once by the site: the run of the Site keeper is read by somebody
+    // who was not there when the box said what this server draws.
+    if ((int) ($job['actor_id'] ?? 0) === PG_SITE_KEEPER_ID) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
+        $said['undrawn'] = ws_assist_making_missed(ws_assist_making_cause(pg_image_draw_can()), (string) (json_decode((string) $job['config'], true)['instruction'] ?? ''), (array) db_items("SELECT fields FROM ws_ai_changes
+            WHERE assist_job_id = '" . (int) $job['id'] . "' AND record_type = 'record_new' AND status IN ('pending', 'applied')"));
+    }
+
     ws_assist_config_change((int) $job['id'], function ($config) use ($said) {
         return array('said' => $said) + $config;
     });
     ws_assist_words_renew((int) $job['id']);
+}
+
+/**
+ * The looks a run of the Site keeper keeps of what it published
+ * (site_keeper_look_after.php), none for any other job. Pure.
+ *
+ * @param array  $job   ws_assist_jobs
+ * @param string $state '' for all of them
+ * @return array
+ */
+function ws_assist_words_looks($job, $state = '')
+{
+    $config = json_decode((string) ($job['config'] ?? ''), true);
+
+    return array_filter((array) ($config['keeper_looks'] ?? array()), function ($look) use ($state) {
+        return ($state === '') || ((string) ($look['state'] ?? '') === $state);
+    });
 }
 
 /**
@@ -218,7 +247,8 @@ function ws_assist_words_renew($job_id)
     // picture is there.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record_new.php');
     $config = json_decode((string) $job['config'], true);
-    $left = trim(ws_assist_rn_refused_said($config['record_refused'] ?? '') . ' ' . ws_assist_rn_left_said($config['pictures_left'] ?? array()));
+    $left = trim(ws_assist_rn_refused_said($config['record_refused'] ?? '') . ' ' . ws_assist_rn_left_said($config['pictures_left'] ?? array())
+        . (empty($said['undrawn']) ? '' : ' ' . lang('This server drew no cover, so what was written has none.')));
 
     if ($left !== '') {
         $now = array('text' => trim($left . "\n\n" . $now['text']), 'short' => ($now['short'] !== '') ? $left . ' ' . $now['short'] : '');
@@ -234,7 +264,11 @@ function ws_assist_words_renew($job_id)
         }
     }
 
-    $text = mb_substr($now['text'], 0, WS_ASSIST_ANSWER_MAX);
+    // What a visitor met on what the Site keeper's run published.
+    $looks = ws_assist_words_looks($job);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_look_after.php');
+    $seen = $looks ? implode("\n", ws_keeper_look_said($looks)) : '';
+    $text = mb_substr((($seen !== '') ? $seen . "\n\n" : '') . $now['text'], 0, WS_ASSIST_ANSWER_MAX);
 
     if ($now['short'] !== (string) $said['short']) {
         ws_assist_config_change((int) $job['id'], function ($config) use ($now) {

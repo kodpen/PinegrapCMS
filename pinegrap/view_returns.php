@@ -198,6 +198,21 @@ $output_limit = (count($rows) >= PG_RETURN_PANEL_LIMIT) ? '
 $output_customer_switch = (pg_returns_customer_enabled() || !$ready) ? '' : '
                 <div class="alert theme-info small text-break" role="status"><i class="bi bi-info-circle me-3" aria-hidden="true"></i>' . h(lang('Customers cannot ask for returns from their account.')) . ' <a href="#settings/commerce/pgset-store">' . h(lang('Switch it on in Site Settings')) . '</a></div>';
 
+// Goods are on their way back or here, so a refund falls due, and nothing runs
+// the job that reminds staff of it.
+$output_unreminded = '';
+$status_counts = $ready ? pg_return_status_counts() : array();
+
+if ((int) ($status_counts['shipped'] ?? 0) + (int) ($status_counts['received'] ?? 0) > 0) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_cron_list.php');
+    $output_unreminded = pg_maintenance_cron_unkept_now('return_reminder_job', $user['role']);
+
+    if ($output_unreminded !== '') {
+        $output_unreminded = '
+                <div class="alert theme-warning small text-break" role="status">' . $output_unreminded . '</div>';
+    }
+}
+
 echo
     pg_page_shell(array(
         'title'               => lang('Returns'),
@@ -217,13 +232,13 @@ echo
             ' . $liveform->output_errors() . '
             ' . $liveform->output_notices() . '
             ' . $output_not_ready . '
-            ' . $output_customer_switch . '
+            ' . $output_customer_switch . $output_unreminded . '
             ' . pg_screen_toolbar(array(
                 'primary' => $ready ? array('label' => lang('Record a Return'), 'url' => 'add_return.php', 'icon' => 'bi-plus-lg') : '',
                 'secondary' => pg_withdrawal_tabs_html(false),
                 'search'  => array(
                     pg_list_table_search_box('view_returns'),
-                    pg_filter_select('status', pg_return_filter_options(pg_return_status_counts(), count($owing)), $filter, array('label' => lang('Status'), 'action' => 'view_returns.php', 'id' => 'status')),
+                    pg_filter_select('status', pg_return_filter_options($status_counts, count($owing)), $filter, array('label' => lang('Status'), 'action' => 'view_returns.php', 'id' => 'status')),
                 ),
             )) . '
             ' . $output_goods . '

@@ -26,7 +26,7 @@ define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
 
 	$lines = array();
 
-	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=1 -d session.save_path=' . escapeshellarg(sys_get_temp_dir()) . ' -d disable_functions=' . $disabled . ' ' . $more . ' ' . escapeshellarg($file) . ' 2>&1', $lines);
+	exec(escapeshellarg(PHP_BINARY) . ' -d opcache.enable_cli=0 -d display_errors=1 -d session.save_path=' . escapeshellarg(sys_get_temp_dir()) . ' -d disable_functions=' . $disabled . ' ' . $more . ' ' . escapeshellarg($file) . ' 2>&1', $lines);
 	unlink($file);
 
 	return implode("\n", $lines);

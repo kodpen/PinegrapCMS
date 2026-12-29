@@ -97,6 +97,15 @@ function test_order_follow_names_only_the_buyers_own_orders()
 	), 'another account\'s order, a cancelled one and one not placed are not named; nor is the reason goods were sent again');
 }
 
+// Order 1008 was an exchange of 1005 too, until it was cancelled.
+function test_order_follow_names_staff_are_not_told_of_a_cancelled_exchange()
+{
+	order_follow_names_test_check('$out = array_map("strip_tags", pg_order_follow_head(array("id" => 5)));', array(
+		'Exchanged with order #1006, #1011, #1013',
+		'Sent again with order #1009',
+	), 'the header of View Order names the orders that stand');
+}
+
 // Order 6 costs 120.00 and its return paid 100.00: the page's notice and the
 // receipt e-mail say what is left, also to a guest, who has no page.
 function test_order_follow_names_what_an_exchange_left_to_pay()
@@ -255,6 +264,17 @@ function test_order_follow_names_settled_asks_the_refund_plan()
 		$owed = function ($order, $rest, $left) { $GLOBALS["plan"] = array("exchanged" => 10000, "estimate" => 10000 + $rest, "rest" => $rest, "credit_remaining" => $left, "order" => array("id" => $order)); return pg_return_exchange_settled(array("id" => 1, "exchange_order_id" => 6, "items" => array())); };
 		array_push($out, $owed(6, 2000, 0), $owed(6, 2001, 0), $owed(6, 2000, 1), $owed(5, 2000, 0));',
 		array(true, false, false, false, false, false, false, true, false, false, true, false, false, false), 'only a standing exchange order that left nothing, of goods that cost nothing too; what the buyer never paid is not left');
+}
+
+// 2,000.00 of goods with 1,700.00 received: 500.00 came back, 200.00 of it paid
+// the exchange order and the other 300.00 was never paid.
+function test_order_follow_names_a_rest_that_was_never_paid_is_settled()
+{
+	order_follow_names_test_check('require $pg_dir . "/includes/fn/return_exchange_order.php";
+		$ask = function ($left, $part) { $GLOBALS["plan"] = array("exchanged" => 20000, "estimate" => 50000, "rest" => 30000, "credit_remaining" => $left, "part" => $part, "order" => array("id" => 5)); return pg_return_exchange_settled(array("id" => 1, "exchange_order_id" => 6, "items" => array())); };
+		$part = array("received" => 170000, "kept" => 150000, "open" => 30000);
+		$out = array($ask(0, $part), $ask(1000, $part), $ask(0, null));',
+		array(true, false, false), 'nothing left to give back; money still left; an order paid in full');
 }
 
 // Returns 1 to 5 of order 5 (two lines of 100.00, ten pieces each) were all

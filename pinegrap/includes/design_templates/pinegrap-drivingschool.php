@@ -240,7 +240,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Driving School'),
-    'version'     => '1.2.10',
+    'version'     => '1.2.11',
     // Switched on at the first Publish where they are off: the forms the
     // enrolment, lesson and contact pages are, the courses the theory lessons
     // are followed as and the contact page's map.
@@ -301,7 +301,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Driving School Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the driving school.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

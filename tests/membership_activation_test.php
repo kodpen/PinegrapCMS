@@ -152,3 +152,30 @@ function test_membership_activation_takes_the_password_boxes_out_of_a_layout()
 	pg_assert_same($login . '<form><div class="a"><label for="n">Number</label><input name="member_id" id="n"></div>'
 		. '<div class="c"><p>Keep</p></div><button>Go</button></form>', pg_link_request_form_html($html, 'member_id'));
 }
+
+// Staff confirm in a request of their own: the form's language is kept with
+// the request, or a member who wrote on a German page is answered in the
+// site's language.
+function test_membership_activation_confirmed_mail_keeps_the_forms_language()
+{
+    require_once(__DIR__ . '/helpers/source_reader.php');
+
+    $form = new class {
+        public function get($name) { return ''; }
+        public function get_field_value($name) { return ''; }
+    };
+    $data = function () use ($form) { return pg_membership_activation_data($form, array(), false); };
+
+    pg_assert_same('de', pg_tr_hold_language('de', $data)['language']);
+    pg_assert_same('', pg_tr_hold_language(pg_tr_source_language(), $data)['language'], 'the site\'s own');
+    pg_assert_contains("(string) (\$row['data']['language'] ?? '')", pg_test_function_source('pg_membership_activation_staff'));
+    pg_assert_contains("'language' => (string) \$language)", pg_test_function_source('pg_membership_activation_confirmed_mail'));
+}
+
+// The screen that ends an activation is sent on to like the sign-up's.
+function test_membership_activation_confirmation_screen_keeps_the_language()
+{
+    foreach (array('registration_confirmation.php', 'membership_confirmation.php') as $script) {
+        pg_assert_true(in_array($script, pg_tr_visitor_scripts(), true), $script);
+    }
+}

@@ -96,6 +96,23 @@ function test_ws_ai_content_short_link_request()
 	pg_assert_same('', $request['tracking_code'], 'a new link has no code unless given');
 }
 
+// A value the link's destination type does not keep was dropped: the card said
+// it was applied and the link stayed as it was. It is refused by its name.
+function test_ws_ai_content_short_link_value_of_another_type()
+{
+	pg_assert_same('page_id', ws_ai_content_short_link_unkept(array('page_id' => 7), 'url'), 'a page on a link to an address');
+	pg_assert_same('tracking_code', ws_ai_content_short_link_unkept(array('tracking_code' => 'x'), 'file'), 'only a page reads a code');
+	pg_assert_same('product_id', ws_ai_content_short_link_unkept(array('page_id' => 7, 'product_id' => 9), 'product_group'), 'a product on a group\'s link');
+	pg_assert_same('url', ws_ai_content_short_link_unkept(array('url' => '/x'), 'page'), 'an address on a link to a page');
+
+	pg_assert_same('', ws_ai_content_short_link_unkept(array('page_id' => 7, 'product_id' => 9, 'tracking_code' => 'x'), 'product'), 'all a product\'s link keeps');
+	pg_assert_same('', ws_ai_content_short_link_unkept(array('url' => '/x', 'page_id' => 0, 'tracking_code' => ''), 'url'), 'an emptied field is no loss');
+	pg_assert_same('', ws_ai_content_short_link_unkept(array('name' => 'spring', 'file_id' => 3), 'file'), 'its name and its file');
+
+	$columns = ws_ai_content_short_link_columns(array('page_id' => 7), array('id' => 5, 'name' => 'spring', 'destination_type' => 'url', 'url' => '/x'));
+	pg_assert_true(isset($columns['error']) && (strpos($columns['error'], 'destination_type') !== false), 'the refusal says which value to give with it');
+}
+
 // The top folder, the Recycle Bin and the drafts folder stay; a delete only
 // of an empty folder; a new one names its parent.
 function test_ws_ai_content_folder_refusal()

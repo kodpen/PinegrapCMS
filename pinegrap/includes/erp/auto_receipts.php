@@ -35,6 +35,9 @@ define('ERP_AUTO_RECEIPTS_TILLS', 'erp_auto_receipt_tills');
 // apart from a method an added provider brings.
 define('ERP_AUTO_RECEIPTS_COD', '#cod');
 
+// The same for a booking's deposit, paid at the counter on arrival.
+define('ERP_AUTO_RECEIPTS_ARRIVAL', '#arrival');
+
 /**
  * Whether the card is drawn and saved: the table the setting is kept in is
  * there.
@@ -105,13 +108,19 @@ function erp_auto_receipts_settings()
  * @param string   $payment_method orders.payment_method
  * @param bool|int $on_account     orders.erp_on_account
  * @param bool     $cod_on         pg_cod_event_on()
- * @param bool|int $hands_over          pg_order_hands_over()
+ * @param bool|int $hands_over     pg_order_hands_over()
+ * @param bool     $on_arrival     pg_order_paid_on_arrival(), asked first as
+ *                                 pg_order_offline_unpaid_label() does
  * @return string
  */
-function erp_auto_receipt_method($payment_method, $on_account, $cod_on, $hands_over)
+function erp_auto_receipt_method($payment_method, $on_account, $cod_on, $hands_over, $on_arrival = false)
 {
     if ((bool) (int) $on_account) {
         return '';
+    }
+
+    if ($on_arrival) {
+        return ERP_AUTO_RECEIPTS_ARRIVAL;
     }
 
     return pg_order_is_cod($payment_method, $on_account, $cod_on, $hands_over) ? ERP_AUTO_RECEIPTS_COD : (string) $payment_method;
@@ -188,9 +197,29 @@ function erp_auto_receipt_tills()
 }
 
 /**
+ * A map key's label. An offline payment is named by how its money comes.
+ *
+ * @param string $method erp_auto_receipt_method()
+ * @return string plain text
+ */
+function erp_auto_receipt_method_label($method)
+{
+    switch ((string) $method) {
+        case 'Offline Payment':
+            return lang('Bank transfer');
+        case ERP_AUTO_RECEIPTS_COD:
+            return lang('Payment on delivery');
+        case ERP_AUTO_RECEIPTS_ARRIVAL:
+            return lang('Payment on arrival');
+        default:
+            return pg_payment_method_label($method);
+    }
+}
+
+/**
  * The payment methods a till can be named for: every installed one, a
- * provider a module adds included, and the payment at the door beside the
- * bank transfer.
+ * provider a module adds included, and the payment at the door and the one
+ * on arrival beside the bank transfer.
  *
  * @return array method => label
  */
@@ -199,11 +228,8 @@ function erp_auto_receipt_methods()
     $methods = array();
 
     foreach (pg_payment_method_values() as $method) {
-        if ($method === 'Offline Payment') {
-            $methods[$method] = lang('Bank transfer');
-            $methods[ERP_AUTO_RECEIPTS_COD] = lang('Payment on delivery');
-        } else {
-            $methods[$method] = pg_payment_method_label($method);
+        foreach (($method === 'Offline Payment') ? array($method, ERP_AUTO_RECEIPTS_COD, ERP_AUTO_RECEIPTS_ARRIVAL) : array($method) as $key) {
+            $methods[$key] = erp_auto_receipt_method_label($key);
         }
     }
 
@@ -222,6 +248,8 @@ function erp_auto_receipt_methods_offered()
     $cod = pg_cod_event_on();
     $offered['Offline Payment'] = $offline && !$cod;
     $offered[ERP_AUTO_RECEIPTS_COD] = $offline && $cod;
+    $offered[ERP_AUTO_RECEIPTS_ARRIVAL] = $offline && pg_booking_deposit_ready()
+        && ((int) db_value("SELECT COUNT(*) FROM booking_services WHERE deposit > 0") > 0);
 
     return $offered;
 }
@@ -250,7 +278,7 @@ function erp_auto_receipt_currencies()
  */
 function erp_auto_receipt_method_takes($method, $currency)
 {
-    $method = ($method === ERP_AUTO_RECEIPTS_COD) ? 'Offline Payment' : (string) $method;
+    $method = in_array($method, array(ERP_AUTO_RECEIPTS_COD, ERP_AUTO_RECEIPTS_ARRIVAL), true) ? 'Offline Payment' : (string) $method;
     $key = ($method === 'Offline Payment') ? '' : pg_payment_order_driver($method);
     $takes = ($key !== '') && pg_payment_can($key, 'order_currency');
 

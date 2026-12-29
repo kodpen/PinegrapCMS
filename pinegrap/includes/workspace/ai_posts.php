@@ -122,6 +122,10 @@ function ws_ai_posts_home_present($form, $kind, $page, $fields)
             $one['required'] = true;
         }
 
+        if (!empty($field['kind_target'])) {
+            $one['takes'] = 'the name or the code of one record, product or page it points at';
+        }
+
         if (!empty($field['options'])) {
             $one['options'] = array();
 
@@ -292,7 +296,8 @@ function ws_ai_posts_draft_status($fields, $live = false)
  * publish whatever was sent, and complete false, so the record is saved
  * for later and never live. With $live, which only a flow box's own switch
  * passes (flow_post_box.php), the record is complete and the Status field
- * holds the option that publishes, again whatever was sent. A sentence for
+ * holds the option that publishes, again whatever was sent. A field left
+ * out holds its starting value, as "New post" gives it. A sentence for
  * the model when the values are not a set of field names. Pure.
  *
  * @param int     $home
@@ -350,6 +355,24 @@ function ws_ai_posts_draft_input($home, $values, $fields, $live = false)
             if (is_scalar($one)) {
                 $items[] = array('name' => $name, 'value' => (string) $one);
             }
+        }
+    }
+
+    // A field nothing was sent for starts as "New post" starts it. One held to
+    // a format (a date, a number) does not: its start is written the way the
+    // site writes it, which the API refuses with the whole draft.
+    foreach ($by_name as $name => $field) {
+        if (array_key_exists($name, $values) || ($name === $status['name']) || !empty($field['format']) || in_array((string) $field['type'], array('information', 'file upload', 'signature'), true)) {
+            continue;
+        }
+
+        $starts = ((string) ($field['default_value'] ?? '') !== '') ? array((string) $field['default_value'])
+            : array_column(array_filter((array) ($field['options'] ?? array()), function ($option) {
+                return !empty($option['selected']);
+            }), 'value');
+
+        foreach ($starts as $start) {
+            $items[] = array('name' => $name, 'value' => (string) $start);
         }
     }
 
@@ -867,6 +890,32 @@ function ws_ai_posts_keep($row, $post)
 }
 
 /**
+ * ws_ai_posts_draft_input() with the records, products and pages the fields
+ * point at turned from their names into the codes the form keeps.
+ *
+ * @param array $caller ws_ai_posts_caller()
+ * @param array $home   home, __fields
+ * @param mixed $values name => value
+ * @param bool  $live
+ * @return array|string the request, or why there is none
+ */
+function ws_ai_posts_input($caller, $home, $values, $live = false)
+{
+    if (is_array($values) && array_intersect_key($values, array_filter(array_column((array) $home['__fields'], 'kind_target', 'name')))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+        $pointed = ws_answers_pointed($caller['owner'], $values, (int) $home['home']);
+
+        if ($pointed['error'] !== '') {
+            return 'values: ' . $pointed['error'];
+        }
+
+        $values = $pointed['answers'];
+    }
+
+    return ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields'], $live);
+}
+
+/**
  * Writes a new post in one home as a draft, through forms.submission_create
  * as the caller: the one writer of every home that is a form
  * (ws_ai_posts_save()). With $live the record is complete and published.
@@ -881,7 +930,7 @@ function ws_ai_posts_write($caller, $home, $values, $live = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
 
-    $input = ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields'], $live);
+    $input = ws_ai_posts_input($caller, $home, $values, $live);
 
     if (is_string($input)) {
         return array('error' => $input, 'why' => $input, 'unsure' => false);
@@ -941,7 +990,7 @@ function ws_ai_posts_check($viewer, $caller, $home, $values)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
 
-    $input = ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields']);
+    $input = ws_ai_posts_input($caller, $home, $values);
 
     if (is_string($input)) {
         return $input;
@@ -951,6 +1000,28 @@ function ws_ai_posts_check($viewer, $caller, $home, $values)
     $done = ws_ai_posts_route_run('forms.submission_create', array('id' => (int) $home['home']), $input, $caller);
 
     return ($done['status'] === 200) ? '' : ws_ai_posts_refusal($done, 'The draft was not written');
+}
+
+/**
+ * Why an assistant may not write these values: it ticks a check box with one
+ * option, which is a person's own statement or consent. Left out, the box
+ * stays empty in the draft. Pure.
+ *
+ * @param array[] $fields api_form_fields_present()
+ * @param mixed   $values name => value
+ * @return string why not, or ''
+ */
+function ws_ai_posts_box_refusal($fields, $values)
+{
+    foreach ((array) $fields as $field) {
+        $given = is_array($values) ? ($values[(string) ($field['name'] ?? '')] ?? '') : '';
+
+        if ((($field['type'] ?? '') === 'check box') && (count((array) ($field['options'] ?? array())) === 1) && (trim(implode('', array_filter((array) $given, 'is_scalar'))) !== '')) {
+            return 'values: "' . $field['name'] . '" is a statement only a person ticks for themselves. Leave it out: the draft is written with it empty. Say in your answer that it is left empty.';
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -1084,6 +1155,8 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
             $beside = array('drafts' => $unsent, 'drafts_note' => $unsent ? 'These are not on the site: never tell one as live.' : WS_AI_DRAFT_READS_NONE);
         }
 
+        // Whose words these are is asked by who may read them (ws_keeper_posts_given()).
+        $state['posts_read'] = array('kind' => (string) $home['kind'], 'ids' => array_merge(array_column($posts, 'id'), array_column($unsent, 'id')));
         $beside += array('order' => ws_ai_pd_told($home['kind'], $read['by'] ?? ''), 'to_change' => ws_ai_rt_posts_told($home['kind'], array_merge($posts, $unsent)));
 
         if ($home['kind'] === 'page') {
@@ -1111,7 +1184,8 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         $values = $apart['values'];
     }
 
-    $written = ws_ai_posts_save($asker, $caller, $home, $values);
+    $refusal = ws_ai_posts_box_refusal($home['__fields'] ?? array(), $values);
+    $written = ($refusal !== '') ? array('error' => $refusal) : ws_ai_posts_save($asker, $caller, $home, $values);
 
     if (!empty($written['error'])) {
         return array('error' => $written['error']);

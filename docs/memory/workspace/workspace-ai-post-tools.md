@@ -18,7 +18,7 @@ description: Pinegrap AI's post tools find_post_homes, read_posts and draft_post
 ## How is a draft written, and why is it never live?
 - Through `forms.submission_create`, the route Claude uses: `pg_submitted_form_create_check()` / `pg_submitted_form_create()`, the rich text cleaned as the API cleans it, `removed` told back to the model. No second write path.
 - Always `complete` false (saved for later), and a Status field holds its first option whose `publishes` is false, whatever the model sent. Both, as a list may not filter on status. Only the flow box's own switch passes `$live` (`ws_ai_posts_save()`).
-- Values: field name => text, HTML, a list of option values, or a file id for an upload field (another picture: `post-cover-every-road.md`).
+- Values (left out: `design-collections-hunt.md`): field name => text, HTML, a list of option values, or a file id for an upload field (another picture: `post-cover-every-road.md`).
 - Publishing is the person's, on the record's screen. No `publish_post` tool exists; one added later is a change kind that asks every time (`decisions-made-product-234.md`).
 
 - `cover` in the answer: `post-cover-from-canvas.md`.

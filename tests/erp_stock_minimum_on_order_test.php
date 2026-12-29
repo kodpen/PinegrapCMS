@@ -28,8 +28,8 @@ function test_erp_stock_minimum_on_order_comes_off_the_quantity()
 		array('id' => 7, 'min_quantity' => 8, 'inventory' => 1, 'inventory_quantity' => 3),
 	);
 
-	pg_assert_same(array(5 => 7, 6 => 1), erp_stock_minimum_order_quantities($rows, array(5 => 6.0, 6 => 10.0, 9 => 4.0)),
-		'13 short with 6 to come asks for 7; all of it to come asks for the least a line holds');
+	pg_assert_same(array(5 => 8, 6 => 1), erp_stock_minimum_order_quantities($rows, array(5 => 6.0, 6 => 10.0, 9 => 4.0)),
+		'13 short with 6 to come asks for 7 and one above the minimum; all of it to come asks for that one');
 }
 
 function test_erp_stock_minimum_on_order_leaves_the_others()
@@ -37,7 +37,7 @@ function test_erp_stock_minimum_on_order_leaves_the_others()
 	$rows = array(array('id' => 7, 'min_quantity' => 8, 'inventory' => 1, 'inventory_quantity' => 3));
 
 	pg_assert_same(array(), erp_stock_minimum_order_quantities($rows, array()), 'nothing to come, nothing to say');
-	pg_assert_same(array(7 => 5), erp_stock_minimum_order_quantities($rows, array(7 => 0.5)), 'half a unit to come: whole units are asked');
+	pg_assert_same(array(7 => 6), erp_stock_minimum_order_quantities($rows, array(7 => 0.5)), 'half a unit to come: whole units are asked');
 	pg_assert_same(array(3 => 1), erp_stock_minimum_order_quantities(
 		array(array('id' => 3, 'min_quantity' => 1, 'inventory' => 0, 'inventory_quantity' => 99)), array(3 => 2)), 'the count of an untracked product is not read');
 }

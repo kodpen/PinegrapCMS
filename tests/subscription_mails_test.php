@@ -208,7 +208,7 @@ function test_subscription_mails_campaign_row_copies_the_profile_action()
 	pg_assert_contains("AND (email_campaign_profiles.action = '\$action')", $mail, 'the profiles of the action');
 	pg_assert_true((bool) preg_match("~INSERT INTO email_campaigns \\(.*?action,.*?VALUES \\(\\s*'automatic',\\s*'\" \\. \\\$email_campaign_profile\\['id'\\] \\. \"',\\s*'\" \\. \\\$action \\. \"'~s", $mail), 'the action copied into the campaign row');
 
-	foreach (array('subscription_renewed', 'subscription_failed', 'subscription_cancelled', 'subscription_price_changed') as $action) {
+	foreach (array('subscription_renewed', 'subscription_failed', 'subscription_cancelled', 'subscription_price_changed', 'subscription_updated') as $action) {
 		pg_assert_contains("case '" . $action . "':", $mail, $action . ' named in the log');
 		pg_assert_true(in_array($action, pg_email_campaign_profile_commerce_actions(), true), $action . ' is a commerce action');
 
@@ -218,9 +218,11 @@ function test_subscription_mails_campaign_row_copies_the_profile_action()
 	}
 
 	pg_assert_same('', pg_email_campaign_profile_action_rows('order_shipped')['subscription_fields']);
-	pg_assert_same(array_keys(pg_email_campaign_profile_subscription_fields()), array_map(function ($field) {
-		return $field['name'];
-	}, array_merge(pg_subscription_mail_fields(array(), array()), pg_subscription_price_mail_fields(array(), null))), 'the form lists the fields the mails fill in');
+	$listed = array_keys(pg_email_campaign_profile_subscription_fields());
+	$filled = array_merge(array('subscription_card_reason'), array_column(array_merge(pg_subscription_mail_fields(array(), array()), pg_subscription_price_mail_fields(array(), null)), 'name'));
+	sort($listed);
+	sort($filled);
+	pg_assert_same($filled, $listed, 'the form lists the fields the mails fill in');
 }
 
 // The price change mail is sent only to a profile of its action, so the form
@@ -234,10 +236,10 @@ function test_subscription_mails_profile_form_offers_the_price_change_action()
 	pg_assert_contains("\$commerce_options[lang('Subscription Price Changed')] = '" . $action . "';", $form, 'offered among the commerce actions');
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
-	pg_assert_true((bool) preg_match("~case 'subscription_price_changed':\\s*\\$\\('#subscription_fields_row'\\)\\.addClass\\('show'\\)~", $js), 'the fields open when it is picked');
+	pg_assert_true((bool) preg_match("~case 'subscription_price_changed':\\s*case 'subscription_updated':\\s*\\$\\('#subscription_fields_row'\\)\\.addClass\\('show'\\)~", $js), 'the fields open when it is picked');
 
 	$fields = array_keys(pg_email_campaign_profile_subscription_fields());
-	pg_assert_same(9, count($fields), 'nine fields listed');
+	pg_assert_same(11, count($fields), 'eleven fields listed');
 	pg_assert_true(in_array('subscription_new_amount', $fields, true) && in_array('subscription_new_date', $fields, true), 'the two price fields listed');
 
 	$values = pg_email_campaign_profile_action_values($action, array('product_id' => '7'));

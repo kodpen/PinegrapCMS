@@ -25,6 +25,6 @@ module: order_gift_cards
 - A Givex card's balance is asked by the site's submit, not by the API's confirm; no service was at hand to try it.
 - An offer whose last use went to another order gives `total_changed` with no message of why.
 - `order_number` is a string in a placed order and a number in 410 `cart_closed`.
-- Only read in code: an event's ticket (refused as `unsupported_cart`), return addresses. A variant is a product of its own and was not walked apart.
+- An event's ticket was run since: refused as `unsupported_cart` (`api-walks-left-untried-hunt.md`). Only read in code: return addresses. A variant is a product of its own and was not walked apart.
 
 Related: docs/memory/api/api-storefront-overview.md, docs/memory/api/api-storefront-confirm.md

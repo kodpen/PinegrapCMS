@@ -8,6 +8,7 @@ description: How to re-run an open version's upgrade steps on a dev DB (config.v
 - Steps added to the version that is already open never run by themselves, because `config.version` already equals it: after a pull that brings a schema step, the screens that expect it fail until the re-run.
 - Only a number from `versions.php` goes into `config.version`: one the runner does not know closes the upgrade screen completely. Without DB access use the panel card below.
 - Safe because every step is guarded "exists -> skip"; applied steps are skipped (also the function's double-run test). An unguarded `ADD` / `CREATE` is forbidden.
+- What the offered steps empty or reset the second time, 2026.2.6's firewall log days (30 becomes 14) among it: `rerun-steps-that-empty.md`.
 
 ## Can it be done from the panel (2026.4.8)?
 - Settings › Jobs › Repair Software (`software_repair.php`, admin only): the card "Run the database upgrade steps again" writes the chosen version to `config.version` and goes to `install/index.php?automated_upgrade=true`. It refuses while the `install/` folder is missing (Repair Software puts it back).

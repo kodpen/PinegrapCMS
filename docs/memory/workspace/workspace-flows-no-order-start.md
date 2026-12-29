@@ -20,7 +20,7 @@ description: Flows start "a customer has not ordered for N days" (CRM seams 10.2
 - `ws_flow_no_order_budget()`: what the flow has left of `WS_FLOW_STARTS_HOURLY` and `WS_FLOW_MAX_OPEN_RUNS`, and for a role-3 owner of `WS_FLOW_MEMBER_STARTS_HOURLY` over all their flows. Customers left over wait for the next hour (their crossing stays true within the window).
 
 ## What does a run carry?
-- `subject_type` `contact`, `subject_id` the contact (runs about a customer, as a run started with `contact_id`); context `subject_name` and `customer`: contact_id, name, email, last_order_id, last_order_number, last_order_date (Y-m-d), days_since. Start box result "Started on its own for <name>."
+- `subject_type` `contact`, `subject_id` the contact (runs about a customer, as a run started with `contact_id`); context `subject_name` and `customer`: contact_id, name, email, last_order_id, last_order_number, last_order_date (texts: site format), days_since. Start box result "Started on its own for <name>."
 - `{{trigger.*}}` (`ws_flow_no_order_outputs()` via `ws_flow_trigger_outputs()`): those seven keys; `ws_step_trigger_values()` fills them only while the owner still holds both rights and may open the contact (`ws_step_trigger_values_for()`), else all ''.
 
 ## Who may use it?

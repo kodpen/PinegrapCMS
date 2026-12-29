@@ -85,12 +85,25 @@ function pg_privacy_flow_text_without($json, array $patterns, $name)
 }
 
 /**
+ * Did the account being erased start this run? Its start box then reads
+ * "Started by ..." with the name as it was, kept in the step's result. Pure.
+ *
+ * @param array $row   ws_flow_runs: started_by
+ * @param array $scope pg_privacy_erase_scope(): user_ids
+ * @return bool
+ */
+function pg_privacy_flow_run_started_by(array $row, array $scope)
+{
+    return ((int) ($row['started_by'] ?? 0) > 0) && in_array((int) $row['started_by'], array_map('intval', (array) ($scope['user_ids'] ?? array())), true);
+}
+
+/**
  * The runs, starts and events about the person, added to an erasure's scope:
  * flow_run_ids (every run), flow_open_ids (those still going), flow_start_ids
  * (queued starts) and flow_event_ids (events kept for flows). A run another
  * run of theirs started is theirs too: it carries what that run handed on.
  * flow_said_run_ids, flow_said_start_ids and flow_said_event_ids are other
- * people's that mention them; what each reads from now on is in copied.
+ * people's that mention them, the runs they only started with them; what each reads from now on is in copied.
  *
  * @param array $scope pg_privacy_erase_scope()
  * @return array the scope
@@ -135,7 +148,7 @@ function pg_privacy_flow_scope(array $scope)
     $children = array();
     $said = array();
 
-    $each("SELECT id, status, subject_type, subject_id, context, start_key FROM ws_flow_runs WHERE id > {after}", function ($row) use (&$runs, &$children, &$said, $subjects, $scope, $about) {
+    $each("SELECT id, status, subject_type, subject_id, context, start_key, started_by FROM ws_flow_runs WHERE id > {after}", function ($row) use (&$runs, &$children, &$said, $subjects, $scope, $about) {
         $context = json_decode((string) $row['context'], true);
         $context = is_array($context) ? $context : array();
         $list = $subjects[(string) $row['subject_type']] ?? '';
@@ -151,7 +164,8 @@ function pg_privacy_flow_scope(array $scope)
 
         if ($is === 2) {
             $runs[(int) $row['id']] = $open;
-        } elseif ($is === 1) {
+        } elseif (($is === 1) || pg_privacy_flow_run_started_by($row, $scope)) {
+            // A run they only started stays; its start box names them.
             $said[] = (int) $row['id'];
         }
     });

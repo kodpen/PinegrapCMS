@@ -83,7 +83,8 @@ function pg_dashboard_v2_chat_wait($seconds)
 }
 
 /**
- * The last line of each chat: who wrote it and when, with who started the
+ * The last line of each chat a person wrote (the thread's own offline note
+ * is no answer): who wrote it and when, with who started the
  * chat and the name they gave (the list hands out a title, "Visitor #12"
  * for a guest). One read of at most the chat list's fifty ids.
  *
@@ -103,7 +104,9 @@ function pg_dashboard_v2_chat_lasts($ids)
     $rows = db_items(
         "SELECT c.id, c.initiator_user_id, c.party_name, m.sender_kind, m.sender_user_id, m.created_at
         FROM chat_conversations c
-        LEFT JOIN chat_messages m ON m.id = c.last_message_id
+        LEFT JOIN chat_messages m ON m.id = (
+            SELECT MAX(l.id) FROM chat_messages l
+            WHERE (l.conversation_id = c.id) AND (l.sender_kind <> 'system'))
         WHERE c.id IN (" . implode(', ', $ids) . ")");
 
     foreach ((array) $rows as $row) {

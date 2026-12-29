@@ -10,6 +10,7 @@ description: The mark of an assistant's job that knows words from outside the te
 ## When does a job have it?
 - Its run was started by them: any start but by hand, a schedule or an event of an inside kind of record; a run about a record that is not inside.
 - Its list goes through records that are not inside, or its instruction is filled from a box that is not inside.
+- Its instruction reads a text variable of the flow (`{{var.<name>}}`), whoever wrote it last and whenever: a variable is not placed inside. A number variable carries no words and does not count. Nothing about who wrote it is asked or stored.
 - It calls a tool that reads them: a form record, a comment, an order, a mail, a message, a file of a message, an outside source. Set before the read, so a refused read sets it too.
 - The try before it in the same run had it.
 - It is given a memory record an application wrote: `assistant-memory-outside.md`.
@@ -18,7 +19,7 @@ description: The mark of an assistant's job that knows words from outside the te
 
 ## What counts as inside?
 - What `ws_outside_words_inside()` names: kinds of record, starts, boxes, tools, kinds of the reading tools. Anything not listed is outside, a new tool or kind too, until it is placed there and in `tests/workspace_outside_words_test.php`.
-- For the Site keeper alone also its own draft (`site-keeper-own-draft.md`) and a post only staff or it wrote (`site-keeper-site-text.md`).
+- For the Site keeper alone also its own draft (`site-keeper-own-draft.md`) and a post only staff or it wrote (`site-keeper-site-text.md`, `site-keeper-reads-posts.md`).
 - `read_watch` is inside as counts, outside with an id (`watch-reads.md`).
 
 ## Who asks it?

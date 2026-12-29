@@ -15,6 +15,6 @@ description: The bug hunt of the ERP reports through the API (2026-12-10): profi
 
 ## What was left?
 - Two late fee invoice calls sent at once (a client retry): the second waits on the account's lock, gets the first one's draft from `erp_late_fee_draft()` and answers 201 with a second "written" log line; nothing is charged twice. A fix needs `late_fee.php` to say whether it wrote, outside this hunt's files: issue #14809.
-- The API reads a supplier account's late fee and writes its draft; the panel shows no fee panel on a supplier card. No issue: a supplier with sales invoices was not met.
+- The API reads a supplier account's late fee and writes its draft; the panel shows no fee panel on a supplier card. No issue: tried, the fee and its draft are right (`december-walks-left-untried-hunt.md`).
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/erp/erp-api-seam.md, docs/memory/erp/erp-cashflow-report.md

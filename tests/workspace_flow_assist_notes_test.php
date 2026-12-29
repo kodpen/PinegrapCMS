@@ -73,11 +73,15 @@ function test_workspace_flow_assist_notes_two_jobs_at_once()
 {
 	if (!function_exists('PgTestNotesAtOnce\\ws_assist_notes_write')) {
 		eval('namespace PgTestNotesAtOnce;
-			class S { public static $entry = null, $meanwhile = null, $held = 0, $saved = array(), $refuse = false; }
+			class S { public static $entry = null, $meanwhile = null, $held = 0, $saved = array(), $refuse = false, $in_hand = array(), $saved_by_person = null; }
 			function db_value($sql) {
 				if (strpos($sql, "RELEASE_LOCK(") !== false) { S::$held--; return 1; }
 				if (strpos($sql, "GET_LOCK(") !== false) { S::$held++; S::$entry = S::$meanwhile; return 1; }
 				return null;
+			}
+			function ws_memory_in_hand($id, $held = true) {
+				S::$in_hand[] = array((int) $id, $held);
+				if ($held && S::$saved_by_person) { S::$entry = S::$saved_by_person; }
 			}
 			function ws_assist_told_channel() { return true; }
 			function ws_assist_job() { return null; }
@@ -100,6 +104,15 @@ function test_workspace_flow_assist_notes_two_jobs_at_once()
 	\PgTestNotesAtOnce\S::$refuse = true;
 	pg_assert_same('no', \PgTestNotesAtOnce\ws_assist_notes_write($job, 'Again.', array(), 'user', 1)['error']);
 	pg_assert_same(0, \PgTestNotesAtOnce\S::$held, 'also where it was refused');
+
+	// Beside a person who saves the entry on the Memory screen: the note is
+	// added to their text, and their lock is given back, also on a refusal.
+	pg_assert_same(array(array(9, true), array(9, false), array(9, true), array(9, false)), \PgTestNotesAtOnce\S::$in_hand);
+	\PgTestNotesAtOnce\S::$refuse = false;
+	\PgTestNotesAtOnce\S::$saved = array();
+	\PgTestNotesAtOnce\S::$saved_by_person = array('id' => 9, 'text' => '- Corrected by hand.');
+	\PgTestNotesAtOnce\ws_assist_notes_write($job, 'Of this job.', array(), 'user', 1);
+	pg_assert_same("- Corrected by hand.\n- Of this job.", \PgTestNotesAtOnce\S::$saved[0]['text'] ?? '');
 }
 
 function test_workspace_flow_assist_notes_key_and_title()

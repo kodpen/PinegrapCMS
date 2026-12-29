@@ -164,7 +164,7 @@ function test_workspace_flow_assist_ready_templates_sources()
 
 	pg_assert_same(array('list', 'form:12', array('review_due')), $source('assist_blog_upkeep'));
 	pg_assert_same(array('list', 'page', array('translation_missing')), $source('assist_translations'));
-	pg_assert_same(array('list', 'form:12', array('changed', 'translation_missing')), $source('assist_translate_announce'));
+	pg_assert_same(array('list', 'form:12', array('new', 'translation_missing')), $source('assist_translate_announce'));
 	pg_assert_same(array('list', 'seo', array()), $source('assist_seo_weekly'));
 	pg_assert_same(array('list', 'comments', array('unanswered')), $source('assist_comment_replies'));
 	pg_assert_same(array('list', 'not_found', array('asked')), $source('assist_not_found'));

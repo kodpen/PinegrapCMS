@@ -47,7 +47,9 @@ function pg_refund_attempts_ready() { return true; }
 function pg_refund_attempt_open($id) { return $GLOBALS['attempt'] ?? null; }
 function pg_refund_attempt_held_text($order, $attempt) { return 'Attempt ' . $attempt['id'] . ' got no clear answer: settle it first.'; }
 function pg_order_cancel_refund_owed($order) { return $GLOBALS['owed'] + array('payment' => 0, 'gift_card' => 0); }
+function pg_order_cancel_nothing_left($order) { return $GLOBALS['moved'] ?? false; }
 function pg_order_cancel_parts_of($order) { return array('gift_card' => $GLOBALS['owed']['gift_card'], 'store_credit' => 0, 'closed' => 0, 'provider' => 0); }
+function pg_order_refund_way(array $order) { return empty($order['booking_deposit']) ? (string) ($order['payment_method'] ?? '') : ''; }
 function pg_payment_provider_name($order) { return $GLOBALS['provider'] ?? ''; }
 function ws_order_money_out($order, $cents) { return ($order['charged_currency'] ?? '$') . number_format($cents / 100, 2, '.', ''); }
 $GLOBALS['order'] = array('id' => 7, 'status' => 'cancelled', 'refund_status' => 'manual_required', 'payment_method' => 'Credit/Debit Card');
@@ -110,11 +112,15 @@ function test_order_money_left_names_the_way_the_money_goes_back()
 {
 	$lines = _wcom_run('$o = array("payment_method" => "Offline Payment") + $GLOBALS["order"];
 		$till = array("payment_method" => "") + $o;
+		$deposit = array("booking_deposit" => 1) + $o;
 		$GLOBALS["provider"] = "A & B";
-		return array(ws_order_money_left($o)["lines"][0], ws_order_money_left($till)["lines"][0], ws_order_money_left($GLOBALS["order"], array("payment_by_hand" => true, "refund_refusal" => "Not <allowed>"))["lines"]);');
+		return array(ws_order_money_left($o)["lines"][0], ws_order_money_left($till)["lines"][0], ws_order_money_left($GLOBALS["order"], array("payment_by_hand" => true, "refund_refusal" => "Not <allowed>"))["lines"], ws_order_money_left($deposit)["lines"][0]);');
 	pg_assert_contains('by bank transfer', $lines[0]);
 	pg_assert_contains('Give the amount back to the customer.', $lines[1]);
+	pg_assert_contains('Give the amount back to the customer.', $lines[3], 'a deposit paid on arrival');
 	pg_assert_contains('(A & B)', $lines[2][0], 'plain text, no entity');
+	$moved = _wcom_run('$GLOBALS["moved"] = true; $GLOBALS["owed"]["payment"] = 0; return ws_order_money_left(array("payment_method" => "") + $GLOBALS["order"])["lines"];');
+	pg_assert_same(array('Nothing is left to give back: the money pays another invoice, or its receipt was cancelled.'), $moved, 'the deposit pays another sale');
 	pg_assert_same('The answer of A & B: Not <allowed>', $lines[2][1]);
 }
 
@@ -162,8 +168,9 @@ function test_order_money_left_goes_with_every_way_a_change_is_written()
 	pg_assert_contains('ws_order_money_notice(', $write);
 	pg_assert_true(strpos($write, 'ws_order_money_notice(') > strpos($write, 'process_order_cancellation('), 'once the order is cancelled');
 	pg_assert_contains('ws_change_notice_lines($done)', pg_test_function_source('ws_change_apply'));
-	pg_assert_contains('ws_order_money_state_told($change)', pg_test_function_source('ws_talk_card'));
-	pg_assert_contains('ws_order_money_state_told($change)', pg_test_function_source('ws_ai_card_change_whole'));
+	pg_assert_contains('ws_order_money_state_told($change)', pg_test_function_source('ws_talk_card_state'));
+	pg_assert_contains('ws_talk_card_state($change)', pg_test_function_source('ws_talk_card'));
+	pg_assert_contains('ws_talk_card_state($change)', pg_test_function_source('ws_ai_card_change_whole'));
 }
 
 // An application without the order's scope is told hidden, and no amount.

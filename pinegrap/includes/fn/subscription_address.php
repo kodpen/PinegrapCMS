@@ -381,10 +381,20 @@ function pg_subscription_address_method_ids($product_id, $address, $method_id = 
         array_map('intval', get_valid_zones_for_destination((string) $address['country'], (string) $address['state'])),
         array_map('intval', (array) db_values("SELECT zone_id FROM products_zones_xref WHERE product_id = '" . (int) $product_id . "'"))));
 
-    if (!$zones) {
-        return array();
-    }
+    return $zones ? pg_subscription_address_zone_method_ids($zones, $address, $method_id, $by_kind) : array();
+}
 
+/**
+ * The shipping methods of some zones that take an address.
+ *
+ * @param int[] $zones     at least one
+ * @param array $address
+ * @param int   $method_id one method, 0 for those the shop offers now
+ * @param bool  $by_kind   whether that one has to take the kind of address
+ * @return int[]
+ */
+function pg_subscription_address_zone_method_ids(array $zones, $address, $method_id = 0, $by_kind = false)
+{
     $kind = "(m." . ((get_address_type((string) $address['address_1']) === 'po box') ? 'po_box' : 'street_address') . " = 1)";
     $offered = "(m.id = '" . (int) $method_id . "')" . ($by_kind ? ' AND ' . $kind : '');
 

@@ -753,12 +753,12 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
 // the row's checkbox, named contact_group, becomes contact_group_<list id>
 // and is checked by the server. Trees saved before that carry the name
 // contact_group_^^__group_id^^, read the same way. Row tokens:
-// ^^__group_id^^, ^^__group_name^^. A list's description is the owner's own
-// note and is never shown: what an older tree binds to it prints nothing.
+// ^^__group_id^^, ^^__group_name^^, ^^__group_description^^; what is bound to
+// the description is not drawn for a list without one.
 //
 // Visibility flags: show_form (whose preferences is known), is_signed_in,
 // is_signed_out, has_contact_groups, no_contact_groups, shows_opt_in_sms
-// (the SMS box is offered). Tokens:
+// (the SMS box is offered); a row's group_has_description. Tokens:
 // ^^__site_name^^, ^^__email_address^^, ^^__opt_in_label^^,
 // ^^__opt_in_sms_label^^, ^^__my_account_url^^, ^^__login_url^^,
 // ^^__not_logged_in^^.
@@ -819,7 +819,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     // The lists the person may see, and whether they are on each.
     $groups = array();
     foreach ((array)db_items(
-        "SELECT id, name, email_subscription_type FROM contact_groups
+        "SELECT id, name, description, email_subscription_type FROM contact_groups
          WHERE email_subscription = '1' ORDER BY name") as $g) {
         if ($g['email_subscription_type'] !== 'open' && !isset($lists[(int)$g['id']])) continue;
         $g['on'] = !empty($lists[(int)$g['id']]);
@@ -865,7 +865,8 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
         'no_contact_groups'  => count($groups) === 0,
         'shows_opt_in_sms'   => $sms_offered,
     );
-    _eo_apply_visibility_bindings($tree, $vis);
+    // group_has_description is a row's: kept here, decided per row below.
+    _eo_apply_visibility_bindings($tree, $vis + array('group_has_description' => true));
     _pg_member_drop_empty_links($tree, array('__my_account_url' => $account_url, '__login_url' => ''));
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'email_preferences');
@@ -892,6 +893,9 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
             $gid = (int)$g['id'];
             $checked = $submitted ? (bool)$lf->get_field_value('contact_group_' . $gid) : $g['on'];
             $t = $row_tree;
+            $text = trim((string)$g['description']);
+            _eo_apply_visibility_bindings($t, array('group_has_description' => $text !== '') + $vis);
+            if ($text === '') _pg_email_preferences_drop_text($t);
             _pg_email_preferences_name_box($t, 'contact_group_' . $gid);
             _pg_member_fill_control($t, 'contact_group_' . $gid, '1', $checked);
             if (!$has_box) {
@@ -904,6 +908,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
             $html = _pg_sw_fill_tokens($html, array(
                 '__group_id'          => (string)$gid,
                 '__group_name'        => h((string)$g['name']),
+                '__group_description' => h($text),
             ));
             $rows .= pg_sw_uniquify_row_ids($html, $widget_id, $gid);
             if ($has_box) {
@@ -915,7 +920,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, trim(_render_tree_node($split['static_tree'], 0, 0)));
     $lf->remove();
     $rendered = pg_email_boxes_lock($rendered, $locked);
-    $rendered .= pg_email_preferences_drawn_field($drawn) . pg_email_preferences_script();
+    $rendered .= pg_email_preferences_drawn_field($drawn, $email) . pg_email_preferences_script();
     $rendered = _pg_member_form_wrap($rendered, _pg_acct_software_path() . '/email_preferences.php', array(
         'id'          => $signed_in ? '' : $link_id,
         'sig'         => $signed_in ? '' : $link_sig,
@@ -931,6 +936,24 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
         '__opt_in_label'   => h(defined('OPT_IN_LABEL') ? (string)OPT_IN_LABEL : ''),
         '__opt_in_sms_label' => h(pg_sms_opt_in_label()),
     ));
+}
+
+// Take out of a mailing list's row what shows its description alone, so a
+// list without one leaves no empty line; a tree may hold it with no
+// condition of its own.
+function _pg_email_preferences_drop_text(&$tree)
+{
+    if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return;
+    $kept = array();
+    foreach ($tree['children'] as $child) {
+        $props = (is_array($child) && isset($child['props']) && is_array($child['props'])) ? $child['props'] : array();
+        $bound = isset($props['_bindings']['text']) ? $props['_bindings']['text'] : '';
+        $words = (isset($props['text']) && is_string($props['text'])) ? trim($props['text']) : '';
+        if (empty($child['children']) && ($bound === '__group_description' || ($bound === '' && $words === '^^__group_description^^'))) continue;
+        if (is_array($child)) _pg_email_preferences_drop_text($child);
+        $kept[] = $child;
+    }
+    $tree['children'] = $kept;
 }
 
 // Give a mailing list row's checkbox the list's own name: `contact_group`,
@@ -1844,7 +1867,8 @@ function _pg_acct_invoices_hours_link($row_tree)
 // of a site that does not use the ERP. The documents open through
 // get_account_document.php, which asks the same question again.
 //
-// loop_area: one row per document, newest first. Row tokens:
+// loop_area: one row per document, newest first; an open line of the account's
+// opening balance is one too, and its link opens the statement. Row tokens:
 // ^^__invoice_number^^, ^^__invoice_kind^^, ^^__invoice_date^^,
 // ^^__invoice_due_date^^, ^^__invoice_total^^, ^^__invoice_open^^,
 // ^^__invoice_status^^, ^^__invoice_overdue_days^^,
@@ -1947,7 +1971,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
             foreach ($t['children'] as $child) $html .= _render_tree_node($child, 0, 0);
             $html = _pg_sw_fill_tokens($html, pg_sw_escape_token_values(array(
                 '__invoice_number'       => (string)$d['full_number'],
-                '__invoice_kind'         => $is_return ? lang('Return') : (isset($goods_titles[(int)$d['id']]) ? erp_india_title_name($goods_titles[(int)$d['id']]) : lang('Invoice')),
+                '__invoice_kind'         => $is_return ? lang('Return') : (!empty($d['opening']) ? lang('Opening balance') : (isset($goods_titles[(int)$d['id']]) ? erp_india_title_name($goods_titles[(int)$d['id']]) : lang('Invoice'))),
                 '__invoice_date'         => erp_document_date((string)$d['issue_date']),
                 '__invoice_due_date'     => $is_return ? '' : erp_document_date((string)$d['effective_due']),
                 '__invoice_total'        => erp_money_out_currency((int)$d['grand_total'], (string)$d['currency']),
@@ -1957,7 +1981,9 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
                     : $status_text[$state],
                 '__invoice_overdue_days' => ($state === 'overdue') ? (string)(int)$d['days'] : '',
                 '__invoice_order_number' => ((int)$d['order_id'] > 0) ? (string)$d['order_number'] : '',
-                '__invoice_pdf_url'      => $endpoint . '?id=' . (int)$d['id'],
+                // An old document has no page here: the statement names it,
+                // from the day the opening was booked, whatever year that was.
+                '__invoice_pdf_url'      => $endpoint . (!empty($d['opening']) ? '?statement=1&download=1&from=' . rawurlencode((string)($d['booked_on'] ?? '')) : '?id=' . (int)$d['id']),
                 '__invoice_hours_url'    => $has_hours ? $endpoint . '?id=' . (int)$d['id'] . '&hours=1' : '',
             )));
             $rows .= pg_sw_uniquify_row_ids(pg_sw_sweep_tokens($html), $widget_id, (int)$d['id']);
@@ -2249,13 +2275,16 @@ function _pg_my_account_extras($logged_in, $cfg = array(), $tree = array())
         }
     }
     if (($viewer['id'] > 0) && pg_shop_part_open('subscriptions')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_account.php');
+
         // The actions post back to the page the member is on; ?change_address=
-        // opens the address form of one of the member's own rows.
+        // opens the address form of one of the member's own rows,
+        // ?change_subscription= the one of its product and quantity.
         $here = pg_safe_redirect_path(isset($_SERVER['REQUEST_URI']) ? strtok((string)$_SERVER['REQUEST_URI'], '?') : '', defined('PATH') ? PATH : '/');
         $out['subscriptions'] = pg_subscription_customer_view_rows(
-            pg_subscription_address_account_rows(pg_subscription_customer_rows($viewer['id']), $here,
+            pg_subscription_change_account_rows(pg_subscription_address_account_rows(pg_subscription_customer_rows($viewer['id']), $here,
                 ($links['__address_book_url'] !== '') ? $links['__address_book_url'] : pg_tr_script_url(_pg_acct_software_path() . '/update_address_book.php'),
-                (isset($_GET['change_address']) && is_scalar($_GET['change_address'])) ? (int)$_GET['change_address'] : 0),
+                (isset($_GET['change_address']) && is_scalar($_GET['change_address'])) ? (int)$_GET['change_address'] : 0), $_GET),
             _pg_acct_software_path() . '/subscription_action.php',
             $here,
             isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
@@ -2501,6 +2530,7 @@ function pg_acct_part($section)
             pg_sw_part_el('div', 'small text-body-secondary', lang('Details'), array(), array_merge(
                 $tones('me-2', '__subscription_status_label', '__subscription_tone', array('success', 'warning', 'secondary')),
                 array(
+                    $bound('span', 'me-2', lang('Quantity'), '__subscription_quantity', $when('__subscription_quantity', 'not_empty')),
                     $bound('span', 'me-2', lang('Next charge or the last day'), '__subscription_next', $when('__subscription_next', 'not_empty')),
                     $bound('span', 'me-2', lang('Price change notice'), '__subscription_price', $when('__subscription_price', 'not_empty')),
                     $bound('span', 'me-2', lang('Card'), '__subscription_card', $when('__subscription_card', 'not_empty')),

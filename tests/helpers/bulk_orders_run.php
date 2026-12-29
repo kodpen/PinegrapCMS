@@ -107,7 +107,7 @@ if ($new) {
 }
 
 require_once(__DIR__ . '/stand_in_files.php');
-pg_test_stand_in_files(array('/includes/workspace/ai_kind_files.php', '/includes/workspace/change_twins.php', '/includes/workspace/change_erp_reminder.php'));
+pg_test_stand_in_files(array('/includes/erp/bootstrap.php', '/includes/workspace/ai_kind_files.php', '/includes/workspace/change_twins.php', '/includes/workspace/change_erp_reminder.php'));
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_work.php');
 

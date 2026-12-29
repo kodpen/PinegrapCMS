@@ -28,6 +28,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/measure_units.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_units.php');
 
 /** The most lines one delivery note may carry. */
@@ -377,6 +378,41 @@ function erp_waybill_unit_codes()
 }
 
 /**
+ * The units of a store that weighs in pounds and measures in feet, in the
+ * same codes. Named on every site, as a supplier's document may carry them.
+ *
+ * @return array  code => label
+ */
+function erp_waybill_pound_unit_codes()
+{
+    return array(
+        'LBR' => lang('pound'),
+        'ONZ' => lang('ounce'),
+        'INH' => lang('inch'),
+        'FOT' => lang('foot'),
+        'YRD' => lang('yard'),
+        'FTK' => lang('square foot'),
+        'YDQ' => lang('cubic yard'),
+        'GLL' => lang('gallon'),
+    );
+}
+
+/**
+ * The units the unit box of a line offers: pounds and feet too, after the
+ * others, where the site's Units choice (Site Settings > Ecommerce >
+ * Shipping) is pounds and inches.
+ *
+ * @param bool|null $metric  null asks pg_site_metric_units()
+ * @return array  code => label
+ */
+function erp_waybill_unit_choices($metric = null)
+{
+    $metric = ($metric === null) ? pg_site_metric_units() : $metric;
+
+    return erp_waybill_unit_codes() + ($metric ? array() : erp_waybill_pound_unit_codes());
+}
+
+/**
  * The unit as a person reads it: "piece" for C62. A code the list does not
  * know is shown as it is, so nothing is hidden.
  *
@@ -386,7 +422,7 @@ function erp_waybill_unit_codes()
 function erp_waybill_unit_label($code)
 {
     $code = (string) $code;
-    $codes = erp_waybill_unit_codes();
+    $codes = erp_waybill_unit_codes() + erp_waybill_pound_unit_codes();
 
     return isset($codes[$code]) ? (string) $codes[$code] : $code;
 }
@@ -1511,7 +1547,9 @@ function erp_waybill_data_from_order($order_id, $created_by = 0, $open_account =
  *                (erp_waybill_units_state(); null where they are not known or
  *                the note is the whole order's: one note, with every line).
  *                Its codes, no_goods also for goods all given back before
- *                they were sent, and nothing_left: the open notes hold all
+ *                they were sent, nothing_left: the open notes hold all, and
+ *                proof_waits: goods are left, and the buyer has not approved
+ *                their proof (erp_waybill_units_held())
  */
 function erp_waybill_order_address($order_id, $ship_to_id = 0)
 {
@@ -1524,6 +1562,19 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
         ORDER BY order_items.id ASC");
 
+    $wait = function (array $delivery, array $units) {
+        $held = erp_waybill_units_held($delivery['items'], $units, $delivery['units']);
+
+        if ($held === null) {
+            return $delivery;
+        }
+
+        // Goods without an address have no shipment on the order screen.
+        $held['ships'] = $held['ships'] && ($delivery['recipient'] !== null);
+
+        return array('code' => 'proof_waits', 'error' => erp_waybill_units_held_text($held)) + $delivery;
+    };
+
     $delivery = array('units' => null) + erp_waybill_order_deliveries($items, (array) db_items("SELECT * FROM ship_tos WHERE order_id = '" . $order_id . "' ORDER BY id ASC"), $ship_to_id);
 
     // Several addresses, and everything given back before any of it was sent.
@@ -1534,7 +1585,7 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
             ? array('code' => 'no_goods', 'error' => erp_waybill_units_none_text($state)) + $delivery : $delivery;
     }
 
-    if (($delivery['code'] !== '') || ($delivery['recipient'] === null)) {
+    if ($delivery['code'] !== '') {
         return $delivery;
     }
 
@@ -1544,11 +1595,17 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
         return $delivery;
     }
 
+    $units = erp_waybill_units_of_orders(array($order_id))[$order_id] ?? array();
+
+    if ($delivery['recipient'] === null) {
+        return $wait($delivery, $units);
+    }
+
     $own = erp_waybill_units_notes(erp_waybill_address_notes($waybills, (int) $delivery['recipient']['id']));
-    $delivery['units'] = erp_waybill_units_state($delivery['items'], erp_waybill_units_of_orders(array($order_id))[$order_id] ?? array(), $own);
+    $delivery['units'] = erp_waybill_units_state($delivery['items'], $units, $own);
 
     if ($delivery['units'] === null) {
-        return $delivery;
+        return $own ? $delivery : $wait($delivery, $units);
     }
 
     $delivery['units']['last_ship_date'] = $own ? (string) max(array_column($own, 'ship_date')) : '';
@@ -1557,9 +1614,11 @@ function erp_waybill_order_address($order_id, $ship_to_id = 0)
     if ($delivery['units']['left'] <= 0) {
         $delivery['code'] = $own ? 'nothing_left' : 'no_goods';
         $delivery['error'] = erp_waybill_units_none_text($delivery['units']);
+
+        return $delivery;
     }
 
-    return $delivery;
+    return $wait($delivery, $units);
 }
 
 /**
@@ -1652,9 +1711,9 @@ function erp_waybill_street_postcode($street, array $postcodes)
 }
 
 /**
- * The lines of the address a note's goods go to (erp_address_lines()). In a
- * country with an order of its own the postcode kept behind the street is
- * set where that country writes it.
+ * The lines of the address a note's goods go to (erp_address_lines()). In
+ * the United States, and in a country with an order of its own, the postcode
+ * kept behind the street is set where that country writes it.
  *
  * @param array $waybill erp_waybills row
  * @return string[] plain text
@@ -1668,7 +1727,9 @@ function erp_waybill_ship_to_lines($waybill)
         $parts[$name] = (string) ($waybill['ship_to_' . $name] ?? '');
     }
 
-    if (pg_address_order_differs(array('address_1' => $parts['address'], 'country' => erp_account_country($country)) + $parts)) {
+    $code = erp_account_country($country);
+
+    if (($code === 'US') || pg_address_order_differs(array('address_1' => $parts['address'], 'country' => $code) + $parts)) {
         $postcodes = ((int) ($waybill['order_id'] ?? 0) > 0)
             ? (array) db_values("SELECT zip_code FROM ship_tos WHERE order_id = '" . (int) $waybill['order_id'] . "'") : array();
         $postcodes[] = erp_waybill_account($waybill)['postcode'];

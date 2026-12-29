@@ -18,7 +18,8 @@ module: calendar
 - An all-day event: `DTSTART;VALUE=DATE` on the start's day and `DTEND;VALUE=DATE` the day after the end's day (exclusive end), an end before the start taken as the start. Before, it was written with its stored clock times, so calendars showed it as a timed event (or one day short).
 
 ## Does a later file move the entry?
-- Yes (#19092): the UID stays, and SEQUENCE is the last save less the creation (`last_modified_timestamp` - `created_timestamp`), so it grows with every save. Before, there was no SEQUENCE and DTSTAMP was the event's own start, so a file of an event moved earlier looked older.
+- Yes (#19092): the UID stays, and SEQUENCE is `last_modified_timestamp` - `created_timestamp`, so it grows with every save.
+- A date taken off ("Remove", "Close this day") or put back is a save too: `pg_calendar_event_dates_changed()` (PR #22983). Before, the file had the new EXDATE under the old number, so a calendar kept the cancelled date, and the API's `updated_since` missed the event.
 - The UID is the event page's (id and creation time). `tickets.php` gives the same one for an event that does not repeat; a date of a series has its own (`<id>-<occurrence>`).
 
 ## How is a repeat written?

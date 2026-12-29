@@ -11,6 +11,7 @@ description: The panel's offline notice (sw.js answers offline.html when a page 
 - Only for a page load that reads (`mode: navigate`, GET). Other requests, form posts included, never pass through the worker.
 - The page comes from the network (navigation preload when the browser has it). The notice is answered only when that fetch throws a network error, never for an error status from the server. It is sent with status 503 and `no-store`.
 - Its `{{lang}}`, `{{title}}`, `{{body}}`, `{{retry}}` marks are filled from the texts in the registration address (`offline_title`, `offline_body`, `offline_retry`, `lang`, printed in `#pg-push-config` by `output_header()`, through `lang()`), escaped. English defaults are in `sw.js`. Colours are the panel tokens written out, light and dark, because the stylesheet is not reachable offline.
+- The notice goes back by itself (#22872): it asks `session_state.php` (`{{state}}`) when the device comes online, when it is looked at, and every 15 s; an answer loads the page asked for. An installed panel has no address bar.
 
 ## Where is the worker registered?
 - `pg_sw_register()` in `backend.src.js`, on every panel page with `#pg-push-config`, in a secure context. Before SF7 it was registered only where push was offered.
@@ -20,7 +21,7 @@ description: The panel's offline notice (sw.js answers offline.html when a page 
 - `#pg_install_app` in `pg_account_menu()` starts `d-none`. It reads "Install Pinegrap", or "Install as an app" under a private label.
 - `beforeinstallprompt` is listened for as the script loads: the event can come before the page is ready. Its default is prevented, so the row offers it instead of the browser's bar, and the row is shown. A click calls `prompt()` once and hides the row; `appinstalled` hides it as well.
 - Only Chromium browsers fire `beforeinstallprompt`. Elsewhere the row never shows; iOS keeps the bell's "Add to home screen" hint.
-- The panel's manifest (`manifest.php`) and its icons were already in place.
+- The panel's manifest (`manifest.php`) names no `orientation`: an installed panel turns with the device, as in the browser (#22872).
 
 ## Why does the panel's manifest name paths without a host?
 - `start_url`, `scope`, `id` and the shortcuts are built on `PATH . SOFTWARE_DIRECTORY`, never `URL_SCHEME . HOSTNAME_SETTING` (#6100). The manifest is fetched from the host the panel was opened on, and the panel is never redirected to the main host (`MAIN_HOST_REDIRECT` is the front end's). On an alias host (bare domain beside www, an IP) a field on the setting's origin is cross-origin and the browser drops it: the installed panel opened on the page it was installed from, with no shortcuts. `tests/panel_manifest_origin_test.php` scans the file.

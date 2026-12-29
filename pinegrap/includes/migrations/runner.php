@@ -478,6 +478,27 @@ function install_skipped($text) {
 
 }
 
+// Whether the site is past the versions that fill the visitor statistics. Then a rerun of
+// the steps has to leave them alone: which page, product or article was viewed is kept
+// nowhere else, and visits the retention job deleted cannot be counted again. The sign is a
+// table 2026.4.1 brings, empty or not: an update cut before that version still gets its
+// first rebuild.
+function install_visitor_statistics_kept() {
+
+	if (!install_table_exists('submitted_form_view_stats')) {
+
+		return false;
+
+	}
+
+	$GLOBALS['install_runner']['skipped']++;
+
+	install_note(lang('The visitor statistics are already in place, so they were left as they are.'));
+
+	return true;
+
+}
+
 // ─── Steps that could not do their work ──────────────────────────────────────
 //
 // A step that lacks something it needs (a table, the site's key) does not fail its version:
@@ -1634,6 +1655,13 @@ function install_describe_error($e) {
 	if ($e instanceof InstallQueryException) {
 
 		$description['statement'] = $e->statement;
+
+		// The server names a table or a record file; what the operator has to do is make room.
+		if (function_exists('pg_restore_disk_error') && pg_restore_disk_error($description['message'])) {
+
+			$description['message'] = lang('The database server could not write: its disk, or the space your hosting gives the database, is most likely full. Nothing is lost. Make room, then start the upgrade again; it goes on from this version.') . ' ' . $description['message'];
+
+		}
 
 	} elseif (!($e instanceof InstallUpgradeException)) {
 

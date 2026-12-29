@@ -210,8 +210,8 @@ function ws_flow_templates_assist($fill, $days)
             'edges' => array(array('start', 'job', 'next')));
     }
 
-    // Each day the posts written since the last look are translated, and
-    // their titles go to the channel. The catalogue has no event for a
+    // Each day the posts that came on the site since the flow was published
+    // are translated, and their titles go to the channel. The catalogue has no event for a
     // published record, so the start is a time of day.
     if (($blog_translated !== '') && $areas_ready(array('translations'))) {
         $out[] = array('key' => 'assist_translate_announce', 'category' => 'assist', 'icon' => 'bi-megaphone',
@@ -220,7 +220,7 @@ function ws_flow_templates_assist($fill, $days)
             'boxes' => array(
                 'start' => $start($days['tomorrow'], '10:00', 'daily'),
                 'job'   => $box($text['translation'], array('translations'), $blog_translated,
-                    array(array('kind' => 'changed'), array('kind' => 'translation_missing'))),
+                    array(array('kind' => 'new'), array('kind' => 'translation_missing'))),
                 'tell'  => array('kind' => 'post', 'config' => array('channel_id' => $channel, 'body' => lang('New on the blog: {{node.job.titles}}')),
                     'setting' => array('channel', 'channel_id')),
             ),
@@ -347,12 +347,19 @@ function ws_flow_templates_assist_fill($viewer)
     }
 
     $sources = array();
+    // Records are translated only where a page's list includes them.
+    $translated = array();
+
+    if (ws_assist_tr_languages() !== array()) {
+        pg_tr_load();
+        $translated = array_map('intval', pg_tr_record_forms());
+    }
 
     foreach (ws_assist_sources($viewer) as $key => $source) {
         $sources[$key] = array(
             'collection'  => !empty($source['collection']),
             'review'      => (string) ($source['review'] ?? '') !== '',
-            'translation' => (string) ($source['translation'] ?? '') !== '',
+            'translation' => ((string) ($source['translation'] ?? '') !== '') && (empty($source['form']) || in_array((int) $source['form'], $translated, true)),
         );
     }
 

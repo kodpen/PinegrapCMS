@@ -21,7 +21,8 @@
  *
  * The File Manager's upload queue (view_folders.php), the talks with an
  * assistant (pg_assistant_talk.js) and the Page Design Studio's Assistant
- * tab (designer_ai.js) send through it too.
+ * tab (designer_ai.js), the chat (chat_backend.src.js) and the E-mails
+ * screen's mails (workspace_mail.js) send through it too.
  * Also loaded by Node in tests/workspace_send_key_test.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -41,9 +42,12 @@
     var LOST_MS = 600000;
 
     // The actions the server keeps an answer for (pg_panel_sent_once_actions()).
-    var ACTIONS = ['ai_ask', 'assistant_talk_attach', 'assistant_talk_send', 'explorer_upload', 'ws_attach', 'ws_event_save',
-        'ws_file_office_copy', 'ws_file_office_new', 'ws_file_office_save', 'ws_file_text_save', 'ws_guest_send', 'ws_library_attach', 'ws_memory_save', 'ws_note_file',
-        'ws_note_save', 'ws_personal_plan_save', 'ws_poll_create', 'ws_saved_reply_save', 'ws_scheduled_message_save', 'ws_send', 'ws_task_save'];
+    var ACTIONS = ['ws_mail_new', 'ws_mail_reply', 'ws_sms_reply', 'ws_whatsapp_reply',
+        'ai_ask', 'assistant_talk_attach', 'assistant_talk_send', 'chat_attach', 'chat_send',
+        'explorer_upload', 'ws_approval_create', 'ws_attach', 'ws_channel_create', 'ws_event_save', 'ws_file_office_copy', 'ws_file_office_new', 'ws_file_office_save', 'ws_file_text_save', 'ws_guest_send', 'ws_library_attach', 'ws_memory_save', 'ws_note_file',
+        'ws_note_save', 'ws_personal_plan_save', 'ws_poll_create', 'ws_record_create', 'ws_saved_reply_save', 'ws_scheduled_message_save', 'ws_send',
+        'ws_task_approval_create', 'ws_task_item_add', 'ws_task_note_add', 'ws_task_save', 'ws_task_time_add',
+        'ws_channel_customer_followup', 'ws_contact_followup', 'ws_flow_create', 'ws_forward', 'ws_poll_again', 'ws_template_apply'];
 
     function newKey() {
         var bytes = new Uint8Array(16);

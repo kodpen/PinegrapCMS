@@ -261,6 +261,16 @@ function pg_preorder_files_open($product_id = 0, $after = 0)
 }
 
 /**
+ * A product that gives no access; a column that is not set counts as no.
+ *
+ * @return string
+ */
+function pg_preorder_access_none_sql()
+{
+    return '((IFNULL(products.grant_private_access, 0) <> 1) OR ((IFNULL(products.private_folder, 0) = 0) AND (IFNULL(products.send_to_page, 0) = 0)))';
+}
+
+/**
  * Lines sold on pre-order of a product that is out and gives no access are
  * done: a folder the shop adds to the product later is for the buyers from
  * then on. Without a product, those that came out in the last week.
@@ -279,7 +289,7 @@ function pg_preorder_access_none_close($product_id, $today)
         STRAIGHT_JOIN order_items ON order_items.product_id = products.id
         SET order_items.access_from = '" . e($today) . "'
         WHERE " . $products . "
-            AND ((products.grant_private_access <> '1') OR ((products.private_folder = 0) AND (products.send_to_page = 0)))
+            AND " . pg_preorder_access_none_sql() . "
             AND (order_items.access_from IS NULL)
             AND NOT " . pg_preorder_line_waits_sql($today) . "
             AND (order_items.preorder_date IS NOT NULL)");
@@ -327,8 +337,10 @@ function pg_preorder_order_open($order_id, $today)
             AND NOT " . pg_preorder_line_waits_sql($today) . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
-    // What a return gave back before the day is not opened.
+    // What a return gave back before the day is not opened, nor what ended
+    // with its subscription.
     $lines = pg_order_folder_access_held(is_array($lines) ? $lines : array(), pg_credit_points_order_refunded($order_id)['returned']);
+    $ended = pg_subscription_folder_access_ended_lines($lines, $order_id);
     $user_id = pg_order_rights_user_id($order);
     $opened = array();
     $claimed = 0;
@@ -352,7 +364,7 @@ function pg_preorder_order_open($order_id, $today)
 
             $claimed++;
 
-            if (((int) $line['quantity'] <= 0) || !empty($line['profile_ended'])) {
+            if (((int) $line['quantity'] <= 0) || !empty($line['profile_ended']) || isset($ended[(int) $line['order_item_id']])) {
                 continue;
             }
 
@@ -416,8 +428,9 @@ function pg_preorder_visit_open($where, $today)
 
 /**
  * The mail "your pre-order is out" of one order, in the order's language:
- * each file with its link and its last day. Whatever goes wrong here leaves
- * the access open.
+ * each file with its link and its last day, at the address the customer has
+ * now (pg_order_mail_address()). Whatever goes wrong here leaves the access
+ * open.
  *
  * @param  array $order   orders row
  * @param  array $lines   the lines opened: name, private_folder, send_to_page
@@ -427,12 +440,9 @@ function pg_preorder_visit_open($where, $today)
 function pg_preorder_open_mail(array $order, array $lines, $user_id)
 {
     try {
-        $to = trim((string) ($order['billing_email_address'] ?? ''));
-
-        // A counter sale has no billing address: its contact's.
-        if ($to === '') {
-            $to = trim((string) db_value("SELECT email_address FROM contacts WHERE id = '" . (int) ($order['contact_id'] ?? 0) . "'"));
-        }
+        // The day may be months after the order: the customer's address of today.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+        $to = pg_order_mail_address((int) $order['id']);
 
         if ((strpos($to, '@') === false) || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
             return false;
@@ -447,9 +457,11 @@ function pg_preorder_open_mail(array $order, array $lines, $user_id)
 
         // Only the account an order was placed with opens its order page.
         $page = ((string) ($order['type'] ?? '') !== 'local') ? (string) get_page_type_url('view order') : '';
-        $order_url = ($page === '') ? '' : URL_SCHEME . HOSTNAME_SETTING . $page . '?id=' . (int) $order['id'];
 
-        $mail = pg_order_mail_lang($order, function () use ($order, $lines, $user_id, $customer, $from_name, $order_url) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+
+        $mail = pg_order_mail_lang($order, function () use ($order, $lines, $user_id, $customer, $from_name, $page) {
+            $order_url = ($page === '') ? '' : URL_SCHEME . HOSTNAME_SETTING . pg_confirm_address_path($page) . '?id=' . (int) $order['id'];
             $files = array();
 
             foreach ($lines as $line) {
@@ -464,7 +476,7 @@ function pg_preorder_open_mail(array $order, array $lines, $user_id)
                 $files[(int) $line['private_folder'] . '|' . $line['name']] = array(
                     'name'  => $row[0]['name'],
                     'until' => pg_order_access_bought_until($row[0]),
-                    'url'   => ($page_name !== '') ? URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($page_name) : $order_url,
+                    'url'   => ($page_name !== '') ? URL_SCHEME . HOSTNAME_SETTING . pg_confirm_address_path(PATH . encode_url_path($page_name)) : $order_url,
                 );
             }
 
@@ -480,6 +492,8 @@ function pg_preorder_open_mail(array $order, array $lines, $user_id)
                 )),
             );
         });
+
+        pg_order_mail_to_contact_log($order, $to, $mail['subject']);
 
         return (bool) email(array(
             'to'                 => $to,

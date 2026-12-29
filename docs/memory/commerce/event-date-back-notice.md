@@ -16,12 +16,14 @@ module: calendar_event_back
 
 ## What does it say of the reservation?
 - It gives nobody a place back. Each line has one state: still reserved; refunded; cancelled (an order cancelled with no refund made).
+- "Places:" counts places, as "Places reserved here" does: a school group of ten sold as one piece reads 10 (`piece_places`, PR #23160). It said 1.
 - A place on other dates of the same event is named beside it.
 - A reservation staff moved to another date since (`event-ticket-move.md`) is left out: its buyer was told then, and it is no place of this date (`pg_calendar_event_back_stayed()`).
 
 ## Why does nobody get it twice?
 - Only the request whose DELETE took the removed date away sends, and it deletes the kept row. A reload or a second click finds no removed date and mails nobody.
 - The row also goes when the event is deleted or its series is moved (its removed dates are cleared).
+- Its time also decides whether a customer may still cancel an order for the date (`customer-cancel-nothing-given.md`).
 
 Tests: `tests/calendar_event_back_test.php`.
 

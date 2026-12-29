@@ -345,7 +345,7 @@ $nearby = array(
 $figures = array(
     array('value' => '24', 'label' => lang('Rooms and suites')),
     array('value' => '3', 'label' => lang('Minutes to the beach')),
-    array('value' => '4.9', 'label' => lang('Average guest rating')),
+    array('value' => lang('4.9'), 'label' => lang('Average guest rating')),
     array('value' => '3', 'label' => lang('Generations of one family')),
 );
 

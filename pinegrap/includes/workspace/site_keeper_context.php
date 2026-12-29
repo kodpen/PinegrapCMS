@@ -132,6 +132,22 @@ function ws_keeper_news_kinds()
 }
 
 /**
+ * The records a text names by kind and number, as pointers: nothing else of
+ * a text written after a reading from outside goes to a later run. Pure.
+ *
+ * @param string $text
+ * @return string[] kind:id
+ */
+function ws_keeper_pointers($text)
+{
+    preg_match_all('/\b(' . implode('|', array_keys(ws_keeper_news_kinds())) . ')[ :#]{1,2}([1-9]\d{0,9})\b/i', (string) $text, $found, PREG_SET_ORDER);
+
+    return array_slice(array_values(array_unique(array_map(function ($one) {
+        return strtolower($one[1]) . ':' . $one[2];
+    }, $found))), 0, 10);
+}
+
+/**
  * The kinds a duty reads, of those that are counted. Pure.
  *
  * @param array $areas the box's areas => level
@@ -150,9 +166,10 @@ function ws_keeper_news_of($areas, $reads)
 /**
  * When the duty last looked at the site: the start of its last run that came
  * to its own end. One that failed or was cut has not seen everything, and one
- * an event or a single wake started looked at one matter: what changed is
+ * an event, a single wake or a person's order started looked at one matter: what changed is
  * counted from the run before it. A duty that only events wake has no other
- * runs, so there an event's run counts.
+ * runs, so there an event's run counts. One that ended early with a wake of
+ * its own was told what had changed, so it counts too.
  *
  * @param array $job   ws_assist_jobs row of this run
  * @param bool  $timed the duty has a wake by the clock
@@ -160,11 +177,13 @@ function ws_keeper_news_of($areas, $reads)
  */
 function ws_keeper_last_look($job, $timed = true)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+
     return (int) db_value("SELECT started_at FROM ws_assist_jobs
         WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "' AND id < '" . (int) $job['id'] . "'
             AND actor_id = '" . (int) $job['actor_id'] . "' AND finished_at > 0 AND status = 'done' AND outcome <> 'failed'
             AND COALESCE(log, '') NOT LIKE '%\"kind\":\"stopped\"%'
-            AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (r.start_key LIKE 'wake:%'" . ($timed ? " OR r.start_key LIKE 'event:%'" : '') . "))
+            AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (" . ws_site_keeper_wake_apart_sql() . " OR (r.start_key LIKE 'manual:%' AND r.context LIKE '%\"told\":%')" . ($timed ? " OR r.start_key LIKE 'event:%'" : '') . "))
         ORDER BY id DESC LIMIT 1");
 }
 
@@ -198,7 +217,7 @@ function ws_keeper_news($kinds, $since)
  *
  * @param array  $given    ws_keeper_wake_given()
  * @param string $woke     "kind:id" of the record whose event started it, or ''
- * @param string $stood    "kind:id" the run before stood at when it was cut, or ''
+ * @param string $stood    ws_keeper_pass_said(): what the runs before did of the list, or ''
  * @param string $since    the last look in words, '' for the first run
  * @param array  $news     ws_keeper_news()
  * @param array  $settings ws_keeper_context_settings()
@@ -212,7 +231,7 @@ function ws_keeper_wake_said($given, $woke, $stood, $since, $news, $settings, $b
     $pointers = false;
 
     if ($stood !== '') {
-        $parts[] = 'The run before this one was cut before its work was done. The last record it opened is <#' . $stood . '>: go on after it.';
+        $parts[] = $stood;
     }
 
     foreach (array('note' => 'The note this wake was set with:', 'page' => 'The page of your notebook for this duty:', 'common' => 'The common page of your notebook:') as $name => $head) {
@@ -262,6 +281,14 @@ function ws_keeper_wake_said($given, $woke, $stood, $since, $news, $settings, $b
  */
 function ws_keeper_wake_brief($job, &$told)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_wake.php');
+    $article = ws_keeper_article_run($job);
+
+    // Woken for an article it wrote: that alone, no news and no notebook.
+    if ($article > 0) {
+        return ws_keeper_article_brief($article);
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
     $duty = ws_keeper_job_duty($job);
     $since = ws_keeper_last_look($job, in_array('at', array_column($duty['wakes'] ?? array(), 'type'), true));
@@ -270,17 +297,21 @@ function ws_keeper_wake_brief($job, &$told)
     $config = json_decode((string) $job['config'], true);
     $settings = ws_keeper_context_settings(pg_config_text(WS_KEEPER_CONTEXT_ROW));
     $woke = (string) ($config['started'] ?? '');
-    // Its number alone: a record's title may be a visitor's words.
-    $stood = (string) (ws_keeper_stood_last(substr((string) $job['node_id'], 2))['at'] ?? '');
-    $stood = preg_match('/^[a-z_]+:[0-9]+$/', $stood) ? $stood : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+    $stood = ws_keeper_pass_said(ws_keeper_pass_of((int) $job['id']), ws_keeper_agent_is((string) $job['assistant']));
     $day = ($since > 0) ? date('Y-m-d H:i', $since) : '';
     $news = ($since > 0) ? ws_keeper_news($kinds, $since) : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_posts.php');
-    $posts = ws_keeper_posts_brief($job, $duty, time());
-    $told = ws_keeper_told_add($told, ws_keeper_wake_said(array('note' => '', 'page' => '', 'common' => ''), $woke, $stood, $day, $news, $settings) . $posts . "\n" . ($config['instruction'] ?? '') . "\n" . date('Y-m-d'), true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+    $posts = ws_keeper_posts_brief($job, $duty, time()) . ws_keeper_after_web_said($duty);
+    // The titles of its earlier articles, given before any tool is called.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
+    ws_keeper_facts_shown_keep((int) $job['id'], array('shown' => array(), 'named' => ws_keeper_facts_in_text($posts)));
+    $told = ws_keeper_told_add($told, ws_keeper_wake_said(array('note' => '', 'page' => '', 'common' => ''), $woke, '', $day, $news, $settings) . $posts . "\n" . ($config['instruction'] ?? '') . "\n" . date('Y-m-d'), true);
 
-    return ws_keeper_wake_said(ws_keeper_wake_given($job), $woke, $stood, $day, $news, $settings, date('Y-m-d H:i', (int) $job['created_at'])) . $posts;
+    return ws_keeper_wake_said(ws_keeper_wake_given($job), $woke, $stood, $day, $news, $settings, date('Y-m-d H:i', (int) $job['created_at'])) . $posts . ws_keeper_services_brief($job, $duty);
 }
 
 // ----------------------------------------------------------------------------
@@ -292,14 +323,15 @@ function ws_keeper_wake_brief($job, &$told)
  * records opened as "kind:id", and the ceiling that was reached.
  *
  * @param int $job_id
- * @return array calls, opened, over ('' | records | calls)
+ * @return array calls, opened, over ('' | records | calls), and shut for those opened while it could propose nothing
  */
 function ws_keeper_run_kept($job_id)
 {
     $config = json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) $job_id . "'"), true);
     $kept = is_array($config) ? (array) ($config['keeper'] ?? array()) : array();
 
-    return array('calls' => (int) ($kept['calls'] ?? 0), 'opened' => array_map('strval', (array) ($kept['opened'] ?? array())), 'over' => (string) ($kept['over'] ?? ''));
+    return array('calls' => (int) ($kept['calls'] ?? 0), 'opened' => array_map('strval', (array) ($kept['opened'] ?? array())), 'over' => (string) ($kept['over'] ?? ''))
+        + array_filter(array('shut' => array_map('strval', (array) ($kept['shut'] ?? array()))));
 }
 
 /**
@@ -367,14 +399,16 @@ function ws_keeper_context_full($job)
 /**
  * Did a run that was cut move on? Yes when it opened a record the run before
  * it had not opened, by the numbers the site kept of both. A run after one
- * that was not cut has nothing to be compared with and counts as moving on.
+ * that was not cut has nothing to be compared with and counts as moving on;
+ * one told other words of the duty, or after a run a person undid, began its
+ * list anew.
  *
  * @param array $job ws_assist_jobs row
  * @return bool
  */
 function ws_keeper_moved_on($job)
 {
-    $before = db_item("SELECT id, log FROM ws_assist_jobs
+    $before = db_item("SELECT id, log, config FROM ws_assist_jobs
         WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "' AND actor_id = '" . (int) $job['actor_id'] . "' AND id < '" . (int) $job['id'] . "'
         ORDER BY id DESC LIMIT 1");
 
@@ -382,7 +416,12 @@ function ws_keeper_moved_on($job)
         return true;
     }
 
-    return (bool) array_diff(ws_keeper_run_kept($job['id'])['opened'], ws_keeper_run_kept($before['id'])['opened']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+    $told = (string) (json_decode((string) ($job['config'] ?? ''), true)['keeper_run']['words'] ?? '');
+    $was = ws_keeper_run_of_list($before, $told) ? ws_keeper_run_kept($before['id']) : array('opened' => array());
+
+    // What the one before could only look at is new to the run that may act on it.
+    return (bool) array_diff(ws_keeper_run_kept($job['id'])['opened'], array_diff($was['opened'], $was['shut'] ?? array()));
 }
 
 /**
@@ -470,15 +509,32 @@ function ws_keeper_list_total($args, $result)
  * Keeps a call of a keeper's run with the records it opened: counted for the
  * run's ceilings, named for the checks of what a change rests on, and their
  * fields marked as they are now, so that a change made on an older reading is
- * seen (ws_keeper_record_moved()). The one place for every way a keeper reads.
+ * seen (ws_keeper_record_moved()). One opened while the run may propose no
+ * change is "shut" until it is opened again with one left. The one place for
+ * every way a keeper reads.
  *
  * @param int      $job_id
  * @param string[] $opened "kind:id"
+ * @param int|null $turn   the turn that called, null where the site counts none:
+ *                         what the last one opened is "last" (ws_keeper_run_done())
  */
-function ws_keeper_call_kept($job_id, $opened)
+function ws_keeper_call_kept($job_id, $opened, $turn = null)
 {
-    ws_assist_config_change((int) $job_id, function ($config) use ($opened) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+    $job = $opened ? ws_assist_job((int) $job_id) : null;
+    $left = !$job || ws_keeper_changes_left($job, ws_keeper_job_duty($job));
+
+    ws_assist_config_change((int) $job_id, function ($config) use ($opened, $turn, $left) {
         $kept = (array) ($config['keeper'] ?? array());
+        $shut = (array) ($kept['shut'] ?? array());
+        $shut = $left ? array_diff($shut, $opened) : array_merge($shut, array_diff($opened, (array) ($kept['opened'] ?? array())));
+        $kept = ($shut ? array('shut' => array_values(array_unique($shut))) : array()) + array_diff_key($kept, array('shut' => true));
+
+        if ($turn !== null) {
+            $last = ((int) ($kept['turn'] ?? -1) === (int) $turn) ? (array) ($kept['last'] ?? array()) : array();
+            $kept = array('turn' => (int) $turn, 'last' => array_values(array_unique(array_merge($last, $opened)))) + $kept;
+        }
+
         $config['keeper'] = array(
             'calls'  => (int) ($kept['calls'] ?? 0) + 1,
             'opened' => array_values(array_unique(array_merge((array) ($kept['opened'] ?? array()), $opened))),
@@ -535,8 +591,14 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
     try {
         // What the tool itself writes, a file or a line of a log, is the run's.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
-        $result = ws_keeper_as_run(ws_assist_job($job_id), function () use ($row, &$state, $name, $args) {
-            return ws_ai_tool_run($row, $state, $name, $args);
+        $result = ws_keeper_as_run(ws_assist_job($job_id), function () use ($row, &$state, $name, $args, $job_id) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_goes_on.php');
+
+            $list = in_array((string) $name, array('read_site', 'read_module', 'search_records'), true) && empty($args['id']);
+
+            return ws_keeper_list_read_on($args, $state, $list ? ws_keeper_pass_of($job_id)['done'] : array(), function ($args) use ($row, &$state, $name) {
+                return ws_ai_tool_run($row, $state, $name, $args);
+            });
         });
     } finally {
         ws_site_keeper_reading(false);
@@ -544,6 +606,23 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
     }
 
     $given = is_array($result) && empty($result['error']);
+
+    if (is_array($result)) {
+        // The words of a known other hand: left out of a list or an error, a mark on the run that opened them.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+        $result = ws_keeper_whose_words_given(ws_assist_job($job_id), $name, (array) $args, $result);
+    }
+
+    // A draft of somebody else on the subject stops nothing, and is named.
+    if ($given) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
+        $beside = ws_keeper_drafts_beside($name, $args);
+        $result += ($beside !== '') ? array('draft_there' => $beside) : array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
+        ws_keeper_facts_shown_keep($job_id, ws_keeper_facts_shown($name, (array) $args, $result), isset($result['listed']));
+        unset($result['titles_of']);
+    }
+
     $types = ws_change_types();
     $rows = !$given ? array() : array_filter(array_diff((array) ($state['seen'] ?? array()), $before), function ($one) use ($types) {
         $type = explode(':', (string) $one)[0];
@@ -556,12 +635,21 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         ws_ai_seen_record($state, explode(':', $record)[0], (int) explode(':', $record)[1]);
     }
 
-    ws_keeper_call_kept($job_id, $opened);
+    ws_keeper_call_kept($job_id, $opened, (int) ($row['ai_steps'] ?? 0));
 
     if ($given) {
         $result = ws_keeper_list_lean($name, ws_keeper_list_total($args, $result));
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
         $state['keeper_told'] = ws_keeper_told_by((array) ($state['keeper_told'] ?? array()), $name, $args, $result, $opened);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_names.php');
+        ws_keeper_names_keep($job_id, $name, $args, $result);
+    }
+
+    // After what is kept as read: a text of the run may rest on no such figure.
+    if (is_array($result)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_carry_on.php');
+        $result['run'] = ws_keeper_left_said(WS_KEEPER_TURNS - 1 - (int) ($row['ai_steps'] ?? 0),
+            ws_keeper_context_settings(pg_config_text(WS_KEEPER_CONTEXT_ROW))['calls'] - ws_keeper_run_kept($job_id)['calls']);
     }
 
     return $result;

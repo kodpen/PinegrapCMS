@@ -250,7 +250,8 @@ function ws_step_output_types()
  * set to send, keyed by the count (and its channel or threshold: open tasks
  * of channel 4 is tasks_open_4), labelled from the counts given, else by
  * its key; a box reading a row, beside the row and whether it was found,
- * one value per column of its table (cell_<column id>, the columns read
+ * one value per column of its table (cell_<column id>, and for some
+ * cell_<column id>_text, ws_flow_row_outputs(); the columns read
  * from the store unless $config['columns'] gives them). Pure but for those
  * columns.
  *
@@ -345,6 +346,14 @@ function ws_step_result_data($kind, $config, $done)
     foreach (ws_step_outputs($kind, $config) as $output) {
         $key = $output['key'];
         $value = isset($output['count']) ? ($given['counts'][$output['count']] ?? null) : ($given[$key] ?? ($done[$key] ?? null));
+
+        // A written cell the box had no room for (ws_step_row_get_fit()) is
+        // not kept as an empty one.
+        // Nor is a written total (ws_step_rows_get_fit()).
+        if (($value === null) && ((($kind === 'row_get') && preg_match('/^cell_\d+_text$/', $key))
+            || (($kind === 'rows_get') && preg_match('/^(sum|avg|min|max)_\d+_text$/', $key)))) {
+            continue;
+        }
 
         // A cell read is kept as the text it fills in (ws_flow_row_cell_text()):
         // a number cell may have decimals.
@@ -1286,6 +1295,15 @@ function ws_step_trigger_values($context, $sees, $names = array())
         foreach ((array) ($payload['cells'] ?? array()) as $id => $value) {
             $given['cell_' . (int) $id] = function_exists('ws_flow_row_cell_text') ? ws_flow_row_cell_text($value) : '';
         }
+
+        // Some as the table writes them too, by its columns as they are now.
+        foreach (function_exists('ws_flow_row_columns') ? ws_flow_row_columns($config) : array() as $column) {
+            $id = (int) ($column['id'] ?? 0);
+
+            if (ws_flow_row_written_type($column['type'] ?? '')) {
+                $given['cell_' . $id . '_text'] = ws_flow_row_cell_written($column, $payload['cells'][$id] ?? null);
+            }
+        }
     } elseif (($kind === 'no_order') && $sees) {
         $given = is_array($context['customer'] ?? null) ? $context['customer'] : array();
     } elseif (($kind === 'mention') && $sees) {
@@ -1702,8 +1720,9 @@ function ws_step_fill_value($value, $target)
  * The values of a run with each moment given as UTC ISO text (the delay
  * box's waited_until, the moments of what started the run, such as an
  * event's start_at) written in the site's date and time format and
- * time zone, for a text people read. Conditions and machine readers keep the
- * ISO value. Pure but for the site's settings.
+ * time zone, and each day of what started it (last_order_date, due_date) in
+ * its date format, for a text people read. Conditions and machine readers
+ * keep the ISO value. Pure but for the site's settings.
  *
  * @param array $values ws_step_node_values()
  * @return array
@@ -1718,11 +1737,14 @@ function ws_step_values_local_times($values)
             $values[$box]['waited_until'] = ws_step_local_time($fields['waited_until'], $date, $time);
         }
 
-        // A field named for a moment (…_at) alone: a visitor's own words are
-        // never rewritten.
+        // A field named for a moment (…_at) or a day (…_date) alone: a
+        // visitor's own words are never rewritten.
         foreach ((($box === WS_STEP_TRIGGER) && is_array($fields)) ? $fields : array() as $key => $value) {
             if (is_string($value) && (substr((string) $key, -3) === '_at')) {
                 $values[$box][$key] = ws_step_local_time($value, $date, $time);
+            } elseif (is_string($value) && (substr((string) $key, -5) === '_date') && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $day)
+                && checkdate((int) $day[2], (int) $day[3], (int) $day[1])) {
+                $values[$box][$key] = date(pg_short_time_pattern('date'), mktime(12, 0, 0, (int) $day[2], (int) $day[3], (int) $day[1]));
             }
         }
     }
@@ -2305,8 +2327,8 @@ function ws_step_run_values($run, $graph, $owner, $context, $step = null)
     $values[WS_STEP_TRIGGER] = ws_step_trigger_values_for($owner, $context);
 
     // The flow's variables as they are now (flow_set_variable.php).
-    if (function_exists('ws_flow_variables_for')) {
-        $values[WS_FLOW_VARIABLES_KEY] = ws_flow_variables_for((int) $run['flow_id'], $graph);
+    if (function_exists('ws_flow_variables_in_run')) {
+        $values = ws_flow_variables_in_run((int) $run['flow_id'], $graph) + $values;
     }
 
     return ws_flow_pure_values($graph, $values) + $values;
@@ -2361,6 +2383,17 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     $config = $node['config'];
 
     $mail_person = array();
+
+    // One message to the person of a reservation for the lines of an order
+    // that reserved the same date.
+    if (in_array($kind, array('email', 'sms', 'whatsapp'), true) && (($config['recipient'] ?? '') === 'record_person')) {
+        $told = ws_flow_reservation_told_line($run, $graph, (string) $node['id']);
+
+        if ($told !== '') {
+            ws_flow_step_settle($step, 'running', 'done', 'done', $told, array('sent' => 0) + (($kind === 'whatsapp') ? array('emailed' => 0) : array()));
+            return;
+        }
+    }
 
     // An e-mail to the person of the run's record: their address read now
     // with the owner's rights; marketing only with their consent, else the
@@ -2540,7 +2573,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // An assistant's job is written and handed over, and the box waits for
     // it (assist_jobs.php).
     if ($kind === 'assist') {
-        ws_assist_job_start($run, $step, $node, $owner, ws_step_assist_apart($check['action'], $values, (array) $graph['nodes']));
+        ws_assist_job_start($run, $step, $node, $owner, ws_step_assist_apart($check['action'], $values, (array) $graph['nodes']), $values);
         return;
     }
 
@@ -2608,9 +2641,9 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         $action = $put['action'];
         $done = $put['ok'] ? ws_step_row_do($owner, $action, (int) $run['flow_id']) : array('ok' => false, 'text' => $put['error'], 'row_id' => 0, 'data' => array());
     } elseif ($kind === 'row_get') {
-        $done = ws_step_row_get_do($owner, $action);
+        $done = ws_step_row_get_do($owner, $action, ws_flow_row_written_reads($graph));
     } elseif ($kind === 'rows_get') {
-        $done = ws_step_rows_get_do($owner, $action);
+        $done = ws_step_rows_get_do($owner, $action, ws_flow_row_written_reads($graph), ws_step_rows_get_written_reads($graph));
     } elseif ($kind === 'record_get') {
         $done = ws_step_record_get_do($owner, $action);
     } elseif ($kind === 'records_find') {
@@ -2852,6 +2885,15 @@ function ws_flow_box_try($viewer, $flow, $data)
 
     if (!empty(ws_flow_kinds()[$kind]['step'])) {
         $config = $node['config'];
+
+        // A message another line of the order already had for its date.
+        if ($known && in_array($kind, array('email', 'sms', 'whatsapp'), true) && (($config['recipient'] ?? '') === 'record_person')) {
+            $told = ws_flow_reservation_told_line($run, $graph, (string) $node['id']);
+
+            if ($told !== '') {
+                return array('outcome' => 'done', 'said' => $told, 'idle' => true) + $answer;
+            }
+        }
 
         // The person of the run's record, as the run reads them: only a
         // chosen run has one; one it may not write to sends nothing.

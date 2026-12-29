@@ -34,6 +34,7 @@ $pdo->exec("CREATE TABLE ws_assist_items (id INTEGER PRIMARY KEY AUTOINCREMENT, 
 $pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER DEFAULT 0, message_id INTEGER DEFAULT 0, agent TEXT, status TEXT DEFAULT 'answered', note_text TEXT, note_reply TEXT, ai_state TEXT, error TEXT, created_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_flows (id INTEGER PRIMARY KEY AUTOINCREMENT, owner_id INTEGER, name TEXT, status TEXT, draft TEXT, created_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_flow_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, graph TEXT)");
+$pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, context TEXT)");
 $pdo->exec("CREATE TABLE ws_scheduled_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, name TEXT)");
 $pdo->exec("CREATE TABLE ws_site_keeper_wakes (id INTEGER PRIMARY KEY AUTOINCREMENT, keeper_id INTEGER, note TEXT)");
 $pdo->exec("CREATE TABLE ws_scheduled_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, action_id INTEGER, detail TEXT)");
@@ -198,11 +199,11 @@ PHP
 function test_site_keeper_removed_words_are_deleted_after_30_days()
 {
 	$out = site_keeper_removed_test_run(<<<'PHP'
-$flow = function ($at, $status) { db_q("INSERT INTO ws_flows (owner_id, name, status, draft, created_at) VALUES (?, 'Orders', ?, 'Look at the new orders', ?)", array(PG_SITE_KEEPER_ID, $status, $at)); $id = insert_id(null); db_q("INSERT INTO ws_flow_versions (flow_id, graph) VALUES (?, 'Look at the new orders')", array($id)); foreach (array(1, 2) as $wake) { db_q("INSERT INTO ws_scheduled_actions (flow_id, name) VALUES (?, 'Orders')", array($id)); db_q("INSERT INTO ws_scheduled_runs (action_id, detail) VALUES (?, 'Ayşe wrote')", array(insert_id(null))); } return $id; };
+$flow = function ($at, $status) { db_q("INSERT INTO ws_flows (owner_id, name, status, draft, created_at) VALUES (?, 'Orders', ?, 'Look at the new orders', ?)", array(PG_SITE_KEEPER_ID, $status, $at)); $id = insert_id(null); db_q("INSERT INTO ws_flow_versions (flow_id, graph) VALUES (?, 'Look at the new orders')", array($id)); db_q("INSERT INTO ws_flow_runs (flow_id, context) VALUES (?, 'Tell Ayşe')", array($id)); foreach (array(1, 2) as $wake) { db_q("INSERT INTO ws_scheduled_actions (flow_id, name) VALUES (?, 'Orders')", array($id)); db_q("INSERT INTO ws_scheduled_runs (action_id, detail) VALUES (?, 'Ayşe wrote')", array(insert_id(null))); } return $id; };
 $question = '{"keeper_plan":{"duties":["Look at the new orders"]}}'; $ask = function ($at, $status = 'answered') use ($question) { db_q("INSERT INTO ws_ai_requests (agent, status, ai_state, created_at) VALUES ('agent:3', ?, ?, ?)", array($status, $question, $at)); };
 db_q("UPDATE ws_site_keepers SET report = ?", array('{"to":["owner@example.com"]}'));
 $flow(1500, 'binned'); $kept = $flow(1600, 'paused'); $ask(900); say(job('orders'), array('text' => 'The old line')); $pdo->exec('DELETE FROM ws_assist_jobs'); $old = run('orders', 3000);
-$config['ws_site_keeper_stops'] = '{"keeper":1,"failed":{"orders":1}}'; remove();
+$config['ws_site_keeper_stops'] = '{"keeper":1,"failed":{"orders":1}}'; $config['ws_site_keeper_seen'] = '{"keeper":1,"mails":{"a":{"duty":"Orders"}}}'; remove();
 foreach (array(1, 2) as $of) { db_q("INSERT INTO ws_site_keeper_wakes (keeper_id, note) VALUES (?, 'Ask Ayşe again')", array($of)); }
 $before = dump(); $out['early'] = ws_keeper_removed_sweep(9000 + DAYS - 1); $out['same'] = ($before === dump());
 another(2, 9500, array(duty('blog', array('text' => 'The new duty')))); $new = run('blog', 9600); $live = $flow(9600, 'live'); $ask(9600); say(job('blog'), array('text' => 'The new line'), 9600);
@@ -210,7 +211,7 @@ db_q("INSERT INTO ws_assist_jobs (node_id, actor_id, config, log, created_at) VA
 $out['count'] = ws_keeper_removed_sweep(9000 + DAYS); $out['again'] = ws_keeper_removed_sweep(9000 + DAYS + 1);
 $job = ws_assist_job($old); $out['job'] = array($job['log'], $job['summary'], $job['error'], $job['config'], (int) $job['finished_at'], $job['outcome']);
 $out['item'] = db_item("SELECT title, question, answer, note FROM ws_assist_items WHERE job_id = " . $old); $out['request'] = db_item("SELECT note_text, note_reply, ai_state FROM ws_ai_requests WHERE assist_job_id = " . $old);
-$out['keeper'] = db_item("SELECT permission, report, ended_at, updated_by FROM ws_site_keepers WHERE id = 1"); $out['stops'] = isset($config['ws_site_keeper_stops']);
+$out['keeper'] = db_item("SELECT permission, report, ended_at, updated_by FROM ws_site_keepers WHERE id = 1"); $out['stops'] = isset($config['ws_site_keeper_stops']) || isset($config['ws_site_keeper_seen']); $out['orders'] = array_column(db_items('SELECT context FROM ws_flow_runs ORDER BY id'), 'context');
 $out['flow'] = db_item("SELECT f.name, f.draft, v.graph, s.name AS start FROM ws_flows f JOIN ws_flow_versions v ON v.flow_id = f.id JOIN ws_scheduled_actions s ON s.flow_id = f.id WHERE f.id = 1");
 $out['questions'] = array_column(db_items("SELECT ai_state FROM ws_ai_requests WHERE agent = 'agent:3' ORDER BY id"), 'ai_state'); $out['changes'] = (int) db_value('SELECT COUNT(*) FROM ws_ai_changes');
 $out['new'] = array(strpos(ws_assist_job($new)['log'], 'Ayşe') !== false || strpos(ws_assist_job($new)['log'], 'Ay\u015fe') !== false, db_value("SELECT graph FROM ws_flow_versions WHERE flow_id = " . $live), page('blog'), db_value("SELECT config FROM ws_assist_jobs WHERE actor_id = 5"));
@@ -229,6 +230,7 @@ PHP
 	pg_assert_same(array('note_text' => '', 'note_reply' => null, 'ai_state' => null), $out['request']);
 	pg_assert_same(array(null, null, 9000, 4), array($out['keeper']['permission'], $out['keeper']['report'], (int) $out['keeper']['ended_at'], (int) $out['keeper']['updated_by']));
 	pg_assert_false($out['stops']);
+	pg_assert_same(array('{}', 'Tell Ayşe', 'Tell Ayşe'), $out['orders'], 'what a person told it');
 	pg_assert_same(array('name' => '', 'draft' => null, 'graph' => null, 'start' => ''), $out['flow']);
 	pg_assert_same(array(array('', ''), array('OrdersAyşe wrote', 'OrdersAyşe wrote'), array('OrdersAyşe wrote', 'OrdersAyşe wrote')), $out['wakes'], 'each wake of the duty, its further ones too');
 	pg_assert_same(array('', 'Ask Ayşe again'), $out['notes'], 'the notes of its single wakes, not those of the keeper there is now');

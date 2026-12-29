@@ -256,11 +256,11 @@ function ws_change_currency_rule_money($rule, $known)
  * @param array  $asker
  * @param string $request the person's line
  * @param array  $args
- * @return array error, args, told
+ * @return array error, args, told, doubts (notes of the draft's card)
  */
 function ws_change_currency_flow_args($row, $asker, $request, $args)
 {
-    $out = array('error' => '', 'args' => $args, 'told' => '');
+    $out = array('error' => '', 'args' => $args, 'told' => '', 'doubts' => array());
     $part = is_array($args['boxes'] ?? null) ? 'boxes' : 'changes';
 
     if (!is_array($args[$part] ?? null) || !ws_change_currencies()) {
@@ -276,6 +276,13 @@ function ws_change_currency_flow_args($row, $asker, $request, $args)
         $words = ws_change_currency_words($made['named']);
         $out['args']['reason'] = ws_change_currency_note($words, $args['reason'] ?? '');
         $out['told'] = ' The site converted ' . $words . ': say both amounts and the rate.';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_doubt.php');
+    $out['doubts'] = ws_change_currency_draft_doubts($row, $request, $made['amounts']);
+
+    if ($out['doubts']) {
+        $out['told'] .= ' The card tells the person: "' . implode(' ', $out['doubts']) . '" Say the same in your answer.';
     }
 
     return $out;

@@ -1498,7 +1498,8 @@ function ws_flow_starts_on_join($graph)
  * A reference to a box that may not have run when the reader runs (a branch
  * of a condition, a step's done) is a warning, skippable_reference with
  * warning true, which does not stop publishing: the value is then empty;
- * so is loop_size, a loop whose items can pass the run's box limit.
+ * so are loop_size and loop_effects, a loop whose items can pass the run's box
+ * limit or what the loops of a run may open.
  * Notes are never checked. A kind of record a start box names is checked by
  * ws_flow_problems(), which knows the site's records.
  *
@@ -4220,6 +4221,7 @@ function ws_flow_js_strings()
         'fl_row_deleted'      => lang('A row is deleted'),
         'fl_row_column'       => lang('Column'),
         'fl_row_any_column'   => lang('Any column'),
+        'fl_row_written'      => ws_js_template('{var:1}, as the table writes it', 1),
         'fl_row_column_help'  => lang('A change starts the flow only when it writes this column.'),
         'fl_row_none'         => lang('No table chosen'),
         'fl_kind_row_add'     => lang('Add a row to a table'),
@@ -4315,7 +4317,7 @@ function ws_flow_js_strings()
         'fl_assist_record_card' => lang('Open the work card'),
         'fl_assist_undo_run'  => lang('Undo this run'),
         'fl_assist_undo_within' => lang('within 7 days'),
-        'fl_assist_undo_ask'  => ws_js_template('Undo the {var:1} change{suffix:1} this run applied? A record changed since stays as it is.', 1),
+        'fl_assist_undo_ask'  => ws_js_template('Undo the {var:1} change{suffix:1} this run applied? A record changed since stays as it is.', 1) . ' ' . lang('A new note or calendar event it made is deleted for good.'),
         'fl_assist_tab_job'   => lang('Job'),
         'fl_assist_tab_outputs' => lang('Outputs'),
         'fl_assist_who'       => lang('Who should do it'),
@@ -4494,7 +4496,7 @@ function ws_flow_js_strings()
         'fl_cond_label_pick'  => lang('Choose a label'),
         'fl_task_labels'      => lang('Labels'),
         'fl_task_labels_help' => lang('Up to 10. A channel\'s own label goes only on a task in that channel; a label archived since is left out.'),
-        'fl_labels_none'      => lang('No labels yet: add them in Team settings or on a task.'),
+        'fl_labels_none'      => lang('No labels yet: add them in Site Settings › Team and working hours or on a task.'),
         'fl_cond_field'       => lang('Field'),
         'fl_cond_field_pick'  => lang('Choose a field'),
         'fl_cond_op'          => lang('Comparison'),
@@ -4617,7 +4619,7 @@ function ws_flow_js_strings()
         'fl_wa_template_help' => lang('WhatsApp takes only templates it approved. A marketing template goes only to a number whose person agreed to marketing messages.'),
         'fl_wa_no_template'   => lang('No template yet'),
         'fl_wa_none'          => lang('The WhatsApp account has no approved template the box can fill yet.'),
-        'fl_wa_off'           => lang('WhatsApp is not set up: no message is sent until the WhatsApp account is saved and switched on in the Communication settings.'),
+        'fl_wa_off'           => lang('WhatsApp is not set up: no message is sent until the WhatsApp account is saved and switched on on its page of Connections.'),
         'fl_wa_vars'          => lang('Variables of the template'),
         'fl_wa_vars_help'     => lang('Each variable needs a value; Add value puts in what started the run or what an earlier box gave.'),
         'fl_wa_var'           => ws_js_template('Variable {var:1}', 1),

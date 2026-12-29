@@ -144,7 +144,9 @@ function erp_refund_elsewhere_record(array $rows, $order_number, $log_user = '')
     foreach ($rows as $row) {
         log_activity(pg_log_lang(array(
             'string' => 'erp receipt (#{var:1}): {var:2} was taken off invoice ({var:3}), as it went back with order #{var:4}',
-            'vars' => array((int) $row['cash_id'], erp_money_out_currency((int) $row['over'], (string) $row['money']), (string) $row['full_number'], (string) $order_number),
+            'vars' => array((int) $row['cash_id'], pg_staff_lang(function () use ($row) {
+                return erp_money_out_currency((int) $row['over'], (string) $row['money']);
+            }), (string) $row['full_number'], (string) $order_number),
         )), $log_user);
     }
 }
@@ -281,7 +283,7 @@ function erp_refund_elsewhere_notes($account_id, $invoice_id = 0)
     $tie = "FROM " . pg_erp_settlements_sql(($invoice_id > 0) ? "e.invoice_id = '" . $invoice_id . "'" : "e.account_id = '" . $account_id . "'") . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id AND t.doc_type = 'collection'";
     // Another invoice that still has money of the same receipt.
-    $other = "INNER JOIN erp_settlements m ON m.account_txn_id = s.account_txn_id AND m.invoice_id <> s.invoice_id
+    $other = "INNER JOIN erp_settlements m ON m.account_txn_id = s.account_txn_id AND m.invoice_id <> s.invoice_id AND m.invoice_id > 0
                     AND " . pg_erp_settled_sql('e.invoice_id = m.invoice_id AND e.account_txn_id = m.account_txn_id') . " <> 0";
     $waits = "(o.status = 'cancelled' AND o.refund_status = 'manual_required' AND o.cancelled_by IN (0, o.user_id))";
 

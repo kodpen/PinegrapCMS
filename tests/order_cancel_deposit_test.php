@@ -30,7 +30,9 @@ require_once(__DIR__ . '/helpers/source_reader.php');
  * @param array $order    orders columns that differ
  * @param array $receipts each: amount, settled (on the order's invoice),
  *                        other (on another invoice), tied, currency, base,
- *                        undone, doc_type
+ *                        undone, doc_type; one with 'returned' is a return
+ *                        invoice of that amount on the order's, made 'at'
+ *                        (absent: after the payment)
  * @param string $sql     '' for what came in, or an expression of the orders row
  * @return int|null|false null: the books name nothing; false: no pdo_sqlite
  */
@@ -48,17 +50,21 @@ function _order_cancel_deposit(array $order, array $receipts, $sql = '')
 	$db->$define('GREATEST', function ($a, $b) { return (($a === null) || ($b === null)) ? null : max($a, $b); }, 2);
 	$db->$define('LEAST', function ($a, $b) { return (($a === null) || ($b === null)) ? null : min($a, $b); }, 2);
 	$db->exec('CREATE TABLE orders (id INT, status TEXT, type TEXT, payment_method TEXT, paid_at INT, total INT, refunded_amount INT, gift_card_short INT, erp_on_account INT, erp_invoice_id INT)');
-	$db->exec('CREATE TABLE erp_invoices (id INT, order_id INT, direction TEXT, doc_type TEXT, currency TEXT, exchange_rate REAL)');
+	$db->exec('CREATE TABLE erp_invoices (id INT, order_id INT, direction TEXT, doc_type TEXT, currency TEXT, exchange_rate REAL, parent_invoice_id INT, status TEXT, grand_total INT, created_at INT)');
 	$db->exec('CREATE TABLE erp_settlements (invoice_id INT, account_txn_id INT, amount INT, amount_base INT)');
 	$db->exec('CREATE TABLE erp_account_transactions (id INT, doc_type TEXT, doc_id INT)');
 	$db->exec('CREATE TABLE erp_cash_transactions (id INT, order_id INT, direction TEXT, doc_type TEXT, doc_id INT, currency TEXT, amount INT, amount_base INT)');
 
 	$order += array('type' => 'web', 'payment_method' => 'Offline Payment', 'paid_at' => 0, 'total' => 154500, 'refunded_amount' => 0, 'gift_card_short' => 0, 'erp_on_account' => 0, 'erp_invoice_id' => 100, 'currency' => 'USD', 'rate' => 1);
 	$db->prepare("INSERT INTO orders VALUES (7, 'cancelled', ?, ?, ?, ?, ?, ?, ?, ?)")->execute(array($order['type'], $order['payment_method'], $order['paid_at'], $order['total'], $order['refunded_amount'], $order['gift_card_short'], $order['erp_on_account'], $order['erp_invoice_id']));
-	$db->prepare("INSERT INTO erp_invoices VALUES (100, 7, 'sales', 'invoice', ?, ?), (101, 7, 'sales', 'return', 'USD', 1), (200, 8, 'sales', 'invoice', 'USD', 1)")->execute(array($order['currency'], $order['rate']));
+	$db->prepare("INSERT INTO erp_invoices VALUES (100, 7, 'sales', 'invoice', ?, ?, 0, 'issued', 154500, 1), (101, 7, 'sales', 'return', 'USD', 1, 0, 'issued', 0, 1), (200, 8, 'sales', 'invoice', 'USD', 1, 0, 'issued', 0, 1)")->execute(array($order['currency'], $order['rate']));
 
 	foreach ($receipts as $n => $r) {
 		$id = $n + 1;
+		if (isset($r['returned'])) {
+			$db->prepare("INSERT INTO erp_invoices VALUES (?, 7, 'sales', 'return', 'USD', 1, 100, ?, ?, ?)")->execute(array(300 + $id, $r['status'] ?? 'issued', $r['returned'], $r['at'] ?? 1765000001));
+			continue;
+		}
 		$r += array('settled' => 0, 'other' => 0, 'tied' => false, 'currency' => 'USD', 'base' => $r['amount'], 'undone' => false, 'doc_type' => 'collection');
 		$db->prepare('INSERT INTO erp_account_transactions VALUES (?, ?, ?)')->execute(array($id, $r['doc_type'], $id));
 		if ($r['doc_type'] === 'collection') {
@@ -99,6 +105,60 @@ function test_order_cancel_deposit_is_what_came_in()
 	pg_assert_same(46350, _order_cancel_deposit(array('payment_method' => 'Credit/Debit Card', 'type' => 'local'), array($deposit)), 'a counter sale, whatever it was paid with');
 }
 
+// Goods credited on the account before it was paid: the customer paid that much less.
+function test_order_cancel_paid_on_account_owes_what_was_paid()
+{
+	$paid = array('erp_on_account' => 1, 'paid_at' => 1765000000);
+	$short = array('amount' => 124500, 'settled' => 124500);
+	$back = array('returned' => 30000);
+
+	if (_order_cancel_deposit($paid, array($short, $back)) === false) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(124500, _order_cancel_deposit($paid, array($short, $back)), 'credited first, the rest paid');
+	pg_assert_same(124500, _order_cancel_deposit($paid, array($short, $back, array('returned' => 20000))), 'what came back after the payment was paid for');
+	pg_assert_same(154500, _order_cancel_deposit($paid, array(array('amount' => 154500, 'settled' => 154500), $back)), 'paid in full, credited later');
+	pg_assert_same(154500, _order_cancel_deposit($paid, array($short, array('status' => 'cancelled') + $back)), 'a cancelled return invoice credits nothing');
+	pg_assert_same(154500, _order_cancel_deposit($paid, array($back)), 'no receipt in the books: its mark decides');
+	pg_assert_same(null, _order_cancel_deposit(array('erp_on_account' => 1), array($short, $back)), 'not paid: the account holds it');
+	$left = 'GREATEST(0, ' . pg_order_cancel_received_sql() . ' - orders.refunded_amount)';
+	$refunded = array('refunded_amount' => 30000) + $paid;
+	$earlier = array('at' => 1764900000) + $back;
+	pg_assert_same(94500, _order_cancel_deposit($refunded, array($short, $earlier), $left), 'less what was given back');
+	pg_assert_same(94500, _order_cancel_deposit($refunded, array($short, $earlier, $back), $left), 'and once the refunded goods have their return invoice');
+
+	// Marked paid with only a part receipted: goods whose money went back had been paid for.
+	$part = array('amount' => 10000, 'settled' => 10000);
+	pg_assert_same(124500, _order_cancel_deposit($refunded, array($part, $back), $left), 'a refunded return is taken off once');
+	pg_assert_same(124500, _order_cancel_deposit($paid, array($part, $back), $left), 'credited without a refund');
+
+	pg_assert_contains('- pg_order_credited_unpaid($order)', pg_test_function_source('pg_return_refund_plan'), 'a return gives back no more either');
+}
+
+// The shop pressed Payment Received and wrote no receipt: a credit made before
+// that press was not paid for, whoever carried the money.
+function test_order_cancel_owes_the_rest_when_no_receipt_names_the_payment()
+{
+	$paid = array('paid_at' => 1765000000);
+	$before = array('returned' => 30000, 'at' => 1764900000);
+
+	if (_order_cancel_deposit($paid, array($before)) === false) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(124500, _order_cancel_deposit($paid, array($before)), 'paid at the door');
+	pg_assert_same(124500, _order_cancel_deposit(array('erp_on_account' => 1) + $paid, array($before)), 'on account');
+	pg_assert_same(124500, _order_cancel_deposit($paid, array($before, array('returned' => 20000))), 'the later credit had been paid for');
+	pg_assert_same(null, _order_cancel_deposit($paid, array(array('returned' => 20000))), 'credited after the payment: its mark decides');
+	pg_assert_same(null, _order_cancel_deposit($paid, array(array('status' => 'cancelled') + $before)), 'a cancelled return invoice');
+	pg_assert_same(null, _order_cancel_deposit(array(), array($before)), 'nothing was paid');
+	pg_assert_same(null, _order_cancel_deposit(array('payment_method' => 'Credit/Debit Card') + $paid, array($before)), 'the payment service has the whole');
+	pg_assert_same(100000, _order_cancel_deposit($paid, array(array('amount' => 100000, 'settled' => 100000), $before)), 'a receipt says it, as before');
+}
+
 // Cancelling the invoice takes the receipt off it and ties it to the order.
 function test_order_cancel_deposit_outlives_its_invoice()
 {
@@ -121,6 +181,31 @@ function test_order_cancel_deposit_outlives_its_invoice()
 	pg_assert_same(1, _order_cancel_deposit($gone, array($tied), pg_order_part_payment_unmarked_sql(false, true)));
 	pg_assert_same(46350, _order_cancel_deposit($gone, array($tied), pg_order_part_payment_received_sql(true)));
 	pg_assert_same(46350, _order_cancel_deposit(array('erp_on_account' => 1), array(array('amount' => 46350, 'settled' => 46350)), pg_order_part_payment_received_sql(true)), 'on account: its invoice says it, as before');
+}
+
+// The deposit of a cancelled counter sale moved to the sale made in its place
+// (dearer cloth), or its receipt cancelled: nothing of it is left to give back.
+function test_order_cancel_deposit_moved_to_another_sale_is_not_owed()
+{
+	$sale = array('type' => 'local', 'payment_method' => '', 'total' => 96343);
+	$gone = array('erp_invoice_id' => 0) + $sale;
+	$owed = pg_order_cancel_nothing_left_sql();
+	$tied = array('amount' => 30000, 'tied' => true);
+
+	if (_order_cancel_deposit($gone, array($tied)) === false) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(1, _order_cancel_deposit($gone, array(array('other' => 30000) + $tied), $owed), 'the whole deposit pays another invoice');
+	pg_assert_same(1, _order_cancel_deposit($sale, array(array('undone' => true) + $tied), $owed), 'its receipt was cancelled');
+	pg_assert_same(0, _order_cancel_deposit($gone, array($tied), $owed), 'still there');
+	pg_assert_same(0, _order_cancel_deposit($gone, array(array('other' => 10000) + $tied), $owed), 'a part still there');
+	pg_assert_same(0, _order_cancel_deposit(array('paid_at' => 1765000000) + $sale, array(), $owed), 'paid at the till without a receipt');
+	pg_assert_same(0, _order_cancel_deposit(array('erp_invoice_id' => 0), array(array('other' => 30000) + $tied), $owed), 'a transfer: its mark and the question before a refund decide');
+
+	pg_assert_contains('pg_order_cancel_nothing_left($order)', pg_test_function_source('pg_order_cancel_refund_owed'), 'the screen');
+	pg_assert_contains('pg_order_cancel_nothing_left_sql()', pg_test_function_source('pg_order_cancel_refund_owed_sql'), 'the sums');
 }
 
 function test_order_cancel_deposit_is_at_most_what_was_asked()

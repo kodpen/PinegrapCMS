@@ -122,6 +122,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
 $order_forms = pg_order_form_parts($ship_to['order_id']);
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+$order_units_back = pg_orders_units_back(array($ship_to['order_id']));
 $output_ship_to_answers = pg_recipient_answers_html(pg_pack_rows_shown(pg_recipient_answers_rows($ship_to['id']), $sees_orders));
 
 // The product form's answers as the Pack screen shows them to the "Packing
@@ -200,7 +202,7 @@ $order_items = mysqli_fetch_items($result);
 
 // A bundle has no shelf of its own: the paper names what goes into the box, as
 // the pick list and Pack do.
-$bundle_components = pg_pick_pack_bundle_components(array_column($order_items, 'id'));
+$bundle_components = pg_pick_pack_goods(pg_pick_pack_bundle_components(array_column($order_items, 'id')));
 
 // The box holds what is still to send: a line refunded whole is not on the
 // slip, one refunded in part counts for what is left. The paper of an address
@@ -284,9 +286,10 @@ foreach ($order_items as $order_item) {
     $output_state = '';
     $line_contents = pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']);
 
-    foreach ($slip_line ? array_keys($line_contents) : array() as $content_index) {
-        $line_contents[$content_index]['units'] = $slip_line['parts'][$content_index] ?? 0;
+    if ($slip_line && $line_contents) {
+        $line_contents = pg_pack_slip_contents($line_contents, $slip_line['parts'], $slip_states[(int) $order_item['id']] ?? array());
     }
+
     $line_state = array_map(function ($text) {
         return ($text !== '') ? '<div class="slip_state">' . h($text) . '</div>' : '';
     }, $slip_states[(int) $order_item['id']] ?? array());
@@ -308,7 +311,7 @@ foreach ($order_items as $order_item) {
         '<tr>
             <td>' . pg_rtl_isolate(h($order_item['name'])) . '</td>
             <td>' . pg_rtl_isolate(h($order_item['short_description'])) . $output_state . $output_contents . '</td>
-            <td class="item-quantity">' . pg_format_number($order_item['quantity'], 0) . '</td>
+            <td class="item-quantity">' . ($slip_line ? pg_pack_slip_quantity($order_item['quantity'], $line_contents) : pg_format_number($order_item['quantity'], 0)) . '</td>
             ' . $output_custom_field_1_cell . '
             ' . $output_custom_field_2_cell . '
             ' . $output_custom_field_3_cell . '
@@ -347,6 +350,11 @@ foreach ($order_items as $order_item) {
             // if number of forms is greater than 1, then add quantity number to legend
             if ($number_of_forms > 1) {
                 $output_legend_content .= ' (' . lang(array('string' => '{var:1} of {var:2}', 'vars' => array($quantity_number, $number_of_forms))) . ')';
+            }
+
+            // the answers of a piece given back
+            if (pg_order_piece_is_back($order_units_back[(int) $order_item['id']] ?? null, $quantity_number, $number_of_forms)) {
+                $output_legend_content .= ' – ' . h(lang('Returned'));
             }
             
             $output_legend = '';

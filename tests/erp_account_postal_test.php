@@ -73,6 +73,9 @@ function test_erp_account_postal_offered()
 	pg_assert_same(null, $offered(array('is_person' => 0, 'business_address_1' => 'Neue Gasse 1')), 'a firm keeps its own');
 	pg_assert_same(null, $offered(array('business_address_1' => ' ', 'business_address_2' => null)), 'a contact without a street');
 	pg_assert_same(true, $offered(array('address' => '', 'city' => '', 'postcode' => ''))['none'], 'an account without an address');
+	$home = array('business_address_1' => '', 'business_address_2' => '', 'business_city' => '', 'business_zip_code' => '', 'home_address_1' => 'Neue Gasse 1', 'home_city' => 'Hamburg', 'home_zip_code' => '20095', 'home_country' => 'DE');
+	pg_assert_same(array('Neue Gasse 1', 'Hamburg'), array_values(array_intersect_key((array) $offered($home), array('address' => 1, 'city' => 1))), 'a household that moved');
+	pg_assert_same(null, $offered(array('business_address_1' => 'Lange Straße 5', 'business_address_2' => '2. OG', 'business_city' => 'Berlin', 'business_zip_code' => '10115') + $home), 'the business address goes first');
 	pg_assert_same(null, $offered(array('district' => 'Mitte')), 'the district is not compared');
 	pg_assert_true($offered(array('business_zip_code' => '10117')) !== null, 'the postcode alone');
 	pg_assert_true($offered(array('business_country' => 'AT')) !== null, 'the country alone');
@@ -155,8 +158,8 @@ function test_erp_account_postal_screen_and_list_agree()
 	$add = function (array $values = array()) use (&$contacts, &$accounts) {
 		$id = count($accounts) + 1;
 		$row = erp_account_postal_test_row($values);
-		$accounts[] = array('id' => $id, 'contact_id' => $id) + array_filter($row, function ($name) { return strpos($name, 'business_') !== 0; }, ARRAY_FILTER_USE_KEY);
-		$contacts[] = array('id' => $id) + array_filter($row, function ($name) { return strpos($name, 'business_') === 0; }, ARRAY_FILTER_USE_KEY);
+		$accounts[] = array('id' => $id, 'contact_id' => $id) + array_filter($row, function ($name) { return preg_match('/^(business|home)_/', $name) !== 1; }, ARRAY_FILTER_USE_KEY);
+		$contacts[] = array('id' => $id) + array_filter($row, function ($name) { return preg_match('/^(business|home)_/', $name) === 1; }, ARRAY_FILTER_USE_KEY);
 	};
 
 	$add();
@@ -168,6 +171,8 @@ function test_erp_account_postal_screen_and_list_agree()
 	$add(array('address' => 'ΟΔΟΣ 1', 'business_address_1' => 'Οδός 1', 'business_address_2' => null));
 	$add(array('address' => 'A 1', 'business_address_1' => 'A 1', 'business_address_2' => null, 'country_code' => 'US', 'business_country' => 'US', 'state' => 'California', 'business_state' => 'CA'));
 	$add(array('address' => 'A 1', 'business_address_1' => 'A 1', 'business_address_2' => null, 'country_code' => 'US', 'business_country' => 'US', 'state' => 'New York', 'business_state' => 'CA'));
+	// The last contact of the list keeps its address under Home.
+	$contacts[] = array('id' => 2011, 'home_address_1' => 'Neue Gasse 1', 'home_city' => 'Hamburg', 'home_zip_code' => '20095', 'home_country' => 'DE');
 	$accounts[] = array('id' => 10, 'contact_id' => 0, 'address' => 'X');
 	$accounts[] = array('id' => 11, 'contact_id' => 999, 'address' => 'X');
 
@@ -176,9 +181,10 @@ function test_erp_account_postal_screen_and_list_agree()
 		$accounts[] = array('id' => $id, 'contact_id' => 1, 'address' => 'Lange Str. ' . $id, 'city' => 'Berlin', 'postcode' => '10115', 'country_code' => 'DE');
 	}
 
+	$accounts[] = array('id' => 2011, 'contact_id' => 2011);
 	$seen = erp_account_postal_test_run($contacts, $accounts);
 
-	pg_assert_same(array_merge(array(2, 6, 9), range(12, 2010)), $seen['list'], 'the list');
+	pg_assert_same(array_merge(array(2, 6, 9), range(12, 2011)), $seen['list'], 'the list');
 	pg_assert_same($seen['list'], $seen['screen'], 'Edit Account says the same of each');
 	pg_assert_same(4, $seen['queries'], 'two batches, the home country and the states');
 }

@@ -6,7 +6,7 @@ description: change_canvas's modern looks: the looks on add and style, the groun
 ## Which looks does change_canvas take?
 - add and style take the looks of the layer's kind (`ws_canvas_look_fields()`; "none" written as null), the same check as an agent's style (`canvas-look-fields.md`). On style a layer whose kind the outline names is held to `ws_talk_canvas_style_fields()`, which adds its kind's looks; an unknown kind is checked for the values only.
 - background takes color, gradient (linear, radial or blobs) and texture, at least one (`ws_talk_canvas_ground_check()`).
-- look takes look sunset, ocean, forest, night, pastel or mono (`ws_talk_canvas_looks()`, the Canvas tool's ready looks, `ui/image-editor-looks.md`).
+- look takes look sunset, ocean, forest, night, pastel or mono (`ws_talk_canvas_looks()`, the Canvas tool's ready looks, `ui/image-editor-looks.md`); the tool's text says a [locked] layer keeps its own colours and fonts.
 
 ## How are devices and layouts added?
 - add type device: device phone, tablet, laptop, desktop or browser; tone dark, light or #rrggbb; address (120 letters) a browser's only; x, y, w, name.

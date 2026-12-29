@@ -181,7 +181,7 @@ function test_workspace_assistant_talk_screen_opens_the_column()
 		pg_assert_false(strpos($workspace, $gone) !== false, $gone);
 	}
 	pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'), '.ws-assistant-talk') !== false);
-	pg_assert_same(array('as_title', 'as_ask', 'as_drop'), array_keys(ws_talk_side_js_strings()));
+	pg_assert_same(array('as_title', 'as_ask', 'as_drop', 'as_left'), array_keys(ws_talk_side_js_strings()));
 
 	$chats = strpos($side, "'ws-side-section ws-side-directs ws-side-chats'");
 	$people = strpos($side, "'ws-side-run ws-side-people'");

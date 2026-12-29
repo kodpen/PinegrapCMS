@@ -13,6 +13,6 @@ description: Bug hunt of the custom style's Split (2026-12-15): the Hover, Focus
 - `pg_canvas_guides.js` distances, inner, nearestStep, columns, layout; `pg_compare_look.js` liveTree, withBase, side values.
 
 ## What was left?
-- `_sdDialogTargets()` lists an offcanvas only by the `offcanvas` class; a responsive one carrying `offcanvas-lg` alone is not offered.
+- Fixed since: `_sdDialogTargets()` did not offer an offcanvas carrying `offcanvas-lg` alone (`offcanvas-below-a-width.md`).
 
 Related: docs/memory/designer/custom-style.md, docs/memory/designer/designer-options-states.md

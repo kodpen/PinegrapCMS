@@ -88,7 +88,9 @@ function test_content_review_sorted_by_views()
 		}
 
 		pg_assert_same(11, $answer['totals'][0], 'eight pages and three records with a date');
-		pg_assert_false(strpos($answer['queries'][0][0], 'visitor_content_hourly') !== false, 'the count reads no visits');
+		$counts = array_values(preg_grep('/COUNT\(\*\)/', $answer['queries'][0]));
+		pg_assert_same(1, count($counts), 'a next batch follows, so the list is counted');
+		pg_assert_false(strpos($counts[0], 'visitor_content_hourly') !== false, 'the count reads no visits');
 		content_review_traffic_test_figures($answer['rows']);
 
 		$last = null;

@@ -315,6 +315,9 @@ function test_stock_closed_source_pin_of_every_row_reader()
 		'import_products_f.php'                  => true,
 		// The rows an import locks before it writes them, none is counted.
 		'includes/fn/product_import_run.php'     => true,
+		// The rows a make locks; what it can use is the default location's units,
+		// none while that one is closed.
+		'includes/erp/makes.php'                 => true,
 		// The table's own step, its baseline list.
 		'includes/migrations/2026.11.0.php'      => true,
 		'install/index.php'                      => true,

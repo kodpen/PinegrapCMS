@@ -16,6 +16,7 @@ module: submitted_form_list
 ## How is a value shown?
 - `pg_submitted_form_answer_cell()`: several values joined with ", "; date and time in the site's format; a rich text answer as its words. A stored text that is no date is shown as it is.
 - A Reference, product or page answer is stored as a code or an id and shown by the title of what it names, a deleted one by its code (`pg_submitted_form_reference_text()`, #19067). "Export this view to Excel" writes the title too.
+- With several pages of one form name, each record is read by its own page's field: its type and what it points at (`pg_submitted_form_answer_field_of()`, #22658).
 - The cell holds the first 500 characters. "Export this view to Excel" writes the whole answer, a date as a date; the Export and Import files are unchanged.
 - Heading: the field's label cut to 40 characters, its name when it has none; a heading the list has twice gets the field's name in brackets.
 

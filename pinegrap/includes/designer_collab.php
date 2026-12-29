@@ -271,13 +271,12 @@ function pg_collab_user_brief($user_id)
     // Chat is not installed. A person's name is not on `user` - it is on the
     // contact the account is linked to (contacts.first_name / last_name), and
     // an account with no contact has only its username.
-    $row = db_item("SELECT user.user_username, contacts.first_name, contacts.last_name
+    $row = db_item("SELECT user.user_username, contacts.first_name, contacts.last_name, contacts.business_country
                     FROM user
                     LEFT JOIN contacts ON contacts.id = user.user_contact
                     WHERE user.user_id = '$user_id' LIMIT 1");
     if (!is_array($row)) return array('id' => $user_id, 'name' => '#' . $user_id, 'username' => '', 'avatar' => '');
-    $name = trim((string)$row['first_name'] . ' ' . (string)$row['last_name']);
-    if ($name === '') $name = (string)$row['user_username'];
+    $name = pg_user_display_name($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country']);
     return array(
         'id'       => $user_id,
         'name'     => $name,

@@ -347,6 +347,7 @@ function test_booking_deposit_pay_line_is_true_after_the_hold()
 		$line = pg_booking_pay_line($lapsed, 2001);
 		pg_assert_contains('We no longer keep', $line);
 		pg_assert_contains('2026', $line, 'the day is named');
+		pg_assert_contains(' (' . pg_booking_widget_policy()['zone'] . ') ', $line, 'and the zone its time is written in');
 		pg_assert_false(strpos($line, '{var') !== false);
 	}
 }

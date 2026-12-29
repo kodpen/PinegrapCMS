@@ -194,11 +194,11 @@ function test_workspace_flow_trigger_every_code_has_its_list()
 		// Names and numbers people gave.
 		'order_number', 'follows_order_number', 'exchange_order_number', 'last_order_number', 'remote_order_id', 'number', 'gib_number', 'invoice_number', 'reference_code', 'affiliate_code', 'supplier_tax_number',
 		'name', 'title', 'username', 'profile_name', 'product_name', 'program_name', 'group_name', 'page_name', 'service_name', 'staff_name', 'place_name', 'desk_name', 'role_name', 'stage_name', 'previous_stage_name', 'flow_name',
-		'carrier_name', 'recipient_names', 'affiliate_name', 'survey_name', 'supplier_title', 'programme', 'place', 'person', 'guest', 'customer', 'box', 'province', 'category', 'topic', 'skills',
+		'carrier_name', 'recipient_names', 'still_to_come', 'affiliate_name', 'survey_name', 'supplier_title', 'programme', 'place', 'person', 'guest', 'customer', 'box', 'province', 'category', 'topic', 'skills',
 		// Words, addresses and links.
 		'comment', 'note', 'text', 'body', 'subject', 'description', 'sentence', 'products_text', 'tracking_numbers_text', 'email', 'address', 'customer_email', 'phone', 'customer_phone', 'from', 'tracking_url', 'reorder_url',
 		// Days, moments, figures and a currency's own code.
-		'delivery_date', 'refund_due_by', 'usual_days', 'next_charge_at', 'review_on', 'start_at', 'end_at', 'checked_in_at', 'issue_date', 'due_date', 'valid_until', 'date', 'completed_at', 'day', 'expires_at', 'currency',
+		'delivery_date', 'skipped_date', 'refund_due_by', 'usual_days', 'next_charge_at', 'review_on', 'start_at', 'end_at', 'checked_in_at', 'issue_date', 'due_date', 'valid_until', 'date', 'completed_at', 'day', 'expires_at', 'currency',
 	);
 	// Free in one event, a code in another: the note given with a credit and
 	// the name of its kind.

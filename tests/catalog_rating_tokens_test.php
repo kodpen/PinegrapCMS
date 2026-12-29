@@ -306,7 +306,7 @@ function test_catalog_rating_item_view_source()
 	pg_assert_contains("'rating_count'    => \$_p_rating['__rating_count'],", $view);
 
 	// Marked before the tree is drawn, resolved once the product is read.
-	$mark = strpos($view, "_pg_sw_mark_visibility(\$tree_decoded, array('has_rating', 'no_rating', 'can_notify', 'is_bundle', 'has_bundle_saving'));");
+	$mark = strpos($view, "_pg_sw_mark_visibility(\$tree_decoded, array('has_rating', 'no_rating', 'can_notify', 'is_bundle', 'has_bundle_saving', 'quantity_asked'));");
 	$split = strpos($view, '$split = _split_widget_tree($tree_decoded);');
 	$resolve = strpos($view, '$loop_template = _pg_sw_resolve_visibility($loop_template, $_civ_flags);');
 

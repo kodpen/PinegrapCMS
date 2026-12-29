@@ -7,6 +7,7 @@ module: ws_task_files
 ## How does a file join a task?
 - Posted in the task's channel (`ws_attach`, `ws_library_attach`), then `ws_task_save` with `add_files` (ids): the server puts the tags at the end of the description as it is stored then (`ws_task_files_tagged()`), other fields of that request are not read. From JavaScript: `PGWsTaskCover.tag()`.
 - Never send back a description read before the upload: words somebody changed while the file was on its way were overwritten.
+- "Add a file" of the task page takes several files at once (`chooseFile()`) and sends them one after another, each tagged before the next goes; one that fails or is too large is named in its toast and the others go on. Before, the chooser took one file, so two photos from a phone took two rounds (#23249).
 
 ## What when the description is full?
 - `task_id` beside the file (and `task_files`, how many of the same drop went before) lets `ws_task_file_send_refusal()` refuse it before it is posted: "The description is full: the file's tag does not fit." Before, the tag was cut at the 8000th character and the file stood only in the channel.

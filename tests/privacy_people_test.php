@@ -176,7 +176,7 @@ function test_privacy_people_are_asked_at_every_door()
 	pg_assert_contains('pg_privacy_erase($input, $operator, true, (int) $request[\'id\'])', $requests, 'Erase and send');
 	$centre = $source('includes/privacy_centre_requests.php');
 	$before($centre, '!pg_privacy_request_people_same(', 'pg_privacy_request_send($requests_request', 'other ticks than those shown are not sent');
-	pg_assert_contains('pg_privacy_link_resend($requests_request, $requests_operator, pg_privacy_people_input($_POST))', $centre, 'Send a new link');
+	pg_assert_contains('pg_privacy_link_resend($requests_request, $requests_operator, pg_privacy_people_input($_POST) + $requests_ticks)', $centre, 'Send a new link');
 }
 
 function test_privacy_request_people_same()

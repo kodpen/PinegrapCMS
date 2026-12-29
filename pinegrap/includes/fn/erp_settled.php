@@ -26,6 +26,17 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * Whether money can be put on a line of an account's opening balance: a row
+ * then names the line's ledger entry in opening_txn_id and has no invoice.
+ *
+ * @return bool false until the software update has run
+ */
+function pg_erp_settled_takes_openings()
+{
+    return function_exists('pg_schema_has') && pg_schema_has('erp_settlements', 'opening_txn_id');
+}
+
+/**
  * What stands, as a scalar subquery. Pure.
  *
  * @param string $where  over e: "e.invoice_id = i.id"
@@ -41,10 +52,11 @@ function pg_erp_settled_sql($where, $as_of = '', $column = 'amount')
 
 /**
  * The allocations that stand, one row for each invoice and movement, as a
- * derived table: id, doc_date and created_at of the allocation itself, amount
- * and amount_base what is left of it, last_date the latest day something was
+ * derived table: id, doc_date and created_at of the allocation itself,
+ * opening_txn_id where it is on an opening line and on no invoice, amount and
+ * amount_base what is left of it, last_date the latest day something was
  * put on it. One taken back whole is not among them. The condition belongs in
- * here, not on the outer query, or every allocation is read. Pure.
+ * here, not on the outer query, or every allocation is read.
  *
  * @param string $where over e: "e.invoice_id = '5'"
  * @param bool   $undone also those of which nothing is left
@@ -52,27 +64,29 @@ function pg_erp_settled_sql($where, $as_of = '', $column = 'amount')
  */
 function pg_erp_settlements_sql($where, $undone = false)
 {
-    return "(SELECT MIN(e.id) AS id, e.invoice_id, e.account_txn_id, MIN(e.doc_date) AS doc_date, MIN(e.created_at) AS created_at,
+    $openings = pg_erp_settled_takes_openings();
+
+    return "(SELECT MIN(e.id) AS id, e.invoice_id, " . ($openings ? 'e.opening_txn_id' : '0 AS opening_txn_id') . ", e.account_txn_id, MIN(e.doc_date) AS doc_date, MIN(e.created_at) AS created_at,
             MAX(CASE WHEN e.amount > 0 THEN e.doc_date END) AS last_date,
             SUM(e.amount) AS amount, SUM(e.amount_base) AS amount_base
         FROM erp_settlements e
         WHERE " . $where . "
-        GROUP BY e.invoice_id, e.account_txn_id" . ($undone ? '' : "
+        GROUP BY e.invoice_id, e.account_txn_id" . ($openings ? ', e.opening_txn_id' : '') . ($undone ? '' : "
         HAVING SUM(e.amount) <> 0") . ")";
 }
 
 /**
  * The days money was put on invoices (amount above 0) and taken off them
- * (below 0), as a derived table: id, invoice_id, account_txn_id, doc_date,
- * amount, amount_base, created_at.
- * For a reader that weighs each day by itself. Pure.
+ * (below 0), as a derived table: id, invoice_id, opening_txn_id,
+ * account_txn_id, doc_date, amount, amount_base, created_at.
+ * For a reader that weighs each day by itself.
  *
  * @param string $where over e
  * @return string
  */
 function pg_erp_settlement_days_sql($where)
 {
-    return "(SELECT e.id, e.invoice_id, e.account_txn_id, e.doc_date, e.amount, e.amount_base, e.created_at FROM erp_settlements e WHERE " . $where . ")";
+    return "(SELECT e.id, e.invoice_id, " . (pg_erp_settled_takes_openings() ? 'e.opening_txn_id' : '0 AS opening_txn_id') . ", e.account_txn_id, e.doc_date, e.amount, e.amount_base, e.created_at FROM erp_settlements e WHERE " . $where . ")";
 }
 
 /**
@@ -106,7 +120,9 @@ function pg_erp_settled_receipt_sql($cash_id)
  */
 function pg_erp_settlements_by_id_sql(array $ids)
 {
-    return pg_erp_settlements_sql("(e.invoice_id, e.account_txn_id) IN (SELECT a.invoice_id, a.account_txn_id FROM erp_settlements a
+    $pair = pg_erp_settled_takes_openings() ? array('e.invoice_id, e.opening_txn_id', 'a.invoice_id, a.opening_txn_id') : array('e.invoice_id', 'a.invoice_id');
+
+    return pg_erp_settlements_sql("(" . $pair[0] . ", e.account_txn_id) IN (SELECT " . $pair[1] . ", a.account_txn_id FROM erp_settlements a
             WHERE a.id IN (" . implode(',', array_map('intval', $ids ?: array(0))) . "))");
 }
 

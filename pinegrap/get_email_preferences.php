@@ -55,7 +55,7 @@ function get_email_preferences($properties = array()) {
         // A link without the signature (issued before links were signed) takes the same route: the
         // visitor signs in and lands back here on the signed-in path.
         if (!$link_id || !$link_signature) {
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri())));
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to(get_request_uri()))));
             exit();
         }
         
@@ -78,7 +78,7 @@ function get_email_preferences($properties = array()) {
         // answers such a link itself, before it draws this screen, so only a
         // page of the site opened at its own address comes here.
         if ($contact_id === 0) {
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?id=' . urlencode($link_id) . '&sig=' . urlencode($link_signature));
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/email_preferences.php?id=' . urlencode($link_id) . '&sig=' . urlencode($link_signature)));
             exit();
         }
         
@@ -134,6 +134,7 @@ function get_email_preferences($properties = array()) {
         "SELECT
             id,
             name,
+            description,
             email_subscription_type
         FROM contact_groups
         WHERE email_subscription = '1'
@@ -150,11 +151,10 @@ function get_email_preferences($properties = array()) {
             continue;
         }
 
-        // The pass over the finished page does not find the name as a text.
-        // The description is the site owner's own note, so the page shows
-        // none; a site's own layout may still ask for it.
+        // The layouts print the name and the description in one line, which
+        // the pass over the finished page does not find as a text.
         $contact_groups[$key]['name'] = pg_tr_data_text((string) $contact_group['name']);
-        $contact_groups[$key]['description'] = '';
+        $contact_groups[$key]['description'] = pg_tr_data_text(trim((string) $contact_group['description']));
 
         // Until the form is submitted, a list is ticked while its mail reaches
         // the person.
@@ -224,7 +224,7 @@ function get_email_preferences($properties = array()) {
 
     // In both places after prepare(), which fills the forms it finds.
     $output = str_replace('<!--pg-confirm-address-->', pg_email_boxes_locked_note($user_id, $locked, $held, $page_id ? 'classic' : 'panel'), $output);
-    $output = str_replace('<!--pg-preferences-drawn-->', pg_email_preferences_drawn_field(pg_email_preferences_drawn_in($output, $opt_in, $boxes)), $output);
+    $output = str_replace('<!--pg-preferences-drawn-->', pg_email_preferences_drawn_field(pg_email_preferences_drawn_in($output, $opt_in, $boxes), $email_address), $output);
         
     $form->remove_form();
 

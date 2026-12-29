@@ -63,6 +63,8 @@ function code_editor_emmet_node($script)
 		. '    var editor = { state: cm.state.EditorState.create({ doc: doc, selection: { anchor: pos }, extensions: [lang === "css" ? cm.langCss.css() : cm.langHtml.html(), cm.language.indentUnit.of("  ")] }) };' . "\n"
 		. '    editor.dispatch = function (tr) { editor.state = tr.state; };' . "\n"
 		. '    cm.language.ensureSyntaxTree(editor.state, doc.length, 5000);' . "\n"
+		// The state keeps the tree its first short parse reached; an update takes over the finished one.
+		. '    editor.state = editor.state.update({}).state;' . "\n"
 		. '    var snip = _emmetSnippet(cm, editor.state, pos);' . "\n"
 		. '    if (!snip) return null;' . "\n"
 		. '    cm.autocomplete.snippet(snip.template)(editor, null, snip.from, snip.to);' . "\n"

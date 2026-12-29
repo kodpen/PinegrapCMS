@@ -40,8 +40,24 @@ function ws_link_preview_first_url($text)
         return '';
     }
 
-    $url = $match[0];
+    $url = ws_link_preview_url_trimmed($match[0]);
 
+    if ((strlen($url) > WS_LINK_PREVIEW_URL_MAX) || !preg_match('#^https?://[^/?\#]+#i', $url)) {
+        return '';
+    }
+
+    return $url;
+}
+
+/**
+ * An address without the closing punctuation of the sentence it stands in.
+ * Pure.
+ *
+ * @param string $url
+ * @return string
+ */
+function ws_link_preview_url_trimmed($url)
+{
     // A sentence's end is not part of the address; a closing bracket is,
     // when the address opened one itself (a Wikipedia title).
     while ($url !== '') {
@@ -55,10 +71,6 @@ function ws_link_preview_first_url($text)
         } else {
             break;
         }
-    }
-
-    if ((strlen($url) > WS_LINK_PREVIEW_URL_MAX) || !preg_match('#^https?://[^/?\#]+#i', $url)) {
-        return '';
     }
 
     return $url;
@@ -91,15 +103,17 @@ function ws_link_preview_ascii_url($url)
 {
     $url = (string) $url;
 
-    if (!preg_match('#^(https?://(?:[^/?\#@]*@)?)([^/?\#:]+)(.*)$#is', $url, $match)
-        || !preg_match('/[^\x00-\x7F]/', $match[2]) || !function_exists('idn_to_ascii')) {
+    if (!preg_match('/[^\x00-\x7F]/', $url)) {
         return $url;
     }
 
-    $variant = defined('INTL_IDNA_VARIANT_UTS46') ? INTL_IDNA_VARIANT_UTS46 : 0;
-    $host = @idn_to_ascii($match[2], defined('IDNA_NONTRANSITIONAL_TO_ASCII') ? IDNA_NONTRANSITIONAL_TO_ASCII : 0, $variant);
+    if (!function_exists('api_http_ascii_url')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+    }
 
-    return (is_string($host) && ($host !== '')) ? $match[1] . $host . $match[3] : $url;
+    $ascii = api_http_ascii_url($url);
+
+    return ($ascii !== '') ? $ascii : $url;
 }
 
 /**
@@ -665,14 +679,15 @@ function ws_link_preview_channel_purged($channel_id)
 }
 
 /**
- * Whether the general job has a row to read: one small read.
+ * Whether the general job has a row to read: one small read, by the
+ * condition ws_link_preview_run() takes its rows by.
  *
  * @return bool
  */
 function ws_link_preview_due()
 {
     return ws_link_preview_on()
-        && ((int) db_value("SELECT COUNT(*) FROM ws_link_previews WHERE state = 'waiting' LIMIT 1") > 0);
+        && ((int) db_value("SELECT COUNT(*) FROM ws_link_previews WHERE state = 'waiting' AND read_at = 0 LIMIT 1") > 0);
 }
 
 /**
@@ -732,6 +747,7 @@ function ws_link_preview_run($limit = WS_LINK_PREVIEW_BATCH)
         return 0;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/link_preview_written.php');
     $done = 0;
     $started = microtime(true);
 
@@ -744,9 +760,12 @@ function ws_link_preview_run($limit = WS_LINK_PREVIEW_BATCH)
 
         $id = (int) $row['message_id'];
 
+        $message = db_item("SELECT * FROM ws_messages WHERE id = '" . $id . "'");
+
         // An address that is not read is closed with no read_at, so it takes
-        // no place in the hour's reads.
-        if (!ws_link_preview_wanted((string) $row['url'])) {
+        // no place in the hour's reads. What no person typed is read only for
+        // an address known to the site (link_preview_written.php).
+        if (!ws_link_preview_wanted((string) $row['url']) || ($message && !ws_link_preview_written_may($message, (string) $row['url']))) {
             db("UPDATE ws_link_previews SET state = 'none'
                 WHERE message_id = '" . $id . "' AND state = 'waiting' AND read_at = 0 AND url = '" . e($row['url']) . "'");
 
@@ -758,8 +777,6 @@ function ws_link_preview_run($limit = WS_LINK_PREVIEW_BATCH)
         if ((int) mysqli_affected_rows(db::$con) !== 1) {
             continue;
         }
-
-        $message = db_item("SELECT body, deleted_at FROM ws_messages WHERE id = '" . $id . "'");
 
         // Deleted, or edited to another address since: the edit wrote its own row.
         if (!$message || ((int) $message['deleted_at'] > 0) || (ws_link_preview_first_url($message['body']) !== (string) $row['url'])) {

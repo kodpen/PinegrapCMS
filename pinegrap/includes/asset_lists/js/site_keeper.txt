@@ -1,3 +1,4 @@
 # assets/js/site_keeper.min.js
 
 assets/js/site_keeper.js
+assets/js/site_keeper_rehearsal.js

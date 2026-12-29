@@ -411,21 +411,29 @@ function ws_agents_settings_close_requests($agent)
     }
 
     $count = 0;
-    $rows = db_items("SELECT id, message_id FROM ws_ai_requests WHERE agent IN ('" . implode("', '", array_map('e', $keys)) . "')
-        AND status IN ('queued', 'sent', 'running') LIMIT 500");
+    $after = 0;
 
-    foreach ((array) $rows as $row) {
-        if (!ws_agent_request_cancel((int) $row['id'], lang('The agent was deleted.'))) {
-            continue;
+    // Every one of them, a batch at a time: the agent is gone, so nothing
+    // comes back for the rest.
+    do {
+        $rows = (array) db_items("SELECT id, message_id FROM ws_ai_requests WHERE agent IN ('" . implode("', '", array_map('e', $keys)) . "')
+            AND status IN ('queued', 'sent', 'running') AND id > '" . $after . "' ORDER BY id LIMIT 500");
+
+        foreach ($rows as $row) {
+            $after = (int) $row['id'];
+
+            if (!ws_agent_request_cancel((int) $row['id'], lang('The agent was deleted.'))) {
+                continue;
+            }
+
+            $count++;
+
+            // The line under the message is drawn again without the request.
+            if ((int) $row['message_id'] > 0) {
+                ws_message_touch((int) $row['message_id']);
+            }
         }
-
-        $count++;
-
-        // The line under the message is drawn again without the request.
-        if ((int) $row['message_id'] > 0) {
-            ws_message_touch((int) $row['message_id']);
-        }
-    }
+    } while (count($rows) === 500);
 
     return $count;
 }
@@ -656,7 +664,7 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
     };
     $sections = array($section(lang('Who it is'), $who), ($rows !== '') ? $section(lang('How it is reached'), $rows) : '');
     $body = '
-            ' . ($claude ? '<p class="pg-field-help mt-0">' . h(lang('Claude\'s routine, its address and token, is set on the Claude card.')) . '</p>' : '') . '
+            ' . ($claude ? '<p class="pg-field-help mt-0">' . h(lang('Claude\'s routine, its address and token, is set on the Claude page of Connections.')) . '</p>' : '') . '
             ' . implode('', $agent ? $sections : array_reverse($sections)) . '
             <details class="ws-agset-section ws-agset-advanced">
                 <summary class="pg-group-label">' . h(lang('Advanced')) . '</summary>

@@ -211,7 +211,7 @@ $homeservices_css = implode("\n", array(
 
 return array(
     'name'        => lang('Home Services'),
-    'version'     => '2.2.14',
+    'version'     => '2.2.15',
     'framework'   => 'bootstrap5',
     'order'       => 123,
     'icon'        => 'bi-tools',
@@ -272,7 +272,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Home Services Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the home services company.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

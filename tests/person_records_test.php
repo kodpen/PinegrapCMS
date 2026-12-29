@@ -91,6 +91,10 @@ function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function pg_contact_picture_address($file_id) { return '/site/face-' . $file_id . '.jpg?v=1'; }
 function pg_contact_image_address($image) { return (string) $image; }
 define('MEMBER_ID_LABEL', 'Member ID');
+// A site before the deposits' column; what stands beside a balance with one
+// has its test in erp_held_deposit_test.php.
+function escape($value) { return addslashes((string) $value); }
+function waf_table_has_column($table, $column) { return false; }
 
 require PG_FUNCTIONS_DIR . '/includes/fn/person_records.php';
 
@@ -420,7 +424,7 @@ function test_person_records_ledger_line_asks_the_erp_right()
 // a closed account's zero looks like an open one's.
 function test_person_records_ledger_line_tells_the_accounts_apart()
 {
-	$run = person_records_test_run('$row = function ($title, $balance, $status = "active", $own = false) { return array("own" => $own, "known" => true, "name" => $title, "url" => "a.php", "status" => $status, "balance" => $balance); };'
+	$run = person_records_test_run('$row = function ($title, $balance, $status = "active", $own = false) { return array("id" => 70, "own" => $own, "known" => true, "name" => $title, "url" => "a.php", "status" => $status, "balance" => $balance); };'
 		. ' $draw = function ($accounts) { return trim(preg_replace("/\\s+/", " ", strip_tags(pg_person_ledger_html(array("contact" => array("id" => 5), "accounts" => $accounts), false)))); };'
 		. ' $out = array($draw(array($row("Engine Ltd", 12345))), $draw(array($row("Engine Ltd", 0, "passive"))), $draw(array($row("Engine Ltd", 12345), $row("Ada <Shop>", -500, "passive"))), $draw(array($row("Open Ltd", 900, "active", true), $row("Engine Ltd", 12345))));');
 

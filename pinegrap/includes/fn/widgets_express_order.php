@@ -606,7 +606,19 @@ function _eo_legal_kvkk_tokens($kvkk)
 // server checks - stay in the base currency.
 function _eo_installment_sync_js()
 {
-    return 'function syncTotals(block){'
+    // The plans did not come: those of the card before go, with the one
+    // chosen of them, and the same card may ask again (lastBin).
+    return 'function instFailed(block){'
+        .   'lastBin="";'
+        .   'var hidden=block.querySelector(".pg-eo-installment-input");if(hidden)hidden.value="1";'
+        .   'syncTotals(block);block.__pgEoInstData=null;'
+        .   'block.querySelector(".pg-eo-installment-list").innerHTML="";'
+        .   'block.querySelector(".pg-eo-installment-meta").style.display="none";'
+        .   'block.querySelector(".pg-eo-installment-status").textContent=' . json_encode(lang('Could not load installments.')) . ';'
+        . '}'
+        // An error page is no answer about the card.
+        . 'function instAnswer(r){if(!r.ok)throw new Error("refused");return r.json();}'
+        . 'function syncTotals(block){'
         .   'var data=block.__pgEoInstData;if(!data||!data.installments)return;'
         .   'var hidden=block.querySelector(".pg-eo-installment-input");var n=parseInt(hidden?hidden.value:"1",10)||1;'
         .   'var plan=null;data.installments.forEach(function(o){if(o.number===n)plan=o;});if(!plan)return;'
@@ -810,7 +822,8 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
         // The accessible name of the row's quantity box, or of its amount
         // box on a donation (_eo_control_fallback_name()).
         '^^__item_qty_label^^'            => h((($item['selection_type'] ?? '') === 'donation') ? pg_sw_amount_label($title) : pg_sw_quantity_label($title)),
-        '^^__item_price^^'      => $fmt($price) . pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($item['product_id'] ?? 0))
+        '^^__item_price^^'      => $fmt($price) . pg_unit_price_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), (int)($item['product_id'] ?? 0), $price)
+            . pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($item['product_id'] ?? 0))
             . pg_withdrawal_exempt_cart_note_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), (int)($item['product_id'] ?? 0)),
         '^^__item_total^^' => $fmt($line),
         '^^__item_image^^'                => h($img_url),
@@ -818,6 +831,7 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
         '^^__item_remove_url^^'           => h($remove_url),
         // The accessible name of the row's remove link (_eo_name_remove_link()).
         '^^__item_remove_label^^'         => h(pg_sw_remove_label($title)),
+        '^^__item_label_name^^'           => h(pg_tr_data_text($title)),
         '^^__item_form_html^^'            => $extra_html,
         '^^__item_form_data_html^^'       => $form_part,
         '^^__item_gift_card_html^^'       => $gc_part,
@@ -1210,7 +1224,7 @@ function _eo_name_remove_link(&$node)
         $attrs[] = $attr;
     }
     $attrs[] = array('name' => 'aria-label', 'value' => ($words === '' || $words === lang('Remove'))
-        ? '^^__item_remove_label^^' : $words . ': ^^__item_short_description^^');
+        ? '^^__item_remove_label^^' : pg_tr_data_text($words) . ': ^^__item_label_name^^');
     $node['props']['_attrs'] = $attrs;
 }
 
@@ -1275,8 +1289,8 @@ function _eo_fit_district_field(&$tree, $ship_rid = 0)
     $tr_codes = pg_ship_to_district_tr_codes();
     $country = ($ship_rid > 0) ? 'shipping_' . (int)$ship_rid . '_country' : 'shipping_country';
     $ship_country = (is_array($recipient) && (string)$recipient['country'] !== '') ? (string)$recipient['country'] : $default_country;
-    pg_address_labels_tree_stamp($tree, $bound('shipping_city'), $bound('shipping_state'), $country, $ship_country, $tr_codes, $words);
-    pg_address_labels_tree_stamp($tree, $bound('billing_city'), $bound('billing_state'), 'billing_country', $default_country, $tr_codes, $words);
+    pg_address_labels_tree_stamp($tree, $bound('shipping_city'), $bound('shipping_state'), $country, $ship_country, $tr_codes, $words, $bound('shipping_zip_code'));
+    pg_address_labels_tree_stamp($tree, $bound('billing_city'), $bound('billing_state'), 'billing_country', $default_country, $tr_codes, $words, $bound('billing_zip_code'));
     $node = _eo_sem('div', 'col-12 col-md-6 mb-3', array(
         _eo_sem('label', 'form-label small fw-semibold', lang('District'),
             array('attrs' => array(array('name' => 'for', 'value' => 'shipping_district')))),
@@ -3174,6 +3188,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
           .   '</td>'
           .   '<td class="text-start text-lg-end d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small me-2">' . h(lang('Price')) . '</span>' . $fmt($price)
+          .     pg_unit_price_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), (int)($it['product_id'] ?? 0), $price)
           .     pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($it['product_id'] ?? 0))
           .     pg_withdrawal_exempt_cart_note_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), (int)($it['product_id'] ?? 0))
           .   '</td>'
@@ -3369,7 +3384,7 @@ function _eo_render_billing_address($lf, $totals, $cfg)
     }
 
     // Two-column row helper
-    // A city row ($slot) takes the country's words, İlçe for Turkey
+    // A city or zip row ($slot) takes the country's words, İlçe for Turkey
     // (pg_address_labels_html()).
     $country = ($get('billing_country') !== '') ? $get('billing_country') : _eo_default_country();
     $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country, $lf) {
@@ -3415,7 +3430,7 @@ function _eo_render_billing_address($lf, $totals, $cfg)
     $html .= _eo_state_row_html('billing_', $get('billing_state'), _eo_country_states($country),
         pg_address_labels_html(lang('State / Province'), 'state', 'billing_country', $country));
     $zip_asked = _eo_zip_asked($country);
-    $html .= $row(lang('Zip / Postal Code'), 'billing_zip_code', 'text', $get('billing_zip_code'), $zip_asked, '', '', _eo_zip_star_html('billing_', $zip_asked));
+    $html .= $row(lang('Zip / Postal Code'), 'billing_zip_code', 'text', $get('billing_zip_code'), $zip_asked, '', 'zip', _eo_zip_star_html('billing_', $zip_asked));
     $html .= $row(lang('Phone'), 'billing_phone_number', 'tel', $get('billing_phone_number'), true);
     $html .= '</div>';
 
@@ -3869,8 +3884,7 @@ function _eo_render_saved_address_select($target = 'billing', $rid = 0)
                 city, state, zip_code, country, phone_number
          FROM address_book
          WHERE user = '" . $user_id . "' AND address_1 <> ''
-         ORDER BY ship_to_name ASC
-         LIMIT 25"
+         ORDER BY ship_to_name ASC"
     );
     foreach ((array)$book as $r) {
         $payload = array(
@@ -4212,8 +4226,7 @@ function _eo_default_terms_html()
          . '<h6 class="mb-3 mt-4">' . h(lang('4. Protection of Personal Data')) . '</h6>'
          . '<p class="small">' . h(lang('The information you give while ordering is processed only to complete your order, to invoice it and to deliver it. Your rights under data protection law are reserved.')) . '</p>'
          . '<h6 class="mb-3 mt-4">' . h(lang('5. Contact')) . '</h6>'
-         . '<p class="small">' . h(lang('You can reach us from our contact page with any question.')) . '</p>'
-         . '<div class="alert alert-info small mt-4 mb-0">' . h(lang('This text can be customized by the operator:')) . ' <strong>' . h(lang('Designer → Express Order Settings → Terms Text (HTML)')) . '</strong>.</div>';
+         . '<p class="small">' . h(lang('You can reach us from our contact page with any question.')) . '</p>';
 }
 
 // The installment choice's box before a card number is typed: the plans
@@ -4281,7 +4294,7 @@ function _eo_render_installment_box($lf)
           // server-side, but updating the UI is the proper UX fix).
           . _eo_installment_sync_js()
           . 'var lastBin="",aborter=null;'
-          . 'function fetchInst(inp){var bin=(inp.value||"").replace(/[^0-9]/g,"").slice(0,6);var block=blockFor(inp);if(!block)return;if(bin.length<6){var s=block.querySelector(".pg-eo-installment-status");if(s)s.textContent=' . json_encode(lang('Enter your card number to view installment options.')) . ';block.querySelector(".pg-eo-installment-list").innerHTML="";block.querySelector(".pg-eo-installment-meta").style.display="none";lastBin="";return;}if(bin===lastBin)return;lastBin=bin;var price=(currentPriceCents(inp.closest("form"))/100).toFixed(2);if(aborter)aborter.abort();aborter=new AbortController();block.querySelector(".pg-eo-installment-status").textContent=' . json_encode(lang('Loading installment options…')) . ';var body=JSON.stringify({action:"eo_get_installments",card:bin,price:price});fetch(apiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:body,signal:aborter.signal,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(d){render(block,d);}).catch(function(e){if(e.name==="AbortError")return;var s=block.querySelector(".pg-eo-installment-status");if(s)s.textContent=' . json_encode(lang('Could not load installments.')) . ';});}'
+          . 'function fetchInst(inp){var bin=(inp.value||"").replace(/[^0-9]/g,"").slice(0,6);var block=blockFor(inp);if(!block)return;if(bin.length<6){var s=block.querySelector(".pg-eo-installment-status");if(s)s.textContent=' . json_encode(lang('Enter your card number to view installment options.')) . ';block.querySelector(".pg-eo-installment-list").innerHTML="";block.querySelector(".pg-eo-installment-meta").style.display="none";lastBin="";return;}if(bin===lastBin)return;lastBin=bin;var price=(currentPriceCents(inp.closest("form"))/100).toFixed(2);if(aborter)aborter.abort();aborter=new AbortController();block.querySelector(".pg-eo-installment-status").textContent=' . json_encode(lang('Loading installment options…')) . ';var body=JSON.stringify({action:"eo_get_installments",card:bin,price:price});fetch(apiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:body,signal:aborter.signal,credentials:"same-origin"}).then(instAnswer).then(function(d){render(block,d);}).catch(function(e){if(e.name==="AbortError")return;instFailed(block);});}'
           . 'var debTimer=null;'
           . 'document.addEventListener("input",function(e){var t=e.target;if(!t||t.id!=="card_number")return;clearTimeout(debTimer);debTimer=setTimeout(function(){fetchInst(t);},250);});'
           // Radio change → update hidden installment + re-sync sidebar totals.
@@ -4496,11 +4509,9 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '', $offline_
                   // access-control gate returns "Invalid login".
                   .     'var body=JSON.stringify({action:"eo_get_installments",card:bin,price:price});'
                   .     'fetch(apiUrl,{method:"POST",headers:{"Content-Type":"application/json"},body:body,signal:aborter.signal,credentials:"same-origin"})'
-                  .       '.then(function(r){return r.json();})'
+                  .       '.then(instAnswer)'
                   .       '.then(function(d){render(block,d);})'
-                  .       '.catch(function(e){if(e.name==="AbortError")return;'
-                  .         'var s=block.querySelector(".pg-eo-installment-status");'
-                  .         'if(s)s.textContent=' . json_encode(lang('Could not load installments.')) . ';});'
+                  .       '.catch(function(e){if(e.name==="AbortError")return;instFailed(block);});'
                   .   '}'
                   // Wire input handler + radio change.
                   .   'var debTimer=null;'
@@ -5175,8 +5186,9 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
 
             // Zip + phone. The star follows the country, as the state's does (_eo_state_list_scripts()).
             $zip_asked = _eo_zip_asked($ship_country);
+            $zip_label = pg_address_labels_html(lang('Zip / Postal Code'), 'zip', 'shipping_' . $rid . '_country', $ship_country);
             $out .= '<div class="col-12 col-md-6 mb-3">'
-                  . '<label class="form-label small fw-semibold" for="shipping_' . $rid . '_zip_code">' . h(lang('Zip / Postal Code'))
+                  . '<label class="form-label small fw-semibold" for="shipping_' . $rid . '_zip_code"' . $zip_label['attrs'] . '>' . $zip_label['text']
                   . _eo_zip_star_html('shipping_' . $rid . '_', $zip_asked)
                   . '</label>'
                   . '<input type="text" class="form-control" id="shipping_' . $rid . '_zip_code" name="shipping_' . $rid . '_zip_code" value="' . h($get('zip_code')) . '"' . ($zip_asked ? ' required' : '') . '>'
@@ -5690,7 +5702,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // ship is taxed on the billing address. The helpers it calls further
     // down are function declarations, hoisted past that early return.
     var TAX_FIELD = /^(billing_country|billing_state|billing_same_as_shipping|shipping_\d+_(country|state))$/;
-    var taxTimer = null, taxSeq = 0;
+    var taxTimer = null, taxSeq = 0, exemptTouched = false;
     function taxFieldValues() {
         var body = { action: 'eo_tax_totals' };
         form.querySelectorAll('[name]').forEach(function (el) {
@@ -5702,6 +5714,11 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             }
             body[el.name] = el.value;
         });
+        // Sent once the buyer touched the box: left as drawn it is no answer.
+        if (exemptTouched) {
+            var exempt = form.querySelector('input[type="checkbox"][name="tax_exempt"]');
+            if (exempt && !exempt.disabled) body.tax_exempt = exempt.checked ? '1' : '';
+        }
         return body;
     }
     function fetchTax() {
@@ -5771,6 +5788,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (json.total / 100).toFixed(2);
         if (hTws) hTws.value = (json.total_with_surcharge / 100).toFixed(2);
+        var hGift = form.querySelector('input[name="gift_card_discount_shown"]');
+        if (hGift) hGift.value = (json.gift_card_discount / 100).toFixed(2);
         // The renewals' amounts hold the tax too.
         if (json.card_saved) form.querySelectorAll('[data-pg-eo-card-saved]').forEach(function (el) { el.textContent = json.card_saved; });
         if (json.renewals) form.querySelectorAll('[data-pg-renewal]').forEach(function (el) { el.innerHTML = json.renewals; });
@@ -5780,7 +5799,10 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         redrawShipping();
     }
     form.addEventListener('change', function (e) {
-        if (e.target && e.target.name && TAX_FIELD.test(e.target.name)) fetchTax();
+        if (!e.target || !e.target.name) return;
+        var exemptBox = e.target.name === 'tax_exempt';
+        if (exemptBox) exemptTouched = true;
+        if (exemptBox || TAX_FIELD.test(e.target.name)) fetchTax();
     });
 
     // ── Card surcharge by payment method ───────────────────────────────────
@@ -5863,10 +5885,10 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     }
     // The figures of the summary: each stands in the page as often as the
     // design placed it (_eo_mark_summary_figures()).
-    // Rounded half up as pg_visitor_money() does: toFixed() alone turned the
-    // 269.955 of a converted 299.95 into 269.95 beside the server's 269.96.
+    // Worked out in the order of pg_visitor_amount(), so the float is the
+    // server's; software_format_money() rounds it as the server does.
     function visitorMoney(cents) {
-        return formatCost(Math.round(parseFloat((cents * moneyRate()).toPrecision(12))) / 100);
+        return formatCost(cents / 100 * moneyRate());
     }
     function drawFigure(name, text) {
         // On a right-to-left page the minus would stand after the amount
@@ -6176,6 +6198,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (base / 100).toFixed(2);
         if (hTws) hTws.value = (cents / 100).toFixed(2);
+        var hGift = form.querySelector('input[name="gift_card_discount_shown"]');
+        if (hGift) hGift.value = (gift / 100).toFixed(2);
         TOTAL_BASE = base;
         TOTAL_CARD = cents;
         showTotalForMethod();

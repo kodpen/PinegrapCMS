@@ -177,7 +177,7 @@ $recruitment_css = implode("\n", array(
 
 return array(
     'name'        => lang('Recruitment Agency'),
-    'version'     => '2.0.11',
+    'version'     => '2.0.12',
     'framework'   => 'bootstrap5',
     'order'       => 137,
     'icon'        => 'bi-person-workspace',
@@ -214,7 +214,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Recruitment Agency Job Alerts'),
-            'description'  => lang('The addresses left on the job alerts form of the recruitment agency.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

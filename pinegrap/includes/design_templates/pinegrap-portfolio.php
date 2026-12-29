@@ -197,7 +197,7 @@ $portfolio_css = implode("\n", array(
 
 return array(
     'name'        => lang('Web Designer Portfolio'),
-    'version'     => '1.0.16',
+    'version'     => '1.0.17',
     'framework'   => 'bootstrap5',
     'order'       => 72,
     'icon'        => 'bi-vector-pen',
@@ -233,7 +233,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Portfolio Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the web designer\'s site.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

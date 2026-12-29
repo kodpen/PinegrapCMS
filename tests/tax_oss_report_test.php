@@ -215,6 +215,8 @@ function test_oss_report_screen_figures_use_the_panel_separators()
 	pg_assert_same('1.234,56', pg_oss_money_text(123456, $turkish), 'Turkish money');
 	pg_assert_same('1,234.56', pg_oss_money_text(123456, array('decimal' => '.', 'thousands' => ',')), 'English money');
 	pg_assert_same('-0,05', pg_oss_money_text(-5, $turkish), 'a negative amount');
+	pg_assert_same(array('124.070', '19,99', '4,500'), array(pg_oss_money_text(12407000, $turkish, 'JPY'), pg_oss_money_text(1999, $turkish, 'JPY'), pg_oss_money_text(450, $turkish, 'KWD')), 'yen have no hundredths, a stored fraction is shown, a dinar has three');
+	pg_assert_contains('pg_number_separators(), $currency)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/tax_report.php'), 'the tax report names its currency');
 	pg_assert_same('5,5%', pg_oss_rate_label(5.5, ','), 'a fractional rate in the panel decimal');
 	pg_assert_same('20%', pg_oss_rate_label(20, ','), 'a whole rate');
 	pg_assert_same('12.34', pg_oss_amount_text(1234), 'the CSV stays plain');
@@ -270,6 +272,10 @@ function test_tax_oss_filed_quarter_keeps_an_order_refunded_later()
 	// A payment voided at the cancellation leaves only the order's own mark.
 	$marked = array($other, array('status' => 'cancelled', 'refund_status' => 'refunded') + $sold);
 	pg_assert_same($before['stored'], tax_oss_quarter(1, $marked)['stored']);
+
+	// Cancelled, and its money still waits to be given back.
+	$waiting = array($other, array('status' => 'cancelled', 'refund_status' => 'manual_required') + $sold);
+	pg_assert_same($before['stored'], tax_oss_quarter(1, $waiting)['stored']);
 }
 
 function test_tax_oss_order_cancelled_with_nothing_given_back_is_in_no_quarter()

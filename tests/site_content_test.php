@@ -55,19 +55,22 @@ if (!in_array("sqlite", PDO::getAvailableDrivers(), true)) {
 define("PG_FUNCTIONS_DIR", $pg_dir);
 define("URL_SCHEME", "https://"); define("HOSTNAME_SETTING", "shop.example"); define("PATH", "/");
 $pdo = pg_test_sqlite();
+pg_test_sqlite_function($pdo, "CHAR_LENGTH", "mb_strlen");
+pg_test_sqlite_function($pdo, "RIGHT", function ($text, $length) { return mb_substr((string) $text, -(int) $length); });
 $pdo->exec("CREATE TABLE folder (folder_id INT, folder_access_control_type TEXT, folder_archived INT, folder_parent INT DEFAULT 0)");
-$pdo->exec("CREATE TABLE page (page_id INT, page_name TEXT, page_type TEXT, page_folder INT, page_search INT DEFAULT 1, noindex INT DEFAULT 0, page_timestamp INT DEFAULT 500, page_meta_keywords TEXT DEFAULT \'\')");
+$pdo->exec("CREATE TABLE page (page_id INT, page_name TEXT, page_type TEXT, page_folder INT, page_search INT DEFAULT 1, noindex INT DEFAULT 0, page_timestamp INT DEFAULT 500, page_meta_keywords TEXT DEFAULT \'\', page_title TEXT DEFAULT \'\', page_meta_description TEXT DEFAULT \'\')");
 $pdo->exec("CREATE TABLE search_items (id INT, url TEXT, title TEXT, description TEXT DEFAULT \'\', keywords TEXT DEFAULT \'\', content TEXT DEFAULT \'\', timestamp INT DEFAULT 1000, page_id INT, folder_id INT DEFAULT 1)");
-$pdo->exec("CREATE TABLE form_list_view_pages (page_id INT, custom_form_page_id INT, form_item_view_page_id INT)");
+$pdo->exec("CREATE TABLE form_list_view_pages (page_id INT, custom_form_page_id INT, form_item_view_page_id INT, viewer_filter INT DEFAULT 0, collection TEXT DEFAULT \'a\')");
+$pdo->exec("CREATE TABLE form_list_view_filters (page_id INT, standard_field TEXT DEFAULT \'\', form_field_id INT DEFAULT 0, operator TEXT DEFAULT \'is equal to\', value TEXT DEFAULT \'\', dynamic_value TEXT DEFAULT \'\', dynamic_value_attribute INT DEFAULT 0)");
 $pdo->exec("CREATE TABLE forms (id INT, page_id INT, reference_code TEXT, address_name TEXT, complete INT DEFAULT 1, submitted_timestamp INT DEFAULT 300, last_modified_timestamp INT DEFAULT 900)");
-$pdo->exec("CREATE TABLE form_fields (id INT, name TEXT, rss_field TEXT, office_use_only INT DEFAULT 0, sort_order INT DEFAULT 0)");
+$pdo->exec("CREATE TABLE form_fields (id INT, name TEXT, rss_field TEXT, office_use_only INT DEFAULT 0, sort_order INT DEFAULT 0, page_id INT DEFAULT 5)");
 $pdo->exec("CREATE TABLE form_data (id INTEGER PRIMARY KEY, form_id INT, form_field_id INT, data TEXT, type TEXT DEFAULT \'standard\')");
 $pdo->exec("INSERT INTO folder (folder_id, folder_access_control_type, folder_archived) VALUES (1, \'public\', 0), (2, \'membership\', 0), (3, \'registration\', 0), (4, \'guest\', 0), (5, \'public\', 1), (6, \'public\', 0), (7, \'public\', 0), (8, \'private\', 0)");
 $pdo->exec("INSERT INTO folder VALUES (9, \'\', 0, 2), (10, \'\', 0, 9), (11, \'public\', 0, 8), (12, \'\', 0, 1), (13, \'\', 0, 7)");
 $pdo->exec("INSERT INTO page (page_id, page_name, page_type, page_folder) VALUES (10, \'about\', \'standard\', 1), (20, \'post\', \'standard\', 1), (30, \'news\', \'form list view\', 1), (31, \'news-item\', \'form item view\', 1)");
-$pdo->exec("INSERT INTO form_list_view_pages VALUES (30, 7, 31), (30, 0, 0)");
+$pdo->exec("INSERT INTO form_list_view_pages (page_id, custom_form_page_id, form_item_view_page_id) VALUES (30, 7, 31), (30, 0, 0)");
 $pdo->exec("INSERT INTO forms (id, page_id, reference_code, address_name) VALUES (1, 5, \'AAA\', \'\'), (2, 5, \'BBB\', \'\'), (3, 7, \'CCC\', \'opening\'), (4, 7, \'DDD\', \'\')");
-$pdo->exec("INSERT INTO form_fields VALUES (51, \'topic\', \'category\', 0, 0), (52, \'desk\', \'category\', 1, 0)");
+$pdo->exec("INSERT INTO form_fields VALUES (51, \'topic\', \'category\', 0, 0, 5), (52, \'desk\', \'category\', 1, 0, 5)");
 $pdo->exec("INSERT INTO form_data (form_id, form_field_id, data) VALUES (1, 51, \'Coffee\'), (1, 52, \'in-house\')");
 $pdo->exec("INSERT INTO search_items (id, url, title, content, page_id) VALUES
 	(1, \'about\', \'About us\', \'About us We roast coffee.\', 10),
@@ -91,6 +94,13 @@ function pg_tr_source_language() { return "en"; }
 preg_match_all("/^function (?:pg_folder_access_resolve|pg_folder_in_bin_chain)\(.*?^}/ms", str_replace("\r", "", file_get_contents($pg_dir . "/includes/authentication.php")), $found);
 eval(implode("\n", $found[0]));
 function get_access_control_type($id) { return pg_folder_access_resolve(array_column(db_items("SELECT * FROM folder"), null, "folder_id"), $id, 7); }
+// The rule that closes a classic list, and what it asks, as they stand.
+foreach (array("form_list_filters.php" => "pg_form_list_view_(?:filter_operators|filter_problem|filters_closed)", "widgets.php" => "pg_sw_filter_sql_closed", "forms.php" => "pg_form_list_view_field_values") as $file => $names) {
+	preg_match_all("/^function " . $names . "\(.*?^}/ms", str_replace("\r", "", file_get_contents($pg_dir . "/includes/fn/" . $file)), $found);
+	eval(implode("\n", $found[0]));
+}
+
+function get_standard_fields_for_view() { return array_map(function ($name) { return array("value" => $name); }, pg_form_list_view_field_values()); }
 function pg_form_list_view_search_fields($rows, $all) { return array_values(array_filter($rows, function ($row) { return !$row["office_use_only"]; })); }
 function pg_sw_search_index_record_texts($view, $rows, $code) {
 	$titles = array_filter($rows, function ($row) { return $row["rss_field"] === "title"; });
@@ -108,12 +118,14 @@ foreach (array("pg_db_bind", "encode_url_path", "escape_like") as $name) {
 require_once $pg_dir . "/includes/fn/unspaced_text.php";
 
 // The site\'s lists as they stand: one, of the records of form 5.
-function scene_lists() { return array(array("page" => array("page_id" => 20, "page_name" => "post", "page_folder" => 1), "view" => array())); }
+function scene_lists($ticked = true) { if ($ticked && ((int) db_value("SELECT page_search FROM page WHERE page_id = 20") === 0)) { return array(); } return array(array("page" => array("page_id" => 20, "page_name" => "post", "page_folder" => 1), "view" => array())); }
 function scene_records($open, $limit, $where) {
 	$out = array();
+	$form = (int) ($open["form"] ?? 5);
+	$GLOBALS["scene_filters"] = $open["list"]["filters"] ?? array();
 
-	foreach (db_items("SELECT * FROM forms WHERE page_id = 5 AND complete = 1" . $where . " LIMIT " . (int) $limit) as $form) {
-		$out[] = array("id" => (int) $form["id"], "reference_code" => $form["reference_code"], "url" => "post?r=" . $form["reference_code"]);
+	foreach (db_items("SELECT * FROM forms WHERE page_id = " . $form . " AND complete = 1" . $where . " ORDER BY id DESC LIMIT " . (int) $limit) as $form) {
+		$out[] = array("id" => (int) $form["id"], "reference_code" => $form["reference_code"], "address_name" => $form["address_name"], "url" => "post?r=" . $form["reference_code"]);
 	}
 
 	return $out;
@@ -131,7 +143,16 @@ function scene_match($query) {
 	return $likes ? array("where" => implode(" OR ", $likes), "score" => "1", "params" => $params) : null;
 }
 
-$source = str_replace(array("pg_search_open_lists()", "pg_search_open_list_records(", "pg_search_index_match("), array("scene_lists()", "scene_records(", "scene_match("), file_get_contents($pg_dir . "/includes/fn/site_content.php"));
+function check_if_pretty_urls_are_enabled($form) { return $form === 7; }
+function pg_sw_standard_fields() { return array("complete" => array()); }
+preg_match("/^function pg_sitemap_legacy_filters_compare_viewer\(.*?^}/ms", str_replace("\r", "", file_get_contents($pg_dir . "/includes/fn/seo.php")), $found);
+eval($found[0]);
+// The pages that show a record, by the widget on them.
+function pg_sw_widget_pages($type) { return ($type === "form_item_view") ? array(array("page_id" => 20)) : array(); }
+function pg_sw_page_type_widgets() { return array(); }
+function pg_sitemap_unlisted_widget_types($widgets, $types) { return array("form_item_view"); }
+
+$source = str_replace(array("pg_search_open_lists(", "pg_search_open_list_records(", "pg_search_index_match("), array("scene_lists(", "scene_records(", "scene_match("), file_get_contents($pg_dir . "/includes/fn/site_content.php"));
 eval(substr($source, 5));
 
 function scene_urls($about, $limit = 20, $after = 0) {
@@ -170,7 +191,6 @@ function test_site_content_leaves_out_what_a_visitor_may_not_open()
 	$news = array('news-item?r=DDD', 'news/opening');
 	$closed = array(
 		'a page closed to search engines'      => array('UPDATE page SET noindex = 1 WHERE page_id = 10', $about),
-		'a page kept out of the site search'   => array('UPDATE page SET page_search = 0 WHERE page_id = 10', $about),
 		'a record page closed to search engines' => array('UPDATE page SET noindex = 1 WHERE page_id = 20', $posts),
 		'a classic record page closed to search engines' => array('UPDATE page SET noindex = 1 WHERE page_id = 31', $news),
 		'a classic record page for members'    => array('UPDATE page SET page_folder = 2 WHERE page_id = 31', $news),
@@ -212,6 +232,112 @@ function test_site_content_follows_inherited_access()
 
 		pg_assert_true(in_array('about', (array) $urls, true), $what);
 	}
+}
+
+// "Include in site search" says what the site's own search finds and nothing
+// about who may open a page: what is not ticked is listed after the index,
+// found by a subject and at its address, and closed by the same doors.
+function test_site_content_the_search_tick_does_not_count()
+{
+	$off = 'UPDATE page SET page_search = 0, page_title = \'About us\', page_meta_description = \'We roast coffee\' WHERE page_id IN (10, 20); UPDATE page SET page_search = 0; DELETE FROM search_items WHERE page_id IN (10, 20);
+		INSERT INTO form_fields VALUES (53, \'title\', \'title\', 0, 0, 5); INSERT INTO form_data (form_id, form_field_id, data) VALUES (1, 53, \'Choosing a coffee grinder\'), (2, 53, \'Storing beans\');
+		INSERT INTO page (page_id, page_name, page_type, page_folder, page_search) VALUES (40, \'basket\', \'shopping cart\', 1, 0)';
+	$ask = "array(scene_urls(''), scene_urls('about us roast'), array_column(pg_site_content_look('Choosing a coffee grinder', 'Burr or blade.', 1000), 'url'), array_map(function (\$at) { \$row = pg_site_content_at(pg_site_content_folders(), \$at[0], \$at[1]); return \$row ? \$row['kind'] . ' ' . \$row['url'] : ''; }, array(array('about', false), array('post?r=AAA', false), array('=BBB', true), array('post', false), array('basket', false), array('nowhere', false), array('post?r=ZZZ', false))))";
+	$out = site_content_scene($off, $ask);
+
+	if (in_array($out, array(null, 'skipped'), true)) {
+		return;
+	}
+
+	pg_assert_same('', (string) ($out['error'] ?? ''));
+	pg_assert_same(array('news', 'about', 'post?r=BBB', 'post?r=AAA', 'news-item?r=DDD', 'news/opening'), $out[0]);
+	pg_assert_same(array('about'), $out[1]);
+	pg_assert_same(array('https://shop.example/post?r=AAA'), $out[2], 'an article on the same subject');
+	pg_assert_same(array('page about', 'record post?r=AAA', 'record post?r=BBB', '', '', '', ''), $out[3], 'neither a record page without its record nor a page the index never lists');
+
+	foreach (array(2, 3, 4, 5, 6, 7, 8, 9, 10, 13) as $folder) {
+		$out = site_content_scene($off . '; UPDATE page SET page_folder = ' . $folder, $ask);
+		pg_assert_same(array(array(), array(), array(), array_fill(0, 7, '')), $out, 'folder ' . $folder);
+	}
+
+	$out = site_content_scene('UPDATE page SET page_search = 0, page_title = \'About us\' WHERE page_id IN (10, 20)');
+	pg_assert_same(array('news-item?r=DDD', 'news/opening', 'about', 'post?r=BBB', 'post?r=AAA'), $out, 'the tick taken off, the index not run since');
+
+	$out = site_content_scene($off . '; UPDATE page SET noindex = 1', $ask);
+	pg_assert_same(array(array(), array(), array(), array_fill(0, 7, '')), $out, 'closed to search engines');
+
+	$out = site_content_scene($off . '; UPDATE forms SET complete = 0', $ask);
+	pg_assert_same(array('news', 'about'), $out[0], 'a record that waits');
+	pg_assert_same('', $out[3][1]);
+}
+
+// A classic list is read by its filters, as a designed one is; one of its two
+// pages not ticked is enough, and a list that is not one for everyone is
+// passed over.
+function test_site_content_a_classic_list_not_ticked()
+{
+	$off = 'DELETE FROM search_items WHERE page_id = 30; UPDATE page SET page_search = 0 WHERE page_id = ';
+	$ask = "array(array_values(array_intersect(scene_urls(''), array('news-item?r=DDD', 'news/opening'))), array_map(function (\$at) { return pg_site_content_at(pg_site_content_folders(), \$at[0], \$at[1])['url'] ?? ''; }, array(array('news/opening', false), array('/opening', true), array('news-item?r=DDD', false))))";
+	$both = array(array('news-item?r=DDD', 'news/opening'), array('news/opening', 'news/opening', 'news-item?r=DDD'));
+	$none = array(array(), array('', '', ''));
+
+	foreach (array(
+		'the list' => array('30', $both),
+		'the record page' => array('31', $both),
+		'a filter for all' => array("30; INSERT INTO form_list_view_filters (page_id, standard_field, value) VALUES (30, 'complete', 'Complete')", $both),
+		'each viewer his own' => array('30; UPDATE form_list_view_pages SET viewer_filter = 1', $none),
+		'a filter on the viewer' => array("30; INSERT INTO form_list_view_filters (page_id, standard_field, dynamic_value) VALUES (30, 'submitter', 'viewer')", $none),
+		'a filter with an operator nobody knows' => array("30; INSERT INTO form_list_view_filters (page_id, standard_field, operator, value) VALUES (30, 'complete', 'resembles', 'Complete')", $none),
+		'a filter on a standard field nobody knows' => array("30; INSERT INTO form_list_view_filters (page_id, standard_field, value) VALUES (30, 'colour', 'Complete')", $none),
+		'a filter on a field that is gone' => array('30; INSERT INTO form_list_view_filters (page_id, form_field_id) VALUES (30, 99)', $none),
+		'a filter on a field named as a standard one' => array("30; INSERT INTO form_fields VALUES (60, 'complete', '', 0, 0, 7); INSERT INTO form_list_view_filters (page_id, form_field_id) VALUES (30, 60)", $none),
+		'a second collection on a closed page' => array("30; INSERT INTO form_list_view_pages VALUES (30, 7, 99, 0, 'b')", $none),
+		'a list for members' => array('30; UPDATE page SET page_folder = 2 WHERE page_id = 30', $none),
+		'a record page for members' => array('30; UPDATE page SET page_folder = 2 WHERE page_id = 31', $none),
+		'a record page closed to search engines' => array('30; UPDATE page SET noindex = 1 WHERE page_id = 31', $none),
+	) as $what => $case) {
+		$out = site_content_scene($off . $case[0], $ask);
+
+		if (in_array($out, array(null, 'skipped'), true)) {
+			return;
+		}
+
+		pg_assert_same($case[1], $out, $what);
+	}
+
+	$out = site_content_scene($off . "30; INSERT INTO form_list_view_filters (page_id, standard_field, value) VALUES (30, 'complete', 'Complete')", "call_user_func(function () { pg_site_content_unticked(pg_site_content_folders()); return array_column(\$GLOBALS['scene_filters'], 'value', 'field'); })");
+	pg_assert_same(array('complete' => 'Complete'), $out, 'the filter reaches the reading of the records');
+}
+
+// What a record page shows is not known without drawing it: a field is
+// compared with, and never told.
+function test_site_content_tells_no_field_of_an_unticked_record()
+{
+	$out = site_content_scene('UPDATE page SET page_search = 0 WHERE page_id = 20; DELETE FROM search_items WHERE page_id = 20;
+		INSERT INTO form_fields VALUES (53, \'title\', \'title\', 0, 0, 5), (54, \'mail\', \'\', 0, 0, 5); INSERT INTO form_data (form_id, form_field_id, data) VALUES (1, 53, \'Choosing a coffee grinder\'), (1, 54, \'someone at example\')',
+		"array(pg_site_content_list('', 20)['rows'], pg_site_content_look('Choosing a coffee grinder', 'someone', 1000), scene_urls('someone example'))");
+
+	if (in_array($out, array(null, 'skipped'), true)) {
+		return;
+	}
+
+	pg_assert_true(strpos((string) json_encode($out[0]), 'Choosing a coffee grinder') !== false);
+	pg_assert_same(1, count($out[1]));
+	pg_assert_false(strpos((string) json_encode($out), 'someone'));
+	pg_assert_same(array(), $out[2]);
+}
+
+// The rows after the index have a page after page of their own, each once.
+function test_site_content_pages_past_the_index()
+{
+	$out = site_content_scene('UPDATE page SET page_search = 0 WHERE page_id IN (10, 20); DELETE FROM search_items WHERE page_id IN (10, 20)', "call_user_func(function () { \$out = array(); \$after = 0; do { \$read = pg_site_content_list('', 2, \$after); \$out[] = array_column(\$read['rows'], 'url'); \$after = \$read['next']; } while ((\$after !== 0) && (count(\$out) < 9)); return \$out; })");
+
+	if (in_array($out, array(null, 'skipped'), true)) {
+		return;
+	}
+
+	$at = 'https://shop.example/';
+	pg_assert_same(array(array($at . 'news-item?r=DDD', $at . 'news/opening'), array($at . 'about', $at . 'post?r=BBB'), array($at . 'post?r=AAA')), $out);
 }
 
 // No right of whoever asks is read: a manager is told what a visitor sees.

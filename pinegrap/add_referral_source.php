@@ -25,7 +25,7 @@ $output_breadcrumb_link = '<li class="breadcrumb-item"><a class="pg-link-seconda
 
 if (!$_POST) {
     // How many sources checkout already lists, so the new sort order has a context.
-    $other_sources = number_format((int) db_value("SELECT COUNT(*) FROM referral_sources"));
+    $other_sources = pg_format_number((int) db_value("SELECT COUNT(*) FROM referral_sources"), 0);
 
     $output =
         pg_page_shell(

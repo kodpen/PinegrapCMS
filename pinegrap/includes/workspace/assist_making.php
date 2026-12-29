@@ -402,6 +402,13 @@ function ws_assist_making_tools($job)
     $picture = ws_talk_picture_tool($tool, 'job');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
     $photos = ws_canvas_ai_photo_tool($tool);
+
+    // The Site keeper knows a photo by its number alone.
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
+        $photos = ws_keeper_photo_tool($photos);
+    }
+
     $photos['function']['description'] .= ws_assist_picture_words();
     $document = ws_talk_document_tool($plain);
     $document['function']['description'] = 'Write a document the job asks for (a report, a letter, a list, a plan) as a file kept under this job\'s card, not posted. Markdown is kept. Do not repeat its text in the answer. At most ' . WS_TALK_DOCUMENT_MAX . ' characters.';
@@ -414,7 +421,8 @@ function ws_assist_making_tools($job)
         return array($photos, $document);
     }
 
-    $tools = array_merge(array($photos), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool), array($document));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+    $tools = ws_assist_pl_tools(array_merge(array($photos), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool), array($document)), ws_assist_pl_languages());
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
 
     if (pg_drawing_3d_offered()) {
@@ -518,6 +526,12 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     ws_assist_making_load();
     $args = (array) $args;
 
+    if (($name === 'find_photos') && pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
+
+        return ws_keeper_photo_search($job, $args);
+    }
+
     if ($name === 'find_photos') {
         $found = ws_canvas_ai_photo_search($args);
         unset($found['code']);
@@ -556,7 +570,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     if (!empty($job['trial'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
 
-        return ws_assist_trial_held($job, $name, $args, $state);
+        return ws_assist_trial_made($state, $job, $name, $args) ?? ws_assist_trial_held($job, $name, $args, $state);
     }
 
     // A design changed is no new thing: only the tokens hold it.
@@ -567,7 +581,11 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     }
 
     if ($name === 'edit_canvas') {
-        return ws_assist_making_edit($row, $state, $job, $config, $actor, $args);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+
+        return ws_assist_pl_edit($job, $config, $actor, $args, function () use ($row, &$state, $job, $config, $actor, $args) {
+            return ws_assist_making_edit($row, $state, $job, $config, $actor, $args);
+        });
     }
 
     if ($name === 'draw_3d') {
@@ -609,6 +627,10 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     // What it shows, for whoever cannot see it where it is put.
     $shows = array_filter(array_map('trim', array_filter(array($args['alt'] ?? '', $args['name'] ?? ''), 'is_string')), 'strlen');
     $made += array('alt' => mb_substr((string) reset($shows), 0, 250));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+    $words = ws_assist_pl_of($made['doc'] ?? null, $args['words_in'] ?? null);
+    $made['more'] = (array) ($made['more'] ?? array()) + ($words['words'] ? array('words_in' => $words['words']) : array())
+        + (empty($made['beside']) ? array() : array('drew' => ws_assist_pl_drew_sums($made['beside'])));
     $kept = isset($made['error']) ? $made : ws_assist_making_keep($job, $token, $made);
 
     if (isset($kept['error'])) {
@@ -624,7 +646,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
 
     $state['made_n'] = (int) ($state['made_n'] ?? 0) + 1;
 
-    return ws_assist_made_answer($kept, '') + ($made['words'] ?? array());
+    return ws_assist_made_answer($kept, '') + ($made['words'] ?? array()) + $words['told'];
 }
 
 /**
@@ -645,6 +667,36 @@ function ws_assist_made_room($job, $config, $list)
     }
 
     return max(0, (int) ws_assist_job_settings($job)['made_max'] - $others);
+}
+
+/**
+ * "Made things a run" in a trial, which makes nothing: each new thing takes a
+ * place in the conversation, so the trial is stopped where a run would be.
+ * The same thing asked again takes none, nor does a change of one.
+ *
+ * @param array  $state by reference: trial_made, made_logged
+ * @param array  $job
+ * @param string $name  the tool
+ * @param array  $args
+ * @return array|null error, null while there is room
+ */
+function ws_assist_trial_made(&$state, $job, $name, $args)
+{
+    if (($name === 'edit_canvas') || (($name === 'draw_3d') && is_scalar($args['made'] ?? null) && (trim((string) $args['made']) !== ''))) {
+        return null;
+    }
+
+    $had = (array) ($state['trial_made'] ?? array());
+    $key = sha1($name . "\n" . json_encode($args));
+    $refusal = ws_assist_made_refusal(count($had), ws_assist_job_settings($job)['made_max'], false, 0, 0);
+
+    if (!isset($had[$key]) && ($refusal['why'] !== '')) {
+        return ws_assist_made_stop($state, $job, $refusal);
+    }
+
+    $state['trial_made'] = array($key => 1) + $had;
+
+    return null;
 }
 
 /**
@@ -760,7 +812,8 @@ function ws_assist_made_answer($one, $note)
  * Whether a file a job made is closed to who the flow runs for. The Site
  * keeper reads no channel, the one it reports to included, and what its job
  * makes lies in that channel's folder: a file it made itself stays open to it
- * there, and there alone. Asked only of the files in the job's own list.
+ * there, and there alone. Asked only of the files in the job's own list and of
+ * the pictures its designs hold, which lie beside them.
  *
  * @param int   $file_id
  * @param array $person id
@@ -871,7 +924,9 @@ function ws_assist_making_files($job, $config, $actor)
                 $name = ws_canvas_split_file_name($src, defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '', PATH);
                 $id = ($name !== '') ? $by_name($name) : 0;
 
-                if (($id <= 0) || (!$open && !in_array($id, $made, true) && !in_array((string) $src, $known, true)) || pg_file_refused($id, $actor)) {
+                $own = in_array($id, $made, true) || in_array((string) $src, $known, true);
+
+                if (($id <= 0) || (!$open && !$own) || ($own ? ws_assist_made_closed($id, $actor) : pg_file_refused($id, $actor))) {
                     return '';
                 }
 
@@ -1146,7 +1201,7 @@ function ws_assist_making_read($config, $actor, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
     $read = ws_ai_times_versions(ws_canvas_ai_read(array('id' => 0, 'file_id' => $target['file_id']), $target['doc']));
-    unset($read['message_id']);
+    unset($read['message_id'], $read['file']);
 
     return array('made' => (string) $target['one']['id']) + $read;
 }
@@ -1318,6 +1373,8 @@ function ws_assist_making_edit($row, &$state, $job, $config, $actor, $args)
         ws_canvas_ai_photo_added($row, $state, count($photos['found']));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+    ws_assist_pl_drew_note((int) $job['id'], (string) $target['one']['id'], $laid['beside'] ?? array());
     ws_assist_log((int) $job['id'], 'made', array('id' => (string) $target['one']['id'], 'thing' => (string) $target['one']['kind'], 'file' => $target['file_id'], 'changed' => 1));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_empty_frames.php');
 

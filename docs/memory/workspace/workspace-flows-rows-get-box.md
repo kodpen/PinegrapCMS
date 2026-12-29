@@ -16,8 +16,8 @@ description: The Read rows box of flows (rows_get, PR #8400) and Read a row by m
 - `ws_step_rows_get_check()`: view reach with the owner's rights, paused while the table's owner is gone, as `row_get` (`workspace-flows-row-get-box.md`). Role 3 builds it; agent tier read.
 - `ws_step_rows_get_do()`: every row (`ws_wtable_rows()`), those meeting the conditions, their totals, sorted, the first `limit` listed.
 - Outputs: `count` (every row that met them, not only the list), `rows`, then per number, money and formula column `sum_<id>`, `avg_<id>`, `min_<id>`, `max_<id>` ("Sum of Price" …).
-- Totals stay text (`ws_step_result_data()`) so decimals survive: up to six places, money in minor units, '' when no row had a value, a sum of nothing '0'.
-- `rows`: JSON `[{row_id, position, cell_<id>}]`, cells as a read row gives them (lookups filled for the listed rows only, owner's rights), whole rows while it fits `WS_FLOW_LOOP_ITEMS_BYTES` (32 KB); the sentence says when it holds fewer. A For each box takes it (`listValue()`); the canvas names its fields after the columns (`rowsItemLabels()`).
+- Totals stay text (`ws_step_result_data()`) so decimals survive: up to six places, money in minor units, '' when no row had a value, a sum of nothing '0'. A text for people takes a money column's `sum_<id>_text` … ([[workspace-flows-row-cell-written]]).
+- `rows`: JSON `[{row_id, position, cell_<id>}]`, cells as a read row gives them, `cell_<id>_text` only when named ([[workspace-flows-row-cell-written]]) (lookups filled for the listed rows only, owner's rights), whole rows while it fits `WS_FLOW_LOOP_ITEMS_BYTES` (32 KB); the sentence says when it holds fewer. A For each box takes it (`listValue()`); the canvas names its fields after the columns (`rowsItemLabels()`).
 
 ## Read a row by match
 - `row_get` gains `by: match` (`ws_step_row_get_bys()`; `row_set` keeps three ways): no row text, `match` and `where` as above, the first row in table order that meets them (`ws_step_row_match()`). No condition is a problem; none found is done with found 0.
@@ -28,5 +28,5 @@ description: The Read rows box of flows (rows_get, PR #8400) and Read a row by m
 - Templates clear `where` and `sort` with the table; saved templates map `table_id`.
 
 ## Canvas, API, AI
-- workspace_flow.js: `KINDS.rows_get`, palette while the person reads a table, `rowsGetFields()` (table, conditions, sort, order, rows in the list), `whereFields()` shared with Read a row by match, money typed as an amount and kept in minor units (`whereKept()`), status and checkbox from a list. Comparisons and limits from `ws_flow_js_where()` (`FL.steps.where`). Icon in `FLOW_ICONS`.
+- workspace_flow.js: `KINDS.rows_get`, palette while the person reads a table, `rowsGetFields()` (table, conditions, sort, order, rows in the list), `whereFields()` shared with Read a row by match, money typed as an amount and kept in minor units (`whereKept()`), status and checkbox from a list. Comparisons and limits from `ws_flow_js_where()` (`FL.steps.where`).
 - API `nodes`/`edges` texts of POST /workspace/flows; catalogue values `rows_get.match`, `rows_get.dir`, `row_get.by`, `row_get.match`; AI hints for both boxes.

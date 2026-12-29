@@ -49,6 +49,7 @@ function erp_fx_enabled() { return $GLOBALS['fx_on']; }
 function erp_base_currency() { return 'EUR'; }
 function pg_currency_minor_step($code) { return 1; }
 function pg_list_search_fold($text) { return mb_strtolower((string) $text); }
+function pg_transliterate_to_ascii($text) { return (string) $text; }
 function erp_aging_invoices($direction, $today) { return array(); }
 function erp_aging_unallocated($open, $direction, $as_of) { return array(); }
 function erp_home_unit() { return 1; }
@@ -142,20 +143,31 @@ foreach ($lines as $line) {
 	$words = array('SEPA 4711' => null, '' => null, 'BERGMANN OBST' => 5, 'JOHANN HUBER' => array(1 => true, 2 => true), 'MARIA GRUBER' => array(4 => false, 7 => true),
 		'ALICI OWN COMPANY LTD VKN 5550001112 HOF WINKLER' => 3, 'VKN 1234567890 JOHANN HUBER' => 5);
 	$who = $words[$line['description']];
-	if (is_int($who)) { $alone[$line['id']] = $who . '/0'; continue; }
+	if (is_int($who)) {
+		$rows = array_values(array_filter($rows, function ($row) use ($who) { return (int) $row['account_id'] === $who; }));
+		$alone[$line['id']] = $who . '/' . ((count($rows) === 1) ? $rows[0]['id'] : '0');
+		continue;
+	}
 	if ($who !== null) { $rows = array_values(array_filter($rows, function ($row) use ($who) { return isset($who[$row['account_id']]); })); }
 	if ((count($rows) === 1) && (($who === null) || $who[$rows[0]['account_id']])) { $alone[$line['id']] = $rows[0]['account_id'] . '/' . $rows[0]['id']; }
 }
-// The first line that points at an invoice takes it.
+// The first line that names the invoice's account takes it, before any that
+// names nobody; a later one keeps the account it names.
 $taken = array();
+$claimed = array();
+$names_one = function ($id) use ($lines, $words) { return is_int($words[$lines[$id - 1]['description']]); };
+foreach ($alone as $id => $pick) { if ($names_one($id)) { $claimed[explode('/', $pick)[1]] = true; } }
 foreach ($alone as $id => $pick) {
 	$invoice = explode('/', $pick)[1];
-	if (($invoice !== '0') && isset($taken[$invoice])) { unset($alone[$id]); }
+	if (($invoice !== '0') && !$names_one($id) && isset($claimed[$invoice])) { unset($alone[$id]); continue; }
+	if (($invoice !== '0') && isset($taken[$invoice])) {
+		if ($names_one($id)) { $alone[$id] = explode('/', $pick)[0] . '/0'; } else { unset($alone[$id]); }
+	}
 	$taken[$invoice] = true;
 }
 $asked = array();
 $together = array();
-foreach (erp_bank_statement_suggestions($lines, 'erp_bank_line_suggestion', $open, $none) as $id => $row) { $together[$id] = $row['account_id'] . '/' . $row['invoice_id']; }
+foreach (erp_bank_statement_suggestions($lines, 'erp_bank_line_suggestion', $open, $none, $none) as $id => $row) { $together[$id] = $row['account_id'] . '/' . $row['invoice_id']; }
 echo json_encode(array('alone' => $alone, 'together' => $together, 'queries' => count($asked)));
 PHP
 		, $case[0]);
@@ -177,9 +189,9 @@ function test_erp_bank_statement_open_invoices_are_read_again_next_time()
 {
 	$run = erp_reads_test_run("\$till = 1;\n" . erp_reads_test_lines() . <<<'PHP'
 $line = array($lines[0]);
-$before = erp_bank_statement_suggestions($line, 'erp_bank_line_suggestion', $open, $none);
+$before = erp_bank_statement_suggestions($line, 'erp_bank_line_suggestion', $open, $none, $none);
 $db->exec("UPDATE erp_invoices SET status = 'paid', paid_total = grand_total WHERE id = 1");
-echo json_encode(array($before[1]['invoice_id'], count(erp_bank_statement_suggestions($line, 'erp_bank_line_suggestion', $open, $none))));
+echo json_encode(array($before[1]['invoice_id'], count(erp_bank_statement_suggestions($line, 'erp_bank_line_suggestion', $open, $none, $none))));
 PHP
 	);
 

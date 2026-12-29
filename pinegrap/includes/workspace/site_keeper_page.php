@@ -335,7 +335,7 @@ function ws_keeper_page_allowed($type, $record_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
 
     if ((string) $type === 'page_publish') {
-        return ((int) $record_id > 0) && (((int) $record_id === ws_assist_pn_made_now()) || ((int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE requested_by = '" . PG_SITE_KEEPER_ID . "'
+        return ((int) $record_id > 0) && (((int) $record_id === ws_assist_pn_making()['page']) || ((int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE requested_by = '" . PG_SITE_KEEPER_ID . "'
             AND record_type = 'page_new' AND action = 'create' AND status = 'applied' AND record_id = '" . (int) $record_id . "'") > 0));
     }
 

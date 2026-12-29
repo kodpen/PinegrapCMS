@@ -1014,7 +1014,7 @@ function pg_stock_move_list_source($user, $params)
         'product' => array('heading' => lang('Product'), 'width' => '16rem', 'sort' => 'products.name'),
         'location' => array('heading' => lang('Location'), 'width' => '10rem', 'sort' => 'stock_locations.name'),
         'reason' => array('heading' => lang('Reason'), 'width' => '9rem'),
-        'delta' => array('heading' => lang('Change'), 'width' => '6rem', 'kind' => 'number', 'sort' => 'stock_moves.delta'),
+        'delta' => array('heading' => lang('Quantity change'), 'width' => '6rem', 'kind' => 'number', 'sort' => 'stock_moves.delta'),
         'after' => array('heading' => lang('Quantity after'), 'width' => '7rem', 'kind' => 'number'),
         'ref' => array('heading' => lang('Reference'), 'width' => '10rem'),
         'note' => array('heading' => lang('Note'), 'width' => '14rem'),
@@ -1122,13 +1122,29 @@ function pg_stock_move_refs(array $refs, $user)
     }
 
     if ($ids['moves']) {
-        foreach ((array) db_items("SELECT m.id, m.kind, m.invoice_id, i.full_number FROM erp_stock_moves m
+        $rows = (array) db_items("SELECT m.id, m.kind, m.line_id, m.invoice_id, i.full_number FROM erp_stock_moves m
             LEFT JOIN erp_invoices i ON i.id = m.invoice_id
-            WHERE m.id IN (" . implode(',', $ids['moves']) . ") AND (i.id IS NOT NULL OR m.invoice_id = 0)") as $row) {
-            // A make's move names no invoice; its kind says what it was.
+            WHERE m.id IN (" . implode(',', $ids['moves']) . ") AND (i.id IS NOT NULL OR m.invoice_id = 0)");
+        $items = array();
+
+        foreach ($rows as $row) {
             if ((int) $row['invoice_id'] === 0) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-                $out['erp:' . (int) $row['id']] = array('text' => erp_stock_kinds()[(string) $row['kind']] ?? (string) $row['kind'], 'url' => '');
+                $items[] = (int) $row['line_id'];
+            }
+        }
+
+        $makes = ($items && $may) ? erp_makes_of_items($items) : array();
+
+        foreach ($rows as $row) {
+            // A make's move names no invoice; its kind says what it was, and
+            // who may open the ERP reads which make.
+            if ((int) $row['invoice_id'] === 0) {
+                $kind = erp_stock_kinds()[(string) $row['kind']] ?? (string) $row['kind'];
+                $make = $makes[(int) $row['line_id']] ?? null;
+                $out['erp:' . (int) $row['id']] = ($make !== null)
+                    ? array('text' => $kind . ': ' . $make['number'], 'url' => 'erp_make.php?id=' . $make['id'])
+                    : array('text' => $kind, 'url' => '');
                 continue;
             }
 
@@ -1271,7 +1287,7 @@ function pg_stock_product_moves_card($product_id)
                         <div class="card-body pt-0">
                             ' . (($stock !== '') ? '<ul class="list-unstyled mb-3">' . $stock . '</ul>' : '') . '
                             ' . (($rows !== '')
-                                ? '<table class="table table-sm mb-3"><caption class="visually-hidden">' . lang('Last stock moves') . '</caption><thead><tr><th scope="col">' . lang('Date') . '</th><th scope="col">' . lang('Location') . '</th><th scope="col" class="text-end">' . lang('Change') . '</th></tr></thead><tbody>' . $rows . '</tbody></table>'
+                                ? '<table class="table table-sm mb-3"><caption class="visually-hidden">' . lang('Last stock moves') . '</caption><thead><tr><th scope="col">' . lang('Date') . '</th><th scope="col">' . lang('Location') . '</th><th scope="col" class="text-end">' . lang('Quantity change') . '</th></tr></thead><tbody>' . $rows . '</tbody></table>'
                                 : '<p class="form-text">' . lang('No stock moves yet.') . '</p>') . '
                             <a class="btn btn-sm btn-text theme-secondary" href="view_stock_moves.php?product=' . h(urlencode('#' . $product_id)) . '"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>' . lang('Stock history') . '</a>
                         </div>

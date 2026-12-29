@@ -338,13 +338,13 @@ $shop_pages[] = array(
 // its season in words, never a month.
 $club_releases = array(
     array('icon' => 'bi-moon-stars', 'title' => lang('Barrel-aged Anchor Stout'), 'when' => lang('In the winter case'),
-        'strength' => '9.5% ABV · 50 IBU',
+        'strength' => sprintf(lang('%1$s ABV · %2$s IBU'), lang('9.5%'), '50'),
         'text' => lang('Our winter stout rested for six months in oak barrels: vanilla, dark fruit and a long, warm finish.')),
     array('icon' => 'bi-flower1', 'title' => lang('Fresh Hop Harvest IPA'), 'when' => lang('In the autumn case'),
-        'strength' => '6.8% ABV · 55 IBU',
+        'strength' => sprintf(lang('%1$s ABV · %2$s IBU'), lang('6.8%'), '55'),
         'text' => lang('Brewed the day the hops are picked, with a resinous, green aroma you only get once a year.')),
     array('icon' => 'bi-sun', 'title' => lang('Cherry Tide Sour Reserve'), 'when' => lang('In the summer case'),
-        'strength' => '5.5% ABV · 6 IBU',
+        'strength' => sprintf(lang('%1$s ABV · %2$s IBU'), lang('5.5%'), '6'),
         'text' => lang('The cherry sour aged a year longer on twice the fruit: deep, tart and only for members.')),
 );
 $release_cards = array();

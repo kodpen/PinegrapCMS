@@ -110,6 +110,8 @@ $out['none'] = pg_order_made_forms_order(7, $manager);
 $GLOBALS['order'] = array('id' => '40', 'order_number' => '1009');
 $out['manager'] = pg_order_made_forms_order(7, $manager);
 $out['shop'] = pg_order_made_forms_order(7, $shop) !== '';
+$GLOBALS['order']['answered'] = '9';
+$out['answered'] = substr(pg_order_made_forms_order(7, $manager), strlen($out['manager']));
 $before = count($GLOBALS['asked']);
 $out['no shop right'] = pg_order_made_forms_order(7, $forms);
 $out['not asked'] = count($GLOBALS['asked']) - $before;
@@ -121,6 +123,7 @@ PHP
 			'none' => '',
 			'manager' => '<a class="pg-link-secondary" href="view_order.php?id=40">Order #1009</a>',
 			'shop' => true,
+			'answered' => '<div class="small fg-secondary">The order keeps its own copy of these answers: correct it there as well.</div>',
 			'no shop right' => '',
 			'not asked' => 0,
 		), $run);
@@ -232,8 +235,8 @@ function test_order_made_forms_completion_writes_the_line_once_a_record()
 	$without = pg_order_form_insert_query(12, '7', '31', 'ABC123', array());
 	pg_assert_same(false, strpos($without['sql'], 'made_by_order_item_id'), 'no line, or a schema without the column');
 
-	// The only place that writes it: a copied order gets lines of its own
-	// and names no record.
+	// Completion is the only place that writes it: a copied order gets lines
+	// of its own and names no record. The other files read it, or take it off.
 	$writers = array();
 
 	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes/fn', FilesystemIterator::SKIP_DOTS)) as $file) {
@@ -243,7 +246,7 @@ function test_order_made_forms_completion_writes_the_line_once_a_record()
 	}
 
 	sort($writers);
-	pg_assert_same(array('order_completion.php', 'order_made_forms.php', 'order_made_state.php'), $writers);
+	pg_assert_same(array('order_completion.php', 'order_made_forms.php', 'order_made_state.php', 'privacy_order_places.php'), $writers);
 }
 
 function test_order_made_forms_screens_and_answers_use_it()

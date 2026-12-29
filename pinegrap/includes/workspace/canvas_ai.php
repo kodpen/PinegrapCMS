@@ -113,9 +113,10 @@ function ws_canvas_ai_operations($value)
  *
  * @param array $read
  * @param int   $message_id
+ * @param int   $file_id what make_video takes
  * @return array
  */
-function ws_canvas_ai_present($read, $message_id)
+function ws_canvas_ai_present($read, $message_id, $file_id)
 {
     $max = ws_canvas_ai_markup_max();
 
@@ -137,7 +138,20 @@ function ws_canvas_ai_present($read, $message_id)
         $read['versions'][$i]['created_at'] = gmdate('Y-m-d H:i', (int) $version['created_at']) . ' UTC';
     }
 
-    return array('message_id' => (int) $message_id) + $read;
+    return array('message_id' => (int) $message_id, 'file' => (int) $file_id) + $read;
+}
+
+/**
+ * What a drawn or edited canvas is answered with: the message it stands in,
+ * its file (what make_video takes) and its newest version. Pure.
+ *
+ * @param array $message
+ * @param int   $version
+ * @return array
+ */
+function ws_canvas_ai_told($message, $version)
+{
+    return array('ok' => true, 'message_id' => (int) $message['id'], 'file' => (int) $message['file_id'], 'version' => (int) $version);
 }
 
 /**
@@ -203,10 +217,10 @@ function ws_canvas_ai_tools($tool)
             'name'       => array('type' => 'string', 'description' => 'The canvas\'s name, optional.'),
             'layers'     => array('type' => 'string', 'enum' => array('words', 'split', 'one'), 'description' => 'words: the art as one layer, its texts and the pictures of files of this channel, at any depth, apart as text and picture layers (the art is cut only where something drawn later covers one); the answer counts them in texts and names in texts_left and pictures_left what stayed in the art and why, to write again with edit_canvas; split: a layer per top-level element, each named by its id, so one part can be changed later; a text becomes a text layer, a picture of a file of this channel (its address as the message gives it) a picture layer; one (the default): the drawing as one layer. The cover of a post or a page is always drawn with words: only text layers are translated with the site.'),
         ), array()),
-        $tool('read_canvas', 'Read a canvas of this channel, an assistant\'s or a person\'s: its artboard, its newest version, its layers (id, type, kind, box, name, grp: the groups it is in, a text layer\'s text, an svg layer\'s markup, a data layer\'s description, keys: its animation keys), groups (their layers and own keys), motion (duration: the animation\'s length in ms), attached (what a layer moves with), clip (a video\'s timing and sound), sounds and, for a presentation, its scenes (the layers are the open scene\'s). Read it before edit_canvas.', array(
+        $tool('read_canvas', 'Read a canvas of this channel, an assistant\'s or a person\'s: its artboard, its newest version, its layers (id, type, kind, box, name, grp: the groups it is in, a text layer\'s text, an svg layer\'s markup, a data layer\'s description, keys: its animation keys), groups (their layers and own keys), motion (duration: the open scene\'s length in ms, changed with the scene action duration), attached (what a layer moves with), clip (a video\'s timing and sound), sounds and, for a presentation, its scenes (the layers are the open scene\'s). Read it before edit_canvas.', array(
             'message_id' => array('type' => 'integer', 'description' => 'The message the canvas is in.'),
         ), array('message_id')),
-        $tool('edit_canvas', 'Change a canvas of this channel in place, only when the request asks to change it. The operations are applied in order, all or none, to the newest version: add (svg; x, y, w, h, rot optional: a new layer on top; layers split for a layer per element, words for its texts and pictures apart from the art), replace (layer, svg: an svg layer\'s drawing, its box kept), remove (layer), text (layer, text; color #rrggbb optional), box (layer; any of x, y, w, h, rot: move, resize, turn), svg (svg; background, layers optional: the whole canvas anew, or on a canvas of several scenes the open scene alone, fitted to its board), style (layer and look: a text\'s font, size, weight, italic, align, color, bg; a shape\'s color, fill none, solid or soft, stroke, dash, radius; an icon\'s color; opacity), order (layer, to front, back, above or below, target), name (layer, name), lock (layer, locked true or false), size (preset square, portrait, story, share or banner, or width and height: the board keeps its middle), background (background #rrggbb or transparent: the open scene\'s) scene (action add with copy, name, duration optional; choose, remove with scene; transition with kind none, fade, slide, zoom or wipe and ms; duration with duration in ms; rename with name; move with position from 1; at most 30 scenes, the layer operations work on the open one), group (members: two layers or more, by id or name: one group on the place of the topmost), ungroup (group: a group id from grp) and ' . ws_canvas_chart_op_text() . ' add also takes type text (text, font sans, serif, hand, display, mono or g:<Google family>, size, weight, color, align), picture (file_id of a file of this channel), photo (source and id of a free photo from find_photos, with its credit; at most ' . WS_CANVAS_AI_PHOTOS . ' photos an answer), shape (shape rectangle or ellipse with x, y, w, h, or line with x1, y1, x2, y2; color, fill, stroke) or icon (icon, a Bootstrap Icons name, or a Tabler icon as tabler:<name>; color; a Tabler icon also stroke 0.5 to 3, and a style changes its color and stroke), name, and for one layer the fields of style and Looks of the drawing guide (gradient, shadow, glass, texture, blend and the rest, as style takes them too; a shape\'s outline is black unless color says otherwise, stroke 0 takes it away); a field it does not know is refused; a text may take preset heading, subheading or body, the Text panel\'s styles sized to the board. A data layer shows a Workspace table as a chart or a table and follows its rows: data (layer, data: the fields of its description to change, such as kind, label, values, group, sort, title, colours) changes it, and add with type data (data: table and the label and values column ids, as a data layer\'s description) adds one; prefer it to a drawn chart when the numbers live in a table. Animation keys, as the Animate tool keeps them, on a layer (layer) or a group (group: its id from grp, moving its layers as one): key (t in ms within motion.duration; any of x and y, how far it has moved from where it rests, scale 0.05 to 10, rot in degrees, opacity 0 to 1, ease linear (when left out), out, in, in-out, back or bounce) sets the key at t, key_move (t, new_t) moves it, key_remove (t, or every key without it) takes it away. attach (layer, to: a layer, or group:<id>) makes a layer move with another as the Attach to menu does, detach (layer) lets it go where it stands; follow (layer, video, points: 2 to 1800 of {t, x, y}, t the ms rising from where the video shows, x and y the tracked centre in the video\'s own pixels) writes the keys Follow would; detach_sound (layer: a video with sound at 1x) makes its sound a sound of its own and mutes the clip. A layer is named by its id or its name. A locked layer is not changed. Still call answer at the end.', array(
+        $tool('edit_canvas', 'Change a canvas of this channel in place, only when the request asks to change it. The operations are applied in order, all or none, to the newest version: add (svg; x, y, w, h, rot optional: a new layer on top; layers split for a layer per element, words for its texts and pictures apart from the art), replace (layer, svg: an svg layer\'s drawing, its box kept), remove (layer), text (layer, text; color #rrggbb optional), box (layer; any of x, y, w, h, rot: move, resize, turn), svg (svg; background, layers optional: the whole canvas anew, or on a canvas of several scenes the open scene alone, fitted to its board), style (layer and look: a text\'s font, size, weight, italic, align, color, bg; a shape\'s color, fill none, solid or soft, stroke, dash, radius; an icon\'s color; opacity), order (layer, to front, back, above or below, target), name (layer, name), lock (layer, locked true or false), size (preset square, portrait, story, share or banner, or width and height: the board keeps its middle), background (background #rrggbb or transparent: the open scene\'s), scene (action add with copy, name, duration optional; choose, remove with scene; the rest on scene, the open one when left out: transition with kind none, fade, slide, zoom or wipe and ms 100 to 2000; duration with 1000 to 60000 ms, the animation\'s length, on a canvas of one scene too: {"op":"scene","action":"duration","duration":10000}; rename with name; move with position from 1; at most 30 scenes, the layer operations work on the open one), group (members: two layers or more, by id or name: one group on the place of the topmost), ungroup (group: a group id from grp) and ' . ws_canvas_chart_op_text() . ' add also takes type text (text, font sans, serif, hand, display, mono or g:<Google family>, size, weight, color, align), picture (file_id of a file of this channel), photo (source and id of a free photo from find_photos, with its credit; at most ' . WS_CANVAS_AI_PHOTOS . ' photos an answer), shape (shape rectangle or ellipse with x, y, w, h, or line with x1, y1, x2, y2; color, fill, stroke) or icon (icon, a Bootstrap Icons name, or a Tabler icon as tabler:<name>; color; a Tabler icon also stroke 0.5 to 3, and a style changes its color and stroke), name, and for one layer the fields of style and Looks of the drawing guide (gradient, shadow, glass, texture, blend and the rest, as style takes them too; a shape\'s outline is black unless color says otherwise, stroke 0 takes it away); a field it does not know is refused; a text may take preset heading, subheading or body, the Text panel\'s styles sized to the board. A data layer shows a Workspace table as a chart or a table and follows its rows: data (layer, data: the fields of its description to change, such as kind, label, values, group, sort, title, colours) changes it, and add with type data (data: table and the label and values column ids, as a data layer\'s description) adds one; prefer it to a drawn chart when the numbers live in a table. Animation keys, as the Animate tool keeps them, on a layer (layer) or a group (group: its id from grp, moving its layers as one): key (t in ms within motion.duration; any of x and y, how far it has moved from where it rests, scale 0.05 to 10, rot -3600 to 3600 degrees, opacity 0 to 1, ease linear (when left out), out, in, in-out, back or bounce) sets the key at t, key_move (t, new_t) moves it, key_remove (t, or every key without it) takes it away. In, Loop and Out motions and the repeats are set only in the image editor. attach (layer, to: a layer, or group:<id>) makes a layer move with another as the Attach to menu does, detach (layer) lets it go where it stands; follow (layer, video, points: 2 to 1800 of {t, x, y}, t the ms rising from where the video shows, x and y the tracked centre in the video\'s own pixels) writes the keys Follow would; detach_sound (layer: a video with sound at 1x) makes its sound a sound of its own and mutes the clip. A layer is named by its id or its name. A locked layer is not changed. Still call answer at the end.', array(
             'message_id' => array('type' => 'integer', 'description' => 'The message the canvas is in.'),
             'version'    => array('type' => 'integer', 'description' => 'The newest version, as read_canvas gave it.'),
             'operations' => array('type' => 'string', 'description' => 'A JSON list of at most 20 objects such as [{"op": "text", "layer": "l2", "text": "Q4"}, {"op": "box", "layer": "l0", "x": 40}].'),
@@ -289,7 +303,7 @@ function ws_canvas_ai_read($message, $doc)
         $versions[$i]['doc'] = $agents[(int) $row['version_no']] ?? null;
     }
 
-    return ws_canvas_ai_present(ws_canvas_read($doc, $versions), (int) $message['id']);
+    return ws_canvas_ai_present(ws_canvas_read($doc, $versions), (int) $message['id'], $file_id);
 }
 
 /**
@@ -487,9 +501,7 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return array('error' => 'The canvas stands in the task\'s channel (message ' . (int) $message['id'] . '), but it was not attached to the task: ' . $sent['error'] . ' Say so in your answer and do not draw it again.');
         }
 
-        // file is what make_video takes.
-        return array('ok' => true, 'message_id' => (int) $message['id'], 'file' => (int) $message['file_id'], 'version' => 1,
-            'note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.')
+        return ws_canvas_ai_told($message, 1) + array('note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.')
                 . ($beside ? ' It is a file of its own: the open canvas was not changed by it, so never say that it was.' : '') . (($loops['told'] !== '') ? ' ' . $loops['told'] : '') . ' Do not draw it again.')
             + ws_canvas_look($row, $state, $message, $doc, 1, $drawn, $asker, $sees) + ($made['words'] ?? array());
     }
@@ -669,6 +681,6 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     $state['canvas_done'] = 1;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look.php');
 
-    return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => $target['version'] + 1) + (($loops['told'] !== '') ? array('note' => $loops['told']) : array())
+    return ws_canvas_ai_told($message, $target['version'] + 1) + (($loops['told'] !== '') ? array('note' => $loops['told']) : array())
         + ws_canvas_look($row, $state, $message, $doc, $target['version'] + 1, $drawn, $asker, $sees, $target['doc']) + ($edited['words'] ?? array());
 }

@@ -181,7 +181,7 @@ function test_workspace_ai_runs_tools_waiting_reach()
 
 	pg_assert_contains('ws_approvals_waiting($asker,', $waiting, 'the approvals waiting for the person\'s answer');
 	pg_assert_contains('ws_agent_questions_for($asker,', $waiting, 'the questions asked of the person');
-	pg_assert_contains('ws_runs_ai_inbox($asker, $limit)', $waiting, 'the unread inbox lines');
+	pg_assert_contains('ws_runs_ai_inbox($asker, $limit + 1)', $waiting, 'the unread inbox lines');
 
 	$inbox = workspace_ai_runs_tools_source('includes/workspace/runs_ai.php', 'ws_runs_ai_inbox');
 

@@ -241,7 +241,9 @@ function api_campaign_schema() {
 		'excluded_contact_group_ids' => 'integer[]',
 		// Fields (^^key_code^^) this kind of campaign cannot fill: every
 		// recipient gets them as they are written.
-		'unfilled_fields'  => 'CampaignUnfilledField[]'
+		'unfilled_fields'  => 'CampaignUnfilledField[]',
+		// Only where a write has something to say beside the record.
+		'warnings'         => 'string[]'
 	);
 
 }
@@ -1070,6 +1072,26 @@ function api_campaigns_sms_list_for($owner, $params) {
 
 }
 
+// Said when a group stands in both lists of a campaign: it is written to
+// (pg_email_campaign_checked_groups()), so leaving it out had no effect. ''
+// when none does.
+function api_campaign_groups_in_both_text($checked) {
+
+	$both = array_unique(array_intersect($checked['included'], $checked['excluded']));
+
+	if (!$both) {
+
+		return '';
+
+	}
+
+	return lang(array(
+		'string' => 'A contact group named to be left out is written to all the same, because it is named to be included too: {var:1}.',
+		'vars'   => array(implode(', ', $both))
+	));
+
+}
+
 // A new manual campaign, made as the create screen makes one: the same
 // checks, the same recipients picked from the same groups and the same rows
 // (includes/fn/email_campaign_create.php). It is kept paused (a draft) until
@@ -1091,6 +1113,14 @@ function api_campaigns_create($params) {
 	if ($checked['error'] !== '') {
 
 		api_fail_validation($checked['error'], $checked['field']);
+
+	}
+
+	$both = api_campaign_groups_in_both_text($checked);
+
+	if ($both !== '') {
+
+		api_answer_warnings(array($both));
 
 	}
 

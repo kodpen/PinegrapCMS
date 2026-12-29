@@ -27,7 +27,7 @@ description: What an assistant makes from the Page Design Studio's Assistant tab
 
 ## Which faults were met on the way?
 - On a phone "Save as a draft post" ran past the card's edge: a card's button wraps now. Escape in a window also closed the column behind it.
-- `draw_canvas` did not tell the canvas's file id, which `make_video` asks for in the same answer; it does now, in every window.
+- `draw_canvas` did not tell the canvas's file id, which `make_video` asks for in the same answer; it does now, in every window, and so do `read_canvas` and `edit_canvas`.
 
 Code: `includes/workspace/assistant_studio_records.php`, `includes/fn/designer_ai_talk.php`, `assets/js/designer_ai.js`. Tests: `tests/assistant_studio_made_cards_test.php`.
 

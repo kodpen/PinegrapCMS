@@ -363,7 +363,9 @@ function pg_design_ai_picture_base($user, $value)
         return null;
     }
 
-    $size = @getimagesize(pg_file_local_copy($id));
+    // A row whose bytes are gone has no path, and PHP 8 throws on ''.
+    $path = (string) pg_file_local_copy($id);
+    $size = ($path !== '') ? @getimagesize($path) : false;
 
     if (!$size || ((int) $size[0] <= 0) || ((int) $size[1] <= 0)) {
         return null;

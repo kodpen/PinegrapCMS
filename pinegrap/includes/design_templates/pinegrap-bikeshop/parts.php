@@ -352,7 +352,7 @@ $product_sku = function ($key) use ($products, $product_groups) {
 
 // The paces of a ride (?pace=): the ride cards' pill and the list's filter.
 $paces = array(
-    'social' => array('icon' => 'bi-cup-hot', 'title' => lang('Social'), 'speed' => lang('About 22 km/h, with a café stop')),
+    'social' => array('icon' => 'bi-cup-hot', 'title' => lang('Sociable'), 'speed' => lang('About 22 km/h, with a café stop')),
     'steady' => array('icon' => 'bi-speedometer', 'title' => lang('Steady'), 'speed' => lang('About 27 km/h, regrouping on the climbs')),
     'fast'   => array('icon' => 'bi-lightning', 'title' => lang('Fast'), 'speed' => lang('Over 30 km/h, for riders who train')),
 );

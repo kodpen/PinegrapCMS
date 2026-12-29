@@ -14,6 +14,7 @@ module: widgets_catalog
 - The ordered-together read has `LIMIT 100`: each row read costs a group tree walk and an item query.
 - The fallback (products of the same groups, `_civ_xsell_sibling_sql()`) reads only groups switched on (a binned group is off) and not select groups: it offered the product's own variants and products of closed groups.
 - A product on the visitor's cart lines (saved for later left out) is not offered on the product page (`_civ_xsell_cart_products()`, `_civ_xsell_drop_in_cart()`); a variant group's card stays. Visitors with a cart bypass the page cache.
+- A gift an offer put in at no price is not "bought together" (#22675): the free sample of every order led the row of every product.
 
 ## What read clean?
 - Disabled and binned products (`products.enabled`), the group tree walk (enabled groups only), the variant redraw (`_civ_cross_sell_part_html()`: enabled product, the widget's own kind), malformed requests, escaping in the list rows and in `cross_sell.src.js`.

@@ -282,3 +282,30 @@ function test_change_after_look_own_cards_of_a_chain()
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
 	pg_assert_contains('$cards = ws_change_cards_fields_told(', pg_test_function_source('ws_ai_propose_chain'), 'the steps are read before the answer');
 }
+
+// The look after a completion: a person's statement left empty is no fault,
+// another required field left empty is.
+function test_change_after_look_leaves_a_statement_to_the_person()
+{
+	if (!function_exists('PgAfterLookPostTest\ws_after_look_post')) {
+		require_once PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php';
+		eval('namespace PgAfterLookPostTest; class S { public static $options; } ' . pg_test_function_text('includes/workspace/change_after_look.php', 'ws_after_look_post') . '
+			function db_value($sql) { return "6"; }
+			function db_items($sql) {
+				return (strpos($sql, "FROM form_fields") === false) ? array() : array(
+					array("id" => "1", "name" => "title", "label" => "Title", "type" => "text box", "wysiwyg" => "0", "required" => "1"),
+					array("id" => "2", "name" => "rights", "label" => "I wrote this", "type" => "check box", "wysiwyg" => "0", "required" => "1"));
+			}
+			function pg_submitted_form_statements($page_id) { return \pg_submitted_form_statements_of(db_items("FROM form_fields"), array(2 => S::$options)); }');
+	}
+
+	$faults = function ($options) {
+		\PgAfterLookPostTest\S::$options = $options;
+
+		return json_encode(\PgAfterLookPostTest\ws_after_look_post(4, array('complete' => true), array('action' => 'update'))['faults'], JSON_UNESCAPED_UNICODE);
+	};
+
+	pg_assert_contains('Title', $faults(1), 'another required field');
+	pg_assert_same(false, strpos($faults(1), 'I wrote this'));
+	pg_assert_contains('I wrote this', $faults(3), 'a required choice of several is one as before');
+}

@@ -126,10 +126,11 @@ function offlineResponse() {
                 lang: PG_TEXT.lang,
                 title: PG_TEXT.offline_title,
                 body: PG_TEXT.offline_body,
-                retry: PG_TEXT.offline_retry
+                retry: PG_TEXT.offline_retry,
+                state: new URL('session_state.php', self.registration.scope).pathname
             };
 
-            return new Response(html.replace(/\{\{(lang|title|body|retry)\}\}/g, function (mark, key) {
+            return new Response(html.replace(/\{\{(lang|title|body|retry|state)\}\}/g, function (mark, key) {
                 return escapeHtml(fill[key]);
             }), {
                 status: 503,
@@ -336,6 +337,22 @@ function showNotifications(items) {
 
     return Promise.all(shown);
 }
+
+// The person of this device left the panel, or another one came: what was
+// shown was theirs. This registration shows the panel's notifications only.
+self.addEventListener('message', function (event) {
+    if (!event.data || (event.data.pg !== 'person-left')) {
+        return;
+    }
+
+    event.waitUntil(self.registration.getNotifications().then(function (shown) {
+        shown.forEach(function (notification) {
+            notification.close();
+        });
+    }).catch(function () {
+        return null;
+    }));
+});
 
 // Clicking one raises a panel window that is already open on the way to the
 // address, rather than leaving a second copy of the application running.

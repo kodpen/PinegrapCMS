@@ -49,15 +49,27 @@ function ws_site_keeper_look($now)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_summary.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_seen.php');
 
-    $keeper = ws_site_keeper();
-    $trial_until = ws_keeper_permission($keeper)['trial_until'];
+    // Where the site's own line keeps it shut, no mail speaks of what it does
+    // or why it stands still.
+    if (WS_SITE_KEEPER_OPEN) {
+        $keeper = ws_site_keeper();
+        ws_keeper_tools_look($keeper, $now);
+        ws_keeper_seen_look($keeper, $now);
+        $trial_until = ws_keeper_permission($keeper)['trial_until'];
 
-    ws_keeper_trial_mail($keeper, PG_SITE_KEEPER_ID, $trial_until, $now);
-    ws_keeper_summary_send($keeper, PG_SITE_KEEPER_ID, $trial_until, $now);
+        ws_keeper_trial_mail($keeper, PG_SITE_KEEPER_ID, $trial_until, $now);
+        ws_keeper_summary_send($keeper, PG_SITE_KEEPER_ID, $trial_until, $now);
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_watch.php');
-    ws_keeper_watch_mail($keeper, $now);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_watch.php');
+        ws_keeper_watch_mail($keeper, $now);
+    }
+
+    // Last, as it waits on the network.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_heartbeat.php');
+    pg_keeper_beat($now);
 
     return true;
 }

@@ -13,7 +13,7 @@ module: system_status, update
 
 ## When did the result turn to missing_or_tampered_files?
 - 1. A site with no build file on a beta build older than the newest three betas: only those three were asked, the closest was off by 528 files. Fixed: older betas are asked until one matches (`core/file-integrity-github-reference.md`). Repair Software also clears it, by writing the build file.
-- 2. A check inside the update's window, between the first file written and the build file naming the new build: half the files are new, 379 off in the simulation. The `integrity` alert's pending-upgrade guard did not cover it, as the version does not change between two betas. Fixed: the `update_replacing` mark below.
+- 2. A check inside the update's window, between the first file written and the build file naming the new build: half the files are new, 379 off in the simulation. The `integrity` alert's pending-upgrade guard did not cover it, as the version does not change between two betas. Fixed: the `update_replacing` mark below; a check already hashing when the update begins keeps its last answer (`core/integrity-false-alarm.md`).
 - Between the build file and the upgrade screen (config.version set back an entry) the check answers `success`: the new build's ref is asked first.
 
 ## What is the update_replacing mark?
@@ -25,8 +25,5 @@ module: system_status, update
 
 ## What would a problem report have had to hold to answer this without a sandbox?
 - With the integrity result: how many files differ and a few of their paths, the tag the tree was taken from and its key, whether `data/update_build.json` exists, and when the check ran against the last update's time. With the build and `git_ref` the report already carries, those tell a stale reference, a mid-update check and real changes apart. For `integrity`, `security_finding` and `maintenance_scan`: the finding kinds and counts, not the code alone.
-
-## What is left to watch?
-- The tag's recursive tree is 4.8 MB (18,962 entries, Dec 2026); GitHub truncates at 7 MB, and a truncated tree gives `unable_to_fetch_reference` (yellow) on every site.
 
 Related: docs/memory/core/file-integrity-github-reference.md, docs/memory/platform/update-beta-builds.md

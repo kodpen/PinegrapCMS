@@ -163,7 +163,7 @@ function test_panel_token_retry_ajax()
 		. ' resolve: function (v) { d.forEach(function (c) { c(v); }); }, reject: function (v) { f.forEach(function (c) { c(v); }); } }; return o; }' . "\n"
 		. 'var $ = { extend: Object.assign, Deferred: deferred, ajax: function (o) { var d = deferred(), b = JSON.parse(o.data); bodies.push(b);'
 		. ' setTimeout(function () { if (b.action === "down") { d.reject({ status: 500 }); } else { d.resolve((b.token === "new") ? { status: "success" } : { status: "error", code: "token" }); } }, 0); return d; } };' . "\n"
-		. 'var window = { pgPanelToken: R.keeper(function () { return Promise.resolve({ status: "success", data: { token: "new" } }); }) };' . "\n"
+		. 'var window = { software_user: 5, pgPanelToken: R.keeper(function () { return Promise.resolve({ status: "success", data: { token: "new" } }); }) };' . "\n"
 		. 'window.pgPanelToken.hold(function (t) { software_token = t; });' . "\n"
 		. $fn . "\n"
 		. 'pg_token_ajax({ action: "list", id: 7 }).done(function (a) { told.push(a.status); });' . "\n"
@@ -177,9 +177,9 @@ function test_panel_token_retry_ajax()
 
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same(array(
-		array('action' => 'list', 'id' => 7, 'token' => 'old'),
-		array('action' => 'down', 'token' => 'old'),
-		array('action' => 'list', 'id' => 7, 'token' => 'new'),
+		array('action' => 'list', 'id' => 7, 'token' => 'old', 'page_person' => 5),
+		array('action' => 'down', 'token' => 'old', 'page_person' => 5),
+		array('action' => 'list', 'id' => 7, 'token' => 'new', 'page_person' => 5),
 	), $r['bodies'] ?? null, 'the same request with the renewed token; a failed one is not repeated');
 	pg_assert_same(array(500, 'success'), $r['told'] ?? null, 'each caller told once');
 }

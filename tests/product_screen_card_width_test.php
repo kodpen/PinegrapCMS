@@ -62,6 +62,24 @@ function test_variant_table_folds_by_its_card()
 	pg_assert_true($match[0][0][1] > $fallback, 'and it is the one for those browsers');
 }
 
+// The shared rule of the add and edit screens (backend.src.css, pinned by
+// look_field_widths_test.php) gives the columns their floors by the width of
+// their row from 768 px up: the screen carries its class, and its own styles
+// add the one step phones need, for the halves of a narrow row.
+function test_field_spans_take_the_shared_rule()
+{
+	$styles = pg_pb_render_styles();
+
+	pg_assert_same(1, preg_match("/'extra classes'\s*=>\s*'[^']*\bpg-measure-edit\b/", pg_test_function_source('pg_pb_render_product_screen')), 'Create and Edit Product carry the class of the shared rule');
+	pg_assert_same(1, preg_match('/@media \(max-width: 767\.98px\) \{\s*\.order-1 \.card-body \.row > \.col-6\[class\*=":col-3"\] \{ min-width: min\(100%, \(19\.5rem - 100%\) \* 999\); \}\s*\}/', $styles), 'two halves of a narrow row stand one under the other on a phone');
+	pg_assert_same(1, preg_match_all('/:col-\d+"\]/', $styles), 'no other rule of the screen sizes a column of the form');
+	pg_assert_true(strpos($styles, '.pg-field-span-') === false, 'nor a field alone in its row');
+
+	$row = pg_test_function_source('pg_content_row');
+
+	pg_assert_same(2, preg_match_all('/class="[^"]*:col-3"/', $row), 'the amount and the unit of "Content" stand on such columns');
+}
+
 function test_switch_box_leaves_its_arrow_room()
 {
 	pg_assert_same(1, preg_match('/\.collapse\.popover\.bs-popover-bottom\s*\{\s*margin-top:/', pg_pb_render_styles()), 'the arrow stands under the label, not on it');

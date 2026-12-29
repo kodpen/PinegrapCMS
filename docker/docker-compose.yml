@@ -56,6 +56,9 @@
 #                              code, such as DE (the language's home country)
 #   PG_INSTALL_TIMEZONE        with PG_INSTALL_DESIGN, the time zone, such as
 #                              Europe/Berlin (the country's)
+#   PG_INSTALL_PROBLEM_REPORT  anonymous or domain: the site sends Kodpen a daily
+#                              problem report, without its address or with its
+#                              host name (not set: off)
 #   PG_INSTALL_STARTER         english_default
 #                              (english_default); not with PG_INSTALL_DESIGN
 #   PG_INSTALL_LANGUAGE        en, tr, de, es or fr (the starter site's)
@@ -152,6 +155,7 @@ services:
       PG_INSTALL_DESIGN: ${PG_INSTALL_DESIGN:-}
       PG_INSTALL_COUNTRY: ${PG_INSTALL_COUNTRY:-}
       PG_INSTALL_TIMEZONE: ${PG_INSTALL_TIMEZONE:-}
+      PG_INSTALL_PROBLEM_REPORT: ${PG_INSTALL_PROBLEM_REPORT:-}
       PG_INSTALL_STARTER: ${PG_INSTALL_STARTER:-}
       PG_INSTALL_LANGUAGE: ${PG_INSTALL_LANGUAGE:-}
       PG_INSTALL_HOSTNAME: ${PG_INSTALL_HOSTNAME:-}

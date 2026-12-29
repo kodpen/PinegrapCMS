@@ -176,7 +176,7 @@ function pg_wishlist_widget_row_values($row, $ctx)
         '__image_url'                => pg_product_picture_url($image, isset($ctx['base_path']) ? $ctx['base_path'] : '/'),
         '__image_alt'                => isset($row['name']) ? (string)$row['name'] : '',
         '__price'                    => number_format($price / 100, 2, '.', ''),
-        '__price_formatted'          => ($has_discount ? pg_shown_price_block($original, $price, $symbol) : pg_shown_money($price, $symbol)) . pg_tax_note_html($pid),
+        '__price_formatted'          => ($has_discount ? pg_shown_price_block($original, $price, $symbol) : pg_shown_money($price, $symbol)) . pg_unit_price_html($pid, $price) . pg_tax_note_html($pid),
         '__original_price_formatted' => $has_discount ? pg_shown_money($original, $symbol) : '',
         '__discount_percent'         => ($percent > 0) ? (string)$percent : '',
         '__out_of_stock_label'       => pg_wishlist_widget_in_stock($row) ? '' : (string)lang('Out of stock'),
@@ -187,6 +187,8 @@ function pg_wishlist_widget_row_values($row, $ctx)
     // beside the struck price (the reference price rule).
     $references = (isset($ctx['references']) && is_array($ctx['references'])) ? $ctx['references'] : array();
     $values += pg_price_reference_tokens(isset($references[$pid]) ? $references[$pid] : null, $symbol);
+
+    $values += pg_unit_price_tokens($pid, $price);
 
     // The product's allow-listed values (widgets_entity_fields.php).
     $values += pg_sw_entity_values('product', $row, array('currency_symbol' => $symbol));
@@ -378,7 +380,7 @@ function pg_wishlist_widget_html($tree, $widget_id, $rows, $ctx)
             }
 
             // The prices are markup (pg_visitor_money()); the rest is text.
-            $html = _pg_sw_fill_tokens($html, pg_sw_escape_token_values(pg_wishlist_widget_row_values($row, $ctx), array('__original_price_formatted')));
+            $html = _pg_sw_fill_tokens($html, pg_unit_price_once($html, pg_sw_escape_token_values(pg_wishlist_widget_row_values($row, $ctx), array('__original_price_formatted'))));
             $cards .= pg_sw_uniquify_row_ids(pg_sw_sweep_tokens($html), $widget_id, $pid);
             $forms .= pg_wishlist_widget_forms($pid, $form_ids, $used, $ctx);
         }

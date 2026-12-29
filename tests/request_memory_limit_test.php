@@ -208,6 +208,57 @@ while (true) {
 	pg_assert_contains('256M', is_array($answer) ? $answer['message'] : '', 'what to ask the host for');
 }
 
+// Builds of PHP 7.1, 7.4 and 8.1 run no shutdown function after a memory error,
+// so the Workspace's load is weighed before it starts.
+function test_request_memory_limit_a_load_is_weighed_before_it_starts()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+
+	$mb = 1048576;
+
+	foreach (array(
+		array(128, 80, 80, 50, false, 'less room than the load needs'),
+		array(128, 70, 72, 50, true, 'enough room'),
+		array(128, 80, 2, 50, true, 'a warm worker of PHP 7 takes memory it already holds, which the limit does not count'),
+		array(0, 300, 300, 50, true, 'no limit'),
+	) as $case) {
+		pg_assert_same($case[4], pg_memory_limit_fits($case[0] * $mb, $case[1] * $mb, $case[2] * $mb, $case[3] * $mb), $case[5]);
+	}
+
+	$folder = sys_get_temp_dir() . '/pg_weigh_' . getmypid();
+	mkdir($folder);
+	file_put_contents($folder . '/loader.php', "<?php\nrequire_once(PG_FUNCTIONS_DIR . '/one.php');\nrequire_once(PG_FUNCTIONS_DIR . '/two.php');\nrequire_once(PG_FUNCTIONS_DIR . '/gone.php');\n");
+	file_put_contents($folder . '/one.php', str_repeat(' ', 100000));
+	file_put_contents($folder . '/two.php', str_repeat(' ', 200000));
+
+	pg_assert_same(300000, pg_memory_limit_unread($folder . '/loader.php', $folder, array()), 'the files a loader still has to read');
+	pg_assert_same(200000, pg_memory_limit_unread($folder . '/loader.php', $folder, array(realpath($folder . '/one.php'))), 'one read already is left out');
+
+	array_map('unlink', glob($folder . '/*'));
+	rmdir($folder);
+
+	pg_assert_true(pg_memory_limit_unread(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php', PG_FUNCTIONS_DIR, array()) > 5 * $mb, 'the Workspace\'s own list is read');
+}
+
+// The load itself, in the process of a host that keeps memory_limit at 128M.
+function test_request_memory_limit_the_workspace_says_what_to_ask_for()
+{
+	$code = 'define("ECOMMERCE", true); define("USER_ROLE", %d); require_once(PG_FUNCTIONS_DIR . "/functions.php"); require_once(PG_FUNCTIONS_DIR . "/includes/fn/memory_limit.php"); ob_start(); pg_memory_limit_load(PG_FUNCTIONS_DIR . "/includes/workspace/bootstrap.php", false, %s); echo "went on";';
+
+	list(, $output) = pg_load_run(sprintf($code, 0, '"fpm-fcgi"'), '100M');
+	pg_assert_contains('256M', $output, 'staff read what to ask the host for');
+	pg_assert_true(strpos($output, 'went on') === false, 'the load is not started');
+
+	foreach (array(array(3, '"fpm-fcgi"', '100M', 'a visitor'), array(0, '"cli"', '100M', 'a job'), array(0, '"fpm-fcgi"', '256M', 'room enough')) as $case) {
+		list(, $output) = pg_load_run(sprintf($code, $case[0], $case[1]), $case[2]);
+		pg_assert_contains('went on', $output, $case[3] . ' goes on');
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	$at = strpos($source, 'pg_memory_limit_load(__FILE__)');
+	pg_assert_true(($at !== false) && ($at < strpos($source, 'require_once(')), 'the Workspace asks before its first file');
+}
+
 function test_request_memory_limit_advice_is_translated()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');

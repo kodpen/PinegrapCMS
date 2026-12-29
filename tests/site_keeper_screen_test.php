@@ -82,6 +82,9 @@ function test_site_keeper_screen_ready_duties_hold_a_time_and_no_right_of_their_
 		pg_assert_same(1, preg_match('/^(Every|When|Once a) /', $one['text']), $key . ' says first when it wakes');
 	}
 
+	// No event tells of a new comment, so a duty that waits for one never wakes.
+	pg_assert_same(array('orders'), array_keys(array_filter($ready, function ($one) { return stripos($one['text'], 'when a new ') !== false; })), 'only a new order is an event of the site');
+
 	foreach (array('watch_site', 'watch_security', 'forms') as $key) {
 		pg_assert_contains('Change nothing.', $ready[$key]['text'], $key . ' only looks');
 	}
@@ -90,6 +93,27 @@ function test_site_keeper_screen_ready_duties_hold_a_time_and_no_right_of_their_
 
 	foreach (array('security alerts', 'firewall', 'refused sign-ins', 'file integrity check', 'software update') as $looked) {
 		pg_assert_contains($looked, $ready['watch_security']['text'], 'what the security watch looks at');
+	}
+}
+
+// A ready duty orders nothing the keeper would be refused at this stage.
+function test_site_keeper_screen_ready_duties_only_propose_where_it_does_nothing_by_itself()
+{
+	$waits = ws_keeper_ready_duties(false);
+	$alone = ws_keeper_ready_duties(true);
+
+	pg_assert_same(array_keys($alone), array_keys($waits));
+	pg_assert_same(array('orders', 'blog', 'mend_pages'), array_keys(array_filter($waits, function ($one, $key) use ($alone) { return $one !== $alone[$key]; }, ARRAY_FILTER_USE_BOTH)));
+	pg_assert_same(WS_SITE_KEEPER_ALONE ? $alone : $waits, ws_keeper_ready_duties());
+
+	foreach (array('orders' => 'Hand over', 'blog' => 'Publish it', 'mend_pages' => "change the page's design") as $key => $order) {
+		pg_assert_contains($order, $alone[$key]['text']);
+		pg_assert_same(false, strpos($waits[$key]['text'], $order), $key);
+	}
+
+	foreach ($waits as $key => $one) {
+		pg_assert_true(mb_strlen($one['text']) <= WS_KEEPER_DUTY_TEXT_MAX, $key);
+		pg_assert_same(1, preg_match('/^(Every|When|Once a) /', $one['text']), $key);
 	}
 }
 
@@ -166,6 +190,44 @@ function test_site_keeper_screen_fills_the_duties_from_the_plan()
 	}
 }
 
+// Said once, before a duty that writes is chosen, and only where it is so.
+function test_site_keeper_screen_says_that_the_server_draws_no_covers()
+{
+	$said = array('engine' => 'This server draws no covers: a post is made without one.', 'check' => 'This server draws no covers: a post is made without one.',
+		'paused' => 'This server has paused drawing and tries again by itself within a day. Until then a post is made without a cover.');
+
+	foreach ($said as $cause => $words) {
+		pg_assert_same(1, substr_count(ws_keeper_setup_duties_html(ws_keeper_ready_duties(), array(), null, '', '', '', $cause), h(lang($words))), $cause);
+	}
+
+	pg_assert_same(false, strpos(ws_keeper_setup_duties_html(ws_keeper_ready_duties(), array(), null), h(lang($said['engine']))));
+	pg_assert_contains('ws_assist_making_cause(pg_image_draw_can())', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_setup.php'));
+}
+
+function test_site_keeper_screen_lists_the_addresses_of_the_news()
+{
+	$html = ws_keeper_setup_duties_html(ws_keeper_ready_duties(), array(
+		array('key' => 'a1', 'ready' => 'news', 'text' => 'Mine', 'sources' => array('https://paper.example/news', 'https://notes.example/"feed'), 'pictures' => array('https://paper.example/news')),
+		array('key' => 'b2', 'ready' => 'blog', 'text' => 'Own'),
+	), null);
+
+	pg_assert_same(3, substr_count($html, 'data-ws-keeper-source>'), 'two rows and the blank one');
+	pg_assert_same(2, substr_count($html, 'data-ws-keeper-sources '), 'only the duty that follows them, and the blank part');
+	pg_assert_contains('value="https://notes.example/&quot;feed"', $html);
+	preg_match_all('/ id="[^"]+-pictures"( checked)?>/', $html, $ticks);
+	pg_assert_same(array(' checked', '', ''), $ticks[1], 'a tick is off unless a person set it');
+	preg_match_all('/ id="([^"]+)"/', $html, $ids);
+	pg_assert_same(count($ids[1]), count(array_unique($ids[1])));
+
+	foreach ($ids[1] as $id) {
+		pg_assert_contains('for="' . $id . '"', $html, 'each field has its label');
+	}
+
+	pg_assert_contains('I read it and publish it myself', ws_keeper_ready_duties()['news']['text'], 'the text says what happens to an article');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+	pg_assert_true(in_array('news', ws_keeper_outside_ready_not(array('order', 'form', 'page', 'product')), true), 'an application agent has no reading call');
+}
+
 // The watch duties read with one application, which is made without the
 // permissions some of their kinds ask.
 function test_site_keeper_screen_names_what_a_watch_duty_may_not_read()
@@ -182,18 +244,30 @@ function test_site_keeper_screen_names_what_a_watch_duty_may_not_read()
 	}
 
 	pg_assert_same(array(), ws_keeper_ready_lacking(array('system:read', 'site_log:read', 'seo:read'), $groups));
-	pg_assert_same(array('watch_security' => array('reads' => array($labels['sign_in_counts']), 'permissions' => array(lang('Site Log')))), ws_keeper_ready_lacking(array('system:read', 'seo:read'), $groups));
+	pg_assert_same(array('watch_security' => array('reads' => array($labels['sign_in_counts']), 'permissions' => array(lang('Site Log')), 'scopes' => array('site_log:read'))), ws_keeper_ready_lacking(array('system:read', 'seo:read'), $groups));
 
 	$lacking = ws_keeper_ready_lacking(array('seo:read'), $groups);
 	pg_assert_same(array(lang('System')), $lacking['watch_site']['permissions'], 'each permission once');
 	pg_assert_same(false, in_array($labels['missing_pages'], $lacking['watch_site']['reads'], true));
 	pg_assert_same(array(lang('System'), lang('Site Log')), $lacking['watch_security']['permissions']);
 
-	$html = ws_keeper_setup_lacking_html($lacking, '<b>App</b>');
+	pg_assert_same(array('system:read', 'seo:read'), ws_keeper_ready_scopes('watch_site'));
+	pg_assert_same(array('system:read', 'site_log:read'), ws_keeper_ready_scopes('watch_security'));
+	pg_assert_same(array(), ws_keeper_ready_scopes('orders'));
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lacking.php');
+	$app = array('id' => 4, 'name' => '<b>App</b>', 'assistants' => array('model:2', 'model:3'), 'lacking' => $lacking, 'may' => array('watch_site' => true, 'watch_security' => false));
+	$html = ws_keeper_lacking_html(array($app));
 	pg_assert_contains('&lt;b&gt;App&lt;/b&gt;', $html);
+	pg_assert_same(false, strpos($html, '<b>App'));
 	pg_assert_contains('href="api_settings.php"', $html);
 	pg_assert_same(array(1, 1), array(substr_count($html, 'data-ws-keeper-lacks="watch_site"'), substr_count($html, 'data-ws-keeper-lacks="watch_security"')));
-	pg_assert_same('', ws_keeper_setup_lacking_html(array(), 'App'));
+	pg_assert_same(2, substr_count($html, 'data-assistants="model:2 model:3" hidden'), 'said for the assistants of this application alone');
+	pg_assert_same(1, substr_count($html, 'data-ws-keeper-give='), 'no button for who may not give it');
+	pg_assert_contains('data-ws-keeper-give="watch_site" data-assistant="model:2" data-app="4"', $html);
+	pg_assert_same(1, substr_count($html, lang('An administrator gives this permission in Application Access.')));
+	pg_assert_same(1, substr_count(ws_keeper_lacking_html(array($app), array('watch_site')), ' hidden>'));
+	pg_assert_same('', ws_keeper_lacking_html(array()));
 }
 
 function test_site_keeper_screen_actions_take_the_token()
@@ -256,4 +330,18 @@ PHP
 	pg_assert_same(array('ask me@example.test 0 300', 'create ai', 'propose'), $ran['unsent'][1], 'quiet hours that are not sent stay as they are');
 	pg_assert_same(array(array('ok' => array('url' => 'site_keeper.php?step=3')), array('quiet 22:00-08:00', 'ask me@example.test 0 300', 'create ai', 'propose')), $ran['first']);
 	pg_assert_same(array('quiet 22:00-08:00', 'ask a@example.test 7 500', 'propose'), $ran['again'][1], 'the addresses and the channel it had stay');
+}
+
+// "Follow the news" ends as the person picks: proposed, or published by it.
+function test_site_keeper_screen_the_news_ends_as_the_person_picks()
+{
+	$ends = ws_keeper_ready_endings();
+	$text = ws_keeper_ready_duties()['news']['text'];
+
+	pg_assert_same('ask', ws_keeper_ready_ending($text), 'a person publishes unless they pick otherwise');
+	pg_assert_same('alone', ws_keeper_ready_ending(str_replace($ends['ask']['text'], $ends['alone']['text'], $text)));
+	pg_assert_same(array('', ''), array(ws_keeper_ready_ending('Mine.'), ws_keeper_ready_ending($ends['ask']['text'] . ' ' . $ends['alone']['text'])));
+	pg_assert_same(ws_keeper_after_web_apart(array('ready' => 'news')), ws_keeper_setup_ending_html($text, 'x') !== '', 'no choice where the right cannot be given');
+	pg_assert_contains('data-ws-keeper-ending', pg_test_function_source('ws_keeper_setup_ending_html'));
+	pg_assert_contains('[data-ws-keeper-ending] input', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/site_keeper.js'));
 }

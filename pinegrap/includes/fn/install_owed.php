@@ -28,6 +28,9 @@ function pg_install_owed_keys()
 {
     return array(
         'old_address',
+        'lost_key',
+        'old_server',
+        'secure_mode_off',
         'legal_documents',
         'secure_settings',
         'image_preview',
@@ -36,6 +39,7 @@ function pg_install_owed_keys()
         'image_cap',
         'webp',
         'scheduled_checks',
+        'problem_report',
         'admin_dashboard',
         'new_site_mark',
         'design_template',
@@ -174,6 +178,9 @@ function pg_install_owed_pending($owed)
 
     $applies = array(
         'old_address' => !$starter && !empty($owed['moved']['hostname']),
+        'lost_key' => !$starter && !empty($owed['key_missing']),
+        'old_server' => !$starter && !empty($owed['old_server']),
+        'secure_mode_off' => !$starter && !empty($owed['secure_mode_off']),
         'legal_documents' => $starter,
         'secure_settings' => $starter,
         'image_preview' => $starter,
@@ -182,6 +189,7 @@ function pg_install_owed_pending($owed)
         'image_cap' => $starter,
         'webp' => $starter,
         'scheduled_checks' => $starter,
+        'problem_report' => $starter && !empty($owed['answers']['problem_report']),
         'admin_dashboard' => !empty($owed['admin_created']),
         'new_site_mark' => $starter,
         'design_template' => $starter && $design,
@@ -352,11 +360,34 @@ function pg_install_owed_step($key, array $owed)
         case 'old_address':
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_outside.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_copy.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');
             $here = db_item("SELECT hostname, path FROM config");
             if (is_array($here)) {
                 pg_outside_moved($owed['moved']['hostname'], $owed['moved']['path'], $here['hostname'], $here['path']);
                 pg_site_copy_note($owed['moved']['hostname'], $owed['moved']['path']);
+                pg_address_move_keep($owed['moved']['hostname']);
             }
+            break;
+
+        // A backup set up without its key: what the site can make again by itself. The key is
+        // read from the file, as the command line's request began before it was written.
+        case 'lost_key':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+            pg_site_key_lost_mend((string) pg_encryption_key_config_key((string) @file_get_contents(PG_FUNCTIONS_DIR . '/data/config.php')));
+            break;
+
+        // A backup set up on another server at its own address: both servers may run.
+        case 'old_server':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_outside.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_copy.php');
+            pg_site_copy_note_same();
+            break;
+
+        // The restore switched Secure Mode off: General settings says so until it is answered.
+        case 'secure_mode_off':
+            pg_config_text_save('secure_mode_off_by_restore', '1');
+            log_activity(lang('The restore turned Secure Mode off, because the server was opened over http.'), '');
             break;
 
         // The texts, products and addresses of a new site are samples: search engines come in
@@ -439,6 +470,12 @@ function pg_install_owed_step($key, array $owed)
                 db("UPDATE config SET job_dispatch_enabled = 1, job_dispatch = '" . e($list) . "'");
                 $answer['line'] = array(lang('Switched on the scheduled search index, HTML structure and accessibility checks'), lang('Site Settings › Updates and maintenance › Scheduled jobs'), 'ok');
             }
+            break;
+
+        // The Summary step's answer, kept in a table the versions have made by now.
+        case 'problem_report':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_problem_report.php');
+            $answer['line'] = pg_install_problem_report_write($owed['answers']['problem_report']);
             break;
 
         // The administrator the installer created starts on the new dashboard, where "Set up

@@ -478,7 +478,7 @@ function erp_cash_forecast_items($today, $horizon)
         }
     }
 
-    $recurrences = erp_invoice_recurrences(true);
+    $recurrences = erp_invoice_recurrences(true, 0, $last);
     $terms = erp_cash_forecast_terms($recurrences);
 
     foreach ($recurrences as $row) {

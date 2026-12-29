@@ -162,7 +162,7 @@ function test_product_several_goes_out_lists_sent_by_api_and_workspace()
 	pg_assert_same(array(), $sent['none']['api']);
 
 	pg_assert_same(array('93', '91', '10', '92'), array_map('strval', $seen['written']));
-	pg_assert_same('GET_LOCK DELETE INSERT INSERT INSERT INSERT RELEASE_LOCK', $seen['steps'], 'written under the lock');
+	pg_assert_same('GET_LOCK UPDATE UPDATE UPDATE UPDATE DELETE RELEASE_LOCK', $seen['steps'], 'written under the lock');
 
 	$plain = product_several_goes_out_test_shop(array(), $lists)['sent']['as_read'];
 	pg_assert_contains('attributes: Attribute 9 was sent twice', $plain['api'], 'unmarked, a second option is refused');

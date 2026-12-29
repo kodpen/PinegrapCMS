@@ -431,7 +431,7 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
             return pg_dashboard_v2_pipeline_box($key, lang('New contacts'),
                 pg_dashboard_v2_pipeline_spans('contacts', 'timestamp', '', $edges),
                 lang('Added to contacts'),
-                pg_dashboard_list_url('view_contacts.php', array('advanced_filters' => 'false', 'contact_group' => '[' . lang('All') . ']'), $start, $stop));
+                pg_dashboard_list_url('view_contacts.php', array('advanced_filters' => 'false', 'contact_group' => '', 'query' => ''), $start, $stop));
 
         case 'meetings':
             // Tasks the person opened or was given: a task in a channel they
@@ -452,14 +452,14 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
             $waiting = (int) db_value("SELECT COUNT(*) FROM comments LEFT JOIN page ON comments.page_id = page.page_id WHERE comments.published = '0'" . $live);
             return pg_dashboard_v2_pipeline_box($key, lang('Engagement'),
                 pg_dashboard_v2_pipeline_spans('comments LEFT JOIN page ON comments.page_id = page.page_id', 'comments.created_timestamp', $live, $edges),
-                lang('Comments'), 'view_comments.php',
+                lang('Comments'), 'view_comments.php?verified=&questions=',
                 pg_dashboard_v2_pipeline_flag($waiting, '{var:1} waiting for approval', 'warn'));
 
         case 'subscribers':
             return pg_dashboard_v2_pipeline_box($key, lang('Subscribers'),
                 pg_dashboard_v2_pipeline_spans('contacts', 'timestamp', "AND opt_in = '1' AND email_address != ''", $edges),
                 lang('Joined the newsletter'),
-                pg_dashboard_list_url('view_contacts.php', array('filter' => 'my_subscribers', 'advanced_filters' => 'false', 'contact_group' => '[' . lang('All') . ']'), $start, $stop));
+                pg_dashboard_list_url('view_contacts.php', array('filter' => 'my_subscribers', 'advanced_filters' => 'false', 'contact_group' => '', 'query' => ''), $start, $stop));
 
         case 'carts':
             // Every order started in the period; the ones still incomplete

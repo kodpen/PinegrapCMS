@@ -207,7 +207,7 @@ $travel_css = implode("\n", array(
 
 return array(
     'name'        => lang('Travel Agency'),
-    'version'     => '2.1.14',
+    'version'     => '2.1.15',
     'framework'   => 'bootstrap5',
     'order'       => 83,
     'icon'        => 'bi-airplane',
@@ -249,7 +249,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Travel Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the travel agency.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

@@ -18,7 +18,7 @@ description: Task time over the Workspace API (PR #2288): GET /workspace/time (o
 ## Who may change an entry, and how?
 - Whoever may delete it: their own entry, any for staff (`ws_task_time_is_manager()`); otherwise 403.
 - `minutes` for an entry a forgotten timer left makes it billable again unless `billable` is sent (`task-timer-forgotten.md`).
-- 422 on `entry_id` for an entry on an ERP invoice draft and for a running timer.
+- 422 on `entry_id` for an entry on an ERP invoice and for a running timer. The sentence follows what the invoice does with the time (`ws_task_time_hold()`: draft, issued, gone, unbilled; `invoice_hold` on `ws_task_time_entry()`): an issued invoice keeps it for good, so nobody is sent to "Undo the tie", which is refused there (#23087).
 - Only the fields sent change (`minutes`, `worked_on`, `note`, `billable`); `note` null or `''` clears it; `worked_on` cannot be emptied nor be a day to come.
 - `ws_task_time_update_check()` (task_time.php) holds the rules; `ws_task_time_update()` runs it and writes only while the row is still off any invoice and not running. The task's time list changes an entry in place (pencil beside the trash, `can_edit`) through the panel action `ws_task_time_update`, which calls the same pair (#8563).
 - Not announced as an event (`workspace.task.time_logged` is for new time only), so the flows parity table has no line for it. Site Log: "time was changed on workspace task (N)".

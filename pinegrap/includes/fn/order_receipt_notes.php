@@ -509,10 +509,29 @@ function pg_order_receipt_notes($order_id)
             'reference_code' => $order['reference_code'],
         )),
         'account'      => ($account_contact_id > 0),
-        'url'          => URL_SCHEME . HOSTNAME_SETTING . pg_membership_entrance_url(),
+        'url'          => URL_SCHEME . HOSTNAME_SETTING . pg_order_receipt_member_path(),
     ));
 
     return $notes;
+}
+
+/**
+ * Where the receipt sends a member to type the number, in the language the
+ * receipt is written in: the page there, or the built-in screen told it.
+ *
+ * @return string path
+ */
+function pg_order_receipt_member_path()
+{
+    $path = pg_membership_entrance_url();
+
+    if (!pg_tr_active()) {
+        return $path;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+
+    return pg_tr_redirect_script_url(pg_confirm_address_path($path), pg_tr_language());
 }
 
 /**

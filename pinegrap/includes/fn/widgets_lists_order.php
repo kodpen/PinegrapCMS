@@ -31,6 +31,10 @@
 //   order.returns    the order's return requests, what the returns part
 //                    draws;
 //   order.return_lines     a return's products, keyed by ^^__return_id^^;
+//   order.withdrawals the withdrawals the customer stated online, what the
+//                    withdrawals part draws;
+//   order.withdrawal_lines a withdrawal's products, keyed by
+//                    ^^__withdrawal_id^^;
 //   order.return_deliveries the deliveries a return may still be asked
 //                    for, one request form each (the return form part);
 //   order.return_delivery_lines a delivery's products with what may go
@@ -79,8 +83,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The order's shipping method as an order page names it: a pickup with the
 // place the goods wait at, also when that location was turned off since; a
-// delivery by its name alone. $ship_to: a row with shipping_method_id and
-// shipping_method. Plain text.
+// delivery by its name alone, in the page's language. $ship_to: a row with
+// shipping_method_id and shipping_method. Plain text.
 function pg_ov_shipping_method_text(array $ship_to)
 {
     $method = (string)($ship_to['shipping_method'] ?? '');
@@ -88,7 +92,7 @@ function pg_ov_shipping_method_text(array $ship_to)
     if ($method === '' || $method_id <= 0) return $method;
     require_once PG_FUNCTIONS_DIR . '/includes/fn/stock_pickup.php';
     $place = pg_stock_pickup_location($method_id, false);
-    return $place ? pg_stock_pickup_describe($method_id, $method, false, false) : $method;
+    return $place ? pg_stock_pickup_describe($method_id, $method, false, false) : pg_tr_data_text($method);
 }
 
 // The total of an order page is what is left to pay after the gift cards,
@@ -585,6 +589,7 @@ function pg_sw_list_account_subscription_rows($account_id, $view)
             '__subscription_status'       => (string)$s['status'],
             '__subscription_status_label' => (string)$s['status_label'],
             '__subscription_tone'         => (string)$s['tone'],
+            '__subscription_quantity'     => (string)($s['quantity'] ?? ''),
             '__subscription_next'         => (string)$s['next'],
             '__subscription_price'        => (string)$s['price'],
             '__subscription_card'         => (string)$s['card'],
@@ -652,7 +657,9 @@ function pg_sw_list_account_credit_rows($account_id, $cards)
 // empty one nothing). A File Upload answer's row may carry file_html
 // (pg_pfu_order_answer_html()), drawn in place of its text. A line of more
 // pieces than forms says so in an information field of the last form, as a
-// custom layout does (pg_product_form_reviews_with_pieces_without()).
+// custom layout does (pg_product_form_reviews_with_pieces_without()); a piece
+// given back ($item's units_back: pg_orders_units_back() of the line) says so
+// in one before its answers.
 function pg_sw_list_order_item_form_rows($item, $fields, $data)
 {
     $out = array('order.item_forms' => array(), 'order.item_form_fields' => array());
@@ -664,6 +671,9 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
         $by_q[max(1, (int)$r['quantity_number'])][] = $r;
     }
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+    if (!empty($item['units_back'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+    }
     $count   = pg_product_form_pieces($item['form_quantity_type'] ?? '', $item['qty'] ?? 1, max(array_keys($by_q)));
     $name    = isset($item['form_name']) ? (string)$item['form_name'] : '';
 
@@ -680,6 +690,9 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
         // the field's name, or gets a row of its own.
         $matched = pg_product_form_answers_matched((array)$fields, isset($by_q[$q]) ? $by_q[$q] : array());
         $rows = array();
+        if (!empty($item['units_back']) && pg_order_piece_is_back($item['units_back'], $q, $count)) {
+            $rows[] = array('__field_label' => '', '__field_value_html' => '', '__field_info_html' => pg_order_piece_back_html(), '__field_is_info' => '1');
+        }
         foreach ($matched['fields'] as $f) {
             $type  = isset($f['type']) ? (string)$f['type'] : '';
             $label = isset($f['label']) ? (string)$f['label'] : '';
@@ -803,6 +816,13 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
             $gift_cards[(int)$c['order_item_id']][] = $c;
         }
     }
+    if ($data) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+        $back = pg_orders_units_back(array(db_value("SELECT order_id FROM order_items WHERE id = '" . (int)key($data) . "'")));
+        foreach ($items as $i => $item) {
+            if (isset($back[(int)$item['id']])) $items[$i]['units_back'] = $back[(int)$item['id']];
+        }
+    }
     $rows = pg_sw_list_order_item_parts_rows($items, $forms ? $fields : array(), $data, $cards ? $gift_cards : array(), $fmt_money, $fmt_date);
     if ($part_data) {
         $order_forms = pg_order_form_parts(db_value("SELECT order_id FROM order_items WHERE id = '" . (int)key($part_data) . "'"));
@@ -903,16 +923,16 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
     $rule = true;
     $deliveries = is_array($deliveries) ? $deliveries : array();
     $sent_id = (is_array($sent) && isset($sent['ship_to_id'])) ? (int)$sent['ship_to_id'] : 0;
-    $reasons = pg_return_reasons();
     $several = (count($deliveries) > 1);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exempt.php');
     foreach ($deliveries as $delivery) {
         if (!is_array($delivery)) continue;
         $id = (int)$delivery['ship_to_id'];
         $mine = ($sent_id > 0 && $sent_id === $id);
         $chosen = $mine ? (string)$sent['reason'] : '';
         $options = '<option value="">' . h(lang('Choose a reason')) . '</option>';
-        foreach ($reasons as $code => $label) {
+        foreach (pg_return_exempt_reasons((array)$delivery['lines']) as $code => $label) {
             $options .= '<option value="' . h($code) . '"' . (($chosen !== '' && (string)$code === $chosen) ? ' selected' : '') . '>' . h($label) . '</option>';
         }
         $lines = array();
@@ -930,12 +950,12 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
                 '__return_item_left'      => (string)$left,
                 '__return_item_gift_card' => !empty($line['gift_card']) ? '1' : '',
                 '__return_item_none'      => pg_sw_order_return_item_none($line),
-                '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)$line['name']))),
+                '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)pg_tr_data_text((string)$line['name'])))),
                 '__return_item_qty'       => $box['value'],
                 '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
                 // The system's own ticks (pg_sw_order_return_pieces_wire()),
-                // after how many were sent.
-                '__return_item_pieces_html' => pg_return_sent_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
+                // after how many were sent and why it has no right of withdrawal.
+                '__return_item_pieces_html' => pg_return_sent_html($line, 'small text-muted') . pg_return_exempt_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
             );
             // Money back or another variant stands under the ticks.
             $lines[count($lines) - 1]['__return_item_pieces_html'] .= $wish;
@@ -1036,6 +1056,33 @@ function pg_sw_list_order_return_rows($returns, $form)
             '__return_can_withdraw'       => !empty($return['can_withdraw']) ? '1' : '',
             '__return_label_url'          => $label,
             '__return_has_label'          => ($label !== '') ? '1' : '',
+        );
+    }
+    return $out;
+}
+
+// The rows of the withdrawals lists: array('order.withdrawals' => array(0 =>
+// rows), 'order.withdrawal_lines' => array(withdrawal id => rows)). $told:
+// pg_withdrawals_told(), whose words the classic order view writes too, raw:
+// the pass escapes them once; the reason keeps its line breaks as HTML.
+function pg_sw_list_order_withdrawal_rows($told)
+{
+    $out = array('order.withdrawals' => array(), 'order.withdrawal_lines' => array());
+    foreach ((array)$told as $row) {
+        $id = (int)$row['id'];
+        foreach ($row['lines'] as $line) {
+            $out['order.withdrawal_lines'][$id][] = array('__withdrawal_line_name' => (string)$line['name'], '__withdrawal_line_qty' => (string)(int)$line['quantity']);
+        }
+        $out['order.withdrawals'][0][] = array(
+            '__withdrawal_id'           => (string)$id,
+            '__withdrawal_title'        => (string)$row['title'],
+            '__withdrawal_stated'       => (string)$row['stated'],
+            '__withdrawal_status'       => (string)$row['status'],
+            '__withdrawal_status_label' => (string)$row['status_label'],
+            '__withdrawal_has_lines'    => $row['lines'] ? '1' : '',
+            '__withdrawal_reason'       => (string)$row['reason'],
+            '__withdrawal_reason_html'  => nl2br(h((string)$row['reason'])),
+            '__withdrawal_answered'     => (string)$row['answered'],
         );
     }
     return $out;

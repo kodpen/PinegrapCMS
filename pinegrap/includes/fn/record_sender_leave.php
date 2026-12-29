@@ -343,7 +343,7 @@ function pg_record_sender_steps(array $sender, array $target, array $was, $actor
             return db_q('UPDATE forms SET user_id = ?, contact_id = ? WHERE (id = ?) AND (user_id = ?)',
                     array($to, $was['contact'] ? (int) $target['contact_id'] : (int) $sender['contact_id'], $form_id, (int) $sender['user_id']))
                 && (mysqli_affected_rows(db::$con) === 1)
-                && (($to <= 0) || pg_record_sender_follow($form_id, (int) $sender['page_id']));
+                && (($to <= 0) || (pg_record_likes_forget_own($form_id) && pg_record_sender_follow($form_id, (int) $sender['page_id'])));
         },
         'ip_address' => function () use ($form_id) {
             return (bool) db_q('UPDATE forms SET ip_address = 0 WHERE id = ?', array($form_id));

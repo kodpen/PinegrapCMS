@@ -13,6 +13,7 @@
  * service gave no answer is settled there too
  * (includes/fn/subscription_renewal_settle.php). Refunds stay on the renewal
  * order's own screen.
+ * Staff change its product, quantity and form answers on edit_subscription.php.
  * Staff also see and choose the address the renewals are delivered to
  * (includes/fn/subscription_address_shop.php).
  *
@@ -33,6 +34,11 @@ pg_shop_part_refuse('subscriptions');
 $liveform = new liveform('view_subscriptions');
 $subscription_id = is_scalar($_GET['id'] ?? null) ? max(0, (int) $_GET['id']) : 0;
 
+// The filtered list the row was opened from: its page, its forms and their
+// reloads keep it, so the back arrow returns to that view.
+$send_to_query = pg_subscription_send_to_query();
+$list_url = pg_send_to_list_url(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php');
+
 // Another delivery address, from the row page.
 if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['action'] ?? '') === 'address')) {
     validate_token_field();
@@ -49,7 +55,7 @@ if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['action'] ?? '') === 'ad
     // A row that is gone has no page to show the error on.
     $exists = pg_subscriptions_ready() && (pg_subscription_address_row($subscription_id) !== null);
 
-    go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php' . ($exists ? '?id=' . $subscription_id : ''));
+    go($exists ? PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php?id=' . $subscription_id . $send_to_query : $list_url);
 }
 
 // Pause, resume, skip, take a skip back or cancel at the end of the period, from the row page.
@@ -72,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $liveform->add_notice(h($settled['text']));
         }
 
-        go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php?id=' . $subscription_id);
+        go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php?id=' . $subscription_id . $send_to_query);
     }
 
     $result = pg_subscription_operator_action($user, $subscription_id, $action, null, $_POST['day'] ?? null);
@@ -96,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $liveform->mark_error('_error', h($result['reason']));
     }
 
-    go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php' . (($subscription_id > 0) ? '?id=' . $subscription_id : ''));
+    go(($subscription_id > 0) ? PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php?id=' . $subscription_id . $send_to_query : $list_url);
 }
 
 $ready = pg_subscriptions_ready();
@@ -174,6 +180,15 @@ if ($subscription_id > 0) {
         array(lang('Started'), $output_date($row['created_at'])),
     );
 
+    // What the customer answered on the product's form, as the next order
+    // carries it, under the product.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_answers.php');
+    $output_answers = pg_subscription_answers_html(pg_subscription_answers_rows($row['id']));
+
+    if ($output_answers !== '') {
+        array_splice($facts, 2, 0, array(array(lang('Form answers'), $output_answers)));
+    }
+
     // A price change told to the customer, charged from its date on.
     $pending = in_array($status, array('active', 'past_due', 'paused'), true) ? pg_subscription_price_pending($row) : null;
 
@@ -230,7 +245,7 @@ if ($subscription_id > 0) {
         'pause'  => array('label' => lang('Pause'), 'icon' => 'pause-circle', 'class' => 'pg-button-quiet', 'confirm' => lang('Nothing is charged until the subscription is resumed. The customer is not e-mailed.')),
         'resume' => array('label' => lang('Resume'), 'icon' => 'play-circle', 'class' => 'pg-button-fill', 'confirm' => lang('The subscription is charged again from its next charge date.')),
         'skip'   => array('label' => lang('Skip next delivery'), 'icon' => 'skip-end-circle', 'class' => 'pg-button-quiet', 'confirm' => !in_array('skip', $actions, true) ? '' : pg_subscription_skip_question($row, $skip_date) . ' ' . lang('It can be taken back until the day before.') . ' ' . lang('The customer is not e-mailed.')),
-        'unskip' => array('label' => lang('Take back the skip'), 'icon' => 'arrow-counterclockwise', 'class' => 'pg-button-quiet', 'confirm' => !in_array('unskip', $actions, true) ? '' : pg_subscription_skip_back_question($row, $skip_date) . ' ' . lang('The customer is not e-mailed.')),
+        'unskip' => array('label' => lang('Take back the skip'), 'icon' => 'arrow-counterclockwise', 'class' => 'pg-button-quiet', 'confirm' => !in_array('unskip', $actions, true) ? '' : pg_subscription_skip_back_shop_question($row, $skip_date)),
         'cancel' => array('label' => lang('Cancel at the end of the period'), 'icon' => 'x-circle', 'class' => 'pg-button-danger', 'confirm' => ($status !== 'past_due')
             ? lang('Nothing more is charged. The subscription runs until the end of the period already paid, and the customer is e-mailed. This cannot be undone.')
             : lang('Nothing more is charged and the subscription ends; the customer is e-mailed. This cannot be undone.')),
@@ -241,7 +256,7 @@ if ($subscription_id > 0) {
     foreach ($actions as $action) {
         $button = $buttons[$action];
         $form = '
-                <form action="view_subscriptions.php?id=' . (int) $row['id'] . '" method="post" class="d-inline-block disable_shortcut">
+                <form action="view_subscriptions.php?id=' . (int) $row['id'] . h($send_to_query) . '" method="post" class="d-inline-block disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . (int) $row['id'] . '">
                     <input type="hidden" name="action" value="' . h($action) . '">' . ((pg_subscription_skip_shown_day($row, $action) !== '') ? '
@@ -256,6 +271,15 @@ if ($subscription_id > 0) {
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
+    $changed = pg_subscription_line_ready() ? call_user_func(pg_subscription_change_io()['read'], (int) $row['id']) : null;
+
+    if (is_array($changed) && (pg_subscription_change_refusal($changed) === '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+        $output_secondary .= '
+                <a class="pg-button pg-button-quiet" href="' . h(pg_subscription_change_shop_url($row['id']) . $send_to_query) . '"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>' . h(lang('Change product or quantity')) . '</a>';
+    }
+
     $output_address = '';
 
     if ($address !== null) {
@@ -267,7 +291,7 @@ if ($subscription_id > 0) {
     $output_events = '';
 
     foreach ($record['events'] as $event) {
-        $label = pg_subscription_operator_event_label((string) $event['kind']);
+        $label = pg_subscription_operator_event_label((string) $event['kind'], (string) $event['detail']);
         $output_events .= '
                             <tr>
                                 <td class="text-nowrap">' . h(get_absolute_time(array('timestamp' => (int) $event['created_at'], 'format' => 'plain_text'))) . '</td>
@@ -290,17 +314,21 @@ if ($subscription_id > 0) {
                             </tr>';
     }
 
+    // The renewal waits for a card the customer saves again.
+    $output_card_unknown = (in_array($status, array('active', 'past_due', 'paused'), true) && (pg_subscriptions_card_unknown(array((int) $row['id'])) !== array())) ? '
+            <div class="alert theme-warning" role="status">' . h(pg_subscription_card_unknown_note((string) $row['driver'])) . '</div>' : '';
+
     // A refused payment number opens its dialog again, with what was typed.
     $output_held = pg_subscription_settle_html($user, $row['id'], $liveform->check_field_error('payment_number') ? (string) $liveform->get_field_value('payment_number') : null);
 
     $title = lang('Subscription') . ' #' . (int) $row['id'];
-    $breadcrumb[] = array('label' => lang('Subscriptions'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_subscriptions.php');
+    $breadcrumb[] = array('label' => lang('Subscriptions'), 'url' => $list_url);
     $breadcrumb[] = array('label' => $title);
-    $cancel_url = 'view_subscriptions.php';
+    $cancel_url = pg_send_to_url('view_subscriptions.php');
     $cancel_title = lang('Subscriptions');
 
     $output_content = '
-            ' . pg_screen_toolbar(array('primary' => $output_primary, 'secondary' => $output_secondary)) . $output_held . '
+            ' . pg_screen_toolbar(array('primary' => $output_primary, 'secondary' => $output_secondary)) . $output_card_unknown . $output_held . '
             <div class="card pg-card my-7">
                 <div class="card-body">
                     <dl class="row mb-0">' . $output_facts . '
@@ -368,6 +396,7 @@ if ($subscription_id > 0) {
     }
 
     $unmailed = false;
+    $card_unknown = pg_subscriptions_card_unknown(array_column($rows, 'id'));
 
     foreach (pg_subscription_rows_price_pending($rows) as $row) {
         $id = (int) $row['id'];
@@ -382,14 +411,16 @@ if ($subscription_id > 0) {
         $list_rows[] = array(
             'id' => $id,
             'cells' => array(
-                'subscription' => pg_list_cell('<a href="view_subscriptions.php?id=' . $id . '" data-pg-open aria-label="' . h(lang('Subscription') . ' #' . $id) . '">#' . $id . '</a>', 'align-middle', array('data-pg-sort-value' => $id)),
+                'subscription' => pg_list_cell('<a href="' . h('view_subscriptions.php?id=' . $id . '&send_to=' . urlencode(REQUEST_URL)) . '" data-pg-open aria-label="' . h(lang('Subscription') . ' #' . $id) . '">#' . $id . '</a>', 'align-middle', array('data-pg-sort-value' => $id)),
                 'customer' => pg_list_cell($output_customer($row)),
                 'product' => pg_list_cell(pg_subscription_operator_product_html($row)),
                 'amount' => $amount,
                 'period' => pg_list_cell(h(pg_subscription_operator_period_label((string) $row['period']))),
                 // A running row without a next charge waits for a renewal's outcome.
                 'status' => pg_list_cell($output_status($status) . (pg_subscription_renewal_is_held($row, (string) $row['driver'])
-                    ? '<div class="small fg-secondary">' . h(lang('Renewal payment not settled')) . '</div>' : '')),
+                    ? '<div class="small fg-secondary">' . h(lang('Renewal payment not settled')) . '</div>' : '')
+                    . ((isset($card_unknown[$id]) && in_array($status, array('active', 'past_due', 'paused'), true))
+                    ? '<div class="small fg-secondary">' . h(lang('Card has to be saved again')) . '</div>' : '')),
                 // The day of the next charge, as the screen shows it.
                 'next_charge' => pg_list_cell_export(pg_list_cell($output_date($next), 'align-middle', array('data-pg-sort-value' => $next)), 'date', $next ?: null),
                 'card' => pg_list_cell(h((string) $row['card_last4'])),

@@ -1952,9 +1952,12 @@ function erp_stock_shortage_rows(array $moves, array $changed)
  * @param array  $rows        erp_stock_shortage_rows()
  * @param string $place       the stock location the goods left, '' without locations
  * @param string $counts_url  the Stock counts screen
+ * @param string $after       what took the goods out: '' a document returned or
+ *                            cancelled, 'make_undone', or 'make_saved' for the
+ *                            goods a new make used
  * @return array  HTML, empty when nothing was short
  */
-function erp_stock_shortage_texts(array $rows, $place, $counts_url)
+function erp_stock_shortage_texts(array $rows, $place, $counts_url, $after = '')
 {
     if (!$rows) {
         return array();
@@ -1975,8 +1978,15 @@ function erp_stock_shortage_texts(array $rows, $place, $counts_url)
                 'vars' => array($row['name'], $missing, $asked, $taken))));
     }
 
-    $texts[] = h(lang('If you enter these goods again on a new invoice, the stock will be too high by the missing pieces. Correct it with a stock count.'))
-        . ' <a href="' . h($counts_url) . '">' . h(lang('Stock counts')) . '</a>';
+    if ($after === 'make_saved') {
+        $todo = lang('The make keeps the quantities you entered. Count these goods and correct their stock with a stock count.');
+    } elseif ($after === 'make_undone') {
+        $todo = lang('If you enter this make again, the stock will be too high by the missing pieces. Correct it with a stock count.');
+    } else {
+        $todo = lang('If you enter these goods again on a new invoice, the stock will be too high by the missing pieces. Correct it with a stock count.');
+    }
+
+    $texts[] = h($todo) . ' <a href="' . h($counts_url) . '">' . h(lang('Stock counts')) . '</a>';
 
     return $texts;
 }
@@ -2022,7 +2032,8 @@ function erp_stock_sale_short_rows(array $moves, array $changed)
 /**
  * The same of a draft's lines against the stock now, the lines of one product
  * added up. Only what issuing it would count: tracked products in whole
- * units; a bundle's parts are known once it is issued. Pure.
+ * units; a bundle by its parts, which erp_stock_draft_part_lines() puts in its
+ * place. Pure.
  *
  * @param array $lines  product_id, product_name, product_sku, quantity,
  *                      inventory, inventory_quantity, backorder, bundle
@@ -2051,6 +2062,41 @@ function erp_stock_draft_short_rows(array $lines)
     return array_filter($rows, function ($row) {
         return $row['taken'] < $row['asked'];
     });
+}
+
+/**
+ * A draft's lines with each bundle line replaced by its parts, as issuing the
+ * draft would move them. A bundle with no contents moves nothing. Pure.
+ *
+ * @param array $lines     see erp_stock_draft_short_rows()
+ * @param array $contents  pg_bundle_items_of() of the bundles on the lines
+ * @return array
+ */
+function erp_stock_draft_part_lines(array $lines, array $contents)
+{
+    $out = array();
+
+    foreach ($lines as $line) {
+        if ((int) ($line['bundle'] ?? 0) !== 1) {
+            $out[] = $line;
+            continue;
+        }
+
+        foreach ($contents[(int) $line['product_id']] ?? array() as $part) {
+            $out[] = array(
+                'product_id' => $part['product_id'],
+                'product_name' => $part['short_description'],
+                'product_sku' => $part['name'],
+                'quantity' => (float) $line['quantity'] * max(1, (int) $part['quantity']),
+                'inventory' => $part['inventory'],
+                'inventory_quantity' => $part['inventory_quantity'],
+                'backorder' => $part['backorder'],
+                'bundle' => 0,
+            );
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -2131,6 +2177,10 @@ function erp_stock_draft_short_warnings($invoice)
         INNER JOIN products p ON p.id = l.product_id
         WHERE l.invoice_id = '" . (int) $invoice['id'] . "'
         ORDER BY l.line_no ASC, l.id ASC");
+    $bundle_ids = array_column(array_filter($lines, function ($line) {
+        return (int) ($line['bundle'] ?? 0) === 1;
+    }), 'product_id');
+    $lines = $bundle_ids ? erp_stock_draft_part_lines($lines, pg_bundle_items_of($bundle_ids)) : $lines;
     $place = '';
 
     // The invoice takes its goods from the default location.

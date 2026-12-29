@@ -231,7 +231,7 @@ function test_storefront_cart_answer_has_the_documented_keys()
 {
 	$schema = api_storefront_cart_schema();
 	$line = api_storefront_cart_line_present(array('id' => '4', 'product_id' => '70', 'product_name' => 'CHAIR', 'name' => 'Chair', 'quantity' => '3', 'price' => '29995',
-		'added_by_offer' => '0', 'saved_for_later' => '1', 'ship_to_id' => '0', 'notes' => 'STAFF'), '7424');
+		'added_by_offer' => '0', 'saved_for_later' => '1', 'ship_to_id' => '0', 'notes' => 'STAFF'), '7424', array(), 1);
 
 	pg_assert_same(array_keys($schema['lines'][0]), array_keys($line));
 	pg_assert_same(array(3, 29995, 89985, 7424, true, null), array($line['quantity'], $line['unit_price'], $line['total'], $line['tax'], $line['saved_for_later'], $line['recipient_id']));

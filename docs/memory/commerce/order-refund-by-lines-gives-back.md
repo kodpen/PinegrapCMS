@@ -21,4 +21,7 @@ module: order_refund_rights
 - An amount names no line and takes nothing back; the box says so when the order gave something. All of the money cancels the order, which takes everything back.
 - An invoice whose lines do not match the order's: nothing can be told apart, nothing is taken, and the box says it.
 
+## What does a return of the same pieces suggest?
+- Nothing more for them (`pg_return_units_open()`, `went` of the plan, #22680): `untried-shop-work-hunt.md`.
+
 Tests: `tests/order_refund_rights_test.php`, `tests/refund_follow_ups_test.php`. Related: docs/memory/commerce/order-returns-refund.md, docs/memory/commerce/order-cancel-folder-access.md, docs/memory/commerce/order-cancel-membership-days.md, docs/memory/commerce/order-cancel-gift-cards.md

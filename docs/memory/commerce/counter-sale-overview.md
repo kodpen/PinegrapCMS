@@ -9,6 +9,7 @@ description: Start file of the counter sale notes (Create Order, add_order.php, 
 ## Which note holds what?
 - The cart and what completion writes, quantities 0 to 9999, the stock limit: `counter-sale-cart-session.md`.
 - A sale completed whose answer was lost on the line, told again: `sales-reps-hunt.md`.
+- The line drops while products are scanned: `counter-sale-lost-line.md`.
 - Cash rounded to the smallest coin: `counter-sale-cash-rounding.md`.
 - Cash received short of the total, the next product's quantity: `counter-sale-cash-and-add-quantity.md`.
 - Which contacts a sale may be made to: `counter-sale-contact-rule.md`.
@@ -26,6 +27,7 @@ description: Start file of the counter sale notes (Create Order, add_order.php, 
 - Goods brought back, recorded by staff: `counter-sale-returns.md`.
 - A product that requires another (a deposit): `counter-sale-required-product.md`.
 - A customer's list of codes and quantities pasted at once: `counter-sale-pasted-list.md`.
+- A pre-order whose day is still to come is refused, in 2026.11.0: `counter-sale-preorder.md`.
 - A ticket of an event and its date: `counter-sale-event-date.md`.
 - What the second bug hunt fixed and read clean: `counter-sale-2-hunt.md`.
 

@@ -14,7 +14,7 @@ module: booking_resources
 - Checked and written by the routes' functions, a refusal caught by `ws_ai_setting_call()`, so Settings, the API and a card refuse in the same words.
 
 ## How does an assistant close a room for some hours?
-- With `closed_hours`, "2027-01-05 09:00-12:00" a line (without hours the whole day). `ws_ai_br_sent()` takes them out of the days the room has, or of the list sent beside them, before the proposal is kept: the change holds `days_out_of_use` alone, and so do the stale check and Undo.
+- With `closed_hours`, "2027-01-05 09:00-12:00" a line (without hours the whole day). `ws_ai_br_sent()` takes them out of the days the room has, or of the list sent beside them, before the proposal is kept: the change holds `days_out_of_use` alone, and so do the stale check and Undo. The stale check leaves out the days gone by since the proposal (`ws_ai_br_days_since()`, #22704).
 - Why (#21932): days out of use keep the hours a room can still be booked in. Told "closed 09:00-12:00", the model wrote those there, the card repeated them without a word, and the room was open in the maintenance alone.
 - Hours in `days_out_of_use` without the word "open" are refused, with a sentence that names both fields. A line stored bare before that still reads as open.
 - The card, its before and after, and the decision say it in words (`ws_ai_br_days_text()`): "5 January 2027: open only 09:00-12:00", "closed all day", in the site's date order and clock.

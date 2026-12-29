@@ -122,7 +122,7 @@ function ws_ai_agenda_kinds($bookings = null)
             ),
             'tier3'      => array('status', 'reason', 'staff_id', 'start_at', 'notify'),
             'ask_always' => true,
-            'guide'      => 'A new one books a free time: service_id, staff_id (0 where nobody takes it), start_at in the site\'s time zone (free: read_module booking_times or GET /bookings/slots), name, an e-mail or a phone, and always status: confirmed (mails the customer) or requested. update sets status: confirmed, no_show or done (both from its start) or cancelled (reason goes to its notes; the customer is told); or, apart from a status, moves it: staff_id hands it over (name it first), start_at is its new time (whole-day service: the day alone); the customer is mailed unless notify is false. email (no fields) sends its customer its link again: say that the customer gets the e-mail, never write the address. Money back: a chain that cancels it, then refunds its order_id; without an order_id nothing was paid for it: say so, propose the cancellation alone, look for no order and ask for no number. Its customer is changed on the agenda',
+            'guide'      => 'A new one books a free time: service_id, staff_id (0 where nobody takes it), start_at in the site\'s time zone (free: read_module booking_times or GET /bookings/slots), name, an e-mail or a phone, and always status: confirmed (mails the customer) or requested. update sets status: confirmed, no_show or done (both from its start) or cancelled (reason goes to its notes; the customer is told; its unpaid deposit order is cancelled too); or, apart from a status, moves it: staff_id hands it over (name it first), start_at is its new time (whole-day service: the day alone); the customer is mailed unless notify is false. email (no fields) sends its customer its link again: say that the customer gets the e-mail, never write the address. Money back: a chain that cancels it, then refunds its order_id; without an order_id nothing was paid for it: say so, propose the cancellation alone, look for no order and ask for no number. Its customer is changed on the agenda',
         );
     }
 
@@ -323,9 +323,9 @@ function ws_ai_agenda_calendar_refusal($action, $values, $taken = false, $events
 
 /**
  * Whether a new submission may be made from these answers: each named field
- * is a text field of the form (text box, text area, e-mail address) with a
+ * is a text, a date, a time or a choice (ws_answer_fills()) with a
  * valid address where it takes one, and a completed record leaves no
- * required field empty. Fields of other kinds (choices, dates) are
+ * required field empty. Fields of other kinds (a single check box, files) are
  * filled on the submitted form's screen. Pure but for lang().
  *
  * @param array $fields   the form's writable fields (pg_submitted_form_fields())
@@ -336,17 +336,19 @@ function ws_ai_agenda_calendar_refusal($action, $values, $taken = false, $events
  */
 function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
     $text = array();
 
     foreach ((array) $fields as $field) {
-        if (in_array((string) $field['type'], array('text box', 'text area', 'email address'), true) && ((string) $field['name'] !== '') && !isset($text[(string) $field['name']])) {
+        if (ws_answer_fills($field) && ((string) $field['name'] !== '') && !isset($text[(string) $field['name']])) {
             $text[(string) $field['name']] = $field;
         }
     }
 
     foreach ((array) $answers as $name => $answer) {
         if (!isset($text[(string) $name])) {
-            return lang(array('string' => '{var:1} is no text field of this form. Fill it on the submitted form\'s screen.', 'vars' => array((string) $name)));
+            return lang(array('string' => '{var:1} is no field of this form that is filled here. Fill it on the submitted form\'s screen.', 'vars' => array((string) $name)));
         }
 
         if (((string) $text[(string) $name]['type'] === 'email address') && ((string) $answer !== '') && !filter_var((string) $answer, FILTER_VALIDATE_EMAIL)) {
@@ -362,7 +364,16 @@ function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files 
         if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '') && empty($files[(string) $field['name']]['id']) && empty($files[(string) $field['name']]['canvas'])) {
             $caption = trim((string) ($field['label'] ?? '')) !== '' ? trim((string) $field['label']) : (string) $field['name'];
 
-            return lang(array('string' => '{var:1} is required.', 'vars' => $caption));
+            // A choice of several is answered here, so its choices are said.
+            if (ws_answer_is_several($field)) {
+                return lang(array('string' => '{var:1} is required.', 'vars' => $caption)) . ' ' . ws_answer_options_said($field['options']);
+            }
+
+            // Completing a stored one leaves a person's statement empty
+            // (ws_change_form_left()): the way on for whoever cannot tick it.
+            return lang(array('string' => '{var:1} is required.', 'vars' => $caption)) . (((string) $field['type'] === 'check box')
+                ? ' ' . lang('Add the submission with complete: false first and complete it afterwards: a single box is then left empty.')
+                : (((string) $field['type'] === 'file upload') ? ' ' . ws_change_form_file_road($field['name']) : ''));
         }
     }
 
@@ -697,9 +708,10 @@ function ws_change_write_booking($viewer, $action, $record, $values)
     }
 
     pg_booking_agenda_audit(($status === 'cancelled') ? 'cancel' : 'update', $id, $record, (array) db_item("SELECT * FROM bookings WHERE id = '" . $id . "'"));
-    pg_booking_agenda_move_announce($record, $status, $now);
+    pg_booking_agenda_move_announce($record, $status, $now, array('user_id' => (int) $viewer['id']));
+    $order = ($status === 'cancelled') ? pg_booking_cancel_order_notice(pg_booking_cancel_order_result($id)) : null;
 
-    return array('ok' => true, 'error' => '', 'id' => $id);
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => ($order === null) ? '' : $order['text']);
 }
 
 /* ---------------------------------------------------------------------------
@@ -809,6 +821,8 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
     $fields = array_filter($all, function ($field) {
         return pg_submitted_form_field_writable($field, true);
     });
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+    $fields = ws_answer_fields_optioned($fields, (int) $form['page_id']);
 
     $answers = (array) ($values['answers'] ?? array());
     $refusal = ws_ai_agenda_form_answers_refusal($fields, $answers, !array_key_exists('complete', $values) || !empty($values['complete']), (array) ($values['files'] ?? array()));
@@ -818,6 +832,16 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
 
     if ($refusal !== '') {
         return $refusal;
+    }
+
+    $options = ws_answer_options((int) $form['page_id']);
+
+    foreach ($fields as $field) {
+        $refusal = ws_answer_choice_refusal($options[(int) $field['id']] ?? null, (string) ($answers[(string) $field['name']] ?? ''), (string) $field['name'], ws_answer_is_several($field));
+
+        if ($refusal !== '') {
+            return $refusal;
+        }
     }
 
     // A rows field takes only records no other record keeps, of a form the
@@ -889,9 +913,12 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
     $liveform = new liveform('ws_form_submission', $form_id);
     $liveform->remove_form();
 
-    foreach ((array) $fields as $field) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+
+    foreach (ws_answer_fields_optioned($fields, $form_id) as $field) {
         if (array_key_exists((string) $field['name'], (array) ($values['answers'] ?? array()))) {
-            $liveform->assign_field_value($field['id'], (string) $values['answers'][(string) $field['name']]);
+            $answer = (string) $values['answers'][(string) $field['name']];
+            $liveform->assign_field_value($field['id'], (ws_answer_is_several($field) && ($answer !== '')) ? ws_answer_lines($answer) : $answer);
         }
     }
 

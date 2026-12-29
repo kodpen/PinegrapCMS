@@ -126,6 +126,7 @@ function api_form_present($row, $fields = null, $facts = null) {
 		'url'     => URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($row['page_name']),
 		'title'   => isset($row['page_title']) ? (string)$row['page_title'] : '',
 		'field_count'      => (int)$row['field_count'],
+		'takes_submissions' => !empty($row['takes_submissions']),
 		'submission_count' => isset($row['submission_count']) ? (int)$row['submission_count'] : 0,
 		'last_submission_at' => (isset($row['last_submission']) && (int)$row['last_submission'] > 0)
 			? api_time($row['last_submission'])
@@ -172,7 +173,8 @@ function api_form_present($row, $fields = null, $facts = null) {
 //   record_url_pattern  where a record of the form is read on the site, from
 //                       the first public page with a designed record view of
 //                       the form (pg_ap_record_page()), else the first public
-//                       classic form item view page; null when no public page
+//                       classic form item view page (its records are named
+//                       under the list that opens it); null when no public page
 //                       shows them.
 function api_form_facts($page_id, $page_folder, $page_style) {
 
@@ -212,7 +214,7 @@ function api_form_facts($page_id, $page_folder, $page_style) {
 
 	if ($record_page !== null) {
 
-		$pattern = api_form_record_url_pattern(URL_SCHEME . HOSTNAME_SETTING . PATH, $record_page['page_name'], $record_page['pretty']);
+		$pattern = api_form_record_url_pattern(URL_SCHEME . HOSTNAME_SETTING . PATH, $record_page[$record_page['pretty'] ? 'named_page' : 'page_name'], $record_page['pretty']);
 
 	}
 
@@ -228,6 +230,10 @@ function api_form_facts($page_id, $page_folder, $page_style) {
 // answers for them by their names (pretty): the first public page with a
 // designed record view of the form (pg_ap_record_page()), else the first
 // public classic form item view page. Null when no public page shows them.
+// named_page is the page the names stand under: a designed record page
+// answers for them itself, a classic one by the code alone, its names under
+// the classic list that opens it (api_form_classic_list_page()). With no such
+// list the records have no named address.
 // Asked once per form per request.
 function api_form_record_page($form_page_id) {
 
@@ -247,10 +253,13 @@ function api_form_record_page($form_page_id) {
 
 		}
 
+		$named = ($page === null) ? null : (string)($page['named_page'] ?? $page['page_name']);
+
 		$pages[$form_page_id] = ($page === null) ? null : array(
-			'page_id'   => (int)$page['page_id'],
-			'page_name' => (string)$page['page_name'],
-			'pretty'    => pg_sw_record_named_on_page((int)$page['page_id'], $form_page_id)
+			'page_id'    => (int)$page['page_id'],
+			'page_name'  => (string)$page['page_name'],
+			'named_page' => $named,
+			'pretty'     => ($named !== '') && pg_sw_record_named_on_page((int)$page['page_id'], $form_page_id)
 		);
 
 	}
@@ -279,27 +288,17 @@ function api_form_submission_url($row) {
 
 	}
 
-	return pg_sw_record_url($page['page_name'], $row['reference_code'], isset($row['address_name']) ? $row['address_name'] : '', $page['pretty'], URL_SCHEME . HOSTNAME_SETTING . PATH);
+	$address_name = isset($row['address_name']) ? trim((string)$row['address_name']) : '';
+
+	$named = $page['pretty'] && ($address_name !== '');
+
+	return pg_sw_record_url($page[$named ? 'named_page' : 'page_name'], $row['reference_code'], $address_name, $named, URL_SCHEME . HOSTNAME_SETTING . PATH);
 
 }
 
-// The first classic form item view page that shows a form's records to
-// everyone: in a public folder (not archived, not the drafts, not in the
-// bin) and not limited to the record's own submitter. The same rule
-// pg_ap_record_page() applies to a designed record view. Null when none.
-function api_form_classic_record_page($form_page_id) {
-
-	$binned = function_exists('pg_designer_not_binned_sql') ? pg_designer_not_binned_sql('page.page_folder') : '';
-
-	$pages = api_rows("SELECT DISTINCT page.page_id, page.page_name, page.page_folder
-		FROM form_item_view_pages
-		INNER JOIN page ON page.page_id = form_item_view_pages.page_id
-		INNER JOIN folder ON page.page_folder = folder.folder_id
-		WHERE form_item_view_pages.custom_form_page_id = '" . (int)$form_page_id . "'
-			AND form_item_view_pages.submitter_security = '0'
-			AND page.page_type = 'form item view'
-			AND folder.folder_archived = '0'" . $binned . "
-		ORDER BY page.page_id ASC");
+// The first of these pages every visitor may open: not a draft, in a public
+// folder. $pages: rows with page_id, page_name and page_folder. Null when none.
+function api_form_first_public_page($pages) {
 
 	foreach ($pages as $page) {
 
@@ -316,6 +315,51 @@ function api_form_classic_record_page($form_page_id) {
 	}
 
 	return null;
+
+}
+
+// The name of the first public classic list that opens a form's records on
+// this classic record page: /<list>/<record's name> is the address get_page.php
+// answers. '' when there is none.
+function api_form_classic_list_page($record_page_id, $form_page_id) {
+
+	$binned = function_exists('pg_designer_not_binned_sql') ? pg_designer_not_binned_sql('page.page_folder') : '';
+
+	$page = api_form_first_public_page(api_rows("SELECT page.page_id, page.page_name, page.page_folder
+		FROM form_list_view_pages
+		INNER JOIN page ON page.page_id = form_list_view_pages.page_id
+		INNER JOIN folder ON page.page_folder = folder.folder_id
+		WHERE form_list_view_pages.form_item_view_page_id = '" . (int)$record_page_id . "'
+			AND form_list_view_pages.custom_form_page_id = '" . (int)$form_page_id . "'
+			AND form_list_view_pages.collection = 'a'
+			AND page.page_type = 'form list view'
+			AND folder.folder_archived = '0'" . $binned . "
+		ORDER BY page.page_id ASC"));
+
+	return ($page === null) ? '' : $page['page_name'];
+
+}
+
+// The first classic form item view page that shows a form's records to
+// everyone: in a public folder (not archived, not the drafts, not in the
+// bin) and not limited to the record's own submitter. The same rule
+// pg_ap_record_page() applies to a designed record view. named_page: the list
+// its records' names stand under, '' for none. Null when no page fits.
+function api_form_classic_record_page($form_page_id) {
+
+	$binned = function_exists('pg_designer_not_binned_sql') ? pg_designer_not_binned_sql('page.page_folder') : '';
+
+	$page = api_form_first_public_page(api_rows("SELECT DISTINCT page.page_id, page.page_name, page.page_folder
+		FROM form_item_view_pages
+		INNER JOIN page ON page.page_id = form_item_view_pages.page_id
+		INNER JOIN folder ON page.page_folder = folder.folder_id
+		WHERE form_item_view_pages.custom_form_page_id = '" . (int)$form_page_id . "'
+			AND form_item_view_pages.submitter_security = '0'
+			AND page.page_type = 'form item view'
+			AND folder.folder_archived = '0'" . $binned . "
+		ORDER BY page.page_id ASC"));
+
+	return ($page === null) ? null : $page + array('named_page' => api_form_classic_list_page($page['page_id'], $form_page_id));
 
 }
 
@@ -796,6 +840,9 @@ function api_form_submission_present($row, $values) {
 		// A public record's own SEO score (includes/fn/seo_record.php), set
 		// by the handler beside the row; null when it has none.
 		'seo_score'         => isset($row['seo_score']) ? (int)$row['seo_score'] : null,
+		// How many members like the record (pg_record_like_counts()), set by
+		// the handler beside the row.
+		'like_count'        => isset($row['like_count']) ? (int)$row['like_count'] : 0,
 		'values'            => $values
 	);
 
@@ -927,7 +974,7 @@ function api_forms_list_for($owner, $params) {
 
 	$out = array();
 
-	foreach (api_form_rows_with_names($rows, $owner) as $row) {
+	foreach (api_form_rows_taking(api_form_rows_with_names($rows, $owner)) as $row) {
 
 		$out[] = api_form_present($row);
 
@@ -1066,6 +1113,25 @@ function api_form_rows_with_names($rows, $owner) {
 
 }
 
+// Marks the listed pages POST /forms/{id}/submissions takes: fields may stand
+// on a page that is no form (any more), whose type was changed.
+function api_form_rows_taking($rows) {
+
+	$ids = implode(',', array_map('intval', array_column($rows, 'page_id')));
+
+	$taking = array_column(api_rows("SELECT page.page_id FROM page
+		WHERE page.page_id IN (" . $ids . ") AND " . pg_form_page_sql('page')), 'page_id', 'page_id');
+
+	foreach ($rows as $index => $row) {
+
+		$rows[$index]['takes_submissions'] = isset($taking[(int)$row['page_id']]);
+
+	}
+
+	return $rows;
+
+}
+
 // One form, with its fields.
 function api_forms_get($params) {
 
@@ -1104,7 +1170,7 @@ function api_forms_get_for($owner, $params) {
 
 	}
 
-	$row = api_form_rows_with_names(array($row), $owner)[0];
+	$row = api_form_rows_taking(api_form_rows_with_names(array($row), $owner))[0];
 
 	$fields = api_form_fields_present($id);
 
@@ -1635,6 +1701,8 @@ function api_form_submissions_for($owner, $params) {
 
 	$tickets = pg_order_made_states($ids);
 
+	$likes = pg_record_like_counts($ids);
+
 	foreach ($rows as $row) {
 
 		$key = (int)$row['id'];
@@ -1646,6 +1714,8 @@ function api_form_submissions_for($owner, $params) {
 		$row['ticket'] = isset($tickets[$key]) ? $tickets[$key] : null;
 
 		$row['seo_score'] = isset($seo_scores[$key]) ? $seo_scores[$key] : null;
+
+		$row['like_count'] = isset($likes[$key]) ? $likes[$key] : 0;
 
 		$out[] = api_form_submission_present($row, api_form_submission_values_out($row, isset($values[$key]) ? $values[$key] : array(), false, $owner));
 
@@ -1745,6 +1815,10 @@ function api_form_submission_owned($form_id, $submission_id, $owner) {
 	$seo_scores = pg_seo_record_scores(array((int)$row['id']), true);
 
 	$row['seo_score'] = isset($seo_scores[(int)$row['id']]) ? $seo_scores[(int)$row['id']] : null;
+
+	$likes = pg_record_like_counts(array((int)$row['id']));
+
+	$row['like_count'] = isset($likes[(int)$row['id']]) ? $likes[(int)$row['id']] : 0;
 
 	return $row;
 
@@ -2007,6 +2081,8 @@ function api_form_submission_update($params) {
 	// includes/fn/record_revisions.php).
 	$revision_before = pg_record_revision_before($id);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answer_replace.php');
+
 	$replaced = empty($params['values_was']) ? array() : api_form_replaced_items($fields, $params['values_was'], $answers, $uploads,
 		api_rows("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . $id . "' ORDER BY id"));
 
@@ -2020,12 +2096,9 @@ function api_form_submission_update($params) {
 
 		}
 
-		api_exec("DELETE FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . $field_id . "'");
+		if (!pg_form_answer_replace($id, $field_id, api_form_answer_rows($field, $answers[$field_id]))) {
 
-		foreach (api_form_answer_rows($field, $answers[$field_id]) as $data) {
-
-			api_exec("INSERT INTO form_data (form_id, form_field_id, data, name, type)
-				VALUES ('" . $id . "', '" . $field_id . "', '" . escape($data['data']) . "', '" . escape($data['name']) . "', '" . escape($data['type']) . "')");
+			api_query_stop(lang('A system error occurred.'));
 
 		}
 
@@ -2097,6 +2170,9 @@ function api_form_submission_update($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
 	pg_form_status_keep($id, (string)$row['reference_code'], $row['complete'], $complete_after);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+	pg_form_app_saved($id, (string)$row['reference_code'], $app['name']);
 
 	log_activity(lang(array(
 		'string' => 'The submitted form ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
@@ -2650,6 +2726,9 @@ function api_form_submission_revision_restore($params) {
 
 		$revision_no = pg_record_revision_after($id, $revision_before, 'restore', (int)$app['owner']['id']);
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+		pg_form_app_saved($id, (string)$row['reference_code'], $app['name']);
+
 		log_activity(lang(array(
 			'string' => 'Revision {var:1} of the submitted form ({var:2}) was restored through the API by the application {var:3} (key {var:4}).',
 			'vars'   => array((int)$revision['revision_no'], (string)$row['reference_code'], $app['name'], $app['api_key'])
@@ -2981,6 +3060,8 @@ function api_form_update_address_values($fields, $kinds, $answers, $stored) {
 // $fields   pg_submitted_form_fields() of its form
 // $answers  the update's typed answers, field id => value
 function api_form_update_address_refusal($row, $fields, $answers) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
 	$page_id = (int)$row['page_id'];
 
@@ -3814,6 +3895,9 @@ function api_form_submission_create($params) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+	pg_form_app_saved((int)$created['id'], (string)$created['reference_code'], $app['name']);
+
 	if ($complete) {
 
 		pg_cf_quiz_rescore($created['id']);
@@ -3952,6 +4036,7 @@ function api_form_schema() {
 		'url'                => 'string',
 		'title'              => 'string',
 		'field_count'        => 'integer',
+		'takes_submissions'  => 'boolean',
 		'submission_count'   => 'integer',
 		'last_submission_at' => 'datetime?',
 		'form_name'          => 'string',
@@ -4086,6 +4171,7 @@ function api_form_submission_schema() {
 		'preview_kind'      => 'string',
 		'answered'          => 'boolean',
 		'seo_score'         => 'integer?',
+		'like_count'        => 'integer',
 		'values'            => array(array(
 			'field_id' => 'integer',
 			'name'     => 'string',

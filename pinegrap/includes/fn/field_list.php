@@ -318,6 +318,10 @@ function pg_field_quick_update($id, $field, $value, array $context)
         }
     }
 
+    if (($context['form_type'] === 'product') && function_exists('pg_tr_owner_auto_saved')) {
+        pg_tr_owner_auto_saved('product', (int) $context['product_id'], (int) $context['user_id']);
+    }
+
     log_activity(lang(array('string' => '{var:1} field ({var:2}) on {var:1} ({var:3}) was modified', 'vars' => array((pg_field_form_type_name($context['form_type']) ?: 'product form'), ($field === 'name') ? $value : $row['name'], (string) ($context['form_name'] ?? '')))), $_SESSION['sessionusername'] ?? '');
 
     $rows = pg_field_list_rows($context['filter'], $id);

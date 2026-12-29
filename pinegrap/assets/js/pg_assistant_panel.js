@@ -717,9 +717,12 @@
                     // With "Also as a picture", a frame beside it.
                     lookPicture: watch.frame,
                     // The values an answer writes into this screen, and
-                    // their card (pg_assistant_fill.js).
-                    under: function (item) {
-                        return window.pgAssistantFill ? pgAssistantFill.under(item, column, pgAssistantTalk.send) : null;
+                    // their card (pg_assistant_fill.js). told: the server has
+                    // the report, for the talk's other tabs.
+                    under: function (item, told) {
+                        return window.pgAssistantFill ? pgAssistantFill.under(item, column, function (sent) {
+                            return pgAssistantTalk.send(sent).done(told);
+                        }) : null;
                     },
                     // Lines asked in the Studio, the canvas or the dashboard
                     // fold.
@@ -931,7 +934,8 @@
                     talk.focus();
                 }
             },
-            // ref: a record's tag for the field, put there at once when the
+            // ref: a record's tag for the field, or several picked records'
+            // (PGWsRefDrag.gather()), put there at once when the
             // talk is drawn, else once it is.
             ask: function (ref, from) {
                 tagWanted = ref || null;

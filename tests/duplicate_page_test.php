@@ -71,3 +71,20 @@ function test_duplicate_page_comment_records()
 
 	pg_assert_contains("pg_comment_refresh_record_info(\$new_page['id'], 'submitted_form', \$record_id)", duplicate_page_test_source(), 'the copy\'s counters are rebuilt');
 }
+
+// A release bundle filled over the API copies the live page with no panel
+// session: the copy asked for one and answered a redirect to the sign-in.
+function test_duplicate_page_named_person()
+{
+	pg_assert_same(array('id' => 7, 'role' => 0), pg_duplicate_page_person(array('id' => '7', 'role' => '0', 'username' => 'ann')), 'an administrator');
+	pg_assert_same(array('id' => 7, 'role' => 1), pg_duplicate_page_person(array('id' => 7, 'role' => 1)), 'a designer');
+	pg_assert_same(null, pg_duplicate_page_person(array('id' => 7, 'role' => 2)), 'a manager is asked in the panel');
+	pg_assert_same(null, pg_duplicate_page_person(array('id' => 7, 'role' => 3)), 'a user is asked in the panel');
+	pg_assert_same(null, pg_duplicate_page_person(array('id' => 7)), 'no role');
+	pg_assert_same(null, pg_duplicate_page_person(array('id' => 0, 'role' => 0)), 'nobody');
+	pg_assert_same(null, pg_duplicate_page_person(null), 'no person named');
+
+	$bundles = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_bundles.php');
+
+	pg_assert_contains("'write_back' => true, 'person' => \$user)", $bundles, 'the bundle names the person it checked');
+}

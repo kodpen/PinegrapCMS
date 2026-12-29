@@ -4925,7 +4925,7 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
         return ['success' => false, 'parasut_invoice_id' => null, 'error' => lang('This order has no items.')];
     }
 
-    $built = parasut_order_invoice_lines($order, $items);
+    $built = parasut_order_invoice_lines($order, erp_order_items_with_events($order, $items));
 
     if ($built['charged'] === 0) {
         return ['success' => false, 'parasut_invoice_id' => null, 'error' => lang('None of the lines of this order was charged when it was placed, so there is nothing to invoice yet.')];

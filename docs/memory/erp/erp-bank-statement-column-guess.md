@@ -5,7 +5,7 @@ description: How the column screen of an ERP bank statement comes with its colum
 
 ## Who chooses the columns of a bank statement? (PR #21223)
 - The person, on "Which column is which" (`erp_bank_statement.php`). The screen opens with the choices made; nothing is stored or booked before "Take the lines in".
-- The columns the bank account's last statement was taken in with come first (`erp_bank_screen_mapping()`), as long as they read a line of this file. Otherwise `erp_bank_guess()` guesses, and each guessed choice carries the "Guessed" pill until it is changed.
+- The columns the bank account's last statement was taken in with come first (`erp_bank_screen_mapping()`), while they fit this file: [[erp-bank-statement-remembered]]. Otherwise `erp_bank_guess()` guesses, and each guessed choice carries the "Guessed" pill until it is changed.
 - The guess lives in `includes/erp/bank_guess.php`, loaded by the screen alone, never by the ERP's `bootstrap.php`. It only reads; `tests/erp_bank_guess_test.php` holds the made-up statements.
 
 ## How does a heading count?

@@ -187,6 +187,41 @@ function test_booking_agenda_rooms_write_takes_the_choice_or_nothing()
 	pg_assert_same(null, pg_booking_resource_chosen(array(), array(1), array(1 => 2), $free, 0, $service), 'the need is gone');
 }
 
+// A bicycle breaks in the middle of a rental: one that was out earlier and is
+// back can be given for the rest of the time.
+function test_booking_agenda_rooms_under_way_asks_for_the_rest_only()
+{
+	$service = booking_agenda_rooms_test_service(array('length_minutes' => 180, 'needs_busy' => array(1 => array(), 2 => array(array(0, 3600)), 3 => array())));
+	$rooms = array(array('id' => 1, 'name' => 'Room 1'), array('id' => 3, 'name' => 'Laser'));
+	$free_at = function ($now) use ($service, $rooms) {
+		$rest = pg_booking_service_rest($service, 0, $now);
+		return array_keys(pg_booking_agenda_need_choices($rest['service'], $rooms, booking_agenda_rooms_test_resources(), $rest['start'])['needs'][1]['options']);
+	};
+
+	pg_assert_same(array(1), $free_at(-60), 'not begun: the whole time');
+	pg_assert_same(array(1), $free_at(1800), 'still out');
+	pg_assert_same(array(1, 2), $free_at(7259), 'back again');
+
+	$rest = pg_booking_service_rest($service, 0, 7259);
+	pg_assert_same(array(7200, 60), array($rest['start'], $rest['service']['length_minutes']), 'until the end it has');
+	pg_assert_same($service, pg_booking_service_rest($service, 0, 10800)['service'], 'over');
+	pg_assert_same(0, pg_booking_resource_lane(array('take' => array(2), 'under_way' => true, 'start' => 0, 'now' => 0, 'booking_id' => 1), 0), 'the lane of the start stays');
+}
+
+function test_booking_agenda_rooms_marks_only_what_is_left()
+{
+	$all = booking_agenda_rooms_test_resources();
+	$zone = new DateTimeZone(date_default_timezone_get());
+	$at = function ($time) use ($zone) {
+		return (new DateTime('2027-03-02 ' . $time, $zone))->getTimestamp();
+	};
+	$all[1]['exceptions'] = json_encode(array('2027-03-02' => array(array('12:00', '24:00'))));
+	$booking = array('start_at' => $at('11:00'), 'end_at' => $at('15:00'), 'status' => 'confirmed', 'hold_until' => 0);
+
+	pg_assert_same(1, count(pg_booking_agenda_room_faults(array(array('id' => 1)), $all, $booking, $at('11:30'))));
+	pg_assert_same(0, count(pg_booking_agenda_room_faults(array(array('id' => 1)), $all, $booking, $at('12:30'))), 'in use again');
+}
+
 // The needs were changed after the booking was made, and two of its rooms are
 // of one need now: the select stands for the first, the other stays.
 function test_booking_agenda_rooms_two_of_one_need()

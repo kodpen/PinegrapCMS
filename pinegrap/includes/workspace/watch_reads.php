@@ -4,7 +4,7 @@
  *
  * Workspace - read_watch, the tool a flow's assistant job reads the site's own
  * watchers with: operations alerts, the firewall's counts, backups, missing
- * pages and scheduled jobs. Each is a kind with a name, and a job is given only
+ * pages, scheduled jobs and the orders that wait. Each is a kind with a name, and a job is given only
  * the kinds its box names (`reads`, ws_step_assist_normalize()); a box that
  * names none has no such tool.
  *
@@ -42,6 +42,7 @@ function ws_watch_kinds()
         'sign_in_counts'  => array('scope' => 'site_log:read', 'opens' => false, 'about' => 'sign-ins that succeeded and that were refused, by reason, and the locks after failed attempts; it names nobody'),
         'file_integrity'  => array('scope' => 'system:read', 'opens' => true, 'about' => 'the last result of the file integrity check, how many files changed or are missing (no period); id opens their names; it checks nothing itself'),
         'update_state'    => array('scope' => 'system:read', 'opens' => false, 'about' => 'whether a software update waits and when the site last asked (no period); it asks nothing itself'),
+        'orders_waiting'  => array('scope' => 'orders:read', 'opens' => false, 'about' => 'the orders that are unpaid and those past their ship-by day, the oldest first, each with its number, day and amount (no period)'),
     );
 }
 
@@ -61,6 +62,7 @@ function ws_watch_labels()
         'sign_in_counts'  => lang('Sign-ins and refused sign-ins, as counts'),
         'file_integrity'  => lang('Directory File Integrity'),
         'update_state'    => lang('Software Update'),
+        'orders_waiting'  => lang('Unpaid orders and orders past their ship-by day'),
     );
 }
 
@@ -108,7 +110,7 @@ function ws_watch_assistant($assistant)
  * Whether the screens behind the kinds open to a person: System Status, the
  * Firewall Log, the 404 log, the Site Log and Software Update all ask for a
  * manager and above (validate_area_access(), which ends the request, so its
- * rule stands here). The backups' files and names, open to fewer people,
+ * rule stands here), and who is one sees the orders. The backups' files and names, open to fewer people,
  * are not told by any kind. Pure.
  *
  * @param mixed $person a user or viewer with its role
@@ -219,6 +221,11 @@ function ws_watch_read($asker, $keys, $args)
 
         case 'update_state':
             $read = ws_watch_update($now);
+            break;
+
+        case 'orders_waiting':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_orders.php');
+            $read = ws_watch_orders($now);
             break;
 
         default:

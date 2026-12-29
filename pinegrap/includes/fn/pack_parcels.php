@@ -370,7 +370,9 @@ function pg_pack_parcels_gone(array $split, array $sent, array $left = array())
  * @return array|null apart, packs (pg_pack_parcels_split()), units (line id =>
  *                    pg_units_to_send() row), labels (tracking number row id
  *                    => pack id, by the label a pack was given), left (the
- *                    packs whose label's parcel left)
+ *                    packs whose label's parcel left), parts (line id =>
+ *                    product id => pieces in one unit), scans (pack id =>
+ *                    product id => units in the box)
  */
 function pg_pack_parcels($ship_to_id)
 {
@@ -397,7 +399,7 @@ function pg_pack_parcels($ship_to_id)
         }
     }
 
-    foreach (pg_pick_pack_bundle_components(array_keys($lines)) as $id => $components) {
+    foreach (pg_pick_pack_goods(pg_pick_pack_bundle_components(array_keys($lines))) as $id => $components) {
         $parts[$id] = array();
 
         foreach ($components as $part) {
@@ -406,7 +408,8 @@ function pg_pack_parcels($ship_to_id)
         }
     }
 
-    $out = pg_pack_parcels_split($lines, $parts, $packs) + array('units' => array_intersect_key($units, $lines), 'labels' => array(), 'left' => array());
+    $out = pg_pack_parcels_split($lines, $parts, $packs) + array('units' => array_intersect_key($units, $lines), 'labels' => array(), 'left' => array(),
+        'parts' => $parts, 'scans' => array_column($packs, 'scans', 'id'));
 
     if (pg_shipment_labels_ready() && pg_schema_has('shipment_labels', 'pack_id')) {
         foreach ((array) db_items("SELECT parcel.id, shipment_labels.pack_id, " . pg_shipment_left_shop_sql('parcel') . " AS gone
@@ -418,6 +421,102 @@ function pg_pack_parcels($ship_to_id)
             if (!empty($label['gone'])) {
                 $out['left'][] = (int) $label['pack_id'];
             }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The components of bundles that left with a pack while their bundle waits
+ * for another one: in the boxes that left, beyond the bundles counted as
+ * sent. Pure.
+ *
+ * @param array $split pg_pack_parcels_split()'s packs
+ * @param array $parts line id => product id => pieces in one unit
+ * @param array $scans pack id => product id => units in the box
+ * @param int[] $gone  the packs that left
+ * @param array $open  line id => units still to send, bundle lines alone
+ * @return array line id => product id => pieces
+ */
+function pg_pack_parcels_loose(array $split, array $parts, array $scans, array $gone, array $open)
+{
+    $pool = array();
+
+    foreach ($gone as $pack) {
+        foreach ($scans[$pack] ?? array() as $id => $pieces) {
+            $pool[$id] = ($pool[$id] ?? 0) + $pieces;
+        }
+
+        foreach ($split[$pack] ?? array() as $line => $units) {
+            foreach ($parts[$line] as $id => $each) {
+                $pool[$id] = ($pool[$id] ?? 0) - $units * $each;
+            }
+        }
+    }
+
+    $out = array();
+
+    foreach ($open as $line => $units) {
+        foreach ($parts[$line] ?? array() as $id => $each) {
+            $pieces = min(max(0, (int) $units) * $each, max(0, $pool[$id] ?? 0));
+
+            if ($pieces > 0) {
+                $out[$line][$id] = $pieces;
+                $pool[$id] -= $pieces;
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * pg_pack_parcels_loose() of stored orders. Every pack of an address left
+ * once it has as many parcels that did.
+ *
+ * @param int[] $order_ids
+ * @return array order_items.id => product id => pieces
+ */
+function pg_pack_orders_loose(array $order_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $order_ids))));
+    $out = array();
+
+    if (!$ids || !pg_pick_waves_ready() || !pg_schema_has('order_item_components')) {
+        return $out;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        $in = implode(',', $chunk);
+        $bundles = array();
+
+        foreach ((array) db_items("SELECT DISTINCT order_items.id, order_items.ship_to_id FROM order_items
+            INNER JOIN order_item_components ON order_item_components.order_item_id = order_items.id
+            WHERE (order_items.order_id IN (" . $in . ")) AND order_items.ship_to_id IN (SELECT ship_to_id FROM order_packs
+                WHERE (order_id IN (" . $in . ")) AND (status = '" . PG_PACK_PACKED . "') AND (missing IS NOT NULL))") as $line) {
+            $bundles[(int) $line['ship_to_id']][(int) $line['id']] = true;
+        }
+
+        foreach ($bundles as $ship_to_id => $lines) {
+            $parcels = pg_pack_parcels($ship_to_id);
+
+            if (!$parcels) {
+                continue;
+            }
+
+            $gone = (count(pg_units_parcels_left($ship_to_id)) >= count($parcels['packs']))
+                ? array_keys($parcels['packs'])
+                : pg_pack_parcels_gone($parcels, array_map(function ($units) {
+                    return $units['sent'];
+                }, $parcels['units']), $parcels['left']);
+            $open = array_map(function ($units) {
+                return $units['ordered'] - $units['refunded'] - $units['sent'];
+            }, array_intersect_key($parcels['units'], $lines));
+
+            $out += pg_pack_parcels_loose($parcels['packs'], $parcels['parts'], $parcels['scans'], $gone, $open);
         }
     }
 

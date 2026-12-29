@@ -74,3 +74,17 @@ function test_assist_card_head_keeps_room_for_its_title()
 	pg_assert_contains('flex-wrap: wrap', (string) narrow_column_css_test_rule($css, '.ws-assist-head'));
 	pg_assert_same(1, preg_match('/\n  \.ws-assist-title \{\s*flex: 1 1 11rem;/', $css));
 }
+
+// A submitted form's card: one long label took the whole width and left the
+// values of every field one letter a line.
+function test_form_card_label_leaves_room_for_the_values()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_contains('grid-template-columns: fit-content(40%) minmax(0, 1fr)', (string) narrow_column_css_test_rule($css, '.ws-form-card-fields'), 'the label stops at two fifths and the value takes the rest');
+	pg_assert_contains('overflow-wrap: anywhere', (string) narrow_column_css_test_rule($css, '.ws-form-card-fields dt'), 'a label without a space wraps too');
+
+	// The slash commands' preview holds column names a person wrote.
+	pg_assert_contains('grid-template-columns: fit-content(40%) minmax(0, 1fr)', (string) narrow_column_css_test_rule($css, '.ws-preview dl'), 'the preview card alike');
+	pg_assert_contains('overflow-wrap: anywhere', (string) narrow_column_css_test_rule($css, '.ws-preview dt'));
+}

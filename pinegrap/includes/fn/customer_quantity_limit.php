@@ -52,7 +52,7 @@ function pg_customer_quantity_left(array $product, $taken, $may_tell)
 
     $days = max(0, (int) ($product['maximum_quantity_days'] ?? 0));
     $left = max(0, $maximum - max(0, (int) $taken));
-    $vars = array(pg_format_number($maximum, 0), (string) ($product['name'] ?? ''), pg_format_number($days, 0));
+    $vars = array(pg_format_number($maximum, 0), (string) pg_tr_data_text((string) ($product['name'] ?? '')), pg_format_number($days, 0));
 
     if ($days === 0) {
         $sentence = lang(array('string' => 'At most {var:1} of {var:2} for one customer, earlier orders included.', 'vars' => array($vars[0], $vars[1])));
@@ -526,7 +526,10 @@ function pg_customer_quantity_paid_notify($order_id, $order_number)
 
     $user_id = (int) $order['user_id'];
     $customer = pg_offer_customer_orders_sql($user_id, (string) (($user_id > 0) ? $order['user_email'] : $order['billing_email_address']), (int) $order['user_contact']);
-    $check = pg_customer_quantity_check($lines, $customer, array(), $order_id, true);
+    // Its sentences go on the order's history, which staff read.
+    $check = pg_staff_lang(function () use ($lines, $customer, $order_id) {
+        return pg_customer_quantity_check($lines, $customer, array(), $order_id, true);
+    });
 
     if ($check['state'] !== 'over') {
         return false;

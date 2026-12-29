@@ -105,6 +105,30 @@ function pg_application_waitlist_next(array $entries, $category, $rank_by)
 }
 
 /**
+ * Takes the next on the waitlist for a freed place. One taken for another
+ * place between the read and the write leaves this place to the one after:
+ * two entries declined at the same moment call two. Pure but for $claim.
+ *
+ * @param array    $entries  as pg_application_waitlist_next()
+ * @param string   $category
+ * @param string   $rank_by  'raw' or 'corrected'
+ * @param callable $claim    fn(int $id): whether the entry was still waiting and is accepted now
+ * @return int the entry id; 0 when nobody waits
+ */
+function pg_application_waitlist_take(array $entries, $category, $rank_by, callable $claim)
+{
+    while (($next = pg_application_waitlist_next($entries, $category, $rank_by)) !== 0) {
+        if ($claim($next)) {
+            return $next;
+        }
+
+        unset($entries[$next]);
+    }
+
+    return 0;
+}
+
+/**
  * The decision e-mails waiting to go, per decision: how many can be sent,
  * how many have no e-mail address, and whether the programme's text for it
  * is written (a subject and a text).
@@ -367,30 +391,46 @@ function pg_application_decision_rows(array $program, $filter, array $part = arr
  * programme calls the waitlist by itself, calls the next. Each change is an
  * audit_log line on the entry and is announced as application.decided.
  *
+ * With $shown, a row is written only from the decision the screen showed:
+ * pg_application_decision_changes() reads the whole list before the first
+ * row is written, and a colleague's save can come in between.
+ *
  * @param array $program  decoded
  * @param array $entry_ids
  * @param int   $decision 0 to 4
  * @param int   $user_id
- * @return array array('changed' => int, 'called' => list of entry ids)
+ * @param array|null $shown entry id => the decision code the screen showed; null takes the stored one
+ * @return array array('changed' => int, 'overtaken' => int, 'called' => list of entry ids)
  */
-function pg_application_decide(array $program, array $entry_ids, $decision, $user_id)
+function pg_application_decide(array $program, array $entry_ids, $decision, $user_id, $shown = null)
 {
     $decision = (int) $decision;
-    $result = array('changed' => 0, 'called' => array());
+    $result = array('changed' => 0, 'overtaken' => 0, 'called' => array());
 
     foreach ($entry_ids as $entry_id) {
         $rows = _pg_application_rows("SELECT id, decision FROM application_entries WHERE id = ? AND program_id = ? AND " . pg_application_entry_counts_sql(), array((int) $entry_id, (int) $program['id']));
 
-        if (!$rows || !pg_application_decision_allowed((int) $rows[0]['decision'], $decision)) {
+        if (!$rows) {
             continue;
         }
 
         $from = (int) $rows[0]['decision'];
+
+        if (($shown !== null) && ((string) $from !== (string) ($shown[$entry_id] ?? ''))) {
+            $result['overtaken'] += ($from !== $decision) ? 1 : 0;
+            continue;
+        }
+
+        if (!pg_application_decision_allowed($from, $decision)) {
+            continue;
+        }
+
         $mailed = ($decision === 4) ? 'mailed_at' : '0';
         $ok = db_q("UPDATE application_entries SET decision = ?, decided_at = UNIX_TIMESTAMP(), decided_by = ?, mailed_at = " . $mailed . ", updated_at = UNIX_TIMESTAMP()
             WHERE id = ? AND decision = ?", array($decision, (int) $user_id, (int) $entry_id, $from));
 
         if (!$ok || (mysqli_affected_rows(db::$con) < 1)) {
+            $result['overtaken'] += ($ok && ($shown !== null)) ? 1 : 0;
             continue;
         }
 
@@ -495,15 +535,12 @@ function pg_application_waitlist_call_locked(array $program, $declined_id, $user
         $waiting[(int) $row['id']] = $row;
     }
 
-    $next = pg_application_waitlist_next($waiting, (string) $declined[0]['category'], $rank_by);
+    $next = pg_application_waitlist_take($waiting, (string) $declined[0]['category'], $rank_by, function ($id) use ($user_id) {
+        return db_q("UPDATE application_entries SET decision = 1, decided_at = UNIX_TIMESTAMP(), decided_by = ?, mailed_at = 0, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND decision = 3", array((int) $user_id, $id))
+            && (mysqli_affected_rows(db::$con) > 0);
+    });
 
     if ($next === 0) {
-        return 0;
-    }
-
-    $ok = db_q("UPDATE application_entries SET decision = 1, decided_at = UNIX_TIMESTAMP(), decided_by = ?, mailed_at = 0, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND decision = 3", array((int) $user_id, $next));
-
-    if (!$ok || (mysqli_affected_rows(db::$con) < 1)) {
         return 0;
     }
 
@@ -626,6 +663,109 @@ function pg_application_mail_sendable_rows(array $queue, array $texts)
     return array_values(array_filter($queue, function ($row) use ($counts) {
         return ($row['email'] !== '') && $counts[pg_application_decision_key($row['decision'])]['written'];
     }));
+}
+
+/**
+ * The fields a text prints as they are: the ^^names^^ outside its
+ * [[ ... || ... ]] parts, which say themselves what an empty field reads.
+ * Pure.
+ *
+ * @param string $text
+ * @return array list of names in lower case, each once
+ */
+function pg_application_mail_printed_fields($text)
+{
+    preg_match_all('/\^\^(.+?)\^\^/s', (string) preg_replace('/\[\[.*?\]\]/s', ' ', $text), $found);
+
+    return array_values(array_unique(array_map('mb_strtolower', $found[1])));
+}
+
+/**
+ * The waiting e-mails that would go out with an empty place: a form field
+ * their text prints and their entry holds no answer for. Pure.
+ *
+ * @param array $sendable pg_application_mail_sendable_rows()
+ * @param array $texts    the programme's texts
+ * @param array $fields   the form's field names, name in lower case => name
+ * @param array $filled   form id => array(name in lower case => true)
+ * @return array form id => list of the empty fields' names
+ */
+function pg_application_mail_gaps(array $sendable, array $texts, array $fields, array $filled)
+{
+    $printed = array();
+    $gaps = array();
+
+    foreach ($sendable as $row) {
+        $key = pg_application_decision_key($row['decision']);
+        $printed[$key] = $printed[$key] ?? array_intersect_key($fields, array_flip(pg_application_mail_printed_fields(
+            ($texts[$key]['subject'] ?? '') . ' ' . ($texts[$key]['body'] ?? '')
+        )));
+        $empty = array_diff_key($printed[$key], $filled[(int) $row['form_id']] ?? array());
+
+        if ($empty) {
+            $gaps[(int) $row['form_id']] = array_values($empty);
+        }
+    }
+
+    return $gaps;
+}
+
+/**
+ * The send drawer's notice of the e-mails with an empty place; '' when there
+ * is none. The preview shows the first e-mail of a decision alone, and an
+ * e-mail that went is not called back. It stops nothing.
+ *
+ * @param array $program  decoded
+ * @param array $rows     pg_application_repeat_rows()
+ * @param array $sendable pg_application_mail_sendable_rows()
+ * @return string
+ */
+function pg_application_mail_gaps_html(array $program, array $rows, array $sendable)
+{
+    if (!$sendable) {
+        return '';
+    }
+
+    $fields = array();
+    $filled = array();
+
+    foreach (_pg_application_rows("SELECT name FROM form_fields WHERE page_id = ? AND name != ''", array((int) $program['page_id'])) as $field) {
+        $fields[mb_strtolower($field['name'])] = $field['name'];
+    }
+
+    $form_ids = array_map('intval', array_column($sendable, 'form_id'));
+
+    foreach (_pg_application_rows("SELECT DISTINCT form_data.form_id, form_fields.name
+        FROM form_data INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+        WHERE form_data.form_id IN (" . implode(',', $form_ids) . ") AND form_fields.page_id = ?
+            AND (TRIM(form_data.data) != '' OR form_data.file_id > 0)", array((int) $program['page_id'])) as $answer) {
+        $filled[(int) $answer['form_id']][mb_strtolower($answer['name'])] = true;
+    }
+
+    $gaps = pg_application_mail_gaps($sendable, $program['texts'], $fields, $filled);
+
+    if (!$gaps) {
+        return '';
+    }
+
+    $codes = array();
+
+    foreach ($rows as $row) {
+        $codes[(int) $row['form_id']] = pg_application_repeat_code($row);
+    }
+
+    $lines = '';
+
+    foreach (array_slice($gaps, 0, PG_APPLICATION_REPEATS_SHOWN, true) as $form_id => $names) {
+        $lines .= '<li class="text-break"><a href="edit_submitted_form.php?id=' . $form_id . '">' . h($codes[$form_id] ?? '#' . $form_id) . '</a>: ' . h(implode(', ', $names)) . '</li>';
+    }
+
+    $left = count($gaps) - PG_APPLICATION_REPEATS_SHOWN;
+
+    return '<div class="alert theme-warning small py-3 mb-6"><div><strong>'
+        . h(lang(array('string' => 'E-mails with an empty place: {var:1}', 'vars' => array(count($gaps))))) . '</strong>'
+        . '<ul class="mb-2 ps-5">' . $lines . (($left > 0) ? '<li>' . h(lang(array('string' => 'and {var:1} more', 'vars' => array($left)))) . '</li>' : '') . '</ul>'
+        . h(lang('The text prints these fields, and the application has no answer for them. Fill them in before you send.')) . '</div></div>';
 }
 
 /**

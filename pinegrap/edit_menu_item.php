@@ -228,7 +228,9 @@ if (!$_POST) {
         }
 
         if ($delete_ids) {
+            $audit_before = pg_audit_fetch_many('menu_items', $delete_ids);
             db_q("DELETE FROM menu_items WHERE id IN (" . implode(',', array_map('intval', $delete_ids)) . ") AND menu_id = ?", array((string) (int) $menu_id)) or output_error('Query failed.');
+            pg_audit_record_many('delete', 'menu_items', $audit_before);
         }
 
         pg_menu_item_form_touch_menu($menu_id, $user['id']);
@@ -241,7 +243,7 @@ if (!$_POST) {
         $liveform_view_menu_items->add_notice(lang('The menu item has been deleted.'));
 
         // forward user to view menu items screen
-        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_menu_items.php?id=' . $menu_id . '&from=' . urlencode($_POST['from']) . '&send_to=' . urlencode($_POST['send_to']));
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_menu_items.php?id=' . $menu_id . '&from=' . urlencode($_POST['from'] ?? '') . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
         
         
         
@@ -272,7 +274,7 @@ if (!$_POST) {
 
         // if there is an error, forward user back to edit menu screen
         if ($liveform->check_form_errors() == true) {
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_menu_item.php?id=' . $id . '&from=' . urlencode($_POST['from']) . '&send_to=' . urlencode($_POST['send_to']));
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_menu_item.php?id=' . $id . '&from=' . urlencode($_POST['from'] ?? '') . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
             exit();
         }
         
@@ -287,6 +289,7 @@ if (!$_POST) {
         $parent_changed = ($new_parent_id !== (int) $parent_id);
         
         // update menu item
+        $audit_before = pg_audit_fetch('menu_items', $id);
         $query =
             "UPDATE menu_items
             SET
@@ -301,6 +304,7 @@ if (!$_POST) {
                 last_modified_timestamp = UNIX_TIMESTAMP()
             WHERE id = ?";
         $result = db_q($query, array((string) ($_POST['name'] ?? ''), (string) $new_parent_id, (string) $link_page_id, (string) $link_url, pg_menu_item_form_link_target($_POST['link_target'] ?? ''), (string) ($_POST['security'] ?? ''), (string) ($_POST['class'] ?? ''), (string) $user['id'], (string) $id)) or output_error('Query failed.');
+        pg_audit_record('update', 'menu_items', (int) $id, $audit_before);
         
         pg_menu_item_form_touch_menu($menu_id, $user['id']);
         
@@ -350,7 +354,7 @@ if (!$_POST) {
         $liveform_view_menu_items->add_notice(lang('The menu item has been saved.'));
 
         // forward user to view menu items screen
-        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_menu_items.php?id=' . $menu_id . '&from=' . urlencode($_POST['from']) . '&send_to=' . urlencode($_POST['send_to']));
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_menu_items.php?id=' . $menu_id . '&from=' . urlencode($_POST['from'] ?? '') . '&send_to=' . urlencode($_POST['send_to'] ?? ''));
         
         $liveform->remove_form();
     }

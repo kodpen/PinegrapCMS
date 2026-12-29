@@ -12,7 +12,7 @@ description: Logic walk of the dashboard's shop cards: the Sales line's Orders b
 
 ## Why does every shop link to the orders list carry reset=true?
 - `view_orders.php` keeps its filters in the session. A link without `reset=true` inherits what the last link left: after Operations Desk's "All Orders" (unshipped), a Sales Map region opened 11 of İzmir's 12 orders and the Orders card's "See all" a list with three filters on.
-- Now `pg_sales_map_orders_url()` (Sales Map card and screen, brief, old widget 1), the Orders card's "See all" (`pg_dashboard_v2_orders_url()`: `reset=true&type=any`) and the Ecommerce Summary's list link for a person without the reports (`pg_dashboard_v2_shop_url()`: fresh, every type, the card's days) all start fresh.
+- Now `pg_sales_map_orders_url()` (Sales Map card and screen, brief, old widget 1), the Orders card's "See all" (`pg_dashboard_v2_orders_url()`: `reset=true&status=placed&type=any`) and the Ecommerce Summary's list link for a person without the reports (`pg_dashboard_v2_shop_url()`: fresh, every type, the card's days) all start fresh.
 
 ## What was asked of the architect and not fixed?
 - The Sales line's Carts box: its figure is every order started in the period (32), its link opens only the incomplete ones (12) with the list's own month, not the period.

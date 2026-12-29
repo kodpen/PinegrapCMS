@@ -198,6 +198,8 @@ function test_workspace_flow_assist_undo_run()
 	$stale = 'The record changed after this change, so it cannot be undone.';
 	pg_assert_same('2 changes undone.', ws_assist_undo_run_text(2, array()));
 	pg_assert_same('1 change undone. 1 could not be undone: ' . $stale, ws_assist_undo_run_text(1, array($stale)));
+	pg_assert_same('1 change undone. The draft it wrote stays, and no visitor sees it. Delete it on its own screen if you do not want it.', ws_assist_undo_run_text(1, array(), 1), 'a draft left is no failure');
+	pg_assert_contains('2 drafts', ws_assist_undo_run_text(2, array($stale), 2));
 	pg_assert_same('0 changes undone. 2 could not be undone: ' . $stale, ws_assist_undo_run_text(0, array($stale, $stale)), 'each reason once');
 
 	$run = workspace_flow_assist_undo_test_source('ws_assist_undo_run');

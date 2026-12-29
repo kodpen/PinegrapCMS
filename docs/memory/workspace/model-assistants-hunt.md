@@ -20,5 +20,5 @@ description: Bug hunts of the Workspace model assistants (#16174, 2026-12-19): k
 
 ## What was left?
 - A custom address given without `/v1` (`http://localhost:11434`) is called at `/chat/completions`, which Ollama does not serve; the field's hint shows `/v1`. Adding it would change addresses that work today.
-- A paused or incomplete assistant's requests still wait a day before they are cancelled; failing them at once would be a behaviour decision.
+- A paused or incomplete assistant's requests still wait a day before they are cancelled; failing them at once would be a behaviour decision. The reason then names what it lacks (`ws_model_expired_text()`): before, a key lost in a move read only as "did not take it within a day".
 - A deleted assistant's running request keeps the eye on its message; only the line under it is redrawn.

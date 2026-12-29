@@ -222,3 +222,28 @@ function test_design_template_blog_categories()
 	}
 	pg_assert_same(array('field' => 'category', 'page_id' => '{{tab:blog_category_new}}', 'show' => 'name'), $spec);
 }
+
+// Every collection visitors see has one list that comes to all of its records:
+// a list cut at a number of them, with no other beside it, never shows the
+// ones past it (the widget pages a list that is not cut).
+function test_design_template_collections_reach_every_record()
+{
+	foreach (_test_tpl_coll_templates() as $id => $tpl) {
+		$public = array();
+		foreach ($tpl['pages'] as $p) {
+			if (isset($p['folder']) && $p['folder'] === 'public') $public[] = (string)$p['key'];
+		}
+		$cut = array();
+		foreach ($tpl['widgets'] as $key => $w) {
+			$c = isset($w['config']) && is_array($w['config']) ? $w['config'] : array();
+			if (!isset($c['regionType']) || $c['regionType'] !== 'form_list_view' || !in_array((string)$w['page'], $public, true) || !empty($c['viewer_filter'])) continue;
+			$form = (string)$c['custom_form_page_id'];
+			if (!isset($cut[$form])) $cut[$form] = array();
+			$cut[$form][$key] = !empty($c['max_results']);
+		}
+		foreach (_test_tpl_coll_form_keys($tpl) as $key) {
+			if (!isset($cut['{{tab:' . $key . '}}'])) continue;
+			pg_assert_true(in_array(false, $cut['{{tab:' . $key . '}}'], true), $id . '/' . $key . ': a list that is not cut');
+		}
+	}
+}

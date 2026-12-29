@@ -41,8 +41,8 @@ function ws_ai_dp_kinds()
         'ad' => $kind(lang('Ad'), 'ads', array(
             'name'         => $name(lang(array('string' => '{var:1} Name', 'vars' => lang('Ad')))),
             'ad_region_id' => array('int', array(1, 2147483647), lang('Ad Region'), 'ad_region_id'),
-            'content'      => array('long', 200000, lang('Ad Content'), 'content'),
-            'caption'      => array('long', 200000, lang('Caption'), 'caption'),
+            'content'      => array('long', 200000, lang('Ad Content'), 'content', 'whole'),
+            'caption'      => array('long', 200000, lang('Caption'), 'caption', 'whole'),
             'label'        => array('text', 255, lang('Label'), 'label'),
             'sort_order'   => array('int', $pixels, lang('Sort Order'), 'sort_order'),
         ), 'A new one names name and ad_region_id (search_records type ad_region). content and caption are HTML; label is its tab and sort_order its place in a dynamic region, 0 for random'),
@@ -76,7 +76,7 @@ function ws_ai_dp_kinds()
 
         'common_region' => $kind(lang('Common Region'), 'cregion', array(
             'name'    => array('text', 100, lang('Common Region Name'), 'cregion_name'),
-            'content' => array('long', 200000, lang('Content'), 'cregion_content'),
+            'content' => array('long', 200000, lang('Content'), 'cregion_content', 'whole'),
         ), 'content is HTML shown on every page whose style places the region by its name. One drawn by a shared component keeps its content in the Page Design Studio and is not deleted', array('hint' => 'text on every page', 'key' => 'cregion_id', 'names' => array('cregion_name'), 'tier3' => array('name'))),
     );
 }
@@ -170,7 +170,8 @@ function ws_ai_dp_check($type, $action, $record, $values)
 
 /**
  * The words of an ad region's and an auto dialog's choices, as their
- * screens name them, and an ad's region by its name; null for the rest.
+ * screens name them, an ad's region and a dialog's shared component by its
+ * name; null for the rest.
  *
  * @param string $type
  * @param string $name
@@ -183,6 +184,12 @@ function ws_ai_dp_show($type, $name, $value)
         $region = (string) db_value("SELECT name FROM ad_regions WHERE id = '" . (int) $value . "'");
 
         return ($region !== '') ? $region : '#' . (int) $value;
+    }
+
+    if (($type === 'auto_dialog') && ($name === 'component_id')) {
+        $component = ((int) $value > 0) ? (string) db_value("SELECT name FROM shared_components WHERE id = '" . (int) $value . "'") : lang('None');
+
+        return ($component !== '') ? $component : '#' . (int) $value;
     }
 
     if (!in_array($type, array('ad_region', 'auto_dialog'), true) || !is_string($value)) {
@@ -223,14 +230,36 @@ function ws_ai_dp_rows($kind, $id, $like, $max)
         $line = array('id' => (int) $row[$key]) + ws_ai_changed_of($row);
 
         foreach ($type['fields'] as $name => $field) {
-            $value = ws_change_current_value($field, $row);
-            $line[$name] = is_string($value) ? mb_substr($value, 0, ($id > 0) ? 8000 : 200) : $value;
+            $line[$name] = ws_change_current_value($field, $row);
         }
 
-        $out[] = $line;
+        $out[] = ws_ai_dp_cut_line($line, ($id > 0) ? 8000 : 200);
     }
 
     return $out;
+}
+
+/**
+ * A row with its long texts cut, and beside them which were and how much is
+ * left: a change of such a field replaces the whole text, so one written
+ * from its start alone would lose the rest. Pure.
+ *
+ * @param array $line
+ * @param int   $max characters of a text
+ * @return array
+ */
+function ws_ai_dp_cut_line($line, $max)
+{
+    $cut = array();
+
+    foreach ($line as $name => $value) {
+        if (is_string($value) && (mb_strlen($value) > (int) $max)) {
+            $cut[$name] = 'the first ' . (int) $max . ' of ' . mb_strlen($value) . ' characters';
+            $line[$name] = mb_substr($value, 0, (int) $max);
+        }
+    }
+
+    return $line + ($cut ? array('shortened' => $cut, 'note' => 'A change of a shortened field replaces the whole text: do not propose one from this start alone, or the rest is lost.') : array());
 }
 
 /* ---------------------------------------------------------------------------

@@ -459,7 +459,8 @@ function pg_email_preferences_default_form(array $args)
 
         foreach ($args['contact_groups'] as $contact_group) {
             $id = 'contact_group_' . (int) $contact_group['id'];
-            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', h($contact_group['name']));
+            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', h($contact_group['name'])
+                . (($contact_group['description'] != '') ? '<span class="d-block pg-text-meta">' . h($contact_group['description']) . '</span>' : ''));
         }
 
         $html .= '</fieldset>';
@@ -606,7 +607,9 @@ function send_comment_email_to_administrators($comment_id)
             $comment_label = get_comment_label(array(
                 'label' => pg_product_question_mail_label($comment['kind'], $page['comments_label'])
             ));
-            $comment_label_lowercase = mb_strtolower($comment_label);
+            $comment_label_lowercase = pg_comment_label_in_sentence($comment_label);
+            // What the comment is written on: its name and a record's code.
+            $thread = pg_comment_admin_mail_thread($page['id'], $comment['item_type'], $comment['item_id']);
             // A product question has a subject of its own.
             $question_subject = pg_product_question_mail_subject($comment['kind'], ($comment['kind'] === 'question') ? pg_comment_item_name($comment['item_type'], $comment['item_id']) : '');
             if ($question_subject !== '') {
@@ -625,9 +628,9 @@ function send_comment_email_to_administrators($comment_id)
                 }
                 // Otherwise, use the default subject.
             } else {
-                $subject = lang(array('string' => 'A {var:1} has been added and published.', 'vars' => $comment_label_lowercase));
+                $subject = pg_comment_admin_mail_subject(lang(array('string' => 'A {var:1} has been added and published.', 'vars' => $comment_label_lowercase)), $thread);
             }
-            $body = lang(array('string' => 'The following {var:1} has been added and published', 'vars' => $comment_label_lowercase)) . ':' . "\n" . "\n" . lang('Display Name') . ': ' . $comment['name'] . "\n" . "\n" . pg_comment_parent_mail_line(pg_comment_parent_told($parent, $comment['page_id'])) . pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $comment['message'] . "\n";
+            $body = lang(array('string' => 'The following {var:1} has been added and published', 'vars' => $comment_label_lowercase)) . ':' . "\n" . "\n" . pg_comment_admin_mail_about($thread) . lang('Display Name') . ': ' . $comment['name'] . "\n" . "\n" . pg_comment_parent_mail_line(pg_comment_parent_told($parent, $comment['page_id'])) . pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $comment['message'] . "\n";
             // A record's comment on a designed page links with the record's ?r=,
             // as add_comment.php's own mail does; every comment shows and a
             // comments widget opens the page of the thread that holds this one.
@@ -762,7 +765,7 @@ function send_comment_email_to_custom_form_submitter($comment_id)
 
                 </div>
 
-                <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . get_page_name($page_id) . pg_comment_view_query('?r=' . $reference_code, $comment_id) . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
+                <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(get_page_name($page_id)) . pg_comment_view_query('?r=' . $reference_code, $comment_id) . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
         });
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // Drawn as the site's own page, not in the request's language.
@@ -959,7 +962,7 @@ function send_comment_email_to_watchers($comment_id)
 
                 </div>
 
-                <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . $page_name . $query_string . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
+                <div style="margin-top: 1em;"><a class="software_input_submit_primary reply_button" href="' . h(URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($page_name) . $query_string . '#c-' . $comment_id) . '">' . lang('View or Reply') . '</a></div>';
         });
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // Drawn as the site's own page, not in the request's language.
@@ -1424,6 +1427,46 @@ function pg_mail_query_has_tracking_code($query)
 }
 
 /**
+ * The page of an e-mail drawn, or why it cannot be. A page that needs a record
+ * or a right it was not given ends in output_error(), which prints a screen
+ * and exits: in a visitor's request that is their answer to a form that was
+ * saved, in a job every mail and run still waiting. Here it is the reason of
+ * this mail alone.
+ *
+ * @param callable $draw returns the page's HTML
+ * @return array html, error ('' when it was drawn)
+ */
+function pg_mail_page_drawn($draw)
+{
+    $throws = pg_error_throws();
+    $level = ob_get_level();
+    $context = function_exists('pg_sw_render_context') ? pg_sw_render_context() : null;
+    $drawn = array('html' => '', 'error' => '');
+
+    pg_error_throws(true);
+
+    try {
+        $drawn['html'] = (string) call_user_func($draw);
+    } catch (Throwable $e) {
+        // The screen's "Go back" link says nothing in a log or a run's result.
+        $message = trim(preg_replace('/\s*' . preg_quote(lang('Go back'), '/') . '\s*\.?$/u', '', $e->getMessage()));
+        $drawn['error'] = ($message !== '') ? $message : get_class($e);
+
+        while (ob_get_level() > $level) {
+            ob_end_clean();
+        }
+
+        if ($context !== null) {
+            pg_sw_render_context($context);
+        }
+    } finally {
+        pg_error_throws($throws);
+    }
+
+    return $drawn;
+}
+
+/**
  * An HTML mail with ?t=<code> on every link to this site that has none yet,
  * so a visit from the mail is counted as the campaign's. A link to another
  * site, a mailto: link, the mail's own #anchor and one whose address is a
@@ -1678,7 +1721,7 @@ function pg_mail_body_ended($body, $format, $text)
 // Create function that is used to see if auto email campaigns need to be created after a specific action has occurred
 // and then create them if necessary.
 // Properties:
-// action: "calendar_event_reserved", "custom_form_submitted", "email_campaign_sent", "order_abandoned", "order_completed", "order_review_request", "order_shipped", "order_delivered", "product_ordered", "subscription_renewed", "subscription_failed", "subscription_cancelled", "subscription_price_changed", "booking_confirmed", "booking_reminder", "booking_rescheduled", "booking_cancelled", "contact_group_joined", "credit_issued", "credit_expiring", "access_ending"
+// action: "calendar_event_reserved", "custom_form_submitted", "email_campaign_sent", "order_abandoned", "order_completed", "order_review_request", "order_shipped", "order_delivered", "product_ordered", "subscription_renewed", "subscription_failed", "subscription_cancelled", "subscription_price_changed", "subscription_updated", "booking_confirmed", "booking_reminder", "booking_rescheduled", "booking_cancelled", "contact_group_joined", "credit_issued", "credit_expiring", "access_ending"
 // action_item_id: The id of item that is related to the action (e.g. the calendar event id)
 // campaign_item_id: The id stored on the campaign when it differs from the profiles'
 // action_item_id: a booking's mail is made from the profiles of item 0 and keeps the
@@ -1881,13 +1924,24 @@ function pg_auto_campaigns_write($properties)
             // An HTML profile whose page row is gone (LEFT JOIN page gave no
             // name) would queue a body without the page content: skip it.
         } else if ($email_campaign_profile['page_name'] === null) {
-            log_activity(pg_log_lang(array('string' => 'auto campaign for profile ({var:1}) was not created, because the page it sends has been deleted', 'vars' => array($email_campaign_profile['name']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_page_failed.php');
+            pg_mail_page_failed_log(pg_log_lang(array('string' => 'auto campaign for profile ({var:1}) was not created, because the page it sends has been deleted', 'vars' => array($email_campaign_profile['name']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
             continue;
         // Otherwise HTML was selected for the format, so prepare body for that format.
         } else {
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
             // Get html for page.
-            $body = pg_mail_decode_merge_fields(get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true) + (array) $data));
+            $drawn = pg_mail_page_drawn(function () use ($email_campaign_profile, $data) {
+                return get_page_content($email_campaign_profile['page_id'], '', '', 'preview', true, array('email_sent' => true) + (array) $data);
+            });
+
+            if ($drawn['error'] !== '') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_page_failed.php');
+                pg_mail_page_failed_log(pg_log_lang(array('string' => 'auto campaign for profile ({var:1}) was not created, because the page it sends could not be drawn: {var:2}', 'vars' => array($email_campaign_profile['name'], $drawn['error']))), isset($_SESSION['sessionusername']) ? $_SESSION['sessionusername'] : '');
+                continue;
+            }
+
+            $body = pg_mail_decode_merge_fields($drawn['html']);
             // A link made with the editor's Link button to a field holding a whole address (^^review_url^^, ^^tracking_url^^, ...) was stored with http:// in front of it.
             $body = pg_mail_merge_address_hrefs($body);
             $body = pg_auto_campaign_page_translated($body);
@@ -2149,6 +2203,9 @@ function pg_auto_campaigns_write($properties)
                     break;
                 case 'subscription_price_changed':
                     $log_action = lang('subscription price changed');
+                    break;
+                case 'subscription_updated':
+                    $log_action = lang('subscription changed');
                     break;
                 case 'booking_confirmed':
                     $log_action = lang('booking confirmed');
@@ -2933,38 +2990,17 @@ function email($properties)
     }
 
     // 'queue' => true asks for the message to be handed to the general job
-    // (includes/fn/mail_queue.php) instead of being sent within this request.
+    // (includes/fn/mail_queue.php) instead of being sent within this request,
+    // when a job is known to come soon; 'wait' for one that may wait longer.
     // What a queued message refused where it was sent at once becomes.
     $keep_refused = pg_mail_refused_mode($properties);
     unset($properties['keep_refused']);
 
     if (!empty($properties['queue'])) {
+        $queue = $properties['queue'];
         unset($properties['queue']);
 
-        if (pg_mail_job_alive()) {
-            if (pg_mail_enqueue($properties) > 0) {
-                pg_mail_last_error('');
-                pg_mail_last_error_permanent(false);
-                return true;
-            }
-        }
-
-        // Queue unavailable or the general job has not run lately: send now,
-        // so no site that has not set up cron waits on a queue.
-        if (email($properties)) {
-            return true;
-        }
-
-        $kept = $keep_refused && (pg_mail_keep_refused($properties, pg_mail_last_error(), pg_mail_last_error_permanent()) > 0);
-
-        if (!$kept || ($keep_refused !== 'handed')) {
-            return false;
-        }
-
-        pg_mail_last_error('');
-        pg_mail_last_error_permanent(false);
-
-        return true;
+        return pg_mail_queue_or_send($properties, $keep_refused, $queue);
     }
 
     // A campaign mail's BCC gets a message of its own, without the
@@ -3122,6 +3158,12 @@ function email($properties)
         if ($smtp_route !== '') {
             $mail->Port = pg_smtp_tls_moved_port($mail->Host, $mail->Port);
             pg_smtp_tls_prepare($mail, $smtp_cafile);
+
+            // A run that has to end within its own time waits less for each
+            // answer of the server.
+            if (!empty($properties['answer_wait'])) {
+                $mail->getSMTPInstance()->Timelimit = min((int) $mail->getSMTPInstance()->Timelimit, max(1, (int) $properties['answer_wait']));
+            }
         }
 
         $mail_hostname = pg_mail_hostname();
@@ -3347,7 +3389,7 @@ function email($properties)
         }
 
         try {
-            $sent = pg_mail_send_built($mail, $transport_failed);
+            $sent = pg_mail_send_built($mail, $transport_failed, !empty($properties['sent_again']));
         } catch (Exception $e) {
             // A server whose certificate fails, or whose port does not
             // answer, may verify on the same host's other secure port: the
@@ -3372,7 +3414,7 @@ function email($properties)
             }
 
             $mail->ErrorInfo = '';
-            $sent = pg_mail_send_built($mail, $transport_failed);
+            $sent = pg_mail_send_built($mail, $transport_failed, !empty($properties['sent_again']));
         }
 
         if (!$sent && $transport_failed) {
@@ -3453,8 +3495,10 @@ function email($properties)
 // transport (no SMTP server, no connected account) refused a message that
 // was built without fault: the server cannot send e-mail that way, and
 // trying the same message again changes nothing. A failure in building, or
-// of an SMTP server, leaves it false. Exceptions are passed on.
-function pg_mail_send_built($mail, &$transport_failed)
+// of an SMTP server, leaves it false. Exceptions are passed on. $short: the
+// message can be sent later, so the server gets less time to answer the
+// connection (pg_smtp_tls_connect_short()).
+function pg_mail_send_built($mail, &$transport_failed, $short = false)
 {
     $transport_failed = false;
 
@@ -3463,6 +3507,10 @@ function pg_mail_send_built($mail, &$transport_failed)
     }
 
     try {
+        if ($short) {
+            pg_smtp_tls_connect_short($mail);
+        }
+
         $sent = $mail->postSend();
     } catch (\Exception $e) {
         $transport_failed = ($mail->Mailer === 'mail');

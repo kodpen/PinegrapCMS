@@ -98,3 +98,18 @@ function test_erp_bank_statement_steps_locked_line()
 	pg_assert_true(strpos($bulk, 'erp_bank_statement_suggestions(') < strpos($bulk, 'erp_bank_line_record('), 'worked out before recording');
 	pg_assert_contains("\$suggestion = \$suggestions[(int) \$line['id']] ?? array('account_id' => 0);", $rows, 'the rows show the same suggestions');
 }
+
+function test_erp_bank_statement_steps_line_without_a_rate()
+{
+	$source = erp_bank_statement_steps_source('erp_bank_statement.php');
+
+	// The refusal says "enter the rate": the box stands in each form that
+	// records a line, and what was typed reaches the posting.
+	pg_assert_contains("erp_bank_line_needs_rate((string) \$statement['till_currency'], (string) \$line['doc_date'])", $source, 'only where no rate is recorded');
+	pg_assert_same(3, preg_match_all('/ \. \$rate_box,/', $source), 'the suggested account, a chosen account, an expense');
+	pg_assert_contains("'exchange_rate' => trim((string) (\$_POST['exchange_rate'] ?? '')),", $source, 'what was typed');
+
+	$import = erp_bank_statement_steps_source('includes/erp/bank_import.php');
+	$post = substr($import, strpos($import, 'function erp_bank_line_post('), 1800);
+	pg_assert_true(strpos($post, 'erp_fx_rate_typed_ok($typed)') < strpos($post, 'erp_fx_rate_in($typed)'), 'checked before it is read');
+}

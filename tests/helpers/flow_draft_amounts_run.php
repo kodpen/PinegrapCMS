@@ -48,6 +48,7 @@ function ws_change_types()
 
 	return array(
 		'product'     => array('fields' => array('name' => array('text', 255, 'Name', 'name'), 'price' => $money, 'variants' => array('variants', 0, 'Variants', ''))),
+		'contact'     => array('asks_yes' => array('opt_in'), 'fields' => array('opt_in' => array('bool', 0, 'Opt-In Status', 'opt_in'))),
 		'erp_invoice' => array('fields' => array('amount' => $money)),
 		'table_row'   => array('fields' => array('cells' => array('answers', 0, 'Cells', ''))),
 	);
@@ -66,7 +67,7 @@ function run_load($file, $names)
 run_load('changes.php', array('ws_change_money_decimal'));
 run_load('flow_values.php', array('ws_flow_typed_number', 'ws_flow_derived_number'));
 run_load('flow_conditions.php', array('ws_flow_condition_money'));
-run_load('ai_ws_kinds.php', array('ws_ai_wk_cells_by_id'));
+run_load('ai_ws_kinds.php', array('ws_ai_wk_cell_sent', 'ws_ai_wk_cells_by_id'));
 run_load('flow_draft.php', array('ws_flow_draft_change_entry'));
 
 function ws_flow_kinds() { return array(); }

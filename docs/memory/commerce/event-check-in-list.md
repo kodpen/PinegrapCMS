@@ -21,6 +21,7 @@ module: event_check_in, event_check_in_list
 ## What does a row do?
 - Check in, scan and Undo check-in redraw the row where it stands, also under a filter it no longer fits, and "2 of 4 checked in" on the reservation's other rows. A second press on a guest already in says "Already checked in", when and by whom. A double tap is one press.
 - The text lines are `.pg-text-2`, not `.pg-list-row-text`: that one is cut after two lines, and on a phone the name of who let the guest in was cut off. The button is 45 px high for a thumb.
+- Where the event sells several kinds, the row, the scan's answer and the file's last column "Kind of ticket" name it (`pg_check_in_with_kinds()`, #22678). Before, a pitch and the levy beside it both read "ticket 1 of 2".
 - Undo: role 2 (Manager) or above.
 - "Move to another date" while nobody of the reservation came: `event-ticket-move.md`.
 
@@ -32,7 +33,7 @@ module: event_check_in, event_check_in_list
 - A series ticket: in or not on the picked date. Times are the site's, with the zone named, whatever the helper's own zone.
 
 ## What does the file hold?
-- Download CSV and Export to Excel (`guests.csv`): every page of the filter and search shown, read 500 tickets at a time; no phone and no e-mail; a whole day's file begins with "Entry time". Printing the page prints the rows loaded, without the camera and the buttons (`.pg-print-none`; Bootstrap 6 has no `d-print-none`).
+- Download CSV and Export to Excel (`guests.csv`): every page of the filter and search shown, read 500 tickets at a time; no phone and no e-mail; a whole day's file begins with "Entry time". Printing the page prints the rows loaded, without the camera and the buttons (`.pg-print-none`).
 
 ## What was left?
 - A reservation of many places is checked in ticket by ticket; there is no "check in all".

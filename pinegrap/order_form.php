@@ -35,7 +35,7 @@ $liveform->add_fields_to_session();
 // The page, the drop-down layout's product and quantity, and the recipient each post one
 // value (the list layout's per-product fields are checked in its loop below). One posted
 // as an array (quantity[]=) counts as not given, as for an empty field.
-pg_liveform_single_values($liveform, array('page_id', 'product_id', 'quantity', 'ship_to', 'add_name'));
+pg_liveform_single_values($liveform, array('page_id', 'product_id', 'quantity', 'donation_amount', 'ship_to', 'add_name'));
 
 // get page type properties for order form
 $query =
@@ -192,7 +192,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                                 
                             // else the product is not available, so add error
                             } else {
-                                $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($product['short_description'], $product['name'])))), false);
+                                $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_tr_data_text(pg_product_store_name($product['short_description'], $product['name']))))), false);
                             }
                         }
                         break;
@@ -242,7 +242,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                                 
                             // else the product is not available, so add error
                             } else {
-                                $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($product['short_description'], $product['name'])))), false);
+                                $liveform->mark_error('product_' . $product['id'], lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_tr_data_text(pg_product_store_name($product['short_description'], $product['name']))))), false);
                             }
 
                         // A box the shopper filled with no whole number ("2,5", "-1")
@@ -291,7 +291,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                                 
                             // else the product is not available, so add error
                             } else {
-                                $liveform->mark_error('donation_' . $product['id'], lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($product['short_description'], $product['name'])))), false);
+                                $liveform->mark_error('donation_' . $product['id'], lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_tr_data_text(pg_product_store_name($product['short_description'], $product['name']))))), false);
                             }
                         }
                         break;
@@ -354,7 +354,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                         
                         // else the product is not available, so add error
                         } else {
-                            $liveform->mark_error('autoselect_' . $product['id'], lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($product['short_description'], $product['name'])))), false);
+                            $liveform->mark_error('autoselect_' . $product['id'], lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_tr_data_text(pg_product_store_name($product['short_description'], $product['name']))))), false);
                         }
                         
                         break;
@@ -623,12 +623,17 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                     pg_market_cart_sync();
                     $donation_amount = pg_market_cart_price($product['price'], $liveform->get_field_value('product_id')) * $actual_quantity;
 
-                    // A donation whose amount the visitor types has no price: this layout
-                    // has no amount box, so it would write a line of amount 0.
+                    // A donation whose amount the visitor types has no price: the
+                    // amount is the one in the page's box.
                     if ($donation_amount <= 0) {
-                        $liveform->mark_error('product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($product['short_description'], $product['name'])))), false);
-                        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
-                        exit();
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_donation_box.php');
+                        list($donation_amount, $donation_refusal) = pg_product_donation_read($liveform->get_field_value('donation_amount'), (int) $liveform->get_field_value('product_id'));
+
+                        if ($donation_refusal !== '') {
+                            $liveform->mark_error('donation_amount', h($donation_refusal));
+                            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
+                            exit();
+                        }
                     }
 
                 // else product is not a donation, so just prepare quantity
@@ -688,7 +693,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                 
             // else the product is not available, so add error and forward user back to previous page
             } else {
-                $liveform->mark_error('product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_product_store_name($product['short_description'], $product['name'])))), false);
+                $liveform->mark_error('product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h(pg_tr_data_text(pg_product_store_name($product['short_description'], $product['name']))))), false);
                 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
                 exit();
             }

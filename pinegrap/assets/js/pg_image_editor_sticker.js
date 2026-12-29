@@ -31,17 +31,34 @@
         return (kind === 'bubble') ? FONTS.sans : FONTS.display;
     }
 
+    // A text's measure at 100 px.
+    function measured(weight, name, text) {
+        if (!measurer) {
+            measurer = document.createElement('canvas').getContext('2d');
+        }
+
+        measurer.font = weight + ' 100px ' + name;
+
+        return measurer.measureText(text);
+    }
+
+    // How far under the middle of its box a font's letters stand, so that
+    // its ascent and descent lie evenly around it. The stage and the save
+    // are both told this line: SVG's own middle (dominant-baseline) and a
+    // canvas's (textBaseline) are different lines of the font. Never kept,
+    // as the icon font may load later.
+    X.letterDrop = function (weight, size, name) {
+        var m = measured(weight, name, 'Hg'), up = m.fontBoundingBoxAscent;
+
+        return size * ((up > 0) ? (up - (m.fontBoundingBoxDescent || 0)) / 200 : 0.3);
+    };
+
     // The label's font in its box, measured with the font it is drawn in.
     function labelFont(l, lb) {
         var text = String(l.label || ''), weight = (l.kind === 'bubble') ? 700 : 400, em = 0.5;
 
         if (text) {
-            if (!measurer) {
-                measurer = document.createElement('canvas').getContext('2d');
-            }
-
-            measurer.font = weight + ' 100px ' + family(l.kind);
-            em = measurer.measureText(text).width / 100 / text.length;
+            em = measured(weight, family(l.kind), text).width / 100 / text.length;
         }
 
         var f = M.stickerFont(l.kind, lb, em, text.length);
@@ -94,13 +111,12 @@
         if (s.lb && l.label) {
             var f = labelFont(l, s.lb), text = svg('text', {
                 x: s.lb.x + s.lb.w / 2,
-                y: s.lb.y + s.lb.h / 2,
+                y: s.lb.y + s.lb.h / 2 + X.letterDrop(f.weight, f.size, f.family),
                 fill: l.ink,
                 'font-family': f.family,
                 'font-size': f.size,
                 'font-weight': f.weight,
-                'text-anchor': 'middle',
-                'dominant-baseline': 'central'
+                'text-anchor': 'middle'
             });
 
             text.textContent = l.label;
@@ -143,8 +159,8 @@
             g.fillStyle = l.ink;
             g.font = f.weight + ' ' + f.size + 'px ' + f.family;
             g.textAlign = 'center';
-            g.textBaseline = 'middle';
-            g.fillText(l.label, s.lb.x + s.lb.w / 2, s.lb.y + s.lb.h / 2);
+            g.textBaseline = 'alphabetic';
+            g.fillText(l.label, s.lb.x + s.lb.w / 2, s.lb.y + s.lb.h / 2 + X.letterDrop(f.weight, f.size, f.family));
         }
     }
 

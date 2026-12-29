@@ -23,6 +23,7 @@ function test_seo_item_text_flattens_html()
 	pg_assert_same('Ring Gold & silver', pg_sw_item_text("<p>Ring</p><p>Gold &amp; silver</p>"), 'paragraphs');
 	pg_assert_same('One two', pg_sw_item_text("One<br>two"), 'line break');
 	pg_assert_same('Text', pg_sw_item_text("<style>p{}</style><script>x()</script>Text"), 'script and style dropped');
+	pg_assert_same('Cable <5 m, red', pg_sw_item_text('Cable <5 m, red'), 'a "<" that opens no tag is text');
 	pg_assert_same('', pg_sw_item_text(''), 'empty');
 	pg_assert_same('', pg_sw_item_text(null), 'null');
 }

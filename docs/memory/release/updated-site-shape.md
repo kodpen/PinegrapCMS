@@ -12,6 +12,7 @@ module: install_baseline
 ## What differed (#20834)?
 - v2026.4.10 updated against a new site (MySQL 8.4, MariaDB 10.11), all tables, columns, keys and engines: two columns, only on a site that began from the Turkish starter. From the English one nothing differed.
 - `key_codes.notes`: `mediumtext`, a new site `longtext` (both servers). `config.product_image_code_template`: a new site had `DEFAULT ''` (MariaDB alone).
+- v2026.3.1 (Turkish starter) and v2026.4.6 (English) end with exactly a new site's schema too (2026-12-28, `update-from-older-hunt.md`).
 - Sites older than the 2021.3 starters were not tried; there is no dump of one.
 
 ## Which shape can every server hold for a TEXT column?

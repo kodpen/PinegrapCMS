@@ -21,6 +21,6 @@ description: The Sketch tool's drawing hunt (2026-12-17): Alt+arrow sizing that 
 
 ## What was left?
 - A change made in another tab during a drag here is overwritten by the drag's release, as before.
-- Not run in a browser.
+- Two tabs of one design were run in a browser by `december-studio-walks-left-untried-hunt.md`: as written here; Undo in the other tab brings its box back.
 
 Related: docs/memory/designer/bug-hunt-sketch.md, docs/memory/designer/prototype-sketch-tool.md

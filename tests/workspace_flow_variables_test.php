@@ -234,3 +234,162 @@ function test_workspace_flow_variables_source()
 
 	pg_assert_true(strpos($publish, 'ws_flow_variables_declare(') !== false, 'publishing declares the variables');
 }
+
+/**
+ * The statements publishing a version sends for the variables it declares.
+ */
+function workspace_flow_variables_test_declared($declared, $rows)
+{
+	static $made = false;
+
+	if (!$made) {
+		$made = true;
+		$own = 'class S { public static $rows = array(); public static $sent = array(); }
+			function ws_flow_variables_ready() { return true; }
+			function ws_flow_variable_rows($flow_id) { return S::$rows; }
+			function db_q($sql, $values = array()) { S::$sent[] = array($sql, $values); return true; }';
+
+		foreach (array('ws_flow_variable_kinds', 'ws_flow_variable_name_valid', 'ws_flow_variables_plan', 'ws_flow_variables_declare') as $name) {
+			$own .= "\n" . pg_test_function_source($name);
+		}
+
+		eval('namespace PgTestFlowVariablesDeclared; ' . $own);
+	}
+
+	\PgTestFlowVariablesDeclared\S::$rows = $rows;
+	\PgTestFlowVariablesDeclared\S::$sent = array();
+	\PgTestFlowVariablesDeclared\ws_flow_variables_declare(5, array('variables' => $declared));
+
+	return \PgTestFlowVariablesDeclared\S::$sent;
+}
+
+// A text's private mark stands in the row's num_value, which a text does not
+// use: it never becomes a number's value, no answer shows it, and nothing
+// beside the store's functions names the field.
+function test_workspace_flow_variables_the_mark_stays_a_text_s_own()
+{
+	$row = function ($kind, $number, $text) {
+		return array('id' => 1, 'flow_id' => 5, 'name' => 'said', 'kind' => $kind, 'num_value' => $number, 'text_value' => $text, 'changed_at' => 9, 'changed_by' => 0, 'changed_run' => 3);
+	};
+	$marked = $row('text', '1.000000', 'word');
+
+	pg_assert_true(ws_flow_variable_private($marked));
+	pg_assert_false(ws_flow_variable_private($row('text', '0.000000', 'word')));
+	pg_assert_false(ws_flow_variable_private($row('number', '1.000000', '')), 'a number is never marked');
+	pg_assert_false(ws_flow_variable_private(null));
+
+	// Answered as a text without it is.
+	pg_assert_same(ws_flow_variable_present($row('text', '0.000000', 'word')), ws_flow_variable_present($marked));
+
+	// A changed kind starts again: the mark goes, and is no number's value.
+	$sent = workspace_flow_variables_test_declared(array(array('name' => 'said', 'kind' => 'number', 'start' => '7')), array('said' => $marked));
+	pg_assert_same(1, count($sent));
+	pg_assert_same(array('number', '7', ''), array_slice($sent[0][1], 0, 3), 'a marked text made a number');
+
+	$sent = workspace_flow_variables_test_declared(array(array('name' => 'said', 'kind' => 'text', 'start' => 'new')), array('said' => $row('number', '1.000000', '')));
+	pg_assert_same(array('text', '0', 'new'), array_slice($sent[0][1], 0, 3), 'a number made a text');
+
+	// A new row, as a copy of a flow or an imported one gets, is unmarked;
+	// the same name and kind keeps its value and its mark.
+	$sent = workspace_flow_variables_test_declared(array(array('name' => 'said', 'kind' => 'text', 'start' => 'new')), array());
+	pg_assert_same(array(5, 'said', 'text', '0', 'new'), array_slice($sent[0][1], 0, 5));
+	pg_assert_same(array(), workspace_flow_variables_test_declared(array(array('name' => 'said', 'kind' => 'text', 'start' => 'new')), array('said' => $marked)));
+
+	// A copy, an export and an import hold the graph alone: no other file
+	// reads or writes the stored rows or the field.
+	$store = PG_FUNCTIONS_DIR . '/includes/workspace/flow_variables.php';
+
+	foreach (array_merge(glob(PG_FUNCTIONS_DIR . '/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/fn/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/api/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php')) as $file) {
+		if ($file !== $store) {
+			$source = (string) file_get_contents($file);
+			pg_assert_false((strpos($source, 'num_value') !== false) && (strpos($source, 'flow_variable') !== false), basename($file) . ' names the field');
+			pg_assert_false((bool) preg_match('/(FROM|INTO|UPDATE)\s+`?ws_flow_variables\b/i', $source), basename($file) . ' reads or writes the rows');
+		}
+	}
+}
+
+/**
+ * A correction over a made-up store: what is left in the row and the line
+ * the Site Log got.
+ *
+ * @param array $row       the row before
+ * @param mixed $value
+ * @param bool  $by_person
+ * @param bool  $meanwhile a run writes a marked text between the read and the write
+ * @return array row, log
+ */
+function workspace_flow_variables_test_corrected($row, $value, $by_person, $meanwhile = false)
+{
+	static $made = false;
+
+	if (!$made) {
+		$made = true;
+		$own = 'class S { public static $row = array(); public static $log = array(); public static $meanwhile = false; }
+			function lang($text) { return is_array($text) ? strtr($text["string"], array("{var:1}" => $text["vars"][0], "{var:2}" => $text["vars"][1], "{var:3}" => $text["vars"][2] ?? "", "{var:4}" => $text["vars"][3] ?? "")) : $text; }
+			function log_activity($line, $user) { S::$log[] = $line; }
+			function ws_flow_variables_ready() { return true; }
+			function ws_flow_variable_row($flow_id, $name) { return S::$row; }
+			function db_q($sql, $values = array()) {
+				if (S::$meanwhile) { S::$row = array("num_value" => "1.000000", "text_value" => "from a run") + S::$row; }
+				$number = (S::$row["kind"] === "number");
+				S::$row = array($number ? "num_value" : "text_value" => $values[0]) + S::$row;
+				if (!$number && preg_match("/num_value = ([01])/", $sql, $mark)) { S::$row = array("num_value" => $mark[1] . ".000000") + S::$row; }
+				return true;
+			}';
+
+		foreach (array('ws_flow_variable_set', 'ws_flow_variable_correct_check', 'ws_flow_variable_correct') as $name) {
+			$own .= "\n" . pg_test_function_source($name);
+		}
+
+		eval('namespace PgTestFlowVariablesCorrected; ' . $own);
+	}
+
+	\PgTestFlowVariablesCorrected\S::$row = $row;
+	\PgTestFlowVariablesCorrected\S::$log = array();
+	\PgTestFlowVariablesCorrected\S::$meanwhile = $meanwhile;
+	$result = \PgTestFlowVariablesCorrected\ws_flow_variable_correct(array('id' => 4), array('id' => 5, 'name' => 'Daily', 'access' => 'edit'), 'said', $value, $by_person);
+	pg_assert_true($result['ok']);
+	pg_assert_same(1, count(\PgTestFlowVariablesCorrected\S::$log), 'one line');
+
+	return array('row' => \PgTestFlowVariablesCorrected\S::$row, 'log' => \PgTestFlowVariablesCorrected\S::$log[0]);
+}
+
+// The person's own correction clears a text's private mark; one by an
+// application or a connection writes the value and leaves the mark as it
+// stood. The Site Log names no words where the text was marked.
+function test_workspace_flow_variables_a_correction_and_the_mark()
+{
+	$text = array('id' => 1, 'flow_id' => 5, 'name' => 'said', 'kind' => 'text', 'num_value' => '0.000000', 'text_value' => 'old words', 'changed_at' => 9, 'changed_by' => 0, 'changed_run' => 3);
+	$marked = array('num_value' => '1.000000') + $text;
+	$named = 'workspace flow (Daily): the variable said was changed';
+	$words = $named . ' from "old words" to "new words"';
+
+	foreach (array(
+		'marked, a person'          => array($marked, true, false, $named),
+		'marked, an application'    => array($marked, false, true, $named),
+		'unmarked, a person'        => array($text, true, false, $words),
+		'unmarked, an application'  => array($text, false, false, $words),
+	) as $case => $given) {
+		$done = workspace_flow_variables_test_corrected($given[0], 'new words', $given[1]);
+		pg_assert_same('new words', $done['row']['text_value'], $case);
+		pg_assert_same($given[2], ws_flow_variable_private($done['row']), $case . ': the mark');
+		pg_assert_same($given[3], $done['log'], $case . ': the line');
+	}
+
+	// The mark a run set in between is kept too, and its line names no words.
+	$done = workspace_flow_variables_test_corrected($text, 'new words', false, true);
+	pg_assert_true(ws_flow_variable_private($done['row']));
+	pg_assert_same($named, $done['log']);
+
+	// A number is corrected alike by both and has no mark.
+	foreach (array(true, false) as $by_person) {
+		$done = workspace_flow_variables_test_corrected(array('kind' => 'number', 'num_value' => '1.000000', 'text_value' => '') + $text, '7', $by_person);
+		pg_assert_same('7', $done['row']['num_value']);
+		pg_assert_same($named . ' from "1" to "7"', $done['log']);
+	}
+
+	// Who corrects is told by both doors: the canvas is the person, the API
+	// asks what the person's switches ask.
+	pg_assert_contains("(string) (\$request['value'] ?? ''), true)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+	pg_assert_contains("\$params['value'] ?? null, ws_api_flow_by_person())", pg_test_function_source('ws_api_flow_variables_update'));
+}

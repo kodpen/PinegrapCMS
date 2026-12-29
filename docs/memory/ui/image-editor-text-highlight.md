@@ -11,7 +11,7 @@ module: image_editor
 ## How are they placed?
 - `textLayout()` stays the source: on a straight text with marks every line gets `stops` (each character's left edge, the last the line's width, each where its letter stands, `textLetterX()`) and `start` (its first character's place in the text). A text without marks measures nothing more; a typing cut (`textTyped()`) keeps the stops of the letters typed.
 - `M.marksRects(layout, marks)`: a rectangle per line a range touches, `{ x, y, w, h, kind, color, seed }` in the box's frame. A marker covers the letters' middle and lower part (0.55 em above the baseline, 0.72 em tall), a brush the whole line 0.12 em past the letters, an underline a 0.09 em band 0.1 em under the baseline. A curved text (ML8) has none.
-- Right-to-left letters: `textSpans()` turns each such stretch (`textRtlRuns()`, digits inside left to right), so a range can be several rectangles; before, an Arabic word's mark lay under another word. A line with letter spacing is drawn character by character from the left and is not turned.
+- Right-to-left letters: `textSpans()` turns each such stretch (`textRtlRuns()`, digits inside left to right), so a range can be several rectangles; before, an Arabic word's mark lay under another word. A line with letter spacing is turned the same way (`textTurned()`), its marks over the gaps between the letters too: `image-editor-text-letters.md`.
 - `M.brushPath(rect, seed)`: a rough closed SVG path round the rectangle from the model's seeded generator (`seeded()`, mulberry32); the seed comes from the range's start and the line, so the stage and the save draw the same stroke.
 
 ## How are they drawn?

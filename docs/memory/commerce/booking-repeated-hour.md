@@ -7,7 +7,7 @@ module: bookings
 ## How does a booking's time say which of the two hours it is?
 - `pg_booking_repeated_zone($moment, $zone)` (`includes/fn/bookings.php`, pure) decides alone: the zone's short name (CEST, CET), or its offset where it has none (+11), for a moment whose clock time comes twice; '' for every other moment, so the rest of the year reads as before, letter for letter.
 - `pg_booking_range_zones($start, $end, $zone)` lays it on a range: nothing when neither end lies in a repeated hour; one name at the end when both ends have the same (`1:00 AM – 1:30 AM EDT`); a name on each when they differ (`2:00 AM CEST – 2:00 AM CET`).
-- A new place that writes a booking's time takes it from `pg_booking_time_label()`, `pg_booking_message_times()` (customer) or `pg_booking_agenda_time()` / `pg_booking_agenda_range()` (staff), never from `date()`.
+- A new place that writes a booking's time takes it from `pg_booking_time_label()`, `pg_booking_message_times()` (customer) or `pg_booking_agenda_time()` / `pg_booking_agenda_range()` (staff), never from `date()`. A customer also reads the zone: `pg_booking_with_zone()`, in `pg_booking.js` `whenText()` (#22980).
 - Before (#21232), the zone was named only where two equal labels stood in one list: the closing card, the mail and the manage page of the first hour read `2:00 AM – 2:00 AM`, and once one of the two hours was taken the other was offered as plain `2:00 AM`.
 
 ## What does the Workspace calendar show?

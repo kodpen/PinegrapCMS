@@ -120,6 +120,28 @@ function pg_checkout_card_names_nobody(array $card)
 }
 
 /**
+ * The postcode a contact keeps of an order's. contacts.business_zip_code
+ * holds 10 characters and an order 50: a longer one goes in without its
+ * spaces, and one that is still longer stays out, as a part of a postcode is
+ * another one and the next checkout would be filled with it. Pure.
+ *
+ * @param mixed $postcode
+ * @return string
+ */
+function pg_checkout_contact_postcode($postcode)
+{
+    $postcode = trim((string) $postcode);
+
+    if (mb_strlen($postcode, 'UTF-8') <= 10) {
+        return $postcode;
+    }
+
+    $postcode = (string) preg_replace('/\s+/u', '', $postcode);
+
+    return (mb_strlen($postcode, 'UTF-8') > 10) ? '' : $postcode;
+}
+
+/**
  * Writes the billing block of the checkout's form on the contact, or only what
  * an empty card takes when the buyer does not want it updated; the marketing
  * answers either way. A signed-in buyer's card that names nobody takes the
@@ -213,7 +235,7 @@ function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt
                 business_address_2 = '" . escape($liveform->get_field_value('billing_address_2')) . "',
                 business_city = '" . escape($liveform->get_field_value('billing_city')) . "',
                 business_state = '" . escape($liveform->get_field_value('billing_state')) . "',
-                business_zip_code = '" . escape($liveform->get_field_value('billing_zip_code')) . "',
+                business_zip_code = '" . escape(pg_checkout_contact_postcode($liveform->get_field_value('billing_zip_code'))) . "',
                 business_country = '" . escape($liveform->get_field_value('billing_country')) . "',
                 business_phone = '" . escape($phone) . "',
                 $sql_fax

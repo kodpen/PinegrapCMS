@@ -139,6 +139,9 @@ function test_workspace_change_erp_account_refusals()
 			"tax"      => $no("create", null, array("tax_number" => "12")),
 			"tax_has"  => $no("create", null, array("tax_number" => "1111111114")),
 			"tax_card" => $no("create", null, array("contact_id" => array(1), "contact_card" => array("tax_number" => "1111111114"))),
+			"land"     => $no("create", null, array("country_code" => "UK")),
+			"land_up"  => $no("update", $there, array("country_code" => "UK")),
+			"land_has" => $no("update", array("country_code" => "UK") + $there, array("country_code" => "UK", "notes" => "hi")),
 			"tax_own"  => $no("update", $there, array("tax_number" => "1111111114", "discount_rate" => 1)),
 		));');
 
@@ -146,11 +149,11 @@ function test_workspace_change_erp_account_refusals()
 		return;
 	}
 
-	foreach (array('fine', 'zero', 'other', 'clear', 'held', 'tax_own') as $name) {
+	foreach (array('fine', 'zero', 'other', 'clear', 'held', 'tax_own', 'land_has') as $name) {
 		pg_assert_same('', $out[$name], $name);
 	}
 
-	foreach (array('two', 'two_acc', 'taken', 'reader', 'over', 'below', 'pointer', 'address', 'tax', 'tax_has', 'tax_card') as $name) {
+	foreach (array('two', 'two_acc', 'taken', 'reader', 'over', 'below', 'pointer', 'address', 'tax', 'tax_has', 'tax_card', 'land', 'land_up') as $name) {
 		pg_assert_true($out[$name] !== '', $name . ' is refused');
 	}
 }

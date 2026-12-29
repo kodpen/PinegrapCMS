@@ -148,6 +148,31 @@ function pg_calendar_day_close_samples_html(array $samples)
 }
 
 /**
+ * The events that began on an earlier day and still run on this one. Closing
+ * the day leaves them as they are, so each is named with the way to it.
+ *
+ * @param array $running of pg_calendar_day_close_dates()
+ * @return string HTML, '' for none
+ */
+function pg_calendar_day_close_running_html(array $running)
+{
+    $rows = '';
+    $date_format = pg_sw_default_date_format('date');
+    $time_format = pg_calendar_event_notice_time_format();
+
+    foreach ($running as $date) {
+        $line = date($date_format, $date['window'][0]) . ' ' . pg_calendar_day_close_hours($date, $date_format, $time_format)
+            . ' · ' . lang(array('string' => 'Places reserved: {var:1}', 'vars' => array(pg_format_number(pg_calendar_event_places_reserved($date['event_id'], $date['number'], $date['shared']), 0))));
+        $rows .= '<li class="pg-list-row pg-dc-row"><div class="pg-list-row-main"><span class="pg-list-row-title">' . h($date['name'])
+            . ($date['published'] ? '' : pg_calendar_state_pills_html(array('unpublished' => lang('Not published')))) . '</span>'
+            . '<span class="pg-list-row-text">' . h($line) . ' · <a href="edit_calendar_event.php?id=' . (int) $date['event_id'] . '">' . h(lang('Open the event')) . '</a></span></div></li>';
+    }
+
+    return ($rows === '') ? '' : '<div class="mt-4"><p class="pg-text-2 mb-2">' . h(lang('These began on an earlier day and still run on this one. Closing the day does not change them, and nobody is told.')) . '</p>'
+        . '<ul class="pg-card-inner pg-dc-rows">' . $rows . '</ul></div>';
+}
+
+/**
  * The day's dates to tick, with what closing them does under them.
  *
  * @param array  $list     pg_calendar_day_close_dates()
@@ -163,7 +188,8 @@ function pg_calendar_day_close_pick_html(array $list, $calendar = '')
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_month.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
-    pg_event_ticket_kind_rows(array_column($list['dates'], 'event_id'));
+    pg_event_ticket_kind_rows(array_column(array_merge($list['dates'], $list['running']), 'event_id'));
+    $running = pg_calendar_day_close_running_html($list['running']);
 
     foreach ($list['dates'] as $i => $date) {
         $line = pg_calendar_day_close_hours($date, $date_format, $time_format);
@@ -188,11 +214,11 @@ function pg_calendar_day_close_pick_html(array $list, $calendar = '')
     $notes .= $list['others'] ? '<p class="pg-text-meta">' . h(lang('This day has other events, which you may not change. They stay on the calendar.')) . '</p>' : '';
 
     if ($rows === '') {
-        return '<p class="pg-text-2">' . h(lang('No event you can close begins on this day.')) . '</p>' . $notes;
+        return '<p class="pg-text-2">' . h(lang('No event you can close begins on this day.')) . '</p>' . $running . $notes;
     }
 
     return ((count($open) > 1) ? '<div class="pg-dc-row pg-dc-all"><input type="checkbox" class="pg-checkbox" id="pg_dc_all" data-dc-all checked><label class="pg-text-2" for="pg_dc_all">' . h(lang('Select all')) . '</label></div>' : '')
-        . '<ul class="pg-card-inner pg-dc-rows">' . $rows . '</ul>' . $notes
+        . '<ul class="pg-card-inner pg-dc-rows">' . $rows . '</ul>' . $running . $notes
         . ($open ? '<div class="mt-4" data-dc-look aria-live="polite">' . pg_calendar_day_close_look_html($open) . '</div>' : '');
 }
 
@@ -316,6 +342,54 @@ function pg_calendar_day_close_result_html(array $state, array $user)
 }
 
 /**
+ * How many bookings of the user's sight still stand on a day and are not
+ * over: closing the day takes events off, never a booking.
+ *
+ * @param string $day YYYY-MM-DD
+ * @param array  $user
+ * @return int
+ */
+function pg_calendar_day_close_bookings($day, array $user)
+{
+    if (!pg_booking_ready()) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+    $scope = pg_booking_agenda_user_scope($user);
+
+    if ($scope === false) {
+        return 0;
+    }
+
+    $rows = pg_booking_agenda_rows(strtotime($day . ' 00:00:00'), strtotime($day . ' 00:00:00 +1 day'), (int) $scope, array('requested', 'confirmed'), true);
+
+    return count(array_filter($rows, function ($row) {
+        return (int) $row['end_at'] > time();
+    }));
+}
+
+/**
+ * The line that names the day's bookings, with the way to them. Pure but for
+ * lang().
+ *
+ * @param string $day YYYY-MM-DD
+ * @param int    $count
+ * @return string HTML, '' for none
+ */
+function pg_calendar_day_close_bookings_html($day, $count)
+{
+    if ((int) $count < 1) {
+        return '';
+    }
+
+    return '<div class="alert theme-warning mt-4 mb-0">' . h(lang(array('string' => 'Bookings on this day: {var:1}', 'vars' => array(pg_format_number((int) $count, 0))))) . '. '
+        . h(lang('Closing the day does not cancel them, and their customers are not told.'))
+        . ' <a href="view_bookings.php?view=day&amp;date=' . h($day) . '" target="_blank" rel="noopener">' . h(lang('Open the bookings')) . '</a></div>';
+}
+
+/**
  * What the window shows of a day.
  *
  * @param string $day
@@ -326,12 +400,13 @@ function pg_calendar_day_close_result_html(array $state, array $user)
 function pg_calendar_day_close_window($day, array $user, $calendar_id = 0)
 {
     $state = pg_calendar_day_close_read($day);
+    $bookings = pg_calendar_day_close_bookings_html($day, pg_calendar_day_close_bookings($day, $user));
 
     if (!$state) {
         $calendar = ((int) $calendar_id > 0) ? (string) db_value("SELECT name FROM calendars WHERE id = '" . (int) $calendar_id . "'") : '';
         $list = pg_calendar_day_close_dates($day, $user, $calendar_id);
 
-        return array('view' => in_array('open', array_column($list['dates'], 'state'), true) ? 'pick' : 'empty', 'html' => pg_calendar_day_close_pick_html($list, $calendar));
+        return array('view' => in_array('open', array_column($list['dates'], 'state'), true) ? 'pick' : 'empty', 'html' => pg_calendar_day_close_pick_html($list, $calendar) . $bookings);
     }
 
     if (!pg_calendar_day_close_mine(pg_calendar_day_close_events($state), $user)) {
@@ -339,7 +414,7 @@ function pg_calendar_day_close_window($day, array $user, $calendar_id = 0)
     }
 
     return ($state['done'] > 0)
-        ? array('view' => 'result', 'html' => pg_calendar_day_close_result_html($state, $user))
+        ? array('view' => 'result', 'html' => pg_calendar_day_close_result_html($state, $user) . $bookings)
         : array('view' => 'open', 'html' => pg_calendar_day_close_open_html($state));
 }
 

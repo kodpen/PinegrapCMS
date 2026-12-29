@@ -176,3 +176,82 @@ function pg_install_cut_way_on()
     return '<p>' . h(lang('If the window it was started in is still open, go back to it: for an hour it can go on from where it stopped.')) . '</p>'
         . '<p>' . h(lang('Otherwise start the installation again. Empty the database, or delete the content of the data/config.php file on the server, then refresh this page. The installation asks for the user name and password of the database.')) . '</p>';
 }
+
+/**
+ * Marks the run of a progress file as alive for as long as this request
+ * lives: the lock beside the file goes with the process, however it ends. A
+ * browser is never told that an answer was cut off (its frame stays at
+ * "loading"), so this is how the screen finds out. Each run writes a word of
+ * its own, which tells its end from the end of the run before it.
+ *
+ * @param string $progress_file full path of install_progress_<id>.json
+ * @return resource|null the lock to keep, null where files cannot be locked
+ */
+function pg_install_run_hold($progress_file)
+{
+    $file = $progress_file . '.lock';
+    $handle = @fopen($file, 'c');
+
+    if ($handle === false) {
+        return null;
+    }
+
+    $would_block = 0;
+
+    if (!@flock($handle, LOCK_EX | LOCK_NB, $would_block)) {
+        fclose($handle);
+
+        // Without a lock the file would read as a run that has ended.
+        if (!$would_block) {
+            @unlink($file);
+        }
+
+        return null;
+    }
+
+    ftruncate($handle, 0);
+    fwrite($handle, bin2hex(random_bytes(6)));
+    fflush($handle);
+
+    return $handle;
+}
+
+/**
+ * The run a progress file belongs to: its word, and whether it is gone.
+ *
+ * @param string $progress_file
+ * @return array array('run' => string, 'gone' => bool); '' and false where
+ *               nothing is known
+ */
+function pg_install_run_state($progress_file)
+{
+    $file = $progress_file . '.lock';
+    $handle = is_file($file) ? @fopen($file, 'r') : false;
+
+    if ($handle === false) {
+        return array('run' => '', 'gone' => false);
+    }
+
+    $gone = @flock($handle, LOCK_SH | LOCK_NB);
+    $run = (string) @fread($handle, 32);
+    fclose($handle);
+
+    // An empty word is a run that has the file open and not written it yet.
+    $known = (preg_match('/^[a-f0-9]{12}$/', $run) === 1);
+
+    return array('run' => $known ? $run : '', 'gone' => $known && $gone);
+}
+
+/**
+ * The progress file's text as the screen gets it, with the state of its run.
+ *
+ * @param string $contents
+ * @param array  $run      pg_install_run_state()
+ * @return string
+ */
+function pg_install_progress_answer($contents, array $run)
+{
+    $progress = json_decode((string) $contents, true);
+
+    return is_array($progress) ? (string) json_encode($progress + $run) : (string) $contents;
+}

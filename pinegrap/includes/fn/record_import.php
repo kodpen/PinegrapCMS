@@ -168,6 +168,8 @@ function pg_record_import_line_write($handle, $entry)
  */
 function pg_record_import_may($user, $page_id, $folder_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+
     return pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || pg_page_edit_access((int) $page_id, (int) $folder_id));
 }
 
@@ -599,8 +601,12 @@ function pg_record_import_check($form, $fields, $record, $new, $required)
             continue;
         }
 
+        // What is typed beside the field's "Other" is an answer it takes.
+        $others = array_filter($values, function ($answer) use ($field) {
+            return pg_cf_other_text($field, $answer) !== null;
+        });
         $error = $field['options']
-            ? pg_cf_option_value_error($field, $value($field, $values), array_merge($field['options'], array_column($record['values'][$id] ?? array(), 0)))
+            ? pg_cf_option_value_error($field, $value($field, $values), array_merge($field['options'], $others, array_column($record['values'][$id] ?? array(), 0)))
             : null;
 
         if ($error !== null) {
@@ -1276,6 +1282,10 @@ function pg_record_import_write_part($user, $token, $state, $until)
             }
         }
 
+        // Who wrote the words of a list is not known.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_app_saves.php');
+        pg_form_import_kept($state['page_id'], $token, $state['confirmed'] ?? time());
+
         // An erasure that begins waits for this part to end.
         $erased = pg_record_import_erased_at();
 
@@ -1398,6 +1408,8 @@ function pg_record_import_progress($state)
  */
 function pg_record_import_write_record($user, $form, $fields, $entry, $restore)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+
     // The lock a save in the designer's Preview takes.
     $lock = pg_rec_edit_lock_name($entry['id']);
 

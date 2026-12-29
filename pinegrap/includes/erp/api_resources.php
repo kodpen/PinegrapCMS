@@ -517,6 +517,11 @@ function erp_api_accounts_transactions($params)
 function erp_api_accounts_create($params)
 {
     $owner = erp_api_owner();
+    $country_refusal = erp_account_country_refusal((string) ($params['country_code'] ?? ''));
+
+    if ($country_refusal !== '') {
+        api_fail_validation($country_refusal, 'country_code');
+    }
 
     // Checked by the rules of the account's country (erp_tax_number_check()):
     // a Turkish VKN/TCKN by its digits, any other number as written.
@@ -629,6 +634,8 @@ function erp_api_accounts_create($params)
         api_fail_validation($refusal, 'opening_date');
     }
 
+    $opening_rate = ($opening !== 0) ? erp_api_account_opening_rate($opening, $currency, $opening_date) : array();
+
     // The discount on everything is written by the panel's own save, after
     // the card.
     $discount_rate = isset($params['discount_rate']) ? erp_api_account_discount_rate($params['discount_rate']) : '';
@@ -665,12 +672,11 @@ function erp_api_accounts_create($params)
     }
 
     if ($opening !== 0) {
-        $opened = erp_account_open(array(
+        $opened = erp_account_open($opening_rate + array(
             'account_id' => $account_id,
             'amount' => $opening,
             'doc_date' => $opening_date,
             'currency' => $currency,
-            'exchange_rate' => 1,
             'created_by' => $owner['id'],
         ));
 
@@ -689,6 +695,66 @@ function erp_api_accounts_create($params)
     $row = db_item(erp_api_account_select((array) (api_current_app()['owner'] ?? array())) . " WHERE a.id = '" . $account_id . "' LIMIT 1");
 
     api_ok(erp_api_account_present($row), 201);
+}
+
+/**
+ * The rate an opening balance sent through the API is booked at, as the
+ * account form takes it: the recorded one of its day. Without one the request
+ * is refused before anything is written.
+ *
+ * @param int    $amount    Minor units, signed
+ * @param string $currency  The card's
+ * @param string $date      Y-m-d
+ * @return array  exchange_rate, exchange_rate_date, exchange_rate_source
+ */
+function erp_api_account_opening_rate($amount, $currency, $date)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+
+    $rate = erp_openings_rate('', erp_fx_rate_for($currency, $date), $currency, $date);
+
+    if ($rate['error'] !== '') {
+        api_fail_validation($rate['error'], 'opening_date');
+    }
+
+    if (($refusal = erp_account_opening_refusal(abs((int) $amount), (float) $rate['rate'])) !== '') {
+        api_fail_validation($refusal, 'opening_balance');
+    }
+
+    return array('exchange_rate' => $rate['rate'], 'exchange_rate_date' => $rate['rate_date'], 'exchange_rate_source' => $rate['source']);
+}
+
+/**
+ * The opening entry of an account as a change request leaves it: the figure
+ * sent or the one it has, on the day sent or its own.
+ *
+ * @param int   $account_id
+ * @param array $params  opening_balance and opening_date, either or both
+ * @return array  erp_opening_change()'s $new
+ */
+function erp_api_account_opening_new($account_id, $params)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_change.php');
+
+    $entry = erp_opening_entry($account_id);
+
+    if (!$entry) {
+        api_fail_validation(erp_opening_none_text($account_id), 'opening_balance');
+    }
+
+    $amount = isset($params['opening_balance'])
+        ? (int) $params['opening_balance']
+        : (int) $entry['amount'] * (((string) $entry['direction'] === 'credit') ? -1 : 1);
+    $date = isset($params['opening_date']) ? erp_api_day($params['opening_date']) : (string) $entry['doc_date'];
+    $rate = array_intersect_key($entry, array_flip(array('exchange_rate', 'exchange_rate_date', 'exchange_rate_source')));
+
+    // A rate typed by hand stays; a recorded one follows the day.
+    if (($date !== (string) $entry['doc_date']) && erp_fx_rate_source_recorded((string) $entry['exchange_rate_source'])) {
+        $rate = erp_api_account_opening_rate($amount, ((string) $entry['currency'] !== '') ? (string) $entry['currency'] : erp_base_currency(), $date);
+    }
+
+    return array('amount' => $amount, 'doc_date' => $date) + $rate;
 }
 
 /**
@@ -805,6 +871,11 @@ function erp_api_accounts_update($params)
 
         if ($name === 'country_code') {
             $value = strtoupper($value);
+            $country_refusal = erp_account_country_refusal($value, (string) ($account['country_code'] ?? ''));
+
+            if ($country_refusal !== '') {
+                api_fail_validation($country_refusal, 'country_code');
+            }
         }
 
         $data[$name] = $value;
@@ -835,6 +906,13 @@ function erp_api_accounts_update($params)
     if ($discounts) {
         $changed[] = 'discount_rate';
     }
+
+    // And its opening balance, whose entry has rules of its own.
+    $opens = array_values(array_filter(array('opening_balance', 'opening_date'), function ($name) use ($params) {
+        return isset($params[$name]);
+    }));
+    $changed = array_merge($changed, $opens);
+    $opening = $opens ? erp_api_account_opening_new($account_id, $params) : array();
 
     if (empty($changed)) {
         api_fail_validation(lang('No writable field was sent.'));
@@ -896,6 +974,12 @@ function erp_api_accounts_update($params)
         }
     }
 
+    // Asked before anything is written, so a refused opening changes nothing
+    // on the card.
+    if ($opens && (($checked = erp_opening_change($account_id, $opening, (int) $owner['id'], true))['error'] !== '')) {
+        api_fail_validation($checked['error'], ($checked['field'] === 'date') ? 'opening_date' : 'opening_balance');
+    }
+
     api_dry_run_stop('updated', 'erp_account', array(
         'id' => $account_id,
         'changed' => $changed,
@@ -932,6 +1016,10 @@ function erp_api_accounts_update($params)
         if (empty($discounted['success'])) {
             api_fail_validation((string) $discounted['error'], 'discount_rate');
         }
+    }
+
+    if ($opens && (($opened = erp_opening_change($account_id, $opening, (int) $owner['id']))['error'] !== '')) {
+        api_fail_validation($opened['error'], ($opened['field'] === 'date') ? 'opening_date' : 'opening_balance');
     }
 
     erp_api_log(lang(array(
@@ -1551,7 +1639,8 @@ function erp_api_receipt_select()
  * The invoices a page of receipts was allocated to, keyed by ledger row.
  *
  * @param array $ledger_ids
- * @return array  account_txn_id => [{invoice_id, invoice_number, amount, over_allocated}]
+ * @return array  account_txn_id => [{invoice_id, invoice_number, opening_line_id, amount, over_allocated}],
+ *                invoice_id 0 for one on a line of the account's opening balance
  */
 function erp_api_receipt_settlements($ledger_ids)
 {
@@ -1561,10 +1650,15 @@ function erp_api_receipt_settlements($ledger_ids)
         return array();
     }
 
-    $rows = (array) db_items("SELECT s.account_txn_id, s.invoice_id, s.amount, i.full_number
+    $rows = (array) db_items("SELECT s.account_txn_id, s.invoice_id, s.opening_txn_id, s.amount, i.full_number
         FROM " . pg_erp_settlements_sql('e.account_txn_id IN (' . implode(',', $ledger_ids) . ')') . " s
         LEFT JOIN erp_invoices i ON i.id = s.invoice_id
         ORDER BY s.id ASC");
+
+    if (array_filter(array_column($rows, 'opening_txn_id'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+        $rows = erp_opening_lines_named($rows);
+    }
 
     $out = array();
     $over = erp_over_allocated_receipts($ledger_ids);
@@ -1573,6 +1667,7 @@ function erp_api_receipt_settlements($ledger_ids)
         $out[(int) $row['account_txn_id']][] = array(
             'invoice_id' => (int) $row['invoice_id'],
             'invoice_number' => (string) $row['full_number'],
+            'opening_line_id' => (int) $row['opening_txn_id'],
             'amount' => api_money($row['amount']),
             // What a return left on the invoice from this receipt, more than it asks for.
             'over_allocated' => api_money($over[(int) $row['account_txn_id']][(int) $row['invoice_id']]['own']['over'] ?? 0),
@@ -1669,6 +1764,7 @@ function erp_api_receipt_schema()
         'settlements' => array(array(
             'invoice_id' => 'integer',
             'invoice_number' => 'string',
+            'opening_line_id' => 'integer',
             'amount' => 'integer',
             'over_allocated' => 'integer',
         )),
@@ -1837,7 +1933,7 @@ function erp_api_receipts_email($params)
     }
 
     if (erp_reconciliation_sender() === '') {
-        api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
+        api_fail_validation(lang('The store has no e-mail address to send from. Set one in Site Settings › Ecommerce › Store.'));
     }
 
     erp_api_receipt_paper_warn($paper);
@@ -1959,16 +2055,24 @@ function erp_api_receipts_create($params)
 
     $cash_id = (int) $posted['cash_id'];
 
+    api_idempotency_written('erp_api_receipt_answer', array($cash_id, 201));
+
     erp_api_log(lang(array(
         'string' => 'ERP receipt #{var:1} for account #{var:2} was recorded through the API.',
         'vars' => array($cash_id, $account_id),
     )));
 
-    $row = erp_api_receipt_row($cash_id);
+    erp_api_receipt_answer($cash_id, 201);
+}
+
+/** Answers one receipt with what it settles. */
+function erp_api_receipt_answer($cash_id, $status)
+{
+    $row = erp_api_receipt_row((int) $cash_id);
 
     $settlements = erp_api_receipt_settlements(array((int) $row['ledger_id']));
 
-    api_ok(erp_api_receipt_present($row, $settlements[(int) $row['ledger_id']] ?? array()), 201);
+    api_ok(erp_api_receipt_present($row, $settlements[(int) $row['ledger_id']] ?? array()), $status);
 }
 
 function erp_api_receipts_cancel($params)
@@ -2791,6 +2895,8 @@ function erp_api_expenses_create($params)
 
     $expense_id = (int) $saved['id'];
 
+    api_idempotency_written('erp_api_expense_answer', array($expense_id, 201));
+
     // The expense is in; a file that then fails to reach the disk shows as
     // receipt.kept false rather than undoing it.
     if ($bytes !== null) {
@@ -2802,7 +2908,13 @@ function erp_api_expenses_create($params)
         'vars' => $expense_id,
     )));
 
-    api_ok(erp_api_expense_present(erp_api_expense_row($expense_id)), 201);
+    erp_api_expense_answer($expense_id, 201);
+}
+
+/** Answers one expense. */
+function erp_api_expense_answer($expense_id, $status)
+{
+    api_ok(erp_api_expense_present(erp_api_expense_row((int) $expense_id)), $status);
 }
 
 function erp_api_expenses_update($params)
@@ -3766,7 +3878,12 @@ function erp_api_stock_effect($row)
     return 'waiting';
 }
 
-function erp_api_stock_move_present($row)
+/**
+ * @param array $row
+ * @param int   $make_id  the make it belongs to, 0 for a document's movement
+ * @return array
+ */
+function erp_api_stock_move_present($row, $make_id = 0)
 {
     $effect = erp_api_stock_effect($row);
 
@@ -3788,6 +3905,7 @@ function erp_api_stock_move_present($row)
         'invoice_number' => (string) ($row['full_number'] ?? ''),
         'invoice_direction' => (string) ($row['document_direction'] ?? ''),
         'invoice_doc_type' => (string) ($row['document_type'] ?? ''),
+        'make_id' => (int) $make_id,
         'reverses_id' => (int) $row['reverses_id'],
         'created_at' => api_time($row['created_at']),
     );
@@ -3814,6 +3932,7 @@ function erp_api_stock_move_schema()
         'invoice_number' => 'string',
         'invoice_direction' => 'string',
         'invoice_doc_type' => 'string',
+        'make_id' => 'integer',
         'reverses_id' => 'integer',
         'created_at' => 'datetime?',
     );
@@ -3855,10 +3974,15 @@ function erp_api_stock_moves($params)
         LEFT JOIN erp_invoices i ON i.id = m.invoice_id",
         $where, '', 'm.id', $params, "FROM erp_stock_moves m");
 
+    // An invoice line can have the number of a make's item.
+    $of_make = function ($row) {
+        return in_array((string) $row['kind'], array('make_out', 'make_in', 'make_undo'), true);
+    };
+    $makes = erp_makes_of_items(array_column(array_filter($page['rows'], $of_make), 'line_id'));
     $out = array();
 
     foreach ($page['rows'] as $row) {
-        $out[] = erp_api_stock_move_present($row);
+        $out[] = erp_api_stock_move_present($row, $of_make($row) ? ($makes[(int) $row['line_id']]['id'] ?? 0) : 0);
     }
 
     api_ok_list($out, $page['limit'], $page['next_cursor'], $page['total']);
@@ -4115,9 +4239,10 @@ function erp_api_aging_account_present($account)
  * @param string $direction  sales | purchase
  * @param string $as_of      Y-m-d
  * @param array  $folded     erp_aging_by_account()
+ * @param array  $openings   erp_openings_left() of the same side and day
  * @return array
  */
-function erp_api_aging_report_present($direction, $as_of, $folded)
+function erp_api_aging_report_present($direction, $as_of, $folded, $openings)
 {
     return array(
         'direction' => (string) $direction,
@@ -4128,6 +4253,11 @@ function erp_api_aging_report_present($direction, $as_of, $folded)
         'unallocated' => api_money($folded['totals']['unallocated']),
         'held_deposit' => api_money($folded['totals']['held_deposit']),
         'own_debt' => api_money($folded['totals']['own_debt']),
+        'openings' => api_money($openings['amount']),
+        'openings_count' => count($openings['accounts']),
+        'openings_by_account' => array_map(function ($account) {
+            return array('account_id' => (int) $account['id'], 'title' => (string) $account['title'], 'amount' => api_money($account['amount']));
+        }, array_values($openings['accounts'])),
         'buckets' => erp_api_aging_buckets_present($folded['totals']['buckets']),
         'accounts' => array_values(array_map('erp_api_aging_account_present', $folded['accounts'])),
     );
@@ -4145,6 +4275,9 @@ function erp_api_aging_report_schema()
         'unallocated' => 'integer',
         'held_deposit' => 'integer',
         'own_debt' => 'integer',
+        'openings' => 'integer',
+        'openings_count' => 'integer',
+        'openings_by_account' => array(array('account_id' => 'integer', 'title' => 'string', 'amount' => 'integer')),
         'buckets' => erp_api_aging_buckets_schema(),
         'accounts' => array(array(
             'account_id' => 'integer',
@@ -4169,7 +4302,9 @@ function erp_api_reports_aging($params)
     // into one line per account.
     $folded = erp_aging_report($direction, $as_of, (int) ($params['account_id'] ?? 0));
 
-    api_ok(erp_api_aging_report_present($direction, $as_of, $folded));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+
+    api_ok(erp_api_aging_report_present($direction, $as_of, $folded, erp_openings_left($direction, $as_of, (int) ($params['account_id'] ?? 0))));
 }
 
 // The figures of one kind of document in the VAT report, one field each.

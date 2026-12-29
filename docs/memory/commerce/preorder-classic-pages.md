@@ -11,7 +11,7 @@ module: preorder
 
 ## Where does the note come from?
 - `pg_preorder_label_rows($rows, $id_key)` puts `preorder_label` on every row of a list with one query (`'product_id'` on order lines); a product group's row gets '', its id is not a product's.
-- Receipt and View Order: `pg_preorder_order_labels($order_id)`, line id => note by `pg_preorder_order_line_label()`, so a line keeps the day it was sold with.
+- Receipt and View Order: `pg_preorder_order_labels($order_id)`, line id => note by `pg_preorder_order_line_label()`, so a line keeps the day it was sold with, or names the day its goods were put off to while it waits (`preorder-ship-dates.md`).
 - `pg_preorder_note_html()` prints `<div class="preorder_label">` in bold; no colour class, the site's theme sets the text's colour.
 
 ## What does a page with a layout file of its own do?
@@ -27,5 +27,6 @@ module: preorder
 
 ## Which mails say it?
 - The order receipt, as HTML and as plain text, to the customer and to the store. Payment, shipment and cart recovery e-mails do not name it.
+- A design's own receipt e-mail: while its layout does not bind `__item_preorder_label`, the block above the order says "Product: Pre-order, ships from …" (`pg_order_view_told_preorders()`, #23093); no design template binds it. Not for a cancelled order.
 
 Tests: `tests/preorder_classic_pages_test.php`.

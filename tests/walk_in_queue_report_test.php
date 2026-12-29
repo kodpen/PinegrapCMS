@@ -96,7 +96,8 @@ function test_walk_in_queue_report_fold_counts_and_times_per_desk_staff_and_serv
 	pg_assert_same(1440, $total['wait_slow']);
 	pg_assert_same(600, $total['handle']);
 
-	pg_assert_same(array(1, 2), array_keys($acc['desk']));
+	pg_assert_same(array(1, 2, 0), array_keys($acc['desk']), 'the two numbers nobody called fold under 0');
+	pg_assert_same(2, $acc['desk'][0]['taken']);
 	pg_assert_same(2, $acc['desk'][1]['served']);
 	pg_assert_same(1, $acc['staff'][8]['no_show']);
 	pg_assert_same(5, $acc['service']['s1']['taken']);
@@ -204,4 +205,21 @@ function test_walk_in_queue_report_period_is_written_as_the_site_writes_dates()
 
 	pg_assert_same(prepare_form_data_for_output('2026-12-16', 'date', false) . ' – ' . prepare_form_data_for_output('2026-12-22', 'date', false), $text);
 	pg_assert_true(strpos($text, '2026-12-22') === false, 'not the stored form');
+}
+
+function test_walk_in_queue_report_lines_add_up_to_the_total()
+{
+	$acc = pg_waiting_report_new();
+
+	foreach (array(array('served', 3, 7), array('left', 0, 0), array('left', 0, 0), array('waiting', 0, 0)) as $row) {
+		pg_waiting_report_add($acc, _walk_in_queue_report_ticket(array('state' => $row[0], 'desk_id' => $row[1], 'staff_user_id' => $row[2])), 0);
+	}
+
+	foreach (array('desk' => 3, 'staff' => 7) as $kind => $id) {
+		$lines = pg_waiting_report_lines($acc[$kind], array($id => 'Known'));
+
+		pg_assert_same(array('Known', lang('Not assigned')), array_column($lines, 'name'), $kind . ': the numbers nobody called stand last');
+		pg_assert_same($acc['total']['taken'], array_sum(array_column(array_column($lines, 'figures'), 'taken')), $kind . ': taken');
+		pg_assert_same($acc['total']['left'], array_sum(array_column(array_column($lines, 'figures'), 'left')), $kind . ': left');
+	}
 }

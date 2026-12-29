@@ -37,6 +37,22 @@ function pg_calendar_event_date_removed($event_id, $number)
 }
 
 /**
+ * Marks an event as saved when one of its dates is taken off or put back.
+ * Its .ics file counts SEQUENCE from this time and the API's updated_since
+ * reads it: without it a calendar keeps the older copy of the event. At
+ * least a second later than the save before, so the number always grows.
+ *
+ * @param int $event_id
+ * @return bool
+ */
+function pg_calendar_event_dates_changed($event_id)
+{
+    return (bool) db_q("UPDATE calendar_events
+        SET last_modified_timestamp = GREATEST(UNIX_TIMESTAMP(), last_modified_timestamp + 1), last_modified_user_id = ?
+        WHERE id = ?", array((string) (int) USER_ID, (string) (int) $event_id));
+}
+
+/**
  * Takes a date off. The table has no unique key on the pair, so requests
  * that would both find it missing take turns under one lock.
  *
@@ -82,6 +98,7 @@ function pg_calendar_event_date_remove($event_id, $number, $notify = false)
 
         db_q("INSERT INTO calendar_event_exceptions (calendar_event_id, recurrence_number) VALUES (?, ?)",
             array((string) (int) $event_id, (string) (int) $number)) or output_error('Query failed.');
+        pg_calendar_event_dates_changed($event_id);
 
         // The calendar's link removes a date with GET, which marks nothing.
         pg_page_cache_mark_dirty();

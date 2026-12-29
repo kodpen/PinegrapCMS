@@ -19,7 +19,7 @@ description: When a Workspace e-mail answer counts as an answer (#19034): a canc
 
 ## What is not covered?
 - WhatsApp and SMS answers (`mail_phone.php`) have their own outcome and keep what they set. The API's plain reply sends at once and writes only after the mail left.
-- While an answer waits for its time the conversation reads "waiting" and "Answered", beside the badge "Sends at …".
+- While an answer waits for its time the conversation reads "waiting" and "Answered", beside the badge "Sends at …". That is the team's screen; the customer reads "Open" (`support-requests-hunt.md`).
 
 Tests: `tests/workspace_mail_three_colleagues_test.php`, `tests/workspace_mail_undo_test.php`.
 

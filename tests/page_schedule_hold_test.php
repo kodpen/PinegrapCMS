@@ -32,7 +32,7 @@ function _page_schedule_hold_load()
 	eval('namespace PgTestScheduleHold;
 		const PG_PAGE_SCHEDULE_BATCH = 100;
 		class db { public static $con; }
-		class Calls { public static $row = array(); public static $hold = ""; public static $sql = array(); public static $moved = array(); }
+		class Calls { public static $row = array(); public static $hold = ""; public static $said = array(); public static $sql = array(); public static $moved = array(); }
 		function pg_page_schedule_ready() { return true; }
 		function pg_page_draft_ready() { return true; }
 		function pg_designer_not_binned_sql() { return ""; }
@@ -44,7 +44,8 @@ function _page_schedule_hold_load()
 		function db_items($sql) { return (strpos($sql, "publish_at AS due") !== false && strpos($sql, "unpublish_at") === false) ? array(Calls::$row) : array(); }
 		function db($sql) { Calls::$sql[] = $sql; }
 		function mysqli_affected_rows() { return 1; }
-		function pg_page_draft_move($id, $on) { Calls::$moved[] = array($id, $on); return true; }
+		function pg_page_draft_move($id, $on) { Calls::$moved[] = array($id, $on); return empty(Calls::$said["refusal"]); }
+		function pg_page_draft_folder_said($id, $name) { return Calls::$said + array("refusal" => "", "note" => ""); }
 		function pg_proto_approval_hold() { return null; }
 		function pg_experiment_variant_hold_message($id, $name) { return Calls::$hold; }
 		function pg_page_cache_bump() {}
@@ -52,12 +53,13 @@ function _page_schedule_hold_load()
 		' . pg_test_function_source('pg_page_schedule_run'));
 }
 
-function _page_schedule_hold_run($hold)
+function _page_schedule_hold_run($hold, $said = array())
 {
 	_page_schedule_hold_load();
 
 	\PgTestScheduleHold\Calls::$row = array('page_id' => '12', 'page_name' => 'about', 'page_folder' => '9', 'page_home' => 'no', 'due' => '1000');
 	\PgTestScheduleHold\Calls::$hold = $hold;
+	\PgTestScheduleHold\Calls::$said = $said;
 	\PgTestScheduleHold\Calls::$sql = array();
 	\PgTestScheduleHold\Calls::$moved = array();
 
@@ -83,6 +85,22 @@ function test_page_schedule_publishes_a_draft_nothing_holds()
 	pg_assert_same(array(array(12, false)), \PgTestScheduleHold\Calls::$moved);
 	pg_assert_same(array('about'), $out['published']);
 	pg_assert_same(array(), $out['kept']);
+}
+
+// A draft whose folder a person has to choose stays a draft and the reason is
+// logged; one that goes to the top folder is published and that is logged.
+function test_page_schedule_says_a_folder_that_is_gone()
+{
+	$out = _page_schedule_hold_run('', array('refusal' => 'Choose a folder.'));
+
+	pg_assert_same(array(), $out['published']);
+	pg_assert_same(array(), $out['held'], 'not said to wait for an approval');
+	pg_assert_same(array('Choose a folder.'), $out['kept']);
+
+	$out = _page_schedule_hold_run('', array('note' => 'It goes to the folder "Site".'));
+
+	pg_assert_same(array('about'), $out['published']);
+	pg_assert_same(array('It goes to the folder "Site".'), $out['kept']);
 }
 
 // The job writes the reason to the Site Log.

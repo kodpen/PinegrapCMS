@@ -180,7 +180,7 @@ function test_job_parts_job_script_guards_its_parts()
 	pg_assert_same(substr_count($source, "pg_job_part('"), substr_count($source, 'pg_job_part_failed($pg_job_thrown);'), 'every part guarded');
 
 	$done = strpos($source, 'pg_job_parts_done();');
-	$dispatch = strpos($source, 'pg_cron_dispatch_next();');
+	$dispatch = strpos($source, 'pg_cron_dispatch_next($dispatch_order');
 
 	pg_assert_true(($done !== false) && ($dispatch !== false) && ($done < $dispatch), 'done before the dispatch');
 }

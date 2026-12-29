@@ -102,6 +102,8 @@ function test_product_search_preview_text_is_the_servers()
 		'<p>' . str_repeat('b', 160) . '</p>',
 		'<style>p { color: red }</style>One<br>two<ul><li>three</li><li>four</li></ul>',
 		"<h2>Elbe</h2>\n<p>in<b>line</b>&nbsp; &lt;b&gt; text</p>",
+		'Cable <5 m, red',
+		'<p>For rooms < 20 m² and <strong>doors</strong> <90 cm.</p>',
 	);
 	$cases = array();
 

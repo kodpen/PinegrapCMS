@@ -133,6 +133,9 @@ function db_value($sql) { $value = db_q($sql)->fetchColumn(); return ($value ===
 require(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
 
+// Asked for with function_exists(), which reads the global name.
+eval('function pg_booking_deposit_ready() { return true; }');
+
 // What the modules load is here already, or has its stand-in above.
 foreach (array('order_line_title', 'order_proofs', 'order_proofs_buyer', 'order_proofs_mail', 'order_proofs_reminder') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
@@ -189,6 +192,7 @@ foreach (array(
 	"CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, ship_date TEXT DEFAULT '0000-00-00')",
 	"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT)",
 	"CREATE TABLE files (id INTEGER PRIMARY KEY, name TEXT)",
+	"CREATE TABLE bookings (id INTEGER PRIMARY KEY, order_id INT, status TEXT, end_at INT)",
 	"CREATE TABLE order_item_proofs (id INTEGER PRIMARY KEY, order_id INT, order_item_id INT, version INT, file_id INT, note TEXT, status TEXT, sent_by INT DEFAULT 0, sent_at INT DEFAULT 0, answered_by INT DEFAULT 0, answer_name TEXT DEFAULT '', answer_note TEXT, answered_at INT DEFAULT 0, reminded_at INT DEFAULT 0, reminders INT DEFAULT 0, updated_at INT DEFAULT 0, UNIQUE (order_item_id, version))",
 	"INSERT INTO orders (id, status, order_number, reference_code, user_id, billing_email_address, legal_acceptance) VALUES (10, 'complete', 1010, 'R10', 9, 'ada@example.test', 'de'), (11, 'complete', 1011, 'R11', 0, '', ''), (12, 'cancelled', 1012, 'R12', 9, 'ada@example.test', '')",
 	"INSERT INTO products VALUES (1, 'Ring <gold>', 1, 'engraver@example.test'), (2, '', 0, '')",
@@ -428,6 +432,27 @@ $result['given back'] = array('labels' => array_column($back, 'label'), 'pages' 
 	'told' => array(db::$told, $mails()), 'can answer' => array(api_storefront_proof_present($back[0], true, '')['can_answer']));
 db::$back = '0';
 $result['given back']['can answer'][] = api_storefront_proof_present(pg_order_proof_buyer_rows(14, true)[0], true, '')['can_answer'];
+
+// The same order, the deposit of a booking: still ahead, then over in each way.
+db::$told = array();
+$mails();
+$result['booking'] = array();
+foreach (array('ahead' => array('confirmed', 86400), 'cancelled' => array('cancelled', 86400), 'no show' => array('no_show', 86400), 'done' => array('done', 86400), 'past' => array('confirmed', -60)) as $word => $booking) {
+	db::$con->exec("DELETE FROM bookings");
+	db::$con->exec("INSERT INTO bookings (order_id, status, end_at) VALUES (14, '" . $booking[0] . "', " . (time() + $booking[1]) . ")");
+	$rows = pg_order_proof_buyer_rows(14, true);
+	$one = array('labels' => array_column($rows, 'label'), 'waits' => array_column($rows, 'waits'), 'can answer' => api_storefront_proof_present($rows[0], true, '')['can_answer'],
+		'classic' => pg_order_proofs_classic_block($rows), 'pages' => array_map($page, array(141, 142, 143, 144)), 'link' => $state(141, $token(141), 0, 0));
+	if ($word !== 'ahead') {
+		$one['refused'] = array($answer(141, $waiting, 'approved', 'Ada'), pg_order_proof_answer($waiting, 'approved', 'Shop', 'By phone', 7)['code'], pg_order_proof_send(141, 1, '', 7)['code']);
+	}
+	$result['booking'][$word] = $one;
+}
+$result['booking told'] = array(db::$told, $mails(), (string) db_value("SELECT status FROM order_item_proofs WHERE id = " . $waiting));
+db::$back = '141';
+$result['booking and refunded'] = $page(141, array('error' => pg_order_proof_refusal('given_back')));
+db::$back = '0';
+db::$con->exec("DELETE FROM bookings");
 
 // Who opens the file: the link in the session ends with the order.
 $held = pg_order_proof_file_rows(array(1, 2, 0), function ($sql) { return db_items($sql); });

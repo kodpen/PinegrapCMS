@@ -46,6 +46,9 @@ function test_calendar_event_back_state_of_a_line()
 	pg_assert_same('held 2', $state(array()));
 	pg_assert_same('held 1', $state(array('returned' => 1)));
 	pg_assert_same('refunded 0', $state(array('returned' => 2)));
+	pg_assert_same('held 10', $state(array('quantity' => 1, 'piece_places' => 10)), 'a school group of ten is one piece');
+	pg_assert_same('refunded 0', $state(array('quantity' => 1, 'returned' => 1, 'piece_places' => 10)));
+	pg_assert_same('held 0', $state(array('quantity' => 1, 'piece_places' => 0)), 'a kind that takes no place still stands');
 	pg_assert_same('refunded 0', $state(array('status' => 'cancelled', 'refund_status' => 'refunded')));
 	// No refund is claimed that nobody made.
 	pg_assert_same('cancelled 0', $state(array('status' => 'cancelled')));
@@ -69,6 +72,11 @@ function test_calendar_event_back_one_message_an_address()
 	pg_assert_same(array(5), $found['people'][0]['other']);
 	pg_assert_same(array('number' => '1010', 'state' => 'held', 'places' => 1), $found['people'][0]['orders'][10]);
 	pg_assert_same('cancelled', $found['people'][0]['orders'][12]['state']);
+}
+
+function test_calendar_event_back_rows_read_the_places_of_a_piece()
+{
+	pg_assert_contains('pg_event_ticket_places_sql($event_id) . " AS piece_places', pg_test_function_source('pg_calendar_event_back_rows'));
 }
 
 function test_calendar_event_back_message()
@@ -110,6 +118,15 @@ function test_calendar_event_back_words_for_staff()
 
 // A reload or a second click never sends twice, and those who held the date
 // are kept before it goes.
+// Those on the date's waiting list were passed over while it was gone.
+function test_calendar_event_back_tells_those_who_wait_for_a_place()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_calendar_event_exception.php');
+	$back = substr($source, (int) strpos($source, 'DELETE FROM calendar_event_exceptions'));
+
+	pg_assert_true(preg_match('/if \(\$put_back\) \{.*pg_stock_notify_event_freed\(array\(array\(\(int\) \$calendar_event_id, \(int\) \$recurrence_number\)\)\);.*?\n            \}/s', $back) === 1, 'the date put back frees its places');
+}
+
 function test_calendar_event_back_screen()
 {
 	$remove = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_remove.php');

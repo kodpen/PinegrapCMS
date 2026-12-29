@@ -3808,6 +3808,15 @@
        carries them across by combination. */
     $('#recurring').on('change', renderMatrix);
 
+    /* Without days the access of a product that repeats ends with its
+       subscription, that of any other never does. */
+    function renderAccessHelp() {
+        $('#private_days_help').text(label(recurringIsOn() ? 'access_no_days_recurring' : 'access_no_days'));
+    }
+
+    $('#recurring').on('change', renderAccessHelp);
+    renderAccessHelp();
+
     $(document).on('click', '.pg-pb-attr-toggle-all', function () {
 
         /* Not rendered while editing, but a stale page or a browser extension

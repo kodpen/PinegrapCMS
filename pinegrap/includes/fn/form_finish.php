@@ -39,6 +39,100 @@ function pg_form_finish_by_sender($manager, $user_id, $sender_id)
 }
 
 /**
+ * The signature fields the sender of a form saved for later may still sign:
+ * they left the field empty, and nobody else signs for them. A signature
+ * given is never offered again. Pure.
+ *
+ * @param array $fields    form_fields rows: id, type, office_use_only
+ * @param mixed $complete  forms.complete
+ * @param mixed $user_id   the person at the form
+ * @param mixed $sender_id forms.user_id
+ * @param array $signed    ids of the fields that hold a signature
+ * @return array field ids
+ */
+function pg_form_finish_unsigned(array $fields, $complete, $user_id, $sender_id, array $signed)
+{
+    $open = array();
+
+    if (!empty($complete) || !pg_form_finish_by_sender(false, $user_id, $sender_id)) {
+        return $open;
+    }
+
+    $signed = array_map('intval', $signed);
+
+    foreach ($fields as $field) {
+        if (($field['type'] === 'signature') && empty($field['office_use_only']) && !in_array((int) $field['id'], $signed, true)) {
+            $open[] = (int) $field['id'];
+        }
+    }
+
+    return $open;
+}
+
+/**
+ * pg_form_finish_unsigned() of a stored record.
+ *
+ * @param int   $form_id
+ * @param array $fields    form_fields rows: id, type, office_use_only
+ * @param mixed $complete  forms.complete
+ * @param mixed $user_id   the person at the form
+ * @param mixed $sender_id forms.user_id
+ * @return array field ids
+ */
+function pg_form_finish_to_sign($form_id, array $fields, $complete, $user_id, $sender_id)
+{
+    if (!in_array('signature', array_column($fields, 'type'), true) || !pg_signature_ready()) {
+        return array();
+    }
+
+    return pg_form_finish_unsigned($fields, $complete, $user_id, $sender_id,
+        (array) db_values("SELECT form_field_id FROM form_signatures WHERE form_id = '" . (int) $form_id . "'"));
+}
+
+/**
+ * Stores what the sender signed on the form they come back to, once its
+ * answers are stored: the signature covers them (pg_signature_store_pending()).
+ *
+ * @param object $liveform
+ * @param int    $form_id
+ * @param int    $page_id
+ * @param array  $fields  form_fields rows: id, name, label, type
+ * @param array  $to_sign pg_form_finish_to_sign()
+ * @return void
+ */
+function pg_form_finish_sign($liveform, $form_id, $page_id, array $fields, array $to_sign)
+{
+    $pending = array();
+
+    foreach ($fields as $field) {
+        if (!in_array((int) $field['id'], $to_sign, true)) {
+            continue;
+        }
+
+        $png = pg_signature_png_from_data_url($liveform->get_field_value($field['id']));
+
+        if ($png === false) {
+            continue;
+        }
+
+        // The form may have got the field since the draft was saved.
+        if (!db_value("SELECT COUNT(*) FROM form_data WHERE (form_id = '" . (int) $form_id . "') AND (form_field_id = '" . (int) $field['id'] . "')")) {
+            db_q("INSERT INTO form_data (form_id, form_field_id, file_id, data, name, type) VALUES (?, ?, 0, '', ?, 'standard')",
+                array((string) $form_id, (string) $field['id'], (string) $field['name']));
+        }
+
+        $pending[] = array(
+            'field_id' => $field['id'],
+            'label'    => $field['label'],
+            'png'      => $png,
+            'strokes'  => pg_signature_clean_strokes($liveform->get_field_value($field['id'] . '_strokes')),
+        );
+    }
+
+    pg_signature_store_pending($form_id, $page_id, $pending);
+}
+
+/**
  * Keeps a change of a record's status in the audit trail, which says later
  * whether the record had been sent (pg_form_finish_given()). Every door that
  * changes the status calls it; an unchanged status writes nothing.

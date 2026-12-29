@@ -10,14 +10,15 @@ module: calendar
 - "Now" is the site's time zone, as the stored times are.
 
 ## What about an event with no end?
-- The event form always asks for an end after the start; only an old or imported row has none. Its end is its start, so it leaves the list once it begins. The API agrees, and so does Publish when it asks whether the site has an event to come (`pg_design_template_events_site_has_upcoming()`); both left out a row whose `end_time` is `0000-00-00 00:00:00` also before the event began. Show End Time switched off hides the end, it does not remove it.
+- The event form always asks for an end after the start; a new event a Workspace card sends without one gets an hour (`workspace/assistant-agenda-cards-hunt.md`).
+- Only an old row has none. Its end is its start, so it leaves the list once it begins. The API agrees, and so does Publish when it asks whether the site has an event to come (`pg_design_template_events_site_has_upcoming()`); both left out a row whose `end_time` is `0000-00-00 00:00:00` also before the event began. Show End Time switched off hides the end, it does not remove it.
 - `pg_calendar_occurrence_window()` answers an empty end (`''`) as a zero date: the end is the start (#21362). Before, it was counted to today, so its test went red for good on 1 January 2027. No caller passes `''`: the column is NOT NULL and the form asks for an end.
 
 ## How does a running event read on the list?
 - The order and the day headings stay by start, so it stands first, under the day it began. One that began on an earlier day also prints its whole date range (`date_and_time_range`), the words the panel's week list gives an event of several days.
 - It takes one of the places of the "number of upcoming events"; the feed keeps its first 50.
 
-- A day of another year is headed with its year ("Thursday, June 10, 2027"), one of this year without: `pg_calendar_upcoming_day()` (#20278). Before, a tour sold a year ahead read like one of this June.
+- A day of another year is headed with its year ("Thursday, June 10, 2027"), one of this year without: `pg_calendar_upcoming_day()` (#20278). Order and punctuation are the page language's (`pg_date_reader_order()`): "Dienstag, 5. Januar 2027" on a month-first site (#23380). Before, a tour sold a year ahead read like one of this June.
 
 ## What does the API count that the list does not?
 - Every repeating event, also one whose last repeat is over: the API lists events, the list occurrences.

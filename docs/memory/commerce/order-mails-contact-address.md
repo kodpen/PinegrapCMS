@@ -9,7 +9,7 @@ module: order_mail_address, order_paid_mail
 - A counter sale stores no billing address: its buyer is the contact staff picked, also when that contact got an account later. A walk-in sale, a contact without an address and an erased contact get nothing.
 
 ## Which mails ask it?
-- Payment received, partial refund, "Your order stands", cancellation, store credit of a cancellation, every return mail, "Notify the people who reserved" and the date that is back, the e-mail surveys after a delivery and a ticket.
+- Payment received, partial refund, "Your order stands", cancellation, store credit of a cancellation, every return mail, "Notify the people who reserved" and the date that is back, the e-mail surveys after a delivery and a ticket, "Your pre-order is out" (sent on the day the files open, months after the order; from #22890).
 - View Order's cancel box and refund dialog and the API's `customer_notice` name the same address.
 
 ## Which do not, and why?

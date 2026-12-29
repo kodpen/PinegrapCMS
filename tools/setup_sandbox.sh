@@ -18,6 +18,12 @@
 #                                                   config.php and clears the
 #                                                   skip-worktree mark
 #
+# The site runs in a network of its own that holds only the loopback, and
+# data/config.php names no outside server (tools/sandbox_closed.php), so a trial
+# asks none by mistake. A job, a script or a local stand-in runs beside it with
+# the prefix printed at the end. PINEGRAP_SANDBOX_OPEN=1 leaves both out, for
+# the one trial that has to ask a real service.
+#
 # A made-up key with the shape of a Pinegrap licence key in the environment
 # variable PINEGRAP_LICENSE_KEY is saved in the new site
 # (tools/sandbox_license_key.php), which sends no request without one. The
@@ -79,6 +85,20 @@ if [ "$(id -u)" -ne 0 ]; then
 	fi
 fi
 
+# The sandbox's own network; empty where the site runs in the machine's.
+NETWORK=""
+
+# Runs a command where the site runs; exec, so that $! is the command itself.
+inside() {
+	if [ -z "$NETWORK" ]; then
+		exec "$@"
+	elif [ -z "$SUDO" ]; then
+		exec ip netns exec "$NETWORK" "$@"
+	else
+		exec sudo ip netns exec "$NETWORK" sudo -u "$(id -un)" -- "$@"
+	fi
+}
+
 say "Installing MariaDB and the PHP extensions Pinegrap needs"
 
 export DEBIAN_FRONTEND=noninteractive
@@ -91,6 +111,10 @@ PACKAGES="mariadb-server"
 PHP_MODULES="$(php -m || true)"
 if ! grep -qi '^mysqli$' <<< "$PHP_MODULES"; then
 	PACKAGES="$PACKAGES php-mysqli php-gd php-mbstring php-curl php-zip php-xml"
+fi
+if [ -z "${PINEGRAP_SANDBOX_OPEN:-}" ]; then
+	command -v ip >/dev/null 2>&1 || PACKAGES="$PACKAGES iproute2"
+	command -v socat >/dev/null 2>&1 || PACKAGES="$PACKAGES socat"
 fi
 
 $SUDO apt-get update -qq
@@ -159,6 +183,22 @@ PHP
 # sees changes to the file (undone by --cleanup).
 git -C "$ROOT" update-index --skip-worktree pinegrap/data/config.php
 
+if [ -z "${PINEGRAP_SANDBOX_OPEN:-}" ]; then
+	say "Giving the site a network of its own"
+
+	# Named after the port, so a second sandbox has another one. A browser
+	# outside it reaches the site through a socket file.
+	if { $SUDO ip netns list | grep "^pinegrap-$PORT\b" >/dev/null || $SUDO ip netns add "pinegrap-$PORT"; } 2>/dev/null \
+		&& $SUDO ip netns exec "pinegrap-$PORT" ip link set lo up 2>/dev/null; then
+		NETWORK="pinegrap-$PORT"
+		RELAY="/tmp/pinegrap-$PORT.sock"
+		inside socat "UNIX-LISTEN:$RELAY,fork,unlink-early" "TCP:127.0.0.1:$PORT" >/dev/null 2>&1 &
+		socat "TCP-LISTEN:$PORT,bind=127.0.0.1,fork,reuseaddr" "UNIX-CONNECT:$RELAY" >/dev/null 2>&1 &
+	else
+		echo "This machine gives no network of its own; only data/config.php closes the roads out." >&2
+	fi
+fi
+
 say "Starting PHP's built-in server on $BASE_URL"
 
 # The document root is the repository root, which is also the site layout in
@@ -173,7 +213,7 @@ say "Starting PHP's built-in server on $BASE_URL"
 # and other files from the files table, friendly URLs) runs
 # pinegrap/router.php. Without it those files answer 404 and the site's pages
 # open unstyled.
-php -S "127.0.0.1:$PORT" -t "$ROOT" "$ROOT/tools/sandbox_router.php" >/tmp/pinegrap-server.log 2>&1 &
+inside php -S "127.0.0.1:$PORT" -t "$ROOT" "$ROOT/tools/sandbox_router.php" >/tmp/pinegrap-server.log 2>&1 &
 SERVER_PID=$!
 
 for _ in $(seq 1 20); do
@@ -197,10 +237,12 @@ say "Running the installer"
 # install has to name the starter site folder it is built from.
 COOKIES="$(mktemp)"
 
+# A pipeline that finds no token fails, and would end the script here before
+# the message below.
 TOKEN="$(curl -fsS -c "$COOKIES" "$BASE_URL/pinegrap/install/" \
 	| grep -oE "name=\"token\" value=\"[^\"]+\"" \
 	| head -1 \
-	| sed -E 's/.*value="([^"]+)".*/\1/')"
+	| sed -E 's/.*value="([^"]+)".*/\1/' || true)"
 
 if [ -z "$TOKEN" ]; then
 	echo "Could not read the installer's CSRF token - the install page may have changed." >&2
@@ -262,6 +304,14 @@ say "Saving the licence key"
 	exec php "$ROOT/tools/sandbox_license_key.php"
 ) || echo "No licence key was saved; the site works without it." >&2
 
+if [ -z "${PINEGRAP_SANDBOX_OPEN:-}" ]; then
+	say "Closing the roads out"
+
+	# After the installer, which writes config.php anew.
+	php "$ROOT/tools/sandbox_closed.php" --write || { echo "data/config.php could not be written." >&2; exit 1; }
+	(inside php "$ROOT/tools/sandbox_closed.php" --check) || echo "Try nothing here that may ask an outside server." >&2
+fi
+
 say "Ready"
 
 cat <<INFO
@@ -273,3 +323,15 @@ Server log  /tmp/pinegrap-server.log (PID $SERVER_PID)
 Everything here lives and dies with this sandbox. data/config.php is
 skip-worktree; bash tools/setup_sandbox.sh --cleanup restores it.
 INFO
+
+if [ -n "$NETWORK" ]; then
+	cat <<INFO
+
+The site reaches no outside server. A browser opens it as usual; job.php, a
+script that loads the site, a local stand-in and a server started again run
+beside it with this in front:
+  ${SUDO:+sudo }ip netns exec $NETWORK <command>
+The address of a stand-in goes into PG_VENDOR_API_URL or WS_AI_ENDPOINT at the
+end of data/config.php.
+INFO
+fi

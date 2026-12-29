@@ -150,11 +150,14 @@ function ws_change_form_known($form_id)
     if (($form_id > 0) && (ws_ai_agenda_form_page($form_id) !== null)) {
         $out['name'] = ws_change_name_text(ws_ai_agenda_form_name($form_id));
 
-        foreach ((array) db_items("SELECT name, label, type, wysiwyg, contact_field, rss_field, office_use_only FROM form_fields
-            WHERE page_id = '" . $form_id . "' AND name <> '' ORDER BY sort_order, id") as $field) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+
+        foreach (ws_answer_fields_optioned((array) db_items("SELECT id, name, label, type, multiple, wysiwyg, contact_field, rss_field, office_use_only FROM form_fields
+            WHERE page_id = '" . $form_id . "' AND name <> '' ORDER BY sort_order, id"), $form_id) as $field) {
             $out['fields'] += array((string) $field['name'] => array(
                 'label' => (string) $field['label'],
                 'rich'  => ws_plain_field_answer_rich($field),
+                'several' => ws_answer_is_several($field),
                 'title' => ((string) $field['rss_field'] === 'title') && ((int) $field['office_use_only'] === 0),
                 'contact' => ((string) ($field['type'] ?? '') === 'email address') || ws_contact_value_called($field['contact_field'] ?? '') || ws_contact_value_called($field['label']) || ws_contact_value_called($field['name']),
             ));
@@ -209,10 +212,13 @@ function ws_change_answer_label($label, $name)
  */
 function ws_change_answers_by_label($answers, $fields)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
     $out = array();
 
     foreach (is_array($answers) ? $answers : array() as $name => $answer) {
         $label = isset($fields[$name]) ? ws_change_answer_label($fields[$name]['label'] ?? '', $name) : (string) $name;
+        // Several answers of one field, in one line.
+        $answer = (!empty($fields[$name]['several']) && is_string($answer)) ? implode(', ', ws_answer_lines($answer)) : $answer;
         $out[isset($out[$label]) ? (string) $name : $label] = $answer;
     }
 
@@ -238,6 +244,8 @@ function ws_change_answer_rows($action, $item, $form_id, $limit = 300)
     $to = ($action === 'delete') ? array() : (array) ($item['to'] ?? array());
     $fields = ws_change_form_known($form_id)['fields'];
     $rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_fields.php');
+    $pointed = ws_answers_pointed_names(array_merge(array_values($from), array_values($to)));
 
     // In the form's order, what the form does not know last.
     foreach (array_keys(array_intersect_key($fields, $from + $to) + $from + $to) as $name) {
@@ -247,6 +255,16 @@ function ws_change_answer_rows($action, $item, $form_id, $limit = 300)
         if ($old === $new) {
             continue;
         }
+
+        // Several answers of one field, in one line.
+        if (!empty($fields[$name]['several'])) {
+            $old = implode(', ', ws_answer_lines($old));
+            $new = implode(', ', ws_answer_lines($new));
+        }
+
+        // The record an answer points at, by its name.
+        $old = $pointed[$old] ?? $old;
+        $new = $pointed[$new] ?? $new;
 
         $row = array('name' => 'answers', 'label' => ws_change_answer_label($fields[$name]['label'] ?? '', $name), 'html' => '')
             // A plain answer as it is stored; one stored as HTML, or that
@@ -282,7 +300,7 @@ function ws_change_attribute_title($axis)
 /**
  * The words the screens show for the values some kinds keep as they are
  * stored: a payment period, a carrier's service, a short link's destination,
- * a contact group's subscription type, a commission's status, the site's date
+ * a contact group's subscription type, a subscription's move, a commission's status, the site's date
  * and time format.
  *
  * @param string $type
@@ -303,6 +321,12 @@ function ws_change_stored_words($type)
 
         case 'short_link':
             return array('page' => lang('Page'), 'product_group' => lang('Product Group'), 'product' => lang('Product'), 'url' => lang('URL'), 'file' => lang('File'));
+
+        case 'subscription':
+            return ws_subscription_moves();
+
+        case 'erp_make':
+            return array('done' => lang('Done'), 'cancelled' => lang('Undone'), 'weight' => lang('Weight'), 'quantity' => lang('Quantity'));
 
         case 'commission':
             return array('pending' => lang('Pending'), 'payable' => lang('Payable'), 'ineligible' => lang('Ineligible'), 'paid' => lang('Paid'));

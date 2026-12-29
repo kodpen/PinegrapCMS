@@ -17,4 +17,5 @@ description: Panel amounts print in the base currency (prepare_amount()), never 
 ## And on the Marketplace screens?
 - marketplace_products.php: the shop price sent to the marketplace (`mp_products_price()`) and the listed price, `pg_format_money(x / 100, BASE_CURRENCY_SYMBOL)`.
 - marketplace_settings.php: an imported order's Total via `mp_settings_order_total()`. The import keeps the marketplace's currency in `orders.currency_code` with unconverted totals (`includes/api/outbound/orders.php`), so a code other than `BASE_CURRENCY_CODE` is printed after the figure without a symbol; the base currency under the base symbol, as view_order.php prints it.
+- The bell row of a marketplace order: `pg_order_complete_money_text()` with the order's `charged_currency` (#22889; it printed the bare figure).
 - Pinned by tests/panel_money_base_currency_test.php.

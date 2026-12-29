@@ -514,9 +514,8 @@ function api_folder_counts($ids, $person) {
 
 // How many drafts are published back into a folder: a page taken off the
 // site waits in the drafts folder, and page_drafts keeps the folder it
-// returns to. With that folder gone it is published into the top folder
-// (pg_page_draft_publish_folder()), served to everyone whatever the folder
-// it came from let in.
+// returns to. With that folder deleted a person has to choose another before
+// the draft can be published (pg_page_draft_publish_folder()).
 function api_folder_drafts_returning($folder_id) {
 
 	$drafts = api_folder_drafts_id();
@@ -943,6 +942,8 @@ function api_folders_create($params) {
 
 	$id = (int)api_insert_id();
 
+	pg_audit_record('create', 'folder', $id);
+
 	log_activity(lang(array(
 		'string' => 'Folder ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($name, $app['name'], $app['api_key'])
@@ -1076,6 +1077,13 @@ function api_folders_update($params) {
 
 		}
 
+		// Its pages would go into the Workspace's folder with it.
+		if (pg_folder_brings_pages($id, $new_parent)) {
+
+			api_fail_validation(pg_page_workspace_text(), 'parent_id');
+
+		}
+
 	}
 
 	// Renamed, moved or both, the folder may not end up beside a sibling of
@@ -1184,6 +1192,8 @@ function api_folders_update($params) {
 
 	pg_cloudflare_note_files(array(), array($id));
 
+	$audit_before = pg_audit_fetch('folder', $id);
+
 	api_exec("UPDATE folder SET " . implode(', ', $set) . ",
 			folder_timestamp = UNIX_TIMESTAMP(),
 			folder_user = '" . (int)$app['owner']['id'] . "'
@@ -1195,6 +1205,8 @@ function api_folders_update($params) {
 		api_folder_relevel($id, $level);
 
 	}
+
+	pg_audit_record('update', 'folder', $id, $audit_before);
 
 	log_activity(lang(array(
 		'string' => 'Folder ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
@@ -1273,7 +1285,11 @@ function api_folders_delete($params) {
 	// The folder screen's delete: the access list rows go with the folder.
 	api_exec("DELETE FROM aclfolder WHERE aclfolder_folder = '" . $id . "'");
 
+	$audit_before = pg_audit_fetch('folder', $id);
+
 	api_exec("DELETE FROM folder WHERE folder_id = '" . $id . "' LIMIT 1");
+
+	pg_audit_record('delete', 'folder', $id, $audit_before);
 
 	log_activity(lang(array(
 		'string' => 'Folder ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',

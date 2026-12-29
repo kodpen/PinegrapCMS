@@ -17,7 +17,7 @@ module: erp_account_postal
 - An address over 255 characters is filled in and refused on Save by the form's own rule (`erp-account-whole-address.md`).
 
 ## How are the two addresses compared?
-- `pg_erp_postal_offered()` (`includes/fn/erp_account_postal.php`, pure) is the one answer. The contact is read as when an account is opened from it: two lines joined, city and state by the country, the store's country where a side names none.
+- `pg_erp_postal_offered()` (`includes/fn/erp_account_postal.php`, pure) is the one answer. The contact is read as when an account is opened from it: two lines joined, city and state by the country, the store's country where a side names none, and the home address for a person without a business one (`erp-account-whole-address.md`).
 - Left out: letter case, spaces, punctuation, İ/I/ı, ß and ss, the Greek accent and final sigma, digits of another script. Two numbers keep a gap (10/5 is not 105). ü and u differ, and so do ü and ue.
 - A country is one by its code or its name; a state by the store's states list, code or either name ("CA", "California"; "東京都", "Tokyo"). A state one side lacks is a difference. The district is not compared.
 - A contact without a street offers nothing, also when it has a city: taking that over would empty the account's street.

@@ -301,3 +301,38 @@ function test_workspace_flow_form_answers_text_has_the_choices()
 		'the one text of all answers names the choices and dates as well as the typed ones');
 	pg_assert_contains('ws_flow_form_answers_named(', pg_test_function_source('ws_step_record_get_do'), 'the box reads the submission through it');
 }
+
+// The text typed beside "Other", and an option renamed since, are one item
+// of a list column.
+function test_workspace_flow_form_answers_other_is_one_item()
+{
+	pg_assert_same(array('Tea', 'Other: milk, warm'), ws_flow_form_answer_items('Tea, Other: milk, warm', array('Tea'), array('Other')));
+	pg_assert_same(array('Other: milk, warm', 'Tea, black'), ws_flow_form_answer_items('Other: milk, warm, Tea, black', array('Tea, black'), array('Other')));
+
+	$rows = workspace_flow_form_answers_test_rows();
+	$rows[5]['rules'] = json_encode(array('other' => array('label' => 'Something else', 'earlier' => array('Other')), 'earlier' => array(array('is' => 'Black tea', 'was' => array('Tea, black')))));
+	$fields = ws_flow_form_answer_fields_pick($rows);
+
+	pg_assert_same(array('Something else', 'Other'), $fields[16]['other']);
+	pg_assert_same(array(), $fields[11]['other']);
+
+	$column = array('type' => 'list', 'options' => array());
+
+	pg_assert_same(array('Tea, black', 'Other: milk, warm'), ws_flow_form_answer_cell($column, $fields[16], 'Tea, black, Other: milk, warm', array_merge(array('Black tea'), $fields[16]['earlier'])));
+}
+
+// Words given before a text box became a date or a time are not cut to a
+// date's length.
+function test_workspace_flow_form_answers_older_than_the_type()
+{
+	$text = function ($type, $value) {
+		return ws_flow_form_answer_text(array('type' => $type, 'html' => false), array($value));
+	};
+
+	pg_assert_same('as soon as possible', $text('date', 'as soon as possible'));
+	pg_assert_same('2026-10-29 or later', $text('date', '2026-10-29 or later'));
+	pg_assert_same('the first week of November', $text('date and time', 'the first week of November'));
+	pg_assert_same('5:05 PM', $text('time', '5:05 PM'));
+	pg_assert_same('2026-10-29', $text('date', '2026-10-29 14:30:00'), 'once a date and time');
+	pg_assert_same('09:05', $text('time', '09:05:00'));
+}

@@ -21,12 +21,12 @@ description: Bug hunt of a translation agency with freelancers (2026-12-25, #204
 
 ## How are the parts without a screen of their own kept?
 - The client's order number stands in the quote's notes, goes to the invoice and its PDF, and to a copy of the quote as well: change it there.
-- Tax withheld from a freelancer: two payments on the bill, one to the freelancer, one to the tax office (read, not tried).
+- Tax withheld from a freelancer: two payments on the bill, one to the freelancer, one to the tax office; tried, the bill is Paid and the account at 0 (`december-walks-left-untried-hunt.md`).
 - What a freelancer was paid in a year: the movements in the reconciliation letter from 1 January.
 
 ## What was left?
 - The rest of a quote is a typed invoice; a quote makes one.
 - Bills are paid one at a time. No profit by job: Profit and loss counts freelancers' bills as costs of the month, not of a client.
-- Not walked: a guest's room, files handed to the client by a link, approvals, a price list used on a repeat job.
+- Not walked: a guest's room, files handed to the client by a link, approvals. A repeat keeps its own price when the account's agreed price changes (`december-walks-left-untried-hunt.md`).
 
 Related: docs/memory/erp/erp-quotes.md, docs/memory/workspace/hourly-consultant-hunt.md

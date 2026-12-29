@@ -52,7 +52,7 @@ function api_money_bounds_test_params()
 // named here, so a new field cannot come in unbounded by accident.
 function test_api_money_bounds_every_money_field_has_a_floor()
 {
-	$signed = array('erp.accounts.create.opening_balance');
+	$signed = array('erp.accounts.create.opening_balance', 'erp.accounts.update.opening_balance');
 
 	$params = api_money_bounds_test_params();
 

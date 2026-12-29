@@ -221,7 +221,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Craft Brewery'),
-    'version'     => '2.2.15',
+    'version'     => '2.2.16',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.
@@ -296,7 +296,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Brewery Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the brewery.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

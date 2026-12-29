@@ -61,6 +61,7 @@ function pg_privacy_export_sections()
         'order_proofs'       => lang('Proofs of order lines'),
         'gift_cards'         => lang('Gift cards'),
         'subscriptions'      => lang('Subscriptions'),
+        'private_access'     => lang('Private Content Access'),
         'event_tickets'      => lang('Event tickets'),
         'cart_quotes'        => lang('Cart quotes'),
         'form_submissions'   => lang('Form submissions'),
@@ -126,8 +127,45 @@ function pg_privacy_export_subscriptions_sql(array $user_ids, array $order_ids)
 
     return "SELECT id, user_id, product_id, order_id, order_item_id, driver, status, period, amount, currency,
             next_charge_at, retry_count, card_last4, created_at, updated_at, cancelled_at, ended_at"
-            . (pg_schema_has('subscriptions', 'address_book_id') ? ', address_book_id' : '') . "
+            . (pg_schema_has('subscriptions', 'address_book_id') ? ', address_book_id' : '')
+            . (pg_schema_has('subscriptions', 'line_answers') ? ', quantity, line_answers' : '') . "
         FROM subscriptions WHERE " . $where . " ORDER BY id";
+}
+
+/**
+ * The statement reading the private folders a person's accounts may open.
+ * Pure.
+ *
+ * @param int[] $user_ids
+ * @return string  '' when there is no account
+ */
+function pg_privacy_export_access_sql(array $user_ids)
+{
+    $where = _pg_privacy_export_in('aclfolder_user', array_map('intval', $user_ids));
+
+    return ($where === '') ? '' : "SELECT aclfolder.aclfolder_user AS user_id, aclfolder.aclfolder_folder AS folder_id, folder.folder_name,
+            aclfolder.aclfolder_rights AS access, aclfolder.expiration_date AS last_day
+        FROM aclfolder INNER JOIN folder ON folder.folder_id = aclfolder.aclfolder_folder
+        WHERE " . $where . " AND (aclfolder.aclfolder_rights > 0) ORDER BY folder.folder_name, aclfolder.aclfolder_folder, aclfolder.aclfolder_user";
+}
+
+/**
+ * Those rows as the file writes them: the right in a word, and an empty last
+ * day for access that does not end. Pure.
+ *
+ * @param array $rows
+ * @return array
+ */
+function pg_privacy_export_access_rows(array $rows)
+{
+    $rights = array(1 => 'view', 2 => 'edit');
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['access'] = $rights[(int) $row['access']] ?? (string) $row['access'];
+        $rows[$index]['last_day'] = (strncmp((string) $row['last_day'], '0000', 4) === 0) ? '' : (string) $row['last_day'];
+    }
+
+    return $rows;
 }
 
 /**
@@ -769,14 +807,19 @@ function pg_privacy_export_summary_html(array $document)
     $documents = $rows_of('erp_documents');
 
     if ($documents) {
-        $kinds = array('invoice' => lang('Invoice'), 'quote' => lang('Sales quote'), 'waybill' => lang('Delivery Note'));
+        $kinds = array(
+            'invoice' => lang('Invoice'), 'quote' => lang('Sales quote'), 'waybill' => lang('Delivery Note'),
+            'collection' => lang('Receipt'), 'payment' => lang('Payment'), 'cancel' => lang('Cancellation'),
+            'cheque' => lang('Cheque'), 'note' => lang('Promissory note'),
+        );
 
         $html .= '<h2>' . h(lang('Accounting documents')) . '</h2><table><tr><th>' . h(lang('Type')) . '</th><th>' . h(lang('Document number')) . '</th><th>' . h(lang('Date')) . '</th><th class="num">' . h(lang('Total')) . '</th></tr>';
 
         foreach ($documents as $row) {
             $kind = (string) ($row['document'] ?? '');
+            $kind = (($kind === 'collection') && ((int) ($row['held_deposit'] ?? 0) === 1)) ? lang('Held deposit') : ($kinds[$kind] ?? $kind);
 
-            $html .= '<tr><td>' . h(isset($kinds[$kind]) ? $kinds[$kind] : $kind) . '</td>'
+            $html .= '<tr><td>' . h($kind) . '</td>'
                 . '<td>' . h((string) ($row['full_number'] ?? '')) . '</td>'
                 . '<td>' . h((string) ($row['issue_date'] ?? '')) . '</td>'
                 . '<td class="num">' . (isset($row['grand_total']) ? h(_pg_privacy_export_money($row['grand_total'], (string) ($row['currency'] ?? ''))) : '') . '</td></tr>';
@@ -1112,11 +1155,12 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     // The statements of withdrawal from the person's orders, and those the
     // person made for somebody else's, as the erasure finds them.
     if (pg_schema_has('order_withdrawals') && pg_schema_has('order_withdrawal_items')) {
-        $sections['withdrawals'] = _pg_privacy_export_select("SELECT * FROM order_withdrawals WHERE " . _pg_privacy_export_any(array(
+        $withdrawal_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('order_id', $order_ids),
             _pg_privacy_export_in('user_id', $user_ids),
-            _pg_privacy_export_in('email', $emails),
-        )) . " ORDER BY id", array_merge($order_ids, $user_ids, $emails));
+            pg_privacy_address_where('order_withdrawals', 'email', $emails, $meant),
+        ));
+        $sections['withdrawals'] = _pg_privacy_export_select("SELECT * FROM order_withdrawals WHERE " . $withdrawal_where . " ORDER BY id", ($withdrawal_where !== '') ? array(1) : array());
         $statement_ids = _pg_privacy_export_column($sections['withdrawals']['rows'], 'id');
         $stated = array();
 
@@ -1171,6 +1215,10 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     if ($subscriptions_sql !== '') {
         $sections['subscriptions'] = _pg_privacy_export_select($subscriptions_sql, array(1));
     }
+
+    // The private folders their accounts may open, bought or given by staff.
+    $sections['private_access'] = _pg_privacy_export_select(pg_privacy_export_access_sql($user_ids), $user_ids);
+    $sections['private_access']['rows'] = pg_privacy_export_access_rows($sections['private_access']['rows']);
 
     // Event tickets of the person's orders: what each is for, its state and
     // check-in time. The code opens the door, so neither it nor its salt or
@@ -1267,7 +1315,8 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
         }
     }
 
-    $sections['form_submissions'] = pg_privacy_export_join(array($sections['form_submissions'], pg_privacy_export_named_in($erase_scope['cell_ids'])));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
+    $sections['form_submissions'] = pg_privacy_export_join(array($sections['form_submissions'], pg_privacy_export_named_in($erase_scope['cell_ids']), pg_privacy_places_pack($found['order_places'] ?? array())));
 
     // Signatures given in a form, each with how it was given
     // (pg_privacy_export_signature_row()).
@@ -1455,9 +1504,16 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
 
     // Appointment bookings, by the account or the address given when
     // booking, with the service's name. The manage link's hash is left out.
+    // One the account made for somebody else is that one's.
     if (pg_booking_ready()) {
+        $by_account = _pg_privacy_export_in('bookings.user_id', $user_ids);
+
+        if (($by_account !== '') && $erase_scope['other_booking_ids']) {
+            $by_account = '(' . $by_account . ' AND NOT (' . _pg_privacy_export_in('bookings.id', $erase_scope['other_booking_ids']) . '))';
+        }
+
         $booking_where = _pg_privacy_export_any(array(
-            _pg_privacy_export_in('bookings.user_id', $user_ids),
+            $by_account,
             pg_privacy_address_where('bookings', 'email', $emails, $meant, 'bookings.'),
             _pg_privacy_export_in('bookings.id', $erase_scope['booking_ids']),
         ));
@@ -1696,23 +1752,12 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
 
     // ERP: the person's current accounts, and their documents by reference.
     if (pg_schema_has('erp_accounts', 'contact_id')) {
-        $account_ids = array_merge(
-            _pg_privacy_export_column($contacts, 'erp_account_id'),
-            _pg_privacy_export_column($sections['orders']['rows'], 'erp_account_id')
-        );
-
-        $account_where = _pg_privacy_export_any(array(
-            _pg_privacy_export_in('id', _pg_privacy_export_ids($account_ids)),
-            _pg_privacy_export_in('contact_id', $contact_ids),
-            pg_privacy_address_where('erp_accounts', 'email', $emails, $meant),
-        ));
-
-        // Never the shared walk-in account of counter sales: its documents
-        // are every walk-in customer's.
-        $walkin = defined('ERP_WALKIN_ACCOUNT_ID') ? (int) ERP_WALKIN_ACCOUNT_ID : 0;
-
-        $sections['erp_accounts'] = _pg_privacy_export_select("SELECT * FROM erp_accounts WHERE (id <> '" . $walkin . "') AND " . $account_where . " ORDER BY id", ($account_where !== '') ? array(1) : array());
-        $account_ids = _pg_privacy_export_column($sections['erp_accounts']['rows'], 'id');
+        // An order may be billed to the account of somebody else: that one,
+        // and its documents, stay out and are told as a number. The erasure
+        // takes the same accounts.
+        $account_ids = $erase_scope['account_ids'];
+        $sections['accounts_left'] = count($erase_scope['left_account_ids']);
+        $sections['erp_accounts'] = _pg_privacy_export_select("SELECT * FROM erp_accounts WHERE " . _pg_privacy_export_in('id', $account_ids) . " ORDER BY id", $account_ids);
 
         $documents = array();
 
@@ -1728,6 +1773,14 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
             }
 
             $documents[] = _pg_privacy_export_select("SELECT '" . $kind . "' AS document, " . $source[1] . " FROM " . $source[0] . " WHERE " . _pg_privacy_export_in('account_id', $account_ids) . " ORDER BY issue_date, id", $account_ids);
+        }
+
+        // The money taken from them and given back, a deposit held for them
+        // too, and their cheques.
+        foreach (pg_privacy_export_money_sql(_pg_privacy_export_in('account_id', $account_ids), pg_schema_has('erp_account_transactions', 'held_deposit')) as $kind => $sql) {
+            if (pg_schema_has(($kind === 'cheque') ? 'erp_cheques' : 'erp_cash_transactions', 'account_id')) {
+                $documents[] = _pg_privacy_export_select($sql, $account_ids);
+            }
         }
 
         $sections['erp_documents'] = pg_privacy_export_join($documents);
@@ -1752,7 +1805,8 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
 
     // Workspace: the channels kept about the person (by reference), the
     // approvals they were asked for by e-mail, the workflow table cells
-    // naming them and the whole-team plans made for them.
+    // naming them, the visits paid them and the whole-team plans made for
+    // them.
     $workspace = array();
 
     if (pg_schema_has('ws_channels', 'contact_id')) {
@@ -1762,6 +1816,10 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     if (pg_schema_has('ws_approval_guests', 'email')) {
         $guest_where = pg_privacy_address_where('ws_approval_guests', 'email', $emails, $meant);
         $workspace[] = _pg_privacy_export_select("SELECT 'approval' AS record, id, approval_id, name, email, sent_at, expires_at, decision, note, decided_at, decided_ip, decided_agent FROM ws_approval_guests WHERE " . $guest_where . " ORDER BY id", ($guest_where !== '') ? array(1) : array());
+    }
+
+    if (pg_schema_has('ws_events', 'contact_id')) {
+        $workspace[] = _pg_privacy_export_select(pg_privacy_export_visits_sql($contact_ids), $contact_ids);
     }
 
     // Workflow table rows with a cell naming the person or their records,
@@ -2251,15 +2309,19 @@ function pg_privacy_export_check_users(array $found)
  * Find a person and read their pack, unless the operator may not export
  * them.
  *
- * @param array $input     any of email, user_id, contact_id
+ * @param array $input     any of email, user_id, contact_id; order_places
+ *                         (pg_privacy_place_ticked())
  * @param array $operator  role, id
  * @param array $meta      site, prepared_by (time is now), sent_to (the
  *                         address the person gets the file at, for one no
  *                         staff reads)
- * @return array  status (empty | refused | choose | not_found | ok), found,
- *                document, left (records left out as they name nobody);
+ * @return array  status (empty | refused | choose | places | not_found |
+ *                unticked | ok), found, document, left (records left out as
+ *                they name nobody), accounts_left (ERP accounts left out,
+ *                pg_privacy_person_accounts()), places (pg_privacy_places());
  *                choose: several people share the address and nobody is
- *                ticked
+ *                ticked; places: a tick is none of these; unticked:
+ *                nothing but places, none of them ticked
  */
 function pg_privacy_export_build(array $input, array $operator, array $meta)
 {
@@ -2277,14 +2339,24 @@ function pg_privacy_export_build(array $input, array $operator, array $meta)
         return array('status' => 'choose', 'found' => $found, 'document' => null);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
+    list('found' => $found, 'places' => $places) = pg_privacy_places_found($found, (array) ($input['order_places'] ?? array()));
+
+    if ($places['refused']) {
+        return array('status' => 'places', 'found' => $found, 'document' => null, 'places' => $places);
+    }
+
     $meta['time'] = time();
-    $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0), (string) ($meta['sent_to'] ?? '')), $meta);
+    $collected = pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0), (string) ($meta['sent_to'] ?? ''));
+    $document = pg_privacy_export_document($found['person'], $collected, $meta);
 
     return array(
-        'status'   => array_sum(pg_privacy_export_counts($document)) ? 'ok' : 'not_found',
+        'status'   => array_sum(pg_privacy_export_counts($document)) ? 'ok' : ($places['rows'] ? 'unticked' : 'not_found'),
         'found'    => $found,
         'document' => $document,
         'left'     => pg_privacy_address_left(),
+        'accounts_left' => (int) ($collected['accounts_left'] ?? 0),
+        'places'   => $places,
     );
 }
 
@@ -2409,6 +2481,49 @@ function _pg_privacy_export_users($where)
     }
 
     return $users;
+}
+
+/**
+ * The statement reading the visits of the Work Calendar paid to a person,
+ * the rows an erasure counts. The note is the team's own and is not read.
+ * Pure.
+ *
+ * @param int[] $contact_ids
+ * @return string  '' when there is nothing to look for
+ */
+function pg_privacy_export_visits_sql(array $contact_ids)
+{
+    $where = _pg_privacy_export_in('contact_id', array_map('intval', $contact_ids));
+
+    return ($where === '') ? '' : "SELECT 'customer_visit' AS record, id, title, starts_at, ends_at, all_day, created_at FROM ws_events WHERE " . $where . " ORDER BY starts_at, id";
+}
+
+/**
+ * What reads the money the books hold for the person: the receipts and
+ * payments of their current accounts and their cheques, with the column names
+ * of the other accounting documents. The description is left out as theirs is.
+ * Pure.
+ *
+ * @param string $accounts  the condition on account_id; '' reads nothing
+ * @param bool   $deposits  whether the ledger marks a deposit to be given back
+ * @return array  'receipt' and 'cheque' => a SELECT without LIMIT
+ */
+function pg_privacy_export_money_sql($accounts, $deposits)
+{
+    if ((string) $accounts === '') {
+        return array();
+    }
+
+    $held = $deposits
+        ? "COALESCE((SELECT l.held_deposit FROM erp_account_transactions l WHERE l.doc_type = c.doc_type AND l.doc_id = c.id LIMIT 1), 0)"
+        : "0";
+
+    return array(
+        'receipt' => "SELECT c.doc_type AS document, c.id, c.full_number, c.doc_date AS issue_date, c.direction, c.payment_method, c.currency, c.amount AS grand_total, c.order_id, "
+            . $held . " AS held_deposit FROM erp_cash_transactions c WHERE " . $accounts . " ORDER BY c.doc_date, c.id",
+        'cheque' => "SELECT kind AS document, id, serial_no AS full_number, doc_date AS issue_date, due_date, direction, currency, amount AS grand_total, status
+            FROM erp_cheques WHERE " . $accounts . " ORDER BY doc_date, id",
+    );
 }
 
 /**

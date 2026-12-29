@@ -195,3 +195,33 @@ function test_products_import_xlsx_cells_without_references()
 	pg_assert_same('', $csv_path, 'a column past the last refuses the file');
 	pg_assert_same(lang('The file could not be read.'), $error, 'with the reader text');
 }
+
+// A minimum above the maximum, a default outside them or a quantity that is
+// no whole number is refused by the product screen, the API and the
+// Workspace: the file stored it, and nobody could buy the product.
+function test_products_import_refuses_quantities_the_screen_refuses()
+{
+	require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$at = array('minimum_quantity' => 1, 'maximum_quantity' => 2, 'default_quantity' => 3);
+	$problem = function ($cells, $stored = array(), $positions = null) use ($at) {
+		return pg_products_import_quantities_problem(array_merge(array('A1'), $cells), ($positions === null) ? $at : $positions, $stored);
+	};
+	$stored = array('minimum_quantity' => '2', 'maximum_quantity' => '5', 'default_quantity' => null);
+
+	pg_assert_true($problem(array('9', '3', '')) !== '', 'a new product, minimum above maximum');
+	pg_assert_true($problem(array('2', '5', '6')) !== '', 'a default above the maximum');
+	pg_assert_true($problem(array('-3', '', '')) !== '', 'no whole number');
+	pg_assert_same('', $problem(array('3', '9', '4')), 'quantities that fit');
+	pg_assert_same('', $problem(array('5', '', '')), 'a minimum alone');
+	pg_assert_same('', $problem(array('9', '0', '')), 'a maximum of 0 is none');
+	pg_assert_same('', $problem(array('', '', '')), 'empty cells');
+
+	pg_assert_true($problem(array('9', '', ''), $stored) !== '', 'against the maximum the product has');
+	pg_assert_true($problem(array('9'), $stored, array('minimum_quantity' => 1)) !== '', 'a file without the other columns');
+	pg_assert_same('', $problem(array('9', '12', ''), $stored), 'both changed');
+	pg_assert_same('', $problem(array('9', '3', ''), array('minimum_quantity' => '9', 'maximum_quantity' => '3')), 'what it has already keeps no other change out');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_products.php');
+	pg_assert_contains('pg_products_import_quantities_problem($row, $quantity_positions, $row_2)', $source, 'asked for an update');
+	pg_assert_contains('pg_products_import_quantities_problem($row, $quantity_positions)', $source, 'and for a new product');
+}

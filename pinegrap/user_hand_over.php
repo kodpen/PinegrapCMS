@@ -189,7 +189,7 @@ if (!$over_going_on) {
 // What else hangs on the person and is not handed over here.
 $over_rest_rows = '';
 
-foreach (array_diff_key(pg_user_held_kinds(), array('visits' => 1)) as $kind => $name) {
+foreach (array_diff_key(pg_user_held_kinds(), array('visits' => 1)) + array('records' => lang('Submitted forms')) as $kind => $name) {
     if ((int) ($over_counts[$kind] ?? 0) > 0) {
         $over_rest_rows .= '<div class="pg-card-inner-row"><div class="pg-text-2 flex-grow-1">' . h($name) . ' (' . $over_number($over_counts[$kind]) . ')</div>' . $over_link($over_ways['ways'][$kind] ?? '', $name) . '</div>';
     }

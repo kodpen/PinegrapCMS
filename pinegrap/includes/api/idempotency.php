@@ -95,7 +95,9 @@ function api_idempotency_pending_ttl() {
 // key (null when there is none), the fingerprint of this request and the time:
 //
 //   run          nothing on file: reserve the key and carry the write out
-//   replay       the same request was carried out: answer with its record
+//   replay       the same request was carried out: answer with its record, or
+//                from what it wrote when it failed after writing
+//                (api_idempotency_written())
 //   reused       the key was used for a different request: refuse with 409
 //   in_progress  the same request is being carried out right now by another
 //                attempt: refuse with 409, the retry gets the record later
@@ -127,8 +129,9 @@ function api_idempotency_decision($row, $body_hash, $now) {
 }
 
 // Whether this request holds the reservation of its key: 'none' before one is
-// taken, 'held' while the write runs, 'closed' once its answer was recorded or
-// the reservation was given back.
+// taken, 'held' while the write runs, 'written' once the write is done and
+// only its answer is left (api_idempotency_written()), 'closed' once its
+// answer was recorded or the reservation was given back.
 function api_idempotency_reservation($set = null) {
 
 	static $state = 'none';
@@ -202,6 +205,12 @@ function api_idempotency_replay($app_id, $key, $body_hash) {
 			}
 
 			api_extra_headers('Idempotent-Replay', 'true');
+
+			if ((int)$row['status_code'] === api_idempotency_written_status()) {
+
+				api_idempotency_answer_written($stored);
+
+			}
 
 			$context = api_idempotency_context();
 
@@ -325,14 +334,86 @@ function api_idempotency_restored($stored, $restore) {
 
 }
 
+// The status a row holds between the write and its answer. No answer has it.
+function api_idempotency_written_status() {
+
+	return 1;
+
+}
+
+// Called by a handler the moment its write is done, where a second run would
+// write once more (a sale, a payment, a card, goods sent). What is left is the
+// log line and reading the answer; were one of them to fail, the call would
+// answer 500 or nothing, give the key back, and the retry the client is told
+// to send would sell or pay a second time. The row now names the function that
+// answers from what was written ($function, called with $args, plain values),
+// so that retry gets its answer instead. api_idempotency_finish() puts the
+// real answer over it when the call ends well.
+//
+// Nothing is noted for a tool call of the MCP endpoint, whose key is the
+// endpoint's own, and a note the database refuses changes nothing.
+function api_idempotency_written($function, $args) {
+
+	if ((api_idempotency_reservation() !== 'held') || (api_send_hook() !== null) || !function_exists($function)) {
+
+		return;
+
+	}
+
+	$context = api_idempotency_context();
+	$json = api_json_encode(array('function' => $function, 'args' => array_values($args)));
+
+	if (($context['key'] === '') || ($json === null)) {
+
+		return;
+
+	}
+
+	$noted = db_q("UPDATE api_idempotency SET
+			status_code = '" . api_idempotency_written_status() . "',
+			response = ?
+		WHERE app_id = ? AND idem_key = ?
+			AND status_code = '0'
+		LIMIT 1", array($json, (string)(int)$context['app_id'], (string)$context['key']));
+
+	if ($noted !== false) {
+
+		api_idempotency_reservation('written');
+
+	}
+
+}
+
+// The retry of a call that failed after its write: the function the row names
+// reads what was written and answers it.
+function api_idempotency_answer_written($stored) {
+
+	$function = (string)($stored['function'] ?? '');
+
+	if (!function_exists($function)) {
+
+		api_fail_server();
+
+	}
+
+	call_user_func_array($function, array_values((array)($stored['args'] ?? array())));
+
+	// Not reached: the function answers and ends the request.
+	api_fail_server();
+
+}
+
 // Called by api_send() for every answer. Only a request that holds the
 // reservation of its key acts here: a success records its answer on the
 // reservation, an error gives the key back. An error is not recorded on
 // purpose: a call that failed has not been carried out, so the retry that
-// follows should be allowed to actually run.
+// follows should be allowed to actually run. One that failed after its write
+// (api_idempotency_written()) was carried out: its row stays.
 function api_idempotency_finish($status_code, $response) {
 
-	if (api_idempotency_reservation() !== 'held') {
+	$written = (api_idempotency_reservation() === 'written');
+
+	if (!$written && (api_idempotency_reservation() !== 'held')) {
 
 		return;
 
@@ -345,6 +426,12 @@ function api_idempotency_finish($status_code, $response) {
 	$context = api_idempotency_context();
 
 	if ($context['key'] === '') {
+
+		return;
+
+	}
+
+	if ($written && ($status_code >= 400)) {
 
 		return;
 
@@ -391,7 +478,7 @@ function api_idempotency_store($app_id, $key, $body_hash, $status_code, $respons
 			status_code = '" . (int)$status_code . "',
 			response = '" . escape($json) . "'
 		WHERE app_id = '" . (int)$app_id . "' AND idem_key = '" . escape($key) . "'
-			AND request_hash = '" . escape($body_hash) . "' AND status_code = '0'
+			AND request_hash = '" . escape($body_hash) . "' AND status_code IN ('0', '" . api_idempotency_written_status() . "')
 		LIMIT 1");
 
 }
@@ -407,7 +494,7 @@ function api_idempotency_forget($app_id, $key) {
 }
 
 // Shutdown: a request that took the reservation and never answered through
-// api_send() gives it back.
+// api_send() gives it back, unless its write was already done.
 function api_idempotency_release() {
 
 	if (api_idempotency_reservation() !== 'held') {

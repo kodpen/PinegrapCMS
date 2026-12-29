@@ -1632,12 +1632,18 @@ function pg_submitted_form_list_reference_titles_sql($field = '')
  * into a read of every answer of the site, also for a page of the list that
  * is full after a few rows.
  *
+ * A phone number is found however it was typed into the form. Only a short
+ * answer is read by its digits: without its spaces a message would run
+ * numbers together that have nothing to do with each other.
+ *
  * @param bool $references a form of the site points at a collection's
  *                         records: their titles are searched too
  * @return array array('columns', 'labels') for pg_list_search_where()
  */
 function pg_submitted_form_list_search($references = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
+
     return array(
         'columns' => array_merge(array(
             'custom_form_pages.form_name',
@@ -1645,6 +1651,7 @@ function pg_submitted_form_list_search($references = false)
             "TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name))",
             'submitted_user.user_username',
             'last_modified_user.user_username',
+            array('expr' => pg_phone_search_column('form_data.data'), 'in' => 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id <=> forms.id) AND (CHAR_LENGTH(form_data.data) <= 40)'),
             array('expr' => 'form_data.data', 'in' => 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id <=> forms.id)'),
         ), $references ? array(array('expr' => 'title_data.data', 'in' => pg_submitted_form_list_reference_titles_sql())) : array()),
         'labels' => array(array('expr' => 'forms.complete', 'labels' => array(1 => lang('Complete'), 0 => lang('Incomplete')))),
@@ -1880,9 +1887,11 @@ function pg_submitted_form_list_kept_source($user)
             contacts.first_name AS contact_first_name,
             contacts.last_name AS contact_last_name,
             contacts.business_country AS contact_country,
+            forms.user_id AS submitted_user_id,
             submitted_user.user_username as submitted_username,
             form_editor_user.user_username as form_editor_username,
             forms.submitted_timestamp,
+            forms.last_modified_user_id,
             last_modified_user.user_username as last_modified_username,
             forms.last_modified_timestamp,
             " . pg_form_answered_sql('forms') . " AS answered" . ($page_column ? ',
@@ -2009,6 +2018,25 @@ function pg_submitted_form_list_status_html($complete, $answered, $ticket = '')
 }
 
 /**
+ * Who sent or changed a submitted form, for the words "by ...": the
+ * account's name, or the number of an account deleted since. '' when no
+ * account did it: a visitor who was not signed in sent, paid or corrected
+ * the record, so the time stands alone. Not escaped. Pure.
+ *
+ * @param mixed $user_id  the id the record keeps, 0 for none
+ * @param mixed $username the account's username, '' or null when none is found
+ * @return string
+ */
+function pg_submitted_form_person($user_id, $username)
+{
+    if ((string) $username !== '') {
+        return (string) $username;
+    }
+
+    return ((int) $user_id > 0) ? lang(array('string' => 'Deleted user #{var:1}', 'vars' => (int) $user_id)) : '';
+}
+
+/**
  * One row of the submitted forms list.
  *
  * @param array $row             a record of the list's read
@@ -2034,8 +2062,8 @@ function pg_submitted_form_list_row($row, $contacts_access)
         ? '<a class="pg-link-secondary" href="edit_contact.php?id=' . h($row['contact_id']) . '">' . h($contact_name) . '</a>'
         : h($contact_name);
 
-    $submitted_by = ($row['submitted_username'] != '') ? $row['submitted_username'] : '[' . lang('Unknown') . ']';
-    $modified_by = ($row['last_modified_username'] != '') ? $row['last_modified_username'] : '[' . lang('Unknown') . ']';
+    $submitted_by = pg_submitted_form_person($row['submitted_user_id'] ?? 0, $row['submitted_username'] ?? '');
+    $modified_by = pg_submitted_form_person($row['last_modified_user_id'] ?? 0, $row['last_modified_username'] ?? '');
 
     $edit_url = 'edit_submitted_form.php?id=' . $id;
     $name = trim($row['form_name'] . ' ' . $row['reference_code']);
@@ -2049,8 +2077,8 @@ function pg_submitted_form_list_row($row, $contacts_access)
         'contact' => pg_list_cell($contact),
         'user' => pg_list_cell(h($row['submitted_username'] ?? '')),
         'form_editor' => pg_list_cell(h($row['form_editor_username'] ?? '')),
-        'submitted' => pg_list_cell(get_relative_time(array('timestamp' => $row['submitted_timestamp'])) . ' ' . h($submitted_by)),
-        'last_modified' => pg_list_cell(get_relative_time(array('timestamp' => $row['last_modified_timestamp'])) . ' ' . h($modified_by)),
+        'submitted' => pg_list_cell(pg_list_when($row['submitted_timestamp'], $submitted_by)),
+        'last_modified' => pg_list_cell(pg_list_when($row['last_modified_timestamp'], $modified_by)),
     );
 
     // A record read with its page (a list narrowed to several pages) has the
@@ -2220,12 +2248,14 @@ function pg_submitted_form_export_fields($page_id)
  *               'label' and 'type' of the first field, 'excel' => what the
  *               column holds: pg_submitted_form_export_type(), 'text' where
  *               the pages' fields differ), and 'retired' => true when no
- *               page asks the question any more
+ *               page asks the question any more, and 'types' => field id =>
+ *               type where the pages' fields differ in it
  */
 function pg_submitted_form_export_merge($page_ids, $rows)
 {
     $fields = array();
     $index = array();
+    $types = array();
 
     foreach ($page_ids as $page_id) {
         foreach ($rows as $row) {
@@ -2248,6 +2278,13 @@ function pg_submitted_form_export_merge($page_ids, $rows)
             }
 
             $fields[$index[$name]]['ids'][] = (string) $row['id'];
+            $types[$index[$name]][(string) $row['id']] = (string) ($row['type'] ?? '');
+        }
+    }
+
+    foreach ($types as $place => $of) {
+        if (count(array_unique($of)) > 1) {
+            $fields[$place]['types'] = $of;
         }
     }
 
@@ -2467,15 +2504,35 @@ function pg_submitted_form_answer_cells($fields, $ids)
 
     foreach ($stored as $id => $values) {
         foreach ($fields as $key => $field) {
-            if (isset($kinds[(int) $field['id']])) {
-                $field['reference'] = $kinds[(int) $field['id']];
-            }
-
-            $cells[$id][$key] = pg_submitted_form_answer_cell($field, $values);
+            $cells[$id][$key] = pg_submitted_form_answer_cell(pg_submitted_form_answer_field_of($field, $values, $kinds), $values);
         }
     }
 
     return $cells;
+}
+
+/**
+ * A column's field as one record's own page has it: a column of a form name
+ * holds a field of each page, and one page's may be a date or name a record
+ * where another's is text. The first page's for a record without an answer.
+ * Pure.
+ *
+ * @param array $field  a field of pg_submitted_form_export_fields()
+ * @param array $values field id => the record's stored answers
+ * @param array $kinds  pg_submitted_form_reference_kinds()
+ * @return array $field with that field's 'type', and its 'reference' if any
+ */
+function pg_submitted_form_answer_field_of($field, $values, $kinds)
+{
+    foreach ($field['ids'] as $id) {
+        if (isset($values[(string) $id])) {
+            $field['type'] = $field['types'][(string) $id] ?? $field['type'];
+
+            return $field + (isset($kinds[(int) $id]) ? array('reference' => $kinds[(int) $id]) : array());
+        }
+    }
+
+    return $field;
 }
 
 /**

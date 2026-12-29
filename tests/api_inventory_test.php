@@ -25,6 +25,7 @@ if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
 
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/inventory.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 
@@ -206,4 +207,23 @@ function test_api_inventory_item_codes()
 	pg_assert_same(array('id' => 500, 'sku' => '869', 'barcode' => '869'), api_inventory_item_codes(500, '869'), 'sku keeps the barcode for clients that match on it');
 	pg_assert_same(array('id' => 0, 'sku' => '869', 'barcode' => '869'), api_inventory_item_codes(0, '869'), 'a barcode no product has');
 	pg_assert_true(array_key_exists('barcode', api_inventory_batch_schema()['items'][0]), 'the reference names it');
+}
+
+// A failure in one item of a batch is that item's answer: ending the call gave
+// the Idempotency-Key back, and the retry adjusted the items before it again.
+function test_api_inventory_bulk_keeps_the_other_items_when_one_fails()
+{
+	$run = pg_test_php_run("define('PG_API_ENTRY', true); define('PG_INIT_LOADED', true); define('PG_FUNCTIONS_DIR', \$pg_dir);"
+		. 'function lang($text) { return is_array($text) ? $text["string"] : $text; }'
+		. 'function api_dry_run_requested() { return false; } function api_dry_run_stop() {}'
+		. 'function api_current_app() { return array("name" => "", "api_key" => "", "owner" => array("username" => "")); }'
+		. 'function pg_stock_requested_location() { return 0; } function log_activity() {} function api_fault_record() { $GLOBALS["told"][] = "logged"; } function api_fault_roll_back() { $GLOBALS["told"][] = "rolled back"; }'
+		. 'function api_ok($data) { echo json_encode(array("data" => $data, "told" => $GLOBALS["told"])); exit; }'
+		// Product 2 meets a failed query, which the API's own answer would end the call with.
+		. 'function pg_catalog_query($sql, $answer, $opts = array()) { if (strpos($sql, "\'2\'") === false) { return null; } if (!empty($opts["api"])) { echo "\"ended\""; exit; } throw new RuntimeException("Query failed."); }'
+		. "require \$pg_dir . '/includes/api/resources/inventory.php';"
+		. 'api_inventory_bulk(array("items" => array(array("id" => 1, "op" => "adjust", "quantity" => 1), array("id" => 2, "op" => "adjust", "quantity" => 1), array("id" => 3, "op" => "adjust", "quantity" => 1))));');
+
+	pg_assert_same(array('not_found', 'failed', 'not_found'), array_column($run['data']['items'] ?? array(), 'status'), json_encode($run));
+	pg_assert_same(array('logged', 'rolled back'), $run['told'] ?? null);
 }

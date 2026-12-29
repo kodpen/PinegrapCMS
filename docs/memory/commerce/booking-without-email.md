@@ -11,6 +11,7 @@ module: booking_phone_person
 
 ## Who asks?
 - Edit Booking's "Customer card" (`pg_booking_agenda_contact_id()`), after the address and the account.
+- Edit Contact's Bookings card and the contact group rules about bookings, for many at once (`pg_contact_bookings_contact_ids()`): past five numbers `pg_booking_phone_contacts_of()` reads the contacts once.
 - The export and the erasure: `booking_ids` of `pg_privacy_erase_scope()`. Before, the erasure screen did not name such a booking and it kept the name, the number and the notes.
 - The retention rules' facts and the passive contacts rule (`pg_privacy_rule_activity_checks()`): a patient who only books by phone was taken for a passive contact.
 

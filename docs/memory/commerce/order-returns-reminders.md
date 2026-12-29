@@ -17,6 +17,7 @@ description: Daily refund reminder of customer returns (return_reminder_job.php)
 
 ## How does the job get scheduled?
 - `pg_return_move()` to `shipped`/`received` calls `pg_return_reminder_job_switch_on()`: brings the job (`platform/scheduled-job-joins-once.md`) unless it has run before: gone from the list then, a person switched it off.
+- Where nothing runs the job while a return is shipped or received, the Returns screen says that nobody is reminded, with a link to the job's row ([[scheduled-job-unkept-note]], #22700).
 
 ## Tests?
 - `tests/returns_test.php`: `test_returns_reminder_stage()`, `test_returns_reminder_stamp_column()`. The job itself needs a database: the sandbox run above.

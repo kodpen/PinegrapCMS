@@ -59,6 +59,7 @@ function install_cli_variables() {
 		'PG_INSTALL_DESIGN' => 'later: a new site without sample content, in the currency and with the taxes of its country; its design is chosen in the control panel, and visitors see a "being set up" page until then. The one value: a design template is installed from the installation screen (not set: the starter site)',
 		'PG_INSTALL_COUNTRY' => 'with PG_INSTALL_DESIGN, the two-letter code of the site\'s country, such as DE (the home country of the language)',
 		'PG_INSTALL_TIMEZONE' => 'with PG_INSTALL_DESIGN, the site\'s time zone, such as Europe/Berlin (the country\'s)',
+		'PG_INSTALL_PROBLEM_REPORT' => 'anonymous or domain: the site sends Kodpen a daily problem report, without its address or with its host name; hosted and demo mode never send it (not set: off)',
 		'PG_INSTALL_STARTER' => 'starter site: english_default (english_default); not with PG_INSTALL_DESIGN',
 		'PG_INSTALL_LANGUAGE' => 'software language: en, tr, de, es or fr (the starter site\'s)',
 		'PG_INSTALL_HOSTNAME' => 'host name the site answers at, with :port when it is not 80 or 443 (localhost)',
@@ -182,6 +183,17 @@ function install_cli_read($env, $defaults, $starter_sites) {
 
 	}
 
+	// Nobody sees the screen's question here, so the report is off unless this asks for it.
+	$report = strtolower($value('PG_INSTALL_PROBLEM_REPORT'));
+
+	$report_identities = array('anonymous' => '1', 'domain' => '2');
+
+	if (($report !== '') && (!isset($report_identities[$report]))) {
+
+		$problems[] = 'PG_INSTALL_PROBLEM_REPORT must be anonymous or domain; the problem report stays off when it is not set.';
+
+	}
+
 	$hostname = $value('PG_INSTALL_HOSTNAME', 'localhost');
 
 	if (!install_cli_hostname_valid($hostname)) {
@@ -234,8 +246,12 @@ function install_cli_read($env, $defaults, $starter_sites) {
 	// Posted only when they are set, so an installation without them posts what it always did.
 	$region = array_filter(array('design_template' => $design, 'install_country' => $country, 'install_timezone' => $timezone), 'strlen');
 
+	$report_fields = isset($report_identities[$report])
+		? array('problem_report_question' => '1', 'problem_report_on' => '1', 'problem_report_identity' => $report_identities[$report])
+		: array();
+
 	return array(
-		'fields' => $region + array(
+		'fields' => $region + $report_fields + array(
 			'submit' => '1',
 			'install_type' => 'install',
 			'install_from_folder' => $starter,

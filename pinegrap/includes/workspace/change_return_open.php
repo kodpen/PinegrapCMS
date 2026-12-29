@@ -377,21 +377,22 @@ function ws_return_open_next_refusal($left, $action, $values)
 }
 
 /**
- * The lines of a new return as its card names them.
+ * The lines of a new return as its card names them, each with the event date
+ * it reserved.
  *
  * @param mixed $lines
  * @return string
  */
 function ws_return_open_lines_text($lines)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_receipt.php');
+
     $quantities = (array) ws_return_open_quantities($lines);
-    $rows = $quantities ? array_column((array) db_items("SELECT order_items.id, order_items.product_name, " . pg_order_line_title_sql() . " AS title FROM order_items LEFT JOIN products ON products.id = order_items.product_id
-        WHERE order_items.id IN (" . implode(', ', array_map('intval', array_keys($quantities))) . ")"), null, 'id') : array();
+    $names = pg_withdrawal_line_names(array_keys($quantities));
     $out = array();
 
     foreach ($quantities as $id => $quantity) {
-        $name = pg_product_title_text($rows[$id]['title'] ?? '');
-        $name = ($name !== '') ? $name : (string) ($rows[$id]['product_name'] ?? '');
+        $name = (string) ($names[$id] ?? '');
         $out[] = (($name !== '') ? $name : lang('Deleted product')) . ' × ' . $quantity;
     }
 
@@ -411,6 +412,7 @@ function ws_return_open_lines_text($lines)
 function ws_return_open_now($order_id, $status, $type)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_receipt.php');
 
     if (!pg_returns_ready() || !in_array((string) $status, array('complete', 'exported'), true)) {
         return array('possible' => false, 'why_not' => pg_returns_ready() ? lang('Only a completed order can be returned.') : lang('Returns are not installed yet: the database has to be updated first.'));
@@ -429,7 +431,7 @@ function ws_return_open_now($order_id, $status, $type)
 
         foreach ($delivery['lines'] as $line) {
             if ((int) $line['returnable'] > 0) {
-                $lines[] = array('order_item_id' => (int) $line['id'], 'product' => (string) $line['name'], 'returnable' => (int) $line['returnable']);
+                $lines[] = array('order_item_id' => (int) $line['id'], 'product' => pg_withdrawal_line_name($line['name'], $line['event'] ?? ''), 'returnable' => (int) $line['returnable']);
             }
         }
 

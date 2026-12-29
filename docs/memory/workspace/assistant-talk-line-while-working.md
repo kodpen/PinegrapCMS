@@ -34,4 +34,4 @@ module: assistant_panel
 ## How is it tested?
 - `tests/workspace_assistant_talk_added_test.php` (the order, once, the cut run, late, Stop, a waiting proposal), `tests/assistant_panel_test.php`, `tests/designer_ai_tab_list_test.php`.
 
-Related: docs/memory/workspace/assistant-talk-ask.md, docs/memory/workspace/claude-talk-added-lines.md
+Related: docs/memory/workspace/assistant-talk-line-earlier-question.md, docs/memory/workspace/assistant-talk-ask.md, docs/memory/workspace/claude-talk-added-lines.md

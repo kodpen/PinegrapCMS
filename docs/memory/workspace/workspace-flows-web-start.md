@@ -20,7 +20,7 @@ description: The web address start box (kind web, B7): flow_start.php?flow=&key=
 - `ws_flow_web_values()` keeps the declared fields only: number a finite number as sent, else ''; text cut to 2,000 characters, not UTF-8 ''; a list or object ''. Kept in the run context as `web`; `ws_step_trigger_values()` reads it back (`ws_flow_web_context_values()`), no record right is asked.
 
 ## What limits it?
-- 60 calls a minute per address subject (`waf_rate_exceeded(waf_ip_subject($ip), 'flow_web', 60, 60)`, only `waf_ip_is_counted()` addresses), counted before the key is read; a refusal is logged (`rate-flow-web`) and registered with the burst flag. `flow_start.php` is in `waf_is_api_request()` and `waf_country_api_scripts()` like the other webhooks.
+- 60 calls a minute per address subject (`waf_rate_exceeded(waf_ip_subject($ip), 'flow_web', 60, 60)`, only `waf_ip_is_counted()` addresses), counted before the key is read; a refusal is logged (`rate-flow-web`) and registered with the burst flag. `flow_start.php` is in `waf_is_api_request()` and `waf_country_api_scripts()` like the other webhooks. The scan: `waf/waf-signed-form.md`.
 
 ## Where else is it named?
 - `ws_flow_start_names()` web → web (API `start` filter value `web`), the start sentence "When a web address is called", the AI catalogue hint, canvas KINDS/PALETTE and the globe icon, in the flow list's start column too (`START_BOXES`). The canvas offers no Run for it: the server starts by hand only a By hand start. Tests `tests/workspace_flow_web_start_test.php`.

@@ -424,15 +424,30 @@ function pg_person_ledger_html($records, $may_open)
             : '';
     }
 
-    $html = '';
     $named = $from_account || (count($records['accounts']) > 1);
+    $balances = array();
+
+    foreach ($records['accounts'] as $account) {
+        if ($account['known'] && empty($account['own'])) {
+            $balances[(int) $account['id']] = (int) $account['balance'];
+        }
+    }
+
+    $more = !empty($records['more_accounts']) ? pg_person_more_html() : '';
+
+    if (!$balances) {
+        return $more;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    $deposits = erp_held_deposit_beside($balances);
+    $html = '';
 
     foreach ($records['accounts'] as $account) {
         if (!$account['known'] || !empty($account['own'])) {
             continue;
         }
-
-        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
         $balance = $account['balance'];
         $side = ($balance > 0) ? lang('owes you') : (($balance < 0) ? lang('you owe') : '');
@@ -440,10 +455,11 @@ function pg_person_ledger_html($records, $may_open)
 
         $html .= '<a class="pg-button pg-button-ghost pg-button-sm h-auto max-w-100 py-2 lh-sm" href="' . h($account['url']) . '"><i class="bi bi-journal-text" aria-hidden="true"></i><span class="text-wrap text-break text-start">' . h($named ? $account['name'] : lang('Ledger account')) . ': <b' . $tone . '>' . h(erp_money_out(abs($balance))) . '</b>'
             . (($side !== '') ? ' ' . h($side) : '')
-            . (($account['status'] === 'passive') ? ' <span class="badge theme-secondary">' . h(lang('Passive')) . '</span>' : '') . '</span></a>';
+            . (($account['status'] === 'passive') ? ' <span class="badge theme-secondary">' . h(lang('Passive')) . '</span>' : '') . '</span></a>'
+            . (isset($deposits[(int) $account['id']]) ? '<div class="small fg-secondary">' . h($deposits[(int) $account['id']]) . '</div>' : '');
     }
 
-    return $html . (!empty($records['more_accounts']) ? pg_person_more_html() : '');
+    return $html . $more;
 }
 
 /**

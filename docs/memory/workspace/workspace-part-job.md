@@ -10,7 +10,7 @@ description: The general job (job.php) loads the Workspace part "job": the looks
 
 ## Why is no runner a door?
 - Followed call by call, `ws_scheduled_run()`, the reminders, the waiting messages, the tags' backfill and the mail passes each reach about 345 of the module's 351 files: followed by name, `ws_tokens_normalise()` reaches `ws_change_types()`, which names every kind the assistants write. Loaded, those files come only when the catalogue is read (`workspace-assistant-load.md`); the runners still need about 219 others, too many for a part.
-- `ws_link_preview_run()` needs two files and is a door.
+- `ws_link_preview_run()` was a door until it asked who wrote the message (`link-preview-written.md`), which takes the assistants' files.
 
 ## Which passes outside the Workspace loaded it on every tick?
 - The surveys' escalation (`pg_feedback_escalation_run()`) and the received WhatsApp files (`pg_whatsapp_media_run()`): they read their due rows first now and load the module for a row alone. One pass that loads it before its rows are read costs the whole saving.

@@ -131,12 +131,18 @@ function pg_stock_count_held_rows(array $rows, array $units)
  *
  * @param array $rows  pg_stock_count_held_sql()
  * @param array $units pg_orders_units_to_send() of their orders
+ * @param array $loose pg_pack_orders_loose() of them: components that left
+ *                     before the bundle they belong to
  * @return array product id => sending (units of orders waiting to be sent),
  *               paying (of orders waiting for their payment)
  */
-function pg_stock_count_held_of(array $rows, array $units)
+function pg_stock_count_held_of(array $rows, array $units, array $loose = array())
 {
     $held = array();
+
+    foreach ($rows as $i => $row) {
+        $rows[$i]['taken'] = (int) $row['taken'] - ($loose[(int) $row['order_item_id']][(int) $row['product_id']] ?? 0);
+    }
 
     foreach (pg_stock_count_held_rows($rows, $units) as $row) {
         $product_id = (int) $row['product_id'];
@@ -181,11 +187,14 @@ function pg_stock_count_held(array $product_ids)
         $held[(int) $id] = array('sending' => 0, 'paying' => 0);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
+
     foreach (array_chunk(array_keys($held), 500) as $chunk) {
         $rows = pg_stock_count_held_read($chunk);
 
         if ($rows) {
-            $held = pg_stock_count_held_of($rows, pg_orders_units_to_send(array_column($rows, 'order_id'))) + $held;
+            $orders = array_column($rows, 'order_id');
+            $held = pg_stock_count_held_of($rows, pg_orders_units_to_send($orders), pg_pack_orders_loose($orders)) + $held;
         }
     }
 

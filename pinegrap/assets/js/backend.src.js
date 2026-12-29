@@ -20,7 +20,10 @@ window.pgMoneyPlaced = function (pattern, figure, symbol, suffix, negative) {
 
 // The page's form token. Every request sent through it that is refused for a
 // stale token shares one renewal (api.php's session_token) and is sent once
-// more (assets/js/pg_token_retry.js). The renewed token goes into the
+// more (assets/js/pg_token_retry.js). The renewal and the panel's requests
+// name the person the page was drawn for (page_person): with somebody else
+// signed in meanwhile api.php refuses them, so nothing one person wrote is
+// sent as the other. The renewed token goes into the
 // software_token global, which the panel's requests read as they leave;
 // workspace.js holds a copy of its own.
 window.pgPanelToken = window.PGTokenRetry.keeper(function () {
@@ -29,7 +32,7 @@ window.pgPanelToken = window.PGTokenRetry.keeper(function () {
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'session_token' })
+        body: JSON.stringify({ action: 'session_token', page_person: window.software_user || 0 })
     }).then(function (response) {
         return response.json();
     });
@@ -53,7 +56,7 @@ function pg_token_ajax(body, url) {
                 url: url || pg_api_url(),
                 type: 'POST',
                 dataType: 'json',
-                data: JSON.stringify($.extend({}, body, { token: software_token }))
+                data: JSON.stringify($.extend({}, body, { token: software_token, page_person: window.software_user || 0 }))
             }).done(function (response) {
                 resolve(response);
             }).fail(function (xhr) {
@@ -79,7 +82,7 @@ window.pgTokenFetch = function (body) {
             credentials: 'same-origin',
             cache: 'no-store',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(Object.assign({}, body, { token: window.software_token }))
+            body: JSON.stringify(Object.assign({}, body, { token: window.software_token, page_person: window.software_user || 0 }))
         }).then(function (response) {
             return response.json();
         });
@@ -89,11 +92,16 @@ window.pgTokenFetch = function (body) {
 // Panel script errors and unhandled promise rejections go to
 // js_error_report.php, which counts them per signature for Site Log
 // (includes/fn/js_errors.php). At most ten a browser session (the server
-// holds the same cap) and the same fault once a page. "Script error." with
-// no file is a script of another origin the browser tells nothing about, and
-// a browser extension's error is not the panel's: neither is sent.
+// holds the same cap), the same fault once a page and three times a session,
+// so one that comes back on every page leaves places for another. "Script
+// error." with no file is a script of another origin the browser tells
+// nothing about, a browser extension's error is not the panel's, and the two
+// "ResizeObserver loop" sentences are the browser's word that it put a resize
+// off to the next frame: none of them is sent.
 (function () {
     var limit = 10, storageKey = 'pg_js_error_sends', memoryCount = 0, seen = {};
+    var sameLimit = 3, sameKey = 'pg_js_error_same', memorySame = {};
+    var browserNotice = /^ResizeObserver loop (completed with undelivered notifications|limit exceeded)\.?$/;
 
     function sentCount() {
         try {
@@ -111,6 +119,23 @@ window.pgTokenFetch = function (body) {
         } catch (e) {}
     }
 
+    // How often each fault was sent in this browser session.
+    function sentSame() {
+        try {
+            return JSON.parse(window.sessionStorage.getItem(sameKey)) || {};
+        } catch (e) {
+            return memorySame;
+        }
+    }
+
+    function countSame(same) {
+        memorySame = same;
+
+        try {
+            window.sessionStorage.setItem(sameKey, JSON.stringify(same));
+        } catch (e) {}
+    }
+
     // A text's length in UTF-8 bytes, as the collector counts the body.
     function jsonBytes(text) {
         try {
@@ -120,7 +145,7 @@ window.pgTokenFetch = function (body) {
         }
     }
 
-        function send(kind, message, file, line, column, stack) {
+    function send(kind, message, file, line, column, stack) {
         if (typeof software_backend_user === 'undefined' || !software_backend_user
             || typeof software_token === 'undefined' || !software_token || !window.fetch
             || typeof path === 'undefined' || typeof software_directory === 'undefined') {
@@ -130,20 +155,23 @@ window.pgTokenFetch = function (body) {
         message = String(message || '').slice(0, 500);
         file = String(file || '').slice(0, 300);
 
-        if (!message || (/^(Uncaught )?Script error\.?$/i.test(message) && !file)
+        if (!message || browserNotice.test(message) || (/^(Uncaught )?Script error\.?$/i.test(message) && !file)
             || /^(chrome|moz|safari|safari-web)-extension:/i.test(file)) {
             return;
         }
 
         var signature = kind + '|' + message + '|' + file + '|' + line;
         var count = sentCount();
+        var same = sentSame(), fault = kind + '|' + message + '|' + file.split('?')[0];
 
-        if (seen[signature] || count >= limit) {
+        if (seen[signature] || count >= limit || (same[fault] || 0) >= sameLimit) {
             return;
         }
 
         seen[signature] = true;
         countSend(count + 1);
+        same[fault] = (same[fault] || 0) + 1;
+        countSame(same);
 
         try {
             var report = {
@@ -206,7 +234,44 @@ window.pgTokenFetch = function (body) {
     });
 })();
 
-// "Logout" takes what the task drawer kept of unsent notes along
+// Takes down the notifications the panel showed on this device (sw.js). Done
+// by the worker, since the page that asks is about to leave. Without a worker
+// nothing was shown.
+function pg_notifications_put_away() {
+    try {
+        var worker = navigator.serviceWorker && navigator.serviceWorker.controller;
+
+        if (worker) {
+            worker.postMessage({ pg: 'person-left' });
+        }
+    } catch (e) {}
+}
+
+// The first panel page of another person on this device: the one before may
+// have left without "Logout" (a session that ran out, a sign-out on the site).
+(function () {
+    var key = 'pg.panel.person:' + ((typeof path !== 'undefined') ? path : '') + ((typeof software_directory !== 'undefined') ? software_directory : '');
+    var person = String(window.software_user || 0);
+
+    if (person === '0') {
+        return;
+    }
+
+    try {
+        var before = window.localStorage.getItem(key);
+
+        if (before && (before !== person)) {
+            pg_notifications_put_away();
+        }
+
+        if (before !== person) {
+            window.localStorage.setItem(key, person);
+        }
+    } catch (e) {}
+})();
+
+// "Logout" takes the notifications shown on this device, and what the task
+// drawer kept of unsent notes, along
 // (PREFIX in workspace_task_drafts.js): pressed on any panel screen, also
 // where the Workspace's own script is not loaded.
 document.addEventListener('click', function (event) {
@@ -215,6 +280,8 @@ document.addEventListener('click', function (event) {
     if (!link) {
         return;
     }
+
+    pg_notifications_put_away();
 
     try {
         Object.keys(window.sessionStorage).forEach(function (key) {
@@ -243,15 +310,16 @@ window.pgLicenseKeyMask = function () {
 // Folds text for the panel's live filters: lowercase, the marks of every
 // alphabet off (with the dot that toLowerCase() leaves on a capital İ, i +
 // U+0307), so "ist" finds "İstanbul", "cerez" finds "Çerez", "reznik" finds
-// "Řezník" and "αννα" finds "Άννα". String() first: a stray number must not stop a filter.
+// "Řezník", "coeur" finds "Cœur" and "αννα" finds "Άννα". String() first: a stray number must not stop a filter.
 window.pgFoldTR = function (s) {
     s = String(s).toLowerCase();
     // The marks off (NFD), then composed again so that a Korean syllable,
     // which NFD takes apart, is one letter as before.
     s = s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC') : s;
 
-    // The dotless i is no letter with a mark.
-    return s.replace(/\u0131/g, 'i');
+    // Letters that carry their mark in themselves: ı, ł, đ, ø, œ, æ, ß.
+    return s.replace(/\u0131/g, 'i').replace(/\u0142/g, 'l').replace(/\u0111/g, 'd').replace(/\u00f8/g, 'o')
+        .replace(/\u0153/g, 'oe').replace(/\u00e6/g, 'ae').replace(/\u00df/g, 'ss');
 };
 
 // The line a search box shows when a request fails (assets/js/
@@ -458,9 +526,10 @@ window.pgSettingsKeepOthers = function (drawn, held, now, fresh) {
 
     // The columns of a record's rows (name[7][from][], name[7][to][]) only
     // mean something together, and the mark of what a field was (name_was)
-    // belongs to its field.
+    // belongs to its field. An add form (name[new][…]) is one record: sent
+    // again after a lost answer it has to be the form that was sent.
     var group = function (name) {
-        var rows = /^([^\[]+\[[^\]]*\]).*\[\]$/.exec(name);
+        var rows = /^([^\[]+\[new\])\[/.exec(name) || /^([^\[]+\[[^\]]*\]).*\[\]$/.exec(name);
 
         return rows ? rows[1] : name.replace(/_was$/, '');
     };
@@ -3127,7 +3196,12 @@ $(document).ready(function () {
         var own = 0;
         var matched = true;
 
+        // "reset" asks for the list without its kept filters: no place of its own.
         url.searchParams.forEach(function (value, key) {
+            if (key === 'reset') {
+                return;
+            }
+
             own++;
 
             if (params.get(key) !== value) {
@@ -3156,6 +3230,8 @@ $(document).ready(function () {
         var here = window.location;
         var params = new URLSearchParams(here.search);
         var paramCount = 0;
+
+        params.delete('reset');
 
         // Run again when only the #section changes: the marks of the last run go first.
         Array.prototype.forEach.call(menu.querySelectorAll('.pg-menu-current'), function (link) {
@@ -5221,7 +5297,8 @@ function check_unread_notifications(refresh_type) {
         $unreads = 0;
         var asking = {
             action: 'check_unread_notifications',
-            token: software_token // token is important.
+            token: software_token, // token is important.
+            page_person: window.software_user || 0
         };
         // The Assistant column of the tab in front, while it watches the
         // screen: a look at it, or values for it, may wait (pg_assistant_panel.js).
@@ -7647,6 +7724,7 @@ function product_submit_form_update_custom_form_fields() {
     var custom_form_page_id = $('input[name="submit_form_custom_form_page_id"]').val();
 
     submit_form_custom_form_fields = [];
+    submit_form_custom_form_fields_missing = false;
 
     // If a custom form is selected, then get fields for that custom form,
     // so that we can create a pick list of fields.
@@ -7658,12 +7736,26 @@ function product_submit_form_update_custom_form_fields() {
             async: false,
             success: function (data) {
                 submit_form_custom_form_fields = data;
+            },
+            // A field stored with the product stays picked by its number
+            // (product_submit_form_kept_field()), so a save does not lose it.
+            error: function () {
+                submit_form_custom_form_fields_missing = true;
+                window.pgToast({ message: window.pg_submit_form_fields_missing_text || lang('An error occurred.'), variant: 'danger' });
             }
         });
     };
 
     // Update where pick list.
     init_product_submit_form_update_where();
+}
+
+// Whether the custom form's fields could not be read.
+var submit_form_custom_form_fields_missing = false;
+
+// The option that keeps a stored field while the list is missing.
+function product_submit_form_kept_field(id) {
+    return (submit_form_custom_form_fields_missing && id) ? '<option value="' + h(id) + '" selected="selected">#' + h(id) + '</option>' : '';
 }
 
 function product_submit_form_add_field(properties) {
@@ -7716,7 +7808,12 @@ function product_submit_form_add_field(properties) {
         }
         output += '<option value="' + submit_form_custom_form_fields[index]['id'] + '"' + status + '>' + prepare_content_for_html(submit_form_custom_form_fields[index]['name']) + '</option>';
     }
-    output += '</select></div>';
+    output += product_submit_form_kept_field(form_field_id) + '</select></div>';
+
+    // The type is unknown then: a one line box would join a text of several.
+    if (submit_form_custom_form_fields_missing && /\n/.test(value)) {
+        field_type = 'text area';
+    }
 
     if (field_type != 'text area') {
         output += '<div class="col-12 md:col-6" id="submit_form_' + action + '_field_' + field_number + '_value_cell">\
@@ -7807,7 +7904,7 @@ function init_product_submit_form_update_where(field) {
         options += '<option value="' + submit_form_custom_form_fields[index]['id'] + '"' + selected + '>' + h(submit_form_custom_form_fields[index]['name']) + '</option>';
     }
 
-    options += '</optgroup>';
+    options += product_submit_form_kept_field((field != 'reference_code') ? field : '') + '</optgroup>';
 
     $('#submit_form_update_where_field').html(options);
 }
@@ -8233,6 +8330,7 @@ function change_email_campaign_profile_action() {
         case 'subscription_failed':
         case 'subscription_cancelled':
         case 'subscription_price_changed':
+        case 'subscription_updated':
             $('#subscription_fields_row').addClass('show');
             $('#standard_schedule_period_and_base').addClass('show');
             break;
@@ -16122,10 +16220,13 @@ var pgSettingsModal = (function () {
      * A shut TEXTAREA is still left alone: nothing fills one, and the code
      * fields are written into by the editor this software puts over them --
      * watching those would be fighting ourselves.
+     *
+     * An <output> (a slider's bubble) is in form.elements too. Only a script
+     * writes one, and putting it back replaces the elements inside it.
      */
     function keep(control) {
 
-        if (!held || (control.type === 'hidden') || heldSet.has(control)) {
+        if (!held || (control.type === 'hidden') || (control.type === 'output') || heldSet.has(control)) {
             return;
         }
 
@@ -18768,11 +18869,12 @@ window.pgSettingsRestore = function (form, data) {
         }
     }
 
-    // As the dialog's keep(): a hidden control and a shut textarea are
-    // written by this software (tokens, tag fields, code editors).
+    // As the dialog's keep(): a hidden control, an <output> and a shut
+    // textarea are written by this software (tokens, tag fields, a slider's
+    // bubble, code editors).
     function keep(control) {
 
-        if (!held || (control.type === 'hidden') || heldSet.has(control)) {
+        if (!held || (control.type === 'hidden') || (control.type === 'output') || heldSet.has(control)) {
             return;
         }
 

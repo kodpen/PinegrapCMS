@@ -1145,7 +1145,9 @@ function ws_api_flow_variables_list($params)
 
     $flow = ws_api_flow_or_404($viewer, $params['id']);
 
-    api_ok(array_values(array_map('ws_api_flow_variable_present', ws_flow_variable_rows($flow['id']))));
+    $rows = array_values(array_map('ws_api_flow_variable_present', ws_flow_variable_rows($flow['id'])));
+
+    api_ok_list($rows, max(1, count($rows)));
 }
 
 // A correction of a value by whoever may change the flow; runs read the new
@@ -1170,7 +1172,7 @@ function ws_api_flow_variables_update($params)
     api_dry_run_stop('changed', 'workspace_flow_variable', array('id' => (int) $flow['id'], 'name' => (string) $params['name'], 'value' => $checked['value']));
 
     $result = ws_api_as_owner(function () use ($viewer, $flow, $params) {
-        return ws_flow_variable_correct($viewer, $flow, (string) $params['name'], $params['value'] ?? null);
+        return ws_flow_variable_correct($viewer, $flow, (string) $params['name'], $params['value'] ?? null, ws_api_flow_by_person());
     });
 
     if (!$result['ok']) {

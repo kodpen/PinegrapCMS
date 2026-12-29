@@ -126,16 +126,33 @@ if ($bm_post) {
 $bm_paid_deposit = (pg_booking_deposit_view($bm_row)['state'] === 'paid')
     ? '<p class="mb-5">' . h(lang('The deposit you paid is not refunded automatically. Please contact us about it.')) . '</p>' : '';
 
+// What becomes of an order not paid yet, said in the same two places.
+$bm_order = null;
+$bm_order_ended = pg_booking_cancel_order_ended($bm_row);
+
+if (pg_booking_deposit_view($bm_row)['state'] === 'unpaid') {
+    $bm_order = pg_booking_cancel_order_read($bm_row);
+}
+
+$bm_order_line = pg_booking_cancel_order_customer_text($bm_order, $bm_order_ended, (string) $bm_row['status'] === 'cancelled');
+$bm_order_text = ($bm_order_line !== '') ? '<p class="mb-5">' . h($bm_order_line) . '</p>' : '';
+
 // The booking.
 $bm_times = pg_booking_message_times((int) $bm_row['start_at'], (int) $bm_row['end_at'], $bm_context['zone'], $bm_context['date_code'], $bm_context['time_code']);
 $bm_status = (string) $bm_row['status'];
 $bm_content = '';
-$bm_reach = pg_booking_contact_html($bm_context['contact'], pg_tr_data_text((string) $bm_row['service_name']), $bm_times['date']);
+// The day of the mail's subject has its month as a word: the shop reads it, and
+// its order of day and month may not be the customer's.
+$bm_reach = pg_booking_contact_html($bm_context['contact'], pg_tr_data_text((string) $bm_row['service_name']), _pg_sw_long_date((int) $bm_row['start_at']));
+
+// How to reach the business follows whatever is to be asked about.
+$bm_order_stays = ($bm_order !== null) && (($bm_order['kind'] !== 'goes') || ($bm_status === 'cancelled'));
+$bm_money = $bm_paid_deposit . $bm_order_text . ((($bm_paid_deposit !== '') || $bm_order_stays) ? $bm_reach : '');
 
 $bm_done = is_string($_GET['done'] ?? null) ? $_GET['done'] : '';
 
 if (!$bm_post && ($bm_done === 'cancelled') && ($bm_status === 'cancelled')) {
-    $bm_content .= '<div class="alert theme-success" role="status">' . h(pg_booking_manage_cancelled_text(pg_booking_message_mailed($bm_id, 'cancelled', (int) $bm_row['updated_at']))) . '</div>' . (($bm_paid_deposit !== '') ? $bm_paid_deposit . $bm_reach : '');
+    $bm_content .= '<div class="alert theme-success" role="status">' . h(pg_booking_manage_cancelled_text(pg_booking_message_mailed($bm_id, 'cancelled', (int) $bm_row['updated_at']))) . '</div>' . $bm_money;
 } elseif (!$bm_post && ($bm_done === 'moved')) {
     $bm_content .= '<div class="alert theme-success" role="status">' . h(pg_booking_manage_moved_text(pg_booking_message_mailed($bm_id, 'rescheduled', (int) $bm_row['updated_at']))) . '</div>';
 }
@@ -145,7 +162,7 @@ if ($bm_error !== '') {
 }
 
 $bm_facts = array(
-    (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')) => pg_tr_data_text((string) $bm_row['service_name']),
+    (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')) => pg_booking_service_for(pg_tr_data_text((string) $bm_row['service_name']), pg_booking_message_person($bm_row)),
     lang('Staff member') => (string) $bm_row['staff_name'],
     lang('Room or device') => pg_booking_resources_told($bm_row),
     lang('Date')    => lang((new DateTime('@' . (int) $bm_row['start_at']))->setTimezone(new DateTimeZone($bm_policy['zone']))->format('l')) . ' ' . $bm_times['date'],
@@ -179,7 +196,7 @@ $bm_hidden = get_token_field()
 // A move: the free days of a month, then the times of the chosen day.
 if ($bm_engine !== null) {
     $bm_months = pg_booking_manage_months($bm_now, (int) $bm_policy['horizon_days'], $bm_policy['zone']);
-    $bm_month = (is_string($_GET['m'] ?? null) && in_array($_GET['m'], $bm_months, true)) ? $_GET['m'] : $bm_months[0];
+    $bm_month = pg_booking_manage_month($_GET['m'] ?? null, $bm_months, (int) $bm_row['start_at'], $bm_policy['zone']);
     $bm_index = array_search($bm_month, $bm_months, true);
     $bm_days = pg_booking_manage_days($bm_row, $bm_engine, $bm_month, $bm_now);
     $bm_day = (is_string($_GET['d'] ?? null) && in_array($_GET['d'], $bm_days, true)) ? $_GET['d'] : '';
@@ -235,7 +252,7 @@ if ($bm_rights['cancel']) {
     $bm_content .= '<details class="pg-print-none"><summary class="btn btn-outline theme-danger">' . h(lang('Cancel booking')) . '</summary>'
         . '<form method="post" action="' . h($bm_page) . '" class="mt-5">' . $bm_hidden
         . '<input type="hidden" name="action" value="cancel">'
-        . '<p class="mb-5">' . h(lang('The time will be given to someone else.')) . '</p>' . (($bm_paid_deposit !== '') ? $bm_paid_deposit . $bm_reach : '')
+        . '<p class="mb-5">' . h(lang('The time will be given to someone else.')) . '</p>' . $bm_money
         . '<button type="submit" class="btn btn-solid theme-danger">' . h(lang('Yes, cancel')) . '</button>'
         . '</form></details>';
 } elseif ($bm_rights['refund']) {

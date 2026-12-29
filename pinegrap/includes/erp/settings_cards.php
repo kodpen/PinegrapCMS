@@ -465,7 +465,7 @@ function erp_settings_stock_plan_fields()
     $labels = array(
         'safety' => array(lang('Safety days'), lang('Extra days of sales kept in stock for a late delivery or a busy week.')),
         'cover' => array(lang('Cover days'), lang('Days of sales one order brings in, after the lead time and the safety days.')),
-        'dead' => array(lang('Dead stock after (days)'), lang('A product in stock with no sale for this long is dead stock, valued at its average cost.')),
+        'dead' => array(lang('Dead stock after (days)'), lang('A product in stock that was neither sold nor used in a make for this long is dead stock, valued at its average cost.')),
     );
     $fields = '';
 
@@ -680,7 +680,7 @@ function erp_settings_templates_status($editor_url)
     // The documents are rows of the card's inner card (look A's inner card
     // row, without its side padding: the card body already has it).
     return '
-                        <p class="fg-secondary">' . lang('The HTML the PDF documents are rendered from. They are edited, previewed and reset on the ERP Settings screen.') . '</p>
+                        <p class="fg-secondary">' . lang('The HTML the PDF documents are rendered from. They are edited, previewed and reset on the Document Templates screen.') . '</p>
                         ' . erp_pdf_letters_settings_notice() . '
                         <ul class="list-unstyled mb-0">' . $output . '
                         </ul>';

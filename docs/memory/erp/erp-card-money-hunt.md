@@ -25,7 +25,7 @@ Tests: `tests/erp_card_money_hunt_test.php`.
 - The accountant pack's till and balance sheets take the same figures as of the period's end (read in the code).
 
 ## What was left?
-- #19397: the refund step of an order in another currency works in the home currency, so it asks for the exchange gain too (`order_flow.php` was held).
+- The refund step of an order in another currency worked in the home currency: fixed, `erp-order-refund-currency.md`.
 - #19398 (decision): a payout in the store's currency cannot leave a till kept in another one.
 - #19399 (decision): a refund at another rate leaves a balance on a buyer's home currency account.
 - A bank line cannot be recorded as a transfer from another till; the transfer is entered on its own screen and the line matched to it.

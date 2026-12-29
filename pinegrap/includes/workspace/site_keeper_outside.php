@@ -229,7 +229,7 @@ function ws_keeper_outside_notes($checked)
  */
 function ws_keeper_outside_ready_not($kinds)
 {
-    $needs = array('watch_site' => '', 'watch_security' => '', 'comments' => '', 'orders' => 'order', 'forms' => 'form', 'blog' => 'page', 'catalogue' => 'product');
+    $needs = array('watch_site' => '', 'watch_security' => '', 'comments' => '', 'mend_pages' => '', 'orders' => 'order', 'forms' => 'form', 'blog' => 'page', 'news' => '', 'catalogue' => 'product');
 
     return array_keys(array_filter($needs, function ($kind) use ($kinds) {
         return !in_array($kind, (array) $kinds, true);
@@ -436,9 +436,13 @@ function ws_keeper_outside_least($status, $body)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_customers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_photo.php');
+    $body = ws_keeper_photo_reads_files($call['name'], (array) $call['args']) ? ws_keeper_photo_unnamed($body) : $body;
     $kind = ws_keeper_customer_readings()[(string) ($call['args']['type'] ?? '')] ?? '';
 
-    return ($kind !== '') ? ws_keeper_visitor_part($body, $kind, ws_keeper_form_fields($body)) : $body;
+    $duty = ($kind === 'form_submissions') ? (string) (ws_assist_job((int) $call['job'])['node_id'] ?? '') : '';
+
+    return ($kind !== '') ? ws_keeper_visitor_part($body, $kind, ws_keeper_form_fields($body, $duty)) : $body;
 }
 
 /**
@@ -472,6 +476,8 @@ function ws_keeper_outside_heard($status, $body)
         ws_keeper_outside_told($call['request'], function ($told) use ($call, $body, $opened) {
             return ws_keeper_told_by($told, $call['name'], $call['args'], $body, $opened);
         });
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_names.php');
+        ws_keeper_names_keep($call['job'], $call['name'], $call['args'], $body);
     }
 }
 
@@ -515,7 +521,7 @@ function ws_keeper_outside_words($text)
     return strtr((string) $text, array(
         'with keeper_note' => 'with POST /workspace/agent-keeper/notes',
         'with read_record' => 'by its own GET route',
-        ', or take one from read_site kind site_content' => ', or take one from GET /pages',
+        ' from read_site kind site_content or read_posts, where you have them' => ' from GET /site-content',
         'tool calls'       => 'calls',
         "from the tools' answers" => "from the site's answers",
         'The site stopped this run. Call no more tools.' => 'The site stopped this run. Make no more calls.',

@@ -27,6 +27,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_alone_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
 
 /** The shape of a plan; one of another version is no plan. */
 define('WS_KEEPER_PLAN_VERSION', 1);
@@ -46,9 +48,8 @@ define('WS_KEEPER_KEY_MAX', 30);
 define('WS_KEEPER_CANNOT_MAX', 5);
 define('WS_KEEPER_NOTES_MAX', 60);
 
-/** Tokens a run: the least counted, and the guess when the assistant gives none (the most is the box's). */
+/** Tokens a run: the least a plan may hold (the most is the box's); where the assistant gives none, WS_KEEPER_DUTY_TOKENS. */
 define('WS_KEEPER_RUN_TOKENS_MIN', 1000);
-define('WS_KEEPER_RUN_TOKENS_GUESS', 20000);
 
 /** Tokens a record opened in a run, for a duty over a list: how it was measured stands in site-keeper-ceilings.md. */
 define('WS_KEEPER_RECORD_TOKENS', 2500);
@@ -101,6 +102,7 @@ function ws_keeper_never_topics()
         'sites'    => lang('Another site'),
         'deletion' => lang('A deletion for good, and any deletion by an outside agent'),
         'payments' => lang('Buying or paying outside the site'),
+        'mails'    => lang('Whom a product\'s mails are copied to, and the page such a mail carries'),
     );
 }
 
@@ -116,6 +118,25 @@ function ws_keeper_never_of($type)
     $kinds = array('user' => 'people', 'user_account' => 'people', 'setting' => 'settings');
 
     return $kinds[(string) $type] ?? '';
+}
+
+/** The name a permission holds the publication of a record under. */
+if (!defined('WS_KEEPER_PUBLISH_NAME')) {
+    define('WS_KEEPER_PUBLISH_NAME', 'form.update.complete');
+}
+
+/**
+ * Does an entry name the publication of records together with the collections
+ * it is for? What the duty made itself is published there whatever the site's
+ * "Jobs that cannot be undone" says (ws_keeper_publishes_own()). Pure.
+ *
+ * @param array|null $duty ws_keeper_duty()
+ * @return bool
+ */
+function ws_keeper_publish_placed($duty)
+{
+    return is_array($duty) && !empty($duty['can']) && in_array(WS_KEEPER_PUBLISH_NAME, (array) ($duty['tier3'] ?? array()), true)
+        && !empty($duty['scope'][ws_assist_area_of('form', 'update')]['forms']);
 }
 
 /**
@@ -263,9 +284,10 @@ function ws_keeper_key($key)
 
 /**
  * Whether a duty may hold an area at all. A page's design is held by the
- * ready duty "Mend the pages" alone, whatever another duty's words ask. Every
- * plan, a stored one too, is read through ws_keeper_duty(), which asks here.
- * Pure.
+ * ready duty "Mend the pages" alone, whatever another duty's words ask, and a
+ * new form by none, as only a person with the right to design pages makes one
+ * and nothing lets the keeper through. Every plan, a stored one too, is read
+ * through ws_keeper_duty(), which asks here. Pure.
  *
  * @param string $area
  * @param string $ready the ready duty it was made from, '' for a written one
@@ -273,7 +295,7 @@ function ws_keeper_key($key)
  */
 function ws_keeper_area_open($area, $ready)
 {
-    return ((string) $area !== 'page_design') || ((string) $ready === 'mend_pages');
+    return ((string) $area !== 'form_new') && (((string) $area !== 'page_design') || ((string) $ready === 'mend_pages'));
 }
 
 /**
@@ -312,6 +334,10 @@ function ws_keeper_duty($duty)
         'areas'   => array(),
         'scope'   => ws_assist_scope_normalize($duty['scope'] ?? null),
         'publish' => (($duty['publish'] ?? null) === true),
+        // Its own articles and pages, also after the web (site_keeper_after_web.php).
+        'after_web' => (($duty['after_web'] ?? null) === true),
+        // Publishes in the quiet hours too.
+        'at_night' => (($duty['at_night'] ?? null) === true),
         // How many it publishes by itself in a day.
         'publish_day' => max(1, min(WS_KEEPER_PUBLISH_DAY_MAX, ws_scheduled_draft_int($duty['publish_day'] ?? 0) ?: 1)),
         // Turned on by a person alone (ws_keeper_plan_switched()).
@@ -324,10 +350,12 @@ function ws_keeper_duty($duty)
         'web'     => ws_assist_outside_web_normalize($duty['web'] ?? null),
         // Of those, the ones a person ticked "its pictures may be used".
         'pictures' => array(),
+        // The "Do not touch" lines a person took off for it (site_keeper_guards.php).
+        'touch'   => array_values(array_intersect(array('legal', 'checkout', 'prices', 'home'), is_array($duty['touch'] ?? null) ? array_filter($duty['touch'], 'is_string') : array())),
         'web_search' => (($duty['web_search'] ?? null) === true),
         'mcp'     => array(),
         'report'  => (($duty['report'] ?? '') === 'at_once') ? 'at_once' : 'summary',
-        'tokens_run' => max(WS_KEEPER_RUN_TOKENS_MIN, min(WS_ASSIST_TOKENS_MAX, ws_scheduled_draft_int($duty['tokens_run'] ?? 0) ?: WS_KEEPER_RUN_TOKENS_GUESS)),
+        'tokens_run' => max(WS_KEEPER_RUN_TOKENS_MIN, min(WS_ASSIST_TOKENS_MAX, ws_scheduled_draft_int($duty['tokens_run'] ?? 0) ?: WS_KEEPER_DUTY_TOKENS)),
         'guess'      => (($duty['guess'] ?? true) !== false),
         'events_day' => max(1, min(WS_KEEPER_EVENTS_DAY_MAX, ws_scheduled_draft_int($duty['events_day'] ?? 0) ?: WS_KEEPER_EVENTS_DAY_GUESS)),
         'runs_day'   => max(0, ws_scheduled_draft_int($duty['runs_day'] ?? 0)),
@@ -373,6 +401,13 @@ function ws_keeper_duty($duty)
         }
     }
 
+    // A plan allowed while a new form was still offered says that it went.
+    $gone = array('code' => 'hand', 'about' => 'form_new');
+
+    if (in_array($duty['areas']['form_new'] ?? 'off', array('read', 'propose', 'apply'), true) && !in_array($gone, $out['notes'], true) && (count($out['notes']) < WS_KEEPER_NOTES_MAX)) {
+        $out['notes'][] = $gone;
+    }
+
     foreach (is_array($duty['mcp'] ?? null) ? $duty['mcp'] : array() as $server) {
         $id = is_array($server) ? ws_scheduled_draft_int($server['id'] ?? 0) : 0;
         $tools = array();
@@ -387,6 +422,10 @@ function ws_keeper_duty($duty)
             $out['mcp'][] = array('id' => $id, 'name' => ws_scheduled_draft_line($server['name'] ?? '', 120), 'tools' => $tools);
         }
     }
+
+    // The services a person ticked (site_keeper_services.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+    $out['services'] = ws_keeper_services($duty['services'] ?? null, $out['mcp']);
 
     return $out;
 }
@@ -506,6 +545,7 @@ function ws_keeper_allows($duty, $type, $action, $fields = array(), $types = nul
 
 /**
  * Does an entry allow a tool of an MCP server as the server describes it now?
+ * Only a server a person ticked for the duty (site_keeper_services.php).
  * A tool that came later, or whose definition changed since a person allowed
  * it, is outside the permission. Pure.
  *
@@ -517,7 +557,7 @@ function ws_keeper_allows($duty, $type, $action, $fields = array(), $types = nul
 function ws_keeper_allows_tool($duty, $server_id, $tool)
 {
     foreach ((array) ($duty['mcp'] ?? array()) as $server) {
-        if ($server['id'] === (int) $server_id) {
+        if (($server['id'] === (int) $server_id) && in_array($server['id'], (array) ($duty['services'] ?? array()), true)) {
             return hash_equals((string) ($server['tools'][(string) ($tool['name'] ?? '')] ?? ''), ws_keeper_tool_hash($tool));
         }
     }
@@ -576,12 +616,12 @@ function ws_keeper_duty_box($duty, $types = null)
         'areas'      => $areas,
         'scope'      => $duty['scope'],
         'tier3'      => $duty['can'] && !empty($weighs),
-        'publish'    => $duty['can'] && $duty['publish'],
+        'publish'    => $duty['can'] && ($duty['publish'] || $duty['after_web']),
         'template'   => $duty['can'] ? (int) ($duty['template'] ?? 0) : 0,
         'outside_texts' => $duty['can'] && $duty['outside_texts'],
         'web'        => $duty['can'] ? $duty['web'] : array(),
         'web_search' => $duty['can'] && $duty['web_search'],
-        'mcp'        => $duty['can'] ? array_column($duty['mcp'], 'id') : array(),
+        'mcp'        => $duty['can'] ? $duty['services'] : array(),
         // Of the kinds in no area the site's watchers are read by a key of
         // the box (watch_reads.php), which drops any other name.
         'reads'      => $duty['can'] ? $duty['reads'] : array(),
@@ -640,13 +680,35 @@ function ws_keeper_duty_settle($duty, $names)
         $duty['notes'][] = array('code' => 'idle', 'about' => 'publish');
     }
 
+    // It stands for a named collection or folder alone.
+    if ($duty['after_web'] && !ws_keeper_after_web_areas($duty)) {
+        $duty['after_web'] = false;
+        $duty['notes'][] = array('code' => array_intersect(array('records', 'page_new'), array_keys($duty['areas'], 'apply', true)) ? 'place' : 'idle', 'about' => 'after_web');
+    }
+
+    if ($duty['at_night'] && !$duty['publish'] && !$duty['after_web'] && !in_array('form.update.complete', $duty['tier3'], true)) {
+        $duty['at_night'] = false;
+        $duty['notes'][] = array('code' => 'idle', 'about' => 'at_night');
+    }
+
     if ($duty['outside_texts'] && !in_array('apply', $duty['areas'], true)) {
         $duty['outside_texts'] = false;
         $duty['notes'][] = array('code' => 'idle', 'about' => 'outside_texts');
     }
 
+    // A page's or a record's translation is written once the run has opened it.
+    foreach (in_array('translations', $changes, true) ? array('page_info', 'records') : array() as $area) {
+        $line = array('code' => 'unread', 'about' => $area);
+
+        if ((($duty['areas'][$area] ?? 'off') === 'off') && !in_array($line, $duty['notes'], true)) {
+            $duty['notes'][] = $line;
+        }
+    }
+
     $duty['scope'] = array_intersect_key($duty['scope'], array_flip($changes));
-    $duty['because'] = array_intersect_key($duty['because'], array_flip(array_merge(array_keys($duty['areas'], 'apply', true), $duty['tier3'], $duty['publish'] ? array('publish') : array())));
+    $duty['because'] = array_intersect_key($duty['because'], array_flip(array_merge(array_keys($duty['areas'], 'apply', true), $duty['tier3'], array_filter(array('publish', 'after_web', 'at_night'), function ($key) use ($duty) {
+        return $duty[$key];
+    }))));
 
     if ($duty['can'] && empty($duty['wakes'])) {
         $duty['can'] = false;
@@ -697,11 +759,12 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
         $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists, (string) ($duty['ready'] ?? ''));
         $checked = array('key' => $duty['key'] ?? '', 'text' => $duty['text'] ?? '', 'ready' => $duty['ready'] ?? '') + $checked;
         $checked = $follows ? ws_keeper_news_duty($checked, $duty['sources'] ?? array(), $duty['pictures'] ?? array()) : $checked;
-        // Each address read costs a call more than the assistant reckoned with.
+        // Each address read costs a call more than the assistant reckoned with,
+        // and so do the site's articles of another hand (site_keeper_articles_read.php).
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_news_read.php');
 
         if (!empty($checked['web']) && ws_keeper_duty_reads_apart($checked)) {
-            $checked['tokens_run'] = (int) $checked['tokens_run'] + count($checked['web']) * WS_KEEPER_SOURCE_TOKENS;
+            $checked['tokens_run'] = (int) $checked['tokens_run'] + (count($checked['web']) + (empty($checked['after_web']) ? 0 : 1)) * WS_KEEPER_SOURCE_TOKENS;
         }
 
         $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);
@@ -741,14 +804,15 @@ function ws_keeper_news_duty($checked, $sources, $pictures = array())
  * @param string[] $kinds  ws_keeper_news_of()
  * @param array    $counts kind => records on the site
  * @param array    $most   records and tokens a run may take
+ * @param int      $least  the figure of its row in ws_keeper_ready_tokens()
  * @return int
  */
-function ws_keeper_tokens_guess($wakes, $kinds, $counts, $most)
+function ws_keeper_tokens_guess($wakes, $kinds, $counts, $most, $least = WS_KEEPER_DUTY_TOKENS)
 {
     $timed = in_array('at', array_column($wakes, 'type'), true);
     $records = $timed ? min((int) ($most['records'] ?? 0), (int) max(array_merge(array(0), array_values(array_intersect_key($counts, array_flip($kinds)))))) : 0;
 
-    return max(WS_KEEPER_RUN_TOKENS_GUESS, min((int) ($most['tokens'] ?? 0), $records * WS_KEEPER_RECORD_TOKENS));
+    return max((int) $least, min((int) ($most['tokens'] ?? 0), $records * WS_KEEPER_RECORD_TOKENS));
 }
 
 /**
@@ -788,7 +852,7 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         }
 
         if (!ws_keeper_area_open($area, $ready)) {
-            $note('duty', $area);
+            $note(($area === 'form_new') ? 'hand' : 'duty', $area);
             continue;
         }
 
@@ -835,16 +899,28 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
         $scope += array($area => $kept);
     }
 
-    $publish = false;
+    $puts = array('publish' => false, 'after_web' => false, 'at_night' => false);
 
-    if (!empty($entry['publish'])) {
-        $publish = ws_keeper_words_stand(is_array($entry['publish']) ? ($entry['publish']['words'] ?? '') : '', $text);
+    foreach (array_keys($puts) as $key) {
+        if (!empty($entry[$key])) {
+            $puts[$key] = ws_keeper_words_stand(is_array($entry[$key]) ? ($entry[$key]['words'] ?? '') : '', $text);
 
-        if ($publish) {
-            $because['publish'] = $entry['publish']['words'];
-        } else {
-            $note('words', 'publish');
+            if ($puts[$key]) {
+                $because[$key] = $entry[$key]['words'];
+            } else {
+                $note('words', $key);
+            }
         }
+    }
+
+    // The person's tick with its named place is the permission, as for the
+    // plain right to publish: "Jobs that cannot be undone" is not asked.
+    $apart = !empty($lists['after_web']) && call_user_func($lists['after_web'], array('ready' => (string) $ready));
+
+    if ($puts['after_web'] && !$apart) {
+        $puts['after_web'] = false;
+        unset($because['after_web']);
+        $note('later', 'after_web');
     }
 
     if (!empty($entry['outside_texts'])) {
@@ -867,7 +943,9 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
             $note('never', $never);
         } elseif (!isset($lists['tier3'][$name])) {
             $note('unknown', $name);
-        } elseif (empty($lists['tier3_site']) && ($lists['tier3'][$name]['tier'] >= WS_TIER_IRREVERSIBLE)) {
+        } elseif (empty($lists['tier3_site']) && ($name === WS_KEEPER_PUBLISH_NAME) && empty($scope[$lists['tier3'][$name]['area']]['forms'])) {
+            $note('place', $name);
+        } elseif (empty($lists['tier3_site']) && ($name !== WS_KEEPER_PUBLISH_NAME) && ($lists['tier3'][$name]['tier'] >= WS_TIER_IRREVERSIBLE)) {
             $note('site', $name);
         } elseif (!ws_keeper_words_stand($words, $text)) {
             $note('words', $name);
@@ -890,6 +968,28 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
             $reads[] = $type;
         } elseif (ws_assist_area_of($type, 'read') === '') {
             $note('unknown', $type);
+        }
+    }
+
+    // A translation is written from the texts of the page it opens, so without
+    // that reading each would be refused.
+    if (in_array($areas['translations'] ?? 'off', array('propose', 'apply'), true) && (($areas['page_info'] ?? 'off') === 'off') && (($lists['areas']['page_info'] ?? 'off') !== 'off')) {
+        $areas['page_info'] = 'read';
+        $note('needs', 'page_info');
+    }
+
+    // Records no widget includes in the translation have no texts to write: said
+    // of each collection the duty is narrowed to, else where none is included.
+    if (in_array($areas['translations'] ?? 'off', array('propose', 'apply'), true) && (($areas['records'] ?? 'off') !== 'off') && isset($lists['translated'])) {
+        $narrowed = (array) ($scope['records']['forms'] ?? array());
+
+        foreach (array_diff($narrowed, $lists['translated']) as $form) {
+            // Its number too, for the link of the card.
+            $note('untranslated', 'form:' . (int) $form . ' ' . ($lists['forms'][$form] ?? ''));
+        }
+
+        if (!$narrowed && !array_intersect(array_keys($lists['forms']), $lists['translated'])) {
+            $note('untranslated');
         }
     }
 
@@ -979,17 +1079,17 @@ function ws_keeper_duty_check($entry, $text, $lists, $ready = '')
 
     $tokens = ws_scheduled_draft_int($entry['tokens'] ?? 0);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
-    $guess = ws_keeper_tokens_guess($wakes, ws_keeper_news_of($areas, $reads), $lists['counts'] ?? array(), $lists['run'] ?? array());
+    $guess = ws_keeper_tokens_guess($wakes, ws_keeper_news_of($areas, $reads), $lists['counts'] ?? array(), $lists['run'] ?? array(), ws_keeper_ready_tokens()[$ready] ?? WS_KEEPER_DUTY_TOKENS);
     // The assistant cannot know what the site sends with every turn (its
     // instructions, the tools, the notebook): a figure under the guess is none.
     $tokens = ($tokens < $guess) ? 0 : $tokens;
 
     return array(
         'can'     => (($entry['can'] ?? true) !== false),
-        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
+        'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
         'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads, 'alone' => $alone,
         'wakes'   => $wakes, 'web' => $web, 'mcp' => $mcp,
-    ) + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));
+    ) + $puts + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));
 }
 
 /**
@@ -1054,7 +1154,7 @@ function ws_keeper_plan_cut($plan, $holder)
 
         $duty['wakes'] = array_values($duty['wakes']);
 
-        foreach (array('publish' => array('publish', false), 'web' => array('web', array()), 'web_search' => array('search', false)) as $key => $right) {
+        foreach (array('publish' => array('publish', false), 'after_web' => array('after_web', false), 'at_night' => array(isset($holder['at_night']) ? 'at_night' : 'publish', false), 'web' => array('web', array()), 'web_search' => array('search', false)) as $key => $right) {
             if (!empty($duty[$key]) && empty($holder[$right[0]])) {
                 $duty[$key] = $right[1];
                 $note($key);

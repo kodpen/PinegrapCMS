@@ -496,3 +496,62 @@ function test_panel_shared_keys_no_booking_file_reads_the_plain_service()
 	pg_assert_same(4, substr_count($editor, "_sdT('Service (booked)', null, 'Service')"), 'the layers and values of a booking in the editor');
 	pg_assert_same(0, preg_match('/_sdT\(\'Services?\'\)/', $editor), 'no plain Service in the editor');
 }
+
+// The languages a second sense is worded in beside the English key.
+function panel_shared_keys_senses($key, array $words)
+{
+	foreach ($words as $code => $word) {
+		pg_assert_same($word, pg_test_language_map($code)[$key] ?? null, $code . ' ' . $key);
+	}
+}
+
+// Every read of a plain word in these files names its sense first.
+function panel_shared_keys_only_with_sense(array $files, $word, $sense)
+{
+	$read = array("(lang(array('string' => '" . $word . ' (' . $sense . ")', 'if_known' => true)) ?? lang('" . $word . "'))", "_sdT('" . $word . ' (' . $sense . ")', null, '" . $word . "')");
+
+	foreach ($files as $path) {
+		$source = panel_shared_keys_source($path);
+		$rest = str_replace($read, '', $source, $count);
+
+		pg_assert_true($count > 0, $path . ' asks ' . $word . ' with its sense');
+		pg_assert_same(0, preg_match('/\b(?:lang|_sdT)\(\s*[\'"]' . $word . '[\'"]/', $rest), $path . ': no plain ' . $word);
+	}
+}
+
+// A counter people are called to is no writing desk.
+function test_panel_shared_keys_queue_desk_is_a_counter()
+{
+	panel_shared_keys_senses('Desk (of a queue)', array('tr' => 'Masa', 'de' => 'Schalter', 'es' => 'Puesto', 'fr' => 'Guichet'));
+	panel_shared_keys_senses('Desks (of a queue)', array('tr' => 'Masalar', 'de' => 'Schalter', 'es' => 'Puestos', 'fr' => 'Guichets'));
+
+	panel_shared_keys_only_with_sense(array('queue_report.php', 'includes/api/resources/queue.php', 'includes/workspace/flow_anchors.php', 'includes/fn/whatsapp_messages.php'), 'Desk', 'of a queue');
+	panel_shared_keys_only_with_sense(array('edit_queue_place.php', 'includes/fn/walk_in_queue_places.php'), 'Desks', 'of a queue');
+}
+
+// Hours a volunteer worked are not opening hours.
+function test_panel_shared_keys_volunteer_hours_are_worked()
+{
+	panel_shared_keys_senses('Hours (worked)', array('tr' => 'Saatler', 'de' => 'Stunden', 'es' => 'Horas', 'fr' => 'Heures'));
+	panel_shared_keys_only_with_sense(array('edit_volunteer_programme.php', 'includes/fn/widgets_volunteering.php', 'includes/fn/widgets_volunteer_hours.php', 'assets/js/style_designer.src.js'), 'Hours', 'worked');
+}
+
+// CSS classes are not the lessons of a gym.
+function test_panel_shared_keys_css_classes_are_not_lessons()
+{
+	panel_shared_keys_senses('Classes (CSS)', array('tr' => 'Sınıflar', 'de' => 'Klassen', 'es' => 'Clases', 'fr' => 'Classes'));
+	panel_shared_keys_senses('Classes', array('de' => 'Kurse', 'fr' => 'Cours'));
+	panel_shared_keys_only_with_sense(array('view_menus.php', 'includes/fn/menu_list_edit.php', 'includes/forms/menu_item_form.php', 'includes/forms/menu_form.php', 'assets/js/style_designer.src.js', 'assets/js/style_designer_issues.js'), 'Classes', 'CSS');
+}
+
+// The button that begins the designer's tour is no first day of a period.
+function test_panel_shared_keys_tour_button_begins_the_tour()
+{
+	panel_shared_keys_senses('Start (the tour)', array('tr' => 'Başla', 'de' => 'Starten', 'es' => 'Empezar', 'fr' => 'Commencer'));
+	panel_shared_keys_only_with_sense(array('assets/js/style_designer_tour.js'), 'Start', 'the tour');
+}
+
+function test_panel_shared_keys_the_colour_black_is_no_font_weight()
+{
+	panel_shared_keys_only_with_sense(array('includes/fn/office.php', 'includes/fn/look_examples.php'), 'Black', 'colour');
+}

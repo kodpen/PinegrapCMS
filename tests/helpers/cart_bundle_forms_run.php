@@ -31,6 +31,7 @@ function db_items($sql)
 
 function pg_schema_has($table, $column = '') { return $column !== 'rules'; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
+function pg_tr_label($text) { return $text; }
 function pg_product_store_name($title, $code) { return ($title !== '') ? $title : $code; }
 function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
 function pg_tr_data_text($text) { return $text; }

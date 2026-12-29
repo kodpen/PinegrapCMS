@@ -10,7 +10,8 @@ description: Notes brought in from other apps (workspace_notes_import.php, notes
 ## How is a file read (notes_io.php, pure)?
 - Text: UTF-8 (BOM dropped), UTF-16, else the site language's page. Front matter: title, created/date, updated/modified, tags (a `#tag` line at the end), pinegrap_note. Title: front matter, else a first `# heading` (taken out, also when it repeats the title), else the file name minus Notion's 32-hex id. An empty file named only by its name is refused.
 - `ws_note_import_convert()`: headings kept (#2649), `*`/`+` items → `- `, `*x*` → `_x_`, `__x__` → `**x**` (`==x==` kept), `![a](f)` → `[a](f)`, `~~~` → ```` ``` ````, ```` ```math ```` → ```` ```latex ```` (math is a calculation). A .txt and our own file stay as written. Text shaped like `<@user:12>` loses its brackets: a file tags nobody.
-- Links: relative paths are pointed from the top of the upload; `[[Name]]`, `![[file]]` by name, the one beside the note first (as Obsidian). A linked file in the upload goes to the note's folder (`ws_note_file_store_bytes()`, channel refusals apply); one missing or refused becomes its words. In `finish`, `[[Note]]` and `[x](Other.md)` become a link to the note it became (absolute `workspace_notes.php?note=N`: the renderer draws http links only), else to an own note of that title, else words.
+- Links: relative paths are pointed from the top of the upload; `[[Name]]`, `![[file]]` by name, the one beside the note first (as Obsidian). A linked file in the upload goes to the note's folder (`ws_note_file_store_bytes()`, channel refusals apply); one missing, refused or too large becomes its words and is told (PR #23490).
+- In `finish`, `[[Note]]` and `[x](Other.md)` become a link to the note it became (absolute `workspace_notes.php?note=N`: the renderer draws http links only), else to an own note of that title, else words.
 
 ## What does a file exported from here do?
 - It is matched only when `pinegrap_note` names a note the person may read and its `created` equals that note's created_at, so another site's note 12 is never taken.
@@ -22,5 +23,5 @@ description: Notes brought in from other apps (workspace_notes_import.php, notes
 
 ## Why did every upload say "The file could not be saved." (Dosya kaydedilemedi.) on dev?
 - `ws_note_import_temp_dir()` asked `is_writable()` of data/temp (Windows: read-only attribute, ACL); now only `is_dir()` (PR #1497, issue #1469). Not seen on site: platform/windows-folder-is-writable.md.
-- A failed step logs PHP's message, e.g. `Notes import: creating the stage folder failed: mkdir(): Permission denied`. A missing data/temp logs nothing: php_errors.log is in it.
+- A failed step logs PHP's message. A missing data/temp logs nothing: php_errors.log is in it.
 - stage.json: `ws_note_import_replace()` renames, else writes in place, retried ~3 s on Windows (PR #708).

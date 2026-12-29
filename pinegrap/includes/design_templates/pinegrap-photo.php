@@ -236,7 +236,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Photography Studio'),
-    'version'     => '2.2.15',
+    'version'     => '2.2.16',
     // The switches of Site Settings › Features the template needs; Publish
     // switches on those that are off (pg_design_template_feature_names()).
     'features'    => array('forms', 'commerce', 'maps'),
@@ -298,7 +298,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Studio Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the photography studio.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

@@ -478,6 +478,7 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
     $aliases = array();
     $lifted = array();
     $written = array();
+    $deleted = array();
     $moves = array();
     $abouts = array();
     $rows = array();
@@ -532,6 +533,13 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
 
             if (!$later['ok']) {
                 return $refuse($at . $later['error']);
+            }
+
+            // Refused now: at its own press the steps before it are written.
+            $markup = ws_plain_fields_refusal($type, null, $later['row']['fields']);
+
+            if ($markup !== '') {
+                return $refuse($at . $markup);
             }
 
             // A payment is laid on the invoice as the earlier step will write it.
@@ -598,6 +606,15 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
         }
 
         $own = ($on > 0) ? 'step:' . $on : $type . ':' . (int) $row['record_id'];
+
+        if (isset($deleted[$own])) {
+            return $refuse($at . lang(array('string' => 'Step {var:1} deletes this record, so no later step can work on it.', 'vars' => $deleted[$own])));
+        }
+
+        if ($action === 'delete') {
+            $deleted[$own] = $position;
+        }
+
         $follows = ws_change_chain_followed($moves, $types, $row, $record, $own, $position, (int) ($asker['id'] ?? 0));
 
         if ($follows['error'] !== '') {
@@ -667,6 +684,8 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
  * - on: the step whose record it is made on, raw: the change as it was sent,
  *   checked again with that record's id; gone once it was applied
  * - began: while it is being written, so that a write that died is known
+ * - moved: its record changed under it once, so the reason given with the
+ *   proposal is not shown any more
  * - already: it was done before; made: the record it made or found (type, id)
  *
  * @param array $row ws_ai_changes

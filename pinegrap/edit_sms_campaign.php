@@ -224,7 +224,7 @@ if ($readonly) {
         <div class="col-12 my-3">
             <label class="form-label" for="body">' . lang('Text') . '</label>
             <textarea class="form-control" id="body" name="body" rows="5" data-pg-sms-limit="' . (int) $body_limit . '" aria-describedby="body_help body_fields_help body_count">' . h($campaign['body']) . '</textarea>
-            <div class="form-text" id="body_help">' . lang('The sender identity and the type label from Settings, Communication, SMS Messages are added below the text of every message.') . '</div>
+            <div class="form-text" id="body_help">' . lang('The sender identity and the type label from Site Settings › Communication › SMS messages are added below the text of every message.') . '</div>
             <div class="form-text" id="body_fields_help">' . h(pg_campaign_fields_help('sms')) . '</div>
             <div class="form-text" id="body_count" aria-live="polite" data-pg-sms-template="' . h(lang('{var:1} characters left')) . '"></div>
         </div>
@@ -278,11 +278,11 @@ foreach ($groups as $group_id => $group_name) {
 if ($output_group_rows === '') {
     $output_groups = '<div class="alert theme-secondary"><p class="mb-0">' . lang('No contact group.') . '</p></div>';
 } elseif ($readonly) {
-    $output_groups = '<table class="table"><tbody>' . $output_group_rows . '</tbody></table>';
+    $output_groups = '<div class="table-responsive"><table class="table"><tbody>' . $output_group_rows . '</tbody></table></div>';
 } else {
     $output_groups =
         '<div class="alert theme-primary"><p class="mb-0">' . lang('Send the message to the contacts with a mobile number in my selected contact groups.') . '</p></div>
-        <table class="table">
+        <div class="table-responsive"><table class="table">
             <thead><tr>
                 <th><span class="visually-hidden">' . lang('Contact Group') . '</span></th>
                 <th id="contact_group_ignore" class="text-center">' . lang('Ignore') . '</th>
@@ -290,7 +290,7 @@ if ($output_group_rows === '') {
                 <th id="contact_group_exclude" class="text-center">' . lang('Exclude') . '</th>
             </tr></thead>
             <tbody>' . $output_group_rows . '</tbody>
-        </table>';
+        </table></div>';
 }
 
 // The delivery card.
@@ -318,13 +318,25 @@ if ($readonly) {
         $waiting = ($campaign['status'] === 'queued') ? (int) ($outbox['queued'] ?? 0) : 0;
         $queue_text = $outbox ? pg_sms_campaign_queue_words($counts, $campaign['queued_at'], time())['text'] : '';
 
+        // The reasons the queue keeps, so the sender learns whether to mend the
+        // connection or the people refuse such messages.
+        $output_problems = '';
+
+        foreach (pg_sms_campaign_problem_lines(pg_sms_campaign_problems($campaign['id'])) as $problem_line) {
+            $output_problems .= '<p class="small fg-danger mb-0 text-break">' . h($problem_line) . '</p>';
+        }
+
+        if (($output_problems !== '') && ($user['role'] <= 2)) {
+            $output_problems .= '<p class="small mb-0"><a href="' . h(pg_settings_link('contact', 'pgset-sms')) . '">' . lang('SMS settings') . '</a></p>';
+        }
+
         $output_delivery .=
             '<div class="col-12 my-3"><div class="form-label">' . lang('Result') . '</div><p class="mb-0">'
             . ($counts['expired']
                 ? lang(array('string' => '{var:1} queued, {var:2} refused, {var:3} expired', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0), pg_format_number($counts['expired'], 0))))
                 : lang(array('string' => '{var:1} queued, {var:2} refused', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0)))))
             . (($queue_text !== '') ? '<br>' . h($queue_text) : '')
-            . '</p></div>';
+            . '</p>' . $output_problems . '</div>';
     }
 
     // The numbers as they are kept now, whichever they were when it was queued.

@@ -28,6 +28,6 @@ module: event_tickets, calendar_event_notice, stock_notify
 - No report says what each performance brought in: [[two-day-conference-hunt]] names it.
 - A change of the currency reloads the page and loses a quantity typed but not saved.
 - The template sells undated tickets to be exchanged at the box office, and its receipt says so also for a ticket of a dated event.
-- Not walked: a card payment, a refund of a gift card order, the template's school group request form, a ticket's code read by a camera (see [[event-day-door-hunt]]).
+- Not walked: a card payment, the template's school group request form, a ticket's code read by a camera (see [[event-day-door-hunt]]). What a cancelled gift card order owes: `shop-walks-left-untried-hunt.md`.
 
 Related: docs/memory/commerce/event-tickets.md, docs/memory/commerce/museum-hunt.md, docs/memory/workflow/bug-hunt.md

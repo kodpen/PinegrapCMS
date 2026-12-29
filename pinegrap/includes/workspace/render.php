@@ -1059,7 +1059,7 @@ function ws_render_body($body, $refs, $checks = null, $can_check = false, $calc 
                 $who = (($state !== null) && !$locked && isset($state['name'])) ? '<span class="ws-check-who">' . h($state['name'] . ' · ' . $state['at']) . '</span>' : '';
 
                 $list .= '<li class="ws-check' . ($checked ? ' ws-checked' : '') . ($locked ? ' is-followed' : '') . '"' . ($locked ? ' title="' . h($state['title'] ?? '') . '"' : '') . '><label>'
-                    . '<input type="checkbox" class="check" data-ws-check="' . $item . '"' . ($checked ? ' checked' : '') . (($can_check && !$locked) ? '' : ' disabled') . '>'
+                    . '<input type="checkbox" class="check" data-ws-check="' . $item . '"' . ($checked ? ' checked' : '') . (($can_check && !$locked) ? ' data-ws-item-mark="' . ws_checklist_mark($match[2]) . '"' : ' disabled') . '>'
                     . '<span class="ws-check-text">' . ws_render_inline(trim($match[2]), $refs) . '</span></label>' . $who
                     . ws_check_task_html($item, $refs, $item_tasks) . '</li>';
 
@@ -1437,6 +1437,20 @@ function ws_day_label($date, $with_year = false)
     $names = ws_weekday_short_names();
 
     return $names[(int) date('N', $timestamp)] . ' ' . pg_short_time_text($timestamp, $with_year ? 'date' : 'day');
+}
+
+/**
+ * A day for a line that may be read in another year than the day's: the year
+ * is written when it is not the one of $now. "Fri 26.09" alone reads as this
+ * year's day.
+ *
+ * @param string   $date Y-m-d
+ * @param int|null $now  null for this moment
+ * @return string
+ */
+function ws_day_label_told($date, $now = null)
+{
+    return ws_day_label($date, substr((string) $date, 0, 4) !== date('Y', ($now === null) ? time() : (int) $now));
 }
 
 /**

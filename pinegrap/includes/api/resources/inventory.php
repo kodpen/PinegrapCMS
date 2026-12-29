@@ -310,7 +310,27 @@ function api_inventory_bulk($params) {
 
 		}
 
-		$outcome = api_inventory_apply($id, $sku, $op, $quantity, false, $dry, $location);
+		// A failure in one item (a lock held too long, a deadlock) ends that item
+		// alone. Ending the call would give its Idempotency-Key back, and the
+		// retry would adjust the items before it a second time.
+		try {
+
+			$outcome = api_inventory_apply($id, $sku, $op, $quantity, false, $dry, $location);
+
+		} catch (Throwable $thrown) {
+
+			api_fault_record($thrown);
+
+			api_fault_roll_back();
+
+			$results[] = array('index' => $index) + api_inventory_item_codes($id, $sku) + array(
+				'status'  => 'failed',
+				'message' => lang('This item could not be finished. Read the product\'s stock before you send it again.')
+			);
+
+			continue;
+
+		}
 
 		if ($outcome['status'] === 'ok') {
 
@@ -387,6 +407,42 @@ function api_inventory_stamp_sql($quantity_sql, $tracks) {
 
 }
 
+// The stock of one product as a stock write answers it: its products row, and
+// with stock per location the location written to (id, quantity).
+function api_inventory_level($row, $stock_location) {
+
+	return array(
+		'id'           => (int)$row['id'],
+		'tracked'      => ((int)$row['inventory'] === 1),
+		'quantity'     => (int)$row['inventory_quantity'],
+		'out_of_stock' => ((int)$row['out_of_stock'] === 1),
+		'updated_at'   => function_exists('api_time') ? api_time($row['timestamp']) : (int)$row['timestamp']
+	) + (($stock_location === null) ? array() : array(
+		'location_id'       => $stock_location['id'],
+		'location_quantity' => $stock_location['quantity']
+	));
+
+}
+
+// Answers the stock of one product as it stands ($location_id 0 without stock
+// per location): the retry of a change that was made and then failed.
+function api_inventory_level_answer($id, $location_id) {
+
+	$row = api_row("SELECT id, inventory, inventory_quantity, out_of_stock, timestamp
+		FROM products WHERE id = '" . (int)$id . "' LIMIT 1");
+
+	if ($row === null) {
+
+		api_fail_not_found(lang('Product'));
+
+	}
+
+	api_ok(api_inventory_level($row, ($location_id > 0)
+		? array('id' => (int)$location_id, 'quantity' => (int)(pg_stock_rows($id)[(int)$location_id] ?? 0))
+		: null));
+
+}
+
 // One product, one change. Answers status 'ok' with the new stock,
 // 'not_found', 'bundle' for a bundle (its stock is its components'),
 // 'not_tracked' when an adjust was aimed at a product that does not track
@@ -405,7 +461,9 @@ function api_inventory_stamp_sql($quantity_sql, $tracks) {
 // application is named.
 function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry = false, $location = 0, $reason = 'api', $ref = null) {
 
-	$db = array('api' => defined('PG_API_ENTRY'));
+	// The call for one product answers a failed query itself; in a batch it is
+	// thrown, so the items before it keep their answer.
+	$db = array('api' => $write_log && defined('PG_API_ENTRY'));
 
 	$app = function_exists('api_current_app') ? api_current_app() : null;
 
@@ -558,6 +616,14 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 
 	}
 
+	// The change is made: a call that fails below is not run again under its
+	// Idempotency-Key. Only the call for one product has a log line of its own.
+	if ($write_log && function_exists('api_idempotency_written')) {
+
+		api_idempotency_written('api_inventory_level_answer', array($id, ($stock_location === null) ? 0 : $stock_location['id']));
+
+	}
+
 	// Units that came in go to the orders that already wait for them first; the
 	// answer and the events carry what is left. A supplier's feed says what the
 	// supplier holds, so nothing came into the shop.
@@ -588,19 +654,7 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 
 	}
 
-	$answer = array(
-		'status' => 'ok',
-		'inventory' => array(
-			'id'           => (int)$row['id'],
-			'tracked'      => ((int)$row['inventory'] === 1),
-			'quantity'     => (int)$row['inventory_quantity'],
-			'out_of_stock' => ((int)$row['out_of_stock'] === 1),
-			'updated_at'   => function_exists('api_time') ? api_time($row['timestamp']) : (int)$row['timestamp']
-		) + (($stock_location === null) ? array() : array(
-			'location_id'       => $stock_location['id'],
-			'location_quantity' => $stock_location['quantity']
-		))
-	);
+	$answer = array('status' => 'ok', 'inventory' => api_inventory_level($row, $stock_location));
 
 	// A level sent again as it stands is no event: a push of the whole stock
 	// would tell every subscriber, and the marketplaces, of every product.
@@ -1276,19 +1330,23 @@ function api_inventory_transfer($params) {
 
 	}
 
-	log_activity(lang(array(
-		'string' => 'Stock of product ({var:1}) was moved between locations through the API by the application {var:2} (key {var:3}).',
-		'vars'   => array($product['name'], $app['name'], $app['api_key'])
-	)), $app['owner']['username']);
-
-	api_ok(array(
+	$answer = array(
 		'product_id' => $product_id,
 		'quantity'   => $check['quantity'],
 		'from'       => array('location_id' => $check['from'], 'quantity' => (int)$moved['from']['after']),
 		'to'         => array('location_id' => $check['to'], 'quantity' => (int)$moved['to']['after']),
 		'total'      => (int)$moved['to']['total'],
 		'ref'        => $moved['ref']
-	));
+	);
+
+	api_idempotency_written('api_ok', array($answer));
+
+	log_activity(lang(array(
+		'string' => 'Stock of product ({var:1}) was moved between locations through the API by the application {var:2} (key {var:3}).',
+		'vars'   => array($product['name'], $app['name'], $app['api_key'])
+	)), $app['owner']['username']);
+
+	api_ok($answer);
 
 }
 

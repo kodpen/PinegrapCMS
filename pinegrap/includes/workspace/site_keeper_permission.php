@@ -45,18 +45,20 @@ define('WS_KEEPER_HISTORY_LINES', 100);
  * @return array rev, allowed (ws_keeper_plan() or null), proposed (plan,
  *               mark, base, by, at; or null), given (who allowed which
  *               part, ws_keeper_permission_given()), trial_until (0 for
- *               no trial week), history (at, by, code, lines)
+ *               no trial week), alone (whether the yes was given while the
+ *               keeper acts by itself), history (at, by, code, lines)
  */
 function ws_keeper_permission($keeper)
 {
     $kept = is_array($keeper['permission'] ?? null) ? $keeper['permission'] : array();
-    $out = array('rev' => max(0, (int) ($kept['rev'] ?? 0)), 'allowed' => null, 'proposed' => null, 'given' => array(), 'trial_until' => 0, 'history' => array());
+    $out = array('rev' => max(0, (int) ($kept['rev'] ?? 0)), 'allowed' => null, 'proposed' => null, 'given' => array(), 'trial_until' => 0, 'alone' => false, 'history' => array());
 
     if ((int) ($kept['v'] ?? 0) !== WS_KEEPER_PERMISSION_VERSION) {
         return $out;
     }
 
     $out['trial_until'] = max(0, (int) ($kept['trial_until'] ?? 0));
+    $out['alone'] = ($kept['alone'] ?? null) === true;
     $out['allowed'] = is_array($kept['allowed'] ?? null) ? ws_keeper_plan($kept['allowed']) : null;
     $proposed = is_array($kept['proposed'] ?? null) ? $kept['proposed'] : array();
     $plan = is_array($proposed['plan'] ?? null) ? ws_keeper_plan($proposed['plan']) : null;
@@ -127,8 +129,21 @@ function ws_keeper_plan_over($allowed, $plan)
             $duty['notes'][] = array('code' => 'person', 'about' => 'outside_texts');
         }
 
+        // Who gives the right to publish hears of it at once; the summary is
+        // theirs to choose afterwards.
+        foreach (array('publish', 'after_web') as $key) {
+            $duty['report'] = ($duty[$key] && (!$was || !$was[$key])) ? 'at_once' : $duty['report'];
+        }
+
         // A person's figure too, never the plan's.
         $duty['publish_day'] = $was ? $was['publish_day'] : 1;
+
+        // Nor are the "Do not touch" lines a person took off.
+        $duty['touch'] = ($was && ($was['text'] === $duty['text'])) ? $was['touch'] : array();
+
+        // Nor is the tick of a connected service.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+        $duty['services'] = ws_keeper_services_stay($was, $duty);
 
         // A key of digits alone is a number here and stays one key.
         $duties['k' . $duty['key']] = $duty;
@@ -145,7 +160,8 @@ function ws_keeper_plan_over($allowed, $plan)
  * @param mixed $off  duty key => true for the whole duty, or areas (key =>
  *                    the level it goes down to), and lists of what goes:
  *                    tier3, reads, web, alone (names), mcp (server ids), wakes (positions);
- *                    publish, outside_texts and web_search as true; report_to a list of
+ *                    touch (lines put back);
+ *                    publish, after_web, at_night, outside_texts and web_search as true; report_to a list of
  *                    addresses and report_channel true for the keeper's own
  * @return array ws_keeper_plan()
  */
@@ -176,7 +192,7 @@ function ws_keeper_plan_narrow($plan, $off)
             }
         }
 
-        foreach (array('tier3', 'reads', 'web') as $key) {
+        foreach (array('tier3', 'reads', 'web', 'touch', 'services') as $key) {
             $duty[$key] = array_values(array_diff($duty[$key], ws_keeper_texts($less[$key] ?? null)));
         }
 
@@ -185,7 +201,7 @@ function ws_keeper_plan_narrow($plan, $off)
             $duty['pictures'] = array_diff($duty['pictures'], ws_keeper_texts($less['pictures'] ?? null));
         }
 
-        foreach (array('publish', 'outside_texts', 'web_search') as $key) {
+        foreach (array('publish', 'after_web', 'at_night', 'outside_texts', 'web_search') as $key) {
             $duty[$key] = $duty[$key] && empty($less[$key]);
         }
 
@@ -217,15 +233,18 @@ function ws_keeper_plan_narrow($plan, $off)
 }
 
 /**
- * A plan with the switch only a person turns on turned on in these duties;
- * no other value of the plan is touched. Pure.
+ * A plan with the switch only a person turns on turned on in these duties,
+ * and the "Do not touch" lines taken off that the person named; no other
+ * value of the plan is touched. Pure.
  *
  * @param array $plan ws_keeper_plan()
- * @param mixed $on   the duties' keys
+ * @param mixed $on   the duties' keys, and touch (duty key => lines)
  * @return array ws_keeper_plan()
  */
 function ws_keeper_plan_switched($plan, $on)
 {
+    $touch = (is_array($on) && is_array($on['touch'] ?? null)) ? $on['touch'] : array();
+    $services = (is_array($on) && is_array($on['services'] ?? null)) ? $on['services'] : array();
     $on = ws_keeper_texts($on);
 
     foreach ($plan['duties'] as $at => $duty) {
@@ -234,6 +253,36 @@ function ws_keeper_plan_switched($plan, $on)
             $plan['duties'][$at]['notes'] = array_values(array_filter($duty['notes'], function ($note) {
                 return ($note['code'] !== 'person') || ($note['about'] !== 'outside_texts');
             }));
+        }
+
+        if ($duty['can'] && isset($services[$duty['key']])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
+            $plan['duties'][$at]['services'] = ws_keeper_services(array_merge($duty['services'], ws_keeper_texts($services[$duty['key']])), $duty['mcp']);
+        }
+
+        if ($duty['can'] && isset($touch[$duty['key']])) {
+            $plan['duties'][$at]['touch'] = ws_keeper_duty(array('touch' => array_merge($duty['touch'], ws_keeper_texts($touch[$duty['key']]))))['touch'];
+        }
+    }
+
+    return $plan;
+}
+
+/**
+ * A plan with the figures the person wrote beside its switches: how many a
+ * duty publishes by itself in a day. One left out stays as it was. Pure.
+ *
+ * @param array $plan ws_keeper_plan()
+ * @param mixed $off  as for ws_keeper_plan_narrow(); a duty's publish_day
+ * @return array ws_keeper_plan()
+ */
+function ws_keeper_plan_figures($plan, $off)
+{
+    foreach ($plan['duties'] as $at => $duty) {
+        $given = is_array($off['duties'][$duty['key']] ?? null) ? ws_scheduled_draft_int($off['duties'][$duty['key']]['publish_day'] ?? 0) : 0;
+
+        if ($given > 0) {
+            $plan['duties'][$at]['publish_day'] = min(WS_KEEPER_PUBLISH_DAY_MAX, $given);
         }
     }
 
@@ -323,7 +372,7 @@ function ws_keeper_permission_allow($keeper, $mark, $off, $holder, $by, $now, $o
 
     $permission = ws_keeper_permission($keeper);
     $before = $permission['allowed'];
-    $permission['allowed'] = ws_keeper_plan_cut_new($before, ws_keeper_plan_switched(ws_keeper_plan_narrow($proposed['plan'], $off), $on), $holder);
+    $permission['allowed'] = ws_keeper_plan_cut_new($before, ws_keeper_plan_figures(ws_keeper_plan_switched(ws_keeper_plan_narrow($proposed['plan'], $off), $on), $off), $holder);
 
     // What is put back is narrowed again to what the person may allow. A wake
     // is named by its place in the plan shown and says nothing about another.
@@ -476,7 +525,14 @@ function ws_keeper_permission_write($keeper, $permission, $more, $by, $now, $rep
         $row = db_item("SELECT report FROM ws_site_keepers WHERE id = '" . (int) $keeper['id'] . "'");
         $stood = is_array($row) ? (string) $row['report'] : '';
         $kept = json_decode($stood, true);
-        $set['report'] = json_encode($report + (is_array($kept) ? $kept : array()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $kept = is_array($kept) ? $kept : array();
+
+        if (isset($report['to'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_readers.php');
+            $report['whose'] = ws_keeper_readers_whose($report['to'], $kept);
+        }
+
+        $set['report'] = json_encode($report + $kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     $names = implode(' = ?, ', array_keys($set)) . ' = ?';
@@ -577,12 +633,15 @@ function ws_keeper_duties_follow($now)
  * @param int        $now
  * @param bool       $trial "Try for a week first", asked at the first permission alone
  * @param mixed      $on    the duties whose ws_keeper_person_switch() the person turned on
+ * @param bool       $whole the person was shown the whole plan and that it works by itself: their yes covers the work by itself of every duty.
+ *                          Without it `alone` stays as it stood
  * @return array ok, error, stopped (allowed, but it does not start: duty key => why)
  */
-function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on = array())
+function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on = array(), $whole = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
     $open = ws_keeper_permission_open($viewer);
 
@@ -614,6 +673,10 @@ function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on 
 
     if ($trial && ($keeper['allowed_at'] === 0)) {
         $permission['trial_until'] = (int) $now + WS_KEEPER_TRIAL_SECONDS;
+    }
+
+    if ($whole) {
+        $permission['alone'] = WS_SITE_KEEPER_ALONE;
     }
 
     $allowed = $permission['allowed'];
@@ -694,6 +757,12 @@ function ws_keeper_trial_end($viewer, $now)
     }
 
     $permission = ws_keeper_permission($open['keeper']);
+
+    // Ended already, by itself or by another person.
+    if ($permission['trial_until'] <= (int) $now) {
+        return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
+    }
+
     $permission['trial_until'] = 0;
 
     if (!ws_keeper_permission_write($open['keeper'], $permission, array(), (int) $viewer['id'], $now)) {
@@ -701,6 +770,56 @@ function ws_keeper_trial_end($viewer, $now)
     }
 
     log_activity(lang('the Site keeper\'s trial week was ended'));
+
+    return array('ok' => true, 'error' => '');
+}
+
+/**
+ * The mark of what is allowed, so that a yes is for what the person was
+ * shown. Pure.
+ *
+ * @param array $allowed ws_keeper_plan()
+ * @return string
+ */
+function ws_keeper_alone_mark($allowed)
+{
+    return hash('sha256', json_encode($allowed, JSON_PARTIAL_OUTPUT_ON_ERROR));
+}
+
+/**
+ * The one yes to a permission given while the keeper only proposed: from now
+ * on it does by itself what stands there. Nothing is added to the permission.
+ *
+ * @param array|null $viewer
+ * @param string     $mark ws_keeper_alone_mark()
+ * @param int        $now
+ * @return array ok, error
+ */
+function ws_keeper_alone_allow($viewer, $mark, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    $open = ws_keeper_permission_open($viewer);
+
+    if (!$open['keeper'] || !WS_SITE_KEEPER_ALONE || !ws_site_keeper_offered()) {
+        return array('ok' => false, 'error' => ($open['error'] !== '') ? $open['error'] : lang('The Site keeper is not open on this site yet.'));
+    }
+
+    $permission = ws_keeper_permission($open['keeper']);
+
+    if (!$permission['allowed'] || !hash_equals(ws_keeper_alone_mark($permission['allowed']), (string) $mark)) {
+        return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
+    }
+
+    $permission['alone'] = true;
+    $permission = ws_keeper_permission_told($permission, $permission['allowed'], 'allowed', (int) $viewer['id'], $now);
+
+    if (!ws_keeper_permission_write($open['keeper'], $permission, array(), (int) $viewer['id'], $now)) {
+        return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
+    }
+
+    log_activity(lang('the Site keeper was allowed to work by itself'));
 
     return array('ok' => true, 'error' => '');
 }

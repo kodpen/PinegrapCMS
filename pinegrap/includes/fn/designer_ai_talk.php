@@ -226,7 +226,9 @@ function pg_design_ai_tab_lines($rows, $person_id, $here, $requests, $merged)
             continue;
         }
 
-        $place = (string) ($row['asked_place'] ?? '');
+        // A tag without words is a mark of the sender (WS_MESSAGE_UNATTENDED),
+        // not a place the talk was asked in.
+        $place = ((string) ($row['label'] ?? '') !== '') ? (string) ($row['asked_place'] ?? '') : '';
         $at_here = ($place !== '') && ($place === (string) $here);
         $request = ($at_here && ($kind === 'user')) ? (int) ($requests[$id] ?? 0) : 0;
 

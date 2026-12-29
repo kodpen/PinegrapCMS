@@ -481,9 +481,10 @@ function pg_price_history_currency()
  *
  * @param int|string|array $product_ids
  * @param string           $source one of pg_price_history_sources()
+ * @param string           $currency the prices' currency; '' for the base
  * @return int the rows written
  */
-function pg_price_history_record($product_ids, $source)
+function pg_price_history_record($product_ids, $source, $currency = '')
 {
     $ids = pg_price_history_ids($product_ids);
 
@@ -492,8 +493,24 @@ function pg_price_history_record($product_ids, $source)
     }
 
     $source = pg_price_history_source($source);
-    $currency = pg_price_history_currency();
     $written = 0;
+
+    if ((string) $currency === '') {
+        $currency = pg_price_history_currency();
+        $worked_out = function_exists('pg_base_move_catalogue_base') ? pg_base_move_catalogue_base() : $currency;
+
+        // In a request that began before the shop's move, a set's sum is of
+        // the new base already, as the prices it adds up are.
+        if (($worked_out !== '') && ($worked_out !== $currency) && pg_bundles_ready()) {
+            $summed = array_map('intval', (array) db_values("SELECT id FROM products
+                WHERE id IN (" . implode(',', $ids) . ") AND bundle = '1' AND bundle_pricing = 'sum'"));
+
+            if ($summed) {
+                $written = pg_price_history_record($summed, $source, $worked_out);
+                $ids = array_values(array_diff($ids, $summed));
+            }
+        }
+    }
 
     // A failed statement costs its own chunk only: the chunks after it are
     // still recorded, so one failure in a large import does not leave out

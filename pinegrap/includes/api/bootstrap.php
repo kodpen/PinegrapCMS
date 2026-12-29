@@ -378,6 +378,10 @@ function api_run() {
 
 	}
 
+	// Two updates of one record wait for each other
+	// (includes/api/preconditions.php).
+	api_update_lock($route, $params);
+
 	// An update sent with If-Match is refused with 412 when the record has
 	// changed since the client read it (includes/api/preconditions.php).
 	api_if_match_check($route);

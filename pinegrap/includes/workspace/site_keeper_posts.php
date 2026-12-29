@@ -4,7 +4,7 @@
  *
  * Workspace - the Site keeper's posts over more than one run: the brief that
  * tells a writing duty of its own earlier articles (a draft that waits to be
- * published, a live article no older text links to), and the line that says a
+ * published, a live article no older text links to or that lacks a language), and the line that says a
  * text was written with an assistant. A new article has its address only once it is applied, after the
  * assistant's last word, so the next run is the first that can go on from it.
  *
@@ -40,9 +40,11 @@ define('WS_KEEPER_MARK_ROW', 'ws_site_keeper_mark');
  * @param array $drafts   list of id, title, held (the gate lets the job not
  *                        even propose its publication)
  * @param array $unlinked list of id, title, url
+ * @param array $languages list of id, title, codes: live ones that lack a text
+ *                        in a language the job writes
  * @return string '' for none
  */
-function ws_keeper_posts_said($drafts, $unlinked)
+function ws_keeper_posts_said($drafts, $unlinked, $languages = array())
 {
     $parts = array();
     $held = array_filter($drafts, function ($one) {
@@ -53,22 +55,29 @@ function ws_keeper_posts_said($drafts, $unlinked)
     if ($held) {
         $parts[] = "Your earlier drafts that are not on the site yet. You may not publish them: a person publishes each on its screen. Name them in your answer, and write no other article on their subjects:\n"
             . pg_ai_data_block('keeper drafts for a person', implode("\n", array_map(function ($one) {
-                return '<#form:' . (int) $one['id'] . '> ' . $one['title'];
+                return rtrim('<#form:' . (int) $one['id'] . '> ' . $one['title']);
             }, $held)));
     }
 
     if ($drafts) {
         $parts[] = "Your earlier drafts that are not on the site yet. Open each with read_record; when it is ready, propose its publication (type form, action update, complete true). One that is not ready is mended first:\n"
             . pg_ai_data_block('keeper drafts', implode("\n", array_map(function ($one) {
-                return '<#form:' . (int) $one['id'] . '> ' . $one['title'];
+                return rtrim('<#form:' . (int) $one['id'] . '> ' . $one['title']);
             }, $drafts)));
     }
 
     if ($unlinked) {
         $parts[] = "Your earlier articles no older text links to yet. For each, if an older article in the same language fits, open it and add one link to it where it helps the reader, changing nothing else there. If none fits, leave it:\n"
             . pg_ai_data_block('keeper articles', implode("\n", array_map(function ($one) {
-                return '<#form:' . (int) $one['id'] . '> ' . $one['title'] . ' ' . $one['url'];
+                return rtrim('<#form:' . (int) $one['id'] . '> ' . $one['title'] . ' ' . $one['url']);
             }, $unlinked)));
+    }
+
+    if ($languages) {
+        $parts[] = "Your articles on the site that lack a translation, each with its languages. Open each with read_record, then write the texts it names under \"missing\" with write_translation, one language a call:\n"
+            . pg_ai_data_block('keeper articles to translate', implode("\n", array_map(function ($one) {
+                return rtrim('<#form:' . (int) $one['id'] . '> ' . $one['title']) . ' (' . implode(', ', $one['codes']) . ')';
+            }, $languages)));
     }
 
     return $parts ? "\n\n" . implode("\n\n", $parts) : '';
@@ -77,7 +86,8 @@ function ws_keeper_posts_said($drafts, $unlinked)
 /**
  * ws_keeper_posts_said() for a job: the records its duty made in the last
  * weeks. One the keeper already proposed something for, about its publication
- * or a link to it, is not named again, whatever became of that proposal.
+ * or a link to it, is not named again, whatever became of that proposal. One
+ * known to be of another hand is named by its number.
  *
  * @param array      $job  ws_assist_jobs row
  * @param array|null $duty ws_keeper_job_duty()
@@ -103,24 +113,37 @@ function ws_keeper_posts_brief($job, $duty, $now)
     $folders = pg_site_content_folders();
     $drafts = array();
     $unlinked = array();
+    $languages = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+    $others = ws_keeper_words_asked($job) ? ws_keeper_texts_foreign($made) : array();
+    $title = function ($id) use ($others) {
+        return in_array($id, $others, true) ? '' : ws_keeper_post_title($id);
+    };
 
     foreach ((array) db_items('SELECT id, page_id, reference_code, address_name, complete FROM forms WHERE id IN (' . implode(',', $made) . ') ORDER BY id') as $form) {
         $id = (int) $form['id'];
 
         if ((int) $form['complete'] === 0) {
             if ((int) db_value('SELECT COUNT(*) ' . $changes . " AND c.record_type = 'form' AND c.record_id = '" . $id . "' AND c.fields LIKE '%\"name\":\"complete\"%'") === 0) {
-                $drafts[] = array('id' => $id, 'title' => ws_keeper_post_title($id),
+                $drafts[] = array('id' => $id, 'title' => $title($id),
                     'held' => !in_array(ws_assist_gate($job, 'form', 'update', $id, array('complete')), array('propose', 'apply'), true));
             }
 
             continue;
         }
 
+        $codes = ws_keeper_post_languages($job, $id, (int) $form['page_id']);
+
+        if ($codes) {
+            $languages[] = array('id' => $id, 'title' => $title($id), 'codes' => $codes);
+        }
+
         $end = ((string) $form['address_name'] !== '') ? '/' . $form['address_name'] : '=' . $form['reference_code'];
-        $rows = pg_site_content_open(pg_site_content_rows($folders, '(RIGHT(search_items.url, CHAR_LENGTH(?)) = ?)', array($end, $end), 'ORDER BY search_items.id DESC LIMIT 1', '', 300), $folders);
+        $found = pg_site_content_at($folders, $end, true, 300);
 
         // Not in the site's list: no visitor finds it, or it is not indexed yet.
-        if (!$rows) {
+        if (!$found) {
             continue;
         }
 
@@ -129,12 +152,12 @@ function ws_keeper_posts_brief($job, $duty, $now)
             + (int) db_value('SELECT COUNT(*) ' . $changes . " AND c.record_id <> '" . $id . "' AND INSTR(REPLACE(c.fields, '\\\\/', '/'), '" . e($end) . "') > 0");
 
         if ($linked === 0) {
-            $row = pg_site_content_present(reset($rows));
+            $row = in_array($id, $others, true) ? array('title' => '', 'url' => '') : pg_site_content_present($found);
             $unlinked[] = array('id' => $id, 'title' => (string) $row['title'], 'url' => (string) $row['url']);
         }
     }
 
-    return ws_keeper_posts_said($drafts, $unlinked);
+    return ws_keeper_posts_said($drafts, $unlinked, $languages);
 }
 
 /**

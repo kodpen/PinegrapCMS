@@ -79,6 +79,7 @@ function db_item($sql) { return run($sql)->rows[0] ?? array(); }
 function db_values($sql) { return db::$says['lines'] ?? array(1, 2); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function escape($value) { return e($value); }
+function pg_tr_data_text($text) { return $text; }
 function h($value) { return $value; }
 function output_error($text) { echo $text; exit(1); }
 function lang($text) { return is_array($text) ? strtr($text['string'], array('{var:1}' => $text['vars'][0])) : $text; }
@@ -117,6 +118,7 @@ function pg_product_form_lines_over_limit($id) { return said('pieces', array());
 function pg_bundle_part_answers_gone_drop($id) { said('answers gone', null); }
 function pg_product_form_missing_told($id) { return said('answers missing', array()); }
 function pg_order_item_active_sql() { return ''; }
+function pg_required_products_held($id) { return array_fill_keys(array_column(run('SELECT product_id FROM order_items WHERE order_id = ' . (int) $id)->rows, 'product_id'), true); }
 function pg_required_product_add($product, $line) { return said('adds ' . $product, true); }
 function pg_required_product_error($name) { return $name; }
 function pg_required_product_notice($product, $required) { return 'added'; }

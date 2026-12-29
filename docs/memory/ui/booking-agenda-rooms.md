@@ -13,13 +13,14 @@ module: booking_agenda_rooms
 - A viewer who sees only their own bookings gets the ones their own bookings took; another id in the address is no filter, so it tells nothing of a colleague's booking. With none there is no select.
 
 ## Which bookings are marked?
-- A requested, confirmed or held one that has not ended and has a room or device switched off or out of use at that time (`pg_booking_agenda_room_faults()`): "Room 1 is switched off", "Room 1 is out of use at this time". A finished one needs nobody to act and is not marked.
+- A requested, confirmed or held one that has not ended and has a room or device switched off or out of use in what is left of it (`pg_booking_agenda_room_faults()`): "Room 1 is switched off", "Room 1 is out of use at this time". A finished one needs nobody to act and is not marked.
 
 ## What does New booking say?
 - The free times are the engine's (`pg_booking_agenda_service_on()` reads the needs once for the times and for the names). What will be taken: one line under Time when it is the same at every start, else after each time in the select.
 - A refused time says which side ran out, staff member or room (`pg_booking_agenda_taken_text()` asks the engine again without the needs). The answer of the write stays `taken`.
 
 ## How is a room changed on Edit Booking?
+- For a booking under way only what is left of it counts (`pg_booking_service_rest()`): a device that came back an hour ago is offered. Before, only one free since the start was (#22973).
 - A select a need, with the free ones of its group and the one taken now, for a requested or confirmed booking that has its slot and has not ended; else, or with nothing to choose from, it is text. What the booking has beyond the service's needs of today, a second one of the same need included, stays and is text.
 - The choice goes with the status and the details in one UPDATE inside the locks (`pg_booking_agenda_status_write()`'s `$rooms`, `pg_booking_resource_chosen()`), so `updated_at` rises. One taken meanwhile is refused beside its select and nothing is written; what was typed stays.
 - A change to cancelled, no-show or done leaves the rooms as they are.

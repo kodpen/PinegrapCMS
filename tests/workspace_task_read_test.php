@@ -984,6 +984,63 @@ setTimeout(function () { console.log(JSON.stringify({ tagged: tagged, drawn: dra
 	pg_assert_same(array("My words\n<#file:11>", 'A <#file:11>', '<#file:11>'), array($result['saved'], $result['there'], $result['held']), 'the words saved next carry its tag once, and so does the task Cancel goes back to');
 }
 
+// "Add a file" on a task takes several files at once and sends them one after
+// another; one that fails leaves the others going.
+function test_workspace_task_read_adds_several_files()
+{
+	$result = workspace_task_read_test_node(workspace_task_read_test_function('chooseFile') . workspace_task_read_test_function('uploadFile') . workspace_task_read_test_function('stillShown') . workspace_task_read_test_function('writing') . '
+var said = [], sent = [], waiting = [], input = null, refreshed = 0;
+var window = { PGWsTaskCover: { tag: function (h, id, ids) { said.push("tag " + id + ":" + ids[0]); return Promise.resolve(true); } } };
+function refresh() { refreshed++; }
+function redraw() {}
+function lateFile() {}
+var h = {
+	el: function () { input = { listeners: {}, files: [], addEventListener: function (name, then) { this.listeners[name] = then; }, remove: function () {}, click: function () {} }; return input; },
+	t: function (key) { return key; },
+	boot: function () { return { upload: { max: 1048576 } }; },
+	toast: function (text) { said.push(text); },
+	fail: function (error) { said.push(error.message); },
+	uploadCard: function () { return { progress: function () {}, remove: function () {} }; },
+	apiUpload: function (action, fields, file) {
+		var out = {};
+		out.done = new Promise(function (resolve, reject) { waiting.push({ resolve: resolve, reject: reject }); });
+		sent.push(file.name);
+		return out;
+	}
+};
+var drawer = { task: { id: 7 }, node: { querySelector: function () { return null; } }, changed: function () {} };
+var tick = function () { return new Promise(function (done) { setTimeout(done, 5); }); };
+chooseFile({ h: h, task: { id: 7, number: "T-7", channel: { id: 1 } }, drawer: drawer, body: { appendChild: function () {} } });
+input.files = [{ name: "a.jpg", size: 1 }, { name: "big.jpg", size: 9999999 }, { name: "b.jpg", size: 1 }, { name: "c.jpg", size: 1 }];
+input.listeners.change();
+tick().then(function () {
+	said.push("on its way " + sent.length);
+	waiting[0].resolve({ file_id: 11 });
+	return tick();
+}).then(function () {
+	waiting[1] && waiting[1].reject(new Error("b lost"));
+	return tick();
+}).then(function () {
+	waiting[2] && waiting[2].resolve({ file_id: 13 });
+	return tick();
+}).then(function () {
+	console.log(JSON.stringify({ multiple: input.multiple === true, sent: sent, tags: said.filter(function (x) { return x.indexOf("tag ") === 0; }), lost: said.indexOf("b.jpg: b lost") !== -1, first: said.indexOf("on its way 1") !== -1, big: said.some(function (x) { return x.indexOf("big.jpg") === 0; }) }));
+});
+');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(true, $result['multiple'], 'the chooser takes several files');
+	pg_assert_same(array('a.jpg', 'b.jpg', 'c.jpg'), $result['sent'], 'every file picked is sent, the one too large left out');
+	pg_assert_same(true, $result['first'], 'one is on its way at a time');
+	pg_assert_same(true, $result['big'], 'the one too large is named');
+	pg_assert_same(true, $result['lost'], 'a failed one is named');
+	pg_assert_same(array('tag 7:11', 'tag 7:13'), $result['tags'], 'the others are put on the task');
+}
+
 // A file's tag taken out of the description takes the file off "Files": the
 // form's own list of records held it, and a file has no other way off.
 function test_workspace_task_read_description_lets_a_file_go()
@@ -1385,4 +1442,86 @@ console.log(JSON.stringify(out));');
 		pg_assert_same('true', $row['invalid'], 'the box is marked');
 		pg_assert_true($row['focused'], 'and focused');
 	}
+}
+
+// A canvas's picture drawn while the drawer is open: the page is read again
+// once, when a file that was blank is blank no more.
+function test_workspace_task_read_follows_a_picture_drawn_later()
+{
+	$blank = workspace_task_read_test_function('blankFiles');
+	$drawn = workspace_task_read_test_function('drawnSince');
+
+	pg_assert_true(($blank !== '') && ($drawn !== ''), 'blankFiles() and drawnSince() are in workspace_task_read.js');
+	pg_assert_contains('watchDrawn(ctx, drawer.delegatePart.node)', workspace_task_read_test_source(), 'the assistant part is watched');
+
+	$result = workspace_task_read_test_node($blank . $drawn . '
+var one = { runs: [{ made: { designs: [{ file_id: 7, pending: true }, { file_id: 8, pending: false }], pictures: [{ file_id: "9", pending: true }] } }, { made: null }] };
+var two = { runs: [{ made: { designs: [{ file_id: 7, pending: false }, { file_id: 8, pending: false }], pictures: [{ file_id: "9", pending: true }] } }, { made: null }] };
+console.log(JSON.stringify({ one: blankFiles(one), two: blankFiles(two), none: blankFiles(null),
+	drawn: drawnSince(blankFiles(one), blankFiles(two)), same: drawnSince(blankFiles(two), blankFiles(two)), fresh: drawnSince(blankFiles(null), blankFiles(one)) }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(7, 9), $result['one'], 'the files still blank');
+	pg_assert_same(array(9), $result['two'], 'one drawn');
+	pg_assert_same(array(), $result['none'], 'a task no assistant worked on');
+	pg_assert_true($result['drawn'], 'a file drawn since');
+	pg_assert_false($result['same'], 'nothing drawn: nothing read');
+	pg_assert_false($result['fresh'], 'a new blank file is no drawing');
+}
+
+// Time, a dependency or an approval added or taken away draws its own part
+// alone: the figure beside the part's heading follows it.
+function test_workspace_task_read_heading_figures_follow_their_parts()
+{
+	$parts = '';
+
+	foreach (array('partFigure', 'section', 'figures') as $name) {
+		$part = workspace_task_read_test_function($name);
+		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
+		$parts .= $part;
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var opened = { keys: {} };
+var task = { time_label: "1h", time: { total_label: "1h" }, blocked_by: [], approvals: { items: [] }, files: [1, 2] };
+var ctx = { h: h, task: task, held: {}, heads: {} };
+var said = [];
+var read = function () {
+	return ["time", "links", "approval", "files"].map(function (key) {
+		var count = all(sections[key], function (node) { return node.className === "ws-tr-part-count"; })[0];
+		return (count && !count.hidden) ? count.textContent : "";
+	}).join(",");
+};
+var sections = {};
+["time", "links", "approval", "files"].forEach(function (key) { sections[key] = section(ctx, key, key, partFigure(task, key), new El("div")); });
+said.push(read());
+task.time = { total_label: "1h 30m" };
+task.blocked_by = [{ id: 3 }];
+task.approvals = { items: [1, 2] };
+figures(ctx);
+said.push(read());
+task.time = { total_label: "" };
+task.blocked_by = [];
+figures(ctx);
+said.push(read());
+console.log(JSON.stringify(said));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('1h,,,2', '1h 30m,1,2,2', ',,2,2'), $result, 'each figure is of what its part holds now');
+
+	$workspace = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains('drawer.figuresChanged = function () { figures(ctx); };', workspace_task_read_test_source(), 'the page gives the drawer its figures');
+	pg_assert_contains('self.figuresChanged = null;', $workspace, 'another task drawn drops them');
+	pg_assert_contains("PGWsTaskTime.drawer(task, partHelpers(), partChanged)", $workspace, 'time tells the page');
+	pg_assert_contains("PGWsTaskLinks.drawer(task, partHelpers(), partChanged)", $workspace, 'a dependency too');
+	pg_assert_contains("PGWsTaskApproval.drawer(task, partHelpers(), figuresDrawn)", $workspace, 'an approval too');
 }

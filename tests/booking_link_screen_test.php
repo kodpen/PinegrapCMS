@@ -153,3 +153,22 @@ function test_booking_link_screen_short_link_query_finds_a_live_named_link_only(
 	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/booking_link_screen.php');
 	pg_assert_same(false, strpos($fn, "function_exists('pg_short_link_recycle_ready')") !== false, 'the bin is not skipped when the helpers are not loaded');
 }
+
+// A new room's address reaches nobody by itself: whoever booked through the
+// link holds the old one in the confirmation and the calendar file.
+function test_booking_link_screen_new_address_names_the_bookings_told_the_old_one()
+{
+	$zone = new DateTimeZone('Europe/Istanbul');
+	$ahead = array('count' => 2, 'first' => gmmktime(21, 30, 0, 1, 5, 2027));
+	$left = pg_booking_link_address_left('https://meet.example.com/a', 'https://meet.example.com/b', $ahead, 3, $zone);
+
+	pg_assert_contains('already made through your link: 2.', $left['text'], 'how many');
+	pg_assert_contains('date=2027-01-06', $left['url'], 'the day of the first, in the site\'s zone');
+	pg_assert_contains('staff=3', $left['url']);
+	pg_assert_true(pg_booking_link_address_left('', 'https://meet.example.com/b', $ahead, 3, $zone) !== null, 'the first address too: their confirmation has none');
+	pg_assert_true(pg_booking_link_address_left('https://meet.example.com/a', '', $ahead, 3, $zone) !== null, 'and an address taken away');
+	pg_assert_same(null, pg_booking_link_address_left('https://meet.example.com/a', 'https://meet.example.com/a', $ahead, 3, $zone), 'the same address');
+	pg_assert_same(null, pg_booking_link_address_left('https://meet.example.com/a', 'https://meet.example.com/b', array('count' => 0, 'first' => 0), 3, $zone), 'nobody booked');
+	pg_assert_contains('pg_booking_link_address_left(', file_get_contents(PG_FUNCTIONS_DIR . '/workspace_meeting_link.php'), 'the screen says it');
+	pg_assert_contains("PATH . SOFTWARE_DIRECTORY . '/' . $" . "left['url']", file_get_contents(PG_FUNCTIONS_DIR . '/workspace_meeting_link.php'), 'from the site\'s root, or the toast drops the link');
+}

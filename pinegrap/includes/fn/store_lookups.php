@@ -82,21 +82,18 @@ function pg_store_arrival_date_save($arrival_date_id, $values)
  * @param int   $arrival_date_id
  * @param array $cutoffs list of array(shipping method id, 'Y-m-d H:i:s'),
  *                       checked by the caller (pg_arrival_date_form_cutoff())
- * @return bool
+ * @return bool false when the database refused; the old cut-offs stay
  */
 function pg_store_arrival_date_cutoffs_save($arrival_date_id, $cutoffs)
 {
-    if (!db_q("DELETE FROM shipping_cutoffs WHERE arrival_date_id = ?", array((int) $arrival_date_id))) {
-        return false;
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_rows_replace.php');
+    $rows = array();
 
     foreach ($cutoffs as $cutoff) {
-        if (!db_q("INSERT INTO shipping_cutoffs (arrival_date_id, shipping_method_id, date_and_time) VALUES (?, ?, ?)", array((int) $arrival_date_id, (int) $cutoff[0], (string) $cutoff[1]))) {
-            return false;
-        }
+        $rows[] = array('shipping_method_id' => (int) $cutoff[0], 'date_and_time' => (string) $cutoff[1]);
     }
 
-    return true;
+    return pg_list_rows_replace('shipping_cutoffs', 'arrival_date_id', $arrival_date_id, $rows);
 }
 
 /**

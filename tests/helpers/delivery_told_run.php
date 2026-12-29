@@ -101,6 +101,9 @@ function pg_order_is_cod_sql() { return '(0 = 1)'; }
 function pg_audit() {}
 function pg_audit_ready() { return false; }
 function pg_preorder_address_ready() { return false; }
+function pg_preorder_address_wait() { return array('day' => '', 'all' => false); }
+function pg_pack_line_states() { return array(); }
+function pg_pack_back_order_wait() { return array('waits' => false, 'all' => false); }
 function pg_log_lang($text) { return lang($text); }
 function pg_return_period_days_of($delivered) { return array('days' => 14, 'legal' => pg_return_add_days($delivered, 14), 'last' => pg_return_add_days($delivered, 14)); }
 function pg_order_gift_card_redeemed_sql() { return '0'; }
@@ -110,6 +113,8 @@ function pg_order_cancellation_mails_customer($order) { return $order['type'] !=
 function pg_person_name($first, $last) { return trim($first . ' ' . $last); }
 
 function pg_withdrawal_shipping_mail_ending($order_id) { return function () { return ''; }; }
+function pg_auto_campaign_lang($order_id, $build) { return $build(); }
+function pg_withdrawal_line_names($lines) { return array_fill_keys($lines, 'Mug'); }
 function pg_shipping_default_carrier() { return ''; }
 function pg_transliterate_to_ascii($text) { return (string) $text; }
 function get_shipping_tracking_url() { return ''; }

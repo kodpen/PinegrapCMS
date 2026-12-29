@@ -500,7 +500,7 @@ function get_order_preview_content($properties) {
                             
                             // If number of gift cards is greater than 1, then add quantity number to legend.
                             if ($number_of_gift_cards > 1) {
-                                $output_legend_quantity_number .= ' (' . $quantity_number . ' of ' . $number_of_gift_cards . ')';
+                                $output_legend_quantity_number .= ' (' . $quantity_number . h(lang(' of ')) . $number_of_gift_cards . ')';
                             }
 
                             // Get gift card data from database.
@@ -586,7 +586,7 @@ function get_order_preview_content($properties) {
                             
                             // if number of forms is greater than 1, then add quantity number to legend
                             if ($number_of_forms > 1) {
-                                $output_legend_content .= ' (' . $quantity_number . ' of ' . $number_of_forms . ')';
+                                $output_legend_content .= ' (' . $quantity_number . h(lang(' of ')) . $number_of_forms . ')';
                             }
                             
                             $output_legend = '';
@@ -1044,8 +1044,14 @@ function get_order_preview_content($properties) {
                 </tr>';
         }
         
+        // The amounts above are decimals: their sum is made whole before it is
+        // asked whether anything is due.
+        $grand_total = pg_amount_whole($grand_total);
+
         $output_gift_card_discount = '';
-        
+        $gift_card_discount = 0;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
+
         // if gift cards are enabled then get applied gift cards and prepare to output gift card discount
         if (ECOMMERCE_GIFT_CARD == TRUE) {
             // get applied gift cards in order to output them
@@ -1086,7 +1092,7 @@ function get_order_preview_content($properties) {
                     $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                 
                 // update the grand total
-                $grand_total = $grand_total - $gift_card_discount;
+                $grand_total = pg_amount_whole($grand_total - $gift_card_discount);
                 
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
 
@@ -1335,11 +1341,11 @@ function get_order_preview_content($properties) {
         $output_applied_gift_cards = '';
         
         // If gift cards are enabled and there is at least one applied gift card, then output them.
-        if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
+        if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0) && !empty($gift_card_discount)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
             $output_applied_gift_cards =
                 '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                    <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) $order_id))) . '</div>
+                    <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) $order_id), (int) round($gift_card_discount * 100))) . '</div>
                     <div class="data">
                     <ul style="margin-top: 0em">';
             
@@ -1362,6 +1368,11 @@ function get_order_preview_content($properties) {
                     $amount = $remaining_redemption_amount;
                 }
                 
+                // The order takes nothing from this card: it is not listed.
+                if (round($amount) <= 0) {
+                    continue;
+                }
+
                 $remaining_balance = $applied_gift_card['old_balance'] - $amount;
 
                 $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
@@ -1542,7 +1553,7 @@ function get_order_preview_content($properties) {
                         $offline_payment_offered
                     ) {
                         // Output surcharge percentage with unnecessary zeros removed.
-                        $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array(floatval(ECOMMERCE_SURCHARGE_PERCENTAGE))))) . '</div>';
+                        $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array(str_replace('.', pg_number_separators()['decimal'], (string) floatval(ECOMMERCE_SURCHARGE_PERCENTAGE)))))) . '</div>';
                     }
                 }
 				// get software iyzipay max installment option where set in settings.php
@@ -1863,6 +1874,7 @@ function get_order_preview_content($properties) {
                 ' . $output_purchase_now_button . '
                 ' . $system . '
                 <input type="hidden" name="total" value="' . h($grand_total) . '">
+                ' . pg_checkout_cards_shown_field((int) $order_id, $gift_card_discount * 100, $form) . '
             </form>
             ' . get_update_currency_form();
 
@@ -2514,6 +2526,10 @@ function get_order_preview_content($properties) {
                 $shipping_info = pg_order_shipping_amount_html($order_id, prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html'));
             }
 
+            // The amounts above are decimals: their sum is made whole before it is
+            // asked whether anything is due.
+            $total = pg_amount_whole($total);
+
             // If gift cards are enabled then get applied gift cards
             // and prepare to output gift card discount.
             if (ECOMMERCE_GIFT_CARD) {
@@ -2556,7 +2572,7 @@ function get_order_preview_content($properties) {
                         $applied_balances['credit'], $applied_balances['cards'], pg_market_cart_step())['discount'] / 100;
                     
                     // update the grand total
-                    $total -= $gift_card_discount;
+                    $total = pg_amount_whole($total - $gift_card_discount);
 
                     $gift_card_discount_info = prepare_price_for_output($gift_card_discount * 100, false, $discounted_price = '', 'html');
 
@@ -2597,6 +2613,10 @@ function get_order_preview_content($properties) {
                     }
                     
                 }
+
+                // Only the cards the order takes an amount from are listed.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+                $applied_gift_cards = pg_credit_rows_taken($applied_gift_cards);
 
             }
 
@@ -3142,6 +3162,8 @@ function get_order_preview_content($properties) {
             // forward the user back to review the new total.
             $form->set('total', $total);
             $system .= '<input type="hidden" name="total">';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
+            $system .= pg_checkout_cards_shown_field((int) $order_id, $gift_card_discount * 100, $form);
         }
 
         $currency = false;

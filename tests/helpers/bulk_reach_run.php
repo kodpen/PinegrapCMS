@@ -138,7 +138,7 @@ function bulk_reach_load($file, $functions)
 // What the loaded functions would load beside them.
 function bulk_reach_part($file)
 {
-	if (in_array($file, array('bulk_reach.php', 'change_difference.php', 'change_way_back.php'), true)) {
+	if (in_array($file, array('bulk_reach.php', 'change_difference.php', 'change_way_back.php', 'change_plain_fields.php'), true)) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 	}
 }
@@ -164,10 +164,11 @@ function ws_bulk_pictures_is() { return false; }
 function ws_bulk_generate_ready() { return true; }
 function ws_bulk_generate($viewer, $spec, $ids) { return array_fill_keys($ids, array($spec['field'] => '')); }
 
+require PG_FUNCTIONS_DIR . '/includes/workspace/change_list_refusal.php';
 bulk_reach_load('changes.php', array('ws_change_field', 'ws_change_value_empty', 'ws_change_required_refusal', 'ws_change_money_decimal', 'ws_change_value', 'ws_change_current_value', 'ws_change_value_refusal'));
 bulk_reach_load('bulk_work.php', array('ws_bulk_work_types', 'ws_bulk_orders_is', 'ws_bulk_reminders_is', 'ws_bulk_pressed_is', 'ws_bulk_work_is', 'ws_bulk_work_changes', 'ws_bulk_work_find'));
-bulk_reach_load('bulk.php', array('ws_bulk_ready', 'ws_bulk_types', 'ws_bulk_create_types', 'ws_bulk_operations', 'ws_bulk_match', 'ws_bulk_input', 'ws_bulk_reach_refusal', 'ws_bulk_new_value',
-	'ws_bulk_sample', 'ws_bulk_summary', 'ws_bulk_present', 'ws_bulk_start', 'ws_bulk_step', 'ws_bulk_step_verdict', 'ws_bulk_save_state', 'ws_bulk_record_ids', 'ws_bulk_finish'));
+bulk_reach_load('bulk.php', array('ws_bulk_ready', 'ws_bulk_types', 'ws_bulk_create_types', 'ws_bulk_operations', 'ws_bulk_match', 'ws_bulk_texts', 'ws_bulk_input', 'ws_bulk_reach_refusal', 'ws_bulk_new_value',
+	'ws_bulk_sample', 'ws_bulk_summary', 'ws_bulk_present', 'ws_bulk_start', 'ws_bulk_step', 'ws_bulk_step_verdict', 'ws_bulk_cut_off_told', 'ws_bulk_save_state', 'ws_bulk_record_ids', 'ws_bulk_finish', 'ws_bulk_ended_as'));
 bulk_reach_part('bulk_reach.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_diff.php');
 
@@ -313,6 +314,31 @@ $out['late'] = array(
 	'update over' => $late($all, 1000),
 	'delete'      => $late(array('type' => 'contact', 'action' => 'delete', 'scope' => 'all'), 2),
 	'delete less' => $late(array('type' => 'contact', 'action' => 'delete', 'scope' => 'all'), -1),
+);
+
+// Records of a card changed, deleted or filled in between the proposal and Apply.
+$between = function ($bulk, $sql) use ($asker) {
+	db("DELETE FROM products");
+	db("INSERT INTO products (id, name, brand, price, keywords) VALUES (1, 'A', '', 1000, ''), (2, 'B', '', 2000, ''), (3, 'C', '', 3000, '')");
+	$checked = ws_bulk_input($asker, $bulk + array('type' => 'product', 'action' => 'update'));
+	db("INSERT INTO ws_ai_changes (fields, snapshot, status, decided_at) VALUES ('" . e(json_encode($checked['spec'])) . "', '" . e(json_encode(array('matched' => $checked['matched'], 'sample' => $checked['sample']))) . "', 'applying', 1)");
+	$id = (int) db_value('SELECT MAX(id) FROM ws_ai_changes');
+	db($sql);
+	$started = ws_bulk_start($asker, db_item('SELECT * FROM ws_ai_changes WHERE id = ' . $id));
+	$row = db_item('SELECT * FROM ws_ai_changes WHERE id = ' . $id);
+
+	return array('ok' => $started['ok'], 'status' => $row['status'], 'brands' => implode('|', db_values('SELECT brand FROM products ORDER BY id'))) + (array) ws_bulk_present($row)['progress'];
+};
+$own = array('operation' => 'values', 'field' => 'brand', 'values' => array(1 => 'X', 2 => 'Y', 3 => 'Z'));
+$out['between'] = array(
+	'untouched'   => $between($own, "UPDATE products SET price = 5 WHERE id = 2"),
+	'written'     => $between($own, "UPDATE products SET brand = 'Mine' WHERE id = 2"),
+	'same'        => $between($own, "UPDATE products SET brand = 'Y' WHERE id = 2"),
+	'gone'        => $between($own, 'DELETE FROM products WHERE id = 2'),
+	'ids gone'    => $between(array('scope' => 'ids', 'ids' => array(1, 2, 3), 'operation' => 'set', 'field' => 'brand', 'value' => 'X'), 'DELETE FROM products WHERE id < 3'),
+	'all gone'    => $between(array('scope' => 'ids', 'ids' => array(1, 2), 'operation' => 'set', 'field' => 'brand', 'value' => 'X'), 'DELETE FROM products'),
+	'filled'      => $between(array('scope' => 'ids', 'ids' => array(1, 2, 3), 'operation' => 'set', 'field' => 'brand', 'value' => 'X', 'only_empty' => 'brand'), "UPDATE products SET brand = 'Mine' WHERE id = 2"),
+	'every one'   => $between(array('scope' => 'all', 'operation' => 'set', 'field' => 'brand', 'value' => 'X'), 'DELETE FROM products WHERE id = 2'),
 );
 
 print json_encode($out);

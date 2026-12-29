@@ -25,11 +25,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param string|null $first_name
  * @param string|null $last_name
  * @param string|null $username
+ * @param string|null $country the contact's business_country, for the order
+ *                             of the names; '' for the site's
  * @return string
  */
-function pg_user_picker_text($first_name, $last_name, $username)
+function pg_user_picker_text($first_name, $last_name, $username, $country = '')
 {
-    $name = pg_person_name($first_name, $last_name);
+    $name = pg_person_name($first_name, $last_name, $country);
     $username = trim((string) $username);
 
     if ($name === '') {
@@ -144,7 +146,7 @@ function pg_user_picker_search($query, $viewer_role, $options = array())
     $order = pg_user_picker_search_order($query);
 
     $result = db_q(
-        "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name
+        "SELECT user.user_id, user.user_username, contacts.first_name, contacts.last_name, contacts.business_country
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
         WHERE " . $search['sql'] . pg_user_enabled_sql('user')
@@ -156,7 +158,7 @@ function pg_user_picker_search($query, $viewer_role, $options = array())
     while ($result && ($row = mysqli_fetch_assoc($result))) {
         $results[] = array(
             'id' => $by_username ? (string) $row['user_username'] : (int) $row['user_id'],
-            'text' => pg_user_picker_text($row['first_name'], $row['last_name'], $row['user_username']));
+            'text' => pg_user_picker_text($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country']));
     }
 
     return $results;
@@ -179,14 +181,14 @@ function pg_user_picker_label($value, $by = 'id')
     }
 
     $row = db_item(
-        "SELECT user.user_username, contacts.first_name, contacts.last_name
+        "SELECT user.user_username, contacts.first_name, contacts.last_name, contacts.business_country
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
         WHERE " . (($by === 'username') ? pg_email_address_sql('user.user_username', $value) : "user.user_id = '" . (int) $value . "'") . "
         LIMIT 1");
 
     if (is_array($row) && isset($row['user_username'])) {
-        return pg_user_picker_text($row['first_name'], $row['last_name'], $row['user_username']);
+        return pg_user_picker_text($row['first_name'], $row['last_name'], $row['user_username'], $row['business_country']);
     }
 
     return ($by === 'username') ? (string) $value : '#' . (int) $value . ' ' . lang('(deleted)');

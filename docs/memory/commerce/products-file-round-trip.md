@@ -12,7 +12,7 @@ description: Products file round trip: fixed headings win over custom field labe
 
 ## Where is the fixed heading list?
 - Only in `pg_products_import_fixed_column()`'s map (heading => column; nine differ, e.g. `required_product_id` => `required_product`). A new importer column is added there; `tests/export_import_columns_test.php` reads that map and checks the export writes each column.
-- `compare_at_price`, `hs_code` and `origin_country` are in the map always; `convert_column_name()` returns false for them until their upgrade step has run.
+- `compare_at_price`, `hs_code`, `origin_country`, `content_amount` and `content_unit` are in the map always; `convert_column_name()` returns false for them until their upgrade step has run.
 
 ## What happens to a cell longer than Excel holds?
 - The Catalog Manager's `.xlsx` (`pg_products_export_sheet()`) passes each value through `pg_products_export_cell_cut()`: over 32,767 characters, counted as `pg_list_excel_text()` counts (bytes that are no UTF-8 replaced first, then letters), it is cut to 32,767 characters ending with `PG_PRODUCTS_FILE_CUT_MARK` (`[Pinegrap: cut at 32767 characters]`, a constant, never translated).

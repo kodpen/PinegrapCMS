@@ -124,7 +124,7 @@ pg_test_functions_define(array(
 	'includes/fn/picker.php' => array('pg_picker_where_for'),
 	'includes/fn/membership.php' => array('pg_membership_account_page_url'),
 	'includes/fn/submitted_form_import.php' => array('pg_submitted_form_import_answer_dates'),
-), '', function ($code) { return str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');", '', $code); });
+), '', function ($code) { return str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');"), '', $code); });
 $as = function ($id) {
 	$GLOBALS['person'] = array('signed_in' => $id > 0, 'id' => $id, 'role' => ($id === 60) ? 2 : 3, 'member' => false, 'guest' => false);
 	return $GLOBALS['user'] = array('id' => $id, 'role' => $GLOBALS['person']['role'], 'manage_forms' => true);

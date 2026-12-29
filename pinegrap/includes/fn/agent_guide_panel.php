@@ -135,14 +135,14 @@ function pg_agent_guide_panel_user($row) {
 // The topic's sections for a viewer with the chip gates $gate, over the
 // search box's $screens; $folder is the software folder's address ('' when
 // not known). A screen whose gate is not the viewer's is left out, as the
-// search box leaves out its chip.
+// search box leaves out its chip; one marked more is left to the search box.
 function pg_agent_guide_panel_build($screens, $gate, $folder) {
 
 	$groups = array();
 
 	foreach ($screens as $screen) {
 
-		if (empty($gate[$screen['gate']]) || (substr($screen['url'], 0, 1) === '#')) {
+		if (empty($gate[$screen['gate']]) || !empty($screen['more']) || (substr($screen['url'], 0, 1) === '#')) {
 
 			continue;
 
@@ -153,8 +153,8 @@ function pg_agent_guide_panel_build($screens, $gate, $folder) {
 	}
 
 	$screen_lines = array(($folder === '')
-		? 'Addresses are under the software folder. A screen not listed here answers Access denied: do not open it.'
-		: 'Addresses are under ' . $folder . '. A screen not listed here answers Access denied: do not open it.');
+		? 'Addresses are under the software folder. A screen neither listed here nor found by Ctrl+K answers Access denied: do not open it.'
+		: 'Addresses are under ' . $folder . '. A screen neither listed here nor found by Ctrl+K answers Access denied: do not open it.');
 
 	foreach ($groups as $group => $labels) {
 

@@ -192,6 +192,45 @@ function erp_open_deposits($invoice)
 }
 
 /**
+ * The receipts and payments of an account with a part no document has taken,
+ * in one currency; what is left out is told at erp_account_open_deposits().
+ *
+ * @param int    $account_id
+ * @param string $currency erp_fx_money_currency()
+ * @return array  'collection' and 'payment' => rows with id, doc_type,
+ *                doc_date and left_amount
+ */
+function erp_open_deposit_rows($account_id, $currency)
+{
+    $account_id = (int) $account_id;
+    $base = erp_base_currency();
+    $fx_on = erp_fx_enabled();
+
+    $bounced = erp_cheques_ready()
+        ? " AND NOT EXISTS (SELECT 1 FROM erp_cheques q
+                WHERE q.account_id = t.account_id AND q.status = 'bounced' AND t.doc_id IN (q.open_cash_id, q.close_cash_id))"
+        : '';
+
+    // Only what the choice needs: an account can hold tens of thousands of
+    // receipts, and the few that are shown are read whole below.
+    $rows = array('collection' => array(), 'payment' => array());
+    foreach ((array) db_items("SELECT t.id, t.doc_type, t.doc_date,
+            t.amount - " . pg_erp_settled_sql('e.account_txn_id = t.id') . "
+                - GREATEST(0, COALESCE((SELECT SUM(IF(r.direction = t.direction, -r.amount, r.amount)) FROM erp_account_transactions r
+                    WHERE r.doc_type = 'cash_rounding' AND r.doc_id = t.doc_id), 0)) AS left_amount
+        FROM erp_account_transactions t
+        WHERE t.account_id = '" . $account_id . "'
+          AND t.doc_type IN ('collection', 'payment')" . erp_held_deposit_ordinary_sql('t') . "
+          AND " . erp_open_deposit_currency_sql('t', $currency, $base, $fx_on) . "
+          AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions c WHERE c.doc_type = 'cancel' AND c.doc_id = t.doc_id)" . $bounced . "
+        HAVING left_amount > 0") as $row) {
+        $rows[(string) $row['doc_type']][] = $row;
+    }
+
+    return $rows;
+}
+
+/**
  * The money of an account that no document has taken, in one currency: what
  * a customer has with the shop, or the shop with a supplier.
  *
@@ -249,33 +288,20 @@ function erp_account_open_deposits($account_id, $currency, $is_sales)
         $open[(string) $row['direction']] = (int) $row['open_amount'];
     }
 
+    // A line of an opening balance is open until money is put on it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
+    foreach (erp_opening_lines_rows(" AND t.account_id = '" . $account_id . "' AND " . erp_open_deposit_currency_sql('t', $currency, $base, $fx_on)) as $row) {
+        $open[((string) $row['direction'] === 'credit') ? 'purchase' : 'sales'] += max(0, (int) $row['amount'] - (int) $row['paid']);
+    }
+
     $credit = erp_open_deposit_credit($position, $open['sales'], $open['purchase'], $is_sales);
 
     if ($credit <= 0) {
         return $none;
     }
 
-    $bounced = erp_cheques_ready()
-        ? " AND NOT EXISTS (SELECT 1 FROM erp_cheques q
-                WHERE q.account_id = t.account_id AND q.status = 'bounced' AND t.doc_id IN (q.open_cash_id, q.close_cash_id))"
-        : '';
-
-    // Only what the choice needs: an account can hold tens of thousands of
-    // receipts, and the few that are shown are read whole below.
-    $rows = array('collection' => array(), 'payment' => array());
-    foreach ((array) db_items("SELECT t.id, t.doc_type, t.doc_date,
-            t.amount - " . pg_erp_settled_sql('e.account_txn_id = t.id') . "
-                - GREATEST(0, COALESCE((SELECT SUM(IF(r.direction = t.direction, -r.amount, r.amount)) FROM erp_account_transactions r
-                    WHERE r.doc_type = 'cash_rounding' AND r.doc_id = t.doc_id), 0)) AS left_amount
-        FROM erp_account_transactions t
-        WHERE t.account_id = '" . $account_id . "'
-          AND t.doc_type IN ('collection', 'payment')" . erp_held_deposit_ordinary_sql('t') . "
-          AND " . erp_open_deposit_currency_sql('t', $currency, $base, $fx_on) . "
-          AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions c WHERE c.doc_type = 'cancel' AND c.doc_id = t.doc_id)" . $bounced . "
-        HAVING left_amount > 0") as $row) {
-        $rows[(string) $row['doc_type']][] = $row;
-    }
-
+    $rows = erp_open_deposit_rows($account_id, $currency);
     $named = $is_sales
         ? erp_open_deposit_pick($rows['collection'], $rows['payment'], $credit)
         : erp_open_deposit_pick($rows['payment'], $rows['collection'], $credit);

@@ -99,7 +99,7 @@ function test_privacy_erase_link_hold_doors()
 	pg_assert_contains("pg_privacy_request_link_links(\$privacy_erase_result['links'], time())", $screen, 'and links the requests');
 
 	$drawer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
-	pg_assert_contains("in_array(\$gathered['status'] ?? '', array('request', 'link'), true)", $drawer, 'no Erase and send while held');
+	pg_assert_contains("in_array(\$gathered['status'] ?? '', array('request', 'link', 'invoice'), true)", $drawer, 'no Erase and send while held');
 
 	$errors = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/privacy_centre_requests.php');
 	pg_assert_contains("'link'       => lang(", $errors, 'Send\'s message');

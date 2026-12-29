@@ -20,7 +20,7 @@ module: order_refund_state
 - View Order's pills and the Orders list (`pg_order_view_states()`), the list's search word (`pg_order_page_list_payment_word_sql()`), My Account's notice (`pg_order_page_refund_words()`), the designed order page's refund status (`pg_sw_entity_order_read()`), a form's fee (`pg_form_payment_ended_sql()`), the commission badge.
 
 ## Who stays on payment money, and why?
-- Figures, not words: `pg_customer_value_order_counts()` and its product twin, the referral reward, reports, the "Total Refunded" and "Net Total" lines.
+- Figures, not words: `pg_customer_value_order_counts()` and its product twin, the referral reward, reports, the "Total Refunded" line; "Net Total" also takes off goods credited on return invoices (`customer-value-return-invoices.md`).
 - The API's order gives `refund_status` and `refunded_amount` as stored. Restore has its own rule, `pg_order_refunded_in_full()`.
 
 Test: `tests/order_refund_state_test.php` (both twins on the same rows).

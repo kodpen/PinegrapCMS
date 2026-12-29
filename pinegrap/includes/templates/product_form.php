@@ -30,9 +30,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<?=h($item['form_title'])?>
 		<?php endif ?>
 		<?php if ($item['number_of_forms'] > 1): ?>
-		(<?=$quantity_number?>
-		of
-		<?=$item['number_of_forms']?>)
+		(<?=$quantity_number . h(lang(' of ')) . $item['number_of_forms']?>)
 		<?php endif ?>
 	</legend>
 	<?php endif ?>
@@ -165,7 +163,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php break ?>
 	<?php case 'radio button': ?>
 	<?php if ($field['label']): ?>
-	<label><?=h($field['label'])?></label>
+	<label><?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?></label>
 	<?php endif ?>
 	<?php foreach ($field['options'] as $option): ?>
 	<div class="radio">
@@ -185,7 +183,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php break ?>
 	<?php case 'check box': ?>
 	<?php if ($field['label']): ?>
-	<label><?=h($field['label'])?></label>
+	<label><?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?></label>
 	<?php endif ?>
 	<?php foreach ($field['options'] as $option): ?>
 	<div class="checkbox">

@@ -20,7 +20,7 @@ module: contacts
 
 ## Which places name somebody else, on purpose?
 - An ERP account opened from a contact is titled by the company first: documents are issued to it (`erp_account_data_from_contact()`).
-- A user: the contact's name, else the username (`pg_user_display_name()`, `ws_display_name()`, chat, bookings).
+- A user: the contact's name, else the username (`pg_user_display_name()`, `ws_display_name()`, chat, bookings), in the order of that contact's country: `staff-name-country.md`.
 - An order's customer: the billing name first (`pg_order_list_customer_text()`, `erp_order_picker_label()`, Customers Report).
 - A volunteer: name, else e-mail; the coordinator writes to the person and sees no company.
 - A Workspace channel opened for a lead: the same order, but a leading # is taken off each candidate (`ws_lead_channel_name()`); the scheduled action's SELECT (`scheduled.php`) reads no country yet.

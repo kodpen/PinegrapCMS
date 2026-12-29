@@ -151,6 +151,77 @@ function test_privacy_erase_bookings_card()
 	pg_assert_contains('Coming bookings cancelled', pg_privacy_erase_bookings_card(array(array('id' => 9, 'start_at' => 1800000000, 'service' => '', 'staff' => '')), true));
 }
 
+// The money of a cancelled booking is still the person's: what was paid and
+// did not go back is named before the order forgets whose it was.
+function test_privacy_erase_bookings_name_a_deposit()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+
+	$row = array('order_id' => 7, 'paid_at' => 1790000000, 'status' => 'confirmed', 'order_number' => '1007', 'deposit_back' => array('state' => '', 'paid' => 5000, 'back' => 0));
+	$deposit = pg_privacy_erase_booking_deposit($row);
+
+	pg_assert_same(7, $deposit['order_id']);
+	pg_assert_contains(lang('Deposit paid'), $deposit['text']);
+	pg_assert_contains('1007', $deposit['text']);
+	pg_assert_contains(lang('Deposit awaiting refund'), pg_privacy_erase_booking_deposit(array('status' => 'requested') + $row)['text'], 'paid, found its time taken');
+	pg_assert_same(7, pg_privacy_erase_booking_deposit(array('deposit_back' => array('state' => 'partly', 'paid' => 5000, 'back' => 2000, 'paid_text' => '50.00', 'back_text' => '20.00')) + $row)['order_id'], 'a part went back');
+	pg_assert_same(7, pg_privacy_erase_booking_deposit(array('deposit_back' => array('state' => 'cancelled', 'paid' => 5000, 'back' => 0)) + $row)['order_id'], 'its order cancelled, its money kept');
+
+	pg_assert_same(array(), pg_privacy_erase_booking_deposit(array('order_id' => 0, 'paid_at' => 0) + $row), 'no deposit');
+	pg_assert_same(array(), pg_privacy_erase_booking_deposit(array('paid_at' => 0) + $row), 'never paid');
+	pg_assert_same(array(), pg_privacy_erase_booking_deposit(array('deposit_back' => array('state' => 'refunded', 'paid' => 5000, 'back' => 5000)) + $row), 'given back');
+	pg_assert_same(array(), pg_privacy_erase_booking_deposit(array('deposit_back' => array('state' => 'cancelled', 'paid' => 0, 'back' => 0), 'paid_at' => 0) + $row), 'cancelled before it was paid');
+
+	$booking = array('id' => 9, 'start_at' => 1800000000, 'service' => 'Party tent', 'staff' => '');
+	$words = h(pg_privacy_erase_deposit_words());
+
+	foreach (array(false, true) as $done) {
+		$card = pg_privacy_erase_bookings_card(array($booking + array('deposit' => $deposit)), $done);
+		pg_assert_contains('view_order.php?id=7', $card);
+		pg_assert_contains(h($deposit['text']), $card);
+		pg_assert_contains($words, $card);
+	}
+
+	pg_assert_false(strpos(pg_privacy_erase_bookings_card(array($booking + array('deposit' => array())), false), $words), 'nothing owed, nothing said');
+
+	$notes = _pg_privacy_request_gather_notes(array('bookings' => array($booking + array('deposit' => $deposit))));
+	pg_assert_contains(h($deposit['text']), $notes, 'and in the request, before "Erase and send"');
+	pg_assert_contains($words, $notes);
+	pg_assert_contains('pg_booking_deposit_rows(', pg_test_function_source('pg_privacy_erase_coming_bookings'), 'the order is read with the booking');
+}
+
+// A booking under way and one whose deposit waits to go back are not
+// cancelled, but nobody can tell afterwards whose they were.
+function test_privacy_coming_bookings_that_stay()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposit_pay.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
+
+	$now = 1800000000;
+	$base = array('service_id' => 3, 'start_at' => $now - 3600, 'end_at' => $now + 3600, 'slot_at' => $now - 3600, 'status' => 'confirmed', 'order_id' => 0, 'paid_at' => 0);
+	$owed = array('start_at' => $now - 90000, 'end_at' => $now - 80000, 'slot_at' => null, 'status' => 'requested', 'order_id' => 7, 'paid_at' => $now - 100000);
+	$rows = pg_privacy_coming_bookings_of(array(
+		array('id' => 1) + $base,
+		array('id' => 2) + $owed + $base,
+		array('id' => 3, 'end_at' => $now) + $base,
+		array('id' => 4, 'start_at' => $now + 60) + $base,
+		array('id' => 5, 'status' => 'done') + $base,
+		array('id' => 6, 'deposit_back' => array('state' => 'refunded', 'paid' => 50, 'back' => 50)) + $owed + $base,
+	), array(3 => 'Party tent'), $now);
+
+	pg_assert_same(array(array('bookings_now', 'edit_booking.php?id=1'), array('bookings_refund', 'edit_booking.php?id=2')),
+		array_map(function ($row) { return array($row['kind'], $row['url']); }, $rows), 'over, ahead, brought back and given back are not named');
+	pg_assert_contains('Party tent', $rows[0]['text']);
+	pg_assert_same(1, $rows[0]['count']);
+
+	$card = pg_privacy_coming_card($rows, false);
+	pg_assert_contains(h(pg_privacy_coming_labels()['bookings_now']), $card);
+	pg_assert_contains(h(pg_privacy_coming_labels()['bookings_refund']), $card);
+	pg_assert_contains('pg_privacy_coming_bookings($scope, ', pg_test_function_source('pg_privacy_erase'), 'read with the rest, before anything is written');
+}
+
 // List pages are found by the first words of a text, never by a short word.
 function test_privacy_search_words()
 {

@@ -1016,8 +1016,8 @@ function ws_assist_api_job_answer($viewer, $id)
 
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position, id");
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-    $changes = array_merge((array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id"),
-        ws_assist_design_rows(array((int) $job['id'])));
+    $changes = ws_assist_changes_weighed(array_merge((array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id"),
+        ws_assist_design_rows(array((int) $job['id']))));
     $own = ws_assist_api_job();
     $own = $own && ((int) $own['id'] === (int) $job['id']);
     $names = $own ? ws_ai_viewer((int) $job['actor_id']) : $viewer;
@@ -1141,6 +1141,11 @@ function ws_assist_api_changes_propose($params)
 
     $sent = ws_api_proposal_sent($params);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+
+    if (ws_keeper_outside_is($job)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
+        $sent = ws_keeper_article_sent($job, $sent);
+    }
 
     foreach (ws_keeper_outside_is($job) ? ws_proposal_changes_flat($sent) : array() as $change) {
         ws_keeper_outside_call($job, 'propose_change', (array) $change);

@@ -5,7 +5,8 @@
  * Tests for the orders the unpaid bank transfer sweep (job.php) reads,
  * pg_offline_payment_cancel_sql() run on an in-memory SQLite database: an
  * order the store restored, one paid on arrival at a booking, one sent
- * without a tracking number and one paid while the sweep runs.
+ * without a tracking number, one paid while the sweep runs and one whose
+ * ticket was used at the door.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -33,6 +34,8 @@ function offline_payment_sweep_test_read(array $sql, array $facts)
 	$pdo->exec("CREATE TABLE order_items (order_id INTEGER, shipped_quantity INTEGER)");
 	$pdo->exec("CREATE TABLE audit_log (entity_type TEXT, entity_id INTEGER, action TEXT, created_at INTEGER)");
 	$pdo->exec("CREATE TABLE bookings (order_id INTEGER, status TEXT)");
+	$pdo->exec("CREATE TABLE event_tickets (id INTEGER, order_id INTEGER, state TEXT, used_at INTEGER)");
+	$pdo->exec("CREATE TABLE event_ticket_checkins (ticket_id INTEGER)");
 	$pdo->exec("INSERT INTO orders VALUES (1, 1001, 'Offline Payment', 0, 'complete', 1000, 0, 0, 9900), (2, 1002, 'Offline Payment', 0, 'complete', 2000, 0, 0, 9900)");
 	$pdo->exec("INSERT INTO order_items VALUES (1, 0), (2, 0)");
 
@@ -137,4 +140,27 @@ function test_offline_payment_sweep_leaves_an_order_invoiced_outside()
 	pg_assert_same(array(1002), $read);
 	pg_assert_false(strpos(pg_offline_payment_cancel_sql(5000, true, 50), 'erp_invoiced_outside') !== false, 'before the upgrade the query does not name the column');
 	pg_assert_contains("'outside' => pg_schema_has('orders', 'erp_invoiced_outside')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'), 'the job says when it is there');
+}
+
+// A guest let in at the door has had what the order sold, as goods that left
+// the shop: the order waits for its money and is not cancelled. A ticket
+// nobody came with leaves it as it was.
+function test_offline_payment_sweep_leaves_an_order_whose_ticket_was_used()
+{
+	$facts = array('tickets' => true, 'checkins' => true);
+	$read = offline_payment_sweep_test_read(array("INSERT INTO event_tickets VALUES (7, 1, 'used', 3000), (8, 1, 'valid', 0), (9, 2, 'valid', 0)"), $facts);
+
+	if ($read === null) {
+		pg_assert_true(true, 'no SQLite here');
+		return;
+	}
+
+	pg_assert_same(array(1002), $read, 'one of its tickets was used');
+	pg_assert_same(array(1002), offline_payment_sweep_test_read(array("INSERT INTO event_tickets VALUES (7, 1, 'valid', 0)", 'INSERT INTO event_ticket_checkins VALUES (7)'), $facts), 'a series ticket stays valid, its entry counts');
+	pg_assert_same(array(1001, 1002), offline_payment_sweep_test_read(array("INSERT INTO event_tickets VALUES (7, 1, 'valid', 0)"), $facts), 'nobody came');
+	pg_assert_false(strpos(pg_offline_payment_cancel_sql(5000, true, 50), 'event_ticket') !== false, 'without the tables the query does not name them');
+
+	foreach (array('/job.php', '/includes/fn/transfer_cancel_wait.php') as $file) {
+		pg_assert_contains("'tickets' => pg_event_tickets_ready(), 'checkins' => pg_event_ticket_checkins_ready()", (string) file_get_contents(PG_FUNCTIONS_DIR . $file), $file . ' says when they are there');
+	}
 }

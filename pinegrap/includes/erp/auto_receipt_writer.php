@@ -185,6 +185,11 @@ function erp_auto_receipt_cash_method($method, $kind)
         return 'card';
     }
 
+    // At the counter the till says how: a terminal's money is a card's.
+    if ((string) $method === ERP_AUTO_RECEIPTS_ARRIVAL) {
+        return erp_till_usual_method($kind);
+    }
+
     return in_array((string) $method, array('Offline Payment', ERP_AUTO_RECEIPTS_COD), true) ? 'transfer' : 'other';
 }
 
@@ -248,7 +253,7 @@ function erp_auto_receipt_ask(array $order)
         return $ask;
     }
 
-    $ask['method'] = erp_auto_receipt_method($order['payment_method'], $order['erp_on_account'] ?? 0, pg_cod_event_on(), pg_order_hands_over($order_id));
+    $ask['method'] = erp_auto_receipt_method($order['payment_method'], $order['erp_on_account'] ?? 0, pg_cod_event_on(), pg_order_hands_over($order_id), pg_order_paid_on_arrival($order));
     $ask['money'] = erp_order_invoice_currency($order, erp_base_currency());
 
     return erp_auto_receipt_till($ask['method'], $ask['money']['currency']) + $ask;
@@ -547,7 +552,7 @@ function erp_auto_receipt_card_note($order_id)
 
     return erp_auto_receipt_note_html(erp_auto_receipt_till_text(
         $reason,
-        ($ask['method'] === ERP_AUTO_RECEIPTS_COD) ? lang('Payment on delivery') : (($ask['method'] === 'Offline Payment') ? lang('Bank transfer') : pg_payment_method_label($ask['method'])),
+        erp_auto_receipt_method_label($ask['method']),
         $ask['money']['currency']
     ), $links);
 }

@@ -254,3 +254,42 @@ function test_update_build_version_label()
 	$screen = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/software_update.php');
 	pg_assert_true(strpos($screen, "pg_update_version_label(VERSION, pg_update_build_read()['build'])") !== false, 'the installed side names its build');
 }
+
+// A later version over a recorded beta build: the steps the beta's version
+// got after that build run too, so the upgrade starts at the entry before it.
+function test_update_build_later_version_reruns_the_beta_version()
+{
+	$beta = array('version' => '2026.11.0', 'build' => 'bbbbbbb.202611051500', 'git_ref' => '');
+	$none = array('version' => '', 'build' => '', 'git_ref' => '');
+	$pin = array('mode' => 'update', 'version' => '2026.12.0', 'channel' => 'stable', 'build' => '');
+
+	pg_assert_same('2026.11.0', pg_vendor_update_rerun_version($pin, '2026.11.0', $beta['build'], $beta, '2026.11.0'), 'the stable release after a beta');
+	pg_assert_same('2026.11.0', pg_vendor_update_rerun_version(array('channel' => 'beta', 'build' => 'ddddddd.202612011200') + $pin, '2026.11.0', $beta['build'], $beta, '2026.11.0'), 'a later beta after a beta');
+	pg_assert_same('2026.11.0', pg_vendor_update_rerun_version(array('build' => 'ddddddd.202612011200') + $pin, '2026.12.0', '', $beta, '2026.11.0'), 'the replace step goes on under the new files');
+	pg_assert_same('', pg_vendor_update_rerun_version($pin, '2026.11.0', '', $none, '2026.11.0'), 'a stable site upgrades from where it is');
+	pg_assert_same('', pg_vendor_update_rerun_version($pin, '2026.11.5', '', $beta, '2026.11.5'), 'a file left from an older version');
+	pg_assert_same('', pg_vendor_update_rerun_version($pin, '2026.11.0', $beta['build'], $beta, '2026.4.10'), 'already set back');
+
+	// The running version, as before.
+	$same = array('mode' => 'update', 'version' => '2026.11.0', 'channel' => 'stable', 'build' => '');
+
+	pg_assert_same('2026.11.0', pg_vendor_update_rerun_version($same, '2026.11.0', $beta['build'], $beta, '2026.11.0'), 'the stable release over its beta');
+	pg_assert_same('', pg_vendor_update_rerun_version($same, '2026.11.0', '', $none, '2026.11.0'), 'the stable release over itself');
+}
+
+// The build file read for the version it names, whatever the code's is.
+function test_update_build_recorded()
+{
+	$path = tempnam(sys_get_temp_dir(), 'pgb');
+
+	pg_assert_true(pg_update_build_write('2026.11.0', 'bbbbbbb.202611051500', 'abc', $path));
+	pg_assert_same(array('version' => '2026.11.0', 'build' => 'bbbbbbb.202611051500', 'git_ref' => 'abc'), pg_update_build_recorded($path));
+
+	foreach (array('', '[]', '{"version":["x"],"build":"b1"}', '{"version":"2026.11.0","build":"a/b"}') as $json) {
+		file_put_contents($path, $json);
+		pg_assert_same('', pg_update_build_recorded($path)['build'], $json);
+	}
+
+	unlink($path);
+	pg_assert_same('', pg_update_build_recorded($path)['build'], 'no file');
+}

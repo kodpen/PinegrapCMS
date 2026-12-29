@@ -766,7 +766,9 @@ function pg_accounting_sync_xero_payment($kind, $remote_id, $account_id, $date, 
 
 /**
  * The statement that reads every settlement an ERP receipt made, oldest
- * first: one row per invoice or return it settled. Pure.
+ * first: one row per invoice or return it settled. Money on a line of an
+ * opening balance is not among them, as the other side has no such document.
+ * Pure.
  *
  * @param int $receipt_id erp_cash_transactions.id
  * @return string
@@ -777,6 +779,7 @@ function pg_accounting_sync_receipt_settlements_sql($receipt_id)
 
     return "SELECT s.id, s.invoice_id, s.amount FROM " . pg_erp_settlements_sql("e.account_txn_id IN (SELECT t.id FROM erp_account_transactions t
             WHERE t.doc_type IN ('collection', 'payment') AND t.doc_id = '" . (int) $receipt_id . "')") . " s
+        WHERE s.invoice_id > 0
         ORDER BY s.id";
 }
 
@@ -1646,7 +1649,7 @@ function pg_accounting_sync_xero_order($order_id)
     // that fell short.
     $order['gift_card_redeemed'] = (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM applied_gift_cards WHERE order_id = '" . (int) $order['id'] . "'");
 
-    $charged = erp_order_charged_items($order, $items);
+    $charged = erp_order_items_with_events($order, erp_order_charged_items($order, $items));
     $built = $charged ? erp_order_lines($order, $charged, null, true)
         : array('lines' => array(), 'totals' => array('grand_total' => 0, 'charges_left' => 0, 'gift_card_total' => 0));
 
@@ -2046,7 +2049,8 @@ function pg_accounting_sync_xero_erp_document(array $context, array $row, $type)
 
 /**
  * A payment: an order's whole sale paid (ERP off), or an ERP receipt of an
- * invoice or a return; a cancelled receipt deletes the one sent.
+ * invoice or a return, or money paid back on an order; a cancelled receipt
+ * deletes the one sent.
  *
  * @param array $context
  * @param array $row
@@ -2111,6 +2115,19 @@ function pg_accounting_sync_xero_payment_row(array $context, array $row)
 
         $settlements[] = array('id' => $settled['id'], 'kind' => $kind, 'remote_id' => (string) $paired['remote_id'], 'paid' => '',
             'amount' => $settled['amount']);
+    }
+
+    // Money paid back on an order names no document: it pays the credit note.
+    if (($settlements === array()) && ($receipt['direction'] === 'out') && ((int) $receipt['order_id'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_payout.php');
+
+        $note = pg_accounting_sync_payout_note($context['target'], $receipt, 'xero_uuid_valid', 'Xero');
+
+        if ($note['remote_id'] === '') {
+            return $note['outcome'];
+        }
+
+        $settlements[] = array('id' => 0, 'kind' => 'CreditNote', 'remote_id' => $note['remote_id'], 'paid' => '', 'amount' => (int) $receipt['amount']);
     }
 
     if ($settlements === array()) {

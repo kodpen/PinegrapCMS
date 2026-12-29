@@ -1609,6 +1609,7 @@ function pg_contact_list_hot_remind_dialog()
     </form>
 </dialog>
 ' . get_date_picker_format() . pg_fields_script() . '
+<script src="' . $path . '/assets/js/workspace_send_key.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/workspace_send_key.js') . '" defer></script>
 <script src="' . $path . '/assets/js/pg_hot_contacts.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_hot_contacts.js') . '" defer></script>';
 }
 
@@ -1670,12 +1671,15 @@ function pg_contact_list_shows_groups($filter)
  * selected-row actions (edit_contacts.php) alike. It is the screen's gate
  * too (validate_contacts_access()). The filters are the ones the page was
  * drawn with, named by 'list_tab' (includes/fn/list_tab.php), else the ones
- * the screen kept in the session; the duplicates view is small and ordered
- * in PHP, so it is printed whole and sorted in the browser.
+ * the screen kept in the session; the duplicates view is ordered in PHP, so
+ * its rows are printed at once and sorted in the browser. The screen asks it
+ * a page at a time (pg_contact_duplicates_page()), told back in
+ * 'duplicates_page'; without a page the source reads the whole view.
  *
  * @param array $user   the signed-in user
  * @param array $params the list's parameters: 'filter' (the view),
- *                      'list_tab' (the key of the page's filters)
+ *                      'list_tab' (the key of the page's filters),
+ *                      'duplicates_page' (from 1)
  * @return array|null pg_list_table_source(), or null when the user may not
  *                    open the list or this view
  */
@@ -1694,9 +1698,10 @@ function pg_contact_list_source($user, $params)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
 
     $tab = pg_list_tab_state('view_contacts', $params['list_tab'] ?? '');
+    $page = (int) (is_scalar($params['duplicates_page'] ?? null) ? $params['duplicates_page'] : 0);
 
     if ($tab === null) {
-        return pg_contact_list_kept_source($user, $filter);
+        return pg_contact_list_kept_source($user, $filter, $page);
     }
 
     // The filters picked last, maybe in another tab, stay the kept ones.
@@ -1704,7 +1709,7 @@ function pg_contact_list_source($user, $params)
     $_SESSION['software']['view_contacts'] = $tab;
 
     try {
-        return pg_contact_list_kept_source($user, $filter);
+        return pg_contact_list_kept_source($user, $filter, $page);
     } finally {
         $_SESSION['software']['view_contacts'] = $kept;
     }
@@ -1716,9 +1721,10 @@ function pg_contact_list_source($user, $params)
  *
  * @param array  $user   the signed-in user
  * @param string $filter pg_contact_list_filter_name()'s answer
- * @return array pg_list_table_source()
+ * @param int    $page   the duplicates view's page, 0 for the whole view
+ * @return array pg_list_table_source(); with a page also 'duplicates_page'
  */
-function pg_contact_list_kept_source($user, $filter)
+function pg_contact_list_kept_source($user, $filter, $page = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 
@@ -1735,7 +1741,19 @@ function pg_contact_list_kept_source($user, $filter)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/lead_score.php');
     }
 
-    return pg_list_table_source(array(
+    $shown = null;
+
+    // Thousands of rows printed at once take more memory than the page has.
+    if ($duplicates && ($page > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_duplicates.php');
+        $shown = pg_contact_duplicates_page($list['duplicates'], $page);
+    }
+
+    if ($shown && $shown['ids']) {
+        $list['condition'] .= ' AND (contacts.id IN (' . implode(',', $shown['ids']) . '))';
+    }
+
+    return array('duplicates_page' => $shown) + pg_list_table_source(array(
         'list' => 'view_contacts',
         'records' => 'contact',
         'columns' => pg_contact_list_editable_columns(pg_contact_list_columns($filter, $shows_groups, $scores), $quick_edit),

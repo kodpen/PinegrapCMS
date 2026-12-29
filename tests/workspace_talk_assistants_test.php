@@ -293,7 +293,8 @@ function test_workspace_talk_assistants_column_pick()
 	pg_assert_same('ai', pg_assistant_panel_pick($list, 'model:0'));
 }
 
-// A note asks one by its tag alone, never by a name in the text.
+// A note asks one by its tag; a typed handle becomes the tag first
+// (ws_note_asking_text(), workspace_note_ask_test.php).
 function test_workspace_talk_assistants_note_tag()
 {
 	$rows = array('model:4' => array('app_id' => 14), 'model:3' => array('app_id' => 13));
@@ -306,7 +307,8 @@ function test_workspace_talk_assistants_note_tag()
 	pg_assert_same('**Claude:**', ws_note_answer_heading('claude'));
 
 	$ask = pg_test_function_source('ws_note_claude_ask');
-	pg_assert_contains('ws_note_model_asked($text, ws_talk_model_rows())', $ask, 'of the one list');
+	pg_assert_contains('$rows = ws_talk_model_rows();', $ask, 'of the one list');
+	pg_assert_contains('ws_note_model_asked($asking, $rows)', $ask);
 	pg_assert_true(strpos($ask, 'ws_user_may_use_assistants((int) $viewer[\'id\'])') < strpos($ask, 'INSERT INTO ws_ai_requests'), 'the person\'s right first');
 	pg_assert_true(strpos($ask, 'ws_note_locked_by_owner($note)') < strpos($ask, 'ws_note_model_asked('), 'a locked note asks none');
 }

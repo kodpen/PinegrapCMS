@@ -142,6 +142,8 @@ function test_shown_in_posts_nothing_of_its_own()
 
 function test_assistants_card_says_a_product_is_in_no_group()
 {
+	pg_new_item_shop_lists(array());
+
 	$text = pg_product_no_group_text();
 	$line = ws_picture_line_change('product', 'create', 0, array('name' => 'A', 'enabled' => true));
 	pg_assert_contains($text, $line['text'], 'no group named');

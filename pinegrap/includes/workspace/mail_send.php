@@ -951,20 +951,32 @@ function ws_mail_send_dispatch($item, $previous)
 
     $properties = ws_mail_send_properties($item, $box, $route, $files);
 
-    if (pg_mail_job_alive()) {
-        $outbox_id = pg_mail_enqueue(array_merge($properties, array('on_outcome' => WS_MAIL_SEND_HANDLER, 'outcome_ref' => $ref)));
+    $leave = function ($state) use ($properties, $ref, $item, $previous) {
+        $outbox_id = pg_mail_enqueue(array_merge($properties, array('on_outcome' => WS_MAIL_SEND_HANDLER, 'outcome_ref' => $ref)), $state);
 
         if ($outbox_id > 0) {
             // The queue may have finished the row already; the handler then
             // wrote its id with the outcome, and this changes nothing.
             db("UPDATE ws_mail_items SET outbox_id = '" . (int) $outbox_id . "'
                 WHERE id = '" . (int) $item['id'] . "' AND send_state = 'queued' AND outbox_id = '" . (int) $previous . "'");
-
-            return 'queued';
         }
+
+        return $outbox_id > 0;
+    };
+
+    if (pg_mail_waits_for_job() && $leave(null)) {
+        return 'queued';
     }
 
-    $sent = email($properties);
+    $started = microtime(true);
+    $sent = email($properties + (pg_mail_job_alive() ? array('sent_again' => true) : array()));
+    pg_mail_now_spent(microtime(true) - $started);
+
+    // One that may still go is left for the job, where one runs at all.
+    if (!$sent && pg_mail_job_alive() && !pg_mail_last_error_permanent()
+        && $leave(pg_mail_now_failed_state(pg_mail_last_error(), false, true))) {
+        return 'queued';
+    }
 
     ws_mail_send_outcome(0, $sent ? 'sent' : 'failed', $ref, $sent ? '' : (string) pg_mail_last_error(), $sent ? (string) pg_mail_last_sent_mime() : '');
 

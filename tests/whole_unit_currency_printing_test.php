@@ -283,6 +283,7 @@ function test_whole_unit_no_second_list()
 		'includes/payments/paypal.php'        => 'the provider\'s own list',
 		'includes/fn/amazon.php'              => 'the marketplace\'s list',
 		'includes/fn/tiktok_shop.php'         => 'the marketplace\'s list',
+		'includes/erp/bank_currency_places.php' => 'which currencies a sign or a word can stand for, decimals or not',
 	);
 	$found = array();
 	$files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(

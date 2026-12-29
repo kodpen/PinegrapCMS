@@ -492,6 +492,81 @@ function pg_email_campaign_failure($attempts_before, $error)
 }
 
 /**
+ * How long one request of the send window sends before it answers: a third
+ * of the time the host gives a request, five to twenty seconds, and at most
+ * its ten messages. A host that cuts long requests otherwise ended the batch
+ * in the middle and left its recipients held for fifteen minutes.
+ *
+ * @param mixed $limit ini_get('max_execution_time'); 0 is no limit
+ * @return int seconds
+ */
+function pg_email_campaign_batch_seconds($limit)
+{
+    $limit = (int) $limit;
+
+    return ($limit > 0) ? max(5, min(20, (int) floor($limit / 3))) : 20;
+}
+
+/**
+ * How long a message waits for each answer of the mail server: what is left
+ * of the request after a full batch, less five seconds for the closing
+ * writes; ten to sixty seconds.
+ *
+ * @param mixed $limit         the request's limit in seconds; 0 is no limit
+ * @param int   $batch_seconds when the last message may start
+ * @return int seconds
+ */
+function pg_email_campaign_answer_wait($limit, $batch_seconds)
+{
+    $limit = (int) $limit;
+
+    return ($limit > 0) ? max(10, min(60, $limit - (int) $batch_seconds - 5)) : 60;
+}
+
+/**
+ * Whether a run stops because the mail server takes nothing at all: ten
+ * messages refused with none accepted, or fewer once the time for them is
+ * up. Going on would spend one of every recipient's attempts on the same
+ * outage.
+ *
+ * @param int   $sent    messages accepted in this run
+ * @param int   $refused messages refused in this run
+ * @param float $elapsed seconds since the run started
+ * @param int   $seconds the time for ten messages
+ * @return bool
+ */
+function pg_email_campaign_server_refuses($sent, $refused, $elapsed, $seconds)
+{
+    return ((int) $sent === 0) && ((int) $refused > 0) && (((int) $refused >= 10) || ((float) $elapsed >= (int) $seconds));
+}
+
+/**
+ * A delivery error without the recipient's own address: a mail server names
+ * it in every refusal, so the same reason read as another one for each
+ * recipient and was counted as one e-mail.
+ *
+ * @param string $error
+ * @param string $address
+ * @return string
+ */
+function pg_email_campaign_error_text($error, $address)
+{
+    $address = trim((string) $address);
+    $error = (string) $error;
+
+    if ($address === '') {
+        return $error;
+    }
+
+    $address = preg_quote($address, '/');
+
+    // PHPMailer's "address: reason" list first, then the server's "<address>".
+    $text = preg_replace('/(?<![\w.+-])(?:' . $address . ':\s*|<' . $address . '>:?\s*)/iu', '', $error);
+
+    return ($text === null) ? $error : trim($text);
+}
+
+/**
  * Stores a refused delivery on its email_recipients row (needs the retry
  * columns, pg_email_retry_ready()). A recipient given up is complete as far
  * as the campaign is concerned and marked failed; any other waits for
@@ -507,7 +582,7 @@ function pg_email_campaign_failure($attempts_before, $error)
  */
 function pg_email_campaign_record_failure($recipient_id, $email_address, $attempts_before, $claim_token = null, $user = 'UNKNOWN')
 {
-    $failure = pg_email_campaign_failure($attempts_before, pg_mail_last_error());
+    $failure = pg_email_campaign_failure($attempts_before, pg_email_campaign_error_text(pg_mail_last_error(), $email_address));
 
     $sql_set = "attempts = '" . (int) $failure['attempts'] . "', last_error = '" . e($failure['last_error']) . "'";
 

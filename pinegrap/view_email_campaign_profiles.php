@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_words.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_names.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 $user = validate_user();
 validate_email_access($user);
@@ -163,6 +164,11 @@ if (isset($_GET['export'])) {
         $where
         ORDER BY $order_by");
 
+    // Two profiles may name two events of one name, a film shown twice a day.
+    $event_names = pg_calendar_event_names_of(array_column(array_filter($email_campaign_profiles, function ($email_campaign_profile) {
+        return $email_campaign_profile['action'] == 'calendar_event_reserved';
+    }), 'action_item_id'));
+
     // Loop through the campaign profiles in order to output CSV data.
     foreach ($email_campaign_profiles as $email_campaign_profile) {
         // The label of the trigger item, "(deleted)" when its row is gone.
@@ -171,6 +177,10 @@ if (isset($_GET['export'])) {
             $email_campaign_profile['action_item_id'],
             pg_email_campaign_profile_action_item_row($email_campaign_profile['action'], $email_campaign_profile['action_item_id'])
         );
+
+        if (($email_campaign_profile['action'] == 'calendar_event_reserved') && isset($event_names[(int) $email_campaign_profile['action_item_id']])) {
+            $action_item = $event_names[(int) $email_campaign_profile['action_item_id']];
+        }
 
         $page_name = '';
 
@@ -265,6 +275,11 @@ if (isset($_GET['export'])) {
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
     $email_campaign_profiles = mysqli_fetch_items($result);
 
+    // Two profiles may name two events of one name, a film shown twice a day.
+    $event_names = pg_calendar_event_names_of(array_column(array_filter($email_campaign_profiles, function ($email_campaign_profile) {
+        return $email_campaign_profile['action'] == 'calendar_event_reserved';
+    }), 'action_item_id'));
+
     // Every profile is printed: the list table driver sorts and searches
     // them in the browser (browser mode) and keeps a heading's sort. The
     // name opens the profile.
@@ -279,6 +294,10 @@ if (isset($_GET['export'])) {
             $email_campaign_profile['action_item_id'],
             pg_email_campaign_profile_action_item_row($email_campaign_profile['action'], $email_campaign_profile['action_item_id'])
         ));
+
+        if (($email_campaign_profile['action'] == 'calendar_event_reserved') && isset($event_names[(int) $email_campaign_profile['action_item_id']])) {
+            $output_action_item = h($event_names[(int) $email_campaign_profile['action_item_id']]);
+        }
 
         $output_page_name = '';
 

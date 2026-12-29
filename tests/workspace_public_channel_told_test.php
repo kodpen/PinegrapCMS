@@ -52,6 +52,7 @@ function workspace_public_channel_told_load()
 		. 'function ws_forwards_told($viewer, $rows) { return array(); }'
 		. 'function ws_mail_items_map($rows) { return array(); }'
 		. 'function ws_tasks_list($viewer, $args) { return array(); }'
+		. 'function ws_ai_channel_people_told($viewer, $channel) { return ""; }'
 		. 'function ws_ai_answer_own_talk_says($row) { return "OWN TALK SENTENCE"; }';
 
 	foreach (array('ws_channel_is_thread', 'ws_channel_is_guest', 'ws_change_told_channel', 'ws_change_channel_outsider', 'ws_viewer_answers_others', 'ws_ai_public_told',

@@ -168,6 +168,25 @@ function ws_flow_leave_rule($leave, $event, $payload)
 }
 
 /**
+ * Whether an event is about another booking than the one a run follows. A
+ * run started by a booking that is still open leaves on what happens to that
+ * booking: a person with two visits ahead cancels one and is still reminded
+ * of the other. A new booking, and any event once the run's own booking is
+ * done or cancelled, counts for the person. Pure.
+ *
+ * @param array  $context ws_flow_run_context() of the run
+ * @param string $event
+ * @param array  $payload
+ * @return bool
+ */
+function ws_flow_leave_other_booking($context, $event, $payload)
+{
+    return in_array((string) ($context['event'] ?? ''), array('booking.created', 'booking.confirmed', 'booking.rescheduled'), true)
+        && in_array((string) $event, array('booking.confirmed', 'booking.rescheduled', 'booking.cancelled', 'booking.completed'), true)
+        && ((int) ($context['event_payload']['id'] ?? 0) !== (int) ($payload['id'] ?? 0));
+}
+
+/**
  * The number of the event that started a run (ws_events_in.id), from the
  * mark its start carries (_event, ws_events_start()). Pure.
  *
@@ -190,9 +209,10 @@ function ws_flow_leave_start_event_id($payload)
  * @param array    $subject    type, id of the run's subject
  * @param array[]  $rows       event, payload (JSON), oldest first
  * @param callable $contact_of
+ * @param array    $context    ws_flow_run_context() of the run
  * @return string the event, '' for none
  */
-function ws_flow_leave_missed_event($leave, $subject, $rows, $contact_of)
+function ws_flow_leave_missed_event($leave, $subject, $rows, $contact_of, $context = array())
 {
     if (((string) $subject[0] === '') || ((int) $subject[1] <= 0)) {
         return '';
@@ -204,7 +224,7 @@ function ws_flow_leave_missed_event($leave, $subject, $rows, $contact_of)
         $payload = json_decode((string) $row['payload'], true);
         $payload = is_array($payload) ? $payload : array();
 
-        if ((ws_flow_leave_rule($leave, $row['event'], $payload) >= 0) && in_array($about, ws_flow_leave_subjects($row['event'], $payload, $contact_of), true)) {
+        if ((ws_flow_leave_rule($leave, $row['event'], $payload) >= 0) && !ws_flow_leave_other_booking($context, $row['event'], $payload) && in_array($about, ws_flow_leave_subjects($row['event'], $payload, $contact_of), true)) {
             return (string) $row['event'];
         }
     }
@@ -297,7 +317,23 @@ function ws_flow_leave_problems($graph)
 }
 
 /**
- * The contact of a record with a person: an order's or a form's.
+ * The contacts of bookings, which keep no contact id: found by the address,
+ * account or phone each was made with, as the contact's own card lists them.
+ *
+ * @param int[] $ids booking ids
+ * @return array booking id => contact id, 0 for none
+ */
+function ws_flow_leave_booking_contacts($ids)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_bookings.php');
+
+    $rows = (array) db_items("SELECT id, name, email, phone, user_id FROM bookings WHERE id IN (" . implode(', ', array_map('intval', $ids)) . ")");
+
+    return $rows ? pg_contact_bookings_contact_ids($rows) : array();
+}
+
+/**
+ * The contact of a record with a person: an order's, a form's or a booking's.
  *
  * @param string $type
  * @param int    $id
@@ -309,19 +345,23 @@ function ws_flow_leave_contact_of($type, $id)
         return (int) db_value("SELECT contact_id FROM " . (((string) $type === 'order') ? 'orders' : 'forms') . " WHERE id = '" . (int) $id . "'");
     }
 
+    if (((string) $type === 'booking') && ((int) $id > 0)) {
+        return (int) (ws_flow_leave_booking_contacts(array((int) $id))[(int) $id] ?? 0);
+    }
+
     return 0;
 }
 
 /**
  * ws_flow_leave_contact_of() for many events at once: the contacts of the
- * orders and forms they name, read in one query a table.
+ * orders, forms and bookings they name, each table read once.
  *
  * @param array[] $rows event, payload (JSON)
  * @return callable (type, id) => contact id, 0 for none
  */
 function ws_flow_leave_contacts_of($rows)
 {
-    $ids = array('order' => array(), 'form' => array());
+    $ids = array('order' => array(), 'form' => array(), 'booking' => array());
 
     foreach ((array) $rows as $row) {
         $payload = json_decode((string) $row['payload'], true);
@@ -340,6 +380,10 @@ function ws_flow_leave_contacts_of($rows)
                 $contacts[$type][(int) $item['id']] = (int) $item['contact_id'];
             }
         }
+    }
+
+    if (!empty($ids['booking'])) {
+        $contacts['booking'] = ws_flow_leave_booking_contacts($ids['booking']);
     }
 
     return function ($type, $id) use ($contacts) {
@@ -374,7 +418,8 @@ function ws_flow_leave($event, $payload)
         foreach ($runs as $run) {
             $graph = ws_flow_run_graph($run);
 
-            if ((ws_flow_leave_rule($graph['leave'] ?? array(), $event, (array) $payload) >= 0) && ws_flow_run_leave($run, $label, $event)) {
+            if ((ws_flow_leave_rule($graph['leave'] ?? array(), $event, (array) $payload) >= 0)
+                && !ws_flow_leave_other_booking(ws_flow_run_context($run), $event, (array) $payload) && ws_flow_run_leave($run, $label, $event)) {
                 $left++;
             }
         }
@@ -415,9 +460,10 @@ function ws_flow_leave_before_start($run_id, $graph, $subject, $event_id)
         return false;
     }
 
+    $run = ws_flow_run($run_id);
     $event = ws_flow_leave_missed_event($leave, $subject, $rows, ((string) $subject[0] === 'contact') ? ws_flow_leave_contacts_of($rows) : function () {
         return 0;
-    });
+    }, is_array($run) ? ws_flow_run_context($run) : array());
 
     if ($event === '') {
         return false;

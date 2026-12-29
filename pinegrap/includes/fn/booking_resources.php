@@ -200,6 +200,29 @@ function pg_booking_service_as_booked($service, $booking)
 }
 
 /**
+ * What is left of a booking under way, for giving it another room or device:
+ * whoever had that one before now has given it back. A booking that has not
+ * begun, or is over, is left as it is. Pure.
+ *
+ * @param array $service as long as the booking (pg_booking_service_as_booked())
+ * @param int   $start
+ * @param int   $now
+ * @return array start, service
+ */
+function pg_booking_service_rest($service, $start, $now)
+{
+    $start = (int) $start;
+    $from = (int) $now - ((int) $now % 60);
+    $end = pg_booking_end_at($start, $service['length_minutes']);
+
+    if (($from <= $start) || ($from >= $end)) {
+        return array('start' => $start, 'service' => $service);
+    }
+
+    return array('start' => $from, 'service' => pg_booking_service_as_booked($service, array('start_at' => $from, 'end_at' => $end)));
+}
+
+/**
  * The needs in rows of booking_service_resources. Pure.
  *
  * @param array $rows rows with service_id, resource_id, need_group, the

@@ -440,9 +440,11 @@ function pg_design_leftovers_bin_folders($ids, $user)
         if ((int)db_value("SELECT COUNT(*) FROM page WHERE page_folder IN ($in)") > 0
             || (int)db_value("SELECT COUNT(*) FROM files WHERE folder IN ($in)") > 0) continue;
 
+        $audit_before = pg_audit_fetch('folder', $fid);
         db("UPDATE folder SET folder_parent = '$bin_id', folder_level = '" . ($bin_level + 1) . "',
                 folder_timestamp = UNIX_TIMESTAMP(), folder_user = '$uid'
             WHERE folder_id = '$fid'");
+        pg_audit_record('recycle', 'folder', $fid, $audit_before);
         pg_explorer_change_level($fid, $bin_level + 1);
         pg_recycle_park_name('folder', $fid, $user);
         db("DELETE FROM recycle_bin WHERE item_type = 'folder' AND item_id = '$fid'");

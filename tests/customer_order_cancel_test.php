@@ -126,9 +126,42 @@ function test_customer_order_cancel_event_begins()
 	pg_assert_same('2026-05-18 18:30', $begins(2, $repeats + array('separate_reservations' => 1)), 'a date of its own');
 	pg_assert_same('2026-05-04 18:30', $begins(0, $repeats), 'a course begins with its first date');
 	pg_assert_same('2026-05-11 18:30', $begins(0, $repeats, array(0)), 'which is the first one not removed');
-	pg_assert_same('2026-05-04 18:30', $begins(0, $repeats + array('separate_reservations' => 1), array(0)), 'a date sold alone stays its own');
+	pg_assert_same('2026-05-04 18:30', $begins(0, $repeats + array('separate_reservations' => 1), array(0)), 'the hour a removed date sold alone had');
 	pg_assert_same(null, $begins(0, array('start_time' => '0000-00-00 00:00:00')), 'no day, no beginning');
 	pg_assert_same(null, pg_customer_order_cancel_event_begins(array(), 0, array()), 'an event that is gone');
+}
+
+// A date removed from the calendar: by when it was removed.
+function test_customer_order_cancel_date_removed()
+{
+	$answer = function ($begins, $removed_at, array $change = array()) {
+		$line = pg_customer_order_cancel_event_removed($begins, $removed_at, 1000) + $change + array('product_name' => 'TRIP', 'short_description' => 'Morning trip',
+			'product_row' => 5, 'grant_private_access' => 0, 'private_folder' => 0, 'send_to_page' => 0, 'calendar_event_id' => 4, 'event_name' => 'Morning trip');
+		$facts = pg_customer_order_cancel_facts(array('type' => 'online', 'paid' => 1), array($line), array(), true);
+		$answer = pg_customer_order_cancel_decide($facts + array('booking' => null, 'form_fee' => false, 'unread' => false), 1000);
+
+		return array($answer['reason'], $answer['unread']);
+	};
+
+	pg_assert_same(array('', false), $answer(900, 899), 'removed before its hour, which has passed: cancelled and refunded as any other');
+	pg_assert_same(array('', false), $answer(5000, 900), 'its hour still to come');
+	pg_assert_same(array('begun', false), $answer(900, 900), 'removed at its hour: it took place');
+	pg_assert_same(array('begun', false), $answer(900, 950), 'removed afterwards');
+	pg_assert_same(array('', true), $answer(900, null), 'nobody kept when: the refund is the staff\'s');
+	pg_assert_same(array('', false), $answer(5000, null), 'but a removal before now is before an hour to come');
+	pg_assert_same(array('', true), $answer(null, 900), 'a date without a readable day');
+	pg_assert_same(array('used', false), $answer(900, 899, array('used' => true)), 'a used ticket closes it');
+}
+
+// The hour of a removal comes from the row that keeps who held the date.
+function test_customer_order_cancel_date_removed_time_kept()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
+	pg_assert_same(900, pg_calendar_event_back_parse_time('{"at":900,"lines":[7]}'));
+
+	foreach (array('', 'x', '7', '{"lines":[7]}', '{"at":0,"lines":[7]}', '{"at":[1],"lines":[7]}') as $text) {
+		pg_assert_same(null, pg_calendar_event_back_parse_time($text), $text);
+	}
 }
 
 function test_customer_order_cancel_facts()
@@ -235,7 +268,7 @@ function test_customer_order_cancel_bought_label()
 function test_customer_order_cancel_words()
 {
 	$seen = array();
-	foreach (array('booking', 'form_fee', 'used', 'begun', 'delivered', 'label_ready', 'handed_over', 'shipped') as $reason) {
+	foreach (array('booking', 'form_fee', 'used', 'begun', 'delivered', 'label_ready', 'handed_over', 'shipped', 'proof_approved') as $reason) {
 		$text = pg_customer_order_cancel_text(array('can' => false, 'reason' => $reason, 'line' => 'A <b> & C', 'url' => ''));
 		pg_assert_true($text !== '' && !isset($seen[$text]), $reason . ' has its own sentence');
 		$seen[$text] = true;
@@ -467,4 +500,24 @@ function test_customer_order_cancel_who_asks()
 	pg_assert_same(1, $named, 'one caller is the exception');
 	pg_assert_contains("'fee_record_deleted' => true", pg_test_function_source('pg_form_fee_delete_cancel'), 'the delete of a form record');
 	pg_assert_contains("case 'closed':", (string) file_get_contents(PG_FUNCTIONS_DIR . '/cancel_order.php'), 'the refusal comes back to the order page');
+}
+
+// The buyer approved the drawing of a piece made for them: it is being made.
+function test_customer_order_cancel_proof_approved()
+{
+	pg_assert_same('', _coc_reason(array(array()), array('approved' => null)), 'no proof, or one that still waits');
+
+	$answer = _coc_answer(array(array(), array('name' => 'Mug')), array('approved' => 'Shirt', 'paid' => false));
+	pg_assert_same(array(false, 'proof_approved', 'Shirt'), array($answer['can'], $answer['reason'], $answer['line']), 'one line of several, paid or not');
+
+	pg_assert_same('', _coc_reason(array(array()), array('approved' => 'Shirt', 'goods_close' => false)), 'the constant lifts it');
+	pg_assert_same('shipped', _coc_reason(array(array()), array('approved' => 'Shirt', 'parcel' => true)), 'a parcel says more');
+	pg_assert_same('used', _coc_reason(array(array('used' => true)), array('approved' => 'Shirt')));
+
+	$body = pg_test_function_source('pg_customer_order_cancel_approved');
+	pg_assert_contains("proof_approved.status = 'approved'", $body);
+	pg_assert_contains('pg_order_proofs_ready()', $body);
+	pg_assert_contains('pg_order_proof_line_given_back_sql(', $body);
+	pg_assert_contains('pg_order_item_active_sql(', $body);
+	pg_assert_contains('pg_customer_order_cancel_approved(', pg_test_function_source('pg_customer_order_cancel_answer'));
 }

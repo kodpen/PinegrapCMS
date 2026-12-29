@@ -118,7 +118,7 @@ function test_workspace_leave_bookings_drawn()
 {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
 
-	pg_assert_same(3, preg_match_all('/api\(\'ws_event_save\', \{[^}]*\}\)\.then\(function \(answer\) \{[^}]*planItemSaved\(answer\);/', $source), 'the drawer and both leave rows of the day menus');
+	pg_assert_same(3, preg_match_all('/api\(\'ws_event_save\', (?:sent|\{[^}]*\})\)\.then\(function \(answer\) \{[^}]*planItemSaved\(answer\);/', $source), 'the drawer and both leave rows of the day menus');
 
 	if (!function_exists('exec')) {
 		return;

@@ -11,8 +11,8 @@ module: tax_report
 - An amount under two names is in both rows, once in the total.
 
 ## Which orders does it count, and when?
-- `pg_tax_report_orders_sql()` is the one place: completed and exported orders, and a cancelled order whose money went back. The One-Stop Shop Report asks it too. By order day in the site's time zone, after the discount, in base currency.
-- A return that was filed never changes afterwards: an order cancelled later by its refund stays in the period of its own day. The Order Report leaves such an order out; the page says so. An order cancelled with no money given back is out.
+- `pg_tax_report_orders_sql()` is the one place: completed and exported orders, and a cancelled order whose money went back or still waits to be given back (`refund_status` manual_required, failed or pending). The One-Stop Shop Report asks it too. By order day in the site's time zone, after the discount, in base currency.
+- A return that was filed never changes afterwards: an order cancelled later by its refund stays in the period of its own day. The Order Report leaves such an order out; the page says so. An order that was never paid is out once cancelled. Until #22906 a paid one cancelled left its period until "Mark refund as processed".
 - `UNIX_TIMESTAMP()` in SQL cuts a year in the server's zone, not the site's: a check by hand takes the bounds from PHP.
 
 ## Where does the tax inside shipping and charges stand?
@@ -27,6 +27,6 @@ module: tax_report
 ## How is it read?
 - `includes/fn/tax_report.php`, loaded by the page alone: `pg_tax_report_read($from, $to)` then `pg_tax_report_rows()`; the screen, the CSV and any later API answer use these two.
 - Discount, charges and money back are worked out by the functions of `tax_parts_order.php` that the single order uses (`pg_order_tax_lines_settled()`, `pg_order_charges_with_tax()`, `pg_order_tax_of_money_back()`), over 500 orders at a time; no query per order.
-- Measured 2026-12-26 on the sandbox, 50,000 orders with 150,000 lines and 12,500 refunds: a year 4.6 s (3.5 s without named taxes) and 506 queries, a quarter 1.2 s, a month 0.4 s and 49 queries; 96 MB at most. `order_refunds.created_at` has no index: 12,500 rows are read in 2 ms.
+- Measured 2026-12-26 on the sandbox, 50,000 orders with 150,000 lines: a year 4.6 s, a month 0.4 s; 96 MB at most.
 
 Related: docs/memory/commerce/tax-named-parts.md, docs/memory/commerce/tax-named-parts-doors.md, docs/memory/commerce/tax-oss-report.md

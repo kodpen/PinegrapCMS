@@ -181,9 +181,8 @@ function test_explorer_operation_requests()
 			{ type: 'catalog_steps', steps: [{ type: 'paste', target_group_id: 2, source_group_id: 3, mode: 'cut', items: i }, { type: 'recycle', items: i }, { type: 'membership_remove', product_id: 1, group_id: 2 }, { type: 'other' }] },
 			{ type: 'catalog_rename', kind: 'group', id: 4, name: 'x' },
 			{ type: 'catalog_enable', items: i, enabled: true },
-			{ type: 'catalog_field', id: 1, field: 'price', value: '5' },
-			{ type: 'catalog_enable_restore', states: [{ kind: 'product', id: 1, enabled: true }, { kind: 'group', id: 2, enabled: false }] },
-			{ type: 'catalog_enable_restore', states: [{ kind: 'group', id: 2, enabled: false }] },
+			{ type: 'catalog_enable', items: i, enabled: false, exact: true },
+			{ type: 'catalog_field', id: 1, field: 'price', value: '5', was: '4' },
 			{ type: 'catalog_restore', items: i }, { type: 'catalog_recycle', items: i },
 			{ type: 'restore', items: i }, { type: 'bin', items: i },
 			{ type: 'rename', kind: 'file', id: 9, name: 'y' }, { type: 'rename', kind: 'file', id: 9, name: 'z', redirect: true }, { type: 'unknown' }, null
@@ -202,13 +201,9 @@ function test_explorer_operation_requests()
 			array('type' => 'explorer_catalog_membership_remove', 'product_id' => 1, 'group_id' => 2),
 		),
 		array(array('type' => 'explorer_catalog_rename', 'item_kind' => 'group', 'item_id' => 4, 'name' => 'x')),
-		array(array('type' => 'explorer_catalog_enable', 'items' => $i, 'enabled' => true)),
-		array(array('type' => 'explorer_catalog_quick_edit', 'item_id' => 1, 'field' => 'price', 'value' => '5')),
-		array(
-			array('type' => 'explorer_catalog_enable', 'items' => $i, 'enabled' => true),
-			array('type' => 'explorer_catalog_enable', 'items' => array(array('kind' => 'group', 'id' => 2)), 'enabled' => false),
-		),
-		array(array('type' => 'explorer_catalog_enable', 'items' => array(array('kind' => 'group', 'id' => 2)), 'enabled' => false)),
+		array(array('type' => 'explorer_catalog_enable', 'items' => $i, 'enabled' => true, 'exact' => false)),
+		array(array('type' => 'explorer_catalog_enable', 'items' => $i, 'enabled' => false, 'exact' => true)),
+		array(array('type' => 'explorer_catalog_quick_edit', 'item_id' => 1, 'field' => 'price', 'value' => '5', 'was' => '4')),
 		array(array('type' => 'explorer_catalog_restore', 'items' => $i)),
 		array(array('type' => 'explorer_catalog_recycle', 'items' => $i)),
 		array(array('type' => 'explorer_recycle_restore', 'items' => $i)),
@@ -426,7 +421,7 @@ function test_explorer_upload_answer_under_a_503()
 		steps([
 			[{ 'a.txt': { under503: { status: 'error', message: 'a.txt was not saved.' } } }, files('a.txt')],
 			[{ 'a.txt': { under503: { status: 'success', file: { id: 5, name: 'a.txt' } } } }, files('a.txt')],
-			[{ 'a.txt': { under503: { status: 'error', error: 'database_unavailable', message: 'busy' } } }, files('a.txt')]
+			[{ 'a.txt': { under503: { status: 'error', code: 'database_unavailable', error: 'busy', message: 'busy' } } }, files('a.txt')]
 		]);");
 
 	if ($res === null) {
@@ -542,5 +537,5 @@ told([
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folders.php');
 
 	pg_assert_same(2, substr_count($screen, 'var shrunkText = uploadShrunkText('), 'the queue and a file picked in the cloud');
-	pg_assert_contains('Site Settings, Features, Image Optimization', $screen, 'where the limit is');
+	pg_assert_contains('Site Settings › Features › Images', $screen, 'where the limit is');
 }

@@ -308,7 +308,7 @@ function test_assistant_design_newest_in_every_reading()
 	pg_assert_contains('lines = designsNow(merge(lines, got.lines || []), got.lines || []);', $source);
 	pg_assert_contains('lines = designsNow(merge(got.lines || [], lines), got.lines || []);', $source);
 	pg_assert_contains('var after = designsNow(merge(brought, lines), brought);', $source);
-	pg_assert_contains('again: open.concat(drawnOn(open)).join(",")', $source);
+	pg_assert_contains('again: again.concat(drawnOn(again)).join(",")', $source);
 	pg_assert_contains('(!open.length && !always && !behind()', $source, 'a drawn design alone asks nothing');
 }
 

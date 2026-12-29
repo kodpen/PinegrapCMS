@@ -90,6 +90,18 @@ function test_contact_bookings_card()
 	pg_assert_true(strpos(pg_contact_bookings_card_html(array(_contact_bookings_row(9, $now, 'done', array('service_name' => null))), $staff, $now), '>#3</a>') !== false, 'a service that is gone');
 }
 
+// Two bicycles for the same hours differ in nothing else.
+function test_contact_bookings_name_what_they_took()
+{
+	$row = _contact_bookings_row(1, 1800000000);
+
+	pg_assert_contains(' · City bike &lt;B&gt;</div>', pg_contact_bookings_row_html(array('resources' => 'City bike <B>') + $row, array()));
+	pg_assert_same(false, strpos(pg_contact_bookings_row_html($row, array()), ' · </div>'), 'one that took nothing');
+
+	pg_assert_contains('pg_booking_row_took_sql()', pg_test_function_source('pg_contact_bookings_read'));
+	pg_assert_contains('pg_booking_rows_took(', pg_test_function_source('pg_contact_bookings_card'));
+}
+
 function test_contact_bookings_card_asks_the_bookings_screens_rule()
 {
 	$card = pg_test_function_source('pg_contact_bookings_card');

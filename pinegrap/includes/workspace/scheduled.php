@@ -560,7 +560,7 @@ function ws_scheduled_webhook_formats()
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'variant_set', 'setting', 'maintenance_page', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
+    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'erp_make', 'variant_set', 'setting', 'maintenance_page', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
         'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
         'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer');
 }
@@ -581,7 +581,7 @@ function ws_scheduled_record_types()
         // A task note or file, a note, a sales quote or a variant set is
         // only ever added from here: nothing to wait on.
         if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'variant_set', 'setting', 'maintenance_page', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
-            'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
+            'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import', 'keeper_rhythm',
             'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer'), true)) {
             continue;
         }
@@ -598,6 +598,9 @@ function ws_scheduled_record_types()
 
         $out[$type] = array('label' => $info['label'], 'tag' => $info['tag'], 'fields' => $fields);
     }
+
+    // A make is entered once and at most undone: nothing to wait on.
+    unset($out['erp_make']);
 
     $out['task'] = array(
         'label'  => lang('Task'),
@@ -943,6 +946,7 @@ function ws_scheduled_placeholders()
         '{{actor}}'         => lang('the person who completed or moved the task or settled the request, tagged'),
         '{{message}}'       => lang('what the guest wrote'),
         '{{amount}}'        => lang('the amount of the order'),
+        '{{amount_due}}'    => lang('what the buyer still has to pay of the order, 0 once it is paid'),
         '{{form_fields}}'   => lang('the fields of the submitted form, a line each. Members who may not see forms read the values too.'),
         '{{count:tasks_overdue}}' => lang('a count, by its key'),
     );
@@ -1870,9 +1874,10 @@ function ws_scheduled_addresses($given, $required = true)
  * The people an action names: members of the team only.
  *
  * @param mixed $given
+ * @param bool  $all   every one of them, not the first 50
  * @return int[]
  */
-function ws_scheduled_people($given)
+function ws_scheduled_people($given, $all = false)
 {
     $team = array_flip(ws_team_ids());
     $out = array();
@@ -1885,7 +1890,7 @@ function ws_scheduled_people($given)
         }
     }
 
-    return array_slice($out, 0, 50);
+    return $all ? $out : array_slice($out, 0, 50);
 }
 
 /**
@@ -4014,10 +4019,14 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
         ws_acks_run();
     }
 
-    // What the Site keeper's quiet hours held and no longer do.
+    // What the Site keeper's quiet hours held and no longer do, and the look
+    // at its permission.
     if ($workspace) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_held.php');
         ws_keeper_held_apply(time());
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rights_look.php');
+        ws_keeper_rights_look_tell(time());
     }
 
     // The boxes of the flows' runs that are due, the ones the events above
@@ -4615,7 +4624,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
             // it is no step a scheduled action takes. A Run now on the
             // canvas names the run's start key (ws_flow_run_now()).
             $done = (((int) ($row['flow_id'] ?? 0) > 0) && function_exists('ws_flow_anchor_start'))
-                ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'by_user' => (int) ($context['by_user'] ?? 0), 'start_key' => (string) ($context['start_key'] ?? '')))
+                ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'by_user' => (int) ($context['by_user'] ?? 0), 'told' => (string) ($context['told'] ?? ''), 'start_key' => (string) ($context['start_key'] ?? '')))
                 : ws_scheduled_do_or_ask($viewer, $row, $row['action'], $fill, -1, $approved);
             $flow_run = (int) ($done['run_id'] ?? 0);
             $steps[] = array('step' => 'action', 'ok' => $done['ok'], 'text' => $done['text']);
@@ -5202,9 +5211,17 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
 
                 $data = is_array($action['data'] ?? null) ? $action['data'] : array();
                 $marketing = !empty($action['marketing']);
-                $body = ws_flow_mail_in_language($action, function () use ($page, $data) {
-                    return (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, array('email_sent' => true) + (array) $data);
+                $drawn = ws_flow_mail_in_language($action, function () use ($page, $data) {
+                    return pg_mail_page_drawn(function () use ($page, $data) {
+                        return (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, array('email_sent' => true) + (array) $data);
+                    });
                 });
+
+                if ($drawn['error'] !== '') {
+                    return $fail(lang(array('string' => 'The page to send could not be drawn: {var:1}', 'vars' => $drawn['error'])));
+                }
+
+                $body = $drawn['html'];
                 $format = 'html';
 
                 // A flow's page goes as a campaign's page: a base tag and
@@ -5517,17 +5534,22 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
 
     $people = ws_scheduled_people($action['user_ids'] ?? array());
 
-    // Nobody named: the people on the tasks, or the members of the channel.
+    // Nobody named: the people on the tasks, or the members of the channel,
+    // every one of them.
     if (empty($people)) {
         $people = ($mode === 'channel')
-            ? ws_scheduled_people(db_values("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . $channel_id . "'"))
+            ? ws_scheduled_people(db_values("SELECT user_id FROM ws_channel_members WHERE channel_id = '" . $channel_id . "'"), true)
             : ws_scheduled_people(db_values("SELECT DISTINCT a.user_id FROM ws_task_assignees a
-                INNER JOIN ws_tasks t ON t.id = a.task_id WHERE " . implode(' AND ', $where) . " LIMIT 500"));
+                INNER JOIN ws_tasks t ON t.id = a.task_id WHERE " . implode(' AND ', $where)), true);
     }
+
+    // A mail to many goes through the queue, so the job is not held by it.
+    $sender = (count($people) > 50) ? array('queue' => true) : array();
 
     $channel_tasks = ($mode === 'channel')
         ? (array) db_items("SELECT t.* FROM ws_tasks t WHERE " . implode(' AND ', $where) . " ORDER BY (t.due_date IS NULL), t.due_date, t.id LIMIT 200")
         : array();
+    $channel_count = (count($channel_tasks) === 200) ? (int) db_value("SELECT COUNT(*) FROM ws_tasks t WHERE " . implode(' AND ', $where)) : count($channel_tasks);
 
     $limits = ws_scheduled_text_limits();
     $subject = ws_scheduled_fill_cut(ws_scheduled_fill(((string) ($action['subject'] ?? '') !== '') ? (string) $action['subject'] : (string) $row['name'], $context), $limits['digest_subject']);
@@ -5552,6 +5574,13 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
         $tasks = ($mode === 'channel') ? $channel_tasks : (array) db_items("SELECT t.* FROM ws_tasks t
             INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . (int) $user_id . "'
             WHERE " . implode(' AND ', $where) . " ORDER BY (t.due_date IS NULL), t.due_date, t.id LIMIT 200");
+        $count = ($mode === 'channel') ? $channel_count : count($tasks);
+
+        if (($mode !== 'channel') && ($count === 200)) {
+            $count = (int) db_value("SELECT COUNT(*) FROM ws_tasks t
+                INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . (int) $user_id . "'
+                WHERE " . implode(' AND ', $where));
+        }
 
         $recap = $missed ? ws_recap_person($rights, $channel_id) : null;
 
@@ -5568,7 +5597,7 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
 
         $tried++;
 
-        if (ws_scheduled_mail(array($address), $subject, ws_scheduled_digest_html($rights, $tasks, $subject, $intro, ($mode === 'channel'), $recap ? ws_recap_mail_html($recap, $summary) : ''), 'html') > 0) {
+        if (ws_scheduled_mail(array($address), $subject, ws_scheduled_digest_html($rights, $tasks, $subject, $intro, ($mode === 'channel'), $recap ? ws_recap_mail_html($recap, $summary) : '', $count), 'html', false, '', $sender) > 0) {
             $sent++;
             $listed += count($tasks);
         }
@@ -5597,9 +5626,10 @@ function ws_scheduled_task_digest($viewer, $row, $action, $context)
  * @param string  $intro
  * @param bool    $with_people list who is on each task
  * @param string  $missed  ws_recap_mail_html(), '' for none
+ * @param int     $count   how many tasks there are; more than $tasks holds is said under the table
  * @return string HTML
  */
-function ws_scheduled_digest_html($reader, $tasks, $title, $intro, $with_people, $missed = '')
+function ws_scheduled_digest_html($reader, $tasks, $title, $intro, $with_people, $missed = '', $count = 0)
 {
     $base = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/';
     $statuses = ws_task_statuses();
@@ -5642,6 +5672,7 @@ function ws_scheduled_digest_html($reader, $tasks, $title, $intro, $with_people,
         . $missed
         . (empty($tasks) ? '' : (($missed !== '') ? '<h3 style="font-size:16px;margin:16px 0 8px">' . h($with_people ? lang('Tasks') : lang('Your tasks')) . '</h3>' : '')
             . '<table style="border-collapse:collapse;width:100%;max-width:760px">' . $head . $rows . '</table>'
+            . (($count > count($tasks)) ? '<p style="margin:12px 0 0">' . h(lang(array('string' => 'The first {var:1} of {var:2} tasks are listed.', 'vars' => array(count($tasks), $count)))) . '</p>' : '')
             . '<p style="margin:16px 0 0"><a href="' . h($base . 'workspace_tasks.php') . '">' . h(lang('Open My Tasks')) . '</a></p>')
         . '<p style="margin:12px 0 0;color:#6b7280;font-size:12px">' . h(lang(array('string' => 'Sent by the Workspace of {var:1} on {var:2}.', 'vars' => array((string) HOSTNAME_SETTING, pg_short_time_text(time()))))) . '</p>'
         . '</div>';
@@ -5741,16 +5772,13 @@ function ws_scheduled_task($viewer, $row, $action, $context)
 
     if (!empty($stage)) {
         $data['status'] = $stage['status'];
+        $data['stage_id'] = $stage['stage_id'];
     }
 
     $made = ws_task_create($viewer, $data);
 
     if (!$made['ok']) {
         return array('ok' => false, 'text' => lang(array('string' => 'The task could not be opened: {var:1}', 'vars' => $made['error'])), 'message_id' => 0);
-    }
-
-    if (!empty($stage)) {
-        ws_task_stage_place((int) $made['task_id'], $stage);
     }
 
     return array('ok' => true, 'text' => lang(array('string' => 'task {var:1} “{var:2}” opened', 'vars' => array(ws_task_number($made['task_id']), $data['title']))), 'message_id' => 0, 'task_id' => (int) $made['task_id']);
@@ -5969,7 +5997,7 @@ function ws_scheduled_ssl_check($action)
         'verify_peer'       => false,
         'verify_peer_name'  => false,
         'SNI_enabled'       => true,
-        'peer_name'         => $host,
+        'peer_name'         => ws_scheduled_host($check['url']),
     )));
 
     $errno = 0;
@@ -6570,6 +6598,7 @@ function ws_scheduled_js_strings()
     return array(
         'sa_title'          => lang('Scheduled actions'),
         'sa_record_search'  => lang('Search by name or number'),
+        'sa_record_choose'  => lang('Choose one from the list, or leave this field empty.'),
         'sa_next'           => lang('Next'),
         'sa_last'           => lang('Last run'),
         'sa_runs'           => lang('Runs'),

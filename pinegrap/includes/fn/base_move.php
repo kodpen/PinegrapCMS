@@ -1244,6 +1244,31 @@ function pg_base_move_old_request($fresh = true)
 }
 
 /**
+ * The base currency a price counts in that is worked out from the stored
+ * prices, a set's sum: the one this request began with, but the new one once
+ * the catalogue is converted, also in the request that converted it.
+ *
+ * @param bool $converted  notes that this request has converted the catalogue
+ * @return string
+ */
+function pg_base_move_catalogue_base($converted = false)
+{
+    static $through = false;
+
+    $through = $through || $converted;
+
+    if (pg_base_move_old_request() !== null) {
+        $move = pg_base_move_decode((string) pg_base_move_read());
+
+        if (is_array($move) && ($through || array_key_exists('catalogue', $move['done']))) {
+            return $move['new'];
+        }
+    }
+
+    return defined('BASE_CURRENCY_CODE') ? pg_order_currency_code(BASE_CURRENCY_CODE) : '';
+}
+
+/**
  * Notes that such a request was handed a rate to the new base, so an amount
  * of credit worked out with it is in the new base already.
  *

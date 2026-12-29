@@ -149,6 +149,20 @@ function test_returns_counter_sale_money()
 	pg_assert_contains('Payment Received', pg_return_refund_waiting_text(array('counter' => false)));
 }
 
+// Sold on account at the counter, invoiced and not paid: closed with 0, the
+// return gave nothing back, and its return invoice is the credit.
+function test_returns_counter_sale_not_paid_gave_no_money_back()
+{
+	$return = array('status' => 'refunded', 'refund_method' => 'manual', 'refund_amount' => '0', 'refunded_at' => '1790000000');
+	$order = array('type' => 'local', 'total' => '14054', 'status' => 'complete', 'payment_method' => '', 'transaction_id' => null, 'paid_at' => '0', 'refunded_amount' => '0', 'erp_invoice_id' => '12');
+
+	pg_assert_same(true, pg_return_without_money($return, $order));
+	pg_assert_same(true, pg_return_without_money($return, array('paid_at' => '1790000500') + $order), 'its invoice was paid after the return');
+	pg_assert_same(false, pg_return_without_money($return, array('paid_at' => '1780000000') + $order), 'paid at the till');
+	pg_assert_same(false, pg_return_without_money($return, array('erp_invoice_id' => '0') + $order), 'nothing tells whether a sale without an invoice was paid');
+	pg_assert_contains("', erp_invoice_id'", file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php'), 'the return screen reads it');
+}
+
 // orders.user_id of a counter sale is the operator: the credit is the buyer's.
 function test_returns_counter_sale_credit_goes_to_the_buyer()
 {

@@ -144,6 +144,28 @@ function ws_ai_br_day_lines($exceptions, $today)
 }
 
 /**
+ * The lines a change kept of a room's days, without the days gone by since:
+ * the room's own lines start at today (ws_ai_br_day_lines()), so a card
+ * applied on a later day is compared by the days both still hold. Pure.
+ *
+ * @param mixed  $lines as the change keeps them
+ * @param string $today 'YYYY-MM-DD'
+ * @return mixed the lines as they are when one reads as no day
+ */
+function ws_ai_br_days_since($lines, $today)
+{
+    if (!is_array($lines)) {
+        return $lines;
+    }
+
+    ws_ai_br_rules_load();
+    $rows = api_booking_room_day_rows(ws_ai_br_days($lines));
+    $read = pg_booking_settings_exceptions_from_rows($rows['x_from'], $rows['x_to'], $rows['x_open'], $rows['x_close'], $today);
+
+    return ($read['bad'] || $read['long']) ? $lines : ws_ai_br_day_lines($read['exceptions'], $today);
+}
+
+/**
  * Lines of days as the route takes them. A line that reads as none is given
  * as it is, for the route's check to refuse; so is one that says "closed"
  * where open hours are read, and the other way round. Pure.

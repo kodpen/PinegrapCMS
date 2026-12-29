@@ -224,15 +224,15 @@ function ws_talk_screens_parts($asker, $claude)
 }
 
 /**
- * Folds a text for matching: lower case, Turkish letters as their plain
- * ones. Pure.
+ * Folds a text for matching: lower case, marked Latin letters as their
+ * plain ones. Pure.
  *
  * @param string $text
  * @return string
  */
 function ws_talk_screens_fold($text)
 {
-    return strtr(mb_strtolower(str_replace('İ', 'i', (string) $text), 'UTF-8'), array('ç' => 'c', 'ğ' => 'g', 'ı' => 'i', 'ö' => 'o', 'ş' => 's', 'ü' => 'u', 'â' => 'a', 'î' => 'i', 'û' => 'u'));
+    return mb_strtolower(pg_transliterate_to_ascii((string) $text), 'UTF-8');
 }
 
 /**

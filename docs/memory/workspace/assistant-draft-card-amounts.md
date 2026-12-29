@@ -8,7 +8,8 @@ description: The amounts a drafted flow's card names, each with its currency, it
 - Under them the row "Converted: ₺400.00 = $7.75 (1 USD = 51.604 TRY)", the row a plain record change has. It is drawn only when the site converted something.
 - An amount nobody named a currency for stands there as well, so "$0.08" is seen before "Open as a flow" is pressed.
 - Of a draft that changes a flow only the boxes it adds or sets are named, as in [[assistant-draft-currency]].
-- The rows are named `amount_…` and `converted`: the channel's card hides `box_…` rows beside the small picture of the flow, never these.
+- Before them a row "Records agreement to e-mail" names each step that sets a contact's opt-in (`ws_flow_draft_opt_in_rows()`); a no has none, a value of the run has one. Such a step runs without asking, as a person turns the flow on.
+- The rows are named `agreement_…`, `amount_…` and `converted`: the channel's card hides `box_…` rows beside the small picture of the flow, never these.
 
 ## Where do the figures come from?
 - `ws_flow_draft_amounts()` (`flow_draft_amounts.php`) reads the kept graph with the helpers of `change_currency.php`; nothing is converted there. The unit of each box is the one `ws_change_currency_boxes()` names.

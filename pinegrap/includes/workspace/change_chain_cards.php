@@ -124,6 +124,10 @@ function ws_change_chain_why($chain)
         return '';
     }
 
+    if ($chain['can_leave'] && in_array(true, array_column($chain['steps'], 'gone'), true)) {
+        return lang('The record is gone.');
+    }
+
     return $chain['can_leave'] ? lang('You may not change a record of this kind, so this cannot be applied.')
         : lang(array('string' => 'Only {var:1} can apply these steps.', 'vars' => $chain['asker']));
 }

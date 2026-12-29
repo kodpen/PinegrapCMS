@@ -17,6 +17,10 @@ description: What the licence's daily answer may carry for the Site keeper: ai.u
 - The site learns a version from an answer alone, so a keeper that stands still would never hear of a new one: a day after the last answer one run may begin, and it is cut before any tool while the name is the same. Its first turn counts on the share.
 - An assistant set to the faulty name itself is not let begin.
 
+## What does the site send with its check?
+- The field `keeper` (`site-keeper-seen.md`): `active` (bool), `runs` (a count) and, only where a person turned it on, `notify` (the "Report to" addresses). No name, no text, no record.
+- The service keeps `notify` for one thing: a mail to those addresses when the site was silent for six hours. An empty list means forget them, and the site sends it until an answer 200 took it. A field left out changes nothing.
+
 ## What was not tried?
 - A real answer of the service, and a real provider's `model` field.
 

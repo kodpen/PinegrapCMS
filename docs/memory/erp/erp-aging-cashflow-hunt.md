@@ -16,5 +16,5 @@ description: Bug hunt of the Aging and Cash Flow report screens and the quick ac
 - Quick account: a failed save marks the field and shows its message at 1440 and 390 px, light and dark; a failure without a field shows the form alert.
 
 ## What was left?
-- The forecast's "Cash today" reads the tills' `balance` cache (`erp_aging_cash_total()`), not the ledger; a till edited outside the module reads stale there. Not changed: the cash forecast's own area.
+- The forecast's "Cash today" reads the tills' `balance` cache (`erp_aging_cash_total()`), not the ledger; a till edited outside the module reads stale there; the two agreed after some thousand random movements (`december-walks-left-untried-hunt.md`). Not changed: the cash forecast's own area.
 - A Start typed after End is reset to the first of End's month without a note.

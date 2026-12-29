@@ -48,6 +48,13 @@ function test_workspace_audit_target_maps_each_kind_to_its_table()
 		'file'    => 'files',
 		'offer'   => 'offers',
 		'contact' => 'contacts',
+		'product_group'     => 'product_groups',
+		'variant_set'       => 'product_groups',
+		'product_attribute' => 'product_attributes',
+		'calendar_event'    => 'calendar_events',
+		'folder'            => 'folder',
+		'menu_item'         => 'menu_items',
+		'short_link'        => 'short_links',
 	);
 
 	foreach ($tables as $type => $table) {
@@ -69,7 +76,7 @@ function test_workspace_audit_target_leaves_out_other_kinds()
 {
 	$ok = array('ok' => true, 'error' => '', 'id' => 7);
 
-	foreach (array('erp_account', 'product_group', 'form', 'calendar_event', 'channel', 'task', 'task_note', 'note', 'audit_probe', '') as $type) {
+	foreach (array('erp_account', 'form', 'channel', 'task', 'task_note', 'note', 'audit_probe', '') as $type) {
 		foreach (array('create', 'update', 'delete', 'add', 'remove') as $action) {
 			pg_assert_same(array(), ws_change_audit_target($type, $action, $ok), $type . ' ' . $action);
 		}

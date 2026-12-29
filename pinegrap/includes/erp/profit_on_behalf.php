@@ -228,7 +228,8 @@ function erp_profit_on_behalf_row($set, $money)
 
 /**
  * The marked expenses of a period, by category and by month, in the base
- * currency; a cancelled one counts for nothing.
+ * currency; a cancelled one counts for nothing. A category that is gone is 0,
+ * as in erp_expense_totals() these are taken off.
  *
  * @param string $from
  * @param string $to
@@ -243,12 +244,13 @@ function erp_profit_on_behalf_expenses($from, $to)
         return $marked;
     }
 
-    foreach ((array) db_items("SELECT DATE_FORMAT(expense_date, '%Y-%m') AS month, category_id, COUNT(*) AS count,
-            SUM(net_base) AS net, SUM(tax_base) AS tax, SUM(IF(tax_deductible = 1, tax_base, 0)) AS deductible_tax,
-            SUM(total_base) AS total, SUM(IF(status = 'unpaid', total_base, 0)) AS unpaid
-        FROM erp_expenses
-        WHERE on_behalf = 1 AND status <> 'cancelled' AND expense_date BETWEEN '" . escape((string) $from) . "' AND '" . escape((string) $to) . "'
-        GROUP BY DATE_FORMAT(expense_date, '%Y-%m'), category_id") as $row) {
+    foreach ((array) db_items("SELECT DATE_FORMAT(e.expense_date, '%Y-%m') AS month, COALESCE(c.id, 0) AS category_id, COUNT(*) AS count,
+            SUM(e.net_base) AS net, SUM(e.tax_base) AS tax, SUM(IF(e.tax_deductible = 1, e.tax_base, 0)) AS deductible_tax,
+            SUM(e.total_base) AS total, SUM(IF(e.status = 'unpaid', e.total_base, 0)) AS unpaid
+        FROM erp_expenses e
+        LEFT JOIN erp_expense_categories c ON c.id = e.category_id
+        WHERE e.on_behalf = 1 AND e.status <> 'cancelled' AND e.expense_date BETWEEN '" . escape((string) $from) . "' AND '" . escape((string) $to) . "'
+        GROUP BY DATE_FORMAT(e.expense_date, '%Y-%m'), COALESCE(c.id, 0)") as $row) {
         $category = (int) $row['category_id'];
         $row['cost'] = (int) $row['total'] - (int) $row['deductible_tax'];
         $marked['count'] += (int) $row['count'];

@@ -16,6 +16,8 @@ module: order_page_list
 
 ## What does the search look in?
 - In what the columns show, written as SQL (`pg_order_page_list_search()`): names, numbers, amounts, dates, products, the parcels' tracking numbers (#19390), the pills in the panel's language.
+- The cells of other tables are written in two forms, for a short and a long period (`orders-search-speed.md`): a new one goes into both.
+- The screen prints no `data-pg-list-search` box, so nobody can type a word: only the list's own `list_table_rows` request, the view export and a bulk choice carry one (seen 2026-12-29).
 - Not in relative day words ("Today") and not in the "+N more" of the products.
 
 ## How does a bulk action over the whole range work?

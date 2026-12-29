@@ -651,6 +651,25 @@ function pg_member_register($form, $opts = array())
     return ($after_link ? pg_sign_up_request($form, $opts, $email) : pg_member_register_write($form, $opts, $email)) + $out;
 }
 
+// The field another sign-up took since the form was checked, 'email' or
+// 'username', with its message on the form; '' when both are free. Asked
+// inside the lock of pg_member_register_write().
+function pg_member_sign_up_taken($form, $email, $has_username)
+{
+    if ($has_username && !pg_member_username_free($form)) {
+        return 'username';
+    }
+
+    if (pg_link_request_address_known($email)) {
+        $form->mark_error('email', lang('The email address you entered is already in use. Please enter a different email address.'));
+        $form->mark_error('email_verify');
+
+        return 'email';
+    }
+
+    return '';
+}
+
 // The writes of a sign-up whose form is checked: the contact, the account,
 // the answers, the sign-in and the staff mail. Reads first_name, last_name,
 // username, password, password_hint, opt_in, opt_in_sms and remember_me from
@@ -662,6 +681,19 @@ function pg_member_register_write($form, array $opts, $email)
 {
     $out = array('ok' => false, 'user_id' => 0, 'contact_id' => 0);
     $has_username = ((string) $form->get_field_value('username') !== '');
+
+    // One sign-up at a time from here to the account's row: two at one moment
+    // both passed the form's checks and opened two accounts for one address.
+    // GET_LOCK names belong to the whole database server.
+    $lock = "CONCAT('pg_sign_up_', MD5(DATABASE()))";
+    db_value("SELECT GET_LOCK(" . $lock . ", 10)");
+    $taken = pg_member_sign_up_taken($form, $email, $has_username);
+
+    if ($taken !== '') {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+
+        return array('taken' => $taken) + $out;
+    }
 
     // Read after validation: the checks may have blanked fields.
     $password      = (string) $form->get_field_value('password');
@@ -731,6 +763,7 @@ function pg_member_register_write($form, array $opts, $email)
         $create['home'] = $start_page_id;
     }
     $new_user_id = (int) create_member_user($create);
+    db_value("SELECT RELEASE_LOCK(" . $lock . ")");
 
     if ($proven) {
         pg_user_email_verified_stamp($new_user_id);
@@ -3836,6 +3869,10 @@ function pg_folder_access_mark($access_control_type)
         'private' => 'bi-lock-fill',
     );
 
+    // A folder without a type of its own is stored with NULL, no array key
+    // from PHP 8.6 on.
+    $access_control_type = (string) $access_control_type;
+
     if (!isset($icons[$access_control_type])) {
         return '';
     }
@@ -3976,6 +4013,69 @@ function pg_folder_shown_name($folder_id)
 function pg_page_folder_left_out($folder_id, $rows, $workspace)
 {
     return ((int) $folder_id > 0) && pg_folder_in_bin_chain($rows, (int) $folder_id, (int) $workspace);
+}
+
+/**
+ * pg_page_folder_left_out() over the site's folders, for every write that
+ * files a page somewhere. A folder made after the request read the tree (a
+ * folder's copy) is not in it, so its parents are asked for up to one that is.
+ *
+ * @param int $folder_id
+ * @return bool
+ */
+function pg_page_folder_in_workspace($folder_id)
+{
+    $workspace = (int) pg_workspace_folder_id();
+
+    if ($workspace <= 0) {
+        return false;
+    }
+
+    $rows = pg_folder_access_tree()['rows'];
+    $current = (int) $folder_id;
+
+    while (($current > 0) && !isset($rows[$current])) {
+        $rows[$current] = array('folder_parent' => (int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . $current . "'"));
+        $current = $rows[$current]['folder_parent'];
+    }
+
+    return pg_page_folder_left_out($folder_id, $rows, $workspace);
+}
+
+/**
+ * Whether moving a folder would put a page into the Workspace's folder: it
+ * comes from outside and it, or a folder below it, holds one.
+ *
+ * @param int $folder_id the folder that moves
+ * @param int $target_id its new parent
+ * @return bool
+ */
+function pg_folder_brings_pages($folder_id, $target_id)
+{
+    if (!pg_page_folder_in_workspace($target_id) || pg_page_folder_in_workspace($folder_id)) {
+        return false;
+    }
+
+    $rows = pg_folder_access_tree()['rows'];
+    $ids = array((int) $folder_id);
+
+    foreach (array_keys($rows) as $id) {
+        if (pg_folder_in_bin_chain($rows, $id, (int) $folder_id)) {
+            $ids[] = (int) $id;
+        }
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM page WHERE page_folder IN (" . implode(',', array_unique($ids)) . ")") > 0;
+}
+
+/**
+ * What every refusal of a page in the Workspace's folder says.
+ *
+ * @return string
+ */
+function pg_page_workspace_text()
+{
+    return lang('A page cannot be placed in the Workspace folder. Please select another folder.');
 }
 
 /**
@@ -5122,7 +5222,9 @@ function pg_form_spam_ip_listed($ip)
         return false;
     }
 
-    log_activity(pg_log_lang(array('string' => 'visitor\'s request was denied because the spam protection service reported that visitor\'s IP address was used by spammers. (confidence: {var:1}%, frequency: {var:2})', 'vars' => array(round((float) ($response['ip']['confidence'] ?? 0)), pg_format_number((int) ($response['ip']['frequency'] ?? 0), 0)))), 'UNKNOWN');
+    log_activity(pg_log_lang(array('string' => 'visitor\'s request was denied because the spam protection service reported that visitor\'s IP address was used by spammers. (confidence: {var:1}%, frequency: {var:2})', 'vars' => array(round((float) ($response['ip']['confidence'] ?? 0)), pg_staff_lang(function () use ($response) {
+        return pg_format_number((int) ($response['ip']['frequency'] ?? 0), 0);
+    })))), 'UNKNOWN');
 
     return true;
 }
@@ -6203,9 +6305,10 @@ function pg_login_record_failure($identifier)
     // one to name because it is the one an operator can lift by hand.
     $account_closed = in_array('u', $locked, true);
 
+    // Both logs are the shop's to read, whatever the sign-in page speaks.
     $subject_label = $account_closed
         ? trim((string) $identifier)
-        : lang('this address');
+        : pg_log_lang(array('string' => 'this address'));
 
     // Report the allowance that actually closed, not the account one, or the
     // log would claim an address shut after ten failures when it took fifty.

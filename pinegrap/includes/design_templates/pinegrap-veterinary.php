@@ -218,7 +218,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Veterinary'),
-    'version'     => '1.4.15',
+    'version'     => '1.4.16',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the vets and the contact page are, the shop the plans, the
     // pet care products and their reviews are sold in, and the map on the
@@ -278,7 +278,7 @@ return array(
     'contact_groups' => array(
         'newsletter' => array(
             'name'         => lang('Veterinary Newsletter'),
-            'description'  => lang('The addresses left on the newsletter form of the veterinary practice.'),
+            'description'  => lang('Our news by e-mail. You can leave this list at any time.'),
             'subscription' => true,
         ),
     ),

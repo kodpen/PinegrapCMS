@@ -68,6 +68,21 @@ function test_output_error_still_throws_where_it_is_asked_to()
 	pg_assert_same(array('printed' => 'thrown', 'returned' => true, 'logged' => ''), $run);
 }
 
+// The Site API and MCP answer JSON: the error reaches api_fault_guard() as an
+// exception, never the client as a page with the status 200. A lost connection
+// is still the guard's own 503.
+function test_output_error_throws_for_the_site_api_and_mcp()
+{
+	$api = 'define("PG_API_ENTRY", true); function api_fault_guard() {}';
+	$call = 'try { output_error("Query failed."); } catch (RuntimeException $e) { echo "thrown: " . $e->getMessage(); }';
+
+	$run = _db_failed_query_run(_db_failed_query_guard(false) . $api, $call);
+	pg_assert_same('thrown: Query failed.', $run['printed'] ?? json_encode($run));
+
+	$run = _db_failed_query_run(_db_failed_query_guard(true) . $api, $call);
+	pg_assert_same('guard', $run['printed'] ?? json_encode($run));
+}
+
 function test_a_failed_query_is_logged_and_ends_the_request()
 {
 	$run = _db_failed_query_run(_db_failed_query_guard(false), 'pg_db_failed("the reason");');

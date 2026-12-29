@@ -12,7 +12,7 @@ description: Bookshop template (1.3.0) events as records of a collection form, t
 
 ## Which lists show them?
 - `home_events` (home band, three cards) and `events_list` (events page, a list-group, 20 a page): `form_list_view` on `{{tab:event_new}}`, filter `event_date` is greater than or equal to the current date, ordered by date ascending, so a past event drops out. Empty: "No events planned right now..." with the bookshop letter.
-- The date leaf binds `event_date` as `d` over `m.Y`: date month and weekday names print in English ([[widget-fill-filters]]), so the weekday the old rows showed is gone.
+- The date leaf binds `event_date` as `d` over `m.Y`: the weekday the old rows showed is gone.
 - The events page's rows are no longer search sections (`event-<n>`); its "How to reserve" box still is.
 
 ## What does Reserve a seat open? (1.3.3)

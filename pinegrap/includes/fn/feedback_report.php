@@ -879,7 +879,7 @@ function pg_feedback_report_total($kind, array $report)
 }
 
 /**
- * The names of a grouping's keys.
+ * The names of a grouping's keys; events that share a name told apart.
  *
  * @param string $grouping
  * @param array  $keys
@@ -909,7 +909,7 @@ function pg_feedback_report_labels($grouping, array $keys)
         'service' => array('booking_services', "SELECT id, name FROM booking_services WHERE id IN (%s)"),
         'staff'   => array('user', "SELECT user_id AS id, user_username AS name FROM user WHERE user_id IN (%s)"),
         'course'  => array('course', "SELECT id, name FROM course WHERE id IN (%s)"),
-        'event'   => array('calendar_events', "SELECT id, name FROM calendar_events WHERE id IN (%s)"),
+        'event'   => array('calendar_events', "SELECT id, name, start_time, all_day FROM calendar_events WHERE id IN (%s)"),
         'form'    => array('custom_form_pages', "SELECT page_id AS id, form_name AS name FROM custom_form_pages WHERE page_id IN (%s)"),
     );
     $ids = array_filter(array_map('intval', $keys));
@@ -918,7 +918,15 @@ function pg_feedback_report_labels($grouping, array $keys)
         return $out;
     }
 
-    foreach ((array) db_items(sprintf($sources[$grouping][1], implode(',', $ids))) as $row) {
+    $rows = (array) db_items(sprintf($sources[$grouping][1], implode(',', $ids)));
+
+    if ($grouping === 'event') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_names.php');
+
+        return pg_calendar_event_names_apart(array_column($rows, null, 'id'));
+    }
+
+    foreach ($rows as $row) {
         $out[(string) $row['id']] = (string) $row['name'];
     }
 

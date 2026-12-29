@@ -5,8 +5,10 @@ module: completed_order_line
 ---
 
 ## What does the shopper see?
-- One line at the top of Shopping Cart, Express Order and Order Preview, classic and designed: "Your order was received." with "View your receipt". It stands over an empty cart and over one filled again: the second order is what it prevents.
+- One line at the top of Shopping Cart, Express Order and Order Preview, classic and designed: "Your order 1010 was received." with "View your receipt" (without the number when the order has none). It stands over an empty cart and over one filled again: the second order is what it prevents.
 - Symptom fixed (#17982): the checkout's answer was lost on the way, the shopper came back to "No items have been added." and nothing said that the order was placed.
+
+- The number is there since #23263: over the next order's payment form the line stood above "Your card was declined." and read as if that order had been received.
 
 ## When is it drawn?
 - `pg_completed_order_line()` (`includes/fn/completed_order_line.php`, loaded with `require_once` where it is needed) reads the session's `completed_order_id`. The order must be `complete` or `exported` (not cancelled) and its `orders.order_date` less than 30 minutes old (`PG_COMPLETED_ORDER_LINE_SECONDS`).

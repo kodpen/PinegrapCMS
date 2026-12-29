@@ -871,6 +871,10 @@ function api_design_pages_create($params) {
 
 	$page_id = (int)$saved['page_id'];
 
+	pg_audit_record('create', 'page', $page_id);
+
+	pg_audit_copied('page', $page_id, $copy_from);
+
 	log_activity(lang(array(
 		'string' => 'Page ({var:1}) was added to the design {var:2} as a draft through the API by the application {var:3} (key {var:4}).',
 		'vars'   => array($name, $design['style_name'], $app['name'], $app['api_key'])
@@ -1554,7 +1558,7 @@ function api_design_proposals_apply($params) {
 			break;
 
 		case 'proposal_not_words':
-			api_fail(409, 'proposal_not_words', lang('This proposal changes more than words, so a designer applies it in the Visual Page Editor.'));
+			api_fail(409, 'proposal_not_words', lang('This proposal changes more than words, so a designer applies it in the Page Design Studio.'));
 			break;
 
 	}
@@ -1570,7 +1574,7 @@ function api_design_proposals_apply($params) {
 	// layout, which a designer applies.
 	if ($tree && !pg_design_ai_ops_keep_markup($tree, $row['ops'])) {
 
-		api_fail(409, 'proposal_not_words', lang('This proposal changes more than words, so a designer applies it in the Visual Page Editor.'));
+		api_fail(409, 'proposal_not_words', lang('This proposal changes more than words, so a designer applies it in the Page Design Studio.'));
 
 	}
 
@@ -1639,6 +1643,8 @@ function api_design_proposals_apply($params) {
 
 	}
 
+	api_design_words_audited($page);
+
 	log_activity(lang(array(
 		'string' => 'Page ({var:1}) had its words changed through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($page['page_name'], isset($app['name']) ? (string)$app['name'] : '', isset($app['api_key']) ? (string)$app['api_key'] : '')
@@ -1647,6 +1653,14 @@ function api_design_proposals_apply($params) {
 	pg_announce('page.updated', array('id' => (int)$page['page_id'], 'name' => (string)$page['page_name']));
 
 	api_ok(api_design_proposal_out(pg_design_ai_proposal($row['id'])));
+
+}
+
+// The trail's line of a page whose text an application wrote. The text itself
+// stands in the page's versions; the line says whose hand wrote it.
+function api_design_words_audited($page) {
+
+	return pg_audit('update', 'page', (int)$page['page_id'], array(), array('page_text' => 'changed'), (string)$page['page_name']);
 
 }
 
@@ -1688,6 +1702,19 @@ function api_design_pages_update($params) {
 
 	$user = api_design_user_of($owner);
 
+	// The folder of a draft whose own is gone is a person's to choose first.
+	if (!empty($times['publish_at']) && api_design_page_is_draft($page['page_folder'])) {
+
+		$said = pg_page_draft_folder_said($page['page_id'], $page['page_name']);
+
+		if ($said['refusal'] !== '') {
+
+			api_fail_validation($said['refusal'], 'publish_at');
+
+		}
+
+	}
+
 	$check = api_design_rewrite_or_fail(pg_page_rewrite($page, $changes, $user, true));
 
 	api_dry_run_stop('updated', 'design_page', array(
@@ -1705,6 +1732,10 @@ function api_design_pages_update($params) {
 		api_fail_server($saved['error']);
 
 	}
+
+	$now = api_row("SELECT publish_at, unpublish_at FROM page WHERE page_id = '" . (int)$page['page_id'] . "' LIMIT 1");
+
+	pg_audit('update', 'page', (int)$page['page_id'], array('publish_at' => $stored['publish_at'], 'unpublish_at' => $stored['unpublish_at']), (array)$now, (string)$page['page_name']);
 
 	log_activity(lang(array(
 		'string' => 'The publish times of the page ({var:1}) were set through the API by the application {var:2} (key {var:3}).',
@@ -1906,6 +1937,8 @@ function api_design_revisions_restore($params) {
 		$warnings = $saved['warnings'];
 
 		$revision_no = isset($saved['revision_no']) ? (int)$saved['revision_no'] : 0;
+
+		api_design_words_audited($page);
 
 		log_activity(lang(array(
 			'string' => 'Page ({var:1}) was restored to revision {var:2} through the API by the application {var:3} (key {var:4}).',

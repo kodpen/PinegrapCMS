@@ -921,6 +921,9 @@ function ws_api_memory_create($params)
 function ws_api_memory_update($params)
 {
     $viewer = ws_api_viewer();
+    // Read, corrected and written in one piece beside a save on the screen.
+    // A refusal ends the request, and with it the lock.
+    ws_memory_in_hand($params['id']);
     $found = ws_api_memory_or_404($viewer, $params['id']);
     ws_api_memory_write_or_403($viewer, $found['channel']);
     $values = ws_api_memory_checked($viewer, $found['channel'], $params, $found['row']);
@@ -930,6 +933,7 @@ function ws_api_memory_update($params)
 
     ws_memory_save($found['channel']['id'], $values, $writer['kind'], $writer['id'], $found['row']);
     $row = ws_memory_row($found['row']['id']);
+    ws_memory_in_hand($params['id'], false);
 
     // An update that changes nothing writes nothing, and leaves no line.
     if ($row && !ws_memory_unchanged($found['row'], $values, ws_memory_project_ready())) {

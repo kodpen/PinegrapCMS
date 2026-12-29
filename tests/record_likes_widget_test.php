@@ -117,6 +117,23 @@ function test_record_likes_widget_the_sender_sees_the_count_alone()
 	pg_assert_false(strpos($html, 'class="mine') !== false);
 }
 
+function test_record_likes_widget_an_ended_vote_says_so_once_and_keeps_the_number()
+{
+	$html = record_likes_widget_test_draw('ended', array('count' => 12, 'liked' => true, 'ok' => true));
+
+	pg_assert_same(1, substr_count($html, 'Voting has ended.'), 'once, in the first control\'s place');
+	pg_assert_true(strpos($html, 'Voting has ended.') < strpos($html, 'other-form'));
+	pg_assert_same(1, preg_match('/data-pg-record-like-count="7"[^>]*>\s*12\s*</', $html));
+	pg_assert_contains('class="mine', $html, 'who likes it still reads so');
+
+	foreach (array('record_like.php', 'data-pg-record-like-form', 'data-pg-record-like-sign-in', 'like-button', 'like-link', 'like-back', 'pg-like:') as $part) {
+		pg_assert_false(strpos($html, $part) !== false, $part . ' is not there');
+	}
+
+	$html = record_likes_widget_test_draw('ended', array('count' => 0, 'liked' => false, 'ok' => false));
+	pg_assert_false(strpos($html, 'Voting has ended.') !== false, 'no record is shown');
+}
+
 function test_record_likes_widget_the_script_is_added_once_to_a_page_with_a_control()
 {
 	$page = '<body><form data-pg-record-like-form="7"></form></body>';
@@ -159,8 +176,8 @@ function record_likes_widget_test_node($code)
 function test_record_likes_widget_the_canvas_fades_what_the_site_leaves_out()
 {
 	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$at = strpos($js, "\n    function _sdRecordLikeOff(");
-	$end = strpos($js, "\n    }\n", $at) + 7;
+	$at = strpos($js, "\n    function _sdRecordLikesEnded(");
+	$end = strpos($js, "\n    }\n", strpos($js, "\n    function _sdRecordLikeOff(")) + 7;
 
 	$result = record_likes_widget_test_node('var _sdT = function (t) { return t; }, _formFieldsCache = { 9: [{ name: "record_like_count" }] };'
 		. 'var _sdListIsSourced = function (n) { return n.type === "loop_area" && !!(n.props && n.props.source); };'
@@ -177,6 +194,8 @@ function test_record_likes_widget_the_canvas_fades_what_the_site_leaves_out()
 		. ' on: [like("button"), like("a"), el("span", { text: "record_like_count" }), el("p", { eo_visible_if: "record_has_likes" })].map(function (n) { return _sdRecordLikeOff(n, on); }),'
 		. ' div: _sdRecordLikeOff(like("div"), on), form: _sdRecordLikeOff(inForm, on), list: _sdRecordLikeOff(inList, on),'
 		. ' own: _sdRecordLikeOff(el("span", { text: "record_like_count" }), { regionType: "form_item_view", custom_form_page_id: 9 }),'
+		. ' ended: ["2020-01-31", "2999-12-31", "", "soon"].map(function (d) { return _sdRecordLikeOff(like("button"), { regionType: "form_item_view", likes: true, likes_until: d, custom_form_page_id: 1 }); }),'
+		. ' endedCount: _sdRecordLikeOff(el("span", { text: "record_like_count" }), { regionType: "form_item_view", likes: true, likes_until: "2020-01-31", custom_form_page_id: 1 }),'
 		. ' other: _sdRecordLikeOff(like("button"), { regionType: "form_list_view" }) }));');
 
 	if ($result === null) {
@@ -189,6 +208,8 @@ function test_record_likes_widget_the_canvas_fades_what_the_site_leaves_out()
 	pg_assert_same('Off — a form cannot sit inside another form', $result['form']);
 	pg_assert_same('Off — has no place inside a list', $result['list']);
 	pg_assert_same('', $result['own'], 'a field of the form has the name');
+	pg_assert_same(array('Off — voting has ended', '', '', ''), $result['ended']);
+	pg_assert_same('', $result['endedCount'], 'the number stays');
 	pg_assert_same('', $result['other']);
 }
 

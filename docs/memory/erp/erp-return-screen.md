@@ -19,4 +19,8 @@ description: Which invoice the return screen opens for (erp_return_refusal(): is
 - A partial return pressed twice while enough is left still makes two documents: nothing tells a second press from a second return.
 - Cancel (`erp_invoice_cancel()`) locks the document the same way and asks "already cancelled" and "a return against it" again under the lock, so a double press posts one reversal and gives a return's quantities back once. Pinned by `tests/returns_hunt_2_test.php`.
 
+## What does it say of an order's event tickets?
+- Opened from an invoice whose order still holds valid tickets, it names how many and links to "Record a Return" on the order (`pg_return_erp_tickets_note()`, `includes/fn/return_tickets.php`): a return written here corrects the invoice alone, the tickets stay valid and their places taken. Before (#22781) nothing said so, and a school that came with fewer pupils kept its tickets and seats.
+- Not after a refund or a return on the order (`back_order`, `refund` in the address): its tickets were dealt with there. The link shows only to who may open the shop's orders.
+
 Related: docs/memory/erp/erp-return-documents.md, docs/memory/erp/erp-number-input-and-display.md

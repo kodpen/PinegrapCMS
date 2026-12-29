@@ -105,8 +105,14 @@ if ($_POST) {
         }
     }
 
-    // Said on whichever screen the save lands on, beside its notice.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_item_lists.php');
+
+    // Said on whichever screen the save lands on, beside its notice: with
+    // the pictures, what the shop's lists do with the new product or set.
     $picture_warning = trim(pg_product_no_picture_warning($result['product_ids']) . ' ' . h($result['several_note']));
+    $picture_warning = implode('<br>', array_filter(array($picture_warning, h(($result['mode'] === 'group')
+        ? pg_new_item_text(0, (int) $result['group_id'])
+        : pg_new_item_text((int) $result['product_ids'][0]))), 'strlen'));
 
     // A product form is drawn on the field editor, which needs the row to exist
     // first. When the operator asked for one, the save lands there instead of on
@@ -197,9 +203,9 @@ if ($_POST) {
         $liveform_target->add_warning($picture_warning);
     }
 
-    // The list keeps its Variant Sets view for the session, where a product
-    // without variants is not listed.
-    go(PATH . SOFTWARE_DIRECTORY . '/view_products.php?mode=products');
+    // The list keeps its Variant Sets view and its filter for the session,
+    // which may not list the new product.
+    go(PATH . SOFTWARE_DIRECTORY . '/view_products.php?mode=products&filter=all_products');
 }
 
 

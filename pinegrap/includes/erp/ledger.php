@@ -225,7 +225,8 @@ function erp_lock_rows($table, array $ids)
 /**
  * Append one movement to an account's ledger.
  *
- * Append only: a correction is an opposite movement, never an edit. amount is
+ * Append only: a correction is an opposite movement, never an edit, but for
+ * an opening balance nothing has covered yet (erp_opening_change()). amount is
  * always positive and direction says which way it goes, so a ledger can be read
  * without having to remember which kinds carry a sign.
  *

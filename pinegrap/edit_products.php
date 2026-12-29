@@ -56,6 +56,11 @@ if (!$_POST) {
         $liveform->add_warning(h($bulk_gone_text));
     }
 
+    // Thousands of products take longer than a request is given: stopped half
+    // way, a price change would run twice on the first ones when repeated.
+    pg_time_limit(0);
+    pg_ignore_user_abort(true);
+
     // The shared readers of the price amount and the stock quantity.
     require_once(PG_FUNCTIONS_DIR . '/includes/explorer/handle_products_bulk.php');
 
@@ -191,6 +196,8 @@ if (!$_POST) {
                     $price_changed_ids = array();
                     $number_of_quantity_changed_products = 0;
                     $number_of_binned_products = 0;
+                    // The names of the products that kept their count, by reason.
+                    $stock_left = array();
                     $change_besides_price = pg_products_mass_change_besides_price($_POST, $quantity_value);
 
                     // The customs columns, the same for every product; the
@@ -242,6 +249,7 @@ if (!$_POST) {
                             $edit_change_price_method !== '',
                             $quantity_value !== null);
                         $location_refused_only = false;
+                        $quantity_untracked = false;
 
                         $audit_before = pg_audit_fetch('products', $product_id);
 					
@@ -320,6 +328,15 @@ if (!$_POST) {
 
                             // Nothing else was asked for this product: it
                             // is neither written nor counted as updated.
+                            if (($sql_new_prices === '') && !pg_products_mass_change_besides_price($_POST, null)) {
+                                continue;
+                            }
+                        } elseif (($quantity_value !== null) && pg_products_bulk_count_untracked($quantity_by_location, $stock_stored['inventory'] ?? '', $_POST['edit_inventory'] ?? '')) {
+                            // A location keeps no count of a product that
+                            // does not track stock: it is left alone and named.
+                            $stock_left['untracked'][] = (string) db_value("SELECT name FROM products WHERE id = '" . e($product_id) . "'");
+                            $quantity_untracked = true;
+
                             if (($sql_new_prices === '') && !pg_products_mass_change_besides_price($_POST, null)) {
                                 continue;
                             }
@@ -466,19 +483,25 @@ if (!$_POST) {
 
                         // The quantity at the chosen location, once tracking
                         // is written. A product that does not track stock has
-                        // no rows and is left alone, a bundle follows its
-                        // components; one the change would take past the top
-                        // is counted.
-                        if ($quantity_by_location && !$bundle_skips['quantity']) {
+                        // no rows and was left alone above, a bundle follows
+                        // its components; one the writer refuses is told.
+                        if ($quantity_by_location && !$bundle_skips['quantity'] && !$quantity_untracked) {
                             $location_result = pg_stock_bulk_write($product_id, $quantity_location, $quantity_process, $quantity_value, 'bulk_edit');
 
                             // Counted as kept; when the count was all that was
                             // asked, the product is not counted as updated.
-                            if ($location_result['error'] === 'too_many') {
-                                $number_of_too_large_quantity_products++;
-                                $location_refused_only = ($sql_new_prices === '') && !pg_products_mass_change_besides_price($_POST, null);
-                            } elseif (!empty($location_result['ok'])) {
+                            $location_left = pg_products_bulk_location_left($location_result);
+
+                            if ($location_left === '') {
                                 $number_of_quantity_changed_products++;
+                            } else {
+                                $location_refused_only = ($sql_new_prices === '') && !pg_products_mass_change_besides_price($_POST, null);
+
+                                if ($location_left === 'too_large') {
+                                    $number_of_too_large_quantity_products++;
+                                } else {
+                                    $stock_left['failed'][] = (string) db_value("SELECT name FROM products WHERE id = '" . e($product_id) . "'");
+                                }
                             }
 
                             pg_stock_refresh_out_of_stock($product_id);
@@ -538,6 +561,10 @@ if (!$_POST) {
 
                     if ($number_of_too_large_quantity_products > 0) {
                         $liveform->add_error(lang(array('string' => '{var:1} product(s) kept their stock quantity because the new quantity would be too large.', 'vars' => array($number_of_too_large_quantity_products))));
+                    }
+
+                    foreach (pg_products_bulk_left_sentences($stock_left) as $sentence) {
+                        $liveform->add_error(h($sentence));
                     }
 
                     // If at least one product was modified, then log activity.

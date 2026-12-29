@@ -67,7 +67,8 @@ function erp_account_csv_roundtrip_wordings($key)
 	return $wordings;
 }
 
-// Every heading the accounts file writes, but the balance, names its field in
+// Every heading the accounts file writes, but the balance (kept in the base
+// currency, beside the account's own), names its field in
 // every panel language, whatever the language of the importing site.
 function test_erp_account_csv_headings_load_back_in_every_language()
 {
@@ -80,7 +81,7 @@ function test_erp_account_csv_headings_load_back_in_every_language()
 		'Account ID' => 'account_id', 'Document language' => 'language',
 	);
 
-	$keys = array_values(array_diff(erp_account_csv_roundtrip_keys("case 'csv_accounts':", 'case '), array('Balance')));
+	$keys = array_values(array_diff(erp_account_csv_roundtrip_keys("case 'csv_accounts':", 'case '), array('Balance (base currency)')));
 	pg_assert_same(array_keys($expected), $keys, 'the test knows every heading the accounts file writes');
 
 	// The tax id heading comes from erp_tax_id_label(), by country.

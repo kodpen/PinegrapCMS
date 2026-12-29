@@ -353,3 +353,65 @@ function test_image_editor_versions_restore_adds_a_row()
 	pg_assert_same(false, pg_file_versions_restore_adds($newest, $newest, false), 'the version the file holds');
 	pg_assert_true(pg_file_versions_restore_adds($newest, $newest, true), 'the newest version, the file changed outside');
 }
+
+// A presentation the canvas saved is no picture, and its versions are listed
+// and restored all the same: the question at a save's conflict promises it.
+function test_image_editor_versions_of_a_presentation()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+
+	$source = '
+define("FILE_DIRECTORY_PATH", "/tmp"); define("PATH", "/");
+$file = tempnam(sys_get_temp_dir(), "pgver"); file_put_contents($file, "slides");
+$added = array();
+function lang($text) { return $text; }
+function check_edit_access($folder) { return true; }
+function pg_folder_binned($folder) { return false; }
+function pg_files_include_erp_document($ids) { return false; }
+function pg_file_refused($id, $user) { return false; }
+function pg_file_local_copy($id) { return $GLOBALS["file"]; }
+function db_value($sql) { return "Talk.pptx"; }
+function db_item($sql) { return array("id" => 7, "name" => "Talk.pptx", "folder" => 1, "type" => "pptx", "design" => 0); }
+function get_absolute_time($time) { return "today"; }
+function convert_bytes_to_string($size) { return $size . " B"; }
+function pg_image_editor_refusal($message, $status = 200) { return array(array("status" => "error", "message" => $message), $status); }
+function pg_image_editor_file($id, $user) { return array("refusal" => pg_image_editor_refusal("no picture")); }
+function pg_image_editor_animation_source() { return "animation"; }
+function pg_image_editor_animation_copied($format) { return false; }
+function pg_image_editor_put($path, $data) { return true; }
+function pg_image_editor_record($mode, $name, $folder, $type, $row, $user) { return array(array("status" => "success", "url" => "/Talk.pptx")); }
+function pg_picture_tr_saved() {}
+function pg_picture_tr_row_doc($row) { return null; }
+function pg_file_versions_ready() { return true; }
+function pg_file_versions_rows($id) { return array(pg_file_versions_row($id, 1), pg_file_versions_row($id, 2)); }
+function pg_file_versions_row($id, $version) { return array("version_id" => $version, "version_no" => $version, "doc_json" => "{}", "format" => "pptx", "width" => 0, "height" => 0, "size" => 6, "redacted" => 0, "user_id" => 1, "source" => "save", "created_at" => 1); }
+function pg_file_versions_newest($id) { return pg_file_versions_row($id, 2); }
+function pg_file_versions_newest_no($id) { return 3; }
+function pg_file_versions_path($row) { return $GLOBALS["file"]; }
+function pg_file_versions_matches_file($row, $path) { return true; }
+function pg_file_versions_with_base_no($rows) { return $rows; }
+function pg_file_versions_bases($rows) { return array(); }
+function pg_file_versions_is_base($row, $bases) { return false; }
+function pg_file_versions_prune($id) {}
+function pg_file_versions_open_state($id, $path) { return array("count" => 3, "doc" => null, "base" => 0); }
+function pg_file_versions_add($id, $path, $doc, $source, $user, $redacted = false, $format = "") { $GLOBALS["added"][] = array($source, $format); return array(); }
+';
+
+	foreach (array('pg_image_editor_canvas_kind_of', 'pg_image_editor_canvas_file', 'pg_file_versions_kind', 'pg_file_versions_entry', 'pg_file_versions_restore_row', 'pg_file_versions_restore_adds',
+		'pg_image_editor_action_versions', 'pg_image_editor_action_restore') as $name) {
+		$source .= pg_test_function_source($name) . "\n";
+	}
+
+	$out = pg_test_php_run($source . '
+$user = array("id" => 1, "role" => 0);
+$list = pg_image_editor_action_versions(array("file_id" => 7), $user)[0];
+$back = pg_image_editor_action_restore(array("file_id" => 7, "version_id" => 1), $user)[0];
+unlink($file);
+echo json_encode(array($list["message"] ?? "", array_column($list["versions"] ?? array(), "no"), array_column($list["versions"] ?? array(), "preview"), $back["status"], $added));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('', array(2, 1), array(false, false), 'success', array(array('restore', 'pptx'))), $out);
+}

@@ -23,7 +23,7 @@ module: custom_form
 - What is typed or renamed while a save runs belongs to the next save (`p.choiceMail.sent`).
 
 ## Which addresses are refused?
-- The field screen's check (`validate_email_address()`), and more than 100 characters for one choice, the column's length. The box says so and the stored list stays; the server refuses the same with a warning.
+- The field screen's check (`validate_email_address()`), and more than 100 characters for one choice, the column's length. The box says so and the stored list stays; the server refuses the same with a warning. The classic field screen refuses the save (`pg_field_form_long_choice()`: 100 for the addresses, 255 for the label and the value); it stored the list cut in the middle of an address.
 
 ## Left out
 - A choice's upload folder and pick list target: kept (`custom-form-choice-settings.md`), not settable in the designer.

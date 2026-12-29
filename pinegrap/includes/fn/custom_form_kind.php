@@ -969,6 +969,31 @@ function pg_cf_other_typed($labels, $value)
 }
 
 /**
+ * The "Other" answer a joined list of answers ("A, Other: red, green, B")
+ * begins with, null when it begins with none. The typed text may hold commas,
+ * so it ends where the rest of the list is an option, whatever its letter
+ * case, or at the list's end. Pure.
+ *
+ * @param string[] $labels  pg_cf_other_labels()'s answer
+ * @param string   $list
+ * @param string[] $options the field's option values
+ * @return string|null as written in the list
+ */
+function pg_cf_other_leading($labels, $list, $options)
+{
+    $list = (string)$list;
+    if ((string)pg_cf_other_typed($labels, $list) === '') return null;
+    $options = array_filter(array_map(function ($option) { return mb_strtolower(trim((string)$option), 'UTF-8'); }, (array)$options), 'strlen');
+    for ($at = strpos($list, ','); $at !== false; $at = strpos($list, ',', $at + 1)) {
+        $rest = mb_strtolower(ltrim(substr($list, $at + 1)), 'UTF-8');
+        foreach ($options as $option) {
+            if ($rest === $option || strpos($rest, $option . ',') === 0) return substr($list, 0, $at);
+        }
+    }
+    return $list;
+}
+
+/**
  * A field's "Other" option (its cleaned `other` rule) or null when it has
  * none. Pure.
  *

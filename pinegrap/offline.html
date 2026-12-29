@@ -9,7 +9,8 @@
 
  The {{...}} marks are filled by the worker with the texts the panel handed
  it at registration (lang() on the PHP side), escaped for HTML; the
- worker's English defaults stand in for a text it was not given.
+ worker's English defaults stand in for a text it was not given. {{state}} is
+ the address the notice asks to learn that the site is back.
 
  @author      Erdal Güral (Kodpen)
  @link        https://kodpen.com
@@ -97,5 +98,32 @@
     <p>{{body}}</p>
     <button type="button" onclick="location.reload()">{{retry}}</button>
 </main>
+<script>
+// The page asked for comes by itself once the site can be reached: an
+// installed panel has no address bar to load it from. Asked when the device
+// says it has a connection, when the panel is looked at again, and every
+// 15 seconds meanwhile, as a weak line is never called offline.
+(function () {
+    var asking = false;
+
+    function look() {
+        if (asking || document.hidden) {
+            return;
+        }
+
+        asking = true;
+
+        fetch('{{state}}', {cache: 'no-store', credentials: 'same-origin'}).then(function () {
+            location.reload();
+        }, function () {
+            asking = false;
+        });
+    }
+
+    window.addEventListener('online', look);
+    document.addEventListener('visibilitychange', look);
+    window.setInterval(look, 15000);
+}());
+</script>
 </body>
 </html>

@@ -39,6 +39,9 @@ class db
 	public static $locks = array();
 	public static $busy = false;
 	public static $on_lock = null;
+	public static $audit = array();
+	public static $log = array();
+	public static $refunded = array();
 }
 
 function db_q($sql, array $params = array())
@@ -71,7 +74,9 @@ function db_value($sql)
 	return ($value === false) ? null : $value;
 }
 function mysqli_fetch_assoc($result) { return $result->fetch(\PDO::FETCH_ASSOC) ?: null; }
-function log_activity($text, $user = '') { }
+function log_activity($text, $user = '') { db::$log[] = $text; }
+function pg_log_lang($text) { return $text['vars']; }
+function pg_audit($action, $type, $id, array $before, array $after, $label) { db::$audit[] = array($action, (int) $id, $after['places'], (string) $after['order_number']); return true; }
 function pg_schema_has($table, $column = '') { return true; }
 function pg_returns_ready() { return true; }
 function pg_event_tickets_ready() { return true; }
@@ -79,7 +84,7 @@ function pg_event_ticket_checkins_ready() { return true; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
 function pg_order_line_name_sql() { return 'order_items.product_name'; }
 function pg_stock_web_sql($table) { return '0'; }
-function pg_event_tickets_refunded_units($order_id) { return array(); }
+function pg_event_tickets_refunded_units($order_id) { return db::$refunded; }
 function pg_page_cache_places_written($event_id, $date, $before) { return false; }
 function pg_check_in_rows($sql, array $params) { return db_q($sql, $params)->fetchAll(\PDO::FETCH_ASSOC); }
 function pg_check_in_day_allowed(array $user, array $ids) { return array_values(array_diff($ids, $user['closed'] ?? array())); }
@@ -107,6 +112,7 @@ take('calendar', array('pg_calendar_occurrence_window', 'pg_calendar_occurrence_
 take('calendar_event_notice', array('pg_calendar_event_notice_windows'));
 take('stock_notify', array('pg_stock_notify_event_date', 'pg_stock_notify_event_shared'));
 take('event_check_in', array('pg_check_in_events_read'));
+take('seo', array('pg_text_without_tags'));
 take('reservation_spots');
 take('event_ticket_kinds');
 take('event_ticket_move');
@@ -119,6 +125,8 @@ function shop()
 	db::$locks = array();
 	db::$busy = false;
 	db::$on_lock = null;
+	db::$log = array();
+	db::$refunded = array();
 	db::$con = \pg_test_sqlite(array('UNIX_TIMESTAMP' => 'time', 'IF' => function ($if, $then, $else) { return $if ? $then : $else; }));
 
 	foreach (array(
@@ -131,7 +139,7 @@ function shop()
 		'calendar_event_locations (id INT, name TEXT)',
 		'products (id INT, enabled INT, recycled INT, inventory INT DEFAULT 0, backorder INT DEFAULT 0, out_of_stock_message TEXT)',
 		'remaining_reservation_spots (calendar_event_id INT, recurrence_number INT, number_of_remaining_spots INT)',
-		'orders (id INT, order_number INT, status TEXT, contact_id INT)',
+		'orders (id INT, order_number INT, status TEXT, contact_id INT, order_date INT DEFAULT 0)',
 		'order_items (id INT, order_id INT, product_id INT, product_name TEXT, quantity INT, price INT, tax_total INT, calendar_event_id INT, recurrence_number INT, places_taken INT, saved_for_later INT DEFAULT 0)',
 		'event_tickets (id INTEGER PRIMARY KEY, order_item_id INT, unit INT, calendar_event_id INT, recurrence_number INT, state TEXT, code_hash TEXT)',
 		'event_ticket_checkins (ticket_id INT, recurrence_number INT)',

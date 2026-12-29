@@ -717,8 +717,77 @@ function pg_visitor_walk_element($node, &$text, &$walk)
 }
 
 /**
- * A form's control: its kind, what is asked of it and what it offers. The
- * words beside it are the page's own. Pure.
+ * The names of a field whose value is never told: the watched screen's own
+ * rule (SECRET_NAME in assets/js/pg_assistant_watch.js), word for word.
+ */
+define('PG_VISITOR_FIELD_SECRET', '/(secret|token|(api|private|access|subscription|licen[cs]e|signing)[_-]?key|passw|passcode|pwd|otp|one-time-code|recovery[_-]?code|verification[_-]?number|cvv|cvc|csc|iban|(card|cc)[_-]?number)/i');
+
+/**
+ * Whether a field's value is kept from a reader, by the watched screen's
+ * rule (secretField() in assets/js/pg_assistant_watch.js): a password, a
+ * field or part marked data-pg-secret, a field named for a secret. Pure.
+ *
+ * @param DOMElement $node
+ * @return bool
+ */
+function pg_visitor_field_secret($node)
+{
+    for ($part = $node; $part instanceof DOMElement; $part = $part->parentNode) {
+        if ($part->hasAttribute('data-pg-secret')) {
+            return true;
+        }
+    }
+
+    $named = $node->getAttribute('name') . ' ' . $node->getAttribute('id') . ' ' . $node->getAttribute('autocomplete');
+
+    return (strtolower($node->getAttribute('type')) === 'password') || (bool) preg_match(PG_VISITOR_FIELD_SECRET, $named);
+}
+
+/**
+ * What a field already holds: the words of a text or search field and of a
+ * long text and the option chosen, each only where it is no secret; of any
+ * other kind that it holds something. Pure.
+ *
+ * @param DOMElement $node
+ * @param string     $type as pg_visitor_field() names it
+ * @return string '' for an empty one, and for a box to tick
+ */
+function pg_visitor_field_holds($node, $type)
+{
+    if (in_array($type, array('checkbox', 'radio'), true)) {
+        return '';
+    }
+
+    $value = $node->getAttribute('value');
+
+    if ($type === 'long text') {
+        $value = $node->textContent;
+    } elseif ($type === 'choice') {
+        $chosen = array();
+
+        foreach ($node->getElementsByTagName('option') as $option) {
+            if ($option->hasAttribute('selected') && (trim($option->textContent) !== '')) {
+                $chosen[] = pg_visitor_line($option->textContent, 60);
+            }
+        }
+
+        $value = implode('; ', array_slice($chosen, 0, 12));
+    }
+
+    if (trim($value) === '') {
+        return '';
+    }
+
+    if (!in_array($type, array('text', 'search', 'long text', 'choice'), true) || pg_visitor_field_secret($node)) {
+        return 'holds a value, not read';
+    }
+
+    return (($type === 'choice') ? 'chosen: ' : 'holds: ') . '"' . pg_visitor_line($value, 300) . '"';
+}
+
+/**
+ * A form's control: its kind, what is asked of it, what it offers and what
+ * it holds. The words beside it are the page's own. Pure.
  *
  * @param DOMElement $node
  * @param string     $tag input, select or textarea
@@ -763,6 +832,12 @@ function pg_visitor_field($node, $tag)
 
         $options = array_values(array_filter($options, 'strlen'));
         $told[] = count($options) . ' to choose from' . ($options ? ': ' . implode('; ', array_slice($options, 0, 12)) . ((count($options) > 12) ? '…' : '') : '');
+    }
+
+    $holds = pg_visitor_field_holds($node, $type);
+
+    if ($holds !== '') {
+        $told[] = $holds;
     }
 
     return ' [Field: ' . implode(', ', $told) . '] ';

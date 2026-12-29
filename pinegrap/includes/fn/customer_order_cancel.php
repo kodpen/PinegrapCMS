@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Until when a customer may cancel their own order: while nothing of it has
- * been handed over, used or begun. The order page and the cancellation
+ * been handed over, used or begun, a proof they approved included. The order page and the cancellation
  * (process_order_cancellation()) both ask pg_customer_order_cancel_answer(),
  * and say its reason in the same words. What an answer could not read, since
  * it is deleted, never gives the money back by itself: staff refund it.
@@ -47,7 +47,7 @@ function pg_customer_order_cancel_answer($order_id, $now = null)
         WHERE orders.id = '" . $order_id . "'");
     $goods_close = !defined('ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED') || (ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED !== false);
 
-    $lines = pg_customer_order_cancel_lines($order_id);
+    $lines = pg_customer_order_cancel_lines($order_id, $now);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
     $parcels = $goods_close ? pg_order_parcels_left($order_id) : array('left' => array(), 'label' => array());
@@ -58,8 +58,40 @@ function pg_customer_order_cancel_answer($order_id, $now = null)
     $facts['form_fee'] = pg_customer_order_cancel_form_fee($order_id);
     $facts['unread'] = ($facts['booking'] === null) && !$facts['form_fee']
         && pg_customer_order_cancel_record_missing(array_column($lines, 'product_id'));
+    $facts['approved'] = $goods_close ? pg_customer_order_cancel_approved($order_id) : null;
 
     return pg_customer_order_cancel_decide($facts, $now);
+}
+
+/**
+ * The first line of the order whose proof is approved: goods made to order
+ * are in the making from then on, whoever approved it and whether or not the
+ * order is paid. A newer version that waits again changes nothing about it. A
+ * line given back whole is left out.
+ *
+ * @param int $order_id
+ * @return string|null the line's name; null when no proof is approved
+ */
+function pg_customer_order_cancel_approved($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    if (!pg_order_proofs_ready()) {
+        return null;
+    }
+
+    $line = db_item(
+        "SELECT order_items.product_name, " . pg_order_line_title_sql() . " AS short_description
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . (int) $order_id . "')" . pg_order_item_active_sql() . "
+            AND EXISTS (SELECT 1 FROM order_item_proofs AS proof_approved
+                WHERE (proof_approved.order_item_id = order_items.id) AND (proof_approved.status = 'approved'))
+            AND NOT " . pg_order_proof_line_given_back_sql('order_items') . "
+        ORDER BY order_items.id LIMIT 1");
+
+    return is_array($line) && isset($line['product_name'])
+        ? pg_product_store_name((string) $line['short_description'], (string) $line['product_name']) : null;
 }
 
 /**
@@ -71,12 +103,14 @@ function pg_customer_order_cancel_answer($order_id, $now = null)
  * (an event began), delivered (a file, a membership, a gift card or an
  * Email Page, given when the order was paid), label_ready (a bought label
  * whose parcel is still in the shop), shipped (a parcel that left),
- * handed_over (left the shop without a parcel).
+ * handed_over (left the shop without a parcel), proof_approved (it is being
+ * made as the buyer approved).
  *
  * @param array $facts pg_customer_order_cancel_facts(), with booking (null,
  *                     or its page's address, '' when it has none),
  *                     form_fee (bool), label (bool, a bought label waits:
- *                     pg_order_parcels_left()) and unread (bool, its record is
+ *                     pg_order_parcels_left()), approved (null, or the name
+ *                     of a line: pg_customer_order_cancel_approved()) and unread (bool, its record is
  *                     missing: pg_customer_order_cancel_record_missing())
  * @param int   $now   unix time
  * @return array pg_customer_order_cancel_answer()
@@ -126,6 +160,10 @@ function pg_customer_order_cancel_decide(array $facts, $now)
         return $closed('shipped');
     }
 
+    if ($facts['goods_close'] && (($facts['approved'] ?? null) !== null)) {
+        return $closed('proof_approved', (string) $facts['approved']);
+    }
+
     $unread = !empty($facts['unread']) || !$facts['lines'] || in_array(true, array_column($facts['lines'], 'unread'), true);
 
     return array('can' => true, 'reason' => '', 'line' => '', 'url' => '', 'unread' => $unread);
@@ -169,9 +207,10 @@ function pg_customer_order_cancel_facts(array $order, array $lines, array $parce
             // The counter hands goods over with the sale (pg_units_to_send()).
             'handed_over'     => ((int) ($line['shipped_quantity'] ?? 0) > 0)
                 || (((string) ($order['type'] ?? '') === 'local') && !$event && !$gives),
-            // A deleted event may have begun. A deleted product may have given
+            // A deleted event may have begun, and so may a date removed at a
+            // time nobody kept. A deleted product may have given
             // something, which only a paid order gives.
-            'unread'          => ($event && ($line['begins'] === null)) || (!empty($order['paid']) && !isset($line['product_row'])),
+            'unread'          => ($event && ($line['begins'] === null) && empty($line['called_off'])) || (!empty($order['paid']) && !isset($line['product_row'])),
         );
     }
 
@@ -183,9 +222,10 @@ function pg_customer_order_cancel_facts(array $order, array $lines, array $parce
  * event's beginning, whether a ticket or a gift card of it was used.
  *
  * @param int $order_id
+ * @param int $now unix time
  * @return array rows for pg_customer_order_cancel_facts()
  */
-function pg_customer_order_cancel_lines($order_id)
+function pg_customer_order_cancel_lines($order_id, $now)
 {
     $order_id = (int) $order_id;
     $waits = pg_preorder_access_ready() ? '((order_items.preorder_date IS NOT NULL) AND (order_items.access_from IS NULL))' : '0';
@@ -202,7 +242,7 @@ function pg_customer_order_cancel_lines($order_id)
     $used = pg_customer_order_cancel_used($order_id);
 
     foreach ($lines as &$line) {
-        $line += pg_customer_order_cancel_event((int) $line['calendar_event_id'], (int) $line['recurrence_number']);
+        $line += pg_customer_order_cancel_event((int) $line['calendar_event_id'], (int) $line['recurrence_number'], $now);
         $line['used'] = isset($used[(int) $line['id']]);
     }
     unset($line);
@@ -237,9 +277,11 @@ function pg_customer_order_cancel_used($order_id)
  *
  * @param int $event_id 0 for a line without one
  * @param int $number   the line's date in a repeating event
- * @return array event_name, begins (unix time or null)
+ * @param int $now      unix time
+ * @return array event_name, begins (unix time or null), called_off (the date
+ *               was removed before its hour, so it does not take place)
  */
-function pg_customer_order_cancel_event($event_id, $number)
+function pg_customer_order_cancel_event($event_id, $number, $now)
 {
     $event = ((int) $event_id > 0) ? db_item(
         "SELECT name, start_time, all_day, recurrence, recurrence_number, recurrence_type, recurrence_month_type, separate_reservations,
@@ -248,13 +290,58 @@ function pg_customer_order_cancel_event($event_id, $number)
         WHERE id = '" . (int) $event_id . "'") : null;
 
     if (!is_array($event) || !isset($event['start_time'])) {
-        return array('event_name' => '', 'begins' => null);
+        return array('event_name' => '', 'begins' => null, 'called_off' => false);
     }
 
+    $number = (int) $number;
     $removed = empty($event['recurrence']) ? array()
         : (array) db_values("SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = '" . (int) $event_id . "'");
 
-    return array('event_name' => (string) $event['name'], 'begins' => pg_customer_order_cancel_event_begins($event, (int) $number, $removed));
+    $begins = pg_customer_order_cancel_event_begins($event, $number, $removed);
+    $answer = array('begins' => $begins, 'called_off' => false);
+
+    // A line for a whole series goes by the first date left in the calendar.
+    if (in_array($number, array_map('intval', $removed), true) && !pg_customer_order_cancel_event_whole($event, $number)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
+        $answer = pg_customer_order_cancel_event_removed(
+            $begins, pg_calendar_event_back_parse_time(pg_config_text(pg_calendar_event_back_name($event_id, $number))), $now);
+    }
+
+    return array('event_name' => (string) $event['name']) + $answer;
+}
+
+/**
+ * What a date removed from the calendar still says. Removed before its hour
+ * it does not take place and closes nothing; removed later it took place and
+ * keeps its hour. Where the time of the removal is not known, a date whose
+ * hour has passed counts as one that cannot be read. Pure.
+ *
+ * @param int|null $begins     the hour the date had
+ * @param int|null $removed_at unix time, null when it was not kept
+ * @param int      $now        unix time
+ * @return array begins (unix time or null), called_off
+ */
+function pg_customer_order_cancel_event_removed($begins, $removed_at, $now)
+{
+    if (($begins === null) || (($removed_at !== null) && ($removed_at >= $begins))) {
+        return array('begins' => $begins, 'called_off' => false);
+    }
+
+    return array('begins' => null, 'called_off' => ($removed_at !== null) || ($begins > $now));
+}
+
+/**
+ * Whether an order line is for all the dates of a series that share their
+ * places. Pure.
+ *
+ * @param array $event  the calendar_events row
+ * @param int   $number order_items.recurrence_number
+ * @return bool
+ */
+function pg_customer_order_cancel_event_whole(array $event, $number)
+{
+    return !empty($event['recurrence']) && ((int) $number === 0)
+        && pg_event_ticket_is_series(array('total_recurrence_number' => $event['recurrence_number'] ?? 0) + $event);
 }
 
 /**
@@ -278,7 +365,7 @@ function pg_customer_order_cancel_event_begins(array $event, $number, array $rem
     }
 
     if (!empty($event['recurrence'])) {
-        if (((int) $number === 0) && pg_event_ticket_is_series(array('total_recurrence_number' => $event['recurrence_number'] ?? 0) + $event)) {
+        if (pg_customer_order_cancel_event_whole($event, $number)) {
             $dates = pg_event_ticket_series_numbers((int) $event['recurrence_number'], $removed);
             $number = $dates ? (int) reset($dates) : 0;
         }
@@ -397,6 +484,8 @@ function pg_customer_order_cancel_text(array $answer)
             return ($answer['line'] !== '')
                 ? $named('This order can no longer be cancelled: "{var:1}" has already shipped. Please contact the shop.')
                 : lang('This order can no longer be cancelled — it has already shipped.');
+        case 'proof_approved':
+            return $named('This order can no longer be cancelled: the proof of "{var:1}" was approved, so it is being made. Please contact the shop.');
     }
 
     return '';
