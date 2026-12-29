@@ -7,6 +7,8 @@ description: cell_<id>_text beside cell_<id> in flows: a Data table's choice, mo
 - `cell_<id>` is the value as the table keeps it: a choice's key, money in minor units, a date as `YYYY-MM-DD`. Conditions, cells of another row and MCP arguments need it so, and it stays so.
 - For a text there is a second value, `cell_<id>_text`, labelled "<column>, as the table writes it" (#23243). It has the screen's words: the choice's name, money with the column's decimals and currency, the date in the site's format (`ws_wtable_screen_cell_text()`).
 
+- A figure is written out in full with the point, in a cell and as an item of a For each box: PHP's `4.0E-5` and `1.0E+15` became `0.00004` and `1000000000000000` (`ws_flow_figure_text()`, #23267). Conditions answer the same for both forms. Inside a list cell's own JSON a number keeps JSON's form.
+
 ## Which columns have it, and where?
 - Choice, money and date columns only (`ws_flow_row_written_type()`). A lookup or a rollup has it too, written by the column it shows; the picker offers it only when that column is one of the three, or is in a table the person does not read (the flow runs as its owner).
 - The row start box, "Read a row", and the fields of each row of "Read rows of a table" (For each). The totals (`sum_<id>`) have none.

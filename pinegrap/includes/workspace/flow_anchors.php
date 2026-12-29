@@ -180,6 +180,37 @@ function ws_flow_row_written_reads($graph)
 }
 
 /**
+ * A figure as a flow's texts give it: with the point, written out in full.
+ * PHP writes one below 0.0001 as 4.0E-5 and one from 1.0E+15 on the same
+ * way; every other figure stays as PHP writes it. Pure.
+ *
+ * @param float $value
+ * @return string
+ */
+function ws_flow_figure_text($value)
+{
+    // Before PHP 8 a server's locale can give the decimal mark.
+    $text = str_replace(',', '.', (string) $value);
+
+    if (!preg_match('/^(-?)(\d)(?:\.(\d+))?E([+-]\d+)$/', $text, $match)) {
+        return $text;
+    }
+
+    $exponent = (int) $match[4];
+
+    if ($exponent < 0) {
+        return $match[1] . '0.' . str_repeat('0', -$exponent - 1) . rtrim($match[2] . ($match[3] ?? ''), '0');
+    }
+
+    // Read from the number itself, whose text above was cut at 14 digits; a
+    // float holds 15, so decimals are left only below that.
+    $decimals = max(0, 14 - $exponent);
+    $text = sprintf('%.' . $decimals . 'F', $value);
+
+    return ($decimals > 0) ? rtrim(rtrim($text, '0'), '.') : $text;
+}
+
+/**
  * A cell of a row as the text {{trigger.cell_<id>}} gives: a number, a text
  * or a person's id as it is, a ticked box 1 (not ticked empty), a record
  * link the record's id, a list its JSON list (["a","b"], [1,2.5]);
@@ -192,6 +223,10 @@ function ws_flow_row_cell_text($value)
 {
     if (is_bool($value)) {
         return $value ? '1' : '';
+    }
+
+    if (is_float($value)) {
+        return ws_flow_figure_text($value);
     }
 
     if (is_scalar($value)) {

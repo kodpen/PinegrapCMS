@@ -719,6 +719,10 @@ function ws_flow_loop_value_text($value)
         return $value ? '1' : '0';
     }
 
+    if (is_float($value)) {
+        return ws_flow_figure_text($value);
+    }
+
     if (is_scalar($value)) {
         return (string) $value;
     }
