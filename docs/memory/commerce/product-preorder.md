@@ -24,7 +24,7 @@ module: preorder
 - Catalog list and product page widgets: `__preorder` (0/1), `__preorder_date`, `__preorder_label` ("Pre-order, ships from <date>"), beside `__out_of_stock`; the product starter places the label.
 - Cart line: `__item_preorder_label` (cart starter places it), live from today's product: nothing is sold yet.
 - Order view widget (the HTML receipt mail and account order page): `__item_preorder_label`; plain-text receipt: appended to the line's description. Both read the line's stored date through `pg_preorder_order_line_label()` (#13255), or the product's new day while the line waits (`preorder-ship-dates.md`); the receipt e-mail reads the product. The note stays after the date.
-- Classic shop pages; order form, express order, order preview widgets: [[preorder-classic-pages]]. Feeds: `book-launch-hunt.md`. View Order too; none on lines given back (`pg_order_lines_not_coming()`).
+- Classic pages; order form, express order, preview widgets: [[preorder-classic-pages]]. Feeds: `book-launch-hunt.md`. View Order too; not on `pg_order_lines_not_coming()`.
 
 ## How is the arrival date bound?
 - `get_shipping_methods()` (shipping.php) answers `code => 'arrival_date'` when a real requested arrival date (custom or fixed choice) falls before the latest running pre-order date of the order's active lines (`pg_preorder_order_earliest_arrival()`).
