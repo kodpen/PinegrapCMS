@@ -1041,9 +1041,15 @@ function ws_poll_create($viewer, $channel, $data, $app_id = 0)
  */
 function ws_poll_edit($viewer, $poll, $data, $as_app = 0)
 {
+    // No vote and no other change comes between the check, which reads what was
+    // voted for, and the options written.
+    require_once(dirname(__FILE__) . '/poll_vote_write.php');
+    $held = ws_poll_votes_hold((int) $poll['id']);
     $checked = ws_poll_edit_check($viewer, $poll, $data, $as_app);
 
     if (!$checked['ok']) {
+        ws_poll_votes_release($held);
+
         return array('ok' => false, 'error' => $checked['error'], 'field' => $checked['field']);
     }
 
@@ -1061,6 +1067,8 @@ function ws_poll_edit($viewer, $poll, $data, $as_app = 0)
         $edited = ws_message_edit($viewer, $message, $question, $as_app);
 
         if (!$edited['ok']) {
+            ws_poll_votes_release($held);
+
             return array('ok' => false, 'error' => $edited['error'], 'field' => 'question');
         }
     } else {
@@ -1086,6 +1094,7 @@ function ws_poll_edit($viewer, $poll, $data, $as_app = 0)
 
     db("UPDATE ws_polls SET multiple = '" . ($multiple ? 1 : 0) . "', anonymous = '" . ($anonymous ? 1 : 0) . "', closes_at = '" . $closes_at . "'
         WHERE id = '" . (int) $poll['id'] . "'");
+    ws_poll_votes_release($held);
 
     // A look that came between the question and its options holds the old
     // ones: the last touch is later than the one it read, in the same second

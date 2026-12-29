@@ -215,3 +215,35 @@ PHP
 		pg_assert_same(array('waited', array('1')), array_slice($answers, 0, 2), 'one version of one number: ' . json_encode($answers));
 	}
 }
+
+function test_an_option_taken_out_while_it_is_voted_for()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$answers = pg_test_php_run(workspace_poll_votes_world() . 'require ' . var_export(__DIR__ . '/helpers/two_at_once.php', true) . ";\n" . <<<'PHP'
+$pdo->exec('ALTER TABLE ws_messages ADD edited_at INT');
+function ws_message_by_app($as_app) { return false; }
+// The change of a poll with a check that asks only what was voted for.
+function test_edit_check($viewer, $poll, $data, $as_app)
+{
+	$voted = (int) db_value('SELECT COUNT(*) FROM ws_poll_votes WHERE poll_id = ' . (int) $poll['id']);
+
+	return array('ok' => !$voted, 'error' => 'voted', 'field' => 'options', 'message' => ws_message($poll['message_id']), 'question' => 'Q', 'options' => $data['options'], 'multiple' => 0, 'anonymous' => 0, 'closes_at' => 0);
+}
+$source = str_replace("\r\n", "\n", (string) file_get_contents($pg_dir . '/includes/workspace/interact.php'));
+preg_match('/^function ws_poll_edit\(.*?^\}/ms', $source, $found);
+eval(preg_replace('/^\s*require_once\(.*$/m', '', str_replace(array('function ws_poll_edit(', 'ws_poll_edit_check(', 'ws_poll_part_sql($option)', 'mysqli_insert_id(db::$con)', 'ws_poll_ask_tags('), array('function test_poll_edit(', 'test_edit_check(', "''", '$GLOBALS["pdo"]->lastInsertId()', 'array('), $found[0])));
+$viewer = array('id' => 4, 'role' => 1, 'member' => true);
+$said = array();
+$vote = function () use (&$said) { $done = ws_poll_vote_write(2, 5, 0, array(21), null, ''); $said['vote'] = $done['ok'] ? 'kept' : $done['field']; };
+$edit = function () use (&$said, $viewer) { $done = test_poll_edit($viewer, db_item('SELECT * FROM ws_polls WHERE id = 2'), array('options' => array(array('id' => 22, 'label' => 'Other')))); $said['edit'] = $done['ok'] ? 'changed' : $done['error']; };
+$gone = 'SELECT COUNT(*) FROM ws_poll_votes WHERE poll_id = 2 AND option_id NOT IN (SELECT id FROM ws_poll_options)';
+$out = array('edit' => array(test_at_once('/^DELETE FROM ws_poll_options/', $edit, $vote), (int) db_value($gone), $said));
+echo json_encode($out);
+PHP
+	);
+
+	pg_assert_same(array('waited', 0, array('edit' => 'changed', 'vote' => 'option_ids')), $answers['edit'] ?? null, 'the vote is told the option is gone: ' . json_encode($answers));
+}
