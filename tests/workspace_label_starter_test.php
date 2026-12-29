@@ -166,3 +166,23 @@ function test_workspace_label_starter_retry_skips_made()
 
 	pg_assert_same(array('sent' => array('Content'), 'made' => 'Content'), $out, 'a label the channel holds is not sent again');
 }
+
+// A label a colleague put on the task while it was open was lost when the
+// picker sent the whole set it knew.
+function test_workspace_label_picker_sends_what_changed()
+{
+	$out = workspace_label_starter_node("out = L.moved ? [L.moved([1, 2], [1, 2, 3]), L.moved([1, 2], [2]), L.moved([], [4]), L.moved([5], [5])] : null;");
+
+	if ($out !== null || function_exists('exec')) {
+		pg_assert_same(array(
+			array('add' => 3, 'remove' => 0),
+			array('add' => 0, 'remove' => 1),
+			array('add' => 4, 'remove' => 0),
+			array('add' => 0, 'remove' => 0),
+		), $out, 'the label put on or taken off, not the set');
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_labels.js');
+	pg_assert_false(strpos($source, 'labels: chosen') !== false, 'the picker never writes the whole set');
+	pg_assert_same(array(1, 2, 3), ws_task_labels_moved(array(1, 2), 3, 0), 'the colleague\'s label (2) stays beside the new one');
+}

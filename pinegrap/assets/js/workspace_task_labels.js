@@ -269,7 +269,17 @@
         });
     }
 
-    // Writes the task's labels, then draws the page again from the stored
+    // What a press in the picker changed: the label put on and the one taken
+    // off (0 for none), never the whole set, so a label a colleague put on
+    // the task since it was opened stays. Pure.
+    function moved(before, chosen) {
+        return {
+            add: chosen.filter(function (id) { return before.indexOf(id) === -1; })[0] || 0,
+            remove: before.filter(function (id) { return chosen.indexOf(id) === -1; })[0] || 0
+        };
+    }
+
+    // Writes the change, then draws the page again from the stored
     // task with the picker open; a refusal says the store's sentence under
     // the row.
     function save(ctx, parts, chosen, words) {
@@ -277,7 +287,7 @@
         var task = ctx.task;
         var drawer = ctx.drawer;
 
-        h.api('ws_task_labels', { task_id: task.id, labels: chosen }).then(function () {
+        h.api('ws_task_labels', Object.assign({ task_id: task.id }, moved(ids(task.labels), chosen))).then(function () {
             return h.api('ws_task_get', { task_id: task.id });
         }).then(function (got) {
             if (parts.stillShown(drawer, task.id)) {
@@ -748,6 +758,6 @@
 
     window.PGWsTaskLabels = {
         chips: chips, dots: dots, row: row, float: float, filter: filter, makeButton: makeButton,
-        toneClass: toneClass, ids: ids, starterLeft: starterLeft, emptyLine: emptyLine, makeStarter: makeStarter
+        toneClass: toneClass, ids: ids, moved: moved, starterLeft: starterLeft, emptyLine: emptyLine, makeStarter: makeStarter
     };
 }());

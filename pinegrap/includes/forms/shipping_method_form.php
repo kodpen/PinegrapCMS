@@ -1258,19 +1258,21 @@ function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = 
                                             <div class="form-text" id="description_help">' . lang('Shown under the name at checkout, such as the delivery time.') . '</div>
                                         </div>
                                         <div class="col-12 my-3">
-                                            <div class="col-12 md:col-6 xl:col-4">
-                                                <div class=" border-1 border rounded-4 p-3 m-1">
-                                                    <label class="form-label" for="base_rate">' . lang('Base Rate') . '</label>
-                                                    <label class="form-control form-adorn form-adorn-end">
-                                                        <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                        <input value="' . $value('base_rate') . '" type="text" name="base_rate" id="base_rate" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" aria-describedby="base_rate_help" />
-                                                    </label>
-                                                    <div class="form-text" id="base_rate_help">' . h($fee_help['base_rate']) . '</div>
-                                                    <div class="form-field mt-3">
-                                                        <div class="switch"><input class="collapse-switcher" type="checkbox" id="variable_base_rate" name="variable_base_rate" value="1"' . $checked('variable_base_rate') . ' data-bs-target="#base_rate_rows" aria-describedby="variable_base_rate_help"/></div>
-                                                        <label class="text-wrap" for="variable_base_rate">' . lang('Enable variable base rate') . '</label>
+                                            <div class="row">
+                                                <div class="col-12 md:col-6 xl:col-4">
+                                                    <div class="border-1 border rounded-4 p-3 m-1">
+                                                        <label class="form-label" for="base_rate">' . lang('Base Rate') . '</label>
+                                                        <label class="form-control form-adorn form-adorn-end">
+                                                            <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
+                                                            <input value="' . $value('base_rate') . '" type="text" name="base_rate" id="base_rate" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" aria-describedby="base_rate_help" />
+                                                        </label>
+                                                        <div class="form-text" id="base_rate_help">' . h($fee_help['base_rate']) . '</div>
+                                                        <div class="form-field mt-3">
+                                                            <div class="switch"><input class="collapse-switcher" type="checkbox" id="variable_base_rate" name="variable_base_rate" value="1"' . $checked('variable_base_rate') . ' data-bs-target="#base_rate_rows" aria-describedby="variable_base_rate_help"/></div>
+                                                            <label class="text-wrap" for="variable_base_rate">' . lang('Enable variable base rate') . '</label>
+                                                        </div>
+                                                        <div class="form-text" id="variable_base_rate_help">' . lang('Another rate from an order subtotal on; a rate of 0 there is free shipping over that amount.') . '</div>
                                                     </div>
-                                                    <div class="form-text" id="variable_base_rate_help">' . lang('Another rate from an order subtotal on; a rate of 0 there is free shipping over that amount.') . '</div>
                                                 </div>
                                             </div>
                                             <div class="collapse popover fade bs-popover-bottom p-0 mb-3 mt-1" id="base_rate_rows">
