@@ -58,6 +58,7 @@
 - api-calendar-reserved-places.md: External API, reserved_places: how many places of a calendar event are reserved, answered by its deletes and by a change that moves it, dry runs too
 - api-calendar-writes.md: Calendar create, rename, delete over the API (calendars:write) through fn/calendar_writes.php shared with the screens; role-3 rules, name_taken, calendar_has_events
 - api-calendars-hunt.md: Bug hunt of the external API calendars and events (includes/api/resources/calendars.php, 2026-12-05, PR #13609): the three faults fixed and what read clean
+- api-called-not-declared-hunt.md: Campaigns, webhooks, repricing, purchase orders, submissions, addresses and Workspace records called on a sandbox, each answer sent back: what was mended, what is no fault
 - api-campaign-create.md: POST /campaigns (plain-text draft) and POST /campaigns/{id}/schedule through the create screen's recipient pick and insert (fn/email_campaign_create.php); why HTML is not offered
 - api-campaign-profiles.md: /campaigns/profiles CRUD (#6353): shared write path, owner access checks, profiles turned into flows (#13569), partial updates, schedule time, refusals, user-role rows
 - api-cart-quotes-key-codes-hunt.md: Bug hunt of the external API's cart quotes and key codes (2026-12-22, #17705): a date in milliseconds, a price on a quote's line; what read clean, what was left
