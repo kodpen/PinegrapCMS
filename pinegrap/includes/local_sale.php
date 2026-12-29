@@ -1910,7 +1910,11 @@ function local_sale_complete($user, $input)
     // What the operator picked is remembered for the next sale: the till and
     // the way people pay rarely change between two customers.
     $pay_method = (string) $res['result']['method'];
-    $_SESSION['ecommerce']['local_sale_payment'] = array('method' => local_sale_next_method($pay_method), 'till' => (int) ($input['pay_till'] ?? 0));
+    $_SESSION['ecommerce']['local_sale_payment'] = array(
+        'method' => local_sale_next_method($pay_method),
+        'till' => (int) ($input['pay_till'] ?? 0),
+        'switched' => (local_sale_next_method($pay_method) !== $pay_method),
+    );
 
     return $res;
 }
@@ -1947,6 +1951,47 @@ function local_sale_log_tax_exempt($result, $by)
 function local_sale_next_method($method)
 {
     return in_array((string) $method, array('split', 'later'), true) ? 'cash' : (string) $method;
+}
+
+/**
+ * The till the next sale starts on: the remembered one, unless the way of
+ * paying went back to another ('split' to cash) and that till cannot hold it.
+ * Else the first till of the kind, so cash is not recorded at the bank only
+ * because the bank account stands first. Pure.
+ *
+ * @param array  $tills    local_sale_tills()
+ * @param string $method   the way of paying the sale starts from
+ * @param int    $wanted   the remembered till, 0 for none
+ * @param bool   $switched whether the method is not the last sale's own
+ * @return int  0 without a till
+ */
+function local_sale_start_till(array $tills, $method, $wanted, $switched)
+{
+    // The same table as add_order.js (tillKinds).
+    $kinds = array(
+        'cash' => array('cash'),
+        'card' => array('pos', 'credit_card', 'bank'),
+        'transfer' => array('bank'),
+        'cheque' => array('cash', 'bank'),
+        'other' => array('cash', 'bank', 'pos', 'credit_card'),
+    );
+    $kinds = $kinds[$method] ?? $kinds['other'];
+
+    foreach ($tills as $till) {
+        if (((int) $till['id'] === (int) $wanted) && (!$switched || in_array($till['kind'], $kinds, true))) {
+            return (int) $till['id'];
+        }
+    }
+
+    foreach ($kinds as $kind) {
+        foreach ($tills as $till) {
+            if ($till['kind'] === $kind) {
+                return (int) $till['id'];
+            }
+        }
+    }
+
+    return $tills ? (int) $tills[0]['id'] : 0;
 }
 
 /**
@@ -2557,6 +2602,7 @@ function local_sale_render_pay($user)
         if (($default_till <= 0) && defined('ERP_DEFAULT_CASH_ACCOUNT_ID')) {
             $default_till = (int) ERP_DEFAULT_CASH_ACCOUNT_ID;
         }
+        $default_till = local_sale_start_till($tills, $method, $default_till, !empty($remembered['switched']));
         $options = '';
         foreach ($tills as $till) {
             $options .= '<option value="' . (int) $till['id'] . '" data-kind="' . h($till['kind']) . '"' . (((int) $till['id'] === $default_till) ? ' selected' : '') . '>' . h($till['name']) . '</option>';
