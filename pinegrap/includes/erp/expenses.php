@@ -741,6 +741,13 @@ function erp_expenses_period($from, $to)
         ORDER BY e.expense_date ASC, e.id ASC");
 }
 
+// The category filter of the "No category" line: the expenses erp_expense_totals()
+// counts there, those with no category and those whose category is gone. 0 is
+// every category.
+if (!defined('ERP_EXPENSE_NO_CATEGORY')) {
+    define('ERP_EXPENSE_NO_CATEGORY', -1);
+}
+
 /**
  * The WHERE of a list or a total, over erp_expenses e.
  *
@@ -760,6 +767,8 @@ function erp_expenses_where($filters)
     }
     if ((int) ($filters['category_id'] ?? 0) > 0) {
         $parts[] = "e.category_id = '" . (int) $filters['category_id'] . "'";
+    } elseif ((int) ($filters['category_id'] ?? 0) === ERP_EXPENSE_NO_CATEGORY) {
+        $parts[] = 'NOT EXISTS (SELECT 1 FROM erp_expense_categories known WHERE known.id = e.category_id)';
     }
 
     $status = (string) ($filters['status'] ?? '');
@@ -784,7 +793,8 @@ function erp_expenses_where($filters)
 /**
  * Totals of a period by category, cancelled expenses left out. Amounts are
  * in the base currency; cost is what the expense costs the store: the net,
- * plus the VAT when it is not taken back.
+ * plus the VAT when it is not taken back. An expense whose category is gone
+ * counts in the one "No category" line, category_id 0.
  *
  * @param string $from
  * @param string $to
@@ -799,7 +809,7 @@ function erp_expense_totals($from, $to)
         return $result;
     }
 
-    foreach ((array) db_items("SELECT e.category_id, c.name AS category_name, c.code AS category_code,
+    foreach ((array) db_items("SELECT COALESCE(c.id, 0) AS category_id, c.name AS category_name, c.code AS category_code,
             COUNT(*) AS count,
             SUM(e.net_base) AS net,
             SUM(e.tax_base) AS tax,
@@ -810,7 +820,7 @@ function erp_expense_totals($from, $to)
         LEFT JOIN erp_expense_categories c ON c.id = e.category_id
         WHERE e.status <> 'cancelled'
           AND e.expense_date BETWEEN '" . escape((string) $from) . "' AND '" . escape((string) $to) . "'
-        GROUP BY e.category_id, c.name, c.code
+        GROUP BY COALESCE(c.id, 0), c.name, c.code
         ORDER BY SUM(e.total_base) DESC") as $row) {
 
         $line = array(
