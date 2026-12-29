@@ -1088,7 +1088,8 @@ function pg_auto_campaign_translated()
 
 /**
  * The words before the preferences link that the send adds to a plain-text
- * commercial campaign, in the language of the order it is about.
+ * commercial campaign, in the language of the order it is about, else in the
+ * site's: the job and the staff who send it speak the panel's.
  *
  * @param int $email_campaign_id
  * @return string
@@ -1101,9 +1102,10 @@ function pg_auto_campaign_preferences_label($email_campaign_id)
 
     if (!isset($labels[$email_campaign_id])) {
         $order_id = (int) db_value("SELECT order_id FROM email_campaigns WHERE id = '" . $email_campaign_id . "'");
-        $labels[$email_campaign_id] = pg_auto_campaign_lang($order_id, function () {
+        $label = function () {
             return lang('Update email preferences or unsubscribe');
-        });
+        };
+        $labels[$email_campaign_id] = ($order_id > 0) ? pg_auto_campaign_lang($order_id, $label) : pg_site_lang($label, true);
     }
 
     return $labels[$email_campaign_id];
@@ -1601,7 +1603,9 @@ function pg_mail_organization_html($organization, $between = "\n")
 /**
  * What a commercial HTML mail's footer says: the organization's name and
  * address and, with a preferences address, the links to update e-mail
- * preferences or unsubscribe. Pure.
+ * preferences or unsubscribe, in the language the reader's mail is held in,
+ * else the site's: the member of staff or the job that makes it speaks the
+ * panel's.
  *
  * @param array  $organization    pg_mail_organization()
  * @param string $preferences_url the preferences screen's address, HTML
@@ -1614,7 +1618,9 @@ function pg_mail_commercial_content_html($organization, $preferences_url)
     $html = pg_mail_organization_html($organization) . '<br>';
 
     if ((string) $preferences_url !== '') {
-        $html .= '<a href="' . $preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>';
+        $html .= pg_site_lang(function () use ($preferences_url) {
+            return '<a href="' . $preferences_url . '" style="color: #666666">' . lang('Update email preferences') . '</a>' . lang(' or ') . '<a href="' . $preferences_url . '" style="color: #666666">' . lang('unsubscribe') . '</a><br>';
+        }, true);
     }
 
     return $html;
@@ -1959,7 +1965,7 @@ function pg_auto_campaigns_write($properties)
             // get URL for page
             $page_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_email_campaign.php?r=<reference_code></reference_code>';
             $footer = '<div class="software_email_footer" style="font-family: arial; font-size: 11px; color: #666666; text-align: center; background-color: #ffffff; padding: 5px; margin-top: 15px">
-				    <a href="' . $page_url . '" style="color: #666666">' . lang('View this email at our site') . '</a><br>
+				    <a href="' . $page_url . '" style="color: #666666">' . pg_site_lang(function () { return lang('View this email at our site'); }, true) . '</a><br>
 				    ' . $commercial_content . '
 				</div>
 				</body>';
@@ -3025,9 +3031,15 @@ function email($properties)
         return $sent;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/mail/recipients.php');
     pg_mail_last_error('');
     pg_mail_last_error_permanent(false);
+    pg_mail_last_delivered(array());
     pg_smtp_tls_last_repair('');
+
+    // The addresses nothing can be sent to, left out so the others get the
+    // message: address => reason.
+    $left_out = array();
 
     // Set while the message is checked against what it was given: a failure
     // there is in the stored properties, so sending again fails the same way.
@@ -3184,33 +3196,21 @@ function email($properties)
                 : pg_log_lang(array('string' => 'The message has no content.')));
         }
 
-        // Addresses: PHPMailer throws on one it refuses.
+        // Addresses. One PHPMailer refuses is left out; the message fails
+        // when no main recipient is left.
         $permanent = true;
 
-        // Recipients
-        if (is_array($to)) {
-            foreach ($to as $addr) {
-                $mail->addAddress($addr);
-            }
-        } else {
-            $mail->addAddress($to, $to_name);
+        $refusal = pg_mail_add_people($mail, 'addAddress', $to, is_array($to) ? '' : $to_name, $left_out);
+
+        if ($refusal) {
+            throw $refusal;
         }
 
-        if (is_array($cc)) {
-            foreach ($cc as $ccAddr) {
-                $mail->addCC($ccAddr);
-            }
-        } elseif (!empty($cc)) {
-            $mail->addCC($cc);
-        }
+        pg_mail_add_people($mail, 'addCC', $cc, '', $left_out);
+        pg_mail_add_people($mail, 'addBCC', $bcc, '', $left_out);
 
-        if (is_array($bcc)) {
-            foreach ($bcc as $bccAddr) {
-                $mail->addBCC($bccAddr);
-            }
-        } elseif (!empty($bcc)) {
-            $mail->addBCC($bcc);
-        }
+        // Those who have it from an earlier attempt (pg_mail_with_delivered()).
+        $mail->passBy((array) ($properties['delivered'] ?? array()));
 
         $header_from = $from_email_address;
         $header_reply_to = $reply_to;
@@ -3237,9 +3237,7 @@ function email($properties)
                 $mail->addCustomHeader(pg_mail_bounce_header_name(), $bounce_way['header']);
             }
         }
-        if (!empty($header_reply_to)) {
-            $mail->addReplyTo($header_reply_to);
-        }
+        pg_mail_add_people($mail, 'addReplyTo', $header_reply_to, '', $left_out);
 
         $permanent = false;
 
@@ -3359,6 +3357,8 @@ function email($properties)
                 throw new Exception($delivery['error']);
             }
 
+            pg_mail_after_partly_sent($properties, $mail, $left_out);
+
             return true;
         }
 
@@ -3384,6 +3384,8 @@ function email($properties)
                     pg_mail_last_sent_mime('');
                 }
             }
+
+            pg_mail_after_partly_sent($properties, $mail, $left_out);
 
             return true;
         }
@@ -3423,6 +3425,10 @@ function email($properties)
 
         if ($sent && !empty($properties['keep_mime'])) {
             pg_mail_last_sent_mime($mail->getSentMIMEMessage());
+        }
+
+        if ($sent) {
+            pg_mail_after_partly_sent($properties, $mail, $left_out);
         }
 
         return $sent;
@@ -3484,6 +3490,7 @@ function email($properties)
         // own and resets the values.
         pg_mail_last_error($error);
         pg_mail_last_error_permanent($permanent);
+        pg_mail_last_delivered($mail->takenRecipients());
 
         return false;
     }

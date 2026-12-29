@@ -906,7 +906,7 @@ function pg_proto_verdict_receipt($link, $row, $page_name)
     // the page they answered on.
     $words = pg_site_lang(function () use ($row, $page_name, $design, $token) {
         return pg_proto_verdict_receipt_words($row, $page_name, ($design !== null) ? $design : '',
-            date('Y-m-d', (int) $row['created_at']), ($token !== '') ? pg_proto_link_url($token) : '');
+            prepare_form_data_for_output(date('Y-m-d', (int) $row['created_at']), 'date', false), ($token !== '') ? pg_proto_link_url($token) : '');
     }, true);
 
     return (bool) email(array(
