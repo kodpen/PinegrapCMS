@@ -84,3 +84,89 @@ function test_accented_letters_account_import_headings()
 
 	pg_assert_same(0, erp_import_parse_is_person('Société'), 'a company');
 }
+
+// What the Workspace compares on the server.
+function test_accented_letters_workspace_folds()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screens.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+
+	pg_assert_same('reunion elise', ws_command_fold('RÉUNION Élise'), 'a typed command');
+	pg_assert_same('gorev isik', ws_command_fold('Görev IŞIK'), 'Turkish as before');
+	pg_assert_same('parametres espana', ws_talk_screens_fold('Paramètres ESPAÑA'), 'the screens an assistant finds');
+
+	$people = array();
+
+	foreach (array('Zoé', 'Émile', 'Emma', 'Ñuria', 'Élise', 'Edith', 'Oscar', 'Nadia', 'Çağla', 'Cem', 'Dora') as $i => $name) {
+		$people[] = array('id' => $i + 1, 'name' => $name);
+	}
+
+	pg_assert_same(array('Cem', 'Çağla', 'Dora', 'Edith', 'Élise', 'Émile', 'Emma', 'Nadia', 'Ñuria', 'Oscar', 'Zoé'),
+		array_column(ws_palette_people_order($people, array()), 'name'), 'the people of an @ search');
+}
+
+// The browser's folds: the Workspace's own, its copy for the saved replies
+// and the one of the flows' dialog give the same.
+function test_accented_letters_browser_folds()
+{
+	$code = 1;
+	$out = array();
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$words = array('Élise', 'E' . "\u{301}" . 'LISE', 'Forêt à Noël', 'ESPAÑA', 'Œuvre', 'Łódź', 'IŞIK', 'İade', 'Çağrı', 'Kâğıt');
+	$expected = array('elise', 'elise', 'foret a noel', 'espana', 'oeuvre', 'lodz', 'isik', 'iade', 'cagri', 'kagit');
+
+	foreach (array('workspace.js' => 'foldText', 'workspace_replies.js' => 'foldText', 'workspace_flow_quick.js' => 'fold') as $name => $function) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $name);
+		pg_assert_true(preg_match('/^    function ' . $function . '\(value\) \{.*?^    \}$/ms', $source, $match) === 1, $name . ' has ' . $function . '()');
+
+		$file = tempnam(sys_get_temp_dir(), 'pgfold');
+		file_put_contents($file, "var window = {};\n" . $match[0] . "\nconsole.log(JSON.stringify(" . json_encode($words) . '.map(' . $function . ')));');
+		$out = array();
+		@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+		unlink($file);
+
+		pg_assert_same($expected, json_decode(implode("\n", $out), true), $name);
+	}
+}
+
+// The letters a search found are marked where they stand in the text as it
+// was written, though œ folds to two letters and a loose accent to none.
+function test_accented_letters_marks_stand_on_their_letters()
+{
+	$code = 1;
+	$out = array();
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$cut = '';
+
+	foreach (array('foldText', 'hashMarked') as $function) {
+		pg_assert_true(preg_match('/^    function ' . $function . '\([^)]*\) \{.*?^    \}$/ms', $source, $match) === 1, $function . '()');
+		$cut .= $match[0] . "\n";
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgfold');
+	file_put_contents($file, <<<'JS'
+var document = {
+    createDocumentFragment: function () { return { text: '', appendChild: function (node) { this.text += node; } }; },
+    createTextNode: function (text) { return text; }
+};
+function el(tag, look, text) { return '[' + text + ']'; }
+JS
+		. "\n" . $cut . "console.log(JSON.stringify([hashMarked('Bœuf, œuvres d\\u2019Élise', ['oeuvres', 'elise']).text, hashMarked('E\\u0301lise', 'e').text, hashMarked('Œuvre', 'uv').text, hashMarked('Emma', 'x').text]));");
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	pg_assert_same(array("Bœuf, [œuvres] d\u{2019}[Élise]", "[E\u{301}]lis[e]", 'Œ[uv]re', 'Emma'), json_decode(implode("\n", $out), true));
+}

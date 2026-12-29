@@ -70,13 +70,12 @@
 
     // ── Reading the catalogue (pure) ────────────────────────────────────
 
-    // A text as a search compares it: lower case, Turkish letters as their
-    // plain twins, as the Workspace's own search (foldText()).
+    // A text as a search compares it: lower case, marked Latin letters as
+    // their plain twins, as the Workspace's own search (foldText()).
     function fold(value) {
-        return String(value || '').toLocaleLowerCase('tr')
-            .replace(/ı/g, 'i').replace(/̇/g, '').replace(/ş/g, 's').replace(/ğ/g, 'g')
-            .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c')
-            .replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u');
+        return String(value || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/ı/g, 'i').replace(/ł/g, 'l').replace(/đ/g, 'd').replace(/ø/g, 'o')
+            .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ß/g, 'ss').normalize('NFC');
     }
 
     function areas(quick) {
