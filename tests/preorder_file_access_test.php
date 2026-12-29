@@ -188,3 +188,20 @@ function test_preorder_open_orders_are_read_from_the_products()
 
 	pg_assert_contains('FROM products STRAIGHT_JOIN order_items ON order_items.product_id = products.id STRAIGHT_JOIN orders FORCE INDEX (PRIMARY)', $sql, 'the order of the tables');
 }
+
+// An access column that is not set counts as no.
+function test_preorder_access_none_reads_unset_columns_as_no()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$pdo = pg_test_sqlite(array());
+	$pdo->exec('CREATE TABLE products (id INT, grant_private_access INT, private_folder INT, send_to_page INT)');
+	$pdo->exec('INSERT INTO products VALUES (1, NULL, NULL, NULL), (2, 0, 0, 0), (3, 1, NULL, NULL), (4, 1, 0, 0), (5, 1, 7, NULL), (6, 1, NULL, 9), (7, 0, 7, 0), (8, NULL, 7, 0)');
+	$ids = $pdo->query('SELECT id FROM products WHERE ' . pg_preorder_access_none_sql() . ' ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+
+	pg_assert_same(array(1, 2, 3, 4, 7, 8), array_map('intval', $ids), 'every product that gives no access');
+	pg_assert_contains('pg_preorder_access_none_sql()', pg_test_function_source('pg_preorder_access_none_close'), 'the closing asks it');
+}

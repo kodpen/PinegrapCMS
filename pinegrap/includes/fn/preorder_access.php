@@ -261,6 +261,16 @@ function pg_preorder_files_open($product_id = 0, $after = 0)
 }
 
 /**
+ * A product that gives no access; a column that is not set counts as no.
+ *
+ * @return string
+ */
+function pg_preorder_access_none_sql()
+{
+    return '((IFNULL(products.grant_private_access, 0) <> 1) OR ((IFNULL(products.private_folder, 0) = 0) AND (IFNULL(products.send_to_page, 0) = 0)))';
+}
+
+/**
  * Lines sold on pre-order of a product that is out and gives no access are
  * done: a folder the shop adds to the product later is for the buyers from
  * then on. Without a product, those that came out in the last week.
@@ -279,7 +289,7 @@ function pg_preorder_access_none_close($product_id, $today)
         STRAIGHT_JOIN order_items ON order_items.product_id = products.id
         SET order_items.access_from = '" . e($today) . "'
         WHERE " . $products . "
-            AND ((products.grant_private_access <> '1') OR ((products.private_folder = 0) AND (products.send_to_page = 0)))
+            AND " . pg_preorder_access_none_sql() . "
             AND (order_items.access_from IS NULL)
             AND NOT " . pg_preorder_line_waits_sql($today) . "
             AND (order_items.preorder_date IS NOT NULL)");
