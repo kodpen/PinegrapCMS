@@ -55,7 +55,7 @@ $pdo->exec("CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY AUTOINCREMENT, r
 $pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER, agent TEXT, status TEXT, requested_by INTEGER, note_text TEXT DEFAULT '', message_id INTEGER, mcp_task_note TEXT, tokens_in INTEGER, tokens_out INTEGER, created_at INTEGER)");
 $pdo->exec("CREATE TABLE ws_assist_items (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER, record_type TEXT, record_id INTEGER, title TEXT, position INTEGER)");
 $pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER, start_key TEXT)");
-$pdo->exec("CREATE TABLE ws_site_keeper_wakes (id INTEGER, job_id INTEGER, note TEXT DEFAULT '', outside INTEGER DEFAULT 0, chain INTEGER DEFAULT 0, due_at INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE ws_site_keeper_wakes (id INTEGER, job_id INTEGER, duty TEXT DEFAULT '', matter TEXT DEFAULT '', note TEXT DEFAULT '', outside INTEGER DEFAULT 0, chain INTEGER DEFAULT 0, due_at INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, assist_job_id INTEGER)");
 $pdo->exec("CREATE TABLE ws_site_keepers (id INTEGER, living INTEGER, state TEXT, assistant TEXT, permission TEXT, share INTEGER, report TEXT, allowed_by INTEGER, allowed_at INTEGER, created_by INTEGER, created_at INTEGER, updated_by INTEGER, updated_at INTEGER, ended_at INTEGER)");
 $pdo->prepare("INSERT INTO ws_site_keepers VALUES (3, 1, 'set_up', 'ai', ?, 30, ?, 7, 1000, 7, 1000, 7, 1000, 0)")->execute(array(json_encode(array('v' => 1, 'allowed' => array('v' => 1, 'assistant' => 'ai', 'report_to' => array('out@else.example'), 'duties' => array()))), json_encode(array('to' => array('out@else.example'), 'whose' => array('out@else.example' => 0)))));
