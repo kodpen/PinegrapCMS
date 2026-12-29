@@ -105,3 +105,22 @@ function test_panel_files_importers_read_a_backslash_written_either_way()
 		pg_assert_same(0, substr_count($source, 'fgetcsv($handle'), $file . ' has no reader of one way alone');
 	}
 }
+
+// A workbook's text loses the CSV's guard, but a text that itself starts with
+// an apostrophe and a sign keeps one: the import takes one off.
+function test_panel_files_workbook_keeps_a_text_that_starts_with_an_apostrophe_and_a_sign()
+{
+	foreach (array("'=quoted", "''-5", '=SUM(A1)', '+90 532', "'plain", '-') as $text) {
+		$cell = pg_list_excel_cell(pg_csv_formula_guard($text), 'text', ',', 'day_month');
+		pg_assert_same($text, pg_csv_formula_unguard($cell), $text);
+	}
+
+	$path = tempnam(sys_get_temp_dir(), 'pgpf');
+	pg_products_export_sheet(array('headings' => array('name', 'details'), 'rows' => array(array("'=quoted", '=SUM(A1)')), 'count' => 1), $path);
+	$sheet = (string) file_get_contents($path);
+	unlink($path);
+	pg_assert_contains(">''=quoted</t>", $sheet, 'the products workbook');
+	pg_assert_contains('>=SUM(A1)</t>', $sheet, 'and a formula as typed');
+
+	pg_assert_same('=SUM(A1)', pg_list_excel_cell("'=SUM(A1)", 'text', ',', 'day_month'), 'a formula is shown as typed');
+}
