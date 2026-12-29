@@ -25,6 +25,7 @@ description: The Site keeper's strip at the foot of the new dashboard's greeting
 
 ## What does it cost?
 - Measured on a sandbox (12 loads each, PR #23538): not offered 1 query more (the licence row that tells it), not set up 2, paused 5, running with 2 duties 21 and 3 ms, with 20 duties 38 and 10 ms (confirmed 1, 2026-12-29).
+- The reason adds (PR #23623, 9 loads each, 3 duties): at work 5 queries (139 to 144 for the whole request), a spent share 1, a paused assistant or one without its key 1 fewer, as the day's figures are not read then; the time stayed within the noise. Not set up, and anybody but an administrator: none.
 - What grows is `ws_site_keeper_next_wakes()`: one query for each live duty, at most 20 (`WS_KEEPER_DUTIES_MAX`).
 
 ## What holds it?
