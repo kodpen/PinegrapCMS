@@ -218,6 +218,7 @@ function ws_api_customer_account_present($row)
         'status'       => (string) $row['status'],
         'balance'      => api_money($row['balance']),
         'balance_text' => (string) $row['balance_text'],
+        'deposit_text' => (string) $row['deposit_text'],
     );
 }
 
@@ -230,6 +231,7 @@ function ws_api_customer_account_schema()
         'status'       => 'string',
         'balance'      => 'integer',
         'balance_text' => 'string',
+        'deposit_text' => 'string',
     );
 }
 

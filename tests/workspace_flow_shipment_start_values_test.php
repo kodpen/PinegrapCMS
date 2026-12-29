@@ -41,10 +41,12 @@ function workspace_flow_shipment_start_values_test_event($values = array())
 
 // A text as a flow's e-mail box sends it: the event kept for the flow, the
 // start's values of its run, the ^^fields^^ filled.
-function workspace_flow_shipment_start_values_test_mail($text, $event, $payload, $names)
+function workspace_flow_shipment_start_values_test_mail($text, $event, $payload, $names, $still_to_come = '')
 {
 	$kept = pg_event_workspace_payload($event, $payload, 'pg_contact_of_address', function ($ship_to_ids) use ($names) {
 		return $names[$ship_to_ids[0]] ?? '';
+	}, function () use ($still_to_come) {
+		return $still_to_come;
 	});
 	$start = ws_step_trigger_values(array('trigger' => 'event', 'event' => $event, 'event_payload' => json_decode(json_encode($kept), true)), true);
 
@@ -85,10 +87,13 @@ function test_workspace_flow_shipment_start_values_kept_for_the_flow()
 
 		return 'Ava Miller';
 	};
+	$waits_of = function () {
+		return '1 × Mug';
+	};
 	$payload = workspace_flow_shipment_start_values_test_event();
 
 	foreach (array('order.shipped', 'order.delivered') as $event) {
-		pg_assert_same($payload + array('recipient_names' => 'Ava Miller'), pg_event_workspace_payload($event, $payload, 'pg_contact_of_address', $names_of), $event . ': the rest as announced');
+		pg_assert_same($payload + array('recipient_names' => 'Ava Miller', 'still_to_come' => '1 × Mug'), pg_event_workspace_payload($event, $payload, 'pg_contact_of_address', $names_of, $waits_of), $event . ': the rest as announced');
 	}
 
 	pg_assert_same(array(array(11), array(11)), $asked, 'asked of the address the event is about');
@@ -102,6 +107,7 @@ function test_workspace_flow_shipment_start_values_webhook_names_nobody()
 
 	foreach (array('order.shipped', 'order.delivered') as $event) {
 		pg_assert_false(strpos(json_encode(api_webhook_event_payloads()[$event]), 'recipient_names'), $event);
+		pg_assert_false(strpos(json_encode(api_webhook_event_payloads()[$event]), 'still_to_come'), $event);
 	}
 }
 
@@ -145,16 +151,18 @@ function test_workspace_flow_shipment_start_values_new_site_profile_converts()
 		pg_assert_same(1, count($plan['flows']), $language);
 
 		$body = $profile['body'];
-		$campaign = function ($payload, $names) use ($body) {
+		$campaign = function ($payload, $names, $still_to_come) use ($body) {
 			return replace_variables(array('content' => $body, 'format' => 'plain_text', 'fields' => array(
 				array('name' => 'order_number', 'data' => $payload['order_number']), array('name' => 'tracking_numbers', 'data' => $payload['tracking_numbers_text']),
-				array('name' => 'tracking_url', 'data' => $payload['tracking_url']), array('name' => 'recipient_names', 'data' => $names))));
+				array('name' => 'tracking_url', 'data' => $payload['tracking_url']), array('name' => 'recipient_names', 'data' => $names),
+				array('name' => 'still_to_come', 'data' => $still_to_come))));
 		};
 
 		foreach (array(array($sent, 'Ava Miller'), array($sent, ''), array($unnumbered, 'محمد علي'), array($unnumbered, '')) as $case) {
-			$mail = workspace_flow_shipment_start_values_test_mail($body, 'order.shipped', $case[0], array(11 => $case[1], 12 => 'Somebody Else'));
+			$waits = ($case[1] !== '') ? '6 × Red wine' : '';
+			$mail = workspace_flow_shipment_start_values_test_mail($body, 'order.shipped', $case[0], array(11 => $case[1], 12 => 'Somebody Else'), $waits);
 
-			pg_assert_same($campaign($case[0], $case[1]), $mail, $language . ': the flow says what the campaign said');
+			pg_assert_same($campaign($case[0], $case[1], $waits), $mail, $language . ': the flow says what the campaign said');
 			pg_assert_same(0, preg_match('/\^\^|\[\[|\|\||\]\]/', $mail), $language . ': nothing is left unfilled');
 			pg_assert_same($case[1] !== '', ($case[1] !== '') && (strpos($mail, $case[1]) !== false), $language . ': the recipient, when there are several');
 		}

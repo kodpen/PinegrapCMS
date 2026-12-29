@@ -39388,7 +39388,8 @@
     // the records they pick, options.channelId is the channel its decision
     // goes to (the card's composer), options.decision false starts the
     // decision tick unticked (the card's own tick), options.onCreated is
-    // told the new record.
+    // told the new record. What the create has to say (a product that takes
+    // over a list of one) stands over the new record's fields.
     function openRecordNew(type, options) {
         var node = offcanvas('ws-record', t('workspace'));
         var body = clear(node.querySelector('.drawer-body'));
@@ -39413,7 +39414,7 @@
                     options.onCreated(created);
                 }
 
-                openRecord(type, created.id, created.name);
+                openRecord(type, created.id, created.name, { said: quickEditSaid(created) });
             }));
         }).catch(function (error) {
             clear(body);

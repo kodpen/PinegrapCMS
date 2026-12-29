@@ -61,6 +61,21 @@ function test_ws_wtable_grid_text_rows()
 	pg_assert_same(30, ws_wtable_grid_text_rows(str_repeat("line\n", 80)));
 }
 
+// The page's notice stands behind the open drawer: the drawer that a refused
+// save comes back to says why itself, above its fields.
+function test_ws_wtable_grid_row_drawer_says_a_refusal()
+{
+	$drawer = array('action' => 'workspace_wtables.php', 'title' => 'Row 4', 'icon' => 'bi-pencil', 'form' => '<input name="x">', 'submit' => 'Save', 'delete' => '<button>Delete</button>');
+	$html = ws_wtable_grid_row_drawer($drawer + array('refused' => 'Changed <meanwhile>'));
+
+	pg_assert_contains('role="alert">Changed &lt;meanwhile&gt;</div><input name="x">', $html, 'the reason above the fields');
+	pg_assert_same(false, strpos(ws_wtable_grid_row_drawer($drawer), 'role="alert"'), 'nothing refused, nothing said');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
+	pg_assert_contains("'text'   => ws_wtable_screen_refusal_text(\$result),", $screen, 'the refusal is kept for the drawer');
+	pg_assert_contains("'refused' => (string) (\$mine['text'] ?? ''),", $screen, 'and handed to it');
+}
+
 // The row drawer: the post goes through the screen's form, Delete at the
 // left of an existing row, Save or Add at the right; no Cancel.
 function test_ws_wtable_grid_row_drawer()

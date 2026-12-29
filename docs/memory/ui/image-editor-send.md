@@ -21,7 +21,7 @@ module: image_editor
 - Then "Saved to Files > <folder>" with "Open in Files"; the channel's message stays as it is (a copy).
 
 ## How does the top bar fit a phone?
-- Under 576 px (architect, 2026-11-20): Import, Languages, Save animation, Present show their glyph only (36 px, name kept as aria-label and title); the bar's gap narrows; the file's name gives way. No sideways scroll at 390 and 360 px.
+- Under 640 px Import, Data, Languages and Present are rows of the head's ⋯ menu with icon and words (`document-head-slot-in-menu.md`). Under 576 px the bar's gap narrows; the file's name gives way. No sideways scroll at 390 and 360 px.
 - The main button shows its caller's short words there (`save.short`: "Send", "Put in place"; "Edit and send" and "Save" stay), two spans the stylesheet picks between, never "…"; the full words stay its title and aria-label.
 
 ## Where is it tested?

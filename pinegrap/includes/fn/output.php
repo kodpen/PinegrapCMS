@@ -3756,6 +3756,7 @@ function pg_account_menu($user, $options = array())
                 contacts.image AS contact_image,
                 contacts.first_name AS contact_first_name,
                 contacts.last_name AS contact_last_name,
+                contacts.business_country AS contact_country,
                 files.name AS file_name,
                 files.timestamp AS file_timestamp
             FROM user
@@ -3767,7 +3768,7 @@ function pg_account_menu($user, $options = array())
     $first_name = trim((string) ($person['contact_first_name'] ?? ''));
     $last_name = trim((string) ($person['contact_last_name'] ?? ''));
     $named = (($first_name !== '') || ($last_name !== ''));
-    $display_name = $named ? pg_person_name($first_name, $last_name) : $username;
+    $display_name = $named ? pg_person_name($first_name, $last_name, $person['contact_country'] ?? '') : $username;
 
     $picture = '';
 

@@ -289,18 +289,54 @@ function test_site_keeper_summary_knows_what_was_published()
 // The trial week's one mail: within its last day, once.
 function test_site_keeper_summary_tells_the_end_of_the_trial_week_once()
 {
-	$out = site_keeper_summary_test_run('
+	$body = '
 		$end = $noon + 86400;
 		foreach (array(array($end, $noon - 1), array($end, $noon), array($end, $noon + 60), array($end, $end), array(0, $noon), array($end + 60, $noon + 120)) as $case) { $out["why"][] = ws_keeper_trial_mail($keeper, 900, $case[0], $case[1])["why"]; }
-		$out["trial"] = $mails[0][1][2]; $out["said"] = $mails[0][1][1][0]["lines"][0];');
+		$out["trial"] = $mails[0][1][2]; $out["said"] = $mails[0][1][1][0]["lines"];';
+	$out = site_keeper_summary_test_run('define("WS_SITE_KEEPER_ALONE", true);' . $body);
+	$waits = site_keeper_summary_test_run($body);
 
-	if ($out === null) {
+	if (($out === null) || ($waits === null)) {
 		return;
 	}
 
 	pg_assert_same(array('not_due', '', 'not_due', 'not_due', 'not_due', ''), $out['why']);
 	pg_assert_true($out['trial']);
-	pg_assert_contains('It ends on 2026-03-12 12:00.', $out['said']);
+	pg_assert_same(array('It ends on 2026-03-12 12:00. From then on the Site keeper makes the changes you allowed by itself.', 'To stop that, pause it or change its permission in the panel.'), $out['said']);
+	pg_assert_same(array('It ends on 2026-03-12 12:00. For now every change waits for you on a card after that too.'), $waits['said']);
+}
+
+// A trial week whose mail never went is said ended by the next summary, once;
+// one that is told, that lasts or that never was is not.
+function test_site_keeper_summary_says_the_trial_week_ended_without_its_mail()
+{
+	$body = '
+		$end = $noon - 3600; $next = $noon + 86400;
+		$send = function ($until, $at) use ($keeper) { $GLOBALS["mails"] = array(); $done = ws_keeper_summary_send($keeper, 900, $until, $at); return array($done["why"], array_slice($GLOBALS["mails"][0][1][1][0]["lines"] ?? array(), 1)); };
+		$mail_works = false; $out["refused"] = $send($end, $noon)[0]; $mail_works = true;
+		$out["said"] = $send($end, $noon + 3600);
+		$out["again"] = $send($end, $next);
+		$out["lasts"] = $send($next + 2 * 86400, $next + 86400);
+		$out["mail"] = ws_keeper_trial_mail($keeper, 900, $next + 2 * 86400, $next + 86400 + 60)["why"];
+		$out["told"] = $send($next + 2 * 86400, $next + 2 * 86400);
+		$out["none"] = $send(0, $next + 3 * 86400);';
+	$out = site_keeper_summary_test_run('define("WS_SITE_KEEPER_ALONE", true);' . $body);
+	$waits = site_keeper_summary_test_run($body);
+
+	if (($out === null) || ($waits === null)) {
+		return;
+	}
+
+	pg_assert_same('failed', $out['refused']);
+	pg_assert_same(array('', array('Its trial week ended on 2026-03-11 11:00. The Site keeper now makes the changes you allowed by itself.')), $out['said']);
+
+	foreach (array('again', 'lasts', 'told', 'none') as $case) {
+		pg_assert_same(array('', array()), $out[$case], $case);
+	}
+
+	pg_assert_same('', $out['mail']);
+	pg_assert_same(array('', array('Its trial week ended on 2026-03-11 11:00. For now every change goes on waiting for you on a card.')), $waits['said']);
+	pg_assert_same(array('', array()), $waits['again']);
 }
 
 // Allowing a changed plan moves the row's date of the permission: what ran

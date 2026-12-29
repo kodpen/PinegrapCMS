@@ -71,9 +71,12 @@ if ($pg_sc_back && in_array($pg_sc_state, array('open', 'closed'), true) && $pg_
     }
 }
 
+// The card the subscription had is not at the service any more.
+$pg_sc_unknown = $pg_sc_row && (pg_subscriptions_card_unknown(array($pg_sc_id)) !== array());
+
 switch ($pg_sc_state) {
     case 'open':
-        $pg_sc_message = lang('Press the button below to enter a new card for your subscription on the payment service\'s page.');
+        $pg_sc_message = ($pg_sc_unknown ? pg_subscription_card_unknown_text() . ' ' : '') . lang('Press the button below to enter a new card for your subscription on the payment service\'s page.');
         break;
 
     case 'failed':
@@ -93,15 +96,21 @@ switch ($pg_sc_state) {
         break;
 
     case 'none':
-        $pg_sc_message = lang('No new card was saved, so nothing has changed: your subscription goes on with the card it had.');
+        $pg_sc_message = $pg_sc_unknown
+            ? lang('No new card was saved yet. Your subscription waits until you save your card again.')
+            : lang('No new card was saved, so nothing has changed: your subscription goes on with the card it had.');
         break;
 
     case 'waiting':
-        $pg_sc_message = lang('The payment service has not told us yet whether your new card is saved. Until then your subscription goes on with the card it had. Please check again in a few minutes.');
+        $pg_sc_message = $pg_sc_unknown
+            ? lang('The payment service has not told us yet whether your new card is saved. Please check again in a few minutes.')
+            : lang('The payment service has not told us yet whether your new card is saved. Until then your subscription goes on with the card it had. Please check again in a few minutes.');
         break;
 
     case 'service':
-        $pg_sc_message = lang('Your new card could not be taken over, so your subscription goes on with the card it had. Please enter your card once more.');
+        $pg_sc_message = $pg_sc_unknown
+            ? lang('Your new card could not be taken over. Please enter your card once more.')
+            : lang('Your new card could not be taken over, so your subscription goes on with the card it had. Please enter your card once more.');
         break;
 
     case 'expired':

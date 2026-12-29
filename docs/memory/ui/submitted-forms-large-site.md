@@ -14,7 +14,7 @@ module: form_reply, submitted_form_list
 - One submission with 2,000 comments: 7 to 3 ms on MariaDB, 9 to 3 ms on MySQL.
 
 ## How does the search box read the answers?
-- Each answer by itself: an `in` column of `pg_list_search_where()`, `EXISTS` on `form_data`; the titles of referenced records and a reference field's own box the same way. No joined text, so no server limit cuts it.
+- Each answer by itself: an `in` column of `pg_list_search_where()`, `EXISTS` on `form_data`; the titles of referenced records and a reference field's own box the same way. No joined text, so no server limit cuts it. A phone number is asked of the short answers a second time, by its digits (`phone-search-places.md`).
 - Before (#21479) it joined them with `GROUP_CONCAT()`. MySQL 8 refuses `SET SESSION group_concat_max_len = GREATEST(…)` (error 1232), silently, so what stood after the first 1,024 bytes of the answers was not found. A value for `SET` is a number, or `CAST(… AS UNSIGNED)`.
 - What it finds is otherwise the same: every word in any answer, the site's alphabet, the Turkish dots, `!word`. The joined text had a line break between two answers, so a phrase over two of them was not found before either.
 

@@ -128,6 +128,12 @@
             body.appendChild(sectionTitle(h, h.t('cust_balance'), 'bi-building', 0));
             sections.erp_accounts.forEach(function (account) {
                 body.appendChild(line(h, account.title, account.url, [account.status_label], account.balance_text));
+
+                // A deposit held in the balance, and what is owed without it;
+                // the line of a customer that is the account says it already.
+                if (account.deposit_text && String(data.customer.detail || '').indexOf(account.deposit_text) < 0) {
+                    body.appendChild(h.el('div', 'small fg-secondary py-1', account.deposit_text));
+                }
             });
             shown = true;
         }

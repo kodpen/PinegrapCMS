@@ -66,6 +66,41 @@ function ws_assist_card_state($job, $items)
 }
 
 /**
+ * Did a job end with nothing changed because something it wanted to do was not
+ * done? "Nothing to do" would say that it found no work, and "Rejected" that a
+ * person refused what the site itself set aside. Pure.
+ *
+ * @param array $job ws_assist_jobs (status, outcome, log)
+ * @return bool
+ */
+function ws_assist_nothing_held($job)
+{
+    if (((string) ($job['status'] ?? '') !== 'done') || !in_array((string) ($job['outcome'] ?? ''), array('nothing', 'rejected'), true)) {
+        return false;
+    }
+
+    $kinds = array_column(ws_assist_log_lines((string) ($job['log'] ?? '')), 'kind');
+
+    return in_array('not_done', $kinds, true) && !in_array('decided', $kinds, true);
+}
+
+/**
+ * ws_assist_card_pill() of a job, one that was held said as such. Pure but
+ * for lang().
+ *
+ * @param array  $job    ws_assist_jobs (status, outcome, log)
+ * @param string $state  ws_assist_card_state()
+ * @param array  $counts ws_assist_counts()
+ * @param bool   $made   the job proposed nothing: what it did is what it made
+ * @return array label, tone
+ */
+function ws_assist_job_pill($job, $state, $counts, $made = false)
+{
+    return ws_assist_nothing_held($job) ? array('label' => lang('Nothing was changed'), 'tone' => 'gray')
+        : ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, $made);
+}
+
+/**
  * The pill at the right of the card's head: its words and tone. Pure but
  * for lang().
  *
@@ -187,6 +222,24 @@ function ws_assist_card_number($number)
 }
 
 /**
+ * That the site's changes of the day are used up, in the one sentence every
+ * place says it with: a job's card and record, the Site keeper's report and
+ * "This week". Pure but for lang() and the setting.
+ *
+ * @param int|null $day "Changes a day" as it was then, null for the setting now
+ * @return string
+ */
+function ws_assist_day_used_said($day = null)
+{
+    if ($day === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site.php');
+        $day = ws_assist_site_settings()['changes_day'];
+    }
+
+    return lang(array('string' => 'The site\'s changes of the day are used up ({var:1}, Site Settings, Assistant jobs in flows). It goes on tomorrow.', 'vars' => ws_assist_card_number((int) $day)));
+}
+
+/**
  * Why a job ended before its list did, from its last stopped line: a
  * person's Stop, the time, the change limit, the tokens, the run. Pure but
  * for lang().
@@ -199,11 +252,13 @@ function ws_assist_card_stop_reason($log, $name = '')
 {
     $why = '';
     $of = '';
+    $day = null;
 
     foreach ((array) $log as $line) {
         if ((string) ($line['kind'] ?? '') === 'stopped') {
             $why = (string) ($line['values']['why'] ?? '');
             $of = (string) ($line['values']['of'] ?? '');
+            $day = $line['values']['day'] ?? null;
         }
     }
 
@@ -215,7 +270,7 @@ function ws_assist_card_stop_reason($log, $name = '')
             return lang('The job\'s time ran out.');
 
         case 'changes':
-            return lang('The job reached its limit of changes.');
+            return ($of === 'day') ? ws_assist_day_used_said($day) : lang('The job reached its limit of changes.');
 
         case 'made':
             return lang('The job reached its limit of made things.');
@@ -335,7 +390,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         'job_id'    => (int) $job['id'],
         'state'     => $state,
         'title'     => ($title !== '') ? $title : lang('Complete with an assistant'),
-        'pill'      => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, (int) ($job['proposed'] ?? 1) === 0),
+        'pill'      => ws_assist_job_pill($job, $state, $counts, (int) ($job['proposed'] ?? 1) === 0),
         'progress'  => null,
         'line'      => '',
         'rows'      => array(),

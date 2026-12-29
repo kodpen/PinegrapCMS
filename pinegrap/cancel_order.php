@@ -157,7 +157,7 @@ if (isset($_POST['admin_context']) && $_POST['admin_context'] === 'view_orders')
             if ($result['refund_status'] === 'refunded') {
                 $liveform_view_orders->add_notice(lang('The payment has been refunded.'));
             } elseif (!empty($result['payment_by_hand'])) {
-                $liveform_view_orders->add_notice(pg_order_refund_instruction($cancelled_order['payment_method'] ?? ''));
+                $liveform_view_orders->add_notice(pg_order_refund_instruction(pg_order_refund_way($cancelled_order)));
 
                 $cancelled_refusal = pg_order_refund_refusal_text(pg_payment_provider_name($cancelled_order), $result['refund_refusal'] ?? '');
                 if ($cancelled_refusal !== '') {
