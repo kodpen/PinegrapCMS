@@ -159,3 +159,30 @@ function test_bulk_reach_more_match_at_apply()
 	pg_assert_contains('32 records match now; the card said ' . $late['delete']['matched'], $late['delete']['error']);
 	pg_assert_true($late['delete less']['ok'], 'fewer than were agreed to');
 }
+
+// What a person wrote after the proposal is not written over by a value the
+// assistant gave for that record.
+function test_bulk_values_leave_what_changed_since()
+{
+	$ran = pg_test_bulk_reach_ran()['between'];
+
+	pg_assert_same('X|Y|Z', $ran['untouched']['brands'], 'another field changed: written');
+	pg_assert_same('X|Mine|Z', $ran['written']['brands'], 'what was written since stands');
+	pg_assert_same(array(2, 1, 0, 3), array($ran['written']['done'], $ran['written']['skipped'], $ran['written']['failed'], $ran['written']['total']));
+	pg_assert_contains('#2', implode(' ', $ran['written']['errors']), 'the record is named');
+	pg_assert_same(array(2, 1, array()), array($ran['same']['done'], $ran['same']['skipped'], $ran['same']['errors']), 'it holds the value already: nothing to say');
+}
+
+// A record the card named that is gone by Apply is counted and said.
+function test_bulk_named_records_gone_are_counted()
+{
+	$ran = pg_test_bulk_reach_ran()['between'];
+
+	foreach (array('gone' => array(2, 1), 'ids gone' => array(1, 2), 'filled' => array(2, 1)) as $case => $counts) {
+		pg_assert_same(array_merge($counts, array(0, 3)), array($ran[$case]['done'], $ran[$case]['skipped'], $ran[$case]['failed'], $ran[$case]['total']), $case);
+		pg_assert_contains((string) $counts[1], implode(' ', $ran[$case]['errors']), $case . ': said');
+	}
+
+	pg_assert_same(array(true, 0, 2, 2), array($ran['all gone']['ok'], $ran['all gone']['done'], $ran['all gone']['skipped'], $ran['all gone']['total']), 'none is left');
+	pg_assert_same(array(2, 0, 2, array()), array($ran['every one']['done'], $ran['every one']['skipped'], $ran['every one']['total'], $ran['every one']['errors']), 'a card for every record names none');
+}
