@@ -148,3 +148,37 @@ JS
 		pg_assert_same(array(array(0, 'B', array(array('first', 7, true)), array('task_created')), array('B', 1), array(0, 2, 'Three'), 1), $out);
 	}
 }
+
+function test_moved_on_answer_of_a_discussion_does_not_take_another_ones_place()
+{
+	$code = 'var main = { root: el("div"), messages: [], drawSide: function () {}, syncAddress: function () {} }, panel = el("div");
+function storedWidth() { return 0; } function endResize() {} function applyWidth() {}
+var view = { drawn: [], stop: function () {}, editHoldEnd: function () {}, drawCenter: function () { this.drawn.push(this.channel.id); }, scrollToEnd: function () {}, schedule: function () {} };
+' . moved_on_part('assets/js/workspace.js', "        view.drop = function () {", "\n        };");
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	// With what stands before load(), the count of the last one asked for.
+	$start = strrpos(substr($source, 0, (int) strpos($source, '        view.load = function (threadId, messageId) {')), "\n        });");
+	$code = str_replace('        view.drop =', '(function () { view.drop =', $code);
+	$close = strpos($code, '(function () { view.drop =');
+	$load = substr($source, $start + 12, strpos($source, "\n        };", $start) + 11 - $start - 12);
+	$code = substr($code, 0, $close) . '(function () {' . $load . substr($code, $close + 14) . ' })();';
+
+	$out = moved_on_run($code, <<<'JS'
+var answer = function (id) { return { channel: { id: id }, messages: [] }; };
+view.load(5, 0); view.load(6, 0);
+asked[1].yes(answer(6)); await wait(); asked[0].yes(answer(5)); await wait();
+out.push([view.drawn, view.channel.id]);
+view.drawn = []; view.load(5, 0); view.load(6, 0);
+asked[3].yes(answer(6)); await wait(); asked[2].no({ message: 'no' }); await wait();
+out.push([view.channel && view.channel.id, said.slice()]);
+view.load(5, 0); view.close(); asked[4].yes(answer(5)); await wait();
+out.push(view.channel);
+view.drawn = []; view.load(5, 0); view.drop(); asked[5].yes(answer(5)); await wait();
+out.push([view.drawn, view.channel]);
+JS
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array(array(array(6), 6), array(6, array()), null, array(array(), null)), $out);
+	}
+}

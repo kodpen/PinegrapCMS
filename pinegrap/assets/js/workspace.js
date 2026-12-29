@@ -18020,6 +18020,9 @@
                 // Another channel: a discussion of the one before closes.
                 if (self.threadView && self.threadView.channel && (self.threadView.channel.thread || {}).channel_id !== channelId) {
                     self.closeThread();
+                } else if (self.threadView && self.channel && (self.channel.id !== data.channel.id)) {
+                    // Nor does one still on its way open beside this one.
+                    self.threadView.drop();
                 }
 
                 self.view = 'channel';
@@ -34413,8 +34416,13 @@
             }
         });
 
+        // Only the discussion asked for last is drawn: a late answer would
+        // take its place, and what was typed in it.
+        var asked = 0;
+
         view.load = function (threadId, messageId) {
             var self = this;
+            var mine = ++asked;
 
             self.stop();
             self.reply = null;
@@ -34432,6 +34440,10 @@
             self.newRead = {};
 
             api('ws_channel_open', { channel_id: threadId, message_id: messageId || 0, as_thread: 1 }).then(function (data) {
+                if (mine !== asked) {
+                    return;
+                }
+
                 self.channel = data.channel;
                 self.about = data.about || null;
                 self.messages = data.messages;
@@ -34486,12 +34498,20 @@
                 main.syncAddress();
                 self.schedule();
             }).catch(function (error) {
+                if (mine !== asked) {
+                    return;
+                }
+
                 fail(error);
                 self.close();
             });
         };
 
+        // A discussion on its way is not wanted any more.
+        view.drop = function () { asked++; };
+
         view.close = function () {
+            this.drop();
             this.stop();
             this.channel = null;
             this.messages = [];
