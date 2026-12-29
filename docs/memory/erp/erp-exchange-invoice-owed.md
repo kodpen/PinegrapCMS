@@ -20,4 +20,4 @@ module: order_payments_bulk
 
 Tests: `tests/order_payments_bulk_test.php`, `tests/erp_order_paid_or_on_road_test.php`, `tests/order_short_asked_test.php`.
 
-Related: docs/memory/commerce/order-exchange-rest-told.md, docs/memory/erp/erp-order-paid-invoice-open.md, docs/memory/erp/erp-late-fee.md
+Related: docs/memory/erp/erp-exchange-receipt-follows.md, docs/memory/commerce/order-exchange-rest-told.md, docs/memory/erp/erp-order-paid-invoice-open.md, docs/memory/erp/erp-late-fee.md

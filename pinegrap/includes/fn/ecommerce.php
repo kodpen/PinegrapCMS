@@ -1790,7 +1790,7 @@ function pg_order_gift_card_short_label(array $order): string
  * activity log line names the amount. An order with nothing else to pay then
  * runs what waited for it (pg_order_gift_card_short_paid_runs_steps(),
  * pg_order_paid_steps()). A no-op when the order waits for nothing of the
- * kind, or asks for it no more (pg_order_short_asked()).
+ * kind, or for goods that all came back (pg_order_short_waited()).
  *
  * @param int $order_id
  * @param int $user_id the operator recording the payment
@@ -1807,7 +1807,7 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
-    if (($amount <= 0) || (pg_order_short_asked($order) <= 0)) {
+    if (($amount <= 0) || (pg_order_short_waited($order) <= 0)) {
         return 0;
     }
 

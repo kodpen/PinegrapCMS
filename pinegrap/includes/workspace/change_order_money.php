@@ -182,10 +182,11 @@ function ws_order_money_awaited($order)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
     $order['received'] = pg_order_erp_received((int) $order['id']);
     $order['returned'] = pg_order_erp_returned((int) $order['id']);
 
-    return array('part' => $part, 'amount' => ($part === 'gift_card_short') ? (int) $order['gift_card_short'] : pg_order_cod_remainder(array('gift_card_short' => 0) + $order),
+    return array('part' => $part, 'amount' => ($part === 'gift_card_short') ? pg_order_short_asked($order) : pg_order_cod_remainder(array('gift_card_short' => 0) + $order),
         'receipts' => defined('ERP_ENABLED') && ERP_ENABLED && ((int) $order['received'] > 0));
 }
 
