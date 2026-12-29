@@ -143,3 +143,40 @@ echo json_encode(array(test_kept('order_item_gift_cards', 1, $start, $form('shop
 PHP
 	, array_fill(0, 3, array("9 5 1 O'Neil n@example.test Hi ", '9 5 2  m@example.test  2099-05-06', '9 6 1 Cy cy@example.test  ')), 'the recipients of a gift card');
 }
+
+function test_list_half_workspace_people()
+{
+	_test_list_half(<<<'PHP'
+define('PG_DATA_SITE_NAMED', 1);
+function pg_data_site_rules_text($rules) { return null; }
+function pg_data_site_actions() { return array('view' => 1, 'add' => 2); }
+function ws_event_contacts_ready() { return false; }
+eval(test_function('includes/workspace/team_settings.php', 'ws_settings_department_replaced_where'));
+$start = test_tables(array('ws_wtables' => 'id INT, site_rules TEXT', 'ws_wtable_site_people' => 'table_id INT, action INT, user_id INT, PRIMARY KEY (table_id, action, user_id)', 'user' => 'user_id INT',
+	'ws_personal_plan_people' => 'plan_id INT, user_id INT, PRIMARY KEY (plan_id, user_id)', 'ws_event_people' => 'event_id INT, user_id INT, PRIMARY KEY (event_id, user_id)',
+	'ws_events' => 'id INT, kind, scope, department_id, title, note, starts_at, ends_at, all_day',
+	'ws_department_members' => 'department_id INT, user_id INT, is_lead INT, is_primary INT, PRIMARY KEY (department_id, user_id)'),
+	array('ws_wtables' => array(array(7, '')), 'user' => array(array(1), array(2), array(3), array(4)), 'ws_events' => array(array_fill(0, 9, 7)),
+	'ws_wtable_site_people' => array(array(7, 1, 1), array(7, 1, 2), array(7, 2, 2), array(8, 1, 1)),
+	'ws_personal_plan_people' => array(array(7, 1), array(7, 2), array(8, 1)), 'ws_event_people' => array(array(7, 1), array(7, 2), array(8, 1)),
+	'ws_department_members' => array(array(7, 1, 1, 1), array(7, 2, 0, 0), array(7, 4, 0, 1), array(8, 2, 0, 1), array(8, 3, 1, 1), array(7, 99, 0, 1))));
+$site = function () { $table_id = 7; $sets = array(); $input = array('rules' => array(), 'levels' => array('view' => 1, 'add' => 1), 'people' => array('view' => array(2, 3), 'add' => array(4)));
+	eval(test_block('includes/fn/data_site.php', '$text = pg_data_site_rules_text(', 'log_activity(lang(array(\'string\' => \'site access of workspace')); };
+$plan = function ($visibility) { return function () use ($visibility) { $plan_id = 7; $people = array(2, 3); $clean = array('visibility' => $visibility);
+	$text = test_block('includes/workspace/personal_plans.php', '$values .= $mail ? ', 'return array(\'ok\' => true, \'plan\' => ws_personal_plan_for_reader(');
+	eval(substr($text, strpos($text, "\n    }\n") + 7)); }; };
+$event = function () { $event_id = 7; $current = array('id' => 7); $people = array(2, 3); $kind = $scope = $title = $contact_set = ''; $department_id = $starts_at = $ends_at = $all_day = 0; $data = array();
+	eval(test_block('includes/workspace/schedule.php', "if (\$current !== null) {\n        db(\"UPDATE ws_events SET", 'if (ws_meetings_ready() && ($event_id > 0))')); };
+$department = function () { $department_id = 7; $team_ids = array(1, 2, 3, 4); $input = array('members' => array(1, 3), 'leads' => array(2), 'primary' => array(3));
+	eval(test_block('includes/workspace/team_settings.php', '$leads = array_map(', 'ws_settings_own_departments_settle(array_merge(')); };
+$out = array(test_kept('ws_wtable_site_people', 0, $start, $site, test_lines('ws_wtable_site_people', 'table_id, action, user_id')),
+	test_kept('ws_personal_plan_people', 0, $start, $plan('people'), test_lines('ws_personal_plan_people', 'plan_id, user_id')),
+	test_kept('ws_event_people', 0, $start, $event, test_lines('ws_event_people', 'event_id, user_id')),
+	test_kept('ws_department_members', 1, $start, $department, test_lines('ws_department_members', 'department_id, user_id, is_lead, is_primary')));
+$start(); $alone = $plan('nobody'); $alone();
+$out[4] = db_values('SELECT plan_id FROM ws_personal_plan_people');
+echo json_encode($out[4] == array(8) ? $out : array('error' => $out[4]));
+PHP
+	, array(array('7 1 2', '7 1 3', '7 2 4', '8 1 1'), array('7 2', '7 3', '8 1'), array('7 2', '7 3', '8 1'),
+		array('7 1 0 1', '7 2 1 0', '7 3 0 1', '7 99 0 1', '8 2 0 1', '8 3 1 0')), 'the people of');
+}
