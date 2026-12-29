@@ -163,7 +163,7 @@ function test_address_labels_places()
 	$widgets = array(
 		'includes/fn/widgets_shipping_address.php' => "pg_sa_address_labels(\$tree, '', \$values['country']);",
 		'includes/fn/widgets_billing_information.php' => "pg_sa_address_labels(\$tree, 'billing_', \$values['billing_country']);",
-		'includes/fn/widgets_account.php' => "pg_sa_address_labels(\$tree, 'business_', \$values['business_country']);",
+		'includes/fn/widgets_account.php' => "pg_sa_address_labels(\$tree, 'business_', \$values['business_country'], array_intersect_key(pg_profile_text_fields(), array('company' => true)));",
 		'includes/fn/widgets_affiliate_sign_up.php' => "pg_sa_address_labels(\$tree, '', \$values['country']);",
 	);
 	foreach ($widgets as $file => $call) {

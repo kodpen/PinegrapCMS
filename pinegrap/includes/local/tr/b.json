@@ -2221,6 +2221,7 @@
     "Buy one, get one free": "Bir alana bir bedava",
     "Buy online": "Çevrimiçi satın alın",
     "Buy price": "Alış fiyatı",
+    "Buy price x (1 + margin) + fixed amount, plus the tax; never under buy price plus the minimum margin and the tax.": "Alış fiyatı x (1 + kâr marjı) + sabit tutar, üstüne vergi; alış fiyatı artı en düşük marj ve verginin altına hiç inmez.",
     "Buy price x (1 + margin) + fixed amount; never under buy price plus the minimum margin.": "Alış fiyatı x (1 + kâr marjı) + sabit tutar; alış fiyatı artı en düşük marjın altına hiç inmez.",
     "Buy price {var:1} → {var:2}": "Alış fiyatı {var:1} → {var:2}",
     "Buy prices that are not taken": "Alınmayan alış fiyatları",

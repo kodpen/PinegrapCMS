@@ -5,7 +5,7 @@
  * The words a new site starts with (includes/fn/install_seed.php): the
  * language-bound values of the install baseline written in the language of
  * the installer's Language step, the site name typed on the screen first,
- * and the 240 country names with their codes.
+ * and the 243 country names with their codes.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -77,11 +77,11 @@ function test_install_seed_unknown_language_speaks_english()
 	pg_assert_same('My Website', pg_install_seed_values('../tr')['config']['title']);
 }
 
-function test_install_seed_lists_240_countries_by_code()
+function test_install_seed_lists_243_countries_by_code()
 {
 	$names = pg_install_seed_country_names();
 
-	pg_assert_same(240, count($names));
+	pg_assert_same(243, count($names));
 
 	foreach ($names as $code => $entry) {
 		pg_assert_true((bool) preg_match('/^[A-Z]{2}$/', $code), $code);

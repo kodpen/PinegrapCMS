@@ -229,9 +229,7 @@
         (approval.people || []).forEach(function (person) {
             var state = MAILS[person.mail] || personState(approval, person.decision);
             var row = el('li', 'ws-approval-person ws-approval-' + person.decision);
-            // An agent with no picture of its own shows the robot, as its
-            // tag does (approval_agents.php).
-            var face = (person.agent && !person.avatar) ? h.icon(person.icon || 'bi-robot') : h.avatar(person);
+            var face = h.avatar(person);
 
             face.classList.add('ws-approval-face');
             row.appendChild(face);
@@ -596,7 +594,7 @@
             toggle.type = 'button';
             toggle.setAttribute('aria-pressed', 'false');
             toggle.title = agent.name;
-            toggle.appendChild(agent.avatar ? h.avatar({ name: agent.name, avatar: agent.avatar }) : h.icon('bi-robot'));
+            toggle.appendChild(h.avatar(agent));
             toggle.appendChild(document.createTextNode(agent.handle));
             toggle.addEventListener('click', function () {
                 chosen[agent.value] = !chosen[agent.value];

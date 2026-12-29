@@ -108,6 +108,11 @@ function db_value($sql)
 	return db_values($sql)[0] ?? null;
 }
 
+function pg_schema_text_length($table, $column, $before, $wide)
+{
+	return $wide;
+}
+
 function e($text)
 {
 	return str_replace("'", "''", (string) $text);

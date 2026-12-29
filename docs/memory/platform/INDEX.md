@@ -355,7 +355,7 @@
 - install-sample-pictures.md: IB6: a new site from the baseline (a template or "later") gets a "Sample pictures" folder in the File Manager, 13 photos copied from english_default and two Artifact Canvas posters drawn by the server
 - install-screen-frame.md: The installer's frame (ND4): top bar and language menu, step line, 720 px column, Language tiles and server checks, Database Continue tests the connection, Summary rows with Change [decision: decisions-made-product-151.md]
 - install-secure-settings.md: What a new installation starts with: Require Strong Password on, Password Hint off, the firewall in Monitor mode with Block unknown bots; the administrator's password rule; running sites keep theirs
-- install-seed-words.md: IB3: includes/fn/install_seed.php writes a new site's words and its 240 country names through lang() in the Language step's language; site name wins [decision: here]
+- install-seed-words.md: IB3: includes/fn/install_seed.php writes a new site's words and its 243 country names through lang() in the Language step's language; site name wins [decision: here]
 - install-site-name.md: The installer's "Site name" field on the Administrator step (2026-11-28): its check, the two config values it writes, when it is not asked
 - install-starter-leftovers.md: ND10: which starter menu items, common regions and folders a template at installation takes after the starter's pages, and what keeps each
 - install-starter-samples-owner.md: Who the classic starter's sample posts, team members and tickets belong to after an installation (the administrator, not counted as sent by visitors), and why its public layouts name no author [decision: decisions-made-data.md]

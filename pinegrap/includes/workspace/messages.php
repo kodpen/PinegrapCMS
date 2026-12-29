@@ -941,11 +941,10 @@ function ws_app_sender($app_id)
             'username' => '',
             'role'     => 3,
             'title'    => lang('AI assistant'),
-            'avatar'   => PATH . SOFTWARE_DIRECTORY . '/assets/images/ws-assistant.svg',
             'presence' => 'offline',
             'app'      => true,
             'claude'   => true,
-        );
+        ) + ws_agent_face(array('kind' => 'claude'));
     }
 
     // The application Pinegrap AI writes through writes as Pinegrap AI
@@ -958,11 +957,9 @@ function ws_app_sender($app_id)
             'username' => '',
             'role'     => 3,
             'title'    => lang('AI assistant'),
-            'avatar'   => PATH . SOFTWARE_DIRECTORY . '/assets/images/pinegrap-ai-static.svg',
             'presence' => 'offline',
             'app'      => true,
-            'ai'       => true,
-        );
+        ) + ws_agent_face(array('kind' => 'ai'));
     }
 
     if (!isset($cache[$app_id])) {
@@ -985,6 +982,16 @@ function ws_app_sender($app_id)
             // assistant) answers people: its lines never fold.
             'agent'    => ws_app_is_agent($app_id),
         ) + (function_exists('pg_avatar_letters') ? pg_avatar_letters(pg_initials(($name !== '') ? $name : 'App', ''), 'app' . (int) $app_id) : array());
+
+        // A registered agent has its hexagon, any other application its
+        // letters.
+        if ($cache[$app_id]['agent']) {
+            $face = ws_agent_face_of_app((array) db_items("SELECT * FROM ws_agents
+                WHERE app_id = '" . (int) $app_id . "' AND kind IN ('app', 'model')
+                ORDER BY status <> 'active', id"));
+
+            $cache[$app_id] = (array) $face + $cache[$app_id];
+        }
     }
 
     return $cache[$app_id];

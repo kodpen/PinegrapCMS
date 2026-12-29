@@ -296,6 +296,9 @@ return array(
         'WF' => array('XPF', 'Pacific/Wallis'),
         'RS' => array('RSD', 'Europe/Belgrade'),
         'ME' => array('EUR', 'Europe/Podgorica'),
+        'JE' => array('GBP', 'Europe/Jersey'),
+        'GG' => array('GBP', 'Europe/Guernsey'),
+        'IM' => array('GBP', 'Europe/Isle_of_Man'),
     ),
     'currencies' => array(
         'AED' => array('name' => array('string' => 'United Arab Emirates Dirham'), 'symbol' => "AED\u{00A0}", 'decimals' => 2),

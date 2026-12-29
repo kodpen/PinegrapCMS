@@ -236,7 +236,7 @@ function ws_approval_agent_options($channel, $rows = null)
  *
  * @param array        $channel
  * @param array[]|null $rows    ws_agent_reach_rows() of it, read when not given
- * @return array[] value, handle, name, avatar
+ * @return array[] value, handle, name, avatar, avatar_kind or ai (ws_agent_face())
  */
 function ws_approval_agent_choices($channel, $rows = null)
 {
@@ -252,8 +252,7 @@ function ws_approval_agent_choices($channel, $rows = null)
             'value'  => $option['value'],
             'handle' => ws_approval_agent_choice_label($option),
             'name'   => $option['name'],
-            'avatar' => $row ? (string) $row['avatar'] : '',
-        );
+        ) + ws_agent_face((array) $row);
     }
 
     return $out;
@@ -781,11 +780,10 @@ function ws_approval_agents_card($approval_ids)
             'name'     => $agent ? (string) $agent['name'] : (string) $row['agent'],
             'handle'   => ($agent && ((string) $agent['handle'] !== '')) ? '@' . (string) $agent['handle'] : '',
             'icon'     => 'bi-robot',
-            'avatar'   => $agent ? (string) $agent['avatar'] : '',
             'decision' => (string) $row['decision'],
             'note'     => (string) $row['note'],
             'time'     => ((int) $row['decided_at'] > 0) ? ws_time_label($row['decided_at']) : '',
-        );
+        ) + ws_agent_face((array) $agent);
     }
 
     return $out;

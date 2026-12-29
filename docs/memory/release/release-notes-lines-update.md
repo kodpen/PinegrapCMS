@@ -7,7 +7,9 @@ description: Sentences the 2026.11.0 release notes must carry about the update i
 - Like `release-notes-lines-open.md`, which has no room for it. The wording is the architect's (2026-12-29, agent channel messages 12951 and 12964); what was tried behind it: `update-cut-old-updater.md`.
 
 ## What does an owner read before the update?
-- Before you update from 2026.4.10 or an older version: have at least 350 MB of free space in your hosting account, take a fresh backup, and do not stop or restart the server while the update runs.
+- Before you update from 2026.4.10 or an older version: have at least 350 MB of free space in your hosting account, and on top of it, when the site and its database are on one disk, six times the size of the largest of these tables: orders, order items, contacts (the update screen shows the total), take a fresh backup, and do not stop or restart the server while the update runs.
+
+- Why six times (three for a table that is InnoDB already): `columns-open-issues-step.md`.
 
 ## What does an owner do when the update was cut?
 - If an update was cut and the site answers with an error at every address: no data is lost. 1. Free up disk space. 2. Save a copy of pinegrap/data/config.php first. Then copy the files of pinegrap_software_update.zip over the site (FTP or the host's file manager), overwriting files and keeping the folders. Do not use pinegrap_software.zip: it empties the site's settings in pinegrap/data/config.php. 3. Open pinegrap/install/ and sign in as administrator. 4. Run the upgrade.

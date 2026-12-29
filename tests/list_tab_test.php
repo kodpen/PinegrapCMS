@@ -155,6 +155,9 @@ $_SESSION = array();
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has($table, $column = null) { return false; }
+function pg_contact_company_length() { return 50; }
+function pg_contact_postcode_length() { return 10; }
+function pg_tax_number_length() { return 20; }
 function validate_contacts_access($user, $only_return = false) { return true; }
 function validate_contact_group_access($user, $id) { return true; }
 function db_value($sql) { return (strpos($sql, 'MIN(timestamp)') !== false) ? '1735689600' : '1'; }

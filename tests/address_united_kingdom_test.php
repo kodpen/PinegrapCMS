@@ -23,7 +23,7 @@ if (!class_exists('liveform', false)) {
 
 function test_address_united_kingdom_words()
 {
-	foreach (array('GB', 'gb', 'United Kingdom') as $country) {
+	foreach (array('GB', 'gb', 'United Kingdom', 'JE', 'GG', 'IM', 'Jersey', 'Guernsey', 'Isle of Man') as $country) {
 		pg_assert_same(array('city' => 'City', 'state' => 'County', 'zip' => 'Postcode'), pg_address_labels($country), $country);
 		pg_assert_same('County is required.', pg_address_required_error('state', $country), $country);
 		pg_assert_same('Postcode is required.', pg_address_required_error('zip', $country), $country);
@@ -41,6 +41,7 @@ function test_address_united_kingdom_labels()
 {
 	$words = pg_address_label_words();
 	pg_assert_same('gb', pg_address_label_form('GB'));
+	pg_assert_same('gb', pg_address_label_form('JE'));
 	pg_assert_same('tr', pg_address_label_form('TR'));
 	pg_assert_same('other', pg_address_label_form('US'));
 	pg_assert_same('County*', pg_address_label_swap('State / Province*', $words['state'], 'gb'));
@@ -136,6 +137,6 @@ function test_address_united_kingdom_scripts()
 	pg_assert_true(strpos($source, "add(properties.zip_code_id, 'zip');") !== false);
 	$min = (string) file_get_contents(PG_FUNCTIONS_DIR . '/frontend.min.js');
 	pg_assert_true(strpos($min, 'i(e.zip_code_id,"zip")') !== false);
-	pg_assert_true(strpos($min, '"GB"===e?"gb":"other"') !== false);
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php'), 'c.value==="GB"') !== false);
+	pg_assert_true(strpos($min, '-1!==software_$.inArray(e,["GB","JE","GG","IM"])?"gb":"other"') !== false);
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php'), '/^(GB|JE|GG|IM)$/.test(c.value)') !== false);
 }

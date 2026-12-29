@@ -133,7 +133,7 @@ function test_address_lengths_are_checked_where_the_checkout_saves()
 		'a payment that came back from its gateway is never refused for a length');
 
 	pg_assert_contains('pg_address_lengths_tree_stamp($tree);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php'));
-	pg_assert_contains('pg_address_lengths_tree_stamp($tree);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_shipping_address.php'));
+	pg_assert_contains('pg_address_lengths_tree_stamp($tree, $widths);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_shipping_address.php'));
 }
 
 function test_address_lengths_are_checked_where_a_member_saves()
@@ -142,7 +142,7 @@ function test_address_lengths_are_checked_where_a_member_saves()
 	pg_assert_contains('pg_address_liveform_lengths($liveform);', $book);
 
 	$profile = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/member_profile.php');
-	pg_assert_contains('pg_address_liveform_lengths($liveform);', $profile, 'the name, the title, the phones');
+	pg_assert_contains("pg_address_liveform_lengths(\$liveform, '', array(), pg_profile_text_fields());", $profile, 'the name, the title, the phones');
 	pg_assert_contains("pg_address_liveform_lengths(\$liveform, 'business_');", $profile, 'the address');
 
 	foreach (array($book, $profile) as $source) {

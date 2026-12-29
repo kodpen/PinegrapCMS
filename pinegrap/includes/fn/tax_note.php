@@ -9,6 +9,7 @@
  *   pg_tax_note_range_html()  the note of a group's price range
  *   pg_tax_note_cart_html()   the note of a cart line's unit price
  *   pg_typed_price_label()    a panel label of a price somebody types
+ *   pg_product_price_tax_rate()  the rate a product's price holds
  *
  * A product that holds no tax (not taxable, a rate or class of 0, a donation,
  * a shop with no rate of its own) gets no note: the words would name a tax
@@ -29,6 +30,26 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The rate of the tax a product's price holds where the shop's prices hold
+ * their tax, 0 for a product that holds none: not taxable, a rate or class of
+ * 0, a donation, a shop in no tax zone. Pure.
+ *
+ * @param array $own     pg_shop_own_tax_state()
+ * @param array $product taxable, tax_rate, selection_type, and tax_class where the column exists
+ * @return float percent
+ */
+function pg_product_price_tax_rate($own, $product)
+{
+    if (($own['zone_rate'] === false) || (($product['selection_type'] ?? '') === 'donation')) {
+        return 0.0;
+    }
+
+    $rate = pg_shop_own_product_rate($own, $product['tax_rate'] ?? null, (string) ($product['tax_class'] ?? 'standard'));
+
+    return pg_order_line_tax_rate(true, !empty($product['taxable']), $rate, $own['zone_rate']);
+}
+
+/**
  * Whether a product's typed price holds a tax. Pure.
  *
  * @param bool  $include whether the shop's prices hold their tax
@@ -39,13 +60,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_product_price_holds_tax($include, $tax_on, $own, $product)
 {
-    if (!$include || !$tax_on || ($own['zone_rate'] === false) || (($product['selection_type'] ?? '') === 'donation')) {
-        return false;
-    }
-
-    $rate = pg_shop_own_product_rate($own, $product['tax_rate'] ?? null, (string) ($product['tax_class'] ?? 'standard'));
-
-    return pg_order_line_tax_rate(true, !empty($product['taxable']), $rate, $own['zone_rate']) > 0;
+    return $include && $tax_on && (pg_product_price_tax_rate($own, $product) > 0);
 }
 
 /**

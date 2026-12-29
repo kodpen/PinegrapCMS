@@ -62,13 +62,16 @@ function api_customers_hunt_test_columns($setup = 'english_default')
 
 // The session cuts a longer value to the column in silence, so a limit wider
 // than its column answers 200 for a shortened record: a 50-character zip was
-// accepted for the 10-character business_zip_code.
+// accepted while business_zip_code held 10.
 function test_api_customers_write_limits_fit_the_contacts_columns()
 {
 	$columns = api_customers_hunt_test_columns();
 
 	pg_assert_same(10, $columns['business_zip_code'] ?? null, 'business_zip_code is read from the setup SQL');
 	pg_assert_same($columns, api_customers_hunt_test_columns('turkish_default'), 'both setups give contacts the same widths');
+
+	// The widths the setup SQL is older than come from the upgrade steps.
+	$columns = array('company' => 255, 'business_zip_code' => 50) + $columns;
 
 	$writable = api_customer_writable();
 	$writable['lead_source'] = 'lead_source';
