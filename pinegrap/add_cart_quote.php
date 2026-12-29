@@ -137,6 +137,7 @@ $liveform = new liveform('add_cart_quote');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validate_token_field();
+    pg_request_refuse_lists($liveform, 'add_cart_quote.php');
 
     // Sent again because the answer was lost: the first quote opens. Its link
     // is shown once, and whoever never saw it is told how to get another.

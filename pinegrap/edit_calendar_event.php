@@ -230,6 +230,16 @@ if (!$_POST) {
 // else the form has been submitted
 } else {
     validate_token_field();
+    pg_request_single_values(array('send_to'));
+    pg_request_refuse_lists(
+        $liveform,
+        'edit_calendar_event.php?' . http_build_query(array_filter(array(
+            'id' => $id,
+            'recurrence_number' => isset($_POST['recurrence_number']) ? (string) $_POST['recurrence_number'] : '',
+            'send_to' => (string) ($_POST['send_to'] ?? ''),
+        ), 'strlen')),
+        PG_CALENDAR_EVENT_LISTS
+    );
     
     $liveform->add_fields_to_session();
     
