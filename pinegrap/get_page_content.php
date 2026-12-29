@@ -781,6 +781,15 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $content = pg_offcanvas_responsive_inject($content);
         }
 
+        // ── Overlined text ──────────────────────────────────────────────────────────
+        // Bootstrap has no rule for the class the editor's Overline choice writes:
+        // the page brings it (pg_overline_text_inject()). The module loads only
+        // for such a page. Not in an e-mail.
+        if (!$email && strpos($content, 'text-decoration-overline') !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/overline_text.php');
+            $content = pg_overline_text_inject($content);
+        }
+
         // ── Sliders that play by themselves ─────────────────────────────────────────
         // Bootstrap turns such a carousel whatever the visitor asked for: the page
         // brings the script that keeps it still under reduced motion and holds it
