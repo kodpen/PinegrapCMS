@@ -124,3 +124,132 @@ function test_runner_parts_are_red_where_one_run_would_be()
 	$total = pg_test_parts_total(array($answer(0, $told(array('a_test.php'), 0)), $answer(0, $told(array('b_test.php'), 0))), $files, 'nothing');
 	pg_assert_same(array('No tests matched: nothing'), $total['problems'], 'a filter that matches nothing');
 }
+
+// A repository of three parts whose tools/test.php says where it ran, and
+// makes and removes folders under pinegrap/data/ while it walks pinegrap/.
+function test_runner_parts_side_by_side_work_in_trees_of_their_own()
+{
+	$base = sys_get_temp_dir() . '/pg_runner_trees_' . uniqid('', true);
+	$repository = $base . '/repository';
+	mkdir($repository . '/tools', 0777, true);
+	mkdir($repository . '/pinegrap/data', 0777, true);
+	file_put_contents($repository . '/tools/test.php', '<?php
+		$part = (int) substr($argv[1], 7);
+		$root = dirname(__DIR__);
+		$meets = 0;
+		file_put_contents($root . "/pinegrap/data/runs-" . $part, "");
+		for ($until = microtime(true) + 0.5; microtime(true) < $until;) {
+			mkdir($root . "/pinegrap/data/temp/site_" . $part, 0777, true);
+			$meets += count(array_diff(scandir($root . "/pinegrap/data/temp"), array(".", "..", "site_" . $part)));
+			rmdir($root . "/pinegrap/data/temp/site_" . $part);
+			foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . "/pinegrap", FilesystemIterator::SKIP_DOTS)) as $file) {}
+		}
+		file_put_contents(sys_get_temp_dir() . ".json", json_encode(array("passed" => 1, "failed" => $meets, "errors" => 0, "assertions" => 1,
+			"red" => array($root), "slow" => array(), "files" => json_decode(file_get_contents($root . "/files.json"))[$part])));');
+
+	$files = array();
+
+	for ($index = 0; $index < 2 * PG_TEST_PART_FILES + 1; $index++) {
+		$files[] = 'file_' . $index . '_test.php';
+	}
+
+	file_put_contents($repository . '/files.json', json_encode(array_chunk($files, PG_TEST_PART_FILES)));
+
+	// The run points its parts' temporary folder through the environment.
+	$environment = array();
+
+	foreach (array('TMPDIR', 'TMP', 'TEMP') as $name) {
+		$environment[$name] = getenv($name);
+	}
+
+	mkdir($base . '/run');
+	ob_start();
+
+	try {
+		$total = pg_test_parts_run(2, '', $base . '/run', $files, $repository);
+	} finally {
+		$said = ob_get_clean();
+
+		foreach ($environment as $name => $value) {
+			putenv(($value === false) ? $name : $name . '=' . $value);
+		}
+	}
+
+	pg_assert_same(array(3, 0, array()), array($total['passed'], $total['failed'], $total['problems']), 'no part meets a folder of another: ' . $said);
+	pg_assert_true($total['red'][0] !== $total['red'][1], 'two side by side have two trees');
+	pg_assert_same(2, count(array_unique($total['red'])), 'the third part takes one that is free again');
+	pg_assert_false(in_array(realpath($repository), array_map('realpath', $total['red']), true), 'none works in the repository');
+	pg_assert_same(array('.', '..'), scandir($repository . '/pinegrap/data'), 'and nothing is written there');
+
+	pg_test_folder_remove($base);
+}
+
+// The copy holds every file of the source as it is, and not what belongs to
+// an installation or to git.
+function test_runner_tree_copy_holds_the_source_and_not_the_installation()
+{
+	$base = sys_get_temp_dir() . '/pg_runner_copy_' . uniqid('', true);
+	$kept = array('.github/a.yml', '.htaccess', 'docs/dev/a.md', 'pinegrap/data/.htaccess', 'pinegrap/data/backups/.htaccess', 'pinegrap/data/backups/english_default/files/a.css',
+		'pinegrap/data/config.php', 'pinegrap/data/files/.htaccess', 'pinegrap/data/layouts/.htaccess', 'pinegrap/includes/data/temp/a.php', 'tools/run.sh');
+	$left = array('.git/config', 'dev/a.php', 'pinegrap/data/backups/monday/sql.sql', 'pinegrap/data/files/upload.jpg', 'pinegrap/data/layouts/7.php', 'pinegrap/data/temp/a.json');
+
+	foreach (array_merge($kept, $left) as $file) {
+		@mkdir(dirname($base . '/from/' . $file), 0777, true);
+		file_put_contents($base . '/from/' . $file, $file);
+		touch($base . '/from/' . $file, 1700000000);
+	}
+
+	chmod($base . '/from/tools/run.sh', 0755);
+	pg_assert_true(pg_test_tree_copy($base . '/from', $base . '/to'), 'copied');
+
+	$copied = array();
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base . '/to', FilesystemIterator::SKIP_DOTS)) as $file) {
+		$copied[] = str_replace('\\', '/', substr((string) $file, strlen($base . '/to/')));
+		pg_assert_same(1700000000, $file->getMTime(), $file . ' keeps its time');
+	}
+
+	sort($copied);
+	pg_assert_same($kept, $copied, 'the files of the copy');
+	pg_assert_same('tools/run.sh', file_get_contents($base . '/to/tools/run.sh'), 'with their text');
+	pg_assert_same(fileperms($base . '/from/tools/run.sh'), fileperms($base . '/to/tools/run.sh'), 'a script can still be run');
+
+	file_put_contents($base . '/file', '');
+	pg_assert_false(pg_test_tree_copy($base . '/from', $base . '/file/to'), 'a copy that cannot be made is said');
+
+	pg_test_folder_remove($base);
+}
+
+// Tests that take the shipped files from git check nothing where it fails.
+function test_runner_tree_answers_git_with_the_shipped_files()
+{
+	$list = function ($folder) {
+		exec('git -C ' . escapeshellarg($folder) . ' ls-files 2>&1', $lines, $code);
+
+		return array($code, $lines);
+	};
+
+	$repository = dirname(PG_FUNCTIONS_DIR);
+	$listed = $list($repository);
+
+	if ($listed[0] !== 0) {
+		pg_assert_true(true, 'no git work tree: skipped');
+
+		return;
+	}
+
+	$copy = sys_get_temp_dir() . '/pg_runner_git_' . uniqid('', true);
+	mkdir($copy);
+	pg_test_tree_git($repository, $copy);
+	pg_assert_true($listed === $list($copy), 'the same list');
+	pg_assert_true(count($listed[1]) > 1000, 'a whole one');
+
+	// A linked work tree names its git folder in a file.
+	mkdir($copy . '/linked');
+	mkdir($copy . '/second');
+	file_put_contents($copy . '/linked/.git', "gitdir: ../.git\n");
+	pg_test_tree_git($copy . '/linked', $copy . '/second');
+	pg_assert_true($listed === $list($copy . '/second'), 'from a linked work tree too');
+
+	pg_test_folder_remove($copy);
+}

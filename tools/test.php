@@ -13,7 +13,8 @@
  *         one that matches are not loaded.
  *         With --parts the test files are cut into parts, each run by a
  *         process of its own, <n> of them side by side: one a processor and
- *         at most four unless <n> says otherwise. The same tests run, each
+ *         at most four unless <n> says otherwise. Those side by side work in
+ *         copies of the source, made when they start. The same tests run, each
  *         once, and any part that fails or ends early makes the run red.
  * Exit:   0 when every test passes, 1 on any failure or error (or when a
  *         filter matched nothing, or a test ended the run).
@@ -89,7 +90,7 @@ function pg_test_child_cache($folder)
 	return ($written !== false) && putenv('PHP_INI_SCAN_DIR=' . getenv('PHP_INI_SCAN_DIR') . PATH_SEPARATOR . $folder);
 }
 
-// Takes the folder of a run away.
+// Takes the folder of a run away; of a link in it, only the link.
 function pg_test_folder_remove($folder)
 {
 	foreach (is_link($folder) ? array() : (array) @scandir($folder) as $name) {
@@ -100,7 +101,7 @@ function pg_test_folder_remove($folder)
 		is_dir($folder . '/' . $name) ? pg_test_folder_remove($folder . '/' . $name) : @unlink($folder . '/' . $name);
 	}
 
-	return @rmdir($folder);
+	return @rmdir($folder) || @unlink($folder);
 }
 
 // -- the run in parts --------------------------------------------------------
@@ -176,10 +177,100 @@ function pg_test_parts_total($answers, $files, $filter)
 	return $total;
 }
 
+// Whether a place of the repository, named from its root, stays out of the
+// copies the parts work in: git's own folder, the development tree, and what
+// pinegrap/data/ holds of an installation beside the shipped files. A site's
+// uploads and backups there may take gigabytes.
+function pg_test_tree_skips($place, $is_folder)
+{
+	if (($place === '.git') || ($place === 'dev')) {
+		return true;
+	}
+
+	if (!preg_match('~^pinegrap/data/([^/]+)(?:/([^/]+))?$~', $place, $matches)) {
+		return false;
+	}
+
+	if (!in_array($matches[1], array('files', 'layouts', 'backups'), true)) {
+		return $is_folder;
+	}
+
+	return isset($matches[2]) && ($matches[2] !== '.htaccess')
+		&& !(($matches[1] === 'backups') && (substr($matches[2], -8) === '_default'));
+}
+
+// Copies the repository, or $place of it, to $target with the times and the
+// permissions of its files. A file that goes meanwhile is left out; false when
+// one that is there cannot be copied.
+function pg_test_tree_copy($repository, $target, $place = '')
+{
+	$from = $repository . (($place !== '') ? '/' . $place : '');
+	$to = $target . (($place !== '') ? '/' . $place : '');
+
+	if (is_link($from)) {
+		return !file_exists($from) || @symlink((string) realpath($from), $to);
+	}
+
+	if (!is_dir($from)) {
+		if (!@copy($from, $to)) {
+			clearstatcache();
+
+			return !file_exists($from);
+		}
+
+		@chmod($to, fileperms($from) & 0777);
+
+		return touch($to, filemtime($from));
+	}
+
+	if (!@mkdir($to, 0755, true)) {
+		return false;
+	}
+
+	foreach ((array) @scandir($from) as $name) {
+		$inner = (($place !== '') ? $place . '/' : '') . $name;
+
+		if (($name === false) || ($name === '.') || ($name === '..') || pg_test_tree_skips($inner, is_dir($repository . '/' . $inner))) {
+			continue;
+		}
+
+		if (!pg_test_tree_copy($repository, $target, $inner)) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
+// Gives the copy what "git ls-files" reads: some tests take the list of the
+// shipped files from it, and check nothing where git knows no work tree. Its
+// own folder with a copy of the index, not a pointer to the repository's: git
+// writes the place it was called from into a linked work tree.
+function pg_test_tree_git($repository, $target)
+{
+	$git = $repository . '/.git';
+
+	if (is_file($git) && preg_match('/^gitdir:\s*(.+?)\s*$/m', (string) file_get_contents($git), $matches)) {
+		$git = preg_match('~^(?:/|[a-z]:)~i', $matches[1]) ? $matches[1] : $repository . '/' . $matches[1];
+	}
+
+	if (!is_file($git . '/index')) {
+		return;
+	}
+
+	mkdir($target . '/.git/objects', 0755, true);
+	mkdir($target . '/.git/refs');
+	copy($git . '/HEAD', $target . '/.git/HEAD');
+	copy($git . '/index', $target . '/.git/index');
+}
+
 // Runs the parts, so many side by side, and prints what each said once it and
 // those before it have ended. Each has a temporary folder of its own: some
-// tests look at, or clear, everything of one name there.
-function pg_test_parts_run($side_by_side, $filter, $folder, $files)
+// tests look at, or clear, everything of one name there. Those side by side
+// each work in a copy of the repository: product code a test calls makes and
+// removes files and folders under pinegrap/data/, and a test that walks the
+// source meets one that has gone since it was listed.
+function pg_test_parts_run($side_by_side, $filter, $folder, $files, $repository)
 {
 	$settings = '';
 
@@ -193,8 +284,27 @@ function pg_test_parts_run($side_by_side, $filter, $folder, $files)
 	$answers = array();
 	$next = 0;
 
+	// The copy each running part works in, and those no part is using.
+	$trees = array();
+	$free = array();
+
 	while (count($answers) < $parts) {
 		for (; ($next < $parts) && (count($running) < $side_by_side); $next++) {
+			if ($free === array()) {
+				$tree = $folder . '/tree-' . $next;
+
+				if (!pg_test_tree_copy($repository, $tree)) {
+					echo 'The source could not be copied to ' . $tree . ".\n";
+					pg_test_folder_remove($tree);
+					$codes[$next] = -1;
+					continue;
+				}
+
+				pg_test_tree_git($repository, $tree);
+				$free[] = $tree;
+			}
+
+			$tree = array_pop($free);
 			$own = $folder . '/part-' . $next;
 			mkdir($own, 0700, true);
 
@@ -203,14 +313,16 @@ function pg_test_parts_run($side_by_side, $filter, $folder, $files)
 			}
 
 			// The process itself compiles for itself, as a run without parts does.
-			$process = proc_open(escapeshellarg(PHP_BINARY) . $settings . ' -d opcache.enable_cli=0 ' . escapeshellarg(__FILE__)
+			$process = proc_open(escapeshellarg(PHP_BINARY) . $settings . ' -d opcache.enable_cli=0 ' . escapeshellarg($tree . '/tools/test.php')
 				. ' --part=' . $next . '/' . $parts . (($filter !== '') ? ' ' . escapeshellarg($filter) : ''),
 				array(0 => array('file', (DIRECTORY_SEPARATOR === '\\') ? 'NUL' : '/dev/null', 'r'), 1 => array('file', $own . '.out', 'a'), 2 => array('file', $own . '.out', 'a')), $pipes);
 
 			if (is_resource($process)) {
 				$running[$next] = $process;
+				$trees[$next] = $tree;
 			} else {
 				$codes[$next] = -1;
+				$free[] = $tree;
 			}
 		}
 
@@ -221,7 +333,8 @@ function pg_test_parts_run($side_by_side, $filter, $folder, $files)
 				// The code is told once: the first time it has ended.
 				$codes[$part] = $status['exitcode'];
 				proc_close($process);
-				unset($running[$part]);
+				$free[] = $trees[$part];
+				unset($running[$part], $trees[$part]);
 			}
 		}
 
@@ -284,7 +397,7 @@ if ($part === null) {
 if ($side_by_side > 1) {
 	$started = microtime(true);
 	$files = array_map('basename', (array) glob($tests_directory . '/*_test.php'));
-	$total = pg_test_parts_run($side_by_side, $filter, $run_folder, $files);
+	$total = pg_test_parts_run($side_by_side, $filter, $run_folder, $files, $repository);
 
 	echo pg_test_slow_text($total['slow']) . "\n";
 

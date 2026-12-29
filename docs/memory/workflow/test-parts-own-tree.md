@@ -9,8 +9,8 @@ description: Why tools/test.php --parts copies the source for each process side 
 - Why not a shared helper for the walks: it changes some 100 test files, and the next test that walks by itself has the fault again.
 
 ## What does the copy leave out?
-- `.git`, `/dev`, `node_modules`, and in `pinegrap/data/` what belongs to an installation: every folder but the shipped starter backups, and the files in `files/`, `layouts/` and `backups/` but their `.htaccess` (`pg_test_tree_skips()`). A test that needs such a file makes it itself.
-- `git` still answers in the copy: a `.git` file there points at the repository, since two security scan tests take the shipped files from `git ls-files` and check nothing without it. Tests only read with it.
+- `.git`, `/dev`, and in `pinegrap/data/` what belongs to an installation: every folder but the shipped starter backups, and the files in `files/`, `layouts/` and `backups/` but their `.htaccess` (`pg_test_tree_skips()`). A test that needs such a file makes it itself.
+- `git` still answers in the copy: it has a `.git` of its own with a copy of the index (`pg_test_tree_git()`), since two security scan tests take the shipped files from `git ls-files` and check nothing without it. It holds no objects: `git log` or `git show` fail there.
 
 ## What else is different in a run in parts?
 - An edit made while it runs is not seen by it: the source is copied when it starts.
