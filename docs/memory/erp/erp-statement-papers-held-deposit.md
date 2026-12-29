@@ -6,7 +6,7 @@ description: Which papers and files made from an ERP account's statement show a 
 ## Which papers of an account's statement show a held deposit apart?
 - The Statement card of Edit Account and its print (Ctrl+P), the statement's PDF (#21648), the reconciliation letter with its e-mail, and "Account statement" on My Invoices, which is that letter. All take their rows from `erp_held_deposit_statement()`.
 - The API and MCP give the ledger's rows (`GET /erp/accounts/{id}/transactions`), not a statement: `held_deposit` marks a deposit, `closes_deposit` the row that gives one back or cancels it. What was set against an invoice is no ledger row and is not among them. `statement_url` opens the PDF.
-- There is no CSV or Excel file of one account's statement, and no mail of the PDF. The accountant pack has one balance an account, the ledger's.
+- There is no CSV or Excel file of one account's statement, and no mail of the PDF. The accountant pack has one balance an account, the ledger's, and names the deposit in it (`erp-accountant-pack-deposits.md`).
 - Two screens still show the ledger's rows as they are: the account's drawer and "Ledger account" of a counter sale.
 
 ## What does the statement's PDF say of a deposit?

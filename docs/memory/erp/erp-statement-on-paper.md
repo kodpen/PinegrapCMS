@@ -6,7 +6,7 @@ description: Ctrl+P on ERP Edit Account prints the Statement alone, and on Edit 
 ## What does Ctrl+P print on Edit Account and Edit Till?
 - The movements alone, under a head the screen does not show: the shop's name and when the page was made, "Statement" or "Cash Book", the account's or till's name, tax number and tax office (type, bank and IBAN for a till), the balance with its side, and how many movements lie between which two days.
 - The form, notices, menus, buttons and an open tour are not printed. Before, the form took the first two and a half sheets and 320 movements came to 33 A4 sheets; they are 15 or fewer now (issue #18156).
-- The sheet keeps the order of rows chosen on the screen (the column headings sort). The Statement printed with Ctrl+P has no period choice: the days printed are those of its first and last movement. The Cash Book has one (`erp-till-period.md`): its sheet names the days asked for and the balance at their end.
+- The sheet keeps the order of rows chosen on the screen (the column headings sort). The Statement printed with Ctrl+P has no period choice: the days printed are those of its first and last movement; the heading rows of an account with a held deposit are neither counted nor dated (before, "246 movements" for 241, with no first day, #23171). The Cash Book has one (`erp-till-period.md`): its sheet names the days asked for and the balance at their end.
 - A cancelled movement and a cheque's step are named by their document on the sheet (`erp-movement-words-for-outsiders.md`).
 
 ## Is there another printed statement?
