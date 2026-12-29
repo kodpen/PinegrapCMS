@@ -14241,6 +14241,7 @@
     "This layout has no chart, so it takes no chart_values.": "Bu hazır düzende grafik yok, bu yüzden chart_values almaz.",
     "This layout has no days to choose from yet. Take the ready layout, or place \"Days of the calendar\" and bind a link in its row to \"Address that opens the day\".": "Bu düzende henüz seçilecek gün yok. Hazır düzeni alın ya da \"Takvimin günleri\" listesini yerleştirip satırındaki bir bağlantıyı \"Günü açan adres\" değerine bağlayın.",
     "This layout has no repeated row to add to.": "Bu düzende eklenecek tekrarlanan bir satır yok.",
+    "This layout prints the date another way: bind its text to \"{var}\" for this choice to show.": "Bu düzen tarihi başka bir biçimde yazıyor: seçimin görünmesi için metnini \"{var}\" seçeneğine bağlayın.",
     "This lesson is not available at the moment.": "Bu ders şu anda açık değil.",
     "This lesson is not open yet.": "Bu ders henüz açılmadı.",
     "This lesson request could not be found, or it is not yours to see.": "Bu ders talebi bulunamadı ya da görme yetkiniz yok.",

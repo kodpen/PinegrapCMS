@@ -47528,12 +47528,28 @@ const StyleDesigner = (function () {
         );
     }
 
+    // Whether a comments widget's `tree` prints the comment's date without
+    // the text the Time choice fills (^^__comment_time^^), so that the choice
+    // changes nothing on the page.
+    function _sdCommentsTimeUnused(tree) {
+        var time = false, date = false;
+        (function walk(n) {
+            if (time || !n || typeof n !== 'object') return;
+            var text = (n.props && n.props._bindings && n.props._bindings.text) || '';
+            if (text === '__comment_time') time = true;
+            else if (text === '__comment_date' || text === '__comment_datetime') date = true;
+            if (Array.isArray(n.children)) n.children.forEach(walk);
+        })(tree);
+        return date && !time;
+    }
+
     // The comments widget's display options, kept in its system_region_config
     // and shared by every page that places it. The generic [data-sw-cfg]
     // handler writes them; a choice is stored as its text ('10', '2'), which
     // pg_comments_widget_options() reads as a number. The selected values
     // follow that function's defaults and clamps.
-    function _sdCommentsDisplaySect(sid, cfg) {
+    // `tree` is the widget's layout.
+    function _sdCommentsDisplaySect(sid, cfg, tree) {
         cfg = cfg || {};
         var word = function (key, allowed, def) {
             var v = (typeof cfg[key] === 'string') ? cfg[key] : '';
@@ -47608,7 +47624,8 @@ const StyleDesigner = (function () {
                 : '') +
             row(_sdT('Time'), choice('time',
                 [['date', _sdT('Date')], ['ago', _sdT('How long ago')]], word('time', ['date', 'ago'], 'date')) +
-                hint(_sdT('How long ago: "now", "5 min", "2 h", "3 d"; from a week on, the date. The full date shows on hover.'))) +
+                hint(_sdT('How long ago: "now", "5 min", "2 h", "3 d"; from a week on, the date. The full date shows on hover.')) +
+                (_sdCommentsTimeUnused(tree) ? hint(_sdT('This layout prints the date another way: bind its text to "{var}" for this choice to show.', _swBindLabel('comments', '__comment_time'))) : '')) +
             // Members' likes (pg_comment_likes_switch()): the like control
             // and the count; a product's questions take none.
             (shows === 'questions' ? '' :
@@ -51101,7 +51118,7 @@ const StyleDesigner = (function () {
             // ── comments: the widget's display options, then the page's
             // comment settings (every page that places it keeps its own) ──
             if (_isComments) {
-                systemSection += _sdCommentsDisplaySect(sid, _cfg) + _sdCommentSettingsSect({ widget: true }) + _sdCommentsCanvasSect(sid, _cfg);
+                systemSection += _sdCommentsDisplaySect(sid, _cfg, cached && cached.tree) + _sdCommentSettingsSect({ widget: true }) + _sdCommentsCanvasSect(sid, _cfg);
                 if (!_allPagesCache && typeof _fetchAllPages === 'function') _fetchAllPages(function () { renderProperties(); });
             }
             // ── a list of recent comments: its sources and scope, then the
