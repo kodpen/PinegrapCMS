@@ -32,4 +32,4 @@ module: csv_row_read, designer_library, design_variables, shipping_import, order
 
 Tests: `tests/shipping_import_test.php`, `tests/order_payments_file_test.php`, `tests/theme_csv_import_test.php`, `tests/explorer_handle_zip_test.php`, `tests/workspace_notes_import_test.php`, `tests/designer_library_test.php`, `tests/design_variables_tokens_test.php`.
 
-Related: docs/memory/platform/panel-files-round-trip-hunt.md, docs/memory/core/csv-escape-argument.md
+Related: docs/memory/core/csv-escape-argument.md
