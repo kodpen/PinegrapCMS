@@ -255,6 +255,9 @@ function ws_keeper_site_titles($rows)
  */
 function ws_keeper_run_clean($job)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
     if (!ws_keeper_job_is($job)) {
         return false;
     }
