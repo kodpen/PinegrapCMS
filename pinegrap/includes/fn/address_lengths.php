@@ -82,6 +82,68 @@ function pg_address_line_length_from_types($types)
 }
 
 /**
+ * How many characters contacts.company holds: 255, 50 before the step that
+ * widens it. An order, a recipient and the address book keep 50 of a company.
+ *
+ * @return int
+ */
+function pg_contact_company_length()
+{
+    return pg_schema_text_length('contacts', 'company', 50, 255);
+}
+
+/**
+ * How many characters contacts.business_zip_code holds: 50 as an order's
+ * postcode, 10 before the step that widens it.
+ *
+ * @return int
+ */
+function pg_contact_postcode_length()
+{
+    return pg_schema_text_length('contacts', 'business_zip_code', 10, 50);
+}
+
+/**
+ * How many characters each address line of a verified shipping address holds:
+ * 255, 50 before the step that widens them.
+ *
+ * @return int
+ */
+function pg_verified_address_line_length()
+{
+    return min(
+        pg_schema_text_length('verified_shipping_addresses', 'address_1', 50, 255),
+        pg_schema_text_length('verified_shipping_addresses', 'address_2', 50, 255));
+}
+
+/**
+ * How many characters a tax number may have: 32 once contacts and orders both
+ * hold it, 20 before. The number goes from one to the other.
+ *
+ * @return int
+ */
+function pg_tax_number_length()
+{
+    return min(
+        pg_schema_text_length('contacts', 'tax_number', 20, 32),
+        pg_schema_text_length('orders', 'tax_number', 20, 32));
+}
+
+/**
+ * The boxes of a member's own profile that hold more than an address of an
+ * order does: they are kept on the contact alone.
+ *
+ * @return array control name => array(characters, label)
+ */
+function pg_profile_text_fields()
+{
+    return array(
+        'company'    => array(pg_contact_company_length(), lang('Company')),
+        'tax_number' => array(pg_tax_number_length(), pg_vat_tax_number_label()),
+    );
+}
+
+/**
  * Address 1 and Address 2 as a service with shorter lines takes them. Lines
  * that fit stay as they are; else the text goes on from the first line into
  * the second, between two words where both lines can hold it that way.
@@ -182,7 +244,8 @@ function pg_address_text_fields($country = '')
 /**
  * The width of one control of an address form, by the name it is posted
  * under: bare (address_1), or behind billing_, business_, shipping_ or
- * shipping_<recipient>_. contacts.business_zip_code holds 10 characters.
+ * shipping_<recipient>_. business_zip_code is the contact's own
+ * (pg_contact_postcode_length()).
  *
  * @param  string $name
  * @param  string $country the address's country, for the label of its city and state
@@ -194,7 +257,7 @@ function pg_address_text_field($name, $country = '')
     $fields = pg_address_text_fields($country);
 
     if ($name === 'business_zip_code') {
-        return array(10, $fields['zip_code'][1]);
+        return array(pg_contact_postcode_length(), $fields['zip_code'][1]);
     }
 
     if (isset($fields[$name])) {
@@ -272,10 +335,13 @@ function pg_address_postcode_tidy($postcode, $country)
  * @param  object $liveform
  * @param  string $prefix  'billing_', 'shipping_12_', 'business_' or ''
  * @param  array  $names   further fields, by their whole posted name
+ * @param  array  $own     fields with a width of their own on this form, name => array(characters, label)
  * @return void
  */
-function pg_address_liveform_lengths($liveform, $prefix = '', $names = array())
+function pg_address_liveform_lengths($liveform, $prefix = '', $names = array(), $own = array())
 {
+    $names = array_merge($names, array_keys($own));
+
     foreach (array_keys(pg_address_text_fields()) as $bare) {
         $names[] = $prefix . $bare;
     }
@@ -288,7 +354,7 @@ function pg_address_liveform_lengths($liveform, $prefix = '', $names = array())
     }
 
     foreach (array_unique($names) as $name) {
-        $field = pg_address_text_field($name, $country);
+        $field = isset($own[$name]) ? $own[$name] : pg_address_text_field($name, $country);
 
         if (($field === null) || $liveform->check_field_error($name)) {
             continue;
@@ -315,10 +381,11 @@ function pg_address_liveform_lengths($liveform, $prefix = '', $names = array())
  * phone box becomes type="tel" with autocomplete="tel", so a phone shows its
  * number keys; an autocomplete the design set is kept. Pure but for pg_address_text_fields().
  *
- * @param  array $tree a designer tree
+ * @param  array $tree   a designer tree
+ * @param  array $widths fields with a width of their own on this form, name => array(characters, label)
  * @return void
  */
-function pg_address_lengths_tree_stamp(&$tree)
+function pg_address_lengths_tree_stamp(&$tree, $widths = array())
 {
     if (!is_array($tree)) {
         return;
@@ -335,7 +402,7 @@ function pg_address_lengths_tree_stamp(&$tree)
         }
 
         $field = in_array(strtolower($attrs['type'] ?? 'text'), array('', 'text', 'tel', 'email', 'search'), true)
-            ? pg_address_text_field($attrs['name'] ?? '')
+            ? ($widths[$attrs['name'] ?? ''] ?? pg_address_text_field($attrs['name'] ?? ''))
             : null;
         $own = (int) ($attrs['maxlength'] ?? 0);
 
@@ -369,7 +436,7 @@ function pg_address_lengths_tree_stamp(&$tree)
 
     if (!empty($tree['children']) && is_array($tree['children'])) {
         foreach ($tree['children'] as $i => $_child) {
-            pg_address_lengths_tree_stamp($tree['children'][$i]);
+            pg_address_lengths_tree_stamp($tree['children'][$i], $widths);
         }
     }
 }

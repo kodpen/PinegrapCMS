@@ -29,6 +29,7 @@ define('PG_API_PANEL', true);
 
 function h($value) { return htmlspecialchars((string) $value); }
 function pg_schema_has($table, $column = '') { return true; }
+function pg_schema_text_length($table, $column, $before, $wide) { return $wide; }
 function pg_sms_marketing_settings() { global $marketing; return $marketing; }
 function pg_sms_marketing_label_default() { return 'label'; }
 function pg_built_in_text_note($text, $english) { return ''; }
@@ -57,6 +58,7 @@ function db_value($sql)
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/vat_check.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_lengths.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/vat_checkout.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/country_words.php');
 // The named functions, so that the rest of the files, with their own needs,

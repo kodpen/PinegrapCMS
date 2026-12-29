@@ -72,8 +72,8 @@ function test_store_country_tax_boxes_carrier_schema()
 function test_store_country_tax_boxes_editor()
 {
 	pg_assert_same(array('width' => 11, 'hint' => ''), store_country_tax_boxes_test_run('TR')['box'], 'Turkey: the digits box');
-	pg_assert_same(array('width' => 20, 'hint' => 'Your tax number; an EU VAT id with its country prefix, for example DE123456789.'), store_country_tax_boxes_test_run('DE')['box'], 'the EU: a VAT id');
-	pg_assert_same(array('width' => 20, 'hint' => 'Your tax number, printed on the invoice.'), store_country_tax_boxes_test_run('US')['box'], 'elsewhere: a tax number');
+	pg_assert_same(array('width' => 32, 'hint' => 'Your tax number; an EU VAT id with its country prefix, for example DE123456789.'), store_country_tax_boxes_test_run('DE')['box'], 'the EU: a VAT id');
+	pg_assert_same(array('width' => 32, 'hint' => 'Your tax number, printed on the invoice.'), store_country_tax_boxes_test_run('US')['box'], 'elsewhere: a tax number');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_same(1, substr_count($js, "'[0-9]{10,11}'"), 'one digits pattern');

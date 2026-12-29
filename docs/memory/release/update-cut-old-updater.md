@@ -16,7 +16,7 @@ module: update
 ## How much free space does it need? (tried, 2026-12-29, package of 71 MB)
 - From 2026.4.10: down with 40, 95 and 240 MB free; passes with 280 and 300. Most used at one moment: 257 MB.
 - From 2026.3.1: down with 200 MB free; passes with 350. Most used at one moment: 308 MB.
-- A backup made on the upgrade page needs its own size on top. After the failure the disk shows room again: the package is gone.
+- The database step adds up to six times a table (`columns-open-issues-step.md`), a backup made on the upgrade page its own size. After the failure the disk shows room again: the package is gone.
 
 ## At which moment does a kill lock the site out? (tried from 2026.4.10)
 - Killed at `functions.php`, inside `includes/` or at `index.php`: locked out. Killed after the last file: whole, the upgrade goes on.
@@ -30,7 +30,7 @@ module: update
 ## What do the release notes' sentences say, and what do they leave out?
 - They name the right zip, the copy of `config.php` and the wrong zip: `pinegrap_software.zip` empties the site's settings (tried); the saved `config.php` put back brings the site back (tried: pages and `install/` answer as before). Its `.htaccess` and `web.config` replace the site's own too.
 - Open: both zips must be attached to the GitHub release of 2026.11.0; v2026.4.10 has none there.
-- Left out: where to download; delete `pinegrap/pinegrap_software_update.zip` if it was left behind (75 MB); 300 MB is enough from 2026.4.10, the published figure is one, 350.
+- Left out: where to download; delete `pinegrap/pinegrap_software_update.zip` if it was left behind (75 MB).
 
 ## What was looked at and not taken?
 - A warning in the `version` field of the update server's answer: the old update screen prints it, but a comparison reads it, and the server is not ours.

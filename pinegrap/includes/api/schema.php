@@ -1353,7 +1353,7 @@ function api_schema() {
 				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'line_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The line: items[].id of GET /orders/{id}, or order_item_id of GET /calendars/events/{id}/reservations.'),
 				array('name' => 'quantity', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The pieces that stay, from 1 to one fewer than now.'),
-				array('name' => 'total',    'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'required' => true, 'description' => 'totals.total of the order as you read it, in hundredths whatever decimals its currency has.'),
+				array('name' => 'total',    'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 9007199254740991, 'required' => true, 'description' => 'totals.total of the order as you read it, in hundredths whatever decimals its currency has.'),
 				array('name' => 'notify',   'in' => 'body', 'type' => 'bool', 'required' => true, 'description' => 'true e-mails the buyer the new amount to pay, false does not. There is no default.')
 			)
 		),
@@ -1392,7 +1392,7 @@ function api_schema() {
 			'details' => 'One call records one payment and moves no money itself. recorded names it: part (payment, the order\'s own; gift_card_short, what its gift cards did not cover), amount and currency; still_awaited is the payment the order waits for after the call, null when none. While both wait, part is required (422 without it) and the gift cards\' part goes first (409 gift_card_part_first). The awaited amount leaves out what receipts on the order\'s ERP invoice brought already. The panel has no way to leave the payment e-mail out, and neither has this call: do not use it to mark old orders in bulk. customer_notice: email (the payment e-mail is sent), none (the order has no e-mail address or the site no sender address), marketplace (the marketplace tells its buyer), still_awaiting (another payment is awaited, so the e-mail waits) or nothing_new (the call recorded nothing). 409 order_cancelled, 409 order_incomplete (a basket), 409 not_awaiting_payment (the store does not know whether this old order was paid), 409 currency_mismatch, 409 order_busy (the order is being cancelled or restored: send it again).',
 			'params'  => array(
 				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'amount',   'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'description' => 'What arrived, to be checked against what the order waits for; left out, the awaited payment is recorded whole. In hundredths, as totals.total of the order, whatever decimals the currency has: 5000 yen is 500000.'),
+				array('name' => 'amount',   'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 9007199254740991, 'description' => 'What arrived, to be checked against what the order waits for; left out, the awaited payment is recorded whole. In hundredths, as totals.total of the order, whatever decimals the currency has: 5000 yen is 500000.'),
 				array('name' => 'currency', 'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The currency of the money that arrived, such as EUR, to be checked against the order\'s.'),
 				array('name' => 'part',     'in' => 'body', 'type' => 'enum', 'values' => array('payment', 'gift_card_short'), 'description' => 'Which payment arrived. Required while the order waits for both.')
 			)
@@ -1432,7 +1432,7 @@ function api_schema() {
 				array('name' => 'reference', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'manual: a reference of the transfer, kept on the order.'),
 				array('name' => 'amount',    'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'description' => 'service: how much to send back, at most total less refunded_amount. manual, store_credit: what went back, to be checked against what the order owes; left out, everything owed is recorded. In hundredths, as totals.total of the order, whatever decimals the currency has.'),
 				array('name' => 'currency',  'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The currency of amount, such as EUR, to be checked against the order\'s.'),
-				array('name' => 'refunded_was', 'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'service, required: the order\'s refunded_amount as you read it.'),
+				array('name' => 'refunded_was', 'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 9007199254740991, 'description' => 'service, required: the order\'s refunded_amount as you read it.'),
 				array('name' => 'lines',     'in' => 'body', 'type' => 'list', 'max_items' => 200, 'of' => array('line_id' => 'integer', 'quantity' => 'number'), 'description' => 'service with the ERP on: objects of {line_id, quantity}, what is given back; the amount is worked out from them. Shipping and a surcharge are lines too.'),
 				array('name' => 'notify',    'in' => 'body', 'type' => 'bool', 'description' => 'service: false does not mail the customer about a part refund. Left out they are mailed.'),
 				array('name' => 'message',   'in' => 'body', 'type' => 'string', 'max_length' => 300, 'description' => 'service: a sentence for the customer, printed in that mail.'),
@@ -2980,8 +2980,8 @@ function api_schema() {
 			'description' => 'Adds a verified shipping address, as the screen does: a blank address_1, city or zip_code, or a state that does not exist, is 422.',
 			'params' => array(
 				array('name' => 'company', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'address_1', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true),
-				array('name' => 'address_2', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'address_1', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true, 'description' => '50 characters on a site whose database update has not run yet.'),
+				array('name' => 'address_2', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => '50 characters on a site whose database update has not run yet.'),
 				array('name' => 'city', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true, 'description' => 'The city (İlçe for a Turkish address).'),
 				array('name' => 'state_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The state (İl for a Turkish address), from GET /store/countries.'),
 				array('name' => 'zip_code', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'required' => true)
@@ -3002,8 +3002,8 @@ function api_schema() {
 			'params' => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'company', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'address_1', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'address_2', 'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'address_1', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => '50 characters on a site whose database update has not run yet.'),
+				array('name' => 'address_2', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => '50 characters on a site whose database update has not run yet.'),
 				array('name' => 'city', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'The city (İlçe for a Turkish address).'),
 				array('name' => 'state_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The state (İl for a Turkish address), from GET /store/countries.'),
 				array('name' => 'zip_code', 'in' => 'body', 'type' => 'string', 'max_length' => 50)
@@ -4997,7 +4997,7 @@ function api_schema() {
 				array('name' => 'salutation',  'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'first_name',  'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'last_name',   'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'company',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'company',     'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => '50 characters on a site whose database update has not run yet.'),
 				array('name' => 'title',       'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'email',       'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'phone',       'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Stored as the mobile number, which is the one a courier and a marketplace both ask for.'),
@@ -5005,7 +5005,7 @@ function api_schema() {
 				array('name' => 'address_2',   'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'city',        'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'state',       'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'zip',         'in' => 'body', 'type' => 'string', 'max_length' => 10),
+				array('name' => 'zip',         'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '10 characters on a site whose database update has not run yet.'),
 				array('name' => 'country',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A note on the record, as the panel shows it. No answer of the API gives it back.'),
 				array('name' => 'lead_source', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Where the customer came from: the code or the name (any case) of one of the store\'s referral sources, the Lead Source list of the contact screen. The code is stored and read back. An empty value clears it; a value the record already holds is kept even when it is no longer on the list; any other value is refused with 422.'),
@@ -5030,7 +5030,7 @@ function api_schema() {
 				array('name' => 'salutation',  'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'first_name',  'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'last_name',   'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'company',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'company',     'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => '50 characters on a site whose database update has not run yet.'),
 				array('name' => 'title',       'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'email',       'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'phone',       'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Stored as the mobile number, which is the one a courier and a marketplace both ask for.'),
@@ -5038,7 +5038,7 @@ function api_schema() {
 				array('name' => 'address_2',   'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'city',        'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'state',       'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'zip',         'in' => 'body', 'type' => 'string', 'max_length' => 10),
+				array('name' => 'zip',         'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '10 characters on a site whose database update has not run yet.'),
 				array('name' => 'country',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A note on the record, as the panel shows it. No answer of the API gives it back.'),
 				array('name' => 'lead_source', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'Where the customer came from: the code or the name (any case) of one of the store\'s referral sources, the Lead Source list of the contact screen. The code is stored and read back. An empty value clears it; a value the record already holds is kept even when it is no longer on the list; any other value is refused with 422.'),

@@ -95,7 +95,7 @@ function test_api_store_lookups_text_limits()
 	$columns = array(
 		'store.arrival_dates' => array('name' => 50, 'description' => 255, 'code' => 50),
 		'store.ship_date_adjustments' => array('zip_code_prefix' => 3),
-		'store.verified_addresses' => array('company' => 50, 'address_1' => 50, 'address_2' => 50, 'city' => 50, 'zip_code' => 50),
+		'store.verified_addresses' => array('company' => 50, 'address_1' => 255, 'address_2' => 255, 'city' => 50, 'zip_code' => 50),
 		'store.referral_sources' => array('name' => 50, 'code' => 50),
 	);
 

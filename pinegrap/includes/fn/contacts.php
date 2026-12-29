@@ -2395,11 +2395,11 @@ function pg_contact_photo_store($user_id, $data)
  * them go. Any other country's is kept as it was written, for its separators
  * are part of how it is read: 12.345.678/0001-95 without its dots and dash was
  * 12345678/000195 on the invoice. Searches and the ERP compare two numbers by
- * their letters and digits. Pure.
+ * their letters and digits.
  *
  * @param string $number  Typed at checkout
  * @param string $country The billing country's two letters
- * @return string  At most 20 characters, the width of contacts.tax_number
+ * @return string  At most pg_tax_number_length() characters
  */
 function pg_checkout_tax_number(string $number, string $country): string
 {
@@ -2409,7 +2409,7 @@ function pg_checkout_tax_number(string $number, string $country): string
         $number = trim((string) preg_replace('/[\s\x{00A0}\p{Cf}]+/u', ' ', $number));
     }
 
-    return mb_substr($number, 0, 20);
+    return mb_substr($number, 0, pg_tax_number_length());
 }
 
 /**

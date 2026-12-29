@@ -124,14 +124,14 @@ function pg_vat_checkout_notices()
 /**
  * The tax number box's width: a Turkish store keeps the 11 digits of the
  * identity number, elsewhere an EU VAT id with its prefix fits
- * (contacts.tax_number is VARCHAR(20)). Pure.
+ * (pg_tax_number_length()).
  *
  * @param string $store_country ISO code
  * @return int
  */
 function pg_vat_tax_number_width($store_country)
 {
-    return (strtoupper((string) $store_country) === 'TR') ? 11 : 20;
+    return (strtoupper((string) $store_country) === 'TR') ? 11 : pg_tax_number_length();
 }
 
 /**
@@ -802,7 +802,7 @@ function pg_vat_order_tax_exempt_shown(array $order)
  * The tax number box's attributes on a designed checkout form, fitted to the
  * store's country: a Turkish store keeps them (10 or 11 digits); elsewhere
  * the digits-only pattern goes and the box takes an EU VAT id with its
- * prefix, as wide as contacts.tax_number. Pure.
+ * prefix, as wide as pg_vat_tax_number_width() says.
  *
  * @param array  $attrs         list of array('name' => …, 'value' => …)
  * @param string $store_country ISO code

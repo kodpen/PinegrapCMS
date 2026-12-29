@@ -119,9 +119,9 @@ function pg_aff_name_box($affiliate_name, $company)
 /**
  * The company the sign-up form writes beside the affiliate name: the posted
  * name, unless the contact is known under an affiliate name and has a
- * company of another name, which stays. contacts.company holds 50 characters
- * and the affiliate name 100, so a longer name is shortened here, and a
- * company that is the shortened name goes on following it. Pure.
+ * company of another name, which stays. The company takes what its column
+ * holds (pg_contact_company_length()); one that is the first 50 characters of
+ * the name, as a shorter column kept it, goes on following it.
  *
  * @param mixed $posted         the posted affiliate_name
  * @param mixed $affiliate_name contacts.affiliate_name before the save
@@ -134,7 +134,7 @@ function pg_aff_company($posted, $affiliate_name, $company)
     $own_company = trim((string) $company);
     $follows = in_array($own_company, array($affiliate_name, trim(mb_substr($affiliate_name, 0, 50, 'UTF-8'))), true);
 
-    return (($affiliate_name !== '') && ($own_company !== '') && !$follows) ? (string) $company : trim(mb_substr((string) $posted, 0, 50, 'UTF-8'));
+    return (($affiliate_name !== '') && ($own_company !== '') && !$follows) ? (string) $company : trim(mb_substr((string) $posted, 0, pg_contact_company_length(), 'UTF-8'));
 }
 
 /**
