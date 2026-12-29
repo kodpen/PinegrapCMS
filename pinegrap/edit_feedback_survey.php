@@ -44,7 +44,7 @@ if (($fs_id > 0) && (($fs_survey === null) || ($fs_survey['archived_at'] > 0))) 
 
 $fs_languages = pg_feedback_survey_languages();
 $fs_codes = array_keys($fs_languages);
-$fs_choices = pg_feedback_survey_choices();
+$fs_choices = pg_feedback_survey_choices(($fs_survey !== null) ? array($fs_survey['fallback_user_id'], $fs_survey['escalation_user_id']) : array());
 // The approved WhatsApp templates a survey's message can be sent with.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 $fs_wa_offered = pg_whatsapp_message_templates();

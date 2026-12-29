@@ -664,12 +664,15 @@ function pg_feedback_survey_remove($id)
 
 /**
  * The choices of the edit screen's selects, each id => name, read once.
+ * Nothing is cut: an id that is not among them is refused at the save, so a
+ * stored one past a cut would be emptied.
  *
+ * @param int[] $kept_users the stored survey's people, offered whatever their rights
  * @return array services, events, courses, forms, fields (id => form,
  *               label), boxes, places (walk-in queue), users, channels
  *               (empty without the Workspace)
  */
-function pg_feedback_survey_choices()
+function pg_feedback_survey_choices(array $kept_users = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_names.php');
 
@@ -682,9 +685,10 @@ function pg_feedback_survey_choices()
 
         return $out;
     };
+    $kept_users = array_filter(array_map('intval', $kept_users));
     $choices = array(
         'services' => pg_schema_has('booking_services') ? $pairs("SELECT id, name FROM booking_services ORDER BY sort_order, name") : array(),
-        'events'   => pg_calendar_event_names_apart(array_column((array) db_items("SELECT id, name, start_time, all_day FROM calendar_events WHERE reservations = '1' ORDER BY name, start_time, id LIMIT 500"), null, 'id')),
+        'events'   => pg_calendar_event_names_apart(array_column((array) db_items("SELECT id, name, start_time, all_day FROM calendar_events WHERE reservations = '1' ORDER BY name, start_time, id"), null, 'id')),
         'courses'  => pg_schema_has('course') ? $pairs("SELECT id, name FROM course ORDER BY name") : array(),
         'forms'    => $pairs("SELECT page_id AS id, form_name AS name FROM custom_form_pages ORDER BY form_name"),
         'fields'   => array(),
@@ -692,14 +696,20 @@ function pg_feedback_survey_choices()
         'places'   => (function_exists('pg_waiting_ready') && pg_waiting_ready()) ? $pairs("SELECT id, name FROM waiting_places ORDER BY name") : array(),
         // A disabled account takes no low score (pg_feedback_followup_owner_pick()),
         // so it is not offered, and a stored one reads as none on the next save.
-        'users'    => $pairs("SELECT user_id AS id, user_username AS name FROM user WHERE user_role <= 3" . pg_user_enabled_sql() . " ORDER BY user_username LIMIT 1000"),
+        // A site member is a role-3 account too and does no panel work: only
+        // one with the Workspace or edit rights to a folder is offered.
+        'users'    => $pairs("SELECT user_id AS id, user_username AS name FROM user
+            WHERE ((user_role < 3) OR ((user_role = 3) AND ((manage_workspace = 1)
+                OR EXISTS (SELECT 1 FROM aclfolder WHERE (aclfolder_user = user.user_id) AND (aclfolder_rights = '2'))))"
+                . ($kept_users ? ' OR (user_id IN (' . implode(', ', $kept_users) . '))' : '') . ")" . pg_user_enabled_sql() . "
+            ORDER BY user_username"),
         'channels' => array(),
     );
 
-    foreach ((array) db_items("SELECT id, page_id, IF(label = '', name, label) AS label FROM form_fields WHERE type IN ('pick list', 'radio button') ORDER BY page_id, sort_order LIMIT 1000") as $row) {
-        if (isset($choices['forms'][(int) $row['page_id']])) {
-            $choices['fields'][(int) $row['id']] = array('form' => (int) $row['page_id'], 'label' => (string) $row['label']);
-        }
+    foreach ((array) db_items("SELECT form_fields.id, form_fields.page_id, IF(form_fields.label = '', form_fields.name, form_fields.label) AS label
+        FROM form_fields INNER JOIN custom_form_pages ON custom_form_pages.page_id = form_fields.page_id
+        WHERE form_fields.type IN ('pick list', 'radio button') ORDER BY form_fields.page_id, form_fields.sort_order") as $row) {
+        $choices['fields'][(int) $row['id']] = array('form' => (int) $row['page_id'], 'label' => (string) $row['label']);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');

@@ -1164,7 +1164,8 @@ function pg_messages_sends_action(array $user, $action)
  * A campaign row's recipients, for its fold: an e-mail campaign's from
  * email_recipients (with whether the address bounced), an SMS campaign's
  * from the SMS queue by its reference (gone after the sweep; the campaign's
- * counts stay). At most 200 lines; null when the user may not see it.
+ * counts stay). At most 200 lines, those that did not go out first, and how
+ * many there are when more; null when the user may not see it.
  *
  * @param array $user
  * @param mixed $sid
@@ -1181,6 +1182,7 @@ function pg_messages_sends_recipients_html(array $user, $sid)
     $id = (int) $parts['id'];
     $mine = (int) $user['role'] <= 2;
     $lines = array();
+    $count = 0;
 
     if ($parts['branch'] === 'email_campaign') {
         $owner = db_value("SELECT created_user_id FROM email_campaigns WHERE id = '" . $id . "'");
@@ -1189,9 +1191,11 @@ function pg_messages_sends_recipients_html(array $user, $sid)
             return null;
         }
 
-        foreach (db_items("SELECT email_address, complete, failed, attempts, last_error FROM email_recipients WHERE email_campaign_id = '" . $id . "' ORDER BY id LIMIT 200") as $row) {
+        foreach (db_items("SELECT email_address, complete, failed, attempts, last_error FROM email_recipients WHERE email_campaign_id = '" . $id . "' ORDER BY (failed = 1) DESC, id LIMIT 200") as $row) {
             $lines[] = array($row['email_address'], pg_messages_sends_campaign_recipient_state($row), (string) $row['last_error']);
         }
+
+        $count = (count($lines) < 200) ? 0 : (int) db_value("SELECT COUNT(*) FROM email_recipients WHERE email_campaign_id = '" . $id . "'");
     } else {
         $owner = db_value("SELECT created_by FROM sms_campaigns WHERE id = '" . $id . "'");
 
@@ -1200,11 +1204,13 @@ function pg_messages_sends_recipients_html(array $user, $sid)
         }
 
         if (pg_sms_queue_ready()) {
-            $items = db_q("SELECT recipient, status, last_error FROM sms_outbox WHERE reference LIKE ? ORDER BY id LIMIT 200", array('smscampaign:' . $id . ':%'));
+            $items = db_q("SELECT recipient, status, last_error FROM sms_outbox WHERE reference LIKE ? ORDER BY (status IN ('failed', 'uncertain')) DESC, id LIMIT 200", array('smscampaign:' . $id . ':%'));
 
             while ($items && ($row = mysqli_fetch_assoc($items))) {
                 $lines[] = array('+' . $row['recipient'], (string) $row['status'], (string) $row['last_error']);
             }
+
+            $count = (count($lines) < 200) ? 0 : (int) db_value("SELECT COUNT(*) FROM sms_outbox WHERE reference LIKE 'smscampaign:" . $id . ":%'");
         }
     }
 
@@ -1221,7 +1227,8 @@ function pg_messages_sends_recipients_html(array $user, $sid)
             . (($line[2] !== '') ? ' <span class="fg-danger">' . h($line[2]) . '</span>' : '') . '</li>';
     }
 
-    return '<ul class="list-unstyled mb-0">' . $html . '</ul>';
+    return (($count > count($lines)) ? '<p class="small fg-secondary mb-2" style="white-space:normal">' . h(lang(array('string' => '{var:1} of {var:2} recipients are listed, the ones that failed first.', 'vars' => array(pg_format_number(count($lines), 0), pg_format_number($count, 0))))) . '</p>' : '')
+        . '<ul class="list-unstyled mb-0">' . $html . '</ul>';
 }
 
 /**

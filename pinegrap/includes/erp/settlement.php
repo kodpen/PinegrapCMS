@@ -1551,9 +1551,10 @@ function erp_unsettle($settlement_id, $created_by = 0)
  * @param int    $account_id
  * @param int    $limit
  * @param string $direction  'sales' or 'purchase'
+ * @param string|null $currency  only those in this money (erp_fx_money_currency()), null for every one
  * @return array  Invoice rows with an extra 'open_amount'
  */
-function erp_open_invoices($account_id, $limit = 200, $direction = 'sales')
+function erp_open_invoices($account_id, $limit = 200, $direction = 'sales', $currency = null)
 {
     $account_id = (int) $account_id;
 
@@ -1564,30 +1565,46 @@ function erp_open_invoices($account_id, $limit = 200, $direction = 'sales')
     // Money in closes what was sold; money out closes what was bought.
     $direction = ($direction === 'purchase') ? 'purchase' : 'sales';
 
-    $rows = (array) db_items("SELECT id, doc_type, full_number, issue_date, due_date, currency,
-            exchange_rate, grand_total, paid_total, status, order_id
-        FROM erp_invoices
-        WHERE account_id = '" . $account_id . "'
-          AND direction = '" . $direction . "'
-          AND doc_type = 'invoice'
-          AND status IN ('issued', 'partially_paid')
-          AND grand_total > paid_total
-        ORDER BY issue_date ASC, id ASC
-        LIMIT " . (int) $limit);
-
+    $limit = max(1, (int) $limit);
     $open = array();
-    $returned = erp_invoices_returned_totals($rows);
+    $read = 0;
 
-    foreach ($rows as $row) {
-        // A returned invoice can still read as unpaid; it is not outstanding.
-        $row['open_amount'] = erp_invoice_open_amount($row, $returned[(int) $row['id']] ?? 0);
+    // Read on until the list is full: returned invoices and those in another
+    // currency take no place in it.
+    do {
+        $rows = (array) db_items("SELECT id, doc_type, full_number, issue_date, due_date, currency,
+                exchange_rate, grand_total, paid_total, status, order_id
+            FROM erp_invoices
+            WHERE account_id = '" . $account_id . "'
+              AND direction = '" . $direction . "'
+              AND doc_type = 'invoice'
+              AND status IN ('issued', 'partially_paid')
+              AND grand_total > paid_total
+            ORDER BY issue_date ASC, id ASC
+            LIMIT " . $limit . " OFFSET " . $read);
+        $read += count($rows);
 
-        if ($row['open_amount'] > 0) {
-            $open[] = $row;
+        if ($currency !== null) {
+            $wanted = array_values(array_filter($rows, function ($row) use ($currency) {
+                return erp_fx_money_currency($row) === $currency;
+            }));
+        } else {
+            $wanted = $rows;
         }
-    }
 
-    return $open;
+        $returned = erp_invoices_returned_totals($wanted);
+
+        foreach ($wanted as $row) {
+            // A returned invoice can still read as unpaid; it is not outstanding.
+            $row['open_amount'] = erp_invoice_open_amount($row, $returned[(int) $row['id']] ?? 0);
+
+            if ($row['open_amount'] > 0) {
+                $open[] = $row;
+            }
+        }
+    } while ((count($open) < $limit) && (count($rows) === $limit));
+
+    return array_slice($open, 0, $limit);
 }
 
 /**
@@ -2112,7 +2129,7 @@ function erp_settlement_suggest($account_txn_id, $open_invoices = null)
     $suggestion = array();
 
     if ($open_invoices === null) {
-        $open_invoices = erp_open_invoices((int) $txn['account_id'], 200, ((string) $txn['doc_type'] === 'collection') ? 'sales' : 'purchase');
+        $open_invoices = erp_open_invoices((int) $txn['account_id'], 200, ((string) $txn['doc_type'] === 'collection') ? 'sales' : 'purchase', $currency);
     }
 
     foreach ($open_invoices as $invoice) {
