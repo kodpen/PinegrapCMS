@@ -137,12 +137,20 @@ $out['outside agent before'] = array(ws_keeper_facts_why($job, $form), ws_keeper
 $rows = array(array('kind' => 'record_new', 'id' => 3, 'assistant' => null, 'config' => null));
 $out['a job that is gone'] = ws_keeper_facts_why($job, $form);
 $out['asked'] = array(count($sql), strpos($sql[0], "c.record_id IN (5)") > 0);
+// What is still to be made was written by nobody before; its number is 0.
+$rows = array();
+$new = function ($kind, $id, $by = 7) use ($job) { $config = json_encode(array('read_facts' => array(array('url' => 'u', 'time' => '', 'fact' => 'now', 'quote' => 'now')))); return ws_keeper_facts_behind(ws_keeper_facts_jobs(array('config' => $config) + $job, array(array('record_type' => $kind, 'record_id' => $id, 'act' => '', 'assist_job_id' => $by)))); };
+foreach (array('record_new', 'page_new') as $kind) { $out['to be made'][] = array_column((array) $new($kind, 0), 'fact'); }
+$out['no number'] = array($new('form', 0), $new('record_new', -3), $new('', 0), $new('record_new', 0, 8));
+// One without a number that the run was shown is another's, beside its own new one too.
+$out['shown without a number'] = array_map(function ($record) use ($job) { return ws_keeper_facts_behind(ws_keeper_facts_jobs(array('config' => json_encode(array('read_shown' => array($record)))) + $job, array(array('record_type' => 'record_new', 'record_id' => 0, 'assist_job_id' => 7)))); }, array('record_new:0', 'form:0', 'page_new:0'));
 echo json_encode($out);
 PHP
 	);
 
 	if ($ran !== null) {
-		pg_assert_same(array('both' => array('now', 'before'), 'known' => '', 'held' => 'sources', 'a page of the same number' => '', 'page held' => 'sources', 'no publication' => '', 'another kind' => '', 'outside agent' => array('agent', ''), 'outside agent before' => array('agent', ''), 'a job that is gone' => 'sources', 'asked' => array(9, true)), $ran);
+		pg_assert_same(array('both' => array('now', 'before'), 'known' => '', 'held' => 'sources', 'a page of the same number' => '', 'page held' => 'sources', 'no publication' => '', 'another kind' => '', 'outside agent' => array('agent', ''), 'outside agent before' => array('agent', ''), 'a job that is gone' => 'sources', 'asked' => array(9, true),
+			'to be made' => array(array('now'), array('now')), 'no number' => array(null, null, null, null), 'shown without a number' => array(null, null, null)), $ran);
 	}
 }
 

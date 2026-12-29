@@ -427,9 +427,15 @@ function ws_keeper_facts_record_mark($record)
 function ws_keeper_facts_jobs($job, $changes)
 {
     $jobs = array((int) $job['id'] => array('assistant' => (string) $job['assistant'], 'config' => json_decode((string) $job['config'], true)));
+    // What this job itself is still to make has no number and no writer before
+    // it; any other record without a number has an unknown writer.
+    $made = array_filter($changes, function ($change) use ($job) {
+        return ((int) $change['record_id'] !== 0) || !preg_match('/\A[a-z]+_new\z/', (string) $change['record_type'])
+            || ((int) ($change['assist_job_id'] ?? 0) !== (int) $job['id']);
+    });
     $jobs += ws_keeper_facts_writers(array_map(function ($change) {
         return $change['record_type'] . ':' . (int) $change['record_id'];
-    }, $changes));
+    }, $made));
     $asked = array();
     $next = $jobs;
 
