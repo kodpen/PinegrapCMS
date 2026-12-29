@@ -416,7 +416,8 @@ function erp_product_columns($alias = 'p')
 {
     return $alias . ".id, " . $alias . ".name, " . $alias . ".short_description, " . $alias . ".price, " . $alias . ".taxable, " . $alias . ".tax_rate,
         " . $alias . ".enabled, " . $alias . ".inventory, " . $alias . ".inventory_quantity, " . $alias . ".out_of_stock,
-        " . $alias . ".image_name" . (erp_on_behalf_ready('products') ? ", " . $alias . ".on_behalf" : '');
+        " . $alias . ".image_name" . (erp_on_behalf_ready('products') ? ", " . $alias . ".on_behalf" : '')
+        . (pg_schema_has('products', 'tax_class') ? ", " . $alias . ".tax_class" : '');
 }
 
 /**
@@ -626,6 +627,32 @@ function erp_product_line_rate($row, $account_id = 0)
 }
 
 /**
+ * The rate of the tax a product's price holds for the buyer of a line, 0 where
+ * it holds none: a shop whose prices do not include their tax, a product that
+ * is not taxable or whose own rate is 0. A buyer who pays tax pays the typed
+ * price, so it holds the line's own rate; one who pays none is sold at the
+ * price less the shop's own rate, as at the checkout
+ * (docs/memory/commerce/prices-with-tax-rule.md). Pure.
+ *
+ * @param bool             $include    pg_prices_include_tax()
+ * @param array            $line_rate  erp_product_line_rate()
+ * @param float|int|string|false $own  pg_shop_own_rate(), false for none
+ * @return float
+ */
+function erp_product_price_tax_rate($include, $line_rate, $own)
+{
+    if (!$include) {
+        return 0.0;
+    }
+
+    if ((float) $line_rate['rate'] > 0) {
+        return (float) $line_rate['rate'];
+    }
+
+    return ($line_rate['source'] === 'zone') ? max(0.0, (float) $own) : 0.0;
+}
+
+/**
  * What erp_product_line_rate() reads of several products, and whether they are
  * paid on the customer's behalf. A product deleted or in the Recycle Bin is
  * left out.
@@ -656,7 +683,9 @@ function erp_product_rate_rows(array $ids)
  * price is kurus, the way the editor works with money. tax_rate is the rate
  * the line starts with: the product's own (0 when it is not taxable), or the
  * store's zone rate when the product leaves it to the zone (tax_rate_source
- * says which). stock is null
+ * says which). price is the shop's own figure; where it holds tax,
+ * price_tax_rate says at which rate, and erp_storefront_line_product() takes
+ * it out for a line. stock is null
  * when the product is not stock-tracked. offer is the automatic campaign on
  * the product, or null.
  *
@@ -670,6 +699,21 @@ function erp_product_for_line($row, $account_id = 0)
 
     $line_rate = erp_product_line_rate($row, $account_id);
 
+    static $include = null;
+
+    if ($include === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_inside.php');
+        $include = pg_prices_include_tax();
+    }
+
+    $held = 0.0;
+
+    if ($include) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_shop_rate.php');
+        $untaxed = (((float) $line_rate['rate'] <= 0) && ($line_rate['source'] === 'zone'));
+        $held = erp_product_price_tax_rate(true, $line_rate, $untaxed ? pg_shop_own_rate((string) ($row['tax_class'] ?? 'standard')) : false);
+    }
+
     // What the product has cost the store (includes/erp/stock.php): the line
     // editor prices a purchase at the last purchase and shows the average on
     // a sale. Null before the first purchase.
@@ -682,6 +726,8 @@ function erp_product_for_line($row, $account_id = 0)
         'price' => $price,
         'tax_rate' => $line_rate['rate'],
         'tax_rate_source' => $line_rate['source'],
+        'price_tax_rate' => $held,
+        'price_step' => ($held > 0) ? pg_currency_minor_step(erp_base_currency()) : 1,
         // Whether a line of it starts marked (includes/erp/on_behalf.php).
         'on_behalf' => !empty($row['on_behalf']),
         'enabled' => ((int) ($row['enabled'] ?? 1) === 1),
