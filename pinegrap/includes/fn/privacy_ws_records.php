@@ -874,7 +874,7 @@ function pg_privacy_ws_left_texts()
         'jobs' => lang('The notes assistants kept while they worked may still hold the name.'),
         'talks' => lang('E-mail, SMS and WhatsApp conversations stay in the Workspace as they are, with the name, the address or number and what was written.'),
         'notes' => lang('Customer notes and other notes staff keep in the Workspace, and the cards on the boards of its channels, stay as they are, imported ones too. They are not searched for the name or the address: look through My Notes and the boards by hand.'),
-        'tables' => lang('Data tables keep what staff typed or imported into them: only the cells that link to the person are emptied. They are not searched for the name or the address: look through Data by hand.'),
+        'tables' => lang('Data tables keep what staff typed or imported into them: only the cells that link to the person are emptied. A row with the full name in one cell, the e-mail address or the phone number is listed under "Where the name may still stand"; look through Data by hand for the rest.'),
         'mail' => lang('E-mails that were already sent stay with their recipients.'),
     );
 }
