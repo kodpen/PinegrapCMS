@@ -5,7 +5,7 @@ module: shipping
 ---
 
 ## Which moment does the update write for an old parcel?
-- Noon of `ship_tos.ship_date` in the site's zone (`config.timezone`, the server's when empty), at most now: the moment `pg_shipment_day_time()` writes for a day. `upgrade_2026_11_0_shipped_days()` in `includes/migrations/2026.11.0.php`, called by `upgrade_2026_11_0_shipments()`.
+- Noon of `ship_tos.ship_date` in the site's zone (`config.timezone`, the server's when empty or unknown to PHP), at most now: the moment `pg_shipment_day_time()` writes for a day. `upgrade_2026_11_0_shipped_days()` in `includes/migrations/2026.11.0.php`, called by `upgrade_2026_11_0_shipments()`.
 - One UPDATE for all rows. The day is counted from the date alone (`TO_DAYS()`), so neither MySQL's session zone nor PHP's default zone matters. An hour of daylight saving time leaves noon on its day.
 
 ## What went wrong before?

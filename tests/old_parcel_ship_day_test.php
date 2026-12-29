@@ -21,7 +21,7 @@ require_once(__DIR__ . '/helpers/migration_step_run.php');
  * The parcels of a shop in $zone after one or more runs of the step, the
  * server's own zone being UTC: in the order of the ids, the day the site reads ('' for none).
  *
- * @param string $zone
+ * @param string $zone one PHP does not know leaves the site in its server's
  * @param int    $runs
  * @return array|null null when PHP or SQLite is not there
  */
@@ -51,7 +51,7 @@ foreach ($rows as $id => $row) {
 	$pdo->exec("INSERT INTO shipping_tracking_numbers VALUES ($id, $id, '$row[1]', $row[2], $row[3])");
 }
 for ($i = 0; $i < $runs; $i++) { upgrade_2026_11_0_shipped_days(); }
-if ($zone !== '') { date_default_timezone_set($zone); }
+if (in_array($zone, timezone_identifiers_list(), true)) { date_default_timezone_set($zone); }
 $out = array();
 foreach (db_items('SELECT id, shipped_at FROM shipping_tracking_numbers ORDER BY id') as $row) {
 	$out[] = ((int) $row['shipped_at'] === 1234567890) ? 'as saved' : ($row['shipped_at'] ? date('Y-m-d', $row['shipped_at']) : '');
@@ -68,9 +68,9 @@ function test_old_parcel_ship_day_in_the_sites_zone()
 
 	$days = array('2026-01-15', '2026-07-15', '', '', '', '2026-01-15', 'as saved');
 
-	foreach (array('US/Central', 'Pacific/Honolulu', 'Europe/Istanbul', 'Pacific/Auckland', 'Pacific/Kiritimati', 'UTC', '') as $zone) {
+	foreach (array('America/Chicago', 'Pacific/Honolulu', 'Europe/Istanbul', 'Pacific/Auckland', 'Pacific/Kiritimati', 'UTC', '', 'No/Such_Zone') as $zone) {
 		pg_assert_same($days, pg_test_old_parcel_days($zone), 'the ship days on a site in ' . ($zone ?: 'the zone of its server'));
 	}
 
-	pg_assert_same($days, pg_test_old_parcel_days('US/Central', 2), 'a second run changes no ship day');
+	pg_assert_same($days, pg_test_old_parcel_days('America/Chicago', 2), 'a second run changes no ship day');
 }
