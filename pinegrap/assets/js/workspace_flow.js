@@ -7469,7 +7469,7 @@
             }
 
             if (node.kind === 'row') {
-                rowCellValues(node.config).forEach(function (item) { add('trigger.', item); });
+                rowCellValues(node.config, false).forEach(function (item) { add('trigger.', item); });
             }
 
             if (node.kind === 'web') {
@@ -7517,7 +7517,7 @@
         // A box that reads a row gives each cell of its table
         // (ws_step_outputs()).
         if (node.kind === 'row_get') {
-            rowCellValues(node.config).forEach(function (item) { add(prefix, item); });
+            rowCellValues(node.config, true).forEach(function (item) { add(prefix, item); });
         }
 
         // A box that reads rows gives the totals of its table's number
@@ -12694,13 +12694,52 @@
 
     // The values of a row's cells a row box gives beside the server's own
     // (ws_flow_row_outputs()): one per column of its table, by the column's
-    // name; a list column's is a JSON list a For each box goes through.
-    function rowCellValues(config) {
+    // name; a list column's is a JSON list a For each box goes through. A
+    // choice, money or a date has a second one, as the table writes it. A
+    // row start box (joined false) gives no lookup and no rollup.
+    function rowCellValues(config, joined) {
         var table = rowTable(config);
+        var out = [];
 
-        return table ? table.columns.map(function (column) {
-            return { key: 'cell_' + column.id, label: column.name, type: ((column.type === 'number') || (column.type === 'money')) ? 'number' : 'text', list: column.type === 'list' };
-        }) : [];
+        (table ? table.columns : []).forEach(function (column) {
+            if (!joined && (['lookup', 'rollup'].indexOf(column.type) !== -1)) {
+                return;
+            }
+
+            out.push({ key: 'cell_' + column.id, label: column.name, type: ((column.type === 'number') || (column.type === 'money')) ? 'number' : 'text', list: column.type === 'list' });
+
+            if (cellWritten(table, column)) {
+                out.push({ key: 'cell_' + column.id + '_text', label: t('fl_row_written', column.name), type: 'text' });
+            }
+        });
+
+        return out;
+    }
+
+    // Whether a column has a value as its table writes it
+    // (ws_flow_row_written_type()): a choice, money, a date, and a lookup or
+    // rollup that shows one of them, or a column of a table the person does
+    // not read: the flow runs as its owner, who may.
+    function cellWritten(table, column) {
+        var options = column.options || {};
+        var other = 0;
+
+        if (column.type === 'lookup') {
+            other = ((table.columns.filter(function (item) { return item.id === options.link; })[0] || {}).options || {}).table || 0;
+        } else if (column.type === 'rollup') {
+            if (options.op === 'count') {
+                return false;
+            }
+
+            other = options.table;
+        } else {
+            return ['status', 'money', 'date'].indexOf(column.type) !== -1;
+        }
+
+        var from = rowTable({ table_id: other });
+        var shown = from ? from.columns.filter(function (item) { return item.id === options.column; })[0] : null;
+
+        return !from || (!!shown && (['status', 'money', 'date'].indexOf(shown.type) !== -1));
     }
 
     // A row box's table, what happens to the row, and for a change the
@@ -13557,6 +13596,10 @@
 
         table.columns.forEach(function (column) {
             labels['cell_' + column.id] = column.name;
+
+            if (cellWritten(table, column)) {
+                labels['cell_' + column.id + '_text'] = t('fl_row_written', column.name);
+            }
         });
 
         return labels;

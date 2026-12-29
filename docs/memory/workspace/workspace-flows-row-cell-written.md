@@ -8,7 +8,7 @@ description: cell_<id>_text beside cell_<id> in flows: a Data table's choice, mo
 - For a text there is a second value, `cell_<id>_text`, labelled "<column>, as the table writes it" (#23243). It has the screen's words: the choice's name, money with the column's decimals and currency, the date in the site's format (`ws_wtable_screen_cell_text()`).
 
 ## Which columns have it, and where?
-- Choice, money and date columns only (`ws_flow_row_written_type()`). A lookup or a rollup has it too, written by the column it shows; the picker offers it only when that column is one of the three.
+- Choice, money and date columns only (`ws_flow_row_written_type()`). A lookup or a rollup has it too, written by the column it shows; the picker offers it only when that column is one of the three, or is in a table the person does not read (the flow runs as its owner).
 - The row start box, "Read a row", and the fields of each row of "Read rows of a table" (For each). The totals (`sum_<id>`) have none.
 
 ## What is it when there is nothing to write?
