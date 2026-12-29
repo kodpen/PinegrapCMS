@@ -105,3 +105,41 @@ PHP
 	, array(array('7 0 GST 5.000', "7 1 Q'ST 9.975", '8 0 VAT 20.000'), array('NULL 0 GST 10', '5 0 A 1', '5 1 B 2', '6 0 GST 60'),
 		array('NULL 0 A 1', 'NULL 1 B 2', '5 0 GST 50', '6 0 GST 60'), array('NULL 0 GST 10', '5 0 A 1', '5 1 B 2')), 'the named taxes');
 }
+
+function test_list_half_gift_card_recipients()
+{
+	_test_list_half(<<<'PHP'
+class liveform {
+	function get_field_value($name) { return $_POST[$name] ?? ''; }
+	function check_field_error($name) { return false; }
+	function mark_error($name, $text) { }
+}
+function pg_liveform_single_values($form, $names) { }
+function validate_email_address($text) { return true; }
+function validate_date($text) { return true; }
+function prepare_form_data_for_input($text, $type) { return $text; }
+function escape($text) { return e($text); }
+function pg_order_gift_card_count($quantity) { return (int) $quantity; }
+eval('?>' . test_list_rows_source('includes/fn/gift_card_recipients.php'));
+$start = test_tables(array('order_item_gift_cards' => 'id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, order_item_id INT, quantity_number INT, from_name TEXT, recipient_email_address TEXT, message TEXT, delivery_date TEXT',
+	'order_items' => 'id INT, order_id INT, product_id INT, quantity INT', 'products' => 'id INT, gift_card INT'),
+	array('order_items' => array(array(5, 9, 1, 2)), 'products' => array(array(1, 1)), 'order_item_gift_cards' => array(array(1, 9, 5, 1, 'Ann', 'ann@example.test', 'Hi', ''), array(2, 9, 5, 2, 'Bob', 'bob@example.test', 'Yo', ''), array(3, 9, 6, 1, 'Cy', 'cy@example.test', '', ''))));
+$_SESSION = array('ecommerce' => array('order_id' => 9));
+// The message of the first card is not on the form.
+foreach (array(1 => array('from_name' => "O'Neil", 'recipient_email_address' => 'n@example.test', 'delivery_date' => ''), 2 => array('from_name' => '', 'recipient_email_address' => 'm@example.test', 'message' => '', 'delivery_date' => '2099-05-06')) as $unit => $card) {
+	foreach ($card as $column => $value) { $_POST["order_item_5_quantity_number_{$unit}_gift_card_$column"] = $value; }
+}
+$read = test_lines('order_item_gift_cards', 'order_id, order_item_id, quantity_number, from_name, recipient_email_address, message, delivery_date');
+$form = function ($file) { return function () use ($file) {
+	$order_item = array('id' => 5, 'gift_card' => 1, 'quantity' => 2);
+	$new_quantity = 2;
+	$order_submitted = false;
+	$liveform = new liveform;
+	eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');", '', test_block($file, 'if ($order_item[\'gift_card\'] == 1) {', '// Save the form data of the order item')));
+}; };
+$cart = function () { $oid = 9; eval(test_block('cart_action.php', '$_pg_gc_re ', "\n    }\n\n") . "\n    }\n"); };
+echo json_encode(array(test_kept('order_item_gift_cards', 1, $start, $form('shopping_cart.php'), $read), test_kept('order_item_gift_cards', 1, $start, $form('express_order.php'), $read),
+	test_kept('order_item_gift_cards', 0, $start, $cart, $read)));
+PHP
+	, array_fill(0, 3, array("9 5 1 O'Neil n@example.test Hi ", '9 5 2  m@example.test  2099-05-06', '9 6 1 Cy cy@example.test  ')), 'the recipients of a gift card');
+}

@@ -410,20 +410,10 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 if ($delivery !== '' && $delivery <= date('Y-m-d')) $delivery = '';
             }
 
-            // Upsert — DELETE then INSERT keeps one row per (item, qty)
-            // however many times the visitor presses Update.
-            db("DELETE FROM order_item_gift_cards
-                WHERE order_item_id = '" . (int)$iid . "'
-                  AND quantity_number = '" . (int)$qn . "'");
-            db("INSERT INTO order_item_gift_cards
-                    (order_id, order_item_id, quantity_number,
-                     from_name, recipient_email_address, message, delivery_date)
-                VALUES
-                    ('" . (int)$oid . "', '" . (int)$iid . "', '" . (int)$qn . "',
-                     '" . e(isset($cols['from_name']) ? $cols['from_name'] : '') . "',
-                     '" . e(isset($cols['recipient_email_address']) ? $cols['recipient_email_address'] : '') . "',
-                     '" . e(isset($cols['message']) ? $cols['message'] : '') . "',
-                     '" . e($delivery) . "')");
+            // One row per (item, qty) however many times the visitor presses
+            // Update.
+            pg_order_item_gift_cards_write($oid, $iid, array((int)$qn => (isset($cols['delivery_date']) ? array('delivery_date' => $delivery) : array()) + $cols), false)
+                or output_error('Query failed.');
             $_pg_gc_saved++;
         }
     }
