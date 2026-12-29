@@ -2359,16 +2359,28 @@ body.pg-guest:has(> .pg-sb) {
     overflow-wrap: anywhere;
   }
 
+  /* Room kept under the last card is carried over to an empty sheet. */
+  .pg-guest-shared,
+  .pg-sb,
+  .pg-sb-cols,
+  .pg-sb-col {
+    padding-bottom: 0;
+  }
+
   .pg-sb-cols {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-    gap: .75rem;
+    gap: 1.25rem .75rem;
     overflow: visible;
   }
 
+  /* The gap between two cards is left out where a sheet ends between them,
+     yet counted in the row's height: it is taken off under the column, and
+     the gap between two rows of columns is that much larger. */
   .pg-sb-col {
     width: auto;
     min-width: 0;
+    margin-bottom: -.5rem;
   }
 
   .pg-sb-card {
