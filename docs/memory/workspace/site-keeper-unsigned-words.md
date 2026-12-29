@@ -11,6 +11,8 @@ For a run that may still write by itself (`ws_keeper_words_asked()`); people's j
 - `read_module` of `translation_strings` or `glossary`, or `read_record` of a translation: the run waits for a person from then on (`ws_keeper_words_unsigned_read()`). An empty list holds no words and marks nothing. Its card and log say "Translations" or "Glossary"; only a translation's page is kept as `outside_record`.
 - `translation_progress` is about a page, so the page's last hand is asked: another hand's page comes by number, language codes and figures.
 - `find_components`: components and library entries by number alone (`ws_keeper_words_unnamed()`); the blocks of the software keep their names.
+- A page tool (`place_component`, `read_page` …) names a shared component or a library entry by its number or as `shared_ref`, in its errors too: no name, variant or open field (`ws_keeper_words_page_tool()`).
+- `find_collections` and `bind_list`: a collection is the page its form stands on, so that page's last hand is asked; another hand's comes by number, without its fields.
 - `read_site` of the menus: `menu_drawn` says which menu no page draws; the names in the note and the list of components are left out.
 - `read_stuck_pages`: a label or an address that stands only inside a component is left out and counted (`left_out`).
 

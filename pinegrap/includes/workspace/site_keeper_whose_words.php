@@ -61,6 +61,11 @@ function ws_keeper_words_looked()
  */
 function ws_keeper_words_kind($name, $args)
 {
+    // A collection is the page its form stands on.
+    if ((string) $name === 'find_collections') {
+        return 'page';
+    }
+
     $key = array('read_report' => 'report', 'search_records' => 'type')[(string) $name] ?? 'kind';
     $word = is_scalar($args[$key] ?? null) ? strtolower(trim((string) $args[$key])) : '';
 
@@ -103,7 +108,7 @@ function ws_keeper_words_record($row, $kind)
         return $found[1];
     }
 
-    $id = (int) ($row['page_id'] ?? 0);
+    $id = (int) ($row['page_id'] ?? (isset($row['fields'], $row['records']) ? ($row['collection'] ?? 0) : 0));
 
     return ($id > 0) ? 'page:' . $id : (((int) ($row['id'] ?? 0) > 0) && ($kind !== '') ? $kind . ':' . (int) $row['id'] : '');
 }
@@ -361,6 +366,64 @@ function ws_keeper_words_unnamed($name, $args, $result)
 }
 
 /**
+ * A page tool's answer, or its error, without the names it takes from outside
+ * the page: of the shared component or library entry it places or meets, with
+ * its variants and open fields, and of a collection and its fields unless the
+ * collection is known as the site's own. Pure.
+ *
+ * @param string $name
+ * @param array  $result
+ * @param bool   $own    the collection a list is bound to is the site's own
+ * @return array
+ */
+function ws_keeper_words_page_tool($name, $result, $own)
+{
+    if (!in_array($name, array('read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'replace_text_many', 'place_component', 'bind_list', 'place_photo', 'draw_illustration'), true)) {
+        return $result;
+    }
+
+    $before = $result;
+    $cut = function ($key, $rules) use (&$result) {
+        if (is_string($result[$key] ?? null)) {
+            foreach ($rules as $pattern => $with) {
+                // A text the pattern cannot be tried on is not told.
+                $result[$key] = (string) preg_replace($pattern, $with, $result[$key]);
+            }
+        }
+    };
+    // A shared component stands on a page with its name.
+    $met = array('~\\bshared_ref .+(?=\\)?; (?:nothing goes there|only a list of|its words are not))~su' => 'shared_ref');
+    $cut('html', array('~(<pg-keep data-pg="[^"]*" kind="shared_ref)[^"]*"~u' => '$1"'));
+    $cut('outline', array('~^( *pg-keep \\S+(?: "[^\\n]*")? \\[shared_ref) .*?\\]$(?=\\n *[a-z][a-z0-9-]* \\S|\\z)~msu' => '$1]'));
+    $cut('note', $met);
+    $cut('error', $met);
+
+    foreach (is_array($result['removes'] ?? null) ? $result['removes'] : array() as $at => $one) {
+        $result['removes'][$at] = (strpos((string) $one, 'shared_ref ') === 0) ? 'shared_ref' : $one;
+    }
+
+    if ($name === 'place_component') {
+        $cut('done', array('~^(place_component: (?:component|library) \d+) ".*" (in (?:the page|\S+) at \d+)(?:, .*?)?( as \S+| \(built in the Studio when applied\))?$~su' => '$1 $2$3'));
+        $cut('error', array(
+            '~^variant: one of .*$~su' => 'variant: the component has no such variant.',
+            '~^fields: no open field .*$~su' => 'fields: the component has no such open field.',
+            '~^fields: ".*" takes (true or false|a picture\'s address|text)\.$~su' => 'fields: one of them takes $1.',
+        ));
+    }
+
+    if ($name === 'bind_list') {
+        $cut('error', array('~^collection: one of .*$~su' => 'collection: there is none such; give its number (find_collections).'));
+
+        if (!$own) {
+            $cut('done', array('~^(bind_list: \S+) to ".*", (\d+ elements? bound)~su' => '$1, $2'));
+            $cut('error', array('~^([a-z]+(?:\[\d+\] field)?): .*(?:the fields are|the field one of|one of|shows the records of) .*$~su' => '$1: the collection has no such field.'));
+        }
+    }
+
+    return ($result === $before) ? $result : array('words_left_out' => WS_KEEPER_WORDS_LEFT_OUT) + $result;
+}
+
+/**
  * An answer judged: a list without the words of others, and whether the record
  * it opened, or one named in it, is of another hand. Pure.
  *
@@ -381,7 +444,8 @@ function ws_keeper_words_judged($name, $args, $result, $foreign, $texts, $writte
         return array('result' => $result, 'outside' => $unsigned);
     }
 
-    foreach (ws_keeper_words_opened($name, $args, $result) as $type => $of) {
+    // An error opened nothing.
+    foreach (empty($result['error']) ? ws_keeper_words_opened($name, $args, $result) : array() as $type => $of) {
         $others = $foreign($type, $of);
 
         if ($others) {
@@ -389,6 +453,8 @@ function ws_keeper_words_judged($name, $args, $result, $foreign, $texts, $writte
         }
     }
 
+    $of = (is_scalar($args['collection'] ?? null) && ctype_digit(trim((string) $args['collection']))) ? (int) $args['collection'] : 0;
+    $result = ws_keeper_words_page_tool($name, $result, ($name === 'bind_list') && ($of > 0) && !$foreign('page', array($of)));
     $result = ws_keeper_words_unnamed($name, $args, $result);
     $kind = ws_keeper_words_kind($name, $args);
 
@@ -458,8 +524,13 @@ function ws_keeper_words_asked($job)
  */
 function ws_keeper_whose_words_given($job, $name, $args, $result)
 {
+    // Of the errors only a page tool's names what is not on the page.
+    if (!empty($result['error']) && (ws_keeper_words_page_tool($name, $result, false) === $result)) {
+        return $result;
+    }
+
     if ((ws_keeper_words_kind($name, $args) === null) && !ws_keeper_words_opened($name, $args, $result)
-        && ($name !== 'find_components') && (ws_keeper_words_unsigned_read($name, $args, $result) === '')) {
+        && ($name !== 'find_components') && (ws_keeper_words_page_tool($name, $result, false) === $result) && (ws_keeper_words_unsigned_read($name, $args, $result) === '')) {
         return $result;
     }
 
