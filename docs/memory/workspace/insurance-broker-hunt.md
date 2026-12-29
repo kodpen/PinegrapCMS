@@ -8,7 +8,7 @@ module: comment_mail_subject
 - On a sandbox: 1,200 made-up policies in a Data table with a second table of insurers, the clinic template's request form changed into a quote form, two flows, the ERP, a customer with an account at 390 px.
 
 ## What was fixed?
-- The e-mail about a message on a request wrote its day as 10/1/2027 in the subject while its text and the page said 10.01.2027 (ten templates name the request by a date): `comment-email-subject-names-record.md`.
+- The e-mail about a message on a request wrote its day as 10/1/2027 in the subject while its text and the page said 10.01.2027 (nine templates name the request by a date): `comment-email-subject-names-record.md`.
 
 ## What was found and left to an issue?
 - A Data table import reads `(200,00)`, `200,00-` and `−200,00` as text, so an insurer's statement with refunds has no total; the bank import reads them (`erp_bank_amount()`): #23293.
