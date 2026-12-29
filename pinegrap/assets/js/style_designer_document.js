@@ -72,18 +72,27 @@ StyleDesigner.definePart('document', function (K) {
     function build(host, rows, keep, name) {
         return Promise.all([store(rows, keep, name), host.builder()]).then(function (both) {
             var stored = both[0];
+            var lost = {};
             var nodes = window.PGDocumentPage.build(rows, {
                 make: host.make,
                 node: K.createNode,
                 src: function (src) {
                     var m = /^picture:(\d+)$/.exec(String(src));
                     if (m) {
+                        if (!stored[m[1]]) {
+                            lost[m[1]] = true;
+                        }
                         return stored[m[1]] || '';
                     }
                     return /^(https?:\/\/|\/)/.test(String(src)) ? String(src) : '';
                 }
             });
             host.insert(nodes);
+            var missing = Object.keys(lost).length;
+            if (missing) {
+                K.sdToast(esc(_sdT('{var} of the document\'s pictures could not be stored, so the page was built without them. Add them to the page yourself.', missing)), 'warning', 0);
+                return;
+            }
             K.sdToast(esc((texts && texts.built) || _sdT('The page was built from the document.')), 'success');
         });
     }

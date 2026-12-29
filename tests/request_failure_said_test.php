@@ -438,3 +438,44 @@ JS
 		array('', 1, false),
 	), $out);
 }
+
+// A page built from a document whose pictures were not stored says how many.
+function test_request_failure_document_pictures_not_stored_are_said()
+{
+	$source = request_failure_source('assets/js/style_designer_document.js');
+	$out = request_failure_run(<<<'JS'
+var next, said = [], window = { PGDocumentPage: {
+	pictures: function () { return ['picture:1', 'picture:2']; },
+	build: function (rows, tools) { return ['picture:1', 'picture:2', 'picture:2'].map(tools.src); } } };
+var K = { createNode: null, _pgToken: function () { return 't'; }, sdToast: function (text, tone) { said.push(tone + ': ' + text); } }, texts = { built: 'built' };
+function esc(t) { return String(t); } function _sdT(t, v) { return t.replace('{var}', v); }
+function url() { return '/d'; } function FormData() { this.append = function () {}; }
+function fetch() { return next(); }
+var host = { make: null, builder: function () { return Promise.resolve(); }, insert: function (nodes) { said.push(nodes.join()); } };
+JS
+		. "\n" . request_failure_part($source, "    function post(fields) {", "\n    }\n")
+		. request_failure_part($source, "    function store(rows, keep, name) {", "\n    }\n")
+		. request_failure_part($source, "    function build(host, rows, keep, name) {", "\n    }\n") . <<<'JS'
+function answer(body) { return function () { return Promise.resolve({ json: function () { return Promise.resolve().then(function () { return JSON.parse(body); }); } }); }; }
+(async function () {
+	var out = [], ways = [answer('{"status":"success","pictures":{"1":"/a","2":"/b"}}'), answer('{"status":"success","pictures":{"1":"/a"}}'),
+		answer('{"status":"error"}'), answer('<p>sign in</p>'), function () { return Promise.reject(new TypeError('Failed to fetch')); }];
+	for (var way of ways) { said = []; next = way; await build(host, [], 'k', 'n'); out.push(said); }
+	console.log(JSON.stringify(out));
+})();
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	$lost = "warning: {n} of the document's pictures could not be stored, so the page was built without them. Add them to the page yourself.";
+	pg_assert_same(array(
+		array('/a,/b,/b', 'success: built'),
+		array('/a,,', str_replace('{n}', '1', $lost)),
+		array(',,', str_replace('{n}', '2', $lost)),
+		array(',,', str_replace('{n}', '2', $lost)),
+		array(',,', str_replace('{n}', '2', $lost)),
+	), $out);
+}
