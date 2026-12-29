@@ -94,7 +94,8 @@ function test_add_order_cash_quantity_arrow_step()
 // told the seller to take a payment and that the invoice stays open.
 function test_add_order_cash_nothing_to_pay_shows_no_money_part()
 {
-	$seen = add_order_cash_test_run(array('nothingToPay', 'methodIn', 'isHiddenByMethod', 'applyWhen'), '(function () {
+	$seen = add_order_cash_test_run(array('nothingToPay', 'methodIn', 'isHiddenByMethod', 'refreshPayCard', 'applyWhen'), '(function () {
+		global.el = {};
 		function node(name, value) {
 			return { hidden: false, getAttribute: function (n) { return n === name ? value : null; }, closest: function () { return this; } };
 		}
@@ -140,4 +141,39 @@ function test_add_order_cash_nothing_to_pay_sends_no_payment()
 	pg_assert_same(array('method' => 'later', 'received' => 0, 'parts' => ''), $sent[2]);
 	pg_assert_same(array('method' => 'cash', 'received' => 5000, 'parts' => ''), $sent[3]);
 	pg_assert_same(array('method' => 'split', 'received' => 0, 'parts' => '[{"amount":5}]'), $sent[4]);
+}
+
+// With accounting off the amount received is all the payment card holds, so
+// nothing to pay left an empty card headed "Change due": the heading goes,
+// and the card is marked bare for the width where its button goes too. A
+// note on a product's maximum for one customer keeps the card.
+function test_add_order_cash_nothing_to_pay_leaves_no_empty_card()
+{
+	$seen = add_order_cash_test_run(array('nothingToPay', 'refreshPayCard'), '(function () {
+		return [[false, 0, 1, ""], [false, 3000, 1, ""], [false, 0, 0, ""], [false, 0, 1, "<p>At most 2.</p>"], [true, 0, 1, ""]].map(function (c) {
+			var head = { hidden: false }, bare = null;
+			global.cfg = { erp: c[0] };
+			global.state = { total: c[1], count: c[2] };
+			global.el = { limit: { innerHTML: c[3] }, pay: {
+				querySelector: function (q) { return q === ".card-header" ? head : null; },
+				classList: { toggle: function (name, on) { bare = name === "is-bare" ? on : null; } }
+			} };
+			refreshPayCard();
+			return [head.hidden, bare];
+		});
+	})()');
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true), $seen[0], 'a total of 0: no heading, a bare card');
+	pg_assert_same(array(false, false), $seen[1], 'an amount: the card with its heading');
+	pg_assert_same(array(false, false), $seen[2], 'an empty cart keeps the card');
+	pg_assert_same(array(true, false), $seen[3], 'the note on the maximum is still read');
+	pg_assert_same(array(false, false), $seen[4], 'with accounting on the card holds the ways of paying');
+
+	pg_assert_contains('refreshPayCard();', add_order_cash_test_function('applyWhen'));
+	pg_assert_contains('refreshPayCard();', add_order_cash_test_function('renderLimit'));
+	pg_assert_contains('.pg-sale.has-savebar .pg-sale-pay-card.is-bare', pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css'));
 }
