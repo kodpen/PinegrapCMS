@@ -6,8 +6,8 @@ module: js_errors
 
 ## What records a panel script error?
 - `assets/js/backend.src.js`, at its top: listeners for `error` and `unhandledrejection` post `{token, kind, message, file, line, column, stack, screen}` to `js_error_report.php` with `fetch` (`keepalive`). Only where `software_backend_user` is true.
-- A body that would pass 4,000 bytes (a message in a script of three-byte letters, repeated at the top of Chrome's stack) keeps the stack's frame lines only, then no stack, then 120 characters of the message: the collector's 413 would lose it.
-- Not sent: "Script error." with no file (a script of another origin), a browser extension's script, the same message, file and line twice on one page, more than ten a browser session (`sessionStorage` key `pg_js_error_sends`).
+- A body that would pass 4,000 bytes (three-byte letters, repeated in Chrome's stack) keeps the stack's frame lines only, then no stack, then 120 characters of the message: the collector's 413 would lose it.
+- Not sent: "Script error." with no file (a script of another origin), a browser extension's script, the same message, file and line twice on one page, more than ten a browser session (`sessionStorage` key `pg_js_error_sends`), the browser's resize notice (`panel-js-errors-resize-notice.md`).
 
 ## What does the collector refuse?
 - GET (405); an empty body (400); a body over 4 KB (413, nothing past 4,097 bytes is read).
@@ -22,7 +22,7 @@ module: js_errors
 
 ## How is it counted?
 - Signature `sha1(kind|message|script|function)` (`pg_js_error_signature()`); the line and screen are kept beside it as the latest seen, so a rebuilt bundle counts the same fault once.
-- `data/temp/js_errors.json` under a lock, like `csp_reports.json`: 200 signatures, 30 days; past 200 `pg_js_error_merge()` keeps what `pg_js_error_pick()` keeps, so two new faults in a row in a full store both stay (`panel-js-errors-pick.md`). `pg_js_error_read()` reads under a shared lock, so a write in progress never reads as no reports.
+- `data/temp/js_errors.json` under a lock, like `csp_reports.json`: 200 signatures, 30 days; past 200 `pg_js_error_merge()` keeps what `pg_js_error_pick()` keeps, so two new faults in a row in a full store both stay (`panel-js-errors-pick.md`). `pg_js_error_read()` reads under a shared lock, so a write never reads as no reports.
 - The script's host is compared without the port: on a site served on one (`localhost:8080`, HTTP_HOST keeps it) its own scripts keep their path. No table. The Cleanup tool keeps the file (`pg_clean_up_temp_keep()`).
 
 ## Where is it shown?
