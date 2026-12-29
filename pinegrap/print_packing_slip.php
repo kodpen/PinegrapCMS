@@ -122,6 +122,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
 $order_forms = pg_order_form_parts($ship_to['order_id']);
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+$order_units_back = pg_orders_units_back(array($ship_to['order_id']));
 $output_ship_to_answers = pg_recipient_answers_html(pg_pack_rows_shown(pg_recipient_answers_rows($ship_to['id']), $sees_orders));
 
 // The product form's answers as the Pack screen shows them to the "Packing
@@ -347,6 +349,11 @@ foreach ($order_items as $order_item) {
             // if number of forms is greater than 1, then add quantity number to legend
             if ($number_of_forms > 1) {
                 $output_legend_content .= ' (' . lang(array('string' => '{var:1} of {var:2}', 'vars' => array($quantity_number, $number_of_forms))) . ')';
+            }
+
+            // the answers of a piece given back
+            if (pg_order_piece_is_back($order_units_back[(int) $order_item['id']] ?? null, $quantity_number, $number_of_forms)) {
+                $output_legend_content .= ' – ' . h(lang('Returned'));
             }
             
             $output_legend = '';

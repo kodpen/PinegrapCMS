@@ -212,6 +212,37 @@ function pg_order_piece_is_back($line, $piece, $forms)
 }
 
 /**
+ * The word above the answers of a piece given back, on the customer's own
+ * order page.
+ *
+ * @return string escaped HTML
+ */
+function pg_order_piece_back_html()
+{
+    return '<p class="product_form_returned mb-1"><strong>' . h(lang('Returned')) . '</strong></p>';
+}
+
+/**
+ * The forms of a line for a custom layout, a piece given back marked by an
+ * information field before its answers, which every layout already prints.
+ *
+ * @param array      $forms  get_form_review_info() of each piece, with its quantity_number
+ * @param array|null $line   pg_orders_units_back() of the line
+ * @param int        $pieces how many pieces of the line have answers
+ * @return array
+ */
+function pg_order_reviews_with_back(array $forms, $line, $pieces)
+{
+    foreach ($forms as $key => $form) {
+        if (pg_order_piece_is_back($line, $form['quantity_number'], $pieces)) {
+            array_unshift($forms[$key]['fields'], array('type' => 'information', 'information' => pg_order_piece_back_html()));
+        }
+    }
+
+    return $forms;
+}
+
+/**
  * How the tickets behind some records stand: one read of the records with
  * their orders, one or two of the refunds, and three more only where a line
  * was given back in part; never one a record.

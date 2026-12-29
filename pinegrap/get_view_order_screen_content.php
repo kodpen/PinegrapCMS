@@ -376,6 +376,8 @@ function get_view_order_screen_body($properties)
             // The product form answers, asked once for all lines.
             $forms_answered = pg_product_form_order_answered($order_id);
             $order_forms = pg_order_form_parts($order_id);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+            $order_units_back = pg_orders_units_back(array($order_id));
             
             // loop through all ship tos
             foreach ($ship_tos as $ship_to_id) {
@@ -734,6 +736,11 @@ function get_view_order_screen_body($properties)
                             // if number of forms is greater than 1, then add quantity number to legend
                             if ($number_of_forms > 1) {
                                 $output_legend_content .= ' (' . lang(array('string' => '{var:1} of {var:2}', 'vars' => array($quantity_number, $number_of_forms))) . ')';
+                            }
+
+                            // the answers of a piece given back
+                            if (pg_order_piece_is_back($order_units_back[(int) $order_item_id] ?? null, $quantity_number, $number_of_forms)) {
+                                $output_legend_content .= ' – ' . h(lang('Returned'));
                             }
                             
                             $output_legend = '';
@@ -1781,6 +1788,8 @@ function get_view_order_screen_body($properties)
         // The product form answers, asked once for all lines.
         $forms_answered = pg_product_form_order_answered($order_id);
         $order_forms = pg_order_form_parts($order_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+        $order_units_back = pg_orders_units_back(array($order_id));
 
         foreach ($recipients as $key => $recipient) {
 
@@ -2059,6 +2068,7 @@ function get_view_order_screen_body($properties)
 
                     }
 
+                    $item['forms'] = pg_order_reviews_with_back($item['forms'], $order_units_back[(int) $item['id']] ?? null, $item['number_of_forms']);
                     $item['forms'] = pg_product_form_reviews_with_pieces_without($item['forms'], $item['form_quantity_type'], $item['quantity'], $item['number_of_forms']);
 
                 }

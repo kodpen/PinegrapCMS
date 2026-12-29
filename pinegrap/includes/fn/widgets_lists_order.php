@@ -653,7 +653,9 @@ function pg_sw_list_account_credit_rows($account_id, $cards)
 // empty one nothing). A File Upload answer's row may carry file_html
 // (pg_pfu_order_answer_html()), drawn in place of its text. A line of more
 // pieces than forms says so in an information field of the last form, as a
-// custom layout does (pg_product_form_reviews_with_pieces_without()).
+// custom layout does (pg_product_form_reviews_with_pieces_without()); a piece
+// given back ($item's units_back: pg_orders_units_back() of the line) says so
+// in one before its answers.
 function pg_sw_list_order_item_form_rows($item, $fields, $data)
 {
     $out = array('order.item_forms' => array(), 'order.item_form_fields' => array());
@@ -681,6 +683,9 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
         // the field's name, or gets a row of its own.
         $matched = pg_product_form_answers_matched((array)$fields, isset($by_q[$q]) ? $by_q[$q] : array());
         $rows = array();
+        if (!empty($item['units_back']) && pg_order_piece_is_back($item['units_back'], $q, $count)) {
+            $rows[] = array('__field_label' => '', '__field_value_html' => '', '__field_info_html' => pg_order_piece_back_html(), '__field_is_info' => '1');
+        }
         foreach ($matched['fields'] as $f) {
             $type  = isset($f['type']) ? (string)$f['type'] : '';
             $label = isset($f['label']) ? (string)$f['label'] : '';
@@ -802,6 +807,13 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
         ) as $c) {
             $c['delivery_word'] = pg_order_gift_card_delivery_word($c['order_item_id'], $c['delivery_date']);
             $gift_cards[(int)$c['order_item_id']][] = $c;
+        }
+    }
+    if ($data) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+        $back = pg_orders_units_back(array(db_value("SELECT order_id FROM order_items WHERE id = '" . (int)key($data) . "'")));
+        foreach ($items as $i => $item) {
+            if (isset($back[(int)$item['id']])) $items[$i]['units_back'] = $back[(int)$item['id']];
         }
     }
     $rows = pg_sw_list_order_item_parts_rows($items, $forms ? $fields : array(), $data, $cards ? $gift_cards : array(), $fmt_money, $fmt_date);

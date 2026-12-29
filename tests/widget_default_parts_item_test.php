@@ -257,6 +257,14 @@ function test_widget_parts_item_rows()
 	pg_assert_true(!empty($items[0]['has_form_data']) && !empty($items[1]['has_gift_card']), 'items marked');
 	pg_assert_true(empty($items[2]['has_form_data']) && empty($items[2]['has_gift_card']), 'a plain item is not');
 
+	// A piece given back says so before its answers.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+	$items[0]['units_back'] = array('quantity' => 2, 'units' => array(2));
+	$back = pg_sw_list_order_item_parts_rows($items, array(5 => _pitem_fields()), array(11 => _pitem_data()), array(), '_pitem_money', '_pitem_date');
+	pg_assert_contains(lang('Returned'), $back['order.item_form_fields'][11002][0]['__field_info_html']);
+	pg_assert_same('1', $back['order.item_form_fields'][11002][0]['__field_is_info']);
+	pg_assert_same('Attendee <name>', $back['order.item_form_fields'][11001][0]['__field_label'], 'the piece that stays has no mark');
+
 	// One form per product: one block, a heading only for a named form.
 	$one = array('id' => 4, 'qty' => 3, 'form_name' => '', 'form_quantity_type' => 'One Form per Product');
 	$first = array_filter(_pitem_data(), function ($row) { return (int)$row['quantity_number'] === 1; });
