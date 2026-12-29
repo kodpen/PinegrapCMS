@@ -407,7 +407,9 @@ function ws_assist_job_tools($row, $types)
     // that does nothing by itself makes no task either.
     $own = ws_keeper_job_is($job) ? array_merge(array(ws_keeper_note_tool()), ws_keeper_acts_alone(ws_site_keeper()) ? array(ws_keeper_hand_over_tool()) : array(), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake, array(ws_keeper_rhythm_tool())) : array();
 
-    return array_merge(ws_keeper_found_tools(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job))), ws_keeper_tools_given($more), $own);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+
+    return ws_keeper_after_web_tools(array_merge(ws_keeper_found_tools(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job))), ws_keeper_tools_given($more), $own), ws_keeper_job_duty($job));
 }
 
 /**
@@ -2514,7 +2516,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     // What it is about to read may be words from outside (outside_words.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
-    // Its duty's articles by title, where their text would take a right away.
+    // Its duty's articles by title or by their facts, where their text would take a right away.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
     $articles = pg_user_id_is_keeper($job['actor_id']) ? ws_keeper_after_web_articles($job, $name, (array) $args) : null;
 
