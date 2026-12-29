@@ -22,7 +22,7 @@ Who may edit the record in the panel (`ws_keeper_words_staff()`): a role below 3
 
 ## What is not seen?
 - Texts from before this version, and those that came without a line, count as the site's own; the permission step says so. Behind it: `site-keeper-second-door.md`.
-- A run that opens an article with `read_record` and then writes a new one waits, also for the keeper's own article.
+- A run that opens an article waits, its own too; after the web it gets facts (`site-keeper-after-web-reads.md`).
 
 ## Where does it stand?
 - `ws_keeper_whose_words_given()`, called once in `ws_keeper_tool_run()`; `ws_keeper_words_judged()` is the rule itself.
