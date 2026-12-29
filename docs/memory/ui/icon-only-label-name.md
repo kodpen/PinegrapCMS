@@ -12,7 +12,7 @@ description: A label with a title and only an icon gets a prohibited aria-label 
 - A label holding a Material Icons ligature (`visibility`, `groups`) has text already and gets no `aria-label`.
 
 ## What keeps it?
-- `tests/panel_title_label_override_test.php` scans panel PHP and JS for a `<label title>` with nothing but empty `<i>` icons. Its known list only shrinks: the `#status` label of the variant sets list (`product_builder.php`) is on it.
+- `tests/panel_title_label_override_test.php` scans panel PHP and JS for a `<label title>` with nothing but empty `<i>` icons. Its known list only shrinks and is empty.
 - `tests/output_test.php` holds the markup of `pg_filter_select()`.
 
 Related: docs/memory/ui/panel-field-title-override.md, docs/memory/ui/panel-accessible-names.md

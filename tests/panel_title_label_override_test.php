@@ -166,7 +166,6 @@ function test_panel_title_label_override_finder()
 function panel_title_label_override_known_icon_labels()
 {
 	return array(
-		'product_builder.php' => 1,
 	);
 }
 
