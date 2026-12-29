@@ -66,7 +66,7 @@ function site_keeper_permission_test_allowed($duties)
 
 function test_site_keeper_permission_reads_only_its_own_text()
 {
-	$nothing = array('rev' => 0, 'allowed' => null, 'proposed' => null, 'given' => array(), 'trial_until' => 0, 'history' => array());
+	$nothing = array('rev' => 0, 'allowed' => null, 'proposed' => null, 'given' => array(), 'trial_until' => 0, 'alone' => false, 'history' => array());
 
 	foreach (array(null, array(), array('permission' => 'x'), array('permission' => array('allowed' => site_keeper_permission_test_plan(array())))) as $keeper) {
 		pg_assert_same($nothing, ws_keeper_permission($keeper), 'nothing is allowed');
@@ -366,7 +366,7 @@ function pg_test_function_source_or_file($name)
  * over the table; a plan is what it is given and every plan function around
  * it stands in, as the rules are tried above.
  */
-function site_keeper_permission_test_run($script)
+function site_keeper_permission_test_run($script, $alone = 'true')
 {
 	if (!extension_loaded('pdo_sqlite')) {
 		return null;
@@ -375,7 +375,7 @@ function site_keeper_permission_test_run($script)
 	$source = function ($file) {
 		return str_replace('mysqli_affected_rows(', 'mysqli_affected(', preg_replace(array('/^<\?php/', '/^\s*require_once\([^;]*\);$/m'), '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file)));
 	};
-	$ran = pg_test_php_run('define("WS_SITE_KEEPER_OPEN", true); define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
+	$ran = pg_test_php_run('define("WS_SITE_KEEPER_OPEN", true); define("WS_SITE_KEEPER_ALONE", ' . $alone . '); define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 class db { public static $con = null; public static $hit = 0; }
 $offered = true; $log = array(); $before_update = null;
 $admin = array('id' => 1, 'role' => 0, 'member' => true); $other = array('id' => 4, 'role' => 0, 'member' => true); $manager = array('id' => 2, 'role' => 2, 'member' => true);
@@ -533,6 +533,7 @@ function test_site_keeper_permission_trial_week()
 		ws_keeper_narrow($admin, array("duties" => array("b" => true)), 9001); $out[] = $until();
 		$out[] = ws_keeper_trial_end($manager, 9002)["ok"]; $out[] = $until();
 		$out[] = ws_keeper_trial_end($admin, 9003)["ok"]; $out[] = $until(); $out[] = keys_allowed();
+		$out[] = ws_keeper_trial_end($admin, 9003)["ok"];
 		$told = ws_keeper_propose($admin, plan("c"), 9004); ws_keeper_allow($admin, $told["mark"], array(), array(), 9005); $out[] = $until();
 		$pdo->exec("DELETE FROM ws_site_keepers"); ws_site_keeper_create($admin, "ai", 1000);
 		$told = ws_keeper_propose($admin, plan("a"), 2000); ws_keeper_allow($admin, $told["mark"], array(), array(), 2001, false); $out[] = $until();');
@@ -542,7 +543,70 @@ function test_site_keeper_permission_trial_week()
 	}
 
 	$week = 2001 + 7 * 86400;
-	pg_assert_same(array(0, $week, $week, $week, false, $week, true, 0, array('a'), 0, 0), $out, 'the first permission starts it, a later one and a narrowing leave it, an administrator ends it');
+	pg_assert_same(array(0, $week, $week, $week, false, $week, true, 0, array('a'), false, 0, 0), $out, 'the first permission starts it, a later one and a narrowing leave it, an administrator ends it, once');
+}
+
+// A yes covers what the screen said when it was given: one of the time when
+// the keeper only proposed asks for one more, a later one for none.
+function test_site_keeper_permission_an_older_yes_is_asked_once()
+{
+	$script = '
+		$alone = function () { return ws_keeper_permission(ws_site_keeper())["alone"]; }; $mark = function () { return ws_keeper_alone_mark(ws_keeper_permission(ws_site_keeper())["allowed"]); };
+		$told = ws_keeper_propose($admin, plan("a"), 2000); ws_keeper_allow($admin, $told["mark"], array(), array(), 2001, true, array(), true); $out[] = $alone();
+		$out[] = ws_keeper_alone_allow($manager, $mark(), 2002)["ok"]; $out[] = ws_keeper_alone_allow($admin, "", 2002)["ok"];
+		$shown = $mark(); $told = ws_keeper_propose($admin, plan("b"), 2003); $out[] = $told["ok"];
+		$offered = false; $out[] = ws_keeper_alone_allow($admin, $shown, 2004)["ok"]; $offered = true;
+		$out[] = ws_keeper_alone_allow($admin, $shown, 2005)["ok"]; $out[] = $alone(); $out[] = keys_allowed();
+		ws_keeper_narrow($admin, array("duties" => array("a" => true)), 2006); $out[] = $alone(); $out[] = ws_keeper_alone_allow($admin, $shown, 2007)["ok"];
+		$out[] = array_column(ws_keeper_permission(ws_site_keeper())["history"], "code");';
+	$then = site_keeper_permission_test_run($script, 'false');
+	$now = site_keeper_permission_test_run($script);
+	$old = site_keeper_permission_test_run('$told = ws_keeper_propose($admin, plan("a"), 2000); ws_keeper_allow($admin, $told["mark"], array(), array(), 2001, true, array(), true);
+		$permission = ws_keeper_permission(ws_site_keeper()); unset($permission["alone"]); $pdo->exec("UPDATE ws_site_keepers SET permission = " . $pdo->quote(json_encode(array("v" => 1) + $permission)));
+		$out[] = ws_keeper_permission(ws_site_keeper())["alone"]; $shown = ws_keeper_alone_mark($permission["allowed"]);
+		$out[] = ws_keeper_alone_allow($admin, $shown, 2005)["ok"]; $out[] = ws_keeper_permission(ws_site_keeper())["alone"]; $out[] = keys_allowed();');
+
+	if (($then === null) || ($now === null) || ($old === null)) {
+		return;
+	}
+
+	pg_assert_same(array(false, false, false, true, false, false, false, array('a'), false, false, array('allowed', 'narrowed')), $then, 'while it only proposes there is nothing to say yes to');
+	pg_assert_same(array(true, false, false, true, false, true, true, array('a'), true, false, array('allowed', 'allowed', 'narrowed')), $now, 'an administrator, for the plan they were shown; a narrowing leaves it');
+	pg_assert_same(array(false, true, true, array('a')), $old, 'one yes covers what stands, and adds nothing');
+}
+
+// A press that showed one duty, or a part of the plan, is no yes to the work
+// by itself of the others: what was said about it stays as it stood.
+function test_site_keeper_permission_a_part_of_the_plan_leaves_the_yes_as_it_was()
+{
+	$out = site_keeper_permission_test_run('
+		$alone = function () { return ws_keeper_permission(ws_site_keeper())["alone"]; };
+		$allow = function ($key, $now, $whole) use ($admin) { $told = ws_keeper_propose($admin, plan($key), $now); return $whole
+			? ws_keeper_allow($admin, $told["mark"], array(), array(), $now + 1, false, array(), true)["ok"] : ws_keeper_allow($admin, $told["mark"], array(), array(), $now + 1, false)["ok"]; };
+		$out[] = $allow("a", 2000, false); $out[] = $alone();
+		$out[] = $allow("b", 2010, false); $out[] = $alone(); $out[] = keys_allowed();
+		$out[] = $allow("c", 2020, true); $out[] = $alone();
+		$out[] = $allow("d", 2030, false); $out[] = $alone(); $out[] = keys_allowed();');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, false, true, false, array('a', 'b'), true, true, true, true, array('a', 'b', 'c', 'd')), $out);
+
+	$callers = array();
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
+		preg_match_all('/(?<!function )\bws_keeper_allow\((?!\)).*;$/m', (string) file_get_contents($file), $found);
+
+		foreach ($found[0] as $call) {
+			if (preg_match('/, true\);$|\\$request\[\'alone\'\]/', $call)) {
+				$callers[] = basename($file);
+			}
+		}
+	}
+
+	pg_assert_same(array('site_keeper_allow.php'), $callers, 'the step "Permission" alone shows the whole plan');
 }
 
 function test_site_keeper_permission_is_an_administrators()

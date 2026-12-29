@@ -33,20 +33,20 @@ require_once(__DIR__ . '/helpers/php_run.php');
  * out, $noon a moment of the day.
  *
  * @param string $script fills $out
+ * @param bool   $open   WS_SITE_KEEPER_OPEN
  * @return mixed $out, null where PHP cannot be started again
  */
-function site_keeper_allowance_test_run($script)
+function site_keeper_allowance_test_run($script, $open = true)
 {
 	if (!extension_loaded('pdo_sqlite')) {
 		return null;
 	}
 
-	$ran = pg_test_php_run('define("PG_TEST_RUNNER", 1); define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php"; require $pg_dir . "/../tests/helpers/function_text.php";' . "\n" . <<<'PHP'
+	$ran = pg_test_php_run('define("WS_SITE_KEEPER_OPEN", ' . ($open ? 'true' : 'false') . '); define("PG_TEST_RUNNER", 1); define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php"; require $pg_dir . "/../tests/helpers/function_text.php";' . "\n" . <<<'PHP'
 define('WS_ASSIST_SECOND_MARK', '[second pair of eyes]');
 foreach (array('URL_SCHEME' => 'https://', 'HOSTNAME_SETTING' => 'shop.example', 'PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap', 'EMAIL_ADDRESS' => 'site@shop.example',
 	'ORGANIZATION_NAME' => 'Shop', 'TIMEZONE' => 'Europe/Berlin') as $name => $value) { define($name, $value); }
 date_default_timezone_set('Europe/Berlin');
-define('WS_SITE_KEEPER_OPEN', true);
 $noon = mktime(12, 0, 0, 3, 10, 2026); $mails = array(); $config = array(); $quota = null; $licence = ''; $month = array(0, 0); $refusal = ''; $paused = array(); $told = array(); $delivered = array(); $changed = 0;
 $state_file = tempnam(sys_get_temp_dir(), 'pgkeep');
 register_shutdown_function(function () use ($state_file) { @unlink($state_file); });
@@ -177,12 +177,12 @@ function test_site_keeper_allowance_share_is_taken_from_a_number()
 
 function test_site_keeper_allowance_ceiling_is_tied_to_the_duty()
 {
-	pg_assert_same(60000, ws_keeper_run_ceiling(20000, 100000), 'three times the estimate');
+	pg_assert_same(150000, ws_keeper_run_ceiling(50000, 400000), 'three times the estimate');
 	pg_assert_same(100000, ws_keeper_run_ceiling(50000, 100000), 'at most the setting');
 	pg_assert_same(150000, ws_keeper_run_ceiling(150000, 100000), 'never below the estimate');
 	pg_assert_same(100000, ws_keeper_run_ceiling(0, 100000), 'no estimate');
-	pg_assert_same(60000, ws_keeper_run_ceiling(2000, 100000), 'a duty allowed with a low figure gets through as well');
-	pg_assert_same(30000, ws_keeper_run_ceiling(2000, 30000), 'and keeps to the setting');
+	pg_assert_same(array(135000, 135000), array(ws_keeper_run_ceiling(2000, 400000), ws_keeper_run_ceiling(20000, 400000)), 'a duty allowed with a low figure gets through as well');
+	pg_assert_same(60000, ws_keeper_run_ceiling(2000, 60000), 'and keeps to the setting');
 	pg_assert_same(array('day_tokens' => 1000000, 'run_tokens' => 100000), ws_keeper_allowance_settings(null));
 	pg_assert_same(array('day_tokens' => 10000, 'run_tokens' => 10000000), ws_keeper_allowance_settings(array('day_tokens' => 1, 'run_tokens' => '99999999999')));
 }
@@ -256,7 +256,7 @@ function test_site_keeper_allowance_counts_an_agents_runs_by_the_estimate()
 	}
 
 	pg_assert_same(500, $out['checked'], 'the second check of its changes runs on the site\'s own assistant and is counted');
-		pg_assert_same(array('setting', 300000, 27000), $out['day']);
+		pg_assert_same(array('setting', 300000, 52000), $out['day']);
 	pg_assert_contains('cannot count what the agent uses', $out['said']);
 	pg_assert_same('unread', $out['gone'], 'an agent that is gone starts nothing');
 }
@@ -339,8 +339,8 @@ function test_site_keeper_allowance_run_ends_at_its_ceiling()
 		$state = array("proposals" => array("changes" => array(1, 2)));
 		$ends = function ($id, $steps = 2) use ($state) { return ws_assist_turn_ends(array("assist_job_id" => $id, "message_id" => 0), $state, $steps, 12); };
 		$set = array("config" => json_encode(array("token_budget" => 20000)));
-		$out["under"] = $ends(job(time(), 59999, $set));
-		$id = job(time(), 60000, $set + array("finished_at" => 5));
+		$out["under"] = $ends(job(time(), 99999, $set));
+		$id = job(time(), 100000, $set + array("finished_at" => 5));
 		foreach (array(array("page", 4, "Home"), array("page", 9, "About")) as $n => $item) { db_q("INSERT INTO ws_assist_items (job_id, record_type, record_id, title, position) VALUES (?, ?, ?, ?, ?)", array_merge(array($id), $item, array($n))); }
 		$out["over"] = $ends($id); $out["said"] = $delivered; $out["stood"] = array("ended_at" => (int) ws_assist_job($id)["finished_at"]) + ws_keeper_job_cut($id);
 		$out["person"] = array($ends(job(time(), 60000, array("actor_id" => 7) + $set)), $ends(job(time(), 900000, array("actor_id" => 7))));
@@ -355,8 +355,8 @@ function test_site_keeper_allowance_run_ends_at_its_ceiling()
 	}
 
 	pg_assert_same(array(false, true), array($out['under'], $out['over']));
-	pg_assert_same(array(array('It stopped at its ceiling of 60.000 tokens; it had spent 60.000. Records it had opened: 2, the last one “About”. Changes it proposed: 2.', 2)), $out['said']);
-	pg_assert_same(array('ended_at' => 5, 'why' => 'ceiling', 'ceiling' => 60000, 'spent' => 60000, 'looked' => 2, 'changes' => 2, 'at' => 'page:9', 'title' => 'About'), $out['stood']);
+	pg_assert_same(array(array('It stopped at its ceiling of 100.000 tokens; it had spent 100.000. Records it had opened: 2, the last one “About”. Changes it proposed: 2.', 2)), $out['said']);
+	pg_assert_same(array('ended_at' => 5, 'why' => 'ceiling', 'ceiling' => 100000, 'spent' => 100000, 'looked' => 2, 'changes' => 2, 'at' => 'page:9', 'title' => 'About'), $out['stood']);
 	pg_assert_same(array(true, false), $out['person'], 'a person\'s box keeps its own budget, and none is none');
 	pg_assert_same(array(true, array(array('The Site keeper used its share of the day\'s tokens. It had opened no record yet.', 2)), 'share'), $out['share']);
 	$stood = array('why' => 'steps', 'ceiling' => 12, 'looked' => 0, 'changes' => 2, 'at' => '', 'title' => '');
@@ -368,9 +368,9 @@ function test_site_keeper_allowance_run_ends_at_its_ceiling()
 function test_site_keeper_allowance_an_answer_that_crosses_the_ceiling_ends_the_run()
 {
 	$out = site_keeper_allowance_test_run('
-		quota(1000000, 0, time() + 90000);
+		quota(10000000, 0, time() + 90000);
 		$ask = function ($why, $request, $extra = "") {
-			$id = job(time(), 60000, array("config" => json_encode(array("token_budget" => 20000))) + $why);
+			$id = job(time(), WS_KEEPER_RUN_TIMES * WS_KEEPER_DUTY_TOKENS, array("config" => json_encode(array("token_budget" => 20000))) + $why);
 			db_q("UPDATE ws_ai_requests SET message_id = 0, status = ? WHERE assist_job_id = ?", array($request, $id));
 			if ($extra !== "") { db_q("INSERT INTO ws_ai_requests (assist_job_id, status, note_text, message_id, requested_by, tokens_in, tokens_out) VALUES (?, ?, ?, 0, 1, 0, 0)", array($id, ($extra === "again") ? "running" : "answered", ($extra === "again") ? "" : WS_ASSIST_SECOND_MARK)); }
 			return array(ws_keeper_job_stop(ws_assist_job($id), 0, time()), count(ws_assist_log_lines((string) ws_assist_job($id)["log"])));
@@ -702,4 +702,89 @@ PHP;
 	pg_assert_same('server', $out['server'][1]);
 	pg_assert_contains('No tokens.', $out['spent'][0]);
 	pg_assert_same(array(array('failed', 'stopped'), 3), array_slice($out['spent'], 1), 'a refusal for the tokens is told as before');
+}
+
+// A site whose line says false hears nothing of its keeper's standstill: no
+// reason but the line itself would be true.
+function test_site_keeper_shut_by_its_line_mails_no_other_reason()
+{
+	$out = site_keeper_allowance_test_run('
+		$licence = "expired"; quota(1000, 1000, $noon + 5 * 86400);
+		$ask = function ($at, $person = false) { return ws_keeper_start_waits(graph(45000), $at, $person); };
+		$out["said"] = array_values(array_unique(array($ask($noon), $ask($noon + 86400), $ask($noon + 2 * 86400), $ask($noon, true))));
+		// An assistant that may not be the keeper is told of as well.
+		keeper(array("assistant" => "model:9")); $out["unfit"] = $ask($noon + 3 * 86400);
+		$out["mails"] = $mails;', false);
+
+	if ($out !== null) {
+		$shut = 'The Site keeper is not open on this site yet.';
+		pg_assert_same(array('said' => array($shut), 'unfit' => $shut, 'mails' => array()), $out);
+	}
+
+	// Its channel is no reason either, and is asked before the start is.
+	pg_assert_contains("WS_SITE_KEEPER_OPEN && ((\$viewer['report_channel'] ?? 0) <= 0)", pg_test_function_source('ws_flow_anchor_start'));
+}
+
+// A subscription that really is not valid is told of once a day where the
+// line says true.
+function test_site_keeper_open_by_its_line_mails_that_the_subscription_ended()
+{
+	$out = site_keeper_allowance_test_run('
+		$licence = "expired"; quota(10000000, 0, $noon + 5 * 86400);
+		$ask = function ($at) { return array(ws_keeper_start_waits(graph(45000), $at), count($GLOBALS["mails"])); };
+		$out = array($ask($noon), $ask($noon + 60), $ask($noon + 86400), $mails[0]);');
+
+	if ($out !== null) {
+		$said = 'The subscription is not valid now, so the Site keeper starts no duty.';
+		pg_assert_same(array(array($said, 1), array($said, 1), array($said, 2), 'Shop: The subscription is not valid now, so no duty starts'), $out);
+	}
+}
+
+// A site that wrote WS_SITE_KEEPER_OPEN as false before it updated, with a
+// keeper that was allowed earlier: no duty starts by its rhythm, by a wake or
+// by a person's press, and no request that would use tokens is written.
+function test_site_keeper_shut_by_its_line_starts_nothing()
+{
+	$script = '
+		$licence = ""; quota(10000000, 0, time() + 90000);
+		$pdo->exec("DROP TABLE ws_site_keeper_wakes"); $pdo->exec("DROP TABLE ws_flow_runs");
+		$pdo->exec("CREATE TABLE ws_site_keeper_wakes (id INTEGER PRIMARY KEY, keeper_id INTEGER, duty TEXT, matter TEXT, note TEXT, job_id INTEGER, run_id INTEGER DEFAULT 0, living INTEGER, status TEXT, due_at INTEGER, taken_at INTEGER DEFAULT 0, ended_at INTEGER DEFAULT 0)");
+		$pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY, flow_id INTEGER, start_key TEXT, status TEXT, started_at INTEGER)");
+		$pdo->exec("INSERT INTO ws_site_keeper_wakes (id, keeper_id, duty, matter, note, job_id, living, status, due_at) VALUES (1, 3, \'a\', \'Order 1042\', \'Has it shipped?\', 0, 1, \'waiting\', 1000)");
+		function db($sql) { $GLOBALS["hit"] = $GLOBALS["pdo"]->exec(preg_replace("/(^DELETE .*) LIMIT [0-9]+$/s", "$1", $sql)); }
+		function ws_site_keeper_live_flows() { return array("a" => array("id" => 8, "version_id" => 1)); }
+		function ws_flow_version($id) { return array("id" => $id); }
+		function ws_flow_graph_of($version) { return graph(45000); }
+		function ws_flow_run_open($status) { return in_array($status, array("running", "waiting"), true); }
+		function ws_flow_anchor($flow_id) { return array("id" => 1); }
+		// The start box asks as ws_flow_anchor_start() does; the run it writes asks the assistant.
+		function start($person, $key) { $waits = ws_keeper_start_waits(graph(45000), time(), $person); if ($waits === "") { db_q("INSERT INTO ws_flow_runs (flow_id, start_key, status, started_at) VALUES (8, ?, \'done\', 1)", array($key)); job(time(), 500); } return $waits; }
+		function ws_scheduled_execute($id, $by_hand, $context) { start(false, $context["start_key"]); }
+		define("WS_SITE_KEEPER_BUSY_LOOK", 300); define("WS_SITE_KEEPER_SPENT_LOOK", 3600);
+		$code = array_map(function ($name) { return pg_test_function_text("includes/workspace/site_keeper_wakes.php", $name); }, array("ws_site_keeper_works", "ws_site_keeper_start_until"));
+		$code[] = substr((string) file_get_contents($pg_dir . "/includes/workspace/site_keeper_single_wakes.php"), 5);
+		eval(preg_replace(array("/^\s*require_once.*$/m", "/mysqli_affected_rows\([^)]*\)/"), array("", "\$GLOBALS[\'hit\']"), implode("\n", $code)));
+		require_once $pg_dir . "/includes/workspace/site_keeper_guards.php";
+		// The hour an article waits for has a test of its own.
+		function ws_keeper_article_until() { return 0; }
+		$count = function ($table) { return (int) db_value("SELECT COUNT(*) FROM " . $table); };
+		$out["wake"] = ws_site_keeper_wakes_run(array("id" => PG_SITE_KEEPER_ID), time());
+		$out["left"] = db_value("SELECT status FROM ws_site_keeper_wakes");
+		// Looked at and put off, so it does not count as one nobody looked at.
+		$out["later"] = db_value("SELECT due_at FROM ws_site_keeper_wakes") > time();
+		$out["rhythm"] = (start(false, "sched:1") === "");
+		$out["press"] = (start(true, "hand:1") === "");
+		$out["runs"] = $count("ws_flow_runs"); $out["requests"] = $count("ws_ai_requests");
+		$out["tokens"] = (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests");';
+
+	$shut = site_keeper_allowance_test_run($script, false);
+	$open = site_keeper_allowance_test_run($script);
+
+	if (($shut === null) || ($open === null)) {
+		return;
+	}
+
+	pg_assert_same(array('wake' => 0, 'left' => 'waiting', 'later' => true, 'rhythm' => false, 'press' => false, 'runs' => 0, 'requests' => 0, 'tokens' => 0), $shut);
+	pg_assert_same(array('wake' => 1, 'left' => 'taken', 'later' => false, 'rhythm' => true, 'press' => true, 'runs' => 3, 'requests' => 3, 'tokens' => 1500), $open, 'the same site with the line true');
+	pg_assert_contains('ws_keeper_start_waits($graph, time(), ', pg_test_function_source('ws_flow_anchor_start'), 'each start of a duty asks');
 }

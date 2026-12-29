@@ -235,7 +235,8 @@ function ws_keeper_run_undone($viewer, $keeper, $job_id)
 /**
  * Did the run ask for something its permission does not hold? Words taken
  * out of its report and a change that rested on nothing it read are refused
- * too, and a wider permission would not help them. Pure.
+ * too, as is one that stands already or was turned down, and a wider
+ * permission would not help them. Pure.
  *
  * @param array $lines ws_assist_log_lines()
  * @return bool
@@ -243,7 +244,7 @@ function ws_keeper_run_undone($viewer, $keeper, $job_id)
 function ws_keeper_run_wanted_more($lines)
 {
     foreach ($lines as $line) {
-        if (((string) $line['kind'] === 'refused') && !in_array((string) ($line['values']['why'] ?? ''), array('unsaid', 'unread'), true)) {
+        if (((string) $line['kind'] === 'refused') && !in_array((string) ($line['values']['why'] ?? ''), array('unsaid', 'unread', 'twin', 'own_twin', 'dismissed', 'dismissed_twin'), true)) {
             return true;
         }
     }

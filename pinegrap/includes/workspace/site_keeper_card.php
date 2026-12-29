@@ -42,7 +42,9 @@ function ws_site_keeper_part($viewer)
  */
 function ws_site_keeper_sentence_html($offered)
 {
-    $said = h(lang('The Site keeper does the daily work you give it by itself and writes to you about what it did.'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    $said = h(WS_SITE_KEEPER_ALONE ? lang('The Site keeper does the daily work you give it by itself and writes to you about what it did.')
+        : lang('The Site keeper does the daily work you give it, asks you on a card before each change and writes to you about what it did.'));
 
     if (!$offered) {
         $said .= ' ' . lang(array(
