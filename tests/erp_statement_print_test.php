@@ -58,6 +58,25 @@ function test_erp_statement_print_period()
 	))), $text, 'the first and the last day of the list');
 }
 
+// The deposits stand under the payments, after a total that is no movement and
+// has no day: the period counts the movements and takes its days from all.
+function test_erp_statement_print_period_with_deposits()
+{
+	$text = erp_statement_print_period(array(
+		array('doc_date' => '2026-04-02'),
+		array('doc_date' => '2026-05-10'),
+		array('heading' => true, 'doc_date' => ''),
+		array('doc_date' => '2026-03-01'),
+	));
+
+	pg_assert_same(lang(array('string' => '{var:1} movement(s) between {var:2} and {var:3}', 'vars' => array(
+		3,
+		prepare_form_data_for_output('2026-03-01', 'date', false),
+		prepare_form_data_for_output('2026-05-10', 'date', false),
+	))), $text, 'three movements, the earliest of them a deposit');
+	pg_assert_same('', erp_statement_print_period(array(array('heading' => true, 'doc_date' => ''))), 'a total alone is no movement');
+}
+
 function test_erp_statement_print_head()
 {
 	$html = erp_statement_print_head('Statement', 'Ayşe & "Co" <b>', array(

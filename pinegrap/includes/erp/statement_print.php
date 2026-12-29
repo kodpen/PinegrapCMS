@@ -21,9 +21,11 @@ if (!defined('PG_ERP_ENTRY')) {
 /**
  * How many movements the table lists and the days they lie between, or ''
  * for a table with none. A table read for a period names the period's own
- * days, also when no movement falls in it.
+ * days, also when no movement falls in it. A total between the movements
+ * (heading) is none itself, and the deposits listed under it can be older
+ * than the first row.
  *
- * @param array $rows    Rows with a doc_date (Y-m-d), oldest first
+ * @param array $rows    Rows with a doc_date (Y-m-d)
  * @param array $period  from and to (Y-m-d) the table was read for, '' for none
  * @return string
  */
@@ -31,20 +33,25 @@ function erp_statement_print_period($rows, $period = array())
 {
     $from = (string) ($period['from'] ?? '');
     $to = (string) ($period['to'] ?? '');
+    $days = array();
+
+    foreach ($rows as $row) {
+        if (empty($row['heading'])) {
+            $days[] = (string) $row['doc_date'];
+        }
+    }
 
     if (($from === '') || ($to === '')) {
-        if (empty($rows)) {
+        if (!$days) {
             return '';
         }
 
-        $first = reset($rows);
-        $last = end($rows);
-        $from = (string) $first['doc_date'];
-        $to = (string) $last['doc_date'];
+        $from = min($days);
+        $to = max($days);
     }
 
     return lang(array('string' => '{var:1} movement(s) between {var:2} and {var:3}', 'vars' => array(
-        count($rows),
+        count($days),
         prepare_form_data_for_output($from, 'date', false),
         prepare_form_data_for_output($to, 'date', false),
     )));
