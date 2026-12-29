@@ -50,6 +50,7 @@ function erp_base_currency() { return 'EUR'; }
 function pg_currency_minor_step($code) { return 1; }
 function pg_list_search_fold($text) { return mb_strtolower((string) $text); }
 function pg_transliterate_to_ascii($text) { return (string) $text; }
+function erp_overdue_orders($rows) { return array(); }
 function erp_aging_invoices($direction, $today) { return array(); }
 function erp_aging_unallocated($open, $direction, $as_of) { return array(); }
 function erp_home_unit() { return 1; }

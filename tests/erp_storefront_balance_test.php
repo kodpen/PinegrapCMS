@@ -50,6 +50,10 @@ foreach ($rows as $row) { $add->execute($row); }
 function escape($value) { return addslashes((string) $value); }
 function erp_base_currency() { return 'USD'; }
 function erp_fx_enabled() { return $GLOBALS['fx_on']; }
+function erp_overdue_orders($rows) { return array(); }
+function erp_overdue_unpaid_documents($rows, $orders) { return $rows; }
+// The invoice's id, as here no line of an opening balance is there.
+function erp_overdue_row_key($row) { return (int) $row['id']; }
 function erp_aging_invoices() { return array(); }
 function erp_aging_as_of($day) { return $day; }
 // No opening balance is kept in lines here.
