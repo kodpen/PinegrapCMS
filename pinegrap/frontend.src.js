@@ -2071,9 +2071,13 @@ var software = {
                 return;
             }
 
+            var answered = false;
+
             control.attr('aria-busy', 'true');
 
             window.fetch(url, {credentials: 'same-origin'}).then(function(response) {
+                answered = true;
+
                 if (!response.ok) {
                     throw new Error(String(response.status));
                 }
@@ -2109,7 +2113,9 @@ var software = {
                     focus_comment(added || (next ? null : last[0]));
                 }
             })['catch'](function() {
-                window.location.href = url;
+                follow(url, function() {
+                    control.removeAttr('aria-busy');
+                })(answered);
             });
         });
 
@@ -2204,7 +2210,9 @@ var software = {
         // post that is refused or fails is sent the plain way, whose answer
         // says why. A comment that holds the moved comment form is not drawn
         // again, so a reply being written stays.
-        var redraw_comment = function(id, url, focus) {
+        // failed(answered) is called when the comment could not be read.
+        var redraw_comment = function(id, url, focus, failed) {
+            var answered = false;
             var row = document.getElementById('c-' + id);
 
             if (!url || !row || !window.DOMParser || row.querySelector('form[data-pg-comment-form]')) {
@@ -2212,6 +2220,8 @@ var software = {
             }
 
             window.fetch(url, {credentials: 'same-origin'}).then(function(response) {
+                answered = true;
+
                 if (!response.ok) {
                     throw new Error(String(response.status));
                 }
@@ -2220,6 +2230,11 @@ var software = {
             }).then(function(text) {
                 var fresh = new DOMParser().parseFromString(text, 'text/html').getElementById('c-' + id);
                 var now = document.getElementById('c-' + id);
+
+                // Another page instead of the thread: the sign-in, say.
+                if (!fresh) {
+                    throw new Error('missing');
+                }
 
                 if (!fresh || !now || now.querySelector('form[data-pg-comment-form]')) {
                     return;
@@ -2247,7 +2262,30 @@ var software = {
                 if ((focus || focused) && control) {
                     control.focus();
                 }
-            })['catch'](function() {});
+            })['catch'](function() {
+                if (failed) {
+                    failed(answered);
+                }
+            });
+        };
+
+        // A request without an answer: go() is the plain way, but without a
+        // connection the browser's own error page would take the place of
+        // this one and of what was typed. pg_send_once.js finds that out
+        // and says it, and stay() makes the control ready again.
+        var no_answer = function(answered, stay, go) {
+            if (answered || (typeof window.CustomEvent !== 'function')
+                || window.dispatchEvent(new CustomEvent('pg-send-lost', {cancelable: true, detail: {stay: stay, go: go}}))) {
+                go();
+            }
+        };
+
+        var follow = function(url, stay) {
+            return function(answered) {
+                no_answer(answered, stay || function() {}, function() {
+                    window.location.href = url;
+                });
+            };
         };
 
         // true when the script takes the like (or one is on its way).
@@ -2262,6 +2300,11 @@ var software = {
                 return true;
             }
 
+            var answered = false;
+            var release = function() {
+                form.removeAttr('aria-busy');
+            };
+
             form.attr('aria-busy', 'true');
 
             window.fetch(form.attr('action') || '', {
@@ -2270,6 +2313,8 @@ var software = {
                 headers: {'X-Requested-With': 'XMLHttpRequest'},
                 body: new FormData(form[0])
             }).then(function(response) {
+                answered = true;
+
                 return response.json().then(function(data) {
                     if (!response.ok || !data || data.error) {
                         throw new Error('refused');
@@ -2280,13 +2325,15 @@ var software = {
             }).then(function(data) {
                 var liked = (data.liked === true);
 
-                form.removeAttr('aria-busy');
+                release();
                 form.find('input[name="action"]').val(liked ? 'unlike' : 'like');
                 form.find('[data-pg-comment-like]').attr('aria-pressed', liked ? 'true' : 'false').toggleClass('pg-comment-liked', liked);
                 redraw_comment(id, form.attr('data-pg-comment-url') || '');
             })['catch'](function() {
-                form.removeAttr('aria-busy');
-                HTMLFormElement.prototype.submit.call(form[0]);
+                no_answer(answered, release, function() {
+                    release();
+                    HTMLFormElement.prototype.submit.call(form[0]);
+                });
             });
 
             return true;
@@ -2326,7 +2373,7 @@ var software = {
             }
 
             event.preventDefault();
-            redraw_comment(id, url, edit ? 'form[data-pg-comment-own-form] textarea' : 'form[data-pg-comment-own-form] button[type="submit"]');
+            redraw_comment(id, url, edit ? 'form[data-pg-comment-own-form] textarea' : 'form[data-pg-comment-own-form] button[type="submit"]', follow(control.attr('href') || url));
         });
 
         software_$(document).on('click', 'form[data-pg-comment-own-form] a[data-pg-comment-own-cancel]', function(event) {
@@ -2338,7 +2385,7 @@ var software = {
             }
 
             event.preventDefault();
-            redraw_comment(String(parseInt(form.attr('data-pg-comment-own-form'), 10) || 0), url, '[data-pg-comment-edit], [data-pg-comment-delete]');
+            redraw_comment(String(parseInt(form.attr('data-pg-comment-own-form'), 10) || 0), url, '[data-pg-comment-edit], [data-pg-comment-delete]', follow(software_$(this).attr('href') || url));
         });
 
         software_$(document).on('submit', 'form[data-pg-comment-own-form]', function(event) {
@@ -2358,6 +2405,11 @@ var software = {
             // Read before the button is disabled: that takes its focus.
             var held = form[0].contains(document.activeElement);
 
+            var answered = false;
+            var release = function() {
+                form.removeAttr('aria-busy').find(submits).prop('disabled', false);
+            };
+
             form.attr('aria-busy', 'true').find(submits).prop('disabled', true);
 
             window.fetch(form.attr('action') || '', {
@@ -2366,6 +2418,8 @@ var software = {
                 headers: {'X-Requested-With': 'XMLHttpRequest'},
                 body: new FormData(form[0])
             }).then(function(response) {
+                answered = true;
+
                 return response.json().then(function(data) {
                     if (!response.ok || !data || data.error) {
                         throw new Error('refused');
@@ -2387,10 +2441,16 @@ var software = {
                     return;
                 }
 
-                redraw_comment(id, form.attr('data-pg-comment-url') || '', '[data-pg-comment-edit]');
+                // Saved: only the comment's new words are missing.
+                redraw_comment(id, form.attr('data-pg-comment-url') || '', '[data-pg-comment-edit]', function(answered) {
+                    release();
+                    follow(form.attr('data-pg-comment-url') || '')(answered);
+                });
             })['catch'](function() {
-                form.removeAttr('aria-busy');
-                HTMLFormElement.prototype.submit.call(form[0]);
+                no_answer(answered, release, function() {
+                    release();
+                    HTMLFormElement.prototype.submit.call(form[0]);
+                });
             });
         });
 

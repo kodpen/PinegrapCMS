@@ -20,7 +20,7 @@ module: record_likes
 - `assets/js/pg_record_like.js` (6 KB, ES5, no jQuery) is added only to a page with a control a member may press (`pg_record_like_inject()`), not put into `frontend.src.js`, which every page loads.
 - An element under one of the two conditions stands between `<!--pg-like:has:N-->` (or `mine`) and `<!--/pg-like:N-->`; while not shown it waits in a `<template>`. `pg_record_like_finish()` writes them, the script moves them. A visitor's page has no marks.
 - A pressed control has `aria-pressed="true"` and the classes `pg-record-liked` and `active`. `active` is what Bootstrap draws as pressed, so no stylesheet is needed: `pg_carousel_layout.css` is not on a record page, and a rule put there did nothing.
-- A refused or failed request sends the form the plain way, whose page says why.
+- A refused request sends the form the plain way, whose page says why; one without an answer asks `pg_send_once.js` first (`pg-send-lost`), which says that there is no connection and keeps the page.
 
 ## What does the canvas show?
 - `_sdRecordLikeOff()`: "Off — Likes is off in the widget"; "Off — voting has ended" on the control, by the computer's day; a control that is neither a link nor a button, inside a form, or inside a list fades with its reason.

@@ -348,3 +348,93 @@ JS
 		pg_assert_same(array($row, $row), $out, $copy);
 	}
 }
+
+// A like or an own comment sent in place: no answer asks the page first,
+// a refusal goes the plain way, whose answer says why.
+function test_request_failure_comment_in_place_asks_before_the_plain_way()
+{
+	$source = request_failure_source('frontend.src.js');
+	$small = request_failure_source('frontend.min.js');
+	$copies = array(
+		'source' => array(request_failure_part($source, 'var redraw_comment = ', "software_$(document).on('submit', 'form[data-pg-comment-like-form]'"), 'redraw_comment', 'like_comment'),
+		'twin' => array('var ' . request_failure_part($small, 'pgCR=function', ';software_$(document).on("submit","form[data-pg-comment-like-form]"'), 'pgCR', 'pgCL'),
+	);
+
+	foreach ($copies as $copy => $parts) {
+		$code = substr($parts[0], 0, (int) strrpos($parts[0], 'software_$(document)'));
+		$out = request_failure_run(<<<'JS'
+var log = [], next, taken = true, asked = null;
+var row = { querySelector: function () { return null; } };
+var window = { DOMParser: 1, FormData: 1, CustomEvent: 1, fetch: function () { return next(); }, dispatchEvent: function (e) { log.push(e.type); asked = e.detail; return !taken; } };
+window.CustomEvent = function (type, more) { this.type = type; this.detail = more.detail; };
+var CustomEvent = window.CustomEvent, FormData = function () {}, document = { getElementById: function () { return row; } };
+function DOMParser() {} DOMParser.prototype.parseFromString = function () { return { getElementById: function () { return null; } }; };
+function HTMLFormElement() {} HTMLFormElement.prototype.submit = function () { log.push('plain'); };
+var busy = {}, form = { 0: {}, attr: function (n, v) { if (v === undefined) { return n === 'aria-busy' ? busy[n] : '5'; } busy[n] = v; return form; }, removeAttr: function (n) { delete busy[n]; return form; }, find: function () { return { prop: function () {} }; } };
+JS
+			. "\n" . $code . "\n" . 'var redraw = ' . $parts[1] . ', like = ' . $parts[2] . ";\n" . <<<'JS'
+function down() { return Promise.reject(new TypeError('Failed to fetch')); }
+function refused() { return Promise.resolve({ ok: false, text: function () { return Promise.resolve(''); }, json: function () { return Promise.resolve({ error: 'x' }); } }); }
+function other() { return Promise.resolve({ ok: true, text: function () { return Promise.resolve('<p>sign in</p>'); } }); }
+function wait() { return new Promise(function (done) { setTimeout(done, 5); }); }
+(async function () {
+	var out = [];
+	next = down; like(form); await wait(); out.push(log.join(), busy['aria-busy'] || ''); asked && asked.stay(); out.push(busy['aria-busy'] || ''); asked && asked.go(); out.push(log.join());
+	log = []; taken = false; like(form); await wait(); out.push(log.join());
+	log = []; taken = true; next = refused; like(form); await wait(); out.push(log.join());
+	for (var way of [down, refused, other]) { log = []; next = way; redraw('5', '/x', '', function (answered) { log.push(answered); }); await wait(); out.push(log.join()); }
+	console.log(JSON.stringify(out));
+})();
+JS
+		);
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same(array('pg-send-lost', 'true', '', 'pg-send-lost,plain', 'pg-send-lost,plain', 'plain', 'false', 'true', 'true'), $out, $copy);
+	}
+}
+
+// The like of a record, and the line at the foot of the window that answers.
+function test_request_failure_no_answer_is_said_at_the_foot_of_the_window()
+{
+	$record = request_failure_source('assets/js/pg_record_like.js');
+	$once = request_failure_source('assets/js/pg_send_once.js');
+	$out = request_failure_run(<<<'JS'
+var on = {}, line = null, log = [], heard = {}, net = 'down', attrs = { 'data-pg-record-like-form': '7', action: '/r' };
+var form = { hasAttribute: function (n) { return n in attrs; }, getAttribute: function (n) { return attrs[n] || null; }, setAttribute: function (n, v) { attrs[n] = v; }, removeAttribute: function (n) { delete attrs[n]; } };
+var window = { name: '', navigator: { onLine: true }, FormData: 1, addEventListener: function (t, f) { on[t] = f; },
+	fetch: function (url, o) { return (o.method === 'HEAD' && net === 'up') ? Promise.resolve({}) : Promise.reject(new TypeError('Failed to fetch')); },
+	dispatchEvent: function (e) { var kept = true; e.preventDefault = function () { kept = false; }; if (on[e.type]) { on[e.type](e); } return kept; } };
+window.CustomEvent = function (type, more) { this.type = type; this.detail = more.detail; };
+var CustomEvent = window.CustomEvent, FormData = function () {}, timers = [];
+var navigator = window.navigator, realTimer = setTimeout; setTimeout = function (f, ms) { timers.push(f); return timers.length; };
+function HTMLFormElement() {} HTMLFormElement.prototype.submit = function () { log.push('plain'); };
+var document = { currentScript: { src: '/s', getAttribute: function (n) { return n === 'data-offline' ? 'no line' : 'wait'; } }, addEventListener: function (t, f) { heard[t] = f; },
+	createElement: function () { line = { style: {}, setAttribute: function () {}, textContent: '' }; return line; }, body: { appendChild: function () {} } };
+JS
+		. "\n" . $once . "\n" . $record . "\n" . <<<'JS'
+function press() { heard.submit({ target: form, preventDefault: function () {} }); return new Promise(function (done) { realTimer(done, 5); }); }
+function now() { return [line ? line.textContent : '', log.length, 'aria-busy' in attrs]; }
+(async function () {
+	var out = [];
+	await press(); out.push(now());
+	timers.forEach(function (f) { f(); }); out.push(now());
+	net = 'up'; await press(); out.push(now());
+	console.log(JSON.stringify(out));
+})();
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('no line', 0, false),
+		array('', 0, false),
+		// The site answers: the like goes the plain way, as before.
+		array('', 1, false),
+	), $out);
+}
