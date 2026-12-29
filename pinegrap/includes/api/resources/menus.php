@@ -618,9 +618,57 @@ function api_menu_touch($menu_id) {
 
 }
 
+// Whether a write sends back the link the item already has: the url its answer
+// gives, alone or beside its own page_id, or its page_id alone. An item linked
+// to a page answers that page's address; read as a new address, it would cut
+// the item from its page. $item: its row, $answered: the url of its answer.
+function api_menu_item_link_kept($params, $item, $answered) {
+
+	$page_id = isset($params['page_id']) ? (int)$params['page_id'] : null;
+
+	$url = isset($params['url']) ? trim((string)$params['url']) : '';
+
+	if (($page_id !== null) && ($page_id !== (int)$item['link_page_id'])) {
+
+		return false;
+
+	}
+
+	if ($url === '') {
+
+		return ($page_id !== null) && ($page_id > 0) && !isset($params['url']);
+
+	}
+
+	return ($url === trim((string)$answered));
+
+}
+
 // The link a write sends, as the two columns. A page clears the address and
-// an address clears the page, as on the menu item screen.
+// an address clears the page, as on the menu item screen; the link the item
+// ($current) already has stays as it is stored.
 function api_menu_item_link_in($params, $current = null) {
+
+	if ($current !== null) {
+
+		if (isset($params['url']) && ((int)$current['link_page_id'] > 0)) {
+
+			$current['page_name'] = (string)api_value("SELECT page_name FROM page WHERE page_id = '" . (int)$current['link_page_id'] . "' LIMIT 1");
+
+		}
+
+		$answered = api_menu_item_present($current);
+
+		if (api_menu_item_link_kept($params, $current, $answered['url'])) {
+
+			return array(
+				'link_page_id' => (int)$current['link_page_id'],
+				'link_url'     => ((int)$current['link_page_id'] > 0) ? '' : (string)$current['link_url']
+			);
+
+		}
+
+	}
 
 	$has_page = isset($params['page_id']) && ((int)$params['page_id'] > 0);
 
@@ -789,7 +837,7 @@ function api_menu_items_update($params) {
 
 	}
 
-	$set = array_merge($set, api_menu_item_link_in($params));
+	$set = array_merge($set, api_menu_item_link_in($params, $item));
 
 	if (isset($params['new_window'])) {
 

@@ -6340,7 +6340,7 @@ function api_schema() {
 				array('name' => 'name',       'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'parent_id',  'in' => 'body', 'type' => 'int', 'min' => 0),
 				array('name' => 'page_id',    'in' => 'body', 'type' => 'int', 'min' => 0),
-				array('name' => 'url',        'in' => 'body', 'type' => 'string', 'max_length' => 255),
+				array('name' => 'url',        'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The url the item answers, sent back, keeps its link; with page_id 0 beside it a page link becomes that fixed address.'),
 				array('name' => 'new_window', 'in' => 'body', 'type' => 'bool'),
 				array('name' => 'security',   'in' => 'body', 'type' => 'bool'),
 				array('name' => 'class',      'in' => 'body', 'type' => 'string', 'max_length' => 255),
