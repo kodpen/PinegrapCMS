@@ -112,7 +112,7 @@ eval('function pg_announce() {}');
 eval('function pg_returns_ready() { return true; }');
 eval('function pg_schema_has($table, $column = "") { return PgReturnsTakenUp\\pg_schema_has($table, $column); }');
 
-foreach (array('returns', 'return_pieces', 'return_exchange') as $module) {
+foreach (array('order_line_apart', 'returns', 'return_pieces', 'return_exchange') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	eval('namespace PgReturnsTakenUp; ' . preg_replace('/^<\?php/', '', $source));
 }

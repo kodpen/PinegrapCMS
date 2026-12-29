@@ -100,7 +100,7 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 
-$modules = array('order_follow_counts', 'order_line_title', 'withdrawals', 'returns', 'return_exempt', 'return_pieces', 'units_to_send', 'store_credit_points', 'return_sent', 'return_exchange');
+$modules = array('order_follow_counts', 'order_line_title', 'order_line_apart', 'withdrawals', 'returns', 'return_exempt', 'return_pieces', 'units_to_send', 'store_credit_points', 'return_sent', 'return_exchange');
 
 foreach ($modules as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
