@@ -257,6 +257,8 @@ function pg_orders_tax_parts_sales(array $order_ids, array $figures = array())
         }
     }
 
+    $discounts = pg_order_line_discounts(array_keys($sales));
+
     foreach ($sales as $order_id => $sale) {
         if (!isset($orders[$order_id])) {
             unset($sales[$order_id]);
@@ -270,7 +272,7 @@ function pg_orders_tax_parts_sales(array $order_ids, array $figures = array())
             : pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''));
         $held = pg_order_tax_lines_settled(
             array('discount' => $figure['discount'], 'tax' => $figure['tax']) + $order,
-            pg_order_discount_order_lines($lines[$order_id] ?? array(), $order_id),
+            pg_order_discount_order_lines($lines[$order_id] ?? array(), $order_id, $discounts[$order_id] ?? array()),
             $step
         );
 

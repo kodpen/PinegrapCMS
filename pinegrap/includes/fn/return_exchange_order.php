@@ -378,6 +378,7 @@ function pg_return_exchange_rows(array $returns)
     }
 
     $kept = pg_return_stock_part_rows(array_column($open, 'id'));
+    $discounts = pg_order_line_discounts(array_keys($lines));
     $erp = defined('ERP_ENABLED') && ERP_ENABLED;
 
     foreach ($open as $key => $return) {
@@ -390,7 +391,7 @@ function pg_return_exchange_rows(array $returns)
 
         $code = pg_order_currency_code($order['charged_currency']);
         $paid = pg_order_return_paid($returns[$key]['exchange_made']);
-        $worth = pg_return_refund_estimate(pg_order_discount_order_lines($lines[$order_id] ?? array(), $order_id), $back[(int) $return['id']] ?? array(), (int) $order['discount'],
+        $worth = pg_return_refund_estimate(pg_order_discount_order_lines($lines[$order_id] ?? array(), $order_id, $discounts[$order_id] ?? array()), $back[(int) $return['id']] ?? array(), (int) $order['discount'],
             ($code === '') ? pg_shop_money_step() : pg_currency_minor_step($code), (int) $order['tax'], $earlier[$order_id] ?? array(), $order['prices_include_tax']);
 
         // Kept parts only lower the figure: a worth all paid stays so.

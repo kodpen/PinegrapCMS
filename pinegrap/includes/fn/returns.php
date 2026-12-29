@@ -5796,7 +5796,8 @@ function pg_return_amount_cents($value, $currency = '')
  *
  * @param array    $lines      order item id => price (a unit, minor units),
  *                             quantity, tax_total (the line's), donation (bool,
- *                             pg_order_discount_order_lines()), tax_rate
+ *                             pg_order_discount_order_lines(), as own_discount),
+ *                             tax_rate
  * @param array    $quantities order item id => how many go back
  * @param int      $discount   orders.discount
  * @param int      $step       pg_order_money_step() of the order
@@ -5830,6 +5831,7 @@ function pg_return_refund_estimate($lines, $quantities, $discount, $step = 1, $o
     }
 
     $subtotal = 0;
+    $own = pg_order_discount_own($lines);
     $charged = (int) $order_tax - $discount;
 
     foreach ($lines as $line) {
@@ -5841,10 +5843,16 @@ function pg_return_refund_estimate($lines, $quantities, $discount, $step = 1, $o
     }
 
     // What a number of a line comes to.
-    $worth = function ($line, $count) use ($discount, $subtotal) {
+    $worth = function ($line, $count) use ($discount, $subtotal, $own) {
         $sold = max(1, (int) $line['quantity']);
         $base = (int) $line['price'] * $count;
         $tax = (int) round((int) $line['tax_total'] * $count / $sold);
+
+        // A marketplace's line: its own discount, already off its tax.
+        if ($own) {
+            return $base - (($discount > 0) ? (int) round($line['own_discount'] * $count / $sold) : 0) + $tax;
+        }
+
         $share = (($discount > 0) && ($subtotal > 0) && empty($line['donation'])) ? (int) round($discount * $base / $subtotal) : 0;
 
         // Never more off than the line: a line below zero takes its share
@@ -5940,7 +5948,7 @@ function pg_return_refund_estimate_whole($lines, $quantities, $discount, $step, 
             'rate'     => isset($line['tax_rate']) ? $line['tax_rate'] : null,
             'tax'      => (int) $line['tax_total'],
             'donation' => !empty($line['donation']),
-        );
+        ) + array_intersect_key($line, array('own_discount' => true));
     }
 
     $taxes = pg_order_line_charged_taxes($charged, $discount, $order_tax, $step);
