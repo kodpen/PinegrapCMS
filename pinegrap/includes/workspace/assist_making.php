@@ -421,7 +421,8 @@ function ws_assist_making_tools($job)
         return array($photos, $document);
     }
 
-    $tools = array_merge(array($photos), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool), array($document));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+    $tools = ws_assist_pl_tools(array_merge(array($photos), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool), array($document)), ws_assist_pl_languages());
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
 
     if (pg_drawing_3d_offered()) {
@@ -580,7 +581,11 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     }
 
     if ($name === 'edit_canvas') {
-        return ws_assist_making_edit($row, $state, $job, $config, $actor, $args);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+
+        return ws_assist_pl_edit($job, $config, $actor, $args, function () use ($row, &$state, $job, $config, $actor, $args) {
+            return ws_assist_making_edit($row, $state, $job, $config, $actor, $args);
+        });
     }
 
     if ($name === 'draw_3d') {
@@ -622,6 +627,10 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     // What it shows, for whoever cannot see it where it is put.
     $shows = array_filter(array_map('trim', array_filter(array($args['alt'] ?? '', $args['name'] ?? ''), 'is_string')), 'strlen');
     $made += array('alt' => mb_substr((string) reset($shows), 0, 250));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+    $words = ws_assist_pl_of($made['doc'] ?? null, $args['words_in'] ?? null);
+    $made['more'] = (array) ($made['more'] ?? array()) + ($words['words'] ? array('words_in' => $words['words']) : array())
+        + (empty($made['beside']) ? array() : array('drew' => ws_assist_pl_drew_sums($made['beside'])));
     $kept = isset($made['error']) ? $made : ws_assist_making_keep($job, $token, $made);
 
     if (isset($kept['error'])) {
@@ -637,7 +646,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
 
     $state['made_n'] = (int) ($state['made_n'] ?? 0) + 1;
 
-    return ws_assist_made_answer($kept, '') + ($made['words'] ?? array());
+    return ws_assist_made_answer($kept, '') + ($made['words'] ?? array()) + $words['told'];
 }
 
 /**
@@ -1364,6 +1373,8 @@ function ws_assist_making_edit($row, &$state, $job, $config, $actor, $args)
         ws_canvas_ai_photo_added($row, $state, count($photos['found']));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+    ws_assist_pl_drew_note((int) $job['id'], (string) $target['one']['id'], $laid['beside'] ?? array());
     ws_assist_log((int) $job['id'], 'made', array('id' => (string) $target['one']['id'], 'thing' => (string) $target['one']['kind'], 'file' => $target['file_id'], 'changed' => 1));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_empty_frames.php');
 

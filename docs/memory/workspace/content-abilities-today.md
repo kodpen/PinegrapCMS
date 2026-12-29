@@ -12,6 +12,7 @@ Read in the code on 2026-12-27 and 2026-12-28, not tried on a running site.
 
 ## Is it drawn in each language?
 - The site's translation takes the text layers and the server draws each language (`pg_picture_tr_draw_due()`, `core/picture-text-auto-server.md`).
+- A job gives the words in each language itself as it draws (`words_in`, `workspace-flows-assist-picture-languages.md`).
 - Left for an open panel tab: a cover with a picture layer from a file visitors may not open, an effect, a sticker or a missing font (`pg_picture_tr_server_plan()`).
 - A picture in a post's upload field waits for translation from the save of a complete record (`core/picture-text-record-rows.md`).
 
