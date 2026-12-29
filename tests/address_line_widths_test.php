@@ -74,6 +74,14 @@ function db_value($sql)
 	throw new Exception('unexpected db_value: ' . $sql);
 }
 
+function db_item($sql)
+{
+	if (!preg_match("/^SHOW COLUMNS FROM `(\w+)` WHERE Field = '(\w+)'$/", $sql, $m)) {
+		throw new Exception('unexpected db_item: ' . $sql);
+	}
+	return isset($GLOBALS['fake_tables'][$m[1]][$m[2]]) ? array('Field' => $m[2]) + $GLOBALS['fake_tables'][$m[1]][$m[2]] : false;
+}
+
 function db_items($sql)
 {
 	if (!preg_match("/^SHOW FULL COLUMNS FROM `(\w+)` WHERE Field IN \(([\w', ]+)\)$/", $sql, $m) || !isset($GLOBALS['fake_tables'][$m[1]])) {

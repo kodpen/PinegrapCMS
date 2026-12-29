@@ -973,7 +973,8 @@ function pg_return_refund_attempt_paid(array $attempt, array $how, $release)
     }
 
     $amount = (int) $attempt['amount'];
-    $freed = pg_refund_attempt_details($attempt)['freed'];
+    $details = pg_refund_attempt_details($attempt);
+    $freed = $details['freed'];
 
     // What was left when the service was asked: nothing else was given back
     // since, as the attempt held it.
@@ -998,7 +999,7 @@ function pg_return_refund_attempt_paid(array $attempt, array $how, $release)
         'unmove'    => function () {},
         'release'   => $release,
         'elsewhere' => pg_refund_elsewhere((int) $return['order_id'], $amount),
-        'options'   => array('notify' => pg_refund_attempt_details($attempt)['tell']),
+        'options'   => array('notify' => $details['tell'], 'put_stock_back' => $details['put_stock_back']),
         'user_id'   => (int) $attempt['user_id'],
         'log_user'  => (string) $how['log_user'],
     ));
@@ -1029,6 +1030,9 @@ function pg_return_refund_undone($return_id, array $freed = array())
         SET status = CASE WHEN received_at > 0 THEN 'received' ELSE 'approved' END, refunded_at = 0, closed_at = 0" . (pg_schema_has('order_returns', 'refund_method')
             ? ", refund_amount = 0, refund_method = '', refund_reference = '', refund_unclear = 0" : '') . pg_return_touch_sql() . "
         WHERE (id = '" . (int) $return_id . "') AND (status IN ('refunded', 'closed')) AND (refunded_at > 0)");
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_unsent.php');
+    pg_return_unsent_clear($return_id);
 }
 
 /**

@@ -10,6 +10,9 @@
  * own. Once staff free the receipt and allocate it to the new invoice, the
  * receipts say so themselves and nothing is moved here any more.
  *
+ * Until then the exchange order's invoice is open by the return's part too,
+ * which its buyer does not owe: they are asked for the difference alone.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -209,4 +212,82 @@ function erp_order_exchange_given($first_id)
     }
 
     return $given;
+}
+
+/**
+ * What the buyers of exchange orders still owe, in each order's currency: the
+ * unpaid difference, 0 once it is paid or the goods are back. Other orders
+ * have no entry: their invoice says what is owed.
+ *
+ * @param array $orders erp_overdue_orders()
+ * @return array order id => minor units
+ */
+function erp_exchange_orders_asked($orders)
+{
+    $asked = array();
+
+    foreach ((array) $orders as $order) {
+        if (((string) ($order['follows_kind'] ?? '') === 'exchange') && ((int) $order['paid_at'] > 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+            $asked[(int) $order['id']] = pg_order_short_asked($order);
+        }
+    }
+
+    return $asked;
+}
+
+/**
+ * Open documents with those of exchange orders open by what their buyers
+ * still owe. Pure.
+ *
+ * @param array $rows  documents with order_id and open; open_base where it is there
+ * @param array $asked erp_exchange_orders_asked()
+ * @return array the same rows
+ */
+function erp_exchange_documents_asked($rows, array $asked)
+{
+    foreach ($rows as $key => $row) {
+        if (isset($asked[(int) ($row['order_id'] ?? 0)])) {
+            $rows[$key] = erp_overdue_document_at_most($row, $asked[(int) $row['order_id']]);
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * What comes off an exchange order's invoice, beside what is booked on it, so
+ * that its buyer owes the difference from the day the order was made. What is
+ * booked later is first the return's own money, moved to this invoice: it is
+ * taken off here again, not counted twice. Pure.
+ *
+ * @param int    $total  the invoice's total
+ * @param int    $rest   what the buyer still owes of it
+ * @param string $day    Y-m-d, the day the order was made
+ * @param array  $booked [['date' => Y-m-d, 'amount' => minor units], ...]
+ * @return array rows as $booked; one below zero adds to what is owed
+ */
+function erp_exchange_invoice_reductions($total, $rest, $day, array $booked)
+{
+    $left = max(0, (int) $total - (int) $rest);
+
+    if ($left <= 0) {
+        return array();
+    }
+
+    $rows = array(array('date' => (string) $day, 'amount' => $left));
+    usort($booked, function ($a, $b) {
+        return strcmp((string) $a['date'], (string) $b['date']);
+    });
+
+    foreach ($booked as $row) {
+        $same = min($left, max(0, (int) $row['amount']));
+
+        if ($same > 0) {
+            $rows[] = array('date' => max((string) $row['date'], (string) $day), 'amount' => -$same);
+            $left -= $same;
+        }
+    }
+
+    return $rows;
 }

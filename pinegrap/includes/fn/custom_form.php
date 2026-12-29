@@ -2751,7 +2751,8 @@ function pg_cf_copy_choice_settings($field_map, $drawn)
 /**
  * How many characters form_field_options holds: 'text' of a choice's label
  * and of its value, which stand in for each other, and 'mail' of its e-mail
- * addresses together; 255 and 100 before the step that widens them.
+ * addresses together; 255 and 100 before the steps that widen them.
+ * target_options holds the value of a choice too, so it counts for 'text'.
  *
  * @return array array('text' => int, 'mail' => int)
  */
@@ -2760,7 +2761,8 @@ function pg_cf_choice_lengths()
     return array(
         'text' => min(
             pg_schema_text_length('form_field_options', 'label', 255, 1000),
-            pg_schema_text_length('form_field_options', 'value', 255, 1000)),
+            pg_schema_text_length('form_field_options', 'value', 255, 1000),
+            pg_schema_text_length('target_options', 'value', 255, 1000)),
         'mail' => pg_schema_text_length('form_field_options', 'email_address', 100, 255),
     );
 }

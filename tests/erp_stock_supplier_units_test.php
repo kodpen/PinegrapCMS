@@ -119,6 +119,26 @@ function test_erp_stock_supplier_units_sold_are_not_averaged()
 	)));
 }
 
+// Four ordered, three sent, the fourth refunded by a return before it left.
+function test_erp_stock_supplier_units_a_returned_unit_that_never_left_counts_once()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	pg_assert_same(array(5 => 2.0), erp_stock_supplier_units_basis(array(
+		'products' => array(array('id' => 5, 'inventory_quantity' => 40)),
+		'supplier_feed_items' => array(array('product_id' => 5)),
+		'orders' => array(array('id' => 3)),
+		'order_items' => array(array('id' => 15, 'order_id' => 3, 'product_id' => 5, 'quantity' => 4)),
+		'order_refunds' => array(array('order_id' => 3)),
+		'given_back' => array(3 => array(15 => array('refunded' => 0, 'returned' => 1, 'unsent' => 1))),
+		'to_send' => array(3 => array(15 => array('refunded' => 1))),
+		'erp_invoices' => array(array('id' => 1)),
+		'erp_stock_moves' => array(array('product_id' => 5, 'invoice_id' => 1, 'kind' => 'purchase', 'direction' => 'in', 'quantity' => 5)),
+	)));
+}
+
 function test_erp_stock_supplier_units_are_known_by_the_followed_item()
 {
 	// One function answers; every reader of the count as the shop's goods asks it.

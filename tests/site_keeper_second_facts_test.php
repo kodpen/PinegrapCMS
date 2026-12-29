@@ -349,6 +349,7 @@ function test_site_keeper_second_facts_the_articles_a_run_looks_at_do_not_hold_i
 function ws_keeper_after_web_named() { return array('read_posts', 'search_records'); }
 function ws_keeper_after_web_open($job) { return true; }
 function ws_assist_gate() { return 'apply'; }
+function ws_keeper_after_web_given_up($args) { return false; }
 function ws_keeper_job_duty($job) { return array(); }
 function ws_keeper_after_web_asked($duty, $name, $args) { return array('forms' => array(3), 'query' => $args['query'] ?? ''); }
 function ws_outside_words_mark() {}

@@ -140,7 +140,7 @@ function shop()
 		'products (id INT, enabled INT, recycled INT, inventory INT DEFAULT 0, backorder INT DEFAULT 0, out_of_stock_message TEXT)',
 		'remaining_reservation_spots (calendar_event_id INT, recurrence_number INT, number_of_remaining_spots INT)',
 		'orders (id INT, order_number INT, status TEXT, contact_id INT, order_date INT DEFAULT 0)',
-		'order_items (id INT, order_id INT, product_id INT, product_name TEXT, quantity INT, price INT, tax_total INT, calendar_event_id INT, recurrence_number INT, places_taken INT, saved_for_later INT DEFAULT 0)',
+		'order_items (id INT, order_id INT, product_id INT, product_name TEXT, quantity INT, price INT, tax_total INT, calendar_event_id INT, recurrence_number INT, places_taken INT, piece_places INT, saved_for_later INT DEFAULT 0)',
 		'event_tickets (id INTEGER PRIMARY KEY, order_item_id INT, unit INT, calendar_event_id INT, recurrence_number INT, state TEXT, code_hash TEXT)',
 		'event_ticket_checkins (ticket_id INT, recurrence_number INT)',
 		'order_refunds (order_id INT, refund_type TEXT, notes TEXT)',
@@ -166,7 +166,8 @@ function line($id, $product, $quantity, $event, $date, $status = 'complete')
 	db_q('INSERT INTO orders (id, order_number, status, contact_id) VALUES (?, ?, ?, 0)', array($id, 1000 + $id, $status));
 	db_q("INSERT INTO order_items (id, order_id, product_id, product_name, quantity, price, tax_total, calendar_event_id, recurrence_number) VALUES (?, ?, ?, 'P', ?, 1500, 101, ?, ?)", array($id, $id, $product, $quantity, $event, $date));
 	$initial = (int) db_value('SELECT number_of_initial_spots FROM calendar_events WHERE id = ' . (int) $event);
-	pg_reservation_spots_write($event, $date, 'take', $quantity * pg_event_ticket_piece_places($event, $product), $initial, $had, $id);
+	$piece = pg_event_ticket_piece_places($event, $product);
+	pg_reservation_spots_write($event, $date, 'take', $quantity * $piece, $initial, $had, $id, 0, $piece);
 
 	for ($unit = 1; $unit <= $quantity; $unit++) {
 		db_q("INSERT INTO event_tickets (order_item_id, unit, calendar_event_id, recurrence_number, state, code_hash) VALUES (?, ?, ?, ?, 'valid', ?)", array($id, $unit, $event, $date, $id . ':' . $unit));

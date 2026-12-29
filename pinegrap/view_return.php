@@ -33,7 +33,9 @@
  *                    stock_seen (pg_return_stock_seen())
  *   action=refund    refund_amount, refund_method (driver, manual or credit),
  *                    refund_reference: the money back once the goods are
- *                    here, or are not wanted
+ *                    here, or are not wanted; put_stock_back, with
+ *                    put_stock_back_shown: the units that never left the
+ *                    shop go back into stock (return_refund_unsent.php)
  *
  * Every form also posts status_was, the status the page showed: a return
  * that is in another status by then is not moved (the page is shown again).
@@ -62,7 +64,7 @@ validate_ecommerce_access($user);
 pg_shop_part_refuse('returns');
 
 // Each of these is one value: one sent as an array counts as not given.
-pg_request_single_values(array('id', 'action', 'status_was', 'note', 'carrier', 'carrier_code', 'tracking_number', 'refund_amount', 'refund_method', 'refund_reference', 'refunded_was', 'goods_back', 'notify', 'notify_asked'));
+pg_request_single_values(array('id', 'action', 'status_was', 'note', 'carrier', 'carrier_code', 'tracking_number', 'refund_amount', 'refund_method', 'refund_reference', 'refunded_was', 'goods_back', 'notify', 'notify_asked', 'put_stock_back', 'put_stock_back_shown'));
 
 $liveform = new liveform('view_return');
 $return_id = isset($_REQUEST['id']) ? (int) $_REQUEST['id'] : 0;
@@ -199,6 +201,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'money_elsewhere' => pg_refund_elsewhere_posted($_POST),
             'notify' => $notify,
             'money_to_buyer' => pg_return_money_to_buyer_posted($_POST),
+            'put_stock_back' => pg_order_cancel_stock_asked($_POST['put_stock_back_shown'] ?? '', $_POST['put_stock_back'] ?? ''),
         ), (int) $user['id']);
 
         // Part of the money pays another invoice by now: nothing was
@@ -916,6 +919,16 @@ if ($refund_plan !== null) {
                             : lang(array('string' => 'The return invoice for {var:1} is not issued here: someone who uses the ERP must issue it after the refund.', 'vars' => array($refund_plan['erp']['invoice_number'])))) . '</p>';
     }
 
+    // Units that never left the shop go back on sale with the refund.
+    $output_unsent_stock = '';
+
+    if (!pg_return_exchange_freed($return)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_refund_unsent.php');
+        $output_unsent_stock = pg_return_unsent_stock_switch_html(
+            pg_return_unsent_stock_offer($return, (int) $refund_plan['suggested'] > 0),
+            !$liveform->field_in_session('put_stock_back_shown') || ((string) $liveform->get_field_value('put_stock_back') === '1'));
+    }
+
     // Paid in part: the way to record the rest, when it did arrive.
     $receipt_url = ($refund_plan['part'] !== null)
         ? pg_order_part_payment_receipt_url(array('id' => (int) $return['order_id'], 'erp_invoice_id' => $refund_plan['part']['invoice_id']), array('left' => $refund_plan['part']['open']))
@@ -954,6 +967,7 @@ if ($refund_plan !== null) {
                             </div>
                         </div>
                         <div class="form-text">' . h((($refund_plan['part'] !== null) ? lang('Shipping is given back only once a return invoice takes it off the order. The reference is kept only with a refund made another way.') : lang('Shipping is not included; add it when the whole order comes back. Enter 0 when the money already went back from the order screen. The reference is kept only with a refund made another way.'))) . '</div>
+                        ' . $output_unsent_stock . '
                         ' . $output_erp_note . '
                         ' . $output_notify . '
                         ' . pg_return_not_to_buyer_html($can_mail, $liveform->field_in_session('not_to_buyer_asked')

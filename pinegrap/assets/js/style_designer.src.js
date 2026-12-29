@@ -87210,7 +87210,7 @@ const StyleDesigner = (function () {
                         _swAcctField(_sdT('First Name'), biId + '_first', 'text', 'billing_first_name', { required: true, autocomplete: 'given-name', colCss: 'col-sm-4', attrs: biMax(50) }),
                         _swAcctField(_sdT('Last Name'), biId + '_last', 'text', 'billing_last_name', { required: true, autocomplete: 'family-name', colCss: 'col-sm-4', attrs: biMax(50) })
                     ]),
-                    _swAcctField(_sdT('Company'), biId + '_company', 'text', 'billing_company', { autocomplete: 'organization', attrs: biMax(50) }),
+                    _swAcctField(_sdT('Company'), biId + '_company', 'text', 'billing_company', { autocomplete: 'organization', attrs: biMax(255) }),
                     _swAcctField(_sdT('Address'), biId + '_addr1', 'text', 'billing_address_1', { required: true, autocomplete: 'address-line1', attrs: biMax(50) }),
                     _swAcctField(_sdT('Address (line 2)'), biId + '_addr2', 'text', 'billing_address_2', { autocomplete: 'address-line2', attrs: biMax(50) }),
                     createNode('semantic', { tag: 'div', cssClass: 'row', customName: _sdT('City') }, [

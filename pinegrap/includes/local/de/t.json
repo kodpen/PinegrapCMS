@@ -10915,7 +10915,7 @@
     "The size could not be calculated.": "Die Größe konnte nicht berechnet werden.",
     "The size of the model's context window. The agent reports the tokens it uses; the ring on its card fills from this size. Empty: only the used tokens are shown.": "Die Größe des Kontextfensters des Modells. Der Agent meldet die Tokens, die er nutzt; der Ring auf seiner Karte füllt sich anhand dieser Größe. Leer: Es werden nur die genutzten Tokens angezeigt.",
     "The size of the table, and a cleanup you can start yourself, are on the Database Engine screen.": "Die Größe der Tabelle und eine Bereinigung, die Sie selbst starten können, stehen in der Ansicht „Datenbank-Engine“.",
-    "The size of the tables could not be read. Have six times the size of the largest of these tables free: orders, order items, contacts.": "Die Größe der Tabellen konnte nicht gelesen werden. Halten Sie das Sechsfache der größten dieser Tabellen frei: Bestellungen, Bestellpositionen, Kontakte.",
+    "The size of the tables could not be read. Have six times the size of the largest of these tables free: orders, order items, contacts, visits.": "Die Größe der Tabellen konnte nicht gelesen werden. Halten Sie das Sechsfache der größten dieser Tabellen frei: Bestellungen, Bestellpositionen, Kontakte, Besuche.",
     "The size or colour you want instead of: {var:1}": "Gewünschte Größe oder Farbe anstelle von: {var:1}",
     "The size or fit is wrong": "Größe oder Passform stimmen nicht",
     "The sketch changed since the page was built.": "Die Skizze hat sich geändert, seit die Seite erstellt wurde.",

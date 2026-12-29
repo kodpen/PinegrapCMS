@@ -172,6 +172,39 @@ function test_returns_without_goods_refund()
 	pg_assert_contains('still approved', end($refused['log']));
 }
 
+/**
+ * The units that never left: counted before the return counts as refunded,
+ * put back once the refund stands and its locks are free, and forgotten when
+ * the money did not go out.
+ */
+function test_returns_without_goods_units_that_never_left()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = returns_without_goods_test_run()['unsent'];
+	$counted = 'counted while received';
+	$put = 'put back while refunded, kept ["1",null], the refund\'s locks free';
+
+	foreach (array('left_out', 'on') as $said) {
+		pg_assert_same(array(1, array(array($counted, $put), array('1', null))), $run[$said], $said);
+		pg_assert_same(array(array($put), array('1', null)), $run[$said . '_paid'], $said . ': an answer that came later');
+	}
+
+	pg_assert_same(array(0, array(array($counted), array('1', null))), $run['off'], 'the figure is kept, the stock left as it is');
+	pg_assert_same(array(array(), array('1', null)), $run['off_paid'], 'said when it was asked');
+	pg_assert_same(array('1', null), $run['waits'], 'while the service has not answered');
+
+	foreach (array('left_out_not_paid', 'on_not_paid', 'off_not_paid') as $said) {
+		pg_assert_same(array(array(), array(null, null)), $run[$said], $said);
+	}
+
+	pg_assert_same(array(array($counted), array(null, null)), $run['refused']);
+	pg_assert_same(array(array(), array('2')), $run['freed_paid'], 'its goods were settled by the first refund');
+	pg_assert_same(array(array(), array('2')), $run['freed_not_paid']);
+}
+
 function test_returns_without_goods_parcel_comes_all_the_same()
 {
 	if (!extension_loaded('pdo_sqlite')) {
