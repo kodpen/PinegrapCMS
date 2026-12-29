@@ -1242,6 +1242,7 @@
 - feed-full-text.md: A form feed item's full text (2026.11.0, 11.0.300): the RSS role Content, content:encoded under the Structured data switch, cleaned as the page prints it, absolute addresses
 - feed-pictures.md: Feed pictures (2026.11.0): every media field of a record as enclosure plus Media RSS, the product gallery as g:additional_image_link, one media field list
 - feed-sound-before-picture.md: Which media file of a record a form feed sends as its enclosure when a picture and a sound or video are both marked as media: the sound or video, whatever the form's order; where the picture goes then [decision: here]
+- field-name-from-accented-label.md: The name made from an accented label (Prénom is prenom, not pr_nom): which names are stored, which are worked out from the label at reading, how the old spelling is still found
 - figma-converter-hunt.md: The bug hunt of the Figma converter (includes/fn/figma_import.php, 2026-12-06): what was read, the seven faults fixed in PR #13987, what was left and why
 - figma-import-converter.md: The Figma converter (#11509): a frame of a Figma nodes answer to a designer tree, with the lists of pictures, instances, colours, variables and the report left for the next step [decision: here]
 - figma-start-frame-list.md: The Figma start of the New design window (#11558, ST3): when it is listed, the pane's states, the server reads (figma_file, figma_pictures), the frame list part and what Next hands on

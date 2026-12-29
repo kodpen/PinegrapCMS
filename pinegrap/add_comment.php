@@ -174,7 +174,7 @@ $comment_label = get_comment_label(array('label' => $question_post
     ? ((pg_product_question_state(pg_comment_parent_posted_id($parent_id_posted))['kind'] === 'question') ? lang('Answer') : lang('Question'))
     : $comments_label));
 $output_comment_label = h($comment_label);
-$comment_label_lowercase = mb_strtolower($comment_label);
+$comment_label_lowercase = pg_comment_label_in_sentence($comment_label);
 $output_comment_label_lowercase = h($comment_label_lowercase);
 
 // Asked before anything the page itself says (its fields' errors, the text it
@@ -1031,7 +1031,7 @@ if (count($administrator_email_addresses) > 0) {
         // The label in the software language: the one worked out above for
         // the visitor's messages is in the page's.
         $comment_label = get_comment_label(array('label' => pg_product_question_mail_label($comment_kind, $comments_label)));
-        $comment_label_lowercase = mb_strtolower($comment_label);
+        $comment_label_lowercase = pg_comment_label_in_sentence($comment_label);
 
         // A product question has a subject of its own.
         $question_subject = pg_product_question_mail_subject($comment_kind, ($comment_kind === 'question') ? pg_comment_item_name($item_type, $item_id) : '');

@@ -1,0 +1,66 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the starter content's own layouts of cart, express order, order
+ * preview, donation, quote and receipt: the mark of a required field, and the
+ * number of a form or a gift card in the page's language.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/starter_dump.php');
+
+/** The starter content's layouts that hold $text, by file name. */
+function _pfl_starter_layouts($text)
+{
+	$found = array();
+
+	foreach (glob(pg_test_starter_path('english_default', 'layouts') . '/*.php') as $path) {
+		$code = str_replace("\r\n", "\n", (string) file_get_contents($path));
+
+		if (strpos($code, $text) !== false) {
+			$found[basename($path)] = $code;
+		}
+	}
+
+	return $found;
+}
+
+// Cart, express order, donation and quote pages of the starter content.
+function test_starter_layouts_mark_every_required_field()
+{
+	$layouts = _pfl_starter_layouts("['label'])?>*<?php endif ?>") + _pfl_starter_layouts("<?php case 'radio button': ?>");
+	$read = 0;
+
+	foreach ($layouts as $file => $code) {
+		if (strpos($code, "\$field['label']") === false) {
+			continue;
+		}
+
+		$read++;
+		pg_assert_same(0, preg_match_all("/\\\$field\\['label'\\]\\)\\?>\\s*<\\/label>/", $code), $file . ': a label without the star of a required field');
+	}
+
+	pg_assert_true($read >= 4, 'the layouts with a product form are read');
+}
+
+// Cart, checkout, order preview and receipt: forms and gift cards of one line.
+function test_starter_layouts_number_the_forms_in_the_page_language()
+{
+	$layouts = _pfl_starter_layouts("\$item['number_of_forms'] > 1") + _pfl_starter_layouts("\$item['number_of_gift_cards'] > 1");
+
+	pg_assert_true(count($layouts) >= 10, 'the layouts are read');
+
+	foreach ($layouts as $file => $code) {
+		pg_assert_same(0, preg_match('/^\s*of\s*$/m', $code), $file . ' writes "of" in the page\'s language');
+		pg_assert_same(3, substr_count($code, "<?=h(lang(' of '))?>"), $file);
+	}
+}

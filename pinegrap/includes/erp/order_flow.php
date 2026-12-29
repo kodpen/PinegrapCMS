@@ -527,7 +527,11 @@ function erp_order_flow_state($order_id)
     $cancelled = ((string) $order['status'] === 'cancelled');
     $refunded = erp_order_flow_refunded($order);
 
-    if (($cancelled || ($refunded > 0)) && is_array($invoice_row) && ((string) $invoice_row['status'] !== 'draft')) {
+    $reversed = ($cancelled || ($refunded > 0));
+
+    // So does a return closed with no refund, of an order nothing was paid on
+    // yet: its return invoice is the customer's credit.
+    if (is_array($invoice_row) && ((string) $invoice_row['status'] !== 'draft') && ($reversed || erp_order_flow_returned_unpaid($order_id))) {
         foreach (erp_order_flow_reverse_steps($order, $invoice_row, $account, $provider_label) as $key => $reverse_step) {
             $steps[$key] = $reverse_step;
         }
@@ -798,6 +802,9 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     } elseif (($refunded > $returned) && (erp_order_flow_refund_uncovered($order_id, $refunded, $returned) > 0)) {
         $step['goto'] = array('label' => lang('Issue the return invoice'), 'url' => $return_url, 'icon' => 'bi-arrow-counterclockwise');
         $step['reason'] = erp_order_flow_refund_cover_reason($refunded, $returned, $currency);
+    } elseif (($refunded === 0) && erp_order_flow_credit_open($order_id, $returned)) {
+        $step['goto'] = array('label' => lang('Issue the return invoice'), 'url' => $return_url, 'icon' => 'bi-arrow-counterclockwise');
+        $step['reason'] = lang('Goods came back with no refund, and no return invoice takes them off the customer\'s account yet. The return form comes up with them.');
     } else {
         $step['state'] = 'done';
         $step['title'] = lang('The refunds are covered by return invoices');
@@ -816,7 +823,11 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         $step['facts'][] = lang(array('string' => '{var:1} paid back on {var:2}', 'vars' => array(erp_money_out_currency((int) ($refund['cash'] ?? $refund['amount']), (string) $refund['currency']), prepare_form_data_for_output($refund['doc_date'], 'date'))));
     }
 
-    if ($steps['reverse']['state'] !== 'done') {
+    // Goods that came back unpaid are credited on the account alone, unless
+    // money came in for the order since.
+    $unpaid = !$cancelled_order && ($refunded === 0) && ($money['in'] === 0) && empty($money['refunds']);
+
+    if (($steps['reverse']['state'] !== 'done') && !$unpaid) {
         $step['reason'] = empty($money['refunds'])
             ? lang('Recorded once the sale has been taken back.')
             : lang('This payment is in the till already. The step is finished once the sale has been taken back.');
@@ -885,6 +896,33 @@ function erp_order_flow_refund_uncovered($order_id, $refunded, $returned)
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
 
     return erp_order_refund_uncovered($order_id, $refunded, $returned);
+}
+
+/**
+ * erp_order_returned_unpaid(), its file read only when it is asked.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function erp_order_flow_returned_unpaid($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+
+    return erp_order_returned_unpaid($order_id);
+}
+
+/**
+ * erp_order_credit_open(), its file read only when it is asked.
+ *
+ * @param int $order_id
+ * @param int $returned
+ * @return bool
+ */
+function erp_order_flow_credit_open($order_id, $returned)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+
+    return erp_order_credit_open($order_id, $returned);
 }
 
 /**
@@ -965,8 +1003,9 @@ function erp_order_flow_paid_by_card($order)
  * receipts: allocated to the invoice, plus recorded from the order's card
  *      (order_id) and not allocated to it, plus what went back to the customer
  *      while it pays another invoice (pg_refund_elsewhere_gone());
- * worth: what the sale is still worth - nothing once the invoice is
- *      cancelled, otherwise the invoice less its returns;
+ * worth: what the sale is still worth in payment money - nothing once the
+ *      invoice is cancelled, otherwise the invoice less its returns and less
+ *      what gift cards still pay of it (erp_order_flow_money_worth());
  * refunds: payments recorded from the order's card. Payment money a return
  *      gave back as store credit is not owed any more either.
  *
@@ -1003,6 +1042,14 @@ function erp_order_flow_money($order, $invoice)
     $store_credit = erp_store_credit_posted($order_id);
     $cancelled = ((string) $invoice['status'] === 'cancelled');
     $worth = $cancelled ? 0 : max(0, (int) $invoice['grand_total'] - erp_invoice_returned_total($invoice_id));
+
+    // The invoice carries the whole sale, the receipts the payment money alone:
+    // what gift cards and store credit still pay of it is no payment money's.
+    if (($worth > 0) && ((int) ($invoice['gift_card_total'] ?? 0) > 0)) {
+        $worth = erp_order_flow_money_worth($worth, (int) $invoice['gift_card_total'],
+            (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . $order_id . "'")), pg_order_gift_card_owed($order_id));
+    }
+
     $base = erp_base_currency();
     $rate = (float) $invoice['exchange_rate'];
 
@@ -1059,6 +1106,25 @@ function erp_order_flow_money($order, $invoice)
     }
 
     return $money;
+}
+
+/**
+ * What of an invoice still stands on payment money: the sale less the part
+ * its gift cards and store credit still pay. A refund gives payment money
+ * back first, so that part stays on the goods kept until the money is gone.
+ * Pure.
+ *
+ * @param int $worth     the invoice less its returns
+ * @param int $gift_card the invoice's gift card part, in its currency
+ * @param int $redeemed  what the cards gave, in the order's currency
+ * @param int $left      what of that no return gave back
+ * @return int minor units of the invoice's currency
+ */
+function erp_order_flow_money_worth($worth, $gift_card, $redeemed, $left)
+{
+    $held = ((int) $redeemed > 0) ? (int) round(max(0, (int) $gift_card) * min(1, max(0, (int) $left) / (int) $redeemed)) : 0;
+
+    return max(0, (int) $worth - $held);
 }
 
 /**

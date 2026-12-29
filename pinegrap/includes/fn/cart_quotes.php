@@ -849,7 +849,7 @@ function pg_cart_quote_view($token)
 
     foreach ($plan['add'] as $line) {
         $view['lines'][] = array(
-            'name'     => pg_cart_quote_product_name($products[$line['product_id']]),
+            'name'     => pg_tr_data_text(pg_cart_quote_product_name($products[$line['product_id']])),
             'quantity' => (int) $line['quantity'],
             'asked'    => (int) ($plan['cut'][$line['product_id']] ?? $line['quantity']),
         );

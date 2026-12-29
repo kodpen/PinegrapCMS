@@ -26,29 +26,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_pack.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
+// PG_PICK_WAITING_DAYS and pg_pick_waves_ready().
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_on_delivery.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
-
-// How far back an address is looked for: order_date is indexed, paid_at
-// is not.
-if (!defined('PG_PICK_WAITING_DAYS')) {
-    define('PG_PICK_WAITING_DAYS', 90);
-}
-
-/**
- * Whether the pick and pack tables are there (step 11.0.264).
- *
- * @return bool
- */
-function pg_pick_waves_ready()
-{
-    static $ready = null;
-
-    if ($ready === null) {
-        $ready = pg_schema_has('pick_waves') && pg_schema_has('pick_wave_orders') && pg_schema_has('order_packs');
-    }
-
-    return $ready;
-}
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_switch.php');
 
 /**
  * Whether a user may open the pick wave screens: Manager and up, the orders

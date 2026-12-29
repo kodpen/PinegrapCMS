@@ -45,7 +45,7 @@
         return match ? { start: before.length - match[2].length - 1, word: match[2] } : null;
     }
 
-    // Lower case with the Turkish letters as their plain Latin ones, so İ,
+    // Lower case with the marked Latin letters as their plain ones, so İ,
     // I, ı and i are one letter: the server stores a shortcut through
     // ws_lower(), which keeps "IBAN" as "ıban". workspace.js shares its own
     // foldText() through window.PGWsKit; this copy serves until it has.
@@ -54,10 +54,9 @@
             return window.PGWsKit.foldText(value);
         }
 
-        return String(value || '').toLocaleLowerCase('tr')
-            .replace(/ı/g, 'i').replace(/\u0307/g, '').replace(/ş/g, 's').replace(/ğ/g, 'g')
-            .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c')
-            .replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u');
+        return String(value || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/ı/g, 'i').replace(/ł/g, 'l').replace(/đ/g, 'd').replace(/ø/g, 'o')
+            .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ß/g, 'ss').normalize('NFC');
     }
 
     // The replies a typed word picks: shortcuts starting with it first, then

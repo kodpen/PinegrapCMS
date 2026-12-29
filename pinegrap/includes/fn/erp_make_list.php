@@ -86,7 +86,8 @@ function pg_erp_make_list_default_sort()
 
 /**
  * What the search reads: the number as it is written ("Make 12"), the date,
- * the note, the state and every product, also those a cell leaves out.
+ * the note, the state and every product by name and code, also those a cell
+ * leaves out.
  *
  * @return array pg_list_table_source()'s 'search'
  */
@@ -102,6 +103,7 @@ function pg_erp_make_list_search()
             array('expr' => "DATE_FORMAT(m.make_date, '" . ((DATE_FORMAT === 'month_day') ? '%c/%e/%Y' : '%e/%c/%Y') . "')", 'term' => 'pg_erp_make_list_day_term'),
             'm.note',
             array('expr' => 's.product_name', 'in' => 'm.id IN (SELECT s.make_id FROM erp_make_items s WHERE 1 = 1'),
+            array('expr' => 'p.name', 'in' => 'm.id IN (SELECT s.make_id FROM erp_make_items s INNER JOIN products p ON p.id = s.product_id WHERE 1 = 1'),
         ),
         'labels' => array(array('expr' => 'm.status', 'labels' => pg_erp_make_list_states())),
     );
@@ -119,16 +121,19 @@ function pg_erp_make_list_day_term($term)
 }
 
 /**
- * The products of one side in a cell: the first two with their quantities.
+ * The products of one side in a cell: the first two with their quantities and
+ * their codes, since the sizes of a set can share one name.
  * Pure but for lang().
  *
- * @param array $items erp_make_items rows of the side
+ * @param array $items erp_make_items rows of the side, with product_code
  * @return string plain text
  */
 function pg_erp_make_list_products_text(array $items)
 {
     return erp_make_names(array_map(function ($item) {
-        return erp_quantity_text($item['quantity']) . ' × ' . $item['product_name'];
+        $code = erp_line_code_shown($item['product_code'] ?? '', $item['product_name']);
+
+        return erp_quantity_text($item['quantity']) . ' × ' . $item['product_name'] . (($code === '') ? '' : ' (' . $code . ')');
     }, $items), 2);
 }
 
@@ -164,8 +169,9 @@ function pg_erp_make_list_rows(array $makes, $back)
     $list_rows = array();
 
     // The products of the whole batch in one read.
-    foreach ((array) db_items("SELECT make_id, direction, product_name, quantity FROM erp_make_items
-        WHERE make_id IN (" . implode(',', array_map('intval', array_column($makes, 'id'))) . ") ORDER BY make_id, sort, id") as $item) {
+    foreach ((array) db_items("SELECT i.make_id, i.direction, i.product_name, p.name AS product_code, i.quantity
+        FROM erp_make_items i LEFT JOIN products p ON p.id = i.product_id
+        WHERE i.make_id IN (" . implode(',', array_map('intval', array_column($makes, 'id'))) . ") ORDER BY i.make_id, i.sort, i.id") as $item) {
         $items[(int) $item['make_id']][(string) $item['direction']][] = $item;
     }
 

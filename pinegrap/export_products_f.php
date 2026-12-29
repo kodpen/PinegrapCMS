@@ -580,16 +580,10 @@ function pg_products_export_count($table)
 // kept, stripped down to what is safe, for anything that does not.
 function pg_products_export_disposition($file_name)
 {
-    // Turkish letters are the ones that actually turn up here, and each has an
-    // unaccented twin that reads correctly. Everything else outside the safe
-    // set becomes an underscore, and runs of them collapse: a name of nothing
-    // but accents would otherwise come out as a row of underscores.
-    $plain = str_replace(
-        array('ç', 'Ç', 'ğ', 'Ğ', 'ı', 'İ', 'ö', 'Ö', 'ş', 'Ş', 'ü', 'Ü'),
-        array('c', 'C', 'g', 'G', 'i', 'I', 'o', 'O', 's', 'S', 'u', 'U'),
-        (string) $file_name);
-
-    $plain = preg_replace('/[^A-Za-z0-9._-]+/', '_', $plain);
+    // A letter with a mark is written with its plain twin, as in a file's own
+    // name. Everything else outside the safe set becomes an underscore, and
+    // runs of them collapse.
+    $plain = preg_replace('/[^A-Za-z0-9._-]+/', '_', pg_address_to_ascii((string) $file_name));
     $plain = trim($plain, '_');
 
     if ($plain == '') {

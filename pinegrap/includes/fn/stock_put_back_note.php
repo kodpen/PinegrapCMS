@@ -347,6 +347,8 @@ function pg_stock_put_back_log($order_id, $order_number, $after_id)
 {
     foreach (pg_stock_put_back_notes($order_id, $after_id) as $note) {
         log_activity(pg_log_lang(array('string' => 'Order #{var:1}: {var:2}',
-            'vars' => array($order_number, pg_stock_put_back_note_text($note, true)))));
+            'vars' => array($order_number, pg_staff_lang(function () use ($note) {
+                return pg_stock_put_back_note_text($note, true);
+            })))));
     }
 }

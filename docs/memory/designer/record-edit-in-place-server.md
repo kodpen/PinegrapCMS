@@ -5,7 +5,7 @@ module: record_edit
 ---
 
 ## What does it write?
-- One collection item's fields (`custom_form_pages.collection = 1`), never a page's tree: no design Publish or undo. `includes/fn/record_edit.php`, loaded by `functions.php`.
+- One collection item's fields (`custom_form_pages.collection = 1`), never a page's tree: no design Publish or undo. `includes/fn/record_edit.php`, loaded by its callers.
 - Controls (`pg_rec_edit_control()`, pure): text, rich, number, date, picture, and from RW3 address, choice, check, reference; each kind and how a field of several values is one string: `record-write-field-kinds.md`.
 
 ## Who may write, and what about approval?

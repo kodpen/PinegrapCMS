@@ -144,10 +144,14 @@ function test_calendar_upcoming_feed_asks_the_one_measure()
 // tell this June from the next.
 function test_calendar_upcoming_day_of_another_year_names_it()
 {
-	pg_assert_same(lang('June') . ' 10', pg_calendar_upcoming_day('2026-06-10', 'month_day', '2026'));
-	pg_assert_same('10 ' . lang('June'), pg_calendar_upcoming_day('2026-06-10', 'day_month', '2026'));
-	pg_assert_same(lang('June') . ' 10, 2027', pg_calendar_upcoming_day('2027-06-10', 'month_day', '2026'));
-	pg_assert_same('10 ' . lang('June') . ' 2027', pg_calendar_upcoming_day('2027-06-10', 'day_month', '2026'));
-	pg_assert_same('31 ' . lang('December') . ' 2025', pg_calendar_upcoming_day('2025-12-31', 'day_month', '2026'), 'one that began last year and still runs');
+	$head = function ($date, $date_format) {
+		return pg_calendar_upcoming_day($date, $date_format, '2026', '');
+	};
+
+	pg_assert_same(lang('Wednesday') . ', ' . lang('June') . ' 10', $head('2026-06-10', 'month_day'));
+	pg_assert_same(lang('Wednesday') . ', 10 ' . lang('June'), $head('2026-06-10', 'day_month'));
+	pg_assert_same(lang('Thursday') . ', ' . lang('June') . ' 10, 2027', $head('2027-06-10', 'month_day'));
+	pg_assert_same(lang('Thursday') . ', 10 ' . lang('June') . ' 2027', $head('2027-06-10', 'day_month'));
+	pg_assert_same(lang('Wednesday') . ', 31 ' . lang('December') . ' 2025', $head('2025-12-31', 'day_month'), 'one that began last year and still runs');
 	pg_assert_contains("pg_calendar_upcoming_day(\$event['event_start_date'], DATE_FORMAT, date('Y'))", calendar_upcoming_running_test_view());
 }

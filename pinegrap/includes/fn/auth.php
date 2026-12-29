@@ -5222,7 +5222,9 @@ function pg_form_spam_ip_listed($ip)
         return false;
     }
 
-    log_activity(pg_log_lang(array('string' => 'visitor\'s request was denied because the spam protection service reported that visitor\'s IP address was used by spammers. (confidence: {var:1}%, frequency: {var:2})', 'vars' => array(round((float) ($response['ip']['confidence'] ?? 0)), pg_format_number((int) ($response['ip']['frequency'] ?? 0), 0)))), 'UNKNOWN');
+    log_activity(pg_log_lang(array('string' => 'visitor\'s request was denied because the spam protection service reported that visitor\'s IP address was used by spammers. (confidence: {var:1}%, frequency: {var:2})', 'vars' => array(round((float) ($response['ip']['confidence'] ?? 0)), pg_staff_lang(function () use ($response) {
+        return pg_format_number((int) ($response['ip']['frequency'] ?? 0), 0);
+    })))), 'UNKNOWN');
 
     return true;
 }

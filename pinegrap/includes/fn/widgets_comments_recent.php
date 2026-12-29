@@ -1577,7 +1577,7 @@ function _render_system_widget_comments_recent($tree, $widget_id, $cfg, $mode = 
             'is_staff' => $staff,
             'sees_pending' => $staff,
             'show_date' => $settings['show_date'],
-            'label_lower' => mb_strtolower($label),
+            'label_lower' => pg_comment_label_in_sentence($label),
             'badge_label' => $badge_label,
         );
         $thread_url = $record

@@ -163,9 +163,9 @@ function pg_name_search_wide_pattern($form, $held)
         if (!isset($covered[$at])) {
             $pattern .= ($letter === 'i') ? '_' : ((strpos('\\%_', $letter) !== false) ? '\\' . $letter : $letter);
         } elseif (!isset($covered[$at - 1])) {
-            // Every letter of oe, ue and aa folds to its first one; the æ of
-            // ae, the þ of th and the ß of ss do not.
-            $alone = in_array(substr($form, $at, 2), array('oe', 'ue', 'aa'), true) && !isset($covered[$at + 2]);
+            // Every letter of ue and aa folds to its first one; the œ of oe,
+            // the æ of ae, the þ of th and the ß of ss do not.
+            $alone = in_array(substr($form, $at, 2), array('ue', 'aa'), true) && !isset($covered[$at + 2]);
             $pattern .= ($alone ? $letter : '') . '%';
         }
     }

@@ -18,6 +18,7 @@ module: widgets_starters
 
 ## Which other papers name it?
 - The buyer's printed sheet (`order_invoice_print.php`), under each line; the withdrawal page, its receipt, its mails and its panel screens, after the product's name (`pg_withdrawal_line_name()`); returns and the refund by lines ([[order-returns-without-delivery]]). Four nights of one stay read as four equal lines there, and the buyer could not tell which to tick (#22790).
+- The pre-information form and the distance sales contract, of the cart and of the order, under the line's name (`pg_reserved_event_text()`, #23344). A copy kept with an order stays as it was accepted.
 
 ## In which words is the date written?
 - As the event's page writes it (`pg_calendar_event_date_range()`): the page's or mail's language, the site's date order and its 12 or 24 hour clock. Event times are the site's own local times and are not moved to another zone.

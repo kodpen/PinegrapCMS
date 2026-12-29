@@ -139,7 +139,7 @@ function log_activity($line, $user = '')
 	db_q('INSERT INTO log (line) VALUES (?)', array($line));
 }
 
-foreach (array('bookings', 'booking_settings') as $file) {
+foreach (array('seo', 'bookings', 'booking_settings') as $file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
 }
 

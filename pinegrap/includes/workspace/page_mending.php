@@ -499,10 +499,12 @@ function ws_mend_own(array $row, $texts)
  * @param array $pages    page id => rows of ws_mend_own()
  * @param array $names    page id => page name
  * @param int   $left_out elements whose words are not the page's own
+ * @param int[] $others   pages known to be of another hand: by number and figures
  * @return array
  */
-function ws_mend_told(array $pages, array $names, $left_out)
+function ws_mend_told(array $pages, array $names, $left_out, array $others = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
     $out = array();
     $percent = function ($share) {
         return round((float) $share * 100, 1) . ' %';
@@ -510,6 +512,7 @@ function ws_mend_told(array $pages, array $names, $left_out)
 
     foreach ($pages as $page_id => $rows) {
         $elements = array();
+        $bare = in_array((int) $page_id, $others, true);
 
         foreach ($rows as $row) {
             $elements[] = array_filter(array(
@@ -518,8 +521,8 @@ function ws_mend_told(array $pages, array $names, $left_out)
                 'device'  => $row['device'],
                 'part'    => $row['area'],
                 'is'      => ($row['role'] === 'title') ? 'heading' : $row['role'],
-                'address' => $row['url'],
-                'label'   => $row['label'],
+                'address' => $bare ? '' : $row['url'],
+                'label'   => $bare ? '' : $row['label'],
                 'page_views'    => (int) $row['views'],
                 'share'         => $percent($row['share']),
                 'earlier_weeks' => ($row['why'] === 'always') ? 'always so' : $percent($row['before']),
@@ -528,10 +531,10 @@ function ws_mend_told(array $pages, array $names, $left_out)
             });
         }
 
-        $out[] = array('page_id' => (int) $page_id, 'page_name' => (string) ($names[$page_id] ?? ''), 'elements' => $elements);
+        $out[] = array('page_id' => (int) $page_id) + ($bare ? array() : array('page_name' => (string) ($names[$page_id] ?? ''))) + array('elements' => $elements);
     }
 
-    return array(
+    return (array_intersect($others, array_keys($pages)) ? array('words_left_out' => WS_KEEPER_WORDS_LEFT_OUT) : array()) + array(
         'pages'    => $out,
         'left_out' => (int) $left_out,
         'causes'   => array_map(function ($cause) {
@@ -689,7 +692,9 @@ function ws_mend_tool_read($job, $today)
         return $config;
     });
 
-    return ws_mend_told($pages, $names, $left_out);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+
+    return ws_mend_told($pages, $names, $left_out, ws_keeper_words_asked($job) ? ws_keeper_words_foreign('page', array_keys($pages)) : array());
 }
 
 // ---- Naming a cause --------------------------------------------------------

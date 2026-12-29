@@ -280,6 +280,10 @@ if ($request !== null) {
                 $notify_reserved = is_string($_POST['notify_reserved'] ?? null) && ($_POST['notify_reserved'] === '1');
                 pg_calendar_event_notice_show($liveform, pg_calendar_event_back_words(
                     $people, $notify_reserved ? pg_calendar_event_back_send($calendar_event_id, $recurrence_number, $found, $_SESSION['sessionusername']) : null), $user);
+
+                // Places freed while the date was gone told nobody on its
+                // waiting list: they are told now that it takes place.
+                pg_stock_notify_event_freed(array(array((int) $calendar_event_id, (int) $recurrence_number)));
             }
 
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/calendars.php');

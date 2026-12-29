@@ -221,6 +221,7 @@ if (!$_POST) {
             contacts.business_country AS contact_country,
             submitted_user.user_username as submitted_username,
             forms.submitted_timestamp,
+            forms.last_modified_user_id,
             last_modified_user.user_username as last_modified_username,
             forms.last_modified_timestamp,
             custom_form_pages.label_column_width
@@ -303,19 +304,11 @@ if (!$_POST) {
     }
     
 
-    if ($submitted_username) {
-        $submitted_username = ' ' . lang(array('string'=>'by {var:1}','vars'=>array( h($submitted_username) ) ) );
-    }else{
-        $submitted_username = ' ' . lang(array('string'=>'by [{var:1}]','vars'=>lang('Unknown') ) );
-    }
+    // Nobody is named where no account sent or changed the record.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+    $output_submitted = pg_list_when($submitted_timestamp, pg_submitted_form_person($submitter_id, $submitted_username));
+    $output_last_modified = pg_list_when($last_modified_timestamp, pg_submitted_form_person($row['last_modified_user_id'], $last_modified_username));
 
-    if ($last_modified_username) {
-        $last_modified_username = ' ' . lang(array('string'=>'by {var:1}','vars'=>array( h($last_modified_username) ) ) );
-    }else{
-        $last_modified_username = ' ' . lang(array('string'=>'by [{var:1}]','vars'=>lang('Unknown') ) );
-    }
-
-    
     // Whether the form is filled from the stored item (no posted values
     // waiting from a save that came back with errors). Only the screen's own
     // save stores posted values (add_fields_to_session()); a notice or a
@@ -696,10 +689,10 @@ if (!$_POST) {
                                 . (($ticket_state !== '') ? pg_submitted_form_status_row(lang('Ticket'), $ticket_state) : '')
                                 . $output_payment
                                 . (($address_limit_note !== '') ? pg_submitted_form_status_row(lang('Automatic e-mails'), h($address_limit_note)) : '')
-                                . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username)
+                                . pg_submitted_form_status_row(lang('Submitted Date'), $output_submitted)
                                 . $given_row
                                 . (($first_saved > 0) ? pg_submitted_form_status_row(lang('First Saved'), get_relative_time(array('timestamp' => $first_saved))) : '')
-                                . pg_submitted_form_status_row(lang('Last Modified Date'), get_relative_time(array('timestamp' => $last_modified_timestamp)) . $last_modified_username) . '
+                                . pg_submitted_form_status_row(lang('Last Modified Date'), $output_last_modified) . '
                                         </dl>'
                                 . (($output_summary_buttons !== '') ? '
                                         <div class="mt-4 d-flex flex-wrap gap-2">' . $output_summary_buttons . '</div>' : ''))

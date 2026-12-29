@@ -18,6 +18,7 @@ if (!validate_erp_access($user)) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_stock_counts');
 
@@ -26,6 +27,7 @@ $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 
 if ($_POST) {
     validate_token_field();
+    pg_form_saved_once_open('erp_stock_counts');
 
     // The title is one value. One posted as an array counts as not given:
     // (string) named the count "Array" with a notice.
@@ -39,6 +41,7 @@ if ($_POST) {
     }
 
     log_activity(lang(array('string' => 'erp stock count (#{var:1}) was started', 'vars' => $count_id)), $_SESSION['sessionusername']);
+    pg_form_saved_once_remember('erp_stock_counts', PATH . SOFTWARE_DIRECTORY . '/erp_stock_count.php?id=' . $count_id, 'erp_stock_count');
     go(PATH . SOFTWARE_DIRECTORY . '/erp_stock_count.php?id=' . $count_id);
 }
 
@@ -110,7 +113,7 @@ pg_page_shell([
             ' . $liveform->output_notices() . '
 
             ' . ($can_start ? '<form method="post" action="erp_stock_counts.php">
-                ' . get_token_field() : '') . '
+                ' . get_token_field() . pg_form_saved_once_field() : '') . '
                 <div class="row">
                 <div class="col-12 lg:col-8 2xl:col-9 order-1">
                 ' . ($can_start ? '<div class="card pg-card my-7">

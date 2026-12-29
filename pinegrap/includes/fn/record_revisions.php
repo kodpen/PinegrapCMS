@@ -1206,7 +1206,7 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
     $form_id   = (int) $form_id;
     $before_no = is_scalar($_GET['history_before'] ?? null) ? max(0, (int) $_GET['history_before']) : 0;
     $rows    = db_items(
-        "SELECT record_revisions.revision_no, record_revisions.source, record_revisions.created_at, user.user_username
+        "SELECT record_revisions.revision_no, record_revisions.source, record_revisions.created_at, record_revisions.user_id, user.user_username
          FROM record_revisions
          LEFT JOIN user ON user.user_id = record_revisions.user_id
          WHERE record_revisions.form_id = '$form_id'"
@@ -1224,6 +1224,7 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
         $body = '<p class="pg-text-2 mb-0">' . lang('No revisions yet. One is recorded with every save that changes this item.') . '</p>';
     } else {
         $list = '';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 
         foreach ($rows as $row) {
             $no   = (int) $row['revision_no'];
@@ -1231,7 +1232,7 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
                 '<tr' . (($no === (int) $compare_no) ? ' class="table-active"' : '') . '>
                     <td>' . $no . '</td>
                     <td>' . get_relative_time(array('timestamp' => (int) $row['created_at'])) . '</td>
-                    <td>' . h(($row['user_username'] !== null && $row['user_username'] !== '') ? $row['user_username'] : lang('Unknown')) . '</td>
+                    <td>' . h(pg_submitted_form_person($row['user_id'], $row['user_username']) ?: '-') . '</td>
                     <td>' . h(pg_record_revision_source_label($row['source'])) . '</td>
                     <td class="text-end text-nowrap">
                         <a class="pg-button pg-button-ghost pg-button-sm" href="' . h($here . '&compare=' . $no) . '#history">' . lang('Compare') . '</a>

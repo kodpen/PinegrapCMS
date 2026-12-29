@@ -851,15 +851,7 @@ function upgrade_2026_11_0_shipments() {
 
 	install_add_index('shipping_tracking_numbers', 'uk_parcel', "UNIQUE KEY uk_parcel (ship_to_id, number)");
 
-	// The backfill is written as WHERE shipped_at = 0, so a run that was cut
-	// off continues where it stopped and a second run changes nothing.
-	db("UPDATE shipping_tracking_numbers
-		INNER JOIN ship_tos ON (ship_tos.id = shipping_tracking_numbers.ship_to_id)
-		SET shipping_tracking_numbers.shipped_at = UNIX_TIMESTAMP(ship_tos.ship_date)
-		WHERE (shipping_tracking_numbers.shipped_at = 0)
-			AND (TRIM(shipping_tracking_numbers.number) != '')
-			AND (ship_tos.ship_date != '0000-00-00')
-			AND (ship_tos.ship_date <= CURDATE())");
+	upgrade_2026_11_0_shipped_days();
 
 	install_add_column('shipping_methods', 'carrier', "VARCHAR(20) NOT NULL DEFAULT ''");
 
@@ -890,6 +882,44 @@ function upgrade_2026_11_0_shipments() {
 
 }
 
+
+// The day an old parcel left, as noon in the site's own time zone, the moment
+// pg_shipment_day_time() writes for a day. The update screen runs without
+// init.php, in the server's time zone: midnight there is the day before on a
+// site west of the server, and every screen reads the column in the site's
+// zone. The day is therefore counted from the date alone (719528 is
+// TO_DAYS('1970-01-01')); an hour of daylight saving time leaves noon on its
+// day, so the offset of this moment serves every row.
+//
+// Written where shipped_at is 0, so a run that was cut off continues where it
+// stopped. An earlier build of this version wrote the server's midnight; such
+// a row, which no save has touched since (created_at is 0), is put right too.
+function upgrade_2026_11_0_shipped_days() {
+
+	try {
+
+		$zone = new DateTimeZone(trim((string) db_value("SELECT timezone FROM config")));
+
+	} catch (Exception $exception) {
+
+		// The site has no zone of its own and uses the server's.
+		$zone = new DateTimeZone(date_default_timezone_get());
+
+	}
+
+	$now = time();
+	$offset = $zone->getOffset(new DateTime('@' . $now));
+
+	db("UPDATE shipping_tracking_numbers AS parcels
+		INNER JOIN ship_tos ON (ship_tos.id = parcels.ship_to_id)
+		SET parcels.shipped_at = LEAST((TO_DAYS(ship_tos.ship_date) - 719528) * 86400 + 43200 - (" . $offset . "), " . $now . ")
+		WHERE ((parcels.shipped_at = 0)
+				OR ((parcels.created_at = 0) AND (parcels.shipped_at = UNIX_TIMESTAMP(ship_tos.ship_date))))
+			AND (TRIM(parcels.number) != '')
+			AND (ship_tos.ship_date != '0000-00-00')
+			AND (ship_tos.ship_date <= '" . gmdate('Y-m-d', $now + $offset) . "')");
+
+}
 
 // Customer returns (2026.11.0, 11.0.11; includes/fn/returns.php).
 //

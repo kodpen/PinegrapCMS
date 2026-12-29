@@ -4938,7 +4938,7 @@ function pg_comments_email_draw_data($comment, $parent, $page, $cfg, $env)
         $row_flags['comment_has_image'] = false;
     }
     $created = (int) _pg_comments_row_text($comment, 'created_timestamp');
-    $label_lower = mb_strtolower(get_comment_label(array('label' => $settings['label'])));
+    $label_lower = pg_comment_label_in_sentence(get_comment_label(array('label' => $settings['label'])));
 
     $values = array_merge(
         pg_comments_widget_row_values($comment, $row_flags, array('is_staff' => false, 'sees_pending' => false, 'show_date' => false, 'label_lower' => $label_lower, 'badge_label' => $badge_label)),
@@ -6054,7 +6054,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
 
     // The thread's words and links, raw.
     $label = get_comment_label(array('label' => $settings['label']));
-    $label_lower = mb_strtolower($label);
+    $label_lower = pg_comment_label_in_sentence($label);
     $count = (int) $read['count'];
     $path = _pg_sw_current_path();
     // An open edit form or delete question is no part of any link the

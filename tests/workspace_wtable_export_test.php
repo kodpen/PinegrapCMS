@@ -147,7 +147,8 @@ function test_wtable_export_joined_money_names_its_currency()
 function test_wtable_export_file_name_is_ascii()
 {
 	pg_assert_same('Musteri_listesi_2026.xlsx', ws_wtable_export_file_name('Müşteri listesi / 2026', 4));
-	pg_assert_same('table-4.xlsx', ws_wtable_export_file_name('ДДД', 4));
+	pg_assert_same('DDD.xlsx', ws_wtable_export_file_name('ДДД', 4));
+	pg_assert_same('table-4.xlsx', ws_wtable_export_file_name('表', 4), 'nothing of the name is left');
 	pg_assert_same('Orders.csv', ws_wtable_export_file_name('Orders', 4, 'csv'), 'a CSV file');
 	pg_assert_same('Orders.xlsx', ws_wtable_export_file_name('Orders', 4, 'pdf'), 'an unknown format falls back to Excel');
 }

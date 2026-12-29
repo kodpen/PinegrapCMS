@@ -21,6 +21,7 @@ $user = validate_user();
 validate_ecommerce_access($user);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/key_code_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 
 $liveform = new liveform('add_key_code');
 
@@ -54,6 +55,9 @@ if (!$_POST) {
 } else {
 
     validate_token_field();
+
+    // A batch whose answer was lost, sent again, makes no second batch.
+    pg_form_saved_once_open('add_key_code');
 
     // The form draws no list: a field posted as one is refused before it
     // reaches the session.
@@ -143,6 +147,8 @@ if (!$_POST) {
         $liveform->remove_form();
         $liveform_view_key_codes->add_notice(lang('The key codes have been created.'));
     }
+
+    pg_form_saved_once_remember('add_key_code', PATH . SOFTWARE_DIRECTORY . '/view_key_codes.php', 'view_key_codes');
 
     go(PATH . SOFTWARE_DIRECTORY . '/view_key_codes.php');
 }

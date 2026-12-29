@@ -526,7 +526,10 @@ function pg_customer_quantity_paid_notify($order_id, $order_number)
 
     $user_id = (int) $order['user_id'];
     $customer = pg_offer_customer_orders_sql($user_id, (string) (($user_id > 0) ? $order['user_email'] : $order['billing_email_address']), (int) $order['user_contact']);
-    $check = pg_customer_quantity_check($lines, $customer, array(), $order_id, true);
+    // Its sentences go on the order's history, which staff read.
+    $check = pg_staff_lang(function () use ($lines, $customer, $order_id) {
+        return pg_customer_quantity_check($lines, $customer, array(), $order_id, true);
+    });
 
     if ($check['state'] !== 'over') {
         return false;

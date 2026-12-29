@@ -171,3 +171,18 @@ function test_return_refund_part_paid_nothing_owed_after_it()
 	pg_assert_same(null, pg_order_part_payment(array('paid_at' => 5) + $order, 46350));
 	pg_assert_same(108150, pg_order_part_payment(array('refunded_amount' => 0) + $order, 46350)['left'], 'a refund of 0: the return invoice takes the goods off');
 }
+
+function test_return_refund_part_paid_told_as_not_arrived_in_full()
+{
+	// 154.94 with 77.47 received, one of three goods back: 0.00 is recorded,
+	// and part of the payment did arrive.
+	$return = array('status' => 'refunded', 'refund_method' => 'manual', 'refund_amount' => '0', 'refunded_at' => '1790000000');
+	$order = array('total' => '15494', 'status' => 'complete', 'payment_method' => 'Offline Payment', 'transaction_id' => '', 'paid_at' => '0', 'refunded_amount' => '0');
+
+	pg_assert_same(true, pg_return_without_money($return, $order), 'no money was given back');
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php');
+
+	pg_assert_contains("lang('No money was given back: the payment of this order had not arrived in full.')", $screen, 'true of a payment that came in part and of one that did not come');
+	pg_assert_same(false, strpos($screen, 'the payment of this order had not arrived.'), 'part of it may have');
+}

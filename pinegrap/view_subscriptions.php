@@ -175,6 +175,15 @@ if ($subscription_id > 0) {
         array(lang('Started'), $output_date($row['created_at'])),
     );
 
+    // What the customer answered on the product's form, as the next order
+    // carries it, under the product.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_answers.php');
+    $output_answers = pg_subscription_answers_html(pg_subscription_answers_rows($row['id']));
+
+    if ($output_answers !== '') {
+        array_splice($facts, 2, 0, array(array(lang('Form answers'), $output_answers)));
+    }
+
     // A price change told to the customer, charged from its date on.
     $pending = in_array($status, array('active', 'past_due', 'paused'), true) ? pg_subscription_price_pending($row) : null;
 

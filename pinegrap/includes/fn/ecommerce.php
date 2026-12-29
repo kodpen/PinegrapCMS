@@ -15814,16 +15814,22 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
                     ? 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Give the amount back to the customer.'
                     : 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Send the amount back to the customer by bank transfer.')
                 : 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Process refund in the gateway dashboard.',
-            'vars'   => array($order_log_number, pg_payment_provider_log_method($order), pg_order_money($order, $payment_plan['remaining'])))));
+            'vars'   => array($order_log_number, pg_payment_provider_log_method($order), pg_staff_lang(function () use ($order, $payment_plan) {
+                return pg_order_money($order, $payment_plan['remaining']);
+            })))));
         if ($payment_plan['refunded'] > 0) {
             log_activity(pg_log_lang(array(
                 'string' => 'Order #{var:1}: {var:2} of the payment was refunded before the cancellation, so the payment was not voided; only the amount above is still to return.',
-                'vars'   => array($order_log_number, pg_order_money($order, $payment_plan['refunded'])))));
+                'vars'   => array($order_log_number, pg_staff_lang(function () use ($order, $payment_plan) {
+                    return pg_order_money($order, $payment_plan['refunded']);
+                })))));
         }
         if (is_array($payment_plan['attempt'] ?? null)) {
             log_activity(pg_log_lang(array(
                 'string' => 'Order #{var:1}: its payment was not refunded by itself, because refund attempt {var:2} of {var:3} has no clear answer yet. Settle it on the order\'s screen before the money is given back another way.',
-                'vars'   => array($order_log_number, (int) $payment_plan['attempt']['id'], pg_order_money($order, (int) $payment_plan['attempt']['amount'])))));
+                'vars'   => array($order_log_number, (int) $payment_plan['attempt']['id'], pg_staff_lang(function () use ($order, $payment_plan) {
+                    return pg_order_money($order, (int) $payment_plan['attempt']['amount']);
+                })))));
         }
         if ($elsewhere['amount'] > 0) {
             log_activity(pg_log_lang(array(
@@ -16176,8 +16182,17 @@ function pg_order_log_currency_symbol()
     return defined('BASE_CURRENCY_SYMBOL') ? html_entity_decode((string) BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
 }
 
-// An amount in minor units as plain money text for a site log line.
+// An amount in minor units as plain money text for a site log line. Staff read
+// it, so its figures are the panel's, whatever language the page at hand speaks.
 function pg_order_log_money($cents)
+{
+    return pg_staff_lang(function () use ($cents) {
+        return pg_order_base_money_text($cents);
+    });
+}
+
+// The same in the language at hand, for a mail the customer reads.
+function pg_order_base_money_text($cents)
 {
     return pg_format_money(((int) round((float) $cents)) / 100, pg_order_log_currency_symbol());
 }

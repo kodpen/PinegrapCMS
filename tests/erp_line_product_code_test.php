@@ -78,3 +78,35 @@ function test_erp_line_code_is_named_for_custom_templates()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_settings.php');
 	pg_assert_true(strpos($screen, "'product_code' => lang('Product ID / SKU')") !== false, 'the placeholder list names the field');
 }
+
+// Two tins of one paint share their name: what is refunded to the card and
+// what comes back on a return invoice is chosen line by line.
+function test_erp_line_code_tells_the_lines_of_a_refund_and_a_return_apart()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+
+	if (!defined('BASE_CURRENCY_SYMBOL')) {
+		define('BASE_CURRENCY_SYMBOL', '$');
+	}
+
+	$line = array('description' => 'Wall paint', 'quantity' => 1, 'returned_qty' => 0, 'remaining_qty' => 1, 'unit_code' => 'C62',
+		'unit_price' => 5000, 'line_total' => 5000, 'discount_amount' => 0, 'tax_rate' => 0, 'tax_total' => 0);
+	$source = array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '', 'codes' => array(7 => 'PAINT-1', 8 => 'PAINT-10'),
+		'lines' => array(array('id' => 100, 'product_id' => 7) + $line, array('id' => 101, 'product_id' => 8) + $line, array('id' => -1, 'product_id' => 0) + $line));
+	$html = erp_order_refund_dialog($source, 7, 0, 15000);
+
+	foreach (array('PAINT-1', 'PAINT-10') as $code) {
+		pg_assert_same(1, substr_count($html, '<span dir="ltr">' . $code . '</span>'), 'the code under the name: ' . $code);
+		pg_assert_same(1, substr_count($html, 'Wall paint (' . $code . ')"'), 'the code in the name of the box: ' . $code);
+	}
+	pg_assert_same(2, substr_count($html, '<span dir="ltr">'), 'a charge has no code');
+
+	unset($source['codes']);
+	pg_assert_true(strpos(erp_order_refund_dialog($source, 7, 0, 15000), '<span dir="ltr">') === false, 'no codes read');
+
+	pg_assert_same(2, substr_count(pg_test_function_source('erp_order_refund_lines'), "'codes' => erp_line_product_codes("), 'an order with and without an invoice');
+
+	foreach (array('add_erp_return', 'edit_erp_purchase_order') as $screen) {
+		pg_assert_true(preg_match('~erp_line_code_html\(\$\w*codes\[\(int\) \$\w+\[\'product_id\'\]\]~', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen . '.php')) === 1, $screen);
+	}
+}

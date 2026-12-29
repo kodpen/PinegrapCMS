@@ -98,7 +98,7 @@ function ws_keeper_source_parts($text, $url, $wait)
     $taken = array_slice($entries, 0, WS_KEEPER_SOURCE_ITEMS);
 
     foreach ($taken as $entry) {
-        $parts[count($parts) + 1] = array('text' => trim($entry['title'] . "\n" . $entry['text']), 'url' => ($entry['url'] !== '') ? $entry['url'] : (string) $url, 'at' => $entry['at']);
+        $parts[count($parts) + 1] = array('text' => trim($entry['title'] . "\n" . $entry['text']), 'url' => ($entry['url'] !== '') ? ws_assist_outside_safer($entry['url'], array((string) $url)) : (string) $url, 'at' => $entry['at']);
     }
 
     return array('parts' => $parts, 'lines' => array(), 'new' => (bool) $wait, 'given' => $wait ? array_map('ws_keeper_news_entry_mark', $taken) : array(), 'left' => count($entries) - count($taken));
@@ -479,7 +479,7 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null)
         ws_keeper_news_names_keep($duty, $listed, $read['text']);
     }
 
-    $fell = ($listed === $read['url']) ? ws_keeper_source_fell($job, $listed, (int) ($kept[$listed]['fell'] ?? 0)) : '';
+    $fell = ($listed === $read['url']) ? ws_keeper_source_fell($job, $listed, (int) ($kept[$listed]['fell'] ?? 0), !empty($kept[$listed]['more'])) : '';
 
     if (!$source['parts']) {
         return array('ok' => true, 'source' => $read['url'], 'note' => 'This source shows no text. Go on with the others.' . $fell);
@@ -561,9 +561,10 @@ function ws_keeper_source_read($job, $duty, $read, $chat = null, $beside = null)
  * @param array  $job    ws_assist_jobs row
  * @param string $listed the feed
  * @param int    $fell   how many
+ * @param bool   $more   still more of them may stand there than were counted
  * @return string for the run's note, '' for none
  */
-function ws_keeper_source_fell($job, $listed, $fell)
+function ws_keeper_source_fell($job, $listed, $fell, $more)
 {
     $first = false;
 
@@ -577,10 +578,10 @@ function ws_keeper_source_fell($job, $listed, $fell)
     }
 
     if ($first) {
-        ws_assist_log((int) $job['id'], 'source_read', array('source' => 'web', 'name' => ws_assist_outside_address_label($listed), 'fell' => $fell));
+        ws_assist_log((int) $job['id'], 'source_read', array('source' => 'web', 'name' => ws_assist_outside_address_label($listed), 'fell' => $fell) + ($more ? array('more' => 1) : array()));
     }
 
-    return ($fell > 0) ? ' Entries of this source that waited and were never read, as they left it or were too many: ' . $fell . '. Say so with this number in your closing words.' : '';
+    return ($fell > 0) ? ' Entries of this source that waited and were never read, as they left it or were too many: ' . ($more ? 'more than ' : '') . $fell . '. Say so with this number in your closing words.' : '';
 }
 
 /**

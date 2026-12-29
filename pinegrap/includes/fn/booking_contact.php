@@ -271,7 +271,7 @@ function pg_booking_sms_manage($url, $closed, $contact)
  *
  * @param array  $contact pg_booking_contact()
  * @param string $service the booking's service, '' for no booking to name
- * @param string $day     its day as the page writes it
+ * @param string $day     its day, the month as a word: the shop reads the subject
  * @return string HTML
  */
 function pg_booking_contact_html($contact, $service = '', $day = '')

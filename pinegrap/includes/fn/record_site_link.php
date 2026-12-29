@@ -184,6 +184,8 @@ function pg_rec_site_open_record_read($user, $page_id, $param)
         LIMIT 1");
 
     return pg_rec_site_open_record((int) $page_id, pg_sw_page_widgets((int) $page_id), $record, function () use ($user, $record) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_edit.php');
+
         return pg_rec_edit_may($user, pg_page_edit_access((int) $record['form_page_id'], (int) $record['folder_id']) === true);
     });
 }
