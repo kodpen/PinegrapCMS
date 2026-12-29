@@ -219,9 +219,11 @@ function ws_calc_turkish($set = null)
  * The figure that starts at $at in a formula, read the way the site writes
  * it, as ws_calc_number() reads a lone figure: in Turkish 15.000 is fifteen
  * thousand and 1.250,50 has decimals (one comma per figure, so the one after
- * is an argument separator); elsewhere a dot is the decimal and a comma
- * groups thousands only where it cannot separate arguments: outside every
- * bracket, or inside a plain bracket nearer than any function's.
+ * is an argument separator, as is the one after a dot that groups no
+ * thousands: ROUND(6.44,1) has two arguments); elsewhere a dot is the
+ * decimal and a comma groups thousands only where it cannot separate
+ * arguments: outside every bracket, or inside a plain bracket nearer than any
+ * function's.
  *
  * @param string $formula
  * @param int    $at
@@ -231,7 +233,9 @@ function ws_calc_turkish($set = null)
 function ws_calc_figure_at($formula, $at, $top)
 {
     if (ws_calc_decimal_comma()) {
-        preg_match('/\G[0-9]*(?:\.[0-9]+)*(?:,[0-9]+)?/', $formula, $match, 0, $at);
+        // The comma holds decimals after a plain figure or whole groups of
+        // three; after any other dot it is not part of the figure.
+        preg_match('/\G(?:(?:[1-9][0-9]{0,2}(?:\.[0-9]{3})+|[0-9]+),[0-9]+|[0-9]*(?:\.[0-9]+)*)/', $formula, $match, 0, $at);
         $value = ws_calc_number((substr($match[0], 0, 1) === '.') ? '0' . $match[0] : $match[0]);
 
         return ($value === null) ? null : array($value, strlen($match[0]));

@@ -114,6 +114,22 @@ function test_workspace_calc_numbers_turkish_argument_separators()
 	});
 }
 
+function test_workspace_calc_numbers_dot_decimal_before_an_argument_comma()
+{
+	// A dot without three digits after it groups no thousands, so the comma
+	// that follows separates arguments: 6.5,1 is not 65.1.
+	ws_calc_numbers_test_in(true, function () {
+		pg_assert_same(6.4, ws_calc_numbers_test_formula('ROUND(6.44,1)'), 'ROUND to one place');
+		pg_assert_same(1.0, ws_calc_numbers_test_formula('IF(7>=6.5,1,0)'), 'a pass mark reached');
+		pg_assert_same(0.0, ws_calc_numbers_test_formula('IF(6>=6.5,1,0)'), 'a pass mark not reached');
+		pg_assert_same(7.5, ws_calc_numbers_test_formula('SUM(6.5,1)'), 'SUM');
+		pg_assert_same(1.25, ws_calc_numbers_test_formula('MAX(0.250,1.25)'), 'a leading nought groups nothing');
+		pg_assert_same(1250.5, ws_calc_numbers_test_formula('SUM(1.250,50)'), 'thousands keep their decimals');
+		pg_assert_same(1234567.5, ws_calc_numbers_test_formula('SUM(1.234.567,5)'), 'two groups of thousands');
+		pg_assert_same('syntax', ws_calc_numbers_test_formula('6.5,1'), 'outside a function two values are no sum');
+	});
+}
+
 function test_workspace_calc_numbers_leading_and_trailing_percent()
 {
 	ws_calc_numbers_test_in(true, function () {
