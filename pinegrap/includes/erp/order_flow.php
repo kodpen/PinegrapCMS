@@ -797,6 +797,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         // so here rather than sending the clerk to a refusal.
         $step['state'] = 'blocked';
         $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back.', 'vars' => erp_money_out_currency($money['owed'], $money['currency']))) . ' ' . erp_order_flow_refund_refusal(false);
+        $step['reason'] = rtrim($step['reason'] . ' ' . erp_order_flow_refund_marked($order));
     } elseif ($money['owed'] > 0) {
         $step['state'] = 'ready';
         $step['goto'] = array(
@@ -810,11 +811,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         if ($money['guessed']) {
             $step['reason'] .= ' ' . lang('The figure is the account\'s credit; if part of it belongs to another sale, change it on the form.');
         }
-        if ((string) ($order['refund_status'] ?? '') === 'refunded') {
-            $step['reason'] .= ' ' . (erp_order_flow_paid_by_card($order)
-                ? lang('The card payment has already been refunded through the payment provider.')
-                : lang('On the order the refund is marked as processed.'));
-        }
+        $step['reason'] = rtrim($step['reason'] . ' ' . erp_order_flow_refund_marked($order));
     } elseif (($money['in'] === 0) && empty($money['refunds'])) {
         $step['state'] = 'unavailable';
         $step['reason'] = lang('No receipt was recorded for this order, so there is no money to record going back. A card payment that reached the bank without a receipt in the ERP is not in the tills either.');
@@ -825,6 +822,24 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     $steps['money'] = $step;
 
     return $steps;
+}
+
+/**
+ * What the money step adds once the order says its refund was made: only the
+ * till's record is missing, and the money must not go back again.
+ *
+ * @param array $order
+ * @return string '' while the refund is not recorded
+ */
+function erp_order_flow_refund_marked($order)
+{
+    if ((string) ($order['refund_status'] ?? '') !== 'refunded') {
+        return '';
+    }
+
+    return erp_order_flow_paid_by_card($order)
+        ? lang('The card payment has already been refunded through the payment provider.')
+        : lang('On the order the refund is marked as processed.');
 }
 
 /**

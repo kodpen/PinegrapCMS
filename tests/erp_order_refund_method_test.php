@@ -86,7 +86,7 @@ foreach (array('settlement' => array('erp_order_money_rows'), 'cash_rounding' =>
 $flow = file_get_contents($pg_dir . '/includes/erp/order_flow.php');
 preg_match_all('/^function (\w+)\(.*?^\}/ms', $flow, $all);
 foreach ($all[0] as $i => $body) {
-	if ($all[1][$i] === 'erp_order_flow_can_cash') { $body = 'function erp_order_flow_can_cash() { return true; }'; }
+	if ($all[1][$i] === 'erp_order_flow_can_cash') { $body = 'function erp_order_flow_can_cash() { return empty($GLOBALS["order"]["no_cash_right"]); }'; }
 	if ($all[1][$i] === 'erp_order_flow_refund_uncovered') { $body = 'function erp_order_flow_refund_uncovered() { return $GLOBALS["order"]["uncovered"]; }'; }
 	eval($body);
 }
@@ -158,5 +158,20 @@ function test_erp_order_refund_covered_by_its_pieces_goes_on_to_the_money()
 
 	if ($run !== null) {
 		pg_assert_contains('add_erp_return.php?invoice_id=5', json_encode($run, JSON_UNESCAPED_SLASHES), 'a real extra amount is told');
+	}
+}
+
+// Who may not record the payment out reads that the refund was made, too.
+function test_erp_order_refund_marked_on_the_order_is_told_without_the_cash_right()
+{
+	$receipts = array(array('cash', 10000, 'order'));
+	$told = 'On the order the refund is marked as processed.';
+	$run = erp_order_refund_method_test_run($receipts, array('no_cash_right' => true, 'refund_status' => 'refunded'));
+
+	if ($run !== null) {
+		pg_assert_same('blocked', $run['money']['state'], 'the step still waits for the cash right');
+		pg_assert_contains($told, $run['money']['reason'], 'the refund was made');
+		$run = erp_order_refund_method_test_run($receipts, array('no_cash_right' => true, 'refund_status' => 'manual_required'));
+		pg_assert_true(strpos($run['money']['reason'], $told) === false, 'nothing is said of a refund that waits');
 	}
 }
