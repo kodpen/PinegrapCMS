@@ -33,7 +33,7 @@ function pg_schema_has($table, $column = null) { return true; }
 function pg_number_separators() { return array('decimal' => $GLOBALS['decimal'], 'thousands' => ($GLOBALS['decimal'] === ',') ? '.' : ','); }
 function db_value($sql) { return ''; }
 function db_items($sql) {
-	$row = array('type' => 'text box', 'multiple' => '0', 'reference_page_id' => '0');
+	$row = array('label' => '', 'type' => 'text box', 'multiple' => '0', 'reference_page_id' => '0');
 	return array(
 		$row + array('id' => '1', 'name' => 'price', 'collection_kind' => 'number'),
 		$row + array('id' => '2', 'name' => 'title', 'collection_kind' => ''),
@@ -41,6 +41,7 @@ function db_items($sql) {
 }
 require $pg_dir . '/includes/fn/forms.php';
 require $pg_dir . '/includes/fn/collections.php';
+require $pg_dir . '/includes/fn/content.php';
 require $pg_dir . '/includes/fn/widgets.php';
 $ask = function ($field, $operator, $value, $fixed = '') {
 	$sql = pg_sw_form_list_filter_sql(12, array(array('field' => $field, 'operator' => $operator, 'value' => $fixed, 'dynamic_value' => 'url parameter', 'dynamic_value_attribute' => 'min')), array('min' => $value));

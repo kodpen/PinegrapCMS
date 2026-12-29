@@ -41,12 +41,13 @@ function pg_coll_field_kind($kind, $type) { return $kind; }
 function db_items($sql) {
 	$rows = array();
 	foreach (array('sign' => 'signature', 'cover' => 'file upload', 'title' => 'text box') as $name => $type) {
-		$rows[] = array('id' => (string) (count($rows) + 1), 'name' => $name, 'type' => $type, 'multiple' => '0', 'collection_kind' => '', 'reference_page_id' => '0');
+		$rows[] = array('id' => (string) (count($rows) + 1), 'name' => $name, 'label' => '', 'type' => $type, 'multiple' => '0', 'collection_kind' => '', 'reference_page_id' => '0');
 	}
 	return $rows;
 }
 require $pg_dir . '/includes/fn/forms.php';
 require $pg_dir . '/includes/fn/duration_field.php';
+require $pg_dir . '/includes/fn/content.php';
 require $pg_dir . '/includes/fn/widgets.php';
 $out = array();
 foreach (array('sign', 'cover', 'title') as $field) {
