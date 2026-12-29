@@ -295,3 +295,41 @@ JS
 		pg_assert_same(array('not read', 'refused', 'none', 'alpha'), $out);
 	}
 }
+
+// The classic checkout's installment boxes, in the source and in the copy
+// the site loads.
+function test_classic_checkout_keeps_no_other_cards_installments()
+{
+	$parts = array(
+		'frontend.src.js' => array("    var payment_accept_installment = software_\$('input[name=payment_gateway_installment_option]');", 'software.init_accordions()'),
+		'frontend.min.js' => array('if(software_$("input[name=payment_gateway_installment_option]").length)', 'software.init_accordions()'),
+	);
+
+	foreach ($parts as $file => $edges) {
+		$out = moved_on_run('var console_log = console.log, software_path = "/", software_directory = "pinegrap", card = "5528790", shown = {}, text = {}, single = 0, typed = null, sent = [];
+console.log = function (line) { if (typeof line === "string") { console_log(line); } };
+var software = { init_accordions: function () {} };
+function software_$(selector) {
+	var each = String(selector).split(", ");
+	var box = { length: 1, click: function () { return box; }, val: function () { return selector === "#card_number" ? card : "100"; }, on: function (names, run) { typed = run; return box; }, prop: function () { if (/value=1/.test(selector)) { single++; } return box; }, html: function (words) { text[selector.slice(1, 4)] = words; return box; }, attr: function (name, value) { each.forEach(function (one) { shown[one] = !/none/.test(value); }); return box; } };
+	return box;
+}
+software_$.ajax = function (request) { sent.push(request); };
+' . moved_on_part($file, $edges[0], $edges[1]), <<<'JS'
+var good = function (price) { return { two_supported: '1', monthlytwo: price, totaltwo: price, three_supported: '0', six_supported: '0', nine_supported: '0', twelve_supported: '0' }; };
+var row = function () { return [!!shown['#twoinstallment'], text.two]; };
+sent[0].success(good('A')); out.push(row());
+card = '4111111'; typed(); card = '5400000'; typed();
+sent[2].success(good('C')); sent[1].success(good('B')); out.push(row());
+sent[1].error && sent[1].error(); out.push(row()[0]);
+card = '4000000'; typed(); single = 0; if (sent[3].error) { sent[3].error(); } out.push([row()[0], single]);
+sent[3].success(good('D')); single = 0; sent[3].success({ status: 'error', message: 'no' }); out.push([row()[0], single]);
+sent[3].success(good('D')); sent[3].success('<html>'); out.push(row()[0]);
+JS
+		);
+
+		if ($out !== null) {
+			pg_assert_same(array(array(true, 'A x 2 <br/>A'), array(true, 'C x 2 <br/>C'), true, array(false, 1), array(false, 1), false), $out, $file);
+		}
+	}
+}
