@@ -358,7 +358,7 @@ function erp_credit_invoice_warning($account, $adding = 0, $order_id = 0)
         return $warning;
     }
 
-    $names = erp_credit_waiting_names(erp_storefront_on_account_waiting_numbers((int) $account['id'], $order_id, ERP_CREDIT_WAITING_NAMED), $waiting['count']);
+    $names = erp_credit_waiting_names(erp_storefront_on_account_waiting_numbers((int) $account['id'], $order_id, ERP_CREDIT_WAITING_NAMED, $waiting['paid'] > 0), $waiting['count']);
 
     if ($warning !== '') {
         return $warning . ' ' . lang(array(

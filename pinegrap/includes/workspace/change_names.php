@@ -92,6 +92,8 @@ function ws_change_decision_left_out($type, $named = true)
         'task_time'      => array('note'),
         // What the customer wrote about their return.
         'return'         => array('customer_note'),
+        // What a duty's rhythm costs follows from the rhythm.
+        'keeper_rhythm'  => array('cost'),
     );
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
@@ -463,7 +465,7 @@ function ws_change_reader_shown($type, $items)
  */
 function ws_change_record_gated()
 {
-    return array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'message_mark', 'message_task', 'task_restore',
+    return array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'keeper_rhythm', 'message_file', 'message_mark', 'message_task', 'task_restore',
         'short_link', 'glossary_term', 'booking_room', 'booking_needs');
 }
 
@@ -1031,7 +1033,7 @@ function ws_change_decision_kinds()
             'channel_file', 'channel_note', 'channel_message', 'memory', 'note_word',
             'mail_reply', 'mail_state', 'message_file', 'message_mark', 'message_task', 'approval',
         ),
-        'own'    => array('note', 'note_keep', 'note_copy', 'note_group', 'table_row', 'flow_state', 'own_plan', 'own_quiet_hours', 'memory_record'),
+        'own'    => array('note', 'note_keep', 'note_copy', 'note_group', 'table_row', 'flow_state', 'keeper_rhythm', 'own_plan', 'own_quiet_hours', 'memory_record'),
     );
 }
 
@@ -1444,6 +1446,11 @@ function ws_change_reader_record($viewer, $type, $id)
 
         case 'flow_state':
             $record = ws_flow_for($viewer, $id, 'view');
+            break;
+
+        // What the keeper does is an administrator's to read.
+        case 'keeper_rhythm':
+            $record = ws_site_keeper_may($viewer) ? ws_change_record($type, $id) : null;
             break;
 
         case 'mail_state':

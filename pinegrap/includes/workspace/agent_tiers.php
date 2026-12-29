@@ -571,7 +571,9 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
  * irreversible), a kind that cannot delete what it made, or a field whose
  * value the record does not keep (nothing to compare it with). A kind none of
  * whose fields is kept in a column (a new page) has nothing to compare at all:
- * what it made is deleted under its own check. Pure but for the catalogue.
+ * what it made is deleted under its own check. A new task, note or calendar
+ * event is taken away while nobody worked on it (change_made_undo.php). Pure
+ * but for the catalogue.
  *
  * @param array      $row   ws_ai_changes
  * @param array|null $types
@@ -616,6 +618,18 @@ function ws_agent_undo_reverse($row, $types = null)
 
         if (ws_keeper_publication_own($row)) {
             return array('action' => 'update', 'fields' => array(array('name' => 'complete', 'from' => true, 'to' => false)));
+        }
+    }
+
+    // A new task, note or calendar event goes by its own rule, whatever tier
+    // its channel or calendars give it (change_made_undo.php).
+    if ($kind && ($action === 'create')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made_undo.php');
+
+        if (ws_made_undo_is($row)) {
+            $kept = ws_task_whole_kept($row);
+
+            return array('action' => 'delete', 'fields' => array()) + (($kept !== null) ? array('task' => $kept) : array());
         }
     }
 
@@ -1194,7 +1208,10 @@ function ws_agent_change_undo($viewer, $change_id, $reverse = null)
     $back['action'] = $reverse['action'];
     $back['fields'] = json_encode($reverse['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-    $laid = ws_change_apply_record_check($viewer, $back);
+    // A new task, note or calendar event asks who worked on it since.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made_undo.php');
+    $made = ws_made_undo_is($change);
+    $laid = $made ? ws_made_undo_check($change, $reverse) : ws_change_apply_record_check($viewer, $back);
 
     if (!$laid['ok']) {
         $release();
@@ -1254,7 +1271,9 @@ function ws_agent_change_undo($viewer, $change_id, $reverse = null)
     ws_change_open_load();
     $site = ws_change_site_before($type, $reverse['action'], (int) $change['record_id']);
 
-    if ($type === 'own_plan') {
+    if ($made) {
+        $done = ws_made_undo_write($viewer, $change, $laid['record']);
+    } elseif ($type === 'own_plan') {
         $done = ws_ai_pk_own_plan_back($viewer, $reverse['action'], $laid['record'], $values);
     } elseif (isset($reverse['task']) && ($reverse['action'] === 'update')) {
         $done = ws_task_whole_back($viewer, (int) $change['record_id'], (array) $reverse['task']['before']);

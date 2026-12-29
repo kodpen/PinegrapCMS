@@ -116,6 +116,7 @@ function ws_ai_kind_finders()
         'redirect'       => 'read_report not_found (search: a part of the address)',
         'plan_item'      => 'read_module plan_items',
         'flow_state'     => 'read_flow',
+        'keeper_rhythm'  => 'propose_change type keeper_rhythm without an id',
         'mail_state'     => 'list_mail',
         'own_plan'       => 'read_my_plans',
         'message_mark'   => $message,

@@ -62,7 +62,7 @@ function ws_ready() { return true; }
 function ws_viewer_rights($rights) { return $rights; }
 function ws_channel($id) { return null; }
 function ws_change_types() { return array('page' => array('label' => 'Page')); }
-function ws_scheduled_repeats() { return array('daily' => 'daily'); }
+function ws_scheduled_repeats() { return array_combine($names = array('minutes', 'hourly', 'daily', 'workdays', 'weekly', 'monthly'), $names); }
 function ws_assist_record_ref($actor, $type, $id) { return in_array($type . ':' . $id, $GLOBALS['gone'], true) ? null : array('label' => 'x'); }
 function ws_assist_job($id) { return db_item("SELECT * FROM ws_assist_jobs WHERE id = " . (int) $id); }
 function ws_assist_log_lines($text) { return array_values(array_filter(array_map(function ($line) { return json_decode($line, true); }, explode("\n", (string) $text)))); }

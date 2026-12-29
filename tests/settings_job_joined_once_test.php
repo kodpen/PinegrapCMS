@@ -26,6 +26,7 @@ function settings_job_joined_doors()
 		'pg_return_reminder_job_switch_on'   => array('includes/fn/returns.php', 'return_reminder_job'),
 		'pg_product_feed_job_switch_on'      => array('includes/fn/product_feeds.php', 'product_feed_job'),
 		'pg_shipment_tracking_job_switch_on' => array('includes/fn/shipment_tracking.php', 'shipment_tracking_job'),
+		'pg_workspace_job_switch_on'         => array('includes/fn/workspace_job.php', 'workspace_recurring_job'),
 		'erp_stock_plan_job_switch_on'       => array('includes/erp/stock_plan.php', 'erp_stock_plan_job'),
 	);
 }
@@ -58,6 +59,7 @@ function test_every_door_goes_through_the_one_rule()
 	foreach (settings_job_joined_doors() as $function => $door) {
 		$body = settings_job_joined_body($door[0], $function);
 
+		$body = str_replace('PG_WORKSPACE_JOB,', "'workspace_recurring_job',", $body);
 		pg_assert_contains("pg_cron_job_join('" . $door[1] . "', ", $body, $function);
 		pg_assert_true(strpos($body, 'UPDATE config') === false, $function . ' writes no list of its own');
 	}

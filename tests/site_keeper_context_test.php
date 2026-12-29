@@ -363,6 +363,11 @@ $ran(8, array('order:5', 'order:6', 'order:7'), array('order:6', 'order:7'), arr
 $out['goes on'] = ws_keeper_pass($now(9), true);
 $out['one matter'] = array(ws_keeper_pass($now(9, 'event:12'), true)['runs'], ws_keeper_pass($now(9, 'wake:12'), true)['runs']);
 $out['events alone'] = ws_keeper_pass($now(9, 'event:12'), false)['runs'];
+$ran(9, array('order:94'), array('order:94')); $ran(10, array('order:95'), array(), array('log' => null)); $pdo->exec("INSERT INTO ws_flow_runs (id, start_key, context) VALUES (9, 'manual:c', '{\"by_hand\":5,\"told\":\"Order 94\"}'), (10, 'manual:d', '{\"by_hand\":5,\"told\":\"Order 95\"}')");
+$out['orders between'] = ws_keeper_pass($now(11), true);
+if (!function_exists('ws_flow_run')) { function ws_flow_run($id) { return array('id' => $id); } function ws_flow_run_context($run) { return array('by_hand' => 5) + (((int) $run['id'] === 12) ? array('told' => 'Order 96') : array()); } }
+$ran(13, array('order:7'), array(), array('actor_id' => PG_SITE_KEEPER_ID));
+$out['its own order'] = array(ws_keeper_pass(array('run_id' => 12, 'actor_id' => PG_SITE_KEEPER_ID) + $now(14, 'manual:e'), true)['runs'], ws_keeper_pass(array('run_id' => 13, 'actor_id' => PG_SITE_KEEPER_ID) + $now(14, 'manual:f'), true)['runs']);
 PHP
 	);
 
@@ -374,6 +379,8 @@ PHP
 	pg_assert_same(array('runs' => 2, 'done' => array('order:3', 'order:4', 'order:5'), 'open' => array('order:6', 'order:7')), $out['goes on'], 'one that waits for a person was cut too; a failed one closes nothing');
 	pg_assert_same(array(0, 0), $out['one matter']);
 	pg_assert_same(3, $out['events alone'], 'a duty with no wake by the clock');
+	pg_assert_same($out['goes on'], $out['orders between'], 'a person\'s order is no part of the list and closes none');
+	pg_assert_same(array(0, 1), $out['its own order'], '"Run now" does the duty\'s own work');
 }
 
 // A list longer than one run, over days: each run reads the list anew, opens

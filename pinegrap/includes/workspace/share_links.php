@@ -465,6 +465,37 @@ function ws_share_link_open_counts($link, $now)
 }
 
 /**
+ * How the address answers a request for a file, whole or the part a Range
+ * header asks for: a player winds forward by asking for a part, Safari plays
+ * a sound or a video only when it is answered 206, and a large download that
+ * broke off goes on by its Last-Modified. Pure.
+ *
+ * @param string $range    the Range header as sent ('' when there is none)
+ * @param string $if_range the If-Range header as sent ('' when there is none)
+ * @param int    $modified when the file was last written
+ * @param int    $size     the file's size in bytes
+ * @return array status (200, 206 or 416), headers, first, length
+ */
+function ws_share_link_file_part($range, $if_range, $modified, $size)
+{
+    $size = max(0, (int) $size);
+    $date = gmdate('D, d M Y H:i:s', (int) $modified) . ' GMT';
+    $part = pg_http_range_answer($range, $if_range, array($date), $size);
+    $answer = array('status' => 200, 'headers' => array('Accept-Ranges: bytes', 'Last-Modified: ' . $date), 'first' => 0, 'length' => $size);
+
+    if ($part !== null) {
+        $answer['status'] = is_array($part) ? 206 : 416;
+        $answer['headers'][] = 'Content-Range: ' . pg_http_content_range($part, $size);
+        $answer['first'] = is_array($part) ? (int) $part[0] : 0;
+        $answer['length'] = is_array($part) ? ($part[1] - $part[0] + 1) : 0;
+    }
+
+    $answer['headers'][] = 'Content-Length: ' . $answer['length'];
+
+    return $answer;
+}
+
+/**
  * How the address sends a file by its name: its type, shown in the page
  * (a picture, sound, video, PDF) or downloaded (anything else, and anything
  * a browser could run, as HTML or SVG), the rule the guest page keeps.

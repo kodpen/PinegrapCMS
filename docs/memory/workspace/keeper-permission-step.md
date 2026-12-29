@@ -4,7 +4,7 @@ description: The step "Permission" of the Site keeper (site_keeper_allow.php): w
 ---
 
 ## What does a duty's card say?
-- "What I do", "When I wake", "What I read", "What I propose, and you decide", what it reads outside the site, how it tells, where the duty's words go. A duty that only looks says "Nothing. I only look and tell you."
+- "What I do", "When I wake", "What I read", "What I propose, and you decide", what it reads outside the site, how it tells, where the duty's words go. "In the Workspace" says where its new tasks and notes stand and that an event visitors would see waits (`undo-new-task-note-event.md`). A duty that only looks says "Nothing. I only look and tell you."
 - Whatever a plan can hold is drawn: a new right gets its place in `ws_keeper_allow_duty_html()` in the same PR, or a person allows it unseen (`tests/site_keeper_allow_test.php`).
 
 ## Which acts have a switch?

@@ -313,6 +313,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
     }
 
     $proposes = array_keys($duty['areas'], 'propose', true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_room.php');
 
     return '<dl class="ws-keeper-facts">'
         . $row(lang('What I do'), h($duty['does']))
@@ -323,6 +324,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
         . $row(lang('Read outside the site'), h(implode(', ', array_merge($outside, $duty['web'])) . (($duty['web'] && ws_keeper_duty_reads_apart($duty)) ? ' · ' . lang('each reading costs one more call to the assistant') : '')))
         . ($duty['pictures'] ? $row(lang('Whose pictures I may use'), h(implode(', ', array_map('ws_assist_outside_address_label', $duty['pictures'])))) : '')
         . $row(lang('What I propose, and you decide'), $named($proposes))
+        . $row(lang('In the Workspace'), implode('<br>', array_map('h', ws_keeper_room_said($duty))))
         . (($acts !== null) ? $row($acts ? lang('What I do by myself') : lang('What I change'), $acts ? $named($acts) : h($proposes ? lang('Nothing by myself.') : lang('Nothing. I only look and tell you.'))) : '')
         . (($acts !== null) ? $row(lang('What I also do after reading from outside'), implode('<br>', array_map(function ($entry) {
             return h(ws_keeper_alone_text($entry));
@@ -330,9 +332,28 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
         . $row(lang('What I do not touch'), h(implode(', ', array_column(array_filter(($acts === null) ? array() : ws_keeper_touch_lines($duty), function ($line) {
             return !$line['off'];
         }), 'label'))))
-        . $row(lang('How I tell you'), h(($duty['report'] === 'at_once') ? lang('By e-mail at once') : lang('In the summary by e-mail')))
+        . $row(lang('How I tell you'), h(ws_keeper_report_said($duty)))
         . $row(lang('What it takes'), h(ws_keeper_cost_said(ws_keeper_cost_expected($duty))))
         . '</dl>';
+}
+
+/**
+ * How a duty tells, in words: where the summary does and the duty changes
+ * pages by itself, that those come with it. Pure but for lang().
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return string
+ */
+function ws_keeper_report_said($duty)
+{
+    if ($duty['report'] === 'at_once') {
+        return lang('By e-mail at once');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');
+
+    return lang('In the summary by e-mail') . (in_array('apply', array_intersect_key($duty['areas'], array_flip(ws_keeper_page_areas())), true)
+        ? ' · ' . lang('the pages I change by myself are told there too, and at once only after I read words from outside the site') : '');
 }
 
 /**

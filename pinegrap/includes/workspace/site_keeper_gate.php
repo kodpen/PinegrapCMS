@@ -384,6 +384,16 @@ function ws_keeper_call_refused($job, &$state, $name, $args)
         return 'A person locked that layer, so this job does not open it. Leave it as it is and say "Not done: locked".';
     }
 
+    // The reason of another rhythm is read by a person who sets it.
+    if ((string) $name === 'propose_change') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rhythm.php');
+        $said = ws_keeper_rhythm_call_refused($job, (array) $args);
+
+        if ($said !== '') {
+            return $said;
+        }
+    }
+
     if (ws_keeper_reading_not($name)) {
         return 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.';
     }

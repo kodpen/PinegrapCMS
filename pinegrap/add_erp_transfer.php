@@ -113,11 +113,11 @@ if (!$_POST) {
                                     . erp_no_till_hint($till_count, 'transfer') . '
                                 </div>
                             </div>
-                            <div class="col-12 md:col-3 my-3">
+                            <div class="col-12 md:col-4 my-3">
                                 <div class="form-field">
                                     <label for="amount" class="form-label"><span id="erp_transfer_amount_label" data-one="' . h(lang('Amount')) . '" data-two="' . h(lang('Amount that left')) . '">' . lang('Amount') . '</span></label>
                                     <label class="form-control form-adorn form-adorn-end">
-                                        <span class="form-adorn-text" aria-hidden="true">' . ($fx_on ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>
+                                        <span class="form-adorn-text text-truncate" aria-hidden="true">' . ($fx_on ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>
                                         ' . $liveform->output_field(array(
                                             'type' => 'text', 'id' => 'amount', 'name' => 'amount',
                                             'class' => 'form-ghost text-end', 'maxlength' => '15',
@@ -127,11 +127,11 @@ if (!$_POST) {
                             </div>
                             ' . ($fx_on ? '
                             <!-- Between two currencies only; the script below hides it while both tills hold one. -->
-                            <div class="col-12 md:col-3 my-3" id="erp_transfer_received">
+                            <div class="col-12 md:col-4 my-3" id="erp_transfer_received">
                                 <div class="form-field">
                                     <label for="amount_received" class="form-label">' . lang('Amount that arrived') . '</label>
                                     <label class="form-control form-adorn form-adorn-end">
-                                        <span class="form-adorn-text" aria-hidden="true" id="erp_transfer_received_currency">' . lang('in the till currency') . '</span>
+                                        <span class="form-adorn-text text-truncate" aria-hidden="true" id="erp_transfer_received_currency">' . lang('in the till currency') . '</span>
                                         ' . $liveform->output_field(array(
                                             'type' => 'text', 'id' => 'amount_received', 'name' => 'amount_received',
                                             'class' => 'form-ghost text-end', 'maxlength' => '15',
@@ -141,7 +141,7 @@ if (!$_POST) {
                                     <div class="form-text" id="erp_transfer_rate" aria-live="polite" data-text="' . h(lang('Rate: {var:1}')) . '"></div>
                                 </div>
                             </div>' : '') . '
-                            <div class="col-12 md:col-3 my-3">
+                            <div class="col-12 md:col-4 my-3">
                                 <div class="form-field">
                                     <label for="doc_date" class="form-label">' . lang('Date') . '</label>
                                     ' . $liveform->output_field(array(

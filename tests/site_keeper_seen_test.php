@@ -31,10 +31,10 @@ function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !
 function ws_site_keeper() { return $GLOBALS['keeper']; }
 function ws_site_keeper_may($viewer) { return is_array($viewer) && ($viewer['role'] === 0); }
 function ws_keeper_report_to($keeper) { return $keeper['to']; }
-function ws_keeper_matter_mail($lines, $duty, $trial, $seen = '', $keeper = null) { return array($lines[0], $seen); }
+function ws_keeper_matter_mail($lines, $duty, $trial, $seen = '', $keeper = null) { return array($lines['pages'] ?? $lines[0], $seen); }
 function ws_keeper_report_deliver($to, $build) { if (array_intersect($to, $GLOBALS['refuses'])) { return array('sent' => false, 'why' => 'failed'); } $GLOBALS['mails'][] = array(implode(',', $to), $build[0], $build[1]); return array('sent' => true, 'why' => ''); }
 function ws_keeper_report_send($keeper, $build, $only) { return ws_keeper_report_deliver(array($only), $build); }
-eval(str_replace(array('<?php', 'function ws_keeper_seen_administrators()'), array('', 'function not_asked()'), (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_seen.php')));
+eval(str_replace(array('<?php', 'function ws_keeper_seen_administrators()', "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_pages_changed.php');"), array('', 'function not_asked()', ''), (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_seen.php')));
 function ws_keeper_seen_administrators() { return array('b@shop', 'root@shop'); }
 $keeper = array('id' => 3, 'to' => array('a@shop', 'b@shop', 'c@shop')); $admin = array('id' => 1, 'role' => 0); $manager = array('id' => 2, 'role' => 1);
 $send = function ($what = 'x') { return ws_keeper_seen_send($GLOBALS['keeper'], array($what), '', false, $GLOBALS['now'])['sent']; };
@@ -86,6 +86,31 @@ PHP
 	pg_assert_same(array(1, array('c@shop')), $out['again'], 'a quarter of an hour on');
 	pg_assert_same(array(1, array('c@shop')), $out['over'], 'one that is refused later does not hold it up');
 	pg_assert_same(array(false, 1), $out['none'], 'a mail nobody took does not wait to be seen');
+}
+
+// Pages the keeper changed by itself go on to the next address as they stand
+// then: one taken back drops out, and with the last of them the mail.
+function test_site_keeper_seen_passes_changed_pages_on()
+{
+	$out = site_keeper_seen_test_run(<<<'PHP'
+$standing = array(12, 14); $asked = array();
+preg_match('/^function ws_keeper_pages_standing\(.*?^}/ms', file_get_contents($pg_dir . '/includes/workspace/site_keeper_pages_changed.php'), $found); eval($found[0]);
+function ws_keeper_pages_changed($run) { $GLOBALS['asked'][] = $run; return array_map(function ($page) { return array('page_id' => $page); }, $GLOBALS['standing']); }
+$matter = array(0 => 'pages', 'saw' => array(), 'made' => array(), 'pages' => array(12, 14), 'from' => array('duty' => 'blog', 'run' => 41));
+$told = function () { $list = array(); foreach ($GLOBALS['mails'] as $mail) { $list[] = array($mail[0], $mail[1]); } $GLOBALS['mails'] = array(); return $list; };
+$tell = function ($matter) { return ws_keeper_seen_send($GLOBALS['keeper'], $matter, '', false, $GLOBALS['now'])['sent']; };
+$tell($matter); $out['first'] = $told(); $look(120); $out['second'] = $told();
+$standing = array(14); $look(120); $out['one back'] = $told();
+$standing = array(); $out['all back'] = array($look(120), $told(), $left(), $asked);
+$tell(array('made' => array(1)) + $matter); $told(); $look(120); $out['an article besides'] = $told();
+PHP
+	);
+
+	pg_assert_same(array(array('a@shop', array(12, 14))), $out['first']);
+	pg_assert_same(array(array('b@shop', array(12, 14))), $out['second'], 'the same pages');
+	pg_assert_same(array(array('c@shop', array(14))), $out['one back']);
+	pg_assert_same(array(0, array(), 0, array(41, 41, 41)), $out['all back']);
+	pg_assert_same(array(array('b@shop', array())), $out['an article besides']);
 }
 
 // The last address refused for good: the administrators still hear of it.

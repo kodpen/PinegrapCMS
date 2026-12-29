@@ -4,7 +4,7 @@ description: "This week" on the Site keeper's screen (site_keeper_week_screen.ph
 ---
 
 ## What does "This week" show?
-- A card between "Duties" and "Latest runs", a fold a duty from `ws_keeper_week()`: what it does, each start with "Skip" or "Do not skip", the events that start it too, and `ws_keeper_cost()` in a sentence. The closed fold says how many starts, how many are skipped, and "takes more than expected" where 30 days took over twice the estimate.
+- A card between "Duties" and "Latest runs", a fold a duty from `ws_keeper_week()`: what it does, each start with "Skip" or "Do not skip", the events that start it too, and `ws_keeper_cost()` in a sentence. The closed fold says how many starts, how many are skipped, and "takes more than expected" where 30 days took over twice the estimate; runs a person asked for (`asked_by`) are left out of it.
 - Paused, the keeper or the duty: no button, as nothing starts. More than 14 starts: the next 14 stand there and a line says so.
 - "Not started": a duty with a time of its own and no row of the scheduler (`made` of `ws_keeper_week()`). Its publishing failed as it was allowed, so the plan's times are no promise; the line leads to "Change".
 

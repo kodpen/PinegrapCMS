@@ -393,7 +393,9 @@ function pg_review_refresh_order($order_id)
  * (pg_review_purchase_stands_sql()). With nothing of the order left with the
  * customer no purchase stands, so the review request and the delivery survey
  * still waiting are cancelled, as a cancellation cancels them
- * (process_order_cancellation()). Asked once the refund is recorded.
+ * (process_order_cancellation()). When the refund took the last pre-ordered
+ * units an order still waited for, the review request they held starts.
+ * Asked once the refund is recorded.
  *
  * @param int $order_id
  * @return void
@@ -409,6 +411,11 @@ function pg_review_order_refunded($order_id)
     if (pg_return_order_fully_refunded($order_id)) {
         pg_review_request_cancel($order_id);
         pg_feedback_cancel_record('order', $order_id);
+
+    // No later shipment is left to start the request that waited for them.
+    } elseif (pg_review_preorder_given_back($order_id)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');
+        pg_order_state_review_on_payment($order_id);
     }
 }
 
@@ -974,10 +981,10 @@ function pg_review_request_targets($order_id)
     // in one statement with the lines.
     $rows = db_items(
         "SELECT
+            order_items.id,
             order_items.product_id,
             order_items.calendar_event_id,
             order_items.recurrence_number,
-            " . pg_review_preorder_waits_sql() . " AS preorder_waits,
             products.name AS product_name,
             " . pg_order_line_title_sql() . " AS product_short_description,
             products.address_name AS product_address_name,
@@ -1006,8 +1013,10 @@ function pg_review_request_targets($order_id)
             AND (order_items.quantity > " . $refunded . ")" : '') . "
         ORDER BY order_items.id ASC");
 
-    return pg_review_request_targets_from_rows(array_filter((array) $rows, function ($row) {
-        return !pg_review_line_not_had($row);
+    $waiting = $rows ? pg_review_preorder_waiting($order_id) : array();
+
+    return pg_review_request_targets_from_rows(array_filter((array) $rows, function ($row) use ($waiting) {
+        return !pg_review_line_not_had($row, $waiting);
     }));
 }
 
@@ -1015,26 +1024,138 @@ function pg_review_request_targets($order_id)
  * Whether the buyer has not had what an order line sold: a place on a date
  * that was called off or is still to come, or a pre-order that is not out.
  *
- * @param array $line calendar_event_id and recurrence_number of order_items,
- *                    preorder_waits (pg_review_preorder_waits_sql())
+ * @param array $line    id, calendar_event_id and recurrence_number of order_items
+ * @param array $waiting pg_review_preorder_waiting() of the order
  * @return bool
  */
-function pg_review_line_not_had(array $line)
+function pg_review_line_not_had(array $line, array $waiting)
 {
-    return !empty($line['preorder_waits']) || pg_review_line_date_gone($line) || pg_review_line_date_to_come($line);
+    return isset($waiting[(int) $line['id']]) || pg_review_line_date_gone($line) || pg_review_line_date_to_come($line);
 }
 
 /**
- * A condition on an order line joined with its product: it was sold on
- * pre-order, the product is not out and the line was not sent ahead of it.
+ * The lines of an order sold on pre-order that are not recorded as sent in
+ * full. The units are pg_units_to_send()'s, read without the parcels of the
+ * address: a number typed for the goods that went first says nothing about a
+ * line that waits.
  *
- * @return string
+ * @param int $order_id
+ * @return array order_items.id => waits (bool, the product is not out yet),
+ *               event (bool, a place on an event's date), to_send (units),
+ *               refunded (units given back before they were sent)
  */
-function pg_review_preorder_waits_sql()
+function pg_review_preorder_units($order_id)
 {
-    return pg_preorder_address_ready()
-        ? "(order_items.shipped_quantity < order_items.quantity AND " . pg_preorder_line_waits_sql(pg_preorder_today()) . ")"
-        : '0';
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || !pg_preorder_address_ready()) {
+        return array();
+    }
+
+    $lines = array();
+
+    foreach ((array) db_items(
+        "SELECT
+            order_items.id,
+            order_items.quantity,
+            order_items.shipped_quantity,
+            order_items.show_shipped_quantity,
+            order_items.calendar_event_id,
+            orders.type,
+            " . pg_preorder_line_waits_sql(pg_preorder_today()) . " AS waits
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE
+            (order_items.order_id = '" . $order_id . "')
+            AND (order_items.preorder_date IS NOT NULL)
+            AND (order_items.shipped_quantity < order_items.quantity)" . pg_order_item_active_sql()) as $line) {
+        $lines[(int) $line['id']] = $line;
+    }
+
+    if (!$lines) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    $refunds = pg_orders_units_refunded(array($order_id))[$order_id] ?? array();
+    $now = time();
+    $out = array();
+
+    foreach ($lines as $id => $line) {
+        // Read as an order placed now: how old it is decides nothing here.
+        $units = pg_units_to_send(array('type' => $line['type'], 'order_date' => $now), array($line + ($refunds[$id] ?? array())), $now, 1)[$id];
+        $out[$id] = array(
+            'waits'    => (bool) $line['waits'],
+            'event'    => (int) $line['calendar_event_id'] > 0,
+            'to_send'  => $units['to_send'],
+            'refunded' => $units['refunded'],
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * The lines of pg_review_preorder_units() whose product is not out yet and
+ * that still have units to send.
+ *
+ * @param int $order_id
+ * @return array the same shape
+ */
+function pg_review_preorder_waiting($order_id)
+{
+    return array_filter(pg_review_preorder_units($order_id), function ($line) {
+        return $line['waits'] && ($line['to_send'] > 0);
+    });
+}
+
+/**
+ * Whether pre-ordered units of an order were refunded before they were sent
+ * and none is left to send: no shipment will bring them any more.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function pg_review_preorder_given_back($order_id)
+{
+    $lines = pg_review_preorder_units($order_id);
+
+    return (array_sum(array_column($lines, 'refunded')) > 0) && (array_sum(array_column($lines, 'to_send')) === 0);
+}
+
+/**
+ * Whether an address holds goods sold on pre-order whose day lies after its
+ * first parcel left. A parcel sent long after that one may be the one that
+ * brings them, not a repaired piece (pg_shipment_later_read()).
+ *
+ * @param int $ship_to_id
+ * @return bool
+ */
+function pg_review_preorder_after_parcel($ship_to_id)
+{
+    if (((int) $ship_to_id <= 0) || !pg_preorder_address_ready()) {
+        return false;
+    }
+
+    $day = (string) db_value(
+        "SELECT MAX(" . pg_preorder_line_day_sql() . ")
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE
+            (order_items.ship_to_id = '" . (int) $ship_to_id . "')
+            AND (order_items.preorder_date IS NOT NULL)" . pg_order_item_active_sql());
+
+    if ($day === '') {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_later.php');
+
+    $times = array_filter(array_map('pg_shipment_later_left', pg_shipment_later_parcels($ship_to_id)));
+
+    return $times && (date('Y-m-d', min($times)) < substr($day, 0, 10));
 }
 
 /**
@@ -1148,6 +1269,7 @@ function pg_review_request_subscription_asked($order_id)
 function pg_review_request_close_reviewed($campaign_id, $order_id)
 {
     $targets = pg_review_request_targets($order_id);
+    $waiting = $targets ? array() : pg_review_preorder_waiting($order_id);
     $refunded = pg_review_refunded_quantity_sql(pg_review_returns_ready());
 
     if ($targets) {
@@ -1158,11 +1280,13 @@ function pg_review_request_close_reviewed($campaign_id, $order_id)
     // No item is also what a failed read looks like, so the product off sale
     // or refunded, or what was not had, is asked for by name.
     } elseif (!array_filter((array) db_items(
-        "SELECT order_items.calendar_event_id, order_items.recurrence_number, " . pg_review_preorder_waits_sql() . " AS preorder_waits
+        "SELECT order_items.id, order_items.calendar_event_id, order_items.recurrence_number
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
-            (order_items.order_id = '" . (int) $order_id . "')" . pg_order_item_active_sql()), 'pg_review_line_not_had') && !db_value(
+            (order_items.order_id = '" . (int) $order_id . "')" . pg_order_item_active_sql()), function ($line) use ($waiting) {
+            return pg_review_line_not_had($line, $waiting);
+        }) && !db_value(
         "SELECT 1
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
@@ -1251,9 +1375,12 @@ function pg_review_request_lock_name($order_id)
  * to link to that its buyer has not reviewed yet
  * (pg_review_request_targets_left()). A subscription's renewal asks only
  * while no other order of the subscription did
- * (pg_review_request_subscription_asked()). A shipment while no profile of the action is enabled starts
- * nothing either, so a later shipment of the same order may still start it
- * once one is. An order that never ships (downloads, services) gets no
+ * (pg_review_request_subscription_asked()). While a line sold on pre-order
+ * waits for its day and has units to send nothing is started either: the
+ * request goes out once, so the shipment that brings the line starts it, about
+ * everything. A place on an event's date holds nothing. A shipment while no
+ * profile of the action is enabled starts nothing, so a later shipment of the
+ * same order may still start it once one is. An order that never ships (downloads, services) gets no
  * request.
  *
  * The check for an earlier request and the start run under a lock of the
@@ -1292,6 +1419,12 @@ function pg_review_request_start($order_id)
 
     if ($detail_page === '') {
         return false;
+    }
+
+    foreach (pg_review_preorder_waiting($order_id) as $line) {
+        if (!$line['event']) {
+            return false;
+        }
     }
 
     $targets = pg_review_request_targets_left($order_id, pg_review_request_targets($order_id));

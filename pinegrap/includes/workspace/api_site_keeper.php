@@ -123,7 +123,7 @@ function ws_keeper_run_api_routes()
             'returns'     => 'WorkspaceKeeperDuties',
             'summary'     => 'The duties of the Site keeper',
             'description' => 'What an administrator allowed the calling agent to do on its own: each duty\'s words, when it wakes and whether it is paused. Each wake comes as a request of the agent\'s queue; nothing is done for a duty outside one.' . $only,
-            'details'     => 'state is set_up or paused; a paused keeper is given no duty. paused of a duty is true after three runs in a row that failed, until an administrator lets it go on.',
+            'details'     => 'state is set_up or paused; a paused keeper is given no duty. paused of a duty is true after three runs in a row that failed, until an administrator lets it go on. rhythm is the id by which a run of the duty proposes another rhythm for it, a change of type keeper_rhythm with the field rhythm (repeat, every, time, days, day) sent with the proposals of its job: a card an administrator sets or leaves. It is 0 while the duty does not run.',
             'params'      => array(),
         ),
         array(
@@ -187,7 +187,7 @@ function ws_api_keeper_duties_schema()
 
 function ws_api_keeper_duty_schema()
 {
-    return array('key' => 'string', 'name' => 'string', 'text' => 'string', 'wakes' => 'string[]', 'paused' => 'boolean');
+    return array('key' => 'string', 'name' => 'string', 'text' => 'string', 'wakes' => 'string[]', 'paused' => 'boolean', 'rhythm' => 'integer');
 }
 
 function ws_api_keeper_notebook_schema()

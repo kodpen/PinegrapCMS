@@ -124,7 +124,8 @@ function ws_keeper_run_done($kept)
  * What the runs before this one did of the duty's list while none of them came
  * to its end: a run that failed is passed over, one that ended by itself
  * closes the list. A run for an event or a single wake looks at one matter,
- * so it neither goes on nor counts, but in a duty that has no other runs.
+ * so it neither goes on nor counts, but in a duty that has no other runs. A
+ * person's order (site_keeper_person.php) has nothing to do with the list.
  *
  * @param array $job   ws_assist_jobs row of this run
  * @param bool  $timed the duty has a wake by the clock
@@ -139,13 +140,19 @@ function ws_keeper_pass($job, $timed)
         return $none;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+
+    if (ws_keeper_order_of($job) !== '') {
+        return $none;
+    }
+
     $out = $none;
     $runs = array();
 
     foreach ((array) db_items("SELECT status, log, config FROM ws_assist_jobs
         WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "' AND id < '" . (int) $job['id'] . "'
             AND actor_id = '" . (int) $job['actor_id'] . "' AND trial = 0 AND status IN ('done', 'failed', 'stopped', 'waiting')
-            AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (r.start_key LIKE 'wake:%'" . ($timed ? " OR r.start_key LIKE 'event:%'" : '') . "))
+            AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (r.start_key LIKE 'wake:%' OR (r.start_key LIKE 'manual:%' AND r.context LIKE '%\"told\":%')" . ($timed ? " OR r.start_key LIKE 'event:%'" : '') . "))
         ORDER BY id DESC LIMIT " . WS_KEEPER_PASS_RUNS) as $run) {
         $cut = in_array('stopped', array_column(ws_assist_log_lines((string) $run['log']), 'kind'), true);
 
@@ -330,7 +337,8 @@ function ws_keeper_list_read_on($args, &$state, $done, $read)
 
 /**
  * The duties whose last two runs were cut at the same place, the same record
- * the last one opened or none in both: such a duty does not move on.
+ * the last one opened or none in both: such a duty does not move on. A run a
+ * person gave an order for is not one of them.
  *
  * @param int $actor the keeper's number
  * @param int $now
@@ -342,7 +350,8 @@ function ws_keeper_cut_twice($actor, $now)
     $seen = array();
 
     foreach ((array) db_items("SELECT node_id, log, config FROM ws_assist_jobs WHERE actor_id = '" . (int) $actor . "' AND trial = 0 AND started_at >= '" . ((int) $now - 35 * 86400) . "'
-        AND started_at < '" . (int) $now . "' AND status IN ('done', 'failed', 'stopped', 'waiting') ORDER BY id DESC LIMIT 1000") as $row) {
+        AND started_at < '" . (int) $now . "' AND status IN ('done', 'failed', 'stopped', 'waiting')
+        AND NOT EXISTS (SELECT 1 FROM ws_flow_runs r WHERE r.id = ws_assist_jobs.run_id AND (r.start_key LIKE 'manual:%' AND r.context LIKE '%\"told\":%')) ORDER BY id DESC LIMIT 1000") as $row) {
         $key = (strpos((string) $row['node_id'], 'd_') === 0) ? substr((string) $row['node_id'], 2) : '';
 
         if (($key === '') || (count($seen[$key] ?? array()) > 1)) {

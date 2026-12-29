@@ -93,6 +93,28 @@ line(1, 1, 1, 1, 3);
 db::$con->exec('UPDATE calendar_events SET limit_reservations = 0 WHERE id = 2');
 $out['no limit'] = array(move(1, array(1, 3), array(2, 6)), left(1, 3), left(2, 6), db_value('SELECT places_taken FROM order_items'));
 
+// Entry 2 has four places. Order 1 has them; orders 2 to 5 were sold without
+// one: 2 cancelled, 3 not recorded, 4 placed after 5. Order 6 is a basket.
+shop();
+db::$con->exec('UPDATE calendar_event_products SET max_per_date = 0');
+line(1, 1, 2, 2, 6);
+line(9, 1, 2, 2, 6);
+
+foreach (array(2, 3, 4, 5) as $id) {
+	line($id, 1, 1, 2, 6);
+}
+
+line(6, 1, 1, 2, 6, 'incomplete');
+line(7, 1, 1, 2, 7);
+db::$con->exec("UPDATE orders SET status = 'cancelled' WHERE id = 2");
+db::$con->exec('UPDATE order_items SET places_taken = NULL WHERE id = 3');
+db::$con->exec('UPDATE orders SET order_date = 100 - id');
+db::$audit = array();
+$taken = function () { return db_values('SELECT id || \':\' || IFNULL(places_taken, \'-\') FROM order_items ORDER BY id'); };
+$out['covers'] = array(move(1, array(2, 6), array(1, 6)), left(2, 6), $taken(), db::$audit);
+db::$audit = array();
+$out['nobody left to cover'] = array(move(9, array(2, 6), array(1, 6)), left(2, 6), db::$audit);
+
 // The dates offered: enough places, not its own, not over, not removed.
 shop();
 line(1, 2, 1, 1, 3);

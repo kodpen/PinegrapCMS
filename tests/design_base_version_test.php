@@ -275,3 +275,19 @@ function test_design_base_doors()
 	pg_assert_same(null, pg_shared_component_base_refusal(1, null), 'no base: not compared');
 	pg_assert_same(null, pg_shared_component_base_refusal(1, ''));
 }
+
+// A template published as the site's design has its components relinked on
+// the server and in the window: the window's push holds what already stands.
+function test_design_base_the_same_component_tree_is_not_asked_about()
+{
+	$stored = '{"type":"root","props":{},"children":[{"type":"link","props":{"href":"\/blog","text":"G\u00fcnl\u00fck"}}]}';
+	$sent = '{"children":[{"type":"link","props":{"text":"Günlük","href":"/blog"}}],"props":{},"type":"root"}';
+	pg_assert_true(pg_shared_component_tree_same($stored, $sent), 'the same tree, encoded another way');
+	pg_assert_true(pg_shared_component_tree_same($stored, json_decode($sent, true)), 'a decoded tree');
+	pg_assert_same(false, pg_shared_component_tree_same($stored, str_replace('/blog', '/blog-2', $sent)), 'another link');
+	pg_assert_same(false, pg_shared_component_tree_same('{"a":"1"}', '{"a":1}'), 'another type');
+	pg_assert_same(false, pg_shared_component_tree_same('{"a":null}', '{"b":null}'), 'another key');
+	pg_assert_same(false, pg_shared_component_tree_same('', ''), 'no tree');
+	$panel = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/shared_component.php');
+	pg_assert_same(2, preg_match_all('/pg_shared_component_base_refusal\(\$sc_id, .*, \$sc_tree\);/', $panel), 'both writers send the tree');
+}

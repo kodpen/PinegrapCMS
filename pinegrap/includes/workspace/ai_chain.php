@@ -568,7 +568,9 @@ function ws_ai_propose_chain($row, &$state, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
     $given = array();
 
-    foreach ($steps as $step) {
+    foreach ($steps as $index => $step) {
+        list($step['type'], $step['fields']) = ws_ai_change_kind_mapped($row, $step['type'], $step['action'], $step['fields']);
+        $steps[$index] = $step;
         $given += (array) ($step['fields'] ?? array());
     }
 

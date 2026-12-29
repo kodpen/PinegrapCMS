@@ -18,3 +18,7 @@ description: Code editor completion (pg_code_editor.js): css/js sources inside a
 
 ## How is it tested?
 - `tests/code_editor_completion_test.php` runs the facade's language and completion blocks under Node on the bundle (a fake `document.body.style` gives the engine's CSS property list). The list and swatch drawing need a real view: checked once in Chromium.
+
+## Why does a Node script renew the state after `ensureSyntaxTree()`?
+- `EditorState.create()` parses for 20 ms at most. `ensureSyntaxTree(state, …)` finishes the parse and returns the whole tree, but `syntaxTree(state)`, which the sources, rankers and Emmet read, stays at the short one until `state = state.update({}).state`. Without it a test fails on a busy machine and passes alone.
+- To see it every time: move `Date.now()` on by 100 ms a call while the state is created.
