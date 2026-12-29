@@ -629,19 +629,17 @@ function erp_order_refund_rest($source, $quantities)
 }
 
 /**
- * What pieces of an order come to on its issued invoice, with everything its
- * return invoices took off already. A piece a return invoice carries is not
- * counted again; shipping counts only where one gives it back.
+ * The pieces of an order given back that no return invoice carries yet.
  *
  * @param array|null $source from erp_order_refund_lines()
  * @param array|null $map    order item id => invoice line id (pg_return_erp_line_map())
  * @param array      $pieces order item id => quantity given back in all
- * @param array      $kept   pg_return_kept_pieces(): what the buyer kept of
- *                           returned sets, counted for the units no return
- *                           invoice carries yet
- * @return int|null  minor units; null when the lines are not known
+ * @param array      $kept   pg_return_kept_pieces()
+ * @return array|null invoice line id => quantity, units (without the sets of
+ *                    which nothing came back), off (what the kept parts take
+ *                    off); null when the lines are not known
  */
-function erp_order_refund_value($source, $map, array $pieces, array $kept = array())
+function erp_order_refund_open_pieces($source, $map, array $pieces, array $kept = array())
 {
     if (!is_array($source) || ($source['source'] !== 'invoice') || ($map === null)) {
         return null;
@@ -658,32 +656,56 @@ function erp_order_refund_value($source, $map, array $pieces, array $kept = arra
         $wanted[(int) $map[$item_id]] = (float) $count;
     }
 
-    $lines = erp_returnable_lines((int) $source['invoice_id']);
-    $rest = array();
-    $off = 0;
+    $open = array();
     $items = array_flip($map);
 
-    foreach ($lines as $line) {
+    foreach (erp_returnable_lines((int) $source['invoice_id']) as $line) {
         $id = (int) $line['id'];
         // What a refund by lines noted counts as back too.
         $back = min((float) $line['quantity'], max($wanted[$id] ?? 0, (float) ($given[$id] ?? 0)));
+        $count = $back - (float) $line['returned_qty'];
 
-        if ($back > (float) $line['returned_qty'] + 0.00001) {
-            $rest[$id] = $back - (float) $line['returned_qty'];
-
-            if (isset($items[$id], $kept[$items[$id]])) {
-                $off += pg_return_kept_over($kept[$items[$id]], (float) $line['returned_qty'], $rest[$id], (int) ($line['money_step'] ?? 1))['amount'];
-            }
+        if ($count > 0.00001) {
+            $over = isset($items[$id], $kept[$items[$id]])
+                ? pg_return_kept_over($kept[$items[$id]], (float) $line['returned_qty'], $count, (int) ($line['money_step'] ?? 1))
+                : array('amount' => 0, 'whole' => 0);
+            $open[$id] = array('quantity' => $count, 'units' => max(0, $count - $over['whole']), 'off' => $over['amount']);
         }
     }
 
+    return $open;
+}
+
+/**
+ * What pieces of an order come to on its issued invoice, with everything its
+ * return invoices took off already. A piece a return invoice carries is not
+ * counted again; shipping counts only where one gives it back.
+ *
+ * @param array|null $source from erp_order_refund_lines()
+ * @param array|null $map    order item id => invoice line id (pg_return_erp_line_map())
+ * @param array      $pieces order item id => quantity given back in all
+ * @param array      $kept   pg_return_kept_pieces(): what the buyer kept of
+ *                           returned sets, counted for the units no return
+ *                           invoice carries yet
+ * @return int|null  minor units; null when the lines are not known
+ */
+function erp_order_refund_value($source, $map, array $pieces, array $kept = array())
+{
+    $open = erp_order_refund_open_pieces($source, $map, $pieces, $kept);
+
+    if ($open === null) {
+        return null;
+    }
+
+    $rest = array_map(function ($line) { return $line['quantity']; }, $open);
+    $off = array_sum(array_column($open, 'off'));
     $returned = erp_invoice_returned_total((int) $source['invoice_id']);
 
     if (!$rest) {
         return $returned;
     }
 
-    $built = erp_order_refund_amount(array('lines' => $lines) + $source, $rest);
+    $built = erp_order_refund_amount(array('lines' => erp_returnable_lines((int) $source['invoice_id'])) + $source, $rest);
 
     return ($built['error'] === '') ? $returned + max(0, (int) $built['amount'] - $off) : null;
 }
@@ -743,7 +765,8 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
 
     $refund_uncovered = 0;
     if ($source['source'] === 'invoice') {
-        $refund_uncovered = $refunded_cents - erp_invoice_returned_total((int) $source['invoice_id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
+        $refund_uncovered = erp_order_refund_uncovered((int) $order_id, (int) $refunded_cents, erp_invoice_returned_total((int) $source['invoice_id']));
     }
 
     return '

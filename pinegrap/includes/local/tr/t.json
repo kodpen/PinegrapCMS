@@ -9659,6 +9659,7 @@
     "The refund could not be made.": "Ücret iadesi yapılamadı.",
     "The refund could not be recorded. Try again.": "İade kaydedilemedi. Yeniden deneyin.",
     "The refund could not be written down, so nothing was sent. Try again in a moment.": "İade kaydedilemediği için hiçbir şey gönderilmedi. Biraz sonra yeniden deneyin.",
+    "The refund does not say which goods came back without a return invoice, so the lines are empty. Enter the quantities that came back.": "İade kaydı, hangi malların iade faturası olmadan geri geldiğini söylemiyor; bu yüzden satırlar boş. Geri gelen miktarları girin.",
     "The refund e-mail of order #{var:1} could not be sent: {var:2}": "#{var:1} numaralı siparişin iade e-postası gönderilemedi: {var:2}",
     "The refund ends the tickets not checked in first.": "Para iadesi, önce girişte okutulmamış biletleri geçersiz kılar.",
     "The refund has been marked as processed.": "İade, yapıldı olarak işaretlendi.",
