@@ -1597,6 +1597,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-139.md: How is a product's content stored? (owner, 2026-12-28, agent channel poll 614, message 11502, #19491)
 - decisions-made-schema-140.md: May an account's opening balance be stored as several lines? (owner, 2026-12-28, agent channel poll, message 12076)
 - decisions-made-schema-141.md: Does an order keep the return period it was sold under? (owner, 2026-12-28, agent channel poll 631, message 12521)
+- decisions-made-schema-142.md: Which columns that open issues wait for go into 2026.11.0?
+- decisions-made-schema-142.md: Which columns become wider? (#23482)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)

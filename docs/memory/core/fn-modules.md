@@ -35,7 +35,7 @@ description: Generated from the module field of the memory files: each includes/
 - `ad_conversions_tiktok`: [[ad-conversions-tiktok]], [[tiktok-events-facts]], [[tiktok-events-hunt]]
 - `address_autocomplete`: [[address-autocomplete]], [[address-autocomplete-hunt]], [[address-autocomplete-mahalle]], [[browser-fill-hunt]], [[connections-address-merchant-page]]
 - `address_book`: [[api-storefront-cart-account-hunt]], [[api-storefront-customer-addresses-returns]]
-- `address_lengths`: [[address-line-widths-step]], [[address-text-lengths]], [[express-order-system-layout-boxes]], [[phone-number-that-can-exist]]
+- `address_lengths`: [[address-line-widths-step]], [[address-text-lengths]], [[columns-open-issues-step]], [[express-order-system-layout-boxes]], [[phone-number-that-can-exist]]
 - `address_letters`: [[slug-generation]]
 - `address_order`: [[address-in-country-order]]
 - `address_places`: [[address-places-not-offered]]
