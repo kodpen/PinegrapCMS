@@ -1,7 +1,7 @@
 ---
 name: running-race-hunt
 description: Bug hunt of a town's running race (2026-12-29, #23155) from the first entry to the race's day: a runner's answers on the order, in the start list and at the door; fixed, read clean, left
-module: order_line_answers, order_made_forms, order_made_state, order_completion
+module: order_made_forms, order_made_state, order_completion
 ---
 
 ## Which story did the hunt walk?
@@ -10,8 +10,7 @@ module: order_line_answers, order_made_forms, order_made_state, order_completion
 
 ## What was fixed (#23155)?
 - A counter sale of a product that makes a form record wrote `^^first_name^^` into the start list. Unanswered fields are empty now (`order-made-form-record-link.md`).
-- A place given to a friend with "Edit the answers" stayed under the old name in the start list, and nobody was told. The save names the record to correct (`order-line-answers-edit.md`).
-- The other way round: a name corrected in the start list stayed as it was at the door. Edit Submitted Form says under "Made by order" that the order keeps its own answers.
+- A name corrected in the start list stayed as it was at the door. Edit Submitted Form says under "Made by order" that the order keeps its own answers.
 - The customer's order page and the packing slip showed a returned child as one who still runs. Both say "Returned" (`order-made-form-record-state.md`).
 
 ## What read clean?
@@ -28,12 +27,13 @@ module: order_line_answers, order_made_forms, order_made_state, order_completion
 - "Bought a product" keeps a buyer whose place was refunded in part, "A form answer" does not count a returned runner's own answers.
 
 ## What was left?
+- A place given to a friend with "Edit the answers" stays under the old name in the start list; the save says so (#23041, `order-line-answers-edit.md`), not which of twelve records it is.
 - The start list and the order stay two copies; each screen points at the other, none writes the other.
 - From 21 to 10 km is a return and a new entry: "Move to another date" offers events of the same product only (decided).
 - A counter entry has no runner's name on the door list ("No name"): the counter says that the form is not filled in there, and "Edit the answers" offers no question that has no stored answer.
 - The API's `answers` do not mark a returned runner; an event ticket's `state` does.
 - Not walked: results and their page (`city-run-hunt.md`), a shirt swapped for another size, photos and the thank-you mail, erasing a runner who is not the buyer, an entry made by the API.
 
-Tests: `tests/order_line_answers_test.php`, `tests/order_made_forms_test.php`, `tests/order_made_state_test.php`, `tests/order_completion_test.php`.
+Tests: `tests/order_made_forms_test.php`, `tests/order_made_state_test.php`, `tests/order_completion_test.php`.
 
 Related: docs/memory/commerce/city-run-hunt.md, docs/memory/commerce/event-tickets-returns.md
