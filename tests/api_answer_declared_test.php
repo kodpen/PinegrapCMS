@@ -173,3 +173,25 @@ function test_api_answer_declared_fields_of_a_record_stay_an_object()
 	pg_assert_contains('name,nosuch {"name":"Shop"}', $said);
 	pg_assert_contains("empty []\n", $said);
 }
+
+function test_api_answer_declared_examples_are_words_the_endpoints_take()
+{
+	$bodies = array();
+
+	foreach (api_answer_declared_test_routes() as $route) {
+		$bodies[$route['id']] = (array) api_openapi_example_body($route);
+	}
+
+	pg_assert_same('g', $bodies['products.create']['content_unit']);
+	pg_assert_same('Ms.', $bodies['customers.create']['salutation']);
+	pg_assert_same('name@example.com', $bodies['products.sale_settings_update']['order_receipt_bcc_email_address']);
+	pg_assert_same('name@example.com', $bodies['products.sale_settings_update']['email_bcc']);
+	pg_assert_same(301, $bodies['short_links.create']['redirect_code']);
+	pg_assert_true($bodies['erp.cash_transfers.create']['from_cash_account_id'] !== $bodies['erp.cash_transfers.create']['to_cash_account_id'], 'two accounts');
+	pg_assert_true($bodies['campaigns.sms.create']['contact_group_ids'] !== $bodies['campaigns.sms.create']['excluded_contact_group_ids'], 'two groups');
+	pg_assert_false(isset($bodies['orders.refund.record']['lines']), 'lines go with method service');
+
+	foreach (array($bodies['erp.expenses.create']['receipt_base64'], $bodies['erp.expenses.receipt_put']['content_base64'], $bodies['files.create']['content_base64']) as $picture) {
+		pg_assert_same("\x89PNG", substr((string) base64_decode($picture, true), 0, 4), 'a picture');
+	}
+}
