@@ -1343,7 +1343,6 @@
     "Line width": "Linienstärke",
     "Line {var:1}": "Zeile {var:1}",
     "Line {var:1} ({var:2})": "Zeile {var:1} ({var:2})",
-    "Line {var:1} carries a second tax of {var:2} and the store names none. Name it again under Settings, or save the lines without it.": "Zeile {var:1} trägt eine zweite Steuer von {var:2}, und der Shop nennt keine. Benennen Sie sie unter „Einstellungen“ erneut oder speichern Sie die Zeilen ohne sie.",
     "Line {var:1} carries a surcharge, which a typed invoice line cannot hold.": "Zeile {var:1} enthält einen Zuschlag, den eine manuell erfasste Rechnungszeile nicht aufnehmen kann.",
     "Line {var:1} carries two VAT withholdings; a line can hold one.": "Zeile {var:1} enthält zwei MwSt.-Einbehalte; eine Zeile kann einen aufnehmen.",
     "Line {var:1} carries {var:2}, a tax other than VAT. The ERP keeps VAT only, so this invoice has to be entered by hand.": "Zeile {var:1} enthält {var:2}, eine andere Steuer als die MwSt. Das ERP führt nur MwSt., daher muss diese Rechnung manuell erfasst werden.",
