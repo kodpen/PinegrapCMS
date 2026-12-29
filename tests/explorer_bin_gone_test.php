@@ -23,7 +23,9 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Folder 1 is the root, 2 a folder, 90 the bin with folder 91 in it. File 5
 // and page 5 are in folder 2, file 6 is in the bin, file 7 in folder 91.
-function explorer_bin_gone_run($items)
+// "Restore" on the same items with $do restore; none of them holds a bin
+// record.
+function explorer_bin_gone_run($items, $do = 'delete')
 {
 	$file = tempnam(sys_get_temp_dir(), 'pgbg');
 
@@ -38,7 +40,7 @@ function explorer_bin_gone_run($items)
 		function pg_format_number($number) { return (string) $number; }
 		function e($value) { return $value; }
 		function db($sql) { return true; }
-		function db_value($sql) { return 0; }
+		function db_value($sql) { $row = db_item($sql); return preg_match("/^SELECT (\w+) FROM/", $sql, $m) ? ($row[$m[1]] ?? 0) : 0; }
 		function db_item($sql) {
 			global $rows;
 			if (!preg_match("/FROM (files|page|folder) WHERE \w+ = \'(\d+)\'/", $sql, $m) || !isset($rows[$m[1]][$m[2]])) { return null; }
@@ -51,6 +53,17 @@ function explorer_bin_gone_run($items)
 		function check_edit_access($id) { return true; }
 		function pg_page_edit_access($page, $folder) { return check_edit_access($folder); }
 		function pg_explorer_refused_files($items, $user, $held) { return array(); }
+		function pg_files_refusals() { return array(); }
+		function db_items($sql) { return array(); }
+		function pg_recycle_item_types() { return array("folder", "page", "file", "short_link", "style"); }
+		function pg_recycle_style_ready() { return true; }
+		function pg_recycle_style_record($id) { return null; }
+		function pg_recycle_style_folders($id) { return array(); }
+		function pg_recycle_style_pages($id) { return array(); }
+		function pg_explorer_root_folder_id() { return 1; }
+		function pg_folders_hidden_ids() { return array(); }
+		function pg_recycle_display_name($kind, $id) { return "n" . $id; }
+		function pg_recycle_entry_in_bin($kind, $id, $map = null) { return pg_explorer_lies_in_bin($kind, $id); }
 		function pg_explorer_folder_map() { return array(); }
 		function pg_explorer_own_name($name, $id) { return $name; }
 		function pg_audit_fetch($table, $id) { return array(); }
@@ -69,7 +82,7 @@ function explorer_bin_gone_run($items)
 		function log_activity($text, $user) {}
 		function respond($answer) { print json_encode($answer); exit; }
 		require(PG_FUNCTIONS_DIR . "/includes/explorer/handle_recycle.php");
-		pg_explorer_handle_recycle_delete("explorer_recycle_delete", array("items" => json_decode(' . var_export(json_encode($items), true) . ', true)), array("id" => 1, "role" => 0));
+		pg_explorer_handle_recycle_' . $do . '("explorer_recycle_' . $do . '", array("items" => json_decode(' . var_export(json_encode($items), true) . ', true)), array("id" => 1, "role" => 0));
 	');
 
 	$out = array();
@@ -120,6 +133,19 @@ function test_explorer_bin_without_a_missing_item_answers_as_before()
 	$answer = explorer_bin_gone_run(array(array('kind' => 'file', 'id' => 5), array('kind' => 'page', 'id' => 5)));
 
 	pg_assert_same(array('success', 2, 0, '2 item(s) moved to the Recycle Bin'), array($answer['status'], $answer['binned'], $answer['gone'], $answer['message']));
+}
+
+// A page before a file in the selection ended the delete there with an error,
+// after the page had gone: nothing was told, and the rest stayed.
+function test_explorer_bin_takes_a_file_after_a_page()
+{
+	$file = array('kind' => 'file', 'id' => 5);
+	$page = array('kind' => 'page', 'id' => 5);
+
+	foreach (array(array($page, $file), array($file, $page)) as $items) {
+		$answer = explorer_bin_gone_run($items);
+		pg_assert_same(array('success', 2), array($answer['status'], $answer['binned']), 'whatever the order');
+	}
 }
 
 // The screen takes back only what this delete moved: an item somebody else
