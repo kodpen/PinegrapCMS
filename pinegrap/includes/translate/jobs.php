@@ -1081,10 +1081,8 @@ function pg_tr_csv_export($language, $scope = 'all', $only_pending = false)
 /**
  * The export file of a set of rows (hash, format, source_text, text,
  * status; text null for a text not translated yet): a byte order mark, then
- * semicolon lines. Every cell is quoted by pg_sheet_import_csv_line(), so a
- * cell ending in a backslash ends there when the import reads it back with
- * its backslash escape; written by fputcsv(), "C:\" ran into the next cell
- * and row, and that row's translation was lost.
+ * semicolon lines (pg_csv_export_line()), which a spreadsheet, Export to
+ * Excel and the import (pg_csv_row_read()) all read alike.
  *
  * The last column marks the translation as it was exported (pg_tr_csv_mark()).
  *
@@ -1094,17 +1092,17 @@ function pg_tr_csv_export($language, $scope = 'all', $only_pending = false)
  */
 function pg_tr_csv_build($rows, $language = '')
 {
-    $csv = "\xEF\xBB\xBF" . pg_sheet_import_csv_line(array('hash', 'format', 'status', 'source', 'translation', 'exported'), ';');
+    $csv = "\xEF\xBB\xBF" . pg_csv_export_line(array('hash', 'format', 'status', 'source', 'translation', 'exported'), array(), ';');
 
     foreach ((array) $rows as $row) {
-        $csv .= pg_sheet_import_csv_line(array(
+        $csv .= pg_csv_export_line(array(
             $row['hash'],
             $row['format'],
             ($row['text'] === null) ? 'pending' : $row['status'],
-            pg_csv_formula_guard($row['source_text']),
-            ($row['text'] === null) ? '' : pg_csv_formula_guard($row['text']),
+            $row['source_text'],
+            (string) $row['text'],
             ($row['text'] === null) ? '' : pg_tr_csv_mark($language, $row['text']),
-        ), ';');
+        ), array(3, 4), ';');
     }
 
     return $csv;
@@ -1173,7 +1171,8 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false, $e
         return $summary;
     }
 
-    $header = fgetcsv($handle, 0, $delimiter, '"', '\\');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
+    $header = pg_csv_row_read($handle, $delimiter);
 
     if (!is_array($header)) {
         fclose($handle);
@@ -1193,7 +1192,7 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false, $e
     // row can take more than one line.
     $next_line = 2 + preg_match_all('/\r\n?|\n/', implode('', $header));
 
-    while (($row = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== false) {
+    while (($row = pg_csv_row_read($handle, $delimiter, count($header))) !== false) {
         $line = $next_line;
         $next_line += 1 + preg_match_all('/\r\n?|\n/', implode('', (array) $row));
 

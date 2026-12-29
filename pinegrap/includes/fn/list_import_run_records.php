@@ -134,7 +134,7 @@ function pg_list_run_form_rows($handle, $separator, array $columns)
 {
     $line = 1 + pg_csv_row_lines($columns);
 
-    while ($row = pg_submitted_form_import_row($handle, $separator, count($columns))) {
+    while ($row = pg_csv_row_read($handle, $separator, count($columns))) {
         $next = $line + pg_csv_row_lines($row);
 
         if (!pg_import_row_is_blank($row)) {
