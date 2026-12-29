@@ -23,7 +23,7 @@ module: submitted_form_import, import_dates
 - Before, the columns left out were named only after the records had been made without them.
 
 ## How is a quoted cell ending in a backslash read?
-- `pg_submitted_form_import_row($handle, $separator, $width)`. Excel, LibreOffice and the earlier export write `"C:\"`, plain CSV; `pg_sheet_import_csv_line()` (restore files, converted workbooks, `pg_csv_export_line()`) writes `"C:"\` for `fgetcsv()`'s backslash escape. Before, only the second was read right: the first swallowed the cells after it.
+- `pg_csv_row_read($handle, $separator, $width)`. Excel, LibreOffice and the panel's exports (`pg_csv_export_line()`) write `"C:\"`, plain CSV; `pg_sheet_import_csv_line()` (converted workbooks, files exported before #23527) writes `"C:"\` for `fgetcsv()`'s backslash escape. Before, only the second was read right: the first swallowed the cells after it.
 - A row where a quote follows a backslash is read with the escape when it is well formed so, every cell quoted and one for each of the `$width` headings; else as plain CSV (escape `"\0"`, which PHP 7.1 takes) when it is well formed so.
 - Left: a line break right beside a backslash and a quote can end a row both ways; the escape is taken.
 

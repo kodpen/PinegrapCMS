@@ -16,7 +16,7 @@ Export CSV lists every text with its translation, so a file sent back after a fe
 
 ## Which files does Import CSV read?
 - `pg_tr_csv_import_open()` first converts a UTF-16 LE or BE file with a byte order mark (Excel's "Unicode Text") to UTF-8 (`pg_csv_utf16_mark_encoding()`, `core/csv-line-endings.md`). One without a mark is refused as having no hash column.
-- It then steps over the UTF-8 byte order mark, reads a file whose first line break is a lone CR as lines, reads the set picked, else a file that is not UTF-8 in the site language's page (`pg_csv_utf8_handle()`, `core/csv-set-byte-readers.md`) and takes the separator of the header line with `pg_csv_read_separator()`: semicolon, comma or tab. Rows are read with the backslash escape (`core/csv-escape-argument.md`).
+- It then steps over the UTF-8 byte order mark, reads a file whose first line break is a lone CR as lines, reads the set picked, else a file that is not UTF-8 in the site language's page (`pg_csv_utf8_handle()`, `core/csv-set-byte-readers.md`) and takes the separator of the header line with `pg_csv_read_separator()`: semicolon, comma or tab. Rows are read with `pg_csv_row_read()` (`core/csv-export-trailing-backslash.md`).
 - Before #17099 a UTF-16 file was refused as having no hash column: the CR fix even split its code units (`\r\0\n\0`). Tests: `tests/translations_csv_utf16_test.php`.
 - Before #17064 a Windows-1254 file wrote every Turkish translation cut at its first letter outside ASCII, as reviewed, and a tab or CR file was refused as having no hash column.
 
@@ -26,7 +26,7 @@ Export CSV lists every text with its translation, so a file sent back after a fe
 - A refused import keeps the tick of "Import as machine translations (still to be reviewed)": sent again without it, machine translations would be written as reviewed.
 
 ## How does the export write a cell?
-- `pg_tr_csv_build()`: a byte order mark, then semicolon lines from `pg_sheet_import_csv_line()`, every cell quoted. Written by `fputcsv()` until #17064, a text ending in a backslash (`C:\`) ran into the next cell and row on import, and that row's translation was lost.
+- `pg_tr_csv_build()`: a byte order mark, then semicolon lines from `pg_csv_export_line()`, every cell quoted, plain CSV. Written by `fputcsv()` until #17064, a text ending in a backslash (`C:\`) ran into the next cell and row on import, and that row's translation was lost.
 
 ## What does the notice count?
 "CSV import: n translation(s) written, n unchanged, n empty row(s) skipped, n row(s) whose text has since changed, n row(s) rejected." (`translations_action.php`); the refused rows are listed under it (`content-translation-result-check.md`).

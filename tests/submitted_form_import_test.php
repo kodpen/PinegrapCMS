@@ -128,7 +128,7 @@ function test_submitted_form_import_reads_a_long_unquoted_cell_as_one_row()
 	$handle = fopen($path, 'r');
 
 	$rows = array();
-	while (($row = pg_submitted_form_import_row($handle, ',')) !== false) {
+	while (($row = pg_csv_row_read($handle, ',')) !== false) {
 		$rows[] = $row;
 	}
 
@@ -145,7 +145,7 @@ function test_submitted_form_import_screen_reads_rows_without_a_length_cap()
 	$source = submitted_form_import_test_source();
 
 	pg_assert_true(strpos($source, 'fgetcsv(') === false, 'the screen reads no row through a capped fgetcsv()');
-	pg_assert_true((strpos($source, 'pg_submitted_form_import_row($handle, $separator') !== false) && (strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_records.php'), 'pg_submitted_form_import_row($handle, $separator, count($columns))') !== false), 'the header and the records are read with pg_submitted_form_import_row()');
+	pg_assert_true((strpos($source, 'pg_csv_row_read($handle, $separator') !== false) && (strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_records.php'), 'pg_csv_row_read($handle, $separator, count($columns))') !== false), 'the header and the records are read with pg_csv_row_read()');
 }
 
 function test_submitted_form_import_heading_never_fills_an_information_block()
@@ -415,7 +415,7 @@ function test_submitted_form_import_counts_the_records_of_the_file()
 {
 	$path = tempnam(sys_get_temp_dir(), 'pgsfi');
 	file_put_contents($path, "\xEF\xBB\xBFname;born\r\n\"C:\\\";05.04.2026\r\n;\r\n\r\n\"two\r\nlines\";06.04.2026\r\nlast;\r\n");
-	$told = pg_import_dates_told(pg_import_dates_tables($path, 'club.csv', 'pg_submitted_form_import_row'), function ($headings) {
+	$told = pg_import_dates_told(pg_import_dates_tables($path, 'club.csv', 'pg_csv_row_read'), function ($headings) {
 		return pg_submitted_form_import_date_readers(array(1 => 'date'));
 	}, array('/'));
 	unlink($path);
@@ -461,7 +461,8 @@ function test_submitted_form_import_reads_a_backslash_as_written()
 	$writers = array(
 		'Excel' => function ($row) { return submitted_form_import_test_plain_line($row, "\r\n", false); },
 		'LibreOffice, every text quoted' => 'submitted_form_import_test_plain_line',
-		'the export' => function ($row) { return pg_sheet_import_csv_line($row, ','); },
+		'the export' => function ($row) { return pg_csv_export_line($row, array()); },
+		'a converted workbook' => function ($row) { return pg_sheet_import_csv_line($row, ','); },
 	);
 
 	foreach ($writers as $name => $writer) {
@@ -471,7 +472,7 @@ function test_submitted_form_import_reads_a_backslash_as_written()
 		$wrong = array();
 
 		foreach ($rows as $row) {
-			$read = pg_submitted_form_import_row($handle, ',', count($row));
+			$read = pg_csv_row_read($handle, ',', count($row));
 
 			if ($read !== $row) {
 				$wrong[] = array($row, $read);
@@ -480,7 +481,7 @@ function test_submitted_form_import_reads_a_backslash_as_written()
 		}
 
 		pg_assert_same(array(), $wrong, $name);
-		pg_assert_same(false, pg_submitted_form_import_row($handle, ','), $name . ': the end of the file');
+		pg_assert_same(false, pg_csv_row_read($handle, ','), $name . ': the end of the file');
 		fclose($handle);
 	}
 }
