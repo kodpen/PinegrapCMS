@@ -23,6 +23,7 @@ description: RW0 of the plan pinegrap-ai-research-writing: what is asked of the 
 
 ## What stands until it is answered?
 - Owner (2026-12-29): no advisor in the service's instructions and none switched on.
-- The agent's built-in tools at the provider stay off. Commands and files run in an empty container that holds nothing of a site. A search or a page the model reads there passes the site's guards unseen: a job that read a stranger's words would not wait for a person, and nothing is counted.
-- To decide with the owner once the gateway is known to carry it: page reading there for Pinegrap's own documentation alone (`pinegrap.com` as the one allowed address), so that the instructions' line on `llms.txt` works.
+- Owner (2026-12-29), set by him at the provider: the agent may read pages of the product's and the maker's own addresses alone, so that the instructions' line on `llms.txt` works. It must run without asking, never in a mode that can wait for an approval: such a call would wait for nobody.
+- Commands, files and search stay off there. Commands and files run in an empty container that holds nothing of a site. A search or a stranger's page the model reads there passes the site's guards unseen: a job that read a stranger's words would not wait for a person, and nothing is counted.
+- Not tried: whether the gateway carries that tool's events, and whether a site's request reaches the agent's newest version or a fixed one.
 - Read in the provider's documentation on 2026-12-29, to be tried and not relied on: an advisor is consulted by the agent's first thread alone, a failed consultation does not fail the turn, and its advice cannot be read by the caller.
