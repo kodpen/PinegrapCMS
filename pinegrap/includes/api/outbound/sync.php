@@ -433,13 +433,49 @@ function mp_sync_send_batch($account, &$summary, $falling = false) {
 	$deferred = (isset($result['data']['deferred']) && is_array($result['data']['deferred']))
 		? array_map('intval', $result['data']['deferred']) : array();
 
-	mp_sync_record_channel_prices($account, $payload, $refused, $deferred);
+	// data['failed'] names the products whose own call got no answer or an
+	// error of the marketplace, product id => error, while others were sent:
+	// each counts its attempt and waits longer, as a failed batch does.
+	$failed = (isset($result['data']['failed']) && is_array($result['data']['failed']))
+		? $result['data']['failed'] : array();
+
+	mp_sync_record_channel_prices($account, $payload, $refused, array_merge($deferred, array_keys($failed)));
 
 	// A connector that sends product by product (Merchant Center) answers at
 	// once instead of with a task: data['deferred'] names the products it did
 	// not get to (a rate limit, its time budget), which wait again without an
 	// attempt counted; data['pushed'] the ones that went through, whose
 	// mapping records the push.
+
+	$answered = (!$failed || $refused || !empty($result['data']['pushed']));
+
+	$last_failure = $failed ? (string) end($failed) : '';
+
+	if ($failed) {
+
+		foreach ($rows as $row) {
+
+			if (isset($failed[(int)$row['product_id']])) {
+
+				mp_sync_batch_failed(array((int)$row['id']), mp_error((string)$failed[(int)$row['product_id']], true), $summary);
+
+				$ids = array_values(array_diff($ids, array((int)$row['id'])));
+
+			}
+
+		}
+
+		mp_log($account_id, 'stock_price', false, $last_failure, count($failed));
+
+		if (!$ids) {
+
+			mp_account_outcome($account_id, $answered, $last_failure);
+
+			return true;
+
+		}
+
+	}
 
 	if ($deferred) {
 
@@ -459,7 +495,7 @@ function mp_sync_send_batch($account, &$summary, $falling = false) {
 
 		if (!$ids) {
 
-			mp_account_outcome($account_id, true);
+			mp_account_outcome($account_id, $answered, $last_failure);
 
 			return true;
 
@@ -498,7 +534,7 @@ function mp_sync_send_batch($account, &$summary, $falling = false) {
 
 		$summary['done'] += $done;
 
-		mp_account_outcome($account_id, true);
+		mp_account_outcome($account_id, $answered, $last_failure);
 
 		return true;
 

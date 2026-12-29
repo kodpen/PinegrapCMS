@@ -20,7 +20,7 @@ module: merchant_center_push
 - A feed priced in a market is pushed in its currency with the feed's figure (`pg_product_feed_priced()`).
 - The daily feed job queues every product pushed before at priority 9 (`pg_merchant_requeue_pushed()`): the supplement beats the fetch. `salePriceEffectiveDate` ends it before.
 - An offer's start or end queues too (`offer-prices-look.md`).
-- No task id: the batch answers `pushed` (`last_pushed` written), `refused` (4xx but 401/403/404/408/429, `pg_merchant_push_verdict()`) and `deferred` (after a failure or the 15 s `PG_MERCHANT_PUSH_BUDGET`), put back after `retry_after` (60 s on 429, else 30 s) with no attempt counted. A failure on the first product is a retryable batch error; 403/404 (verdict `account`: access lost, source deleted) one not retried (`merchant-center-push-hunt.md`).
+- No task id: the batch answers `pushed` (`last_pushed` written), `refused` (4xx but 401/403/404/408/429, `pg_merchant_push_verdict()`) and `deferred` (after a stop or the 15 s `PG_MERCHANT_PUSH_BUDGET`), put back after `retry_after` (60 s on 429, else 30 s) with no attempt counted. A product whose own call gets no answer or a 5xx is `failed`: it alone counts an attempt and backs off, the next ones are still sent. Three such in a row, or nothing gone through, is a retryable batch error; a 401/429 stops the pass; 403/404 (verdict `account`: access lost, source deleted) one not retried (`merchant-center-push-hunt.md`).
 - `listing_status`: `products.get` on `{lang}~{country}~{offerId}`; disapproving issues = `rejected` (row in error, read again until approved), found = `approved` (key as `remote_id`, not read again), 404 = unknown (`pg_merchant_listing_state()`).
 
 ## What does the product screen do?
