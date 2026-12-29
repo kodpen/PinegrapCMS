@@ -523,7 +523,8 @@ function pg_booking_widget_answer_lines($answers)
             $value = lang(array('string' => '{var:1} (the file was not sent)', 'vars' => $value));
         }
 
-        $lines[] = ($label !== '') ? $label . ': ' . $value : $value;
+        // A label that ends in a mark of its own gets no colon after it.
+        $lines[] = ($label !== '') ? $label . (preg_match('/[?:!.]$/', $label) ? ' ' : ': ') . $value : $value;
     }
 
     return $lines;

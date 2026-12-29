@@ -15,7 +15,7 @@ description: Undo of a new task, note or calendar event an assistant or the Site
 - Whoever may undo the run's other changes (`ws_agent_change_undo_check()`: posts in the channel, may change the record), for 7 days. A person's own note stays theirs alone.
 
 ## When is it refused?
-- When somebody worked on it since: "Not undone: <names> worked on this since." (`ws_made_undo_signs()`, `ws_made_undo_others()`). Of a task: a note, time, a checklist line, a person put on it, a link, a step, an answer under its card, its closing. Of a note: its last writer, a share. Of an event: its last writer.
+- When somebody worked on it since: "Not undone: <names> worked on this since." (`ws_made_undo_signs()`, `ws_made_undo_others()`). Of a task: a note, time, a checklist line, a person put on it, a link, a step, an answer under its card, its closing, a hand-over to an assistant, a repeat. Of a note: its last writer, a share. Of an event: its last writer.
 - The maker's own signs count only from 10 seconds after the run's last write on it (`WS_AGENT_UNDO_WRITE_SECONDS`); the Site keeper's never.
 - An event with a reserved place says that somebody has reserved one.
 - An edited field of a task (its title, date, channel) keeps no name, so "The record changed after this change, so it cannot be undone." is said.

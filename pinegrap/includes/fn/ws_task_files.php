@@ -199,7 +199,7 @@ function ws_task_files_count_existing($refs, $existing)
 }
 
 /**
- * The files rows of these ids: id, size, folder.
+ * The files rows of these ids: id, size, folder, timestamp.
  *
  * @param int[] $file_ids
  * @return array[]
@@ -212,7 +212,7 @@ function ws_task_files_rows($file_ids)
         return array();
     }
 
-    return (array) db_items("SELECT id, size, folder FROM files WHERE id IN (" . implode(',', $file_ids) . ")");
+    return (array) db_items("SELECT id, size, folder, timestamp FROM files WHERE id IN (" . implode(',', $file_ids) . ")");
 }
 
 /**
@@ -251,6 +251,38 @@ function ws_task_files_alive($rows, $bin_folders)
 }
 
 /**
+ * When each file was last written: a picture's address carries it, since a
+ * canvas is tagged while blank and drawn over the same name later. Pure.
+ *
+ * @param array[] $rows ws_task_files_rows()
+ * @return array file id => files.timestamp
+ */
+function ws_task_files_stamps($rows)
+{
+    $out = array();
+
+    foreach ((array) $rows as $row) {
+        $out[(int) $row['id']] = (int) ($row['timestamp'] ?? 0);
+    }
+
+    return $out;
+}
+
+/**
+ * A file's picture was drawn over its blank stand-in: the tasks that tag it
+ * count as changed, so an open Board and the conversations' task cards fetch
+ * the new address with the update they already ask for. A task in the bin is on
+ * no Board and stays as it is.
+ *
+ * @param int $file_id
+ */
+function ws_task_files_drawn($file_id)
+{
+    db_q("UPDATE ws_refs r JOIN ws_tasks t ON t.id = r.source_id SET t.updated_at = ?
+        WHERE r.ref_type = 'file' AND r.ref_id = ? AND r.source_type = 'task' AND " . ws_task_live_sql('t'), array(time(), (int) $file_id));
+}
+
+/**
  * The name each file was sent with into a channel, the first message's,
  * from rows in message order: the channel's message and its Files tab show
  * that name, while the stored one may carry a "[1]" suffix. Pure.
@@ -283,9 +315,10 @@ function ws_task_file_sent_names($rows)
  * @param array $resolved   ws_refs_resolve() of the file tags
  * @param array $alive      ws_task_files_alive()
  * @param array $sent_names ws_task_file_sent_names()
+ * @param array $stamps     ws_task_files_stamps()
  * @return array[] id, name, url, thumb, picture, known, size
  */
-function ws_task_files_list($file_ids, $resolved, $alive, $sent_names)
+function ws_task_files_list($file_ids, $resolved, $alive, $sent_names, $stamps = array())
 {
     $files = array();
 
@@ -300,12 +333,17 @@ function ws_task_files_list($file_ids, $resolved, $alive, $sent_names)
         $known = !empty($ref['known']) && ((string) $ref['url'] !== '');
         $picture = $known && ws_task_file_is_picture($ref['label']);
         $name = ($known && isset($sent_names[$file_id])) ? (string) $sent_names[$file_id] : (string) $ref['label'];
+        $url = $known ? (string) $ref['url'] : '';
+
+        if ($picture) {
+            $url = pg_file_stamped_address('', $url, $stamps[$file_id] ?? 0);
+        }
 
         $files[] = array(
             'id'      => $file_id,
             'name'    => $name,
-            'url'     => $known ? (string) $ref['url'] : '',
-            'thumb'   => $picture ? ws_file_thumb_url($ref['url']) : '',
+            'url'     => $url,
+            'thumb'   => $picture ? ws_file_thumb_url($url) : '',
             'picture' => $picture,
             'known'   => $known,
             'size'    => (int) $alive[$file_id],
@@ -340,7 +378,9 @@ function ws_task_files_read($viewer, $refs)
     }
 
     $resolved = ws_task_files_resolve($viewer, $file_ids);
-    $alive = ws_task_files_alive(ws_task_files_rows($file_ids), ws_task_files_bin_folders());
+    $rows = ws_task_files_rows($file_ids);
+    $alive = ws_task_files_alive($rows, ws_task_files_bin_folders());
+    $stamps = ws_task_files_stamps($rows);
     $sent_names = array();
     $pictures = array();
 
@@ -363,7 +403,7 @@ function ws_task_files_read($viewer, $refs)
     $out = array();
 
     foreach ((array) $refs as $task_id => $task_refs) {
-        $files = ws_task_files_list($task_refs['file'], $resolved, $alive, $sent_names);
+        $files = ws_task_files_list($task_refs['file'], $resolved, $alive, $sent_names, $stamps);
         $product = $task_refs['product'][0] ?? 0;
 
         $out[$task_id] = array('files' => $files, 'product_url' => (string) ($pictures[$product] ?? ''));

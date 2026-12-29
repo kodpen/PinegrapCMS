@@ -345,12 +345,13 @@
 - counter-sale-site-line-stages.md: A counter sale (Create Order, POST /orders) runs the site checkout's line stages for the buyer's account; rights follow pg_order_rights_user_id(); gift cards are refused at the counter (#10376)
 - counter-sale-tax-exempt.md: The "Tax-Exempt" switch of the counter sale and tax_exempt of POST /orders: when it is offered, whose exemption it is, the one function that answers whether a contact is exempt (#19880) [decision: here]
 - counter-sale-tax-switched-off.md: With the Commerce tax off a counter sale charges the price and no VAT, as the site's checkout does; one rate rule for both doors, pg_order_line_tax_rate() (#10377)
-- counter-sale-who-owes.md: The words of the counter sale (Create Order) on who owes the unpaid part with no customer picked, on cash short of the total, and on a tax number another account holds
+- counter-sale-who-owes.md: The words of the counter sale (Create Order) on who owes the unpaid part with no customer picked, on cash short, on a tax number another account holds; how its customer search finds a linked account
 - counter-sale-whole-units.md: Create Order, the counter sale and POST /orders in a shop whose currency has no decimals (JPY, KRW, CLP, ISK, VND): prices, tax, total and payment parts in whole units (#19751) [decision: here]
 - countries-hunt.md: Bug hunt of the Countries list (All Countries, Create / Edit Country, the states screens) and where a country is read elsewhere (2026-12-18): what was fixed, what read clean, what was left
 - country-names-display.md: Country names on screen through pg_geo_country_label() and pg_geo_sort_by_label() in the current language; the starter dumps' corrected country rows (#2522) [decision: decisions-made-product-20.md]
 - country-names-in-addresses.md: The order view's address blocks and the address book name the stored country code in the site language; the country tokens keep the code
 - courier-firm-hunt.md: Bug hunt of a small courier firm (2026-12-29, #23159): the pickup asked on the site, the riders' day, tracking by a code, a firm's month; what was fixed, read clean, left
+- courier-practice-coop-unwalked-hunt.md: Bug hunt (2026-12-29) of what the courier, locksmith, practice and cooperative walks left: a signature at the door, a paid link, van stock, booking questions, a recall, a board member
 - course-blocks.md: The course blocks on the site: pg_course.js, course_action.php (view and the "Mark as done" press), the checks in order, quiz score, rates
 - course-certificate.md: The course certificate (certificate.php): the member's printable page, the public code check and its rate, refusals in order, and the course.completed event for webhooks and flows (#10487)
 - course-changed-half-way-hunt.md: Bug hunt (2026-12-23) of a course changed while its students are half-way: lessons added, removed, re-ordered, unpublished, another quiz or product; what was fixed, read clean, left
@@ -1284,6 +1285,7 @@
 - sales-watch.md: Sales watch overview: order rhythm alerts (orders stopped, payment broken, price error, return spike), what binds it, the architect's answers, each feature's PR, what is left out [decision: decisions-made-product-84.md]
 - salon-chain-hunt.md: Bug hunt of a hair salon chain with three branches over two months: twelve stylists, bookings, an ill stylist, a package of blow-dries, shampoo sold at the counter, deposits, the manager's figures [decision: decisions-made-product-19.md]
 - saved-lines-reorder-hunt.md: Bug hunt of lines saved for later, retrieved carts, Reorder and the cart at sign-in (#17589, 2026-12-22): what was fixed, what read clean, what was left
+- school-canteen-hunt.md: "Bug hunt of a firm that cooks lunches for five schools (2026-12-29): menu, orders per child and day, a prepaid balance, a day taken out, the kitchen list; fixed, clean, left"
 - school-season-hunt.md: Bug hunt of a small bookshop's school season (2026-12-25, PR #20480): scans of a GTIN, search by publisher, a class list as an order form, a counter order on account; fixed, read clean, left
 - search-page-cloud-follows-group.md: A search page's tag cloud holds only what its product group covers, and a product saved into or out of a covered group enters or leaves it at once
 - search-page-group-one-rule.md: A search page set to a variant set or to a missing group: what its search finds, what Edit Page keeps of the stored group, and how a new variant set's keywords reach the tag cloud

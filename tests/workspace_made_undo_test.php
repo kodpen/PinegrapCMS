@@ -105,7 +105,7 @@ function workspace_made_undo_test_run($scenario)
 require $pg_dir . '/../tests/helpers/sqlite.php';
 $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_ai_changes (assist_job_id INT, record_id INT, record_type TEXT, status TEXT, applied_by_kind TEXT, decided_at INT);
-CREATE TABLE ws_tasks (id INT, title TEXT, channel_id INT, parent_task_id INT DEFAULT 0, creator_id INT, created_at INT, completed_by INT DEFAULT 0, completed_at INT DEFAULT 0, deleted_at INT DEFAULT 0);
+CREATE TABLE ws_tasks (id INT, title TEXT, channel_id INT, parent_task_id INT DEFAULT 0, recurrence_id INT DEFAULT 0, delegate TEXT DEFAULT '', delegated_by INT DEFAULT 0, delegated_at INT DEFAULT 0, creator_id INT, created_at INT, completed_by INT DEFAULT 0, completed_at INT DEFAULT 0, deleted_at INT DEFAULT 0);
 CREATE TABLE ws_notes (id INT, user_id INT, owner_channel_id INT, updated_by INT, updated_app_id INT DEFAULT 0, updated_at INT);
 CREATE TABLE ws_note_shares (note_id INT, shared_by INT, created_at INT);
 CREATE TABLE calendar_events (id INT, last_modified_user_id INT, last_modified_timestamp INT);
@@ -114,6 +114,7 @@ CREATE TABLE ws_task_time (task_id INT, user_id INT, created_at INT);
 CREATE TABLE ws_task_checks (task_id INT, user_id INT, updated_at INT);
 CREATE TABLE ws_task_assignees (task_id INT, assigned_by INT, assigned_at INT);
 CREATE TABLE ws_task_links (task_id INT, blocked_by_task_id INT, created_by INT, created_at INT);
+CREATE TABLE ws_task_recurrences (id INT, created_by INT, created_at INT);
 CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, task_id INT DEFAULT 0, parent_id INT DEFAULT 0, kind TEXT, sender_kind TEXT DEFAULT 'user', sender_id INT, created_at INT, deleted_at INT DEFAULT 0);");
 define('PG_FUNCTIONS_DIR', $pg_dir);
 define('WS_AGENT_UNDO_WRITE_SECONDS', 10);
@@ -190,6 +191,25 @@ $pdo->exec("UPDATE ws_notes SET updated_by = 5, updated_at = 1100");
 $out[] = $undo('note');
 $pdo->exec("UPDATE calendar_events SET last_modified_user_id = 5, last_modified_timestamp = 1003");
 $out[] = $undo('calendar_event');
+PHP
+	));
+}
+
+// Handed to an assistant or made a repeating task: the task's own fields say
+// nothing of either, and the assistant lost the task it worked on.
+function test_workspace_made_undo_handed_over_or_repeating()
+{
+	$by = 'Not undone: Ayse worked on this since.';
+
+	pg_assert_same(array($by, 'task binned', $by, 'task binned'), workspace_made_undo_test_run(<<<'PHP'
+$pdo->exec("UPDATE ws_tasks SET delegate = 'app:3', delegated_by = 5, delegated_at = 1100");
+$out[] = $undo('task');
+$pdo->exec("UPDATE ws_tasks SET delegate = '', delegated_by = 0, delegated_at = 0");
+$out[] = $undo('task');
+$pdo->exec("INSERT INTO ws_task_recurrences VALUES (4, 5, 1100); UPDATE ws_tasks SET recurrence_id = 4");
+$out[] = $undo('task');
+$pdo->exec("UPDATE ws_task_recurrences SET created_by = " . PG_SITE_KEEPER_ID);
+$out[] = $undo('task');
 PHP
 	));
 }

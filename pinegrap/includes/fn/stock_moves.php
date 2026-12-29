@@ -1014,7 +1014,7 @@ function pg_stock_move_list_source($user, $params)
         'product' => array('heading' => lang('Product'), 'width' => '16rem', 'sort' => 'products.name'),
         'location' => array('heading' => lang('Location'), 'width' => '10rem', 'sort' => 'stock_locations.name'),
         'reason' => array('heading' => lang('Reason'), 'width' => '9rem'),
-        'delta' => array('heading' => lang('Change'), 'width' => '6rem', 'kind' => 'number', 'sort' => 'stock_moves.delta'),
+        'delta' => array('heading' => lang('Quantity change'), 'width' => '6rem', 'kind' => 'number', 'sort' => 'stock_moves.delta'),
         'after' => array('heading' => lang('Quantity after'), 'width' => '7rem', 'kind' => 'number'),
         'ref' => array('heading' => lang('Reference'), 'width' => '10rem'),
         'note' => array('heading' => lang('Note'), 'width' => '14rem'),
@@ -1287,7 +1287,7 @@ function pg_stock_product_moves_card($product_id)
                         <div class="card-body pt-0">
                             ' . (($stock !== '') ? '<ul class="list-unstyled mb-3">' . $stock . '</ul>' : '') . '
                             ' . (($rows !== '')
-                                ? '<table class="table table-sm mb-3"><caption class="visually-hidden">' . lang('Last stock moves') . '</caption><thead><tr><th scope="col">' . lang('Date') . '</th><th scope="col">' . lang('Location') . '</th><th scope="col" class="text-end">' . lang('Change') . '</th></tr></thead><tbody>' . $rows . '</tbody></table>'
+                                ? '<table class="table table-sm mb-3"><caption class="visually-hidden">' . lang('Last stock moves') . '</caption><thead><tr><th scope="col">' . lang('Date') . '</th><th scope="col">' . lang('Location') . '</th><th scope="col" class="text-end">' . lang('Quantity change') . '</th></tr></thead><tbody>' . $rows . '</tbody></table>'
                                 : '<p class="form-text">' . lang('No stock moves yet.') . '</p>') . '
                             <a class="btn btn-sm btn-text theme-secondary" href="view_stock_moves.php?product=' . h(urlencode('#' . $product_id)) . '"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>' . lang('Stock history') . '</a>
                         </div>

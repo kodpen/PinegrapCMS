@@ -2383,7 +2383,7 @@ function pg_order_print_counter_payment(array $payment, array $receipts, $left, 
  * counter"; with the ERP the receipts written against the order's invoice
  * (pg_local_order_complete()) are the payment, and with none the card says
  * so. A cancelled sale that took money says it goes back by hand, naming the
- * receipts that stay.
+ * receipts that stay, until the refund is recorded.
  *
  * @param array $sale
  *   'erp'       the ERP was on for the sale: its payment is the receipts
@@ -2396,6 +2396,9 @@ function pg_order_print_counter_payment(array $payment, array $receipts, $left, 
  *   'cancelled' the order is cancelled
  *   'paid_now'  the buyer paid in full at the till (orders.paid_at), whether
  *               its receipt was written or not
+ *   'back'      what a cancelled sale still has to give back, minor units;
+ *               0 leaves the note out, null or absent: not known
+ *   'back_text' that amount as money text when a part went back already
  * @return array 'title' lang() argument, 'paid' minor units recorded (null
  *               when nothing records it), 'pill' null or [lang() argument,
  *               tone] for the head, 'note' null or lang() argument,
@@ -2408,7 +2411,11 @@ function pg_order_view_counter_payment(array $sale)
     $total = (int) ($sale['total'] ?? 0);
     $cancelled = !empty($sale['cancelled']);
 
-    $by_hand = array('string' => 'Paid at the counter: give the money back by hand.');
+    $back_text = (string) ($sale['back_text'] ?? '');
+    $asks_back = $cancelled && (!isset($sale['back']) || ((int) $sale['back'] > 0));
+    $by_hand = ($back_text !== '')
+        ? array('string' => 'Paid at the counter: {var:1} is still to be given back by hand.', 'vars' => array($back_text))
+        : array('string' => 'Paid at the counter: give the money back by hand.');
 
     if (!$erp) {
         return array(
@@ -2416,7 +2423,7 @@ function pg_order_view_counter_payment(array $sale)
             'paid' => null,
             'pill' => null,
             'to_record' => false,
-            'note' => ($cancelled && ($total > 0)) ? $by_hand : null,
+            'note' => ($asks_back && ($total > 0)) ? $by_hand : null,
         );
     }
 
@@ -2440,7 +2447,7 @@ function pg_order_view_counter_payment(array $sale)
             'paid' => 0,
             'pill' => $to_record ? $record_pill : null,
             'to_record' => $to_record,
-            'note' => ($cancelled && ($total > 0)) ? $by_hand : null,
+            'note' => ($asks_back && ($total > 0)) ? $by_hand : null,
         );
     }
 
@@ -2459,15 +2466,58 @@ function pg_order_view_counter_payment(array $sale)
         'paid' => $paid,
         'pill' => $to_record ? $record_pill : pg_order_view_part_paid_pill($paid, $asked, $cancelled),
         'to_record' => $to_record,
-        'note' => $cancelled
-            ? array(
-                'string' => (count($numbers) === 1)
-                    ? 'Paid at the counter: give the money back by hand. Receipt {var:1} stays in the ERP.'
-                    : 'Paid at the counter: give the money back by hand. Receipts {var:1} stay in the ERP.',
-                'vars' => array(implode(', ', $numbers)),
-            )
-            : null,
+        'note' => $asks_back ? pg_order_view_counter_receipts_note($numbers, $back_text) : null,
     );
+}
+
+/**
+ * The note of a cancelled counter sale whose receipts stay in the ERP. Pure.
+ *
+ * @param string[] $numbers   the receipts, '#41'
+ * @param string   $back_text what is still to be given back when a part went
+ *                            back already, '' for all of it
+ * @return array lang() argument
+ */
+function pg_order_view_counter_receipts_note(array $numbers, $back_text)
+{
+    $one = (count($numbers) === 1);
+    $names = implode(', ', $numbers);
+
+    if ((string) $back_text !== '') {
+        return array(
+            'string' => $one
+                ? 'Paid at the counter: {var:1} is still to be given back by hand. Receipt {var:2} stays in the ERP.'
+                : 'Paid at the counter: {var:1} is still to be given back by hand. Receipts {var:2} stay in the ERP.',
+            'vars' => array((string) $back_text, $names),
+        );
+    }
+
+    return array(
+        'string' => $one
+            ? 'Paid at the counter: give the money back by hand. Receipt {var:1} stays in the ERP.'
+            : 'Paid at the counter: give the money back by hand. Receipts {var:1} stay in the ERP.',
+        'vars' => array($names),
+    );
+}
+
+/**
+ * What a cancelled counter sale still has to give back, as its Payment card
+ * asks for it. A refund marked as processed writes no amount and is all of
+ * it. Pure.
+ *
+ * @param string   $refund_status orders.refund_status
+ * @param int      $refunded      orders.refunded_amount
+ * @param array    $owed          pg_credit_refund_cancel_owed()
+ * @param callable $money         minor units to money text
+ * @return array 'back' minor units, 'back_text' it as money text when a part
+ *               went back already, else ''
+ */
+function pg_order_view_counter_back($refund_status, $refunded, array $owed, callable $money)
+{
+    $back = ((string) $refund_status === 'refunded') ? 0 : max(0, (int) $owed['payment']);
+    $part = ($back > 0) && (((int) $refunded > 0) || ((int) $owed['sent'] > 0));
+
+    return array('back' => $back, 'back_text' => $part ? $money($back) : '');
 }
 
 /**

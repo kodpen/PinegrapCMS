@@ -2815,14 +2815,15 @@ function get_calendar_event_options($properties)
 
 /**
  * The site's reservation dot alone: filled for open, hollow for closed, so
- * the two are told apart without their colours.
+ * the two are told apart without their colours. A theme may move the spans of
+ * a calendar's list: the dot stays where the span around it is put.
  *
  * @param bool $available reservations can be made
  * @return string HTML
  */
 function pg_calendar_site_dot($available)
 {
-    return '<span style="color: ' . ($available ? 'green' : '#6c757d') . '; font-weight: bold; font-size: 130%; margin-right: .25em" aria-hidden="true">' . ($available ? '&#9679;' : '&#9675;') . '</span>';
+    return '<span style="position: static; color: ' . ($available ? 'green' : '#6c757d') . '; font-weight: bold; font-size: 130%; margin-right: .25em" aria-hidden="true">' . ($available ? '&#9679;' : '&#9675;') . '</span>';
 }
 
 /**

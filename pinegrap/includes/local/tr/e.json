@@ -184,6 +184,7 @@
     "E-mails to customers: {var:1}.": "Müşterilere gidecek e-posta: {var:1}.",
     "E-mails to people who reserved that wait to be sent: {var:1}. No scheduled job sends them on this site: run the queue on Communication › Sends.": "Rezervasyon yapanlara gitmeyi bekleyen e-posta: {var:1}. Bu sitede onları gönderen zamanlanmış bir görev çalışmıyor: kuyruğu İletişim › Gönderimler ekranından çalıştırın.",
     "E-mails wait for your Send: {var:1}": "E-postalar göndermenizi bekliyor: {var:1}",
+    "E-mails with an empty place: {var:1}": "Boş yer kalan e-postalar: {var:1}",
     "EAN-13 barcode must be exactly 13 digits.": "EAN-13 barkodu tam olarak 13 haneli olmalıdır.",
     "ECG": "EKG",
     "ECG and blood pressure": "EKG ve tansiyon",

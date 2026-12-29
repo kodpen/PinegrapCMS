@@ -450,3 +450,16 @@ function test_booking_widget_kept_and_booked_time_name_the_zone()
 	unlink($file);
 	pg_assert_same(array('<2027-03-14> 09:00 (Europe/Istanbul)', '<2027-03-14> 09:00'), json_decode(implode("\n", $out), true));
 }
+
+// A question's own mark ends it: "How long? 4 days", not "How long?: 4 days".
+function test_booking_widget_answer_lines_after_a_question_mark()
+{
+	$lines = pg_booking_widget_answer_lines(array(
+		array('label' => 'How many days?', 'value' => '4'),
+		array('label' => 'Allergies', 'value' => 'none'),
+		array('label' => 'Medicines:', 'value' => 'none'),
+		array('label' => '', 'value' => 'yes'),
+	));
+
+	pg_assert_same(array('How many days? 4', 'Allergies: none', 'Medicines: none', 'yes'), $lines);
+}

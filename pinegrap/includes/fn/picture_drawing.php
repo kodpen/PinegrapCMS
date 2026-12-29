@@ -784,5 +784,7 @@ function pg_picture_drawing_claim($newest, $name, $json, $data)
         pg_file_cache_forget((int) $newest['file_id']);
     }
 
+    ws_task_files_drawn((int) $newest['file_id']);
+
     return '';
 }
