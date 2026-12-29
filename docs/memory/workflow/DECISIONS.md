@@ -2052,6 +2052,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 
 - api/accounting-sync-exchange.md: What a return paid of an exchange order in Xero and QuickBooks with the ERP off: one refund from the exchange order's row, its tax, the clearing account, a cancelled exchange, a retry
 - api/accounting-sync-on-behalf.md: Accounting sync: the account for lines marked "Paid on the customer's behalf" (fifth role, on_behalf), which documents wait for it, returns and refunds, Xero and QuickBooks (#22491)
+- api/accounting-sync-refund-payout.md: Accounting sync, ERP on: the payout of an order's refund goes as the payment of its credit note, found through the order the payout names; what is not guessed, what the past does (#23141)
 - api/accounting-sync-rules.md: Accounting sync rules: out only, the site's own app, one service at a time, the source record, one record per order, customers, items, currency, tax, refunds, only the job sends
 - api/ad-conversions-click-ids.md: Ad click ids of the landing address (fbclid, gclid, ttclid, #10781): read list, value bound, held in the session only, into a purchase row's ids with consent, cleared on refusal, page cache
 - api/ad-conversions-counter-sales.md: The choices block of the Meta, GA4 and TikTok pages (event switches, Lead forms, counter sales) and "Send counter sales": a local order's purchase without any personal data

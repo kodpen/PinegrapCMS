@@ -118,6 +118,7 @@
 - code-editor-format.md: The code editor's format command: ed.format(), Shift+Alt+F and the Format code buttons (dialog, panel fields, designer code view) via js-beautify, what refuses it (PRs #1909, #2072, #2993)
 - code-editor-lint-php-xml.md: Which valid PHP and XML the code editor's syntax lint does not mark: an open PHP tag at the end, PHP in a tag or a script, PHP branches read one at a time, XML and CDATA; what stays marked
 - code-editor-minimap.md: The code editor's minimap: @replit/codemirror-minimap in the lazy bundle, the opt-in `minimap` option and page default, setMinimap()/hasMinimap(), the toggle buttons (PR #2125), on in the designer
+- code-editor-parse-limit.md: The code editor's completion and Emmet right after opening, in a long text or on a slow computer: the parse is finished up to the cursor within a short limit, else no list; the limits, the figures
 - code-editor-syntax-lint.md: The code editor's syntax lint (_syntaxLinter): what is marked, empty documents, the whole document parsed in slices first (files over 100 KB), what stops a running parse, the 200-mark cap
 - concurrent-agents.md: Several agents or threads on the repo at once: own branch and area, rebase before push, migration sub-step numbers that do not collide
 - config-file-opcache.md: Why every write of data/config.php asks OPcache to forget the file (pg_opcache_forget()), what a save lost without it, which screens write config.php (#12696)
