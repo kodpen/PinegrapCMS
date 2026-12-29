@@ -115,6 +115,48 @@ function test_privacy_places_one_ticked_and_one_not()
 	pg_assert_contains('Ada', $out['now']['audit_log'][2]['after_json'], 'another order\'s line stays');
 }
 
+// "Submit Form" of the product wrote a record of its own for every place: the
+// one of the ticked place loses its answers too, whatever was corrected since.
+function test_privacy_places_the_record_the_order_made_of_a_ticked_place()
+{
+	$rows = privacy_places_test_orders();
+	$held = function ($id, $form, $data, $file = 0) {
+		return array('id' => $id, 'form_id' => $form, 'data' => $data, 'file_id' => $file);
+	};
+	$rows['tables']['forms'] = array(array('id' => 91, 'made_by_order_item_id' => 5, 'address_name' => 'deniz'), array('id' => 92, 'made_by_order_item_id' => 5, 'address_name' => 'ada'), array('id' => 93, 'made_by_order_item_id' => 5), array('id' => 94, 'made_by_order_item_id' => 6), array('id' => 95));
+	array_push($rows['tables']['form_data'],
+		$held(911, 91, 'Deniz'), $held(912, 91, 'aile@example.com'),
+		$held(921, 92, 'Ada'), $held(922, 92, 'Aile@example.com'), $held(923, 92, 'Nuts, milk'), $held(924, 92, '', 78), $held(925, 92, 'Arrived'),
+		$held(931, 93, 'Ada'), $held(932, 93, 'baska@example.com'),
+		$held(941, 94, 'Ada'), $held(951, 95, 'aile@example.com'));
+	$rows['tables']['files'][] = array('id' => 78, 'name' => 'ada-2.jpg');
+	$out = privacy_places_test_run(array('ticked' => array('5-2')) + $rows);
+	$data = array_map(function ($id) use ($out) {
+		return $out['now']['form_data'][$id]['data'];
+	}, array(921, 922, 923, 924, 925));
+
+	pg_assert_same(array('', '', '', '', ''), $data, 'the record of the ticked place');
+	pg_assert_same('', $out['now']['forms'][92]['address_name']);
+	pg_assert_same(array(78, 77), array_map('intval', $out['files']));
+	pg_assert_same(array(92), $out['forgot']);
+	pg_assert_same(array('Deniz', 'Ada', 'baska@example.com', 'Ada', 'aile@example.com'), array_map(function ($id) use ($out) {
+		return $out['now']['form_data'][$id]['data'];
+	}, array(911, 931, 932, 941, 951)), 'every other record stays');
+
+	// Its record deleted by hand before: the other child's is not taken.
+	unset($rows['tables']['forms'][1]);
+	$out = privacy_places_test_run(array('ticked' => array('5-2')) + $rows);
+	pg_assert_same(array(), $out['forgot']);
+	pg_assert_same('Deniz', $out['now']['form_data'][911]['data']);
+}
+
+function test_privacy_places_record_pairs()
+{
+	pg_assert_same(array(1 => 7, 2 => 8), pg_privacy_place_made_pairs(array(1 => array('a@x.com'), 2 => array('a@x.com')), array(7 => array('a@x.com'), 8 => array('a@x.com'))), 'alike: in their order');
+	pg_assert_same(array(2 => 7), pg_privacy_place_made_pairs(array(1 => array('Ada', 'b@x.com'), 2 => array('a@x.com')), array(7 => array('Ada', 'A@x.com '))), 'never by the name alone');
+	pg_assert_same(array(), pg_privacy_place_made_pairs(array(), array(7 => array('a@x.com'))));
+}
+
 function test_privacy_places_export_gives_every_answer_of_the_ticked()
 {
 	$out = privacy_places_test_run(array('ticked' => array('5-2')) + privacy_places_test_orders());
