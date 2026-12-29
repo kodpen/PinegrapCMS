@@ -7,11 +7,12 @@ module: lang_pack
 ## What does a pack filled from a word list get wrong?
 - A short English key with two meanings gets the wording of one, and the other screen says something else: a queue's `Desk` was a writing desk, `Hours` a volunteer worked read as opening hours, `Classes` of CSS as lessons, `Start` of the designer's tour as a start date (#23508). Turkish was right in most, so the Turkish list shows none of it.
 - One thing had several names, since the shards were filled by several hands: a custom form, a menu item, an ad region, a referral source, a back order.
-- Two hundred odd wordings were corrected so in German, about fifty each in Spanish and French.
+- About 190 wordings were corrected in German, 50 each in Spanish and French; only what misled or broke, taste was left.
 
 ## Which keys took a second text (#23508)?
 - `Desk (of a queue)`, `Desks (of a queue)`: Schalter, puesto, guichet. The queue screens, a queue's report, its API text.
 - `Hours (worked)`: Stunden, horas, heures. `Classes (CSS)`: the designer, menus and menu items; plain `Classes` is lessons (Kurse).
+- `Black (colour)`: a text highlight and a product colour, as in the designer; plain `Black` is the font weight 900 ("Siyah (900)").
 - `Start (the tour)`: the button of the designer's tour. How a key is split: [[panel-shared-keys-same-english]], [[panel-shared-keys-designer]].
 
 ## What do the checks ask of a wording now?
