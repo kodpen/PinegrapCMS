@@ -1317,6 +1317,8 @@
     "A file the service fetches; a format offered is no account.": "Hizmetin aldığı bir dosyadır; sunulan bir biçim hesap değildir.",
     "A file was added to task {var:1} in the Workspace, on an assistant's proposal.": "Çalışma Alanında bir asistanın önerisiyle {var:1} görevine bir dosya eklendi.",
     "A file was added to {var:1} on Claude's proposal. {var:2}": "Claude'un önerisiyle {var:1} görevine bir dosya eklendi. {var:2}",
+    "A file was attached.": "Bir dosya eklendi.",
+    "A file was attached; it has been deleted since.": "Bir dosya eklendi; dosya sonradan silindi.",
     "A file was uploaded (not design or theme imports)": "Bir dosya yüklendi (tasarım ya da tema içe aktarımları değil)",
     "A file written by Export can be imported as it is: its first columns (status, reference code and the other record columns) fill no field, and the status column says whether the form is complete.": "Dışa Aktar ile yazılmış bir dosya olduğu gibi içe aktarılabilir: ilk sütunları (durum, referans kodu ve diğer kayıt sütunları) hiçbir alanı doldurmaz, durum sütunu formun tamamlanıp tamamlanmadığını belirtir.",
     "A file's name is its address. After the rename, links that name the old address no longer open the file, here and on other sites.": "Bir dosyanın adı aynı zamanda adresidir. Ad değişince, eski adresi yazan bağlantılar bu sitede ve başka sitelerde dosyayı artık açmaz.",

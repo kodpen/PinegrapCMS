@@ -1309,6 +1309,47 @@ function pg_signature_document_parts($record)
     return array('fields' => pg_signature_signed_fields($source['fields']), 'answers' => $answers);
 }
 
+// Who signed, for the receipt: the account's name, the number of an account
+// that is gone (deleted or erased; its name is not kept with the signature),
+// or a guest when the signature was given without one. Not escaped. Pure.
+function pg_signature_signer_name($user_id, $username)
+{
+    if ((int) $user_id <= 0) {
+        return lang('Guest');
+    }
+
+    return ((string) $username !== '')
+        ? (string) $username
+        : lang(array('string' => 'Deleted user #{var:1}', 'vars' => (int) $user_id));
+}
+
+// The files a submission's answers name: field id => whether the file is still
+// there. An upload keeps its file beside an empty text, so the text alone reads
+// as an unanswered question. Read apart from pg_signature_document_source(),
+// because the document hash does not cover it.
+function pg_signature_attached_files($form_id)
+{
+    $files = array();
+
+    foreach ((array) db_items("SELECT form_data.form_field_id, files.id AS found_id
+        FROM form_data
+        LEFT JOIN files ON files.id = form_data.file_id
+        WHERE (form_data.form_id = '" . e((int) $form_id) . "') AND (form_data.file_id > 0)
+        ORDER BY form_data.id ASC") as $row) {
+        $files[(int) $row['form_field_id']] = ((int) $row['found_id'] > 0);
+    }
+
+    return $files;
+}
+
+// What the receipt prints for an answer that is a file, without the file's
+// name, which is its address. Pure.
+function pg_signature_attached_file_html($kept)
+{
+    return h($kept ? lang('A file was attached.') : lang('A file was attached; it has been deleted since.'))
+        . '<br><small>' . h(lang('The file itself is not part of the signed fingerprint.')) . '</small>';
+}
+
 // The receipt: one printable page carrying the signature, the document it was
 // given under, and what can still be said about both.
 //
@@ -1325,6 +1366,7 @@ function pg_signature_receipt_html($record)
     $document_matches = pg_signature_document_matches($record);
     $image_matches = pg_signature_image_matches($record);
     $parts = pg_signature_document_parts($record);
+    $attached = pg_signature_attached_files($record['form_id']);
 
     $file = db_item("SELECT name FROM files WHERE id = '" . e((int) $record['file_id']) . "' LIMIT 1");
     $image_url = (is_array($file) && !empty($file['name'])) ? (OUTPUT_PATH . $file['name']) : '';
@@ -1403,6 +1445,10 @@ function pg_signature_receipt_html($record)
             $printed = implode('<br>', $values);
         }
 
+        if (isset($attached[$field_id])) {
+            $printed .= ($printed === '' ? '' : '<br>') . pg_signature_attached_file_html($attached[$field_id]);
+        }
+
         $document .=
             '<div class="row"><div class="key">' . pg_rtl_isolate(h($field['label'] !== '' ? $field['label'] : $field['name'])) . '</div>'
             . '<div class="value">' . ($printed === '' ? '<span class="muted">&mdash;</span>' : $printed) . '</div></div>';
@@ -1412,7 +1458,7 @@ function pg_signature_receipt_html($record)
         array(lang('Consent text'), pg_rtl_isolate(h($record['consent_text']))),
         array(lang('Signed at'), h($stamp)),
         array(lang('IP address'), pg_rtl_isolate(h($record['ip_address']))),
-        array(lang('Signed by'), pg_rtl_isolate(h($signer !== '' ? $signer : lang('Guest')))),
+        array(lang('Signed by'), pg_rtl_isolate(h(pg_signature_signer_name($record['user_id'] ?? 0, $signer)))),
         array(lang('Browser'), pg_rtl_isolate(h($record['user_agent']))),
     );
 

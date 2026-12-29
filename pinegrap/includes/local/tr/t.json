@@ -5821,6 +5821,7 @@
     "The file is too long to be a note.": "Dosya bir not olamayacak kadar uzun.",
     "The file is very large, please make it smaller if possible.": "Dosya boyutu çok büyük, mümkünse küçültün.",
     "The file it had by then: {var:1}.": "O sırada içindeki dosya: {var:1}.",
+    "The file itself is not part of the signed fingerprint.": "Dosyanın kendisi imzalanan parmak izine dahil değildir.",
     "The file list of the installed version is not at hand, so this file cannot be told apart from the software's own files. It was not moved; run the scan again later.": "Kurulu sürümün dosya listesi elde değil, bu yüzden bu dosya yazılımın kendi dosyalarından ayırt edilemiyor. Taşınmadı; taramayı daha sonra yeniden çalıştırın.",
     "The file looks like a WooCommerce products export, but its columns cannot be told for certain: the headings are in another language and a column was left out, moved or added.": "Dosya bir WooCommerce ürün dışa aktarımına benziyor, ancak sütunları kesin olarak ayırt edilemiyor: başlıklar başka bir dilde ve bir sütun çıkarılmış, taşınmış ya da eklenmiş.",
     "The file manager was rebuilt, by the way. Folders, uploads and previews all on one screen.": "Dosya yöneticisi baştan yenilendi bu arada. Klasör, yükleme, önizleme hepsi tek ekranda.",
