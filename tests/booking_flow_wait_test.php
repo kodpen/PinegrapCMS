@@ -36,6 +36,7 @@ function db_q($sql, $params = array()) { foreach ($params as $value) { $at = str
 $source = (string) preg_replace('/^\s*require_once\(.*$/m', '', str_replace("\r\n", "\n", (string) file_get_contents($pg_dir . '/includes/fn/booking_flow_wait.php')));
 eval('namespace ' . __NAMESPACE__ . ";\n" . substr($source, strpos($source, '/**', strpos($source, "exit;"))));
 function pg_privacy_is_person_token($text) { return false; }
+function pg_staff_lang($build) { return 'panel: ' . $build(); }
 $read('flow_values', array('ws_flow_derived_date'));
 $read('flow_record_get', array('ws_flow_record_get_fields', 'ws_step_record_get_data'));
 $read('flow_code_names', array('ws_flow_code_record_fields'));
@@ -85,6 +86,19 @@ function test_booking_flow_wait_nearer_than_its_lead_ends_at_once()
 
 	$got = booking_flow_wait_test_run('$follow($clock + 72000); $go(1); $out = array($look()[0], $status(1), $messages());', array('passed' => 'end'));
 	pg_assert_same(array('done', 'done', 0), $got, 'a box that ends the run when its moment has passed ends it');
+}
+
+function test_booking_flow_wait_says_it_in_the_panels_language()
+{
+	$said = '; $out[] = ws_flow_result_text(db_value("SELECT result FROM ws_flow_run_steps WHERE node_id = \'wait\'"));';
+	$got = booking_flow_wait_test_run('$follow(mktime(9, 30, 0, 12, 10, 2026))' . $said);
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('panel: Waits until T.'), $got, 'the customer who moved it may read another language');
+	pg_assert_same(array('panel: The moment has passed, so the run ends here.'), booking_flow_wait_test_run('$follow($clock + 72000)' . $said, array('passed' => 'end')));
 }
 
 function test_booking_flow_wait_leaves_what_is_not_the_bookings()
