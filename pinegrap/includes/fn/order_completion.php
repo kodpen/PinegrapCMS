@@ -2248,7 +2248,9 @@ function pg_order_mail_page_exists($page_id, $email)
  * An order line whose gift card e-mail can be sent: one drawn from a page
  * that was deleted becomes plain text, or the recipient would get a blank
  * e-mail and never the card's code. The product's own plain text is taken
- * when it carries the code. Pure.
+ * when it carries the code. A plain text e-mail whose body was left empty
+ * gets the same built-in text: the mail queue sends no message without
+ * content. Pure.
  *
  * @param array $line        gift_card_email_format, _body, _page_id
  * @param bool  $page_exists pg_order_mail_page_exists()
@@ -2256,13 +2258,19 @@ function pg_order_mail_page_exists($page_id, $email)
  */
 function pg_order_gift_card_email_line(array $line, $page_exists)
 {
-    if (($line['gift_card_email_format'] == 'plain_text') || $page_exists) {
+    $body = trim((string) ($line['gift_card_email_body'] ?? ''));
+
+    if ($line['gift_card_email_format'] == 'plain_text') {
+        if ($body !== '') {
+            return $line;
+        }
+    } else if ($page_exists) {
         return $line;
     }
 
     $line['gift_card_email_format'] = 'plain_text';
 
-    if (strpos((string) ($line['gift_card_email_body'] ?? ''), '^^code^^') === false) {
+    if (strpos($body, '^^code^^') === false) {
         $line['gift_card_email_body'] = lang('Gift Card') . "\n\n"
             . lang('Your code') . ": ^^code^^\n"
             . lang('Amount') . ": ^^amount^^\n"
@@ -3952,9 +3960,8 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
 
     $units_made = pg_order_gift_card_units_made($line['order_item_id']);
 
-    if ($line['gift_card_email_format'] != 'plain_text') {
-        $line = pg_order_gift_card_email_line($line, pg_order_mail_page_exists($line['gift_card_email_page_id'], $line['gift_card_email_subject']));
-    }
+    $line = pg_order_gift_card_email_line($line, ($line['gift_card_email_format'] == 'plain_text')
+        || pg_order_mail_page_exists($line['gift_card_email_page_id'], $line['gift_card_email_subject']));
 
     $number_of_gift_cards = pg_order_gift_card_count($line['quantity']);
 
