@@ -12436,6 +12436,7 @@
     "The {var:1} number series could not be opened.": "{var:1} numara serisi açılamadı.",
     "The {var:1} on the lines cannot go on an e-document. Take it off, or switch the e-document provider off first.": "Satırlardaki {var:1} e-belgeye giremez. Satırlardan kaldırın ya da önce e-belge sağlayıcısını kapatın.",
     "The {var:1} other items give way to the records.": "Diğer {var:1} öğe kayıtlara yer bırakır.",
+    "The {var:1} page(s) picked after it were not fetched. Import them again later.": "Ondan sonra seçilen {var:1} sayfa alınmadı. Onları daha sonra yeniden içe aktarın.",
     "The {var:1} people who joined this week have not heard from you yet.": "Bu hafta katılan {var:1} kişi sizden henüz haber almadı.",
     "The {var:1} permissions the platform uses are ticked: {var:2}. They can be changed; a permission left unticked turns that step off on the platform.": "Platformun kullandığı {var:1} izin işaretlendi: {var:2}. İsterseniz değiştirebilirsiniz; işaretlenmeyen izin platformda o adımı kapatır.",
     "The {var:1} settings were saved.": "{var:1} ayarları kaydedildi.",
