@@ -5955,7 +5955,8 @@ function pg_order_complete_visitor($visitor_id, $total, array $billing)
  * An order's amount as plain money text in the currency it is kept in: the
  * order's symbol and suffix (pg_order_money_symbol()), the base symbol when
  * none is given. The symbol is a character, never an HTML entity, which the
- * Site Log would escape and show as it is. Pure but for the number format.
+ * Site Log would escape and show as it is. The log line and the bell row it
+ * goes on are read by staff, so its figures are the panel's.
  *
  * @param int|float  $amount      minor units of the order's currency
  * @param array|null $money       symbol and suffix (the suffix HTML-escaped
@@ -5969,7 +5970,9 @@ function pg_order_complete_money_text($amount, $money, $base_symbol)
     $symbol = isset($money['symbol']) ? (string) $money['symbol'] : (string) $base_symbol;
     $suffix = isset($money['suffix']) ? html_entity_decode((string) $money['suffix'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
 
-    return pg_money_text(((int) round((float) $amount)) / 100, html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $suffix, $money['code'] ?? null);
+    return pg_staff_lang(function () use ($amount, $money, $symbol, $suffix) {
+        return pg_money_text(((int) round((float) $amount)) / 100, html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $suffix, $money['code'] ?? null);
+    });
 }
 
 /**
@@ -6356,8 +6359,7 @@ function pg_order_gift_card_redeem_take($amount, $balance)
 function pg_order_gift_card_error_message($order_number, $required_amount, $redeemed_amount, array $errors, $money = null)
 {
     $detail = '';
-    $symbol = isset($money['symbol']) ? (string) $money['symbol'] : BASE_CURRENCY_SYMBOL;
-    $suffix = isset($money['suffix']) ? html_entity_decode((string) $money['suffix'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
+    $base_symbol = BASE_CURRENCY_SYMBOL;
 
     foreach ($errors as $error) {
         if ($error['givex'] == false) {
@@ -6368,7 +6370,7 @@ function pg_order_gift_card_error_message($order_number, $required_amount, $rede
 
         $detail .= ' ' . pg_log_lang(array('string' => 'Gift card: {var:1}. Attempted redemption amount: {var:2}.', 'vars' => array(
             $protected_gift_card_code,
-            pg_money_text($error['amount'] / 100, $symbol, $suffix, $money['code'] ?? null)
+            pg_order_complete_money_text($error['amount'], $money, $base_symbol)
         )));
 
         if (isset($error['curl_errno']) == TRUE) {
@@ -6385,8 +6387,8 @@ function pg_order_gift_card_error_message($order_number, $required_amount, $rede
 
     return pg_log_lang(array('string' => 'Order ({var:1}) was accepted, but one or more gift cards could not be redeemed. The order should not be fulfilled until the payment is settled. Total to redeem: {var:2}. Total redeemed: {var:3}.', 'vars' => array(
         $order_number,
-        pg_money_text($required_amount / 100, $symbol, $suffix, $money['code'] ?? null),
-        pg_money_text($redeemed_amount / 100, $symbol, $suffix, $money['code'] ?? null)
+        pg_order_complete_money_text($required_amount, $money, $base_symbol),
+        pg_order_complete_money_text($redeemed_amount, $money, $base_symbol)
     ))) . $detail;
 }
 

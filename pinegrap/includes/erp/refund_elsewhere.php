@@ -144,7 +144,9 @@ function erp_refund_elsewhere_record(array $rows, $order_number, $log_user = '')
     foreach ($rows as $row) {
         log_activity(pg_log_lang(array(
             'string' => 'erp receipt (#{var:1}): {var:2} was taken off invoice ({var:3}), as it went back with order #{var:4}',
-            'vars' => array((int) $row['cash_id'], erp_money_out_currency((int) $row['over'], (string) $row['money']), (string) $row['full_number'], (string) $order_number),
+            'vars' => array((int) $row['cash_id'], pg_staff_lang(function () use ($row) {
+                return erp_money_out_currency((int) $row['over'], (string) $row['money']);
+            }), (string) $row['full_number'], (string) $order_number),
         )), $log_user);
     }
 }

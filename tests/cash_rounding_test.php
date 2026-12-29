@@ -154,6 +154,7 @@ function mysqli_last() { return (int) $GLOBALS['pdo']->lastInsertId(); }
 function escape($value) { return str_replace("'", "''", (string) $value); }
 function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $text['string']; foreach ((array) ($text['vars'] ?? array()) as $i => $v) { $out = str_replace('{var:' . ($i + 1) . '}', $v, $out); } return $out; }
 function pg_log_lang($text) { return lang($text); }
+function pg_staff_lang(callable $build) { return $build(); }
 function log_activity($text) { $GLOBALS['log'][] = $text; }
 function prepare_form_data_for_output($value, $type = '') { return (string) $value; }
 function pg_schema_has($table, $column = '') { return true; }
