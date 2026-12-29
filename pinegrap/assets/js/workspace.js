@@ -35264,7 +35264,7 @@
     }
 
     function saLabelled(label, node, help) {
-        var wrap = el('div', 'mb-2');
+        var wrap = el('div', 'mb-4');
         var caption = el('label', 'pg-field-label', label);
         var field = labelTarget(node);
 
@@ -35280,7 +35280,7 @@
         wrap.appendChild(node);
 
         if (help) {
-            wrap.appendChild(el('div', 'form-text mt-0', help));
+            wrap.appendChild(el('div', 'pg-field-help', help));
         }
 
         return wrap;
@@ -39279,7 +39279,7 @@
         form.appendChild(shortBox);
 
         if (moreBox.childNodes.length) {
-            var more = button('pg-button pg-button-ghost pg-button-sm mb-3', short.length ? t('qe_more') : t('qe_fewer'), 'bi-chevron-down');
+            var more = button('pg-button pg-button-ghost pg-button-sm mb-4', short.length ? t('qe_more') : t('qe_fewer'), 'bi-chevron-down');
 
             if (!short.length) {
                 moreBox.classList.remove('d-none');
@@ -39302,7 +39302,7 @@
         var channelId = decisionChannelId((CFG.mode === 'channels') ? app.channel : null);
 
         if (channelId) {
-            var tick = el('div', 'form-field mt-1 mb-3');
+            var tick = el('div', 'form-field mb-4');
             decision = el('input', 'check');
             decision.type = 'checkbox';
             decision.checked = true;
@@ -39314,7 +39314,7 @@
             form.appendChild(tick);
         }
 
-        var bar = el('div', 'd-flex align-items-center gap-3 mt-1');
+        var bar = el('div', 'd-flex align-items-center gap-3');
         var save = button('pg-button pg-button-fill pg-button-sm', t('qe_save'), 'bi-check2');
         var status = el('span', 'small fg-secondary');
         bar.appendChild(save);
@@ -39462,7 +39462,7 @@
             var row;
 
             if (meta.name === 'enabled') {
-                row = el('div', 'form-field mb-3');
+                row = el('div', 'form-field mb-4');
                 input = el('input', 'check');
                 input.type = 'checkbox';
                 input.checked = given === true;
@@ -39471,7 +39471,7 @@
                 tickLabel.htmlFor = input.id;
                 row.appendChild(input);
                 row.appendChild(tickLabel);
-                row.appendChild(el('div', 'form-text mt-0', t('qc_unticked')));
+                row.appendChild(el('div', 'pg-field-help mt-0', t('qc_unticked')));
 
                 if (data.picture) {
                     row.appendChild(pictureTick(input, data.picture));
@@ -39494,7 +39494,7 @@
                     return id ? [id] : [];
                 };
                 input = select;
-                row = lookField(label, select, select, '');
+                row = saLabelled(label, select, '');
             } else if (meta.kind === 'ids') {
                 // One record, picked among those the person may tag.
                 var first = (Array.isArray(given) && given.length) ? parseInt(given[0], 10) : 0;
@@ -39519,7 +39519,7 @@
         section.appendChild(shortBox);
 
         if (moreBox.childNodes.length) {
-            var more = button('pg-button pg-button-ghost pg-button-sm mb-3', t('qe_more'), 'bi-chevron-down');
+            var more = button('pg-button pg-button-ghost pg-button-sm mb-4', t('qe_more'), 'bi-chevron-down');
 
             more.addEventListener('click', function () {
                 var showing = moreBox.classList.contains('d-none');
@@ -39539,7 +39539,7 @@
         var channelId = (options.channelId > 0) ? options.channelId : decisionChannelId((CFG.mode === 'channels') ? app.channel : null);
 
         if (channelId) {
-            var tick = el('div', 'form-field mt-1 mb-3');
+            var tick = el('div', 'form-field mb-4');
             decision = el('input', 'check');
             decision.type = 'checkbox';
             // A /product card hands over its own tick; otherwise ticked.
@@ -39552,7 +39552,7 @@
             section.appendChild(tick);
         }
 
-        var bar = el('div', 'd-flex align-items-center gap-3 mt-1');
+        var bar = el('div', 'd-flex align-items-center gap-3');
         var save = button('pg-button pg-button-fill pg-button-sm', t('qc_create'), 'bi-plus-lg');
         var status = el('span', 'small fg-secondary');
         bar.appendChild(save);
