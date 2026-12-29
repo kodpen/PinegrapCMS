@@ -399,7 +399,7 @@ $shop_listing = function ($group, $empty) {
     return array(
         'regionType'               => 'catalog_listing',
         'product_group_id'         => '{{product_group:' . $group . '}}',
-        'group_navigation'         => 'none',
+        'group_navigation'         => 'variant_sets',
         'items_per_page'           => 12,
         'order_by_field'           => 'sort_order',
         'order_by_direction'       => 'ASC',

@@ -417,8 +417,9 @@ $seat_line = function ($p) use ($el, $span, $bind, $money, $th_bands, $th_swatch
 
 // The listing of one group: every product on one page, the notice after an
 // add names this shop's cart. $list wraps the repeated $card; a row of
-// columns when left out.
-$shop_listing = function ($page_key, $slug, $group, $empty, $card, $list = null) use ($widget_root, $row, $loop) {
+// columns when left out. A line of the seat plan is tied to its level by its
+// place in the list, so those lists take no variant set in between.
+$shop_listing = function ($page_key, $slug, $group, $empty, $card, $list = null, $list_groups = 'variant_sets') use ($widget_root, $row, $loop) {
     return array(
         'page'     => $page_key,
         'requires' => 'ecommerce',
@@ -426,7 +427,7 @@ $shop_listing = function ($page_key, $slug, $group, $empty, $card, $list = null)
         'config'   => array(
             'regionType'               => 'catalog_listing',
             'product_group_id'         => '{{product_group:' . $group . '}}',
-            'group_navigation'         => 'none',
+            'group_navigation'         => $list_groups,
             'items_per_page'           => 24,
             'order_by_field'           => 'sort_order',
             'order_by_direction'       => 'ASC',
@@ -464,9 +465,9 @@ $shop_widgets = array(
     // The seat plan's levels on the three pages that draw it, the
     // concessions on the visit page and the friends tiers on the support
     // page, each price its product's.
-    'home_seats'        => $shop_listing('home', lang('home-seat-prices'), 'seats', $no_tickets, $seat_line($ticket_products['stalls']), $seat_list),
-    'production_seats'  => $shop_listing('production', lang('production-seat-prices'), 'seats', $no_tickets, $seat_line($ticket_products['stalls']), $seat_list),
-    'visit_seats'       => $shop_listing('visit', lang('visit-seat-prices'), 'seats', $no_tickets, $seat_line($ticket_products['stalls']), $seat_list),
+    'home_seats'        => $shop_listing('home', lang('home-seat-prices'), 'seats', $no_tickets, $seat_line($ticket_products['stalls']), $seat_list, 'none'),
+    'production_seats'  => $shop_listing('production', lang('production-seat-prices'), 'seats', $no_tickets, $seat_line($ticket_products['stalls']), $seat_list, 'none'),
+    'visit_seats'       => $shop_listing('visit', lang('visit-seat-prices'), 'seats', $no_tickets, $seat_line($ticket_products['stalls']), $seat_list, 'none'),
     'visit_concessions' => $shop_listing('visit', lang('concession-prices'), 'concessions', $no_tickets,
         $price_card(lang('Ticket Card'), $ticket_products['concession'], lang('a seat'), '4'), $rising_row),
     'support_friends'   => $shop_listing('support', lang('friends-prices'), 'friends', $no_friends,

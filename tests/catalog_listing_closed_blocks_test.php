@@ -163,6 +163,6 @@ function test_catalog_listing_blocks_wiring()
 	$js = catalog_listing_blocks_test_source();
 	pg_assert_contains("var _catSample = _sdCatalogSectionSample(_sec, doc, _sysWidgetRenderCfg);", $js);
 	$section = catalog_listing_blocks_test_function($js, '_sdCatalogSectionHtml');
-	pg_assert_contains("(c.group_navigation === 'none') ? ''", $section);
+	pg_assert_contains("(c.group_navigation === 'none' || c.group_navigation === 'variant_sets') ? ''", $section);
 	pg_assert_contains("if (!c.price_filter_enabled && !c.stock_filter_enabled && !c.show_attribute_filters) return '';", $section);
 }
