@@ -488,7 +488,7 @@
     "Map legend": "Harita açıklaması",
     "Map of Places": "Yerler Haritası",
     "Map of places": "Yerlerin haritası",
-    "Map of places: the list has more than {var:1} records, so only the first {var:1} are shown and \"Near me\" is not offered. Narrow the list with its filters.": "Yerler haritası: listede {var:1} kayıttan fazlası var; yalnızca ilk {var:1} kayıt gösterilir ve “Yakınımda” sunulmaz. Listeyi filtreleriyle daraltın.",
+    "Map of places: the list has more than {var:1} records, so only the first {var:1} are shown and \"Near me\" is not offered. Narrow the list with its filters.": "Yerler haritası: listede {var:1} kayıttan fazlası var; yalnızca ilk {var:1} kayıt gösterilir ve “Yakınımdakiler” sunulmaz. Listeyi filtreleriyle daraltın.",
     "Map of places: the list's collection needs two number fields named latitude and longitude and an address field.": "Yerler haritası: listenin koleksiyonunda latitude ve longitude adlı iki sayı alanı ve bir adres alanı gerekir.",
     "Map of places: the page is not open to everyone, so it shows no places.": "Yerler haritası: sayfa herkese açık olmadığı için yer göstermez.",
     "Map of places: this page has no form list. Add a form list of a collection to the page.": "Yerler haritası: bu sayfada form listesi yok. Sayfaya bir koleksiyonun form listesini ekleyin.",
