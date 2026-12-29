@@ -265,3 +265,36 @@ function test_api_campaign_profiles_end_base_waits_for_the_update()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/campaign_profiles.php');
 	pg_assert_contains("(\$values['schedule_base'] === 'calendar_event_end_time') && !pg_email_campaign_profile_end_base_ready()", $source, 'refused before it is written');
 }
+
+// A page of a profile that is not in HTML is answered as null, so the write
+// says that it is kept and not used.
+function test_api_campaign_profile_unused_page_is_told()
+{
+	$text = api_campaign_profile_unused_page_text(array('page_id' => 15), array('format' => 'plain_text', 'page_id' => '15'));
+
+	pg_assert_contains('15', $text, 'the page by id');
+	pg_assert_contains('html', $text, 'and what makes it count');
+
+	pg_assert_same('', api_campaign_profile_unused_page_text(array('page_id' => 15), array('format' => 'html', 'page_id' => '15')), 'an HTML profile uses it');
+	pg_assert_same('', api_campaign_profile_unused_page_text(array('page_id' => ''), array('format' => 'plain_text', 'page_id' => '0')), 'none was named');
+	pg_assert_same('', api_campaign_profile_unused_page_text(array('name' => 'A'), array('format' => 'plain_text', 'page_id' => '15')), 'not sent in this call');
+
+	$source = api_campaign_profiles_test_source('includes/api/resources/campaign_profiles.php');
+	$prepare = substr($source, strpos($source, 'function api_campaign_profile_prepare('));
+	$prepare = substr($prepare, 0, strpos($prepare, 'function api_campaign_profile_commit('));
+
+	pg_assert_true(strpos($prepare, 'api_answer_warnings(') > strrpos($prepare, 'api_fail('), 'said once every check passed, by the rehearsal too');
+	pg_assert_same('string[]', api_campaign_profile_schema()['warnings'], 'declared');
+
+	foreach (api_schema() as $route) {
+
+		if (in_array($route['id'], array('campaigns.profiles.create', 'campaigns.profiles.update'), true)) {
+
+			$page = array_values(array_filter($route['params'], function ($param) { return $param['name'] === 'page_id'; }))[0];
+
+			pg_assert_contains('warnings', $page['description'], $route['id']);
+
+		}
+
+	}
+}
