@@ -886,6 +886,7 @@
 - list-view-export-printed.md: Export this view to Excel on a list printed whole: the session ticket, the second GET heard in pg_list_table_printed(), the 20,000-id limit, refusals, the screens test
 - list-view-export-values-commerce.md: Typed number, money and date cells of the commerce lists in Excel view exports (VX4): the one-currency rule of orders and subscriptions, the cells that stay text
 - list-view-export-values-rest.md: Typed number, money and date cells of the lists outside commerce and ERP in the Excel view export (VX6, #14448): server lists, the when cell, the lists printed whole, the cells that stay text
+- lists-against-database-hunt.md: Bug hunt of every panel list held against the database by a program (2026-12-29): filter, sort, count, page, totals, export; how it was walked, what was fixed, what read clean, what was left
 - live-filter-status.md: Live filters that say what they found (API applications, Workspace MCP tools, marketplace picker and category search): hidden status region, empty line, Enter in the MCP tool filter
 - live-theme-delete-other-screens.md: Which file deletes besides the File Manager keep the site's live theme (Edit Theme, All Design Files, Clean Up, the External API, a Workspace change), and how each says so
 - liveform-alert-markup.md: The alert around liveform's errors, warnings and notices: Bootstrap 6 alert component in the panel (PG_PANEL_OUTPUT), Bootstrap 5 markup on sites, the v5 fallback rule

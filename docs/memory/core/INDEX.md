@@ -718,3 +718,4 @@
 - widget-families-left.md: The widget and comment files that stay in functions.php though a page may not need them: what each would free, how many places name it, why it stays [decision: decisions-made-product-370.md]
 - widget-files-load.md: How the files of a site's widgets are loaded: pg_widget_load() by family, the doors that call it, the helpers in widget_helpers.php that stay in every load, what the core costs a page [decision: decisions-made-product-397.md]
 - widget-small-families-load.md: How the order, cart and checkout lists, the part forms and the layout gallery's starters are loaded since functions.php no longer names them, and what it saved
+- wording-read-on-screens.md: "The German, Spanish and French packs read on the screens and in what a site sends: faults a word list hides, keys that took a second text, what the checks ask, what read clean"
