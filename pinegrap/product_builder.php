@@ -4962,21 +4962,13 @@ function pg_pb_render_styles()
             }
             .pg-pb-adv-wide { grid-column: 1 / -1; }
 
-            /* The spans of the form\'s fields ask the window, while the preview
-               and the Assistant column take their share of it: a quarter of
-               the row was 58px there and "ml" read as "m". Under the row\'s
-               own width named first a field takes half of the row, under the
-               second all of it: (N - 100%) * 999 is below zero, no floor,
-               as long as the row is wider than N. No container query: its
-               containment would hold a maximized text editor in the card. */
-            .order-1 .card-body .row > [class*=":col-3"] { min-width: max(min(50%, (39rem - 100%) * 999), min(100%, (19.5rem - 100%) * 999)); }
-            .order-1 .card-body .row > [class*=":col-4"] { min-width: max(min(50%, (36rem - 100%) * 999), min(100%, (24rem - 100%) * 999)); }
-            .order-1 .card-body .row > [class*=":col-6"] { min-width: min(100%, (26rem - 100%) * 999); }
-            /* A field alone in its row has the room: only its control is
-               capped, and never below what its value needs. */
-            .order-1 .pg-field-span-3 > :not(.form-label, .form-text, .invalid-feedback, legend) { min-width: min(10rem, 100%); }
-            .order-1 .pg-field-span-4 > :not(.form-label, .form-text, .invalid-feedback, legend) { min-width: min(11rem, 100%); }
-            .order-1 .pg-field-span-6 > :not(.form-label, .form-text, .invalid-feedback, legend) { min-width: min(12rem, 100%); }
+            /* How many fields share a row from 768px up is the shared rule of
+               the add and edit screens (pg-measure-edit, backend.src.css).
+               It leaves phones out: two halves (col-6 lg:col-3) in a row
+               under 19.5rem stand one under the other here. */
+            @media (max-width: 767.98px) {
+                .order-1 .card-body .row > .col-6[class*=":col-3"] { min-width: min(100%, (19.5rem - 100%) * 999); }
+            }
 
             /* The box a switch opens stands in the page\'s flow, and its
                arrow reaches .5rem above it: that much room, or the arrow

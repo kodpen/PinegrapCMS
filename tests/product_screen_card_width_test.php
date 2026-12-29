@@ -62,21 +62,18 @@ function test_variant_table_folds_by_its_card()
 	pg_assert_true($match[0][0][1] > $fallback, 'and it is the one for those browsers');
 }
 
-// A span asks the window (md:col-3), and the preview and the Assistant column
-// take their share of it: every span the form uses has a floor.
-function test_field_spans_have_a_floor()
+// The shared rule of the add and edit screens (backend.src.css, pinned by
+// look_field_widths_test.php) gives the columns their floors by the width of
+// their row from 768 px up: the screen carries its class, and its own styles
+// add the one step phones need, for the halves of a narrow row.
+function test_field_spans_take_the_shared_rule()
 {
 	$styles = pg_pb_render_styles();
-	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php') . pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/product_content_screen.php')
-		. pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/product_bins.php');
 
-	// The width of the row under which a field of the span takes all of it.
-	foreach (array('3' => 19.5, '4' => 24, '6' => 26) as $span => $whole) {
-		pg_assert_true(strpos($source, ':col-' . $span) !== false, 'the form has a field of span ' . $span);
-		pg_assert_same(1, preg_match('/\.order-1 \.card-body \.row > \[class\*=":col-' . $span . '"\] \{ min-width: [^;]*min\(100%, \(([\d.]+)rem - 100%\) \* 999\)/', $styles, $match), 'a column of span ' . $span . ' asks its row');
-		pg_assert_same((float) $whole, (float) ($match[1] ?? 0), 'the row a field of span ' . $span . ' fills');
-		pg_assert_same(1, preg_match('/\.pg-field-span-' . $span . ' > :not\([^{}]*\{ min-width: min\(\d+rem, 100%\)/', $styles), 'a field alone in its row, span ' . $span . ', has a floor');
-	}
+	pg_assert_same(1, preg_match("/'extra classes'\s*=>\s*'[^']*\bpg-measure-edit\b/", pg_test_function_source('pg_pb_render_product_screen')), 'Create and Edit Product carry the class of the shared rule');
+	pg_assert_same(1, preg_match('/@media \(max-width: 767\.98px\) \{\s*\.order-1 \.card-body \.row > \.col-6\[class\*=":col-3"\] \{ min-width: min\(100%, \(19\.5rem - 100%\) \* 999\); \}\s*\}/', $styles), 'two halves of a narrow row stand one under the other on a phone');
+	pg_assert_same(1, preg_match_all('/:col-\d+"\]/', $styles), 'no other rule of the screen sizes a column of the form');
+	pg_assert_true(strpos($styles, '.pg-field-span-') === false, 'nor a field alone in its row');
 
 	$row = pg_test_function_source('pg_content_row');
 
