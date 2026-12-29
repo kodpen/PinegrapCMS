@@ -6,7 +6,7 @@ module: subscription_change_shop
 
 ## Who can change it, and where?
 - Staff: "Change product or quantity" on a subscription's row page opens `edit_subscription.php`. "Show the amount" is a GET, "Save" posts what was shown.
-- The API: `GET …/subscriptions/{subscription_id}/choices` (products, quantities, form fields; never the answers given) and `POST …/change` (`customers:write`, `moves_money`, `dry_run`). `amount`, `date` and `state` (all as the dry run said them) are optional; one that has moved answers 409. `told_before` lists the amounts told earlier that still come.
+- The API: `GET …/subscriptions/{subscription_id}/choices` (products, quantities, form fields; never the answers given, which `GET /subscriptions/{id}` has) and `POST …/change` (`customers:write`, `moves_money`, `dry_run`). `amount`, `date` and `state` (all as the dry run said them) are optional; one that has moved answers 409. `told_before` lists the amounts told earlier that still come.
 - The assistant: the move `change` of the kind `subscription` with `product_id`, `quantity` and `amount` as text ("81.16 USD", as a money field would be converted to the shop's currency). Without the amount the refusal says it. A form's missing answers are left to the screen.
 - All of them, and My Account, write through `pg_subscription_change_posted()` and `pg_subscription_change_set()`: what is offered and refused is in `subscriptions-change.md`.
 
