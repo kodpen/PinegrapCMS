@@ -13,7 +13,7 @@ description: Which saves of product groups, product attributes, calendar events,
 
 ## What of a copy?
 - A copy has its own `create` line and then an `update` that holds `copied_from` alone (`pg_audit_copied()`): products, product groups, pages (each through `pg_audit_record('create', …)` first), calendar events, folders, menus with their items, short links.
-- A page copied in the designer gets it from the save that makes it, which the new tab tells `copied_from`, a deleted original too. A draft that goes live on another page (a release bundle, an experiment's winner) leaves that `update` on the live page (`pg_page_copy_onto_live()`).
+- A page copied in the designer gets it from the save that makes it, which the new tab tells `copied_from`, a deleted original too, with `designer_tab` beside it. A draft that goes live on another page (a release bundle, an experiment's winner) leaves that `update` on the live page (`pg_page_copy_onto_live()`).
 
 ## Why does a save that changed nothing write a line on a calendar event?
 - `pg_audit_words_saved()`, called by `edit_calendar_event.php` alone: where no line of the trail holds the event's description yet, a person's save writes one with it. An event older than its trail becomes the site's word that way. The next unchanged save writes nothing.

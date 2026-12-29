@@ -13,7 +13,7 @@ description: Which titles a Site keeper's run is given: a record known to be ano
 `ws_keeper_words_foreign()` in `site_keeper_last_hand.php`, for the kinds of `ws_keeper_words_kinds()`. The last hand that wrote a text decides: staff who write it anew make it the site's. Each free text waits for its own edit; a name, an address or a code goes with any of them. A designer's save counts when it holds a word no older version had (`ws_keeper_words_anew()`), Find and Replace never; nor where the versions of that time are gone.
 - a line of the audit trail of an application or of a person who is not the site's hand; numbers, dates or a yes and no alone do not count (`WS_KEEPER_WORDS_NONE`)
 - what an assistant that knew words from outside wrote with no person's yes; the site importer's list; a supplier feed's rows (not dismissed); a file sent in with a form
-- a copy of such a record, whoever made it, `copied_from` in its line; a page takes the mark of the draft that went live on it, whoever published; its older mark ends then, unless an older version was put back since (`ws_keeper_words_live_still()`). A page copied is judged by the words it was first saved with (`ws_keeper_words_copied()`).
+- a copy of such a record, whoever made it, `copied_from` in its line; a page takes the mark of the draft that went live on it, whoever published; its older mark ends then, unless an older version was put back since (`ws_keeper_words_live_still()`). A designer's copy is judged by its first save's words (`ws_keeper_words_copied()`).
 A form's record: `site-keeper-site-text.md`.
 
 ## Which person is the site's hand?

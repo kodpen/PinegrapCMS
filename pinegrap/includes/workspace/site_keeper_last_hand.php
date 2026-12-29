@@ -418,8 +418,8 @@ function ws_keeper_words_designed($id, $place, $since, $until)
 }
 
 /**
- * The marks of a page made as a copy, by the words it was first saved with: a
- * designer's tab is copied at one time and saved at another. Words no version
+ * The marks of a page copied in the designer, by the words it was first saved
+ * with: a tab is copied at one time and saved at another. Words no version
  * of the original had are its saver's; the others are of the hand that wrote
  * the version they stood in last.
  *
@@ -515,7 +515,8 @@ function ws_keeper_words_events($kind, $id, $place, $row, $until = null)
 
     foreach (pg_audit_ready() ? (array) db_items("SELECT id, user_id, source, action, after_json, created_at FROM audit_log WHERE entity_type = '" . $kind . "' AND entity_id = '" . $id . "'
         AND ((source IN ('api', 'panel', 'site') AND " . ws_keeper_words_sql() . ") OR after_json LIKE '{\"copied_from\":%')" . ($until ? " AND id < '" . (int) $until['id'] . "'" : '') . " ORDER BY id") : array() as $line) {
-        $from = (int) (json_decode((string) $line['after_json'], true)['copied_from'] ?? 0);
+        $after = json_decode((string) $line['after_json'], true);
+        $from = (int) ($after['copied_from'] ?? 0);
 
         if ($from <= 0) {
             $events[] = ws_keeper_words_line($kind, $line, ws_keeper_words_hand($kind, $place, $line));
@@ -528,7 +529,7 @@ function ws_keeper_words_events($kind, $id, $place, $row, $until = null)
         $marks = ws_keeper_words_fed($kind, array($from)) ? array('*')
             : ws_keeper_words_marked($kind, ws_keeper_words_events($kind, $from, ws_keeper_words_places($kind, array($from))[$from] ?? 0, $row, $at), $row);
 
-        if (($kind === 'page') && ($from < $id)) {
+        if (($kind === 'page') && !empty($after['designer_tab'])) {
             $marks = ws_keeper_words_copied($id, $from, $at, $marks, $row, ws_keeper_words_hand($kind, $place, $line));
         }
 

@@ -5175,7 +5175,7 @@ function pg_designer_save_page($style_id, $page, $user, $dry_run = false)
         pg_page_revisions_forget($page_id);
         $page_created = true;
         // The page a new tab was copied from: its words are that page's.
-        pg_audit_copied('page', $page_id, (int)($page['copied_from'] ?? 0));
+        pg_audit_copied('page', $page_id, (int)($page['copied_from'] ?? 0), true);
         update_tag_cloud_keywords_for_page($page_id, $search, $keywords, 0, '');
         log_activity(lang(array('string' => 'page ({var:1}) was created', 'vars' => array($name))), $_SESSION['sessionusername']);
     }

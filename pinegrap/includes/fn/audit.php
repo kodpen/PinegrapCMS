@@ -1118,14 +1118,15 @@ function pg_audit_record($action, $table, $id, array $before = array(), $label =
  * @param string $table a key of pg_audit_tables()
  * @param int    $id    the copy
  * @param int    $from  the record it was copied from
+ * @param bool   $tab   a designer's tab, copied at one time and saved at another
  * @return bool whether a line was written
  */
-function pg_audit_copied($table, $id, $from)
+function pg_audit_copied($table, $id, $from, $tab = false)
 {
     $type = pg_audit_tables()[$table]['type'] ?? '';
 
     return ($type !== '') && ((int) $id > 0) && ((int) $from > 0)
-        && pg_audit('update', $type, (int) $id, array(), array('copied_from' => (int) $from), pg_audit_label_of($table, pg_audit_fetch($table, (int) $id)));
+        && pg_audit('update', $type, (int) $id, array(), array('copied_from' => (int) $from) + ($tab ? array('designer_tab' => 1) : array()), pg_audit_label_of($table, pg_audit_fetch($table, (int) $id)));
 }
 
 /**
