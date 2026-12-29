@@ -906,7 +906,9 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                     'source_group_id' => $target_id,
                     'items' => array(array('kind' => 'group', 'id' => $item_id)));
 
+                $audit_before = pg_audit_fetch('product_groups', $item_id);
                 db("UPDATE product_groups SET parent_id = '" . e($target_id) . "' WHERE id = '" . e($item_id) . "'");
+                pg_audit_record('update', 'product_groups', $item_id, $audit_before);
 
                 $moved_groups[] = $item_id;
 
@@ -1117,9 +1119,13 @@ function pg_explorer_handle_catalog_recycle($type, $request, $user)
             // to, so a group that arrives here twice in one batch does
             // not leave two records behind. The same statements every
             // other delete of a group writes (pg_catalog_bin_statements()).
+            $audit_groups = pg_audit_fetch_many('product_groups', $subtree);
+
             foreach (pg_catalog_bin_statements('product_group', $item_id, $subtree, (int) $map[$item_id]['parent_id'], $user['id']) as $statement) {
                 db($statement);
             }
+
+            pg_audit_record_many('recycle', 'product_groups', $audit_groups);
 
             log_activity(lang(array('string' => 'The product group, {var:1}, was moved to the Recycle Bin.', 'vars' => $map[$item_id]['name'])), $_SESSION['sessionusername']);
 
@@ -1255,6 +1261,7 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
             // would be in no list; it comes back under the root group, and
             // the answer says so.
             $target = pg_catalog_restore_target($item_id, $live_map, $binned_map, $root_id, $restoring);
+            $audit_groups = pg_audit_fetch_many('product_groups', $subtree);
 
             if ($target['reason'] !== '') {
                 db("UPDATE product_groups SET parent_id = '" . e($target['id']) . "' WHERE id = '" . e($item_id) . "'");
@@ -1276,6 +1283,8 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
                     seo_analysis_current = '0',
                     timestamp = UNIX_TIMESTAMP()
                 WHERE id IN (" . $sql_ids . ")");
+
+            pg_audit_record_many('restore', 'product_groups', $audit_groups);
 
             // The descendants carry no record of their own, but one may
             // have been binned in its own right before its parent was;

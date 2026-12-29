@@ -1733,6 +1733,10 @@ function api_design_pages_update($params) {
 
 	}
 
+	$now = api_row("SELECT publish_at, unpublish_at FROM page WHERE page_id = '" . (int)$page['page_id'] . "' LIMIT 1");
+
+	pg_audit('update', 'page', (int)$page['page_id'], array('publish_at' => $stored['publish_at'], 'unpublish_at' => $stored['unpublish_at']), (array)$now, (string)$page['page_name']);
+
 	log_activity(lang(array(
 		'string' => 'The publish times of the page ({var:1}) were set through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($page['page_name'], $app['name'], $app['api_key'])

@@ -708,9 +708,9 @@ function api_menu_items_create($params) {
 
 	$item_id = api_insert_id();
 
-	pg_audit_record('create', 'menu_items', $item_id);
-
 	api_menu_item_reorder($menu_id, $parent_id, $item_id, $after);
+
+	pg_audit_record('create', 'menu_items', $item_id);
 
 	api_menu_touch($menu_id);
 
@@ -832,6 +832,8 @@ function api_menu_items_update($params) {
 
 	api_dry_run_stop('updated', 'menu_item', array('id' => $item_id, 'menu_id' => $menu_id, 'name' => $item['name'], 'changes' => array_merge(array_keys($set), ($after !== null) ? array('order') : array())));
 
+	$audit_before = pg_audit_fetch('menu_items', $item_id);
+
 	if (!empty($set)) {
 
 		$sql = array();
@@ -842,13 +844,9 @@ function api_menu_items_update($params) {
 
 		}
 
-		$audit_before = pg_audit_fetch('menu_items', $item_id);
-
 		api_exec("UPDATE menu_items SET " . implode(', ', $sql) . ",
 				last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $item_id . "'");
-
-		pg_audit_record('update', 'menu_items', $item_id, $audit_before);
 
 	}
 
@@ -859,6 +857,9 @@ function api_menu_items_update($params) {
 		api_menu_item_reorder($menu_id, $old_parent);
 
 	}
+
+	// Its own line, its place included; the items beside it only move over.
+	pg_audit_record('update', 'menu_items', $item_id, $audit_before);
 
 	api_menu_touch($menu_id);
 

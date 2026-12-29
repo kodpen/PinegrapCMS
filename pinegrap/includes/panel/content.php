@@ -477,6 +477,8 @@ function pg_panel_sort_menu_items($request, $action)
         respond(array('status' => 'error', 'message' => lang('The menu has changed since this page was opened. Reload the page and try again.')));
     }
 
+    $audit_before = pg_audit_menu_order($menu_id);
+
     foreach ($plan as $move) {
         list($item_id, $parent_id, $sort_order) = $move;
         db("UPDATE menu_items
@@ -485,6 +487,7 @@ function pg_panel_sort_menu_items($request, $action)
     }
 
     db("UPDATE menus SET last_modified_user_id = '" . $user['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = '$menu_id'");
+    pg_audit('update', 'menu', $menu_id, $audit_before, pg_audit_menu_order($menu_id), (string) $menu_name);
 
     log_activity(lang(array('string' => 'menu ({var:1}) items were reordered', 'vars' => $menu_name)), $_SESSION['sessionusername']);
 

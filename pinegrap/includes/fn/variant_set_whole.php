@@ -864,9 +864,10 @@ function pg_variant_whole_make($plan, $user_id, $enabled)
                 return null;
             }
 
-            pg_audit_record('create', 'product_attributes', $ids[$id]);
             $id = $ids[$id];
         }
+
+        $audit_before = $axis['new'] ? array() : pg_audit_attribute($id);
 
         $sort_order = $axis['made'] ? (int) db_value("SELECT MAX(sort_order) FROM product_attribute_options WHERE product_attribute_id = '" . $id . "'") : 0;
 
@@ -876,6 +877,10 @@ function pg_variant_whole_make($plan, $user_id, $enabled)
             if ($ids[$stand_in] <= 0) {
                 return null;
             }
+        }
+
+        if ($axis['new'] || $axis['made']) {
+            pg_audit_attribute_record($axis['new'] ? 'create' : 'update', $id, $audit_before);
         }
     }
 

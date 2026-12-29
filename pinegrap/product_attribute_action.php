@@ -361,6 +361,7 @@ switch ($action) {
             pg_paa_error($kind_refusal);
         }
 
+        $audit_before = pg_audit_attribute($attribute_id);
         $option = pg_paa_insert_option(
             $attribute_id,
             $label,
@@ -373,6 +374,7 @@ switch ($action) {
                 last_modified_user_id = '" . (defined('USER_ID') ? USER_ID : 0) . "',
                 last_modified_timestamp = UNIX_TIMESTAMP()
             WHERE id = '" . $attribute_id . "'");
+        pg_audit_attribute_record('update', $attribute_id, $audit_before);
 
         log_activity(
             lang(array(

@@ -30,6 +30,9 @@ function test_audit_catalogue_tables_compare_what_was_written()
 	pg_assert_same(array('folder_id' => '5', 'folder_name' => 'Belgeler'), pg_audit_volatile('folder', array('folder_id' => '5', 'folder_name' => 'Belgeler', 'folder_user' => '3', 'folder_timestamp' => '9')), 'folder');
 	pg_assert_same(array('id' => '5', 'name' => 'kampanya'), pg_audit_volatile('short_links', array('id' => '5', 'name' => 'kampanya', 'token_hash' => 'h', 'token_hint' => 'abc', 'used_at' => '9', 'use_count' => '2', 'last_used_at' => '9') + $who), 'short link');
 
+	pg_assert_same(array('id' => '5', 'file_id' => ''), pg_audit_volatile('short_links', array('id' => '5', 'file_id' => '0')), 'no file is no file, stored as nothing or as 0');
+	pg_assert_same(array('id' => '5', 'file_id' => '30'), pg_audit_volatile('short_links', array('id' => '5', 'file_id' => '30')), 'a file stays');
+
 	foreach (array('menus', 'menu_items', 'product_attributes') as $table) {
 		pg_assert_same(array('id' => '5', 'name' => 'Ana'), pg_audit_volatile($table, array('id' => '5', 'name' => 'Ana') + $who), $table);
 	}
@@ -89,9 +92,70 @@ function test_audit_catalogue_tables_every_writer_leaves_a_line()
 		}
 	}
 
-	foreach (array($api . 'product_attributes.php' => 3, 'edit_product_attribute.php' => 2, 'add_product_attribute.php' => 1, 'product_attribute_action.php' => 1) as $file => $lines) {
+	foreach (array($api . 'product_attributes.php' => 3, 'edit_product_attribute.php' => 2, 'add_product_attribute.php' => 1, 'product_attribute_action.php' => 2, 'includes/fn/commerce_list.php' => 1, 'includes/fn/variant_set_whole.php' => 1) as $file => $lines) {
 		pg_assert_same($lines, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), 'pg_audit_attribute_record('), $file . ' records its attribute');
 	}
+}
+
+// The roads beside the forms: switches, moves, the Recycle Bin, a list's cell.
+// The row is read, the statement runs, the line follows, in that order.
+function test_audit_catalogue_tables_the_other_roads_leave_a_line_too()
+{
+	$explorer = 'includes/explorer/';
+
+	foreach (array(
+		array('update_product_group_status.php', "pg_audit_fetch_many('product_groups'", '"UPDATE product_groups', "pg_audit_record_many('update', 'product_groups'"),
+		array($explorer . 'handle_catalog.php', "pg_audit_fetch('product_groups'", "SET parent_id = '\" . e(\$target_id)", "pg_audit_record('update', 'product_groups'"),
+		array($explorer . 'handle_catalog.php', "pg_audit_fetch_many('product_groups'", "pg_catalog_bin_statements('product_group'", "pg_audit_record_many('recycle', 'product_groups'"),
+		array($explorer . 'handle_catalog.php', "pg_audit_fetch_many('product_groups'", 'enabled = recycled_enabled', "pg_audit_record_many('restore', 'product_groups'"),
+		array($explorer . 'handle_folder_access.php', "pg_audit_fetch('folder'", 'folder_access_control_type = ', "pg_audit_record('update', 'folder'"),
+		array($explorer . 'handle_items.php', "pg_audit_fetch('folder'", "folder_parent = '\" . e(\$target_id)", "pg_audit_record(\$from_bin ? 'restore' : 'update', 'folder'"),
+		array($explorer . 'handle_recycle.php', "pg_audit_fetch('folder'", "folder_parent = '\" . e(\$bin_id)", "pg_audit_record('recycle', 'folder'"),
+		array($explorer . 'handle_recycle.php', "pg_audit_fetch('folder'", "folder_parent = '\" . e(\$target_id)", "pg_audit_record('restore', 'folder'"),
+		array($explorer . 'handle_recycle.php', "pg_audit_fetch('short_links'", '"UPDATE short_links', "pg_audit_record('restore', 'short_links'"),
+		array($explorer . 'recycle_bin.php', "pg_audit_fetch('short_links'", '"DELETE FROM short_links WHERE id', "pg_audit_record('delete', 'short_links'"),
+		array($explorer . 'recycle_bin.php', "pg_audit_fetch('folder'", "folder_parent = '\" . \$target_id", "pg_audit_record('restore', 'folder'"),
+		array($explorer . 'handle_short_links.php', "pg_audit_fetch('short_links'", 'SET expires_at', "pg_audit_record('update', 'short_links'"),
+		array('includes/fn/commerce_list.php', 'pg_audit_attribute(', '"UPDATE product_attributes SET', "pg_audit_attribute_record('update'"),
+		array('product_attribute_action.php', '$audit_before = pg_audit_attribute(', '$option = pg_paa_insert_option(', "pg_audit_attribute_record('update'"),
+		array('includes/panel/content.php', 'pg_audit_menu_order(', '"UPDATE menu_items', "pg_audit('update', 'menu'"),
+		array('includes/api/resources/menus.php', "pg_audit_fetch('menu_items'", 'api_menu_item_reorder($menu_id, $old_parent', "pg_audit_record('update', 'menu_items'"),
+		array('includes/api/resources/design.php', '$stored = api_row("SELECT page_home, publish_at', 'pg_page_rewrite($page, $changes, $user, false)', "pg_audit('update', 'page', (int)\$page['page_id'], array('publish_at'"),
+		array($explorer . 'handle_zip.php', '"INSERT INTO folder', '$extract_folder_id = (int) mysqli_insert_id(', "pg_audit_record('create', 'folder'"),
+		array('import_zip.php', '"INSERT INTO folder', '$folder_id = mysqli_insert_id(', "pg_audit_record('create', 'folder'"),
+	) as $road) {
+		list($file, $read, $statement, $record) = $road;
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$found = false;
+
+		for ($at = strpos($source, $statement); ($at !== false) && !$found; $at = strpos($source, $statement, $at + 1)) {
+			$before = substr($source, 0, $at);
+			$reading = strrpos($before, $read);
+			$found = ($reading !== false) && (strpos($source, $record, $at) !== false)
+				&& (strpos($before, 'pg_audit_record', $reading) === false);
+		}
+
+		pg_assert_true($found, $file . ': ' . $record);
+	}
+
+	// Two records in one save: the switch writes the line of its own part.
+	$groups = file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/product_groups.php');
+	pg_assert_true(strpos($groups, "pg_audit_record('update', 'product_groups', \$id, \$audit_before)") < strpos($groups, '$items = update_product_group_status('), 'the fields first');
+}
+
+// The order of a menu in the trail: each item under its parent, one line for
+// the menu however many items it has.
+function test_audit_catalogue_tables_a_menus_order()
+{
+	$made = pg_test_php_run('
+$source = file_get_contents($pg_dir . "/includes/fn/audit.php");
+$at = strpos($source, "function pg_audit_menu_order(");
+eval(substr($source, $at, strpos($source, "\n}\n", $at) - $at) . "\n}");
+function pg_audit_ready() { return true; }
+function db_items($sql) { return array(array("id" => "4", "parent_id" => "0", "name" => "Home"), array("id" => "6", "parent_id" => "4", "name" => "News"), array("id" => "5", "parent_id" => "0", "name" => "Shop")); }
+echo json_encode(pg_audit_menu_order(3));
+');
+	pg_assert_same(array('order' => array('4 Home', '4 > 6 News', '5 Shop')), $made, 'item by item');
 }
 
 // A copy says what it was copied from, whoever pressed the button.
@@ -102,6 +166,7 @@ function test_audit_catalogue_tables_a_copy_names_its_original()
 		'includes/explorer/catalog_pages.php' => 'product_groups',
 		'duplicate_calendar_event.php' => 'calendar_events',
 		'duplicate_folder_f.php' => 'folder',
+		'view_folder_and_files_f.php' => 'folder',
 		'includes/explorer/handle_short_links.php' => 'short_links',
 		'includes/fn/menu_duplicate.php' => 'menus',
 		'includes/api/resources/design.php' => 'page',

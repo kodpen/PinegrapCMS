@@ -1059,6 +1059,7 @@ function pg_explorer_handle_move($type, $request, $user)
 
                     pg_cloudflare_note_files(array(), array($item_id));
 
+                    $audit_before = pg_audit_fetch('folder', $item_id);
                     db(
                         "UPDATE folder SET
                             folder_parent = '" . e($target_id) . "',
@@ -1066,6 +1067,9 @@ function pg_explorer_handle_move($type, $request, $user)
                             folder_timestamp = UNIX_TIMESTAMP(),
                             folder_user = '" . e($user['id']) . "'
                         WHERE folder_id = '" . e($item_id) . "'");
+
+                    // Before the row gets its own name back from the bin.
+                    pg_audit_record($from_bin ? 'restore' : 'update', 'folder', $item_id, $audit_before);
 
                     // Levels below the moved folder shift with it.
                     pg_explorer_change_level($item_id, $target_level + 1);

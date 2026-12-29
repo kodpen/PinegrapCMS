@@ -687,8 +687,6 @@ function pg_explorer_handle_short_link_update($type, $request, $user)
             last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . e($short_link_row['id']) . "'");
 
-    pg_audit_record('update', 'short_links', (int) $short_link_row['id'], $audit_before);
-
     // A timed link given a new time, counted from now.
     $short_link_renew = (int) ($request['renew'] ?? 0);
 
@@ -697,6 +695,8 @@ function pg_explorer_handle_short_link_update($type, $request, $user)
 
         db("UPDATE short_links SET expires_at = '" . (time() + $short_link_renew) . "' WHERE id = '" . e($short_link_row['id']) . "'");
     }
+
+    pg_audit_record('update', 'short_links', (int) $short_link_row['id'], $audit_before);
 
     // The log says what the link is called now, not what it was: the
     // name is the address, and the old one no longer answers.

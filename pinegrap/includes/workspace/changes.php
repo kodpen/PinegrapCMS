@@ -8225,7 +8225,7 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
         if ($may && ($may['table'] === 'offers')) {
             $before = $offers ? _pg_offer_audit_state($id) : array();
         } elseif ($may) {
-            $before = pg_audit_fetch($may['table'], $id);
+            $before = ($may['table'] === 'product_attributes') ? pg_audit_attribute($id) : pg_audit_fetch($may['table'], $id);
         }
 
         // The writer is called by a name put together here: its file is loaded.
@@ -8247,6 +8247,8 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
                 // under the id the table is recorded with.
                 pg_audit_record($target['action'], $target['table'], (int) $target['id'], $before,
                     function_exists('ws_ai_voice') ? ws_ai_voice($target['label']) : $target['label']);
+            } elseif ($target['table'] === 'product_attributes') {
+                pg_audit_attribute_record($target['action'], $record_id, $before);
             } elseif ($target['table'] !== 'offers') {
                 pg_audit_record($target['action'], $target['table'], $record_id, $before);
             } elseif ($offers) {
@@ -9913,7 +9915,7 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
 
         if (function_exists('update_product_group_status')) {
             $going_off = $values['enabled'] ? array() : pg_product_groups_going_off(array($id));
-            update_product_group_status(array('id' => $id, 'status' => $values['enabled'] ? 'enabled' : 'disabled', 'user' => (int) $viewer['id']));
+            update_product_group_status(array('id' => $id, 'status' => $values['enabled'] ? 'enabled' : 'disabled', 'user' => (int) $viewer['id'], 'audited' => true));
         }
     }
 

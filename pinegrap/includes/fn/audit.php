@@ -802,7 +802,7 @@ function pg_audit_tables()
         'menus'              => array('type' => 'menu', 'id' => 'id', 'label' => array('name'), 'skip' => $by, 'skip_prefix' => array()),
         'menu_items'         => array('type' => 'menu_item', 'id' => 'id', 'label' => array('name'), 'skip' => $by, 'skip_prefix' => array()),
         // Its stamps of use are written by visitors.
-        'short_links'        => array('type' => 'short_link', 'id' => 'id', 'label' => array('name'), 'skip' => array_merge($by, array('token_hash', 'token_hint', 'used_at', 'use_count', 'last_used_at')), 'skip_prefix' => array()),
+        'short_links'        => array('type' => 'short_link', 'id' => 'id', 'label' => array('name'), 'skip' => array_merge($by, array('token_hash', 'token_hint', 'used_at', 'use_count', 'last_used_at')), 'skip_prefix' => array(), 'blank_zero' => array('file_id')),
     );
 }
 
@@ -830,6 +830,13 @@ function pg_audit_volatile($table, array $row)
 
         if ($drop) {
             unset($row[$column]);
+        }
+    }
+
+    // A text column that holds "none" as nothing or as 0, by the screen that saved.
+    foreach ($tables[$table]['blank_zero'] ?? array() as $column) {
+        if ((string) ($row[$column] ?? '') === '0') {
+            $row[$column] = '';
         }
     }
 
@@ -1145,6 +1152,25 @@ function pg_audit_words_saved($table, $id, $columns)
     }
 
     return $after && pg_audit('update', $type, (int) $id, array(), $after, pg_audit_label_of($table, $row));
+}
+
+/**
+ * A menu's order as the trail compares it: its items in order, each with the
+ * item it stands under. One value for the menu, so that a drag which renumbers
+ * every item is one line.
+ *
+ * @param int $menu_id
+ * @return array order; empty when the trail is off
+ */
+function pg_audit_menu_order($menu_id)
+{
+    $order = array();
+
+    foreach (pg_audit_ready() ? (array) db_items("SELECT id, parent_id, name FROM menu_items WHERE menu_id = '" . (int) $menu_id . "' ORDER BY parent_id ASC, sort_order ASC, id ASC") : array() as $item) {
+        $order[] = (((int) $item['parent_id'] > 0) ? $item['parent_id'] . ' > ' : '') . $item['id'] . ' ' . $item['name'];
+    }
+
+    return $order ? array('order' => $order) : array();
 }
 
 /**

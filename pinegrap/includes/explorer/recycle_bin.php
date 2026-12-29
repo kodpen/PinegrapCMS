@@ -460,12 +460,14 @@ function pg_recycle_take_out_folder($folder_id, $home_id, $user)
 
     $level = (int) $rows[$target_id]['folder_level'] + 1;
 
+    $audit_before = pg_audit_fetch('folder', $folder_id);
     db("UPDATE folder SET folder_parent = '" . $target_id . "', folder_level = '" . $level . "', folder_timestamp = UNIX_TIMESTAMP(), folder_user = '" . (int) $user['id'] . "' WHERE folder_id = '" . $folder_id . "'");
 
     if ((int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . $folder_id . "'") !== $target_id) {
         return false;
     }
 
+    pg_audit_record('restore', 'folder', $folder_id, $audit_before);
     pg_explorer_change_level($folder_id, $level);
     pg_recycle_release_name('folder', $folder_id, $user);
     db("DELETE FROM recycle_bin WHERE (item_type = 'folder') AND (item_id = '" . $folder_id . "')");
@@ -789,7 +791,9 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
                 break;
             }
 
+            $audit_before = pg_audit_fetch('short_links', $short_link['id']);
             db("DELETE FROM short_links WHERE id = '" . e($short_link['id']) . "'");
+            pg_audit_record('delete', 'short_links', (int) $short_link['id'], $audit_before);
 
             log_activity(lang(array('string' => 'short link ({var:1}) was deleted', 'vars' => $short_link['name'])), $_SESSION['sessionusername']);
             break;
