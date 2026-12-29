@@ -1,6 +1,6 @@
 ---
 name: workspace-calendar-side-cards
-description: Work calendar side cards at laptop width (#5189): ws_minutes_label() uses no-break spaces, the "who carries the work" row puts the task count under the whole name
+description: Work calendar side cards at laptop width and beside the open Assistant column (#5189, #23251): when the side stands under the grid, figures in a row
 ---
 
 ## Why does ws_minutes_label() return no-break spaces?
@@ -12,5 +12,9 @@ description: Work calendar side cards at laptop width (#5189): ws_minutes_label(
 
 ## When does the side column stand beside the grid?
 - By the width of the row that holds both, not only by the window: the open Assistant column takes its share of the same window, and the side column was a quarter of what was left. At 1280 px a figure box had 16 px inside and "18" read as "1" above "8" (#23251).
+- In a row under 60rem the side column stands under the grid (the `min-width` step of docs/memory/ui/look-field-row-width.md, no container query). "Figures" then scrolls to it; the start folded and the kept choice still go by the window (`STACKED`).
+
+## How many figures stand in a row?
+- Three where each has 5rem, two where not (`.ws-figures`): in the 228 px column "1284" and the German "Nachrichten" broke in the middle even with the Assistant column shut. No other screen uses `.ws-figures`.
 
 Test: `tests/workspace_calendar_side_test.php`.
