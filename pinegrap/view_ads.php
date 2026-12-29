@@ -178,7 +178,7 @@ print
                         // form is drawn here rather than by pg_filter_select().
                         '<form id="search_form" action="view_ads.php" method="get" class="pg-toolbar-filter disable_shortcut">
                             <div class="input-group input-group-sm w-auto flex-nowrap">
-                                <label class="input-group-text" title="' . h(lang('Ad Region')) . '" for="ad_region_id"><i class="bi bi-eye" aria-hidden="true"></i></label>
+                                <label class="input-group-text" title="' . h(lang('Ad Region')) . '" for="ad_region_id"><i class="bi bi-eye" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Ad Region')) . '</span></label>
                                 <select id="ad_region_id" aria-label="' . h(lang('Ad Region')) . '" name="ad_region_id" class="form-control form-control-sm w-auto" onchange="this.form.submit()"><option value="[All]">[' . lang('All') . '] (' . pg_format_number($all_ads, 0) . ')</option>' . $output_ad_region_options . '</select>
                             </div>
                             <noscript><button type="submit" class="btn btn-sm btn-outline theme-secondary">' . h(lang('Apply')) . '</button></noscript>
