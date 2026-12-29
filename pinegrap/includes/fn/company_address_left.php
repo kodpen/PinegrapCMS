@@ -222,14 +222,14 @@ function pg_company_address_lines($address, $left)
         $more = count($found['named']) - count($parts);
 
         if ($more > 0) {
-            $parts[] = h(lang(array('string' => 'and {var:1} more', 'vars' => array(number_format($more)))));
+            $parts[] = h(lang(array('string' => 'and {var:1} more', 'vars' => array(pg_format_number($more, 0)))));
         }
 
         if ($found['closed'] > 0) {
-            $parts[] = h(lang(array('string' => '{var:1} you cannot open', 'vars' => array(number_format($found['closed'])))));
+            $parts[] = h(lang(array('string' => '{var:1} you cannot open', 'vars' => array(pg_format_number($found['closed'], 0)))));
         }
 
-        $lines[] = strtr(h($text), array('{var:1}' => h($address), '{var:2}' => number_format($found['count']), '{var:3}' => implode(', ', $parts)));
+        $lines[] = strtr(h($text), array('{var:1}' => h($address), '{var:2}' => pg_format_number($found['count'], 0), '{var:3}' => implode(', ', $parts)));
     }
 
     return $lines;

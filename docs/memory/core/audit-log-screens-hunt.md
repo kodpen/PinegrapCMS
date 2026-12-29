@@ -7,6 +7,7 @@ module: audit_list
 ## What was fixed?
 - "Export this view to Excel" on the Audit trail list wrote only a Site Log line: a copy of the whole trail left no line in the trail, unlike Export CSV. `pg_audit_list_source()` now gives the source an `exported` callable, run by `pg_panel_list_table_export()` once the file is whole: action `export`, type `audit`, after side from `pg_audit_list_export_after()` (`format` `xlsx`, `rows`, the filters, `search` cut to 250).
 - The same file's Changes column read "2 fields" (the fold's text): the cell now exports the changed field names, comma-separated (`pg_list_cell_export()` in `pg_audit_list_row()`).
+- The fold itself says "1 field" for one changed field; it read "1 fields" in every language with a plural.
 - Tests: `tests/audit_list_test.php` (`test_audit_list_row_changes_export_names_the_fields`, `test_audit_list_export_after`).
 
 ## What read clean?

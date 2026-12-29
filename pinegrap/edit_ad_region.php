@@ -145,7 +145,7 @@ if (!$_POST) {
                     ' . pg_ad_region_form_layout(
                         pg_ad_region_form_card($liveform, $output_name_field_or_value)
                         . pg_ad_region_form_status($liveform, false,
-                            pg_ad_region_form_status_row(lang('Ads'), h(number_format((int) $row['ad_count'])), false)
+                            pg_ad_region_form_status_row(lang('Ads'), h(pg_format_number((int) $row['ad_count'], 0)), false)
                             . pg_ad_region_form_status_row(lang('Last Modified'), pg_record_saved_html($row['last_modified_timestamp'], $row['user_username']))),
                         '
                                 <button type="submit" id="submit_save" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save') ) . '</span></button>

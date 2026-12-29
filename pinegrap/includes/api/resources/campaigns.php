@@ -616,6 +616,14 @@ function api_campaign_email_or_fail($value, $field) {
 
 }
 
+// Whether a campaign takes this blind copy: an address only on an automatic
+// one. The empty value its read answers goes back on any campaign.
+function api_campaign_takes_bcc($type, $value) {
+
+	return ($type === 'automatic') || (trim((string)$value) === '');
+
+}
+
 // What the campaign screen lets be changed: its status, its words and its
 // sender, its time and its purpose. A sent campaign stays as it went out.
 function api_campaigns_update($params) {
@@ -694,7 +702,7 @@ function api_campaigns_update($params) {
 
 	if (array_key_exists('bcc', $params)) {
 
-		if ((string)$row['type'] !== 'automatic') {
+		if (!api_campaign_takes_bcc((string)$row['type'], $params['bcc'])) {
 
 			api_fail(409, 'campaign_bcc_automatic_only', lang('Only an automatic campaign takes a blind copy address.'), 'bcc');
 

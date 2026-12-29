@@ -455,3 +455,16 @@ function test_shipping_import_entries_ignore_spaces()
 	pg_assert_same(array('1z999aa1', '7770 1234'), $out['entries']);
 	pg_assert_same(array(2 => 'present', 3 => 'add', 4 => 'present'), $out['status']);
 }
+
+// A backslash at the end of a cell, or before a quote in it, stays in its
+// cell: the next cells and rows used to run into it.
+function test_shipping_import_read_keeps_a_backslash_before_a_quote()
+{
+	$read = pg_shipping_import_read(shipping_import_test_stream("order_number,number,carrier\n\"1001\",\"TR\\\",\"DHL\"\n1002,\"A\\\"\"B\",UPS\n1003,X3,PTT\n"), 10);
+
+	pg_assert_same(array(
+		array('line' => 2, 'order_number' => '1001', 'number' => 'TR\\', 'carrier' => 'DHL'),
+		array('line' => 3, 'order_number' => '1002', 'number' => 'A\\"B', 'carrier' => 'UPS'),
+		array('line' => 4, 'order_number' => '1003', 'number' => 'X3', 'carrier' => 'PTT'),
+	), $read['rows']);
+}

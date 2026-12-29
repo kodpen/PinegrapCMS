@@ -106,7 +106,7 @@ function test_calendar_form_edit_summary_reads_the_last_change()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_calendar.php');
 
 	pg_assert_contains('LEFT JOIN user ON calendars.last_modified_user_id = user.user_id', $source, 'the last change names its user');
-	pg_assert_contains("number_format(\$number_of_calendar_events)", $source, 'the event count');
+	pg_assert_contains("pg_format_number(\$number_of_calendar_events, 0)", $source, 'the event count');
 	pg_assert_contains("pg_record_saved_html(\$row['last_modified_timestamp'], \$row['user_username'])", $source, 'when it was last saved');
 }
 

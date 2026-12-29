@@ -290,7 +290,7 @@ function pg_list_view_export_too_many($total, $max)
 
     return lang(array(
         'string' => 'This view has {var:1} rows; at most {var:2} can be exported at once. Narrow the list with a filter or the search.',
-        'vars' => array(number_format((int) $total), number_format((int) $max)),
+        'vars' => array(pg_format_number((int) $total, 0), pg_format_number((int) $max, 0)),
     ));
 }
 

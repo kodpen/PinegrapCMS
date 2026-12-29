@@ -24,8 +24,11 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 
 ini_set('error_log', (DIRECTORY_SEPARATOR === '\\') ? 'NUL' : '/dev/null');
 
-$pdo = new PDO('sqlite::memory:');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+require_once __DIR__ . '/sqlite.php';
+
+// The named locks of the database server, always free.
+$free = function () { return 1; };
+$pdo = pg_test_sqlite(array('GET_LOCK' => $free, 'RELEASE_LOCK' => $free));
 $pdo->setAttribute(PDO::ATTR_STRINGIFY_FETCHES, true);
 $pdo->exec('CREATE TABLE sbx (n INT)');
 $pdo->exec('INSERT INTO sbx VALUES (0)');

@@ -64,6 +64,7 @@ function pg_dashboard_v2_gallery_cards()
         'seo'        => $g(lang('The average SEO score and what pages miss, each a Pages filter'), 1, 'gauge'),
         'forms'      => $g(lang('Submissions form by form, and the ones not answered yet'), 1, 'bars'),
         'visitors'   => $g(lang('Visit chart, most read pages, sources'), 0, 'line'),
+        'moves'      => $g(lang('Articles and products whose views rose or fell most in the last 30 days'), 1, 'rows'),
         'visitmap'   => $g(lang('Visitors city by city on a map'), 1, 'map'),
         'engagement' => $g(lang('Who is on the site now, the last 30 minutes, and when users were last online'), 0, 'live'),
         'gsearch'    => $g(lang('Search Console clicks, impressions and queries'), 0, 'tiles'),

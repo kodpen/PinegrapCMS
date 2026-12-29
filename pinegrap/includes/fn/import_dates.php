@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
 
 /**
  * Whether a cell is stored as a date that would be another day with day and
@@ -129,7 +130,7 @@ function pg_import_dates_tables($path, $name, $read_row = null, $encoding = '', 
             $rows = function () use ($handle, $separator, $read_row) {
                 $width = 0;
 
-                while ($row = $read_row ? $read_row($handle, $separator, $width) : fgetcsv($handle, 0, $separator, '"', '\\')) {
+                while ($row = $read_row ? $read_row($handle, $separator, $width) : pg_csv_row_read($handle, $separator, $width)) {
                     $width = ($width > 0) ? $width : count($row);
                     yield $row;
                 }

@@ -1231,7 +1231,7 @@ function ws_talk_limit_set($viewer, $channel, $value)
     $parsed = ws_talk_limit_parse($value);
 
     if ($parsed['do'] === 'bad') {
-        return array('ok' => false, 'error' => lang(array('string' => 'Write a number of tokens, at least {var:1}, or "off".', 'vars' => number_format(WS_TALK_LIMIT_MIN))), 'text' => '', 'limit' => null);
+        return array('ok' => false, 'error' => lang(array('string' => 'Write a number of tokens, at least {var:1}, or "off".', 'vars' => pg_format_number(WS_TALK_LIMIT_MIN, 0))), 'text' => '', 'limit' => null);
     }
 
     $view = ws_talk_limit_of($channel);
@@ -1246,11 +1246,11 @@ function ws_talk_limit_set($viewer, $channel, $value)
     // Only a value just set is said to be cut: shown, a value kept from
     // before a lower site cap reads as the limit in use.
     if ($view['cut'] && ($parsed['do'] === 'set')) {
-        $text = lang(array('string' => 'The most allowed here is {var:1} tokens; set to that.', 'vars' => number_format($view['ceiling'])));
+        $text = lang(array('string' => 'The most allowed here is {var:1} tokens; set to that.', 'vars' => pg_format_number($view['ceiling'], 0)));
     } elseif (($parsed['do'] === 'off') || ($view['set'] === 0)) {
-        $text = lang(array('string' => 'Compresses by itself at the usual size, {var:1} tokens.', 'vars' => number_format($view['default'])));
+        $text = lang(array('string' => 'Compresses by itself at the usual size, {var:1} tokens.', 'vars' => pg_format_number($view['default'], 0)));
     } else {
-        $text = lang(array('string' => 'Compresses by itself at {var:1} tokens.', 'vars' => number_format($view['limit'])));
+        $text = lang(array('string' => 'Compresses by itself at {var:1} tokens.', 'vars' => pg_format_number($view['limit'], 0)));
     }
 
     return array('ok' => true, 'error' => '', 'text' => $text, 'limit' => $view);

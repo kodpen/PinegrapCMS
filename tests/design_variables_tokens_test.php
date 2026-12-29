@@ -202,3 +202,29 @@ function test_design_tokens_curve_comes_back_as_an_own_curve()
 		$r['model']['custom'], 'it comes as an own curve');
 	pg_assert_same(array('curve' => 1), $r['left_kinds'], 'a curve out of range is left out');
 }
+
+// A name that is no CSS identifier reads as a font only between quotes.
+function test_design_tokens_a_font_alone_keeps_its_quotes()
+{
+	$d = _dvt_defaults();
+	foreach (array('"Source Sans 3"', '"Press Start 2P"', '"8bit"', 'Inter', '"Source Sans 3", sans-serif', '"8bit", serif') as $font) {
+		$m = $d;
+		$m['values']['font_heading'] = $font;
+		$m = pg_design_variables_normalize($m, $d);
+		$back = pg_design_variables_tokens_import(pg_design_variables_tokens_text($m), $d, $d);
+		pg_assert_same($font, $back['model']['values']['font_heading'], $font);
+	}
+	$other = pg_design_variables_tokens_import('{"font-heading":{"$type":"fontFamily","$value":"Inter, sans-serif"}}', $d, $d);
+	pg_assert_same('Inter, sans-serif', $other['model']['values']['font_heading'], 'a stack written as one text stays a stack');
+}
+
+// A key of digits comes out of the JSON as an integer.
+function test_design_tokens_a_key_of_digits_comes_back()
+{
+	$d = _dvt_defaults();
+	$m = $d;
+	$m['custom'] = array(array('key' => '12', 'name' => '12', 'kind' => 'size', 'value' => '12px'));
+	$m = pg_design_variables_normalize($m, $d);
+	$back = pg_design_variables_tokens_import(pg_design_variables_tokens_text($m), $d, $d);
+	pg_assert_same($m['custom'], $back['model']['custom']);
+}

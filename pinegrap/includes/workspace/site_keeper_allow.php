@@ -255,7 +255,7 @@ function ws_keeper_allow_publishing_html($duty)
     }
 
     if (in_array('apply', $duty['areas'], true)) {
-        $html .= '<p class="pg-text-meta mb-0">' . h(lang('Texts of pages, products, files and offers from before this version, and those an import or a feed brought, I take as the site\'s own.')) . '</p>';
+        $html .= '<p class="pg-text-meta mb-0">' . h(lang('I take texts of pages, products, files and offers from before this version as the site\'s own. What an import or a feed brings from now on is read as another hand\'s until your team writes it anew.')) . '</p>';
     }
 
     if (in_array($duty['areas']['records'] ?? 'off', array('propose', 'apply'), true)) {

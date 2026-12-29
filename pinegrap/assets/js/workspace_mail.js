@@ -2320,8 +2320,12 @@
         // After a change made in the pane (status, holder, a cancelled
         // reminder) the list is asked again as the address filters it, its
         // first page: a conversation that no longer matches leaves it, one
-        // that matches again comes back, the open one stays marked.
+        // that matches again comes back, the open one stays marked. Only the
+        // list asked for last is drawn.
+        var listTurn = 0;
+
         function refresh() {
+            var turn = ++listTurn;
             var data = { whole: '1', conversation: String(current || 0) };
 
             new URLSearchParams(window.location.search).forEach(function (value, key) {
@@ -2333,7 +2337,7 @@
             h.api('ws_mail_rows', data).then(function (result) {
                 var list = root.querySelector('.ws-mail-list');
 
-                if (list && typeof result.list === 'string') {
+                if (turn === listTurn && list && typeof result.list === 'string') {
                     list.innerHTML = result.list;
                 }
             }).catch(function (error) {
@@ -2358,6 +2362,7 @@
             // A read can hold the request for many seconds: the button says
             // it is working until the answer comes.
             var label = button.innerHTML;
+            var turn = listTurn;
 
             function done() {
                 button.disabled = false;
@@ -2381,7 +2386,11 @@
                     line.hidden = false;
                 }
 
-                if (result.list && list) {
+                // A change made while the boxes were read may not be in
+                // this list: it is asked again.
+                if (result.list && list && turn !== listTurn) {
+                    refresh();
+                } else if (result.list && list) {
                     list.innerHTML = result.list;
                 }
 

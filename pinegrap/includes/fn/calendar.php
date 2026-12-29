@@ -2725,6 +2725,8 @@ function get_calendar_event($event_id, $recurrence_number)
         'full_description' => $full_description,
         'notes_content' => $notes_content,
         'all_day' => $all_day,
+        'show_start_time' => $show_start_time,
+        'show_end_time' => $show_end_time,
         'start_date' => $start_date,
         'end_date' => $end_date,
         'start_date_and_time' => $start_date_and_time,

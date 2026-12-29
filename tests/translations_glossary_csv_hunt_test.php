@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/engines.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/context.php');
@@ -56,7 +58,7 @@ function test_translations_csv_export_cell_ending_in_backslash()
 	rewind($handle);
 	$rows = array();
 
-	while (($row = fgetcsv($handle, 0, ';', '"', '\\')) !== false) {
+	while (($row = pg_csv_row_read($handle, ';')) !== false) {
 		$rows[] = $row;
 	}
 
@@ -77,7 +79,7 @@ function translations_glossary_csv_hunt_rows($csv)
 	$handle = pg_tr_csv_import_open($csv, $delimiter);
 	$rows = array();
 
-	while (($row = fgetcsv($handle, 0, $delimiter, '"', '\\')) !== false) {
+	while (($row = pg_csv_row_read($handle, $delimiter)) !== false) {
 		$rows[] = $row;
 	}
 

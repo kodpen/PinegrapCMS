@@ -14575,6 +14575,13 @@ html.pg-is-leaving * { cursor: progress !important; }
 .pg-set-fold-item + .pg-set-fold-item {
   border-top: 1px solid var(--pg-border-color-translucent);
 }
+/* A pane whose rows stand in groups: a list a group under its label. */
+.pg-set-fold-group + .pg-set-fold-group {
+  margin-top: 20px;
+}
+.pg-set-fold-group > .pg-group-label {
+  margin: 0 2px 8px;
+}
 .pg-set-fold-item.is-open {
   background: color-mix(in srgb, var(--pg-accent) 3%, transparent);
 }
@@ -41897,15 +41904,22 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
     flex: 0 0 auto;
   }
   /* The bar is one row: the cross, the count, then Select all and the
-     tools, which never wrap. Select all shortens its label with an
-     ellipsis where the row is short (320 px, a larger text size); the
-     cross, the count and the tools keep their width. A list with no bulk
-     action draws its selected bar so too. */
+     tools, which never wrap. Where the row is too short for its label
+     (a longer language, 320 px, a larger text size) Select all is its icon
+     alone, never a cut word; only when that is not enough does the count
+     end in an ellipsis. The cross and the tools keep their width. A list
+     with no bulk action draws its selected bar so too. */
   .pg-list-table-bar {
     flex-wrap: nowrap;
   }
-  .pg-list-table-bar > :is(.pg-list-table-clear, .pg-list-table-count, .pg-list-table-undo, .pg-list-table-tools) {
+  .pg-list-table-bar > :is(.pg-list-table-clear, .pg-list-table-undo, .pg-list-table-tools) {
     flex: 0 0 auto;
+  }
+  .pg-list-table-bar > .pg-list-table-count {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .pg-list-table-count:not(:empty) {
     padding-inline: 2px 10px;
@@ -41914,14 +41928,25 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   .pg-list-table-actions:empty {
     display: none;
   }
+  /* The icon fills the button's height, so a label that does not fit
+     beside it goes to a second line outside the button: not seen, still the
+     button's name for a screen reader. */
   .pg-list-table-bar > .pg-list-table-all {
-    flex: 0 1 auto;
-    min-width: 0;
+    flex: 0 1000 auto;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    row-gap: 0;
+    min-width: 36px;
+    overflow: hidden;
+  }
+  .pg-list-table-bar > .pg-list-table-all > .bi {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    height: 100%;
   }
   .pg-list-table-bar > .pg-list-table-all > .pg-btn-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    flex: 0 0 auto;
     white-space: nowrap;
   }
   .pg-list-table-bar > .pg-list-table-tools {
@@ -41945,7 +41970,7 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   }
   /* On that second row Select all starts from nothing, so the row never
      breaks before the tools; it grows back to its own width where it has
-     room and shortens its label where it has not. */
+     room and is its icon alone where it has not. */
   .pg-list-table-bar:not(.is-empty):has(> .pg-list-table-actions:not(:empty)) > .pg-list-table-all {
     flex: 1 1 0%;
     max-width: max-content;

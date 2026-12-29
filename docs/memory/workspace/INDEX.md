@@ -981,6 +981,7 @@
 - quiet-hours-hunt.md: Bug hunt of quiet hours (2026-12-17): what was fixed (zone, send-time hold, a broken zone name), what read clean, what was left
 - quiet-hours-push-pending.md: Inside a person's quiet hours another push waking the device does not draw the held Workspace lines as banners (#13837): pg_panel_push_held() in the push pending list
 - quiet-hours.md: A person's quiet hours (#9844, #9862): set in a channel's Notifications or from a team devices session, ws_profiles.quiet_hours, the rule pg_quiet_hours_left() reads, the person's own only [decision: decisions-made-schema-22.md, decisions-made-workspace-35.md]
+- read-not-tried-hunt.md: Bug hunt on a sandbox of what two hunts of 2026-12-29 only read: requests that fail or answer late in the Workspace, the assistant and the image editor, and runs and Undo of bulk cards (#23528)
 - read-receipt-ask-again.md: Read receipts in the Workspace after a message is edited ("before the change" in the Who has read it list, the Ask again button) and the reminder of somebody who joined the channel later [decision: here]
 - read-receipt-late-joiner.md: Read receipts in the Workspace: who joined a channel after the request and never answered is reminded only of requests of the last 14 days (WS_ACK_LATE_DAYS), by the reminder, Ask again and the API [decision: here]
 - reader-other-time-zone-hunt.md: Which day is the site's and which the reader's in the Workspace, and the bug hunt of a colleague in another time zone than the site (2026-12-28, #22625): what was fixed, read clean and left

@@ -185,14 +185,38 @@ function test_order_campaign_mails_language_preferences_line()
 	$run === null || pg_assert_same(array(
 		'E-Mail-Einstellungen aktualisieren oder abmelden',
 		'Update email preferences or unsubscribe',
-		'Actualizar las preferencias de correo o darse de baja',
+		'Update email preferences or unsubscribe',
 		'E-Mail-Einstellungen aktualisieren oder abmelden',
-	), $run, 'the order\'s language, the request\'s without an order');
+	), $run, 'the order\'s language, the site\'s without an order: the job\'s own is the panel\'s');
 
 	foreach (array('/email_campaign_job.php', '/send_email_campaign.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
 		pg_assert_contains('pg_auto_campaign_preferences_label(', $source, $file);
 		pg_assert_false(strpos($source, "lang('Update email preferences or unsubscribe')"), $file . ': not the sender\'s language');
+	}
+}
+
+// The commercial footer of a campaign made in a Spanish panel, of a visitor's
+// German page and of a flow's e-mail box.
+function test_order_campaign_mails_language_footer_without_an_order()
+{
+	$script = <<<'PHP'
+require_once($pg_dir . '/includes/workspace/flow_mail_campaign.php');
+require_once($pg_dir . '/includes/workspace/flow_mail_person.php');
+$out[] = '';
+$out[] = ws_flow_mail_unsubscribe_footer('Hi', 'plain_text', 'p');
+$out[] = lang('Save');
+PHP;
+
+	$run = order_campaign_mails_language_test_run($script);
+	$run === null || pg_assert_same("Hi\n\nUpdate email preferences or unsubscribe:\np", $run[1] ?? $run, 'a flow\'s mail from the panel or the job');
+	$run === null || pg_assert_same('Guardar', $run[2], 'the panel keeps its Spanish');
+
+	$run = order_campaign_mails_language_test_run('$out[] = pg_mail_commercial_content_html(array("name" => "Shop", "address_1" => "", "address_2" => "", "city" => "", "state" => "", "zip_code" => "", "country" => ""), "p");');
+	$run === null || pg_assert_contains('>Update email preferences</a> or <a', $run[0] ?? '', 'an HTML footer from the panel');
+
+	foreach (array('includes/fn/email_campaign_create.php', 'includes/fn/campaign_present_text.php', 'includes/fn/mail.php') as $file) {
+		pg_assert_contains("pg_site_lang(function () { return lang('View this email at our site'); }, true)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }
 

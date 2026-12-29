@@ -8,7 +8,7 @@ description: The alerts section of the Visitors overview (includes/visitors/aler
 - The section is always drawn (`pg_visitors_alerts_section()`): with no rule firing it holds one `pg_visitors_empty()` line, "No alerts for this period." (PR #14763, issue #14749). It returned `''` before, so the Visitors menu's "Alerts" entry (`visitors.php#alerts`, `output_menu()`) jumped nowhere on a quiet period such as the default Last 7 Days. `tests/visitors_alerts_test.php` checks `id="alerts"` with and without a firing rule.
 - Rules, each a pure function over figure arrays (`tests/visitors_alerts_test.php`):
   - visits down by more than 30 % (`PG_VISITORS_ALERTS_DROP`), at least 50 visits before → `#traffic`;
-  - a landing page that lost more than half its visits, at least 50 before; names folded by case, `''` and `/` one home page; the three largest losses → `#content`;
+  - a landing page that lost more than half its visits, at least 50 before; names folded by case, `''` and `/` one home page; the three largest losses → `#content_section`;
   - with `ECOMMERCE`, the conversion rate (completed orders over visits) under half of before, at least 5 orders and 50 visits before → `#conversions`;
   - Google clicks down by more than 30 %, at least 50 before → `#google`;
   - a page that lost more than half its Google clicks, at least 20 before; three at most → `#pages` when that section exists, else `#google`;

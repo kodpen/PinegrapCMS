@@ -108,3 +108,12 @@ function test_volunteer_coordinator_pause_gives_up_coming_places()
 	pg_assert_contains("name=\"submit_pause_person\" value=\"' . (int) \$vp_person['id'] . '\" class=\"pg-button pg-button-quiet\" data-confirm-content=", $page, 'Pause asks first');
 	pg_assert_contains("Their coming shifts are given up and go to the waitlist.", $page);
 }
+
+function test_volunteer_without_a_name_is_named_by_the_address()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_signup.php');
+	$move = substr($source, (int) strpos($source, 'function _pg_volunteer_self_move('), 900);
+
+	pg_assert_contains("\$volunteer['name'] = _pg_volunteer_row_name(\$volunteer);", $move, 'the coordinator\'s e-mail and the log line name somebody');
+	pg_assert_same('ada@example.com', _pg_volunteer_row_name(array('first_name' => '', 'last_name' => '', 'business_country' => '', 'email_address' => 'ada@example.com')));
+}

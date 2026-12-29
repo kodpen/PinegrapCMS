@@ -14581,7 +14581,7 @@
                     state.flow.variables = data.variables || [];
                     announce(t('fl_var_corrected', item.name));
                     draw();
-                }).catch(function () {});
+                }).catch(K.fail);
             });
         }
 

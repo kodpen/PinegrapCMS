@@ -1012,10 +1012,18 @@ $(function () {
             return;
         }
 
-        Array.prototype.forEach.call(list.children, function (other) {
-            if (other.classList.contains('pg-set-fold-item')) {
-                setOpen(other, other === item);
-            }
+        // A pane in groups (pg_settings_fold_groups()) holds a list a group;
+        // one row is open over all of them.
+        var group = list.parentNode;
+        var groups = (group && group.classList && group.classList.contains('pg-set-fold-group')) ? group.parentNode : null;
+        var lists = groups ? groups.querySelectorAll(':scope > .pg-set-fold-group > .pg-set-fold') : [list];
+
+        Array.prototype.forEach.call(lists, function (one) {
+            Array.prototype.forEach.call(one.children, function (other) {
+                if (other.classList.contains('pg-set-fold-item')) {
+                    setOpen(other, other === item);
+                }
+            });
         });
     };
 

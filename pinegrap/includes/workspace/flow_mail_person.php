@@ -572,7 +572,8 @@ function ws_flow_mail_unsubscribe_footer($body, $format, $url, $organization = '
         return (string) $body;
     }
 
-    $label = lang('Update email preferences or unsubscribe');
+    // The reader's line: a member of staff or the job sends it.
+    $label = pg_site_lang(function () { return lang('Update email preferences or unsubscribe'); }, true);
 
     if ($format === 'html') {
         $footer = '<p style="font-size:12px;color:#666">' . (($organization !== '') ? h($organization) . (((string) $url !== '') ? '<br>' : '') : '')

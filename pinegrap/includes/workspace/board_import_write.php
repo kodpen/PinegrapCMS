@@ -283,6 +283,7 @@ function ws_board_import_progress_save($stage, $progress)
 
     if (@file_put_contents($temp, $json) === false) {
         ws_note_import_log_failure('writing the board import progress');
+        @unlink($temp);
 
         return false;
     }

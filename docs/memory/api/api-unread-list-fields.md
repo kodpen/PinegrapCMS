@@ -13,6 +13,8 @@ description: A field the site API does not read inside an item of a list is name
 - A flow's `warnings` are objects, so its handlers put in a row of code `unread_field` themselves (`ws_api_flow_answer_unread()`).
 - At most five names, each cut to 40 characters, anything but letters, digits, space, `_ . -` written `?`; the rest are counted. Values are never repeated.
 
+- The OpenAPI document declares `warnings` in one place, `api_openapi_with_warnings()` in `openapi.php`: every write with such a list and every update (PR #23519), in an `allOf` beside the answer's object. A route names `warnings` itself only when its handler gives some (#23512).
+
 ## Which lists does it cover?
 - Every list parameter whose `of` is a field map, lists of objects inside its items too. One rule, `api_unread_fields()` in `includes/api/router.php`, called by `api_validate_input()`; `api_send()` adds the note to a success before the MCP hook and the Idempotency-Key's record. A new endpoint needs nothing.
 - So an `of` map must name every field the handler reads. Where it cannot, since the fields depend on the item's `op`, the parameter carries `'more_fields' => true` and is passed over: `POST /design/pages/{id}/proposals`, the canvas edits, `changes` where a flow draft's `data` is read.
@@ -22,4 +24,4 @@ description: A field the site API does not read inside an item of a list is name
 - ERP document lines, stock counts and minimums, offers, cart quotes, product attribute options, drawings, office paragraphs, agent report windows and `POST /batch` entries: 422 as before. A refusal carries no note.
 
 ## Where is it tested?
-- `tests/api_unread_fields_test.php`.
+- `tests/api_unread_fields_test.php`; the declaration by a walk of all routes in `tests/api_answer_sent_back_test.php`.

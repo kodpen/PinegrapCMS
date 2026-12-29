@@ -543,7 +543,8 @@ function pg_list_excel_level_types(array $cells, array $levels)
 /**
  * One CSV cell as a workbook cell. A number, money or date column whose cell
  * is not one stays text. Text loses the CSV's formula guard: a workbook's
- * text cell is never a formula.
+ * text cell is never a formula. A text that itself starts with an apostrophe
+ * and a sign keeps the guard, because an import takes one apostrophe off.
  *
  * @param string $value
  * @param string $type      'number', 'money', 'date' or 'text'
@@ -580,7 +581,9 @@ function pg_list_excel_cell($value, $type, $delimiter, $date_format)
         }
     }
 
-    return pg_list_excel_text(pg_csv_formula_unguard($value));
+    $text = pg_csv_formula_unguard($value);
+
+    return pg_list_excel_text((pg_csv_formula_unguard($text) === $text) ? $text : $value);
 }
 
 /**

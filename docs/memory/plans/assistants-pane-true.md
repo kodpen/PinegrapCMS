@@ -31,6 +31,7 @@ description: Plan assistants-pane, what must be true: lines a test can count in 
 ## What must be true of the keeper's row and the strip?
 - The row: quiet buttons only; no duty, permission or report field in the pane.
 - The strip: drawn once, inside the greeting card, after its last part; one button; nothing read from the database when the viewer is no administrator or the keeper is not offered.
+- A paused keeper never reads "Set up the Site keeper", in the row or the strip; no bar on a day whose allowance cannot be read.
 - The dashboard's speed with the strip is the step's last check (`workflow/new-page-speed-check.md`).
 
 ## What does not change?

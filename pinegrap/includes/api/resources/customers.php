@@ -1633,6 +1633,20 @@ function api_customer_schema() {
 
 }
 
+// What a create answers with: the customer, and the group it was filed in
+// (api_customer_create_group_or_fail()), null for none. Only the create says
+// it: a customer may be in several groups later. Pure.
+function api_customer_created_present($customer, $group) {
+
+	return $customer + array('contact_group_id' => ($group !== null) ? (int)$group['id'] : null);
+
+}
+
+function api_customer_created_schema() {
+
+	return api_customer_schema() + array('contact_group_id' => 'integer?');
+
+}
 
 // The columns a write may set, by the name the endpoint uses for them. The read
 // side presents one phone from three columns and the business address as "the"
@@ -1916,7 +1930,7 @@ function api_customers_create($params) {
 
 	}
 
-	api_ok(api_customer_present(api_customer_rows_exemptions(array($row))[0]), 201);
+	api_ok(api_customer_created_present(api_customer_present(api_customer_rows_exemptions(array($row))[0]), $group), 201);
 
 }
 
