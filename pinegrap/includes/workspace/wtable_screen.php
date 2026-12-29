@@ -356,9 +356,10 @@ function ws_wtable_screen_decimals_kept($column)
  *
  * @param array $columns column id => column
  * @param array $typed   column id => the field's value as posted
+ * @param bool  $named   each figure led by its column's name; false under the cell itself
  * @return string
  */
-function ws_wtable_screen_rounded_text($columns, $typed)
+function ws_wtable_screen_rounded_text($columns, $typed, $named = true)
 {
     $lines = array();
     $raise = false;
@@ -377,13 +378,14 @@ function ws_wtable_screen_rounded_text($columns, $typed)
             continue;
         }
 
-        $lines[] = lang(array('string' => '{var:1} was saved as {var:2}: the column\'s Decimals is set to {var:3}.', 'vars' => array((string) $column['name'], ws_wtable_screen_cell_text($column, $check['value']), $decimals)));
+        $lines[] = ($named ? $column['name'] . ': ' : '')
+            . lang(array('string' => 'Rounded to {var:1} (Decimals: {var:2}).', 'vars' => array(ws_wtable_screen_cell_text($column, $check['value']), $decimals)));
         $most = ($column['type'] === 'money') ? 3 : 6;
         $raise = $raise || ($decimals < $most);
     }
 
     if ($raise) {
-        $lines[] = lang('To keep more decimals, raise it under Columns.');
+        $lines[] = lang('To keep more, raise Decimals under Columns.');
     }
 
     return implode(' ', $lines);

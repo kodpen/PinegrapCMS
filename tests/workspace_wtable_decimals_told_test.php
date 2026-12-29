@@ -60,22 +60,25 @@ function workspace_wtable_decimals_told_part($file, $from, $to)
 // A figure with more decimals than its column keeps is told with what was kept.
 function test_workspace_wtable_decimals_told_kept_figure()
 {
-	$raise = ' To keep more decimals, raise it under Columns.';
+	$raise = ' To keep more, raise Decimals under Columns.';
 
-	pg_assert_same("Weight was saved as 7: the column's Decimals is set to 0." . $raise, workspace_wtable_decimals_told('number', array(), '6,5'), 'a Number column keeps none unless told');
-	pg_assert_same("Weight was saved as 6,6: the column's Decimals is set to 1." . $raise, workspace_wtable_decimals_told('number', array('decimals' => 1), '6,55'));
-	pg_assert_same("Weight was saved as 6.6: the column's Decimals is set to 1." . $raise, workspace_wtable_decimals_told('number', array('decimals' => 1), '6.55', false), 'the site writes a dot');
-	pg_assert_same("Weight was saved as 7: the column's Decimals is set to 0." . $raise, workspace_wtable_decimals_told('number', array(), '6.5'), 'the other decimal sign');
+	pg_assert_same("Weight: Rounded to 7 (Decimals: 0)." . $raise, workspace_wtable_decimals_told('number', array(), '6,5'), 'a Number column keeps none unless told');
+	pg_assert_same("Weight: Rounded to 6,6 (Decimals: 1)." . $raise, workspace_wtable_decimals_told('number', array('decimals' => 1), '6,55'));
+	pg_assert_same("Weight: Rounded to 6.6 (Decimals: 1)." . $raise, workspace_wtable_decimals_told('number', array('decimals' => 1), '6.55', false), 'the site writes a dot');
+	pg_assert_same("Weight: Rounded to 7 (Decimals: 0)." . $raise, workspace_wtable_decimals_told('number', array(), '6.5'), 'the other decimal sign');
+
+	$columns = array(7 => array('id' => 7, 'name' => 'Weight', 'type' => 'number', 'options' => array()));
+	pg_assert_same('Rounded to 7 (Decimals: 0).' . $raise, ws_wtable_screen_rounded_text($columns, array(7 => '6.55'), false), 'under the cell itself its column needs no name');
 
 	$money = workspace_wtable_decimals_told('money', array('decimals' => 2, 'currency' => 'TRY'), '12,345');
-	pg_assert_contains('Weight was saved as 12,3', $money);
-	pg_assert_contains("Decimals is set to 2." . $raise, $money);
+	pg_assert_contains('Weight: Rounded to 12,3', $money);
+	pg_assert_contains("(Decimals: 2)." . $raise, $money);
 }
 
 // A column at its most decimals is not told to be raised.
 function test_workspace_wtable_decimals_told_at_the_most()
 {
-	pg_assert_same("Weight was saved as 0,123457: the column's Decimals is set to 6.", workspace_wtable_decimals_told('number', array('decimals' => 6), '0,1234567'));
+	pg_assert_same("Weight: Rounded to 0,123457 (Decimals: 6).", workspace_wtable_decimals_told('number', array('decimals' => 6), '0,1234567'));
 }
 
 // A figure that loses nothing says nothing.
@@ -127,7 +130,7 @@ function test_workspace_wtable_decimals_told_places()
 {
 	$screen = '/workspace_wtables.php';
 	pg_assert_contains('ws_wtable_screen_rounded_text(', workspace_wtable_decimals_told_part($screen, "case 'row_cell':", 'exit;'), 'a cell of the grid');
-	pg_assert_contains('$liveform->add_notice(h($rounded));', workspace_wtable_decimals_told_part($screen, "if ((\$action === 'row_save') && \$result['ok']) {", 'go($back);'), 'the row drawer, a new row and a kept one');
+	pg_assert_contains('$liveform->add_warning(h($rounded));', workspace_wtable_decimals_told_part($screen, "if ((\$action === 'row_save') && \$result['ok']) {", 'go($back);'), 'the row drawer, a new row and a kept one: a warning, as the head swallows a save\'s notice');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_wtable_grid.js');
 	pg_assert_contains('if ((!answer.ok || answer.rounded) && cell) {', $js, 'the note under the cell is seen, not only read out');

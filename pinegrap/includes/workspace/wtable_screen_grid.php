@@ -879,6 +879,11 @@ function ws_wtable_grid_style()
         max-width: 24rem;
         white-space: normal;
     }
+    /* Narrower than its column, a figure still ends at the edge of its cell. */
+    .ws-wt-grid td.text-end > .ws-wt-cell,
+    .ws-wt-grid td.text-end > .ws-wt-cell-note {
+        margin-inline-start: auto;
+    }
     .ws-wt-col-button {
         display: inline-flex;
         align-items: center;

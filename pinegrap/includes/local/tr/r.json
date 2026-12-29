@@ -2940,6 +2940,7 @@
     "Rounded inset": "Yuvarlak içe çekme",
     "Rounded speech bubble": "Yuvarlak konuşma balonu",
     "Rounded square": "Yuvarlak kare",
+    "Rounded to {var:1} (Decimals: {var:2}).": "{var:1} olarak yuvarlandı (Ondalık: {var:2}).",
     "Rounded type, big soft corners, soft layered shadows, no card outline.": "Yuvarlak hatlı yazı, büyük yumuşak köşeler, katmanlı yumuşak gölgeler, çerçevesiz kartlar.",
     "Rounder parts (Workspace)": "Daha yuvarlak parçalar (Workspace)",
     "Rounding": "Yuvarlama",
