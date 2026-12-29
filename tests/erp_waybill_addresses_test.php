@@ -105,6 +105,16 @@ function test_erp_waybill_addresses_preorder_last()
 	pg_assert_contains('Pre-order, ships from', $step['reason'], 'and says what it waits for');
 }
 
+// The address is asked for from outside the lines: inside them order_items is
+// the condition's own table, and every address would answer for the others.
+function test_erp_waybill_addresses_preorder_query()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
+	$reader = substr($source, (int) strpos($source, 'function erp_waybill_addresses_preorder('), 2000);
+	pg_assert_contains('INNER JOIN order_items ON order_items.ship_to_id = ship_tos.id', $reader);
+	pg_assert_contains('pg_preorder_address_waits_sql($today, $active) ', $reader);
+}
+
 // An address no goods go to is not one that waits for a note.
 function test_erp_waybill_addresses_without_goods()
 {

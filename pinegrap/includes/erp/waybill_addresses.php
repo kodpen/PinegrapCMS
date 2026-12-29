@@ -167,11 +167,12 @@ function erp_waybill_addresses_preorder(array $order_ids)
     $days = array();
 
     foreach ((array) db_items("SELECT order_items.ship_to_id, MAX(" . pg_preorder_line_day_sql() . ") AS day
-        FROM order_items
+        FROM ship_tos
+        INNER JOIN order_items ON order_items.ship_to_id = ship_tos.id
         LEFT JOIN products ON products.id = order_items.product_id
-        WHERE order_items.order_id IN (" . implode(', ', $order_ids) . ") AND order_items.ship_to_id > 0" . $active . "
+        WHERE ship_tos.order_id IN (" . implode(', ', $order_ids) . ")" . $active . "
             AND " . pg_preorder_line_waits_sql($today) . "
-            AND " . pg_preorder_address_waits_sql($today, $active, 'order_items.ship_to_id') . "
+            AND " . pg_preorder_address_waits_sql($today, $active) . "
         GROUP BY order_items.ship_to_id") as $row) {
         $days[(int) $row['ship_to_id']] = substr((string) $row['day'], 0, 10);
     }
