@@ -236,6 +236,25 @@ function test_erp_hours_list_prints_only_what_was_chosen()
 	pg_assert_true(strpos($whole, '{{') === false);
 }
 
+// The list says the same taxes as the invoice it goes with.
+function test_erp_hours_list_names_the_second_tax_apart()
+{
+	$list = erp_hours_list_rows(array(pg_test_hours_entry(1, 4, 2, 95, '2026-12-28')), array(pg_test_hours_line('task4', '1.5833', 250000)));
+	$document = array('label' => array('vat_total' => 'Calculated VAT', 'tax2' => 'Bar levy', 'grand_total' => 'Grand Total'));
+	$invoice = array('currency' => '', 'subtotal' => 395825, 'discount_total' => 0, 'tax_total' => 98957, 'tax2_total' => 19792, 'withholding_total' => 0, 'grand_total' => 494782);
+	$totals = function ($invoice) use ($list, $document) {
+		return array_column(erp_hours_list_view($document, $list, array(), $invoice, array('names' => false, 'rates' => true))['invoice_totals'], 'amount', 'caption');
+	};
+	$money = function ($amount) {
+		return erp_money_out_currency($amount, '');
+	};
+
+	pg_assert_same(array('Calculated VAT' => $money(79165), 'Bar levy' => $money(19792), 'Grand Total' => $money(494782)), $totals($invoice), 'Each tax stands alone, as on the invoice');
+
+	unset($invoice['tax2_total']);
+	pg_assert_same(array('Calculated VAT' => $money(98957), 'Grand Total' => $money(494782)), $totals($invoice), 'One tax has one row');
+}
+
 // A design saved before the list was there gets its link beside the PDF's.
 function test_erp_hours_list_has_a_link_on_my_invoices()
 {

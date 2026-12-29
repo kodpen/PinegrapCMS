@@ -243,8 +243,16 @@ function erp_hours_list_view($document, $list, $names, $invoice, $options)
     if ($rates) {
         $withheld = (int) ($invoice['withholding_total'] ?? 0);
         $other = (int) $invoice['subtotal'] - (int) $invoice['discount_total'] - $list['amount'];
+        // tax_total holds both taxes; the invoice names each on its own line.
+        $tax2 = (int) ($invoice['tax2_total'] ?? 0);
+        $steps = array(
+            array($label['other'], $other),
+            array($document['label']['vat_total'] ?? '', (int) $invoice['tax_total'] - $tax2),
+            array($document['label']['tax2'] ?? '', $tax2),
+            array($document['label']['withholding'] ?? '', -$withheld),
+        );
 
-        foreach (array(array($label['other'], $other), array($document['label']['vat_total'] ?? '', (int) $invoice['tax_total']), array($document['label']['withholding'] ?? '', -$withheld)) as $total) {
+        foreach ($steps as $total) {
             if ($total[1] !== 0) {
                 $totals[] = array('caption' => $total[0], 'amount' => $money($total[1]));
             }
