@@ -22,14 +22,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
 function _erp_overdue_customers_ran($more = '')
 {
 	$scene = '
-		$orders = array(array("id" => 90, "paid_at" => 5, "gift_card_short" => 0));
+		$orders = array(array("id" => 90, "paid_at" => 5, "gift_card_short" => 0), array("id" => 91, "status" => "cancelled", "paid_at" => 0));
 		$site["refuse"] = array("account7@example.test");
 		$rows = array(
 			document(1, 1), document(2, 1, array("open" => 2500, "money_left" => 500, "money_held" => 2000, "held_deposits" => array("USD" => 700))),
 			document(3, 2, array("currency" => "EUR", "phase" => "second", "notified_at" => 100, "customer_notified_at" => 100)), document(4, 2),
 			document(5, 3, array("customer_wanted" => false)), document(6, 4, array("account_email" => "none")),
 			document(7, 5, array("customer_notified_at" => 9)), document(8, 6, array("order_id" => 90)), document(9, 7),
-			document(10, 8, array("money_left" => 0)),
+			document(10, 8, array("money_left" => 0)), document(11, 9, array("order_id" => 91, "order_cancelled" => true)),
 		);' . $more;
 	$lines = array();
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/erp_overdue_customers_run.php') . ' ' . escapeshellarg($scene) . ' 2>&1', $lines);
@@ -45,7 +45,7 @@ function _erp_overdue_customers_did($ran, $what)
 }
 
 // Passed over: no wish to be written to, no address, already mailed at this
-// notice, the order paid, covered by the money on the account.
+// notice, the order paid or cancelled, covered by the money on the account.
 function test_erp_overdue_customer_account_who_and_what_is_stamped()
 {
 	$ran = _erp_overdue_customers_ran();
@@ -58,6 +58,17 @@ function test_erp_overdue_customer_account_who_and_what_is_stamped()
 		"UPDATE erp_invoices SET customer_notified_at = '1764800000' WHERE id IN (3,4)",
 	), _erp_overdue_customers_did($ran, 'db'));
 	pg_assert_same(array('text', 'email', 'wait', 'db', 'email', 'wait', 'db', 'email', 'wait'), array_map('key', $ran['did']), 'the text first, the wait before each stamp');
+}
+
+function test_erp_overdue_customer_account_the_shop_reads_a_cancelled_order()
+{
+	$rows = explode('</tr>', _erp_overdue_customers_ran()['digest']);
+	$told = array_filter($rows, function ($row) {
+		return strpos($row, 'Its order was cancelled: the customer is not reminded of it.') !== false;
+	});
+
+	pg_assert_same(1, count($told));
+	pg_assert_contains('INV-11<', reset($told));
 }
 
 function test_erp_overdue_customer_account_the_letter()

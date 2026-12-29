@@ -1207,7 +1207,7 @@ function erp_invoice_issue($invoice_id, $created_by = 0, $zero_price_ok = false,
     // issued to it meanwhile is counted; it comes after the series lock, the
     // order an order's invoice takes the two in.
     if (($direction === 'sales') && function_exists('erp_credit_refusal_locked')
-        && (($refusal = erp_credit_refusal_locked((int) $invoice['account_id'], (int) $grand_total_base)) !== '')) {
+        && (($refusal = erp_credit_refusal_locked((int) $invoice['account_id'], erp_credit_adding($invoice, (int) $totals['grand_total'], (int) $grand_total_base))) !== '')) {
         erp_tx_rollback();
         return $fail($refusal);
     }

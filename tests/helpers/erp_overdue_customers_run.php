@@ -73,4 +73,4 @@ define('ERP_OVERDUE_NOTIFY_CUSTOMER', $site['switch']);
 define('ECOMMERCE_EMAIL_ADDRESS', $site['sender']);
 pg_test_functions_define(array('includes/erp/notify.php' => array('erp_overdue_notify_customers')));
 $result = erp_overdue_notify_customers($rows, 1764800000);
-echo json_encode(array('result' => $result, 'did' => $did), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+echo json_encode(array('result' => $result, 'did' => $did, 'digest' => erp_overdue_notify_table_html($rows, true, false)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

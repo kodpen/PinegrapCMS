@@ -188,7 +188,7 @@ function ws_erp_invoice_issue_refusal($invoice, $built)
 
     $total = (int) $built['totals']['grand_total'];
 
-    return erp_credit_refusal($account, ($currency === $base) ? $total : (int) erp_home_value($total, $rate));
+    return erp_credit_refusal($account, erp_credit_adding($invoice, $total, ($currency === $base) ? $total : (int) erp_home_value($total, $rate)));
 }
 
 /**

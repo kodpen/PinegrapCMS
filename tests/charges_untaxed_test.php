@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_order.php');
 
 // The goods lines of an order as erp_order_charge_lines() takes them, each
 // rate's tax on the sum of its lines.
@@ -29,7 +30,7 @@ function charges_untaxed_test_goods(array $lines, $step = 1)
 
 	foreach ($lines as $key => $line) {
 		$goods[$key] = array('line_total' => $line['amount'], 'discount_amount' => 0, 'tax_rate' => (float) $line['rate'], 'tax_total' => $taxes[$key])
-			+ (isset($line['apart']) ? array('apart' => $line['apart']) : array());
+			+ array_intersect_key($line, array('apart' => 0, 'unsent' => 0));
 	}
 
 	return $goods;
@@ -331,4 +332,87 @@ function test_charges_untaxed_recipients_apart()
 	pg_assert_same(array(), pg_order_recipients_apart(array($line(4, 'DE', '0.000'), $line(5, 'DE', '19.000')), 'DE'), 'a book of 0 % at home');
 	pg_assert_same(array(), pg_order_recipients_apart(array($line(4, 'FR', '0.000'), $line(4, 'FR', '20.000')), 'DE'), 'one taxed line');
 	pg_assert_same(array(), pg_order_recipients_apart(array($line(4, 'CH', null), $line(5, 'DE', '19.000')), 'DE'), 'no rate kept');
+}
+
+// Cloth of 18.60 at 9 % beside a gift card of 25.00 that is sent to nobody:
+// the whole shipping of 6.95 is the cloth's, 6.37 and 0.58 with the tax taken on
+// the sum of the two. The surcharge stays shared by the whole order.
+function test_charges_untaxed_shipping_is_shared_by_the_lines_that_are_sent()
+{
+	$lines = array(array('amount' => 1860, 'rate' => 9), array('amount' => 2500, 'rate' => 0, 'unsent' => true));
+	$charges = array('shipping' => 695, 'surcharge' => 300);
+	$by_rate = function (array $lines, $name) use ($charges) {
+		$invoice = erp_order_charge_lines(charges_untaxed_test_goods($lines), array($name => array($name, $charges[$name])), true)[$name];
+		$sums = array();
+
+		foreach ($invoice as $line) {
+			$sums[(string) (float) $line['tax_rate']] = array($line['line_total'], $line['tax_total']);
+		}
+
+		ksort($sums);
+
+		return $sums;
+	};
+	$all = $lines;
+	unset($all[1]['unsent']);
+
+	pg_assert_same(array('9' => array(637, 58)), $by_rate($lines, 'shipping'));
+	pg_assert_same(array('0', '9'), array_map('strval', array_keys($by_rate($all, 'shipping'))), 'an order of before, or one with no recipient');
+	pg_assert_same($by_rate($all, 'surcharge'), $by_rate($lines, 'surcharge'));
+
+	// The checkout settles the same shipping as the invoice, and the tax the
+	// order's page names is the invoice's.
+	pg_assert_same(array('shipping' => 695), pg_order_charges_reachable($lines, 0, array('shipping' => 695)));
+	$named = array(array('amount' => 1860, 'rate' => 9.0, 'tax' => 167), array('amount' => 2500, 'rate' => 0.0, 'tax' => 0, 'unsent' => true));
+	pg_assert_same(58, array_sum(pg_order_charge_taxes($named, array('shipping' => 695))));
+
+	// Goods of no price are sent: there is nothing else to share it by.
+	$free = array(array('amount' => 0, 'rate' => 9), array('amount' => 2500, 'rate' => 19, 'unsent' => true));
+	pg_assert_same(array('19'), array_map('strval', array_keys($by_rate($free, 'shipping'))));
+}
+
+function test_charges_untaxed_checkout_and_invoice_meet_beside_a_gift_card()
+{
+	foreach (array(array(9, 0), array(20, 0), array(19, 7), array(8.1, 2.6)) as $rates) {
+		for ($shipping = 500; $shipping < 700; $shipping += 7) {
+			$lines = array(array('amount' => 1860, 'rate' => $rates[0]), array('amount' => 2500, 'rate' => $rates[1], 'unsent' => true));
+			$settled = pg_order_charges_reachable($lines, 0, array('shipping' => $shipping))['shipping'];
+			$invoice = erp_order_charge_lines(charges_untaxed_test_goods($lines), array('shipping' => array('Shipping', $settled)), true)['shipping'];
+			$total = array_sum(array_column($invoice, 'line_total')) + array_sum(array_column($invoice, 'tax_total'));
+			pg_assert_same($settled, $total, $shipping . ' at ' . implode(' and ', $rates));
+		}
+	}
+}
+
+function test_charges_untaxed_lines_sent_to_nobody()
+{
+	$line = function ($id, $rate) {
+		return array('ship_to_id' => $id, 'rate' => $rate);
+	};
+
+	pg_assert_same(array(2), pg_order_lines_unsent(array(1 => $line(4, '9.000'), 2 => $line(0, '0.000'))));
+	pg_assert_same(array(), pg_order_lines_unsent(array(1 => $line(0, '9.000'), 2 => $line(0, '0.000'))), 'nothing is sent');
+	pg_assert_same(array(), pg_order_lines_unsent(array(1 => $line(4, '9.000'), 2 => $line(5, '0.000'))), 'everything is');
+	pg_assert_same(array(), pg_order_lines_unsent(array(1 => $line(4, null), 2 => $line(0, '0.000'))), 'no rate kept');
+}
+
+// From the first such checkout on; an order placed before keeps its shares.
+function test_charges_untaxed_lines_sent_to_nobody_from_the_first_checkout_on()
+{
+	$with = array('ship_tos' => array(array('id' => 4, 'country' => 'DE')),
+		'lines' => array(array('charged_rate' => '19.000'), array('ship_to_id' => 0, 'charged_rate' => '0.000')));
+	$placed = array('status' => 'complete', 'order_date' => 1800000000);
+
+	$cart = charges_untaxed_test_run($with);
+	pg_assert_same(array(2), $cart['unsent']);
+	pg_assert_true($cart['sent_since'] > 0, 'the moment is kept');
+
+	pg_assert_same(array(), charges_untaxed_test_run($with + array('order' => $placed))['unsent'], 'a shop that never held one');
+	pg_assert_same(array(), charges_untaxed_test_run($with + array('order' => $placed, 'kept' => array('shipping_sent_since' => '1800000001')))['unsent'], 'placed before');
+	pg_assert_same(array(2), charges_untaxed_test_run($with + array('order' => $placed, 'kept' => array('shipping_sent_since' => '1800000000')))['unsent'], 'placed since');
+	pg_assert_same(array(), charges_untaxed_test_run($with + array('order' => array('type' => 'marketplace')))['unsent'], 'a marketplace');
+
+	$same = $with;
+	$same['lines'][1]['charged_rate'] = '19.000';
+	pg_assert_same(0, charges_untaxed_test_run($same)['sent_since'], 'one rate: nothing to share');
 }

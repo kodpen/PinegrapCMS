@@ -663,7 +663,8 @@ function pg_tax_report_orders(array $ids)
         $orders[$id]['lines'][(int) $item['id']] = $line;
     }
 
-    // The shipping of a recipient who pays no tax holds none.
+    // The shipping of a recipient who pays no tax holds none, and a line
+    // sent to nobody has no share of it.
     $shipped = array_filter($orders, function ($order) {
         return ($order['parts'] === null) && ((int) ($order['row']['shipping'] ?? 0) > 0);
     });

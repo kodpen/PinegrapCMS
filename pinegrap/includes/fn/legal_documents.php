@@ -426,7 +426,7 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
             'rate' => $line['rate'] ?? null,
             'tax' => (int) round($line['tax'] ?? 0),
             'donation' => !empty($line['donation']),
-        ) + (isset($line['apart']) ? array('apart' => (int) $line['apart']) : array());
+        ) + array_intersect_key($line, array('apart' => 0, 'unsent' => 0));
     }
 
     foreach ($ship_tos as $ship_to) {

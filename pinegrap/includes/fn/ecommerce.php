@@ -6659,10 +6659,12 @@ function pg_order_charge_shares($gross, $groups)
  * it is. Lines without a kept rate leave the charges alone. The shipping of a
  * recipient who pays no tax beside goods that are taxed holds none
  * (pg_order_shipping_apart()): it is set aside, and the rest of the shipping
- * is not shared with that recipient's goods, which are all at 0.
+ * is not shared with that recipient's goods, which are all at 0. Nor is it
+ * shared with the lines sent to nobody ('unsent') beside goods that are sent.
  *
  * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null, 'donation' => bool,
- *                         'apart' => int, on the lines of such a recipient alone],
+ *                         'apart' => int, on the lines of such a recipient alone,
+ *                         'unsent' => true, on the lines pg_order_shipping_apart() marks],
  *                         the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
  * @param array $charges   name => int minor units, tax inside, in the order they are settled
@@ -6705,6 +6707,7 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
     $taxes = pg_tax_lines_by_rule($include, $nets);
     $totals = array();
     $groups = array();
+    $unsent = array();
 
     foreach ($nets as $key => $net) {
         $group = number_format($net['rate'], 3, '.', '');
@@ -6715,7 +6718,12 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
                 $groups[$group] = array('rate' => $net['rate'], 'net' => 0, 'total' => 0);
             }
 
-            $groups[$group]['net'] += pg_line_amount_without_tax($include, $net['amount'], $taxes[$key]);
+            $without_tax = pg_line_amount_without_tax($include, $net['amount'], $taxes[$key]);
+            $groups[$group]['net'] += $without_tax;
+
+            if (!empty($lines[$key]['unsent'])) {
+                $unsent[$group] = ($unsent[$group] ?? 0) + $without_tax;
+            }
         }
     }
 
@@ -6736,13 +6744,13 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
         $aside = 0;
         $every = $groups;
 
-        if (($name === 'shipping') && $apart) {
+        if (($name === 'shipping') && ($apart || $unsent)) {
             $aside = min($gross, (int) array_sum(array_column((array) $lines, 'apart')));
             $gross -= $aside;
             $charged[$name] = $gross;
-            $groups = pg_order_charge_groups_without($groups, array_sum(array_map(function ($net) {
+            $groups = pg_order_charge_shipping_groups($groups, array_sum(array_map(function ($net) {
                 return max(0, $net['amount']);
-            }, $apart)));
+            }, $apart)), $unsent);
         }
 
         for ($less = 0; ($less <= 10) && ($less < $gross); $less++) {
@@ -6781,24 +6789,41 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1, $inc
 }
 
 /**
- * The rates' groups the shipping is shared by, less the goods at 0 of the
- * recipients whose shipping holds no tax. Pure.
+ * The rates' groups less what some of their goods come to. Pure.
  *
  * @param array $groups rate key => ['rate', 'net', 'total']
- * @param int   $net    what those goods come to
- * @return array
+ * @param array $nets   rate key => int, what those goods come to
+ * @return array  the groups with something left
  */
-function pg_order_charge_groups_without(array $groups, $net)
+function pg_order_charge_groups_without(array $groups, array $nets)
 {
-    if (isset($groups['0.000'])) {
-        $groups['0.000']['net'] -= (int) $net;
+    foreach (array_intersect_key($nets, $groups) as $key => $net) {
+        $groups[$key]['net'] -= (int) $net;
 
-        if ($groups['0.000']['net'] <= 0) {
-            unset($groups['0.000']);
+        if ($groups[$key]['net'] <= 0) {
+            unset($groups[$key]);
         }
     }
 
     return $groups;
+}
+
+/**
+ * The rates' groups the shipping is shared by: without the goods at 0 of the
+ * recipients whose shipping holds no tax, and without the lines that are sent
+ * to nobody (a gift card, a download) while a line that is sent comes to
+ * something. Pure.
+ *
+ * @param array $groups rate key => ['rate', 'net', 'total']
+ * @param int   $apart  what the goods of those recipients come to
+ * @param array $unsent rate key => int, what the lines sent to nobody come to
+ * @return array
+ */
+function pg_order_charge_shipping_groups(array $groups, $apart, array $unsent)
+{
+    $groups = pg_order_charge_groups_without($groups, array('0.000' => (int) $apart));
+
+    return pg_order_charge_groups_without($groups, $unsent) ?: $groups;
 }
 
 /**
