@@ -244,20 +244,20 @@ JS
 
 function test_failed_read_of_a_data_layer_is_no_refusal()
 {
-	$out = failed_read_run('var DATA_AGAIN_MS = 1, X = { config: function () { return { api: "x" }; } }; function Editor() { this.dataAsked = {}; this.dataReads = {}; this.panels = 0; } Editor.prototype.request = function (data) { return api(data.action, data); }; Editor.prototype.dataRead = function (table, read) { this.dataReads[String(table)] = read; }; Editor.prototype.renderPanel = function () { this.panels++; };'
+	$out = failed_read_run('var later = [], DATA_AGAIN_MS = 5000, setTimeout = function (run, ms) { later.push([run, ms]); }, X = { config: function () { return { api: "x" }; } }; function Editor() { this.dataAsked = {}; this.dataReads = {}; this.panels = 0; } Editor.prototype.request = function (data) { return api(data.action, data); }; Editor.prototype.dataRead = function (table, read) { this.dataReads[String(table)] = read; }; Editor.prototype.renderPanel = function () { this.panels++; };'
 		. failed_read_method('pg_image_editor_data.js', 'dataLoad'), <<<'JS'
 var e = new Editor(), got = [];
 e.dataLoad(4, function (read) { got.push(read); });
 asked[0].yes(null);
 await wait();
 e.dataLoad(4);
-out.push(got.slice(), Object.keys(e.dataReads), asked.length);
-await new Promise(function (go) { setTimeout(go, 20); });
+out.push(got.slice(), Object.keys(e.dataReads), asked.length, later[0][1]);
+later.pop()[0]();
 e.dataLoad(4, function (read) { got.push(read); });
 asked[1].no(lost);
 await wait();
 out.push(got.length);
-await new Promise(function (go) { setTimeout(go, 20); });
+later.pop()[0]();
 e.dataLoad(4);
 asked[2].yes({ status: 'success', read: { state: 'refused' } });
 await wait();
@@ -266,7 +266,7 @@ JS
 	);
 
 	if ($out !== null) {
-		pg_assert_same(array(array(null), array(), 1, 2, array('state' => 'refused')), $out);
+		pg_assert_same(array(array(null), array(), 1, 5000, 2, array('state' => 'refused')), $out);
 	}
 }
 
