@@ -2819,7 +2819,7 @@
     "{var:1} picture could not be taken (larger than 2 MB, or of a kind a browser does not show)": "{var:1} Bild konnte nicht übernommen werden (größer als 2 MB oder eine Art, die ein Browser nicht anzeigt)",
     "{var:1} picture frames are still empty: they come out as grey shapes with the words \"Your picture\".": "{var:1} Bildrahmen sind noch leer: Sie kommen als graue Formen mit den Worten „Ihr Bild“ heraus.",
     "{var:1} picture goes to the file manager": "{var:1} Bild kommt in den Dateimanager",
-    "{var:1} picture(s) were made smaller, to {var:2} px on the longest edge. The limit is in Site Settings, Features, Image Optimization.": "{var:1} Bild(er) wurden auf {var:2} px an der längsten Kante verkleinert. Die Grenze steht unter Website-Einstellungen, Funktionen, Bildoptimierung.",
+    "{var:1} picture(s) were made smaller, to {var:2} px on the longest edge. The limit is in Site Settings › Features › Images.": "{var:1} Bild(er) wurden auf {var:2} px an der längsten Kante verkleinert. Die Grenze steht unter Website-Einstellungen › Funktionen › Bilder.",
     "{var:1} pictures": "{var:1} Bilder",
     "{var:1} pictures go to the file manager": "{var:1} Bilder kommen in den Dateimanager",
     "{var:1} pictures, {var:2} vectors": "{var:1} Bilder, {var:2} Vektoren",

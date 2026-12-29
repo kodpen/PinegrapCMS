@@ -2821,7 +2821,7 @@
     "{var:1} picture could not be taken (larger than 2 MB, or of a kind a browser does not show)": "{var:1} imagen no se pudo tomar (mayor de 2 MB, o de un tipo que un navegador no muestra)",
     "{var:1} picture frames are still empty: they come out as grey shapes with the words \"Your picture\".": "{var:1} marcos de imagen siguen vacíos: salen como formas grises con las palabras \"Your picture\".",
     "{var:1} picture goes to the file manager": "{var:1} imagen va al administrador de archivos",
-    "{var:1} picture(s) were made smaller, to {var:2} px on the longest edge. The limit is in Site Settings, Features, Image Optimization.": "{var:1} imagen(es) se redujeron, a {var:2} px en el lado más largo. El límite está en Configuración del sitio, Características, Optimización de imágenes.",
+    "{var:1} picture(s) were made smaller, to {var:2} px on the longest edge. The limit is in Site Settings › Features › Images.": "{var:1} imagen(es) se redujeron, a {var:2} px en el lado más largo. El límite está en Configuración del sitio › Características › Imágenes.",
     "{var:1} pictures": "{var:1} imágenes",
     "{var:1} pictures go to the file manager": "{var:1} imágenes van al administrador de archivos",
     "{var:1} pictures, {var:2} vectors": "{var:1} imágenes, {var:2} vectores",

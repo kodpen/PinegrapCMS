@@ -167,3 +167,19 @@ function test_panel_place_names_turkish_names_of_the_screen()
 		array('includes/fn/place_list.php', 'Map of places: the list has more than {var:1} records, so only the first {var:1} are shown and "Near me" is not offered. Narrow the list with its filters.', '“' . $map['Near me'] . '”'),
 	));
 }
+
+// Places of Site Settings and a switch of the designer, named as they stand.
+function test_panel_place_names_settings_cards_and_switches()
+{
+	panel_place_names_test_texts(array(
+		array('assets/js/style_designer.src.js', 'The page writes these words when the booking is made (Site Settings › Bookings).', 'Site Ayarları › Randevular'),
+		array('assets/js/style_designer.src.js', 'This widget is of type <strong>My Account</strong> and <em>List form submissions</em> is off — the list is not rendered. The loop area is hidden on the canvas; turn on "List form submissions" in the System Widget settings to enable it.', '"Form gönderilerini listele"'),
+		array('assets/js/style_designer.src.js', 'List form submissions (loop_area)', 'Form gönderilerini listele'),
+		array('view_folders.php', '{var:1} picture(s) were made smaller, to {var:2} px on the longest edge. The limit is in Site Settings › Features › Images.', 'Site Ayarları › Özellikler › Görseller'),
+		array('includes/fn/sms.php', 'A marketing SMS needs the sender identity: fill in the trade name in Site Settings › Communication › SMS messages.', 'Site Ayarları › İletişim › SMS mesajları'),
+		array('includes/fn/sms.php', 'A marketing SMS needs the sender identity: fill in the trade name or the MERSİS number in Site Settings › Communication › SMS messages.', 'Site Ayarları › İletişim › SMS mesajları'),
+		array('test_secure_mode.php', 'Or list the proxy\'s address under Site Settings › Firewall and HTTPS › Trusted proxies, then turn Secure Mode on.', 'Site Ayarları › Güvenlik Duvarı ve HTTPS › Güvenilen vekil sunucular'),
+	));
+
+	pg_assert_same(array(), panel_place_names_test_holders(array('(Settings › Bookings)', '"Show submissions"', 'in Settings › Communication › SMS', 'Settings > Firewall >', 'Features, Image Optimization')));
+}
