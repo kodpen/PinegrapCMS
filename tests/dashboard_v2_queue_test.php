@@ -140,3 +140,20 @@ function test_dashboard_v2_queue_forms_row_behind_submitted_forms_gate()
 	pg_assert_contains("pg_dashboard_v2_gate('submitted_forms', \$user)", substr($source, (int) $gate, (int) $at - (int) $gate), 'Submitted Forms\' gate');
 	pg_assert_true(pg_dashboard_v2_forms_gate(3, true, true), 'a user who manages forms passes that gate');
 }
+
+// An open line of an opening balance is no invoice and no reminder goes out
+// for it: with one among them the row counts documents and leads to the aging
+// report, which lists both.
+function test_dashboard_v2_queue_overdue_with_opening_lines()
+{
+	$row = pg_dashboard_v2_queue_rows(array('invoices' => array('count' => 12, 'lines' => 9, 'owed' => '₺3.714,45', 'days' => 40)))[0];
+
+	pg_assert_same('12 document(s) past due', $row['text'], 'documents, not invoices');
+	pg_assert_same('₺3.714,45 past due, the oldest by 40 days', $row['note'], 'money and days');
+	pg_assert_same('erp_aging.php?direction=sales', $row['url'], 'opens the list that has them all');
+	pg_assert_same('Show', $row['action'], 'reminds of nothing');
+
+	$row = pg_dashboard_v2_queue_rows(array('invoices' => array('count' => 3, 'lines' => 0, 'owed' => '₺2.400,00', 'days' => 12)))[0];
+
+	pg_assert_same('Remind', $row['action'], 'invoices alone are reminded of');
+}

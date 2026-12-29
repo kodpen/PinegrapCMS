@@ -320,7 +320,7 @@ function test_privacy_ws_typed_data_table_rows_are_named_where_the_site_has_one(
 	foreach (array('a row' => array('ws_wtable_rows' => $row), 'a row in the bin' => array('ws_wtable_row_bin' => $row)) as $what => $rows) {
 		list($left, $html) = privacy_ws_test_left($table + $rows);
 		pg_assert_same(array('tables', 'mail'), $left, $what);
-		pg_assert_contains(h(lang('Data tables keep what staff typed or imported into them: only the cells that link to the person are emptied. They are not searched for the name or the address: look through Data by hand.')), $html, $what);
+		pg_assert_contains(h(lang('Data tables keep what staff typed or imported into them: only the cells that link to the person are emptied. A row with the full name in one cell, the e-mail address or the phone number is listed under "Where the name may still stand"; look through Data by hand for the rest.')), $html, $what);
 	}
 
 	pg_assert_same(array('mail'), privacy_ws_test_left($table)[0], 'an empty table');

@@ -55,6 +55,8 @@ foreach ($ask['tables'] as $table => $rows) {
 	}
 }
 
+function pg_transliterate_to_ascii($text) { return (string) $text; }
+
 function db($sql)
 {
 	db::$queries++;

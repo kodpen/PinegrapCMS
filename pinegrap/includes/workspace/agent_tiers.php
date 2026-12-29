@@ -35,7 +35,7 @@ define('WS_TIER_IRREVERSIBLE', 3);
  */
 function ws_change_tier3_types()
 {
-    return array('erp_account', 'erp_quote', 'erp_invoice', 'user', 'setting');
+    return array('erp_account', 'erp_quote', 'erp_invoice', 'erp_make', 'user', 'setting');
 }
 
 /**
@@ -1285,6 +1285,13 @@ function ws_agent_change_undo($viewer, $change_id, $reverse = null)
         $release();
 
         return $fail($done['error']);
+    }
+
+    // A picture its job put, with the copies under its words, where nothing on
+    // the site shows it any more.
+    if ((int) ($change['assist_job_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+        ws_assist_pl_left($viewer, $change);
     }
 
     // Changes that still wait for the record taken away here.

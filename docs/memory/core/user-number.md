@@ -15,7 +15,7 @@ module: user_number
 - It works under a `GET_LOCK` named after the database. The value is raised before the row is written, so a failed insert skips a number; gaps are normal. Without the lock in 10 seconds it goes on: the primary key refuses a second row.
 
 ## Where does the first value come from?
-- Step 11.0.345 writes it once with `pg_user_number_found()`; a value already kept stays. Only that row is written.
+- Step 11.0.345 writes it once with `pg_user_number_found()`; a value already kept stays. Only that row is written. Its two reads of `information_schema` are not a join (`data/information-schema-no-join.md`).
 - While none is kept, `pg_user_insert()` reads the same floor itself: the installer's first account, or a restored backup whose upgrade has not run. Without the `config_text` table nothing can be kept and it is read each time.
 - Columns are chosen by name and type (`pg_user_number_column()`). A new integer column named `…_by` or `…_user` that holds something else (a date) goes on its exception list, or the first value of a site is far too high.
 

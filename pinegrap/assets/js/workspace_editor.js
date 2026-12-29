@@ -7346,9 +7346,9 @@
         document.body.appendChild(node);
 
         var instance = window.pgUI ? pgUI.dialog.get(node) : null;
-        // The window's state when it opened, and how to read it now
-        // (win.guard()); leaving once it closes by its main button or after
-        // a yes.
+        // The window's state when it opened (null: nothing holds it yet),
+        // and how to read it now (win.guard()); leaving once it closes by
+        // its main button or after a yes.
         var read = null;
         var start = '';
         var leaving = false;
@@ -7423,10 +7423,12 @@
             show: function () { if (instance) { instance.show(); } },
             hide: function () { if (instance) { instance.hide(); } },
             // What the window would hand over, read now and on each close:
-            // a close asks only while it differs from what it was here.
-            guard: function (reader) {
+            // a close asks only while it differs from what it was here. What
+            // is in no text yet (unsaved) differs from the start: no state
+            // is null.
+            guard: function (reader, unsaved) {
                 read = reader;
-                start = state();
+                start = unsaved ? null : state();
                 refresh();
             },
             // Runs after each change in the body (the head's meta).
@@ -9006,7 +9008,7 @@
 
             win.finish(function () { done(result); });
         });
-        win.guard(function () { return (win.head ? titling.value() : '') + '\u0000' + tableOut(); });
+        win.guard(function () { return (win.head ? titling.value() : '') + '\u0000' + tableOut(); }, !!options.fresh);
 
         // The dialog opens on the first cell of the header row, framed.
         current.row = -1;

@@ -111,7 +111,7 @@ function pg_event_ticket_set_parts(array $product_ids, $forget = false)
             INNER JOIN products AS sets ON (sets.id = product_bundle_items.bundle_id) AND (sets.bundle = 1)
             WHERE product_bundle_items.bundle_id IN (" . implode(',', $wanted) . ")
             ORDER BY product_bundle_items.sort_order, product_bundle_items.id") : array() as $row) {
-            $read[(int) $row['bundle_id']][(int) $row['product_id']] = (string) pg_product_store_name($row['short_description'], $row['name']);
+            $read[(int) $row['bundle_id']][(int) $row['product_id']] = (string) pg_tr_data_text(pg_product_store_name($row['short_description'], $row['name']));
         }
     }
 
@@ -207,7 +207,7 @@ function pg_event_ticket_sold_by(array $product_ids, $now = null, $forget = fals
                 "SELECT products.id FROM products WHERE (products.id IN (" . implode(',', array_keys($soonest)) . ")) AND " . pg_event_ticket_nothing_else_sql())));
 
             foreach ($soonest as $product_id => $event) {
-                $read[$product_id] = $event + array('name' => trim((string) ($names[$event['event_id']] ?? '')), 'only' => isset($only[$product_id]));
+                $read[$product_id] = $event + array('name' => (string) pg_tr_data_text(trim((string) ($names[$event['event_id']] ?? ''))), 'only' => isset($only[$product_id]));
             }
         }
     }
@@ -283,6 +283,8 @@ function pg_event_ticket_only_refusal($product_id, $name = '')
         $name = (string) pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? '');
     }
 
+    $name = (string) pg_tr_data_text($name);
+
     $text = isset($event['part'])
         ? lang(array('string' => '{var:1} holds {var:2}, a ticket of the event {var:3}: choose the date of {var:2} on the event\'s page.', 'vars' => array($name, $event['part'], $event['name'])))
         : lang(array('string' => '{var:1} is a ticket of the event {var:2}: choose its date on the event\'s page.', 'vars' => array($name, $event['name'])));
@@ -340,8 +342,8 @@ function pg_event_ticket_only_told($text, $event = null)
 }
 
 /**
- * The address of the event's page on its first open date, '' when no page
- * that a visitor may open shows it.
+ * The address of the event's page on its first open date, in the language of
+ * the page asked for, '' when no page that a visitor may open shows it.
  *
  * @param array $event event_id, occurrence
  * @return string
@@ -355,7 +357,17 @@ function pg_event_ticket_only_url(array $event)
         $pages[$event_id] = pg_stock_notify_event_page_name($event_id);
     }
 
-    return pg_stock_notify_event_url(PATH, $pages[$event_id], $event_id, $event['occurrence']);
+    $url = pg_stock_notify_event_url(PATH, $pages[$event_id], $event_id, $event['occurrence']);
+
+    if ($url === '') {
+        return '';
+    }
+
+    // A script that draws its own page (the quote's) has no pass that puts
+    // its links into the language.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+
+    return pg_confirm_address_path($url);
 }
 
 /**
@@ -484,7 +496,7 @@ function pg_event_ticket_only_cart_check($liveform, $order_id)
     foreach ($lines as $line) {
         if (isset($only[(int) $line['product_id']])) {
             $event = $only[(int) $line['product_id']];
-            $name = pg_product_store_name($line['short_description'], $line['name']);
+            $name = pg_tr_data_text(pg_product_store_name($line['short_description'], $line['name']));
             remove_order_item($line['id']);
             $text = isset($event['part'])
                 ? lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it holds {var:2}, a ticket of the event {var:3}, so choose the date of {var:2} on the event\'s page.', 'vars' => array($name, $event['part'], $event['name'])))

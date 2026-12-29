@@ -242,6 +242,11 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     $allowed = $keeper ? ws_keeper_gate_allows($duty, $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
 
+    // Publishing a page that the permission does not name is no proposal either.
+    if ($keeper && $facts['publishes'] && empty($config['publish']) && !$publishes) {
+        $allowed = ws_assist_level_min($allowed, 'read');
+    }
+
     // Undone by people in two runs of the duty (site_keeper_lesson.php).
     if ($duty && $change) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
@@ -260,7 +265,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     }
 
     if ($keeper) {
-        return ws_keeper_gate_level($allowed, ws_assist_gate_answer($facts), WS_SITE_KEEPER_ALONE);
+        return ws_keeper_gate_level($allowed, ws_assist_gate_answer($facts), ws_keeper_acts_alone(ws_site_keeper()));
     }
 
     // A rehearsal of a duty: what its plan holds, and what the person who
@@ -398,8 +403,9 @@ function ws_assist_job_tools($row, $types)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_tell.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run_card.php');
 
-    // A rehearsal leaves no note for the next run and sets no wake.
-    $own = ws_keeper_job_is($job) ? array_merge(array(ws_keeper_note_tool(), ws_keeper_hand_over_tool()), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake, array(ws_keeper_rhythm_tool())) : array();
+    // A rehearsal leaves no note for the next run and sets no wake. A keeper
+    // that does nothing by itself makes no task either.
+    $own = ws_keeper_job_is($job) ? array_merge(array(ws_keeper_note_tool()), ws_keeper_acts_alone(ws_site_keeper()) ? array(ws_keeper_hand_over_tool()) : array(), ws_mend_cause_tools(ws_mend_job_duty($job)), $wake, array(ws_keeper_rhythm_tool())) : array();
 
     return array_merge(ws_keeper_found_tools(ws_keeper_tell_tools($tools, ws_keeper_job_duty($job))), ws_keeper_tools_given($more), $own);
 }
@@ -1796,7 +1802,7 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $values)
     $config += pg_user_id_is_keeper($actor['id']) ? ws_keeper_run_config($run, $actor, (string) $node['id'], ws_site_keeper()) : array();
     // Words of a known other hand its text is filled with, before it opens anything.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
-    $config += pg_user_id_is_keeper($actor['id']) ? ws_keeper_words_start($run, (string) ($node['config']['instruction'] ?? '')) : array();
+    $config += pg_user_id_is_keeper($actor['id']) ? ws_keeper_words_start($run, (string) ($node['config']['instruction'] ?? '')) + array_intersect_key($tried, array('outside_record' => true)) : array();
 
     // Tried again on its own: the job before is asked once more, as an
     // answer it was storing while it failed may have come after, and the
@@ -2531,7 +2537,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
         if (!$judged && !ws_keeper_own_opened($job, $name, (array) $args) && !ws_keeper_site_read($job, $name, $args)) {
             $listed = ws_keeper_after_web_reads($job, $name, (array) $args);
-            ws_outside_words_mark($job, !$listed, $listed && (($args['source'] ?? '') === 'list'));
+            $article = !$listed && ($name === 'read_record') && (strtolower(trim((string) ($args['type'] ?? ''))) === 'form');
+            ws_outside_words_mark($job, !$listed, $listed && (($args['source'] ?? '') === 'list'), $article ? 'form:' . (int) ($args['id'] ?? 0) : '');
         }
     }
 
@@ -2909,9 +2916,15 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 }
             }
 
-            // Before the assistant has them: one of another hand marks the run.
-            if ($judged && empty($read['error']) && !ws_keeper_posts_inside($state['posts_read'] ?? null)) {
-                ws_outside_words_mark($job);
+            // Before the assistant has them: one of another hand is told by its number.
+            if ($judged && empty($read['error'])) {
+                $given = ws_keeper_posts_given($read, $state['posts_read'] ?? null);
+
+                if ($given === null) {
+                    ws_outside_words_mark($job);
+                }
+
+                $read = $given ?? $read;
             }
 
             unset($state['posts_read']);

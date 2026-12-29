@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the visual designer's widget palette group: which parts
- * (SW_DEFAULT_PARTS) and values (Bind Data options) a widget offers, which
+ * (SW_DEFAULT_PARTS, SW_PALETTE_PARTS) and values (Bind Data options) a widget offers, which
  * of them are drawn per row of a loop and so fit only inside one, which
  * element each value binds (text, href or src), and the node an item
  * creates, a part of the page's detail widget outside it included. The
@@ -46,6 +46,14 @@ function _wpal_block()
 function _wpal_parts()
 {
 	return _wpal_cut("\n    var SW_DEFAULT_PARTS = {", "\n    var SW_DEFAULT_PARTS = {", "\n    };\n");
+}
+
+// The blocks added once at the end of a tree, their default list
+// (SW_DEFAULT_TAILS) and the palette's own table and reader.
+function _wpal_tails()
+{
+	return _wpal_cut("\n    var SW_DEFAULT_TAILS = {", "\n    var SW_DEFAULT_TAILS = {", "\n    };\n")
+		. _wpal_cut("\n    var SW_PALETTE_PARTS = {", "\n    function _sdPalettePartsOf(");
 }
 
 // $script run under Node after the helpers: its JSON answer, or null when
@@ -104,6 +112,37 @@ function test_widget_palette_parts_of_a_kind()
 	pg_assert_same('list', $loops['__return_actions_html']);
 	pg_assert_same('', $loops['__timeline']);
 	pg_assert_same('main', $res['kinds']['comments'][0]['loop']);
+}
+
+// A block added once at the end of a widget (its "tail") is offered as a part,
+// so one deleted in the designer can be put back.
+function test_widget_palette_offers_the_tails()
+{
+	pg_assert_contains('var SW_PALETTE_PARTS = {', _wpal_tails(), 'the palette\'s own parts are found');
+	$res = _wpal_node('function _sdPartOrderWithdrawals() { return ["withdrawals"]; } function _sdPartOrderWithdrawal() { return ["link"]; }'
+		. 'function _sdPartOrderLegal(tree) { return ["legal", tree]; }' . _wpal_tails()
+		. 'var parts = _sdPalettePartsOf("order_view"), items = _sdPalettePartItems(Object.keys(parts), function () { return ""; });'
+		. 'console.log(JSON.stringify({ items: items, tails: SW_DEFAULT_TAILS.order_view.length, none: Object.keys(_sdPalettePartsOf("nothing")),'
+		. ' replaced: Object.keys(SW_PALETTE_PARTS.order_view).filter(function (t) { return !!SW_DEFAULT_PARTS.order_view[t]; }),'
+		. ' built: Object.keys(SW_PALETTE_PARTS.order_view).map(function (t) { return parts[t](null, { tree: 1 }); }) }));');
+	if ($res === null) {
+		return;
+	}
+	if (!pg_assert_true(is_array($res) && isset($res['items']), 'the script answers')) {
+		return;
+	}
+	$labels = array();
+	foreach ($res['items'] as $item) {
+		$labels[$item['token']] = $item['label'] . ($item['loop'] === '' ? '' : ' (' . $item['loop'] . ')');
+	}
+	pg_assert_same('Withdrawals', $labels['__withdrawals'] ?? null);
+	pg_assert_same('Online withdrawal', $labels['__withdrawal_link'] ?? null);
+	pg_assert_same('Legal Documents', $labels['__legal_documents'] ?? null);
+	pg_assert_true(isset($labels['__timeline']), 'the default parts stay beside them');
+	pg_assert_same(array(array('withdrawals'), array('link'), array('legal', array('tree' => 1))), $res['built'], 'the tails\' own builders');
+	pg_assert_same(5, $res['tails'], 'a new tail of the order view gets a palette part too');
+	pg_assert_same(array(), $res['none'], 'a kind without parts');
+	pg_assert_same(array(), $res['replaced'], 'no default part is hidden by one of them');
 }
 
 // The values: a yes/no one, a part's token, one that needs settings and a

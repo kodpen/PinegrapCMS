@@ -230,7 +230,7 @@ function ws_assist_drawing_design($row, $job, $args, $files)
  *
  * @param array $file files row: id, folder
  * @param array $user who the flow runs for
- * @return void
+ * @return int[] the files the full sizes were kept as
  */
 function ws_assist_drawing_settle($file, $user)
 {
@@ -241,8 +241,10 @@ function ws_assist_drawing_settle($file, $user)
     $doc = ws_canvas_open_doc((int) $file['id']);
     $newest = $doc ? pg_file_versions_newest((int) $file['id']) : null;
 
+    $before = $doc ? ws_assist_drawing_files($doc) : array();
+
     if (!$newest || !ws_canvas_drawings_settle($doc, (int) $file['folder'], (int) $user['id'])) {
-        return;
+        return array();
     }
 
     // Its picture is the draft's until it is drawn again.
@@ -257,7 +259,11 @@ function ws_assist_drawing_settle($file, $user)
 
     if (($png !== '') && pg_image_editor_canvas_keep((int) $file['id'], $doc, (int) $user['id'], 'agent', true, (int) $newest['version_no'])) {
         ws_canvas_draw_now(array('id' => 0, 'channel_id' => 0, 'file_id' => (int) $file['id']), $png);
+
+        return array_values(array_diff_key(ws_assist_drawing_files($doc), $before));
     }
+
+    return array();
 }
 
 /**

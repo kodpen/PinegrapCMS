@@ -118,6 +118,7 @@ if (!$_POST) {
         (string) $user['id'],
         (string) $user['id'],
     ))) or output_error('Query failed.');
+    pg_audit_record('create', 'menus', (int) mysqli_insert_id(db::$con));
 
     log_activity(lang(array('string'=>'{var:1} ({var:2}) was created','vars'=>array(lang('menu'),$liveform->get_field_value('name')))), $_SESSION['sessionusername']);
 

@@ -99,8 +99,9 @@ function pg_recycle_bin_folder_ids() { return array(9); }
 
 // The shop: 1 the top group, 10 Merch, 20 Plans, 30 Shirts under a category
 // 3, 40 on a classic page, 50 in a list on a drafted page alone, 60 in a list
-// inside another component, 70 narrowed to one product by its placement.
-foreach (array(array(1, 0), array(10, 1), array(20, 1), array(3, 1), array(30, 3), array(40, 1), array(50, 1), array(60, 1), array(70, 1)) as $group) {
+// inside another component, 70 narrowed to one product by its placement, 90 and
+// 91 in lists from the highest number down: 90 without numbers, 91 with them.
+foreach (array(array(1, 0), array(10, 1), array(20, 1), array(3, 1), array(30, 3), array(40, 1), array(50, 1), array(60, 1), array(70, 1), array(90, 1), array(91, 1)) as $group) {
 	$pdo->exec("INSERT INTO product_groups VALUES (" . $group[0] . ", 'G" . $group[0] . "', " . $group[1] . ", '1', 'browse', '0')");
 }
 
@@ -122,6 +123,9 @@ $list(104, 30, array('group_navigation' => 'none'));
 $list(105, 50, $first);
 $list(106, 60, array('group_navigation' => 'none'));
 $list(107, 70, array('max_results' => 12) + $first);
+$list(109, 90, array('order_by_direction' => '') + $first);
+$list(111, 91, array('order_by_direction' => 'DESC') + $first);
+$list(112, 90, $first);
 $list(108, 20, array('order_by_field' => 'price') + $first);
 $pdo->prepare('INSERT INTO shared_components VALUES (110, NULL, ?)')->execute(array(json_encode($ref(106))));
 $page(201, 'merch', array($ref(101)));
@@ -133,11 +137,14 @@ $page(206, 'band', array($ref(110)));
 $page(207, 'week', array($ref(107, array('max_results' => 1))));
 $page(208, 'classic', array(), 2, 'catalog');
 $page(209, 'membership', array($ref(102)));
+$page(210, 'offer', array($ref(109)));
+$page(211, 'top', array($ref(111)));
+$page(212, 'offer-up', array($ref(112)));
 $pdo->exec('INSERT INTO catalog_pages VALUES (208, 40)');
 
 // Plans: one shown by its number, one behind it, one off sale.
-$pdo->exec("INSERT INTO products VALUES (1, 'P-1', 'Monthly', '1', '0'), (2, 'P-2', 'Yearly', '1', '0'), (3, 'P-3', 'Old', '0', '0'), (4, 'P-4', '', '1', '0'), (5, 'NEW', 'New plan', '1', '0'), (6, 'OFF', 'Draft', '0', '0')");
-$pdo->exec('INSERT INTO products_groups_xref VALUES (1, 20, 1), (2, 20, 2), (3, 20, 0), (4, 70, 5), (5, 20, 0), (6, 20, 0)');
+$pdo->exec("INSERT INTO products VALUES (1, 'P-1', 'Monthly', '1', '0'), (2, 'P-2', 'Yearly', '1', '0'), (3, 'P-3', 'Old', '0', '0'), (4, 'P-4', '', '1', '0'), (5, 'NEW', 'New plan', '1', '0'), (6, 'OFF', 'Draft', '0', '0'), (7, 'P-7', 'Small box', '1', '0'), (8, 'P-8', 'Big box', '1', '0')");
+$pdo->exec('INSERT INTO products_groups_xref VALUES (1, 20, 1), (2, 20, 2), (3, 20, 0), (4, 70, 5), (5, 20, 0), (6, 20, 0), (7, 90, 0), (8, 90, 0), (7, 91, 3), (8, 91, 1)');
 $pdo->exec("INSERT INTO product_groups VALUES (80, 'Shirt', 10, '1', 'select', '0'), (81, 'Off shirt', 10, '0', 'select', '0')");
 
 $set = array('enabled' => 1, 'images' => array('a.jpg'), 'variants' => array(array(), array()));
@@ -160,6 +167,8 @@ echo json_encode(array(
 	'product_many'   => pg_new_product_text(array(10, 30)),
 	'product_placed' => pg_new_product_text(array(70)),
 	'product_draft'  => pg_new_product_text(array(50)),
+	'product_no_dir' => pg_new_product_text(array(90)),
+	'product_top'    => pg_new_product_text(array(91)),
 	'card_set'       => $line(ws_picture_line_change('variant_set', 'create', 0, $set + array('parent_id' => array(10)))),
 	'card_set_off'   => $line(ws_picture_line_change('variant_set', 'create', 0, array('enabled' => 0, 'parent_id' => array(10)) + $set)),
 	'card_product'   => $line(ws_picture_line_change('product', 'create', 0, array('enabled' => 1, 'group_ids' => array(20)))),

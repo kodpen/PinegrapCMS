@@ -51,6 +51,45 @@ function test_local_sale_payment_next_method_on_the_screen()
 	pg_assert_contains('nextSaleMethod(state.method)', $script, 'showDone() uses it');
 }
 
+// The next sale's cash has to go to a drawer: after a card, a transfer, a
+// split or "Collect later" the way of paying went back to cash and the till
+// of that sale stayed, so the cash was recorded at the card terminal.
+function test_local_sale_payment_next_till_on_the_server()
+{
+	$tills = array(
+		array('id' => '2', 'kind' => 'bank'),
+		array('id' => '3', 'kind' => 'pos'),
+		array('id' => '1', 'kind' => 'cash'),
+		array('id' => '4', 'kind' => 'cash'),
+	);
+
+	pg_assert_same(1, local_sale_start_till($tills, 'cash', 3, true), 'back to cash: the first drawer, not the card terminal');
+	pg_assert_same(4, local_sale_start_till($tills, 'cash', 4, true), 'the second drawer stays');
+	pg_assert_same(2, local_sale_start_till($tills, 'cash', 2, false), 'a till picked by hand for cash is remembered');
+	pg_assert_same(3, local_sale_start_till($tills, 'card', 3, false), 'the card terminal goes on with cards');
+	pg_assert_same(1, local_sale_start_till($tills, 'cash', 0, false), 'nothing remembered: a drawer for cash, not the first in the list');
+	pg_assert_same(3, local_sale_start_till($tills, 'card', 9, false), 'a closed till is replaced by one of the kind');
+	pg_assert_same(2, local_sale_start_till(array($tills[0]), 'cash', 0, false), 'no drawer: the first there is');
+	pg_assert_same(0, local_sale_start_till(array(), 'cash', 3, true), 'no till at all');
+}
+
+function test_local_sale_payment_next_till_on_the_screen()
+{
+	$options = 'function till(kind) { var o = ["bank", "pos", "cash", "cash"].map(function (k) { return {getAttribute: function () { return k; }}; }); return {options: o, selectedIndex: kind}; }';
+	$run = 'function (at, method, touched, keep) { el.till = till(at); state.tillTouched = touched; pickTill(method, keep); return el.till.selectedIndex; }';
+	$tills = add_order_cash_test_run(array('tillFits', 'pickTill', 'pickTillIn'), '(function () { global.el = {}; global.state = {}; global.tillKinds = {cash: ["cash"], card: ["pos", "credit_card", "bank"]}; ' . $options . ' var run = ' . $run . '; return ['
+		. 'run(1, "cash", false, true), run(3, "cash", false, true), run(1, "cash", true, false), run(3, "cash", true, false), run(0, "card", false, false)]; })()');
+
+	if ($tills === null) {
+		return;
+	}
+
+	pg_assert_same(array(2, 3, 2, 3, 1), $tills, 'a done sale and a pressed way of paying leave no till that cannot hold the money');
+
+	$script = pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/add_order.js');
+	pg_assert_contains('pickTill(state.method, true)', $script, 'showDone() puts the till right with the way of paying');
+}
+
 // A failed invoice ended the completion before the money was recorded: the
 // cash or card payment taken was in no till and nothing said so, and
 // "Try the invoice again" then issued an invoice left owed on the account.

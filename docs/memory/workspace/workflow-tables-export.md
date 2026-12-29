@@ -10,7 +10,7 @@ module: xlsx_write
 - The entries have no head key: in the document head's menu they read "Download: Excel" and so on, among the kind's own rows.
 - `ws_wtable_export_write()` (wtable_screen.php) reads the rows, applies the query, fills lookups and writes the temporary file; the screen and the API both call it.
 - Excel: one sheet named after the table (`pg_xlsx_sheet_title()`: no `[]*?/\:`, 31 letters), a bold frozen heading row, every row in the table's order (`ws_wtable_rows()`, the 5000-row limit).
-- The file name is the table's name in ASCII (`ws_wtable_export_file_name($name, $id, $format)`, Turkish letters folded), `table-<id>.xlsx` / `.csv` when nothing is left.
+- The file name is the table's name in ASCII (`ws_wtable_export_file_name($name, $id, $format)`, `pg_address_to_ascii()`), `table-<id>.xlsx` / `.csv` when nothing is left.
 - CSV (`ws_wtable_export_csv()`, pure): a UTF-8 byte order mark, the headings, every cell quoted by `pg_csv_export_line()` (the importers' reader); numbers with a dot (1.234 as `1.2340`, `workflow-table-round-trip.md`), a date ISO, text cells and headings behind `pg_csv_formula_guard()`. The table import takes the guard off again (`workflow-table-import-values.md`).
 
 ## What does each cell become?

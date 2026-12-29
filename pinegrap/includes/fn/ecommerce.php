@@ -12608,14 +12608,14 @@ function check_quantity($liveform)
             if ($product_description != '') {
                 $product_description .= ' - ';
             }
-            $product_description .= $order_item['short_description'];
+            $product_description .= pg_tr_data_text($order_item['short_description']);
         }
         if ($product_description == '') {
             $product_description = lang('an item');
         }
         $vars = array(pg_format_number($limit['quantity'], 0), h($product_description));
         if ($one_is_enough) {
-            $liveform->add_notice(pg_order_access_one_is_enough_html(($order_item['short_description'] != '') ? $order_item['short_description'] : $product_description));
+            $liveform->add_notice(pg_order_access_one_is_enough_html(($order_item['short_description'] != '') ? pg_tr_data_text($order_item['short_description']) : $product_description));
         } elseif ($limit['kind'] === 'fixed') {
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a quantity of {var:1} for {var:2}, so we have updated the quantity for you.', 'vars' => $vars)));
         } elseif ($limit['kind'] === 'minimum') {
@@ -12837,7 +12837,7 @@ function check_inventory($liveform)
                 if ($product_description != '') {
                     $product_description .= ' - ';
                 }
-                $product_description .= $product['short_description'];
+                $product_description .= pg_tr_data_text($product['short_description']);
             }
             // if the description is blank, then set default description
             if ($product_description == '') {
@@ -12971,7 +12971,7 @@ function check_reservations($liveform)
                 if ($product_description != '') {
                     $product_description .= ' - ';
                 }
-                $product_description .= $reservation_order_item['short_description'];
+                $product_description .= pg_tr_data_text($reservation_order_item['short_description']);
             }
             // if the description is blank, then set default description
             if ($product_description == '') {
@@ -14755,6 +14755,7 @@ function duplicate_product($id)
     }
 
     pg_audit_record('create', 'products', (int) $new_product_id);
+    pg_audit_copied('products', (int) $new_product_id, (int) $id);
 
     return $new_product_id;
 }
@@ -17296,8 +17297,8 @@ function iyzipay_cancel_payment($options, $payment_id, $conversation_id, $reason
 }
 
 /**
- * How many sales invoices are open and past due, for the badge on the ERP
- * menu entry.
+ * How many sales invoices, and open lines of the accounts' opening balances,
+ * are past due, for the badge on the ERP menu entry.
  *
  * The dashboard card's own number, so the badge and the card agree. Asked on
  * every panel page, so it is the cheapest possible question: status says
@@ -17337,14 +17338,17 @@ function pg_erp_overdue_badge_count()
  * only settlements dated up to today are subtracted. A return takes any date
  * from the invoice's on and counts in the status the same way, so one dated
  * after today keeps the invoice a candidate and only returns dated up to
- * today are subtracted.
+ * today are subtracted. The open lines of opening balances are counted with
+ * them (pg_erp_overdue_lines_from_sql()), as the aging report does.
  *
  * @param string $today Y-m-d
  * @return string
  */
 function pg_erp_overdue_badge_sql($today)
 {
-    return "SELECT COUNT(*) FROM erp_invoices i
+    $lines = pg_erp_overdue_lines_from_sql($today);
+
+    return "SELECT COUNT(*)" . (($lines !== '') ? " + (SELECT COUNT(*) " . $lines . ")" : '') . " FROM erp_invoices i
         " . pg_erp_returns_join_sql($today) . "
         WHERE " . pg_erp_overdue_where_sql($today);
 }
@@ -17354,6 +17358,7 @@ function pg_erp_overdue_badge_sql($today)
  * currency: of each invoice's booked base total the share that is still open
  * in its own currency, less what was paid by today and its live returns dated
  * by today, as the aging report's open_base reads it (erp_aging_open_base()).
+ * An open line of an opening balance adds its share the same way.
  *
  * @param string $today Y-m-d
  * @return string
@@ -17364,16 +17369,67 @@ function pg_erp_overdue_amount_sql($today)
 
     $today = pg_erp_overdue_day($today);
     $unit = defined('BASE_CURRENCY_CODE') ? pg_currency_minor_step((string) BASE_CURRENCY_CODE) : 1;
-    // Whole units of a currency without decimals, unless the invoice was
+    // Whole units of a currency without decimals, unless the document was
     // booked with a fraction.
-    $step = ($unit > 1) ? 'IF(i.grand_total_base % ' . $unit . ' = 0, ' . $unit . ', 1)' : '1';
+    $step = function ($base) use ($unit) {
+        return ($unit > 1) ? 'IF(' . $base . ' % ' . $unit . ' = 0, ' . $unit . ', 1)' : '1';
+    };
+    $lines = pg_erp_overdue_lines_from_sql($today);
+
+    if ($lines !== '') {
+        $lines = " + (SELECT COALESCE(SUM(ROUND(t.amount_base * (t.amount
+            - " . pg_erp_settled_sql('e.opening_txn_id = t.id', $today) . ") / t.amount / " . $step('t.amount_base') . ") * " . $step('t.amount_base') . "), 0) " . $lines . ")";
+    }
 
     return "SELECT COALESCE(SUM(ROUND(i.grand_total_base * (i.grand_total
             - " . pg_erp_settled_sql('e.invoice_id = i.id', $today) . "
-            - COALESCE(ret.returned, 0)) / i.grand_total / " . $step . ") * " . $step . "), 0)
+            - COALESCE(ret.returned, 0)) / i.grand_total / " . $step('i.grand_total_base') . ") * " . $step('i.grand_total_base') . "), 0)" . $lines . "
         FROM erp_invoices i
         " . pg_erp_returns_join_sql($today) . "
         WHERE " . pg_erp_overdue_where_sql($today);
+}
+
+/**
+ * The open lines of opening balances a customer is late to pay, from FROM on
+ * (alias t): the rows erp_opening_lines_joined() gives the aging report as
+ * overdue sales. An opening entry names no document, and that is what
+ * idx_document finds it by; its kind has no index, and the menu asks on every
+ * panel page.
+ *
+ * @param string $today Y-m-d
+ * @return string '' until the software update has run
+ */
+function pg_erp_overdue_lines_from_sql($today)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
+    if (!erp_opening_lines_ready()) {
+        return '';
+    }
+
+    $today = pg_erp_overdue_day($today);
+
+    return "FROM erp_account_transactions t
+        WHERE t.doc_type = '' AND t.doc_id = 0 AND t.kind = 'opening' AND t.direction = 'debit'" . erp_opening_lines_sql('t', true, true) . "
+          AND t.opening_due_date < '" . $today . "' AND t.doc_date <= '" . $today . "'
+          AND t.amount - " . pg_erp_settled_sql('e.opening_txn_id = t.id', $today) . " > 0";
+}
+
+/**
+ * The panel screen that shows every overdue sale: the Overdue list of
+ * Invoices, or the aging report while a line of an opening balance is among
+ * them, which that list does not show.
+ *
+ * @return string relative to the software's folder, not escaped
+ */
+function pg_erp_overdue_list_url()
+{
+    $lines = pg_erp_overdue_lines_from_sql(date('Y-m-d'));
+
+    return (($lines !== '') && ((int) db_value("SELECT 1 " . $lines . " LIMIT 1") === 1))
+        ? 'erp_aging.php?direction=sales'
+        : 'erp_invoices.php?filter=overdue&direction=sales';
 }
 
 /**
@@ -19423,21 +19479,32 @@ function pg_order_event_places_lines($order_id)
 }
 
 /**
+ * Whether a cancel or a restore moves event places now: tickets and the
+ * calendars are on.
+ *
+ * @return bool
+ */
+function pg_order_event_places_on()
+{
+    return function_exists('pg_event_tickets_on') && pg_event_tickets_on() && defined('CALENDARS') && CALENDARS;
+}
+
+/**
  * Moves the places of an order's reservation lines (pg_order_event_places()).
  *
  * @param int        $order_id
  * @param string     $direction    give or take
- * @param array|null $tickets_back order item id => units whose ticket a
- *                                 restore brought back; each line moves no
- *                                 more than that (null: no limit)
+ * @param array|null $tickets_back order item id => units a restore takes
+ *                                 places for; each line moves no more than
+ *                                 that (null: no limit)
  * @return array the dates moved, as array(calendar_event_id, recurrence_number)
  */
 function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
 {
     $order_id = (int) $order_id;
-    $on = function_exists('pg_event_tickets_on') && pg_event_tickets_on();
+    $on = pg_order_event_places_on();
 
-    if (($order_id <= 0) || !$on || !defined('CALENDARS') || !CALENDARS) {
+    if (($order_id <= 0) || !$on) {
         return array();
     }
 
@@ -19498,6 +19565,9 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
  */
 function pg_order_event_places_cancelled($order_id)
 {
+    // Noted either way: the restore takes only what this cancel gave back.
+    pg_order_event_places_back_note($order_id, pg_order_event_places_on());
+
     $freed = pg_order_event_places_move($order_id, 'give');
 
     if ($freed && function_exists('pg_stock_notify_event_freed')) {
@@ -19510,23 +19580,40 @@ function pg_order_event_places_cancelled($order_id)
 /**
  * A restored order takes its event places again, with tickets on, never
  * below 0: a place taken meanwhile by someone on the waiting list stays
- * theirs. Only the units whose ticket the restore brought back from void:
- * a cancel gives places back only with tickets on, and it voids the tickets
- * then, so an order cancelled with tickets off (its places kept) takes none
- * when tickets were switched on before the restore.
+ * theirs. Only the units whose places the cancel gave back, which the cancel
+ * noted (pg_order_event_places_back_note()): an order cancelled with tickets
+ * off kept its places and takes none when tickets were switched on before
+ * the restore, and one sold with tickets off has no ticket to tell it by.
+ * Without a note the tickets brought back say it, else the date's own count
+ * (pg_order_event_places_over_units()). With tickets off nothing is taken.
  *
  * @param int   $order_id
- * @param array $tickets_back order item id => units
+ * @param array $tickets_back order item id => units whose ticket came back
  *                            (pg_order_event_tickets_restored_units())
  * @return int the dates taken from
  */
 function pg_order_event_places_restored($order_id, array $tickets_back = array())
 {
-    if (!$tickets_back) {
+    $units = pg_order_event_places_back_read($order_id);
+    $noted = ($units !== null);
+
+    if ($noted) {
+        pg_order_event_places_back_forget($order_id);
+    }
+
+    if (!pg_order_event_places_on()) {
+        if ($units) {
+            pg_order_event_places_none_held($order_id, $units);
+        }
+
         return 0;
     }
 
-    return count(pg_order_event_places_move($order_id, 'take', $tickets_back));
+    if (!$noted) {
+        $units = $tickets_back ? $tickets_back : pg_order_event_places_over_units(pg_order_event_places_lines($order_id), pg_event_tickets_refunded_units($order_id), 'pg_reservation_spots_over');
+    }
+
+    return $units ? count(pg_order_event_places_move($order_id, 'take', $units)) : 0;
 }
 
 /**
@@ -19578,8 +19665,8 @@ function pg_order_event_tickets_restored_units(array $before, array $after)
 }
 
 /**
- * An order's reservation lines limited to the units whose ticket a restore
- * brought back: each quantity is no more than those units, 0 for a line
+ * An order's reservation lines limited to the units a restore takes places
+ * for: each quantity is no more than those units, 0 for a line
  * with none. Pure.
  *
  * @param array $lines        rows with order_item_id and quantity

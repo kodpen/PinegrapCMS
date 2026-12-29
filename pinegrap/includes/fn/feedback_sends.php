@@ -446,27 +446,31 @@ function pg_feedback_queue(array $survey, array $record, array $facts, $now)
         return 0;
     }
 
-    $waiting = db_value(
-        "SELECT id FROM feedback_responses
-        WHERE (person_hash = '" . e($row['person_hash']) . "') AND (survey_id = '" . (int) $row['survey_id'] . "') AND (status = " . PG_FEEDBACK_QUEUED . ")
-        LIMIT 1");
-
-    if ($waiting) {
-        return 0;
-    }
-
     $values = array();
 
     foreach ($row as $value) {
         $values[] = "'" . e((string) $value) . "'";
     }
 
-    if (!db("INSERT INTO feedback_responses (" . implode(', ', array_keys($row)) . ") VALUES (" . implode(', ', $values) . ")")) {
-        return 0;
+    // Two events of one person at one moment take turns, so the second finds
+    // the first one's row. GET_LOCK names belong to the whole database server.
+    $lock = "CONCAT('pg_feedback_', MD5(CONCAT(DATABASE(), ':" . (int) $row['survey_id'] . ":" . e($row['person_hash']) . "')))";
+    db_value("SELECT GET_LOCK(" . $lock . ", 5)");
+    $id = 0;
+    $waiting = db_value(
+        "SELECT id FROM feedback_responses
+        WHERE (person_hash = '" . e($row['person_hash']) . "') AND (survey_id = '" . (int) $row['survey_id'] . "') AND (status = " . PG_FEEDBACK_QUEUED . ")
+        LIMIT 1");
+
+    if (!$waiting && db("INSERT INTO feedback_responses (" . implode(', ', array_keys($row)) . ") VALUES (" . implode(', ', $values) . ")")) {
+        $id = (int) mysqli_insert_id(db::$con);
     }
 
-    $id = (int) mysqli_insert_id(db::$con);
-    pg_feedback_set_due($id, $row['due_at'], $key);
+    db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+
+    if ($id > 0) {
+        pg_feedback_set_due($id, $row['due_at'], $key);
+    }
 
     return $id;
 }

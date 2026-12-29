@@ -1599,8 +1599,7 @@ function erp_accountant_directory()
  */
 function erp_accountant_file_part($name)
 {
-    $name = strtr((string) $name, array('ç' => 'c', 'Ç' => 'C', 'ğ' => 'g', 'Ğ' => 'G', 'ı' => 'i', 'İ' => 'I', 'ö' => 'o', 'Ö' => 'O', 'ş' => 's', 'Ş' => 'S', 'ü' => 'u', 'Ü' => 'U', 'â' => 'a', 'Â' => 'A', 'î' => 'i', 'Î' => 'I', 'û' => 'u', 'Û' => 'U'));
-    $name = trim(preg_replace('/[^A-Za-z0-9._-]+/', '_', $name), '_.');
+    $name = trim(preg_replace('/[^A-Za-z0-9._-]+/', '_', pg_address_to_ascii((string) $name)), '_.');
 
     return ($name !== '') ? mb_substr($name, 0, 80) : 'document';
 }
@@ -1717,6 +1716,7 @@ function erp_accountant_build($from, $to, $options = array())
     $added = 0;
 
     if (!array_key_exists('pdfs', $options) || !empty($options['pdfs'])) {
+        $documents_folder = erp_accountant_file_part(lang('Documents'));
         $folders = array(
             'sales' => erp_accountant_file_part(lang('Sales invoices')),
             'sales_return' => erp_accountant_file_part(lang('Sales returns')),
@@ -1754,7 +1754,7 @@ function erp_accountant_build($from, $to, $options = array())
             }
 
             $names[$name] = true;
-            $zip->addFile($file['path'], 'belgeler/' . $name);
+            $zip->addFile($file['path'], $documents_folder . '/' . $name);
             $added++;
         }
 
@@ -1787,7 +1787,7 @@ function erp_accountant_build($from, $to, $options = array())
             }
 
             $names[$name] = true;
-            $zip->addFile($file['path'], 'belgeler/' . $name);
+            $zip->addFile($file['path'], $documents_folder . '/' . $name);
             $added++;
         }
     }

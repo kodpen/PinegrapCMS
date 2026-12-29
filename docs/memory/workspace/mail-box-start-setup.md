@@ -1,6 +1,6 @@
 ---
 name: mail-box-start-setup
-description: Site Settings › Mailboxes: the Google and Microsoft set-up drawers opened from a box's Reading tab or Add a mailbox's Sign in step
+description: Site Settings › E-mail › Mailboxes: the Google and Microsoft set-up drawers opened from a box's Reading tab or Add a mailbox's Sign in step
 ---
 
 ## How does Add a mailbox start?

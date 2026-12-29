@@ -547,11 +547,11 @@ function pg_order_line_answers_check($order_id, $order_item_id, $piece, array $p
 function pg_order_line_answers_save($order_id, $order_item_id, $piece, array $posted, array $was = array(), array $opened = array(), $log = '', $log_user = '')
 {
     if (!pg_order_ship_mark_lock($order_id)) {
-        return array('refusal' => 'busy', 'changed' => 0, 'errors' => array(), 'conflicts' => array(), 'fields' => array());
+        return array('refusal' => 'busy', 'changed' => 0, 'changes' => array(), 'errors' => array(), 'conflicts' => array(), 'fields' => array());
     }
 
     $plan = pg_order_line_answers_check($order_id, $order_item_id, $piece, $posted, $was, $opened);
-    $result = array('refusal' => $plan['refusal'], 'changed' => 0, 'errors' => $plan['errors'], 'conflicts' => $plan['conflicts'], 'fields' => $plan['fields']);
+    $result = array('refusal' => $plan['refusal'], 'changed' => 0, 'changes' => array(), 'errors' => $plan['errors'], 'conflicts' => $plan['conflicts'], 'fields' => $plan['fields']);
 
     if (($plan['refusal'] === '') && $plan['changes'] && !$plan['errors'] && !$plan['conflicts']) {
         $line = $plan['line'];
@@ -561,6 +561,7 @@ function pg_order_line_answers_save($order_id, $order_item_id, $piece, array $po
             $result['refusal'] = 'failed';
         } else {
             $result['changed'] = count($plan['changes']);
+            $result['changes'] = $plan['changes'];
             $audit = pg_order_line_answers_audit($line, $piece, $plan['fields'], $plan['changes'], $stored);
 
             pg_audit('update', 'order', $line['order_id'], $audit['before'], $audit['after'], $line['order_number']);

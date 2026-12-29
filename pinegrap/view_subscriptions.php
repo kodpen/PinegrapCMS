@@ -13,6 +13,7 @@
  * service gave no answer is settled there too
  * (includes/fn/subscription_renewal_settle.php). Refunds stay on the renewal
  * order's own screen.
+ * Staff change its product, quantity and form answers on edit_subscription.php.
  * Staff also see and choose the address the renewals are delivered to
  * (includes/fn/subscription_address_shop.php).
  *
@@ -174,6 +175,15 @@ if ($subscription_id > 0) {
         array(lang('Started'), $output_date($row['created_at'])),
     );
 
+    // What the customer answered on the product's form, as the next order
+    // carries it, under the product.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_answers.php');
+    $output_answers = pg_subscription_answers_html(pg_subscription_answers_rows($row['id']));
+
+    if ($output_answers !== '') {
+        array_splice($facts, 2, 0, array(array(lang('Form answers'), $output_answers)));
+    }
+
     // A price change told to the customer, charged from its date on.
     $pending = in_array($status, array('active', 'past_due', 'paused'), true) ? pg_subscription_price_pending($row) : null;
 
@@ -254,6 +264,15 @@ if ($subscription_id > 0) {
         } else {
             $output_secondary .= $form;
         }
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
+    $changed = pg_subscription_line_ready() ? call_user_func(pg_subscription_change_io()['read'], (int) $row['id']) : null;
+
+    if (is_array($changed) && (pg_subscription_change_refusal($changed) === '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change_shop.php');
+        $output_secondary .= '
+                <a class="pg-button pg-button-quiet" href="' . h(pg_subscription_change_shop_url($row['id'])) . '"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>' . h(lang('Change product or quantity')) . '</a>';
     }
 
     $output_address = '';

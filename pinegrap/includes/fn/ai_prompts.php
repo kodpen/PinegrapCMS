@@ -165,11 +165,27 @@ function pg_ai_data_block($name, $text)
         $name = 'data';
     }
 
-    $text = str_replace('<<<', "\u{2039}\u{2039}\u{2039}", trim((string) $text, "\r\n"));
+    $text = pg_ai_data_unframed(trim((string) $text, "\r\n"));
 
     if (trim($text) === '') {
         $text = '(empty)';
     }
 
     return '<<<' . $name . ">>>\n" . $text . "\n<<<end " . $name . '>>>';
+}
+
+/**
+ * A text in which no line can be read as one that opens or closes a data
+ * block, also where letters nobody sees stand inside its marks. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_ai_data_unframed($text)
+{
+    $text = mb_check_encoding((string) $text, 'UTF-8') ? (string) $text : mb_convert_encoding((string) $text, 'UTF-8', 'UTF-8');
+
+    return (string) preg_replace_callback('/<(?:[\p{Cf}\x00-\x08\x0B-\x1F\x7F-\x9F\x{034F}\x{115F}\x{1160}\x{17B4}\x{17B5}\x{180B}-\x{180F}\x{3164}\x{FE00}-\x{FE0F}\x{FFA0}\x{E0000}-\x{E0FFF}]*+<){2,}/u', function ($match) {
+        return str_repeat("\u{2039}", substr_count($match[0], '<'));
+    }, $text);
 }

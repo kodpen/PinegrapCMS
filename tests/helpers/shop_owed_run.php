@@ -45,7 +45,6 @@ function pg_returns_ready() { return pg_schema_has('order_returns'); }
 function pg_subscriptions_ready() { return pg_schema_has('subscriptions'); }
 function pg_shipment_rows_ready() { return pg_schema_has('shipping_tracking_numbers'); }
 function pg_credit_ready() { return pg_schema_has('gift_cards'); }
-function pg_pick_waves_ready() { return true; }
 function pg_order_to_ship_menu_count() { return array('count' => 2, 'oldest' => 0); }
 function output_error($text) { throw new Exception($text); }
 

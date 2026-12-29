@@ -33,7 +33,7 @@ function workspace_talk_short_run($scenario)
 {
 	$stubs = '';
 
-	foreach (array('ws_talk_open_requests' => 'includes/workspace/assistant_talk_view.php', 'ws_talk_cut' => 'includes/workspace/assistant_talk_told.php', 'pg_ai_data_block' => 'includes/fn/ai_prompts.php', 'pg_ai_prompt_rules' => 'includes/fn/ai_prompts.php', 'pg_ignore_user_abort' => 'includes/fn/ini_set.php') as $name => $file) {
+	foreach (array('ws_talk_open_requests' => 'includes/workspace/assistant_talk_view.php', 'ws_talk_cut' => 'includes/workspace/assistant_talk_told.php', 'pg_ai_data_block' => 'includes/fn/ai_prompts.php', 'pg_ai_data_unframed' => 'includes/fn/ai_prompts.php', 'pg_ai_prompt_rules' => 'includes/fn/ai_prompts.php', 'pg_ignore_user_abort' => 'includes/fn/ini_set.php') as $name => $file) {
 		$stubs .= pg_test_function_source($name, $file) . "\n";
 	}
 

@@ -108,6 +108,7 @@ function ws_change_no_way_back_fields()
         'order'             => array('status' => array('cancelled')),
         'campaign'          => array('status' => array('ready', 'cancelled')),
         'cart_quote'        => array('status' => array('cancelled')),
+        'erp_make'          => array('status' => array('cancelled')),
         'booking'           => array('status' => true, 'start_at' => true),
         'flow_state'        => array('run' => true),
         'mail_reply'        => array('send' => true),

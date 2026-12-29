@@ -101,6 +101,7 @@ function delete_order_locked($order_id, $put_stock_back) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
     pg_order_made_forms_forget('order_id', (int) $order['id']);
     db("DELETE FROM order_items WHERE order_id = '" . e($order['id']) . "'");
+    pg_order_event_places_back_forget((int) $order['id']);
     pg_site_push_order_drop((int) $order['id']);
     db("DELETE FROM ship_tos WHERE order_id = '" . e($order['id']) . "'");
     db("DELETE FROM order_item_gift_cards WHERE order_id = '" . e($order['id']) . "'");

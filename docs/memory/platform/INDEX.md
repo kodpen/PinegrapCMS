@@ -215,6 +215,7 @@
 - file-write-keeps-old.md: Writing over a stored file goes through pg_file_write_whole(): the screens and passes that do, what a failed write leaves, and the writers not yet moved
 - find-and-replace-architecture.md: find_and_replace.php table definition shape ($all_table_defs fields), url_raw URL rules, ECOMMERCE/ADS gating, and the refusals that keep a replace from writing where it should not.
 - firm-changes-hands-hunt.md: Bug hunt of a small shop sold with its running site (PR 22998): the old company's İşbaşı cards, Stripe refunds, old name in more places, old carrier parcels; clean, left
+- first-week-on-an-updated-site-hunt.md: Bug hunt (2026-12): a shop filled on 2026.4.10, updated to 2026.11.0 and used for a week: half-done orders, old records on new screens, rights, own layouts, personal data, backup and restore
 - folder-access-readers-hunt.md: Bug hunt of folder access types in the site readers other than get_page.php (2026-12-15): classic gallery albums, search page message, if tag; what read clean
 - folder-private-access-walk.md: Who opens a private folder: a valid aclfolder row on it or on any folder above; an ended row counts as no row; "expired" only when nothing gives access; who asks, and the walks that differ
 - folder-rights-read-once.md: A user's folder rights and the folders' parents are read once, not once a folder and row: which functions ask, the two seconds the reading is used, what drops it, queries before and after a screen
@@ -258,7 +259,7 @@
 - image-optimize-messages.md: What Optimize and Resize say when they leave a picture alone, per reason (pg_optimize_failure_message()); a .jpg that is no picture is unreadable, not a download
 - image-panel-thumbnails.md: Panel lists draw pictures from their 320 px WebP derivative (pg_image_panel_thumb_url(), thumbUrl()): which lists and files, 320 kept out of page srcset, warm-up pass, jpeg:size
 - image-processing-engine.md: Single image engine pg_process_image_file(): optimize vs resize jobs and the nine invariants (size guard, atomic write, EXIF, CMYK, GIF, memory, pixels, GIF transparency).
-- image-same-address-switches.md: WebP at a picture's own address: bits 4 and 8 of config.image_derivative_formats, the two Image Optimization switches, clamp, new-install default, System Status line (#5350, #6144, #6667) [decision: decisions-made-product-21.md]
+- image-same-address-switches.md: WebP at a picture's own address: bits 4 and 8 of config.image_derivative_formats, the two switches of the Images card, clamp, new-install default, System Status line (#5350, #6144, #6667) [decision: decisions-made-product-21.md]
 - image-same-address-why.md: Why a JPEG/PNG keeps its address and file and WebP is negotiated there: options weighed, outside facts, owner decisions, the bytes-match-extension rule [decision: decisions-made-product-17.md]
 - image-same-address.md: JPEG/PNG answered with its WebP derivative at its own address: switch bits, Vary, private caching behind an unconfirmed CDN, f=original in downloads and mails, no renames [decision: decisions-made-product-21.md]
 - image-server-draw-data.md: The server's draw of a Design Canvas data layer (DV1b): the PHP port of the model's marks, the reader the caller hands in, what waits for a browser, the one row read with the reader's rights
@@ -700,6 +701,7 @@
 - sign-in-cookie-per-install.md: An install in a subfolder keeps a sign-in of its own: the name and path of its sign-in cookie, the one reader and writer, and how a sign-in from before the update is taken over
 - signature-drawings-left.md: Site Settings, Maintenance scan, Tools offers the signature drawings no record points at: which files it looks at, what counts as pointing, how they go to the bin, who may [decision: here]
 - signed-update-hunt.md: Bug hunt of an honest site taking a release with two signatures (#22707), panel and Download Assistant: what was run on a made-up release, the faults fixed, what is left
+- site-api-29-december-hunt.md: Bug hunt (2026-12-29, #23335) of the site, mail, personal data and API changes that landed from 28 December 12:00Z on, walked together on one florist's site: fixed, read clean, left
 - site-copy-warning.md: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there. [decision: here]
 - site-icon-hunt.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
 - site-icon.md: The site icon (favicon sizes, apple-touch-icon, site.webmanifest): setting in config_text, sizes drawn by the image engine, router addresses, head links.
@@ -714,7 +716,7 @@
 - small-host-campaign-restore-hunt.md: Bug hunt of two long jobs on small shared hosting: a campaign to 3,000 contacts from the Send Campaign window, and a restore of the shop's own backup on the same and on a new host
 - sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left [decision: decisions-made-product-91.md]
 - sms-campaign-limit-and-labels.md: SMS campaign text limit and no maxlength, status labels, xref rows on group delete, save after the job claim, cancel confirm, read-only times, cut list name
-- sms-campaign-pace.md: How fast the SMS queue sends a large campaign (time-budgeted pass, 60 marketing a pass, #15138), the edit screen's "how many will make it" sentence, the Result without expired messages [decision: here]
+- sms-campaign-pace.md: How fast the SMS queue sends a large campaign (60 marketing a pass, #15138), the "how many will make it" sentence, the Result without expired messages, the reasons of failed ones [decision: here]
 - sms-campaign-scheduler-right.md: A scheduled SMS campaign is sent with the right of the person who scheduled it; without that right it is held (paused with a reason) until a person with the right sends it or schedules it again [decision: here]
 - sms-campaigns-hunt.md: Bug hunt of SMS campaigns (2026-12-12): service SMS before marketing in the queue, the save's group writes checked, campaign.sent id text; what read clean and what was left
 - sms-campaigns-module-load.md: functions.php does not load fn/sms_campaigns.php: a reader of SMS campaigns loads it itself, or a function_exists() check drops them silently (Sends lost them)

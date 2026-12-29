@@ -21,14 +21,12 @@ description: Which save paths write audit_log rows, how they read the row before
 - Users: `pg_user_create()`, `pg_user_update()`, `pg_user_delete()` (`core/user-write.md`); `edit_user.php`'s contact link; a member's own address (`email_preferences.php`).
 - Contacts: `core/audit-trail-contacts.md`.
 - Workspace: `ws_change_write()`, `core/audit-trail-workspace.md`.
+- Product groups, attributes, calendar events, folders, menus, menu items, short links, the design API's pages: `core/audit-trail-catalogue.md`.
 - Personal data, type `person`: `privacy_export.php` (`export`), `privacy_erase.php` (`erase`).
 
 ## What is not hooked yet?
 - `pg_catalog_bin_product()` (`includes/fn/ecommerce.php`): its callers and `ws_change_write()` write the `recycle` line; its own would double them.
 - Not attempted: designer publish (revisions keep it), imports, API webhooks, `edit_user.php` sign-in unlock, identity disconnect, two-step reset.
-
-## What did the sandbox show (PR #905)?
-- One line per request, changed fields (`audit-trail-diff.md`); the page editor writes `page_home = ''` off the home page.
 
 ## Personal data?
 - A deleted order or user keeps its row in `before_json` (card fields masked) till erasure.

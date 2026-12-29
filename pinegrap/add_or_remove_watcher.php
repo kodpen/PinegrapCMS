@@ -103,7 +103,7 @@ if (pg_page_view_access($page_id, $folder_id) == false) {
     output_error(lang('You do not have access to add or remove watchers because you do not have access to view the page. <a href="javascript:history.go(-1);">Go back</a>.'));
 }
 
-$output_comment_label_lowercase = h(mb_strtolower(get_comment_label(array('label' => $comments_label))));
+$output_comment_label_lowercase = h(pg_comment_label_in_sentence(get_comment_label(array('label' => $comments_label))));
 
 // The thread the post names (page, item type, item id) is checked as a posted
 // comment's is: a legacy form item view page takes only a submitted form, a

@@ -18,17 +18,18 @@ description: How a cancelled or refunded order reaches the ERP: the order card's
 - The same steps. It reads "Returned in full" only once a return stands (`erp_order_flow_returned_in_full()`). 0 ≥ 0 used to mark it returned, so the cancel was never offered (#1417).
 
 ## How much money goes back?
-- Per order, never from the account balance: a walk-in account is shared by every counter sale. `erp_order_flow_money()`: in = settlements on the invoice (gift card excluded) + receipts recorded from the order's card (`erp_cash_transactions.order_id`, step 4.66) not allocated to it; worth = 0 for a cancelled invoice, else the invoice less its returns; owed = in − worth − payments from the card − store credit, all in the invoice's currency.
-- Only when nothing tied to the order says what came in does the account's credit stand in, flagged as a guess, at most the invoice's total (`erp_order_flow_guessed_owed()`, #17066); never for a 0.00 invoice.
+- Per order, never from the account balance (walk-in accounts are shared).
+- `erp_order_flow_money()`: in = settlements on the invoice (no gift card) + receipts recorded from the order's card (`erp_cash_transactions.order_id`, step 4.66) not allocated to it; worth = 0 for a cancelled invoice, else the invoice less its returns and its gift card part (erp-order-refund-beside-gift-card.md); owed = in − worth − payments from the card − store credit, all in the invoice's currency.
+- Only when nothing tied to the order says what came in does the account's credit stand in, flagged as a guess, at most the invoice's total (`erp_order_flow_guessed_owed()`, #17066; an exchange order: erp-exchange-refund-once.md); never for a 0.00 invoice.
 - The step opens `add_erp_receipt.php?direction=payment` with the amount, its currency, `back_order` and the receipt's method (`erp-order-refund-method.md`).
 - Without the cash right the step is `blocked` with its reason (`erp_order_flow_refund_refusal()`, #17066).
 
 ## How is a card refund chosen with the ERP on?
-- By line and quantity (`includes/erp/order_refund.php`): the server works the amount out with `erp_return_build()` (through `erp_order_refund_amount()`), the function the return invoice uses; an amount posted by the page is never trusted. The refund stops at what is left on the card.
-- After the driver refunds, the return form opens with them (erp-return-refund-hand-off.md); nothing is issued until saved. Driver side: commerce/payment-refunds.md.
-- Figures in the order's charged currency, panel separators, a named box per line; a refused choice holds Refund.
+- By line and quantity (`includes/erp/order_refund.php`): the server works the amount out with `erp_return_build()` (through `erp_order_refund_amount()`), the function the return invoice uses, never an amount the page posts. The refund stops at what the card has left.
+- After the driver refunds, the return form opens (erp-return-refund-hand-off.md); nothing is issued until saved. Driver side: commerce/payment-refunds.md.
+- Figures in the charged currency, panel separators, a named box per line; a refused choice holds Refund.
 
 ## Can an ERP rollback undo an orders write?
-- Do not count on it: `orders` can still be MyISAM (erp-dev-environment-traps.md), so the flow stays MyISAM-safe.
+- Do not count on it: `orders` can still be MyISAM (erp-dev-environment-traps.md), the flow stays MyISAM-safe.
 
 Related: docs/memory/erp/erp-order-refund-currency.md, docs/memory/erp/erp-invoice-cancel-and-open-amount.md, docs/memory/commerce/order-returns-refund.md

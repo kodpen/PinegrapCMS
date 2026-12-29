@@ -1,0 +1,135 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a make entered or undone on an assistant's proposal
+ * (includes/workspace/change_erp_make.php): what it reads, what its card
+ * shows, that a person is always asked, and that its rules are the ERP's.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once dirname(__DIR__) . '/pinegrap/includes/erp/bootstrap.php';
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+function workspace_change_erp_make_kind()
+{
+	static $kinds = null;
+
+	if ($kinds === null) {
+		$kinds = (array) json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/change_kinds_all.php') . ' 2>&1'), true);
+	}
+
+	return (array) ($kinds['erp_make'] ?? array());
+}
+
+// The process that prints the kinds has not loaded the ERP, as a Workspace
+// request has not: a kind that waited for its functions left every card out.
+function test_workspace_change_erp_make_is_a_kind_before_the_erp_is_loaded()
+{
+	$kind = workspace_change_erp_make_kind();
+
+	pg_assert_same(array('create', 'update'), $kind['actions'] ?? null);
+	pg_assert_contains('$most = ' . ERP_MAKE_MAX_LINES . ';', pg_test_function_source('ws_erp_make_kinds'), 'the most lines a make carries');
+}
+
+// An undo is asked on a record without a tag: its card, its decision and the
+// API's record name say which make it is.
+function test_workspace_change_erp_make_has_a_name()
+{
+	$called = lang(array('string' => 'Make {var:1}', 'vars' => 12));
+
+	pg_assert_same($called, ws_change_record_name('erp_make', array('id' => 12), array('names' => array())));
+	pg_assert_same(lang('Undone'), ws_erp_make_show('status', 'cancelled'), 'the word of the make\'s own screen');
+	pg_assert_same('', ws_change_record_name('erp_make', array(), array('names' => array())), 'one not entered yet has none');
+	pg_assert_contains("ws_change_allowed(\$viewer, 'erp_make', \$id) ? ws_change_record_name('erp_make'", pg_test_function_source('ws_change_reader_name'));
+}
+
+// The press writes its decision before anything has loaded the file of the
+// stored words: the undo was saved and its card left without an answer.
+function test_workspace_change_erp_make_status_loads_its_words()
+{
+	$root = dirname(__DIR__) . '/pinegrap';
+	$script = 'define(\'PG_FUNCTIONS_DIR\', ' . var_export($root, true) . '); define(\'PG_WORKSPACE_ENTRY\', true);'
+		. ' function lang($text) { return is_array($text) ? $text[\'string\'] : $text; }'
+		. ' require ' . var_export($root . '/includes/workspace/change_erp_make.php', true) . ';'
+		. ' echo ws_erp_make_show(\'status\', \'cancelled\');';
+
+	pg_assert_same('Undone', trim((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($script) . ' 2>&1')));
+}
+
+function test_workspace_change_erp_make_reads_a_line()
+{
+	$one = function ($line) {
+		return array_values(ws_erp_make_lines(array($line))[0]);
+	};
+
+	pg_assert_same(array(88, '3'), $one('88 x 3'));
+	pg_assert_same(array(88, '1.5'), $one('#88 × 1,5'), 'a part of a unit, with a comma too');
+	pg_assert_same(array(88, '1'), $one('88'), 'one when no quantity is said');
+	pg_assert_same(array(0, '?'), $one('3 kg flour'), 'no product: refused, not guessed');
+	pg_assert_same(array(0, '?'), $one('88 x -3'));
+	pg_assert_same(array(), ws_erp_make_lines(array()));
+}
+
+function test_workspace_change_erp_make_input_is_the_erps()
+{
+	pg_assert_same(array(
+		'make_date' => '2026-11-17', 'share_by' => 'weight', 'note' => 'Batch 7',
+		'out' => array(array('product_id' => 88, 'quantity' => '3')),
+		'in' => array(array('product_id' => 91, 'quantity' => '10')),
+	), ws_erp_make_input(array('used' => array('88 x 3'), 'made' => array('91 x 10'), 'make_date' => '2026-11-17', 'share_by' => 'weight', 'note' => 'Batch 7')));
+}
+
+function test_workspace_change_erp_make_a_saved_one_is_only_undone()
+{
+	$make = array('id' => 12, 'status' => 'done', 'make_date' => '2026-11-17');
+
+	pg_assert_contains('note', ws_erp_make_refusal('update', $make, array('note' => 'x')), 'nothing else of it is changed');
+	pg_assert_contains('status', ws_erp_make_refusal('create', null, array('status' => 'cancelled')));
+	pg_assert_same(lang('A saved make is not changed: undo it, then enter it again.'), ws_erp_make_refusal('update', $make, array('cancel_reason' => 'x')));
+	pg_assert_same(lang('That make has already been undone.'), ws_erp_make_refusal('update', array('status' => 'cancelled') + $make, array('status' => 'cancelled', 'cancel_reason' => 'x')));
+	// A status the record already holds is dropped from the change before it comes here.
+	pg_assert_same(lang('That make has already been undone.'), ws_erp_make_refusal('update', array('status' => 'cancelled') + $make, array('cancel_reason' => 'x')));
+	pg_assert_same(lang('The make could not be found.'), ws_erp_make_refusal('update', null, array('status' => 'cancelled', 'cancel_reason' => 'x')));
+	pg_assert_same(lang('Invalid request.'), ws_erp_make_refusal('delete', $make, array()));
+}
+
+function test_workspace_change_erp_make_card_names_the_products()
+{
+	$text = ws_erp_make_lines_text(ws_erp_make_lines(array('88 x 1.5', '91 x 10')), array(88 => array('name' => 'Green coffee')));
+
+	pg_assert_contains('Green coffee (#88) × ' . erp_quantity_text(1.5), $text);
+	pg_assert_contains(lang('Deleted product') . ' (#91) × 10', $text);
+	pg_assert_same(null, ws_erp_make_show('note', 'x'), 'the other fields show themselves');
+}
+
+function test_workspace_change_erp_make_always_asks()
+{
+	$kind = workspace_change_erp_make_kind();
+
+	pg_assert_same(array('create', 'update'), $kind['actions'] ?? null, 'offered on a site with the ERP');
+	pg_assert_true(in_array('erp_make', ws_change_tier3_types(), true));
+	pg_assert_same('asks', ws_talk_leave_kinds()['erp_make'] ?? '');
+	pg_assert_true(ws_change_no_way_back(array('record_type' => 'erp_make', 'action' => 'update', 'fields' => json_encode(array(array('name' => 'status', 'from' => 'done', 'to' => 'cancelled')))), array('erp_make' => $kind)), 'an undo is not taken back');
+	pg_assert_true(in_array('erp_make', ws_change_erp_types(), true), 'the read-only right of the ERP is refused it');
+}
+
+// Each write is the ERP's own function, and no table is written here.
+function test_workspace_change_erp_make_writes_through_the_erp()
+{
+	$source = pg_test_function_source('ws_change_write_erp_make');
+
+	pg_assert_contains('erp_make_save(', $source);
+	pg_assert_contains('erp_make_undo(', $source);
+	pg_assert_false((bool) preg_match('/\bdb\w*\(/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_make.php')), 'no query of its own');
+}

@@ -630,7 +630,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                 </div>';
     }
     if ($output_erp_fx_currencies === '') {
-        $output_erp_fx_currencies = '<div class="form-text">' . lang('Add the currencies you invoice in under E-Commerce > Currencies first.') . '</div>';
+        $output_erp_fx_currencies = '<div class="form-text">' . lang('Add the currencies you invoice in under Shipping › All Currencies first.') . '</div>';
     }
     // Overdue receivable reminders. The switches read as on when the column has
     // not arrived yet, the same default the upgrade writes.

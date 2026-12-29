@@ -241,6 +241,7 @@ if (!$_POST) {
                         UNIX_TIMESTAMP())");
 
                 $import_zip_file_folder_id = mysqli_insert_id(db::$con);
+                pg_audit_record('create', 'folder', (int) $import_zip_file_folder_id);
             }
 
             $import_zip_file_folder_level = db_value("SELECT folder_level FROM folder WHERE folder_id = '$import_zip_file_folder_id'");
@@ -274,6 +275,7 @@ if (!$_POST) {
                     UNIX_TIMESTAMP())");
 
             $folder_id = mysqli_insert_id(db::$con);
+            pg_audit_record('create', 'folder', (int) $folder_id);
         }
 
         $url = 'http://example.com/' . $archive_item['filename'];

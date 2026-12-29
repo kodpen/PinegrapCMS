@@ -306,8 +306,8 @@ function pg_subscription_store_move($row, $action, $detail, $io)
         if ($action === 'unskip') {
             $done = pg_subscription_skip_take_back($row, (string) $detail, $io);
 
-            // The shop moves a day the customer chose.
-            if ($done && ((string) $detail !== 'customer') && pg_subscription_skip_is_customers($row)) {
+            // The shop moves a day the customer chose or was told.
+            if ($done && ((string) $detail !== 'customer') && pg_subscription_skip_customer_heard($row)) {
                 $moved = date('Y-m-d', (int) $row['next_charge_at']);
             }
 

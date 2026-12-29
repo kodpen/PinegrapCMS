@@ -1248,7 +1248,7 @@ function pg_return_check_lines($requested, $lines)
     foreach ($requested as $id => $quantity) {
 
         $not_whole = isset($lines[(int) $id]['name'])
-            ? lang(array('string' => '{var:1}: enter the number of items to return as a whole number.', 'vars' => array((string) $lines[(int) $id]['name'])))
+            ? lang(array('string' => '{var:1}: enter the number of items to return as a whole number.', 'vars' => array((string) pg_tr_data_text((string) $lines[(int) $id]['name']))))
             : lang('Enter the number of items to return as a whole number.');
 
         if (is_int($quantity)) {
@@ -1277,7 +1277,7 @@ function pg_return_check_lines($requested, $lines)
             return $refuse(lang('An item is not part of this delivery.'));
         }
 
-        $name = isset($lines[$id]['name']) ? (string) $lines[$id]['name'] : '#' . $id;
+        $name = isset($lines[$id]['name']) ? (string) pg_tr_data_text((string) $lines[$id]['name']) : '#' . $id;
 
         if (!empty($lines[$id]['gift_card'])) {
             return $refuse(lang(array(
@@ -2728,7 +2728,8 @@ function pg_return_without_money($return, $order)
  * paid or cancelled since does not change what the return gave back. Pure.
  *
  * @param array $return order_returns row: refunded_at
- * @param array $order  orders row, as pg_return_without_money()'s
+ * @param array $order  orders row, as pg_return_without_money()'s, with type
+ *                      and erp_invoice_id
  * @return bool
  */
 function pg_return_closed_before_payment($return, $order)
@@ -2739,6 +2740,13 @@ function pg_return_closed_before_payment($return, $order)
 
     if ((int) $order['paid_at'] > 0) {
         return ((int) ($return['refunded_at'] ?? 0) > 0) && ((int) $order['paid_at'] > (int) $return['refunded_at']);
+    }
+
+    // A counter sale names no payment method. One the ERP invoiced keeps
+    // paid_at 0 until its invoice is settled; without an invoice nothing
+    // tells, and the sale counts as paid (pg_return_counter_received()).
+    if ((string) ($order['type'] ?? '') === 'local') {
+        return ((int) $order['total'] > 0) && ((int) ($order['erp_invoice_id'] ?? 0) > 0);
     }
 
     return pg_return_refund_payment_waiting(array('status' => 'complete') + $order);
@@ -3091,7 +3099,7 @@ function pg_return_form_html($deliveries, $form)
                 $box = pg_return_quantity_box(($mine && isset($sent['qty'][$id])) ? (string) $sent['qty'][$id] : null, $left);
                 $cell = '<input type="text" inputmode="numeric" autocomplete="off" class="form-control form-control-sm text-end' . ($box['invalid'] ? ' is-invalid' : '') . '" id="pg-ov-return-qty-' . $id . '"'
                     . ' name="qty[' . $id . ']" value="' . h($box['value']) . '"' . ($box['invalid'] ? ' aria-invalid="true"' . (!empty($form['classic']) ? ' style="border: red 1px solid"' : '') : '')
-                    . ' aria-label="' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '">';
+                    . ' aria-label="' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) pg_tr_data_text((string) $line['name']))))) . '">';
             } else {
                 $cell = '<div class="small text-muted" style="white-space:normal">' . h(pg_return_none_text($line)) . '</div>';
             }

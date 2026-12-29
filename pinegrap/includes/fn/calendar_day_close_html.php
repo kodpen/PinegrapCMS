@@ -148,6 +148,31 @@ function pg_calendar_day_close_samples_html(array $samples)
 }
 
 /**
+ * The events that began on an earlier day and still run on this one. Closing
+ * the day leaves them as they are, so each is named with the way to it.
+ *
+ * @param array $running of pg_calendar_day_close_dates()
+ * @return string HTML, '' for none
+ */
+function pg_calendar_day_close_running_html(array $running)
+{
+    $rows = '';
+    $date_format = pg_sw_default_date_format('date');
+    $time_format = pg_calendar_event_notice_time_format();
+
+    foreach ($running as $date) {
+        $line = date($date_format, $date['window'][0]) . ' ' . pg_calendar_day_close_hours($date, $date_format, $time_format)
+            . ' · ' . lang(array('string' => 'Places reserved: {var:1}', 'vars' => array(pg_format_number(pg_calendar_event_places_reserved($date['event_id'], $date['number'], $date['shared']), 0))));
+        $rows .= '<li class="pg-list-row pg-dc-row"><div class="pg-list-row-main"><span class="pg-list-row-title">' . h($date['name'])
+            . ($date['published'] ? '' : pg_calendar_state_pills_html(array('unpublished' => lang('Not published')))) . '</span>'
+            . '<span class="pg-list-row-text">' . h($line) . ' · <a href="edit_calendar_event.php?id=' . (int) $date['event_id'] . '">' . h(lang('Open the event')) . '</a></span></div></li>';
+    }
+
+    return ($rows === '') ? '' : '<div class="mt-4"><p class="pg-text-2 mb-2">' . h(lang('These began on an earlier day and still run on this one. Closing the day does not change them, and nobody is told.')) . '</p>'
+        . '<ul class="pg-card-inner pg-dc-rows">' . $rows . '</ul></div>';
+}
+
+/**
  * The day's dates to tick, with what closing them does under them.
  *
  * @param array  $list     pg_calendar_day_close_dates()
@@ -163,7 +188,8 @@ function pg_calendar_day_close_pick_html(array $list, $calendar = '')
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_month.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
-    pg_event_ticket_kind_rows(array_column($list['dates'], 'event_id'));
+    pg_event_ticket_kind_rows(array_column(array_merge($list['dates'], $list['running']), 'event_id'));
+    $running = pg_calendar_day_close_running_html($list['running']);
 
     foreach ($list['dates'] as $i => $date) {
         $line = pg_calendar_day_close_hours($date, $date_format, $time_format);
@@ -188,11 +214,11 @@ function pg_calendar_day_close_pick_html(array $list, $calendar = '')
     $notes .= $list['others'] ? '<p class="pg-text-meta">' . h(lang('This day has other events, which you may not change. They stay on the calendar.')) . '</p>' : '';
 
     if ($rows === '') {
-        return '<p class="pg-text-2">' . h(lang('No event you can close begins on this day.')) . '</p>' . $notes;
+        return '<p class="pg-text-2">' . h(lang('No event you can close begins on this day.')) . '</p>' . $running . $notes;
     }
 
     return ((count($open) > 1) ? '<div class="pg-dc-row pg-dc-all"><input type="checkbox" class="pg-checkbox" id="pg_dc_all" data-dc-all checked><label class="pg-text-2" for="pg_dc_all">' . h(lang('Select all')) . '</label></div>' : '')
-        . '<ul class="pg-card-inner pg-dc-rows">' . $rows . '</ul>' . $notes
+        . '<ul class="pg-card-inner pg-dc-rows">' . $rows . '</ul>' . $running . $notes
         . ($open ? '<div class="mt-4" data-dc-look aria-live="polite">' . pg_calendar_day_close_look_html($open) . '</div>' : '');
 }
 

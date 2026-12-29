@@ -961,6 +961,7 @@ function get_form_item_view($properties) {
                     form_fields.name,
                     form_fields.type,
                     form_fields.office_use_only as office_use_only,
+                    form_data.file_id,
                     files.name as file_name
                 FROM form_data
                 LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
@@ -975,6 +976,8 @@ function get_form_item_view($properties) {
             $fields = array();
             // Field id => the stored answers of a field with options.
             $choices = array();
+            // Field id => the file of a signature's drawing.
+            $signature_files = array();
 
             while ($row = mysqli_fetch_assoc($result)) {
                 $fields[] = $row;
@@ -1025,6 +1028,9 @@ function get_form_item_view($properties) {
                 $submitted_form['field_' . $field['form_field_id']] = $data;
                 if (pg_cf_type_has_options($field['type'])) {
                     $choices[(int) $field['form_field_id']] = $field['data'];
+                }
+                if ($field['type'] == 'signature') {
+                    $signature_files[(int) $field['form_field_id']] = (int) $field['file_id'];
                 }
                
                 // if there is data for this field, remember that for conditionals later
@@ -1292,8 +1298,17 @@ function get_form_item_view($properties) {
                     // written in the layout instead of the stored value.
                     $checkbox_text = ($field_type == 'check box') ? pg_cf_checkbox_format_text($data, $variable[3] ?? '') : null;
 
+                    // A signature's picture that this reader cannot load is said in words.
+                    $signature_text = null;
+                    if ($field_type == 'signature') {
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_view_signature.php');
+                        $signature_text = pg_form_view_signature_text($data, $signature_files[(int) $field_id] ?? 0);
+                    }
+
                     if ($checkbox_text !== null) {
                         $data = $checkbox_text;
+                    } else if ($signature_text !== null) {
+                        $data = h($signature_text);
                     } else {
                         if (isset($option_texts[(int) $field_id], $choices[(int) $field_id]) && !empty($option_places[$variable_index])) {
                             $data = pg_form_mail_option_text($option_texts[(int) $field_id], $choices[(int) $field_id]) ?? $data;

@@ -13,6 +13,7 @@ description: How a new record counts toward "Most changes" and "Changes a day" o
 
 ## What does a trial say of a new record?
 - "It would propose 1 change." on the row of the record its turn was about (the item's `request_id`), else on a row titled by its kind, with "See the difference". Before, that row read "Up to date" and a job without a list had no row at all.
+- `ws_assist_item()` writes an item for a new record too (`record_id` 0, no title). `ws_assist_trial_rows()` leaves such items out; before, a trial of one job listed "A record · Up to date: it would leave it." above the new records' rows (#23319).
 - Two new records of one request keep a row each (`ws_assist_trial_keep()`, `$place`); the second once wrote over the first.
 - Of a record that is changed, not made, the trial's row counts each field.
 

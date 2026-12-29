@@ -2272,6 +2272,8 @@ function pg_pb_save_new_product()
             output_error(h($created['errors'][0]['message']) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
+        pg_audit_record('create', 'product_groups', (int) $created['group_id']);
+
         // What the products are, not what they are chosen by: every variant
         // gets the same ticks.
         $several_note = '';
@@ -3043,7 +3045,9 @@ function pg_pb_delete_variant_set($group_id, $delete_products = TRUE)
         delete_tag_cloud_keywords_for_search_results_page($affected_page['page_id']);
     }
 
+    $audit_before = pg_audit_fetch('product_groups', $group_id);
     db("DELETE FROM product_groups WHERE id = '$group_id'");
+    pg_audit_record('delete', 'product_groups', $group_id, $audit_before);
 
     // Stored SEO structure findings, guarded the same way as the product
     // path above.
@@ -3099,11 +3103,14 @@ function pg_pb_bin_variant_set($group_id, $user_id)
     // and the root refusal is the group helper's.
     $products = pg_pb_group_products($group_id);
 
+    $group_before = pg_audit_fetch('product_groups', $group_id);
     $name = pg_catalog_bin_group($group_id, $user_id);
 
     if ($name === false) {
         return $result;
     }
+
+    pg_audit_record('recycle', 'product_groups', $group_id, $group_before);
 
     foreach ($products as $product) {
         // A bundle component stays in the shop (pg_catalog_bin_product()

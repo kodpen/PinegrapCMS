@@ -89,7 +89,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 pg_request_single_values(array('tax_number', 'account_id'));
 
 if (!erp_edoc_installed() || !erp_edoc_supports('check_taxpayer')) {
-    erp_taxpayer_lookup_json(array('ok' => false, 'code' => 'unsupported', 'message' => lang('No e-document provider is selected on the E-Invoice card of the commerce settings.')), 409);
+    erp_taxpayer_lookup_json(array('ok' => false, 'code' => 'unsupported', 'message' => lang('No e-document provider is selected on the E-Invoice card of the accounting settings.')), 409);
 }
 
 $tax_number = (string) ($_POST['tax_number'] ?? '');

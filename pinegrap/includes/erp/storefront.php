@@ -157,9 +157,15 @@ function erp_storefront_price($list_price, $terms, $offer_price = null)
  *
  * An own price finer than a hundredth is weighed and written as it is, not as
  * the shop rounds it: 0.085 is lower than a list price of 0.09. The line
- * editor fills the box with price_exact, its text. Pure.
+ * editor fills the box with price_exact, its text.
  *
- * @param array $product  price (kurus), account_terms, offer (its rate, or null)
+ * A line's unit price is without tax. In a shop whose prices include their tax
+ * (price_tax_rate, erp_product_price_tax_rate()) the two prices are weighed as
+ * the shop holds them and then written without it, so the line comes to what
+ * the shop charges. Pure.
+ *
+ * @param array $product  price (kurus), account_terms, offer (its rate, or
+ *                        null) and, where the prices hold tax, price_tax_rate
  * @return array  The same product
  */
 function erp_storefront_line_product($product)
@@ -167,7 +173,7 @@ function erp_storefront_line_product($product)
     $terms = $product['account_terms'] ?? null;
 
     if (!is_array($terms)) {
-        return $product;
+        return erp_storefront_line_without_tax($product);
     }
 
     $list = (int) $product['price'];
@@ -188,6 +194,57 @@ function erp_storefront_line_product($product)
         }
     } else {
         $product['account_terms'] = null;
+    }
+
+    return erp_storefront_line_without_tax($product);
+}
+
+/**
+ * The same product with the tax its prices hold taken out: the list price and
+ * the account's own price, to the hundredth (the smallest unit of the main
+ * currency), an own price finer than that to four decimals, what a unit price
+ * box takes. A discount and a campaign are shares and stay. A product without
+ * price_tax_rate comes back as it is. Pure.
+ *
+ * @param array $product
+ * @return array
+ */
+function erp_storefront_line_without_tax($product)
+{
+    $rate = (float) ($product['price_tax_rate'] ?? 0);
+
+    if ($rate <= 0) {
+        return $product;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_inside.php');
+
+    $step = max(1, (int) ($product['price_step'] ?? 1));
+    $product['price'] = pg_price_without_tax((int) $product['price'], $rate, $step);
+
+    if (is_array($product['account_terms'] ?? null) && erp_account_terms_own_price($product['account_terms'])) {
+        $terms = $product['account_terms'];
+        $pair = erp_price_pair(erp_price_exact($terms, 'price'));
+
+        if ((int) $pair['fine'] !== 0) {
+            $exact = erp_price_from_units(max(100, pg_price_without_tax((int) $pair['fine'], $rate, 100)), 6);
+            $pair = erp_price_pair($exact);
+            unset($terms['price_exact']);
+
+            if (erp_price_is_fine($exact)) {
+                $terms['price_exact'] = $exact;
+            }
+        } else {
+            $pair['price'] = max($step, pg_price_without_tax((int) $pair['price'], $rate, $step));
+        }
+
+        $terms['price'] = (int) $pair['price'];
+
+        if (array_key_exists('price_fine', $terms)) {
+            $terms['price_fine'] = (int) $pair['fine'];
+        }
+
+        $product['account_terms'] = $terms;
     }
 
     return $product;
@@ -526,7 +583,41 @@ function erp_storefront_document_count($account_id, $listed, $limit)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
 
-    return pg_acct_newest_total($listed, $limit, "SELECT COUNT(*) FROM erp_invoices i WHERE " . erp_storefront_documents_sql($account_id));
+    $lines = ((int) $listed < (int) $limit) ? 0 : count(erp_storefront_opening_documents($account_id));
+
+    return pg_acct_newest_total($listed, $limit, "SELECT COUNT(*)" . (($lines > 0) ? ' + ' . $lines : '') . " FROM erp_invoices i WHERE " . erp_storefront_documents_sql($account_id));
+}
+
+/**
+ * The open lines of the account's opening balance the customer owes, as rows
+ * of erp_storefront_documents(): the old documents behind them are in no
+ * invoice, and the overdue total counts them. The id is the line's below zero
+ * and opening is true: there is no invoice to open.
+ *
+ * @param int $account_id
+ * @return array
+ */
+function erp_storefront_opening_documents($account_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
+    $rows = array();
+
+    foreach (erp_opening_lines_joined(array(), date('Y-m-d'), array((int) $account_id)) as $line) {
+        if ((string) $line['direction'] !== 'sales') {
+            continue;
+        }
+
+        $line['id'] = -(int) $line['opening_txn_id'];
+        $line['doc_type'] = 'invoice';
+        $line['opening'] = true;
+        $line['order_number'] = '';
+        $line['paid_total'] = (int) $line['grand_total'] - (int) $line['open'];
+        $line['state'] = erp_storefront_document_state('invoice', $line['open'], $line['days'], $line['paid_total']);
+        $rows[] = $line;
+    }
+
+    return $rows;
 }
 
 /**
@@ -544,7 +635,8 @@ function erp_storefront_documents_note($listed, $total)
 }
 
 /**
- * The account's issued sales invoices and returns, newest first.
+ * The account's issued sales invoices and returns, newest first, the open
+ * lines of its opening balance among them (erp_storefront_opening_documents()).
  *
  * Drafts and cancelled documents are never shown; a document without a
  * number has not been issued. Each row carries the invoice columns and:
@@ -594,7 +686,19 @@ function erp_storefront_documents($account_id, $limit = 50)
         $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned, isset($paid[(int) $row['id']])) + $row;
     }
 
-    return $rows;
+    $lines = erp_storefront_opening_documents($account_id);
+
+    if (!$lines) {
+        return $rows;
+    }
+
+    $rows = array_merge($rows, $lines);
+
+    usort($rows, function ($a, $b) {
+        return strcmp((string) $b['issue_date'], (string) $a['issue_date']) ?: ((int) $b['id'] - (int) $a['id']);
+    });
+
+    return array_slice($rows, 0, $limit);
 }
 
 /**
@@ -733,7 +837,8 @@ function erp_storefront_balance($position, $base, $fx_on)
  *
  * The balance is the ledger's as of today, in the currency
  * erp_storefront_balance() picks; the overdue total is what the aging module
- * counts late, in the base currency. The invoice of an order that is paid is in
+ * counts late, in the base currency, the open lines of the opening balance
+ * among it. The invoice of an order that is paid is in
  * neither (erp_storefront_paid_ids()). Money the account holds that no invoice
  * has taken is named beside them and taken off neither; what the invoices of
  * paid orders still ask for is set against it first, as it may be their
@@ -755,7 +860,8 @@ function erp_storefront_account_figures($account_id)
 
     // Both directions: the money the account holds is measured against all of
     // its open documents (erp_aging_unallocated()).
-    $open_rows = erp_aging_invoices('', $today, array('account_id' => $account_id));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+    $open_rows = erp_opening_lines_joined(erp_aging_invoices('', $today, array('account_id' => $account_id)), $today, array($account_id));
     $sales = array_values(array_filter($open_rows, function ($row) {
         return (string) $row['direction'] === 'sales';
     }));

@@ -219,7 +219,7 @@ function pg_order_list_late_figures_reply($user, $list_tab)
     $quick = pg_order_list_quick_value($state['quick'] ?? '');
     $days = pg_order_list_spark_days($state);
     $now = time();
-    $filter['from_lines'] = ($quick === 'to_ship') && pg_order_list_from_lines($filter);
+    $filter['from_lines'] = pg_order_list_from_lines_asked($quick, $filter, !empty($state['advanced_filters'])) && pg_order_list_from_lines($filter);
     $figures = pg_order_list_figures_read($filter, $quick, $days['bucket'], false, false);
     $before = pg_order_list_figures_read($filter, $quick, "''", true);
 

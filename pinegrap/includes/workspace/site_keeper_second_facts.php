@@ -207,12 +207,13 @@ function ws_keeper_facts_ways()
             // The texts of the whole site, or of the records a page shows.
             'closed' => array('translation_strings', 'application_entries', 'plan_items', 'task_parts', 'task_bin', 'board_parts', 'board_file', 'memory', 'my_day', 'decisions', 'plan_board', 'campaigns', 'sms_campaigns', 'translation_updates'),
             // A customer, a guest or another firm typed names and notes into
-            // these; who wrote a calendar's event is not kept.
-            'typed'  => array('calendar_events', 'accounts', 'account_transactions', 'invoices', 'invoice_recurrences', 'waybills', 'quotes', 'purchase_orders', 'expenses', 'receipts',
+            // these.
+            'typed'  => array('accounts', 'account_transactions', 'invoices', 'invoice_recurrences', 'waybills', 'quotes', 'purchase_orders', 'expenses', 'receipts',
                 'cheques', 'order_profit', 'profitability', 'event_reservations', 'bookings', 'volunteer_hours', 'campaign_recipients'),
+            'names'  => array('calendar_events'),
             'none'   => array('languages', 'translation_progress', 'glossary', 'forms', 'form_fields', 'form_record_view', 'application_programmes', 'calendars', 'calendar_locations', 'time_entries', 'departments',
                 'commands', 'meeting_link', 'expense_categories', 'stock_levels',
-                'stock_moves', 'stock_plan', 'stock_counts', 'quote_templates', 'cash_accounts', 'booking_times',
+                'stock_moves', 'stock_plan', 'makes', 'stock_counts', 'quote_templates', 'cash_accounts', 'booking_times',
                 'booking_rooms', 'booking_room_day', 'booking_services', 'volunteer_programmes', 'volunteer_shifts', 'campaign_profiles'),
         )),
         'read_site'   => $of(array(
@@ -303,6 +304,11 @@ function ws_keeper_facts_shown($name, $args, $result)
 
     if (($way === 'rows') && ((int) $word('id') > 0)) {
         $records[] = 'form:' . (int) $word('id');
+    }
+
+    // Told without its words, a post is the source of nothing (ws_keeper_posts_bare()).
+    if (($name === 'read_posts') && !empty($result['without_words'])) {
+        $records = array_diff($records, preg_replace('/^/', 'form:', $result['without_words']), preg_replace('/^/', 'page:', $result['without_words']));
     }
 
     // Titles without the records they are of.

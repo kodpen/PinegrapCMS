@@ -110,3 +110,31 @@ function test_designer_ai_picture_hunt_outside_address_is_no_file_of_the_site()
 		pg_assert_same('hero.png', pg_design_ai_picture_file_name('https://' . strtoupper(HOSTNAME) . $base . 'hero.png'), 'the site\'s host');
 	}
 }
+
+function test_designer_ai_picture_hunt_a_file_gone_from_the_disk_is_no_picture()
+{
+	// The row stands in Files and its bytes do not: getimagesize('') throws
+	// on PHP 8, which ended the request, or the whole job of an assistant.
+	$source = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');", '', pg_test_function_source('pg_design_ai_picture_base'));
+	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);' . "\n" . <<<'PHP'
+$there = tempnam(sys_get_temp_dir(), 'pgpic');
+file_put_contents($there, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+function e($value) { return $value; }
+function db_value($sql) { return (strpos($sql, "'gone.png'") !== false) ? 8 : 7; }
+function pg_design_ai_attach_resolve($user, $input) { return array('ok' => true, 'attachments' => array(array('picture' => true, 'url' => '/a.png', 'name' => 'a.png'))); }
+function pg_file_local_copy($id) { return ($id === 7) ? $GLOBALS['there'] : ''; }
+PHP
+		. "\n" . $source . "\n" . <<<'PHP'
+$out = array(pg_design_ai_picture_base(array('id' => 1), '8'), pg_design_ai_picture_base(array('id' => 1), 'gone.png'), pg_design_ai_picture_base(array('id' => 1), '7'));
+unlink($there);
+echo json_encode($out);
+PHP
+	);
+
+	if ($ran === null) {
+		return;
+	}
+
+	$there = array('id' => 7, 'url' => '/a.png', 'width' => 1, 'height' => 1, 'name' => 'a.png');
+	pg_assert_same(array(null, null, $there), $ran, 'gone by its id and by its name, and one that is there');
+}

@@ -190,7 +190,7 @@ function test_runner_tree_copy_holds_the_source_and_not_the_installation()
 {
 	$base = sys_get_temp_dir() . '/pg_runner_copy_' . uniqid('', true);
 	$kept = array('.github/a.yml', '.htaccess', 'docs/dev/a.md', 'pinegrap/data/.htaccess', 'pinegrap/data/backups/.htaccess', 'pinegrap/data/backups/english_default/files/a.css',
-		'pinegrap/data/config.php', 'pinegrap/data/files/.htaccess', 'pinegrap/data/layouts/.htaccess', 'pinegrap/includes/data/temp/a.php', 'tools/run.sh');
+		'pinegrap/data/config.php', 'pinegrap/data/files/.htaccess', 'pinegrap/data/layouts/.htaccess', 'pinegrap/data/temp/.htaccess', 'pinegrap/includes/data/temp/a.php', 'tools/run.sh');
 	$left = array('.git/config', 'dev/a.php', 'pinegrap/data/backups/monday/sql.sql', 'pinegrap/data/files/upload.jpg', 'pinegrap/data/layouts/7.php', 'pinegrap/data/temp/a.json');
 
 	foreach (array_merge($kept, $left) as $file) {

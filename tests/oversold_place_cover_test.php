@@ -94,7 +94,7 @@ function oversold_place_cover_test_run(array $lines, array $rows, array $steps, 
 {
 	$functions = '';
 
-	foreach (array('pg_reservation_spots_lock_name', 'pg_reservation_spots_merged', 'pg_reservation_spots_plan', 'pg_reservation_spots_had', 'pg_reservation_spots_taken',
+	foreach (array('pg_reservation_spots_lock_name', 'pg_reservation_spots_merged', 'pg_reservation_spots_given', 'pg_reservation_spots_plan', 'pg_reservation_spots_had', 'pg_reservation_spots_taken',
 		'pg_reservation_piece_places', 'pg_reservation_places_to_open', 'pg_reservation_spots_held', 'pg_reservation_spots_recount_sides', 'pg_order_places_taken_record',
 		'pg_reservation_cover_plan', 'pg_reservation_cover_write', 'pg_reservation_spots_write') as $name) {
 		$functions .= pg_test_function_source($name) . "\n";
@@ -109,6 +109,7 @@ function oversold_place_cover_test_run(array $lines, array $rows, array $steps, 
 		function mysqli_fetch_assoc_stub($result) { return array_shift($result->rows); }
 		function pg_schema_has($table, $column) { return true; }
 		function log_activity($text) {}
+		function pg_log_lang($text) { return ""; }
 		function pg_page_cache_places_written($event, $date, $had) {}
 		function db_value($sql) { if (strpos($sql, "GET_LOCK") !== false) { S::$locked++; return 1; } if (strpos($sql, "RELEASE_LOCK") !== false) { S::$locked--; } return null; }
 		function db_item($sql) { return array("number_of_initial_spots" => S::$initial); }

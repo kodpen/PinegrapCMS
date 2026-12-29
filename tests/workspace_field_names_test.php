@@ -132,6 +132,7 @@ function test_workspace_field_names_quick_edit_label_points_at_its_field()
 
 	pg_assert_true(strpos($labelled, 'labelTarget(node)') !== false, 'saLabelled() finds the field (or the first one inside the node)');
 	pg_assert_true(strpos($labelled, '.htmlFor = ') !== false, 'saLabelled() ties its label to the field');
+	pg_assert_true(strpos($labelled, "el('div', 'mb-4')") !== false, 'the row of saLabelled() carries its own space below, whatever form it stands in');
 
 	// tests/workspace_change_limits_test.php reads saValueInput() up to saLabelled().
 	$source = workspace_field_names_test_source();

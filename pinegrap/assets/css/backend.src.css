@@ -15558,10 +15558,12 @@ html.pg-is-leaving * { cursor: progress !important; }
 }
 .pg-sale-savebar-in .btn { flex: none; margin-left: auto; }
 /* One "Complete the sale" at a time: while the bar shows (add_order.js sets
-   .has-savebar), the payment card's own button is left out. From lg the bar
-   is not drawn and the card's button is the only one. */
+   .has-savebar), the payment card's own button is left out, and with it a
+   card that holds nothing else (.is-bare). From lg the bar is not drawn and
+   the card's button is the only one. */
 @media (max-width: 1023.98px) {
   .pg-sale.has-savebar #pg_sale_complete { display: none; }
+  .pg-sale.has-savebar .pg-sale-pay-card.is-bare { display: none; }
 }
 /* A device with no keyboard gets no key hints (F2, F4, F9, Enter); the keys
    still work where one is plugged in. The Keyboard shortcuts window stands
@@ -22384,9 +22386,6 @@ html[data-bs-theme="dark"] :is(.pg-assistant-foot .ws-qs-host, .pg-assistant-log
   font-size: .75rem;
   color: var(--pg-fg-2);
 }
-.ws-sa-field .form-label {
-  color: var(--pg-fg-2);
-}
 .ws-sa-picker {
   position: relative;
 }
@@ -28557,12 +28556,6 @@ button.ws-tf-pick[aria-expanded="true"] {
   text-overflow: ellipsis;
   max-width: 100%;
 }
-.ws-qe-form .ws-sa-field {
-  margin-bottom: .5rem;
-}
-.ws-qe-form .ws-sa-field .form-label {
-  margin-bottom: .15rem;
-}
 .ws-side-card .card-body {
   padding: .75rem;
 }
@@ -32263,9 +32256,19 @@ button.ws-cal-more {
   color: var(--pg-fg-2);
   margin-bottom: .6rem;
 }
+/* The Work Calendar's two columns ask the window (xl:col-9, xl:col-3), while
+   the open Assistant column takes its share of the same window: a figure's box
+   had 16px there and "18" read as "1" above "8". In a row under 60rem the side
+   column stands under the grid, as in a narrower window: (60rem - 100%) * 999
+   is below zero, no floor, as long as the row is wider. */
+.row > :has(> .ws-cal-work, > .ws-cal-side) {
+  min-width: min(100%, (60rem - 100%) * 999);
+}
+/* Three figures a row where each has room for its word and a number of four
+   digits, two where not. */
 .ws-figures {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(5rem, (100% - 1rem) / 3), 1fr));
   gap: .5rem;
 }
 .ws-figure {
@@ -33707,6 +33710,25 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   }
   .ws-tl-card {
     padding: .55rem .65rem;
+  }
+}
+/* From 576 px the Decision Timeline's bar takes a second row when its
+   choices do not fit whole, as beside the open Assistant column: they are
+   never squeezed until "All channels" cannot be read. The search gives way
+   first, down to 6rem; what goes on to the second row stands at its end. */
+@media (min-width: 576px) {
+  .pg-toolbar.ws-bar.ws-bar-tl {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .ws-bar-tl > .ws-bar-search {
+    flex: 99 1 6rem;
+    width: auto;
+    min-width: 0;
+    max-width: 230px;
+  }
+  .ws-bar-tl > .ws-bar-search > input {
+    width: 100%;
   }
 }
 /* The Decision Timeline in the rounder look (board T5): under 576 px the
@@ -51623,13 +51645,22 @@ main#content.pg-install {
   padding: 24px 16px;
   text-align: center;
 }
+/* The large tables' value names several tables: it wraps in its half of the
+   row and leaves the name and the line under it theirs. */
+#pg_upgrade_panel .pg-install-check > .pg-text-meta {
+  max-width: 50%;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 575.98px) {
   #pg_upgrade_panel .pg-install-check {
     flex-wrap: wrap;
   }
   #pg_upgrade_panel .pg-install-check > .pg-text-meta {
     flex-basis: 100%;
+    max-width: none;
     padding-left: 26px;
+    text-align: start;
   }
 }
 }
@@ -54031,6 +54062,12 @@ html.pg-light-draw .pg-health-flow-bloom {
 }
 }
 
+/* Words for the paper alone: what a printed page leaves out. */
+@layer custom {
+  .pg-paper-note {
+    display: none;
+  }
+}
 /* A panel screen on paper (Ctrl+P, save as PDF): the content alone, in the
    light scheme (backend.src.js, "Paper is light"). A portrait page is about
    718 px wide, so the rules for a narrow window hold here too; the list
@@ -54052,6 +54089,14 @@ html.pg-light-draw .pg-health-flow-bloom {
     .cke_bottom,
     .ws-nb-tabs,
     .ws-composer,
+    .ws-news,
+    .ws-cb-line,
+    .ws-cb-add-col,
+    .wsf-strip,
+    .wsf-palette,
+    .wsf-side,
+    .wsf-setup,
+    .wsf-plus,
     .ws-channels-toggle,
     .ws-board-add,
     .ws-mt-group-toggle > .bi,
@@ -54132,6 +54177,28 @@ html.pg-light-draw .pg-health-flow-bloom {
     .ws-cb-cols {
       max-height: none !important;
       overflow: visible !important;
+    }
+    /* Every other box that scrolls, marked while the page is printed
+       (pg_print_light.js), and what is taller than a sheet. */
+    [data-pg-paper-open] {
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    [data-pg-paper-whole] {
+      height: auto !important;
+    }
+    [data-pg-paper-tall] {
+      break-inside: auto !important;
+    }
+    .pg-paper-note {
+      display: block !important;
+      padding: 4px 0;
+      font-size: var(--pg-text-2);
+      font-style: italic;
+      color: var(--pg-fg-2);
+    }
+    .pg-paper-note[data-pg-note]::before {
+      content: attr(data-pg-note);
     }
     .card,
     .pg-card,
@@ -54306,12 +54373,49 @@ html.pg-light-draw .pg-health-flow-bloom {
     }
     /* A bar's fill or a switch's state is its colour alone, and a browser
        leaves backgrounds off the paper unless told otherwise. */
-    :is(.ws-cal-span, .ws-board-bar, .ws-board-bar span, .progress, .progress-bar, .switch, .switch input, .check, .radio) {
+    :is(.ws-cal-span, .ws-legend-swatch, .ws-board-bar, .ws-board-bar span, .progress, .progress-bar, .switch, .switch input, .check, .radio) {
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
+    .ws-cal-day,
+    .ws-cb-card,
     .ws-msg {
       break-inside: avoid;
+    }
+    /* A card's title, due date and a figure's name in full. */
+    .ws-pane-board :is(.ws-cb-title, .ws-cb-meta > .ws-cb-due, .ws-cb-due-text),
+    .ws-cb-figure-label {
+      overflow: visible;
+      max-width: none;
+      -webkit-line-clamp: none;
+      line-clamp: none;
+      white-space: normal;
+    }
+    .ws-pane-board .ws-cb-meta > .ws-cb-due {
+      flex: 0 1 auto;
+    }
+    /* The week's 24 hours and its head on one sheet, upright and across. */
+    .ws-mycal-hours {
+      --ws-mycal-hour: 2rem;
+    }
+    @media (orientation: landscape) {
+      .ws-mycal-hours {
+        --ws-mycal-hour: 1.2rem;
+      }
+    }
+    /* A flex box goes whole to the next sheet when it fits there: the first
+       held the heading alone. */
+    .ws-shell,
+    .ws-cal.card,
+    #content .row:has(> .col-12:only-child) {
+      display: block;
+    }
+    /* An open note is printed without the list beside it. */
+    .ws-nb {
+      display: block;
+    }
+    #ws-root.ws-nb-open .ws-nb-list-col {
+      display: none;
     }
     .ws-cb-cols {
       display: grid !important;

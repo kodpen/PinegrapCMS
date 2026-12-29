@@ -382,13 +382,14 @@ function test_assistant_screen_outside_poll_alone()
 }
 
 // A look the column answers while the caller waits: a process beside this
-// one plays the column. What the caller got.
+// one plays the column. It may start before the look is asked, so it waits
+// for one without an answer. What the caller got.
 function assistant_screen_outside_test_waited($user, $device, $answer, $wait = 10)
 {
 	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');'
 		. 'require PG_FUNCTIONS_DIR . "/includes/workspace/ai_screen.php";'
 		. '$until = microtime(true) + 9;'
-		. 'do { $ids = array_keys((array) (ws_ai_outside_file(' . $user . ')["looks"] ?? array())); usleep(20000); } while (!$ids && (microtime(true) < $until));'
+		. 'do { $ids = array_filter(array_keys((array) (ws_ai_outside_file(' . $user . ')["looks"] ?? array())), function ($id) { return empty(ws_ai_outside_file($id)["answered"]); }); usleep(20000); } while (!$ids && (microtime(true) < $until));'
 		. 'foreach ($ids as $id) { ws_ai_outside_change($id, function ($file) { return array_merge($file, ' . var_export($answer, true) . '); }); }';
 	$column = proc_open(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code), array(), $pipes);
 	$look = ws_ai_outside_look($user, $device, 'Claude', $wait);

@@ -72,6 +72,7 @@ function ws_assist_record_tile($kind, $values)
         'approved'    => array('bi-check2', 'teal'),
         'declined'    => array('bi-x-lg', 'rose'),
         'not_applied' => array('bi-exclamation-circle', 'amber'),
+        'outside_read' => array('bi-chat-left-quote', 'amber'),
         'undone'      => array('bi-arrow-counterclockwise', ''),
         'stopped'     => array('bi-stop-circle', ''),
         'failed'      => array('bi-exclamation-triangle', 'rose'),
@@ -491,6 +492,12 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => ((string) $line['kind'] === 'approved') ? lang('The change was approved') : lang('The change was refused'), 'detail' => $detail);
 
+        // A record of another hand a run of the Site keeper opened, by its number.
+        case 'outside_read':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+
+            return array('text' => lang('Opened words from outside the site'), 'detail' => array(ws_keeper_words_named(($values['record_type'] ?? '') . ':' . (int) ($values['record_id'] ?? 0))));
+
         case 'not_applied':
             $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
             $detail[] = isset($values['design']) ? lang('Page design') : lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
@@ -621,9 +628,10 @@ function ws_assist_record_sentence($line, $context)
  * list, a redirect off it, a private address, a port of its own) is
  * "Outside its permission"; any other failed read (an error answer, no
  * answer, not text, a service that answers later, an unknown reason) is
- * "Source not read" with its reason. Pure but for lang().
+ * "Source not read" with its reason. With "fell" it says how many entries
+ * waited there and were never read. Pure but for lang().
  *
- * @param array $values source, name, bytes, cut, refused
+ * @param array $values source, name, bytes, cut, refused, fell, more
  * @return array text, detail
  */
 function ws_assist_record_source_read($values)
@@ -653,6 +661,12 @@ function ws_assist_record_source_read($values)
         return array('text' => lang('Source not read'), 'detail' => $detail);
     }
 
+    $fell = (int) ($values['fell'] ?? 0);
+
+    if ($fell > 0) {
+        return array('text' => lang('News left unread'), 'detail' => array($name, ws_assist_record_unread_words($fell, !empty($values['more']))));
+    }
+
     $bytes = (int) ($values['bytes'] ?? 0);
     $size = function_exists('pg_format_number') ? pg_format_number($bytes / 1024, 1) : number_format($bytes / 1024, 1);
     $detail = array($name, lang(array('string' => '{var:1} KB', 'vars' => $size)));
@@ -664,6 +678,19 @@ function ws_assist_record_source_read($values)
     $detail[] = lang('untrusted data');
 
     return array('text' => lang('Source read'), 'detail' => $detail);
+}
+
+/**
+ * How many entries of a feed were never read. Pure but for lang().
+ *
+ * @param int  $fell
+ * @param bool $more still more of them may stand there than were counted
+ * @return string
+ */
+function ws_assist_record_unread_words($fell, $more)
+{
+    return $more ? lang(array('string' => 'More than {var:1} waiting articles left the source or were too many', 'vars' => (int) $fell))
+        : lang(array('string' => '{var:1} waiting article{suffix:1} left the source or were too many', 'vars' => (int) $fell, 'suffix' => ((int) $fell === 1) ? '' : 's'));
 }
 
 /**

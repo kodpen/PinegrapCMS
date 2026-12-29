@@ -6,7 +6,7 @@ module: company_address_left
 
 ## What does the save say when the Support E-mail Address changes?
 - Beside the settings, pages and campaigns (`company-renamed-hunt.md`), a line for each kind that goes on using the old address: accounts whose e-mail address it is, Workspace mailboxes on it, flows whose "Send an e-mail" box has it typed as recipient, From address, Reply-to or BCC. Before, none of the three was named: password links went on to an inbox about to be closed.
-- Each line has the count and the names as links: Edit User, Site Settings › Mailboxes, the flow's canvas. Ten are named, the rest counted. Nothing is changed by the save: an account's address is its owner's.
+- Each line has the count and the names as links: Edit User, Site Settings › E-mail › Mailboxes, the flow's canvas. Ten are named, the rest counted. Nothing is changed by the save: an account's address is its owner's.
 - `pg_company_address_said()` (`includes/fn/company_address_left.php`) answers HTML, already escaped, unlike the plain lines of `pg_company_renamed()`. Only the General screen calls it, once at the save; a Workspace change proposal says nothing, as for the other lines.
 
 ## Who is told a name?

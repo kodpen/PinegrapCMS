@@ -867,6 +867,8 @@ function pg_variant_whole_make($plan, $user_id, $enabled)
             $id = $ids[$id];
         }
 
+        $audit_before = $axis['new'] ? array() : pg_audit_attribute($id);
+
         $sort_order = $axis['made'] ? (int) db_value("SELECT MAX(sort_order) FROM product_attribute_options WHERE product_attribute_id = '" . $id . "'") : 0;
 
         foreach ($axis['made'] as $stand_in) {
@@ -875,6 +877,10 @@ function pg_variant_whole_make($plan, $user_id, $enabled)
             if ($ids[$stand_in] <= 0) {
                 return null;
             }
+        }
+
+        if ($axis['new'] || $axis['made']) {
+            pg_audit_attribute_record($axis['new'] ? 'create' : 'update', $id, $audit_before);
         }
     }
 
@@ -903,6 +909,8 @@ function pg_variant_whole_make($plan, $user_id, $enabled)
         if ($plan['parent_id'] <= 0) {
             return null;
         }
+
+        pg_audit_record('create', 'product_groups', $plan['parent_id']);
     }
 
     // Parent 0 would be a second catalogue root, which the storefront, search and feeds never read.

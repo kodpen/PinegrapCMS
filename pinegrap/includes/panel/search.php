@@ -49,87 +49,14 @@ function pg_panel_backend_search($request, $action)
     $role = (int) $user['role']; // 0=admin,1=designer,2=manager,3=user
     $can_manage = ($role <= 2);
     $can_contacts = ($role <= 2) || !empty($user['manage_contacts']);
+    $base_url = PATH . SOFTWARE_DIRECTORY;
 
-    // Each chip is offered under the rule of the main-menu entry that opens
-    // the same screen (output_menu() in includes/fn/output.php).
+    // The gates of the chips, which the lists of records follow too.
     $gate = pg_panel_search_viewer_gates($user);
 
-    // Build quick actions based on role (used for both empty and typed searches)
-    $base_url = PATH . SOFTWARE_DIRECTORY;
-    $actions = array();
-
-    // Every screen chip listed before the settings ones, in the list's order.
-    foreach (pg_panel_search_screens() as $screen) {
-        if (!$screen['after_settings'] && $gate[$screen['gate']]) {
-            $actions[] = pg_panel_search_screen_action($screen, $base_url);
-        }
-    }
-
-    // ── Settings and system tools ─────────────────────────────────────────
-    // A manager, or a holder of the Workspace settings right, who finds the
-    // Workspace categories alone (pg_settings_categories_for()).
-    if (!defined('PG_SETTINGS_MENU')) {
-        define('PG_SETTINGS_MENU', true);
-    }
-
-    include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
-
-    $settings_reader = pg_settings_reader($user);
-
-    if ($gate['manage'] || $settings_reader['workspace']) {
-        // Every settings section the reader may open, from the one list the
-        // hub and the sidebar of the dialog draw from
-        // (includes/settings/registry.php).
-        // Registering them is what answers "where is that setting": the
-        // operator types the thing itself (ssl, waf, cron, kargo) and the
-        // settings open on the card holding it instead of on a long page.
-        // The keywords are the field names of the section, not just its
-        // title, because nobody searches for "Feature Options" when they
-        // are looking for the cart.
-
-        // Plain "Settings" opens on the category last used, which may be
-        // any of them: the managers' alone. The ones below each name one.
-        if ($gate['manage']) {
-            $actions[] = array('label' => lang('Settings'), 'icon' => 'bi-gear', 'url' => $base_url . '/' . pg_settings_link(), 'keys' => array('ayar', 'ayarlar', 'setting', 'settings', 'set', 'aya'));
-        }
-
-        foreach (pg_settings_categories_for($user, $settings_reader) as $settings_key => $settings_category) {
-
-            $actions[] = array(
-                'label' => lang('Settings') . ' - ' . $settings_category['label'],
-                'icon'  => $settings_category['icon'],
-                'url'   => $base_url . '/' . pg_settings_url($settings_key),
-                'keys'  => array_merge(
-                    array(mb_strtolower($settings_category['label'], 'UTF-8')),
-                    call_user_func_array('array_merge', array_values($settings_category['keywords']))));
-
-            foreach ($settings_category['sections'] as $settings_section_id => $settings_section_label) {
-
-                $actions[] = array(
-                    'label' => lang('Settings') . ' - ' . $settings_section_label,
-                    'icon'  => $settings_category['icon'],
-                    'url'   => $base_url . '/' . pg_settings_url($settings_key) . '#' . $settings_section_id,
-                    'keys'  => pg_connections_place_words(
-                        '#settings/' . $settings_key . '/' . $settings_section_id,
-                        isset($settings_category['keywords'][$settings_section_id])
-                            ? $settings_category['keywords'][$settings_section_id]
-                            : array()));
-            }
-        }
-        // The System tools screen and every tool on it, from the groups the
-        // screen draws (pg_settings_tool_groups()), so each tool keeps the
-        // gate it has there. Those screens are the managers'.
-        if ($gate['manage']) {
-            $actions = array_merge($actions, pg_panel_search_tool_actions(pg_settings_tool_groups($user), $base_url, $actions));
-        }
-    }
-
-    // The design chips and the help dialog, after the settings ones.
-    foreach (pg_panel_search_screens() as $screen) {
-        if ($screen['after_settings'] && $gate[$screen['gate']]) {
-            $actions[] = pg_panel_search_screen_action($screen, $base_url);
-        }
-    }
+    // The screens and settings, for an empty search and for typed words. Load
+    // More adds records alone, so it asks for none.
+    $actions = ($offset === 0) ? pg_panel_search_actions($user, $gate) : array();
 
     // Empty search: return only quick actions (no DB query needed)
     if (strlen($search) < 1) {
@@ -570,6 +497,93 @@ function pg_panel_search_score($name, $query, $secondary = '')
     if ($sc !== '' && mb_strpos($sc, $q) !== false)
         $score += 15;
     return $score;
+}
+
+// The screens and settings the search box offers a viewer, in the order it
+// lists them: the screens of pg_panel_search_screens() and the settings,
+// then every name of the main menu (pg_panel_search_menu_actions()). $gate:
+// pg_panel_search_viewer_gates() of the same viewer; each chip is offered
+// under the rule of the main-menu entry that opens the same screen
+// (output_menu() in includes/fn/output.php).
+function pg_panel_search_actions($user, $gate)
+{
+    $base_url = PATH . SOFTWARE_DIRECTORY;
+    $actions = array();
+
+    // Every screen chip listed before the settings ones, in the list's order.
+    foreach (pg_panel_search_screens() as $screen) {
+        if (!$screen['after_settings'] && $gate[$screen['gate']]) {
+            $actions[] = pg_panel_search_screen_action($screen, $base_url);
+        }
+    }
+
+    // ── Settings and system tools ─────────────────────────────────────────
+    // A manager, or a holder of the Workspace settings right, who finds the
+    // Workspace categories alone (pg_settings_categories_for()).
+    if (!defined('PG_SETTINGS_MENU')) {
+        define('PG_SETTINGS_MENU', true);
+    }
+
+    include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+
+    $settings_reader = pg_settings_reader($user);
+
+    if ($gate['manage'] || $settings_reader['workspace']) {
+        // Every settings section the reader may open, from the one list the
+        // hub and the sidebar of the dialog draw from
+        // (includes/settings/registry.php).
+        // Registering them is what answers "where is that setting": the
+        // operator types the thing itself (ssl, waf, cron, kargo) and the
+        // settings open on the card holding it instead of on a long page.
+        // The keywords are the field names of the section, not just its
+        // title, because nobody searches for "Feature Options" when they
+        // are looking for the cart.
+
+        // Plain "Settings" opens on the category last used, which may be
+        // any of them: the managers' alone. The ones below each name one.
+        if ($gate['manage']) {
+            $actions[] = array('label' => lang('Settings'), 'icon' => 'bi-gear', 'url' => $base_url . '/' . pg_settings_link(), 'keys' => array('ayar', 'ayarlar', 'setting', 'settings', 'set', 'aya'));
+        }
+
+        foreach (pg_settings_categories_for($user, $settings_reader) as $settings_key => $settings_category) {
+
+            $actions[] = array(
+                'label' => lang('Settings') . ' - ' . $settings_category['label'],
+                'icon'  => $settings_category['icon'],
+                'url'   => $base_url . '/' . pg_settings_url($settings_key),
+                'keys'  => array_merge(
+                    array(mb_strtolower($settings_category['label'], 'UTF-8')),
+                    call_user_func_array('array_merge', array_values($settings_category['keywords']))));
+
+            foreach ($settings_category['sections'] as $settings_section_id => $settings_section_label) {
+
+                $actions[] = array(
+                    'label' => lang('Settings') . ' - ' . $settings_section_label,
+                    'icon'  => $settings_category['icon'],
+                    'url'   => $base_url . '/' . pg_settings_url($settings_key) . '#' . $settings_section_id,
+                    'keys'  => pg_connections_place_words(
+                        '#settings/' . $settings_key . '/' . $settings_section_id,
+                        isset($settings_category['keywords'][$settings_section_id])
+                            ? $settings_category['keywords'][$settings_section_id]
+                            : array()));
+            }
+        }
+        // The System tools screen and every tool on it, from the groups the
+        // screen draws (pg_settings_tool_groups()), so each tool keeps the
+        // gate it has there. Those screens are the managers'.
+        if ($gate['manage']) {
+            $actions = array_merge($actions, pg_panel_search_tool_actions(pg_settings_tool_groups($user), $base_url, $actions));
+        }
+    }
+
+    // The design chips and the help dialog, after the settings ones.
+    foreach (pg_panel_search_screens() as $screen) {
+        if ($screen['after_settings'] && $gate[$screen['gate']]) {
+            $actions[] = pg_panel_search_screen_action($screen, $base_url);
+        }
+    }
+
+    return pg_panel_search_menu_actions($actions, pg_panel_menu_entries_of($user));
 }
 
 // Palette rows for the System tools screen and each of its tools, from

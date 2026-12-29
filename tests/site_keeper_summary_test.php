@@ -59,6 +59,7 @@ function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
+$licence = 'none here'; function ws_ai_license_problem() { return $GLOBALS['licence']; }
 function ws_memory_person_ready() { return true; }
 function pg_schema_has() { return false; }
 function e($text) { return $text; }
@@ -293,10 +294,13 @@ function test_site_keeper_summary_tells_the_end_of_the_trial_week_once()
 		$end = $noon + 86400;
 		foreach (array(array($end, $noon - 1), array($end, $noon), array($end, $noon + 60), array($end, $end), array(0, $noon), array($end + 60, $noon + 120)) as $case) { $out["why"][] = ws_keeper_trial_mail($keeper, 900, $case[0], $case[1])["why"]; }
 		$out["trial"] = $mails[0][1][2]; $out["said"] = $mails[0][1][1][0]["lines"];';
-	$out = site_keeper_summary_test_run('define("WS_SITE_KEEPER_ALONE", true);' . $body);
-	$waits = site_keeper_summary_test_run($body);
+	$alone = '$keeper["permission"]["alone"] = true;';
+	$out = site_keeper_summary_test_run('define("WS_SITE_KEEPER_ALONE", true);' . $alone . $body);
+	$waits = site_keeper_summary_test_run('define("WS_SITE_KEEPER_ALONE", false);' . $alone . $body);
+	// A permission given while it only proposed goes on waiting.
+	$older = site_keeper_summary_test_run('define("WS_SITE_KEEPER_ALONE", true);' . $body);
 
-	if (($out === null) || ($waits === null)) {
+	if (($out === null) || ($waits === null) || ($older === null)) {
 		return;
 	}
 
@@ -304,6 +308,7 @@ function test_site_keeper_summary_tells_the_end_of_the_trial_week_once()
 	pg_assert_true($out['trial']);
 	pg_assert_same(array('It ends on 2026-03-12 12:00. From then on the Site keeper makes the changes you allowed by itself.', 'To stop that, pause it or change its permission in the panel.'), $out['said']);
 	pg_assert_same(array('It ends on 2026-03-12 12:00. For now every change waits for you on a card after that too.'), $waits['said']);
+	pg_assert_same($waits['said'], $older['said']);
 }
 
 // A trial week whose mail never went is said ended by the next summary, once;
@@ -320,10 +325,13 @@ function test_site_keeper_summary_says_the_trial_week_ended_without_its_mail()
 		$out["mail"] = ws_keeper_trial_mail($keeper, 900, $next + 2 * 86400, $next + 86400 + 60)["why"];
 		$out["told"] = $send($next + 2 * 86400, $next + 2 * 86400);
 		$out["none"] = $send(0, $next + 3 * 86400);';
-	$out = site_keeper_summary_test_run('define("WS_SITE_KEEPER_ALONE", true);' . $body);
-	$waits = site_keeper_summary_test_run($body);
+	$alone = '$keeper["permission"]["alone"] = true;';
+	$out = site_keeper_summary_test_run('define("WS_SITE_KEEPER_ALONE", true);' . $alone . $body);
+	$waits = site_keeper_summary_test_run('define("WS_SITE_KEEPER_ALONE", false);' . $alone . $body);
+	// A permission given while it only proposed goes on waiting.
+	$older = site_keeper_summary_test_run('define("WS_SITE_KEEPER_ALONE", true);' . $body);
 
-	if (($out === null) || ($waits === null)) {
+	if (($out === null) || ($waits === null) || ($older === null)) {
 		return;
 	}
 
@@ -337,6 +345,7 @@ function test_site_keeper_summary_says_the_trial_week_ended_without_its_mail()
 	pg_assert_same('', $out['mail']);
 	pg_assert_same(array('', array('Its trial week ended on 2026-03-11 11:00. For now every change goes on waiting for you on a card.')), $waits['said']);
 	pg_assert_same(array('', array()), $waits['again']);
+	pg_assert_same($waits['said'], $older['said']);
 }
 
 // Allowing a changed plan moves the row's date of the permission: what ran

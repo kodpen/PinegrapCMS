@@ -681,6 +681,8 @@ function pg_record_file_page_standard($name, $form_page_id)
 
 /**
  * A label as the identifier a template may name it by (pg_sw_slugify()).
+ * Read only for the few standard names that yield to a form's field, which
+ * never yield to the spelling with plain letters.
  *
  * @param mixed $label
  * @return string

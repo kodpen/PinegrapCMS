@@ -1,6 +1,6 @@
 ---
 name: mail-box-remove
-description: Removing a mailbox (Site Settings › Mailboxes, MT1 #10900): the row, its settings, password, rules and own blocks go; every conversation stays; the check, posted name and confirm
+description: Removing a mailbox (Site Settings › E-mail › Mailboxes, MT1 #10900): the row, its settings, password, rules and own blocks go; every conversation stays; the check, posted name and confirm
 ---
 
 ## What does Remove delete?

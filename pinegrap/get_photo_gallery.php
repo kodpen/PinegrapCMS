@@ -142,7 +142,7 @@ function get_photo_gallery($properties) {
                             // then forward user to Registration Entrance screen
                             if ((pg_session_signed_in() == FALSE) 
                                 && (($_SESSION['software']['guest'] ?? false) !== true)) {
-                                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?allow_guest=true&send_to=' . urlencode(pg_url_without_send_to(get_request_uri())));
+                                header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?allow_guest=true&send_to=' . urlencode(pg_url_without_send_to(get_request_uri()))));
                                 exit();
                             }
                             break;
@@ -670,7 +670,7 @@ function get_photo_gallery($properties) {
                         // then forward user to Registration Entrance screen
                         if ((pg_session_signed_in() == FALSE) 
                             && (($_SESSION['software']['guest'] ?? false) !== true)) {
-                            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?allow_guest=true&send_to=' . urlencode(pg_url_without_send_to(get_request_uri())));
+                            header('Location: ' . URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?allow_guest=true&send_to=' . urlencode(pg_url_without_send_to(get_request_uri()))));
                             exit();
                         }
                         break;

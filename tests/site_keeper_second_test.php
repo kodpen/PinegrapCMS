@@ -95,6 +95,7 @@ function site_keeper_second_test_why($world, $id = 9)
 			function ws_keeper_mailed_already() { return S::$w["mailed"]; }
 			function ws_keeper_second_needed() { return S::$w["needed"]; }
 			function ws_keeper_facts_why() { return S::$w["sourceless"]; }
+			function ws_keeper_pictures_unread() { return S::$w["drawn"]; }
 			function ws_keeper_facts_mark() { return S::$w["mark"]; }
 			function ws_keeper_second_assistant($own) { return S::$w["checker"]; }
 			function ws_keeper_model_stopped() { return S::$w["stopped"]; }
@@ -102,7 +103,7 @@ function site_keeper_second_test_why($world, $id = 9)
 			function ws_keeper_held_until() { return S::$w["until"]; }');
 	}
 
-	\PgKeeperSecondTest\S::$w = $world + array('mailed' => false, 'sourceless' => '', 'mark' => 'm', 'given' => 'm', 'needed' => true, 'checker' => 'ai', 'seen' => array('ok' => true), 'stopped' => '', 'until' => 0, 'night' => null, 'act' => array('page_publish', 'update'));
+	\PgKeeperSecondTest\S::$w = $world + array('mailed' => false, 'drawn' => false, 'sourceless' => '', 'mark' => 'm', 'given' => 'm', 'needed' => true, 'checker' => 'ai', 'seen' => array('ok' => true), 'stopped' => '', 'until' => 0, 'night' => null, 'act' => array('page_publish', 'update'));
 	$job = array('assistant' => 'ai', 'config' => json_encode(array('second_seen' => array(9 => \PgKeeperSecondTest\S::$w['seen']), 'second_given' => array(9 => \PgKeeperSecondTest\S::$w['given']))));
 
 	return \PgKeeperSecondTest\ws_keeper_held_why($job, array('id' => $id) + site_keeper_second_test_change(\PgKeeperSecondTest\S::$w['act'][0], (array('form' => array('complete' => true), 'order' => array())[\PgKeeperSecondTest\S::$w['act'][0]] ?? array('publish' => 1, 'complete' => true)), \PgKeeperSecondTest\S::$w['act'][1]), array(), 1000);
@@ -123,6 +124,9 @@ function test_site_keeper_second_fails_closed()
 	pg_assert_same('second', site_keeper_second_test_why(array('given' => null, 'seen' => array('ok' => false))));
 	pg_assert_same('', site_keeper_second_test_why(array('given' => null, 'act' => array('record_new', 'create'))), 'a draft is on no page yet');
 	pg_assert_same('apart', site_keeper_second_test_why(array('sourceless' => 'apart', 'seen' => null)), 'and no check is asked');
+	pg_assert_same('drawn', site_keeper_second_test_why(array('drawn' => true)), 'a yes does not count for words in a picture nobody could read');
+	pg_assert_same('drawn', site_keeper_second_test_why(array('drawn' => true, 'seen' => null, 'act' => array('record_new', 'create'))), 'nor is the check asked, for a draft either');
+	pg_assert_true(ws_keeper_why_said('drawn') !== '');
 	pg_assert_same('mailed', site_keeper_second_test_why(array('mailed' => true, 'seen' => null)));
 	pg_assert_same('quiet', site_keeper_second_test_why(array('until' => 2000)));
 	pg_assert_same('second', site_keeper_second_test_why(array('until' => 2000, 'seen' => array('ok' => false))), 'what may never go is not kept for later');

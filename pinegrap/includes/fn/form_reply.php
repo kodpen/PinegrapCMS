@@ -1266,7 +1266,8 @@ function pg_form_reply_card($state)
             . '<textarea class="pg-input' . (($error !== '') ? ' is-invalid' : '') . '" id="reply_message" name="reply_message" form="pg_form_reply" rows="4" maxlength="' . pg_form_reply_max_length() . '"'
             . (($error !== '') ? ' aria-invalid="true"' : '') . '>' . h((string) ($state['message'] ?? '')) . '</textarea>'
             . '<button type="submit" form="pg_form_reply" name="reply_send" value="1" class="pg-button pg-button-quiet pg-button-sm mt-3">' . h(lang('Send reply')) . '</button></div>';
-        $form = '<form id="pg_form_reply" action="edit_submitted_form.php?id=' . $id . '" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="reply_seen" value="' . $seen . '">'
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+        $form = '<form id="pg_form_reply" action="edit_submitted_form.php?id=' . $id . '" method="post">' . get_token_field() . pg_form_saved_once_field() . '<input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="reply_seen" value="' . $seen . '">'
             . '<input type="hidden" name="request_seen" value="' . (int) ($state['request']['answered_at'] ?? ($state['request']['last_out_at'] ?? 0)) . '"></form>';
     }
 

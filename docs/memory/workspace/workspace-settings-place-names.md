@@ -14,6 +14,7 @@ description: How a message, an assistant's prompt line or an API description nam
 - The routine's instructions (`ws_claude_routine_text()`): their words are hashed into the instructions version (`ws_claude_instructions_version()`), so a change makes every routine read them again; left until the text changes for its own reason.
 
 ## What is left for later?
-- Mailboxes: "Site Settings › Mailboxes" until EM1 (#10983) made the E-mail category (`ui/settings-mail.md`); EM1 changed `system_status.php`'s mailbox line and the other texts naming Mailboxes to "Site Settings › E-mail › Mailboxes".
+- Mailboxes: "Site Settings › E-mail › Mailboxes" since EM1 (#10983, `ui/settings-mail.md`); the System Status line and the Connections screen's note still said "Site Settings › Mailboxes" until #23308.
+- Outside the Workspace: "System tools › Connections", "Site Settings › System tools › Repair Software", "Shipping › All Currencies" (no menu is called Commerce), "Site Settings › Features › Images". `tests/panel_place_names_test.php` fails when an old name comes back.
 - An API description stays within the MCP tool budget of 600 characters (`tests/mcp_tool_budget_test.php`): the agent routes say "(Site Settings, Workspace agents)".
 - `notes_notion_settings` ("Open Workspace settings") is drawn by no path: the Notion state never carries the anchor the script waits for.

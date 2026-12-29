@@ -7,6 +7,7 @@ description: Printing a visitor's page (Ctrl+P) — the print block of themes/ba
 - Its content in ink: the "On paper" block at the end of `assets/css/themes/base.css`. The brand line and the footer's address stay; menus, buttons, search, breadcrumb, pagination, the closing call-to-action section (`main ~ section:has(.btn)`), footer menus and an empty "Summarize with AI" box go. A closed accordion prints open.
 - Dark pages and coloured sections (`text-bg-*`, `bg-*`) turn to dark text with no background, also when the dialog keeps background graphics.
 - The Magazine and Forum designs leave masthead and footer out with `d-print-none`; an element of a design can do the same.
+- An event of the classic calendar's list prints though a design draws it as a `.btn` (`.software_calendar .upcoming a.btn`, in both stylesheets, #23281). Before, the starter's calendar printed the days with no event under them.
 
 ## Why were parts of a page missing on paper?
 - `pg_fx` hides an entrance until it is scrolled to: what was below the window printed as empty room, counts as 0. On `beforeprint` `paper()` in `assets/js/pg_fx.src.js` puts every node in its end state, stacks a scene's layers and drops chapter colours; `screen()` puts the page back on `afterprint`.

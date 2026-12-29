@@ -8,7 +8,8 @@
  * is kept.
  *
  *   GET ?request=products&q=...   products for the product boxes
- *   GET ?request=contacts&q=...   contacts for the customer box
+ *   GET ?request=contacts&q=...   contacts for the customer box, found with
+ *                                 the ERP on by their linked account too
  *   GET ?contact_id=N             the customer box filled in
  *
  * @author      Erdal Güral (Kodpen)
@@ -18,9 +19,15 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
 
 /** The product rows the form shows. */
 define('ADD_CART_QUOTE_ROWS', 10);
+
+// With the ERP on a contact is read with the title of its account, the one
+// Create Order bills to when an older link left it with several.
+$erp_tables = local_sale_erp_on();
+$account_column = $erp_tables ? ', (SELECT a.title FROM erp_accounts a WHERE a.contact_id = contacts.id ORDER BY a.id ASC LIMIT 1) AS account_title' : '';
 
 $request = is_string($_GET['request'] ?? null) ? $_GET['request'] : '';
 
@@ -54,10 +61,11 @@ if ($request !== '') {
             // contact groups: each hit shows a name, an e-mail address and a phone.
             $scope = pg_cart_quote_contact_scope_sql(defined('USER_ROLE') ? (int) USER_ROLE : 3, defined('USER_ID') ? (int) USER_ID : 0, 'contacts.id');
 
-            foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone, business_country FROM contacts
+            foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone, business_country" . $account_column . " FROM contacts
                 WHERE (first_name LIKE '%" . $like . "%' OR last_name LIKE '%" . $like . "%'
                     OR CONCAT(first_name, ' ', last_name) LIKE '%" . $like . "%'
-                    OR company LIKE '%" . $like . "%' OR email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('email_address'), $q) . pg_phone_search_or_sql(array('mobile_phone', 'business_phone', 'home_phone'), $q) . ")" . $scope . "
+                    OR company LIKE '%" . $like . "%' OR email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('email_address'), $q) . pg_phone_search_or_sql(array('mobile_phone', 'business_phone', 'home_phone'), $q)
+                    . ($erp_tables ? erp_tax_number_search_or_sql('contacts.tax_number', $q) . local_sale_account_or_sql('contacts.id', $q) : '') . ")" . $scope . "
                 ORDER BY last_name, first_name LIMIT 20") as $row) {
                 $results[] = array('id' => (int) $row['id'], 'text' => add_cart_quote_contact_text($row, $q));
             }
@@ -81,10 +89,11 @@ if (!pg_cart_quotes_ready()) {
 
 /**
  * A contact as the customer box names it: its name (pg_contact_heading_name())
- * the e-mail address, unless that is the name already, and the phone number
- * of a contact without an address or one found by its number.
+ * the e-mail address, unless that is the name already, the phone number of a
+ * contact without an address or one found by its number, and the ERP account
+ * it is linked to, unless that is its name or company.
  *
- * @param array  $row   contacts row
+ * @param array  $row   contacts row, with account_title when the ERP is on
  * @param string $typed the search box
  * @return string
  */
@@ -96,10 +105,12 @@ function add_cart_quote_contact_text($row, $typed = '')
     $phone = (($email === '') || (pg_phone_search_digits($typed) !== ''))
         ? pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $typed)
         : '';
+    $account = local_sale_contact_account_text($row['account_title'] ?? '', array($name, trim((string) $row['company'])));
 
     return (($name !== '') ? $name : '#' . (int) $row['id'])
         . ((($email !== '') && ($email !== $name)) ? ' · ' . $email : '')
-        . (($phone !== '') ? ' · ' . $phone : '');
+        . (($phone !== '') ? ' · ' . $phone : '')
+        . (($account !== '') ? ' · ' . $account : '');
 }
 
 /**
@@ -200,7 +211,7 @@ $selected = function ($value, $text) {
 };
 
 $contact_value = (int) $liveform->get_field_value('contact_id');
-$contact_row = ($contact_value > 0) ? db_item("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone, business_country FROM contacts WHERE contacts.id = '" . $contact_value . "'" . pg_cart_quote_contact_scope_sql($user['role'], $user['id'], 'contacts.id')) : null;
+$contact_row = ($contact_value > 0) ? db_item("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone, business_country" . $account_column . " FROM contacts WHERE contacts.id = '" . $contact_value . "'" . pg_cart_quote_contact_scope_sql($user['role'], $user['id'], 'contacts.id')) : null;
 
 // The back arrow, Cancel and the breadcrumb go where Save goes: the list of
 // the chosen contact's quotes.

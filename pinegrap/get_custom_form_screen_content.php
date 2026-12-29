@@ -252,7 +252,7 @@ function get_custom_form_screen_content($properties) {
                                         'id' => 'watcher',
                                         'value' => '1',
                                         'class' => 'software_input_checkbox')) .
-                                    '<label for="watcher"> ' . lang(array('string'=>'Notify me when a {var:1} is added.','vars'=>h(mb_strtolower(get_comment_label(array('label' => $watcher_page['comments_label'])))))) . '</label>
+                                    '<label for="watcher"> ' . lang(array('string'=>'Notify me when a {var:1} is added.','vars'=>h(pg_comment_label_in_sentence(get_comment_label(array('label' => $watcher_page['comments_label'])))))) . '</label>
                                 </td>
                             </tr>';
                     }

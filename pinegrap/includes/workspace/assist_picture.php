@@ -736,11 +736,15 @@ function ws_assist_picture_put($job_id, $id, $user, $until, $shape = 'many')
         return array('error' => ((string) $folder['error'] !== '') ? $folder['error'] : (((int) $folder['folder'] > 0) ? $closed : lang('The folder for the pictures could not be made.')));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_languages.php');
+    ws_assist_pl_drew_note($job_id, $id, $source['drew'] ?? array());
     $seen = $one['put'] ?? null;
     $name = ws_assist_picture_put_before($seen, $folder['folder'], $source['sum']);
 
     if ($name === '') {
-        $made = $photo ? ws_assist_picture_fetched($one, $folder['folder'], $user, $until) : ws_talk_picture_copied($source['file'], $folder['folder'], $user);
+        $made = $photo ? ws_assist_picture_fetched($one, $folder['folder'], $user, $until) : ws_talk_picture_copied($source['file'], $folder['folder'], $user, function ($doc) use ($job_id, $folder, $user) {
+            return ws_assist_pl_ground($doc, (int) $folder['folder'], $user, ws_assist_picture_list($job_id));
+        });
 
         if (isset($made['error'])) {
             return $made;
@@ -752,7 +756,7 @@ function ws_assist_picture_put($job_id, $id, $user, $until, $shape = 'many')
             db_q("UPDATE files SET description = ? WHERE id = ? AND (description IS NULL OR description = '')", array(mb_substr(trim((string) $one['alt']), 0, 255), (int) $made['id']));
         }
 
-        $name = ws_assist_picture_keep($job_id, $id, $seen, (int) $made['id'], $folder['folder'], $source['sum']);
+        $name = ws_assist_picture_keep($job_id, $id, $seen, (int) $made['id'], $folder['folder'], $source['sum'], (array) ($made['beside'] ?? array()));
         ws_change_log(lang(array('string' => 'file ({var:1}) was added with a picture of a flow\'s assistant', 'vars' => array($name))));
     }
 
@@ -761,6 +765,12 @@ function ws_assist_picture_put($job_id, $id, $user, $until, $shape = 'many')
     }
 
     $file_id = (int) db_value("SELECT id FROM files WHERE name = '" . e($name) . "'");
+
+    // The site draws each language's picture from these.
+    if (!$photo) {
+        ws_assist_pl_put($file_id, (array) ($one['words_in'] ?? array()), (int) $user['id']);
+    }
+
     $size = ($shape === 'places') ? @getimagesize(pg_file_local_copy($file_id)) : false;
 
     return array('id' => $id, 'name' => $name, 'alt' => (string) ($one['alt'] ?? ''), 'credit' => ws_assist_picture_credit($one), 'from' => (string) ($one['from'] ?? ''), 'apart' => !empty($one['apart']),
@@ -880,7 +890,8 @@ function ws_assist_picture_fetched($one, $folder, $user, $until)
  *
  * @param array $one
  * @param array $user
- * @return array error, or file (id, name, folder), sum
+ * @return array error, or file (id, name, folder), sum, drew (the files of 3D
+ *               drawings kept at their full size just now)
  */
 function ws_assist_picture_made($one, $user)
 {
@@ -897,7 +908,7 @@ function ws_assist_picture_made($one, $user)
     // A 3D drawing whose full size was not there in time.
     if (strpos((string) db_value("SELECT doc_json FROM file_versions WHERE file_id = '" . (int) $file['id'] . "' ORDER BY version_no DESC LIMIT 1"), '"drawing3d"') !== false) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
-        ws_assist_drawing_settle($file, $user);
+        $drew = ws_assist_drawing_settle($file, $user);
     }
 
     $path = pg_file_local_copy((int) $file['id']);
@@ -906,7 +917,7 @@ function ws_assist_picture_made($one, $user)
         return array('error' => lang('A file of this change is no longer a picture that can be read.'));
     }
 
-    return array('file' => $file, 'sum' => (string) sha1_file($path));
+    return array('file' => $file, 'sum' => (string) sha1_file($path), 'drew' => $drew ?? array());
 }
 
 /**
@@ -934,10 +945,12 @@ function ws_assist_picture_put_before($put, $folder, $sum)
  * The public files a job put for the pictures of a new record, read before
  * the record is taken back.
  *
- * @param int $record_id forms.id
+ * @param int   $record_id forms.id
+ * @param array $beside    by reference: file id => the files under its words, as
+ *                         the answer gives its own
  * @return array file id => what it held when it was put (the bytes' SHA-1)
  */
-function ws_assist_pictures_of_record($record_id)
+function ws_assist_pictures_of_record($record_id, &$beside = array())
 {
     $on = array_map('intval', (array) db_values("SELECT DISTINCT file_id FROM form_data WHERE form_id = '" . (int) $record_id . "' AND file_id > 0"));
     $job_id = $on ? (int) db_value("SELECT assist_job_id FROM ws_ai_changes WHERE record_type = 'record_new' AND action = 'create' AND record_id = '" . (int) $record_id . "' ORDER BY id DESC LIMIT 1") : 0;
@@ -946,6 +959,7 @@ function ws_assist_pictures_of_record($record_id)
     foreach (($job_id > 0) ? ws_assist_picture_list($job_id) : array() as $one) {
         if (in_array((int) ($one['put']['id'] ?? 0), $on, true)) {
             $files[(int) $one['put']['id']] = (string) ($one['put']['bytes'] ?? '');
+            $beside[(int) $one['put']['id']] = (array) ($one['put']['beside'] ?? array());
         }
     }
 
@@ -958,21 +972,27 @@ function ws_assist_pictures_of_record($record_id)
  *
  * @param array $viewer
  * @param array $files  ws_assist_pictures_of_record()
+ * @param array $beside its second answer: what goes with each
  * @return string[] the names of those moved
  */
-function ws_assist_pictures_take_back($viewer, $files)
+function ws_assist_pictures_take_back($viewer, $files, $beside = array())
 {
     $moved = array();
 
     foreach ((array) $files as $id => $bytes) {
         $file = db_item("SELECT * FROM files WHERE id = '" . (int) $id . "' LIMIT 1");
 
+        // A picture gone already leaves the files under its words.
+        if (!empty($beside[$id]) && (!$file || pg_folder_binned((int) $file['folder']))) {
+            $moved = array_merge($moved, ws_assist_pictures_take_back($viewer, $beside[$id]));
+        }
+
         if (!is_array($file) || ($bytes === '') || (ws_assist_picture_sum((int) $id) !== $bytes) || pg_folder_binned((int) $file['folder']) || ws_assist_picture_on_site($file)) {
             continue;
         }
 
         if (ws_change_write_file($viewer, 'delete', $file, array())['ok']) {
-            $moved[] = (string) $file['name'];
+            $moved = array_merge($moved, array((string) $file['name']), ws_assist_pictures_take_back($viewer, $beside[$id] ?? array()));
         }
     }
 
@@ -1039,9 +1059,14 @@ function ws_assist_picture_sum($file_id)
  * @param string     $sum
  * @return string the name of the one that stays, '' for none
  */
-function ws_assist_picture_keep($job_id, $id, $seen, $file_id, $folder, $sum)
+function ws_assist_picture_keep($job_id, $id, $seen, $file_id, $folder, $sum, $beside = array())
 {
     $mine = array('id' => (int) $file_id, 'folder' => (int) $folder, 'sum' => (string) $sum, 'bytes' => ws_assist_picture_sum($file_id));
+
+    foreach ($beside as $other) {
+        $mine['beside'][(int) $other] = ws_assist_picture_sum((int) $other);
+    }
+
     $put = $mine;
 
     ws_assist_config_change((int) $job_id, function ($config) use ($id, $seen, $mine, &$put) {
@@ -1062,7 +1087,9 @@ function ws_assist_picture_keep($job_id, $id, $seen, $file_id, $folder, $sum)
     $name = ws_assist_picture_put_before($put, $folder, $sum);
 
     if (($put['id'] !== $mine['id']) && ($name !== '')) {
-        ws_assist_made_discard($file_id);
+        foreach (array_merge(array((int) $file_id), array_keys($mine['beside'] ?? array())) as $other) {
+            ws_assist_made_discard($other);
+        }
     }
 
     return $name;

@@ -819,6 +819,7 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
         '^^__item_remove_url^^'           => h($remove_url),
         // The accessible name of the row's remove link (_eo_name_remove_link()).
         '^^__item_remove_label^^'         => h(pg_sw_remove_label($title)),
+        '^^__item_label_name^^'           => h(pg_tr_data_text($title)),
         '^^__item_form_html^^'            => $extra_html,
         '^^__item_form_data_html^^'       => $form_part,
         '^^__item_gift_card_html^^'       => $gc_part,
@@ -1211,7 +1212,7 @@ function _eo_name_remove_link(&$node)
         $attrs[] = $attr;
     }
     $attrs[] = array('name' => 'aria-label', 'value' => ($words === '' || $words === lang('Remove'))
-        ? '^^__item_remove_label^^' : $words . ': ^^__item_short_description^^');
+        ? '^^__item_remove_label^^' : pg_tr_data_text($words) . ': ^^__item_label_name^^');
     $node['props']['_attrs'] = $attrs;
 }
 
@@ -4214,8 +4215,7 @@ function _eo_default_terms_html()
          . '<h6 class="mb-3 mt-4">' . h(lang('4. Protection of Personal Data')) . '</h6>'
          . '<p class="small">' . h(lang('The information you give while ordering is processed only to complete your order, to invoice it and to deliver it. Your rights under data protection law are reserved.')) . '</p>'
          . '<h6 class="mb-3 mt-4">' . h(lang('5. Contact')) . '</h6>'
-         . '<p class="small">' . h(lang('You can reach us from our contact page with any question.')) . '</p>'
-         . '<div class="alert alert-info small mt-4 mb-0">' . h(lang('This text can be customized by the operator:')) . ' <strong>' . h(lang('Designer → Express Order Settings → Terms Text (HTML)')) . '</strong>.</div>';
+         . '<p class="small">' . h(lang('You can reach us from our contact page with any question.')) . '</p>';
 }
 
 // The installment choice's box before a card number is typed: the plans
@@ -5779,6 +5779,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (json.total / 100).toFixed(2);
         if (hTws) hTws.value = (json.total_with_surcharge / 100).toFixed(2);
+        var hGift = form.querySelector('input[name="gift_card_discount_shown"]');
+        if (hGift) hGift.value = (json.gift_card_discount / 100).toFixed(2);
         // The renewals' amounts hold the tax too.
         if (json.card_saved) form.querySelectorAll('[data-pg-eo-card-saved]').forEach(function (el) { el.textContent = json.card_saved; });
         if (json.renewals) form.querySelectorAll('[data-pg-renewal]').forEach(function (el) { el.innerHTML = json.renewals; });
@@ -6187,6 +6189,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (base / 100).toFixed(2);
         if (hTws) hTws.value = (cents / 100).toFixed(2);
+        var hGift = form.querySelector('input[name="gift_card_discount_shown"]');
+        if (hGift) hGift.value = (gift / 100).toFixed(2);
         TOTAL_BASE = base;
         TOTAL_CARD = cents;
         showTotalForMethod();

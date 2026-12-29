@@ -209,6 +209,8 @@ function test_site_keeper_mend_each_hold_is_one_line_and_no_card()
 $log = array(); $closed = array(); $asked = array(); $held = ''; $second = 'ai';
 function lang($text) { return $text; }
 function ws_keeper_why_said($why) { return 'why ' . $why; }
+function ws_keeper_why_whose() { return ''; }
+function ws_keeper_words_held_by() { return ''; }
 function ws_keeper_mend_held() { return $GLOBALS['held']; }
 function ws_keeper_second_assistant() { return $GLOBALS['second']; }
 function ws_keeper_job_is() { return true; }
@@ -254,6 +256,8 @@ function test_site_keeper_mend_a_page_open_in_the_studio_is_looked_at_again()
 	$out = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); define("WS_SITE_KEEPER_ALONE", true); define("WS_MEND_SETTINGS", "s");' . "\n" . <<<'PHP'
 $mends = array(array('page_id' => 7, 'page' => 'services', 'design' => 3, 'job' => 5, 'rows' => array(array()), 'result' => '', 'looked' => '')); $free = false; $back = 0;
 function pg_site_keeper_works() { return true; }
+function ws_site_keeper() { return array(); }
+function ws_keeper_acts_alone($keeper) { return $GLOBALS['acts'] ?? true; }
 function ws_keeper_mends() { return $GLOBALS['mends']; }
 function ws_keeper_mends_change($change) { $GLOBALS['mends'] = $change($GLOBALS['mends']); }
 function ws_keeper_mend_due($mend) { return ($mend['result'] === '') ? array('2026-12-02', '2026-12-06') : null; }

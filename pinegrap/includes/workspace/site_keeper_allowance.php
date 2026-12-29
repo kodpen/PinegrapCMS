@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_model.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
 
 /** The rows of config_text: the two figures, and the duties' failures and pauses. */
 define('WS_KEEPER_ALLOWANCE_ROW', 'ws_site_keeper_allowance');
@@ -37,9 +38,6 @@ define('WS_KEEPER_DAY_TOKENS_MAX', 1000000000);
 /** The most one run spends, by default, and how far over its estimate it may go. */
 define('WS_KEEPER_RUN_TOKENS', 100000);
 define('WS_KEEPER_RUN_TIMES', 3);
-
-/** Tokens a run of an application agent counts as where its duty has no estimate. */
-define('WS_KEEPER_DUTY_TOKENS', 20000);
 
 /** Failed runs in a row that pause a duty. */
 define('WS_KEEPER_FAILED_RUNS', 3);
@@ -325,6 +323,12 @@ function ws_keeper_start_waits($graph, $now, $person = false)
 
     if (!$keeper) {
         return '';
+    }
+
+    // Whoever wrote the line knows of it, so nobody is mailed; what else is
+    // asked below would be told as the reason.
+    if (!WS_SITE_KEEPER_OPEN) {
+        return lang('The Site keeper is not open on this site yet.');
     }
 
     // Files or tables change under it: its next time comes by itself.

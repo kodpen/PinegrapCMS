@@ -500,7 +500,7 @@ function get_order_preview_content($properties) {
                             
                             // If number of gift cards is greater than 1, then add quantity number to legend.
                             if ($number_of_gift_cards > 1) {
-                                $output_legend_quantity_number .= ' (' . $quantity_number . ' of ' . $number_of_gift_cards . ')';
+                                $output_legend_quantity_number .= ' (' . $quantity_number . h(lang(' of ')) . $number_of_gift_cards . ')';
                             }
 
                             // Get gift card data from database.
@@ -586,7 +586,7 @@ function get_order_preview_content($properties) {
                             
                             // if number of forms is greater than 1, then add quantity number to legend
                             if ($number_of_forms > 1) {
-                                $output_legend_content .= ' (' . $quantity_number . ' of ' . $number_of_forms . ')';
+                                $output_legend_content .= ' (' . $quantity_number . h(lang(' of ')) . $number_of_forms . ')';
                             }
                             
                             $output_legend = '';
@@ -1045,7 +1045,9 @@ function get_order_preview_content($properties) {
         }
         
         $output_gift_card_discount = '';
-        
+        $gift_card_discount = 0;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
+
         // if gift cards are enabled then get applied gift cards and prepare to output gift card discount
         if (ECOMMERCE_GIFT_CARD == TRUE) {
             // get applied gift cards in order to output them
@@ -1335,11 +1337,11 @@ function get_order_preview_content($properties) {
         $output_applied_gift_cards = '';
         
         // If gift cards are enabled and there is at least one applied gift card, then output them.
-        if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
+        if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0) && !empty($gift_card_discount)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
             $output_applied_gift_cards =
                 '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                    <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) $order_id))) . '</div>
+                    <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) $order_id), (int) round($gift_card_discount * 100))) . '</div>
                     <div class="data">
                     <ul style="margin-top: 0em">';
             
@@ -1362,6 +1364,11 @@ function get_order_preview_content($properties) {
                     $amount = $remaining_redemption_amount;
                 }
                 
+                // The order takes nothing from this card: it is not listed.
+                if (round($amount) <= 0) {
+                    continue;
+                }
+
                 $remaining_balance = $applied_gift_card['old_balance'] - $amount;
 
                 $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
@@ -1863,6 +1870,7 @@ function get_order_preview_content($properties) {
                 ' . $output_purchase_now_button . '
                 ' . $system . '
                 <input type="hidden" name="total" value="' . h($grand_total) . '">
+                ' . pg_checkout_cards_shown_field((int) $order_id, $gift_card_discount * 100, $form) . '
             </form>
             ' . get_update_currency_form();
 
@@ -2598,6 +2606,10 @@ function get_order_preview_content($properties) {
                     
                 }
 
+                // Only the cards the order takes an amount from are listed.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+                $applied_gift_cards = pg_credit_rows_taken($applied_gift_cards);
+
             }
 
             // If there is a discount, tax, shipping, or gift card discount,
@@ -3142,6 +3154,8 @@ function get_order_preview_content($properties) {
             // forward the user back to review the new total.
             $form->set('total', $total);
             $system .= '<input type="hidden" name="total">';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
+            $system .= pg_checkout_cards_shown_field((int) $order_id, $gift_card_discount * 100, $form);
         }
 
         $currency = false;

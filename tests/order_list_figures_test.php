@@ -183,6 +183,112 @@ function test_order_list_settled_orders_keep_the_full_rules()
 	pg_assert_same('', pg_order_list_settled_sql(false, true), 'nothing is settled without the parcels\' status');
 }
 
+/** The seeded orders and the samples, the figures' tables. */
+function _order_list_figures_many()
+{
+	return _order_list_figures_db(_order_list_goods_seeded(600));
+}
+
+/**
+ * A query with the set of $code read first and its ids written in its place:
+ * SQLite's parser stack is too short for the set inside another query.
+ */
+function _order_list_figures_set_first($db, $sql, $code)
+{
+	$set = pg_order_list_state_set_sql($code, pg_order_list_quick_sql('state', '2026-11-22', true, true, null, null, null, true), true);
+	pg_assert_contains($set, $sql, $code . ' is asked as a set');
+	$st = $db->query($set);
+	pg_assert_true($st !== false, 'the set of ' . $code . ' runs');
+	$ids = $st ? array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)) : array();
+	pg_assert_same(count($ids), count(array_unique($ids)), $code . ': an order stands in the set once');
+
+	return str_replace($set, 'SELECT id FROM orders WHERE id IN (' . implode(', ', $ids) . ')', $sql);
+}
+
+// Asked as a set, Shipped, Delivered and the Shipping Status Shipped hold the
+// orders the rule holds when each order is asked.
+function test_order_list_state_as_a_set_is_the_same_rule()
+{
+	foreach (array(_order_list_figures_db(), _order_list_figures_many()) as $db) {
+		if ($db === null) {
+			return;
+		}
+
+		$filter = _order_list_figures_filter('', '', '', '', true);
+		$ids = function ($where) use ($db) {
+			$st = $db->query('SELECT orders.id FROM orders WHERE ' . $where . ' ORDER BY orders.id');
+			pg_assert_true($st !== false, 'the query runs');
+			return $st ? array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)) : array();
+		};
+
+		foreach (array('shipped', 'delivered', 'sent') as $code) {
+			$rule = 'orders.id > 0 AND ' . pg_order_list_quick_sql($code, '2026-11-22', true, true, null, null, null, true);
+			$set = _order_list_figures_set_first($db, pg_order_list_count_where($rule, $filter, true)[0], $code);
+			pg_assert_true(count($ids($rule)) > 0, $code . ' holds an order');
+			pg_assert_same($ids($rule), $ids($set), $code . ': the same orders');
+			pg_assert_same('orders.id > 0 AND 1 = 1', pg_order_list_count_where($rule, $filter, true)[1], $code . ': what the other filters ask');
+		}
+	}
+
+	$to_ship = pg_order_list_quick_sql('to_ship', '2026-11-22', true, true, null, null, null, true);
+	pg_assert_same(array($to_ship, $to_ship), pg_order_list_count_where($to_ship, $filter, true), 'To ship stands');
+	$filter['status_ready'] = false;
+	$shipped = pg_order_list_quick_sql('shipped', '2026-11-22', true, false, null, null, null, true);
+	pg_assert_same(array($shipped, $shipped), pg_order_list_count_where($shipped, $filter, true), 'without the parcels\' status the rule stands');
+}
+
+function test_order_list_from_lines_only_without_a_narrow_filter()
+{
+	pg_assert_true(pg_order_list_from_lines_asked('to_ship', array('product_id' => 5), true), 'To ship always');
+	pg_assert_same(false, pg_order_list_from_lines_asked('', array(), false), 'All never');
+
+	foreach (array('shipped', 'delivered') as $quick) {
+		pg_assert_true(pg_order_list_from_lines_asked($quick, array('product_id' => 0, 'card_data' => false), false), $quick);
+		pg_assert_same(false, pg_order_list_from_lines_asked($quick, array(), true), $quick . ' beside an advanced filter');
+		pg_assert_same(false, pg_order_list_from_lines_asked($quick, array('product_id' => 5), false), $quick . ' of one product');
+		pg_assert_same(false, pg_order_list_from_lines_asked($quick, array('card_data' => true), false), $quick . ' with card data');
+	}
+}
+
+// The figures of Shipped and Delivered alone, read from the set, are those
+// read from the period's orders.
+function test_order_list_figures_from_the_set_are_the_same()
+{
+	$db = _order_list_figures_many();
+
+	if ($db === null) {
+		return;
+	}
+
+	foreach (array('shipped', 'delivered') as $quick) {
+		foreach (array('', "AND (orders.status = 'complete')") as $status) {
+			$filter = _order_list_figures_filter($status, '', '', $quick, true);
+			$filter['where'] = $filter['where_period'] = 'WHERE (orders.order_date >= 1010)';
+			$read = array();
+
+			foreach (array(false, true) as $from_lines) {
+				$filter['from_lines'] = $from_lines;
+				$sql = pg_order_list_figures_sql($filter, $quick, 'orders.order_date % 3', false, true, false);
+				pg_assert_same($from_lines, strpos($sql, 'AS found JOIN orders') !== false, $quick . ': the form asked for');
+				$sql = $from_lines ? _order_list_figures_set_first($db, $sql, $quick) : $sql;
+				$cells = $db->query($sql);
+				pg_assert_true($cells !== false, $quick . ': the figures run');
+				$figures = pg_order_list_figures($cells ? $cells->fetchAll(PDO::FETCH_ASSOC) : array(), $quick);
+				ksort($figures['buckets']);
+				$read[] = $figures;
+			}
+
+			pg_assert_true($read[0]['n'] > 0, $quick . ' holds an order');
+
+			foreach (array('n', 'total', 'refunded', 'other_currency', 'without_type', 'without_status', 'without_both', 'buckets') as $figure) {
+				pg_assert_same($read[0][$figure], $read[1][$figure], $quick . ': ' . $figure);
+			}
+
+			pg_assert_same($read[0]['quick']['n_' . $quick], $read[1]['quick']['n_' . $quick], $quick . ': its own count');
+		}
+	}
+}
+
 function test_order_list_figures_add_the_cells_up()
 {
 	$cell = function ($bucket, $status, $type, $awaiting, $proof, $stage, $n) {

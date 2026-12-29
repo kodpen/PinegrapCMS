@@ -25,7 +25,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 function name_search_test_collated($text)
 {
 	return strtr(mb_strtolower(str_replace('İ', 'i', $text), 'UTF-8'), array(
-		'ä' => 'a', 'å' => 'a', 'ç' => 'c', 'č' => 'c', 'ć' => 'c', 'đ' => 'd', 'é' => 'e', 'ğ' => 'g', 'ł' => 'l',
+		'ä' => 'a', 'å' => 'a', 'ç' => 'c', 'č' => 'c', 'ć' => 'c', 'đ' => 'd', 'é' => 'e', 'è' => 'e', 'ğ' => 'g', 'ł' => 'l',
 		'ñ' => 'n', 'ö' => 'o', 'ø' => 'o', 'ř' => 'r', 'ş' => 's', 'ü' => 'u', 'á' => 'a',
 	));
 }
@@ -93,6 +93,9 @@ function name_search_test_rows()
 		array('Åkerström', 'Akerstrom', true), array('Åkerström', 'Aakerstroem', true), array('Muñoz', 'Munoz', true), array('Munoz', 'Muñoz', true),
 		array('Małolepszy', 'Malolepszy', true), array('Lukasiak', 'Łukasiak', true), array('Dvořák', 'Dvorak', true),
 		array('Þorsson', 'Thorsson', true), array('Thorsson', 'Þorsson', true),
+		// French
+		array('Lebœuf', 'Leboeuf', true), array('Leboeuf', 'Lebœuf', true), array('Lebœuf', 'LEBOEUF', true), array('ŒUVRARD', 'œuvrard', true),
+		array('Œuvrard', 'oeuv', true), array('Lebuf', 'Leboeuf', false), array('Hélène', 'Helene', true), array('Lætitia', 'Laetitia', true),
 		// The two letters of an ordinary word find the mark and nothing else.
 		array('Pöt', 'Poet', true), array('Poet', 'Poet', true), array('Pot', 'Poet', false), array('Pot Özil', 'Poet', false),
 		array('Michal', 'Michael', false), array('Michael', 'Michael', true), array('Samul', 'Samuel', false),

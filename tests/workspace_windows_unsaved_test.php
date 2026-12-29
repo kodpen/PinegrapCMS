@@ -96,3 +96,83 @@ function test_workspace_write_note_window_asks_before_dropping()
 	pg_assert_contains("return headed ? dirty : (box.title.value !== '' || box.field.value() !== '');", $write, 'a change in the head\'s window, the title or the text in the framed one');
 	pg_assert_true((bool) preg_match('/\.then\(function \(\) \{\s*leaving = true;\s*pgUI\.dialog\.hide\(win\.node\)/', $write), 'a saved or sent note closes without a question');
 }
+
+// A block that is in no text yet (a table just pasted) counts as unsaved
+// from the start: its main button is on and a close asks. One already in
+// the text waits for a change.
+function test_workspace_editor_unsaved_from_the_start()
+{
+	$modal = workspace_windows_unsaved_test_function(workspace_windows_unsaved_test_source('workspace_editor.js'), 'modal');
+
+	// The function alone: up to its own closing brace.
+	pg_assert_true((bool) preg_match('/^.*?\n    \}\n/s', $modal, $match), 'modal() is found');
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$script = <<<'JS'
+'use strict';
+function part() {
+    return { classList: { add: function () {} }, setAttribute: function () {}, appendChild: function () {}, addEventListener: function () {}, remove: function () {}, querySelector: part };
+}
+var hides, dirty, asked, closed;
+var document = { body: part() };
+var pgUI = { dialog: {
+    get: function () { return { show: function () {}, hide: function () {} }; },
+    on: function (node, name, call) { if (name === 'hide') { hides = call; } },
+    hide: function () { closed = true; return Promise.resolve(); }
+} };
+var window = {
+    pgUI: pgUI,
+    pgDocHead: { build: function () { return { root: part(), setState: function () {}, setMain: function (state) { dirty = state.dirty; }, destroy: function () {} }; } },
+    PGWsKit: { ask: function () { asked += 1; return Promise.resolve(false); } }
+};
+function el() { return part(); }
+function t(key) { return key; }
+function hideBar() {}
+function hideTip() {}
+function run(unsaved, change) {
+    var value = 'a';
+    asked = 0;
+    dirty = null;
+    var win = modal('Table', '', { kind: {}, main: {} });
+    win.guard(function () { return value; }, unsaved);
+    if (change) { value = 'b'; win.changed(); }
+    var kept = false;
+    hides({ preventDefault: function () { kept = true; } });
+    var first = [dirty, kept, asked];
+    asked = 0;
+    win.finish(function () {});
+    hides({ preventDefault: function () {} });
+    return first.concat(asked);
+}
+JS;
+	$script .= "\n" . $match[0] . "\nconsole.log(JSON.stringify([run(false, false), run(false, true), run(true, false), run(true, true), run(undefined, false)]));\n";
+	$file = tempnam(sys_get_temp_dir(), 'pgwswin');
+	file_put_contents($file, $script);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	pg_assert_same(0, $code, implode("\n", $out));
+	pg_assert_same(array(
+		array(false, false, 0, 0),
+		array(true, true, 1, 0),
+		array(true, true, 1, 0),
+		array(true, true, 1, 0),
+		array(false, false, 0, 0),
+	), json_decode(implode("\n", $out), true), 'main button on, close kept, asked, asked after the main button');
+}
+
+function test_workspace_editor_pasted_table_is_unsaved()
+{
+	$editor = workspace_windows_unsaved_test_source('workspace_editor.js');
+
+	pg_assert_contains('fresh: true', $editor, 'a pasted table is told to its window');
+	pg_assert_contains("tableOut(); }, !!options.fresh);", workspace_windows_unsaved_test_function($editor, 'openTable'), 'and counts as unsaved there, not a blank grid');
+}

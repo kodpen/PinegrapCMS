@@ -630,7 +630,7 @@ function erp_edoc_call($operation, $arguments = array(), $code = '')
     $code = ($code === '') ? erp_edoc_active() : (string) $code;
 
     if ($code === '') {
-        return array('success' => false, 'error' => lang('No e-document provider is selected on the E-Invoice card of the commerce settings.'));
+        return array('success' => false, 'error' => lang('No e-document provider is selected on the E-Invoice card of the accounting settings.'));
     }
 
     if (!erp_edoc_supports($operation, $code)) {

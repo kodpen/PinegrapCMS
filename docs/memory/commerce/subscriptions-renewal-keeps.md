@@ -8,7 +8,7 @@ module: subscription_renewal
 - Architect (2026-12-24): yes. A decrease the subscribers were told applies on its date, whatever the product's price did in between, because the shop gave its word; a later change needs its own announcement and its own date (#19634).
 - Told 80 for the 1st, the price then set to 90: 80 is charged on the 1st, 90 from the payment after it. Before, the later notice cancelled the decrease and the 1st charged the old 100.
 - `pg_subscription_price_notices()` reads every notice of a row, `pg_subscription_price_open_notices()` those not charged yet; `pg_subscription_price_decrease_until()` moves a dearer change behind the told decrease.
-- An announced increase that is not charged yet is still replaced by a later change (`monthly-box-year-hunt.md`): the customer then keeps the lower amount until the new date.
+- An announced increase that is not charged yet is still replaced by a later change (`monthly-box-year-hunt.md`): the customer then keeps the lower amount until the new date. Not one a change of the goods told or kept: `subscriptions-change-shop.md`.
 - An amount that changes is rounded to whole units of a currency without cents: half a yen cannot be charged.
 
 ## Which language does a renewal order speak?

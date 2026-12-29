@@ -177,6 +177,8 @@ function pg_schema_has($table, $column = '') { return true; }
 function pg_cloudflare_note_files($file_ids, $folder_ids = array()) {}
 function get_unique_name($wanted) { return $wanted['name']; }
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $text; }
+function pg_audit_fetch($table, $id = 0) { return array(); }
+function pg_audit_record($action, $table, $id, $before = array()) { return true; }
 function pg_recycle_bin_folder_id($recheck = false) { return 20; }
 function pg_explorer_root_folder_id() { return 1; }
 function pg_explorer_own_name($name, $id) { $own = pg_recycle_parked_original($name, $id); return ($own !== '') ? $own : $name; }

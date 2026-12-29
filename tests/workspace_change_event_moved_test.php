@@ -64,6 +64,8 @@ function ws_change_types() { return array('calendar_event' => array('fields' => 
 	'name' => array('text', 100, 'Name', 'name'), 'start_time' => array('datetime', 0, 'Start', 'start_time'), 'end_time' => array('datetime', 0, 'End', 'end_time')))); }
 function pg_calendar_event_messages_waiting($id) { return array(); }
 function pg_calendar_event_messages_follow($id, $waiting) { $GLOBALS['asked'][] = array('FOLLOW', array()); }
+function pg_event_checkins_before($id) { return array(); }
+function pg_event_checkins_follow($id, array $before) {}
 function pg_tr_owner_auto_saved($type, $id, $user) {}
 function ws_change_log($line) {}
 function db_value($sql) { return '0'; }

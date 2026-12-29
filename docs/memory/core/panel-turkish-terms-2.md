@@ -23,3 +23,4 @@ module: cloudflare_tools
 - Cloudflare Tools' notice and Site Log line after a toggle print the value through `pg_cloudflare_setting_value_label()` (`includes/fn/cloudflare_tools.php`): on/off, under_attack, essentially_off, low, medium, high become lower-case `lang()` words ("açık", "saldırı altında", "orta" …); an unknown value is shown as Cloudflare sent it. They printed the raw API value before (#4263). Test: `tests/cloudflare_setting_values_test.php`.
 
 Adding or changing a value: `php tools/tr_add.php [--replace]` only (`lang-files.md`).
+- A sentence that names a button or a choice in quotation marks quotes its Turkish as the screen draws it: “Göreve dönüştür”, “Yakınımdakiler”, “Gezme isteyin”, “Boşsa şunu yaz”, “Hiçbiri”. Rewording a label means searching `includes/local/tr/` for the English label in quotes (`tests/turkish_quoted_buttons_test.php`).

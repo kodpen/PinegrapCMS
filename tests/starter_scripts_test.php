@@ -119,3 +119,76 @@ function test_starter_scripts_sliders_set_up_with_flexslider()
 		pg_assert_true($result['flexslider_calls'] >= 5, $language . ': the sliders were set up');
 	}
 }
+
+// The theme's own handler for a drawn check box, on a stand-in page of one box
+// that behaves as a browser does: a press on the label is a click on the label,
+// then one on the box; the Space key and a screen reader click the box alone.
+// Returns [checked, active] after each step, or null without Node.
+function starter_scripts_test_check_box($steps)
+{
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(pg_test_starter_path('english_default') . '/files/scripts.js'));
+	$from = strpos($source, "    // Checkboxes\n");
+	$to = strpos($source, "    // Radio Buttons\n");
+	pg_assert_true($from !== false && $to !== false, 'the check box handlers are found');
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgcheckbox') . '.js';
+	file_put_contents($file, <<<'JS'
+var box = { checked: false }, label = { active: false }, on = [];
+function node(it) {
+    return {
+        is: function () { return it === box && box.checked; },
+        prop: function (name, value) { if (value === undefined) { return box.checked; } box.checked = value; return this; },
+        find: function () { return node(box); },
+        closest: function () { return node(label); },
+        parent: function () { return node(label); },
+        addClass: function () { label.active = true; return this; },
+        removeClass: function () { label.active = false; return this; },
+        toggleClass: function (name, state) { label.active = state; return this; }
+    };
+}
+function $(it) {
+    if (typeof it !== 'string' && it !== document) { return node(it); }
+    return { on: function (name, inside, f) {
+        if (!f) { f = inside; inside = it; }
+        on.push({ name: name, from: / input/.test(inside) ? box : label, call: f });
+        return this;
+    } };
+}
+var document = {};
+function fire(name, target) {
+    on.forEach(function (h) { if (h.name === name && (h.from === target || (h.from === label && target === box))) { h.call.call(h.from, {}); } });
+}
+function press_box() { box.checked = !box.checked; fire('click', box); fire('input', box); fire('change', box); }
+function press_label() { fire('click', label); press_box(); }
+JS
+		. "\n" . substr($source, $from, $to - $from)
+		. "\nvar out = []; " . json_encode($steps) . '.forEach(function (step) { (step === "space" ? press_box : press_label)(); out.push([box.checked, label.active]); });'
+		. ' console.log(JSON.stringify(out));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+	pg_assert_same(0, $code, 'node ran: ' . implode("\n", $out));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// The handler turned a box back that the Space key had just ticked: the terms
+// of an order could not be agreed to without a mouse.
+function test_starter_scripts_check_box_by_keyboard_and_mouse()
+{
+	$got = starter_scripts_test_check_box(array('space', 'space', 'mouse', 'mouse', 'space', 'mouse'));
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(true, true), array(false, false), array(true, true), array(false, false), array(true, true), array(false, false)), $got, 'ticked and drawn alike');
+}

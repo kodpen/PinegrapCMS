@@ -506,7 +506,7 @@ function get_shopping_cart_content($properties) {
                         $output_price = '';
                     }
                     
-                    $output_label = h(pg_product_pair_name($name, $short_description)) . $output_price;
+                    $output_label = h(pg_product_pair_name($name, pg_tr_data_text((string) $short_description))) . $output_price;
                     
                     // if the product is out of stock then add message to label
                     if (
@@ -515,7 +515,7 @@ function get_shopping_cart_content($properties) {
                         && ($out_of_stock_message != '')
                         && ($out_of_stock_message != '<p></p>')
                     ) {
-                        $out_of_stock_message = trim(convert_html_to_text($out_of_stock_message));
+                        $out_of_stock_message = (string) pg_tr_data_text(trim(convert_html_to_text($out_of_stock_message)));
                         
                         // if the message is longer than 50 characters, then truncate it
                         if (mb_strlen($out_of_stock_message) > 50) {
@@ -1134,7 +1134,7 @@ function get_shopping_cart_content($properties) {
                             
                             // if number of forms is greater than 1, then add quantity number to legend
                             if ($number_of_forms > 1) {
-                                $output_legend_content .= ' (' . $quantity_number . ' of ' . $number_of_forms . ')';
+                                $output_legend_content .= ' (' . $quantity_number . h(lang(' of ')) . $number_of_forms . ')';
                             }
                             
                             $output_legend = '';
@@ -2009,7 +2009,7 @@ function get_shopping_cart_content($properties) {
                         $output_price = ' (' . pg_product_price_output($product['id'], $product['price'] * 100, $product['discounted'], $product['discounted_price'] * 100, 'plain_text') . ')';
                     }
                     
-                    $output_label = h(pg_product_pair_name($product['name'], $product['short_description'])) . $output_price;
+                    $output_label = h(pg_product_pair_name($product['name'], pg_tr_data_text((string) $product['short_description']))) . $output_price;
                     
                     // if the product is out of stock then add message to label
                     if (
@@ -2018,7 +2018,7 @@ function get_shopping_cart_content($properties) {
                         and ($product['out_of_stock_message'] != '')
                         and ($product['out_of_stock_message'] != '<p></p>')
                     ) {
-                        $out_of_stock_message = trim(convert_html_to_text($product['out_of_stock_message']));
+                        $out_of_stock_message = (string) pg_tr_data_text(trim(convert_html_to_text($product['out_of_stock_message'])));
                         
                         // if the message is longer than 50 characters, then truncate it
                         if (mb_strlen($out_of_stock_message) > 50) {

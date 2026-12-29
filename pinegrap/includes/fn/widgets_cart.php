@@ -1822,6 +1822,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 '__item_remove_url'        => h($item['remove_url']),
                 // The accessible name of the row's remove link (_eo_name_remove_link()).
                 '__item_remove_label'      => h(pg_sw_remove_label(pg_product_store_name($item['short_description'], $item['name']))),
+                '__item_label_name'        => h(pg_tr_data_text(pg_product_store_name($item['short_description'], $item['name']))),
                 // Discount tokens — empty when no discount applies (auto-
                 // hides strike-through via CSS :empty rule). When discount
                 // is active, designer can strike+colour these to show savings.
@@ -4102,9 +4103,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     $total_str      = number_format($total_dollars, 2, '.', '');
     $tws_dollars    = $total_with_surcharge_cents / 100;
     $tws_str        = number_format($tws_dollars, 2, '.', '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
     $totals_hidden_html =
         '<input type="hidden" name="total" value="' . h($total_str) . '">'
-      . '<input type="hidden" name="total_with_surcharge" value="' . h($tws_str) . '">';
+      . '<input type="hidden" name="total_with_surcharge" value="' . h($tws_str) . '">'
+      . pg_checkout_cards_shown_field($order_id, $gc_disc_cents, $_eo_lf);
     if ($_eo_lf) {
         // Pre-seed session so prepare_amount() never sees empty even if
         // POST roundtrip somehow strips the value. add_fields_to_session
@@ -5730,7 +5733,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
 
         // Label: name - description (price), plus the out-of-stock line when
         // there is one. Same composition legacy used.
-        $text = pg_product_pair_name($r['name'], $r['short_description']);
+        $text = pg_product_pair_name($r['name'], pg_tr_data_text((string)$r['short_description']));
         if ($selection_type != 'donation' && function_exists('prepare_price_for_output')) {
             $has_disc = isset($discounted[$id]);
             $text .= ' (' . pg_product_price_output($id, $r['price'], $has_disc, $has_disc ? $discounted[$id] : '', 'plain_text') . ')';
@@ -5738,6 +5741,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
         if (($r['inventory'] == 1) && ($r['inventory_quantity'] == 0)
             && ((string)$r['out_of_stock_message'] !== '') && ((string)$r['out_of_stock_message'] !== '<p></p>')) {
             $oos = trim(function_exists('convert_html_to_text') ? convert_html_to_text($r['out_of_stock_message']) : strip_tags($r['out_of_stock_message']));
+            $oos = (string)pg_tr_data_text($oos);
             if (mb_strlen($oos) > 50) $oos = mb_substr($oos, 0, 50) . '...';
             $text .= ' - ' . $oos;
         }

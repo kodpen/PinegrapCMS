@@ -4802,18 +4802,17 @@
 
     var EMOJI_RECENT_KEY = 'ws-emoji-recent';
 
-    // Lower case, with the Turkish letters as their plain Latin ones, so
-    // "gulen" finds "gülen" and "I" finds "ı".
+    // Lower case, with the marked Latin letters as their plain ones, so
+    // "gulen" finds "gülen", "elise" finds "Élise" and "I" finds "ı".
     function foldText(value) {
-        return String(value || '').toLocaleLowerCase('tr')
-            .replace(/ı/g, 'i').replace(/\u0307/g, '').replace(/ş/g, 's').replace(/ğ/g, 'g')
-            .replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c')
-            .replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u');
+        return String(value || '').toLocaleLowerCase('tr').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/ı/g, 'i').replace(/ł/g, 'l').replace(/đ/g, 'd').replace(/ø/g, 'o')
+            .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ß/g, 'ss').normalize('NFC');
     }
 
     // How a name's marked letters are written with two (ö as oe): the pairs
     // of pg_name_search_rules(), all languages at once.
-    var NAME_PAIRS = { ae: 'äæ', oe: 'öø', ue: 'ü', ss: 'ß', aa: 'å', th: 'þ' };
+    var NAME_PAIRS = { ae: 'äæ', oe: 'öøœ', ue: 'ü', ss: 'ß', aa: 'å', th: 'þ' };
 
     // The marked letters of the given pairs written with two.
     function namePairs(text, pairs) {
@@ -10234,19 +10233,30 @@
     function hashMarked(text, query) {
         var box = document.createDocumentFragment();
         var source = String(text || '');
-        var hay = foldText(source);
+        var hay = '';
+        var from = [];
         var places = [];
         var at = 0;
 
-        // A fold that changes the length (a dotted capital I outside
-        // Turkish) would put the marks in the wrong place: none then.
-        ((hay.length === source.length) ? [].concat(query) : []).forEach(function (words) {
+        // Folded letter by letter: a fold may be longer or shorter than its
+        // letter (œ is oe), so each folded one remembers where it came from.
+        source.split('').forEach(function (letter, index) {
+            foldText(letter).split('').forEach(function (part) {
+                hay += part;
+                from.push(index);
+            });
+        });
+
+        [].concat(query).forEach(function (words) {
             var needle = foldText(String(words || '').trim());
             var found = needle ? hay.indexOf(needle) : -1;
 
             while (found !== -1) {
-                places.push([found, found + needle.length]);
-                found = hay.indexOf(needle, found + needle.length);
+                // Up to the next folded letter: an accent written as a
+                // character of its own stays with its letter.
+                var end = found + needle.length;
+                places.push([from[found], Math.max(from[end - 1] + 1, (end < from.length) ? from[end] : source.length)]);
+                found = hay.indexOf(needle, end);
             }
         });
 
@@ -20322,6 +20332,7 @@
                 var older = button('pg-button pg-button-ghost pg-button-sm d-block mx-auto mb-3', t('older_messages'), 'bi-arrow-up');
                 older.addEventListener('click', function () { self.loadOlder(older); });
                 pane.appendChild(older);
+                pane.appendChild(el('div', 'pg-paper-note', t('older_on_paper')));
             }
 
             var previous = null;
@@ -29602,6 +29613,11 @@
                         toast(line, 'warning', { delay: 20000 });
                     });
 
+                    // A figure of a new row rounded to its column's decimals.
+                    if (result.command.rounded) {
+                        toast(result.command.rounded, 'warning', { delay: 20000 });
+                    }
+
                     // The card is gone and no drawer opens: the line and its
                     // way to the picture stay a little longer.
                     if (result.command.picture) {
@@ -35264,7 +35280,7 @@
     }
 
     function saLabelled(label, node, help) {
-        var wrap = el('div', 'ws-sa-field');
+        var wrap = el('div', 'mb-4');
         var caption = el('label', 'pg-field-label', label);
         var field = labelTarget(node);
 
@@ -35280,7 +35296,7 @@
         wrap.appendChild(node);
 
         if (help) {
-            wrap.appendChild(el('div', 'form-text mt-0', help));
+            wrap.appendChild(el('div', 'pg-field-help', help));
         }
 
         return wrap;
@@ -37438,10 +37454,15 @@
                     // Work on a day off is named as such: its load is the
                     // grid's internal marker, not a percentage.
                     var away = (item.type === 'leave') || item.day_off;
-                    row.appendChild(el('span', 'ws-load ' + (away ? 'ws-load-away' : 'ws-load-over'), item.type === 'leave' ? t('away') : (item.day_off ? t('not_workday') : t('percent', item.load))));
+                    row.appendChild(el('span', 'ws-load flex-shrink-0 text-nowrap ' + (away ? 'ws-load-away' : 'ws-load-over'), item.type === 'leave' ? t('away') : (item.day_off ? t('not_workday') : t('percent', item.load))));
                     var text = el('div');
                     text.appendChild(el('div', 'fw-semibold', item.name + ' · ' + item.day));
-                    text.appendChild(el('small', 'fg-secondary', item.tasks.map(function (task) { return task.title; }).join(', ')));
+                    // What meets on the day: its plan items with their hour,
+                    // then its tasks.
+                    var names = item.events.map(function (event) {
+                        return (event.time ? window.PGWsDates.clock(event.time) + ' ' : '') + event.title;
+                    }).concat(item.tasks.map(function (task) { return task.title; }));
+                    text.appendChild(el('small', 'fg-secondary', names.join(', ')));
                     row.appendChild(text);
                     body.appendChild(row);
                 });
@@ -39189,7 +39210,7 @@
         var head = el('div', 'd-flex align-items-center justify-content-between');
         var title = el('div', 'ws-record-title mb-0', t('qe_title'));
         var toggle = button('pg-button pg-button-ghost pg-button-sm', open ? t('close') : t('qe_edit'), open ? 'bi-chevron-up' : 'bi-pencil-square');
-        var form = el('div', 'ws-qe-form mt-3' + (open ? '' : ' d-none'));
+        var form = el('div', 'mt-3' + (open ? '' : ' d-none'));
         var fields = data.fields.slice();
         var short = data.short || [];
         var inputs = {};
@@ -39279,7 +39300,7 @@
         form.appendChild(shortBox);
 
         if (moreBox.childNodes.length) {
-            var more = button('pg-button pg-button-ghost pg-button-sm mb-3', short.length ? t('qe_more') : t('qe_fewer'), 'bi-chevron-down');
+            var more = button('pg-button pg-button-ghost pg-button-sm mb-4', short.length ? t('qe_more') : t('qe_fewer'), 'bi-chevron-down');
 
             if (!short.length) {
                 moreBox.classList.remove('d-none');
@@ -39302,7 +39323,7 @@
         var channelId = decisionChannelId((CFG.mode === 'channels') ? app.channel : null);
 
         if (channelId) {
-            var tick = el('div', 'form-field mt-1 mb-3');
+            var tick = el('div', 'form-field mb-4');
             decision = el('input', 'check');
             decision.type = 'checkbox';
             decision.checked = true;
@@ -39314,7 +39335,7 @@
             form.appendChild(tick);
         }
 
-        var bar = el('div', 'd-flex align-items-center gap-3 mt-1');
+        var bar = el('div', 'd-flex align-items-center gap-3');
         var save = button('pg-button pg-button-fill pg-button-sm', t('qe_save'), 'bi-check2');
         var status = el('span', 'small fg-secondary');
         bar.appendChild(save);
@@ -39462,7 +39483,7 @@
             var row;
 
             if (meta.name === 'enabled') {
-                row = el('div', 'form-field mb-3');
+                row = el('div', 'form-field mb-4');
                 input = el('input', 'check');
                 input.type = 'checkbox';
                 input.checked = given === true;
@@ -39471,7 +39492,7 @@
                 tickLabel.htmlFor = input.id;
                 row.appendChild(input);
                 row.appendChild(tickLabel);
-                row.appendChild(el('div', 'form-text mt-0', t('qc_unticked')));
+                row.appendChild(el('div', 'pg-field-help mt-0', t('qc_unticked')));
 
                 if (data.picture) {
                     row.appendChild(pictureTick(input, data.picture));
@@ -39494,7 +39515,7 @@
                     return id ? [id] : [];
                 };
                 input = select;
-                row = lookField(label, select, select, '');
+                row = saLabelled(label, select, '');
             } else if (meta.kind === 'ids') {
                 // One record, picked among those the person may tag.
                 var first = (Array.isArray(given) && given.length) ? parseInt(given[0], 10) : 0;
@@ -39519,7 +39540,7 @@
         section.appendChild(shortBox);
 
         if (moreBox.childNodes.length) {
-            var more = button('pg-button pg-button-ghost pg-button-sm mb-3', t('qe_more'), 'bi-chevron-down');
+            var more = button('pg-button pg-button-ghost pg-button-sm mb-4', t('qe_more'), 'bi-chevron-down');
 
             more.addEventListener('click', function () {
                 var showing = moreBox.classList.contains('d-none');
@@ -39539,7 +39560,7 @@
         var channelId = (options.channelId > 0) ? options.channelId : decisionChannelId((CFG.mode === 'channels') ? app.channel : null);
 
         if (channelId) {
-            var tick = el('div', 'form-field mt-1 mb-3');
+            var tick = el('div', 'form-field mb-4');
             decision = el('input', 'check');
             decision.type = 'checkbox';
             // A /product card hands over its own tick; otherwise ticked.
@@ -39552,7 +39573,7 @@
             section.appendChild(tick);
         }
 
-        var bar = el('div', 'd-flex align-items-center gap-3 mt-1');
+        var bar = el('div', 'd-flex align-items-center gap-3');
         var save = button('pg-button pg-button-fill pg-button-sm', t('qc_create'), 'bi-plus-lg');
         var status = el('span', 'small fg-secondary');
         bar.appendChild(save);

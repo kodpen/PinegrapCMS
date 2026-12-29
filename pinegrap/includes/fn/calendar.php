@@ -626,25 +626,25 @@ function pg_calendar_occurrence_open($event, $detail, $user)
 }
 
 /**
- * A day as the upcoming list heads it, after the weekday: the month and the
- * day in the site's order, with the year of a day that is not in this one.
+ * A day as the upcoming list heads it: "Tuesday, January 5", with the year of
+ * a day that is not in this one, in the order of the language the page is in
+ * (pg_date_reader_order()) and with its punctuation.
  *
- * @param string $date        YYYY-MM-DD
- * @param string $date_format DATE_FORMAT, 'month_day' or 'day_month'
- * @param string $year        this year
+ * @param string      $date        YYYY-MM-DD
+ * @param string      $date_format DATE_FORMAT, 'month_day' or 'day_month'
+ * @param string      $year        this year
+ * @param string|null $locale      the language's date format; pg_tr_locale()'s when null
  * @return string plain text
  */
-function pg_calendar_upcoming_day($date, $date_format, $year)
+function pg_calendar_upcoming_day($date, $date_format, $year, $locale = null)
 {
     $day = strtotime($date);
-    $month = lang(date('F', $day));
-    $other_year = (date('Y', $day) !== (string) $year) ? date('Y', $day) : '';
+    $pattern = pg_date_pattern('long', pg_date_reader_order($date_format, $locale), date('Y', $day) !== (string) $year);
 
-    if ($date_format === 'month_day') {
-        return $month . ' ' . date('j', $day) . (($other_year !== '') ? ', ' . $other_year : '');
-    }
-
-    return date('j', $day) . ' ' . $month . (($other_year !== '') ? ' ' . $other_year : '');
+    return strtr(date($pattern, $day), array(
+        date('l', $day) => lang(date('l', $day)),
+        date('F', $day) => lang(date('F', $day)),
+    ));
 }
 
 /**
@@ -1285,8 +1285,8 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     $event_counter++;
                     // if event start date is not equal to previous event start date, then open new container for this day
                     if (!isset($events[$key - 1]) || ($event['event_start_date'] != $events[$key - 1]['event_start_date'])) {
-                        $output_day_and_month = h(pg_calendar_upcoming_day($event['event_start_date'], DATE_FORMAT, date('Y')));
-                        $output_calendar_data .= '<p class="row_' . ($event_counter % 2) . '"><span style="font-weight:bold;">' . h(lang(date('l', strtotime($event['event_start_date'])))) . ', ' . $output_day_and_month . '</span><br>';
+                        $output_day = h(pg_calendar_upcoming_day($event['event_start_date'], DATE_FORMAT, date('Y')));
+                        $output_calendar_data .= '<p class="row_' . ($event_counter % 2) . '"><span style="font-weight:bold;">' . $output_day . '</span><br>';
                     }
                     $output_calendar_classes = '';
                     // Loop through the calendars for this event in order to add a class for calendar that the event is assigned to.
@@ -2815,14 +2815,15 @@ function get_calendar_event_options($properties)
 
 /**
  * The site's reservation dot alone: filled for open, hollow for closed, so
- * the two are told apart without their colours.
+ * the two are told apart without their colours. A theme may move the spans of
+ * a calendar's list: the dot stays where the span around it is put.
  *
  * @param bool $available reservations can be made
  * @return string HTML
  */
 function pg_calendar_site_dot($available)
 {
-    return '<span style="color: ' . ($available ? 'green' : '#6c757d') . '; font-weight: bold; font-size: 130%; margin-right: .25em" aria-hidden="true">' . ($available ? '&#9679;' : '&#9675;') . '</span>';
+    return '<span style="position: static; color: ' . ($available ? 'green' : '#6c757d') . '; font-weight: bold; font-size: 130%; margin-right: .25em" aria-hidden="true">' . ($available ? '&#9679;' : '&#9675;') . '</span>';
 }
 
 /**

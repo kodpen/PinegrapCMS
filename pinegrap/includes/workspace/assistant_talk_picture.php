@@ -629,7 +629,7 @@ function ws_talk_picture_copy($file, $folder, $user)
  * @param array $user
  * @return array error, or id, name
  */
-function ws_talk_picture_copied($file, $folder, $user)
+function ws_talk_picture_copied($file, $folder, $user, $ground = null)
 {
     $refused = array('error' => lang('The picture could not be added.'));
 
@@ -656,9 +656,11 @@ function ws_talk_picture_copied($file, $folder, $user)
     // original does.
     $doc = pg_image_editor_canvas_open_doc((int) $file['id']);
 
+    $beside = ($doc && $ground) ? (array) $ground($doc) : array();
+
     if ($doc) {
         pg_image_editor_canvas_keep($id, $doc, (int) $user['id'], 'agent', true);
     }
 
-    return array('id' => $id, 'name' => (string) $added['name']);
+    return array('id' => $id, 'name' => (string) $added['name']) + ($beside ? array('beside' => $beside) : array());
 }

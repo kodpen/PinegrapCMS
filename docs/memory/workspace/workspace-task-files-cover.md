@@ -9,7 +9,7 @@ module: ws_task_files
 - A file deleted since it was tagged is left out; a file the reader may not open is listed without its link (`ws_refs_resolve()` decides, as for "Tagged records").
 
 ## What does the task drawer show?
-- The part "Files" before "Tagged records" with the count, its tiles, their "⋯" menu and "Add": `workspace-task-files-card.md`.
+- The part "Files" before "Tagged records": `workspace-task-files-card.md`.
 
 ## How is the cover chosen?
 - `ws_tasks.cover_file_id` INT (2026.11.0, 11.0.309; owner approved 2026-12-04): a tagged file id once chosen, 0 by itself, -1 none.
@@ -17,16 +17,19 @@ module: ws_task_files
 - "Use as cover" stores the picture, or -1 when its menu shows it ticked; every screen sends the value itself (`PGWsTaskCover.choice()`, `restore`), never a press the store turns round (#17579). Only a tagged picture is taken: `ws_task_cover_check()`, shared with the API route.
 
 ## Can a cover be chosen from the card?
-- Yes (BE1, BE2, owner 2026-12-11): the card's "⋯" and the task menu's "Select a cover…" / "Change the cover…" offer "Add" (the file chooser) and "Select" (the cover box, the file manager's picker) (`workspace-board-card-menu.md`); a picture dropped on a channel Board card is added and becomes its cover, with "Undo" (`workspace-board-file-drop.md`). Both write as the drawer does: `ws_attach` (`ws_library_attach` for a file manager pick), `ws_task_save`, `ws_task_cover`.
+- Yes (BE1, BE2, owner 2026-12-11): the card's "⋯" and the task menu's "Select a cover…" / "Change the cover…" offer "Add" and "Select" (`workspace-board-card-menu.md`); a picture dropped on a channel Board card is added and becomes its cover, with "Undo" (`workspace-board-file-drop.md`). Both write as the drawer does: `ws_attach` (`ws_library_attach` for a file manager pick), `ws_task_save`, `ws_task_cover`.
 
 ## Where does the cover and the paper clip show?
 - Channel Board and My Tasks' Board (#17353): the cover 16:9 across the card's top, its 320 px copy (`ws_file_thumb_url()`), read for all cards at once (`ws_task_covers_map()`).
-- "Show covers" is a switch row at the foot of the Board's "Filter", on at first, kept per browser (`localStorage` `ws-board-covers`); it puts no tag under the bar and is hidden in the List view. Off, it also hides the cover of a task's card message in the conversation (`html.ws-covers-off`).
-- The cover's margins, width and top corners read the card's `--ws-cb-pad-top`, `--ws-cb-pad-x` and `--ws-cb-radius`, set beside its padding and corner in `.ws-pane-board .ws-cb-card`. Before #13401 the picture stuck out 3 px.
+- "Show covers" is a switch row at the foot of the Board's "Filter", on at first, kept per browser (`localStorage` `ws-board-covers`); hidden in the List view. Off, it also hides the cover of a task's card message in the conversation (`html.ws-covers-off`).
+- The cover's margins, width and top corners read the card's `--ws-cb-pad-top`, `--ws-cb-pad-x`, `--ws-cb-radius` (`.ws-pane-board .ws-cb-card`).
 - The paper clip with the count (`files_count` of `ws_tasks_list()`, one query for the list) on Board cards, List view and My Tasks rows; no picture in a list.
-- The clip counts only tagged files that still have a row in `files`, as the drawer's list does (`ws_task_files_count_map()`, the pure `ws_task_files_count_existing()`). Before #13401 a deleted file was counted (#13207).
-- A card's last line keeps its faces: it does not wrap; the due text ends in an ellipsis and under 260 px the steps' bar goes ("3/8" stays).
-- On a phone a switch row of "Filter" ("Show covers", "Show cancelled") is at least 40 px high.
+- The clip counts only tagged files that still have a row in `files` (`ws_task_files_count_map()`).
+- A card's last line does not wrap; the due text ends in an ellipsis, under 260 px the steps' bar goes.
+
+## Why does a picture's address end in `?v=`?
+- `files.timestamp` (`pg_file_stamped_address()` in `ws_task_files_list()`): an assistant's canvas is tagged blank and drawn over the same name later; by the bare address it stayed white for a week (#23258). No query more.
+- `ws_task_files_drawn()` moves the tagging tasks' `updated_at` when a canvas is drawn, so an open Board and task cards follow by `ws_sync`; the open drawer follows its assistant part's own poll (`watchDrawn()`). My Tasks' open Board waits for its next load.
 
 ## What does the API give?
 - `GET /workspace/tasks/{id}` and the lists: `files` as objects with the message a token fetches each through, and `cover` (`file_id` or null for a product's picture, `url`, `chosen`), null when nothing shows. `POST /workspace/tasks/{id}/cover` chooses it: `api/workspace-task-files-cover-duplicate-api.md`. Adding one: `workspace-task-parts-assistants.md`.

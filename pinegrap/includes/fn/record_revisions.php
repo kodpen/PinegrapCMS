@@ -257,6 +257,37 @@ function pg_record_revision_hash($values_json, $address_name)
 }
 
 /**
+ * Every string of a value with its line ends as LF. A browser sends a text
+ * area with CR LF, a template, an import or the API writes LF: the same text.
+ *
+ * @param mixed $value
+ * @return mixed
+ */
+function pg_record_revision_line_ends($value)
+{
+    if (is_array($value)) {
+        return array_map('pg_record_revision_line_ends', $value);
+    }
+
+    return is_string($value) ? str_replace(array("\r\n", "\r"), "\n", $value) : $value;
+}
+
+/**
+ * The hash a save is compared by: pg_record_revision_hash() with the line
+ * ends alike, so a save that only turns LF into CR LF changes nothing.
+ *
+ * @param string $values_json
+ * @param string $address_name
+ * @return string SHA-1
+ */
+function pg_record_revision_state_hash($values_json, $address_name)
+{
+    return pg_record_revision_hash(
+        pg_record_revision_json(pg_record_revision_line_ends(pg_record_revision_decode($values_json))),
+        $address_name);
+}
+
+/**
  * What a save writes, from the hashes around it. An item that has rows
  * gets one when the new state differs from the newest row. One without
  * rows is first recorded as it was before the save (the seed), then the
@@ -392,20 +423,31 @@ function pg_record_revision_after($form_id, $before, $source, $user_id)
     // Taken off the site by this save: the name it was found under is kept
     // (includes/fn/record_old_address.php).
     $record_before = json_decode((string) $before['record_json'], true);
+    $record_after  = json_decode((string) $after['record_json'], true);
 
     if (function_exists('pg_record_old_address_taken_off')
-        && pg_record_old_address_leaves($record_before, json_decode((string) $after['record_json'], true))) {
+        && pg_record_old_address_leaves($record_before, $record_after)) {
         pg_record_old_address_taken_off($form_id, (int) $before['page_id'], (string) $record_before['address_name']);
     }
 
-    $latest = (string) db_value(
-        "SELECT values_hash
+    $latest = db_item(
+        "SELECT values_json, record_json
          FROM record_revisions
          WHERE form_id = '$form_id'
          ORDER BY revision_no DESC
          LIMIT 1");
 
-    $plan = pg_record_revision_plan(($latest === '') ? null : $latest, $before['hash'], $after['hash']);
+    $latest_hash = null;
+
+    if ($latest) {
+        $record_latest = json_decode((string) $latest['record_json'], true);
+        $latest_hash   = pg_record_revision_state_hash($latest['values_json'], $record_latest['address_name'] ?? '');
+    }
+
+    $plan = pg_record_revision_plan(
+        $latest_hash,
+        pg_record_revision_state_hash($before['values_json'], $record_before['address_name'] ?? ''),
+        pg_record_revision_state_hash($after['values_json'], $record_after['address_name'] ?? ''));
 
     if ($plan['seed']) {
         pg_record_revision_insert($before, 'edit', (int) $before['user_id'], (int) $before['created_at'], true);
@@ -699,7 +741,7 @@ function pg_record_revision_compare($fields, $revision, $current)
             'type'     => (string) $field['type'],
             'revision' => $old,
             'current'  => $new,
-            'changed'  => ($old !== $new),
+            'changed'  => (pg_record_revision_line_ends($old) !== pg_record_revision_line_ends($new)),
             'rich'     => ((string) $field['type'] === 'text area') && !empty($field['wysiwyg']),
         );
     }
@@ -1164,7 +1206,7 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
     $form_id   = (int) $form_id;
     $before_no = is_scalar($_GET['history_before'] ?? null) ? max(0, (int) $_GET['history_before']) : 0;
     $rows    = db_items(
-        "SELECT record_revisions.revision_no, record_revisions.source, record_revisions.created_at, user.user_username
+        "SELECT record_revisions.revision_no, record_revisions.source, record_revisions.created_at, record_revisions.user_id, user.user_username
          FROM record_revisions
          LEFT JOIN user ON user.user_id = record_revisions.user_id
          WHERE record_revisions.form_id = '$form_id'"
@@ -1182,6 +1224,7 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
         $body = '<p class="pg-text-2 mb-0">' . lang('No revisions yet. One is recorded with every save that changes this item.') . '</p>';
     } else {
         $list = '';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 
         foreach ($rows as $row) {
             $no   = (int) $row['revision_no'];
@@ -1189,7 +1232,7 @@ function pg_record_revision_history_markup($form_id, $page_id, $compare_no, $sen
                 '<tr' . (($no === (int) $compare_no) ? ' class="table-active"' : '') . '>
                     <td>' . $no . '</td>
                     <td>' . get_relative_time(array('timestamp' => (int) $row['created_at'])) . '</td>
-                    <td>' . h(($row['user_username'] !== null && $row['user_username'] !== '') ? $row['user_username'] : lang('Unknown')) . '</td>
+                    <td>' . h(pg_submitted_form_person($row['user_id'], $row['user_username']) ?: '-') . '</td>
                     <td>' . h(pg_record_revision_source_label($row['source'])) . '</td>
                     <td class="text-end text-nowrap">
                         <a class="pg-button pg-button-ghost pg-button-sm" href="' . h($here . '&compare=' . $no) . '#history">' . lang('Compare') . '</a>

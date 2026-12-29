@@ -862,6 +862,24 @@ function pg_contact_import_member_skip_sentence($reason, $member_id)
 }
 
 /**
+ * That a row corrected a contact an earlier row of the same file made or
+ * corrected already: one member ID given to two people reads like that.
+ *
+ * @param mixed $member_id  the cell as written
+ * @param int   $first_line the file line of the earlier row, 0 for none
+ * @param int   $line       the file line of the row
+ * @return string '' when no other row was there before
+ */
+function pg_contact_import_member_again_sentence($member_id, $first_line, $line)
+{
+    if (((int) $first_line === 0) || ((int) $first_line === (int) $line)) {
+        return '';
+    }
+
+    return lang(array('string' => 'The member ID "{var:1}" is also in line {var:2}, so this row was written over the same contact. Check whether they are two people.', 'vars' => array(trim((string) $member_id), (int) $first_line)));
+}
+
+/**
  * The columns a row writes over the contact it matched: its filled cells. An
  * empty cell clears nothing, and one that cannot be used leaves the stored
  * value and is named. The member ID is the stored one already, and the opt-in
@@ -1114,8 +1132,9 @@ function pg_contact_import_result($mode, array $counts)
 }
 
 /**
- * The problems with those of skipped rows (a third element of true) first,
- * so the limited list names them before the values that were changed. Pure.
+ * The problems with those of skipped rows and of rows written over an earlier
+ * one (a third element of true) first, so the limited list names them before
+ * the values that were changed. Pure.
  *
  * @param array $problems list of array(line, sentence[, true])
  * @return array

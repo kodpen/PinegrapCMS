@@ -330,6 +330,10 @@ function test_booking_widget_details_clean()
 	pg_assert_same(1000, mb_strlen($long['values']['notes']), 'notes bounded');
 	pg_assert_true(isset($long['errors']['consent']), 'only a true consent counts');
 
+	$less = pg_booking_widget_details_clean(array('name' => 'Bob <3 Li', 'email' => 'a@b.co', 'notes' => "Children <12 come too,\r\n<b>we</b> are 3 <<i>i>people"));
+	pg_assert_same('Bob <3 Li', $less['values']['name'], 'a "<" that opens no tag is text');
+	pg_assert_same("Children <12 come too,\nwe are 3 people", $less['values']['notes'], 'nothing after it is lost, tags still go');
+
 	$arrays = pg_booking_widget_details_clean(array('name' => array('x'), 'email' => array('a@b.co')));
 	pg_assert_same(array('name', 'email'), array_keys($arrays['errors']), 'a list is no value');
 }
@@ -449,4 +453,17 @@ function test_booking_widget_kept_and_booked_time_name_the_zone()
 	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	unlink($file);
 	pg_assert_same(array('<2027-03-14> 09:00 (Europe/Istanbul)', '<2027-03-14> 09:00'), json_decode(implode("\n", $out), true));
+}
+
+// A question's own mark ends it: "How long? 4 days", not "How long?: 4 days".
+function test_booking_widget_answer_lines_after_a_question_mark()
+{
+	$lines = pg_booking_widget_answer_lines(array(
+		array('label' => 'How many days?', 'value' => '4'),
+		array('label' => 'Allergies', 'value' => 'none'),
+		array('label' => 'Medicines:', 'value' => 'none'),
+		array('label' => '', 'value' => 'yes'),
+	));
+
+	pg_assert_same(array('How many days? 4', 'Allergies: none', 'Medicines: none', 'yes'), $lines);
 }

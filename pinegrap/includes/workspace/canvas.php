@@ -821,8 +821,10 @@ function ws_canvas_picture_take($viewer, $message, $channel, $version, $picture)
         pg_file_cache_forget($file_id);
     }
 
-    // The others' conversations fetch the message again with the drawn address.
+    // The others' conversations fetch the message again with the drawn address,
+    // the open Boards the cards of the tasks that tag the file.
     ws_message_touch((int) $message['id']);
+    ws_task_files_drawn($file_id);
 
     return array(
         'ok'     => true,

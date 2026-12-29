@@ -241,7 +241,7 @@ function ws_keeper_mend_kept($job, $id, $page_id, $rules, $now)
         ws_assist_second_request($job, $second, array(ws_keeper_design_number($id)));
     } elseif (ws_keeper_mend_waits($why)) {
         ws_assist_log((int) $job['id'], 'not_applied', array('change' => -(int) $id, 'design' => (int) $id, 'waits' => 1, 'record_type' => 'page', 'record_id' => (int) $page_id,
-            'error' => ws_keeper_mend_said($why), 'why' => 'keeper_' . $why));
+            'error' => ws_keeper_mend_said($why) . ws_keeper_why_whose($job, $why), 'why' => 'keeper_' . $why));
     } else {
         ws_keeper_mend_not($job, $id, $page_id, $why);
     }
@@ -528,7 +528,7 @@ function ws_keeper_mends_look($now)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 
-    if (!WS_SITE_KEEPER_ALONE || !pg_site_keeper_works()) {
+    if (!pg_site_keeper_works() || !ws_keeper_acts_alone(ws_site_keeper())) {
         return 0;
     }
 

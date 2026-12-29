@@ -126,7 +126,7 @@ function pg_subscription_renewal_first_order($row) { return array('order' => arr
 function pg_subscription_announce() {}
 function pg_subscription_account_email($row) { return ''; }
 
-foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widget_load', 'widget_helpers', 'widgets', 'email_campaign_profiles', 'mail', 'subscriptions', 'subscription_line', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_own_currency', 'subscription_customer_price', 'subscription_renewal', 'subscription_card_account', 'subscription_skip') as $module) {
+foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widget_load', 'widget_helpers', 'widgets', 'email_campaign_profiles', 'mail', 'subscriptions', 'subscription_line', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_own_currency', 'subscription_customer_price', 'subscription_renewal', 'subscription_card_account', 'subscription_card_move', 'subscription_renewal_ask', 'subscription_skip') as $module) {
 	$defined = array_flip(get_defined_functions()['user']);
 	eval('?>' . preg_replace_callback('/^function (\w+)\(/m', function ($found) use ($defined) {
 		return 'function ' . (isset($defined[strtolower($found[1])]) ? 'module_' : '') . $found[1] . '(';
@@ -219,7 +219,7 @@ PHP
 	}
 
 	$card = 'Your card was not refused. Please save your card again';
-	$moved = 'The delivery you skipped is made after all: the next charge is on 3/31/2027, not on 4/30/2027.';
+	$moved = 'The skipped delivery is made after all: the next charge is on 3/31/2027, not on 4/30/2027. The amount on that day: 1,234.50 USD.';
 
 	pg_assert_contains($card, (string) json_encode($run['card'] ?? $run), 'the card has to be saved again');
 	pg_assert_contains($moved, stripslashes((string) json_encode($run['moved'] ?? $run)), 'the skipped delivery is made');

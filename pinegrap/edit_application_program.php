@@ -138,8 +138,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ap_called = array();
 
         foreach ($ap_changes as $ap_code => $ap_eids) {
-            $ap_result = pg_application_decide($ap_program, $ap_eids, $ap_code, (int) $user['id']);
+            $ap_result = pg_application_decide($ap_program, $ap_eids, $ap_code, (int) $user['id'], $ap_shown);
             $ap_changed += $ap_result['changed'];
+            $ap_overtaken += $ap_result['overtaken'];
             $ap_called = array_merge($ap_called, $ap_result['called']);
         }
 
@@ -1016,6 +1017,7 @@ if ($ap_view === 'decisions') {
                 <h6 class="pg-title-section mb-3">1. ' . h(lang('Who gets which e-mail')) . '</h6>
                 <div class="pg-gather mb-6">' . $ap_count_lines . '</div>
                 ' . pg_application_mail_conflict_html($ap_entry_rows, pg_application_mail_sendable_rows($ap_queue, $ap_program['texts'])) . '
+                ' . pg_application_mail_gaps_html($ap_program, $ap_entry_rows, pg_application_mail_sendable_rows($ap_queue, $ap_program['texts'])) . '
                 <h6 class="pg-title-section mb-3">2. ' . h(lang('Preview')) . '</h6>
                 ' . (($ap_previews !== '') ? $ap_previews : '<p class="pg-text-meta mb-6">' . h(lang('Nothing to preview: no e-mail waits, or its text is not written.')) . '</p>') . '
                 <h6 class="pg-title-section mb-3">3. ' . h(lang('Send')) . '</h6>

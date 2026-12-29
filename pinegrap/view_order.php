@@ -680,6 +680,10 @@ if (!$_POST) {
             </div>';
     }
 
+    // What is owed less the payment money a till paid back already, which
+    // store credit and a counter sale's note leave out.
+    $refund_credit_owed = pg_credit_refund_cancel_owed($head_order, $refund_owed);
+
     // A counter sale stores no payment method: with the ERP on its payment is
     // the receipts the till wrote against the order's invoice
     // (pg_local_order_complete()), without it nothing records how it was
@@ -699,7 +703,7 @@ if (!$_POST) {
             'returned' => pg_order_erp_returned($id),
             'cancelled' => ($status == 'cancelled'),
             'paid_now' => ((int) $order_paid_at > 0),
-        ));
+        ) + pg_order_view_counter_back($order_refund_status, $refunded_amount_cents, $refund_credit_owed, $order_cents));
 
         $counter_opens_receipt = ((int) $user['role'] < 3) || (!empty($user['manage_erp']) && !empty($user['manage_erp_cash']));
         $counter_rows = '';
@@ -2562,8 +2566,6 @@ if (!$_POST) {
     $refund_amount_text   = $order_amount($refund_owed['total'] / 100);
 
     $refund_instructions = '';
-    // Payment money a till paid back already, which store credit leaves out.
-    $refund_credit_owed = pg_credit_refund_cancel_owed($head_order, $refund_owed);
     if ($refund_credit_owed['sent'] > 0) {
         $refund_instructions .= '<div class="small">' . lang(array('string' => '{var:1} of it was paid back already, as the ERP records. Store credit gives only the rest.', 'vars' => array($order_cents($refund_credit_owed['sent'])))) . '</div>';
     }

@@ -1013,6 +1013,62 @@ function pg_sms_campaign_outbox_counts($campaign_id)
 }
 
 /**
+ * Why messages of a campaign did not go out, by the reason the queue keeps on
+ * each: failed, of unknown outcome, or waiting for another attempt after one
+ * that failed. An expired message is left out, the result counts it on its
+ * own.
+ *
+ * @param int $campaign_id
+ * @return array list of error, count; the most frequent first
+ */
+function pg_sms_campaign_problems($campaign_id)
+{
+    $problems = array();
+
+    foreach ((array) db_items(
+        "SELECT last_error, COUNT(*) AS number
+        FROM sms_outbox
+        WHERE
+            (reference LIKE '" . e(pg_sms_campaign_reference_like($campaign_id)) . "')
+            AND (last_error != '')
+            AND ((status IN ('failed', 'uncertain')) OR ((status = 'queued') AND (attempts > 0)))
+            AND (" . pg_sms_campaign_outbox_state_sql(time()) . " != 'expired')
+        GROUP BY last_error
+        ORDER BY number DESC, last_error") as $row) {
+        $problems[] = array('error' => (string) $row['last_error'], 'count' => (int) $row['number']);
+    }
+
+    return $problems;
+}
+
+/**
+ * The lines that tell a campaign's reasons: the five most frequent, then how
+ * many messages the others stopped. Pure but for lang().
+ *
+ * @param array $problems pg_sms_campaign_problems()
+ * @return array plain text lines
+ */
+function pg_sms_campaign_problem_lines(array $problems)
+{
+    $lines = array();
+
+    foreach (array_slice($problems, 0, 5) as $problem) {
+        $lines[] = lang(array(
+            'string' => 'Reason ({var:2} message(s)): {var:1}',
+            'vars'   => array($problem['error'], pg_format_number($problem['count'], 0)),
+        ));
+    }
+
+    $others = array_sum(array_column(array_slice($problems, 5), 'count'));
+
+    if ($others > 0) {
+        $lines[] = lang(array('string' => 'Other reasons: {var:1} message(s)', 'vars' => array(pg_format_number($others, 0))));
+    }
+
+    return $lines;
+}
+
+/**
  * The contact groups a user may pick for a campaign.
  *
  * @param array $user

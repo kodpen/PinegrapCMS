@@ -44,6 +44,7 @@ function test_widget_lists_checkout_rows()
 		'gift_cards'  => pg_sw_list_checkout_redeem(array(
 			array('id' => 4, 'code' => 'ABCDEFGH1234', 'old_balance' => 3000, 'givex' => 0),
 			array('id' => 5, 'code' => '60362812345678901', 'old_balance' => 5000, 'givex' => 1),
+			array('id' => 6, 'code' => 'NOTHINGLEFT1', 'old_balance' => 700, 'givex' => 0),
 		), 4000),
 		'recipients'  => array(array('id' => 9, 'ship_to_name' => 'Home', 'first_name' => 'Ada', 'city' => 'İzmir'),
 		                       array('id' => 10, 'ship_to_name' => '', 'first_name' => '', 'last_name' => '')),
@@ -71,7 +72,9 @@ function test_widget_lists_checkout_rows()
 			'__gift_card_remove_url' => '/software/remove_gift_card_from_order.php?applied_gift_card_id=4&send_to=%2Fcheckout&token=t'),
 		array('__gift_card_code' => '603628*****67890*', '__gift_card_amount' => '₺10,00', '__gift_card_balance' => '₺40,00',
 			'__gift_card_remove_url' => '/software/remove_gift_card_from_order.php?applied_gift_card_id=5&send_to=%2Fcheckout&token=t'),
-	), $rows['checkout.gift_cards'][0]);
+		array('__gift_card_code' => '************EFT1', '__gift_card_amount' => '', '__gift_card_balance' => '₺7,00',
+			'__gift_card_remove_url' => '/software/remove_gift_card_from_order.php?applied_gift_card_id=6&send_to=%2Fcheckout&token=t'),
+	), $rows['checkout.gift_cards'][0], 'a card the order takes nothing from: with Remove, without an amount');
 	pg_assert_same(array('9', '1', 'Home', 'İzmir', '2'), array($rows['checkout.recipients'][0][0]['__ship_to_key'], $rows['checkout.recipients'][0][0]['__recipient_index'],
 		$rows['checkout.recipients'][0][0]['__recipient_name'], $rows['checkout.recipients'][0][0]['__recipient_address_city'], $rows['checkout.recipients'][0][0]['__ship_to_item_count']));
 	pg_assert_same('Recipient 2', $rows['checkout.recipients'][0][1]['__recipient_name'], 'a recipient without a name');

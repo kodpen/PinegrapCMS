@@ -1,6 +1,6 @@
 ---
 name: erp-stock-measure-notice
-description: A document line in square metres, kilograms or another measure moves a stock counted in pieces one for one; what the document says of it after it is issued, returned or cancelled, and where (#20743)
+description: A document line in square metres, kilograms or another measure moves a stock counted in pieces one for one; what the document says of it and of a purchase's cost, and where (#20743)
 ---
 
 ## What does a line in a measure do to the stock?
@@ -11,7 +11,12 @@ description: A document line in square metres, kilograms or another measure move
 - One notice, a sentence a product: "Oak plank: 240 square metre on the document, −240 in the stock, which now holds 60.", then that a measure counts one for one and the way to Stock counts (`includes/erp/stock_measure.php`).
 - The figure of the stock is what the move really changed (`erp_stock_moves.stock_changed`): 70 m² of a stock of 60 says −60, beside the shortage warning. A move that changed nothing is not named.
 - Lines of one product in one unit are added up; a bundle names its part with the bundle in brackets and the bundle's figure. The screen names ten products and counts the rest.
-- A line with a part of a unit moved nothing and keeps its own warning (`erp_stock_fraction_warnings()`); the notice never names it.
+- A line with a part of a unit moved nothing and keeps its own warning (`erp_stock_fraction_warnings()`); the notice names it for its cost alone.
+
+## What does a purchase say of the cost?
+- A purchase in a measure makes its price the cost of one in stock: 2.625 m³ at 380.00 of a board counted in pieces costs each board 380.00, and the stock value, the margins and a count's difference follow it.
+- So a purchase also names each tracked product's average cost with the unit it came from (`erp_stock_measure_cost_texts()`), whole quantity or part of a unit, on the same screens and in the API's `warnings`.
+- The way out it names: cancel the invoice, which takes the cost back, and enter the line in the counted unit at the price of one. Neither a stock count nor Opening costs corrects a cost a purchase gave.
 
 ## Which units?
 - `erp_waybill_measure_units()`, the one list. Hours, days and months are in it on purpose: "3 day" of a tracked machine takes three machines. A service tracks no stock, so it is never named.

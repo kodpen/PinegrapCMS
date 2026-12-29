@@ -192,6 +192,7 @@ function ws_canvas_draw_now($message, $png = '')
         }
 
         ws_message_touch((int) $message['id']);
+        ws_task_files_drawn($file_id);
 
         return true;
     } catch (Throwable $error) {

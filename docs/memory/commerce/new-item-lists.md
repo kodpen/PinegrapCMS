@@ -14,6 +14,7 @@ module: new_item_lists
 - "A list of one product shows the new product in place of …", with the product shown until now, the pages, and the group whose screen holds the order.
 - Architect (2026-12-28): a new product stays first in its group (`sort_order` 0; equal numbers put the newer first), and its maker is told. A buy button that keeps its product when the group grows is an open question.
 - Only lists of one product (`max_results` 1, the placement's own value too) ordered by the group's order or by newest. One ordered by price or name is left out: a "from" price means to show the lowest.
+- A list without a direction runs from the highest number down (`order_by_direction` empty is DESC). It counts too: while the product shown has the number 0 the newest comes first and the sentence is said; a product with a higher number keeps its place and nothing is said (#23326).
 
 ## Where does it stand?
 - `includes/fn/new_item_lists.php`: `pg_new_variant_set_text()` and `pg_new_product_text()` before the item is there, `pg_new_item_text()` after.

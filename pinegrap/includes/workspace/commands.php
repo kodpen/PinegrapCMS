@@ -744,7 +744,7 @@ function ws_command_suggestions($language = null, $viewer = null)
     $kinds = $turkish
         ? array('product' => 'ürün', 'product_group' => 'grup', 'contact' => 'kişi', 'wtable_row' => 'satır', 'erp_account' => 'cari', 'calendar_event' => 'etkinlik')
         : array('product' => 'product', 'product_group' => 'group', 'contact' => 'contact', 'wtable_row' => 'row', 'erp_account' => 'account', 'calendar_event' => 'event');
-    $kind_labels = array('product' => lang('Product'), 'product_group' => lang('Product group'), 'contact' => lang('Contact'), 'wtable_row' => lang('Workflow table row'),
+    $kind_labels = array('product' => lang('Product'), 'product_group' => lang('Product group'), 'contact' => lang('Contact'), 'wtable_row' => lang('Data table row'),
         'erp_account' => lang('ERP account'), 'calendar_event' => lang('Calendar Event'));
 
     if (is_array($viewer) && function_exists('ws_change_allowed')) {
@@ -912,16 +912,16 @@ function ws_command_split($body)
 }
 
 /**
- * Lower case with the Turkish letters folded to plain ones (ç → c, ğ → g,
- * ı → i, ö → o, ş → s, ü → u), so a name typed without them, or in
- * capitals, still meets it.
+ * Lower case with the marked Latin letters folded to plain ones (ç → c,
+ * ı → i, ş → s, é → e, ñ → n), so a name typed without them, or in capitals,
+ * still meets it.
  *
  * @param string $text
  * @return string
  */
 function ws_command_fold($text)
 {
-    return strtr(ws_lower($text), array('ç' => 'c', 'ğ' => 'g', 'ı' => 'i', 'ö' => 'o', 'ş' => 's', 'ü' => 'u', 'â' => 'a', 'î' => 'i', 'û' => 'u'));
+    return pg_transliterate_to_ascii(ws_lower($text));
 }
 
 /**
@@ -5482,6 +5482,8 @@ function ws_command_row($viewer, $channel, $text, $options)
             'saved'   => true,
             'created' => true,
             'record'  => array('type' => 'wtable_row', 'id' => (int) $result['row_id'], 'name' => (string) $table['name'], 'table_id' => $table_id),
+            // A figure its column rounded: what was kept.
+            'rounded' => ws_wtable_screen_rounded_text($columns, $typed),
         );
     }
 

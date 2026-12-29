@@ -27,7 +27,7 @@ description: The panel's main menu as a whole: rows in categories, panels and se
 - What the menu and the header may load on every page (no whole module for a row, a count or a gate), how a function moves into a small frame file, how the load was measured: `main-menu-load.md`.
 
 ## How is a new part added?
-- A new screen: its entry goes into its row's `data-bs-content` under the screen's own gate, and its file name into `output_menu()`'s switch for the active row.
+- A new screen: its entry goes into its row's `data-bs-content` under the screen's own gate, and its file name into `output_menu()`'s switch for the active row. The search box finds it by itself (`ui/command-palette-menu-names.md`).
 - A new row: the next free slot, a place in `pg_menu_categories()`, a drawing in `pg_menu_icon()`, a `[data-pg-menu-tone]` line for a new colour class.
 - A second-level panel: an entry with a chevron and `data-pg-menu-panel` naming a panel drawn into `$menu_panels_nested` (`pg_menu_other_markup()`); no script change is needed.
 

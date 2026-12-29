@@ -945,9 +945,10 @@ function ws_ai_pk_check($viewer, $type, $action, $record, $values)
 }
 
 /**
- * Marks the plan items a read gave as known to propose_change
+ * Marks the plan items and the makes a read gave as known to propose_change
  * (ws_ai_seen_record()), what a task's parts gave (ws_ai_tk_seen()) and a
- * board's (ws_ai_bk_seen()).
+ * board's (ws_ai_bk_seen()). Rows of a kind with a tag are marked by it
+ * (ws_ai_rt_seen()).
  *
  * @param array $state  the conversation, by reference
  * @param array $answer ws_ai_module_reads_read()
@@ -965,11 +966,15 @@ function ws_ai_pk_seen(&$state, $answer)
 
     ws_ai_tw_seen($state, (array) $answer);
 
-    if ((string) ($answer['kind'] ?? '') === 'plan_items') {
-        $read = (array) ($answer['read'] ?? array());
+    $type = array('plan_items' => 'plan_item', 'makes' => 'erp_make')[(string) ($answer['kind'] ?? '')] ?? '';
 
-        foreach (isset($read['data']) ? (array) $read['data'] : array($read) as $item) {
-            ws_ai_seen_record($state, 'plan_item', (int) ($item['id'] ?? 0));
+    if ($type !== '') {
+        // A list's rows, or the one record read by its id.
+        $read = (array) ($answer['read'] ?? array());
+        $rows = isset($read['data']) ? (array) $read['data'] : array($read);
+
+        foreach (isset($rows['id']) ? array($rows) : $rows as $row) {
+            ws_ai_seen_record($state, $type, is_array($row) ? (int) ($row['id'] ?? 0) : 0);
         }
     }
 

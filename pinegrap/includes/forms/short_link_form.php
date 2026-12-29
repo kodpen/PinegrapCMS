@@ -1025,7 +1025,8 @@ function pg_short_link_form_save($liveform, $id, $name, $page_id, $answer, $user
         $destination[$destination_column[0]] = $liveform->get_field_value($destination_column[1]);
     }
 
-    return (bool) db_q(
+    $audit_before = pg_audit_fetch('short_links', $id);
+    $saved = (bool) db_q(
         "UPDATE short_links
         SET
             name = ?,
@@ -1044,6 +1045,9 @@ function pg_short_link_form_save($liveform, $id, $name, $page_id, $answer, $user
             $answer_values,
             array((string) (int) $user_id, (string) (int) $id)
         ));
+    pg_audit_record('update', 'short_links', (int) $id, $audit_before);
+
+    return $saved;
 }
 
 /**

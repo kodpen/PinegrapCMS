@@ -118,6 +118,15 @@ function test_calendar_event_back_words_for_staff()
 
 // A reload or a second click never sends twice, and those who held the date
 // are kept before it goes.
+// Those on the date's waiting list were passed over while it was gone.
+function test_calendar_event_back_tells_those_who_wait_for_a_place()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_calendar_event_exception.php');
+	$back = substr($source, (int) strpos($source, 'DELETE FROM calendar_event_exceptions'));
+
+	pg_assert_true(preg_match('/if \(\$put_back\) \{.*pg_stock_notify_event_freed\(array\(array\(\(int\) \$calendar_event_id, \(int\) \$recurrence_number\)\)\);.*?\n            \}/s', $back) === 1, 'the date put back frees its places');
+}
+
 function test_calendar_event_back_screen()
 {
 	$remove = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_remove.php');

@@ -1063,7 +1063,7 @@ function erp_edoc_invoice_can_send($invoice)
     $provider = erp_edoc_active();
 
     if ($provider === '') {
-        return array('ok' => false, 'provider' => '', 'reason' => lang('No e-document provider is selected on the E-Invoice card of the commerce settings.'));
+        return array('ok' => false, 'provider' => '', 'reason' => lang('No e-document provider is selected on the E-Invoice card of the accounting settings.'));
     }
 
     if (!erp_edoc_supports('send_invoice', $provider)) {
@@ -1751,7 +1751,7 @@ function erp_edoc_taxpayer_lookup($tax_number)
     $provider = erp_edoc_active();
 
     if ($provider === '') {
-        $out['error'] = lang('No e-document provider is selected on the E-Invoice card of the commerce settings.');
+        $out['error'] = lang('No e-document provider is selected on the E-Invoice card of the accounting settings.');
         return $out;
     }
 

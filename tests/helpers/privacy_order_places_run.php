@@ -28,6 +28,7 @@ class state
 	public static $pdo;
 	public static $files = array();
 	public static $over = array();
+	public static $forgot = array();
 }
 
 function db($sql) { return state::$pdo->exec($sql); }
@@ -50,6 +51,8 @@ function _pg_privacy_export_in($column, array $values)
 function pg_check_in_ticket_for_dates(array $ticket) { return array((int) $ticket['recurrence_number']); }
 function pg_event_ticket_row_is_series() { return false; }
 function get_calendar_event($id) { return array('id' => $id); }
+// The site's own copies of a record's texts: the test asks only which.
+function pg_privacy_forget_copies(array $form_ids, $stay) { state::$forgot = array_merge(state::$forgot, $form_ids); }
 function pg_event_ticket_event_over(array $event) { return in_array($event['id'], state::$over, true); }
 
 function pg_schema_has($table, $column = null)
@@ -70,7 +73,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_places.php');
 
 foreach (array(
 	'includes/fn/privacy.php'              => array('_pg_privacy_erase_write', 'pg_privacy_erase_set'),
-	'includes/fn/privacy_order_places.php' => array('pg_privacy_place_cells', 'pg_privacy_place_read', 'pg_privacy_place_coming', 'pg_privacy_places', 'pg_privacy_places_result', 'pg_privacy_place_write', 'pg_privacy_place_write_copies'),
+	'includes/fn/privacy_order_places.php' => array('pg_privacy_place_cells', 'pg_privacy_place_read', 'pg_privacy_place_coming', 'pg_privacy_places', 'pg_privacy_places_result', 'pg_privacy_place_write', 'pg_privacy_place_made', 'pg_privacy_place_write_copies'),
 ) as $file => $names) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
 
@@ -92,6 +95,7 @@ foreach (array(
 	'products'      => 'id, form_quantity_type',
 	'form_fields'   => 'id, contact_field',
 	'form_data'     => 'id, form_id, form_field_id, data, file_id, order_id, order_item_id, ship_to_id, quantity_number, name, type',
+	'forms'         => 'id, made_by_order_item_id, address_name',
 	'files'         => 'id, name',
 	'event_tickets' => 'id, order_item_id, unit, calendar_event_id, recurrence_number, state',
 	'subscriptions' => 'id, order_id, order_item_id, line_answers',
@@ -129,8 +133,9 @@ $again = pg_privacy_places($scope, array());
 $out['again'] = array_keys($again['rows']);
 $out['done'] = pg_privacy_places_result($kept, $again);
 $out['files'] = state::$files;
+$out['forgot'] = state::$forgot;
 
-foreach (array('form_data', 'subscriptions', 'audit_log', 'orders', 'order_items', 'event_tickets') as $table) {
+foreach (array('form_data', 'forms', 'subscriptions', 'audit_log', 'orders', 'order_items', 'event_tickets') as $table) {
 	foreach (db_items('SELECT * FROM ' . $table) as $row) {
 		$out['now'][$table][(int) $row['id']] = $row;
 	}

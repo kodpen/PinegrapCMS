@@ -121,6 +121,7 @@ if (!$_POST) {
         pg_product_attribute_option_fields_write(mysqli_insert_id(db::$con), $option, pg_product_attribute_setting($id)['kind']);
     }
     
+    pg_audit_attribute_record('create', (int) $id);
     log_activity(lang(array('string'=>'product attribute ({var:1}) was created','vars'=>array($liveform->get_field_value('name')) )), $_SESSION['sessionusername']);
     
     $liveform_view_product_attributes = new liveform('view_product_attributes');

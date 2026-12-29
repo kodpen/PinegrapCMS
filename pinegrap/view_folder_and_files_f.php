@@ -466,6 +466,8 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
             UNIX_TIMESTAMP())");
 
     $new_folder_id = (int) mysqli_insert_id(db::$con);
+    pg_audit_record('create', 'folder', $new_folder_id);
+    pg_audit_copied('folder', $new_folder_id, (int) $source_id);
     $copies['folder'][(int) $source_id] = $new_folder_id;
 
     // Only the top-level copy is reported for undo: binning it takes the

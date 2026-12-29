@@ -30,7 +30,7 @@ module: geo
 - An address name writes an apostrophe as a break ("M_yata"): changing it would move addresses already in use.
 - A long word in the invoice's narrow Description column breaks inside ("Χειροποίητο|ς", `erp/erp-document-template-css.md`).
 - A CSV saved in Windows-1250, -1251 or -1253 lost its letters: mended by #20131.
-- The Workspace's own fold (`foldText()`) and the search of a translated page (`includes/translate/search.php`) do not know ł.
+- The search of a translated page (`includes/translate/search.php`) does not know ł.
 
 ## What was not tried?
 - A real spreadsheet program, the counter sale, a real mail server, the API, the site search page itself (its MATCH ran on both databases).

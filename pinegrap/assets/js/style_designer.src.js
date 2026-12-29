@@ -2457,16 +2457,30 @@ const StyleDesigner = (function () {
         return _cfCleanFieldName(_cfNodeAttr(node, 'name'));
     }
 
-    // Turkish letters survive as their ASCII neighbours: the name goes into an
-    // HTML attribute and a ^^token^^, and pg_transliterate_to_ascii()'s rule
-    // (convert first, lowercase second) is the one that does not split "İçin"
-    // into two words.
+    // The small letters of pg_transliterate_ascii_table(): plain letter → the
+    // accented ones that become it.
+    var _SD_ASCII_LETTERS = {
+        a: 'áàâäãåā', e: 'éèêëē', i: 'ıíìîïī', o: 'öóòôõøō', u: 'üúùûũū', c: 'çćč', d: 'ďđ', g: 'ğ', l: 'ł',
+        n: 'ñńň', r: 'ř', s: 'şśš', t: 'ť', y: 'ýÿ', z: 'źżž', ae: 'æ', oe: 'œ', ss: 'ß'
+    };
+    // `s` with those letters and their capitals plain, in lower case:
+    // "Prénom" → "prenom". Lower case comes last, as it splits the dotted
+    // capital into two characters. The table has no capital of ÿ and ß.
+    function _sdPlainLower(s) {
+        var map = { 'İ': 'i' };
+        Object.keys(_SD_ASCII_LETTERS).forEach(function (plain) {
+            _SD_ASCII_LETTERS[plain].split('').forEach(function (ch) {
+                map[ch] = plain;
+                if (ch !== 'ÿ' && ch !== 'ß') map[ch.toUpperCase()] = plain;
+            });
+        });
+        return String(s || '').replace(/[^\x00-\x7f]/g, function (ch) { return map[ch] || ch; }).toLowerCase();
+    }
+
+    // Accented letters survive as their ASCII neighbours: the name goes into
+    // an HTML attribute and a ^^token^^.
     function _cfSlugName(s) {
-        var map = { 'ı':'i','İ':'i','ş':'s','Ş':'s','ğ':'g','Ğ':'g','ü':'u','Ü':'u',
-                    'ö':'o','Ö':'o','ç':'c','Ç':'c' };
-        return String(s || '')
-            .replace(/[ıİşŞğĞüÜöÖçÇ]/g, function (ch) { return map[ch]; })
-            .toLowerCase()
+        return _sdPlainLower(s)
             .replace(/[^a-z0-9]+/g, '_')
             .replace(/^_+|_+$/g, '')
             .slice(0, 40);
@@ -47862,7 +47876,7 @@ const StyleDesigner = (function () {
                     _laHiddenReason = _sdT('This widget is of type <strong>{var}</strong> — it shows a single record, so the repeat loop does not run. The loop area is hidden on the canvas and left out of the output.', _sdT('Form Item View'));
                 } else if (_laRt === 'my_account' && _laCfg.show_submissions !== true) {
                     _laHidden = true;
-                    _laHiddenReason = _sdT('This widget is of type <strong>My Account</strong> and <em>Show submissions</em> is off — the list is not rendered. The loop area is hidden on the canvas; turn on "Show submissions" in the System Widget settings to enable it.');
+                    _laHiddenReason = _sdT('This widget is of type <strong>My Account</strong> and <em>List form submissions</em> is off — the list is not rendered. The loop area is hidden on the canvas; turn on "List form submissions" in the System Widget settings to enable it.');
                 } else if (_laRt === 'login_form') {
                     _laHidden = true;
                     _laHiddenReason = _sdT('This widget is of type <strong>{var}</strong> — a loop_area is not used. The loop area is hidden on the canvas and left out of the output.', _sdT('Login'));
@@ -53078,7 +53092,9 @@ const StyleDesigner = (function () {
     // by its label (pg_sw_form_field_identifiers()) takes it, and the
     // dropdowns then do not offer the standard one.
     var _SW_FORM_FIELD_WINS = ['submitter_name', 'record_like_count'];
-    // pg_sw_slugify(): "Yazar Adı" → "yazar_adi".
+    // pg_sw_slugify(): "Yazar Adı" → "yazar_adi". Only _swStandardYields()
+    // reads it, and a standard name never yields to the spelling with plain
+    // letters (pg_sw_filter_form_fields()), so other accents stay out.
     function _swFieldKeySlug(s) {
         var map = { 'ı':'i','İ':'i','ş':'s','Ş':'s','ğ':'g','Ğ':'g','ü':'u','Ü':'u',
                     'ö':'o','Ö':'o','ç':'c','Ç':'c','â':'a','î':'i','û':'u' };
@@ -57663,7 +57679,7 @@ const StyleDesigner = (function () {
             booking_calendar: _sdT('The page draws the month calendar with the date control\'s own look; only the days with a free time can be picked.'),
             booking_times:    _sdT('The page fills in the free times of the chosen day.'),
             booking_summary:  _sdT('The page writes the held time here.'),
-            booking_done:     _sdT('The page writes these words when the booking is made (Settings › Bookings).'),
+            booking_done:     _sdT('The page writes these words when the booking is made (Site Settings › Bookings).'),
             booking_status:   _sdT('The page writes here what happens, read out to screen readers.')
         };
         var box = doc.createElement('div');
@@ -59540,6 +59556,28 @@ const StyleDesigner = (function () {
             '__cross_sell_html':       function (cfg) { return _sdPartCatalogCrossSell(); }
         }
     };
+
+    // Parts only the palette offers: blocks SW_DEFAULT_TAILS adds to a widget
+    // once, so one deleted since can be placed again. Their keys are names,
+    // not tokens a tree binds, and so replace nothing in a saved tree. The
+    // personal data notice stands in the legal documents' card.
+    var SW_PALETTE_PARTS = {
+        order_view: {
+            '__withdrawals':     function (cfg, tree) { return _sdPartOrderWithdrawals(); },
+            '__withdrawal_link': function (cfg, tree) { return _sdPartOrderWithdrawal(); },
+            '__legal_documents': function (cfg, tree) { return _sdPartOrderLegal(tree); }
+        }
+    };
+
+    // The parts the palette offers for widget kind `kind`: key => builder
+    // (cfg, the widget's tree).
+    function _sdPalettePartsOf(kind) {
+        var out = {};
+        [SW_DEFAULT_PARTS[kind], SW_PALETTE_PARTS[kind]].forEach(function (parts) {
+            Object.keys(parts || {}).forEach(function (k) { out[k] = parts[k]; });
+        });
+        return out;
+    }
 
     // Gives every node under `node` drawing a token of `kind` its part
     // (pg_sw_default_parts_tree()). Returns whether anything changed.
@@ -65633,7 +65671,7 @@ const StyleDesigner = (function () {
      * WIDGET PALETTE
      * ---------------------------------------------------------------------
      * A Components palette group that follows the selection: the parts
-     * (SW_DEFAULT_PARTS) and values (_swBindTokenOptions()) of the system
+     * (_sdPalettePartsOf()) and values (_swBindTokenOptions()) of the system
      * widget the selection stands in; outside every widget those of the
      * page's detail widget, which land outside it as its parts
      * (props.partOf, PARTS ANYWHERE above). A part or value drawn per row
@@ -65660,6 +65698,9 @@ const StyleDesigner = (function () {
             '__cancel_form':                  _sdT('Cancellation form'),
             '__return_form':                  _sdT('Return request form'),
             '__return_actions_html':          _sdT('The customer\'s moves'),
+            '__withdrawals':                  _sdT('Withdrawals'),
+            '__withdrawal_link':              _sdT('Online withdrawal'),
+            '__legal_documents':              _sdT('Legal Documents'),
             '__comment_stars_html':           _sdT('Stars'),
             '__record_like_html':             _sdT('Like Button'),
             '__breadcrumb_html':              _sdT('Breadcrumb'),
@@ -65669,8 +65710,8 @@ const StyleDesigner = (function () {
         };
     }
 
-    // The parts a widget kind offers, from the keys of its SW_DEFAULT_PARTS
-    // entry: [{ token, label, loop }]. A section or content spelling and an
+    // The parts a widget kind offers, from the keys of _sdPalettePartsOf():
+    // [{ token, label, loop }]. A section or content spelling and an
     // "_inner_html" twin draw the same part and are left out. loop is
     // 'main' for a part drawn per row of the main loop, 'list' for one
     // drawn per row of a list (rowOf(token)), else ''.
@@ -65837,7 +65878,7 @@ const StyleDesigner = (function () {
         var kind = _sdPaletteAsIn(sid, _getSystemWidgetRegionType);
         var base = _sdPaletteAsIn(sid, _swBindTokenOptions);
         var rowOf = function (t) { return _sdListRowLabel(t) ? 'list' : ''; };
-        var parts = _sdPalettePartItems(Object.keys(SW_DEFAULT_PARTS[kind] || {}), rowOf);
+        var parts = _sdPalettePartItems(Object.keys(_sdPalettePartsOf(kind)), rowOf);
         var rows = away ? [] : _sdListRowOptions(sel);
         var positions = [];
         if (!away) SW_LOOP_POSITION_TOKEN_GROUPS.forEach(function (g) {
@@ -65875,9 +65916,9 @@ const StyleDesigner = (function () {
         var built = null;
         if (!item || !item.token) return null;
         if (item.part) {
-            var parts = SW_DEFAULT_PARTS[item.kind];
-            if (!parts || typeof parts[item.token] !== 'function') return null;
-            built = parts[item.token](_sdPaletteCfg(item.sid));
+            var parts = _sdPalettePartsOf(item.kind), widget = _sharedCache[item.sid];
+            if (typeof parts[item.token] !== 'function') return null;
+            built = parts[item.token](_sdPaletteCfg(item.sid), (widget && widget.tree) || null);
         }
         return _sdPaletteNode(item, built);
     }
@@ -78417,11 +78458,7 @@ const StyleDesigner = (function () {
     // "Ana Sayfa" → "ana-sayfa". Same letter map the form field names use,
     // dashes instead of underscores because this is a name, not a key.
     function _swSlug(s) {
-        var map = { 'ı':'i','İ':'i','ş':'s','Ş':'s','ğ':'g','Ğ':'g','ü':'u','Ü':'u',
-                    'ö':'o','Ö':'o','ç':'c','Ç':'c' };
-        return String(s || '')
-            .replace(/[ıİşŞğĞüÜöÖçÇ]/g, function (ch) { return map[ch]; })
-            .toLowerCase()
+        return _sdPlainLower(s)
             .replace(/[^a-z0-9]+/g, '-')
             .replace(/^-+|-+$/g, '')
             .slice(0, 40);
@@ -100380,7 +100417,7 @@ const StyleDesigner = (function () {
     var _sdRevisionSourceLabels = null;
     function _sdRevisionSourceLabel(source) {
         if (!_sdRevisionSourceLabels) {
-            _sdRevisionSourceLabels = { publish: _sdT('Published'), restore: _sdT('Restored'), 'import': _sdT('Imported'), ai: _sdT('AI'), bundle: _sdT('Release bundle') };
+            _sdRevisionSourceLabels = { publish: _sdT('Published'), restore: _sdT('Restored'), 'import': _sdT('Imported'), ai: _sdT('AI'), bundle: _sdT('Release bundle'), replace: _sdT('Find and Replace') };
         }
         return _sdRevisionSourceLabels[source] || source;
     }
@@ -101658,6 +101695,7 @@ const StyleDesigner = (function () {
             _pgSaveHold = _pgSaveHoldWith(_asHold, _refused);
             var _changedOn = _pgChangedSince(_asSent);
             _changedOn.pages = _changedOn.pages.filter(function (m) { return !_pgSaveHold[m.page.key]; });
+            _pgTemplateReplaceApply(data.replace);
             _pgTabsAfterSave(data);
             _pgKeepUnsaved(_changedOn);
             _pgSaveHold = {};
@@ -101715,6 +101753,11 @@ const StyleDesigner = (function () {
             if (_sdIsContentLevel()) _pgContentChangesLoad(false);
             var _warnings = _move.warnings.concat(Array.isArray(data.warnings) ? data.warnings : []);
             var _notes = _move.notes.concat(Array.isArray(data.notes) ? data.notes : []);
+            // The sheet would list what Publish set up; it goes with the page.
+            if (_redir) {
+                _warnings = _warnings.concat(_pgPublishSaid.warnings);
+                _notes = _notes.concat(_pgPublishSaid.notes);
+            }
             // Server may request a redirect (used by add_system_style after creating
             // a new record so the user lands on the edit page). The warnings and
             // notes are shown there, since a toast here lives only until the
@@ -101741,6 +101784,7 @@ const StyleDesigner = (function () {
         if (!fd.has('submit_save')) fd.append('submit_save', 'Save');
         fd.append('ajax', '1');
         fd.append('send_key', _asSendKey);
+        if (_pgTemplateReplace) fd.append('template_replace', JSON.stringify(_pgTemplateReplace));
 
         // The widget trees first, then the page: the server derives a custom
         // form's fields from the widget tree it finds stored.
@@ -108176,10 +108220,55 @@ const StyleDesigner = (function () {
         _pgExperimentSync(a);
     }
 
-    // "Make this the site's design" (pg_design_template_replace_run()): the
-    // tabs take the template's own names, the links in the pages and in the
-    // template's rows follow them, and the home tab becomes the site's home
-    // page (never a draft); every other tab of the design stops being one.
+    // "Make this the site's design", for the save of the Publish sheet: the
+    // never-saved tabs and the template's rows the server is told of, null
+    // when it is not asked for. What the set-up before that save did, for
+    // the editor the save opens.
+    var _pgTemplateReplace = null;
+    var _pgPublishSaid = { warnings: [], notes: [] };
+
+    function _pgTemplateTabs() {
+        _pgTabsPersistActive();
+        return _pages.filter(function (p) { return !(p.page_id > 0) && p.tplKey; })
+                     .map(function (p) { return { tab: p.key, key: p.tplKey, name: p.page_name || '' }; });
+    }
+
+    // Publish of a never-saved template design, before its set-up: the
+    // changed shared components are sent now, so the question about one that
+    // somebody else changed is asked while nothing on the site has been
+    // touched. done(false) when the person stopped there.
+    function _pgPublishBefore(replace, done) {
+        _pgTemplateReplace = replace ? { tabs: _pgTemplateTabs(), rows: (_pgTemplateRowIds || []).slice() } : null;
+        _sdSharedCatchEdits();
+        Object.keys(_sharedDirty).forEach(function (k) {
+            if (_sharedCache[k] && _sharedCache[k].tree) _normalizeToggleableShowState(_sharedCache[k].tree);
+        });
+        _sdFormAnswersWord = [];
+        _sdFormAnswersKeep = [];
+        _flushDirtyShared().then(function () { done(true); }, function (err) {
+            _pgTemplateReplace = null;
+            if (err === _sdFormAnswersStop) sdToast(esc(_sdT('The page was not saved. No answer was deleted.')), 'info', 5000);
+            else if (err === _sdChangedStop) sdToast(esc(_sdT('Nothing was saved. Your changes are still here.')), 'info', 5000);
+            else sdToast(_sdT('Network error — the changes could not be published.'), 'error', 5000);
+            done(false);
+        });
+    }
+
+    // What the set-up answered, as lines: one for all it did, one a warning.
+    function _pgPublishSaidOf(ans) {
+        var done = [], warn = [];
+        (Array.isArray(ans.items) ? ans.items : []).forEach(function (it) {
+            if (it.tone === 'warning') warn.push(String(it.label || '') + (it.line ? ': ' + String(it.line) : ''));
+            else done.push(String(it.label || ''));
+        });
+        return { warnings: warn, notes: done.length ? [String(ans.heading || '') + ': ' + done.join(', ')] : [] };
+    }
+
+    // The save's answer to it (pg_design_template_replace_run()): the tabs
+    // take the names the pages were saved under, the links in the pages and
+    // in the template's rows follow them, and the home tab becomes the site's
+    // home page (never a draft); every other new tab stops being one. The
+    // server did the same to the rows, so an untouched one stays unchanged.
     function _pgTemplateReplaceApply(ans) {
         if (!ans || typeof ans !== 'object') return;
         _pgTabsPersistActive();
@@ -108203,12 +108292,13 @@ const StyleDesigner = (function () {
             (_pgTemplateRowIds || []).forEach(function (sid) {
                 var c = _sharedCache[sid];
                 if (!c || !c.tree) return;
-                var before = JSON.stringify(c.tree);
+                var changed = _sdSharedChanged(sid);
                 relink(c.tree, map);
                 if (typeof c.system_region_config === 'string') {
                     c.system_region_config = relink([c.system_region_config], map)[0];
                 }
-                if (JSON.stringify(c.tree) !== before) _sharedDirty[sid] = true;
+                if (changed) _sharedDirty[sid] = true;
+                else if (_sharedSnapshots[sid]) _sharedSnapshots[sid] = _sdSharedTreeJSON(c.tree);
             });
         }
         var a = _pgActivePage();
@@ -108365,6 +108455,10 @@ const StyleDesigner = (function () {
                 // The reasons ride on the pages for this one save only: a
                 // held draft's approval reason, a blocking page's reason.
                 var over = [];
+                // So does "Make this the site's design": a save that did not
+                // run leaves nothing for one of the toolbar's.
+                var _told = report;
+                report = function (reply) { _pgTemplateReplace = null; return _told(reply); };
                 [[reasons, '_approvalOverride'], [checks, '_publishCheckReason']].forEach(function (pair) {
                     Object.keys(pair[0] || {}).forEach(function (k) {
                         var p = _pgPageByKey(k);
@@ -108420,17 +108514,12 @@ const StyleDesigner = (function () {
             // on what its pages need (designer/template_setup), once.
             kit: function () { return _sdSiteKitParts ? _sdSiteKitParts.slice() : null; },
             kitDone: function () { _sdSiteKitParts = null; },
-            // A design opened from a template, published as the site's
-            // design: the never-saved tabs and the template's rows the
-            // server is told of, and its answer applied before the save.
-            template: {
-                tabs: function () {
-                    _pgTabsPersistActive();
-                    return _pages.filter(function (p) { return !(p.page_id > 0) && p.tplKey; })
-                                 .map(function (p) { return { tab: p.key, key: p.tplKey, name: p.page_name || '' }; });
-                },
-                rows: function () { return (_pgTemplateRowIds || []).slice(); },
-                apply: _pgTemplateReplaceApply
+            // A design opened from a template: its never-saved tabs, and the
+            // step before its set-up. Then what the set-up did.
+            template: { tabs: _pgTemplateTabs, before: _pgPublishBefore },
+            said: function (ans) {
+                var more = _pgPublishSaidOf(ans);
+                _pgPublishSaid = { warnings: _pgPublishSaid.warnings.concat(more.warnings), notes: _pgPublishSaid.notes.concat(more.notes) };
             }
         };
         // The Publish check (the part 'publishcheck'): the ticked pages'

@@ -182,6 +182,7 @@ function pg_legal_document_render($template, array $text, array $html = array())
  * The table of ordered items printed for ^^order_lines^^.
  *
  * @param array    $lines  each: name, quantity, unit_price, line_total (minor units),
+ *                         event (the event, day and hour it reserves, plain text),
  *                         repeat (what a subscription charges again, plain text)
  * @param callable $money  minor units => display text
  * @return string
@@ -193,6 +194,7 @@ function pg_legal_document_lines_html(array $lines, $money)
     foreach ($lines as $line) {
         $rows .= '<tr>'
             . '<td>' . h((string) ($line['name'] ?? ''))
+            . ((string) ($line['event'] ?? '') !== '' ? '<br><small>' . h((string) $line['event']) . '</small>' : '')
             . ((string) ($line['repeat'] ?? '') !== '' ? '<br><small>' . h((string) $line['repeat']) . '</small>' : '') . '</td>'
             . '<td style="text-align: end">' . h((string) ($line['quantity'] ?? '')) . '</td>'
             . '<td style="text-align: end; white-space: nowrap">' . h((string) $money((int) round($line['unit_price'] ?? 0))) . '</td>'
@@ -1302,6 +1304,8 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             order_items.tax_total,
             order_items.recurring_start_date,
             order_items.product_id,
+            order_items.calendar_event_id,
+            order_items.recurrence_number,
             products.recurring,
             products.selection_type,
             products.start" . (pg_schema_has('order_items', 'tax_rate') ? ",
@@ -1316,11 +1320,16 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
     // made before the order's lines take stock, so its product still says it.
     $preorders = pg_preorder_labels(array_column($items, 'product_id'), false);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_reserved_events.php');
+
     foreach ($items as $item) {
         $quantity = (int) $item['quantity'];
         $lines[(int) $item['id']] = array(
             'name'       => pg_legal_document_item_name($item['short_description'], $item['product_name'])
                 . pg_preorder_list_text($preorders[(int) $item['product_id']] ?? ''),
+            // Two dates of one event read the same without it.
+            'event'      => ((int) $item['calendar_event_id'] > 0)
+                ? pg_reserved_event_text(pg_calendar_event_reserved((int) $item['calendar_event_id'], (int) $item['recurrence_number'])) : '',
             'quantity'   => $quantity,
             'unit_price' => (int) round($item['price']),
             'line_total' => (int) round($item['price'] * $quantity),
@@ -1942,13 +1951,27 @@ function pg_legal_document_file_name($label, $order_number)
 
 /**
  * A moment as the documents print it: the date in the site's order, the
- * time on the site's clock (Site Settings: 12 or 24 hours).
+ * time on the site's clock (Site Settings: 12 or 24 hours). For a buyer who
+ * reads another language than the site's, one that writes day and month the
+ * other way round, the month is a word: the copy above the note has its dates
+ * in that language's order.
  *
- * @param int $timestamp
+ * @param int         $timestamp
+ * @param string|null $site  'day_month' or 'month_day'; DATE_FORMAT when null
  * @return string
  */
-function pg_legal_document_time_text($timestamp)
+function pg_legal_document_time_text($timestamp, $site = null)
 {
+    if (pg_tr_active()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+
+        $worded = pg_paper_date(date('Y-m-d H:i:s', (int) $timestamp), 'date and time', null, $site);
+
+        if ($worded !== '') {
+            return $worded;
+        }
+    }
+
     $date = (defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? 'n/j/Y' : 'j/n/Y';
     $clock = (defined('TIME_FORMAT') && (TIME_FORMAT == 'twelve_hours')) ? 'g:i A' : 'H:i';
 

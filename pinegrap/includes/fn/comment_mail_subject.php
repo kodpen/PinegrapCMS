@@ -98,6 +98,27 @@ function pg_comment_mail_line($text, $max = PG_COMMENT_MAIL_LINE_MAX)
 }
 
 /**
+ * A subject whose bare date fields are written as the e-mail's text writes
+ * them (pg_sw_default_date_format()); a token without a format would read
+ * "10/1/2027" on a site that writes "10.01.2027". A format the site gave
+ * stays. Pure but for the site's date format.
+ *
+ * @param string $subject
+ * @param array  $types   the form's fields, name => type
+ * @return string
+ */
+function pg_comment_mail_subject_dated($subject, array $types)
+{
+    foreach ($types as $name => $type) {
+        if (in_array($type, array('date', 'date and time'), true)) {
+            $subject = pg_cf_subject_date_format($subject, array($name), pg_sw_default_date_format($type));
+        }
+    }
+
+    return $subject;
+}
+
+/**
  * The subject of a record's comment e-mail: its fields filled in, as one line.
  *
  * @param int    $page_id the page the thread belongs to
@@ -107,6 +128,14 @@ function pg_comment_mail_line($text, $max = PG_COMMENT_MAIL_LINE_MAX)
  */
 function pg_comment_mail_subject_filled($page_id, $form_id, $subject)
 {
+    if (is_string($subject) && (strpos($subject, '^^') !== false)) {
+        $rows = db_items("SELECT form_fields.name, form_fields.type
+            FROM form_fields
+            INNER JOIN forms ON forms.page_id = form_fields.page_id
+            WHERE (forms.id = '" . (int) $form_id . "') AND form_fields.type IN ('date', 'date and time')");
+        $subject = pg_comment_mail_subject_dated($subject, array_column($rows, 'type', 'name'));
+    }
+
     return pg_comment_mail_line(get_variable_submitted_form_data_for_content($page_id, $form_id, $subject, false));
 }
 

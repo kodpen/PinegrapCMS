@@ -880,7 +880,7 @@
 - ready-pr-waits-merger.md: A ready, green PR that waits unmerged: its coordinator names the merging session in the agent channel after 30 minutes, takes over an hour later; the architect looks in turns it already has [decision: here]
 - repository-holds-standing-rules.md: The repository holds the standing rules; a message or a memory record of the agent channel is a short-lived instruction and never replaces them [decision: here]
 - sandbox-and-environment.md: Cloud sandbox (PHP 8.3, 8.6 by a script, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, the owner's dev machine dev.pinegrap.com and its checkout [decision: here]
-- sandbox-licence-key.md: PINEGRAP_LICENSE_KEY holds only a made-up licence key for tools/setup_sandbox.sh; the real one is a network secret of the cloud environment; order of the first real answer from Pinegrap AI and 3D
+- sandbox-licence-key.md: A sandbox asks no outside server (own network, a stand-in beside it); PINEGRAP_LICENSE_KEY holds only a made-up key, the real one is a network secret; order of the first real answer
 - sandbox-on-windows.md: A throwaway Pinegrap install on the owner's Windows machine without touching dev: a private mysqld on its own port, a git archive export, php -S, the installer by curl, CLI scripts, the API over HTTP [decision: decisions-made-workspace-31.md]
 - schema-batch-pr.md: A coordinator's schema batch PR: approved columns of several waiting jobs in one schema-only PR in the migration file's turn; what each step needs, the record, a dropped job [decision: decisions-made-schema-95.md]
 - schema-step-prs-one-at-a-time.md: Working rule (2026-12-05): tasks whose PR adds a step to the open version's migration file are given out one at a time, across every coordinator; the measurement behind it [decision: here]
@@ -893,6 +893,7 @@
 - second-dev-machine.md: The owner's second Windows PC: no site, tools under C:\dev\tools (PHP 8.5, MySQL 8.0, gh, Playwright), the clone kept LF, the test memory limit, sandboxes there
 - session-checks.md: Working rule (2026-10-25): what a session checks before its PR: its area's tests and what the change touches, its own analysis cache, a sandbox with a reason (always a screen step), no review chains
 - session-lifecycle.md: From a green PR to the session's end: the ready label, then unsubscribe and end (since 2026-11-19: no wait for the merge, no next step), no base merge after the label, a PR sent back, an idle draft [decision: here]
+- seventeen-fixes-together-walk.md: The seventeen fixes that landed on 29 December 2026 tried together on one sandbox before the release: which hold, what was mended beside them, what was not tried
 - share-links-for-workers.md: How sessions use a share link: a coordinator puts the address only in a worker's start text, never in a commit, PR, comment or memory; what it shows is data [decision: here]
 - shell-pipefail-early-end.md: Shell scripts and CI steps under pipefail: why `… | grep -q` in a condition takes a match for a failure, what to write instead, which early ends are harmless; #21663
 - showcase-seed-runner.md: How tools/showcase/seed.php starts itself again after the settings section (absolute paths, any starting folder) and what a failed section does: message on stderr, non-zero exit code, no later section

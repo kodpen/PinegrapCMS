@@ -212,9 +212,10 @@ function pg_new_item_set_unlisted_on(array $lists, array $path)
 }
 
 /**
- * The lists of one product a new product comes first in. A list ordered by
+ * The lists of one product a new product can come first in. A list ordered by
  * name or price is left out: there the product stands where its own name or
- * price puts it, and a list of the lowest price means to. Pure.
+ * price puts it, and a list of the lowest price means to. In a list from the
+ * group's highest number down the numbers decide (pg_new_product_text()). Pure.
  *
  * @param array[] $lists     pg_new_item_shop_lists()
  * @param int[]   $group_ids the groups the product is in
@@ -231,7 +232,7 @@ function pg_new_item_lists_of_one(array $lists, array $group_ids)
         // the number 0 and comes before an older one of the same number.
         return in_array($list['field'], array('id', 'created_at'), true)
             ? ($list['dir'] === 'DESC')
-            : (($list['field'] === 'sort_order') && ($list['dir'] === 'ASC') && !$list['then']);
+            : (($list['field'] === 'sort_order') && !$list['then']);
     }));
 }
 
@@ -277,36 +278,46 @@ function pg_new_variant_set_text($parent_id)
 function pg_new_product_text($group_ids, $product_id = 0)
 {
     $group_ids = array_values(array_unique(array_filter(array_map('intval', (array) $group_ids))));
+    $first = array();
     $taken = array();
 
     foreach ($group_ids ? pg_new_item_lists_of_one(pg_new_item_shop_lists(), $group_ids) : array() as $list) {
-        $key = $list['group'] . $list['field'];
+        $by_number = ($list['field'] === 'sort_order');
+        $key = $list['group'] . $list['field'] . $list['dir'];
 
-        if (!isset($taken[$key])) {
-            $taken[$key] = array('pages' => array(), 'before' => db_item(
-                "SELECT products.name, products.short_description, product_groups.name AS group_name
+        if (!isset($first[$key])) {
+            $first[$key] = db_item(
+                "SELECT products.id, products.name, products.short_description, product_groups.name AS group_name, products_groups_xref.sort_order
                 FROM products_groups_xref
                 INNER JOIN products ON products.id = products_groups_xref.product
                 INNER JOIN product_groups ON product_groups.id = products_groups_xref.product_group
                 WHERE products_groups_xref.product_group = '" . $list['group'] . "'
                     AND products.enabled = '1'" . pg_catalog_bin_live_sql('products') . "
                     AND products.id <> '" . (int) $product_id . "'
-                ORDER BY " . (($list['field'] === 'sort_order') ? 'products_groups_xref.sort_order ASC, ' : '') . 'products.id DESC
-                LIMIT 1'));
+                ORDER BY " . ($by_number ? 'products_groups_xref.sort_order ' . $list['dir'] . ', ' : '') . 'products.id DESC
+                LIMIT 1');
         }
 
-        $taken[$key]['pages'][$list['page_id']] = $list['page'];
+        $before = $first[$key];
+
+        // From the highest number down, a product with a number of its own
+        // stays in front of the new one, which has 0.
+        if (!is_array($before) || ($by_number && ($list['dir'] === 'DESC') && ((int) $before['sort_order'] > 0))) {
+            continue;
+        }
+
+        $place = $list['group'] . '-' . $before['id'];
+        $taken[$place]['before'] = $before;
+        $taken[$place]['pages'][$list['page_id']] = $list['page'];
     }
 
     $said = array();
 
     foreach ($taken as $place) {
-        if (is_array($place['before'])) {
-            $name = trim((string) $place['before']['short_description']);
-            $said[] = lang(array(
-                'string' => 'A list of one product shows the new product in place of "{var:1}" ({var:2}): a new product stands first in its group. The order is changed on the screen of the product group "{var:3}".',
-                'vars'   => array(($name !== '') ? $name : (string) $place['before']['name'], pg_new_item_page_names(array_values($place['pages'])), (string) $place['before']['group_name'])));
-        }
+        $name = trim((string) $place['before']['short_description']);
+        $said[] = lang(array(
+            'string' => 'A list of one product shows the new product in place of "{var:1}" ({var:2}): a new product stands first in its group. The order is changed on the screen of the product group "{var:3}".',
+            'vars'   => array(($name !== '') ? $name : (string) $place['before']['name'], pg_new_item_page_names(array_values($place['pages'])), (string) $place['before']['group_name'])));
     }
 
     return implode(' ', array_unique($said));

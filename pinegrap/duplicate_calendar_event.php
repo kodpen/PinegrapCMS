@@ -249,6 +249,9 @@ if (!pg_event_ticket_kinds_copy($id, $new_calendar_event_id)) {
     pg_calendar_event_copy_failed($new_calendar_event_id);
 }
 
+pg_audit_record('create', 'calendar_events', $new_calendar_event_id);
+pg_audit_copied('calendar_events', $new_calendar_event_id, (int) $id);
+
 // Those who may publish read in the bell that it waits.
 pg_calendar_event_waits_saved($new_calendar_event_id, $user);
 

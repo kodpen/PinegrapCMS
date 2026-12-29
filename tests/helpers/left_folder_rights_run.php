@@ -210,6 +210,8 @@ function escape($value) { return addslashes((string) $value); }
 function h($value) { return htmlspecialchars((string) $value); }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
 function log_activity($text) {}
+function pg_audit_fetch($table, $id = 0) { return array(); }
+function pg_audit_record($action, $table, $id, $before = array()) { return true; }
 function output_error($text) { throw new Exception($text); }
 function respond($answer) { throw new left_rights_answer($answer['status'] . (($answer['status'] === 'error') ? ': ' . $answer['message'] : '')); }
 function waf_config_row() { return array('recycle_folder_id' => 9, 'ws_folder_id' => 40, 'ws_notes_folder_id' => 41); }

@@ -414,7 +414,7 @@ function ws_keeper_publish_after_words($job, $change)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
+ * @return string '' | proposes (the duty only proposes this) | yes (the permission is older than its working by itself) | stopped | assistant | trial | permission | address | words | open | made | unread | changed | broken | repeated | dismissed | replaced | own | embed | links | twin | day | mailed | second_waits | unchecked | second | quiet (ws_keeper_held_why())
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -437,6 +437,11 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
     }
 
     if ($level !== 'apply') {
+        if (($level === 'propose') && WS_SITE_KEEPER_ALONE && !ws_keeper_acts_alone($keeper)
+            && (ws_keeper_gate_allows($duty, (string) $change['record_type'], (string) $change['action'], ws_assist_change_fields($change), ws_assist_area_of((string) $change['record_type'], (string) $change['action'])) === 'apply')) {
+            return 'yes';
+        }
+
         return ($level === 'propose') ? 'proposes' : 'permission';
     }
 
@@ -519,6 +524,7 @@ function ws_keeper_why_said($why)
         'stopped'    => lang('The Site keeper was stopped before this was written.'),
         'assistant'  => lang('The Site keeper\'s assistant has not passed its test, or its model changed since.'),
         'trial'      => lang('The Site keeper is in its trial week and changes nothing by itself.'),
+        'yes'        => lang('The Site keeper was allowed when it only proposed. It writes this by itself once a person says yes on its page.'),
         'permission' => lang('The Site keeper\'s permission does not hold this change any more.'),
         'address'    => lang('The Site keeper has no report address, so nobody would hear of this. It waits for a person.'),
         'words'      => lang('The job read words from outside, and visitors or customers meet this change, so a person applies it.'),
@@ -538,6 +544,7 @@ function ws_keeper_why_said($why)
         'mailed'     => lang('The Site keeper wrote to this customer about the same thing before.'),
         'second'     => lang('Held by the second check.'),
         'unseen'     => lang('The second check is not shown a customer\'s data, so it waits for a person.'),
+        'drawn'      => lang('A picture here may hold words the second check cannot read, so it waits for a person.'),
         'agent'      => lang('The Site keeper\'s assistant works outside this site, which cannot see what it read, so a person puts this on the site.'),
         'sources'    => lang('The second check cannot be given the sources this was written from, so it waits for a person.'),
         'apart'      => lang('A source of this says two different things about the same matter, so it waits for a person.'),
@@ -566,6 +573,25 @@ function ws_keeper_leave($change, $said, $taken = false)
 }
 
 /**
+ * Whose words held a change, after its reason, in the job as it is kept now:
+ * the record was marked while the run went on.
+ *
+ * @param array  $job
+ * @param string $why ws_keeper_apply_why()
+ * @return string
+ */
+function ws_keeper_why_whose($job, $why)
+{
+    if ($why !== 'words') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+
+    return ws_keeper_words_held_by((array) ws_assist_job((int) $job['id']), $why);
+}
+
+/**
  * The last look before the write (ws_change_apply()): the change is taken
  * already, so no other run has it.
  *
@@ -581,7 +607,7 @@ function ws_keeper_write_refused($change)
     }
 
     $why = ws_keeper_apply_why($job, $change, time(), true);
-    $said = ($why === '') ? '' : (ws_keeper_why_said($why) ?: ws_keeper_why_said('permission'));
+    $said = ($why === '') ? '' : (ws_keeper_why_said($why) ?: ws_keeper_why_said('permission')) . ws_keeper_why_whose($job, $why);
 
     if ($said !== '') {
         ws_keeper_leave($change, $said, true);
@@ -616,7 +642,7 @@ function ws_keeper_apply($job, $actor, $change, $item)
         return false;
     }
 
-    $error = ws_keeper_why_said($why);
+    $error = ws_keeper_why_said($why) . ws_keeper_why_whose($job, $why);
 
     if ($why === '') {
         ws_assist_applying(true);

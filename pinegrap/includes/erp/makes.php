@@ -680,6 +680,40 @@ function erp_make_number($id)
 }
 
 /**
+ * Makes with their products, which are read once for all of them.
+ *
+ * @param array $makes  erp_makes rows
+ * @return array  as erp_make() gives each, in the same order
+ */
+function erp_makes_filled(array $makes)
+{
+    $filled = array();
+
+    foreach ($makes as $make) {
+        $filled[(int) $make['id']] = array('id' => (int) $make['id'], 'number' => erp_make_number($make['id']), 'currency' => erp_base_currency(),
+            'cost_total' => 0, 'out' => array(), 'in' => array()) + $make;
+    }
+
+    foreach ($filled ? (array) db_items("SELECT id, make_id, product_id, direction, product_name, quantity, cost_total FROM erp_make_items
+        WHERE make_id IN (" . implode(',', array_keys($filled)) . ") ORDER BY make_id, sort, id") : array() as $item) {
+        $side = ((string) $item['direction'] === 'in') ? 'in' : 'out';
+        $cost = (int) $item['cost_total'];
+        $quantity = (float) $item['quantity'];
+        $filled[(int) $item['make_id']][$side][] = array(
+            'id' => (int) $item['id'],
+            'product_id' => (int) $item['product_id'],
+            'product_name' => (string) $item['product_name'],
+            'quantity' => $quantity,
+            'cost_total' => $cost,
+            'unit_cost' => erp_make_unit_cost($cost, $quantity),
+        );
+        $filled[(int) $item['make_id']]['cost_total'] += ($side === 'in') ? $cost : 0;
+    }
+
+    return array_values($filled);
+}
+
+/**
  * A make with its products.
  *
  * @param int $id
@@ -694,29 +728,7 @@ function erp_make($id)
         return null;
     }
 
-    $make['id'] = (int) $make['id'];
-    $make['number'] = erp_make_number($make['id']);
-    $make['currency'] = erp_base_currency();
-    $make['cost_total'] = 0;
-    $make['out'] = $make['in'] = array();
-
-    foreach ((array) db_items("SELECT id, product_id, direction, product_name, quantity, cost_total FROM erp_make_items
-        WHERE make_id = '" . $make['id'] . "' ORDER BY sort, id") as $item) {
-        $side = ((string) $item['direction'] === 'in') ? 'in' : 'out';
-        $cost = (int) $item['cost_total'];
-        $quantity = (float) $item['quantity'];
-        $make[$side][] = array(
-            'id' => (int) $item['id'],
-            'product_id' => (int) $item['product_id'],
-            'product_name' => (string) $item['product_name'],
-            'quantity' => $quantity,
-            'cost_total' => $cost,
-            'unit_cost' => erp_make_unit_cost($cost, $quantity),
-        );
-        $make['cost_total'] += ($side === 'in') ? $cost : 0;
-    }
-
-    return $make;
+    return erp_makes_filled(array($make))[0];
 }
 
 /**

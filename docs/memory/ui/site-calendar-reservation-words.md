@@ -14,4 +14,7 @@ module: calendar
 - A site's theme need not carry Bootstrap, so `visually-hidden` may not exist there. The hidden text sits in a `position: relative` span, or it would widen the page from inside a calendar that scrolls sideways.
 - The panel's calendar has its own classes and words: `calendar-grid-day-link.md`.
 
+## Why does the dot say `position: static`?
+- The dot is a span inside a span. The starter design moves the spans of its upcoming events by 26 pixels (`.calendar_7 span`), so the dot moved twice and lay over the first letters of every event (#23281). The inline value holds the dot in the pair, on running sites too, whose own theme keeps the rule.
+
 Related: docs/memory/ui/calendar-grid-day-link.md, docs/memory/commerce/calendar-reserve-occurrence.md

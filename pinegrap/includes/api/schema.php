@@ -1368,7 +1368,7 @@ function api_schema() {
 			'returns' => 'OrderAnswers',
 			'summary' => 'Correct the answers of an order line',
 			'description' => 'A typing mistake in the product form of one piece of a line (the engraved name), as Edit the answers on the order screen, until that piece is sent: answer_units and answer_fields of GET /orders/{id} say what may change. Only the fields sent change, all or none; nobody is mailed. changed is 0 when they already read so. 409 order_incomplete, order_cancelled, piece_not_waiting, answer_is_file, answer_changed (read again, ask), order_busy (retry).',
-			'details' => 'GET /orders/{id} gives on each line answer_fields, each field once with its label, type, required, multiple (takes several choices), rich_text, format (how a date or a time is written), max_length in characters (null for none), options and changeable (false for a file or a signature), and answer_units, each piece with changeable and, when it is false, reason (the code this call would answer) and reason_text; both are empty on a line without a form. The prints, the export and the customer\'s order page show the new text; the audit trail keeps the old and the new one with the application\'s name. No webhook is sent; the order\'s modified_at moves. The checks are the cart\'s: a required answer is not emptied, max_length holds, a choice is one of options or the one stored, a date is a real one; the refused answers are listed in error.errors. Only the line\'s own form is corrected here, not an answer with a part (a product inside a bundle). 409 order_incomplete: the order is a basket. 409 order_cancelled: it was cancelled. 409 piece_not_waiting: the piece is not waiting to be sent any more (sent, given back, a counter sale, or an old order that does not say); of a line sent in parts the lower units count as sent first. A line that goes to no address stays open. 409 answer_is_file: a file or a signature is what the customer sent and is not changed. 409 answer_changed: an answer no longer reads as answers_was says; the message gives its present text and nothing is written. 409 order_busy: the order\'s shipping was still being written after 30 seconds; send it again. The answer lists the piece\'s answers as they are stored now. A dry run makes the same checks and names in detail.field_ids what would change.',
+			'details' => 'GET /orders/{id} gives on each line answer_fields, each field once with its label, type, required, multiple (takes several choices), rich_text, format (how a date or a time is written), max_length in characters (null for none), options and changeable (false for a file or a signature), and answer_units, each piece with changeable and, when it is false, reason (the code this call would answer) and reason_text; both are empty on a line without a form. The prints, the export and the customer\'s order page show the new text; the audit trail keeps the old and the new one with the application\'s name. No webhook is sent; the order\'s modified_at moves. The checks are the cart\'s: a required answer is not emptied, max_length holds, a choice is one of options or the one stored, a date is a real one; the refused answers are listed in error.errors. Only the line\'s own form is corrected here, not an answer with a part (a product inside a bundle). 409 order_incomplete: the order is a basket. 409 order_cancelled: it was cancelled. 409 piece_not_waiting: the piece is not waiting to be sent any more (sent, given back, a counter sale, or an old order that does not say); of a line sent in parts the lower units count as sent first. A line that goes to no address stays open. 409 answer_is_file: a file or a signature is what the customer sent and is not changed. 409 answer_changed: an answer no longer reads as answers_was says; the message gives its present text and nothing is written. 409 order_busy: the order\'s shipping was still being written after 30 seconds; send it again. The answer lists the piece\'s answers as they are stored now. A dry run makes the same checks and names in detail.field_ids what would change. subscription_id and subscription_notice are given when the order belongs to a running subscription whose next orders keep the earlier answers, null otherwise: POST /customers/{id}/subscriptions/{subscription_id}/change corrects those.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'order_item_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The line: items[].id of GET /orders/{id}.'),
@@ -4877,7 +4877,7 @@ function api_schema() {
 			'returns' => 'Subscription',
 			'summary' => 'Take back a skipped delivery',
 			'description' => 'The delivery of skipped_date is made after all and charged on that day again. Only while that day is still ahead and nothing was charged since. actions holds unskip while it is possible. dry_run answers the new next_charge_at. 409 subscription_move_refused with the reason; 404 for a subscription that is not this customer\'s. Announced as subscription.skip_taken_back.',
-			'details' => 'The move is the one the customer makes in My Account, written to the subscription\'s history under this application\'s name. A customer whose own skip is taken back is e-mailed where a campaign profile with the action Subscription Changed is on; a skip the shop made is taken back without one. The delivery may then be skipped again.',
+			'details' => 'The move is the one the customer makes in My Account, written to the subscription\'s history under this application\'s name. A customer whose own skip is taken back is e-mailed where a campaign profile with the action Subscription Changed is on, and so is one whom a mail about a change of goods or price told the later day while a skip of the shop stood; any other skip of the shop is taken back without a mail. The delivery may then be skipped again.',
 			'params'  => array(
 				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -4933,6 +4933,46 @@ function api_schema() {
 				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'address_book_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 4294967295, 'required' => true, 'description' => 'From GET /customers/{id}/subscriptions/{subscription_id}/addresses, or from the Subscriptions screen of the panel; 0 for the address of the first order.')
+			)
+		),
+
+		array(
+			'id'      => 'customers.subscriptions.choices',
+			'method'  => 'GET',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/choices',
+			'scope'   => 'customers:read',
+			'handler' => 'api_customers_subscriptions_choices',
+			'returns' => array('list' => 'SubscriptionChoice'),
+			'summary' => 'What a subscription can be changed to',
+			'description' => 'The products for POST /customers/{id}/subscriptions/{subscription_id}/change, the ones the customer is offered in My Account: on sale in the same product group, renewed at the same period, deliverable to the subscription\'s address and in stock. current is the one renewed now. Empty while the subscription cannot be changed. 404 for a subscription that is not this customer\'s.',
+			'details' => 'answer_fields are the fields of the product\'s form with the values a choice takes in options; answers_by_unit says that each piece has answers of its own. The answers given so far are in GET /subscriptions/{id}.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'customers.subscriptions.change',
+			'method'  => 'POST',
+			'path'    => '/customers/{id}/subscriptions/{subscription_id}/change',
+			'scope'   => 'customers:write',
+			'moves_money' => true,
+			'handler' => 'api_customers_subscriptions_change',
+			'dry_run' => true,
+			'returns' => 'SubscriptionChange',
+			'summary' => 'Change a subscription\'s product, quantity or answers',
+			'description' => 'Counts from the next charge on; nothing is charged now. A higher amount is told to the customer first: the new goods go at the old amount until new_amount_date, at least 14 days ahead. dry_run says it before. 422 for what cannot be chosen; 409 subscription_move_refused while a payment is due, on the charge day, once cancelled, or when amount, date or state is no longer the one you saw; 404 for a subscription that is not this customer\'s.',
+			'details' => 'What is left out stays as it is; an answer carries over to the other product by the field\'s name. The price is this customer\'s own, with today\'s tax, and no discount or shipping. told_before: amounts the customer was told earlier, still charged from their own days. amount_stays: a set number of payments ends before a higher amount could begin. The customer is e-mailed when the site has a campaign profile for it. changed is false when it already reads so. Written to the subscription\'s history under this application\'s name. Not announced.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'subscription_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'product_id',      'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'From GET /customers/{id}/subscriptions/{subscription_id}/choices.'),
+				array('name' => 'quantity',        'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 999),
+				array('name' => 'answers',         'in' => 'body', 'type' => 'list', 'of' => array('field_id' => 'integer', 'unit' => 'integer', 'value' => 'string'), 'max_items' => 500, 'description' => 'Objects of {field_id, unit, value}: unit is the piece, 1 when left out. A date is YYYY-MM-DD, a time HH:MM, a date and time YYYY-MM-DD HH:MM. A field with multiple true repeats its field_id once a choice.'),
+				array('name' => 'amount',          'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'The amount dry_run said (new_amount when it is not null, else amount). Another one now: 409, nothing is changed.'),
+				array('name' => 'date',            'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD: the day of next_charge_at as you read it, in the site\'s time zone. Another day now: 409.'),
+				array('name' => 'state',           'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'As dry_run said it. When anything it was worked out from has changed since: 409, nothing is changed.')
 			)
 		),
 
@@ -5031,9 +5071,9 @@ function api_schema() {
 			'path'    => '/subscriptions/{id}',
 			'scope'   => 'customers:read',
 			'handler' => 'api_subscriptions_get',
-			'returns' => 'Subscription',
+			'returns' => 'SubscriptionDetail',
 			'summary' => 'One subscription',
-			'description' => 'The same fields as the list, for one subscription; 404 for one outside the customers row rule. next_charge_at charges amount, or new_amount when new_amount_date is not after it.',
+			'description' => 'The same fields as the list, for one subscription, and answers: the product form answers its next order carries, which may differ from the first order\'s; null without orders:read, empty when there are none. 404 for one outside the customers row rule. next_charge_at charges amount, or new_amount when new_amount_date is not after it.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -7224,7 +7264,7 @@ function api_schema() {
 			'handler' => 'api_design_revisions_list',
 			'returns' => array('list' => 'DesignRevision'),
 			'summary' => 'Published revisions of a page',
-			'description' => 'One revision per publish of the page, newest first, with source publish, restore, import or ai, and the name and title at that publish. A save that changed nothing recorded writes none; a change of the times writes one only when it moves the page on or off the site. The layout is not returned; restore with POST /design/pages/{id}/revisions/{no}/restore. Old numbers disappear as the site trims revisions. Cursor paged.',
+			'description' => 'One revision per publish of the page, newest first, with source publish, restore, import, ai, bundle or replace (Find and Replace), and the name and title at that publish. A save that changed nothing recorded writes none; a change of the times writes one only when it moves the page on or off the site. The layout is not returned; restore with POST /design/pages/{id}/revisions/{no}/restore. Old numbers disappear as the site trims revisions. Cursor paged.',
 			'details' => 'Publishes come from the editor\'s saves, the external API, the importers and the AI editor. A revision records the page\'s folder, so a move on or off the site writes one. The site keeps the last revisions of each page and the recent ones (Site Settings, Features, Page Revisions).',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),

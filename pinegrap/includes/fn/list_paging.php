@@ -288,9 +288,10 @@ function pg_list_search_fold($text)
 }
 
 /**
- * A search word as it may be written: with ß as ss and with ss as ß. The
- * collation holds ß = ss for two whole values, but LIKE compares letter by
- * letter, so "WEISSGERBER" never found "Weißgerber". Pure.
+ * A search word as it may be written: with ß as ss, œ as oe and æ as ae, and
+ * each the other way round. LIKE compares letter by letter, so "WEISSGERBER"
+ * never found "Weißgerber", nor "coeur" typed on a French keyboard "Cœur".
+ * Pure.
  *
  * @param string $term
  * @return string[] the word as typed first
@@ -298,8 +299,14 @@ function pg_list_search_fold($text)
 function pg_list_search_spellings($term)
 {
     $term = (string) $term;
+    $forms = array($term, str_replace(array('ß', 'ẞ'), 'ss', $term), (string) preg_replace('/ẞ|ss/iu', 'ß', $term));
 
-    return array_values(array_unique(array($term, str_replace(array('ß', 'ẞ'), 'ss', $term), (string) preg_replace('/ẞ|ss/iu', 'ß', $term))));
+    foreach (array('œ' => 'oe', 'æ' => 'ae') as $letter => $letters) {
+        $forms[] = (string) preg_replace('/' . $letter . '/iu', $letters, $term);
+        $forms[] = (string) preg_replace('/' . $letters . '/iu', $letter, $term);
+    }
+
+    return array_values(array_unique($forms));
 }
 
 /**
@@ -754,7 +761,13 @@ function pg_list_search_text_sql($column, $query, $charset = null)
  *                       is array('expr' => its SQL, 'in' => 'id IN (SELECT …
  *                       WHERE …'), the open subquery its condition is added
  *                       to, read once instead of for each row; its 'expr'
- *                       may be a column with a 'term' itself. A product
+ *                       may be a column with a 'term' itself, and its 'and'
+ *                       a condition that costs a lookup for each row, asked
+ *                       after the word and so of the matching rows only.
+ *                       A 'can' beside any of these is a callable that takes
+ *                       the word and answers whether to look in the column;
+ *                       array('expr' => SQL, 'can' => callable) is a plain
+ *                       column otherwise. A product
  *                       code column is written by pg_product_search_columns(),
  *                       a column of names by pg_name_search_column()
  * @param array $labels  list of array('expr' => SQL expression,
@@ -786,6 +799,15 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
         $address = pg_email_search_spelling($term);
 
         foreach ($columns as $column) {
+            if (is_array($column) && isset($column['can'])) {
+                if (!call_user_func($column['can'], $term)) {
+                    continue;
+                }
+
+                unset($column['can']);
+                $column = (count($column) === 1) ? $column['expr'] : $column;
+            }
+
             if (is_array($column) && isset($column['in']) && !isset($column['code'])) {
                 $in_where = pg_list_search_where(array($term), array(pg_name_search_is_column($column) ? pg_name_search_column($column['expr']) : $column['expr']), array(), $turkish);
 
@@ -794,7 +816,7 @@ function pg_list_search_where($terms, $columns, $labels = array(), $turkish = nu
                     continue;
                 }
 
-                $alternatives[] = $column['in'] . ' AND ' . $in_where['sql'] . ')';
+                $alternatives[] = $column['in'] . ' AND ' . $in_where['sql'] . (isset($column['and']) ? ' AND ' . $column['and'] : '') . ')';
                 $params = array_merge($params, $in_where['params']);
 
                 continue;
