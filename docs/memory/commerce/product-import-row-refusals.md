@@ -9,7 +9,8 @@ description: Product import rows left out and why each list says so (too large, 
   - a weight, length, width or height above decimal(12,4)'s top (`rows_decimal_too_large`), or a decimal cell or stock cell that is no number at all (`rows_not_numbers`);
   - a stock cell with a fraction or a minus sign (`rows_quantity_not_whole`, "…is not a whole number of zero or more"), or one above the column (`rows_quantity_too_large`);
   - days of a membership renewal or a private access that are no whole number of zero or more (`rows_days_not_whole`, `pg_pb_import_row_days()`);
-  - a name or short description longer than its varchar(100) column (`rows_text_too_long`, `pg_products_import_row_text_too_long()`, characters not bytes): cut to 100 it was stored under a name the file does not hold, so each re-import added the product again (#5308);
+  - a name or short description longer than its varchar(100) column (`rows_text_too_long`, `pg_products_import_row_text_too_long()`, characters not bytes): cut, each re-import added the product again (#5308);
+  - any other text longer than its column, custom fields too (`pg_product_run_long_cells()`, `includes/fn/product_import_run.php`), named with its column;
   - a tax rate cell that is no number or outside 0..100 (`rows_tax_rate_not_valid`, `pg_tax_rate_problem()`): `parse_tax_rate()` stored 100 for 150 (#5309);
   - an HS code or country of origin that cannot be stored (`rows_not_customs`);
   - a content that is no amount with a unit (`rows_not_content`, `product-content-doors.md`);
@@ -17,7 +18,6 @@ description: Product import rows left out and why each list says so (too large, 
   - a yes/no cell that is neither (`rows_not_yes_no`), or a new code that is another product's barcode (`rows_code_is_barcode`): `product-file-every-week-hunt.md`;
   - a contact group a User-role user cannot reach (`rows_contact_group_denied`); a row without a code (`rows_no_name`): bug hunt #14076.
 - The readers are pure, in `includes/fn/ecommerce.php`: `pg_products_import_price_read()` (`cents`, `too_large`), `pg_products_import_row_prices()` (adds `too_large`), `pg_products_import_row_decimals_problem()` (`''`, `not_number`, `too_large`), `pg_products_import_quantity_refusal()` (`not_whole`, `not_number`, called once `pg_products_mass_quantity_value()` gave null).
-- Before (#4719, PR #4917) a too-large price was reported as "not an amount" and a fractional, negative or too-large stock, weight or size as "not a number": the operator looked for a typo that was not there.
 
 ## What happens to a row whose product is in the Recycle Bin?
 - The product lookup reads `recycled` when the bin's upgrade step has run (`pg_catalog_bin_ready()`); a binned product's row is left out and listed ("…because their product is in the Recycle Bin"), whether Update Existing Products is on or off. A binned product still holds its code (`pg_product_name_holder()`), so the row cannot create a new one either.

@@ -20,7 +20,7 @@ description: Bug hunt of long names and texts (2026-12-22) in the panel, the Wor
 - Names of 50 to 120 characters, with and without spaces, in 70 list, edit and Workspace screens at 1440 and 390 px, light: no page but these and Edit Product wider than its window and no button outside it. Menus, dialogs and drawers opened on 12 of them at both widths.
 
 ## What was not tried?
-- The dark theme, the Page Design Studio, the Artifact Canvas, the guest room, e-mails and printed documents with long names; a product's own page on the site; amounts over 21,474,836.47 (the orders' integer columns).
+- The dark theme, the Page Design Studio, the Artifact Canvas, the guest room, e-mails and printed documents with long names; a product's own page on the site.
 - A payment gateway's own limits on a buyer's name.
 - Left as issues: address boxes of 50 characters (#17946), a custom form's answer longer than the contact's column (#17947), a sign-up e-mail over 100 characters (#17948).
 
