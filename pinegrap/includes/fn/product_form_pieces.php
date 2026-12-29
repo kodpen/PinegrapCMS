@@ -66,7 +66,7 @@ function pg_product_form_line_quantity_allowed($form, $form_quantity_type, $quan
 function pg_product_form_line_quantity_error(array $product, $reader = '')
 {
     $vars = array(
-        pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? ''),
+        pg_tr_data_text(pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? '')),
         pg_product_form_pieces('One Form per Quantity', PHP_INT_MAX, 0),
     );
 

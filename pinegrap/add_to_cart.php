@@ -67,7 +67,7 @@ function pg_add_to_cart_refusal($product_id, $quantity, $held = 0) {
     $stock_refusal = pg_cart_add_stock_refusal($product, (int) $quantity + (int) $held);
 
     if ($stock_refusal === 'unavailable') {
-        return $answer('unavailable', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name($product['short_description'], $product['name']))))));
+        return $answer('unavailable', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_tr_data_text(pg_product_store_name($product['short_description'], $product['name'])))))));
     }
 
     if ($stock_refusal === 'short') {

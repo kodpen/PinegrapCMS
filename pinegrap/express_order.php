@@ -358,7 +358,7 @@ if (!empty($_POST['quick_add'])) {
             } else {
                 // The store name in one plain sentence, as on the product page:
                 // nothing went wrong, so there is no "An error occurred:" above it.
-                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name($short_description, $name))))), false);
+                $liveform->mark_error('quick_add_product_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_tr_data_text(pg_product_store_name($short_description, $name)))))), false);
             }
             
         // else product was not found, so prepare error
