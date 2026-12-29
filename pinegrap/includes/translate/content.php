@@ -46,7 +46,7 @@ function pg_tr_owner_groups()
         'catalog' => array(
             'label' => lang('Products, product groups and offers'),
             'icon'  => 'bi-bag',
-            'types' => array('product', 'product_picture', 'product_group', 'attribute', 'offer'),
+            'types' => array('product', 'product_picture', 'product_form', 'product_group', 'attribute', 'offer'),
         ),
         // The rows a visitor reads by name and description
         // (pg_tr_named_row_specs()): the services of the booking widget, the
@@ -1379,6 +1379,9 @@ function pg_tr_extract_catalog()
     // The alt texts of the products' pictures; the products are counted.
     $summary['segments'] += pg_tr_store_owner_type('product_picture', pg_tr_product_picture_segments());
 
+    // The questions the products ask in the cart.
+    $summary['segments'] += pg_tr_store_owner_type('product_form', pg_tr_product_form_segments());
+
     // Attributes: the label (or the name, when there is no label) and every
     // option.
     if (pg_tr_has_column('product_attributes', 'id')) {
@@ -1612,13 +1615,37 @@ function pg_tr_product_picture_segments($owner_id = 0)
 }
 
 /**
- * Lets go of the picture texts of products deleted since they were read.
+ * The product forms of the enabled products, or of the one with $owner_id
+ * (none when it is disabled, asks nothing or is gone): the title over the
+ * questions, and every question's label, help text and options. An owner type
+ * of their own, so that the shop's search, which reads a product's translated
+ * texts, finds no product by what it asks.
+ *
+ * @param int $owner_id 0 for all of them
+ * @return array product id => segments
+ */
+function pg_tr_product_form_segments($owner_id = 0)
+{
+    $by_owner = array();
+    $where = "enabled = '1' AND form = '1'" . (((int) $owner_id > 0) ? " AND id = '" . (int) $owner_id . "'" : '');
+
+    foreach ((array) db_items("SELECT id, form_name FROM products WHERE " . $where . " ORDER BY id") as $row) {
+        $position = 0;
+        $by_owner[(int) $row['id']] = pg_tr_field_segments('form_name', (string) $row['form_name'], $position);
+    }
+
+    return $by_owner ? array_filter(pg_tr_form_field_segments('product_id', "IN (SELECT id FROM products WHERE " . $where . ")", $by_owner)) : $by_owner;
+}
+
+/**
+ * Lets go of the picture and form texts of products deleted since they were
+ * read.
  *
  * @return int uses removed
  */
 function pg_tr_product_pictures_prune()
 {
-    return db("DELETE FROM translation_uses WHERE owner_type = 'product_picture' AND owner_id NOT IN (SELECT id FROM products)")
+    return db("DELETE FROM translation_uses WHERE owner_type IN ('product_picture', 'product_form') AND owner_id NOT IN (SELECT id FROM products)")
         ? (int) mysqli_affected_rows(db::$con) : 0;
 }
 
@@ -1799,10 +1826,11 @@ function pg_tr_extract_owner($owner_type, $owner_id)
     }
 
     $kinds = ($owner_type === 'offer') ? array() : pg_tr_catalog_seo_kinds();
-    $pictures = ($owner_type === 'product')
-        ? pg_tr_store_owner_type('product_picture', pg_tr_product_picture_segments($owner_id), 'content', array(), array($owner_id)) : 0;
+    $beside = ($owner_type === 'product')
+        ? pg_tr_store_owner_type('product_picture', pg_tr_product_picture_segments($owner_id), 'content', array(), array($owner_id))
+            + pg_tr_store_owner_type('product_form', pg_tr_product_form_segments($owner_id), 'content', array(), array($owner_id)) : 0;
 
-    return $pictures + pg_tr_store_owner_type($owner_type, pg_tr_catalog_owner_segments($owner_type, $owner_id), 'content', $kinds, array($owner_id));
+    return $beside + pg_tr_store_owner_type($owner_type, pg_tr_catalog_owner_segments($owner_type, $owner_id), 'content', $kinds, array($owner_id));
 }
 
 /**
@@ -2000,6 +2028,20 @@ function pg_tr_form_owner_segments($page_id = 0)
         );
     }
 
+    return array_filter(pg_tr_form_field_segments('page_id', ($page_id > 0) ? "= '$page_id'" : '> 0', $by_owner));
+}
+
+/**
+ * The texts of the fields of forms - each one's label, help text, refusal
+ * and options - after those read already.
+ *
+ * @param string $owner_column form_fields' column that names the form's owner: page_id | product_id
+ * @param string $which        the SQL condition on it
+ * @param array  $by_owner     owner_id => segments
+ * @return array owner_id => segments
+ */
+function pg_tr_form_field_segments($owner_column, $which, $by_owner)
+{
     $columns = array('label');
 
     foreach (array('information', 'validation_message') as $column) {
@@ -2008,31 +2050,31 @@ function pg_tr_form_owner_segments($page_id = 0)
         }
     }
 
-    foreach ((array) db_items("SELECT id, page_id, " . implode(', ', $columns) . " FROM form_fields" . $only . " ORDER BY page_id, sort_order") as $row) {
-        $pid = (int) $row['page_id'];
-        $position = isset($by_owner[$pid]) ? count($by_owner[$pid]) : 0;
+    foreach ((array) db_items("SELECT id, $owner_column, " . implode(', ', $columns) . " FROM form_fields WHERE $owner_column $which ORDER BY $owner_column, sort_order") as $row) {
+        $owner = (int) $row[$owner_column];
+        $position = isset($by_owner[$owner]) ? count($by_owner[$owner]) : 0;
 
         foreach ($columns as $column) {
             foreach (pg_tr_field_segments($column . ':' . (int) $row['id'], (string) $row[$column], $position) as $segment) {
                 $segment['node_id'] = 'field';
-                $by_owner[$pid][] = $segment;
+                $by_owner[$owner][] = $segment;
             }
         }
     }
 
     if (pg_tr_has_column('form_field_options', 'label')) {
-        foreach ((array) db_items("SELECT o.id, o.label, f.page_id FROM form_field_options o INNER JOIN form_fields f ON f.id = o.form_field_id" . (($page_id > 0) ? " WHERE f.page_id = '$page_id'" : '') . " ORDER BY f.page_id, o.id") as $row) {
-            $pid = (int) $row['page_id'];
-            $position = isset($by_owner[$pid]) ? count($by_owner[$pid]) : 0;
+        foreach ((array) db_items("SELECT o.id, o.label, f.$owner_column FROM form_field_options o INNER JOIN form_fields f ON f.id = o.form_field_id WHERE f.$owner_column $which ORDER BY f.$owner_column, o.id") as $row) {
+            $owner = (int) $row[$owner_column];
+            $position = isset($by_owner[$owner]) ? count($by_owner[$owner]) : 0;
 
             foreach (pg_tr_field_segments('option:' . (int) $row['id'], (string) $row['label'], $position) as $segment) {
                 $segment['node_id'] = 'option';
-                $by_owner[$pid][] = $segment;
+                $by_owner[$owner][] = $segment;
             }
         }
     }
 
-    return array_filter($by_owner);
+    return $by_owner;
 }
 
 /**
@@ -2481,12 +2523,54 @@ function pg_tr_db_text($value, $formats = array('text', 'inline'), $earlier = fa
         return array($joined, 'text');
     }
 
+    $ended = in_array('text', $formats, true) ? pg_tr_ended_text($value, function ($part) use ($earlier) {
+        return pg_tr_db_text($part, array('text'), $earlier);
+    }) : null;
+
+    if ($ended !== null) {
+        return array($ended, 'text');
+    }
+
     // A text that names the site's address was translated before the site
     // moved to it: the wording with the earlier address still finds it until
     // the next scan hands the translation over.
     return $earlier ? null : pg_tr_moved_find($value, pg_tr_moved_hosts(), function ($spelling) use ($formats) {
         return pg_tr_db_text($spelling, $formats, true);
     });
+}
+
+/**
+ * The translation of a text the page wrote an ending to, or null: the star of
+ * a required question ("Shirt size*") and the count over a form asked once a
+ * piece ("Guest details (1 of 2)", "(1 / 2)" in the cart widget). The text is
+ * looked up without the ending; the count is written in the page's language,
+ * also where a layout has the English "of". Other words in brackets are the
+ * text's own.
+ *
+ * @param string   $value
+ * @param callable $lookup text => array(text, format) or null, as pg_tr_db_text()
+ * @return string|null plain text
+ */
+function pg_tr_ended_text($value, $lookup)
+{
+    $value = preg_replace('~\s+~u', ' ', trim((string) $value));
+    $count = function ($number, $total) {
+        return lang(array('string' => '{var:1} of {var:2}', 'vars' => array($number, $total)));
+    };
+    // The two wordings the software's own pages write the count with.
+    $words = str_replace('0', '\d+', preg_quote($count(0, 0), '~') . '|0' . preg_quote(lang(' of '), '~') . '0');
+
+    if (!preg_match('~^(.*\S)( ?\*| ?\((?:(\d+) of (\d+)|\d+ / \d+|' . $words . ')\))$~su', (string) $value, $m)) {
+        return null;
+    }
+
+    $found = call_user_func($lookup, $m[1]);
+
+    if ($found === null) {
+        return null;
+    }
+
+    return $found[0] . (isset($m[3]) ? ' (' . $count($m[3], $m[4]) . ')' : $m[2]);
 }
 
 /**
