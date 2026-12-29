@@ -1762,10 +1762,12 @@ function escape_csv($string)
 // The signs a spreadsheet program may start a formula with: = + - @, their
 // full-width forms (Japanese, Chinese and Korean keyboards type them, and a
 // spreadsheet set to one of those languages reads them as the plain ones), and
-// a leading tab or carriage return, which it skips.
+// a leading tab or line break, which it skips. LF stands beside CR, as an
+// editor that saves the file turns the one into the other: the guard would be
+// left in the text on the way back.
 function pg_csv_formula_signs()
 {
-    return array('=', '+', '-', '@', "\t", "\r", "\u{FF1D}", "\u{FF0B}", "\u{FF0D}", "\u{FF20}");
+    return array('=', '+', '-', '@', "\t", "\r", "\n", "\u{FF1D}", "\u{FF0B}", "\u{FF0D}", "\u{FF20}");
 }
 
 // Whether a cell starts with such a sign, or with apostrophes and then one.
