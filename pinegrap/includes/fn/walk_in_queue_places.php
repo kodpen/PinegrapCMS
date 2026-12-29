@@ -556,7 +556,7 @@ function pg_waiting_place_tabs($place_id, $active, $desks)
     $id = (int) $place_id;
     $tabs = array(
         'setup'  => array('edit_queue_place.php?id=' . $id, lang('Set-up')),
-        'desks'  => array('edit_queue_place.php?id=' . $id . '&view=desks', lang('Desks')),
+        'desks'  => array('edit_queue_place.php?id=' . $id . '&view=desks', (lang(array('string' => 'Desks (of a queue)', 'if_known' => true)) ?? lang('Desks'))),
         'today'  => array('queue_desk.php?place=' . $id, lang('Today')),
         'report' => array('queue_report.php?place=' . $id, lang('Report')),
     );

@@ -496,3 +496,35 @@ function test_panel_shared_keys_no_booking_file_reads_the_plain_service()
 	pg_assert_same(4, substr_count($editor, "_sdT('Service (booked)', null, 'Service')"), 'the layers and values of a booking in the editor');
 	pg_assert_same(0, preg_match('/_sdT\(\'Services?\'\)/', $editor), 'no plain Service in the editor');
 }
+
+// The languages a second sense is worded in beside the English key.
+function panel_shared_keys_senses($key, array $words)
+{
+	foreach ($words as $code => $word) {
+		pg_assert_same($word, pg_test_language_map($code)[$key] ?? null, $code . ' ' . $key);
+	}
+}
+
+// Every read of a plain word in these files names its sense first.
+function panel_shared_keys_only_with_sense(array $files, $word, $sense)
+{
+	$read = array("(lang(array('string' => '" . $word . ' (' . $sense . ")', 'if_known' => true)) ?? lang('" . $word . "'))", "_sdT('" . $word . ' (' . $sense . ")', null, '" . $word . "')");
+
+	foreach ($files as $path) {
+		$source = panel_shared_keys_source($path);
+		$rest = str_replace($read, '', $source, $count);
+
+		pg_assert_true($count > 0, $path . ' asks ' . $word . ' with its sense');
+		pg_assert_same(0, preg_match('/\b(?:lang|_sdT)\(\s*[\'"]' . $word . '[\'"]/', $rest), $path . ': no plain ' . $word);
+	}
+}
+
+// A counter people are called to is no writing desk.
+function test_panel_shared_keys_queue_desk_is_a_counter()
+{
+	panel_shared_keys_senses('Desk (of a queue)', array('tr' => 'Masa', 'de' => 'Schalter', 'es' => 'Puesto', 'fr' => 'Guichet'));
+	panel_shared_keys_senses('Desks (of a queue)', array('tr' => 'Masalar', 'de' => 'Schalter', 'es' => 'Puestos', 'fr' => 'Guichets'));
+
+	panel_shared_keys_only_with_sense(array('queue_report.php', 'includes/api/resources/queue.php', 'includes/workspace/flow_anchors.php', 'includes/fn/whatsapp_messages.php'), 'Desk', 'of a queue');
+	panel_shared_keys_only_with_sense(array('edit_queue_place.php', 'includes/fn/walk_in_queue_places.php'), 'Desks', 'of a queue');
+}
