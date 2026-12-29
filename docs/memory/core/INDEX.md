@@ -74,9 +74,11 @@
 - audit-cut-openings.md: How audit_log masks the secrets in a compacted value's opening (a cut JSON text): pg_audit_mask_starts(), JSON text past 64 KB, the 11.0.38 remask of lines written before #905 [decision: here]
 - audit-log-export-whole.md: Audit trail Export CSV and Export to Excel: the file is sent only once every line was read, a failed read gives an error page and no file, and the trail's export line is written after that
 - audit-log-screens-hunt.md: Bug hunt of the Audit trail screen (view_audit_log.php), its list, changes fold, CSV and view exports and GET /audit-log, 2026-12-17: faults fixed, what read clean, what was left
+- audit-trail-catalogue.md: Which saves of product groups, product attributes, calendar events, folders, menus, menu items, short links and the design API's pages write audit_log lines, moves and bin, and which have none
 - audit-trail-contacts.md: Contacts in audit_log (#2170, #2246, #2620, #2643, #2768): which panel, API, import, İYS, Workspace, storefront, job, merge paths write a line, the label, erasure [decision: here]
 - audit-trail-diff.md: How pg_audit_diff() decides a field changed: values as strings, NULL and '' equal when both sides hold the field
 - audit-trail-file-content.md: How a save that writes a file's content gets an audit line even when the size stays the same (content_sha1 on both sides)
+- audit-trail-overview.md: The audit trail (audit_log) as a whole: what it holds, which file has the writers, the screen, the stored values, which memory file answers what
 - audit-trail-recycle-bin.md: How Recycle Bin work appears in audit_log: the daily purge recorded as a job (pg_audit_as_job), not as the operator whose visit ran it
 - audit-trail-screen.md: The audit trail screen view_audit_log.php, its CSV export and GET /audit-log (includes/fn/audit_view.php): who may open it, filters, how each stored value form is shown, export limits
 - audit-trail-settings-name.md: A Site Settings save in the audit trail and the Site Log: the category key is stored, the category's name is shown
