@@ -1626,6 +1626,7 @@
     "No arrow may lead into the box that starts the flow ({var:1}).": "Akışı başlatan kutuya ({var:1}) hiçbir ok giremez.",
     "No arrow may lead into the box {var:1}: it gives its values to the boxes that read them.": "{var:1} kutusuna ok girmez: değerlerini onları okuyan kutulara verir.",
     "No article is being edited.": "Üzerinde çalışılan haber yok.",
+    "No article or product rose or fell enough to be listed.": "Listelenecek kadar yükselen ya da düşen makale ya da ürün yok.",
     "No articles on this topic yet. Choose another, or see every article.": "Bu konuda henüz yazı yok. Başka bir konu seçin ya da tüm yazılara bakın.",
     "No articles yet.": "Henüz haber yok.",
     "No artist works in this medium yet. Choose another, or see every artist.": "Bu sanat dalında henüz çalışan bir sanatçı yok. Başka bir dal seçin ya da tüm sanatçılara bakın.",
