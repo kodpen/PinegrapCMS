@@ -6,6 +6,7 @@
  * ticks each one, as a service receives what the run knows. The ticks stand
  * in the duty's `services`, by the server's number. A service without its tick
  * is a wish: the duty does not use it, and its runs and the keeper's page say so.
+ * A duty with a tick publishes nothing by itself (ws_keeper_held_more()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -84,7 +85,7 @@ function ws_keeper_services_html($duty)
 
     foreach ($duty['mcp'] as $server) {
         $rows .= ws_keeper_allow_switch_html('ws-keeper-may-' . $duty['key'] . '-service-' . $server['id'], 'amber', 'bi-plug', $server['name'],
-            lang('This service receives what the run knows, the records it read included. Not ticked: this duty does not use the service.'),
+            lang('This service receives what the run knows: the records it read and what it read from outside. Ticked: this duty puts nothing on the site by itself, each of its articles waits for a person\'s approval. Not ticked: this duty does not use the service.'),
             in_array($server['id'], $duty['services'], true), ' data-service="' . (int) $server['id'] . '"', true);
     }
 
@@ -109,19 +110,23 @@ function ws_keeper_services_wait($duty)
 }
 
 /**
- * What a run is told of those services as it begins, so that it loses no turn
- * on them; the job's log says it once.
+ * What a run is told of its duty's services as it begins: that what it
+ * publishes waits where one is ticked, and which are not, so that it loses no
+ * turn on them; the job's log says the latter once.
  *
  * @param array      $job  ws_assist_jobs
  * @param array|null $duty
- * @return string '' when no service waits
+ * @return string '' with nothing to say
  */
 function ws_keeper_services_brief($job, $duty)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_publish.php');
     $names = ws_keeper_services_wait($duty);
+    $waits = ($duty && $duty['services'] && ws_keeper_duty_publishes($duty))
+        ? "\n\n" . 'This duty uses a connected service, so what you propose to put on the site waits for a person: propose it once as usual, and say in your answer that it waits.' : '';
 
     if (!$names) {
-        return '';
+        return $waits;
     }
 
     $told = array('why' => 'service', 'names' => $names);
@@ -134,6 +139,6 @@ function ws_keeper_services_brief($job, $duty)
     }
 
     // A name is a person's or the service's own words, so it is given as data.
-    return "\n\n" . 'These connected services are not allowed for this duty and you have no tool of theirs. Do not look for them; do the work without them and say in your answer what you could not look up:' . "\n"
+    return $waits . "\n\n" . 'These connected services are not allowed for this duty and you have no tool of theirs. Do not look for them; do the work without them and say in your answer what you could not look up:' . "\n"
         . pg_ai_data_block('services not allowed', implode("\n", $names));
 }
