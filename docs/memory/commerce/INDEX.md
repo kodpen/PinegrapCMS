@@ -958,6 +958,7 @@
 - orders-table-columns.md: Real column names of orders and order_items (tax, shipping, user_id, order_date, no SKU column), optional columns, status enum, and the shape the external API returns for an order.
 - orders-without-ship-date.md: All Orders' Date Type "Order Date (without a ship date)" and the Shipping Report's "No date" heading that opens it: the same orders, how Shipping Status reads with it, the link's period
 - outside-warehouse-hunt.md: Bug hunt of a shop whose parcels an outside warehouse packs (2026-12-23): Pack, packing slip, ShipWorks, tracking numbers by file and API; what was fixed and what was left
+- oversold-place-covers-order.md: An event place that comes back first goes to the orders of that date sold without one, oldest first; only the rest goes on sale and mails the waiting list; how both orders say so [decision: here]
 - own-currency-whole-units.md: A shop whose own currency has no decimals (JPY, KRW, ISK, CLP, VND) rounds prices, tax, discounts and totals to whole units in a cart that is in no market, or in a market of that currency (#19727)
 - paid-newsletter-hunt.md: Bug hunt of a paid newsletter with a members' archive (2026-12-28, #23040): access, paying list, campaign, public faces; the export now names folder access; what read clean, what was left
 - paid-order-stock-gone.md: Stock or an event's last place gone while the shopper pays (#18222): the paid order is placed as submitted, the oversold bell says the places asked and left, a cart page opened meanwhile cuts nothing [decision: decisions-made-product-292.md]
