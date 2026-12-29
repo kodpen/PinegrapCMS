@@ -94,3 +94,15 @@ function test_workspace_palette_script_scope()
 
 	pg_assert_contains("state.scope = (state.here && options && (options.scope === 'here')) ? 'here' : 'all';", $js, 'open() sets the scope every time');
 }
+
+// The scope chip of a conversation of two people says so: its channel row has
+// no name, and "Only in #" ended there.
+function test_workspace_palette_scope_of_a_direct_conversation()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_palette.js');
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_true(!empty(ws_palette_js_strings()['pal_here_direct']), 'the words');
+	pg_assert_contains("here.direct ? t('pal_here_direct') : t('pal_here', here.name)", $js, 'the chip');
+	pg_assert_contains('direct: !!app.channel.direct,', $screen, 'the open channel says it is one');
+}
