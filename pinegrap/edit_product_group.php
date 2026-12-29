@@ -682,9 +682,11 @@ if (!$_POST) {
     // folder does; the products in it stay where else they are listed.
     if ($binning_group) {
 
+        $audit_before = pg_audit_fetch('product_groups', $id);
         $binned_name = pg_catalog_bin_group($id, $user['id']);
 
         if ($binned_name !== false) {
+            pg_audit_record('recycle', 'product_groups', $id, $audit_before);
             log_activity(lang(array('string' => 'The product group, {var:1}, was moved to the Recycle Bin.', 'vars' => $binned_name)), $_SESSION['sessionusername']);
             $product_group_notice = lang(array('string' => 'The product group, {var:1}, was moved to the Recycle Bin.', 'vars' => $binned_name));
         }
@@ -703,9 +705,11 @@ if (!$_POST) {
             }
             
             // delete product group
+            $audit_before = pg_audit_fetch('product_groups', $id);
             $query = "DELETE FROM product_groups ".
                      "WHERE id = ?";
             $result = db_q($query, array((string) $id)) or output_error('Query failed');
+            pg_audit_record('delete', 'product_groups', $id, $audit_before);
             
             // delete all entries in products_groups_xref table
             $query = "DELETE FROM products_groups_xref ".
@@ -957,6 +961,7 @@ if (!$_POST) {
         $sql_imagename = "image_name = '" . escape($cover_image) . "',";
 
         // update product group
+        $audit_before = pg_audit_fetch('product_groups', $id);
         db(
             "UPDATE product_groups SET
                 name = '" . e($_POST['name'] ?? '') . "',
@@ -1110,6 +1115,7 @@ if (!$_POST) {
 
         }
         
+        pg_audit_record('update', 'product_groups', $id, $audit_before);
         log_activity(lang(array('string' => '{var:1} ({var:2}) was modified', 'vars' => array(lang('product group'), $_POST['name']))), $_SESSION['sessionusername']);
         $product_group_notice = lang('The product group has been saved.');
 

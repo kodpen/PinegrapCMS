@@ -14755,6 +14755,7 @@ function duplicate_product($id)
     }
 
     pg_audit_record('create', 'products', (int) $new_product_id);
+    pg_audit_copied('products', (int) $new_product_id, (int) $id);
 
     return $new_product_id;
 }
@@ -17296,8 +17297,8 @@ function iyzipay_cancel_payment($options, $payment_id, $conversation_id, $reason
 }
 
 /**
- * How many sales invoices are open and past due, for the badge on the ERP
- * menu entry.
+ * How many sales invoices, and open lines of the accounts' opening balances,
+ * are past due, for the badge on the ERP menu entry.
  *
  * The dashboard card's own number, so the badge and the card agree. Asked on
  * every panel page, so it is the cheapest possible question: status says
@@ -17337,14 +17338,17 @@ function pg_erp_overdue_badge_count()
  * only settlements dated up to today are subtracted. A return takes any date
  * from the invoice's on and counts in the status the same way, so one dated
  * after today keeps the invoice a candidate and only returns dated up to
- * today are subtracted.
+ * today are subtracted. The open lines of opening balances are counted with
+ * them (pg_erp_overdue_lines_from_sql()), as the aging report does.
  *
  * @param string $today Y-m-d
  * @return string
  */
 function pg_erp_overdue_badge_sql($today)
 {
-    return "SELECT COUNT(*) FROM erp_invoices i
+    $lines = pg_erp_overdue_lines_from_sql($today);
+
+    return "SELECT COUNT(*)" . (($lines !== '') ? " + (SELECT COUNT(*) " . $lines . ")" : '') . " FROM erp_invoices i
         " . pg_erp_returns_join_sql($today) . "
         WHERE " . pg_erp_overdue_where_sql($today);
 }
@@ -17354,6 +17358,7 @@ function pg_erp_overdue_badge_sql($today)
  * currency: of each invoice's booked base total the share that is still open
  * in its own currency, less what was paid by today and its live returns dated
  * by today, as the aging report's open_base reads it (erp_aging_open_base()).
+ * An open line of an opening balance adds its share the same way.
  *
  * @param string $today Y-m-d
  * @return string
@@ -17364,16 +17369,67 @@ function pg_erp_overdue_amount_sql($today)
 
     $today = pg_erp_overdue_day($today);
     $unit = defined('BASE_CURRENCY_CODE') ? pg_currency_minor_step((string) BASE_CURRENCY_CODE) : 1;
-    // Whole units of a currency without decimals, unless the invoice was
+    // Whole units of a currency without decimals, unless the document was
     // booked with a fraction.
-    $step = ($unit > 1) ? 'IF(i.grand_total_base % ' . $unit . ' = 0, ' . $unit . ', 1)' : '1';
+    $step = function ($base) use ($unit) {
+        return ($unit > 1) ? 'IF(' . $base . ' % ' . $unit . ' = 0, ' . $unit . ', 1)' : '1';
+    };
+    $lines = pg_erp_overdue_lines_from_sql($today);
+
+    if ($lines !== '') {
+        $lines = " + (SELECT COALESCE(SUM(ROUND(t.amount_base * (t.amount
+            - " . pg_erp_settled_sql('e.opening_txn_id = t.id', $today) . ") / t.amount / " . $step('t.amount_base') . ") * " . $step('t.amount_base') . "), 0) " . $lines . ")";
+    }
 
     return "SELECT COALESCE(SUM(ROUND(i.grand_total_base * (i.grand_total
             - " . pg_erp_settled_sql('e.invoice_id = i.id', $today) . "
-            - COALESCE(ret.returned, 0)) / i.grand_total / " . $step . ") * " . $step . "), 0)
+            - COALESCE(ret.returned, 0)) / i.grand_total / " . $step('i.grand_total_base') . ") * " . $step('i.grand_total_base') . "), 0)" . $lines . "
         FROM erp_invoices i
         " . pg_erp_returns_join_sql($today) . "
         WHERE " . pg_erp_overdue_where_sql($today);
+}
+
+/**
+ * The open lines of opening balances a customer is late to pay, from FROM on
+ * (alias t): the rows erp_opening_lines_joined() gives the aging report as
+ * overdue sales. An opening entry names no document, and that is what
+ * idx_document finds it by; its kind has no index, and the menu asks on every
+ * panel page.
+ *
+ * @param string $today Y-m-d
+ * @return string '' until the software update has run
+ */
+function pg_erp_overdue_lines_from_sql($today)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
+    if (!erp_opening_lines_ready()) {
+        return '';
+    }
+
+    $today = pg_erp_overdue_day($today);
+
+    return "FROM erp_account_transactions t
+        WHERE t.doc_type = '' AND t.doc_id = 0 AND t.kind = 'opening' AND t.direction = 'debit'" . erp_opening_lines_sql('t', true, true) . "
+          AND t.opening_due_date < '" . $today . "' AND t.doc_date <= '" . $today . "'
+          AND t.amount - " . pg_erp_settled_sql('e.opening_txn_id = t.id', $today) . " > 0";
+}
+
+/**
+ * The panel screen that shows every overdue sale: the Overdue list of
+ * Invoices, or the aging report while a line of an opening balance is among
+ * them, which that list does not show.
+ *
+ * @return string relative to the software's folder, not escaped
+ */
+function pg_erp_overdue_list_url()
+{
+    $lines = pg_erp_overdue_lines_from_sql(date('Y-m-d'));
+
+    return (($lines !== '') && ((int) db_value("SELECT 1 " . $lines . " LIMIT 1") === 1))
+        ? 'erp_aging.php?direction=sales'
+        : 'erp_invoices.php?filter=overdue&direction=sales';
 }
 
 /**

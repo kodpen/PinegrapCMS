@@ -526,7 +526,41 @@ function erp_storefront_document_count($account_id, $listed, $limit)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
 
-    return pg_acct_newest_total($listed, $limit, "SELECT COUNT(*) FROM erp_invoices i WHERE " . erp_storefront_documents_sql($account_id));
+    $lines = ((int) $listed < (int) $limit) ? 0 : count(erp_storefront_opening_documents($account_id));
+
+    return pg_acct_newest_total($listed, $limit, "SELECT COUNT(*)" . (($lines > 0) ? ' + ' . $lines : '') . " FROM erp_invoices i WHERE " . erp_storefront_documents_sql($account_id));
+}
+
+/**
+ * The open lines of the account's opening balance the customer owes, as rows
+ * of erp_storefront_documents(): the old documents behind them are in no
+ * invoice, and the overdue total counts them. The id is the line's below zero
+ * and opening is true: there is no invoice to open.
+ *
+ * @param int $account_id
+ * @return array
+ */
+function erp_storefront_opening_documents($account_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
+    $rows = array();
+
+    foreach (erp_opening_lines_joined(array(), date('Y-m-d'), array((int) $account_id)) as $line) {
+        if ((string) $line['direction'] !== 'sales') {
+            continue;
+        }
+
+        $line['id'] = -(int) $line['opening_txn_id'];
+        $line['doc_type'] = 'invoice';
+        $line['opening'] = true;
+        $line['order_number'] = '';
+        $line['paid_total'] = (int) $line['grand_total'] - (int) $line['open'];
+        $line['state'] = erp_storefront_document_state('invoice', $line['open'], $line['days'], $line['paid_total']);
+        $rows[] = $line;
+    }
+
+    return $rows;
 }
 
 /**
@@ -544,7 +578,8 @@ function erp_storefront_documents_note($listed, $total)
 }
 
 /**
- * The account's issued sales invoices and returns, newest first.
+ * The account's issued sales invoices and returns, newest first, the open
+ * lines of its opening balance among them (erp_storefront_opening_documents()).
  *
  * Drafts and cancelled documents are never shown; a document without a
  * number has not been issued. Each row carries the invoice columns and:
@@ -594,7 +629,19 @@ function erp_storefront_documents($account_id, $limit = 50)
         $rows[$index] = erp_storefront_document_figures($row, $aged, $today, $returned, isset($paid[(int) $row['id']])) + $row;
     }
 
-    return $rows;
+    $lines = erp_storefront_opening_documents($account_id);
+
+    if (!$lines) {
+        return $rows;
+    }
+
+    $rows = array_merge($rows, $lines);
+
+    usort($rows, function ($a, $b) {
+        return strcmp((string) $b['issue_date'], (string) $a['issue_date']) ?: ((int) $b['id'] - (int) $a['id']);
+    });
+
+    return array_slice($rows, 0, $limit);
 }
 
 /**
@@ -733,7 +780,8 @@ function erp_storefront_balance($position, $base, $fx_on)
  *
  * The balance is the ledger's as of today, in the currency
  * erp_storefront_balance() picks; the overdue total is what the aging module
- * counts late, in the base currency. The invoice of an order that is paid is in
+ * counts late, in the base currency, the open lines of the opening balance
+ * among it. The invoice of an order that is paid is in
  * neither (erp_storefront_paid_ids()). Money the account holds that no invoice
  * has taken is named beside them and taken off neither; what the invoices of
  * paid orders still ask for is set against it first, as it may be their
@@ -755,7 +803,8 @@ function erp_storefront_account_figures($account_id)
 
     // Both directions: the money the account holds is measured against all of
     // its open documents (erp_aging_unallocated()).
-    $open_rows = erp_aging_invoices('', $today, array('account_id' => $account_id));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+    $open_rows = erp_opening_lines_joined(erp_aging_invoices('', $today, array('account_id' => $account_id)), $today, array($account_id));
     $sales = array_values(array_filter($open_rows, function ($row) {
         return (string) $row['direction'] === 'sales';
     }));

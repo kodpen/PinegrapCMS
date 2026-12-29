@@ -334,6 +334,8 @@ if (!$_POST) {
                 UNIX_TIMESTAMP())");
         
         $new_product_group['id'] = mysqli_insert_id(db::$con);
+        pg_audit_record('create', 'product_groups', (int) $new_product_group['id']);
+        pg_audit_copied('product_groups', (int) $new_product_group['id'], (int) $product_group['id']);
 
         // If the user selected to duplicate product groups,
         // then loop through the child product groups in order to duplicate them.

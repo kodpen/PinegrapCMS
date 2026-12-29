@@ -306,6 +306,22 @@
         return out;
     }
 
+    // The last day of a series once its newest copy goes to another day, as
+    // ws_recurrence_moved_end() finds it: as many copies follow as before.
+    function movedEnd(series, from, to) {
+        // Days and weeks are all of one length.
+        if ((series.frequency !== 'monthly') && (series.frequency !== 'yearly')) {
+            return addDays(series.end_date, between(from, to));
+        }
+
+        var rule = { frequency: series.frequency, interval: series.interval || 1, weekdays: [], anchor: series.anchor_date || from, after: from, end: series.end_date };
+        var left = upcoming(rule, 800).length;
+
+        rule.anchor = to;
+
+        return nth(rule, left);
+    }
+
     // The next copies one at a time, the way the server hands them out: each
     // counted as done on its due date, a copy whose start falls within the
     // days of the one before is passed over.
@@ -583,6 +599,8 @@
         var initialStart = start.value;
         var initialDue = due.value;
         var savedDue = dueDate();
+        // The last day was chosen here: it stays as it was chosen.
+        var endChosen = false;
 
         function department() {
             return (dates.department && parseInt(dates.department.value, 10)) || 0;
@@ -723,6 +741,29 @@
             return (unchanged() && current.label) ? current.label : describe(shape);
         }
 
+        // The due date takes the copies after it along, so the last day goes
+        // with them, as on the Planning Board. Days chosen by name stay, and
+        // so does their last day.
+        function followEnd() {
+            if (!active || older || endChosen || !current.end_date) {
+                return;
+            }
+
+            var shape = rule();
+            var to = dueDate();
+            var goes = shape && (to !== savedDue) && (shape.frequency === current.frequency) && (shape.interval === (current.interval || 1))
+                && ((choice.value === 'weekly') || !shape.weekdays.length);
+            var end = goes ? movedEnd(current, current.base_date || savedDue, to) : current.end_date;
+
+            if (until.value !== end) {
+                until.value = end;
+
+                if (window.pgFields && window.pgFields.refresh) {
+                    window.pgFields.refresh(until);
+                }
+            }
+        }
+
         // ── Drawing ──
 
         function relabel() {
@@ -801,6 +842,7 @@
         }
 
         function refresh() {
+            followEnd();
             relabel();
             dayOffNote();
 
@@ -939,6 +981,8 @@
         });
 
         ends.addEventListener('change', function () {
+            endChosen = true;
+
             if (ends.value === 'on' && !until.value) {
                 if (window.pgFields) {
                     window.pgFields.focus(until);
@@ -948,6 +992,10 @@
             }
 
             refresh();
+        });
+
+        ['input', 'change'].forEach(function (name) {
+            until.addEventListener(name, function () { endChosen = true; });
         });
 
         [start, due, interval, until].forEach(function (input) {

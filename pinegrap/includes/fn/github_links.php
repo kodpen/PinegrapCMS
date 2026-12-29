@@ -629,7 +629,7 @@ function pg_github_api_problem($status, $data, $error = '')
     }
 
     if ($status === 401) {
-        return lang('GitHub no longer accepts the connected account. Connect it again under Settings › Connections.');
+        return lang('GitHub no longer accepts the connected account. Connect it again under System tools › Connections.');
     }
 
     if (($status === 403) || ($status === 404)) {

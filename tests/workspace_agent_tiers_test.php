@@ -130,7 +130,8 @@ function test_workspace_change_tier_of_a_sale()
 // The kinds held irreversible as a whole are kinds of the catalogue.
 function test_workspace_change_tier3_types_are_in_the_catalogue()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php')
+		. str_replace("array('erp_make'", "        'erp_make'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_make.php'));
 
 	foreach (ws_change_tier3_types() as $type) {
 		pg_assert_true(strpos($source, "        '" . $type . "' => array(") !== false, $type . ' is a kind');

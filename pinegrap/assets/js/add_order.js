@@ -634,6 +634,7 @@
         if (el.limit) {
             el.limit.innerHTML = (limit && limit.html) || '';
         }
+        refreshPayCard();
         state.limitKey = (limit && limit.key) || '';
     }
 
@@ -808,6 +809,20 @@
         root.querySelectorAll('[data-sale-when-not]').forEach(function (node) {
             node.hidden = nothing || methodIn(node.getAttribute('data-sale-when-not'));
         });
+        refreshPayCard();
+    }
+
+    // With accounting off the card holds the amount received alone. With
+    // nothing to pay its heading goes; below lg, where its button goes too,
+    // the bare card is not drawn (CSS, .is-bare), unless it says something
+    // about a product's maximum.
+    function refreshPayCard() {
+        if (!el.pay) {
+            return;
+        }
+        var idle = !cfg.erp && nothingToPay(state);
+        el.pay.querySelector('.card-header').hidden = idle;
+        el.pay.classList.toggle('is-bare', idle && !(el.limit && el.limit.innerHTML));
     }
 
     var tillKinds = {

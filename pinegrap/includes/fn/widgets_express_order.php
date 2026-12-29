@@ -4214,8 +4214,7 @@ function _eo_default_terms_html()
          . '<h6 class="mb-3 mt-4">' . h(lang('4. Protection of Personal Data')) . '</h6>'
          . '<p class="small">' . h(lang('The information you give while ordering is processed only to complete your order, to invoice it and to deliver it. Your rights under data protection law are reserved.')) . '</p>'
          . '<h6 class="mb-3 mt-4">' . h(lang('5. Contact')) . '</h6>'
-         . '<p class="small">' . h(lang('You can reach us from our contact page with any question.')) . '</p>'
-         . '<div class="alert alert-info small mt-4 mb-0">' . h(lang('This text can be customized by the operator:')) . ' <strong>' . h(lang('Designer → Express Order Settings → Terms Text (HTML)')) . '</strong>.</div>';
+         . '<p class="small">' . h(lang('You can reach us from our contact page with any question.')) . '</p>';
 }
 
 // The installment choice's box before a card number is typed: the plans

@@ -21,7 +21,7 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 ## Clusters
 
 - `application-review-*`: 16 files; start at `application-review.md`.
-- `audit-trail-*`: 9 files.
+- `audit-trail-*`: 11 files; start at `audit-trail-overview.md`.
 - `campaign-profile-*`: 15 files; start at `campaign-profile-overview.md`.
 - `code-editor-*`: 8 files.
 - `contact-import-*`: 6 files.

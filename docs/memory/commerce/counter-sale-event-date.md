@@ -6,7 +6,7 @@ module: counter_sale_event
 
 ## How does staff sell a ticket with its date?
 - A product that is nothing but an event's ticket (`event-ticket-only-by-date.md`) goes on the cart without a date, its line says "No date chosen" and the window "Choose a date" opens by itself. One that is sold without a date too gets "Choose a date" on its line and no window.
-- The window lists the dates of every published event that sells the product, by day from a day on, the list of `event-ticket-move.md`. A full date is shown and cannot be picked: "Full", "Sold out for this kind" (its "Most per date") or "Not enough left".
+- The window lists the dates of every published event that sells the product, by day from a day on, the list of `event-ticket-move.md`. A full date is shown and cannot be picked: "Full", "Sold out for this kind" (its "Most per date") or "Not enough left" with the pieces of the kind still for sale (`pg_event_ticket_move_pieces_left()`), not the places of the date.
 - What the list says is left is less what the cart's other lines hold of the date, their places and the pieces of the kind (`beside` of `pg_event_ticket_move_dates()`). Before, it said "5 left" beside a refusal of "2" (#21987).
 - A ticket scanned again while its line has a date starts a line of its own; the same date picked joins the two.
 - The places are taken when the sale is completed, paid or not, and return when the order is cancelled (with "Tickets" on). "Sale complete" links to the tickets page, as a counter sale mails none.

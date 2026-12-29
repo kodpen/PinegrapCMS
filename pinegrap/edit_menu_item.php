@@ -228,7 +228,9 @@ if (!$_POST) {
         }
 
         if ($delete_ids) {
+            $audit_before = pg_audit_fetch_many('menu_items', $delete_ids);
             db_q("DELETE FROM menu_items WHERE id IN (" . implode(',', array_map('intval', $delete_ids)) . ") AND menu_id = ?", array((string) (int) $menu_id)) or output_error('Query failed.');
+            pg_audit_record_many('delete', 'menu_items', $audit_before);
         }
 
         pg_menu_item_form_touch_menu($menu_id, $user['id']);
@@ -287,6 +289,7 @@ if (!$_POST) {
         $parent_changed = ($new_parent_id !== (int) $parent_id);
         
         // update menu item
+        $audit_before = pg_audit_fetch('menu_items', $id);
         $query =
             "UPDATE menu_items
             SET
@@ -301,6 +304,7 @@ if (!$_POST) {
                 last_modified_timestamp = UNIX_TIMESTAMP()
             WHERE id = ?";
         $result = db_q($query, array((string) ($_POST['name'] ?? ''), (string) $new_parent_id, (string) $link_page_id, (string) $link_url, pg_menu_item_form_link_target($_POST['link_target'] ?? ''), (string) ($_POST['security'] ?? ''), (string) ($_POST['class'] ?? ''), (string) $user['id'], (string) $id)) or output_error('Query failed.');
+        pg_audit_record('update', 'menu_items', (int) $id, $audit_before);
         
         pg_menu_item_form_touch_menu($menu_id, $user['id']);
         

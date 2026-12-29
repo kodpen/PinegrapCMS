@@ -533,6 +533,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
 
                 pg_cloudflare_note_files(array(), array($item_id));
 
+                $audit_before = pg_audit_fetch('folder', $item_id);
                 db(
                     "UPDATE folder SET
                         folder_parent = '" . e($bin_id) . "',
@@ -540,6 +541,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                         folder_timestamp = UNIX_TIMESTAMP(),
                         folder_user = '" . e($user['id']) . "'
                     WHERE folder_id = '" . e($item_id) . "'");
+                pg_audit_record('recycle', 'folder', $item_id, $audit_before);
 
                 pg_explorer_change_level($item_id, $bin_level + 1);
 
@@ -1029,11 +1031,13 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
                 continue;
             }
 
+            $audit_before = pg_audit_fetch('short_links', $restore_short_link['id']);
             db(
                 "UPDATE short_links
                 SET recycled = '0',
                     name = '" . e($restore_short_link_name) . "'
                 WHERE id = '" . e($restore_short_link['id']) . "'");
+            pg_audit_record('restore', 'short_links', (int) $restore_short_link['id'], $audit_before);
 
             db("DELETE FROM recycle_bin WHERE id = '" . e($entry['id']) . "'");
 
@@ -1126,7 +1130,9 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
             case 'folder':
                 $target_level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . e($target_id) . "'");
                 pg_cloudflare_note_files(array(), array($item_id));
+                $audit_before = pg_audit_fetch('folder', $item_id);
                 db("UPDATE folder SET folder_parent = '" . e($target_id) . "', folder_level = '" . e($target_level + 1) . "', folder_timestamp = UNIX_TIMESTAMP(), folder_user = '" . e($user['id']) . "' WHERE folder_id = '" . e($item_id) . "'");
+                pg_audit_record('restore', 'folder', $item_id, $audit_before);
                 pg_explorer_change_level($item_id, $target_level + 1);
 
                 if (isset($folder_map[$item_id])) {

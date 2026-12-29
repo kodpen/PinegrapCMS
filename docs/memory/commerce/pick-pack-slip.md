@@ -20,6 +20,7 @@ module: pack
 
 ## What does it say of goods not in the shop yet?
 - The quantity is what goes into this parcel (36 of 60), a line with nothing in it stands with 0, and "Not in this parcel: …" names the rest (`pick-pack-line-state.md`). The slip of a further parcel lists that parcel alone (`pg_pack_slip_parcel()`, `pick-pack-parcels.md`).
+- A set's missing part on its own: the set's line names that part alone with "–" as its quantity (`pg_pack_slip_contents()`, `pg_pack_slip_quantity()`, #23256). Before, the box with one milk bar said "0 × Milk praline, 1 × Milk bar, 0 × Nougat bar", quantity 0.
 - The whole quantity stays where nothing of the address is here yet, on a marketplace's order and on cash on delivery.
 
 ## Where is the button?

@@ -67,6 +67,29 @@ function test_calendar_day_close_date_belongs_to_the_day_it_begins_on()
 	pg_assert_same(array(0, false), array($once['number'], $once['repeats']), 'an event with one date has none to remove');
 }
 
+function test_calendar_day_close_finds_what_began_earlier_and_still_runs()
+{
+	$once = array('recurrence' => '0', 'recurrence_number' => '0', 'recurrence_type' => '', 'all_day' => '0');
+	$course = calendar_day_close_test_row($once + array('start_time' => '2030-03-04 09:00:00', 'end_time' => '2030-03-07 16:00:00'));
+
+	pg_assert_same(array(), pg_calendar_day_close_running_of($course, '2030-03-04'), 'the day it begins on');
+	pg_assert_same('2030-03-04 09:00', date('Y-m-d H:i', pg_calendar_day_close_running_of($course, '2030-03-05')[0]['window'][0]));
+	pg_assert_same(1, count(pg_calendar_day_close_running_of($course, '2030-03-07')), 'its last day');
+	pg_assert_same(array(), pg_calendar_day_close_running_of($course, '2030-03-08'));
+
+	$whole = calendar_day_close_test_row(array('all_day' => '1', 'start_time' => '2030-03-04 00:00:00', 'end_time' => '2030-03-06 00:00:00') + $once);
+	pg_assert_same(1, count(pg_calendar_day_close_running_of($whole, '2030-03-06')), 'the last whole day');
+	pg_assert_same(array(), pg_calendar_day_close_running_of(array('all_day' => '0') + $whole, '2030-03-06'), 'over at midnight');
+
+	$weekly = calendar_day_close_test_row(array('all_day' => '0', 'end_time' => '2030-03-06 10:30:00'));
+	pg_assert_same(array(2), array_column(pg_calendar_day_close_running_of($weekly, '2030-03-19'), 'number'), 'the date of the series that runs then');
+	pg_assert_same(array(), pg_calendar_day_close_running_of(calendar_day_close_test_row(array('all_day' => '0')), '2030-03-05'), 'an event of one day');
+
+	$source = pg_test_function_source('pg_calendar_day_close_pick_html');
+	pg_assert_same(3, substr_count($source, '$running'), 'named with dates to close and without any');
+	pg_assert_same('', pg_calendar_day_close_running_html(array()));
+}
+
 function test_calendar_day_close_one_message_for_several_events()
 {
 	$holder = function ($order, $event, $number, $email) {

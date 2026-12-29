@@ -200,7 +200,7 @@
     "Kept in each record": "In jedem Datensatz selbst",
     "Kept in the mailbox itself": "Im Postfach selbst aufbewahrt",
     "Kept in the mailbox itself, its mail is in no channel: the people chosen here read and answer it on the E-mails screen.": "Im Postfach selbst aufbewahrt, liegt seine Post in keinem Kanal: Die hier gewählten Personen lesen und beantworten sie in der Ansicht E-Mails.",
-    "Kept in the mailbox itself, the people chosen here read it on the E-mails screen.": "Im Postfach selbst aufbewahrt, lesen die hier gewählten Personen sie in der Ansicht E-Mails.",
+    "Kept in the mailbox itself, the people chosen here read it on the Incoming e-mail screen.": "Im Postfach selbst aufbewahrt, lesen die hier gewählten Personen sie in der Ansicht „Eingehende E-Mail“.",
     "Kept in the notes when the status becomes Cancelled.": "Wird in den Notizen behalten, wenn der Status zu Storniert wechselt.",
     "Kept in {var:1}; movements at their booked base value, the opening figure left out.": "Geführt in {var:1}; Bewegungen zu ihrem gebuchten Basiswert, ohne den Anfangsbestand.",
     "Kept on {var:1}": "Aufbewahrt am {var:1}",

@@ -444,6 +444,8 @@ function api_product_attributes_create($params) {
 
 	}
 
+	pg_audit_attribute_record('create', $id);
+
 	log_activity(lang(array(
 		'string' => 'Product attribute ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($name, $app['name'], $app['api_key'])
@@ -535,8 +537,12 @@ function api_product_attributes_update($params) {
 		'options_removed' => count($plan['remove'])
 	));
 
+	$audit_before = pg_audit_attribute($id);
+
 	// Refused here (another change was saved meanwhile), nothing is written.
 	api_product_attribute_refuse(pg_product_attribute_update($id, $set, $plan, (int)$app['owner']['id'], $settings));
+
+	pg_audit_attribute_record('update', $id, $audit_before);
 
 	log_activity(lang(array(
 		'string' => 'Product attribute ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
@@ -576,7 +582,11 @@ function api_product_attributes_delete($params) {
 
 	api_dry_run_stop('deleted', 'product_attribute', array('id' => $id, 'products' => $products, 'product_groups' => $groups));
 
+	$audit_before = pg_audit_attribute($id);
+
 	pg_product_attribute_delete($id);
+
+	pg_audit_attribute_record('delete', $id, $audit_before);
 
 	log_activity(lang(array(
 		'string' => 'Product attribute ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',

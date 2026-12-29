@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php'
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allow.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_kept.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 

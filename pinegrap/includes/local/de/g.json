@@ -376,7 +376,7 @@
     "GitHub answered with status {var:1}.": "GitHub antwortete mit Status {var:1}.",
     "GitHub could not be reached.": "GitHub war nicht erreichbar.",
     "GitHub kept the webhooks of these repositories; delete them there under Settings › Webhooks: {var:1}": "GitHub hat die Webhooks dieser Repositorys behalten; löschen Sie sie dort unter Settings › Webhooks: {var:1}",
-    "GitHub no longer accepts the connected account. Connect it again under Settings › Connections.": "GitHub akzeptiert das verbundene Konto nicht mehr. Verbinden Sie es unter Einstellungen › Verbindungen erneut.",
+    "GitHub no longer accepts the connected account. Connect it again under System tools › Connections.": "GitHub akzeptiert das verbundene Konto nicht mehr. Verbinden Sie es unter Systemwerkzeuge › Verbindungen erneut.",
     "GitHub refused the webhook:": "GitHub hat den Webhook abgelehnt:",
     "GitHub repositories": "GitHub-Repositorys",
     "GitHub, the documentation, …": "GitHub, die Dokumentation, …",

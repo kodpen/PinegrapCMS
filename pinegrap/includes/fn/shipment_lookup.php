@@ -455,18 +455,30 @@ function pg_shipment_lookup_words(array $states, array $numbered, $status)
 }
 
 /**
- * A day as the page prints it, in the site's date order.
+ * A day as the page prints it: in the site's date order, on a translated page
+ * in that language's own form.
  *
- * @param  int    $timestamp
+ * @param  int         $timestamp
+ * @param  string|null $locale    the language's date format; pg_tr_locale()'s when null
  * @return string '' for none
  */
-function pg_shipment_lookup_date_text($timestamp)
+function pg_shipment_lookup_date_text($timestamp, $locale = null)
 {
     if ((int) $timestamp <= 0) {
         return '';
     }
 
-    return date((defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? 'n/j/Y' : 'j/n/Y', (int) $timestamp);
+    if ($locale === null) {
+        $locale = function_exists('pg_tr_locale') ? pg_tr_locale('date') : '';
+    }
+
+    $format = (string) $locale;
+
+    if ($format === '') {
+        $format = (defined('DATE_FORMAT') && (DATE_FORMAT == 'month_day')) ? 'n/j/Y' : 'j/n/Y';
+    }
+
+    return date($format, (int) $timestamp);
 }
 
 /**

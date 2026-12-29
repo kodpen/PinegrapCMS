@@ -258,7 +258,7 @@ function pg_base_move_check($currency_id, array $values, array $kept = array(), 
     $state = pg_base_move_answer_state($change !== null, ($change !== null) && pg_base_move_has_records(), (string) $answer);
 
     if ($state === 'question') {
-        return $told('question', lang('This shop has orders or balances, so a change of the base currency is asked about first. In Commerce › Currencies open the currency, switch Base on and save it there.'), $change);
+        return $told('question', lang('This shop has orders or balances, so a change of the base currency is asked about first. In Shipping › All Currencies open the currency, switch Base on and save it there.'), $change);
     }
 
     if ($state !== 'move') {

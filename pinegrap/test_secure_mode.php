@@ -173,11 +173,11 @@ if (!$direct_tls && !$proxy_tls) {
     $title   = str_replace('{var:1}', $peer, tsm_lang('SSL is terminated by a proxy at {var:1}.'));
 
     if ($peer_offer['entries']) {
-        $summary = str_replace('{var:1}', implode(', ', $peer_offer['entries']), tsm_lang('Your browser has a secure connection to the proxy, which forwards the request to this server over plain HTTP. Secure Mode works once this proxy is listed under Settings > Firewall > Trusted Proxies; the Firewall screen offers to list {var:1} when you turn Secure Mode on. This page reads no site settings, so it cannot tell whether the proxy is listed already.'));
+        $summary = str_replace('{var:1}', implode(', ', $peer_offer['entries']), tsm_lang('Your browser has a secure connection to the proxy, which forwards the request to this server over plain HTTP. Secure Mode works once this proxy is listed under Site Settings › Firewall and HTTPS › Trusted proxies; the Firewall screen offers to list {var:1} when you turn Secure Mode on. This page reads no site settings, so it cannot tell whether the proxy is listed already.'));
     } elseif ($peer_offer['kind'] === 'public') {
-        $summary = tsm_lang('Your browser has a secure connection to the CDN or load balancer, which forwards the request to this server over plain HTTP. List it under Settings > Firewall > Trusted Proxies with all of its published address ranges before turning Secure Mode on; Cloudflare is recognised on its own. This page reads no site settings, so it cannot tell whether it is listed already.');
+        $summary = tsm_lang('Your browser has a secure connection to the CDN or load balancer, which forwards the request to this server over plain HTTP. List it under Site Settings › Firewall and HTTPS › Trusted proxies with all of its published address ranges before turning Secure Mode on; Cloudflare is recognised on its own. This page reads no site settings, so it cannot tell whether it is listed already.');
     } else {
-        $summary = tsm_lang('Your browser has a secure connection to the proxy, which forwards the request to this server over plain HTTP. List its address under Settings > Firewall > Trusted Proxies before turning Secure Mode on. This page reads no site settings, so it cannot tell whether the proxy is listed already.');
+        $summary = tsm_lang('Your browser has a secure connection to the proxy, which forwards the request to this server over plain HTTP. List its address under Site Settings › Firewall and HTTPS › Trusted proxies before turning Secure Mode on. This page reads no site settings, so it cannot tell whether the proxy is listed already.');
     }
 
     $verdict = tsm_lang('Turn Secure Mode on from the Firewall settings, which check the proxy against Trusted Proxies before saving.');
@@ -267,11 +267,11 @@ $html_language = tsm_language();
             </li>
             <li>
                 <?php if ($peer_offer['entries']) { ?>
-                    <?php echo tsm_h(str_replace('{var:1}', implode(', ', $peer_offer['entries']), tsm_lang('Or list the proxy under Settings > Firewall > Trusted Proxies: the Firewall screen offers to add {var:1} when you turn Secure Mode on, so no file needs editing.'))); ?>
+                    <?php echo tsm_h(str_replace('{var:1}', implode(', ', $peer_offer['entries']), tsm_lang('Or list the proxy under Site Settings › Firewall and HTTPS › Trusted proxies: the Firewall screen offers to add {var:1} when you turn Secure Mode on, so no file needs editing.'))); ?>
                 <?php } elseif ($peer_offer['kind'] === 'public') { ?>
-                    <?php echo tsm_h(tsm_lang('Or list the CDN or load balancer under Settings > Firewall > Trusted Proxies with all of its published address ranges (Cloudflare is recognised on its own), then turn Secure Mode on.')); ?>
+                    <?php echo tsm_h(tsm_lang('Or list the CDN or load balancer under Site Settings › Firewall and HTTPS › Trusted proxies with all of its published address ranges (Cloudflare is recognised on its own), then turn Secure Mode on.')); ?>
                 <?php } else { ?>
-                    <?php echo tsm_h(tsm_lang('Or list the proxy\'s address under Settings > Firewall > Trusted Proxies, then turn Secure Mode on.')); ?>
+                    <?php echo tsm_h(tsm_lang('Or list the proxy\'s address under Site Settings › Firewall and HTTPS › Trusted proxies, then turn Secure Mode on.')); ?>
                 <?php } ?>
             </li>
         </ol>

@@ -12,7 +12,7 @@ module: design_template_publish
 
 ## What does Publish do with it?
 - The Publish sheet of a design opened from a template and never saved (`sdDesign.styleId` 0) asks `designer/template_setup` and lists what it sets up above the pages under "Publish also sets up the site": one line per switch that this install has and is off.
-- "Publish selected" posts `template_setup` with `run` first, then the save, whatever the set-up answered. The result view lists what was done under "Set up on the site". One Site Log line names the switches.
+- "Publish selected" sends the changed shared components, posts `template_setup` with `run`, then saves, whatever the set-up answered. What was done is said under "Set up on the site": in the result view, or for a first save in the message of the editor it opens (`design-template-replace-order.md`). One Site Log line names the switches.
 - A switch is turned on, never off, through the saver Settings › Features uses (config column or the module's `*_switch_save(true)`). Only a role 0 to 2 user (Features' gate) gets a preview or a run.
 - The sub-action is in `pg_page_cache_panel_sub_actions()` 'dirty': a switch changes site output.
 

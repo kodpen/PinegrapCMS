@@ -1017,7 +1017,7 @@ function ws_change_decision_kinds()
             'gift_card', 'commission', 'cart_quote', 'subscription', 'referral_source', 'currency', 'exchange_rates', 'tax_zone', 'country', 'state',
             'shipping_method', 'shipping_zone', 'arrival_date', 'ship_date_adjustment', 'verified_address',
             // People, customers and accounts.
-            'contact', 'contact_group', 'group_members', 'campaign', 'user', 'erp_account', 'erp_quote', 'erp_invoice',
+            'contact', 'contact_group', 'group_members', 'campaign', 'user', 'erp_account', 'erp_quote', 'erp_invoice', 'erp_make',
             // Calendars and bookings.
             'calendar', 'calendar_day', 'calendar_event', 'event_location', 'booking', 'booking_room', 'booking_needs',
             // The site's content, on its own screens.
@@ -1395,6 +1395,10 @@ function ws_change_reader_name($viewer, $type, $id)
     // By its service and time, never by its customer.
     if ((string) $type === 'booking') {
         return ws_change_allowed($viewer, 'booking', $id) ? ws_ai_agenda_booking_label($id) : '';
+    }
+
+    if ((string) $type === 'erp_make') {
+        return ws_change_allowed($viewer, 'erp_make', $id) ? ws_change_record_name('erp_make', array('id' => $id)) : '';
     }
 
     $record = ws_change_reader_record($viewer, $type, $id);

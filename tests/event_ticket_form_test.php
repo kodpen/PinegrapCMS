@@ -240,6 +240,24 @@ function test_event_ticket_form_the_ticket_and_the_mail_name_the_kind()
 	pg_assert_same(false, strpos(pg_event_ticket_card_html($one), 'Family'));
 }
 
+// "Your order holds 4 tickets": a course with one product beside a boat trip
+// with two kinds is written too, or the lines name 3 of the 4.
+function test_event_ticket_form_the_mail_names_every_ticket_it_counts()
+{
+	$rows = array(1 => array('calendar_event_id' => 1), 2 => array('calendar_event_id' => 2), 3 => array('calendar_event_id' => 2));
+	$boat = function ($event_id) {
+		return $event_id === 2;
+	};
+	$none = function () {
+		return false;
+	};
+
+	pg_assert_same(array(1, 2, 3), array_keys(pg_event_ticket_lines_named($rows, $boat, true)), 'beside a count: all');
+	pg_assert_same(array(2, 3), array_keys(pg_event_ticket_lines_named($rows, $boat, false)), 'the order page: those with kinds');
+	pg_assert_same(array(), pg_event_ticket_lines_named($rows, $none, true), 'one product each: the mail it had');
+	pg_assert_contains('pg_event_ticket_order_lines($order_id, true)', pg_test_function_source('pg_event_tickets_order_mail'));
+}
+
 // An event with one product: the button and the waiting line, to the byte.
 function test_event_ticket_form_one_product_keeps_its_page()
 {

@@ -1196,7 +1196,7 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['details'] = implode('<br/>', array_map('h', $lines));
 		$display['short']   = lang('EU VAT rates changed');
 		$display['brief']   = h(implode(', ', $lines));
-		$display['url']     = 'settings.php';
+		$display['url']     = 'settings_commerce.php#pgset-store';
 		$display['action']  = $action;
 
 	} elseif ($action == 'zone_whole_country') {

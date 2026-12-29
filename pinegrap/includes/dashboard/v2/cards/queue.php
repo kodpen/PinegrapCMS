@@ -199,10 +199,15 @@ function pg_dashboard_v2_queue_rows($counts, $limit = PG_DASHBOARD_V2_QUEUE_ROWS
     if ($n('invoices', 'count') > 0) {
         $count = $n('invoices', 'count');
         $days = $n('invoices', 'days');
+        // An open line of an opening balance is no invoice: the row then says
+        // documents and leads to the aging report, where no reminder is sent.
+        $lines = $n('invoices', 'lines') > 0;
         $rows[] = $row('erp',
-            lang(array('string' => '{var:1} overdue invoice{suffix:1}', 'vars' => $number($count), 'suffix' => $suffix($count))),
+            $lines
+                ? lang(array('string' => '{var:1} document(s) past due', 'vars' => $number($count)))
+                : lang(array('string' => '{var:1} overdue invoice{suffix:1}', 'vars' => $number($count), 'suffix' => $suffix($count))),
             lang(array('string' => '{var:1} past due, the oldest by {var:2} day{suffix:1}', 'vars' => array($text('invoices', 'owed'), $number($days)), 'suffix' => $suffix($days))),
-            'bad', lang('Remind'), 'erp_invoices.php?filter=overdue&direction=sales');
+            'bad', $lines ? lang('Show') : lang('Remind'), $lines ? 'erp_aging.php?direction=sales' : 'erp_invoices.php?filter=overdue&direction=sales');
     }
 
     if ($n('drafts', 'count') > 0) {
@@ -335,13 +340,14 @@ function pg_dashboard_v2_queue_counts($user)
         );
     }
 
-    // Overdue sales invoices, read as the ERP dashboard's card reads them
-    // (includes/erp/aging.php), for whoever may open the ERP.
+    // Overdue sales invoices and open lines of opening balances, read as the
+    // ERP dashboard's card reads them, for whoever may open the ERP.
     if (defined('ERP_ENABLED') && ERP_ENABLED && (((int) $user['role'] < 3) || !empty($user['manage_erp']))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
-        $overdue = erp_aging_invoices('sales', date('Y-m-d', $now), array('overdue' => true));
+        $overdue = pg_dashboard_v2_queue_overdue(date('Y-m-d', $now));
         $counts['invoices'] = array(
+            'lines' => count(array_filter(array_column($overdue, 'opening_txn_id'))),
             'count' => count($overdue),
             'owed'  => erp_money_out(array_sum(array_column($overdue, 'open_base'))),
             'days'  => empty($overdue) ? 0 : max(array_map('intval', array_column($overdue, 'days'))),
@@ -369,6 +375,22 @@ function pg_dashboard_v2_queue_counts($user)
     }
 
     return $counts;
+}
+
+/**
+ * What customers are late to pay: the overdue sales invoices and the overdue
+ * open lines of the accounts' opening balances.
+ *
+ * @param string $today Y-m-d
+ * @return array erp_opening_lines_joined() rows
+ */
+function pg_dashboard_v2_queue_overdue($today)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+
+    return array_values(array_filter(erp_opening_lines_joined(erp_aging_invoices('sales', $today, array('overdue' => true)), $today), function ($row) {
+        return ((string) $row['direction'] === 'sales') && ((int) $row['days'] > 0);
+    }));
 }
 
 /**

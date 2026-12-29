@@ -49,7 +49,7 @@ if ($_POST) {
             if ($undone['short']) {
                 $place = pg_stock_has_locations() ? (string) pg_stock_location_name(pg_stock_default_location()) : '';
 
-                foreach (erp_stock_shortage_texts($undone['short'], $place, 'erp_stock_counts.php', true) as $stock_warning) {
+                foreach (erp_stock_shortage_texts($undone['short'], $place, 'erp_stock_counts.php', 'make_undone') as $stock_warning) {
                     $liveform->add_warning($stock_warning);
                 }
             }

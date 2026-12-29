@@ -7,8 +7,8 @@ description: Site keeper, the ready duties a person picks at set-up: what each d
 - A chip of step 2 that fills the duties' box with a text the person may change. The keeper still works out the plan from the text; the defaults below are what the text asks for. Owner (2026-12-27): more rather than less, so the list is long and a site picks.
 
 ## Which watch the site?
-- "Watch the site" (every hour, reads only): the site's alerts, pages that answer with an error, forms that stopped arriving, a full disk, a failed backup, a job that did not run. It tells; it mends nothing.
-- "Watch security" (every hour, reads only): `site-keeper-abilities.md`. Emergency steps only where they were allowed.
+- "Watch the site" (every six hours, reads only): the site's alerts, pages that answer with an error, forms that stopped arriving, a full disk, a failed backup, a job that did not run. It tells; it mends nothing.
+- "Watch security" (every six hours, reads only): `site-keeper-abilities.md`. Emergency steps only where they were allowed.
 - "Daily digest" (daily): `site-keeper-digest.md`.
 
 ## Which write and tidy?

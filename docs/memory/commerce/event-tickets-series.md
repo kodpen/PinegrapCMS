@@ -30,4 +30,4 @@ module: event_tickets, event_check_in, event_tickets_page
 ## Tests?
 - `tests/event_ticket_series_test.php`; `event_tickets_test.php` (the delete order), `event_tickets_api_test.php` (the export's fields). Not run on a database or a phone when written.
 
-Related: [[event-tickets]], [[event-tickets-check-in]], [[event-tickets-page]], [[event-tickets-api]]
+Related: [[event-tickets]], [[event-tickets-check-in]], [[event-tickets-page]], [[event-tickets-api]], [[event-tickets-series-moved]]

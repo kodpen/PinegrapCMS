@@ -406,9 +406,9 @@ function pg_privacy_inventory()
         // A row a flow added for a form submission goes with it, by its rule;
         // the other rows stay until erased.
         'ws_wtable_rows' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
-            'purpose' => 'Rows of workflow tables', 'ground' => 'legitimate_interest', 'retention' => array('form_submissions', 'until_erased')),
+            'purpose' => 'Rows of Data tables', 'ground' => 'legitimate_interest', 'retention' => array('form_submissions', 'until_erased')),
         'ws_wtable_row_bin' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
-            'purpose' => 'Rows in a workflow table\'s bin', 'ground' => 'legitimate_interest', 'retention' => array('form_submissions', 'until_erased')),
+            'purpose' => 'Rows in a Data table\'s bin', 'ground' => 'legitimate_interest', 'retention' => array('form_submissions', 'until_erased')),
         'ws_wtable_site_people' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Members named on a data table\'s site access', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
         'ws_profiles' => array('categories' => array('identity', 'contact'), 'subjects' => array('staff'),

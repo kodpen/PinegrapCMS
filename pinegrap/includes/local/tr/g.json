@@ -380,7 +380,7 @@
     "GitHub could not be asked for the list of the installed build, so the files were compared with the list this site had, which may be of an older build.": "Kurulu yapının dosya listesi GitHub’dan alınamadı; dosyalar sitedeki eski listeyle karşılaştırıldı, bu liste daha eski bir yapının olabilir.",
     "GitHub could not be reached.": "GitHub'a ulaşılamadı.",
     "GitHub kept the webhooks of these repositories; delete them there under Settings › Webhooks: {var:1}": "GitHub bu depoların webhook'larını sildirmedi; onları depoda Settings › Webhooks altında silin: {var:1}",
-    "GitHub no longer accepts the connected account. Connect it again under Settings › Connections.": "GitHub bağlı hesabı artık kabul etmiyor. Ayarlar › Bağlantılar altında yeniden bağlayın.",
+    "GitHub no longer accepts the connected account. Connect it again under System tools › Connections.": "GitHub bağlı hesabı artık kabul etmiyor. Sistem Araçları › Bağlantılar altında yeniden bağlayın.",
     "GitHub refused the webhook:": "GitHub webhook'u reddetti:",
     "GitHub repositories": "GitHub depoları",
     "GitHub, the documentation, …": "GitHub, dokümantasyon, …",

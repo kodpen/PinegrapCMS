@@ -494,6 +494,7 @@ function pg_explorer_handle_short_link_create($type, $request, $user)
             UNIX_TIMESTAMP())");
 
     $short_link_id = (int) mysqli_insert_id(db::$con);
+    pg_audit_record('create', 'short_links', $short_link_id);
 
     log_activity(lang(array('string' => 'short link ({var:1}) was created', 'vars' => ($short_link_token !== '') ? substr($short_link_token, 0, 6) . '…' : $short_link_name)), $_SESSION['sessionusername']);
 
@@ -561,6 +562,7 @@ function pg_explorer_handle_short_link_rename($type, $request, $user)
         $short_link_sql_answer .= $short_link_column . " = '" . e($short_link_value) . "', ";
     }
 
+    $audit_before = pg_audit_fetch('short_links', $short_link_row['id']);
     db("UPDATE short_links
         SET name = '" . e($short_link_name) . "',
             " . $short_link_sql_answer . "
@@ -568,6 +570,7 @@ function pg_explorer_handle_short_link_rename($type, $request, $user)
             last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . e($short_link_row['id']) . "'");
 
+    pg_audit_record('update', 'short_links', (int) $short_link_row['id'], $audit_before);
     log_activity(lang(array('string' => 'short link ({var:1}) was renamed', 'vars' => $short_link_name)), $_SESSION['sessionusername']);
 
     respond(array(
@@ -670,6 +673,7 @@ function pg_explorer_handle_short_link_update($type, $request, $user)
         $short_link_sql_answer .= $short_link_column . " = '" . e($short_link_value) . "',";
     }
 
+    $audit_before = pg_audit_fetch('short_links', $short_link_row['id']);
     db("UPDATE short_links
         SET " . $short_link_sql_name . $short_link_sql_answer . "
             destination_type = '" . e($short_link_read['type']) . "',
@@ -691,6 +695,8 @@ function pg_explorer_handle_short_link_update($type, $request, $user)
 
         db("UPDATE short_links SET expires_at = '" . (time() + $short_link_renew) . "' WHERE id = '" . e($short_link_row['id']) . "'");
     }
+
+    pg_audit_record('update', 'short_links', (int) $short_link_row['id'], $audit_before);
 
     // The log says what the link is called now, not what it was: the
     // name is the address, and the old one no longer answers.
@@ -768,6 +774,10 @@ function pg_explorer_handle_short_link_duplicate($type, $request, $user)
             FROM short_links
             WHERE id = '" . e($short_link_row['id']) . "'");
 
+        $short_link_copy_id = (int) mysqli_insert_id(db::$con);
+        pg_audit_record('create', 'short_links', $short_link_copy_id);
+        pg_audit_copied('short_links', $short_link_copy_id, (int) $short_link_row['id']);
+
         $short_link_made[] = $short_link_name;
 
         log_activity(lang(array('string' => 'short link ({var:1}) was created', 'vars' => $short_link_name)), $_SESSION['sessionusername']);
@@ -805,7 +815,9 @@ function pg_explorer_handle_short_link_delete($type, $request, $user)
         // the way it always went.
         if (pg_short_link_recycle_ready() == false) {
 
+            $audit_before = pg_audit_fetch('short_links', $short_link_row['id']);
             db("DELETE FROM short_links WHERE id = '" . e($short_link_row['id']) . "'");
+            pg_audit_record('delete', 'short_links', (int) $short_link_row['id'], $audit_before);
 
             $short_link_deleted++;
 

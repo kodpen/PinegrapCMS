@@ -15,4 +15,7 @@ description: The ERP row's overdue count in the main menu, and the Workspace's s
 - The amount is in the base currency: of each booked `grand_total_base` the share still open in the invoice's own currency, less settlements and live returns dated up to today (the aging's `open_base`, `erp_aging_open_base()`).
 - Before, the Workspace counted an invoice returned in full as overdue, skipped one with no due date, and summed `grand_total - paid_total` across currencies. Test: `tests/erp_overdue_badge_test.php`.
 
-Related: docs/memory/ui/main-menu-counts.md, docs/memory/erp/erp-aging-and-due-date.md
+## Are the open lines of an opening balance counted?
+- Yes, in both figures: `pg_erp_overdue_lines_from_sql()` adds them by their due date, and the menu entry then opens the aging report, which shows them (`erp-opening-lines-overdue.md`). On 60,000 ledger rows the added part read 4 of them, through `idx_document`.
+
+Related: docs/memory/erp/erp-opening-lines-overdue.md, docs/memory/ui/main-menu-counts.md, docs/memory/erp/erp-aging-and-due-date.md

@@ -246,8 +246,10 @@ if (!$_POST) {
         $reserved_orders = pg_calendar_event_orders_reserved($liveform->get_field_value('id'));
         
         // delete calendar event
+        $audit_before = pg_audit_fetch('calendar_events', $liveform->get_field_value('id'));
         $query = "DELETE FROM calendar_events WHERE id = ?";
         $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
+        pg_audit_record('delete', 'calendar_events', (int) $liveform->get_field_value('id'), $audit_before);
         
         // delete calendar event exceptions if any exist
         $query = "DELETE FROM calendar_event_exceptions WHERE calendar_event_id = ?";
@@ -370,6 +372,10 @@ if (!$_POST) {
         // series starts with the first instance left.
         $waiting_messages = pg_calendar_event_messages_waiting($liveform->get_field_value('id'));
 
+        // So do the door's entries of a series, which are kept by date number.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_checkins_moved.php');
+        $entered_days = pg_event_checkins_before($liveform->get_field_value('id'));
+
         // A removed instance is stored by its number in the series: when the
         // instances move to other days, the numbers would remove other days,
         // so they are cleared. A new clock time keeps them.
@@ -422,6 +428,7 @@ if (!$_POST) {
         $kinds_before = pg_calendar_event_form_kinds_stored($liveform->get_field_value('id'));
 
         // update calendar event
+        $audit_before = pg_audit_fetch('calendar_events', $liveform->get_field_value('id'));
         $query =
             "UPDATE calendar_events
             SET
@@ -496,6 +503,7 @@ if (!$_POST) {
 
         pg_calendar_event_form_kinds_save($liveform, $liveform->get_field_value('id'), $kinds_before) or output_error('Query failed.');
         pg_calendar_event_messages_follow($liveform->get_field_value('id'), $waiting_messages);
+        pg_event_checkins_follow($liveform->get_field_value('id'), $entered_days);
         
         foreach ($calendars as $calendar) {
             if (validate_calendar_access($calendar['id']) == true) {
@@ -611,6 +619,8 @@ if (!$_POST) {
         // Translate on save: the event's texts go to the engine.
         pg_tr_owner_auto_saved('calendar_event', (int) $liveform->get_field_value('id'), (int) $user['id']);
 
+        pg_audit_record('update', 'calendar_events', (int) $liveform->get_field_value('id'), $audit_before);
+        pg_audit_words_saved('calendar_events', (int) $liveform->get_field_value('id'), array('short_description', 'full_description'));
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('Event'), $liveform->get_field_value('name') ) )), $_SESSION['sessionusername']);
 
 

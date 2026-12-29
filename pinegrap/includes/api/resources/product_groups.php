@@ -573,6 +573,8 @@ function api_product_groups_update($params) {
 		// Every field above feeds the meta half of the SEO score.
 		$set[] = "seo_analysis_current = '0'";
 
+		$audit_before = pg_audit_fetch('product_groups', $id);
+
 		api_exec("UPDATE product_groups SET " . implode(', ', $set) . ",
 				user = '" . (int)$app['owner']['id'] . "',
 				timestamp = UNIX_TIMESTAMP()
@@ -584,6 +586,8 @@ function api_product_groups_update($params) {
 			pg_product_group_pictures_more_save($id, $images, array('api' => true));
 
 		}
+
+		pg_audit_record('update', 'product_groups', $id, $audit_before);
 
 	}
 
@@ -840,6 +844,8 @@ function api_product_groups_create($params) {
 		pg_product_group_pictures_save($id, $images, array('api' => true));
 
 	}
+
+	pg_audit_record('create', 'product_groups', $id);
 
 	log_activity(lang(array(
 		'string' => 'Product group ({var:1}) was added through the API by the application {var:2} (key {var:3}).',
@@ -1229,6 +1235,8 @@ function api_product_groups_variant_sets_create($params) {
 
 	}
 
+	pg_audit_record('create', 'product_groups', (int)$created['group_id']);
+
 	foreach ($created['product_ids'] as $product_id) {
 
 		pg_audit_record('create', 'products', (int)$product_id);
@@ -1548,6 +1556,8 @@ function api_product_groups_delete($params) {
 
 		api_dry_run_stop('recycled', 'product_group', array('id' => $id, 'name' => $group['name']));
 
+		$audit_before = pg_audit_fetch('product_groups', $id);
+
 		// The statements every panel screen writes when it bins a group. The
 		// group alone: one with groups inside it was refused above.
 		foreach (pg_catalog_bin_statements('product_group', $id, array($id), (int)$group['parent_id'], (int)$app['owner']['id']) as $statement) {
@@ -1555,6 +1565,8 @@ function api_product_groups_delete($params) {
 			api_exec($statement);
 
 		}
+
+		pg_audit_record('recycle', 'product_groups', $id, $audit_before);
 
 		log_activity(lang(array(
 			'string' => 'Product group ({var:1}) was moved to the Recycle Bin through the API by the application {var:2} (key {var:3}).',
@@ -1568,6 +1580,8 @@ function api_product_groups_delete($params) {
 	}
 
 	api_dry_run_stop('deleted', 'product_group', array('id' => $id, 'name' => $group['name']));
+
+	$audit_before = pg_audit_fetch('product_groups', $id);
 
 	$pages = api_product_group_clouds($id, true);
 
@@ -1583,6 +1597,8 @@ function api_product_groups_delete($params) {
 		update_tag_cloud_keywords_for_search_results_page_product_group($page['page_id'], $page['product_group_id']);
 
 	}
+
+	pg_audit_record('delete', 'product_groups', $id, $audit_before);
 
 	log_activity(lang(array(
 		'string' => 'Product group ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',
