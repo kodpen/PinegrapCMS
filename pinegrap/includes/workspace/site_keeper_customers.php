@@ -280,7 +280,7 @@ function ws_keeper_customer_record($record, $type)
     $fields = array_flip(ws_keeper_customer_kinds()[$type]);
     // A document's name is its number; any other's may be a person's.
     $out = in_array($type, array('order', 'invoice', 'erp_invoice', 'erp_quote', 'waybill', 'label'), true) ? array_intersect_key($record, array('name' => true)) : array();
-    $out += array_intersect_key($record, array_flip(array('tag', 'status', 'number', 'order_number', 'placed', 'total', 'orders', 'spent', 'lines', 'lines_note', 'can_now', 'error')));
+    $out += array_intersect_key($record, array_flip(array('tag', 'status', 'number', 'order_number', 'placed', 'ship_by', 'total', 'orders', 'spent', 'lines', 'lines_note', 'can_now', 'error')));
 
     foreach (array('fields', 'details') as $part) {
         if (is_array($record[$part] ?? null)) {

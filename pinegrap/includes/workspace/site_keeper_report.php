@@ -571,11 +571,19 @@ function ws_keeper_report_sentences($lines, $codes, $numbers)
             $name = ws_assist_told_kind_said(explode(':', $line['about'])[1] ?? '');
         }
 
-        $groups[$line['code']]['count'] = ($groups[$line['code']]['count'] ?? 0) + $line['count'];
+        // How many records wait is the whole number: one that is named beside
+        // it is among them.
+        if (($line['id'] === 0) && in_array($line['code'], array('payment_failed', 'order_unpaid', 'order_late', 'stock_low', 'form_unread', 'comment_waiting'), true)) {
+            $groups[$line['code']]['whole'] = max($groups[$line['code']]['whole'] ?? 0, $line['count']);
+        } else {
+            $groups[$line['code']]['count'] = ($groups[$line['code']]['count'] ?? 0) + $line['count'];
+        }
+
         $groups[$line['code']]['names'][] = $name;
     }
 
     foreach ($groups as $code => $group) {
+        $group['count'] = max($group['count'] ?? 0, $group['whole'] ?? 0);
         $names = array_slice(array_values(array_unique(array_filter($group['names'], 'strlen'))), 0, WS_KEEPER_REPORT_NAMES_MAX);
         $out[] = $codes[$code] . (($group['count'] > 1) ? ' (' . pg_format_number($group['count'], 0) . ')' : '')
             . ($names ? ': ' . implode(', ', $names) . (($group['count'] > count($names)) ? ', …' : '') : '');

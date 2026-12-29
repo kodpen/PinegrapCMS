@@ -2110,7 +2110,12 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
             }
         }
 
-        $out['where'] .= ' AND (' . prepare_sql_operation($operator, $operand_1, $operand_2) . ')';
+        // A record without the number is neither below nor above one: its
+        // empty text would be compared as 0.
+        $answered = ($number_field && in_array($operator, $size_operators, true) && is_numeric($operand_2))
+            ? "IFNULL(" . $operand_1 . ", '') != '' AND " : '';
+
+        $out['where'] .= ' AND (' . $answered . prepare_sql_operation($operator, $operand_1, $operand_2) . ')';
     }
 
     return $out;

@@ -51,6 +51,7 @@ function functions_manifest_load_test_out()
 		'widgets_menu', 'widgets_order_form', 'widgets_order_preview', 'widgets_parts_forms',
 		'widgets_photo_gallery', 'widgets_shipping_address', 'widgets_shipping_method', 'widgets_starters',
 		'widgets_tag_cloud', 'widgets_wishlist',
+		'subscription_change', 'subscription_change_account',
 	);
 }
 

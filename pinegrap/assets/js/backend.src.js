@@ -8276,6 +8276,7 @@ function change_email_campaign_profile_action() {
         case 'subscription_failed':
         case 'subscription_cancelled':
         case 'subscription_price_changed':
+        case 'subscription_updated':
             $('#subscription_fields_row').addClass('show');
             $('#standard_schedule_period_and_base').addClass('show');
             break;

@@ -175,7 +175,7 @@ StyleDesigner.definePart('pages', function (K) {
     function _pwRowHtml(r, idx) {
         var h = state.host;
         var cls = 'sd-pw-row' + (r.active ? ' sd-pw-current' : '') + (r.locked ? ' sd-pw-locked' : '');
-        return '<div class="' + cls + '" role="option" id="sd-pw-row-' + idx + '" data-i="' + idx + '" data-key="' + esc(r.key) + '"' +
+        return '<div class="' + cls + '" role="option" id="sd-pw-row-' + idx + '"' + (r.openForm ? ' aria-describedby="sd-pw-open-' + idx + '"' : '') + ' data-i="' + idx + '" data-key="' + esc(r.key) + '"' +
                (r.locked ? ' aria-disabled="true"' : '') +
                (h.canMove() && !r.locked ? ' draggable="true"' : '') + '>' +
                '<span class="sd-pw-dirty"' + (r.dirty ? ' title="' + esc(_sdT('Unsaved Changes')) + '"' : '') + ' aria-hidden="true"></span>' +
@@ -186,11 +186,21 @@ StyleDesigner.definePart('pages', function (K) {
                    (r.holder ? '<span class="sd-pw-holder"><span class="bi bi-lock" aria-hidden="true"></span>' + esc(_sdT('Open for editing by {name}').replace('{name}', function () { return r.holder; })) + '</span>' : '') +
                    (r.draft ? '<span class="sd-tab-draft-badge">' + esc(_sdT('Draft')) + '</span>' : '') +
                    (r.badge || '') +
-                   (r.coll ? '<span class="bi bi-lock sd-pw-lock" title="' + esc(_sdT('Closed to visitors')) + '" aria-label="' + esc(_sdT('Closed to visitors')) + '"></span>' : '') +
+                   (r.coll && !r.openForm ? '<span class="bi bi-lock sd-pw-lock" title="' + esc(_sdT('Closed to visitors')) + '" aria-label="' + esc(_sdT('Closed to visitors')) + '"></span>' : '') +
                    (r.locked ? '<span class="bi bi-lock-fill sd-pw-lock" aria-hidden="true"></span>' : '') +
                    '<kbd class="sd-pw-enter" aria-hidden="true">Enter</kbd>' +
                '</span>' +
                (r.locked ? '' : '<button type="button" class="sd-pw-more" data-more="' + esc(r.key) + '" title="' + esc(_sdT('Page options')) + '" aria-label="' + esc(_sdT('Page options')) + '"><span class="bi bi-three-dots-vertical" aria-hidden="true"></span></button>') +
+               '</div>' + (r.openForm ? _pwOpenFormHtml(r, idx) : '');
+    }
+
+    // Under a collection whose own page visitors can open: the line saying
+    // so and, for whom may edit the page, the press that moves it into the
+    // collections' private folder.
+    function _pwOpenFormHtml(r, idx) {
+        return '<div class="sd-pw-open"><span class="bi bi-unlock" aria-hidden="true"></span>' +
+               '<span class="sd-pw-open-text" id="sd-pw-open-' + idx + '">' + esc(_sdT('Visitors can open the form of the page “{page}”.').replace('{page}', function () { return r.name || _sdT('New Page'); })) + '</span>' +
+               (state.host.canCloseForm() && !r.locked ? '<button type="button" class="sd-pw-open-btn" data-close-form="' + esc(r.key) + '">' + esc(_sdT('Move to the private folder')) + '</button>' : '') +
                '</div>';
     }
 
@@ -594,6 +604,15 @@ StyleDesigner.definePart('pages', function (K) {
             if (b) { var g = b.getAttribute('data-fold'); state.folded[g] = !state.folded[g]; _pwDraw(); input.focus(); return; }
             b = t.closest('[data-rest]');
             if (b) { state.more[b.getAttribute('data-rest')] = true; _pwDraw(); input.focus(); return; }
+            b = t.closest('[data-close-form]');
+            if (b) {
+                b.disabled = true;
+                h.closeForm(b.getAttribute('data-close-form'), function (ok) {
+                    if (state.win !== win) return;
+                    if (ok) { _pwDraw(); input.focus({ preventScroll: true }); } else b.disabled = false;
+                });
+                return;
+            }
             b = t.closest('[data-more]');
             if (b) { e.stopPropagation(); _pwRowMenu(b.getAttribute('data-more'), b); return; }
             var row = t.closest('.sd-pw-row');

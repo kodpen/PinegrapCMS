@@ -274,3 +274,47 @@ function test_designer_pages_window_content_tab_wiring()
 	pg_assert_true(strpos($host, "openPreview();\n") !== false && strpos($host, "_sdRecEdit.want = { node: '', record: parseInt(id, 10) || 0 };") > strpos($host, 'openPreview();'), 'the Preview opens and the switch turns on for that record');
 	pg_assert_true(strpos($host, '.holds(_sdPvAsChoice())') !== false, 'unsaved record changes are asked about first');
 }
+
+// Which collections the window says a line beside: the page on the site, in
+// a folder whose access lets visitors in, by the editor's own functions.
+function test_designer_pages_window_open_collection()
+{
+	$res = designer_pages_window_run('style_designer.src.js', array('_pgCollFormOpen'),
+		'function P(coll, draft) { return { page_draft: draft || 0, formSettings: { collection: coll } }; }' . "\n"
+		. 'console.log(JSON.stringify({ pub: _pgCollFormOpen(P(1), "public"), guest: _pgCollFormOpen(P(1), "guest"), reg: _pgCollFormOpen(P(1), "registration"),'
+		. ' member: _pgCollFormOpen(P(1), "membership"), priv: _pgCollFormOpen(P(1), "private"), unknown: _pgCollFormOpen(P(1), ""),'
+		. ' draft: _pgCollFormOpen(P(1, 1), "public"), form: _pgCollFormOpen(P(0), "public"), none: _pgCollFormOpen({ page_draft: 0 }, "public") }));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('pub' => true, 'guest' => true, 'reg' => true, 'member' => false, 'priv' => false, 'unknown' => false, 'draft' => false, 'form' => false, 'none' => false),
+		$res, 'a collection on the site in a public, guest or registration folder has the line; a members\' or private folder, a folder not known, a draft and an ordinary form have none');
+}
+
+// The line itself: it names the page, takes the lock's place and offers the
+// move only where the person may make it.
+function test_designer_pages_window_open_collection_line()
+{
+	$res = designer_pages_window_run('style_designer_pages.js', array('_pwRowHtml', '_pwOpenFormHtml'),
+		'var may = true, state = { host: { canMove: function () { return false; }, canCloseForm: function () { return may; } } };' . "\n"
+		. 'function _sdT(s) { return s; } function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }' . "\n"
+		. 'function R(open, locked) { return { key: "p7", name: "a<b", address: "/a", coll: true, openForm: open, locked: !!locked }; }' . "\n"
+		. 'var out = { open: _pwRowHtml(R(true), 3), closed: _pwRowHtml(R(false), 3), locked: _pwRowHtml(R(true, true), 3) }; may = false; out.may = _pwRowHtml(R(true), 3);' . "\n"
+		. 'console.log(JSON.stringify(out));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_contains('Visitors can open the form of the page “a&lt;b”.', $res['open'], 'the line names the page');
+	pg_assert_contains('aria-describedby="sd-pw-open-3"', $res['open'], 'the row is described by its line');
+	pg_assert_contains('data-close-form="p7"', $res['open'], 'the press moves this page alone');
+	pg_assert_true(strpos($res['open'], 'Closed to visitors') === false, 'no lock beside the line');
+	pg_assert_contains('Closed to visitors', $res['closed'], 'a closed collection keeps its lock');
+	pg_assert_true(strpos($res['closed'], 'sd-pw-open') === false, 'and has no line');
+	pg_assert_true(strpos($res['locked'], 'data-close-form') === false, 'a page the person may not edit has the line alone');
+	pg_assert_contains('Visitors can open', $res['may'], 'the line stays for a person who may not move the page');
+	pg_assert_true(strpos($res['may'], 'data-close-form') === false, 'without the press');
+}

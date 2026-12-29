@@ -3702,7 +3702,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That message could not be found.'));
             }
 
-            $result = ws_check_set($viewer, $message, (int) ($request['item'] ?? -1), !empty($request['checked']));
+            $result = ws_check_set($viewer, $message, ws_checklist_item_now((string) $message['body'], (int) ($request['item'] ?? -1), (string) ($request['mark'] ?? '')), !empty($request['checked']));
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
@@ -3720,7 +3720,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That message could not be found.'));
             }
 
-            $result = ws_checklist_item_task($viewer, $message, (int) ($request['item'] ?? -1));
+            $result = ws_checklist_item_task($viewer, $message, ws_checklist_item_now((string) $message['body'], (int) ($request['item'] ?? -1), (string) ($request['mark'] ?? '')));
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
@@ -3940,7 +3940,7 @@ function ws_handle_action($action, $request)
             ));
 
             return $result['ok']
-                ? ws_action_ok(array('message_id' => $result['message_id'], 'approval_id' => $result['approval_id']))
+                ? ws_action_ok(array('message_id' => $result['message_id'], 'approval_id' => $result['approval_id'], 'unsent' => implode(', ', $result['unsent'])))
                 : ws_action_error($result['error'], $result['field']);
 
         // A customer asked from a task's drawer, and a new link for somebody
@@ -6360,13 +6360,19 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array('check' => ws_task_handover($viewer, $task, $fields['assignees'] ?? array())));
 
         case 'ws_task_save':
-            $fields = ws_action_task_fields($request);
             $task_id = (int) ($request['task_id'] ?? 0);
             $current = ($task_id > 0) ? ws_task($task_id) : null;
 
             if (($task_id > 0) && (!$current || !ws_can_see_task($viewer, $current))) {
                 return ws_action_error(lang('That task could not be found.'));
             }
+
+            // Only what the person changed on the form is written.
+            if ($current) {
+                $request = ws_task_form_request($request, ws_task_assignee_ids($task_id), ws_task_form_refs($task_id));
+            }
+
+            $fields = ws_action_task_fields($request);
 
             // Files just posted for the task: their tags go at the end of the
             // description as it is stored now, so words somebody changed
@@ -6546,7 +6552,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
-            $result = ws_task_check_set($viewer, $task, (int) ($request['item'] ?? -1), !empty($request['checked']));
+            $result = ws_task_check_set($viewer, $task, ws_checklist_item_now((string) $task['description'], (int) ($request['item'] ?? -1), (string) ($request['mark'] ?? '')), !empty($request['checked']));
 
             return $result['ok'] ? ws_action_ok(array('task' => ws_task_detail($viewer, ws_task($task['id'])))) : ws_action_error($result['error']);
 
@@ -6570,7 +6576,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
-            $result = ws_subtask_create($viewer, $task, (int) ($request['item'] ?? -1));
+            $result = ws_subtask_create($viewer, $task, ws_checklist_item_now((string) $task['description'], (int) ($request['item'] ?? -1), (string) ($request['mark'] ?? '')));
 
             return $result['ok'] ? ws_action_ok(array('task' => ws_task_detail($viewer, ws_task($task['id'])), 'task_id' => $result['task_id'])) : ws_action_error($result['error']);
 
@@ -7138,6 +7144,13 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array('conflicts' => ws_conflicts($viewer, $from, $to, ws_agent_channel_mode($request['agent_channels'] ?? ''))));
 
         case 'ws_event_save':
+            $event = isset($request['was']) ? db_item("SELECT * FROM ws_events WHERE id = '" . (int) ($request['id'] ?? 0) . "'") : null;
+
+            // What the form left as it opened keeps what is stored now.
+            if (is_array($event)) {
+                $request = ws_event_form_request($request, ws_event_form_stored($event, ws_event_named_ids($event['id'])));
+            }
+
             $result = ws_event_save($viewer, $request);
 
             return $result['ok'] ? ws_action_ok(array('event_id' => $result['event_id'])) : ws_action_error($result['error'], $result['field']);
@@ -7209,9 +7222,9 @@ function ws_handle_action($action, $request)
 
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
 
-            $result = ws_meeting_note_transfer($viewer, $note, $channel, (array) ($request['decisions'] ?? array()), (array) ($request['actions'] ?? array()));
+            $result = ws_meeting_note_bring($viewer, (int) $note['id'], $channel, (array) ($request['decisions'] ?? array()), (array) ($request['actions'] ?? array()), (string) ($request['seen'] ?? ''));
 
-            return $result['ok'] ? ws_action_ok($result) : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok($result) : ws_action_error($result['error'], empty($result['changed']) ? '' : 'changed_meanwhile');
 
         case 'ws_call_start':
         case 'ws_call_join':

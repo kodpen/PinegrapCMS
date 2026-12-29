@@ -123,6 +123,7 @@ function ws_ai_nk_kinds()
         'right'    => '',
         'tag'      => '',
         'scope'    => $scopes['note_word']['scopes'][0],
+        'words'    => array('word document', 'word file', 'word dosya', 'word belge', 'word doküman'),
         'table'    => 'ws_notes',
         'actions'  => array('create'),
         'required' => array('channel_id'),

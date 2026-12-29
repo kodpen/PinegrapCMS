@@ -434,8 +434,8 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 	$out = site_keeper_after_web_test_calls('
 		foreach (json_decode(' . var_export(json_encode($calls), true) . ', true) as $name => $one) { $knows(array()); $source(); $before = $open(); $said = $call($one[0], $one[1]); $out[$name] = array($before, $said, $open()); }
 		$knows(array()); $source(); $call("find_photos", array("q" => "lamp")); $out["photos"] = $open();
-		$knows(array()); $duty["mcp"] = array(array("name" => "Finder")); $source(); $call("read_outside_source", array("source" => "list")); $out["names a server"] = $open();
-		$knows(array()); $duty["mcp"] = array(); $duty["after_web"] = false; $source(); $out["no right"] = $call("search_records", array("type" => "form"));');
+		$knows(array()); $duty["mcp"] = array(array("name" => "Finder")); $duty["services"] = array(2); $source(); $call("read_outside_source", array("source" => "list")); $out["names a server"] = $open();
+		$knows(array()); $duty["services"] = array(); $source(); $call("read_outside_source", array("source" => "list")); $out["waits"] = $open(); $knows(array()); $duty["mcp"] = array(); $duty["after_web"] = false; $source(); $out["no right"] = $call("search_records", array("type" => "form"));');
 
 	if ($out === null) {
 		return;
@@ -447,6 +447,7 @@ function test_site_keeper_after_web_each_other_reading_closes_it()
 
 	pg_assert_same(true, $out['photos'], 'a photo by its number');
 	pg_assert_same(false, $out['names a server'], 'a list with a server\'s own words');
+	pg_assert_same(true, $out['waits'], 'a server without its tick is not in the list');
 	pg_assert_same(null, $out['no right'], 'a duty without the right reads as before');
 }
 
@@ -457,6 +458,7 @@ function test_site_keeper_after_web_a_draft_that_stays_says_why()
 	pg_assert_same(lang(array('string' => 'It stays a draft and is not on the site: {var:1}', 'vars' => 'My statement is required.')), ws_keeper_after_web_stays_said('changes[0]: My statement is required.'));
 	pg_assert_same(lang('It stays a draft and is not on the site.'), ws_keeper_after_web_stays_said(''));
 	pg_assert_contains('ws_keeper_after_web_stays(', pg_test_function_source('ws_keeper_after_web_follow'));
+	pg_assert_contains('$config[\'second_given\'][(int) $row[\'id\']] = ', pg_test_function_source('ws_keeper_after_web_follow'), 'the yes for the draft goes on with what the check was given');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_card.php');
 	$row = function ($error, $sees) {

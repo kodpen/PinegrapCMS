@@ -551,10 +551,14 @@
                 rule: rule,
                 closes_date: date.value,
                 closes_time: time.value || '18:00'
-            }).then(function () {
+            }).then(function (data) {
                 send.disabled = false;
                 h.hideOffcanvas(node);
                 view.sync(true);
+
+                if (data && data.unsent) {
+                    h.toast(t('tap_unsent', data.unsent), 'warning');
+                }
 
                 if (done) {
                     done();

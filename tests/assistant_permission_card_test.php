@@ -228,7 +228,7 @@ function test_assistant_permission_one_road()
 	}
 
 	sort($found);
-	pg_assert_same(array('assistant.php', 'assistant_permission_card.php', 'designer_ai_permission.php'), $found);
+	pg_assert_same(array('assistant.php', 'assistant_permission_card.php', 'designer_ai_permission.php', 'site_keeper_lacking.php'), $found);
 
 	$door = pg_test_function_source('ws_ai_permission_give');
 	pg_assert_true(strpos($door, 'ws_ai_permission_visible(') < strpos($door, 'GET_LOCK'), 'the card seen first');
@@ -243,6 +243,12 @@ function test_assistant_permission_one_road()
 	$panel = assistant_permission_test_source('includes/panel/assistant.php');
 	$panel = substr($panel, strpos($panel, 'function pg_panel_assistant_permission_give('));
 	pg_assert_true(strpos($panel, 'validate_token()') < strpos($panel, 'ws_ai_permission_give('));
+	pg_assert_true(strpos($panel, 'validate_token()') < strpos($panel, 'ws_keeper_lacking_give('));
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lacking.php');
+	$keeper = pg_test_function_source('ws_keeper_lacking_give');
+	pg_assert_true(strpos($keeper, 'ws_site_keeper_may($viewer)') < strpos($keeper, 'pg_assistant_permission_give('));
+	pg_assert_contains('ws_keeper_ready_scopes($duty), $app)', $keeper, 'the permissions are the duty\'s, not the request\'s');
 }
 
 // Each window draws the one card.

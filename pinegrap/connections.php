@@ -1403,8 +1403,13 @@ if ($_POST) {
 
 				if (!$liveform->check_form_errors()) {
 
-					if (erp_edoc_credentials_save($edoc_code, $edoc_page['posted'], $edoc_page['cleared'])) {
+					if (erp_edoc_credentials_save($edoc_code, $edoc_page['posted'], $edoc_page['cleared'], $edoc_aside)) {
 						$liveform->add_notice(lang(array('string' => 'The {var:1} settings were saved.', 'vars' => h($edoc_label))));
+
+						if ($edoc_aside > 0) {
+							$liveform->add_warning(lang(array('string' => 'This connection works in another company of {var:1} than before. The customer and supplier cards kept from the earlier one ({var:2}) were set aside, so no invoice is put on them. Read the cards again on the Account sync screen.', 'vars' => array(h($edoc_label), (int) $edoc_aside))));
+						}
+
 						log_activity(lang(array('string' => 'changed the {var:1} connection', 'vars' => $edoc_label)), $_SESSION['sessionusername']);
 					} else {
 						$liveform->add_error(lang('The database has not been upgraded yet. Run the software update first.'));
@@ -5982,10 +5987,11 @@ if (($page_id !== '') && (pg_connections_screen_mcp_connector($page_id) !== '') 
 // How the write or the sign-in that brought the person back here ended,
 // for the return to the card that led here: a Save that went through
 // (saved=), or a Connect (connect.php's message, an MCP connector's
-// sign-in). A refusal, or a Paraşüt company that could not be read, stays.
+// sign-in). A refusal, a warning to be read, or a Paraşüt company that
+// could not be read, stays.
 $back_done = '';
 
-if (is_array($back) && !$liveform->check_form_errors()) {
+if (is_array($back) && !$liveform->check_form_errors() && !$liveform->get_warning_messages()) {
 
 	if (!empty($_GET['saved'])) {
 		$back_done = 'saved';
@@ -5997,7 +6003,7 @@ if (is_array($back) && !$liveform->check_form_errors()) {
 
 }
 
-$liveform_messages = $liveform->output_errors() . $liveform->output_notices();
+$liveform_messages = $liveform->get_messages();
 
 $messages = '
 	<div class="row"><div class="col-12">

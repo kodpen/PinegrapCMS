@@ -296,10 +296,11 @@ function ws_keeper_wake_brief($job, &$told)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_proof.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_posts.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_after_web.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $posts = ws_keeper_posts_brief($job, $duty, time()) . ws_keeper_after_web_said($duty);
     $told = ws_keeper_told_add($told, ws_keeper_wake_said(array('note' => '', 'page' => '', 'common' => ''), $woke, '', $day, $news, $settings) . $posts . "\n" . ($config['instruction'] ?? '') . "\n" . date('Y-m-d'), true);
 
-    return ws_keeper_wake_said(ws_keeper_wake_given($job), $woke, $stood, $day, $news, $settings, date('Y-m-d H:i', (int) $job['created_at'])) . $posts;
+    return ws_keeper_wake_said(ws_keeper_wake_given($job), $woke, $stood, $day, $news, $settings, date('Y-m-d H:i', (int) $job['created_at'])) . $posts . ws_keeper_services_brief($job, $duty);
 }
 
 // ----------------------------------------------------------------------------
@@ -583,6 +584,8 @@ function ws_keeper_tool_run($row, &$state, $name, $args)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_twins.php');
         $beside = ws_keeper_drafts_beside($name, $args);
         $result += ($beside !== '') ? array('draft_there' => $beside) : array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_second_facts.php');
+        ws_keeper_facts_shown_keep($job_id, ws_keeper_facts_shown($name, (array) $args, $result), isset($result['listed']));
     }
 
     $types = ws_change_types();

@@ -247,6 +247,34 @@ function ws_guest_link_choice_error($mode, $duration, $durations)
 }
 
 /**
+ * The line a room gets with a guest's link. A channel of the team says who
+ * it is shared with once; another link for the same guest is a new link. Pure.
+ *
+ * @param int   $user_id who gives the link
+ * @param array $guest
+ * @param bool  $shared  a channel of the team, not a room of the guest's own
+ * @param bool  $again   the channel is shared with this guest already
+ * @param int   $expires when a timed link ends, 0 for a one-time link
+ * @return string
+ */
+function ws_guest_link_line($user_id, $guest, $shared, $again, $expires)
+{
+    $vars = array('<@user:' . (int) $user_id . '>', (string) $guest['name']);
+
+    if ($shared && !$again) {
+        $vars[] = ws_guest_reads_only($guest) ? lang('to read only') : lang('to read and write');
+
+        return ($expires > 0)
+            ? lang(array('string' => '{var:1} shared this channel with {var:2} ({var:3}), with a link valid until {var:4}', 'vars' => array_merge($vars, array(pg_short_time_text($expires)))))
+            : lang(array('string' => '{var:1} shared this channel with {var:2} ({var:3}), with a one-time link', 'vars' => $vars));
+    }
+
+    return ($expires > 0)
+        ? lang(array('string' => '{var:1} gave {var:2} a new link, valid until {var:3}', 'vars' => array_merge($vars, array(pg_short_time_text($expires)))))
+        : lang(array('string' => '{var:1} gave {var:2} a new one-time link', 'vars' => $vars));
+}
+
+/**
  * Gives the guest a new way in. The links given before that are still open
  * are closed: one guest, one link.
  *
@@ -254,9 +282,10 @@ function ws_guest_link_choice_error($mode, $duration, $durations)
  * @param array  $guest
  * @param string $mode     once | timed
  * @param int    $duration seconds, for a timed link
+ * @param bool   $again    the channel is shared with this guest already
  * @return array ok, error, url, link_id
  */
-function ws_guest_link_issue($viewer, $guest, $mode, $duration = 0)
+function ws_guest_link_issue($viewer, $guest, $mode, $duration = 0, $again = false)
 {
     $fail = function ($message) {
         return array('ok' => false, 'error' => $message, 'url' => '', 'link_id' => 0);
@@ -302,17 +331,7 @@ function ws_guest_link_issue($viewer, $guest, $mode, $duration = 0)
     // and whether they may write.
     $room = ws_channel($guest['channel_id']);
 
-    if ($room && !ws_channel_is_guest($room)) {
-        $how = ws_guest_reads_only($guest) ? lang('to read only') : lang('to read and write');
-
-        ws_message_system($guest['channel_id'], ($mode === 'timed')
-            ? lang(array('string' => '{var:1} shared this channel with {var:2} ({var:3}), with a link valid until {var:4}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name'], $how, pg_short_time_text($expires))))
-            : lang(array('string' => '{var:1} shared this channel with {var:2} ({var:3}), with a one-time link', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name'], $how))));
-    } else {
-        ws_message_system($guest['channel_id'], ($mode === 'timed')
-            ? lang(array('string' => '{var:1} gave {var:2} a new link, valid until {var:3}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name'], pg_short_time_text($expires))))
-            : lang(array('string' => '{var:1} gave {var:2} a new one-time link', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name']))));
-    }
+    ws_message_system($guest['channel_id'], ws_guest_link_line($viewer['id'], $guest, $room && !ws_channel_is_guest($room), $again, $expires));
 
     log_activity(lang(array('string' => 'a workspace guest link was made for ({var:1})', 'vars' => (string) $guest['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 
@@ -768,7 +787,7 @@ function ws_channel_share_change($viewer, $channel, $guest_id, $what, $mode = 'o
             db("UPDATE ws_guests SET ended_at = 0, ended_by = 0 WHERE id = '" . (int) $guest['id'] . "'");
         }
 
-        $link = ws_guest_link_issue($viewer, ws_guest($guest['id']), $mode, $duration);
+        $link = ws_guest_link_issue($viewer, ws_guest($guest['id']), $mode, $duration, (int) $guest['ended_at'] === 0);
 
         return array('ok' => $link['ok'], 'error' => $link['error'], 'url' => $link['url']);
     }
@@ -2469,9 +2488,10 @@ function ws_guest_vote($context, $poll_id, $option_ids, $other_text = '', $told 
  * @param int   $message_id
  * @param int   $item
  * @param bool  $checked
+ * @param string $mark  the item's words as its box carries them (ws_checklist_mark())
  * @return array ok, error
  */
-function ws_guest_check($context, $message_id, $item, $checked)
+function ws_guest_check($context, $message_id, $item, $checked, $mark = '')
 {
     $message = db_item("SELECT * FROM ws_messages
         WHERE id = '" . (int) $message_id . "' AND " . ws_guest_message_reach_sql($context['channel']['id'], ws_guest_room_floor($context['channel']['id'])) . "
@@ -2488,7 +2508,7 @@ function ws_guest_check($context, $message_id, $item, $checked)
     }
 
     $items = ws_checklist_items($message['body']);
-    $item = (int) $item;
+    $item = ws_checklist_item_now((string) $message['body'], (int) $item, (string) $mark);
 
     if (!isset($items[$item])) {
         return array('ok' => false, 'error' => lang('That item is no longer in the list.'));
@@ -2579,9 +2599,23 @@ function ws_guest_file_send($context, $message_id, $made_id = 0)
     header('Content-Disposition: ' . ($type['inline'] ? 'inline' : 'attachment') . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name));
     pg_send_nosniff();
     header('Cache-Control: private, max-age=3600');
-    header('Content-Length: ' . filesize($path));
 
-    readfile($path);
+    // A player asks for a sound or a video in parts, and an iPhone plays
+    // nothing that is not answered so (includes/http_range.php).
+    $answer = pg_http_file_answer((string) ($_SERVER['HTTP_RANGE'] ?? ''), (string) ($_SERVER['HTTP_IF_RANGE'] ?? ''), array(), (int) filesize($path));
+
+    http_response_code($answer['status']);
+
+    foreach ($answer['headers'] as $header) {
+        header($header);
+    }
+
+    // The page goes on asking for news while a long film is on its way.
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    pg_http_send_file_part($path, $answer['first'], $answer['length']);
     exit;
 }
 
@@ -3036,7 +3070,7 @@ function ws_guest_handle($action, $request)
             return $voted['ok'] ? ws_guest_state($context, '', 0, $held) : array('status' => 'error', 'message' => $voted['error']);
 
         case 'check':
-            $ticked = ws_guest_check($context, (int) ($request['message_id'] ?? 0), (int) ($request['item'] ?? 0), !empty($request['checked']));
+            $ticked = ws_guest_check($context, (int) ($request['message_id'] ?? 0), (int) ($request['item'] ?? 0), !empty($request['checked']), (string) ($request['mark'] ?? ''));
 
             return $ticked['ok'] ? ws_guest_state($context, '', 0, $held) : array('status' => 'error', 'message' => $ticked['error']);
     }
@@ -3081,10 +3115,13 @@ function ws_guest_page_strings()
         'edited'       => lang('edited'),
         'deleted'      => lang('This message was deleted.'),
         'empty'        => lang('No messages yet. Write the first one.'),
+        'empty_read'   => lang('No messages yet.'),
         'no_link'      => lang('Open the link you were sent to join the conversation.'),
         'switch_open'  => lang('Open this conversation'),
         'switch_stay'  => lang('Stay in the previous one'),
         'error'        => lang('Something went wrong. Please try again.'),
+        'no_files'     => lang('Files cannot be added here. Send the file to the team another way, for example by e-mail.'),
+        'try_again'    => lang('Try again'),
         'earlier'      => lang('Earlier messages'),
         'offline'      => lang('The connection was lost. Trying again…'),
         'hint'         => lang('Enter sends, Shift+Enter starts a new line.'),

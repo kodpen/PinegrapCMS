@@ -332,9 +332,11 @@ function pg_product_form_order_answered($order_id)
  *                       quantity_number, form_field_id, name, data,
  *                       file_name, and those of pg_form_answer_text_sql()
  * @param string $indent the empty cells before the answers, with their comma
+ * @param array|null $back pg_orders_units_back() of the line: a last column,
+ *                       given_back, then says yes for each piece that came back
  * @return string '' for a line without answers
  */
-function pg_product_form_pieces_csv(array $rows, $indent)
+function pg_product_form_pieces_csv(array $rows, $indent, $back = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
@@ -359,13 +361,21 @@ function pg_product_form_pieces_csv(array $rows, $indent)
         return '';
     }
 
-    $csv = $indent . '"' . implode('","', array_map('csv_cell', $columns)) . '"' . "\n";
+    $last = max(array_keys($pieces));
+    $marks = array_filter(range(1, $last), function ($piece) use ($back, $last) {
+        return $back && pg_order_piece_is_back($back, $piece, $last);
+    });
+    $csv = $indent . '"' . implode('","', array_merge(array_map('csv_cell', $columns), $marks ? array('given_back') : array())) . '"' . "\n";
 
-    for ($piece = 1; $piece <= max(array_keys($pieces)); $piece++) {
+    for ($piece = 1; $piece <= $last; $piece++) {
         $cells = array();
 
         foreach ($columns as $field_id => $name) {
             $cells[] = csv_cell($pieces[$piece][$field_id] ?? '');
+        }
+
+        if ($marks) {
+            $cells[] = in_array($piece, $marks, true) ? 'yes' : '';
         }
 
         $csv .= $indent . '"' . implode('","', $cells) . '"' . "\n";

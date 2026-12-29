@@ -256,6 +256,13 @@ function pg_panel_assistant_permission_give($request, $action)
     pg_panel_assistant_session();
     validate_token();
     $user = pg_panel_assistant_gate();
+
+    // The same press beside a duty of the Site keeper, which has no request.
+    if (isset($request['duty'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lacking.php');
+        respond(ws_keeper_lacking_give(ws_viewer($user), $request));
+    }
+
     $done = ws_ai_permission_give($user, $request['card'] ?? '');
 
     // A refused press brings the card as it stands now, for the window to

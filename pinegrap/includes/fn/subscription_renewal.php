@@ -1247,6 +1247,12 @@ function pg_subscription_renewal_save($row, $plan)
         pg_subscription_event_write((int) $row['id'], 'status_' . $plan['status']);
     }
 
+    // The last payment ends a subscription paid in full; its order is not
+    // written yet, so the payments made cannot tell it here.
+    if (($plan['status'] === 'ended') && (($plan['event'] ?? '') !== 'renewed')) {
+        pg_subscription_folder_access_end((int) $row['id']);
+    }
+
     return true;
 }
 
@@ -2285,7 +2291,8 @@ function pg_subscription_renewals_run($now, $limit = 200)
  * @param string $status_before the status the row had
  * @param string $status_after  the status the event left it in
  * @return string subscription_renewed, subscription_failed,
- *                subscription_cancelled, subscription_price_changed, or ''
+ *                subscription_cancelled, subscription_price_changed,
+ *                subscription_updated, or ''
  *                for no mail
  */
 function pg_subscription_mail_action($event, $status_before, $status_after)
@@ -2308,6 +2315,10 @@ function pg_subscription_mail_action($event, $status_before, $status_after)
 
         case 'price_notice':
             return 'subscription_price_changed';
+
+        case 'changed':
+        case 'charge_moved':
+            return 'subscription_updated';
     }
 
     return '';
@@ -2333,6 +2344,7 @@ function pg_subscription_mail_fields($row, $context)
 
     return array(
         array('name' => 'subscription_product', 'data' => (string) ($context['product_name'] ?? ''), 'type' => ''),
+        array('name' => 'subscription_quantity', 'data' => ((int) ($context['quantity'] ?? 0) > 0) ? (string) (int) $context['quantity'] : '', 'type' => ''),
         array('name' => 'subscription_amount', 'data' => ($amount > 0) ? trim(pg_money_figure($amount / 100, $currency) . ' ' . $currency) : '', 'type' => ''),
         array('name' => 'subscription_next_date', 'data' => ($next > 0) ? date('Y-m-d', $next) : '', 'type' => 'date'),
         array('name' => 'subscription_card_url', 'data' => (string) ($context['card_url'] ?? ''), 'type' => ''),
@@ -2512,6 +2524,7 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
                 LEFT JOIN order_items AS oi ON oi.id = s.order_item_id
                 LEFT JOIN products AS p ON p.id = s.product_id
                 WHERE s.id = '" . e((int) $id) . "'"),
+            'quantity'     => (int) ($first['item']['quantity'] ?? 0),
             'order_number' => ((int) $order_id > 0) ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int) $order_id) . "'") : '',
             'confirm_url'  => ((string) $event === 'confirm_needed') ? (string) $detail : '',
         );
@@ -2527,7 +2540,14 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
             $unless_named = array('subscription_change_reason');
         }
 
-        $fields = function () use ($row, $context, $action, $notice) {
+        // The day told before, said in every text about it.
+        $moved = ((string) $event === 'charge_moved') ? (string) $detail : '';
+
+        if ($moved !== '') {
+            $unless_named = array('subscription_change_reason');
+        }
+
+        $fields = function () use ($row, $context, $action, $notice, $moved) {
             $context['product_name'] = (string) pg_tr_data_text($context['product_name']);
             $context['card_url'] = ($action === 'subscription_failed') ? pg_subscription_card_url((int) $row['id'], time()) : '';
 
@@ -2535,9 +2555,18 @@ function pg_subscription_mail_send($id, $event_id, $event, $status_before, $stat
             $shown = ($action === 'subscription_price_changed')
                 ? array('amount' => pg_subscription_price_before($row, pg_subscription_price_notices((int) $row['id']))) + $row : $row;
 
+            // Beside its date stands what is charged on it, a told increase
+            // included.
+            if ($action === 'subscription_updated') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_change.php');
+
+                $shown = array('amount' => pg_subscription_change_due($row)) + $row;
+            }
+
             return array_merge(
                 pg_subscription_mail_fields($shown, $context),
-                ($action === 'subscription_price_changed') ? pg_subscription_price_mail_fields($row, $notice) : array()
+                ($action === 'subscription_price_changed') ? pg_subscription_price_mail_fields($row, $notice) : array(),
+                ($moved !== '') ? array(array('name' => 'subscription_change_reason', 'data' => pg_subscription_skip_moved_text($row, $moved), 'type' => '')) : array()
             );
         };
 

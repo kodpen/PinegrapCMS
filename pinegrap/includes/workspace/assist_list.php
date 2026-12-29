@@ -46,6 +46,60 @@ function ws_assist_look_states()
 }
 
 /**
+ * What "New since the flow was published" reads for a form's records: the
+ * flow's first publication (a flow not published yet has no new record) and,
+ * where the form has a record page open to everyone, that page's filters and
+ * the date field they hold a record back with.
+ *
+ * @param int $form_page_id
+ * @param int $flow_id
+ * @param int $now
+ * @return array since, join, where, field
+ */
+function ws_assist_new_facts($form_page_id, $flow_id, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_live_time.php');
+
+    // The first publication, not the last: publishing an edit must not
+    // leave out a post that no run reached yet.
+    $since = (int) db_value("SELECT MIN(published_at) FROM ws_flow_versions WHERE flow_id = '" . (int) $flow_id . "' AND published_at > 0");
+    $page = pg_ap_record_page((int) $form_page_id);
+    $filters = $page ? pg_sw_record_view_filters($page['cfg']) : array();
+    $clause = pg_sw_record_filter_clause((int) $form_page_id, $filters, 0, true);
+
+    return array(
+        'since' => ($since > 0) ? $since : (int) $now,
+        'join'  => (string) $clause['join'],
+        'where' => (string) $clause['where'],
+        'field' => (int) pg_record_published_field_id((int) $form_page_id, $filters),
+    );
+}
+
+/**
+ * The condition that a form's record is on the site and went on it after a
+ * moment: sent after it, or held back by its date field until after it.
+ * `forms` keeps no moment a record was set live, so one sent before and set
+ * live later by its status is not found. Pure.
+ *
+ * @param array $source form, id
+ * @param array $facts  ws_assist_new_facts()
+ * @return string
+ */
+function ws_assist_new_sql($source, $facts)
+{
+    $since = (int) $facts['since'];
+    $fresh = "forms.submitted_timestamp > '" . $since . "'";
+
+    if ((int) $facts['field'] > 0) {
+        $fresh .= " OR EXISTS (SELECT 1 FROM form_data WHERE form_data.form_id = forms.id AND form_data.form_field_id = '" . (int) $facts['field'] . "' AND form_data.data > '" . date('Y-m-d H:i:s', $since) . "')";
+    }
+
+    return $source['id'] . ' IN (SELECT forms.id FROM forms ' . $facts['join'] . "
+        WHERE forms.page_id = '" . (int) $source['form'] . "' AND forms.complete = 1" . $facts['where'] . ' AND (' . $fresh . '))';
+}
+
+/**
  * The filters a list may hold, each by its kind: its label, whether it takes
  * a number of days, which sources it fits (fits($source)) and its SQL
  * condition on the source's id (sql($source, $filter, $context), context:
@@ -96,6 +150,19 @@ function ws_assist_filters()
             },
             'sql'   => function ($source, $filter, $context) use ($looked) {
                 return 'NOT ' . $looked($source, $context, 'COALESCE(' . $source['changed'] . ', 0)');
+            },
+        ),
+        // The record went on the site after the flow was published, and the
+        // box never looked at it: neither the archive nor an edited record.
+        'new' => array(
+            'label' => lang('New since the flow was published'),
+            'days'  => false,
+            'fits'  => function ($source) {
+                return (int) ($source['form'] ?? 0) > 0;
+            },
+            'sql'   => function ($source, $filter, $context) use ($looked) {
+                return 'NOT ' . $looked($source, $context, '0') . ' AND '
+                    . ws_assist_new_sql($source, ws_assist_new_facts((int) $source['form'], (int) $context['flow_id'], (int) $context['now']));
             },
         ),
         // Some text of the record has no translation in one of the chosen
@@ -155,7 +222,7 @@ function ws_assist_filter_label($filter)
  */
 function ws_assist_filters_normalize($filters)
 {
-    $kinds = array('review_due', 'not_looked', 'changed', 'translation_missing', 'unanswered', 'awaiting', 'asked');
+    $kinds = array('review_due', 'not_looked', 'changed', 'new', 'translation_missing', 'unanswered', 'awaiting', 'asked');
     $out = array();
 
     foreach ((is_array($filters) ? $filters : array()) as $filter) {
@@ -283,6 +350,7 @@ function ws_assist_sources($actor)
                 'label'   => ((string) $form['form_name'] !== '') ? (string) $form['form_name'] : (string) $form['page_name'],
                 'kind'    => $is_collection ? lang('collection') : lang('form'),
                 'type'    => 'form',
+                'form'    => (int) $form['page_id'],
                 'collection' => $is_collection,
                 // Content review dates are kept for the records of a collection.
                 'review'  => ($review && $is_collection) ? 'record' : '',
@@ -730,6 +798,12 @@ function ws_assist_list_preview($viewer, $flow_id, $node_id, $config)
  */
 function ws_assist_list_start($job, $actor, $config)
 {
+    $listed = ws_assist_sources($actor)[$config['source']] ?? null;
+
+    if ($listed) {
+        ws_assist_tr_collect($listed, $config['filters']);
+    }
+
     $take = ws_assist_list_take($actor, $config, (int) $job['flow_id'], (string) $job['node_id'], (int) $job['id'], (int) $config['per_run']);
 
     if (!$take['ok']) {

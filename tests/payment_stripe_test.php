@@ -1105,3 +1105,24 @@ function test_payment_stripe_fee_from_the_balance_transaction()
 	pg_assert_same('authorized', $held['status']);
 	pg_assert_same(null, $held['fee'], 'a held payment has no fee yet');
 }
+
+// The shop's Stripe account was changed after the payment.
+function test_payment_stripe_refund_of_another_accounts_payment_says_where_it_is_refunded()
+{
+	$missing = function ($id) {
+		return array(404, array('error' => array('type' => 'invalid_request_error', 'code' => 'resource_missing', 'message' => "No such payment: '" . $id . "'")));
+	};
+	$asked = array(
+		'refund' => pg_payment_stripe_refund_with(payment_stripe_test_order(), 1250, payment_stripe_test_settings(), payment_stripe_test_http(array('POST /v1/refunds' => $missing('pi_3Abc')))),
+		'void' => pg_payment_stripe_cancel_with(payment_stripe_test_order(), 'pi_3Abc', payment_stripe_test_settings(), payment_stripe_test_http(array(
+			'GET /v1/payment_intents/pi_3Abc' => $missing('pi_3Abc'), 'POST /v1/payment_intents/pi_3Abc/cancel' => $missing('pi_3Abc')))),
+		'charge void' => pg_payment_stripe_cancel_with(payment_stripe_test_order(), 'ch_1Old', payment_stripe_test_settings(), payment_stripe_test_http(array('POST /v1/refunds' => $missing('ch_1Old')))),
+	);
+
+	foreach ($asked as $name => $answer) {
+		$answer = pg_payment_answer(($name === 'refund') ? 'refund' : 'cancel', $answer);
+		pg_assert_same(array(false, false), array($answer['success'], $answer['unclear']), $name);
+		pg_assert_contains('The connected Stripe account does not have payment', $answer['error'], $name . ' names the cause');
+		pg_assert_contains('No such payment', $answer['raw']['message'], $name . ' keeps Stripe\'s words for the log');
+	}
+}

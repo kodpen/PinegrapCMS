@@ -200,6 +200,20 @@ function test_variant_set_whole_names_a_variant_left_without_one()
 	pg_assert_same('OX Navy / S', pg_variant_whole_titles($data, $plan)['variants'][0]['short_description'], 'the name when there is no other');
 }
 
+// MySQL forgets an insert's id at the next statement, and an option's fields
+// may be read and written right after its row.
+function test_variant_set_whole_a_new_option_keeps_the_id_it_was_given()
+{
+	$text = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/variant_set_whole_run.php') . ' 2>&1');
+	$at = strpos($text, '@@RESULT@@');
+	pg_assert_same(0, $at, 'the helper ran without a warning: ' . substr($text, 0, 800));
+	$out = json_decode(substr($text, $at + 10), true);
+
+	pg_assert_true(is_array($out['plan']), 'the options were made');
+	pg_assert_same(array(41, 42), array_map(function ($variant) { return $variant['options'][0]['option_id']; }, $out['plan']['variants']));
+	pg_assert_same(array(41, 42), $out['written'], 'the fields go on the same rows');
+}
+
 function test_variant_set_whole_is_written_in_one_transaction()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_whole.php');

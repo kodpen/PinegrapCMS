@@ -13,7 +13,7 @@ description: Plain text fields on an assistant's change card: HTML refused, a re
 - `ws_changes_input()` refuses the proposal and names the field and the tag. Nothing is stripped silently.
 - Only a tag the change adds is refused: one already in the text does not stop another edit or an undo.
 - "a < b", "Size <M>" and a written-out `&lt;` are text (`ws_plain_field_tags()`): a tag has an attribute or its closing tag, or is a line break.
-- Rows of many new products or variant sets, and texts generated for many records, are held to it too (`bulk.php`).
+- Many records on one card too (`bulk.php`): rows of new products or variant sets, texts generated for each, and the value or values a bulk change sets (`ws_bulk_texts()`, which also words a reference tag).
 - A person's own typing (quick edit, "New …") and a flow's or a scheduled change's values are not: they pass `$typed` to `ws_changes_input()`.
 
 ## How does the card show a plain text? (#22212)

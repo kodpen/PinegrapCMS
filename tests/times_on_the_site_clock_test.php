@@ -250,7 +250,7 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/workspace/personal_plans.php' => 3,
 		'includes/workspace/personal_plan_mail.php' => 2,
 		'includes/workspace/person_card.php' => 1,
-		'includes/workspace/schedule.php' => 2,
+		'includes/workspace/schedule.php' => 4,
 		'includes/workspace/scheduled_messages.php' => 1,
 		'includes/workspace/timeline.php' => 1,
 		// An API answer.

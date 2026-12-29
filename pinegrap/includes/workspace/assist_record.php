@@ -301,6 +301,10 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: a person turned the same proposal down before'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'site_fields') {
+                return array('text' => lang('Left out: these fields of an article are the site\'s to set'), 'detail' => array_map('strval', array_values((array) ($values['names'] ?? array()))));
+            }
+
             if ((string) ($values['why'] ?? '') === 'waits') {
                 return array('text' => lang('Not done: the same proposal waits for a person already'), 'detail' => array());
             }
@@ -311,6 +315,10 @@ function ws_assist_record_sentence($line, $context)
 
             if ((string) ($values['why'] ?? '') === 'full') {
                 return array('text' => lang('Not done: too many proposals of this duty wait for a person'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'service') {
+                return array('text' => lang('Not done: the connected service is not ticked in the permission'), 'detail' => array_values(array_map('strval', (array) ($values['names'] ?? array()))));
             }
 
             if ((string) ($values['why'] ?? '') === 'approval') {
@@ -435,7 +443,7 @@ function ws_assist_record_sentence($line, $context)
             $detail[] = lang(array('string' => '{var:1} proposal{suffix:1}', 'vars' => $pending, 'suffix' => $plural($pending)));
 
             if ((int) ($values['until'] ?? 0) > 0) {
-                $detail[] = lang(array('string' => 'decide by {var:1}', 'vars' => pg_short_time_text((int) $values['until'], 'day_and_time')));
+                $detail[] = lang(array('string' => 'decide by {var:1}', 'vars' => pg_short_time_text((int) $values['until'], (date('Y', (int) $values['until']) === date('Y')) ? 'day_and_time' : 'date_and_time')));
             }
 
             return array('text' => lang('Waiting for a decision'), 'detail' => $detail);

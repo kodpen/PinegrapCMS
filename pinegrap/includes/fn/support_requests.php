@@ -433,6 +433,94 @@ function pg_support_request_state($status)
 }
 
 /**
+ * A request's status and last answer as its customer was told them (pure).
+ * The conversation takes both when the team writes: an answer waiting for
+ * its Send later time, or a mail that went to a colleague alone, would tell
+ * the customer that somebody waits for them. Such a mail counts for nothing
+ * here: the newest answer the customer sees gives the date, and the request
+ * is open while they wrote after it. A status set by hand stays.
+ *
+ * @param array    $conversation status, last_in_at, last_out_at
+ * @param array    $items        its outgoing ws_mail_items rows
+ * @param string[] $addresses    pg_support_request_addresses()
+ * @return array status, last_out_at
+ */
+function pg_support_request_told($conversation, array $items, $addresses)
+{
+    $told = array('status' => (string) ($conversation['status'] ?? 'open'), 'last_out_at' => (int) ($conversation['last_out_at'] ?? 0));
+    $seen = 0;
+    $unseen = 0;
+
+    foreach ($items as $item) {
+        $state = (string) ($item['send_state'] ?? '');
+
+        // An automatic answer, a draft and a mail that did not leave set
+        // neither of the two.
+        if ((((int) ($item['user_id'] ?? 0) <= 0) && ($state !== 'external')) || !in_array($state, array('', 'queued', 'sent', 'external', 'later'), true)) {
+            continue;
+        }
+
+        $at = ((int) ($item['sent_at'] ?? 0) > 0) ? (int) $item['sent_at'] : (int) ($item['created_at'] ?? 0);
+
+        if (pg_support_request_item_visible($item, $addresses)) {
+            $seen = max($seen, $at);
+        } else {
+            $unseen = max($unseen, $at);
+        }
+    }
+
+    if ($unseen <= $seen) {
+        return $told;
+    }
+
+    if (($told['status'] === 'waiting') && ($seen < (int) ($conversation['last_in_at'] ?? 0)) && ($unseen >= (int) ($conversation['last_in_at'] ?? 0))) {
+        $told['status'] = 'open';
+    }
+
+    $told['last_out_at'] = min($told['last_out_at'], $seen);
+
+    return $told;
+}
+
+/**
+ * Conversations with status and last_out_at as their customers were told
+ * them (pg_support_request_told()).
+ *
+ * @param array $rows ws_mail_conversations rows
+ * @return array the same rows
+ */
+function pg_support_request_rows_told(array $rows)
+{
+    $ids = array();
+
+    foreach ($rows as $row) {
+        if ((int) $row['last_out_at'] > 0) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    if (!$ids || !pg_schema_has('ws_mail_items', 'send_state')) {
+        return $rows;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    $items = array();
+
+    foreach ((array) db_items("SELECT conversation_id, direction, user_id, to_list, cc_list, send_state, sent_at, created_at FROM ws_mail_items
+        WHERE conversation_id IN (" . implode(', ', $ids) . ") AND direction = 'out'") as $item) {
+        $items[(int) $item['conversation_id']][] = $item;
+    }
+
+    foreach ($rows as $key => $row) {
+        if (isset($items[(int) $row['id']])) {
+            $rows[$key] = pg_support_request_told($row, $items[(int) $row['id']], pg_support_request_addresses($row)) + $row;
+        }
+    }
+
+    return $rows;
+}
+
+/**
  * The number the customer sees, as the answers' subjects carry it (pure).
  *
  * @param int $conversation_id
@@ -517,7 +605,7 @@ function pg_support_request_account_rows($user_id)
         $rows[$key]['proven'] = pg_support_request_address_proven($row, array_merge($addresses, $earlier[(int) $row['id']] ?? array()));
     }
 
-    return $rows;
+    return pg_support_request_rows_told($rows);
 }
 
 /**

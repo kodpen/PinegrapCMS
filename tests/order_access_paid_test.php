@@ -64,6 +64,20 @@ function test_order_access_paid_transfer_waits()
 	pg_assert_same(array('Club', 'Course'), array_column($transfer['rows'], 'name'), 'My Account lists what waits');
 }
 
+function test_order_access_paid_ended_subscription_opens_no_folder()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = _order_access_paid_run();
+
+	foreach (array('subscription ended', 'subscription ended before the day') as $story) {
+		pg_assert_same(1, $run[$story][0], $story . ': the line is done with');
+		pg_assert_same(array(), $run[$story][1]['folders'], $story);
+	}
+}
+
 function test_order_access_paid_opens_once_from_the_payment()
 {
 	if (!extension_loaded('pdo_sqlite')) {

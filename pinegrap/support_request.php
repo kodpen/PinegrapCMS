@@ -69,6 +69,9 @@ if ($sr_post) {
     $sr_conversation = db_item("SELECT * FROM ws_mail_conversations WHERE id = '" . (int) $sr_conversation['id'] . "'") ?: $sr_conversation;
 }
 
+// Its state as the mails below tell it.
+$sr_conversation = pg_support_request_rows_told(array($sr_conversation))[0];
+
 print output_header_secure(array('title' => $sr_title))
     . pg_support_request_page_style()
     . pg_support_request_page_html($sr_conversation, pg_support_request_items($sr_conversation), $sr_form + array(
