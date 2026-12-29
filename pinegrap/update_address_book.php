@@ -46,7 +46,9 @@ if (!$_POST) {
 
     $liveform = new liveform('update_address_book');
 
-    $liveform->add_fields_to_session();
+    // A field sent as a list is refused and the others stay as typed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/request_lists.php');
+    pg_request_take_fields($liveform);
 
     // A designed page (the address_book widget) names itself in return_to
     // and lists the controls it drew in pg_controls: only those are required
@@ -66,6 +68,12 @@ if (!$_POST) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_book.php');
     $pg_address_id = (int) ($_POST['id'] ?? 0);
     $pg_address_ok = pg_address_book_check($liveform, $pg_controls, $user_id, $pg_address_id, $address_type);
+
+    // A country, a state or an address type the form does not offer comes
+    // back to be chosen.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_places.php');
+    pg_address_liveform_places($liveform);
+    $pg_address_ok = $pg_address_ok && !$liveform->check_form_errors();
 
     // get update address book page, if one exists
     // (a page in the Recycle Bin keeps its type and is not counted)

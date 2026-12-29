@@ -50,6 +50,7 @@ $feed = ws_calendar_feed_of_user($user_id);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     validate_token_field();
+    pg_request_refuse_lists($liveform, 'workspace_calendar_feed.php', array('kinds' => 1));
 
     // An action sent as a list (feed_action[]=x) is no action.
     $action = is_string($_POST['feed_action'] ?? null) ? $_POST['feed_action'] : '';

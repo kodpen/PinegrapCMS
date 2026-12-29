@@ -53,8 +53,10 @@ if (!$_POST) {
     $view_url = 'edit_featured_and_new_items.php';
 
     // Fill the boxes from the database unless the form came back with an
-    // error: after a save they show what was stored, not what was typed.
-    $prefill = !$liveform->check_form_errors();
+    // error: after a save they show what was stored, not what was typed. An
+    // error that came with no typed values (a list refused before the fields
+    // were kept) leaves the stored ones, or the next save would clear them.
+    $prefill = !$liveform->check_form_errors() || !$liveform->field_in_session('max_input_vars_test');
     
     $output_item_rows = '';
 
@@ -346,10 +348,12 @@ if (!$_POST) {
         output_error(lang('Sorry, the server did not accept the form that you submitted. We recommend that you ask the server administrator to check the max_input_vars PHP setting in the php.ini file.  We recommend that it be set to a number that is at least double the number of Products that the site will contain.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
     
-    $liveform->add_fields_to_session();
-
     // The view, search, page and product the form was posted from, to go back to.
     $view_query = pg_featured_new_product_query(pg_featured_new_view_query(pg_featured_new_view_params($_GET)), pg_featured_new_product_id($_GET));
+
+    pg_request_refuse_lists($liveform, 'edit_featured_and_new_items.php' . $view_query);
+
+    $liveform->add_fields_to_session();
     
     // get all items that can be featured and new
     $items = get_items_that_can_be_featured_and_new();
