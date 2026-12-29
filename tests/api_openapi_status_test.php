@@ -234,6 +234,79 @@ function test_api_openapi_status_creates_declare_201()
 	}
 }
 
+// A handler that answers 201 for a new record and 200 for the one already
+// there, or the other way round, has both declared: with 201 alone the
+// document keeps 200 for the rehearsal, and with 200 alone 201 is not there.
+function test_api_openapi_status_a_choice_of_200_and_201_is_declared()
+{
+	$sources = array();
+
+	foreach (array('/includes/api/resources', '/includes/erp', '/includes/workspace', '/includes/translate') as $folder) {
+		foreach (glob(PG_FUNCTIONS_DIR . $folder . '/*.php') as $file) {
+			$sources[] = pg_test_read_source($file);
+		}
+	}
+
+	$source = implode("\n", $sources);
+	$found = 0;
+	$routes = api_openapi_status_test_routes();
+	$served = array_count_values(array_column($routes, 'handler'));
+
+	foreach ($routes as $id => $route) {
+
+		// One handler under two routes, a create and an update, answers each
+		// with its own code.
+		if ($served[$route['handler']] > 1) {
+			continue;
+		}
+
+		$at = strpos($source, 'function ' . $route['handler'] . '(');
+
+		if ($at === false) {
+			continue;
+		}
+
+		$next = strpos($source, "\nfunction ", $at + 1);
+		$body = ($next === false) ? substr($source, $at) : substr($source, $at, $next - $at);
+
+		if (!preg_match('/\? (200 : 201|201 : 200)\)/', $body)) {
+			continue;
+		}
+
+		$found++;
+		$codes = api_openapi_success_codes($route);
+		sort($codes);
+		pg_assert_same(array(200, 201), $codes, $id . ' declares 200 and 201');
+	}
+
+	pg_assert_true($found > 5, 'handlers with both were read');
+}
+
+// A canvas layer that does not move has no keys and one that is no video no
+// clip; Claude's canvas call answers the canvas only when it read one.
+function test_api_openapi_status_canvas_parts_may_be_null()
+{
+	$layer = ws_api_canvas_returns()['layers'][0];
+
+	foreach (array('keys' => $layer['keys'], 'clip' => $layer['clip'], 'canvas' => ws_api_claude_canvas_schema()['canvas']) as $name => $spec) {
+		pg_assert_true(!empty(api_openapi_type_spec($spec)['nullable']), $name . ' may be null');
+	}
+
+	$objects = ws_openapi_objects();
+
+	foreach (array('WorkspaceCanvasKey', 'WorkspaceCanvasClip') as $name) {
+		pg_assert_true(isset($objects[$name]) && function_exists($objects[$name]), $name . ' is declared');
+	}
+}
+
+// An attribute's options are declared as GET /product-groups/{id} answers them.
+function test_api_openapi_status_group_options_as_answered()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/product_groups.php');
+
+	pg_assert_same(array('id', 'label', 'no_value', 'in_use', 'sort_order'), array_keys(api_product_group_schema()['attributes'][0]['options'][0]));
+}
+
 // A person a workspace record names is null when it names nobody (ws_api_person_ref()),
 // and so is the part a record does not have.
 function test_api_openapi_status_workspace_people_may_be_null()

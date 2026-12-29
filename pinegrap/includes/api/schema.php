@@ -7417,7 +7417,7 @@ function api_schema() {
 			'scope'   => 'design:write',
 			'handler' => 'api_design_bundles_try_again',
 			'dry_run' => true,
-			'status'  => 201,
+			'status'  => array(201, 200),
 			'returns' => 'DesignBundle',
 			'summary' => 'Try a bundle that was taken back again',
 			'description' => 'As the Bundles screen\'s Try again: a new open bundle with the same pages. A replacement stands for the same live page, and what changed there after the take-back is changed_since; a new page keeps its address. Answers the new bundle; its notes name each page left behind and why. A second call answers 200 with the bundle the first one made. 409 bundle_state unless reverted, bundle_empty when no page can be tried again, bundle_busy.',

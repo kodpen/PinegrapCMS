@@ -3005,7 +3005,7 @@ function ws_api_routes()
             'scope'       => 'workspace:commands',
             'handler'     => 'ws_api_commands_register',
             'dry_run'     => true,
-            'status'      => 201,
+            'status'      => array(201, 200),
             'returns'     => 'WorkspaceAppCommand',
             'mcp'         => false,
             'summary'     => 'Register a channel command',
