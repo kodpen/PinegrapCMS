@@ -162,3 +162,30 @@ function test_subscription_line_answers_are_personal_data()
 	pg_assert_true(array_key_exists('line_answers', $fields) && ($fields['line_answers'] === null));
 	pg_assert_contains("', quantity, line_answers'", pg_test_function_source('pg_privacy_export_subscriptions_sql'));
 }
+
+// The old amount goes over the new pieces while a rise waits. What does not
+// divide is the order's discount: no tax appears where none is due, and the
+// order adds up to what is charged.
+function test_subscription_line_old_amount_over_more_pieces()
+{
+	$cases = array(
+		'10.00 over 3, tax exempt'     => array(1000, 'USD', 1, 3, 0.0, array(334, 1002, 2, 0)),
+		'JPY 100 over 150'             => array(10000, 'JPY', 100, 150, 0.0, array(100, 15000, 5000, 0)),
+		'0.02 over 3'                  => array(2, 'USD', 1, 3, 0.0, array(1, 3, 1, 0)),
+		'12.00 over 7 at 20 percent'   => array(1200, 'USD', 1, 7, 20.0, array(143, 1001, 1, 200)),
+		'12.00 over 5, divides'        => array(1200, 'USD', 1, 5, 20.0, array(200, 1000, 0, 200)),
+	);
+
+	foreach ($cases as $name => $c) {
+		$today = array('price' => '900000', 'rate' => $c[4], 'step' => $c[2]);
+
+		foreach (array('today' => array('today' => $today), 'own currency' => array('today' => array('price' => '0', 'currency' => $c[1]) + $today)) as $way => $item) {
+			$got = pg_subscription_renewal_figures(array('amount' => $c[0], 'currency' => $c[1]), subscription_line_test_item($item + array('price' => '900000', 'quantity' => (string) $c[3], 'tax_total' => '0')));
+			pg_assert_true(is_array($got), $name . ', ' . $way . ': a renewal is never held back for it');
+			pg_assert_same($c[5], array($got['price'], $got['subtotal'], $got['discount'] ?? 0, $got['tax']), $name . ', ' . $way);
+			pg_assert_same($c[0], $got['subtotal'] - ($got['discount'] ?? 0) + $got['tax'], $name . ' adds up');
+		}
+	}
+
+	pg_assert_contains("'discount'                => \$figures['discount'] ?? 0", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php'), 'the order keeps it');
+}

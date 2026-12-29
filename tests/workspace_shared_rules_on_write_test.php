@@ -158,6 +158,8 @@ function ws_change_calendar_event_repeat($record) { return array(); }
 function ws_change_calendar_event_dates_words($count) { return ''; }
 function pg_calendar_event_messages_waiting($id) { return array(); }
 function pg_calendar_event_messages_follow($id, $waiting) {}
+function pg_event_checkins_before($id) { return array(); }
+function pg_event_checkins_follow($id, array $before) {}
 function pg_stock_notify_forget_event($id) {}
 function pg_event_ticket_kinds_forget_event($id) {}
 function pg_tr_owner_auto_saved($type, $id, $user) {}

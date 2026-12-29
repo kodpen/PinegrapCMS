@@ -250,7 +250,8 @@ function ws_step_output_types()
  * set to send, keyed by the count (and its channel or threshold: open tasks
  * of channel 4 is tasks_open_4), labelled from the counts given, else by
  * its key; a box reading a row, beside the row and whether it was found,
- * one value per column of its table (cell_<column id>, the columns read
+ * one value per column of its table (cell_<column id>, and for some
+ * cell_<column id>_text, ws_flow_row_outputs(); the columns read
  * from the store unless $config['columns'] gives them). Pure but for those
  * columns.
  *
@@ -345,6 +346,12 @@ function ws_step_result_data($kind, $config, $done)
     foreach (ws_step_outputs($kind, $config) as $output) {
         $key = $output['key'];
         $value = isset($output['count']) ? ($given['counts'][$output['count']] ?? null) : ($given[$key] ?? ($done[$key] ?? null));
+
+        // A written cell the box had no room for (ws_step_row_get_fit()) is
+        // not kept as an empty one.
+        if (($kind === 'row_get') && ($value === null) && preg_match('/^cell_\d+_text$/', $key)) {
+            continue;
+        }
 
         // A cell read is kept as the text it fills in (ws_flow_row_cell_text()):
         // a number cell may have decimals.
@@ -1285,6 +1292,15 @@ function ws_step_trigger_values($context, $sees, $names = array())
 
         foreach ((array) ($payload['cells'] ?? array()) as $id => $value) {
             $given['cell_' . (int) $id] = function_exists('ws_flow_row_cell_text') ? ws_flow_row_cell_text($value) : '';
+        }
+
+        // Some as the table writes them too, by its columns as they are now.
+        foreach (function_exists('ws_flow_row_columns') ? ws_flow_row_columns($config) : array() as $column) {
+            $id = (int) ($column['id'] ?? 0);
+
+            if (ws_flow_row_written_type($column['type'] ?? '')) {
+                $given['cell_' . $id . '_text'] = ws_flow_row_cell_written($column, $payload['cells'][$id] ?? null);
+            }
         }
     } elseif (($kind === 'no_order') && $sees) {
         $given = is_array($context['customer'] ?? null) ? $context['customer'] : array();
@@ -2623,9 +2639,9 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         $action = $put['action'];
         $done = $put['ok'] ? ws_step_row_do($owner, $action, (int) $run['flow_id']) : array('ok' => false, 'text' => $put['error'], 'row_id' => 0, 'data' => array());
     } elseif ($kind === 'row_get') {
-        $done = ws_step_row_get_do($owner, $action);
+        $done = ws_step_row_get_do($owner, $action, ws_flow_row_written_reads($graph));
     } elseif ($kind === 'rows_get') {
-        $done = ws_step_rows_get_do($owner, $action);
+        $done = ws_step_rows_get_do($owner, $action, ws_flow_row_written_reads($graph));
     } elseif ($kind === 'record_get') {
         $done = ws_step_record_get_do($owner, $action);
     } elseif ($kind === 'records_find') {

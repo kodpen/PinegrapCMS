@@ -134,6 +134,51 @@ function pg_calendar_day_close_date_of(array $row, $day)
 }
 
 /**
+ * The dates of an event that began on an earlier day and still run on this
+ * one: a course of four days on its second, a night on the day it ends. Pure.
+ *
+ * @param array  $row calendar_events row
+ * @param string $day YYYY-MM-DD
+ * @return array lists of number, repeats and window, as
+ *               pg_calendar_day_close_date_of()
+ */
+function pg_calendar_day_close_running_of(array $row, $day)
+{
+    $first = substr((string) $row['start_time'], 0, 10);
+    $last = substr((string) $row['end_time'], 0, 10);
+
+    if (($first >= $day) || ($last <= $first)) {
+        return array();
+    }
+
+    $noon = strtotime($day . ' 12:00:00');
+    $begins = strtotime($day . ' 00:00:00');
+    $nights = (int) round((strtotime($last . ' 12:00:00') - strtotime($first . ' 12:00:00')) / 86400);
+    $from = date('Y-m-d', strtotime('-' . $nights . ' days', $noon));
+    $before = date('Y-m-d', strtotime('-1 day', $noon));
+    $running = array();
+
+    foreach (pg_calendar_event_dates($row, $first, $before) as $number => $date) {
+        if (($date < $from) || ($date > $before)) {
+            continue;
+        }
+
+        $window = pg_calendar_occurrence_window($date, (string) $row['start_time'], (string) $row['end_time']);
+
+        // An all day event names its last day at midnight and holds it whole.
+        if (($window[1] > $begins) || (((int) $row['all_day'] === 1) && ($window[1] === $begins))) {
+            $running[] = array(
+                'number'  => (int) $number,
+                'repeats' => ((int) $row['recurrence'] === 1) && (pg_calendar_repeat_count($row['recurrence_number'], $row['recurrence_type']) > 0),
+                'window'  => $window,
+            );
+        }
+    }
+
+    return $running;
+}
+
+/**
  * The dates that begin on a day and are still on the calendar, in order.
  *
  * @param string $day         YYYY-MM-DD, in the site's time zone
@@ -142,6 +187,8 @@ function pg_calendar_day_close_date_of(array $row, $day)
  * @return array dates: lists of key ("event:number"), event_id, number, name,
  *               published, all_day, window, shared and state: 'open' (can be
  *               closed), 'single' (the event has only this date) or 'over';
+ *               running: the same of the dates that began earlier and still
+ *               run on this day, state 'running'; they are never closed here;
  *               others: whether the day has events this person may not change
  */
 function pg_calendar_day_close_dates($day, array $user, $calendar_id = 0)
@@ -151,7 +198,7 @@ function pg_calendar_day_close_dates($day, array $user, $calendar_id = 0)
             recurrence_day_sun, recurrence_day_mon, recurrence_day_tue, recurrence_day_wed, recurrence_day_thu, recurrence_day_fri, recurrence_day_sat,
             recurrence_month_type
         FROM calendar_events
-        WHERE (start_time <= '" . e($day) . " 23:59:59') AND ((start_time >= '" . e($day) . " 00:00:00') OR (recurrence_number > 0))"
+        WHERE (start_time <= '" . e($day) . " 23:59:59') AND ((start_time >= '" . e($day) . " 00:00:00') OR (end_time >= '" . e($day) . " 00:00:00') OR (recurrence_number > 0))"
             . (((int) $calendar_id > 0) ? " AND id IN (SELECT calendar_event_id FROM calendar_events_calendars_xref WHERE calendar_id = '" . (int) $calendar_id . "')" : ''));
     $found = array();
 
@@ -159,17 +206,21 @@ function pg_calendar_day_close_dates($day, array $user, $calendar_id = 0)
         $date = pg_calendar_day_close_date_of($row, $day);
 
         if ($date) {
-            $found[(int) $row['id']] = $date + $row;
+            $found[] = $date + array('running' => false) + $row;
+        }
+
+        foreach (pg_calendar_day_close_running_of($row, $day) as $date) {
+            $found[] = $date + array('running' => true) + $row;
         }
     }
 
     if (!$found) {
-        return array('dates' => array(), 'others' => false);
+        return array('dates' => array(), 'running' => array(), 'others' => false);
     }
 
     $removed = array();
 
-    foreach ((array) db_items("SELECT calendar_event_id, recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id IN (" . implode(',', array_keys($found)) . ")") as $row) {
+    foreach ((array) db_items("SELECT calendar_event_id, recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id IN (" . implode(',', array_unique(array_map('intval', array_column($found, 'id')))) . ")") as $row) {
         $removed[$row['calendar_event_id'] . ':' . $row['recurrence_number']] = true;
     }
 
@@ -177,27 +228,34 @@ function pg_calendar_day_close_dates($day, array $user, $calendar_id = 0)
         return !$row['repeats'] || !isset($removed[$row['id'] . ':' . $row['number']]);
     });
     $allowed = pg_calendar_day_close_allowed(array_column($found, 'published', 'id'), $user);
-    $dates = array();
+    $list = array('dates' => array(), 'running' => array(), 'others' => false);
 
-    foreach (array_intersect_key($found, $allowed) as $id => $row) {
-        $dates[] = array(
-            'key'       => pg_calendar_event_notice_date_key($id, $row['number']),
-            'event_id'  => $id,
+    foreach ($found as $row) {
+        if (!isset($allowed[(int) $row['id']])) {
+            $list['others'] = true;
+            continue;
+        }
+
+        $list[$row['running'] ? 'running' : 'dates'][] = array(
+            'key'       => pg_calendar_event_notice_date_key($row['id'], $row['number']),
+            'event_id'  => (int) $row['id'],
             'number'    => $row['number'],
             'name'      => (string) $row['name'],
             'published' => ((int) $row['published'] === 1),
             'all_day'   => ((int) $row['all_day'] === 1),
             'window'    => $row['window'],
             'shared'    => $row['repeats'] && ((int) $row['separate_reservations'] !== 1),
-            'state'     => ($row['window'][1] < time()) ? 'over' : ($row['repeats'] ? 'open' : 'single'),
+            'state'     => $row['running'] ? 'running' : (($row['window'][1] < time()) ? 'over' : ($row['repeats'] ? 'open' : 'single')),
         );
     }
 
-    usort($dates, function ($a, $b) {
-        return array($a['window'][0], $a['name'], $a['event_id']) <=> array($b['window'][0], $b['name'], $b['event_id']);
-    });
+    foreach (array('dates', 'running') as $part) {
+        usort($list[$part], function ($a, $b) {
+            return array($a['window'][0], $a['name'], $a['event_id']) <=> array($b['window'][0], $b['name'], $b['event_id']);
+        });
+    }
 
-    return array('dates' => $dates, 'others' => count($allowed) < count($found));
+    return $list;
 }
 
 /**

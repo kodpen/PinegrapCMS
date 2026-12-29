@@ -758,10 +758,10 @@ function test_currency_step_renewal_split()
 	$split = pg_subscription_renewal_figures(array('amount' => 237000, 'currency' => 'JPY'), $first);
 	pg_assert_same(array(215400, 21600, 237000), array($split['price'], $split['tax'], $split['total']), 'the first order\'s line moved to the amount');
 
-	// Three pieces: the price never takes more than the amount holds.
+	// Three pieces: the rest of a price in whole units is a discount, never tax.
 	$free = array('price' => '100000', 'quantity' => '3', 'tax_total' => '0');
 	$split = pg_subscription_renewal_figures(array('amount' => 200000, 'currency' => 'KRW'), $free);
-	pg_assert_same(array(66600, 199800, 200), array($split['price'], $split['subtotal'], $split['tax']));
+	pg_assert_same(array(66700, 200100, 100, 0), array($split['price'], $split['subtotal'], $split['discount'], $split['tax']));
 
 	// The line's own amount, and one charged in hundredths before.
 	$split = pg_subscription_renewal_figures(array('amount' => 219900, 'currency' => 'JPY'), $first);

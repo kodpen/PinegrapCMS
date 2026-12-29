@@ -357,6 +357,7 @@ function ws_ai_parity_writes()
             'customers.subscriptions.skip'   => 'propose_change:subscription',
             'customers.subscriptions.unskip' => 'propose_change:subscription',
             'customers.subscriptions.cancel' => 'propose_change:subscription',
+            'customers.subscriptions.change' => 'propose_change:subscription',
             'customers.subscriptions.address' => 'owed:a customer\'s subscription delivered to another address',
         ),
         'offers' => array(

@@ -249,6 +249,23 @@ function ws_wtable_retype_reads($text, $column_id)
 }
 
 /**
+ * Does a box read the column's value as the table writes it
+ * ({{node.<box>.cell_<id>_text}} or {{trigger.cell_<id>_text}}), which the
+ * new type no longer has? Between two types that have one it is still
+ * written right. Pure.
+ *
+ * @param string $text
+ * @param int    $column_id
+ * @param array  $to        the column's new type
+ * @return bool
+ */
+function ws_wtable_retype_written_lost($text, $column_id, $to)
+{
+    return !ws_flow_row_written_type($to['type'] ?? '')
+        && (preg_match('/\{\{(?:node\.[a-z][a-z0-9_]{0,31}|trigger)\.cell_' . (int) $column_id . '_text(?:\||\}\})/', (string) $text) === 1);
+}
+
+/**
  * A box's settings with what it typed for the column in the new type. Pure
  * but for the site's decimal mark.
  *
@@ -339,7 +356,9 @@ function ws_wtable_retype_node($from, $to, $table_id, $node)
 
     // The column's value read anywhere in the box: a condition box, a text,
     // a cell of another column.
-    if (empty($out['run']) && ws_wtable_retype_reads((string) json_encode($config, $flags), $column_id)) {
+    $text = (string) json_encode($config, $flags);
+
+    if (empty($out['run']) && (ws_wtable_retype_reads($text, $column_id) || ws_wtable_retype_written_lost($text, $column_id, $to))) {
         $out['run'][] = '';
     }
 

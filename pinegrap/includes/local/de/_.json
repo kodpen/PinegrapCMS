@@ -3487,6 +3487,7 @@
     "{var:1} vote{suffix:1}": "{var:1} Stimmen",
     "{var:1} wait for you": "{var:1} warten auf Sie",
     "{var:1} waiting": "{var:1} wartend",
+    "{var:1} waiting article{suffix:1} left the source or were too many": "Wartende Artikel, die aus der Quelle verschwanden oder zu viele waren: {var:1}",
     "{var:1} waiting changes": "{var:1} wartende Änderungen",
     "{var:1} waiting comments": "{var:1} wartende Kommentare",
     "{var:1} waiting comment{suffix:1}": "{var:1} wartende(r) Kommentar(e)",

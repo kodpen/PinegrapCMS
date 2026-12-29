@@ -475,6 +475,7 @@
     "Figures shown as progress bars: a title, a percentage, a bar and a short note each.": "İlerleme çubuğu olarak gösterilen rakamlar: her biri başlık, yüzde, çubuk ve kısa not.",
     "Figures up to": "Veriler şu güne kadar",
     "Figures with a chart": "Grafikli rakamlar",
+    "Figures with more decimals than their column keeps were rounded: {var:1}. How many a column keeps is its Decimals, under Columns.": "Sütununun tuttuğundan çok ondalık basamağı olan sayılar yuvarlandı: {var:1}. Bir sütunun kaç basamak tuttuğu, Sütun bölümündeki Ondalık ayarıdır.",
     "Fiji": "Fiji",
     "Fijian Dollar": "Fiji Doları",
     "File": "Dosya",

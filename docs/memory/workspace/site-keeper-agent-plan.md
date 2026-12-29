@@ -22,7 +22,7 @@ description: The Site keeper's plan asked of an application agent over its queue
 - The third step waits and looks every 15 seconds; the page can be left. "Back" opens the duties as they were asked. A question that failed or lapsed says why on the step "Duties".
 
 ## What does its day count?
-- The site cannot count what an agent uses: its day is the setting "tokens a day", and each run counts as its duty's estimate, 20,000 where it has none (`ws_keeper_spent()`).
+- The site cannot count what an agent uses: its day is the setting "tokens a day", and each run counts as its duty's estimate, 45,000 where it has none (`ws_keeper_spent()`).
 - While it is the keeper its mark "Works only on what it is asked" cannot be turned off (`ws_agent_asked_only_kept()`).
 - Its runs read nothing yet: the reads of a keeper's job over the API come with the step after this one (`site-keeper-gate.md`).
 

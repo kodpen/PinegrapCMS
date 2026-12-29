@@ -5,7 +5,7 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 
 ## Why are reader and writer apart?
 - Architect (2026-12-28): a call without tools turns each source into fixed fields, the site checks that the quote stands in the source, and the run with tools sees only the fields. A trick can falsify a fact, never give an order.
-- `site_keeper_news_read.php`. The run keeps the tool `read_outside_source`; for this duty its answer is the checked fields (`ws_keeper_source_read()`), never the text. A feed's title and short text go the same way.
+- `site_keeper_news_read.php`. The answer of `read_outside_source` is for this duty the checked fields (`ws_keeper_source_read()`), never the text, a feed's title too. Ten matters at most; how much fits: `site-keeper-news-waiting.md`.
 
 ## What does the site check?
 - `ws_keeper_source_checked()`: a fact stays only when its quote stands in its part of the source (small letters, one space, one kind of quotation mark), has 8 to 300 characters and holds every figure of the fact. A title with a figure the source lacks is emptied; a time has to stand in the text.
@@ -19,7 +19,7 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 - The run keeps the mark of words from outside all the same (`job-outside-words-mark.md`).
 
 ## What if the reading call fails?
-- The address goes into `news_unread` of the job's config; its news comes again at the next wake, the other sources' does not. An application agent has no such call.
+- Its news waits for the next wake, the other sources' does not. An application agent has no such call.
 - Its tokens count on the run's request, so on the keeper's share.
 
 ## Which articles of a feed may a run open?
@@ -32,7 +32,7 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 - `source: list` gives the run the titles its duty wrote or proposed in seven days ("written"). For a page, whose matters share one address, this and the check for a second article are all that holds.
 
 ## What was tried?
-- Sandbox, stand-in provider (confirmed 1, 2026-12-28): the reader was sent no tool and the writer no source text; an invented fact was dropped; a matter new in two sources gave one proposal with both addresses under "Sources"; the wake after it made no call. For "Write a blog post" with a reader that took a planted order for a fact and a writer that obeyed it: four acts tried, four refused, no record changed. Not tried: a real provider's quotes.
+- Sandbox, stand-in provider (confirmed 1, 2026-12-28): the reader was sent no tool and the writer no source text; an invented fact was dropped; a matter new in two sources gave one proposal with both addresses under "Sources"; the wake after it made no call. "Write a blog post" with a misled reader and writer: four acts tried, four refused. Not tried: a real provider's quotes.
 
 Tests: `tests/site_keeper_news_read_test.php`, `tests/site_keeper_news_test.php`.
 Related: docs/memory/workspace/site-keeper-news.md, docs/memory/workspace/workspace-flows-assist-outside.md

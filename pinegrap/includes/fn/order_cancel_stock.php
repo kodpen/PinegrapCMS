@@ -78,7 +78,7 @@ function pg_order_cancel_stock_split(array $rows, array $sent)
             continue;
         }
 
-        $parts = pg_stock_put_back_parts(pg_stock_taken_put_back($row['stock_taken'], $row['asked']), $row['each'], $sent[$row['item']] ?? 0, $row['settled']);
+        $parts = pg_stock_put_back_parts(pg_stock_taken_put_back($row['stock_taken'], $row['asked']), $row['each'], $sent[$row['item']] ?? 0, $row['settled'], $row['loose'] ?? 0);
         $split['here'] += $parts['here'];
         $split['sent'] += $parts['sent'];
     }

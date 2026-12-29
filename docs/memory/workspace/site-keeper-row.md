@@ -22,13 +22,13 @@ description: The Site keeper's own row (ws_site_keepers): one a site, its states
 - An administrator (role 0) alone, `ws_site_keeper_may()`.
 - Whether the site can have one: `ws_site_keeper_offered()`, asked by every screen, route and tool of the keeper and by nothing else. A keeper can be paused and ended where it is no longer offered.
 
-## Why is nothing of it on the screen yet?
-- Architect (2026-12-27): nothing is offered before it can be had, and no assistant speaks of the keeper before that. `WS_SITE_KEEPER_OPEN` is false in the code: it is offered nowhere, none can be set up, no row is drawn. `data/config.php` of a sandbox names it true.
-- Whoever turns it on adds `pgset-ws-keeper` to the settings' search (`includes/settings/registry.php`) and takes `'mcp' => false` off the route.
+## What opens it?
+- `WS_SITE_KEEPER_OPEN`, true in the code since 2026.11.0. A site's `data/config.php` can name it false: then it is offered nowhere, none can be set up, no row is drawn and one that was set up starts nothing.
+- The settings' search finds its row (`pgset-ws-keeper`, `includes/settings/registry.php`).
 - The row "Site keeper" of Site Settings › Assistants and agents is built (`site_keeper_card.php`), for an administrator: one sentence, with "Open the Site keeper" where it is offered and the contact link where it is not. No pill, no lock, no word of a refusal; the same under a private label, as Pinegrap AI's own sentence is.
 
 ## What does the API give?
-- `GET /workspace/site-keeper` (scope `workspace:read`, no MCP tool yet): offered, state, assistant and its name, share, when it was set up, allowed and ended. No route writes it.
+- `GET /workspace/site-keeper` (scope `workspace:read`, a tool over MCP too): offered, state, assistant and its name, share, when it was set up, allowed and ended. No route writes it.
 - An assistant's key is refused though an administrator owns it: it answers whoever writes in a channel. The permission and the report's addresses are not in the answer; the steps that write them decide how they are told.
 - Pinegrap AI is not given it: family `staff` of `ws_ai_parity()`.
 

@@ -377,12 +377,15 @@ function pg_stock_put_back_here($held, $each, $sent)
  * @param int $sent    units of the line that left
  * @param int $settled units of the line a return said where they went
  *                     (pg_return_stock_settled())
+ * @param int $loose   units that left beside those of the sent bundles, in a
+ *                     parcel their bundle is not whole in
+ *                     (pg_pack_orders_loose())
  * @return array here, sent
  */
-function pg_stock_put_back_parts($held, $each, $sent, $settled)
+function pg_stock_put_back_parts($held, $each, $sent, $settled, $loose = 0)
 {
     $all = pg_stock_put_back_here($held, $each, $settled);
-    $here = min($all, pg_stock_put_back_here($held, $each, $sent));
+    $here = min($all, pg_stock_put_back_here(pg_stock_put_back_here($held, $each, $sent), 1, $loose));
 
     return array('here' => $here, 'sent' => $all - $here);
 }
@@ -463,13 +466,15 @@ function pg_order_stock_put_back($order_id, $source, $note = '', array $sent = a
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
 
     $settled = pg_return_stock_settled(array($order_id));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
+    $loose = pg_pack_orders_loose(array($order_id));
 
     foreach ($items as $item) {
         $quantity = max(1, (int) $item['quantity']);
 
         // A bundle line puts back the components it took, as recorded when
         // it was sold.
-        $bundle = pg_bundle_return_stock($item['id'], $quantity, $source, $note, $sent[(int) $item['id']] ?? 0, $settled[(int) $item['id']] ?? 0, $parts);
+        $bundle = pg_bundle_return_stock($item['id'], $quantity, $source, $note, $sent[(int) $item['id']] ?? 0, $settled[(int) $item['id']] ?? 0, $parts, $loose[(int) $item['id']] ?? array());
 
         if ($bundle !== false) {
             $put_back += $bundle;
@@ -532,8 +537,9 @@ function pg_order_stock_put_back_preview(array $rows)
  *
  * @param int[] $order_ids whole numbers above 0
  * @return array order id => rows, each also with item (the order line's id),
- *               each (units of the product in one unit of the line) and
- *               settled (pg_return_stock_settled())
+ *               each (units of the product in one unit of the line),
+ *               settled (pg_return_stock_settled()) and, of a bundle's
+ *               component, loose (pg_pack_orders_loose())
  */
 function pg_orders_stock_put_back_rows(array $order_ids)
 {
@@ -556,7 +562,7 @@ function pg_orders_stock_put_back_rows(array $order_ids)
 
     if (pg_bundles_ready()) {
         $component_taken = pg_stock_taken_ready('order_item_components') ? 'order_item_components.stock_taken' : 'NULL AS stock_taken';
-        $component_rows = (array) db_items("SELECT order_item_components.order_item_id, order_item_components.quantity, " . $component_taken . ", products.inventory
+        $component_rows = (array) db_items("SELECT order_item_components.order_item_id, order_item_components.product_id, order_item_components.quantity, " . $component_taken . ", products.inventory
             FROM order_item_components
             INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
             INNER JOIN products ON products.id = order_item_components.product_id
@@ -570,6 +576,8 @@ function pg_orders_stock_put_back_rows(array $order_ids)
     $rows = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
     $settled = pg_return_stock_settled($order_ids);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
+    $loose = $components ? pg_pack_orders_loose($order_ids) : array();
 
     foreach ($items as $item) {
         $quantity = max(1, (int) $item['quantity']);
@@ -584,6 +592,7 @@ function pg_orders_stock_put_back_rows(array $order_ids)
                     'stock_taken' => $component['stock_taken'],
                     'asked'       => max(1, (int) $component['quantity']) * $quantity,
                     'settled'     => $away,
+                    'loose'       => $loose[(int) $item['id']][(int) $component['product_id']] ?? 0,
                 );
             }
             continue;

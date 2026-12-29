@@ -15,7 +15,7 @@ description: A Data table column's type change carries what flows typed for it (
 
 ## What refuses, and what asks?
 - Does not convert: `flows_not_converted`. Also a comparison the new type does not take, and "contains" between a text and a list (a part of a text is no item). A day alone on dates with a time has no text form.
-- A value known only as the flow runs (`{{…}}`, a variable), and any box that reads the column's value (`cell_`, `sum_`, `avg_`, `min_`, `max_<id>`, a condition box included): named, `run_values_left` until `run_values` is true. Not asked where the figure means the same (fewer Number decimals, a date losing its time).
+- A value known only as the flow runs (`{{…}}`, a variable), and any box that reads the column's value (`cell_`, `sum_`, `avg_`, `min_`, `max_<id>`, a condition box included; `cell_<id>_text` only when the new type has none, [[workspace-flows-row-cell-written]]): named, `run_values_left` until `run_values` is true. Not asked where the figure means the same (fewer Number decimals, a date losing its time).
 - Panel: the first send (`ask_flows`) stops with `flows_carried` whenever a flow is concerned; the column shows the new type, the flows and "Go on with the change" (`flows_seen`). With no flow it changes at once.
 - API: `run_values` on `POST …/columns/{id}/type` and on `PATCH` of a column; the dry run answers `flows` and `run_values`.
 

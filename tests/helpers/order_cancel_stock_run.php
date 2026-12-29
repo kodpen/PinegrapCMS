@@ -87,6 +87,7 @@ define('PG_PREORDER_ORDER_DAYS', 365);
 function pg_order_item_active_sql() { return ''; }
 function pg_order_item_preorder_ready() { return false; }
 function pg_returns_ready() { return true; }
+function pg_pack_orders_loose(array $order_ids) { return array(); }
 function pg_catalog_bin_ready() { return false; }
 function pg_shipment_rows_ready() { return true; }
 function pg_shipment_statuses() { return array('created', 'in_transit', 'delivered'); }

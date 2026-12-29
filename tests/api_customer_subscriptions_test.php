@@ -306,3 +306,24 @@ function test_subscription_webhook_data_names_no_charge_that_will_not_come()
 	pg_assert_same(null, $next(array('status' => 'paused', 'next_charge_at' => (string) (time() - 40 * 86400)), 'status_paused', 'active'), 'paused past its day: nothing is charged on a date gone by');
 	pg_assert_same(null, $next(array('status' => 'past_due', 'next_charge_at' => '0'), 'confirm_needed', 'active'), 'held');
 }
+
+// What a change does is said in full: what is charged first, each amount told
+// before, the new one, and the mark the write compares.
+function test_api_subscription_change_names_every_amount()
+{
+	$plan = array(
+		'row' => array('id' => '7', 'currency' => 'USD', 'next_charge_at' => (string) strtotime('2027-01-20')),
+		'product' => array('id' => '45', 'short_description' => 'Box', 'name' => 'box'), 'quantity' => 2, 'post' => array('state' => 'ab12'),
+		'effect' => array('amount' => 3000, 'charged' => 2000, 'until' => 2000, 'from' => strtotime('2027-03-20'), 'reason' => '',
+			'steps' => array(array('amount' => 2500, 'date' => '2027-02-20', 'reason' => 'x')), 'ends' => false),
+	);
+	$got = api_subscription_change_present($plan, true);
+
+	pg_assert_same(array(2000, 3000, '2027-03-20', array(array('amount' => 2500, 'date' => '2027-02-20')), 'ab12'),
+		array($got['amount'], $got['new_amount'], $got['new_amount_date'], $got['told_before'], $got['state']));
+	pg_assert_same(array_keys(api_subscription_change_schema()), array_keys($got));
+	pg_assert_same(array_keys(api_subscription_told_amount_schema()), array_keys($got['told_before'][0]));
+
+	$write = api_customer_subscriptions_test_source('api_customers_subscriptions_change');
+	pg_assert_contains("\$params['state'] !== \$plan['post']['state']", $write, 'another state than was read is a conflict');
+}

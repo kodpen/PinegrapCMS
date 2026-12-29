@@ -528,7 +528,7 @@ function test_legal_documents_time_text()
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php');
 
-	pg_assert_false(strpos($source, "'date and time'"), 'no time is printed with the legacy formatter');
+	pg_assert_same(0, preg_match("/prepare_form_data_for_output\([^;]*'date and time'/", $source), 'no time is printed with the legacy formatter');
 	pg_assert_contains('pg_legal_document_time_text($accepted)', legal_documents_test_function_source($source, 'pg_legal_documents_panel_card'), 'the panel card prints it the same way');
 }
 
