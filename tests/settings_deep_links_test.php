@@ -98,9 +98,19 @@ function test_settings_deep_links_name_a_listed_card()
 	$moved = array('mail_sending' => 'email', 'mailboxes' => 'email');
 	pg_assert_true(count($links) >= 30, 'the links are found (' . count($links) . ')');
 
+	// A record's drawer: the link names the id up to the record's number, and
+	// the file named here draws a drawer under exactly that id.
+	$records = array('pgset-ws-mcp-' => array('workspace_assistants', 'includes/workspace/mcp.php'));
+
 	foreach ($links as $link) {
 		list($file, $category, $card) = $link;
 		$category = isset($moved[$category]) ? $moved[$category] : $category;
+
+		if (isset($records[$card])) {
+			pg_assert_same($records[$card][0], $category, $file . ' links the category that draws ' . $card);
+			pg_assert_contains("pg_settings_drawer('" . $card . "' . \$id,", settings_deep_links_test_source($records[$card][1]), $card . ' is a drawer');
+			continue;
+		}
 
 		pg_assert_true(
 			(isset($cards[$category]) && in_array($card, $cards[$category], true))
