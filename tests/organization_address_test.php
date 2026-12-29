@@ -125,5 +125,5 @@ function test_organization_address_campaign_footers()
 		pg_assert_contains('$organization = pg_mail_organization_line(pg_mail_organization());', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'the plain text campaign');
 	}
 
-	pg_assert_contains("' . pg_mail_organization_html(pg_mail_organization(), \"", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php'), 'the HTML campaign\'s fixed footer');
+	pg_assert_contains("' . pg_mail_commercial_content_html(pg_mail_organization(), \$email_preferences_url) . '", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php'), 'the HTML campaign\'s fixed footer');
 }

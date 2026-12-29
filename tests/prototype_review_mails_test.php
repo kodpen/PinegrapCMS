@@ -62,7 +62,18 @@ function test_prototype_review_mails_words()
 
 	$reminder = pg_proto_reminder_mail_words('Ayla', 'Shop', '2026-11-25', 2, 'https://example.com/prototype.php?t=x');
 
-	pg_assert_contains('2026-11-25', $reminder['body'], 'the day is named');
+	$day = prepare_form_data_for_output('2026-11-25', 'date', false);
+	pg_assert_false($day === '2026-11-25', 'the site writes a date otherwise than the column');
+	pg_assert_contains($day, $reminder['body'], 'the day is named, as the site writes dates');
+	pg_assert_contains($day, $reminder['subject'], 'in the subject too');
 	pg_assert_contains('2', $reminder['body'], 'the undecided pages are counted');
 	pg_assert_contains('https://example.com/prototype.php?t=x', $reminder['body'], 'the link is given');
+}
+
+function test_prototype_review_mails_receipt_day()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/prototype_verdicts.php');
+	$receipt = substr($source, (int) strpos($source, 'function pg_proto_verdict_receipt('), 1600);
+
+	pg_assert_contains("prepare_form_data_for_output(date('Y-m-d', (int) \$row['created_at']), 'date', false)", $receipt, 'the receipt writes its day as the site does');
 }
