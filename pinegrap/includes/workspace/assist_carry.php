@@ -225,9 +225,10 @@ function ws_requests_keeper_boxes($now)
  * The general job's turn for the assistants, before the scheduled job it
  * hands out. No call is saved for that job: it is left out of a tick whose
  * time the calls used up. A job due longest that had no turn three ticks in a
- * row, or is half a day late, goes first, and the requests after it
- * (pg_cron_order_job_first(), ws_requests_carry_later()). The count is written
- * before the first call, so a tick the server cuts off in it counts too.
+ * row goes first, and the requests after it; one half a day late does so in two
+ * ticks of three (pg_cron_order_job_first(), ws_requests_carry_later()). The
+ * count is written before the first call, so a tick the server cuts off in it
+ * counts too.
  *
  * @return array waits (work of an assistant was carried on), dispatch (the scheduled job has its turn now)
  */
@@ -255,7 +256,7 @@ function ws_requests_carry_first()
             $left = pg_cron_time_left(2 * WS_CARRY_SECONDS);
 
             if ($waited !== null) {
-                pg_cron_order_count($count + 1);
+                pg_cron_order_count(max(0, $count) + 1);
             }
 
             $moved = ws_requests_carry();
@@ -267,9 +268,11 @@ function ws_requests_carry_first()
             if ($moved) {
                 return array('waits' => true, 'dispatch' => true);
             }
-        }
 
-        pg_cron_order_count(0);
+            pg_cron_order_count(0);
+        } else {
+            pg_cron_order_count(pg_cron_order_job_went($count, $waited));
+        }
 
         return array('waits' => false, 'dispatch' => true);
     } finally {

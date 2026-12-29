@@ -107,18 +107,21 @@ function cron_order_test_weeks($step, $work, $campaign = true)
 		}
 
 		$name = $longest;
+		$waited = pg_cron_overdue($jobs, $runs, $longest, $now);
 
-		if (($work !== 'none') && !pg_cron_order_job_first($count, pg_cron_overdue($jobs, $runs, $longest, $now))) {
-			$count++;
+		if (($work !== 'none') && !pg_cron_order_job_first($count, $waited)) {
+			$count = max(0, $count) + 1;
 
 			if ($work === 'long') {
 				continue;
 			}
 
 			$name = pg_cron_lane_choice($jobs, $runs, pg_cron_pick($jobs, $runs, $now, null, $first), $first);
+			$count = ($name === $longest) ? 0 : $count;
+		} else {
+			$count = pg_cron_order_job_went($count, $waited);
 		}
 
-		$count = ($name === $longest) ? 0 : $count;
 		$late[$name] = max($late[$name], pg_cron_overdue($jobs, $runs, $name, $now));
 		$runs[$name]['last_run_at'] = $now;
 		$ran[$name]++;
@@ -135,11 +138,11 @@ function cron_order_test_weeks($step, $work, $campaign = true)
 }
 
 // Every job of the catalogue runs, whatever the assistants and the campaigns
-// have to do, and none is more than about a day late: the
-// accountant's pack is the latest, as it waits for the repeats as well.
+// have to do. The hours are the latest a job comes; with cron each hour and
+// calls that use up the tick two ticks of three are the late job's.
 function test_cron_order_weeks_of_the_catalogue()
 {
-	foreach (array(300 => array(4, 8), 900 => array(13, 17), 3600 => array(25, 25)) as $step => $most) {
+	foreach (array(300 => array(4, 8), 900 => array(13, 17), 3600 => array(25, 38)) as $step => $most) {
 		foreach (array('short' => $most[0], 'long' => $most[1]) as $work => $hours) {
 			foreach (array(true, false) as $campaign) {
 				$weeks = cron_order_test_weeks($step, $work, $campaign);
@@ -161,6 +164,11 @@ function test_cron_order_job_first()
 	pg_assert_same(false, pg_cron_order_job_first(2, 43199));
 	pg_assert_same(true, pg_cron_order_job_first(3, 0));
 	pg_assert_same(true, pg_cron_order_job_first(0, 43200));
+	pg_assert_same(true, pg_cron_order_job_first(-1, 43200));
+	pg_assert_same(false, pg_cron_order_job_first(-2, 90000), 'every third tick is the assistants\'');
+	pg_assert_same(-1, pg_cron_order_job_went(3, 43200));
+	pg_assert_same(-2, pg_cron_order_job_went(-1, 43200));
+	pg_assert_same(0, pg_cron_order_job_went(3, 43199));
 
 	$jobs = cron_order_test_jobs();
 	pg_assert_same(100, pg_cron_overdue($jobs, array('campaign' => array('last_run_at' => 1000)), 'campaign', 1400));

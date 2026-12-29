@@ -1599,13 +1599,17 @@ define('PG_CRON_ORDER_MOST', 3);
 /** Seconds past its time after which the job due longest goes before both. */
 define('PG_CRON_ORDER_LATE', 43200);
 
+/** Ticks in a row in which it goes first for being that late; the next one is the assistants'. */
+define('PG_CRON_ORDER_LATE_ROW', 2);
+
 /** The row of config_text with the count; none while it is nought. */
 define('PG_CRON_ORDER_ROW', 'cron_order');
 
 /**
  * How many ticks in a row the job due longest was left without its turn, as
  * it stands now: another tick may have changed it while this one waited for
- * an assistant.
+ * an assistant. Below nought: ticks in a row in which it went first for being
+ * late (PG_CRON_ORDER_LATE_ROW).
  *
  * @return int
  */
@@ -1614,7 +1618,7 @@ function pg_cron_order_now()
     $kept = &pg_config_texts_kept();
     unset($kept[PG_CRON_ORDER_ROW]);
 
-    return max(0, (int) pg_config_text(PG_CRON_ORDER_ROW));
+    return (int) pg_config_text(PG_CRON_ORDER_ROW);
 }
 
 /**
@@ -1634,15 +1638,28 @@ function pg_cron_order_count($count)
  * Whether the job due longest goes before an assistant's work and before a
  * job that sends. One count for both: two limits side by side would multiply.
  * On a site whose cron runs each hour the ticks alone would let a daily job
- * come days late, so the time it waits counts too. Pure.
+ * come days late, so the time it waits counts too, two ticks in a row at most:
+ * the assistants' work keeps every third one. Pure.
  *
- * @param int $count  ticks in a row it was left without its turn
+ * @param int $count  pg_cron_order_now()
  * @param int $waited seconds past its time
  * @return bool
  */
 function pg_cron_order_job_first($count, $waited)
 {
-    return ($count >= PG_CRON_ORDER_MOST) || ($waited >= PG_CRON_ORDER_LATE);
+    return ($count >= PG_CRON_ORDER_MOST) || (($waited >= PG_CRON_ORDER_LATE) && ($count > -PG_CRON_ORDER_LATE_ROW));
+}
+
+/**
+ * The count after a tick in which that job went first. Pure.
+ *
+ * @param int $count  pg_cron_order_now()
+ * @param int $waited seconds past its time
+ * @return int
+ */
+function pg_cron_order_job_went($count, $waited)
+{
+    return ($waited >= PG_CRON_ORDER_LATE) ? min(0, (int) $count) - 1 : 0;
 }
 
 /**

@@ -18,7 +18,7 @@ module: cron
 - Architect (2026-12-28): no call is saved for a sending job. Where the tick fits both, both go; where it does not, the assistant keeps the tick and the job waits three ticks at most.
 - A tick whose calls left less than a third of its time (`WS_CARRY_ROOM`) hands out no job: one the server cuts off keeps its lane locked for up to an hour (`scheduled-job-light-budgets.md`).
 - One count for both, `config_text` row `cron_order`: ticks in a row in which the job due longest had no turn, a sender ahead of it included. At three (`PG_CRON_ORDER_MOST`) it goes first and the requests after it. Two counts side by side multiplied: 16 ticks.
-- A job half a day late (`PG_CRON_ORDER_LATE`) goes first at once: with cron each hour there are fewer ticks than due jobs, and three of four ticks left out made daily jobs four days late.
+- Exception to the owner's order for a cron each hour with long calls: a job half a day late (`PG_CRON_ORDER_LATE`) goes first in two ticks of three (`PG_CRON_ORDER_LATE_ROW`; the count stands below nought). By the ticks alone daily jobs came 100 hours late, with every second tick 50 to 53.
 - The count is written before the first call, so a killed tick counts; it is read anew each time, as another tick may change it.
 - After the calls the job gets the PHP time limit back that the process began with.
 
@@ -28,17 +28,16 @@ module: cron
 | Cron | no assistant | short calls | calls that use up the tick |
 |---|---|---|---|
 | 5 min | 0.8 | 3.6 | 5 (8) |
-| 15 min | 3.4 | 12.2 | 12.7 (16.4) |
-| 1 hour | 19.9 (23.4) | 20.4 (24.4) | 22.9 (24.4) |
+| 15 min | 3.4 | 12.2 | 13 (15.7) |
+| 1 hour | 19.9 (23.4) | 25 | 35, up to 38 by the start |
 
-- With cron each hour and all jobs on, the job goes before the requests in nearly every tick (98 of 100).
 
 ## What was measured?
 - All with a stand-in for the assistant, `job.php` from the command line, nine jobs due. (confirmed 1, 2026-12-28)
 - No limit, 8 calls of 8 s: the run ends in one tick of 68 s, a mail job goes out at the end of that tick.
 - PHP ended after 30 s, 8 calls of 8 s: two calls a tick, the run ends in its four ticks (15 minutes with cron each 5, 3 hours with each hour). A tick hands out a job where a third is left, by seconds: with cron each 5 minutes in three of the four, with each hour in the fourth alone.
 - Calls of 14 s: one call a tick, a job in every tick.
-- Calls of 20 s: no job in three ticks, one in the fourth; with the due job 13 hours late, one in every tick.
+- Calls of 20 s: no job in three ticks, one in the fourth; with the due job 13 hours late, in two of three.
 - A process killed after 12 s with calls of 20 s: the job goes out in the second tick; the request is given up after three tries.
 
 Test: `tests/cron_order_test.php`.
