@@ -9,7 +9,7 @@ module: prices_with_tax_setting
 - Who: whoever opens the Tax switch beside it, a manager and above; a role 3 account and a visitor signed out write nothing through `settings_pane.php` (confirmed 1, 2026-12-25). No route of the API or MCP tool turns it; an assistant's proposal never may (`plans/assistant-reach-settings.md`).
 
 ## What is asked before it is turned?
-- On the flip, once: that no price is rewritten, that a supplier feed's prices alone change at its next pull (named only where a feed that is on or paused has a margin, `pg_prices_with_tax_feeds_read()`), one product of the shop with what a buyer pays then and until now, that placed orders and subscriptions keep their rule and open carts follow. A no puts the switch back; the way back to the stored state asks nothing (`data-pg-commerce-asks`).
+- On the flip, once: that no price is rewritten, that a supplier feed's prices alone can change from its next pull on (named only while Tax is on and a feed that is on or paused has a margin, `pg_prices_with_tax_feeds_read()`), one product of the shop with what a buyer pays then and until now, that placed orders and subscriptions keep their rule and open carts follow. A no puts the switch back; the way back to the stored state asks nothing (`data-pg-commerce-asks`).
 - The product is the first on sale whose price holds a tax at the shop's own rate; a shop with none reads "100". The marketplaces are named only where an account sends prices.
 
 ## What does a save write?

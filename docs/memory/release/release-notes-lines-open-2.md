@@ -9,7 +9,7 @@ description: Lines the open version's release notes still need, second file: a p
 - A booking's deposit and a form's fee: which ways the payment step offers, the sentence of its PR (#22186) once it has landed.
 
 ## Which lines were added on 2026-12-29?
-- In a shop with "Prices include tax" on, a supplier feed's price rule now puts the tax into the selling price: those prices rise by the tax at the feed's first pull after the update. "Test pull" on the feed's page lists them before (beta sites). (#23440)
+- In a shop with "Prices include tax" on, a supplier feed's price rule now puts the tax into the selling price: those prices can rise, by the product's tax at most, at the feed's first pull after the update. Not for a product sold without tax; about the same where the feed's buy prices include VAT and no rate is known. "Test pull" on the feed's page lists them before (beta sites). (#23440)
 
 ## Where are the other lines?
 - `release-notes-lines-open.md`.

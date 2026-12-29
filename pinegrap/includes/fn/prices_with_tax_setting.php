@@ -76,8 +76,8 @@ function pg_prices_with_tax_example_read()
 
 /**
  * The question before the switch is turned: that no price is rewritten but
- * those a supplier feed writes, what a buyer pays from then on, and what keeps the rule it began under. Pure but
- * for lang().
+ * those a supplier feed writes, what a buyer pays from then on, and what keeps
+ * the rule it began under. Pure but for lang().
  *
  * @param bool          $on           it is being turned on
  * @param array|null    $example      pg_prices_with_tax_example()
@@ -98,8 +98,8 @@ function pg_prices_with_tax_question($on, $example, $marketplaces, $money = null
 
     if ($feeds) {
         $text[] = $on
-            ? lang('Only the prices a supplier feed writes change: its next pull puts the tax in them.')
-            : lang('Only the prices a supplier feed writes change: its next pull takes the tax out of them.');
+            ? lang('Only the prices a supplier feed writes can change: from its next pull on, its price rule puts the tax in them.')
+            : lang('Only the prices a supplier feed writes can change: from its next pull on, its price rule puts no tax in them.');
     }
 
     if ($example !== null) {
@@ -134,13 +134,14 @@ function pg_prices_with_tax_question($on, $example, $marketplaces, $money = null
 
 /**
  * Whether a supplier feed's saved price rule writes the selling prices of the
- * shop: a feed that is on, or paused and going on once it is let.
+ * shop: a feed that is on, or paused and going on once it is let. Not while
+ * the shop charges no tax: the rule then puts none in either way.
  *
  * @return bool
  */
 function pg_prices_with_tax_feeds_read()
 {
-    if (!pg_schema_has('supplier_feeds')) {
+    if (!pg_tax_switched_on() || !pg_schema_has('supplier_feeds')) {
         return false;
     }
 

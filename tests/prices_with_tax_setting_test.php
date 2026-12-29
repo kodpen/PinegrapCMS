@@ -81,8 +81,8 @@ function test_prices_with_tax_setting_question()
 	pg_assert_contains('A price of 100 that held its tax is then 100 plus tax.', pg_prices_with_tax_question(false, null, false, $money)['text']);
 
 	pg_assert_false(strpos($on['text'], 'supplier feed') !== false, 'a shop without a feed that writes prices');
-	pg_assert_contains('its next pull puts the tax in them', pg_prices_with_tax_question(true, $example, false, $money, true)['text']);
-	pg_assert_contains('its next pull takes the tax out of them', pg_prices_with_tax_question(false, $example, false, $money, true)['text']);
+	pg_assert_contains('its price rule puts the tax in them', pg_prices_with_tax_question(true, $example, false, $money, true)['text']);
+	pg_assert_contains('its price rule puts no tax in them', pg_prices_with_tax_question(false, $example, false, $money, true)['text']);
 }
 
 // A save writes only what was turned on the screen it came from.
