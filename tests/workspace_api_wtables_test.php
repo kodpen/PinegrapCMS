@@ -259,6 +259,12 @@ function test_ws_api_wtables_column_update_takes_position()
 
 	pg_assert_true(strpos($source, 'ws_wtable_column_move_check(') < $stop, 'the move is checked before the rehearsal');
 	pg_assert_true(strpos($source, 'ws_wtable_column_move($viewer') > $stop, 'and made after it');
+
+	// Sent alone, the place is a change of its own: the check of the name and
+	// the options, which refuses an update with neither, is not asked then.
+	$alone = strpos($source, 'if (!$data && ($move !== null)) {');
+
+	pg_assert_true(($alone !== false) && ($alone < strpos($source, 'ws_wtable_column_update_check(')), 'the place alone passes that check by');
 }
 
 // Sharing widens who reads a table: from the person's team devices session

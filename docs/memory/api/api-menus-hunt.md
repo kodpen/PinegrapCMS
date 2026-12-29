@@ -14,7 +14,7 @@ description: Bug hunt of the external API's menus (2026-12-05, #13645): includes
 - Menu name: letters, numbers and dashes, at most 100, unique by the column's collation (409 `name_taken`), never renamed or removed through the API; the panel's rule (`pg_tag_name_error()` for a new name).
 - Item order: `api_menu_item_reorder()` renumbers one level 1, 2, 3 by `sort_order, id`, as `pg_menu_tree()` draws; `after` must be a sibling under the parent the item ends up with; a move without `after` goes last; the old level is renumbered after a move and after a delete.
 - Nesting: a new parent must be an item of the same menu and not the item or one under it (walk up, 1,000 steps); a delete removes the subtree inside the menu (`removed` counts it).
-- Links: page and url are exclusive; a page in the Recycle Bin or Drafts is refused; an address passes `pg_menu_item_url_problem()`, shared with the panel. Text limits match the columns (name 100, link_url 255, class 255).
+- Links: page and url are exclusive, except that the `url` an item answers, sent back, keeps its link (#23532); a page in the Recycle Bin or Drafts is refused; an address passes `pg_menu_item_url_problem()`, shared with the panel. Text limits match the columns (name 100, link_url 255, class 255).
 - Dry run stops after every check; JSON `false` reaches `new_window` and `security` as false (router `bool`).
 
 ## What was left?
