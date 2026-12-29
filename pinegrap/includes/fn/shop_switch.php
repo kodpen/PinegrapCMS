@@ -64,6 +64,22 @@ function pg_shop_part_open($part, $on = null)
 }
 
 /**
+ * Whether the pick and pack tables are there (step 11.0.264).
+ *
+ * @return bool
+ */
+function pg_pick_waves_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = pg_schema_has('pick_waves') && pg_schema_has('pick_wave_orders') && pg_schema_has('order_packs');
+    }
+
+    return $ready;
+}
+
+/**
  * An order's delivery date was changed, or the order restored: a shop that is
  * switched off looks again whether one can still be withdrawn from
  * (pg_withdrawal_order_still_open()).

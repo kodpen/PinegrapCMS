@@ -18,6 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 
 // ShipWorks sends each of these once: one sent as a list (?action[]=x)
 // counts as not given instead of reaching the casts and the password check.
