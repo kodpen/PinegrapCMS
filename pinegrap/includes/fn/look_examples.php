@@ -479,7 +479,7 @@ function pg_look_examples_patterns($prefix = 'light')
     // Site Settings > Assistants and agents: the MCP servers row open, its
     // servers as rows with their actions (ws_mcp_settings_card()).
     $server = function ($alias, $name, $details, $pill, $sign_in) {
-        return '<div class="ws-agset-row">'
+        return '<div class="ws-agset-row ws-mcp-row">'
             . '<span class="pg-icon-tile ws-agset-face" aria-hidden="true"><i class="bi bi-plug"></i></span>'
             . '<div class="ws-agset-main">'
             . '<div class="ws-agset-name"><strong class="pg-list-row-title">@' . h($alias) . '</strong><span class="pg-text-meta">' . h($name) . '</span></div>'
@@ -519,18 +519,25 @@ function pg_look_examples_patterns($prefix = 'light')
     $card = '<p class="pg-text-2">' . h(lang('The part\'s card opens here, its fields and buttons as they are.')) . '</p>';
 
     foreach ($parts as $key => $part) {
-        $rows[] = array('key' => $p . '-' . $key) + ws_assistants_fold_face($key) + $part + array('html' => $card);
+        $rows[$key] = array('key' => $p . '-' . $key) + ws_assistants_fold_face($key) + $part + array('html' => $card);
+    }
+
+    // The pane's own groups, each with the rows that are drawn here.
+    $groups = array();
+
+    foreach (ws_assistants_fold_groups() as $group) {
+        $groups[] = array('key' => $p . '-' . $group['key'], 'label' => $group['label'], 'rows' => array_values(array_intersect_key($rows, array_flip($group['rows']))));
     }
 
     $patterns[] = array(
         'id'      => 'pattern-settings',
         'title'   => lang('Settings pane'),
         'phone'   => true,
-        'classes' => array('.pg-sm-heading', '.pg-sm-desc', '.pg-set-fold', '.pg-set-fold-item', '.is-open', '.pg-set-fold-head', '.pg-set-fold-text', '.pg-set-fold-name', '.pg-set-fold-line', '.pg-set-fold-chevron', '.pg-set-fold-body', '.ws-agset-row', '.ws-agset-face', '.ws-agset-main', '.ws-agset-name', '.ws-agset-state', '.ws-agset-edit'),
+        'classes' => array('.pg-sm-heading', '.pg-sm-desc', '.pg-set-fold-group', '.pg-group-label', '.pg-set-fold', '.pg-set-fold-item', '.is-open', '.pg-set-fold-head', '.pg-set-fold-text', '.pg-set-fold-name', '.pg-set-fold-line', '.pg-set-fold-chevron', '.pg-set-fold-body', '.ws-agset-row', '.ws-agset-face', '.ws-agset-main', '.ws-agset-name', '.ws-agset-state', '.ws-agset-edit'),
         'html'    => '<div class="pg-look-stack">'
-            . '<div class="pg-sm-heading"><div class="pg-title-section">' . h(lang('Assistants and agents')) . '</div><p class="pg-sm-desc pg-text-2">' . h(lang('Claude, the agents, Pinegrap AI, voice transcripts, the MCP servers and bulk changes.')) . '</p></div>'
-            . pg_settings_fold($rows)
-            . '</div><p class="pg-text-meta">' . h(lang('From Site Settings › Assistants and agents: pg_settings_fold() draws the rows, and the row that needs attention arrives open.')) . '</p>',
+            . '<div class="pg-sm-heading"><div class="pg-title-section">' . h(lang('Assistants and agents')) . '</div><p class="pg-sm-desc pg-text-2">' . h(lang('Who works on the site, what they may do and what runs by itself.')) . '</p></div>'
+            . pg_settings_fold_groups($groups)
+            . '</div><p class="pg-text-meta">' . h(lang('From Site Settings › Assistants and agents: pg_settings_fold_groups() draws the rows under their groups, and the row that needs attention arrives open.')) . '</p>',
     );
 
     // A part inside an opened row folded under its name and its state

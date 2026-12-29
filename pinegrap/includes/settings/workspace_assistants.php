@@ -14,10 +14,10 @@
  * of the assistants (includes/workspace/assistant_use.php).
  *
  * Each part is one folded row (includes/settings/fold.php) holding its card
- * as the card's own function draws it; the rows' order, lines and pills are
+ * as the card's own function draws it; the rows' groups, lines and pills are
  * includes/workspace/assistants_fold.php, each part's line of help and its
  * guide drawer includes/workspace/assistants_help.php. Fills
- * $pg_settings_cards with the one list of rows. Which cards belong here is said once, in
+ * $pg_settings_cards with the groups of rows. Which cards belong here is said once, in
  * includes/settings/registry.php; this file holds them, and
  * workspace_assistants.save.php writes what they edit.
  *
@@ -50,7 +50,7 @@ $ws_viewer = ws_viewer($user);
 $ws_now = time();
 
 // Each part's card and its line of state, by row key; drawn as rows at the
-// end in ws_assistants_fold_order().
+// end in the groups of ws_assistants_fold_groups().
 $ws_parts = array();
 
 // The key and secret Create or Reset secret handed over through the session
@@ -280,16 +280,8 @@ foreach (ws_assistants_help_keys() as $ws_key) {
     }
 }
 
-// ── The rows ──
-$ws_rows = array();
-
-foreach (ws_assistants_fold_order() as $ws_key) {
-    if (isset($ws_parts[$ws_key])) {
-        $ws_rows[] = array('key' => $ws_key) + ws_assistants_fold_face($ws_key) + $ws_parts[$ws_key];
-    }
-}
-
-$ws_card = pg_settings_fold($ws_rows);
+// ── The rows, in their groups ──
+$ws_card = pg_settings_fold_groups(ws_assistants_fold_filled($ws_parts));
 
 // Whether the assistants may propose bulk deletes is set beside the panel's
 // own deletion switch; the line under the rows leads there.

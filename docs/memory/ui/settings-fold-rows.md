@@ -4,7 +4,7 @@ description: Folded rows of a Site Settings pane (Assistants and agents, AT1): p
 ---
 
 ## What is a folded row?
-- A part of a settings pane drawn as one row: icon tile, name, one line of state, a state pill, a chevron; its card opens under it. One row is open at a time. First user: Site Settings › Assistants and agents (AT1, #10807).
+- A part of a settings pane drawn as one row: icon tile, name, one line of state, a state pill, a chevron; its card opens under it. One row is open at a time, over all groups where the pane has them. First user: Site Settings › Assistants and agents (AT1, #10807).
 - Why: owner (2026-11-20) asked the tab gathered and Claude's guide out of the pane (`workflow/decisions-made-panel-11.md`); poll 190 said yes to the drawing (`workflow/decisions-made-panel-12.md`).
 - Helper: `pg_settings_fold($rows)` (`includes/settings/fold.php`); a row is key, name, icon, tone, line, pill, attention, html. Row ids start with `pg-fold-`, never `pgset-`: that ends the card before it in the search index (`pg_settings_card_labels()`).
 - Style: the "Folded rows of a settings pane" block of `backend.src.css`, after `.pg-set-drawer`. Inside a row a card loses its frame and heading; a heading holding a button (Add an agent, Add a server) keeps it.
@@ -19,7 +19,7 @@ description: Folded rows of a Site Settings pane (Assistants and agents, AT1): p
 - After a save `spot()` notes the open row and `paint()` opens it again; `pgSettingsFoldPick(keys, asks)` takes the first asked row of the pane. Test: `tests/settings_assistants_fold_test.php`.
 
 ## What does each row of Assistants and agents say?
-- Order: Claude, Pinegrap AI, Daily digest, Content rules, Workspace agents, MCP servers, Voice, Canvas templates, Assistant jobs in flows (`ws_assistants_fold_order()`).
+- Order and groups: `ui/settings-assistants-groups.md`.
 - Daily digest: "Off", "Every day at 08:00 · Pinegrap AI · #channel" (On), or what is missing (Not ready): `workspace/workspace-daily-digest-setting.md`.
 - Claude: "Ready · last run 14:05" (the date too when not today), "no run yet", the first missing sentence (pill Not ready, attention), or "Switched off" (pill Off). Pinegrap AI and Voice: the same three states with their own ready and off lines.
 - Workspace agents: "3 agents · 1 not seen yet", pill "N waiting" (no attention: a waiting request is work, not a fault).
