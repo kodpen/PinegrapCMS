@@ -20288,9 +20288,6 @@ button.pg-pill:disabled {
 .ws-pane-decisions > .ws-msg .ws-msg-meta > .pg-button {
   margin-inline-start: auto;
 }
-.ws-pane-decisions > .ws-msg .ws-msg-replyto {
-  margin-bottom: .3rem;
-}
 .ws-pane-decisions > .ws-msg .ws-msg-body {
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -22211,7 +22208,8 @@ html[data-bs-theme="dark"] :is(.pg-assistant-foot .ws-qs-host, .pg-assistant-log
    as wide as its words and never wider than the column; the sender's name,
    then the words, cut after two lines. A thin hook in the border colour runs
    from the box's lower edge, under its left end, down into the reply. An
-   answer to several stacks a box for each. */
+   answer to several stacks a box for each. The room over and under it is
+   the one the parts of a message keep; an answer always has its name row. */
 .ws-msg-replyto {
   position: relative;
   display: flex;
@@ -22220,7 +22218,7 @@ html[data-bs-theme="dark"] :is(.pg-assistant-foot .ws-qs-host, .pg-assistant-log
   gap: .2rem;
   min-width: 0;
   max-width: 100%;
-  margin-bottom: .1rem;
+  margin-block: .3rem;
   padding-bottom: .4rem;
 }
 .ws-msg-replyto::after {
@@ -22414,9 +22412,13 @@ html[data-bs-theme="dark"] :is(.pg-assistant-foot .ws-qs-host, .pg-assistant-log
   background: transparent;
   font-size: .82rem;
   text-align: left;
+  cursor: pointer;
 }
 .ws-sa-picker-item:hover {
   background: var(--pg-bg-1);
+}
+.ws-sa-picker-item.active {
+  background: color-mix(in srgb, var(--pg-primary) 12%, transparent);
 }
 .ws-delete-scopes .form-field {
   margin-bottom: .45rem;

@@ -59,3 +59,16 @@ function test_workspace_reply_box_guest_excerpt_marks_its_cut()
 	pg_assert_same('…', mb_substr($cut, -1), 'and ends with "…"');
 	pg_assert_same('Tom & Jerry', ws_guest_quote_excerpt('Tom &amp; Jerry'), 'entities are read before counting');
 }
+
+// The box touched the name row above it (a role badge most of all) and the
+// answer's text followed it as tightly: it keeps the .3rem the other parts of
+// a message keep, over and under it, on every screen that draws a message.
+function test_workspace_reply_box_keeps_its_room_over_and_under()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_same(1, preg_match('/^\.ws-msg-replyto\s*\{([^}]*)\}/m', $css, $rule), 'the box\'s row has its rule');
+	pg_assert_same(1, preg_match('/margin-block:\s*\.3rem;/', $rule[1]), 'the row keeps .3rem over and under it');
+	pg_assert_same(0, preg_match('/^\S.* \.ws-msg-replyto\s*\{[^}]*margin/m', $css), 'no tab sets a room of its own');
+	pg_assert_contains('!message.parent_id', workspace_reply_box_test_method('messageNode'), 'an answer never joins the group above, so its name row always stands over the box');
+}

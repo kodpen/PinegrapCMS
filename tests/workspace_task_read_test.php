@@ -1472,3 +1472,56 @@ console.log(JSON.stringify({ one: blankFiles(one), two: blankFiles(two), none: b
 	pg_assert_false($result['same'], 'nothing drawn: nothing read');
 	pg_assert_false($result['fresh'], 'a new blank file is no drawing');
 }
+
+// Time, a dependency or an approval added or taken away draws its own part
+// alone: the figure beside the part's heading follows it.
+function test_workspace_task_read_heading_figures_follow_their_parts()
+{
+	$parts = '';
+
+	foreach (array('partFigure', 'section', 'figures') as $name) {
+		$part = workspace_task_read_test_function($name);
+		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
+		$parts .= $part;
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var opened = { keys: {} };
+var task = { time_label: "1h", time: { total_label: "1h" }, blocked_by: [], approvals: { items: [] }, files: [1, 2] };
+var ctx = { h: h, task: task, held: {}, heads: {} };
+var said = [];
+var read = function () {
+	return ["time", "links", "approval", "files"].map(function (key) {
+		var count = all(sections[key], function (node) { return node.className === "ws-tr-part-count"; })[0];
+		return (count && !count.hidden) ? count.textContent : "";
+	}).join(",");
+};
+var sections = {};
+["time", "links", "approval", "files"].forEach(function (key) { sections[key] = section(ctx, key, key, partFigure(task, key), new El("div")); });
+said.push(read());
+task.time = { total_label: "1h 30m" };
+task.blocked_by = [{ id: 3 }];
+task.approvals = { items: [1, 2] };
+figures(ctx);
+said.push(read());
+task.time = { total_label: "" };
+task.blocked_by = [];
+figures(ctx);
+said.push(read());
+console.log(JSON.stringify(said));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array('1h,,,2', '1h 30m,1,2,2', ',,2,2'), $result, 'each figure is of what its part holds now');
+
+	$workspace = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains('drawer.figuresChanged = function () { figures(ctx); };', workspace_task_read_test_source(), 'the page gives the drawer its figures');
+	pg_assert_contains('self.figuresChanged = null;', $workspace, 'another task drawn drops them');
+	pg_assert_contains("PGWsTaskTime.drawer(task, partHelpers(), partChanged)", $workspace, 'time tells the page');
+	pg_assert_contains("PGWsTaskLinks.drawer(task, partHelpers(), partChanged)", $workspace, 'a dependency too');
+	pg_assert_contains("PGWsTaskApproval.drawer(task, partHelpers(), figuresDrawn)", $workspace, 'an approval too');
+}

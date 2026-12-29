@@ -393,3 +393,19 @@ function test_tour_engine_phone_sheet_moves_up_over_a_low_control()
 
 	pg_assert_true((bool) preg_match('/\.pg-tour-bubble\.pg-tour-sheet-top\s*\{[^}]*top:\s*10px !important;[^}]*bottom:\s*auto;/', $css), 'the phone sheet sits at the top while it is marked');
 }
+
+// The veil, the ring and the bubble are fixed to the screen, so a page
+// printed while a tour was open (a first visit opens it by itself) carried
+// them on every sheet.
+function test_tour_engine_is_no_part_of_a_printed_page()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_tour.css');
+	$print = strpos($css, '@media print');
+
+	pg_assert_true($print !== false, 'the tour\'s stylesheet has a print part');
+
+	$rule = ($print === false) ? '' : substr($css, $print);
+
+	pg_assert_same(1, preg_match('/\.pg-tour-veil,\s*\.pg-tour-hole,\s*\.pg-tour-bubble\s*\{\s*display:\s*none !important;\s*\}/', $rule), 'the three layers are left off the paper');
+	pg_assert_same(1, preg_match('/body\.pg-tour-open\s*\{\s*overflow:\s*visible;\s*\}/', $rule), 'the page is not held to one screen on paper');
+}

@@ -6601,6 +6601,7 @@ function ws_scheduled_js_strings()
     return array(
         'sa_title'          => lang('Scheduled actions'),
         'sa_record_search'  => lang('Search by name or number'),
+        'sa_record_choose'  => lang('Choose one from the list, or leave this field empty.'),
         'sa_next'           => lang('Next'),
         'sa_last'           => lang('Last run'),
         'sa_runs'           => lang('Runs'),
