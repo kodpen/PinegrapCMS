@@ -60,3 +60,26 @@ function test_theme_csv_import_checks_before_the_record()
 	pg_assert_false(strpos($source, '$data_list') !== false, 'no column list built from the raw heading');
 	pg_assert_contains("db_q(\"DELETE FROM files WHERE id = ?\", array((string) \$theme_id));\n                output_error(lang('The file is not a valid System Theme CSV file')", $source, 'a failed rule insert takes the record back out');
 }
+
+// The export doubles a quote and writes a backslash as it is, so a value that
+// ends with one, or holds one before a quote, comes back as it was.
+function test_theme_csv_import_rows_keep_a_backslash_before_a_quote()
+{
+	$rows = array(
+		array('site', '1', '2', 'text', '', '', 'font_family', 'A\\'),
+		array('site', '1', '2', 'text', 'ad', 'x, y', 'content', '"\\"q"'),
+		array('site', '', '', '', '', '', 'color', "a\nb"),
+	);
+	$handle = fopen('php://memory', 'w+');
+
+	foreach ($rows as $row) {
+		fwrite($handle, '"' . implode('","', str_replace('"', '""', $row)) . "\"\n\n");
+	}
+
+	rewind($handle);
+	pg_assert_same($rows, pg_theme_csv_import_rows($handle), 'the rows of the export, blank lines skipped');
+
+	fwrite($handle, "site,1\n");
+	fseek($handle, -7, SEEK_END);
+	pg_assert_same(array(array('site', '1', '', '', '', '', '', '')), pg_theme_csv_import_rows($handle), 'a short row is filled');
+}

@@ -21,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
+
 /**
  * The column separator of a CSV line: of the comma, the semicolon (Excel
  * saves with semicolons in a Turkish locale) and the tab, the one the line
@@ -86,11 +88,13 @@ function pg_shipping_import_read($handle, $limit)
 
     $next_line = 1;
     $seen_row = false;
+    $width = 0;
 
-    while (($cells = fgetcsv($handle, 10000, $delimiter, '"', '\\')) !== false) {
+    while (($cells = pg_csv_row_read($handle, $delimiter, $width)) !== false) {
 
         $line = $next_line;
         $next_line += pg_csv_row_lines($cells);
+        $width = $width ?: ((count($cells) > 1) ? count($cells) : 0);
 
         $cells = array_map(function ($cell) {
             $cell = (string) $cell;

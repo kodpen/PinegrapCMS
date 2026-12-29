@@ -13968,6 +13968,7 @@
     "This file is in the Recycle Bin.": "Bu dosya Geri Dönüşüm Kutusu'nda.",
     "This file is in the Recycle Bin. Restore it in the File Manager or it will be lost when the bin is emptied.": "Bu dosya Geri Dönüşüm Kutusu'nda. Dosya Yöneticisi'nden geri yükleyin; kutu boşaltılınca kaybolur.",
     "This file is in the Recycle Bin; visitors cannot open it. Restore it or choose another.": "Bu dosya Geri Dönüşüm Kutusu'nda; ziyaretçiler açamaz. Geri yükleyin ya da başka bir dosya seçin.",
+    "This file is larger than 1 MB, so Import does not take it. Export fewer items at a time.": "Bu dosya 1 MB'tan büyük olduğu için İçe Aktar onu almaz. Bir seferde daha az öğe dışa aktarın.",
     "This file is larger than the server accepts. Copy the backup folder into the backups folder with FTP instead.": "Bu dosya sunucunun kabul ettiğinden büyük. Bunun yerine yedek klasörünü FTP ile yedekler klasörüne kopyalayın.",
     "This file is larger than {var:1}, so its text is not shown here.": "Bu dosya {var:1} sınırından büyük; metni burada gösterilmiyor.",
     "This file is no longer in Files; choose another.": "Bu dosya artık Dosyalar'da yok; başka bir dosya seçin.",

@@ -368,7 +368,7 @@ article,aside,details,figcaption,figure,footer,header,hgroup,nav,section,summary
             $handle = fopen($_FILES['system_theme_csv_file']['tmp_name'], "r");
             
             // get column names from first row of CSV file
-            $columns = fgetcsv($handle, 100000, ",", '"', '\\');
+            $columns = pg_csv_row_read($handle, ',');
             
             // if file is empty
             if (!$columns) {
@@ -392,22 +392,11 @@ article,aside,details,figcaption,figure,footer,header,hgroup,nav,section,summary
 
             // The rows are read before anything is written: a file with a
             // heading and no rules is refused, not stored as an empty theme.
-            // Each row's values are placed in the heading's order; a blank
-            // line is skipped.
+            // Each row's values are placed in the heading's order.
             $rule_rows = array();
 
-            while ($row = fgetcsv($handle, 100000, ",", '"', '\\')) {
-                if ($row === array(null)) {
-                    continue;
-                }
-
-                $values = array();
-
-                for ($column = 0; $column < 8; $column++) {
-                    $values[] = "'" . escape((string) ($row[$column] ?? '')) . "'";
-                }
-
-                $rule_rows[] = implode(', ', $values);
+            foreach (pg_theme_csv_import_rows($handle) as $row) {
+                $rule_rows[] = "'" . implode("', '", array_map('escape', $row)) . "'";
             }
 
             // close the csv file

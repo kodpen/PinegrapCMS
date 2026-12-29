@@ -260,3 +260,14 @@ function test_library_io_hunt_style_not_utf8_still_read()
 {
 	pg_assert_same('address javascript:', _library_io_code(pg_library_css_problem("a{content:'\xff'} b{background:url(\"javascript:x\")}")));
 }
+
+// A file Import would refuse for its size is said when it is made.
+function test_library_export_says_a_file_too_large_to_import()
+{
+	$item = array('format' => PG_LIBRARY_FORMAT, 'version' => 1, 'name' => 'Photo', 'group' => '',
+		'tree' => array('type' => 'img', 'props' => array('src' => 'data:image/png;base64,' . str_repeat('A', 600000))));
+	pg_assert_true(isset(pg_library_import_read(pg_library_export_text(array($item), '2026-12-29'))['items']), 'one comes back');
+	pg_assert_same('too_large', pg_library_import_read(pg_library_export_text(array($item, $item), '2026-12-29'))['error']);
+	pg_assert_contains("'too_large' => strlen(\$lib_text) > PG_LIBRARY_EXPORT_MAX", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/designer.php'));
+	pg_assert_contains('if (res.too_large)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer_libraryfile.js'));
+}
