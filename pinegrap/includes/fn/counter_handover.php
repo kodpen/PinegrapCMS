@@ -9,8 +9,8 @@
  * at the sale with a shipped quantity of 0 that counts as typed
  * (order_items.show_shipped_quantity), beside the day it was sold with. From
  * then on it reads like a site's line: its units are still to send, goods
- * that come in are kept for it, and "Hand over" on the order raises the
- * shipped quantity. A counter line without that mark was handed over with
+ * that come in are kept for it, and "Hand over the goods" on the order
+ * raises the shipped quantity. A counter line without that mark was handed over with
  * its sale, one sold before the mark was written too.
  *
  * Loaded with require_once where it is needed.
@@ -24,6 +24,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 /**
  * A condition on an order line and its order: a counter sale's pre-order that
@@ -69,10 +71,11 @@ function pg_counter_line_wait($order_item_id)
 
 /**
  * The lines that still wait for their hand-over: how many units are in the
- * shop and how many are not. A line with nothing left is not in the answer.
- * Pure.
+ * shop and how many are not. A line with nothing left is not in the answer,
+ * and one whose proof the buyer has not approved has none ready. Pure.
  *
- * @param array $lines   rows of id and what the caller needs of them
+ * @param array $lines   rows of id, proof_waits (not empty while the line
+ *                       waits for a proof) and what the caller needs of them
  * @param array $units   pg_units_to_send() of the order
  * @param array $waiting pg_pack_lines_waiting()
  * @return array line id => the row with ready (units to hand over now) and
@@ -88,7 +91,7 @@ function pg_counter_handover_of(array $lines, array $units, array $waiting)
         $waits = min($left, (int) ($waiting[$id] ?? 0));
 
         if ($left > 0) {
-            $out[$id] = array('ready' => $left - $waits, 'waits' => $waits) + $line;
+            $out[$id] = array('ready' => empty($line['proof_waits']) ? $left - $waits : 0, 'waits' => $waits) + $line;
         }
     }
 
@@ -100,16 +103,18 @@ function pg_counter_handover_of(array $lines, array $units, array $waiting)
  * not a counter sale, is cancelled or was handed over.
  *
  * @param int $order_id
- * @return array line id => id, name, shipped_quantity, ready, waits, pills
+ * @return array line id => id, name, shipped_quantity, proof_waits, ready, waits, pills
  *               (HTML: what View Order says of the line)
  */
 function pg_counter_handover_lines($order_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
 
     $order_id = (int) $order_id;
     $lines = (array) db_items(
-        "SELECT order_items.id, order_items.shipped_quantity, order_items.product_name, " . pg_order_line_title_sql() . " AS title
+        "SELECT order_items.id, order_items.shipped_quantity, order_items.product_name, " . pg_order_line_title_sql() . " AS title,
+            " . pg_order_proof_line_waits_sql('order_items') . " AS proof_waits
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id AND orders.status IN ('complete', 'exported')
         LEFT JOIN products ON products.id = order_items.product_id
@@ -150,7 +155,21 @@ function pg_counter_handover_texts(array $line, array $texts)
 }
 
 /**
- * "Hand over" under a line of View Order.
+ * Why nothing of a line can be handed over now. There is no "all the same"
+ * here: the approval or a refund frees a counter sale's line.
+ *
+ * @param array|null $line a line of pg_counter_handover_lines()
+ * @return string plain text
+ */
+function pg_counter_handover_none_text($line)
+{
+    return empty($line['proof_waits'])
+        ? lang('Nothing of this line is waiting to be handed over now.')
+        : lang(array('string' => 'Not handed over: the buyer has not approved the proof of {var:1} yet.', 'vars' => array($line['name'])));
+}
+
+/**
+ * "Hand over the goods" under a line of View Order.
  *
  * @param array|null $line a line of pg_counter_handover_lines()
  * @return string HTML, '' for a line with nothing here to hand over
@@ -202,6 +221,10 @@ function pg_counter_hand_over($order_item_id, $units, $was, $log_user)
 
     if (!$line || ((int) $line['shipped_quantity'] !== (int) $was)) {
         return lang('The order changed since the page was opened. Nothing was handed over; look at the line again.');
+    }
+
+    if ($line['ready'] < 1) {
+        return pg_counter_handover_none_text($line);
     }
 
     if (($units < 1) || ($units > $line['ready'])) {

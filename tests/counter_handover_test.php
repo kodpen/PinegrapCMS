@@ -57,6 +57,19 @@ function test_counter_handover_lines()
 	pg_assert_same(array(1, 1), array($out[7]['ready'], $out[7]['waits']));
 }
 
+// Goods do not leave the shop before the buyer approved their proof.
+function test_counter_handover_waits_for_a_proof()
+{
+	$units = array(5 => _counter_handover_units(2, 0));
+	$out = pg_counter_handover_of(array(array('id' => 5, 'name' => 'Mug', 'proof_waits' => '1')), $units, array());
+
+	pg_assert_same(0, $out[5]['ready']);
+	pg_assert_same('', pg_counter_handover_button($out[5]));
+	pg_assert_contains('proof of Mug', pg_counter_handover_none_text($out[5]));
+	pg_assert_same(2, pg_counter_handover_of(array(array('id' => 5, 'name' => 'Mug', 'proof_waits' => '0')), $units, array())[5]['ready']);
+	pg_assert_contains('Nothing of this line', pg_counter_handover_none_text(null));
+}
+
 function test_counter_handover_words()
 {
 	$texts = array('waits' => '1 on back order, not in yet', 'trial' => 'Trial, not paid yet');

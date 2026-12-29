@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
 
 /**
  * The read of the lines that may hold units: active lines of complete or

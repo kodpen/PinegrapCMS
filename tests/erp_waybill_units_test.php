@@ -479,7 +479,7 @@ function test_erp_waybill_units_goods_not_in_the_shop()
 	pg_assert_same(array(true, array()), array($state['held'], $state['lines']));
 	$held = erp_waybill_units_held($items, $units, $state);
 	pg_assert_same('goods_wait', erp_waybill_units_held_code($held));
-	pg_assert_contains('Novel is not in the shop', erp_waybill_units_held_text($held));
+	pg_assert_contains('Not in the shop yet: Novel', erp_waybill_units_held_text($held));
 	pg_assert_same('goods_wait', erp_waybill_units_refusal($state, array($line(2, 5, 'Novel')))['code']);
 
 	// They came.

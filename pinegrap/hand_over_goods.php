@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * "Hand over" of View Order: goods of a pre-order sold at the counter are in
+ * "Hand over the goods" of View Order: goods of a pre-order sold at the counter are in
  * the shop now and the buyer takes them (includes/fn/counter_handover.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -51,7 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 if (!$line || ($line['ready'] < 1)) {
-    $target->mark_error('_error', h(lang('Nothing of this line is waiting to be handed over now.')));
+    $target->mark_error('_error', h(pg_counter_handover_none_text($line)));
     go($order_url);
 }
 
