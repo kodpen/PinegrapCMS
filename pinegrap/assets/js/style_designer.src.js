@@ -8524,6 +8524,21 @@ const StyleDesigner = (function () {
     };
 
     // ========================= CONTENT REGISTRY =========================
+    // A text with the marked year of a copyright line brought to this year:
+    // the twin of pg_year_live() with $keep (page_facts.php). A year typed
+    // over the marked one no longer matches the mark and stays as typed.
+    /* @pg-site-output */
+    function _sdYearLive(html, year) {
+        if (typeof html !== 'string' || html.indexOf('data-pg-year') === -1) return html;
+        year = String(year || new Date().getFullYear());
+        return html.replace(/<span\b([^<>]*?)\sdata-pg-year=(["'])(\d{4})\2([^<>]*)>((?:[^<]|<(?!\/?span\b))*)<\/span>/gi, function (all, before, quote, was, after, words) {
+            var at = -1;
+            words.replace(/<[^>]*>|\d+/g, function (run, pos) { if (run === was) at = pos; return run; });
+            if (at === -1) return (before + after).trim() ? '<span' + before + after + '>' + words + '</span>' : words;
+            return '<span' + before + ' data-pg-year="' + year + '"' + after + '>' + words.slice(0, at) + year + words.slice(at + 4) + '</span>';
+        });
+    }
+
     /* @pg-site-output */
     var CONTENT = {
         heading: {
@@ -8532,7 +8547,7 @@ const StyleDesigner = (function () {
             render: function (doc, p) {
                 var el = doc.createElement(p.tag || 'h2');
                 // Use innerHTML so rich text formatting (bold/italic etc.) is preserved.
-                el.innerHTML = p.text !== undefined ? p.text : _sdT('Section Title');
+                el.innerHTML = p.text !== undefined ? _sdYearLive(p.text) : _sdT('Section Title');
                 // Legacy align prop: only add text-* if cssClass doesn't already have it.
                 var _hcls = (p.cssClass || '').split(/\s+/);
                 if (p.align && _hcls.indexOf('text-' + p.align) === -1) el.classList.add('text-' + p.align);
@@ -8553,7 +8568,7 @@ const StyleDesigner = (function () {
             defaultProps: { text: _sdT('This is a paragraph. Click it and write your own text.'), lead: false, align: '', cssClass: '' },
             render: function (doc, p) {
                 var el = doc.createElement('p');
-                el.innerHTML = p.text || '';
+                el.innerHTML = _sdYearLive(p.text || '');
                 // p.lead is a legacy boolean; the class may also live in cssClass (e.g. carousel).
                 // Only add 'lead' via the boolean if cssClass doesn't already contain it.
                 var _pcls = (p.cssClass || '').split(/\s+/);
@@ -8582,7 +8597,7 @@ const StyleDesigner = (function () {
             defaultProps: { text: _sdT('Span text'), cssClass: '' },
             render: function (doc, p) {
                 var el = doc.createElement('span');
-                el.innerHTML = p.text || '';
+                el.innerHTML = _sdYearLive(p.text || '');
                 if (p.cssClass) el.className = p.cssClass;
                 return el;
             },
@@ -9039,7 +9054,7 @@ const StyleDesigner = (function () {
                 if (p.rel) el.rel = p.rel;
                 if(p.cssClass) el.className = p.cssClass;
                 el.setAttribute('data-sd-ph', _sdT('Link text'));
-                if (p.text) el.innerHTML = p.text;
+                if (p.text) el.innerHTML = _sdYearLive(p.text);
                 return el;
             },
             toHTML: function(p, pad, children) {
@@ -9071,7 +9086,7 @@ const StyleDesigner = (function () {
             defaultProps: { text: _sdT('Text'), cssClass: '' },
             render: function (doc, p) {
                 var el = doc.createElement('span');
-                el.innerHTML = p.text !== undefined ? p.text : '';
+                el.innerHTML = p.text !== undefined ? _sdYearLive(p.text) : '';
                 if (p.cssClass) el.className = p.cssClass;
                 return el;
             },
@@ -89869,6 +89884,8 @@ const StyleDesigner = (function () {
                     var _pctChildren = '';
                     if (n.children) n.children.forEach(function(c) { _pctChildren += _sdEmitNode(c, indent + 1, _pctChildren.length, sink); });
                     var _pcP = _sdContentProps(n, P);
+                    // The code view keeps the text as it is stored.
+                    if (!sink && _sdTextIsMarkup(n) && String(_pcP.text).indexOf('data-pg-year') !== -1) _pcP = Object.assign({}, _pcP, { text: _sdYearLive(_pcP.text) });
                     var cHtml = cnt.toHTML(_pcP, pad, _pctChildren);
                     cHtml = addGlobalAttrs(cHtml, n, _pcP);
                     h += cHtml;

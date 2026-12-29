@@ -670,7 +670,7 @@ function _pg_dai_outline($node, $parent, $depth, $ctx)
     $text = '';
 
     if (isset($props['text']) && is_scalar($props['text'])) {
-        $text = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $props['text'])));
+        $text = trim(preg_replace('/\s+/u', ' ', strip_tags(pg_year_live((string) $props['text']))));
     } elseif (isset($props['alt']) && is_scalar($props['alt'])) {
         $text = trim((string) $props['alt']);
     }
@@ -870,8 +870,8 @@ function _pg_dai_render($node, $depth, $ctx, $top = false)
 
     if (isset($props['text']) && is_scalar($props['text']) && ((string) $props['text'] !== '')) {
         // A content node's words are markup already; a semantic node's are
-        // plain text.
-        $text = ($node['type'] === 'content') ? (string) $props['text'] : h($props['text']);
+        // plain text. A copyright line shows this year (page_facts.php).
+        $text = ($node['type'] === 'content') ? pg_year_live((string) $props['text']) : h($props['text']);
     }
 
     if (empty($node['children'])) {
@@ -1266,7 +1266,7 @@ function pg_design_ai_clean_inline($html, &$dropped)
     }
 
     $inline = function_exists('pg_di_inline_tags') ? pg_di_inline_tags() : array();
-    $keep_attrs = array('class', 'title', 'href', 'target', 'rel', 'aria-label', 'aria-hidden', 'lang', 'dir', 'datetime', 'style');
+    $keep_attrs = array('class', 'title', 'href', 'target', 'rel', 'aria-label', 'aria-hidden', 'lang', 'dir', 'datetime', 'style', 'data-pg-year');
 
     $walk = function ($node) use (&$walk, $inline, $keep_attrs, &$dropped) {
         $out = '';
@@ -1602,7 +1602,11 @@ function _pg_dai_merge($original, $dom, $ctx)
 
     if ($type === 'content') {
         if (in_array($ct, array('heading', 'paragraph', 'link', 'span', 'text'), true) && !isset($bound['text'])) {
-            $node['props']['text'] = pg_design_ai_clean_inline(_pg_dai_inner($dom), $ctx->dropped);
+            $words = pg_design_ai_clean_inline(_pg_dai_inner($dom), $ctx->dropped);
+            $was = isset($node['props']['text']) ? (string) $node['props']['text'] : '';
+            // A line that came back as it was shown (_pg_dai_render()) keeps
+            // its stored text, also when only its year was renewed.
+            $node['props']['text'] = ((strpos($was, 'data-pg-year') !== false) && ($words === pg_year_live($was))) ? $was : $words;
         }
 
         if ($ct === 'icon') {

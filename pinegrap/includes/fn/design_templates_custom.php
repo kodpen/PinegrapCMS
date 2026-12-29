@@ -267,7 +267,8 @@ function pg_dtc_tokenize_string($value, $ctx)
 
     $year = isset($ctx['year']) ? (string)$ctx['year'] : '';
     if (preg_match('/^\d{4}$/', $year) && (strpos($value, '©') !== false || stripos($value, '&copy;') !== false)) {
-        $value = preg_replace('/(©|&copy;)\s*' . $year . '(?!\d)/iu', '$1 {{year}}', $value);
+        // A first year before it stays (© 2019–2026). A marked year (pg_year_mark()) is not touched: it lives on by itself.
+        $value = preg_replace('/(©|&copy;)\s*((?:(?:19|20)\d{2}\s*(?:[–—-]|&[nm]dash;)\s*)?)' . $year . '(?!\d)/iu', '$1 $2{{year}}', $value);
     }
 
     return $value;

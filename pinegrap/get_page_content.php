@@ -665,8 +665,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // page's record stand between
     // markers in the stored body and in shared components; decided here, once
     // every shared component and widget is drawn, and the record's values
-    // printed outside the widget filled in (page_facts.php).
-    if (strpos($content, '<!--pg-pf:') !== false || strpos($content, '{pg-r') !== false) {
+    // printed outside the widget filled in; a copyright line's year too
+    // (page_facts.php).
+    if (strpos($content, '<!--pg-pf:') !== false || strpos($content, '{pg-r') !== false || strpos($content, 'data-pg-year') !== false) {
         $content = pg_page_facts_apply($content, $email);
     }
     // Where content is shown to returning visitors, a page drawn for a visit
