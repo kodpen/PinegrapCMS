@@ -89,6 +89,15 @@ function test_withdrawal_of_two_addresses()
 	pg_assert_same(array(array('cancel' => false, 'refuse' => true, 'returns' => array(), 'deliveries' => array(array(false, array(2)))), array(true, '', 1, null, true), array('received'), 'handled'), $run['no address'], 'what went to no address is received at once');
 }
 
+function test_withdrawal_return_takes_only_what_was_sent()
+{
+	$run = _withdrawal_staff_run();
+
+	pg_assert_same(array(array(array(11 => 1), array(11 => 2, 12 => 1)), array(true, '', 1, true, false), array('11', '1'), 'received', array(array(), array(11 => 2, 12 => 1)), 'changed', array(array(11 => 2), array(12 => 1))),
+		$run['sent in part'], 'the mug that left, and the rest once it left too; the statement waits meanwhile');
+	pg_assert_same(array(array(array(), array(11 => 2, 12 => 1)), 'changed', 0, array(array(11 => 1), array()), false, true), $run['what stayed first'], 'pieces that stayed are the ones withdrawn first, of an earlier statement before a later one, and their money waits for no goods');
+}
+
 function test_withdrawal_cancellation_answers_it()
 {
 	$run = _withdrawal_staff_run();

@@ -140,3 +140,16 @@ function test_workspace_file_edits_save_wiring()
 	pg_assert_true(strpos($body, 'ws_upload_discard(') !== false, 'a lost race takes its file back');
 	pg_assert_true(strpos($body, 'UPDATE ws_messages') < strpos($body, 'INSERT INTO ws_file_edits'), 'the history row follows the move');
 }
+
+// "Edited · 1 earlier version" stands on its own line under the file. Inline
+// beside a picture it was drawn at the right of the picture's box, half the
+// feed away from what it is about, on a wide screen.
+function test_ws_file_versions_line_under_the_file()
+{
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$start = strpos($css, "\n.ws-file-versions {");
+	$rule = substr($css, (int) $start, strpos($css, '}', (int) $start) - (int) $start);
+
+	pg_assert_contains('display: flex;', $rule, 'a line of its own');
+	pg_assert_contains('width: fit-content;', $rule, 'no wider than its words, so only they are pressed');
+}

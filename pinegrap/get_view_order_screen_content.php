@@ -224,8 +224,11 @@ function get_view_order_screen_body($properties)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
     $line_notes = array('members' => array(), 'no_renewal' => false, 'booking' => null, 'contents' => pg_bundle_order_contents($row['id']));
 
-    // The pre-order notes of the lines, by line: the day each was sold with.
+    // The pre-order notes of the lines, by line: the day each was sold with,
+    // none for a line given back whole or of a cancelled order.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
     $preorder_labels = pg_preorder_order_labels($row['id']);
+    $preorder_labels = $preorder_labels ? array_diff_key($preorder_labels, pg_order_lines_not_coming($row['id'])) : array();
 
     // A bank transfer that came only in part.
     $output_order_state .= pg_order_part_payment_notice(pg_order_part_payment_of($row));
@@ -288,12 +291,17 @@ function get_view_order_screen_body($properties)
         $output_proofs = pg_order_proofs_classic_block(pg_order_proof_buyer_rows($order_id, !pg_shop_off()));
     }
 
-    // The way to withdraw from the order online.
+    // The way to withdraw from the order online, under what was stated already.
     $output_withdrawal = '';
 
     if (empty($render_context['email'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
         $output_withdrawal = pg_withdrawal_classic_block($order_id);
+    }
+
+    if (pg_return_classic_visible(defined('USER_ID') ? USER_ID : 0, $order_user_id, !empty($render_context['email']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_told.php');
+        $output_withdrawal = pg_withdrawals_told_classic_block(pg_withdrawals_told($order_id)) . $output_withdrawal;
     }
 
     // prepare shipped quantity variables

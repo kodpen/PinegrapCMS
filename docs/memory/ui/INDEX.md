@@ -1582,7 +1582,7 @@
 - verified-shipping-address-shared-form.md: The verified shipping address create and edit screens share includes/forms/verified_shipping_address_form.php: what it holds, what stays in the screens
 - view-windows-head.md: Quick Look (drawQuickLookHead()) and a channel's Preview (drawPreviewHead()) under the document head since #12338: what each holds, Save and Undo there, Close asking
 - visitor-enquiry-hunt.md: Bug hunt of a visitor's enquiry from the site form to the answer (#18663): two repliers, search, old dates, contact, a flow's answers; what read clean and was left
-- visitor-phone-hunt.md: Bug hunt of a visitor on a phone (2026-12-22, #18228): date box and keyboard, cookie button; how to look, what read clean, what was left
+- visitor-phone-hunt.md: Bug hunt of a visitor on a phone (2026-12-22, #18228): how to look, why the starter site reports 433 px on a 390 px phone and does not scroll, what was fixed, what was left
 - visitor-push-panel.md: Visitor notifications in the panel: the Notifications card on Channels, the screen Send a notification, Pick a page or record, the test to this device, the sent list
 - visitor-screen-title.md: Tab title and application name of the visitor-facing secure screens (sign-in, password, MFA, OAuth consent, kiosk): the site's name, never "Pinegrap <version>" [decision: here]
 - visitors-ai-section.md: AI Visibility section of the Visitors overview (ai.php, #6475): bots and firewall, fetches by day, pages per bot, assistant visits, unfetched pages, old-screen redirect

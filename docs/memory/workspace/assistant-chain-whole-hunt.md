@@ -18,7 +18,7 @@ description: A bug hunt of a chain of changes on one card (2026-12-28): what was
 
 ## Which rules hold since?
 - A chain with a step on a record an earlier step deletes is refused as it is proposed (`ws_change_chain_input()`): the record would be in the Recycle Bin.
-- A stale step shows the record's values as they are now and offers its choices again; the assistant's sentence about it is not shown from then on, also after "Try again from here" (`moved` in `snapshot.chain`, `ws_change_chain_card()`). A form reply held back has no newer value to show and keeps its own reason (`ws_change_chain_relay()`).
+- A stale step shows the record's values as they are now, only for what it changes (`assistant-chain-relay-own-values.md`), and offers its choices again; the assistant's sentence about it is not shown from then on, also after "Try again from here" (`moved` in `snapshot.chain`, `ws_change_chain_card()`). A form reply held back keeps its own reason, unless this chain corrected the address.
 - A step that makes a record of another kind (a quote its invoice) and died before that was kept is answered by the quote's own `invoice_id`, never by the quote's number (`ws_change_chain_made()`).
 
 ## What was left?

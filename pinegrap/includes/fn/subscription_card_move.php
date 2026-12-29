@@ -26,6 +26,10 @@
  *   after it  the old service forgets the old card, unless another running
  *             subscription is charged to it
  *
+ * The same steps take a new card at the service the subscription stays with,
+ * when that one does not have the customer of the saved card any more
+ * (includes/fn/subscription_card_account.php).
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -131,6 +135,10 @@ function pg_subscription_card_move_detail($kind, $detail)
         case 'card_moved':
             $parts = pg_subscription_card_move_parts($detail);
 
+            if (($parts !== null) && ($parts[0] === $parts[1])) {
+                return lang(array('string' => 'Saved again at {var:1}', 'vars' => array(pg_subscription_driver_name($parts[1]))));
+            }
+
             return ($parts === null) ? '' : lang(array('string' => 'Before: {var:1}, now: {var:2}', 'vars' => array(pg_subscription_driver_name($parts[0]), pg_subscription_driver_name($parts[1]))));
 
         case 'card_move_dropped':
@@ -158,7 +166,8 @@ function pg_subscription_card_moved_from($row, $events)
     foreach ((array) $events as $event) {
         $parts = ((string) $event['kind'] === 'card_moved') ? pg_subscription_card_move_parts($event['detail']) : null;
 
-        if ($parts !== null) {
+        // A card saved again at the same service is no move.
+        if (($parts !== null) && ($parts[0] !== $parts[1])) {
             return ($parts[1] === (string) ($row['driver'] ?? '')) ? array('from' => $parts[0], 'at' => (int) $event['created_at']) : null;
         }
     }
@@ -270,7 +279,9 @@ function pg_subscription_card_service_takes($driver, $currency)
 
 /**
  * Opens the page where the customer enters a new card: at the service the
- * subscription moves to, else at the one it is charged through.
+ * subscription moves to, else at the one it is charged through. When that one
+ * does not have the customer of the saved card, the card is taken there as a
+ * new customer's.
  *
  * @param array  $row        the subscriptions row
  * @param string $return_url where the page of its own service sends the
@@ -294,32 +305,12 @@ function pg_subscription_card_open($row, $return_url, array $io)
     $to = isset($io['move_to']) ? (string) call_user_func($io['move_to'], $row) : '';
 
     if ($to !== '') {
-        if (pg_subscription_card_charge_open($row, call_user_func($io['sent_open'], $id))) {
-            return array('result' => 'busy', 'url' => '');
-        }
-
-        $back = (string) call_user_func($io['return_to'], $id);
-
-        if ($back === '') {
-            return array('result' => 'failed', 'url' => '');
-        }
-
-        $answer = call_user_func($io['call'], $to, 'new_card', array('card_ref' => '', 'return_url' => $back) + $driver_row);
-        $url = pg_subscription_card_page_url($answer);
-
-        if ($url !== '') {
-            $kept = (string) call_user_func($io['seal'], $to . '|' . (string) ($answer['state']['page'] ?? ''));
-
-            // Without the note nobody could tell what the customer enters there.
-            return (($kept !== '') && (call_user_func($io['event'], $id, 'card_move_opened', $kept) > 0))
-                ? array('result' => 'redirect', 'url' => $url)
-                : array('result' => 'failed', 'url' => '');
-        }
+        $opened = pg_subscription_card_open_new($row, $driver_row, $to, $io);
 
         // Keys the new service does not take are as good as none: the card
         // is changed at the old one.
-        if (pg_subscription_renewal_keys_refused($answer) === '') {
-            return array('result' => 'failed', 'url' => '');
+        if ($opened['result'] !== 'shop') {
+            return $opened;
         }
     }
 
@@ -331,6 +322,11 @@ function pg_subscription_card_open($row, $return_url, array $io)
     $answer = call_user_func($io['call'], (string) $row['driver'], 'update_card', $driver_row);
     $url = pg_subscription_card_page_url($answer);
 
+    if (($url === '') && pg_subscription_card_other_account($answer) && isset($io['return_to'])
+        && pg_payment_can((string) $row['driver'], 'new_card')) {
+        return pg_subscription_card_open_new($row, $driver_row, (string) $row['driver'], $io);
+    }
+
     if ($url === '') {
         return array('result' => (pg_subscription_renewal_keys_refused($answer) !== '') ? 'shop' : 'failed', 'url' => '');
     }
@@ -339,6 +335,46 @@ function pg_subscription_card_open($row, $return_url, array $io)
     call_user_func($io['event'], $id, 'card_update_opened', 'customer');
 
     return array('result' => 'redirect', 'url' => $url);
+}
+
+/**
+ * Opens a service's page where the customer's card is kept as a new one, and
+ * notes the page, so that the card entered there can be taken over.
+ *
+ * @param array  $row        the subscriptions row
+ * @param array  $driver_row pg_subscription_driver_row(), with its first order
+ * @param string $driver     the service
+ * @param array  $io         pg_subscription_customer_io()
+ * @return array result: redirect (url), busy, shop (the service does not take
+ *               the site's keys) or failed
+ */
+function pg_subscription_card_open_new($row, $driver_row, $driver, array $io)
+{
+    $id = (int) $row['id'];
+
+    if (pg_subscription_card_charge_open($row, call_user_func($io['sent_open'], $id))) {
+        return array('result' => 'busy', 'url' => '');
+    }
+
+    $back = (string) call_user_func($io['return_to'], $id);
+
+    if ($back === '') {
+        return array('result' => 'failed', 'url' => '');
+    }
+
+    $answer = call_user_func($io['call'], $driver, 'new_card', array('card_ref' => '', 'return_url' => $back) + $driver_row);
+    $url = pg_subscription_card_page_url($answer);
+
+    if ($url === '') {
+        return array('result' => (pg_subscription_renewal_keys_refused($answer) !== '') ? 'shop' : 'failed', 'url' => '');
+    }
+
+    $kept = (string) call_user_func($io['seal'], $driver . '|' . (string) ($answer['state']['page'] ?? ''));
+
+    // Without the note nobody could tell what the customer enters there.
+    return (($kept !== '') && (call_user_func($io['event'], $id, 'card_move_opened', $kept) > 0))
+        ? array('result' => 'redirect', 'url' => $url)
+        : array('result' => 'failed', 'url' => '');
 }
 
 /**
@@ -465,7 +501,7 @@ function pg_subscription_card_move_take($id, $event_id, $driver, $answer, $since
 
         if (!is_array($row) || !in_array((string) $row['status'], array('active', 'past_due', 'paused'), true)) {
             $dropped = 'closed';
-        } elseif (call_user_func($io['move_to'], $row) !== $driver) {
+        } elseif (((string) $row['driver'] !== $driver) && (call_user_func($io['move_to'], $row) !== $driver)) {
             $dropped = 'service';
         } elseif (pg_subscription_card_charge_open($row, call_user_func($io['sent_open'], $id))) {
             $dropped = 'busy';
@@ -487,7 +523,8 @@ function pg_subscription_card_move_take($id, $event_id, $driver, $answer, $since
 
         call_user_func($io['event'], $id, 'card_moved', $row['driver'] . ' > ' . $driver);
 
-        if (!call_user_func($io['card_shared'], $row)) {
+        // The service that keeps the new card does not have the old one.
+        if (((string) $row['driver'] !== $driver) && !call_user_func($io['card_shared'], $row)) {
             pg_subscription_card_forget($id, (string) $row['driver'], pg_subscription_driver_row($row), $io);
         }
 

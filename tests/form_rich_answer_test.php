@@ -111,7 +111,7 @@ function form_rich_answer_test_values($rows)
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/watch.php');
 
-	if (!preg_match('/^function ws_events_form_values\(.*?\n\}/ms', $source, $match)) {
+	if (!preg_match('/^function ws_events_form_values\(.*?\n\}/ms', $source, $match) || !preg_match('/^function ws_events_form_moment\(.*?\n\}/ms', $source, $moment)) {
 		return array('error' => 'the function was not found');
 	}
 
@@ -121,7 +121,7 @@ function form_rich_answer_test_values($rows)
 		. "define('HOSTNAME_SETTING', 'example.com');\n"
 		. "require \$pg_dir . '/functions.php';\n"
 		. 'function form_rich_answer_rows($sql) { return ' . var_export($rows, true) . "; }\n"
-		. str_replace(array('function ws_events_form_values(', 'db_items('), array('function form_values(', 'form_rich_answer_rows('), $match[0]) . "\n"
+		. str_replace(array('function ws_events_form_values(', 'db_items('), array('function form_values(', 'form_rich_answer_rows('), $match[0]) . "\n" . $moment[0] . "\n"
 		. 'echo json_encode(form_values(array(7)));'
 	);
 }

@@ -269,3 +269,44 @@ function test_privacy_names_left_guest_comments()
 	pg_assert_same(array(2000, true), array((int) $out['left1']['guest_comments']['rows'], $out['left1']['guest_comments']['more']), 'a common name is counted up to the limit');
 	pg_assert_same(100, count(explode(',', $out['entry1']['guest_comments']['ids'])), 'and linked up to the limit');
 }
+
+/**
+ * What a person typed about somebody on a paper of the shop's own or on
+ * another person's booking or contact is left, and so it is listed.
+ */
+function test_privacy_names_left_typed_on_other_records()
+{
+	$out = privacy_copied_texts_test_run(array(
+		'scope'    => array('account_ids' => array(5), 'contact_ids' => array(8), 'emails' => array('ayla@example.test'), 'user_ids' => array(3), 'booking_ids' => array(42), 'other_booking_ids' => array(45)),
+		'contacts' => array(array('id' => 8, 'first_name' => 'Ayla', 'last_name' => 'Örnek')),
+		'tables'   => array(
+			'erp_waybills'            => array(array('id' => 21, 'account_id' => 5, 'notes' => ''), array('id' => 22, 'account_id' => 6, 'notes' => '')),
+			'erp_waybill_items'       => array(
+				array('id' => 1, 'waybill_id' => 21, 'description' => 'Night guard, Örnek'),
+				array('id' => 2, 'waybill_id' => 22, 'description' => 'Mould for Ayla Örnek'),
+				array('id' => 3, 'waybill_id' => 23, 'description' => 'Mould for Örnek'),
+			),
+			'erp_expense_recurrences' => array(array('id' => 1, 'source_expense_id' => 31, 'supplier' => 'Lab', 'description' => 'Aligners of Ayla Örnek'), array('id' => 2, 'source_expense_id' => 32, 'supplier' => 'Lab', 'description' => 'Rent')),
+			'erp_makes'               => array(array('id' => 51, 'note' => 'Splint for ayla örnek', 'cancel_reason' => ''), array('id' => 52, 'note' => '', 'cancel_reason' => 'Ayla Örnek cancelled'), array('id' => 53, 'note' => 'Stock', 'cancel_reason' => '')),
+			'bookings'                => array(
+				array('id' => 40, 'user_id' => 0, 'email' => 'ayla@example.test', 'name' => 'Ayla Örnek', 'notes' => 'Ayla Örnek'),
+				array('id' => 41, 'user_id' => 3, 'email' => '', 'name' => 'Ayla Örnek', 'notes' => 'Ayla Örnek'),
+				array('id' => 42, 'user_id' => 0, 'email' => '', 'name' => 'Ayla Örnek', 'notes' => 'Ayla Örnek'),
+				array('id' => 43, 'user_id' => 0, 'email' => 'can@example.test', 'name' => 'Can Örnek', 'notes' => 'Comes with Ayla Örnek'),
+				array('id' => 44, 'user_id' => 0, 'email' => 'can@example.test', 'name' => 'Can Örnek', 'notes' => 'Comes alone'),
+				array('id' => 45, 'user_id' => 3, 'email' => 'can@example.test', 'name' => 'Can Örnek', 'notes' => 'Booked by Ayla Örnek'),
+			),
+			'contacts'                => array(array('id' => 8, 'first_name' => 'Ayla', 'last_name' => 'Örnek', 'description' => 'Ayla Örnek'), array('id' => 9, 'first_name' => 'Can', 'last_name' => 'Örnek', 'description' => 'Son of Ayla Örnek'), array('id' => 10, 'first_name' => 'Efe', 'last_name' => 'Deneme', 'description' => '')),
+		),
+	));
+	$ids = array_map(function ($found) {
+		return array_map('intval', $found['ids']);
+	}, $out['left1']);
+
+	pg_assert_same(array(21, 22), $ids['waybill_lines'] ?? null, 'one word on the person\'s own note, the whole name elsewhere');
+	pg_assert_same(array(31), $ids['repeating_expenses'] ?? null, 'the expense that repeats');
+	pg_assert_same(array(51, 52), $ids['makes'] ?? null, 'the note and the reason');
+	pg_assert_same(array(43, 45), $ids['booking_notes'] ?? null, 'those the erasure empties are not listed');
+	pg_assert_same(array(9), $ids['contact_notes'] ?? null, 'the person\'s own contact is not listed');
+	pg_assert_contains('href="edit_booking.php?id=43"', $out['html1'], 'each with its screen');
+}

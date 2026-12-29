@@ -1029,6 +1029,8 @@ function pg_sw_raw_token_keys()
         // Order view: a proof's note and answer with their line breaks.
         '__proof_note_html',
         '__proof_answer_note_html',
+        // Order view: why a withdrawal was not accepted, with its line breaks.
+        '__withdrawal_reason_html',
         // My account: a volunteer's buttons and forms, with the form token
         // (widgets_volunteering.php).
         '__volunteer_shift_actions_html',
@@ -9879,6 +9881,10 @@ function pg_ov_layout_flags_named($tree_json)
 //   Proofs of the order's lines (includes/fn/order_proofs_buyer.php): the list
 //     order.proofs; visibility flag: has_proofs. Signed-in owner only.
 //
+//   Withdrawals stated online (includes/fn/withdrawal_told.php): the list
+//     order.withdrawals; visibility flag: has_withdrawals. Signed-in owner
+//     only. A layout without the list gets its card after the widget.
+//
 //   What the order brought beside its lines (includes/fn/widgets_order_told.php):
 //     __new_account_email      the account the order opened, on the receipt only
 //     __new_account_set_password_url  its set password link, for the customer
@@ -10265,6 +10271,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
 
     $items = array();
     $_ov_today = pg_preorder_today();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+    $_ov_gone = pg_order_lines_not_coming($order_id);
     // The price before an offer is looked up only for a design that shows it.
     $_ov_was_named = strpos($tree_json, '__item_original_price') !== false;
     // The page a line's product opens on, as the cart links it.
@@ -10323,9 +10331,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 'ship_to'           => $item_ship_to,
                 'ship_to_id'        => (int)$r['ship_to_id'],
                 // "Pre-order, ships from <date>" when the line was sold on
-                // pre-order (its stored date, includes/fn/preorder.php), else ''.
+                // pre-order (its stored date, includes/fn/preorder.php) and
+                // still to come, else ''.
                 'preorder_label'    => pg_order_gift_card_label_with(
-                    pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
+                    isset($_ov_gone[(int) $r['item_id']]) ? '' : pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
                     $_ov_cards_waiting = $_ov_cards_waiting ?? pg_order_gift_card_waiting_labels((int) $order_id),
                     $r['item_id']),
                 'entity'            => $item_entity,
@@ -10734,6 +10743,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         $_ov_proof_rows = pg_sw_list_order_proof_rows(pg_order_proof_buyer_rows($order_id, !$shop_off));
     }
 
+    // The withdrawals the customer stated online, for the same reader.
+    $_ov_withdrawal_rows = array('order.withdrawals' => array());
+    if ($is_owner && empty($sw_ctx['email']) && (strpos($tree_json, 'has_withdrawals') !== false || strpos($tree_json, 'order.withdrawals') !== false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_told.php');
+        $_ov_withdrawal_rows = pg_sw_list_order_withdrawal_rows(pg_withdrawals_told($order_id));
+    }
+
     $_ov_vis_ctx = array(
         'has_shipping'             => (bool)$has_shipping,
         'has_notes'                => trim($order_notes) !== '',
@@ -10756,6 +10772,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'has_discount'             => (int)$order['discount']  > 0,
         'has_applied_offers'       => $_ov_offer_rows !== array(),
         'has_proofs'               => !empty($_ov_proof_rows['order.proofs'][0]),
+        'has_withdrawals'          => !empty($_ov_withdrawal_rows['order.withdrawals'][0]),
         'has_tax'                  => (int)$order['tax']       > 0,
         'has_shipping_cost'        => (int)$order['shipping']  > 0,
         'has_surcharge'            => (int)$order['surcharge'] > 0,
@@ -10939,7 +10956,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         }
         // First: it marks the items that have form answers or gift cards.
         $_ov_item_rows = pg_sw_list_order_item_parts_read($items, $_ov_listed, $fmt_money, $fmt_gc_date);
-        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows + $_ov_proof_rows
+        pg_sw_list_publish('order', pg_sw_list_order_rows($_ov_shipments, $items, $tracking_parcels, $timeline_events) + $_ov_item_rows + $_ov_return_rows + $_ov_proof_rows + $_ov_withdrawal_rows
             + array('order.offers' => array(0 => $_ov_offer_rows)));
     }
 
