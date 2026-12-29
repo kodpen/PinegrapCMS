@@ -265,6 +265,7 @@ $liveform->remove_form();
             UNIX_TIMESTAMP())");
     
     $product_group_id = mysqli_insert_id(db::$con);
+    pg_audit_record('create', 'product_groups', (int) $product_group_id);
 
     foreach ($more_group_images as $value) {
         db_q("INSERT INTO product_groups_images_xref (product_group, file_name) VALUES (?, ?)", array((string) $product_group_id, (string) $value)) or output_error('Query failed');

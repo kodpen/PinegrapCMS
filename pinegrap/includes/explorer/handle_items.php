@@ -344,6 +344,7 @@ function pg_explorer_handle_create_folder($type, $request, $user)
             '" . e($user['id']) . "')");
 
     $new_folder_id = mysqli_insert_id(db::$con);
+    pg_audit_record('create', 'folder', (int) $new_folder_id);
 
     log_activity(lang(array('string' => 'folder ({var:1}) was created', 'vars' => array($name))), $_SESSION['sessionusername']);
 
@@ -601,6 +602,7 @@ function pg_explorer_handle_rename($type, $request, $user)
                 respond(array('status' => 'error', 'message' => lang('That name is already in use. Please choose a different name.')));
             }
 
+            $audit_before = pg_audit_fetch('folder', $item_id);
             db(
                 "UPDATE folder SET
                     folder_name = '" . e($name) . "',
@@ -608,6 +610,7 @@ function pg_explorer_handle_rename($type, $request, $user)
                     folder_user = '" . e($user['id']) . "'
                 WHERE folder_id = '" . e($item_id) . "'");
 
+            pg_audit_record('update', 'folder', (int) $item_id, $audit_before);
             log_activity(lang(array('string' => 'folder ({var:1}) was modified', 'vars' => array($name))), $_SESSION['sessionusername']);
 
             pg_tr_owner_auto_saved('gallery_album', $item_id, $user['id']);
@@ -1056,6 +1059,7 @@ function pg_explorer_handle_move($type, $request, $user)
 
                     pg_cloudflare_note_files(array(), array($item_id));
 
+                    $audit_before = pg_audit_fetch('folder', $item_id);
                     db(
                         "UPDATE folder SET
                             folder_parent = '" . e($target_id) . "',
@@ -1063,6 +1067,9 @@ function pg_explorer_handle_move($type, $request, $user)
                             folder_timestamp = UNIX_TIMESTAMP(),
                             folder_user = '" . e($user['id']) . "'
                         WHERE folder_id = '" . e($item_id) . "'");
+
+                    // Before the row gets its own name back from the bin.
+                    pg_audit_record($from_bin ? 'restore' : 'update', 'folder', $item_id, $audit_before);
 
                     // Levels below the moved folder shift with it.
                     pg_explorer_change_level($item_id, $target_level + 1);

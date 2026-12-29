@@ -947,6 +947,7 @@ if (!$_POST) {
         pg_product_copy_parts($id, $new_product_id);
 
         pg_audit_record('create', 'products', (int) $new_product_id);
+        pg_audit_copied('products', (int) $new_product_id, (int) $id);
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
         pg_tag_cloud_follow_products($new_product_id);

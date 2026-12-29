@@ -8051,11 +8051,9 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
  * The audit trail line a Workspace write leaves: the pg_audit_tables() table
  * and the action, or nothing.
  *
- * Only the kinds whose table the trail follows are recorded: products and
- * their stock, orders, users, pages, files and offers. Contacts, ERP
- * accounts, product groups, submitted forms, calendar events, channels and
- * the Workspace's own tasks and notes are not in pg_audit_tables(). A record
- * moved to the Recycle Bin is a "recycle". A product or an offer deleted for
+ * Only the kinds whose table the trail follows are recorded; ERP accounts,
+ * submitted forms, channels and the Workspace's own tasks and notes are not
+ * in pg_audit_tables(). A record moved to the Recycle Bin is a "recycle". A product or an offer deleted for
  * good is not recorded here: pg_pb_delete_product() and _pg_offer_delete()
  * write their own line.
  *
@@ -8084,6 +8082,13 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
         'file'    => 'files',
         'offer'   => 'offers',
         'contact' => 'contacts',
+        'product_group'     => 'product_groups',
+        'variant_set'       => 'product_groups',
+        'product_attribute' => 'product_attributes',
+        'calendar_event'    => 'calendar_events',
+        'folder'            => 'folder',
+        'menu_item'         => 'menu_items',
+        'short_link'        => 'short_links',
     );
 
     $type = (string) $type;
@@ -8249,7 +8254,7 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
         if ($may && ($may['table'] === 'offers')) {
             $before = $offers ? _pg_offer_audit_state($id) : array();
         } elseif ($may) {
-            $before = pg_audit_fetch($may['table'], $id);
+            $before = ($may['table'] === 'product_attributes') ? pg_audit_attribute($id) : pg_audit_fetch($may['table'], $id);
         }
 
         // The writer is called by a name put together here: its file is loaded.
@@ -8271,6 +8276,8 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
                 // under the id the table is recorded with.
                 pg_audit_record($target['action'], $target['table'], (int) $target['id'], $before,
                     function_exists('ws_ai_voice') ? ws_ai_voice($target['label']) : $target['label']);
+            } elseif ($target['table'] === 'product_attributes') {
+                pg_audit_attribute_record($target['action'], $record_id, $before);
             } elseif ($target['table'] !== 'offers') {
                 pg_audit_record($target['action'], $target['table'], $record_id, $before);
             } elseif ($offers) {
@@ -9937,7 +9944,7 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
 
         if (function_exists('update_product_group_status')) {
             $going_off = $values['enabled'] ? array() : pg_product_groups_going_off(array($id));
-            update_product_group_status(array('id' => $id, 'status' => $values['enabled'] ? 'enabled' : 'disabled', 'user' => (int) $viewer['id']));
+            update_product_group_status(array('id' => $id, 'status' => $values['enabled'] ? 'enabled' : 'disabled', 'user' => (int) $viewer['id'], 'audited' => true));
         }
     }
 

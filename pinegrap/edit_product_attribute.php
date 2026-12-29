@@ -128,11 +128,13 @@ if (!$_POST) {
     
     // If the user selected to delete this product attribute, then delete it.
     if ($liveform->get_field_value('submit_delete') == 'Delete') {
+        $audit_before = pg_audit_attribute($id);
         db("DELETE FROM product_attributes WHERE id = '" . $id . "'");
         db("DELETE FROM product_attribute_options WHERE product_attribute_id = '" . $id . "'");
         db("DELETE FROM products_attributes_xref WHERE attribute_id = '" . $id . "'");
         db("DELETE FROM product_groups_attributes_xref WHERE attribute_id = '" . $id . "'");
         
+        pg_audit_attribute_record('delete', (int) $id, $audit_before);
         log_activity(lang(array('string' => '{var:1} ({var:2}) was deleted', 'vars' => array(lang('product attribute'), $product_attribute['name']))), $_SESSION['sessionusername']);
         
         $liveform_view_product_attributes = new liveform('view_product_attributes');
@@ -168,6 +170,8 @@ if (!$_POST) {
         if ($liveform->check_form_errors() == true) {
             go($_SERVER['PHP_SELF'] . '?id=' . $id);
         }
+
+        $audit_before = pg_audit_attribute($id);
 
         // The settings first: refused here (another person saved meanwhile),
         // nothing else is written. The lock is held until the options are.
@@ -271,6 +275,7 @@ if (!$_POST) {
         $new_name = (string) $liveform->get_field_value('name');
         $log_name = ($old_name === $new_name) ? $new_name : $old_name . ' → ' . $new_name;
 
+        pg_audit_attribute_record('update', (int) $id, $audit_before);
         log_activity(lang(array('string' => '{var:1} ({var:2}) was modified', 'vars' => array(lang('product attribute'), $log_name))), $_SESSION['sessionusername']);
         
         $liveform_view_product_attributes = new liveform('view_product_attributes');
