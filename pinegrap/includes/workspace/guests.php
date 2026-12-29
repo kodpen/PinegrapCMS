@@ -2223,16 +2223,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
         // A task staff made in the room: what it is and where it stands, to
         // read; the task itself is the staff's.
         if (($row['kind'] === 'task') && ((int) $row['task_id'] > 0) && function_exists('ws_task')) {
-            $task = ws_task((int) $row['task_id']);
-
-            if ($task) {
-                $message['task'] = array(
-                    'title'  => (string) $task['title'],
-                    'status' => ws_task_status_label($task['status']),
-                    'due'    => ((string) ($task['due_date'] ?? '') !== '') ? ws_task_due_label($task) : '',
-                    'open'   => function_exists('ws_task_is_open') ? ws_task_is_open($task['status']) : true,
-                );
-            }
+            $message['task'] = ws_guest_task_card(ws_task((int) $row['task_id']), $channel_id);
         }
 
         // An agent's live page: its card, run in the guarded frame from the
@@ -2256,6 +2247,28 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
     }
 
     return $out;
+}
+
+/**
+ * A task card as the guest page draws it: the task while it is in the guest's
+ * channel, else a line that names nothing of it.
+ *
+ * @param array|null $task       ws_task(), null for a deleted one
+ * @param int        $channel_id the guest's channel
+ * @return array title, status, due, open
+ */
+function ws_guest_task_card($task, $channel_id)
+{
+    if (!is_array($task) || ((int) ($task['channel_id'] ?? 0) !== (int) $channel_id)) {
+        return array('title' => lang('This task is no longer in this channel.'), 'status' => '', 'due' => '', 'open' => true);
+    }
+
+    return array(
+        'title'  => (string) $task['title'],
+        'status' => ws_task_status_label($task['status']),
+        'due'    => ((string) ($task['due_date'] ?? '') !== '') ? ws_task_due_label($task) : '',
+        'open'   => function_exists('ws_task_is_open') ? ws_task_is_open($task['status']) : true,
+    );
 }
 
 /**

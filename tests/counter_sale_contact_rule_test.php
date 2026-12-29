@@ -214,3 +214,34 @@ function test_counter_sale_contact_rule_is_asked_at_every_door()
 	pg_assert_contains("\$input['credit_figures'] = \$account_open && ", $order, 'and the completion\'s');
 	pg_assert_contains('$phone_of = $account_open ? $customer', $order, 'the order takes no phone from that account');
 }
+
+// Two contacts of one person (a member, and the contact an order given without
+// signing in made) must not read the same: the sale's days, points and account
+// go to the one that is picked.
+function test_counter_sale_customer_rows_that_read_the_same_are_told_apart()
+{
+	$row = function ($id, $label, $sub, $member = '') {
+		return array('kind' => 'contact', 'contact_id' => $id, 'account_id' => 0, 'label' => $label, 'sub' => $sub, 'member' => $member);
+	};
+
+	$out = pg_local_order_customer_rows_told(array(
+		$row(1, 'Ayse Kaya', 'ayse@example.test', 'Q6VX'),
+		$row(6, 'Ayse Kaya', 'ayse@example.test'),
+		$row(7, 'Ayse Kaya', '', 'ZZ11'),
+		$row(8, 'Can Demir', ''),
+		$row(9, 'Can Demir', ''),
+	));
+
+	pg_assert_same(array(
+		'ayse@example.test · ' . lang('Member ID') . ': Q6VX',
+		'ayse@example.test · #6',
+		'',
+		'#8',
+		'#9',
+	), array_column($out, 'sub'), 'only the rows that read the same say which they are');
+	pg_assert_same(array(1, 6, 7, 8, 9), array_column($out, 'contact_id'), 'the rows and their order stay');
+	pg_assert_same(array(), array_column($out, 'member'), 'a member number is told where it tells two rows apart');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_order.php');
+	pg_assert_contains('$results = pg_local_order_customer_rows_told($results);', $source, 'the Customer box');
+}
