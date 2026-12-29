@@ -1000,12 +1000,15 @@ function erp_order_flow_money($order, $invoice)
 
     $store_credit = erp_store_credit_posted($order_id);
     $cancelled = ((string) $invoice['status'] === 'cancelled');
+    $worth = $cancelled ? 0 : max(0, (int) $invoice['grand_total'] - erp_invoice_returned_total($invoice_id));
+
     // The invoice carries the whole sale, the receipts the payment money alone:
     // what gift cards and store credit still pay of it is no payment money's.
-    $worth = $cancelled ? 0 : erp_order_flow_money_worth(
-        (int) $invoice['grand_total'] - erp_invoice_returned_total($invoice_id), (int) ($invoice['gift_card_total'] ?? 0),
-        (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . $order_id . "'")), pg_order_gift_card_owed($order_id)
-    );
+    if (($worth > 0) && ((int) ($invoice['gift_card_total'] ?? 0) > 0)) {
+        $worth = erp_order_flow_money_worth($worth, (int) $invoice['gift_card_total'],
+            (int) db_value('SELECT ' . pg_order_gift_card_redeemed_sql("'" . $order_id . "'")), pg_order_gift_card_owed($order_id));
+    }
+
     $base = erp_base_currency();
     $rate = (float) $invoice['exchange_rate'];
 
