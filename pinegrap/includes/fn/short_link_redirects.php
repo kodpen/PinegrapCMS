@@ -2615,7 +2615,7 @@ function pg_short_link_csv_rows($bytes, &$heading = null, $encoding = '', &$read
         $cells = pg_csv_row_read($handle, $delimiter);
         fclose($handle);
 
-        return (array) $cells;
+        return is_array($cells) ? $cells : str_getcsv($text, $delimiter, '"', '\\');
     };
 
     $rows = array();

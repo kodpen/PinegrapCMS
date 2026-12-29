@@ -115,6 +115,18 @@ function test_panel_files_importers_read_a_backslash_written_either_way()
 	}
 }
 
+// A cell of the file's last row closing on a backslash is a quote open to the
+// file's end for the backslash escape, which PHP before 7.4 answers false to.
+function test_panel_files_a_backslash_in_the_last_row_loses_no_row()
+{
+	foreach (array('', "\n") as $end) {
+		$handle = panel_files_round_trip_test_handle('/a,"C:\\",1' . "\n" . '/b,"D:\\",2' . $end);
+
+		pg_assert_same(array('/a', 'C:\\', '1'), pg_csv_row_read($handle, ',', 3), 'the first row');
+		pg_assert_same(array('/b', 'D:\\', '2'), pg_csv_row_read($handle, ',', 3), 'the last row');
+	}
+}
+
 // A workbook's text loses the CSV's guard, but a text that itself starts with
 // an apostrophe and a sign keeps one: the import takes one off.
 function test_panel_files_workbook_keeps_a_text_that_starts_with_an_apostrophe_and_a_sign()

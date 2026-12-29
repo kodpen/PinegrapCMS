@@ -15,6 +15,7 @@ module: core
 
 ## How does an import read it?
 - `pg_csv_row_read($handle, $separator, $width)` (`includes/fn/csv_row_read.php`): plain CSV and the backslash way, which converted workbooks and files exported before have, told apart row by row (`ui/submitted-form-import-headings.md`). Every list import goes through it: `platform/panel-files-round-trip-hunt.md`.
+- In the last row a cell closing on a backslash is a quote open to the file's end, which `fgetcsv()` before PHP 7.4 answers `false` to: the row was lost there. `pg_csv_row_read()` looks at the text all the same.
 - A new import reads with it, never with a bare `fgetcsv()`; a new export writes with `pg_csv_export_line()`.
 
 ## How is it held?
