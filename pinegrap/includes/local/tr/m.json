@@ -2258,6 +2258,7 @@
     "Moved to channel": "Taşındığı kanal",
     "Moved to place {var:1} of {var:2}": "{var:2} yerden {var:1}. yere taşındı",
     "Moved to the Recycle Bin": "Geri Dönüşüm Kutusuna taşındı",
+    "Moved to the Recycle Bin: {var:1}": "Geri Dönüşüm Kutusuna taşındı: {var:1}",
     "Moved to the Recycle Bin: {var:1}.": "Geri Dönüşüm Kutusu'na taşındı: {var:1}.",
     "Moved to the general memory.": "Genel belleğe taşındı.",
     "Moved to the trial design": "Deneme tasarımına taşındı",
