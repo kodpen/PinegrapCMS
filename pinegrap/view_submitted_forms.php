@@ -617,7 +617,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         }
 
         $output_page_selection = '
-            <label class="input-group-text" for="form_page" title="' . h(lang('Page')) . '"><i class="bi bi-file-earmark" aria-hidden="true"></i></label>
+            <label class="input-group-text" for="form_page" title="' . h(lang('Page')) . '"><i class="bi bi-file-earmark" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Page')) . '</span></label>
             <select id="form_page" aria-label="' . h(lang('Page')) . '" name="form_page" class="form-control" title="' . h(lang('Page')) . '" onchange="submit_form(\'advanced_filters_form\')">' . $output_page_options . '</select>';
     }
 

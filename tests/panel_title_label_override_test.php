@@ -11,6 +11,10 @@
  * real hint is printed under the field with aria-describedby, and a field
  * whose label is only an icon gets its own aria-label.
  *
+ * The same function writes aria-label on a <label> with a title and no text,
+ * where the attribute is prohibited. Such a label says its words in a
+ * .visually-hidden span beside the icon.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -69,11 +73,30 @@ function panel_title_label_override_find($source)
 	return $found;
 }
 
-// The same over panel PHP and panel JavaScript. Returns "file:line id".
-function panel_title_label_override_scan()
+// Every <label> in one source that has a title and nothing but empty <i>
+// icons inside. Returns the line numbers.
+function panel_title_label_override_icon_labels($source)
+{
+	// No other label or icon inside the opening tag; a PHP expression there
+	// may hold a ">".
+	$open = '(?:(?!<\/?label\b|<i\b).)*?';
+
+	preg_match_all('/<label\b' . $open . '\stitle\s*=' . $open . '>\s*(?:<i\b[^<]*><\/i>\s*)+<\/label>/is', $source, $labels, PREG_OFFSET_CAPTURE);
+
+	$found = array();
+
+	foreach ($labels[0] as $label) {
+		$found[] = substr_count(substr($source, 0, $label[1]), "\n") + 1;
+	}
+
+	return $found;
+}
+
+// Panel PHP and panel JavaScript, as path => source.
+function panel_title_label_override_sources()
 {
 	$root = PG_FUNCTIONS_DIR;
-	$found = array();
+	$sources = array();
 	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
 
 	foreach ($files as $file) {
@@ -83,7 +106,19 @@ function panel_title_label_override_scan()
 			continue;
 		}
 
-		foreach (panel_title_label_override_find(file_get_contents($file->getPathname())) as $hit) {
+		$sources[$path] = file_get_contents($file->getPathname());
+	}
+
+	return $sources;
+}
+
+// The fields of every panel source. Returns "file:line id".
+function panel_title_label_override_scan()
+{
+	$found = array();
+
+	foreach (panel_title_label_override_sources() as $path => $source) {
+		foreach (panel_title_label_override_find($source) as $hit) {
 			$found[] = $path . ':' . $hit;
 		}
 	}
@@ -124,6 +159,43 @@ function test_panel_title_label_override_finder()
 
 	foreach ($cases as $source => $expected) {
 		pg_assert_same($expected, panel_title_label_override_find($source), $source);
+	}
+}
+
+// Icon labels not fixed yet, as file => how many. The list only shrinks.
+function panel_title_label_override_known_icon_labels()
+{
+	return array(
+		'product_builder.php' => 1,
+	);
+}
+
+function test_panel_title_label_override_no_icon_only_label()
+{
+	$known = panel_title_label_override_known_icon_labels();
+
+	foreach (panel_title_label_override_sources() as $path => $source) {
+		$lines = panel_title_label_override_icon_labels($source);
+		$allowed = isset($known[$path]) ? $known[$path] : 0;
+
+		pg_assert_true(count($lines) <= $allowed, $path . ':' . implode(',', $lines) . ': a label with a title and only an icon gets an aria-label from the title popover; add a .visually-hidden span with its words');
+	}
+}
+
+// A label with text, a hidden one or a ligature word, keeps no aria-label.
+function test_panel_title_label_override_icon_label_finder()
+{
+	$cases = array(
+		'<label for="a" title="A"><i class="bi bi-eye" aria-hidden="true"></i></label>' => array(1),
+		"<label class=\"x\" title=\"' . h(\$row->name) . '\" for=\"a\">\n\t<i class=\"bi bi-' . h(\$icon) . '\"></i>\n</label>" => array(1),
+		'<label for="a" title="A"><i class="bi bi-eye" aria-hidden="true"></i><span class="visually-hidden">A</span></label>' => array(),
+		'<label for="a" title="A"><i class="material-icons">groups</i></label>' => array(),
+		'<label for="a"><i class="bi bi-eye" aria-hidden="true"></i></label>' => array(),
+		'<label for="a">A</label><span title="x"><i class="bi bi-eye"></i></label>' => array(),
+	);
+
+	foreach ($cases as $source => $expected) {
+		pg_assert_same($expected, panel_title_label_override_icon_labels($source), $source);
 	}
 }
 
