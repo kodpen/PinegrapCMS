@@ -147,6 +147,8 @@ function duplicate_folder($request) {
             UNIX_TIMESTAMP())");
 
     $new_folder['id'] = mysqli_insert_id(db::$con);
+    pg_audit_record('create', 'folder', (int) $new_folder['id']);
+    pg_audit_copied('folder', (int) $new_folder['id'], (int) $folder['id']);
 
     log_activity(lang('Folder was duplicated') . ' (' . $folder['name'] . ' -> ' . $new_folder['name'] . ').');
 

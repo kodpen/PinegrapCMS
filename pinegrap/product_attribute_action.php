@@ -255,6 +255,8 @@ switch ($action) {
             $output_options[] = pg_paa_insert_option($attribute_id, $option['label'], $option['no_value'], $sort_order);
         }
 
+        pg_audit_attribute_record('create', $attribute_id);
+
         log_activity(
             lang(array('string' => 'product attribute ({var:1}) was created', 'vars' => array($name))),
             $_SESSION['sessionusername']);

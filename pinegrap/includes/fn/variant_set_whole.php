@@ -864,6 +864,7 @@ function pg_variant_whole_make($plan, $user_id, $enabled)
                 return null;
             }
 
+            pg_audit_record('create', 'product_attributes', $ids[$id]);
             $id = $ids[$id];
         }
 
@@ -903,6 +904,8 @@ function pg_variant_whole_make($plan, $user_id, $enabled)
         if ($plan['parent_id'] <= 0) {
             return null;
         }
+
+        pg_audit_record('create', 'product_groups', $plan['parent_id']);
     }
 
     // Parent 0 would be a second catalogue root, which the storefront, search and feeds never read.

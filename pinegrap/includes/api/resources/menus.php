@@ -427,6 +427,8 @@ function api_menus_create($params) {
 
 	$id = api_insert_id();
 
+	pg_audit_record('create', 'menus', $id);
+
 	log_activity(lang(array(
 		'string' => 'Menu ({var:1}) was created through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($name, $app['name'], $app['api_key'])
@@ -464,9 +466,13 @@ function api_menus_update($params) {
 
 	}
 
+	$audit_before = pg_audit_fetch('menus', $id);
+
 	api_exec("UPDATE menus SET " . implode(', ', $sql) . ",
 			last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . $id . "'");
+
+	pg_audit_record('update', 'menus', $id, $audit_before);
 
 	log_activity(lang(array(
 		'string' => 'Menu ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
@@ -702,6 +708,8 @@ function api_menu_items_create($params) {
 
 	$item_id = api_insert_id();
 
+	pg_audit_record('create', 'menu_items', $item_id);
+
 	api_menu_item_reorder($menu_id, $parent_id, $item_id, $after);
 
 	api_menu_touch($menu_id);
@@ -834,9 +842,13 @@ function api_menu_items_update($params) {
 
 		}
 
+		$audit_before = pg_audit_fetch('menu_items', $item_id);
+
 		api_exec("UPDATE menu_items SET " . implode(', ', $sql) . ",
 				last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $item_id . "'");
+
+		pg_audit_record('update', 'menu_items', $item_id, $audit_before);
 
 	}
 
@@ -898,7 +910,11 @@ function api_menu_items_delete($params) {
 
 	api_dry_run_stop('deleted', 'menu_item', array('id' => $item_id, 'menu_id' => $menu_id, 'name' => $item['name'], 'removed' => count($ids)));
 
+	$audit_before = pg_audit_fetch_many('menu_items', $ids);
+
 	api_exec("DELETE FROM menu_items WHERE id IN (" . implode(',', $ids) . ")");
+
+	pg_audit_record_many('delete', 'menu_items', $audit_before);
 
 	api_menu_item_reorder($menu_id, (int)$item['parent_id']);
 

@@ -248,6 +248,7 @@ if (!$_POST) {
         array((string) pg_short_link_form_tracking_code($liveform), (string) USER_ID, (string) USER_ID)
     )) or output_error('Query failed.');
     
+    pg_audit_record('create', 'short_links', (int) mysqli_insert_id(db::$con));
     log_activity(lang(array('string'=>'short link ({var:1}) was created','vars'=>($link_token !== '') ? substr($link_token, 0, 6) . '…' : $name)), $_SESSION['sessionusername']);
     $liveform->remove_form();
 

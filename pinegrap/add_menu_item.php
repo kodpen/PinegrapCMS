@@ -185,6 +185,7 @@ if (!$_POST) {
             UNIX_TIMESTAMP())";
     $result = db_q($query, array((string) ($_POST['name'] ?? ''), (string) $menu_id, (string) $new_parent_id, (string) $new_sort_order, (string) $link_page_id, (string) $link_url, pg_menu_item_form_link_target($_POST['link_target'] ?? ''), (string) ($_POST['security'] ?? ''), (string) ($_POST['class'] ?? ''), (string) $user['id'], (string) $user['id'])) or output_error('Query failed.');
     
+    pg_audit_record('create', 'menu_items', (int) mysqli_insert_id(db::$con));
     log_activity(lang(array('string'=>'menu item ({var:1}) on menu ({var:2}) was created','vars'=>array($_POST['name'],$menu_name) )), $_SESSION['sessionusername']);
     
     pg_menu_item_form_touch_menu($menu_id, $user['id']);

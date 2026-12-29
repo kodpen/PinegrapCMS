@@ -657,6 +657,13 @@ function pg_audit_view_labels($kind)
             'style'        => lang('Design'),
             'release_bundle' => lang('Release bundle'),
             'shared_component' => lang('Shared component'),
+            'product_group' => lang('Product Group'),
+            'product_attribute' => lang('Product Attribute'),
+            'calendar_event' => lang('Calendar Event'),
+            'folder'       => lang('Folder'),
+            'menu'         => lang('Menu'),
+            'menu_item'    => lang('Menu Item'),
+            'short_link'   => lang('Short Link'),
             'audit'        => lang('Audit trail'),
             'submitted_form' => lang('Submitted form'),
             // A list imported into them (includes/fn/form_app_saves.php).

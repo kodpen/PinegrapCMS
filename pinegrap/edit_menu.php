@@ -135,12 +135,16 @@ if (!$_POST) {
         $menu_name = $row['name'];
         
         // delete menu
+        $audit_before = pg_audit_fetch('menus', $id);
         $query = "DELETE FROM menus WHERE id = ?";
         $result = db_q($query, array((string) $id)) or output_error('Query failed.');
+        pg_audit_record('delete', 'menus', (int) $id, $audit_before);
         
         // delete menu items
+        $audit_before = pg_audit_fetch_by('menu_items', 'menu_id', (int) $id);
         $query = "DELETE FROM menu_items WHERE menu_id = ?";
         $result = db_q($query, array((string) $id)) or output_error('Query failed.');
+        pg_audit_record_many('delete', 'menu_items', $audit_before);
         
         // delete users_menus_xref records
         $query = "DELETE FROM users_menus_xref WHERE menu_id = ?";

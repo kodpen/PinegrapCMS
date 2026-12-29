@@ -441,6 +441,7 @@ function pg_explorer_handle_catalog_create_group($type, $request, $user)
             UNIX_TIMESTAMP())");
 
     $group_id = mysqli_insert_id(db::$con);
+    pg_audit_record('create', 'product_groups', (int) $group_id);
 
     log_activity(lang(array('string' => 'The product group, {var:1}, was added.', 'vars' => $name)), $_SESSION['sessionusername']);
 
@@ -505,7 +506,10 @@ function pg_explorer_handle_catalog_rename($type, $request, $user)
             $sql_address_name = "address_name = '" . e(prepare_catalog_item_address_name($name, $item_id, 'product_group')) . "',";
         }
 
+        $audit_before = pg_audit_fetch('product_groups', $item_id);
         db("UPDATE product_groups SET name = '" . e($name) . "', " . $sql_short_description . $sql_address_name . " timestamp = UNIX_TIMESTAMP() WHERE id = '" . e($item_id) . "'");
+
+        pg_audit_record('update', 'product_groups', (int) $item_id, $audit_before);
 
         $old_name = (string) $group_row['name'];
 

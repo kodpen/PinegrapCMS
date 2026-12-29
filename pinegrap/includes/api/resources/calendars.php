@@ -1177,6 +1177,8 @@ function api_calendar_events_create($params) {
 
 	}
 
+	pg_audit_record('create', 'calendar_events', $id);
+
 	foreach ($calendar_ids as $calendar_id) {
 
 		api_exec("INSERT INTO calendar_events_calendars_xref (calendar_event_id, calendar_id)
@@ -1321,9 +1323,13 @@ function api_calendar_events_update($params) {
 
 		}
 
+		$audit_before = pg_audit_fetch('calendar_events', $id);
+
 		api_exec("UPDATE calendar_events SET " . implode(', ', $columns) . ",
 				last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'");
+
+		pg_audit_record('update', 'calendar_events', $id, $audit_before);
 
 	} else {
 
@@ -1422,7 +1428,11 @@ function api_calendar_events_delete($params) {
 
 	$reserved_orders = pg_calendar_event_orders_reserved($id);
 
+	$audit_before = pg_audit_fetch('calendar_events', $id);
+
 	api_exec("DELETE FROM calendar_events WHERE id = '" . $id . "'");
+
+	pg_audit_record('delete', 'calendar_events', $id, $audit_before);
 
 	api_exec("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = '" . $id . "'");
 

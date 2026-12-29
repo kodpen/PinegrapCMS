@@ -8022,11 +8022,9 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
  * The audit trail line a Workspace write leaves: the pg_audit_tables() table
  * and the action, or nothing.
  *
- * Only the kinds whose table the trail follows are recorded: products and
- * their stock, orders, users, pages, files and offers. Contacts, ERP
- * accounts, product groups, submitted forms, calendar events, channels and
- * the Workspace's own tasks and notes are not in pg_audit_tables(). A record
- * moved to the Recycle Bin is a "recycle". A product or an offer deleted for
+ * Only the kinds whose table the trail follows are recorded; ERP accounts,
+ * submitted forms, channels and the Workspace's own tasks and notes are not
+ * in pg_audit_tables(). A record moved to the Recycle Bin is a "recycle". A product or an offer deleted for
  * good is not recorded here: pg_pb_delete_product() and _pg_offer_delete()
  * write their own line.
  *
@@ -8055,6 +8053,13 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
         'file'    => 'files',
         'offer'   => 'offers',
         'contact' => 'contacts',
+        'product_group'     => 'product_groups',
+        'variant_set'       => 'product_groups',
+        'product_attribute' => 'product_attributes',
+        'calendar_event'    => 'calendar_events',
+        'folder'            => 'folder',
+        'menu_item'         => 'menu_items',
+        'short_link'        => 'short_links',
     );
 
     $type = (string) $type;

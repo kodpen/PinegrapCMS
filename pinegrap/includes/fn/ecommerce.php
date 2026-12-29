@@ -14755,6 +14755,7 @@ function duplicate_product($id)
     }
 
     pg_audit_record('create', 'products', (int) $new_product_id);
+    pg_audit_copied('products', (int) $new_product_id, (int) $id);
 
     return $new_product_id;
 }

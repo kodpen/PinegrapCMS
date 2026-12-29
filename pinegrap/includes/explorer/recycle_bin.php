@@ -708,7 +708,9 @@ function pg_delete_folder_recursive($folder_id, $user, &$errors, &$removed = 0, 
 
     if ($still_has_children == 0) {
         db("DELETE FROM aclfolder WHERE aclfolder_folder = '" . e($folder_id) . "'");
+        $audit_before = pg_audit_fetch('folder', $folder_id);
         db("DELETE FROM folder WHERE folder_id = '" . e($folder_id) . "'");
+        pg_audit_record('delete', 'folder', (int) $folder_id, $audit_before);
         $removed++;
 
         if (pg_recycle_ready()) {

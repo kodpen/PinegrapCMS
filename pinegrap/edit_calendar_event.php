@@ -246,8 +246,10 @@ if (!$_POST) {
         $reserved_orders = pg_calendar_event_orders_reserved($liveform->get_field_value('id'));
         
         // delete calendar event
+        $audit_before = pg_audit_fetch('calendar_events', $liveform->get_field_value('id'));
         $query = "DELETE FROM calendar_events WHERE id = ?";
         $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
+        pg_audit_record('delete', 'calendar_events', (int) $liveform->get_field_value('id'), $audit_before);
         
         // delete calendar event exceptions if any exist
         $query = "DELETE FROM calendar_event_exceptions WHERE calendar_event_id = ?";
@@ -422,6 +424,7 @@ if (!$_POST) {
         $kinds_before = pg_calendar_event_form_kinds_stored($liveform->get_field_value('id'));
 
         // update calendar event
+        $audit_before = pg_audit_fetch('calendar_events', $liveform->get_field_value('id'));
         $query =
             "UPDATE calendar_events
             SET
@@ -611,6 +614,8 @@ if (!$_POST) {
         // Translate on save: the event's texts go to the engine.
         pg_tr_owner_auto_saved('calendar_event', (int) $liveform->get_field_value('id'), (int) $user['id']);
 
+        pg_audit_record('update', 'calendar_events', (int) $liveform->get_field_value('id'), $audit_before);
+        pg_audit_words_saved('calendar_events', (int) $liveform->get_field_value('id'), array('short_description', 'full_description'));
         log_activity(lang(array('string'=>'{var:1} ({var:2}) was modified','vars'=>array(lang('Event'), $liveform->get_field_value('name') ) )), $_SESSION['sessionusername']);
 
 
