@@ -25,7 +25,7 @@ description: Bug hunt of a cooking school's season (2026-12-28, #22969), from th
 - A set for two with shop goods beside a class, the video lessons and certificate, the review request: only the memory of the earlier hunts was read.
 
 ## What was left?
-- The customer's order page, the packing slip and the API's answers do not mark a returned guest's answers; the page's "Returns" block names the return.
+- The API's order answers do not mark a returned guest's answers; the order pages and the packing slip do (`order-made-form-record-state.md`).
 - A cancelled order paid back wholly from the till but not marked refunded can still be restored: only "Mark refund as processed" closes it (`order-restore.md`).
 - Such an order restored after its invoice was cancelled shows no "Received so far": the money lies on the ERP account until the next invoice.
 

@@ -278,6 +278,12 @@ function ws_assist_record_sentence($line, $context)
 
         // The Site keeper's job: what its permission does not name, by name.
         case 'not_done':
+            if (in_array((string) ($values['why'] ?? ''), array('right', 'gone', 'template', 'page_words'), true)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+                return ws_keeper_held_said($values);
+            }
+
             if ((string) ($values['why'] ?? '') === 'design') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
 
@@ -563,7 +569,7 @@ function ws_assist_record_sentence($line, $context)
             return array('text' => $place . lang('Failed'), 'detail' => $detail);
 
         case 'ended':
-            $detail[] = ws_assist_record_outcome_label((string) ($values['outcome'] ?? ''));
+            $detail[] = empty($values['held']) ? ws_assist_record_outcome_label((string) ($values['outcome'] ?? '')) : lang('Nothing was changed');
 
             if (!empty($values['empty'])) {
                 $detail[] = lang('nothing to look at');
@@ -586,7 +592,7 @@ function ws_assist_record_sentence($line, $context)
                 : lang(array('string' => 'Handed over to a person as task {var:1}', 'vars' => $task)), 'detail' => array());
 
         case 'wake_set':
-            return array('text' => lang('Set a single wake'), 'detail' => array_values(array_filter(array(pg_short_time_text((int) ($values['at'] ?? 0)), ((string) ($values['note'] ?? '') !== '') ? '"' . (string) $values['note'] . '"' : ''))));
+            return array('text' => empty($values['carries']) ? lang('Set a single wake') : lang('The site wakes the duty once more to go on where this run was cut'), 'detail' => array_values(array_filter(array(pg_short_time_text((int) ($values['at'] ?? 0)), ((string) ($values['note'] ?? '') !== '') ? '"' . (string) $values['note'] . '"' : ''))));
 
         // Its request goes on at the next tick (assist_carry.php).
         case 'waits_tick':
@@ -896,12 +902,17 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
     // nothing moved reads the same record (the run view polls more slowly).
     $ended = ((int) ($job['finished_at'] ?? 0) > 0) ? (int) $job['finished_at'] : max($started, (int) ($job['updated_at'] ?? $now));
     $number = 'ws_assist_card_number';
+    $held = ws_assist_nothing_held($job);
+
+    foreach ($held ? array_keys(array_column($lines, 'kind'), 'ended', true) : array() as $at) {
+        $lines[$at]['values'] = array('held' => 1) + (array) ($lines[$at]['values'] ?? array());
+    }
 
     $record = array(
         'job_id'   => (int) $job['id'],
         'state'    => $state,
         'outcome'  => (string) ($job['outcome'] ?? ''),
-        'pill'     => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, (int) ($job['proposed'] ?? 1) === 0),
+        'pill'     => ws_assist_job_pill($job, $state, $counts, (int) ($job['proposed'] ?? 1) === 0),
         'title'    => (string) ($reader['assistant'] ?? ''),
         'figures'  => array(
             array('key' => 'looked', 'label' => lang('looked at'), 'value' => $number((int) $counts['looked'] + (int) $counts['skipped'])),

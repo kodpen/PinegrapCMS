@@ -423,7 +423,10 @@ function test_subscription_mail_reads_the_shown_product_name()
 // The tokens a profile's subject and body can hold, always all of them.
 function test_subscription_mail_fields()
 {
-	$row = subscriptions_renewal_test_row(array('next_charge_at' => (string) mktime(10, 0, 0, 4, 30, 2027)));
+	// A day to come: a paid period that is over has no day it runs until.
+	$next = mktime(10, 0, 0, (int) date('n'), (int) date('j') + 40);
+	$day = date('Y-m-d', $next);
+	$row = subscriptions_renewal_test_row(array('next_charge_at' => (string) $next));
 	$fields = pg_subscription_mail_fields($row, array(
 		'product_name' => 'Coffee box', 'quantity' => 3, 'order_number' => '1042',
 		'confirm_url' => 'https://hooks.stripe.com/x', 'card_url' => 'https://example.com/c'));
@@ -437,7 +440,7 @@ function test_subscription_mail_fields()
 	pg_assert_same('Coffee box', $by_name['subscription_product']['data']);
 	pg_assert_same('3', $by_name['subscription_quantity']['data']);
 	pg_assert_same(pg_format_number(176.88, 2) . ' TRY', $by_name['subscription_amount']['data']);
-	pg_assert_same('2027-04-30', $by_name['subscription_next_date']['data']);
+	pg_assert_same($day, $by_name['subscription_next_date']['data']);
 	pg_assert_same('date', $by_name['subscription_next_date']['type'], 'a %%format%% applies');
 	pg_assert_same('https://hooks.stripe.com/x', $by_name['subscription_confirm_url']['data']);
 	pg_assert_same('1042', $by_name['order_number']['data']);
@@ -452,7 +455,7 @@ function test_subscription_mail_fields()
 	pg_assert_same('', $due[3]['data'], 'cancelled with a payment due: never charged on the stored date');
 
 	$paid = pg_subscription_mail_fields(array_merge($row, array('status' => 'cancelled', 'retry_count' => '0')), array());
-	pg_assert_same('2027-04-30', $paid[3]['data'], 'cancelled in a paid period: the day it runs until');
+	pg_assert_same($day, $paid[3]['data'], 'cancelled in a paid period: the day it runs until');
 
 	$filled = replace_variables(array('content' => '^^subscription_product^^[[ ^^subscription_confirm_url^^||-]]', 'fields' => $empty, 'format' => 'plain_text'));
 	pg_assert_same('-', $filled);

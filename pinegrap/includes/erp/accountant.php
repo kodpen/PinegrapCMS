@@ -828,42 +828,8 @@ function erp_accountant_collect($from, $to, $options = array())
     }
 
     // Who owes what when the period ends, from the ledger as it stood then.
-    $balance_rows = array();
-    $receivable = 0;
-    $payable = 0;
-
-    foreach ((array) db_items("SELECT a.id, a.title, a.kind, a.tax_number, a.tax_office,
-            SUM(IF(t.direction = 'debit', t.amount_base, -t.amount_base)) AS balance
-        FROM erp_account_transactions t
-        INNER JOIN erp_accounts a ON a.id = t.account_id
-        WHERE t.doc_date <= '" . escape($to) . "'
-        GROUP BY a.id, a.title, a.kind, a.tax_number, a.tax_office
-        HAVING balance <> 0
-        ORDER BY a.title ASC") as $account) {
-        $balance = (int) $account['balance'];
-
-        if ($balance > 0) {
-            $receivable += $balance;
-        } else {
-            $payable += -$balance;
-        }
-
-        $balance_rows[] = array(
-            (string) $account['title'],
-            (string) $account['tax_number'],
-            (string) $account['tax_office'],
-            ($balance > 0) ? $balance : '',
-            ($balance < 0) ? -$balance : '',
-        );
-    }
-
-    $sheets['balances'] = array('title' => lang('Account balances'), 'columns' => array(
-        array('label' => lang('Account'), 'type' => 'text', 'width' => 34),
-        array('label' => erp_tax_id_label(), 'type' => 'text', 'width' => 14),
-        array('label' => lang('Tax office'), 'type' => 'text', 'width' => 18),
-        array('label' => lang(array('string' => 'Debit balance ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 18),
-        array('label' => lang(array('string' => 'Credit balance ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 18),
-    ), 'rows' => $balance_rows);
+    $balances = erp_accountant_balances($to, $base);
+    $sheets['balances'] = $balances['sheet'];
 
     $stock_value = 0;
     $stock_closed = 0;
@@ -941,8 +907,8 @@ function erp_accountant_collect($from, $to, $options = array())
     $summary['payments'] = $payments;
     $summary['expenses_paid'] = $expenses_paid;
     $summary['transfer_difference'] = $transfer_difference;
-    $summary['receivable'] = $receivable;
-    $summary['payable'] = $payable;
+    $summary['receivable'] = $balances['receivable'];
+    $summary['payable'] = $balances['payable'];
     $summary['stock_value'] = $stock_value;
     $summary['output_vat'] = $output_vat;
     $summary['input_vat'] = $input_vat + $expense_vat;
@@ -1024,8 +990,12 @@ function erp_accountant_collect($from, $to, $options = array())
     }
 
     $summary_rows[] = $heading(lang(array('string' => 'At {var:1}', 'vars' => prepare_form_data_for_output($to, 'date', false))));
-    $summary_rows[] = array(lang('Receivables'), $money($receivable));
-    $summary_rows[] = array(lang('Payables'), $money($payable));
+    $summary_rows[] = array(lang('Receivables'), $money($balances['receivable']));
+    $summary_rows[] = array(lang('Payables'), $money($balances['payable']));
+
+    foreach ($balances['deposits'] as $label => $amount) {
+        $summary_rows[] = array($label, $money($amount));
+    }
 
     if (isset($sheets['stock'])) {
         $summary_rows[] = array(lang('Stock value (when the pack was prepared)'), $money($stock_value));
@@ -1047,6 +1017,113 @@ function erp_accountant_collect($from, $to, $options = array())
     $sheets['summary']['rows'] = $summary_rows;
 
     return array('sheets' => $sheets, 'documents' => $files, 'expenses' => $expense_files, 'summary' => $summary);
+}
+
+/**
+ * The "Account balances" sheet and the Summary's sums of it: who owes what at
+ * the end of a day. The balances are the ledger's, deposits included. When an
+ * account holds one that is to be given back, the sheet names it beside the
+ * balance with what is owed without it, as such a deposit covers no debt.
+ *
+ * @param string $to   Y-m-d
+ * @param string $base the base currency's code
+ * @return array sheet, receivable, payable, deposits (label => amount, empty
+ *               when no deposit is held)
+ */
+function erp_accountant_balances($to, $base)
+{
+    $ready = erp_held_deposit_ready();
+    $accounts = array();
+    $holders = array();
+
+    foreach ((array) db_items("SELECT a.id, a.title, a.kind, a.tax_number, a.tax_office,
+            SUM(IF(t.direction = 'debit', t.amount_base, -t.amount_base)) AS ledger_balance, " . ($ready ? 'MAX(t.held_deposit)' : '0') . " AS holds
+        FROM erp_account_transactions t
+        INNER JOIN erp_accounts a ON a.id = t.account_id
+        WHERE t.doc_date <= '" . escape($to) . "'
+        GROUP BY a.id, a.title, a.kind, a.tax_number, a.tax_office
+        HAVING ledger_balance <> 0 OR holds > 0
+        ORDER BY a.title ASC") as $account) {
+        $accounts[(int) $account['id']] = $account;
+
+        if ((int) $account['holds'] > 0) {
+            $holders[] = (int) $account['id'];
+        }
+    }
+
+    $held = array();
+
+    foreach ($holders ? erp_held_deposit_read($holders) : array() as $id => $read) {
+        $held[(int) $id] = erp_held_deposit_worth($read[0], $read[1], pg_currency_minor_step($base), $to)['base'];
+    }
+
+    $named = (bool) array_filter($held);
+    $sums = array('receivable' => 0, 'payable' => 0, 'held' => 0, 'left' => 0, 'owed' => 0, 'owing' => 0);
+    $rows = array();
+
+    foreach ($accounts as $id => $account) {
+        $balance = (int) $account['ledger_balance'];
+        $deposit = $held[$id] ?? 0;
+        $rest = $balance - $deposit;
+
+        if (($balance === 0) && ($deposit === 0)) {
+            continue;
+        }
+
+        $sums['receivable'] += max(0, $balance);
+        $sums['payable'] += max(0, -$balance);
+        $sums['held'] += max(0, -$deposit);
+        $sums['left'] += max(0, $deposit);
+        $sums['owed'] += max(0, $rest);
+        $sums['owing'] += max(0, -$rest);
+        $row = array(
+            (string) $account['title'],
+            (string) $account['tax_number'],
+            (string) $account['tax_office'],
+            ($balance > 0) ? $balance : '',
+            ($balance < 0) ? -$balance : '',
+        );
+
+        if ($named) {
+            array_push($row, ($deposit < 0) ? -$deposit : '', ($deposit > 0) ? $deposit : '', ($rest > 0) ? $rest : '', ($rest < 0) ? -$rest : '');
+        }
+
+        $rows[] = $row;
+    }
+
+    $columns = array(
+        array('label' => lang('Account'), 'type' => 'text', 'width' => 34),
+        array('label' => erp_tax_id_label(), 'type' => 'text', 'width' => 14),
+        array('label' => lang('Tax office'), 'type' => 'text', 'width' => 18),
+        array('label' => lang(array('string' => 'Debit balance ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 18),
+        array('label' => lang(array('string' => 'Credit balance ({var:1})', 'vars' => $base)), 'type' => 'money', 'width' => 18),
+    );
+    $deposits = array();
+
+    if ($named) {
+        $texts = array(
+            'held'  => lang('Deposits held, to be given back'),
+            'left'  => lang('Deposits left with suppliers'),
+            'owed'  => lang('Receivables without the deposits'),
+            'owing' => lang('Payables without the deposits'),
+        );
+
+        foreach ($texts as $key => $text) {
+            $columns[] = array('label' => $text, 'type' => 'money', 'width' => 22);
+
+            // The sums without the deposits stand beside the deposits, also at zero.
+            if (($sums[$key] !== 0) || in_array($key, array('owed', 'owing'), true)) {
+                $deposits[$text] = $sums[$key];
+            }
+        }
+    }
+
+    return array(
+        'sheet'      => array('title' => lang('Account balances'), 'columns' => $columns, 'rows' => $rows),
+        'receivable' => $sums['receivable'],
+        'payable'    => $sums['payable'],
+        'deposits'   => $deposits,
+    );
 }
 
 /**

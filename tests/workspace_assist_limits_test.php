@@ -135,9 +135,28 @@ function test_workspace_assist_limits_site_day()
 	pg_assert_same(2, ws_assist_changes_cap_of(20, 2, 0), 'the day is spent: nothing more');
 	pg_assert_same(2, ws_assist_changes_cap_of(20, 2, -4));
 	pg_assert_same(0, ws_assist_changes_cap_of(20, 0, 0));
-	pg_assert_contains('ws_assist_changes_day_sql(', workspace_assist_limits_test_source('ws_assist_changes_cap'));
+	pg_assert_contains('ws_assist_changes_day_sql(', workspace_assist_limits_test_source('ws_assist_changes_day_left'));
 	pg_assert_contains('ws_assist_changes_cap(', workspace_assist_limits_test_source('ws_assist_start'));
 	pg_assert_contains('ws_assist_changes_cap(', workspace_assist_limits_test_source('ws_assist_job_advance'));
+}
+
+// The site's day and the box's own limit are told apart, in one sentence each.
+function test_workspace_assist_limits_site_day_is_named()
+{
+	pg_assert_same(array('of' => 'day', 'day' => 200), ws_assist_changes_stop(20, 3, 200), 'the day left it less than its box allows');
+	pg_assert_same(array(), ws_assist_changes_stop(20, 20, 200), 'the box\'s own limit');
+	pg_assert_same(array(), ws_assist_changes_stop(20, 0, 0), 'none is ever allowed, so nothing goes on tomorrow');
+
+	$said = function ($values) {
+		return ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => array('why' => 'changes') + $values)));
+	};
+	$day = ws_assist_day_used_said(1234);
+	pg_assert_same($day, $said(array('of' => 'day', 'day' => 1234)));
+	pg_assert_contains(ws_assist_card_number(1234), $day, 'the figure of the setting');
+	pg_assert_same(lang('The job reached its limit of changes.'), $said(array()));
+
+	// Whatever met the limit, the log tells the two apart.
+	pg_assert_contains('ws_assist_changes_stop_now(', workspace_assist_limits_test_source('ws_assist_log'));
 }
 
 function test_workspace_assist_limits_site_day_skips_trials()

@@ -44,7 +44,23 @@ function ws_keeper_week_card($viewer, $keeper, $now)
         }
     }
 
-    return ws_keeper_week_html(ws_keeper_week($keeper, $now), $plan ? ws_keeper_cost($plan, $now) : array(), $keeper['state'] === 'set_up', $places);
+    return ws_keeper_week_html(ws_keeper_week($keeper, $now), $plan ? ws_keeper_cost($plan, $now) : array(), $keeper['state'] === 'set_up', $places, ws_keeper_week_day_used());
+}
+
+/**
+ * The line of a site whose changes of the day are used up, '' while some are
+ * left: what starts today may change nothing more. A site that allows none
+ * at all has none to use up.
+ *
+ * @return string
+ */
+function ws_keeper_week_day_used()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_card.php');
+
+    return (((int) ws_assist_site_settings()['changes_day'] > 0) && (ws_assist_changes_day_left() <= 0)) ? ws_assist_day_used_said() : '';
 }
 
 /**
@@ -54,9 +70,10 @@ function ws_keeper_week_card($viewer, $keeper, $now)
  * @param array   $cost ws_keeper_cost()
  * @param bool    $on   the keeper is not paused
  * @param array   $places duty key => ws_keeper_rehearsal_place_html()
+ * @param string  $day    ws_keeper_week_day_used()
  * @return string HTML
  */
-function ws_keeper_week_html($week, $cost, $on, $places = array())
+function ws_keeper_week_html($week, $cost, $on, $places = array(), $day = '')
 {
     $folds = '';
 
@@ -69,6 +86,7 @@ function ws_keeper_week_html($week, $cost, $on, $places = array())
 
     return '<section class="pg-card ws-keeper-card" data-ws-keeper-part="week" aria-labelledby="ws-keeper-week"><div><h2 class="pg-title-section mb-0" id="ws-keeper-week" tabindex="-1">' . h(lang('This week')) . '</h2>'
         . '<p class="pg-text-2 mb-0">' . h($on ? lang('What it starts in the next seven days. You need to confirm nothing; skip what should not start.') : lang('The Site keeper is paused, so it starts nothing.')) . '</p></div>'
+        . (($on && ($folds !== '') && ($day !== '')) ? '<div class="alert theme-warning small py-3 mb-0">' . h($day) . '</div>' : '')
         . (($folds !== '') ? '<div class="ws-keeper-allow ws-keeper-kept ws-keeper-week">' . $folds . '</div>' : '<p class="pg-text-2 mb-0">' . h(lang('It has no duty now, so it does nothing.')) . '</p>') . '</section>';
 }
 

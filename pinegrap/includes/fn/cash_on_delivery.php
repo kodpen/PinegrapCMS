@@ -511,6 +511,19 @@ function pg_order_paid_on_arrival($order)
 }
 
 /**
+ * How the money of a cancelled order goes back, as pg_order_refund_instruction()
+ * takes it: orders.payment_method, or '' for a booking's deposit, which was
+ * taken at the counter and is handed back there, as a counter sale's is.
+ *
+ * @param array $order as pg_order_paid_on_arrival() takes it
+ * @return string
+ */
+function pg_order_refund_way(array $order)
+{
+    return pg_order_paid_on_arrival($order) ? '' : (string) ($order['payment_method'] ?? '');
+}
+
+/**
  * The status label of an unpaid Offline Payment order, as the order screen
  * and the printed order both show it: "Payment on arrival" for a booking's
  * deposit, "Payment on delivery" for a cash-on-delivery order, "Awaiting bank

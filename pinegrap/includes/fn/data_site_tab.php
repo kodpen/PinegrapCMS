@@ -761,6 +761,128 @@ function pg_data_site_check_set($check)
 }
 
 /**
+ * A limit typed into Lowest or Highest, read as a cell of the table is
+ * (ws_wtable_screen_figure()): 0,05 and 0.05 alike, 1.500 by the panel's
+ * decimal mark. What is no figure stays the text it is, for the save's
+ * check to refuse. Pure but for the site's separators.
+ *
+ * @param string $text
+ * @return int|float|string
+ */
+function pg_data_site_figure_read($text)
+{
+    $text = trim((string) $text);
+
+    if (preg_match('/^-?\d{1,15}$/', $text)) {
+        return (int) $text;
+    }
+
+    $figure = ws_wtable_screen_figure($text);
+
+    if ($figure === null) {
+        return is_numeric($text) ? (float) $text : $text;
+    }
+
+    return ((floor($figure) === $figure) && (abs($figure) < 1e15)) ? (int) $figure : $figure;
+}
+
+/**
+ * A stored figure as its box shows it: the site's decimal mark, no
+ * thousands marks, so that pg_data_site_figure_read() gives it back.
+ *
+ * @param mixed $value a number, or a number kept as text
+ * @return string
+ */
+function pg_data_site_figure_field($value)
+{
+    if (!is_numeric($value)) {
+        return is_scalar($value) ? (string) $value : '';
+    }
+
+    return ws_wtable_screen_figure_text(ws_wtable_screen_number_text(is_string($value) ? (float) $value : $value), false);
+}
+
+/**
+ * A limit as the sentence to the visitor names it: as the column's cell is
+ * shown, an amount with its currency.
+ *
+ * @param array     $column
+ * @param int|float $limit
+ * @return string
+ */
+function pg_data_site_limit_text($column, $limit)
+{
+    if (($column['type'] ?? '') === 'money') {
+        return ws_wtable_screen_cell_text($column, $limit);
+    }
+
+    return ws_wtable_screen_figure_text(ws_wtable_screen_number_text($limit));
+}
+
+/**
+ * The fixed values typed on the tab, read by their columns as a cell is and
+ * kept as text in the form the row store takes: a number with a point,
+ * money in minor units, a date with a space before its time. Any other
+ * value, and one that cannot be read, stays as typed.
+ *
+ * @param array $fixed   column id => value (the rules' fixed)
+ * @param array $columns ws_wtable_columns()
+ * @return array column id => value
+ */
+function pg_data_site_fixed_read($fixed, $columns)
+{
+    foreach ($fixed as $id => $value) {
+        $column = (array) ($columns[(string) $id] ?? array());
+        $type = (string) ($column['type'] ?? '');
+
+        if (!is_string($value) || ($value === '') || in_array($value, array('now', 'elapsed'), true)) {
+            continue;
+        }
+
+        if (($type === 'list') && (ws_wtable_list_of($column) === 'number')) {
+            $read = pg_data_site_figure_read($value);
+        } elseif (in_array($type, array('number', 'money', 'date'), true)) {
+            $read = ws_wtable_screen_cell_from_form($column, $value);
+        } else {
+            continue;
+        }
+
+        if (is_scalar($read)) {
+            $fixed[$id] = ws_wtable_screen_number_text($read);
+        }
+    }
+
+    return $fixed;
+}
+
+/**
+ * A stored fixed value as its box shows it: the reverse of
+ * pg_data_site_fixed_read().
+ *
+ * @param array $column
+ * @param mixed $value
+ * @return string
+ */
+function pg_data_site_fixed_field($column, $value)
+{
+    $type = (string) ($column['type'] ?? '');
+
+    if (($type === 'number') || (($type === 'list') && (ws_wtable_list_of($column) === 'number'))) {
+        return pg_data_site_figure_field($value);
+    }
+
+    if (($type === 'money') && is_numeric($value)) {
+        return ws_wtable_screen_cell_to_form($column, (int) $value);
+    }
+
+    if ($type === 'date') {
+        return ws_wtable_screen_cell_to_form($column, $value);
+    }
+
+    return is_scalar($value) ? (string) $value : '';
+}
+
+/**
  * The one column list of the Site access tab: a column a row, its name and
  * kind, a box for what the site sees (site_columns[]) and one for what it
  * fills in (site_write[]). A column with a fixed value wears a pin that
@@ -802,7 +924,7 @@ function pg_data_site_columns_list($columns, $rules, $levels, $kinds)
 
         if (in_array($type, $write, true)) {
             $stored = array_key_exists($id, $rules['fixed']) ? $rules['fixed'][$id] : null;
-            $tip = ($stored === null) ? '' : ($fixed_words[(string) $stored] ?? pg_data_site_words_fill($words['fixed_value'], array((string) $stored)));
+            $tip = ($stored === null) ? '' : ($fixed_words[(string) $stored] ?? pg_data_site_words_fill($words['fixed_value'], array(($type === 'date') ? (string) $stored : pg_data_site_fixed_field($column, $stored))));
             $fills = '<span class="pg-cols-cell' . ($state['fills_dim'] ? ' is-dim' : '') . '" data-ws-site-cell="fills">'
                 . '<input type="checkbox" class="pg-checkbox" name="site_write[]" value="' . $id . '" id="ws_wt_site_write_' . $id . '"'
                 . ' aria-label="' . h(lang(array('string' => '{var:1}: a visitor fills in', 'vars' => $name))) . '"' . ((($stored === null) && in_array($id, $rules['write'], true)) ? ' checked' : '') . (($stored === null) ? '' : ' hidden') . '>'
@@ -1076,7 +1198,7 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
                         <label class="pg-field-label" for="ws_wt_site_fixed_' . $id . '">' . h($column['name']) . '</label>
                         <div class="d-flex flex-wrap gap-2">
                             <select class="pg-input pg-input-sm w-auto" name="site_fixed[' . $id . ']" id="ws_wt_site_fixed_' . $id . '">' . $mode_options . '</select>
-                            <input type="text" class="pg-input pg-input-sm flex-grow-1" name="site_fixed_value[' . $id . ']" value="' . h(($mode === 'value') ? (string) $stored : '') . '" maxlength="500" aria-label="' . h(lang(array('string' => 'Value of {var:1}', 'vars' => $column['name']))) . '"' . (($mode === 'value') ? '' : ' hidden') . '>
+                            <input type="' . (($type !== 'date') ? 'text' : (empty($column['options']['time']) ? 'date' : 'datetime-local')) . '" class="pg-input pg-input-sm flex-grow-1" name="site_fixed_value[' . $id . ']" value="' . h(($mode === 'value') ? pg_data_site_fixed_field($column, $stored) : '') . '"' . (($type !== 'date') ? ' maxlength="500"' : '') . ' aria-label="' . h(lang(array('string' => 'Value of {var:1}', 'vars' => $column['name']))) . '"' . (($mode === 'value') ? '' : ' hidden') . '>
                         </div>
                     </div>';
 
@@ -1087,7 +1209,7 @@ function pg_data_site_access_pane($table, $columns, $named, $action_url, $search
         $check = (array) ($rules['checks'][$id] ?? array());
         $input = function ($key, $label, $kind = 'text', $width = 'col-12 sm:col-6') use ($id, $check) {
             $value = $check[$key] ?? '';
-            $value = is_array($value) ? implode("\n", $value) : (string) $value;
+            $value = is_array($value) ? implode("\n", $value) : (in_array($key, array('min', 'max'), true) ? pg_data_site_figure_field($value) : (string) $value);
             $field_id = 'ws_wt_site_check_' . $id . '_' . $key;
             $name = 'site_check[' . $id . '][' . $key . ']';
 

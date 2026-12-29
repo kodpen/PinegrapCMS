@@ -23,7 +23,8 @@ module: sms, order_page_list, order_report, picker, event_check_in, event_check_
 | Assistant's agenda: booking by phone | `bookings.phone` | since #20088; an all-digit number was read only as a booking's id |
 | Ctrl+K and Workspace search: booking | `bookings.phone` as typed | no, issue #20102 |
 | Ctrl+K and Workspace search: order | billing and shipping phone | yes, since #20069 |
-| Submitted forms, form list views | form text as typed | no: the column is any field's |
+| Submitted forms: search box | answers of up to 40 characters, by their digits | since #23097; a longer text as typed, as its numbers would run together |
+| Submitted forms: a field's own box, form list views | form text as typed | no: the column is any field's |
 | Workspace inbox (WhatsApp, SMS) | name, e-mail, subject | phone not looked for |
 
 ## What does "is equal to" mean for a phone?

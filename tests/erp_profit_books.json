@@ -1,0 +1,734 @@
+{
+    "year": {
+        "from": "2026-01-01",
+        "to": "2026-12-31",
+        "totals": {
+            "sales": 119633,
+            "returns": 96113,
+            "revenue": 23520,
+            "cogs": 7985,
+            "cogs_estimated": 5611,
+            "gross": 15535,
+            "purchase_costs": 1000,
+            "expenses": 700,
+            "net": 13835
+        },
+        "months": {
+            "2026-01": {
+                "sales": 2433,
+                "returns": 6214,
+                "revenue": -3781,
+                "cogs": -2392,
+                "cogs_estimated": 3,
+                "gross": -1389,
+                "net": -1389
+            },
+            "2026-02": {
+                "sales": 85900,
+                "returns": 13765,
+                "revenue": 72135,
+                "cogs": 4941,
+                "cogs_estimated": 8,
+                "gross": 67194,
+                "expenses": 700,
+                "net": 66494
+            },
+            "2026-03": {
+                "sales": 26000,
+                "returns": 4000,
+                "revenue": 22000,
+                "cogs": 6811,
+                "cogs_estimated": 5608,
+                "gross": 15189,
+                "net": 15189
+            },
+            "2026-04": {
+                "returns": 72134,
+                "revenue": -72134,
+                "cogs": -2475,
+                "cogs_estimated": -8,
+                "gross": -69659,
+                "net": -69659
+            },
+            "2026-05": {
+                "purchase_costs": 1000,
+                "net": -1000
+            },
+            "2026-12": {
+                "sales": 5300,
+                "revenue": 5300,
+                "cogs": 1100,
+                "gross": 4200,
+                "net": 4200
+            }
+        },
+        "products": [
+            {
+                "product_id": 3,
+                "quantity": 3,
+                "revenue": 12000,
+                "cost": 4911,
+                "estimated": 3,
+                "lines": 4,
+                "sku": "kit",
+                "name": "kit",
+                "profit": 7089,
+                "margin": 59.1
+            },
+            {
+                "product_id": 7,
+                "quantity": 1,
+                "revenue": 6000,
+                "cost": 1234,
+                "estimated": 1,
+                "lines": 1,
+                "sku": "installed",
+                "name": "installed",
+                "profit": 4766,
+                "margin": 79.4
+            },
+            {
+                "product_id": 5,
+                "quantity": 1,
+                "revenue": 2500,
+                "lines": 1,
+                "sku": "labour",
+                "name": "labour",
+                "profit": 2500,
+                "margin": 100
+            },
+            {
+                "product_id": 1,
+                "quantity": 9,
+                "revenue": 1886,
+                "cost": 8,
+                "estimated": 4,
+                "lines": 5,
+                "sku": "screw",
+                "name": "Screw",
+                "profit": 1878,
+                "margin": 99.6
+            },
+            {
+                "product_id": 8,
+                "quantity": 2,
+                "revenue": 1500,
+                "cost": 666,
+                "estimated": 1,
+                "lines": 1,
+                "sku": "part",
+                "name": "part",
+                "profit": 834,
+                "margin": 55.6
+            },
+            {
+                "product_id": 4,
+                "quantity": 2,
+                "revenue": 800,
+                "uncosted": 1,
+                "lines": 1,
+                "sku": "uncosted",
+                "name": "uncosted",
+                "profit": 800,
+                "margin": 100
+            },
+            {
+                "quantity": 1,
+                "revenue": 333,
+                "lines": 1,
+                "name": "Lines without a product (services, shipping)",
+                "profit": 333,
+                "margin": 100
+            },
+            {
+                "product_id": 99,
+                "revenue": 1,
+                "uncosted": 2,
+                "lines": 2,
+                "name": "#99",
+                "profit": 1,
+                "margin": 100
+            },
+            {
+                "product_id": 2,
+                "quantity": -1,
+                "revenue": -1500,
+                "cost": 1166,
+                "lines": 5,
+                "sku": "cable",
+                "name": "cable",
+                "profit": -2666
+            }
+        ],
+        "accounts": [
+            {
+                "account_id": 2,
+                "title": "Bora",
+                "documents": 3,
+                "revenue": 25800,
+                "cost": 7245,
+                "estimated": 4,
+                "profit": 18555,
+                "margin": 71.9
+            },
+            {
+                "title": "No account",
+                "documents": 1,
+                "revenue": 1500,
+                "cost": 666,
+                "estimated": 1,
+                "profit": 834,
+                "margin": 55.6
+            },
+            {
+                "account_id": 1,
+                "title": "Ada",
+                "documents": 5,
+                "revenue": -3780,
+                "cost": 74,
+                "estimated": 4,
+                "profit": -3854
+            }
+        ],
+        "expenses": {
+            "categories": [
+                {
+                    "category_id": 1,
+                    "name": "Rent",
+                    "count": 1,
+                    "net": 700,
+                    "tax": 140,
+                    "deductible_tax": 140,
+                    "total": 840,
+                    "cost": 700
+                }
+            ],
+            "total": {
+                "count": 1,
+                "net": 700,
+                "tax": 140,
+                "deductible_tax": 140,
+                "total": 840,
+                "cost": 700
+            }
+        },
+        "purchase_cost_lines": 2,
+        "estimated_lines": 9,
+        "uncosted_lines": 3,
+        "zero_cost_lines": 2,
+        "orders": {
+            "count": 1,
+            "net": 9000
+        },
+        "on_behalf": {
+            "count": 2,
+            "invoiced": 2200,
+            "paid": 1080,
+            "left": 1120
+        }
+    },
+    "year_with_orders": {
+        "from": "2026-01-01",
+        "to": "2026-12-31",
+        "totals": {
+            "sales": 119633,
+            "order_sales": 9000,
+            "returns": 96113,
+            "revenue": 32520,
+            "cogs": 11690,
+            "cogs_estimated": 9316,
+            "gross": 20830,
+            "purchase_costs": 1000,
+            "expenses": 700,
+            "net": 19130
+        },
+        "months": {
+            "2026-01": {
+                "sales": 2433,
+                "returns": 6214,
+                "revenue": -3781,
+                "cogs": -2392,
+                "cogs_estimated": 3,
+                "gross": -1389,
+                "net": -1389
+            },
+            "2026-02": {
+                "sales": 85900,
+                "returns": 13765,
+                "revenue": 72135,
+                "cogs": 4941,
+                "cogs_estimated": 8,
+                "gross": 67194,
+                "expenses": 700,
+                "net": 66494
+            },
+            "2026-03": {
+                "sales": 26000,
+                "order_sales": 9000,
+                "returns": 4000,
+                "revenue": 31000,
+                "cogs": 10516,
+                "cogs_estimated": 9313,
+                "gross": 20484,
+                "net": 20484
+            },
+            "2026-04": {
+                "returns": 72134,
+                "revenue": -72134,
+                "cogs": -2475,
+                "cogs_estimated": -8,
+                "gross": -69659,
+                "net": -69659
+            },
+            "2026-05": {
+                "purchase_costs": 1000,
+                "net": -1000
+            },
+            "2026-12": {
+                "sales": 5300,
+                "revenue": 5300,
+                "cogs": 1100,
+                "gross": 4200,
+                "net": 4200
+            }
+        },
+        "products": [
+            {
+                "product_id": 3,
+                "quantity": 4,
+                "revenue": 15000,
+                "cost": 6148,
+                "estimated": 4,
+                "lines": 5,
+                "sku": "kit",
+                "name": "kit",
+                "profit": 8852,
+                "margin": 59
+            },
+            {
+                "product_id": 7,
+                "quantity": 1,
+                "revenue": 6000,
+                "cost": 1234,
+                "estimated": 1,
+                "lines": 1,
+                "sku": "installed",
+                "name": "installed",
+                "profit": 4766,
+                "margin": 79.4
+            },
+            {
+                "product_id": 5,
+                "quantity": 1,
+                "revenue": 2500,
+                "lines": 1,
+                "sku": "labour",
+                "name": "labour",
+                "profit": 2500,
+                "margin": 100
+            },
+            {
+                "product_id": 1,
+                "quantity": 9,
+                "revenue": 1886,
+                "cost": 8,
+                "estimated": 4,
+                "lines": 5,
+                "sku": "screw",
+                "name": "Screw",
+                "profit": 1878,
+                "margin": 99.6
+            },
+            {
+                "product_id": 2,
+                "quantity": 1,
+                "revenue": 4500,
+                "cost": 3634,
+                "estimated": 1,
+                "lines": 6,
+                "sku": "cable",
+                "name": "cable",
+                "profit": 866,
+                "margin": 19.2
+            },
+            {
+                "product_id": 8,
+                "quantity": 2,
+                "revenue": 1500,
+                "cost": 666,
+                "estimated": 1,
+                "lines": 1,
+                "sku": "part",
+                "name": "part",
+                "profit": 834,
+                "margin": 55.6
+            },
+            {
+                "product_id": 4,
+                "quantity": 2,
+                "revenue": 800,
+                "uncosted": 1,
+                "lines": 1,
+                "sku": "uncosted",
+                "name": "uncosted",
+                "profit": 800,
+                "margin": 100
+            },
+            {
+                "quantity": 1,
+                "revenue": 333,
+                "lines": 1,
+                "name": "Lines without a product (services, shipping)",
+                "profit": 333,
+                "margin": 100
+            },
+            {
+                "product_id": 99,
+                "revenue": 1,
+                "uncosted": 2,
+                "lines": 2,
+                "name": "#99",
+                "profit": 1,
+                "margin": 100
+            }
+        ],
+        "accounts": [
+            {
+                "account_id": 2,
+                "title": "Bora",
+                "documents": 3,
+                "revenue": 25800,
+                "cost": 7245,
+                "estimated": 4,
+                "profit": 18555,
+                "margin": 71.9
+            },
+            {
+                "title": "#101",
+                "documents": 1,
+                "revenue": 9000,
+                "cost": 3705,
+                "estimated": 2,
+                "profit": 5295,
+                "margin": 58.8
+            },
+            {
+                "title": "No account",
+                "documents": 1,
+                "revenue": 1500,
+                "cost": 666,
+                "estimated": 1,
+                "profit": 834,
+                "margin": 55.6
+            },
+            {
+                "account_id": 1,
+                "title": "Ada",
+                "documents": 5,
+                "revenue": -3780,
+                "cost": 74,
+                "estimated": 4,
+                "profit": -3854
+            }
+        ],
+        "expenses": {
+            "categories": [
+                {
+                    "category_id": 1,
+                    "name": "Rent",
+                    "count": 1,
+                    "net": 700,
+                    "tax": 140,
+                    "deductible_tax": 140,
+                    "total": 840,
+                    "cost": 700
+                }
+            ],
+            "total": {
+                "count": 1,
+                "net": 700,
+                "tax": 140,
+                "deductible_tax": 140,
+                "total": 840,
+                "cost": 700
+            }
+        },
+        "purchase_cost_lines": 2,
+        "estimated_lines": 11,
+        "uncosted_lines": 3,
+        "zero_cost_lines": 2,
+        "orders": {
+            "count": 1,
+            "net": 9000,
+            "included": true
+        },
+        "on_behalf": {
+            "count": 2,
+            "invoiced": 2200,
+            "paid": 1080,
+            "left": 1120
+        }
+    },
+    "first_day": {
+        "from": "2026-01-01",
+        "to": "2026-01-01",
+        "totals": {
+            "sales": 2433,
+            "revenue": 2433,
+            "cogs": 11,
+            "cogs_estimated": 6,
+            "gross": 2422,
+            "net": 2422
+        },
+        "months": {
+            "2026-01": {
+                "sales": 2433,
+                "revenue": 2433,
+                "cogs": 11,
+                "cogs_estimated": 6,
+                "gross": 2422,
+                "net": 2422
+            }
+        },
+        "products": [
+            {
+                "product_id": 1,
+                "quantity": 12,
+                "revenue": 2100,
+                "cost": 11,
+                "estimated": 1,
+                "lines": 2,
+                "sku": "screw",
+                "name": "Screw",
+                "profit": 2089,
+                "margin": 99.5
+            },
+            {
+                "quantity": 1,
+                "revenue": 333,
+                "lines": 1,
+                "name": "Lines without a product (services, shipping)",
+                "profit": 333,
+                "margin": 100
+            }
+        ],
+        "accounts": [
+            {
+                "account_id": 1,
+                "title": "Ada",
+                "documents": 1,
+                "revenue": 2433,
+                "cost": 11,
+                "estimated": 1,
+                "profit": 2422,
+                "margin": 99.5
+            }
+        ],
+        "estimated_lines": 1
+    },
+    "last_day": {
+        "from": "2026-12-31",
+        "to": "2026-12-31",
+        "totals": {
+            "sales": 5300,
+            "revenue": 5300,
+            "cogs": 1100,
+            "gross": 4200,
+            "net": 4200
+        },
+        "months": {
+            "2026-12": {
+                "sales": 5300,
+                "revenue": 5300,
+                "cogs": 1100,
+                "gross": 4200,
+                "net": 4200
+            }
+        },
+        "products": [
+            {
+                "product_id": 2,
+                "quantity": 1,
+                "revenue": 4500,
+                "cost": 1100,
+                "lines": 1,
+                "sku": "cable",
+                "name": "cable",
+                "profit": 3400,
+                "margin": 75.6
+            },
+            {
+                "product_id": 4,
+                "quantity": 2,
+                "revenue": 800,
+                "uncosted": 1,
+                "lines": 1,
+                "sku": "uncosted",
+                "name": "uncosted",
+                "profit": 800,
+                "margin": 100
+            }
+        ],
+        "accounts": [
+            {
+                "account_id": 2,
+                "title": "Bora",
+                "documents": 1,
+                "revenue": 5300,
+                "cost": 1100,
+                "profit": 4200,
+                "margin": 79.2
+            }
+        ],
+        "uncosted_lines": 1
+    },
+    "over_the_year_end": {
+        "from": "2025-12-31",
+        "to": "2026-01-31",
+        "totals": {
+            "sales": 11933,
+            "returns": 6214,
+            "revenue": 5719,
+            "cogs": 1214,
+            "cogs_estimated": 9,
+            "gross": 4505,
+            "net": 4505
+        },
+        "months": {
+            "2025-12": {
+                "sales": 9500,
+                "revenue": 9500,
+                "cogs": 3606,
+                "cogs_estimated": 6,
+                "gross": 5894,
+                "net": 5894
+            },
+            "2026-01": {
+                "sales": 2433,
+                "returns": 6214,
+                "revenue": -3781,
+                "cogs": -2392,
+                "cogs_estimated": 3,
+                "gross": -1389,
+                "net": -1389
+            }
+        },
+        "products": [
+            {
+                "product_id": 1,
+                "quantity": 16,
+                "revenue": 2386,
+                "cost": 14,
+                "estimated": 3,
+                "lines": 4,
+                "sku": "screw",
+                "name": "Screw",
+                "profit": 2372,
+                "margin": 99.4
+            },
+            {
+                "product_id": 2,
+                "quantity": 1,
+                "revenue": 3000,
+                "cost": 1200,
+                "lines": 2,
+                "sku": "cable",
+                "name": "cable",
+                "profit": 1800,
+                "margin": 60
+            },
+            {
+                "quantity": 1,
+                "revenue": 333,
+                "lines": 1,
+                "name": "Lines without a product (services, shipping)",
+                "profit": 333,
+                "margin": 100
+            }
+        ],
+        "accounts": [
+            {
+                "account_id": 1,
+                "title": "Ada",
+                "documents": 3,
+                "revenue": 5719,
+                "cost": 1214,
+                "estimated": 3,
+                "profit": 4505,
+                "margin": 78.8
+            }
+        ],
+        "estimated_lines": 3
+    },
+    "second_return_alone": {
+        "from": "2026-04-01",
+        "to": "2026-04-30",
+        "totals": {
+            "returns": 72134,
+            "revenue": -72134,
+            "cogs": -2475,
+            "cogs_estimated": -8,
+            "gross": -69659,
+            "net": -69659
+        },
+        "months": {
+            "2026-04": {
+                "returns": 72134,
+                "revenue": -72134,
+                "cogs": -2475,
+                "cogs_estimated": -8,
+                "gross": -69659,
+                "net": -69659
+            }
+        },
+        "products": [
+            {
+                "product_id": 99,
+                "quantity": -1,
+                "revenue": -3182,
+                "uncosted": 1,
+                "lines": 1,
+                "name": "#99",
+                "profit": -3182
+            },
+            {
+                "product_id": 2,
+                "quantity": -2,
+                "revenue": -27614,
+                "cost": -2467,
+                "lines": 1,
+                "sku": "cable",
+                "name": "cable",
+                "profit": -25147
+            },
+            {
+                "product_id": 1,
+                "quantity": -9,
+                "revenue": -41338,
+                "cost": -8,
+                "estimated": 1,
+                "lines": 1,
+                "sku": "screw",
+                "name": "Screw",
+                "profit": -41330
+            }
+        ],
+        "accounts": [
+            {
+                "account_id": 1,
+                "title": "Ada",
+                "documents": 1,
+                "revenue": -72134,
+                "cost": -2475,
+                "estimated": 1,
+                "profit": -69659
+            }
+        ],
+        "estimated_lines": 1,
+        "uncosted_lines": 1
+    },
+    "empty": {
+        "from": "2028-01-01",
+        "to": "2028-01-31"
+    }
+}

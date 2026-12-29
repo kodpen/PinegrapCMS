@@ -133,6 +133,29 @@ function test_event_tickets_page_guest_name_is_no_firm_and_no_other_answer()
 	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('guest_1' => 'Anna Müller'))), 'a numbered guest');
 }
 
+function test_event_tickets_page_guest_name_of_an_examination_candidate()
+{
+	foreach (array('candidate', 'Candidate', 'candidate_2', 'examinee', 'pupil', 'learner', 'aday') as $name) {
+		pg_assert_same('Işık Öztürk', pg_event_ticket_guest_name(_event_tickets_page_answers(array('school' => 'Ada Koleji', $name => 'Işık Öztürk'))), $name);
+	}
+
+	// What the ticket is for and who sent the candidate are not the candidate.
+	foreach (array(
+		array('okul_adi' => 'Ada Koleji', 'aday_adi' => 'Işık', 'aday_soyadi' => 'Öztürk'),
+		array('sinav_adi' => 'B2', 'adi' => 'Işık', 'soyadi' => 'Öztürk'),
+		array('şirket_adı' => 'Ada A.Ş.', 'ad_soyad' => 'Işık Öztürk'),
+		array('nom_ecole' => 'Lycée', 'prenom' => 'Işık', 'nom' => 'Öztürk'),
+		array('nom_école' => 'Lycée', 'prénom' => 'Işık', 'nom' => 'Öztürk'),
+		array('exam_name' => 'B2', 'name' => 'Işık Öztürk'),
+		array('course_name' => 'B2', 'exam_candidate_name' => 'Işık Öztürk'),
+		array('school_name' => 'Ada Koleji', 'school_pupil_name' => 'Işık Öztürk'),
+	) as $answers) {
+		pg_assert_same('Işık Öztürk', pg_event_ticket_guest_name(_event_tickets_page_answers($answers)), implode(', ', array_keys($answers)));
+	}
+
+	pg_assert_same('', pg_event_ticket_guest_name(_event_tickets_page_answers(array('okul_adi' => 'Ada Koleji', 'candidate_no' => '17', 'pupil_age' => '12', 'student' => 'Yes'))), 'no name among the answers');
+}
+
 function test_event_tickets_page_guest_name_is_not_the_table_or_the_name_before()
 {
 	// A dinner's form: who to sit with, and a name the guest no longer has.

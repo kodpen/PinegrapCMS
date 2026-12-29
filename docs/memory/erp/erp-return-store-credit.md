@@ -17,7 +17,7 @@ module: returns, store_credit_refunds
 - With the refund: `pg_return_refund()` moves the return, then writes the entries, the card and the `order_refunds` rows in one transaction, under the order's invoicing lock (`erp_order_invoice_lock()`). Refused books (period lock) put the return back to received and write no card.
 - With the invoice, when the refund came first (`erp_invoice_from_order_locked()`).
 - With the receipt, when the payment was not recorded yet: `erp_store_credit_catch_up()` in `erp_post_receipt()` and `erp_settlement_allocate()`. Without a receipt there is no credit to turn round.
-- Not by the return document: a refund made before it leaves the account owing the goods until the document is issued.
+- Not by the return document: a refund made before it leaves the account owing the goods until the document is issued. The order's documents card asks for it: it measures the return invoices against `erp_order_flow_refunded()`, the payment money and the gift card part. Before, a gift card's refund alone brought up no step.
 - The refund, the receipt and the allocation lock the account before the transaction's first plain read (erp-lock-order.md). Before, a receipt allocated during the refund left the payment part open: each side read a snapshot from before the other's commit.
 
 ## What does a cancelled invoice reverse?

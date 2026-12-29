@@ -89,6 +89,15 @@ function test_withdrawal_of_two_addresses()
 	pg_assert_same(array(array('cancel' => false, 'refuse' => true, 'returns' => array(), 'deliveries' => array(array(false, array(2)))), array(true, '', 1, null, true), array('received'), 'handled'), $run['no address'], 'what went to no address is received at once');
 }
 
+function test_withdrawal_return_takes_only_what_was_sent()
+{
+	$run = _withdrawal_staff_run();
+
+	pg_assert_same(array(array(array(11 => 1), array(11 => 2, 12 => 1)), array(true, '', 1, true, false), array('11', '1'), 'received', array(array(), array(11 => 2, 12 => 1)), 'changed', array(array(11 => 2), array(12 => 1))),
+		$run['sent in part'], 'the mug that left, and the rest once it left too; the statement waits meanwhile');
+	pg_assert_same(array(array(array(), array(11 => 2, 12 => 1)), 'changed', 0, array(array(11 => 1), array()), false, true), $run['what stayed first'], 'pieces that stayed are the ones withdrawn first, of an earlier statement before a later one, and their money waits for no goods');
+}
+
 function test_withdrawal_cancellation_answers_it()
 {
 	$run = _withdrawal_staff_run();
@@ -168,4 +177,24 @@ function test_withdrawal_bell_and_list_gate()
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $screen);
 		pg_assert_true((strpos($source, 'validate_ecommerce_access($user);') < strpos($source, 'withdrawal_panel.php')) && (strpos($source, "pg_shop_part_refuse('returns');") !== false), $screen);
 	}
+}
+
+// An order paid by bank transfer has no refund on its screen, so nobody is
+// sent there for one.
+function test_withdrawal_unsent_goods_name_a_refund_that_exists()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_panel.php');
+
+	pg_assert_contains('refund them on the order\'s screen, then mark', pg_withdrawal_unsent_text(true, true));
+	pg_assert_contains('or cancel the order', pg_withdrawal_unsent_text(true, false), 'nothing of the address left');
+
+	foreach (array(true, false) as $sent) {
+		$text = pg_withdrawal_unsent_text(false, $sent);
+		pg_assert_false(strpos($text, 'refund them on the order\'s screen'), 'not a refund that is not there');
+		pg_assert_contains('give the money back by hand', $text);
+	}
+
+	pg_assert_true(pg_payment_refund_on_order_screen(array('payment_method' => 'Credit/Debit Card', 'transaction_id' => 'pi_1')));
+	pg_assert_false(pg_payment_refund_on_order_screen(array('payment_method' => 'Credit/Debit Card', 'transaction_id' => '')), 'no payment was taken');
+	pg_assert_false(pg_payment_refund_on_order_screen(array('payment_method' => 'Offline Payment', 'transaction_id' => '')));
 }

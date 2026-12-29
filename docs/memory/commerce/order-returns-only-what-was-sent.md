@@ -18,7 +18,7 @@ module: return_sent
 - Designs saved before have both: the system puts them in (`pg_sw_order_return_none_wire()`), the sentence through `__return_item_pieces_html`.
 
 ## And staff?
-- Not limited: a return may be recorded before the goods left. Record a Return Request and the return's screen say "36 of 60 sent"; while a return is open and holds more than was sent, its screen says that what was not sent needs no return and can be refunded on the order. "Refund Without the Goods" stays offered.
+- Not limited: a return may be recorded before the goods left. Record a Return Request and the return's screen say "36 of 60 sent"; while a return is open and holds more than was sent, its screen says that what was not sent needs no return and can be refunded on the order, the latter only where the order's screen has a refund for its payment (#23271). "Refund Without the Goods" stays offered.
 - The Site API without `customer_rules` is staff's door: not limited either.
 
 ## What of a set, and of half pieces?

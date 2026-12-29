@@ -73,11 +73,17 @@ function ws_keeper_run_for($viewer, $key, $order, $token, $now)
         return $refuse(lang('This duty is at work already. Try again when it has ended.'));
     }
 
-    ws_scheduled_execute((int) $anchor['id'], true, array('start_key' => $start_key, 'by_user' => (int) $viewer['id'], 'told' => trim($order)));
+    $went = ws_scheduled_execute((int) $anchor['id'], true, array('start_key' => $start_key, 'by_user' => (int) $viewer['id'], 'told' => trim($order)));
     $run_id = $made();
 
     if ($run_id) {
         return array('ok' => true, 'error' => '', 'run_id' => $run_id);
+    }
+
+    // Another press holds the row: no line was written for this one, and the
+    // last one there tells of another start.
+    if ($went === '') {
+        return $refuse(in_array((string) $anchor['status'], array('active', 'paused', 'failed'), true) ? lang('This duty is at work already. Try again when it has ended.') : lang('The run could not be started.'));
     }
 
     // What stood in the way is the last line of the start's own row.
@@ -121,6 +127,35 @@ function ws_keeper_order_of($job)
 }
 
 /**
+ * Whether a run works for a person's order: it was given one, or a single wake
+ * made it and the run that set the wake, however many wakes back, was given
+ * one. Asked by the run, as one may end before it has a job.
+ *
+ * @param int $run_id ws_flow_runs.id
+ * @return bool
+ */
+function ws_keeper_for_order($run_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    $seen = array();
+
+    while (($run_id > 0) && !isset($seen[$run_id])) {
+        $seen[$run_id] = true;
+        $run = ws_flow_run($run_id);
+        $context = $run ? ws_flow_run_context($run) : array();
+
+        if (((int) ($context['by_hand'] ?? 0) > 0) && ((string) ($context['told'] ?? '') !== '')) {
+            return true;
+        }
+
+        $woke = ws_site_keeper_wake_of($run_id);
+        $run_id = $woke ? (int) db_value("SELECT j.run_id FROM ws_site_keeper_wakes w JOIN ws_assist_jobs j ON j.id = w.job_id WHERE w.id = '" . $woke['id'] . "'") : 0;
+    }
+
+    return false;
+}
+
+/**
  * The settings a job of a duty starts with where a person asked for the run:
  * who asked, and their order in the place of the duty's text. The values the
  * text was filled with go with it; everything else, the rights above all, is
@@ -150,4 +185,16 @@ function ws_keeper_box_told($action, $context)
 function ws_keeper_person_mark($user_id)
 {
     return ((int) $user_id > 0) ? 'person:' . (int) $user_id : '';
+}
+
+/**
+ * What a run is told of an order: that a person asked for it now, and when,
+ * without who. The order itself is the job's instruction.
+ *
+ * @param array $job ws_assist_jobs row
+ * @return string '' where nobody wrote one
+ */
+function ws_keeper_order_said($job)
+{
+    return (ws_keeper_order_of($job) === '') ? '' : "\n\n" . 'A person with the right to direct you asked for this now, on ' . date('Y-m-d', (int) $job['created_at']) . ', in the place of your duty\'s own text. It opens nothing the duty is not allowed.';
 }

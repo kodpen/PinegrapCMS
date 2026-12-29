@@ -85,6 +85,8 @@
     function refusal(labels, answer, status) {
         var error = answer && answer.error;
         if (error === 'person') return String(answer.message || '');
+        // The site firewall or a busy database: its own sentence says why.
+        if (answer && answer.code && answer.message) return String(answer.message);
         if (error === 'quiz') return text(labels, 'Quiz', answer.need);
         if (error === 'lesson') return text(labels, 'Gone');
         if (error === 'closed') return text(labels, 'Closed');

@@ -62,6 +62,7 @@ foreach (array('order_currency', 'subscriptions', 'subscription_renewal', 'subsc
 }
 
 require_once PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_account.php';
 
 $pdo->beginTransaction();
 $id = 0;

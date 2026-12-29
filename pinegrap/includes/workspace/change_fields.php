@@ -362,7 +362,7 @@ function ws_change_card_told($type, $action, $list, $record_id = 0, $others = fa
     }
 
     // A payment by the rows of its card (change_erp_payment.php).
-    if ((($type === 'erp_invoice') && ($action === 'payment')) || (($type === 'order') && (ws_order_document_word($action, $list) === 'part_paid'))) {
+    if ((($type === 'erp_invoice') && ($action === 'payment')) || (($type === 'order') && ws_order_document_is_receipt($action, $list))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
 
         return array_map(function ($row) {

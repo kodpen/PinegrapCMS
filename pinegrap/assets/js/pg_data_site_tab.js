@@ -401,7 +401,7 @@
             var value = form.querySelector('input[name="site_fixed_value[' + id + ']"]');
             var box = form.querySelector('input[name="site_write[]"][value="' + id + '"]');
             var fixed = !!(mode && mode.value !== '');
-            var tip = !fixed ? '' : (mode.value === 'now' ? words.fixed_now : (mode.value === 'elapsed' ? words.fixed_elapsed : fill(words.fixed_value || '', [value ? value.value : ''])));
+            var tip = !fixed ? '' : (mode.value === 'now' ? words.fixed_now : (mode.value === 'elapsed' ? words.fixed_elapsed : fill(words.fixed_value || '', [!value ? '' : (value.type === 'datetime-local' ? value.value.replace('T', ' ') : value.value)])));
             pin.hidden = !fixed;
             pin.title = tip || '';
             pin.setAttribute('aria-label', tip || '');
@@ -533,7 +533,7 @@
 
     document.addEventListener('input', function (e) {
         var form = (e.target.closest && e.target.closest('#ws_wt_site_form')) || null;
-        if (form && e.target.matches('input[type=text], input[type=number], textarea')) { drawAll(form); }
+        if (form && e.target.matches('input[type=text], input[type=number], input[type=date], input[type=datetime-local], textarea')) { drawAll(form); }
     });
 
     // Closing the window with changes asks first, in the Workspace's words;
