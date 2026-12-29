@@ -186,3 +186,11 @@ function test_bulk_named_records_gone_are_counted()
 	pg_assert_same(array(true, 0, 2, 2), array($ran['all gone']['ok'], $ran['all gone']['done'], $ran['all gone']['skipped'], $ran['all gone']['total']), 'none is left');
 	pg_assert_same(array(2, 0, 2, array()), array($ran['every one']['done'], $ran['every one']['skipped'], $ran['every one']['total'], $ran['every one']['errors']), 'a card for every record names none');
 }
+
+// A step runs in a request of its own, with nothing of Apply's loaded.
+function test_bulk_step_loads_what_it_calls()
+{
+	$step = (string) preg_replace('/^.*?(function ws_bulk_step\(.*?^\}).*$/ms', '$1', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php')));
+	pg_assert_true(strpos($step, '/bulk_reach.php') < strpos($step, 'ws_bulk_was_mark('), 'loaded before it is called');
+	pg_assert_contains('/bulk_reach.php', $step);
+}

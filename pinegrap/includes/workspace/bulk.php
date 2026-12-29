@@ -1431,6 +1431,7 @@ function ws_bulk_start($viewer, $change)
  */
 function ws_bulk_step($change_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
     $change = db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $change_id . "' AND action = 'bulk'");
 
     if (!is_array($change) || ($change['status'] !== 'applying')) {
