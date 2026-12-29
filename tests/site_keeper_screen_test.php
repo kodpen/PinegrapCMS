@@ -96,6 +96,27 @@ function test_site_keeper_screen_ready_duties_hold_a_time_and_no_right_of_their_
 	}
 }
 
+// A ready duty orders nothing the keeper would be refused at this stage.
+function test_site_keeper_screen_ready_duties_only_propose_where_it_does_nothing_by_itself()
+{
+	$waits = ws_keeper_ready_duties(false);
+	$alone = ws_keeper_ready_duties(true);
+
+	pg_assert_same(array_keys($alone), array_keys($waits));
+	pg_assert_same(array('orders', 'blog', 'mend_pages'), array_keys(array_filter($waits, function ($one, $key) use ($alone) { return $one !== $alone[$key]; }, ARRAY_FILTER_USE_BOTH)));
+	pg_assert_same(WS_SITE_KEEPER_ALONE ? $alone : $waits, ws_keeper_ready_duties());
+
+	foreach (array('orders' => 'Hand over', 'blog' => 'Publish it', 'mend_pages' => "change the page's design") as $key => $order) {
+		pg_assert_contains($order, $alone[$key]['text']);
+		pg_assert_same(false, strpos($waits[$key]['text'], $order), $key);
+	}
+
+	foreach ($waits as $key => $one) {
+		pg_assert_true(mb_strlen($one['text']) <= WS_KEEPER_DUTY_TEXT_MAX, $key);
+		pg_assert_same(1, preg_match('/^(Every|When|Once a) /', $one['text']), $key);
+	}
+}
+
 function site_keeper_screen_test_assistants()
 {
 	return array(

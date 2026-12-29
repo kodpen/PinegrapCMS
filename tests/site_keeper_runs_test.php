@@ -137,6 +137,7 @@ function test_site_keeper_runs_says_more_was_wanted_only_when_it_was()
 	};
 
 	pg_assert_same(false, ws_keeper_run_wanted_more(array($line('unsaid'), $line('unread'), $line('ceiling', 'stopped'))));
+	pg_assert_same(false, ws_keeper_run_wanted_more(array($line('twin'), $line('own_twin'), $line('dismissed'), $line('dismissed_twin'))), 'what stands already or was turned down is no missing right');
 	pg_assert_same(true, ws_keeper_run_wanted_more(array($line('unsaid'), $line(null))));
 	pg_assert_same(true, ws_keeper_run_wanted_more(array($line('keeper_lists'))));
 	pg_assert_same(false, ws_keeper_run_wanted_more(array()));

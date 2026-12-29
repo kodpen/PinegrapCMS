@@ -142,7 +142,9 @@ function test_site_keeper_kept_says_while_every_change_waits()
 	pg_assert_contains(h(lang('For now it changes nothing by itself: whatever it would change waits for you on a card.')), ws_keeper_allow_waits_html(false));
 	pg_assert_contains(h(lang('That holds where a duty says “without asking you” too.')), ws_keeper_allow_waits_html(false), 'the lines below it speak of no asking');
 
-	pg_assert_contains('ws_keeper_allow_waits_html(ws_keeper_acts_alone($keeper))', pg_test_function_source('ws_keeper_kept_html'), 'by the yes that was given');
+	pg_assert_contains('$alone = ws_keeper_acts_alone($keeper);', pg_test_function_source('ws_keeper_kept_html'), 'by the yes that was given');
+	pg_assert_contains('ws_keeper_allow_waits_html($alone)', pg_test_function_source('ws_keeper_kept_html'));
+	pg_assert_contains('$alone ? $duty : ws_keeper_duty_proposing($duty)', pg_test_function_source('ws_keeper_kept_html'), 'and its duties are said as they stand then');
 	pg_assert_contains('ws_keeper_allow_waits_html(WS_SITE_KEEPER_ALONE)', pg_test_function_source('ws_keeper_allow_html'), 'by the yes about to be given');
 }
 

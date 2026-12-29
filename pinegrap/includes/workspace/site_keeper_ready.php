@@ -42,12 +42,20 @@ function ws_keeper_ready_tokens()
 }
 
 /**
- * The ready duties, in the order they are offered. Pure but for lang().
+ * The ready duties, in the order they are offered. Their words order only
+ * what the keeper does here: while it does nothing by itself they ask it to
+ * propose. Pure but for lang().
  *
+ * @param bool|null $alone whether a keeper acts by itself, null for this site's switch
  * @return array[] key => icon, label, text
  */
-function ws_keeper_ready_duties()
+function ws_keeper_ready_duties($alone = null)
 {
+    if ($alone === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+        $alone = WS_SITE_KEEPER_ALONE;
+    }
+
     return array(
         'watch_site' => array(
             'icon'  => 'bi-activity',
@@ -62,7 +70,8 @@ function ws_keeper_ready_duties()
         'orders' => array(
             'icon'  => 'bi-bag-check',
             'label' => lang('Follow the orders'),
-            'text'  => lang('When a new order comes and every day at 09:00, look at the orders. Tell me by e-mail about orders unpaid for more than a day, orders not shipped in time and products running out. Hand over to a person, as a task, what needs one. Change no order.'),
+            'text'  => $alone ? lang('When a new order comes and every day at 09:00, look at the orders. Tell me by e-mail about orders unpaid for more than a day, orders not shipped in time and products running out. Hand over to a person, as a task, what needs one. Change no order.')
+                : lang('When a new order comes and every day at 09:00, look at the orders. Tell me by e-mail about orders unpaid for more than a day, orders not shipped in time and products running out, and say which of them needs a person. Change no order.'),
         ),
         'comments' => array(
             'icon'  => 'bi-chat-left-text',
@@ -77,12 +86,14 @@ function ws_keeper_ready_duties()
         'blog' => array(
             'icon'  => 'bi-pencil-square',
             'label' => lang('Write a blog post'),
-            'text'  => lang('Every Monday at 10:00, write one blog post in each of the site\'s languages, on a subject our visitors look for and no post treats yet. Follow the Content rules, give it a picture and link it to related pages of the site. Publish it once it is ready, or propose that where the site asks a person; when it is on the site, propose a link to it in one older post that fits.'),
+            'text'  => $alone ? lang('Every Monday at 10:00, write one blog post in each of the site\'s languages, on a subject our visitors look for and no post treats yet. Follow the Content rules, give it a picture and link it to related pages of the site. Publish it once it is ready, or propose that where the site asks a person; when it is on the site, propose a link to it in one older post that fits.')
+                : lang('Every Monday at 10:00, write one blog post in each of the site\'s languages, on a subject our visitors look for and no post treats yet. Follow the Content rules, give it a picture and link it to related pages of the site. Propose it to me and, once it is ready, propose to publish it; when it is on the site, propose a link to it in one older post that fits.'),
         ),
         'mend_pages' => array(
             'icon'  => 'bi-bandaid',
             'label' => lang('Mend the pages'),
-            'text'  => lang('Every Monday at 08:00, look at the counts of where visitors get stuck on the pages. Take one page where an element stands out and look at it as a visitor meets it. Where a cause can be seen, change the page\'s design so that it no longer stops them. Tell me what was changed, and what had no cause to be seen. Never change a text\'s meaning.'),
+            'text'  => $alone ? lang('Every Monday at 08:00, look at the counts of where visitors get stuck on the pages. Take one page where an element stands out and look at it as a visitor meets it. Where a cause can be seen, change the page\'s design so that it no longer stops them. Tell me what was changed, and what had no cause to be seen. Never change a text\'s meaning.')
+                : lang('Every Monday at 08:00, look at the counts of where visitors get stuck on the pages. Take one page where an element stands out and look at it as a visitor meets it. Tell me what stops them there and what would mend it, or that no cause could be seen. Change nothing.'),
         ),
         'news' => array(
             'icon'  => 'bi-newspaper',

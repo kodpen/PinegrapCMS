@@ -533,6 +533,7 @@ function test_site_keeper_permission_trial_week()
 		ws_keeper_narrow($admin, array("duties" => array("b" => true)), 9001); $out[] = $until();
 		$out[] = ws_keeper_trial_end($manager, 9002)["ok"]; $out[] = $until();
 		$out[] = ws_keeper_trial_end($admin, 9003)["ok"]; $out[] = $until(); $out[] = keys_allowed();
+		$out[] = ws_keeper_trial_end($admin, 9003)["ok"];
 		$told = ws_keeper_propose($admin, plan("c"), 9004); ws_keeper_allow($admin, $told["mark"], array(), array(), 9005); $out[] = $until();
 		$pdo->exec("DELETE FROM ws_site_keepers"); ws_site_keeper_create($admin, "ai", 1000);
 		$told = ws_keeper_propose($admin, plan("a"), 2000); ws_keeper_allow($admin, $told["mark"], array(), array(), 2001, false); $out[] = $until();');
@@ -542,7 +543,7 @@ function test_site_keeper_permission_trial_week()
 	}
 
 	$week = 2001 + 7 * 86400;
-	pg_assert_same(array(0, $week, $week, $week, false, $week, true, 0, array('a'), 0, 0), $out, 'the first permission starts it, a later one and a narrowing leave it, an administrator ends it');
+	pg_assert_same(array(0, $week, $week, $week, false, $week, true, 0, array('a'), false, 0, 0), $out, 'the first permission starts it, a later one and a narrowing leave it, an administrator ends it, once');
 }
 
 // A yes covers what the screen said when it was given: one of the time when

@@ -255,3 +255,43 @@ function test_site_keeper_allow_says_what_following_the_news_costs()
 	pg_assert_same(false, strpos($says(array('ready' => 'blog')), $line), 'every other duty spends at each wake');
 	pg_assert_contains(h(lang('Its share of the day, in percent')), $says(array('fits' => false)), 'the setting that raises the day is named as it stands there');
 }
+
+// While the keeper does nothing by itself no line of the card promises that
+// it does, and every right it holds is still named, as one it proposes with.
+function test_site_keeper_allow_card_while_it_only_proposes()
+{
+	$duty = array('after_web' => true, 'at_night' => true) + site_keeper_allow_test_full();
+	$card = ws_keeper_allow_duty_html(array('id' => 1, 'role' => 0), $duty, 'Writer', null, true);
+
+	foreach (array('What I do by myself', 'I change them at once, without asking you. Off: I propose and you decide.', 'How many I publish by myself in a day',
+		'May change the site, answer and publish after reading from outside', 'What I also do after reading from outside') as $promise) {
+		pg_assert_same(false, strpos($card, h(lang($promise))), $promise);
+	}
+
+	pg_assert_same(false, strpos($card, 'data-off="areas"'));
+
+	foreach (array('products', 'page_new', 'comments', 'publish', 'product.update.price', 'product.delete') as $name) {
+		pg_assert_contains(h(ws_keeper_named($name)), $card, $name . ' is named');
+	}
+
+	pg_assert_same(4, substr_count($card, 'data-touch="'), 'what it leaves alone is still theirs to say');
+	pg_assert_same('propose', ws_keeper_duty_proposing($duty)['areas']['products']);
+	pg_assert_same('read', ws_keeper_duty_proposing($duty)['areas']['files']);
+	pg_assert_contains('$rehearsed[$duty[\'key\']] ?? null, !WS_SITE_KEEPER_ALONE)', pg_test_function_source('ws_keeper_allow_html'));
+}
+
+function test_site_keeper_allow_new_rights_while_it_only_proposes()
+{
+	$asks = array(
+		array('duty' => 'A', 'code' => 'level', 'about' => 'products', 'to' => 'apply'),
+		array('duty' => 'A', 'code' => 'publish', 'about' => '', 'to' => ''),
+		array('duty' => 'A', 'code' => 'after_web', 'about' => '', 'to' => ''),
+		array('duty' => 'A', 'code' => 'at_night', 'about' => '', 'to' => ''),
+		array('duty' => 'A', 'code' => 'tier3', 'about' => 'product.delete', 'to' => ''),
+		array('duty' => 'A', 'code' => 'duty', 'about' => '', 'to' => ''),
+	);
+
+	pg_assert_same($asks, ws_keeper_asks_shown($asks, false));
+	pg_assert_same(array(array('products', 'propose'), array('publish', 'propose'), array('product.delete', 'propose'), array('', '')),
+		array_map(function ($item) { return array($item['about'], $item['to']); }, ws_keeper_asks_shown($asks, true)));
+}

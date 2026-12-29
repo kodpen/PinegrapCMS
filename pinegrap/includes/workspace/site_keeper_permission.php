@@ -745,6 +745,12 @@ function ws_keeper_trial_end($viewer, $now)
     }
 
     $permission = ws_keeper_permission($open['keeper']);
+
+    // Ended already, by itself or by another person.
+    if ($permission['trial_until'] <= (int) $now) {
+        return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
+    }
+
     $permission['trial_until'] = 0;
 
     if (!ws_keeper_permission_write($open['keeper'], $permission, array(), (int) $viewer['id'], $now)) {

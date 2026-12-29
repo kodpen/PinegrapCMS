@@ -54,14 +54,14 @@ function ws_keeper_allow_html($viewer, $keeper)
 
     foreach ($plan['duties'] as $duty) {
         if ($duty['can']) {
-            $cards .= ws_keeper_allow_duty_html($viewer, $duty, $name, $rehearsed[$duty['key']] ?? null);
+            $cards .= ws_keeper_allow_duty_html($viewer, $duty, $name, $rehearsed[$duty['key']] ?? null, !WS_SITE_KEEPER_ALONE);
         } else {
             $not .= ws_keeper_allow_not_html($duty);
         }
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lacking.php');
-    $body = ($permission['allowed'] ? ws_keeper_allow_new_html($viewer, ws_keeper_plan_difference($permission['allowed'], $plan), $name) : '')
+    $body = ($permission['allowed'] ? ws_keeper_allow_new_html($viewer, ws_keeper_asks_shown(ws_keeper_plan_difference($permission['allowed'], $plan), !WS_SITE_KEEPER_ALONE), $name) : '')
         . ($can ? ws_keeper_lacking_plan_html($viewer, $plan) : '')
         . ($can ? ws_keeper_allow_waits_html(WS_SITE_KEEPER_ALONE) : '')
         . ws_keeper_allow_agent_html($plan['assistant'], $can)
@@ -74,6 +74,51 @@ function ws_keeper_allow_html($viewer, $keeper)
         '<div class="ws-keeper-allow" data-ws-keeper-allow data-mark="' . h($permission['proposed']['mark']) . '"' . (WS_SITE_KEEPER_ALONE ? ' data-alone' : '') . '>' . $body . '</div>',
         '<a class="pg-button pg-button-ghost" href="site_keeper.php?step=2"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</a>'
             . ($can ? '<button type="button" class="pg-button pg-button-fill" data-ws-keeper-start data-none="' . h(lang('Leave at least one duty on.')) . '" data-lost="' . h(lang('The connection was lost. Try again.')) . '">' . h(lang('Allow and start')) . '</button>' : ''));
+}
+
+/**
+ * A duty as it stands while the keeper does nothing by itself: what it may
+ * do at once is what it proposes, each named (`asks`: what is no area). Pure.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return array
+ */
+function ws_keeper_duty_proposing($duty)
+{
+    $asks = array_merge(($duty['publish'] || $duty['after_web']) ? array('publish') : array(), $duty['tier3']);
+    $areas = array_map(function ($level) {
+        return ($level === 'apply') ? 'propose' : $level;
+    }, $duty['areas']);
+
+    return array('areas' => $areas, 'publish' => false, 'after_web' => false, 'at_night' => false, 'outside_texts' => false, 'tier3' => array(), 'alone' => array(), 'asks' => $asks) + $duty;
+}
+
+/**
+ * What a changed plan asks, as the step "Permission" tells it: while the
+ * keeper does nothing by itself a change is one it proposes, and what only
+ * matters for its own acts is not told. Pure.
+ *
+ * @param array[] $asks     ws_keeper_plan_difference()
+ * @param bool    $proposes the keeper does nothing by itself
+ * @return array[]
+ */
+function ws_keeper_asks_shown($asks, $proposes)
+{
+    $out = array();
+
+    foreach ($asks as $item) {
+        if ($proposes && in_array($item['code'], array('at_night', 'outside_texts', 'alone'), true)) {
+            continue;
+        }
+
+        if ($proposes && (in_array($item['code'], array('publish', 'after_web', 'tier3'), true) || (($item['code'] === 'level') && ($item['to'] === 'apply')))) {
+            $item = array('code' => 'level', 'about' => in_array($item['code'], array('publish', 'after_web'), true) ? 'publish' : $item['about'], 'to' => 'propose') + $item;
+        }
+
+        $out[] = $item;
+    }
+
+    return array_values(array_unique($out, SORT_REGULAR));
 }
 
 /**
@@ -312,7 +357,7 @@ function ws_keeper_allow_facts_html($viewer, $duty, $acts)
             . (($acts === null) ? '' : ' · ' . (in_array($server['id'], $duty['services'], true) ? lang('receives what the run knows') : lang('not used: it waits for your tick')));
     }
 
-    $proposes = array_keys($duty['areas'], 'propose', true);
+    $proposes = array_merge(array_keys($duty['areas'], 'propose', true), $duty['asks'] ?? array());
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_room.php');
 
     return '<dl class="ws-keeper-facts">'
@@ -393,14 +438,16 @@ function ws_keeper_allow_news_html($duty)
  * @param array  $duty      ws_keeper_duty(), one it can do
  * @param string $assistant its name
  * @param array|null $job   the person's last rehearsal of it
+ * @param bool   $proposes  the keeper does nothing by itself: no switch asks about that
  * @return string HTML
  */
-function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null)
+function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null, $proposes = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_services.php');
     $id = 'ws-keeper-allow-' . $duty['key'];
     $name = ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80);
-    $changes = ws_keeper_allow_changes_html($duty);
+    $shown = $proposes ? ws_keeper_duty_proposing($duty) : $duty;
+    $changes = $proposes ? '' : ws_keeper_allow_changes_html($duty);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_languages.php');
     $held = ws_keeper_allow_held($duty['notes']);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_article_fields.php');
@@ -413,12 +460,12 @@ function ws_keeper_allow_duty_html($viewer, $duty, $assistant, $job = null)
         . '<div class="ws-keeper-may-head"><h3 class="pg-title-status mb-0" id="' . h($id) . '-name">' . h($name) . '</h3>'
         . '<label class="pg-text-2" for="' . h($id) . '">' . h(lang('Allow')) . '</label><input type="checkbox" class="pg-switch" id="' . h($id) . '" aria-describedby="' . h($id) . '-name" data-ws-keeper-duty-on checked></div>'
         . '<div data-ws-keeper-may-body>'
-        . ws_keeper_allow_facts_html($viewer, $duty, ($changes === '') ? array() : null)
+        . ws_keeper_allow_facts_html($viewer, $shown, ($changes === '') ? array() : null)
         . (($changes !== '') ? '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I do by myself')) . '</div><div class="pg-set-fold">' . $changes . '</div>' : '')
         . ws_keeper_services_html($duty)
-        . ws_keeper_allow_alone_html($duty)
+        . ws_keeper_allow_alone_html($shown)
         . ws_keeper_allow_touch_html($duty)
-        . ws_keeper_allow_publishing_html($duty)
+        . ($proposes ? '' : ws_keeper_allow_publishing_html($duty))
         . ($held ? '<div class="alert theme-warning small py-3 mb-0" data-ws-keeper-held>' . implode('<br>', array_map(function ($note) use ($viewer) {
             return h(ws_keeper_note_text($note)) . (($note['code'] === 'untranslated') ? ws_keeper_translated_link($viewer, preg_match('/^form:(\d+) /', (string) $note['about'], $form) ? (int) $form[1] : 0) : '');
         }, $held)) . '</div>' : '')
