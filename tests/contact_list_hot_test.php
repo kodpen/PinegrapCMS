@@ -93,7 +93,7 @@ function test_contact_list_hot_alert_opens_the_view()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ops_alerts.php');
 
-	pg_assert_contains("'url'   => 'view_contacts.php?filter=hot_contacts'", $source, 'the bell link opens the Hot Contacts view');
+	pg_assert_contains("'url'   => 'view_contacts.php?filter=hot_contacts&advanced_filters=false&contact_group=&query='", $source, 'the bell link opens the Hot Contacts view');
 }
 
 // "Open" is the verb on the row's button: the key 'Open' is the state word

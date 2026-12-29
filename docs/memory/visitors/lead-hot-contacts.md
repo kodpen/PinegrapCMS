@@ -22,7 +22,7 @@ module: contact_list
 - "No contact is hot today." and, for Manager and above, a link "Change when a contact is hot" to Site Settings › Visitors and privacy, row Interest score (`pg_contact_list_hot_empty()`), through the list driver's new `empty` source key (HTML; '' keeps "No records found.").
 
 ## Where does the bell lead?
-- Ops alert `contacts_hot` links `view_contacts.php?filter=hot_contacts` (`visitors/lead-tell.md`).
+- Ops alert `contacts_hot` links `view_contacts.php?filter=hot_contacts&…` (every group, no search) (`visitors/lead-tell.md`).
 
 Tests: `tests/contact_list_hot_test.php`, `tests/contact_list_followed_by_test.php`, `tests/workspace_followup_test.php`, `tests/lead_tell_test.php`.
 Related: docs/memory/visitors/lead-tell.md, docs/memory/visitors/lead-score-settings.md
