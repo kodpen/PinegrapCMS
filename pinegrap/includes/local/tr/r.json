@@ -593,6 +593,7 @@
     "Rear light clip": "Arka lamba klipsi",
     "Reason": "Sebep",
     "Reason ({var:2} e-mail(s)): {var:1}": "Neden ({var:2} e-posta): {var:1}",
+    "Reason ({var:2} message(s)): {var:1}": "Neden ({var:2} mesaj): {var:1}",
     "Reason for cancelling": "İptal nedeni",
     "Reason for the cancellation": "İptal sebebi",
     "Reason for the return": "İade nedeni",
