@@ -128,6 +128,24 @@ function test_settings_assistants_add_every_field_belongs_to_the_form()
 	pg_assert_contains('name="ws_agent[0][app_make]"', $html, 'a new application or one that is there');
 }
 
+// Azure OpenAI and Alibaba Cloud type an address, their key is in Connections.
+function test_settings_assistants_add_no_key_field_for_a_service_with_a_page()
+{
+	$html = ws_agents_settings_form(null, array(), true, 'the-form');
+
+	pg_assert_same(1, preg_match_all('/data-ws-agent-when="provider=([^"]*)"[^>]*>(?:(?!data-ws-agent-when).)*name="ws_agent\[0\]\[key\]"/s', $html, $key), 'one key field');
+	pg_assert_same(array('custom'), explode('|', $key[1][0]), 'a custom address alone');
+
+	pg_assert_same(1, preg_match_all('/data-ws-agent-when="provider=([^"]*)"[^>]*>(?:(?!data-ws-agent-when).)*name="ws_agent\[0\]\[base\]"/s', $html, $base), 'one address field');
+	$typed = explode('|', $base[1][0]);
+	sort($typed);
+	pg_assert_same(array('alibaba', 'azure', 'custom'), $typed, 'the three whose address is typed');
+
+	foreach (array('azure', 'alibaba') as $service) {
+		pg_assert_contains('data-ws-agent-when="provider=' . $service . '"', $html, $service . ' leads to Connections');
+	}
+}
+
 function test_settings_assistants_add_an_outside_agents_application_only_reaches_the_workspace()
 {
 	$source = pg_test_function_source('ws_assistants_add_app_scopes');
