@@ -3253,7 +3253,7 @@ function ws_claude_drawer_html($v)
     $admin = !empty($v['admin']);
     $config = $v['config'];
     $app = $v['app'] ?? null;
-    $disabled = $admin ? '' : ' disabled';
+    $disabled = ($admin ? '' : ' disabled') . ' form="' . h($v['form']) . '"';
 
     $button = function ($action, $class, $inner, $confirm = '', $after = '', $wrap = '') use ($form) {
         return ws_assistant_own_button($form, $action, $class, $inner, $confirm, $after, $wrap);

@@ -24,8 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The panel screen where an account is connected again. One of the site's:
- * its provider's page or drawer on Connections, an MCP server's row of Site
- * Settings. A person's own: the screen that asked them to connect it, ''
+ * its provider's page or drawer on Connections, an MCP server's drawer of
+ * Site Settings. A person's own: the screen that asked them to connect it, ''
  * when no screen does. Pure.
  *
  * @param string   $provider_key
@@ -56,7 +56,7 @@ function pg_connect_stopped_place($provider_key, array $purposes, $user_id)
     }
 
     if ($mcp > 0) {
-        return 'settings_workspace_assistants.php#ws-mcp-' . $mcp;
+        return 'settings_workspace_assistants.php#pgset-ws-mcp-' . $mcp;
     }
 
     // The providers with a page of their own; the others open as a drawer.

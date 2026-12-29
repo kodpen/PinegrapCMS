@@ -9128,7 +9128,7 @@ function ws_ai_drawer_html($v)
     $admin = !empty($v['admin']);
     $config = $v['config'];
     $app = $v['app'] ?? null;
-    $disabled = $admin ? '' : ' disabled';
+    $disabled = ($admin ? '' : ' disabled') . ' form="' . h($v['form']) . '"';
 
     $button = function ($action, $inner, $after = '', $wrap = '', $confirm = '') use ($form) {
         return ws_assistant_own_button($form, $action, 'pg-button pg-button-quiet pg-button-sm', $inner, $confirm, $after, $wrap);

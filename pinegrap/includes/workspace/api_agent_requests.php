@@ -55,7 +55,7 @@ function ws_agent_request_api_routes()
     $types = array('product', 'supplier', 'order', 'customer', 'note');
     $type = array('name' => 'type', 'in' => 'path', 'type' => 'enum', 'values' => $types, 'required' => true);
     $record = array('name' => 'record_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true);
-    $only = ' For an active application agent\'s own key only (Site Settings, Assistants and agents): any other caller 403 forbidden.';
+    $only = ' For an active application agent\'s own key only (Assistants and agents): any other caller 403 forbidden.';
 
     return array(
         array(

@@ -268,6 +268,8 @@ function ws_assistants_list_agent_lack($agent, $connected)
  */
 function ws_assistants_list_server($server, $state, $reason)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp.php');
+
     $id = (int) $server['id'];
     $states = array('ready' => 'ready', 'connect_again' => 'setup', 'not_connected' => 'setup', 'no_tool_on' => 'setup', 'unreachable' => 'failed');
     $state = ws_assistants_list_state($states[$state] ?? 'off');

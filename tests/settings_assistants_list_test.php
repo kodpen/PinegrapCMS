@@ -298,3 +298,37 @@ function test_settings_assistants_list_reads_once_for_all()
 	pg_assert_contains('ws_mcp_app_ahead($server)', settings_assistants_list_test_function('includes/workspace/mcp.php', 'ws_mcp_settings_form'), 'the servers\' applications in one query');
 	pg_assert_contains("ws_row_ahead('door_ask'", settings_assistants_list_test_function('includes/workspace/agent_door_ask.php', 'ws_agent_door_ask_words'), 'the agents\' door requests in one query');
 }
+
+// The drawers are drawn outside the settings form: a field without the form's
+// id would be neither saved nor seen as a change.
+function test_settings_assistants_list_drawer_fields_belong_to_the_form()
+{
+	$claude = ws_claude_drawer_html(array(
+		'form' => 'the-form', 'admin' => true, 'missing' => array(), 'notices' => array(), 'last' => '', 'fresh' => false,
+		'config' => array('enabled' => true, 'app_id' => 4, 'routine_url' => '', 'token_set' => false),
+		'apps' => array(array('id' => 4, 'name' => 'Claude', 'status' => 'active')),
+		'app' => array('name' => 'Claude', 'api_key' => 'pk_1', 'api_secret_hint' => 'a1b2', 'kind' => 'server', 'scopes' => array('workspace:read')),
+		'scopes' => array('workspace:read'),
+	));
+
+	$ai = ws_ai_drawer_html(array(
+		'form' => 'the-form', 'admin' => true, 'missing' => array(), 'notices' => array(), 'last' => '', 'tokens' => '',
+		'config' => array('enabled' => true, 'app_id' => 7, 'model' => '', 'license_set' => true),
+		'apps' => array(array('id' => 7, 'name' => 'Pinegrap AI', 'status' => 'active')),
+		'app' => array('id' => 7, 'name' => 'Pinegrap AI', 'status' => 'active', 'scopes' => array('workspace:read')),
+		'scopes' => array('workspace:read'), 'license' => array('label' => 'Valid', 'tone' => 'pg-tone-teal'),
+	));
+
+	foreach (array('Claude' => $claude, 'Pinegrap AI' => $ai) as $who => $html) {
+		$fields = 0;
+
+		preg_match_all('/<(?:input|select|textarea)\b[^>]*\bname="[^>]*>/', $html, $found);
+
+		foreach ($found[0] as $field) {
+			$fields++;
+			pg_assert_same(1, substr_count($field, ' form="the-form"'), $who . ': ' . $field);
+		}
+
+		pg_assert_same(2, $fields, $who . ': the switch and the application');
+	}
+}

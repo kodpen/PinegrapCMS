@@ -31,3 +31,6 @@ description: Site Settings › Assistants and agents, the one list "Assistants a
 Tests: `tests/settings_assistants_list_test.php`, `tests/settings_claude_row_test.php`, `tests/settings_ai_voice_rows_test.php`.
 
 Related: docs/memory/ui/settings-assistants-groups.md, docs/memory/ui/settings-claude-row.md, docs/memory/workspace/workspace-agent-settings.md
+
+## Why does every field of a drawer carry `form="…"`?
+The drawers stand outside the settings form: a field without the form's id is neither saved nor lights Save. `ws_claude_drawer_html()` and `ws_ai_drawer_html()` put it on their switch and select; `settings_assistants_list_test.php` holds it.
