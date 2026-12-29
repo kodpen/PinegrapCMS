@@ -20,7 +20,7 @@ description: Ctrl+P or PDF of a panel screen or guest paper — print block of b
 - Rows inside a flex box (`.row`, a report frame) count short beside a repeated `<thead>`: the next part is drawn over the last rows. On paper such a box is `display: block`.
 - A button inside `<thead>` is left out of the repeated heading: `display: contents` on it.
 - `tfoot` repeats on every sheet and reads as that sheet's total: `table-row-group`.
-- Room under the last card (`.mb-12`, `mt-5`) makes an empty last sheet or one with three lines.
+- Room under the last card (`.mb-12`, `mt-5`) makes an empty last sheet or one with three lines: the shared board and the queue desk too.
 - `position: fixed` is drawn again on every sheet.
 - In `@layer custom` an `!important` beats the later utilities layer; an unlayered `!important` loses to it.
 
