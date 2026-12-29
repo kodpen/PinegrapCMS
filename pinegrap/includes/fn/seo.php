@@ -7610,7 +7610,7 @@ function pg_text_without_tags($text)
 function pg_sw_item_text($html, $max = 0)
 {
     $text = preg_replace('~<(script|style)\b[^>]*>.*?</\1\s*>~is', ' ', (string) $html);
-    $text = html_entity_decode(strip_tags(preg_replace('~<\s*(br|/p|/div|/li|/h[1-6])\b[^>]*>~i', ' $0', (string) $text)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $text = html_entity_decode(pg_text_without_tags(preg_replace('~<\s*(br|/p|/div|/li|/h[1-6])\b[^>]*>~i', ' $0', (string) $text)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $text = trim(preg_replace('~[\s\x{00A0}]+~u', ' ', (string) $text));
 
     $max = (int) $max;

@@ -16,3 +16,7 @@ module: order_list
 
 ## Does a screen still cut such a name?
 - None known: the ones listed in #18241 are moved.
+
+## And the page's title, og:title and meta description?
+- `pg_sw_item_text()` (`includes/fn/seo.php`) reads them with `pg_text_without_tags()`: a "<" followed by no letter, "/", "!" or "?" is text, every tag goes. Before #23335 the page of "Cable <5 m, red" was titled "Cable" in the browser, in search results and in shared links, while its heading, its structured data and the preview on Edit Product had the whole name.
+- `pg_text_without_tags()` is also what cleans a booking's name and notes (the booking widget) and the texts of Settings > Bookings (`pg_booking_settings_plain()`).
