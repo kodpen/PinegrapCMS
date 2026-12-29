@@ -1,6 +1,6 @@
 ---
 name: release-rehearsal
-description: The rehearsal of a release with its two built packages on one machine: a local release tree, both ZIPs, a new install, an update from the last release, the oldest and the newest PHP; how to run it again
+description: Rehearsal of a release with its two built packages: a local release tree, a new install and an update from the ZIPs, on the oldest and the newest PHP; how to run it again
 ---
 
 ## What does the rehearsal try that a test from the source tree does not?
