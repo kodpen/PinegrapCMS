@@ -44,6 +44,7 @@ function test_widget_lists_checkout_rows()
 		'gift_cards'  => pg_sw_list_checkout_redeem(array(
 			array('id' => 4, 'code' => 'ABCDEFGH1234', 'old_balance' => 3000, 'givex' => 0),
 			array('id' => 5, 'code' => '60362812345678901', 'old_balance' => 5000, 'givex' => 1),
+			array('id' => 6, 'code' => 'NOTHINGLEFT1', 'old_balance' => 700, 'givex' => 0),
 		), 4000),
 		'recipients'  => array(array('id' => 9, 'ship_to_name' => 'Home', 'first_name' => 'Ada', 'city' => 'İzmir'),
 		                       array('id' => 10, 'ship_to_name' => '', 'first_name' => '', 'last_name' => '')),

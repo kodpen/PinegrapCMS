@@ -50,6 +50,46 @@ function pg_credit_discount_split($cards, $paid)
 }
 
 /**
+ * The cards an open order takes an amount from: a card applied after the
+ * total was covered gives nothing and is not listed. Pure.
+ *
+ * @param array $cards pg_credit_applied_cards()
+ * @param int   $paid  the discount, minor units
+ * @return array the cards that pay, in their order
+ */
+function pg_credit_cards_paying($cards, $paid)
+{
+    $left = max(0, (int) $paid);
+    $paying = array();
+
+    foreach ($cards as $card) {
+        $take = min($left, max(0, (int) $card['amount']));
+        $left -= $take;
+
+        if ($take > 0) {
+            $paying[] = $card;
+        }
+    }
+
+    return $paying;
+}
+
+/**
+ * The rows of a checkout's applied cards that list an amount, as
+ * pg_credit_cards_paying() for rows whose amount is worked out already. Pure.
+ *
+ * @param array $rows rows with amount (currency units); one without it gives
+ *                    nothing
+ * @return array
+ */
+function pg_credit_rows_taken($rows)
+{
+    return array_values(array_filter((array) $rows, function ($row) {
+        return round((float) ($row['amount'] ?? 0) * 100) > 0;
+    }));
+}
+
+/**
  * How many of the applied cards are store credit and how many are not. Pure.
  *
  * @param array $cards pg_credit_applied_cards()
@@ -110,7 +150,7 @@ function pg_credit_applied_cards($order_id)
 function pg_credit_totals_lines($cards, $paid)
 {
     $parts = pg_credit_discount_split($cards, $paid);
-    $kinds = pg_credit_applied_kinds($cards);
+    $kinds = pg_credit_applied_kinds(pg_credit_cards_paying($cards, $paid));
     $lines = array();
 
     if ($parts['credit'] > 0) {
@@ -153,7 +193,7 @@ function pg_credit_layout_fields($order_id, $paid, $money)
         'store_credit_info'        => '',
         'plain_gift_card_info'     => '',
         'gift_card_label'          => lang('Gift Card'),
-        'applied_gift_cards_label' => pg_credit_applied_heading($cards),
+        'applied_gift_cards_label' => pg_credit_applied_heading($cards, (int) round($paid)),
     );
 
     foreach (pg_credit_totals_lines($cards, (int) round($paid)) as $line) {
@@ -171,11 +211,18 @@ function pg_credit_layout_fields($order_id, $paid, $money)
 /**
  * The heading over the list of an order's applied cards. Pure but for lang().
  *
- * @param array $cards pg_credit_applied_cards()
+ * @param array    $cards pg_credit_applied_cards()
+ * @param int|null $paid  an open order's discount, minor units: only the
+ *                        cards that pay count; null for a placed order, whose
+ *                        cards all paid
  * @return string
  */
-function pg_credit_applied_heading($cards)
+function pg_credit_applied_heading($cards, $paid = null)
 {
+    if ($paid !== null) {
+        $cards = pg_credit_cards_paying($cards, $paid);
+    }
+
     $kinds = pg_credit_applied_kinds($cards);
 
     if (($kinds['credit'] > 0) && ($kinds['cards'] === 0)) {
