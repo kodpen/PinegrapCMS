@@ -83,7 +83,7 @@ class PgMailMessage extends \PHPMailer\PHPMailer\PHPMailer
      */
     public function takenRecipients()
     {
-        return ($this->smtp instanceof PgMailSmtp) ? $this->smtp->taken : array();
+        return $this->smtp->taken ?? array();
     }
 
     /**
@@ -93,7 +93,7 @@ class PgMailMessage extends \PHPMailer\PHPMailer\PHPMailer
      */
     public function refusedRecipients()
     {
-        return ($this->smtp instanceof PgMailSmtp) ? $this->smtp->refused : array();
+        return $this->smtp->refused ?? array();
     }
 
     public function getSMTPInstance()
@@ -115,7 +115,7 @@ class PgMailMessage extends \PHPMailer\PHPMailer\PHPMailer
     {
         $smtp = $this->getSMTPInstance();
 
-        if ($smtp instanceof PgMailSmtp) {
+        if (isset($smtp->taken)) {
             $smtp->taken = array();
             $smtp->refused = array();
         }
@@ -139,7 +139,7 @@ class PgMailMessage extends \PHPMailer\PHPMailer\PHPMailer
         } catch (\PHPMailer\PHPMailer\Exception $e) {
             // Any other failure than of single recipients: nobody has it.
             if ($e->getCode() !== self::STOP_CONTINUE) {
-                if ($smtp instanceof PgMailSmtp) {
+                if (isset($smtp->taken)) {
                     $smtp->taken = array();
                 }
 
