@@ -53,7 +53,7 @@ function api_storefront_pay_routes($routes, $services) {
 
 		if ($route['id'] === 'storefront.checkout.confirm') {
 
-			$out[] = api_storefront_pay_intent_route();
+			$out = array_merge($out, api_storefront_pay_intent_routes());
 			$route = api_storefront_pay_confirm_route($route);
 
 		}
@@ -63,27 +63,6 @@ function api_storefront_pay_routes($routes, $services) {
 	}
 
 	return $out;
-
-}
-
-function api_storefront_pay_intent_route() {
-
-	return array(
-		'id'      => 'storefront.checkout.payment_intent',
-		'method'  => 'POST',
-		'path'    => '/storefront/checkout/payment-intent',
-		'file'    => 'api/resources/storefront_pay_fields.php',
-		'scope'   => 'storefront:checkout',
-		'handler' => 'api_storefront_checkout_payment_intent',
-		'cart_token' => true,
-		'mcp'     => false,
-		'returns' => api_storefront_pay_intent_shape(),
-		'summary' => 'What a page needs to take a card',
-		'description' => 'For a method whose kind is card_fields: what the page builds the payment service\'s own card fields with, and total, the amount the card is charged with its surcharge. client goes to Stripe\'s Payment Element as it is, else Stripe refuses the token made there. Nothing is charged or made at the service; call it again when the checkout has changed. No call of this API takes a card number. 409 checkout_incomplete, field naming the first of missing; 409 payment_method_unavailable: the shop takes no card this way, or nothing is due. Needs an Idempotency-Key, else 400 idempotency_key_required.',
-		'params'  => array(
-			array('name' => 'use_store_credit', 'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false leaves the customer\'s store credit unused. Send the confirm the same.')
-		)
-	);
 
 }
 
