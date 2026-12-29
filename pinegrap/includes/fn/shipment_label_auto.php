@@ -186,7 +186,7 @@ function pg_shipment_label_auto_ready_sql($preorder_from)
  * cards left unpaid (orders.gift_card_short), an active line on the
  * address with a unit not marked sent (an order on the ERP account is paid
  * long after it went), no outbound label row (a failed one included) and no tracking
- * number. An address with nothing but advance orders waits for its
+ * number. An address with nothing left to send but advance orders waits for its
  * product's day, and counts as paid on that day.
  *
  * @param int        $from  the earliest payment time taken
@@ -207,7 +207,7 @@ function pg_shipment_label_auto_candidates($from, $now, $limit, $after = null)
         $today = date('Y-m-d', (int) $now);
         $preorder_from = pg_preorder_address_from_sql($today, $now, $active);
         $waits = "
-            AND NOT " . pg_preorder_address_waits_sql($today, $active);
+            AND NOT " . pg_preorder_address_waits_sql($today, $active, 'ship_tos.id', null, pg_order_line_left_sql('order_items'));
         $order_days = pg_preorder_order_days($order_days, PG_SHIPMENT_LABEL_AUTO_DAYS, $now);
     }
 

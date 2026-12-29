@@ -106,3 +106,39 @@ function _preorder_to_ship_source($file, $name)
 
 	return ($start === false) ? '' : substr($source, $start, (int) strpos($source, "\n}\n", $start) - $start);
 }
+
+// A line sent in full or given back before it was sent is not what the
+// address waits with: the rest of it still waits for its day.
+function test_preorder_to_ship_address_asks_only_the_lines_left()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE products (id INT, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT)');
+	$db->exec('CREATE TABLE ship_tos (id INT)');
+	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, shipped_quantity INT, preorder_date TEXT)');
+	$db->exec('CREATE TABLE order_refunds (order_id INT, refund_type TEXT, notes TEXT)');
+	$db->exec('CREATE TABLE order_returns (id INT, refunded_at INT)');
+	$db->exec('CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)');
+	$db->exec("INSERT INTO products VALUES (1, 1, 0, 1, '2027-03-01'), (2, 1, 9, 0, NULL)");
+
+	// Every address: one pre-order and two of an ordinary product.
+	foreach (array(1, 2, 3, 4, 5, 6) as $id) {
+		$sent = ($id === 5) ? 2 : 0;
+		$db->exec("INSERT INTO ship_tos VALUES ($id)");
+		$db->exec("INSERT INTO order_items VALUES ({$id}1, $id, $id, 1, 1, 0, '2027-03-01'), ({$id}2, $id, $id, 2, 2, $sent, NULL)");
+	}
+
+	$db->exec("INSERT INTO order_refunds VALUES (2, 'refund', 'points-lines:22=2'), (3, 'refund', 'points-lines:32=1')");
+	$db->exec('INSERT INTO order_returns VALUES (1, 5), (2, 0)');
+	$db->exec('INSERT INTO order_return_items VALUES (1, 42, 2), (2, 62, 2)');
+
+	$sql = pg_preorder_address_waits_sql('2027-02-01', '', 'ship_tos.id', false, pg_order_line_left_sql('order_items', true, true));
+	$waiting = $db->query('SELECT id FROM ship_tos WHERE ' . $sql . ' ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+
+	pg_assert_same(array(2, 4, 5), array_map('intval', $waiting), 'refunded whole, returned whole and sent; not one with a unit left or a return not refunded');
+}

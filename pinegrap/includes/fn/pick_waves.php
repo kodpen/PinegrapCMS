@@ -206,9 +206,9 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
     $sent_unpaid_column = $sent_unpaid ? "
             (" . implode(' OR ', $sent_unpaid) . ") AS sent_unpaid," : '';
 
-    // Advance orders: an address whose every line still waits for its
-    // product's day is not picked, though a scanned order (ids given) opens;
-    // once out it counts from that day, however long ago it was placed.
+    // Advance orders: an address with nothing left to send but goods that wait
+    // for their product's day is not picked, though a scanned order (ids given)
+    // opens; once out it counts from that day, however long ago it was placed.
     $now = time();
     $recent = "orders.order_date >= '" . ($now - PG_PICK_WAITING_DAYS * 86400) . "'";
     $preorder_from = '0';
@@ -225,7 +225,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         }
 
         if ($ship_to_ids === null) {
-            $where .= " AND NOT " . pg_preorder_address_waits_sql($today, $active);
+            $where .= " AND NOT " . pg_preorder_address_waits_sql($today, $active, 'ship_tos.id', null, pg_order_line_left_sql('order_items'));
         }
     }
 

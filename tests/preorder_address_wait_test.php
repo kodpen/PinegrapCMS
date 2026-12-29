@@ -34,6 +34,7 @@ function test_preorder_address_wait_wave_leaves_it_out()
 	$body = preorder_address_wait_test_body('pick_waves.php', 'pg_pick_waiting_addresses');
 
 	pg_assert_contains('pg_preorder_address_waits_sql(', $body, 'an address with only unreleased books is not picked');
+	pg_assert_contains("pg_order_line_left_sql('order_items')", $body, 'a line refunded before it was sent does not send for the rest');
 	pg_assert_contains('$ship_to_ids === null', $body, 'a scanned order still opens');
 }
 
@@ -59,6 +60,7 @@ function test_preorder_address_wait_label_is_counted_from_the_day()
 	$body = preorder_address_wait_test_body('shipment_label_auto.php', 'pg_shipment_label_auto_candidates');
 
 	pg_assert_contains('pg_preorder_address_waits_sql(', $body, 'no label is bought before the book exists');
+	pg_assert_contains("pg_order_line_left_sql('order_items')", $body, 'nor for what is left of an order given back in part');
 	pg_assert_contains('pg_preorder_order_days(', $body, 'an order placed long before its day is still found');
 }
 
