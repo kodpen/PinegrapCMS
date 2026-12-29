@@ -14,7 +14,7 @@ module: stock_moves
 - Filters in the address: `product` (the SKU, `products.name`, or `#id`, `pg_stock_product_reference()`), `location_id`, `reason`, `from`/`to` (`pg_date_input_iso()`). `pg_stock_move_filters()` drops what is not known; `pg_stock_move_condition()` binds every value, the period from the start of `from` to the end of `to` in the site's zone. An unreadable value stays, marked, and filters nothing.
 
 ## What does a transfer do?
-- The Stock transfer dialog posts to the screen (token checked): `pg_stock_transfer()` checks with `pg_stock_transfer_check()` (whole quantity ≥ 1, both locations known, different, the target on), then two `pg_stock_change()` calls with reason `transfer`, `transaction => false`, inside one `START TRANSACTION`; either refused rolls both back.
+- The Stock transfer dialog posts to the screen (sent again, it moves once: `core/answer-lost-sent-again-hunt.md`): `pg_stock_transfer()` checks with `pg_stock_transfer_check()` (whole quantity ≥ 1, both locations known, different, the target on), then two `pg_stock_change()` calls with reason `transfer`, `transaction => false`, inside one `START TRANSACTION`; either refused rolls both back.
 - After a refused second half the total is written again from the rows (a `products` table still MyISAM keeps the first half's sum through the rollback). A bundle is refused (`bundle`): its rows are never kept up, the sum would replace its cached stock. Both moves share the ref `T<time>-<product>-<from>-<to>` (`pg_stock_transfer_ref()`).
 - A product in the Recycle Bin is refused (`recycled`), as Edit Product refuses one (`stock-moves-hunt.md`).
 - Filtered by a location, the dialog takes it as From and offers its products; `&transfer=1` opens it.
@@ -24,4 +24,4 @@ module: stock_moves
 - `product_builder.php`'s side column prints `pg_stock_product_moves_card()` in edit mode: the quantity per location, the last 10 moves and a link to the history filtered by `#<id>` (the Transfer dialog takes the filter's text); nothing without locations, for an untracked product or for a bundle.
 
 ## What guards it?
-- `tests/stock_locations_moves_test.php`: the filters and their condition, the product reference, the transfer check and ref, the save plan (changes only, refusals, forged ids), the reasons' labels and the wiring. `tests/stock_moves_hunt_test.php`: the hunt's faults.
+- `tests/stock_locations_moves_test.php`: the filters and their condition, the product reference, the transfer check and ref, the save plan (changes only, refusals, forged ids), the reasons' labels and the wiring.
