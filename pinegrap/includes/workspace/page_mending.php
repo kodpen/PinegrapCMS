@@ -582,10 +582,11 @@ function ws_mend_tools($tool, $duty)
  * the labels of its form's fields. '' for a page without a design, which the
  * page tools cannot mend.
  *
- * @param int $page_id
+ * @param int  $page_id
+ * @param bool $own     without the components: their words are not asked about
  * @return string ws_mend_texts()
  */
-function ws_mend_page_texts($page_id)
+function ws_mend_page_texts($page_id, $own = false)
 {
     $trees = array((string) pg_page_tree_json((int) $page_id));
 
@@ -593,7 +594,7 @@ function ws_mend_page_texts($page_id)
         return '';
     }
 
-    $ask = pg_sw_tree_shared_ids($trees[0]);
+    $ask = $own ? array() : pg_sw_tree_shared_ids($trees[0]);
     $seen = array();
 
     // Components are drawn eight deep at most (_expand_shared_refs()).
@@ -644,6 +645,8 @@ function ws_mend_tool_read($job, $today)
     $duty = ws_mend_job_duty($job);
     $kept = ws_mend_lines_kept(ws_keeper_lines(ws_site_keeper(), (string) ($duty['key'] ?? '')));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
+    $asked = ws_keeper_words_asked($job);
     $mends = ws_keeper_mends();
     $given = array();
     $settings = ws_mend_settings(json_decode(pg_config_text(WS_MEND_SETTINGS), true));
@@ -662,7 +665,7 @@ function ws_mend_tool_read($job, $today)
             continue;
         }
 
-        $texts = ws_mend_page_texts($page_id);
+        $texts = ws_mend_page_texts($page_id, $asked);
         $own = array();
 
         foreach ($rows as $row) {
@@ -692,9 +695,7 @@ function ws_mend_tool_read($job, $today)
         return $config;
     });
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_whose_words.php');
-
-    return ws_mend_told($pages, $names, $left_out, ws_keeper_words_asked($job) ? ws_keeper_words_foreign('page', array_keys($pages)) : array());
+    return ws_mend_told($pages, $names, $left_out, $asked ? ws_keeper_words_foreign('page', array_keys($pages)) : array());
 }
 
 // ---- Naming a cause --------------------------------------------------------
