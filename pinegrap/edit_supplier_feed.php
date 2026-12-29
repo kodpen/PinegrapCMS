@@ -39,7 +39,9 @@ $feed_self = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_supplier_feed.php'
 
 // A row's Pull now, Test pull and Delete on the list post the feed's id as
 // the button's value; the buttons here do the same.
-$feed_id = (int) ($_POST['pull_now'] ?? $_POST['test_pull'] ?? $_POST['submit_delete'] ?? $_POST['id'] ?? $_GET['id'] ?? 0);
+// An id sent as a list is none: (int) of a list is 1.
+$feed_id = $_POST['pull_now'] ?? $_POST['test_pull'] ?? $_POST['submit_delete'] ?? $_POST['id'] ?? $_GET['id'] ?? 0;
+$feed_id = is_scalar($feed_id) ? (int) $feed_id : 0;
 $feed = ($feed_id > 0) ? pg_supplier_feed_get($feed_id) : null;
 
 if (($feed_id > 0) && ($feed === null)) {
@@ -56,6 +58,11 @@ $home_currency = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validate_token_field();
+    pg_request_refuse_lists(
+        $liveform,
+        'edit_supplier_feed.php' . (($feed !== null) ? '?id=' . $feed_id : ''),
+        array('field' => 1, 'rule_kind' => 1, 'rule_name' => 1, 'rule_row_margin' => 1, 'rule_row_fixed' => 1)
+    );
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
 
     // A test and a first read download into one file a feed, so they run one

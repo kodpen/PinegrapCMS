@@ -132,7 +132,9 @@ $pr_form = new liveform('privacy_request');
 
 if ($pr_action === 'send') {
     validate_token_field();
-    $pr_form->add_fields_to_session();
+    // A field sent as a list is refused and the others stay as typed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/request_lists.php');
+    pg_request_take_fields($pr_form);
 
     $pr_input = array(
         'kind'    => (string) $pr_form->get_field_value('kind'),

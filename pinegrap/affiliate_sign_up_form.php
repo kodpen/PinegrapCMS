@@ -177,6 +177,10 @@ if (!isset($_POST['submit'])) {
     pg_member_text_lengths($liveform, array('first_name' => 'first_name', 'last_name' => 'last_name', 'email' => 'email_address'));
     pg_aff_text_lengths($liveform);
 
+    // A country or a state the form does not offer comes back to be chosen.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_places.php');
+    pg_address_liveform_places($liveform);
+
     // The address becomes the account's e-mail, which signs in like a
     // username: it must not be another account's e-mail or username, or the
     // sign-in lookup could find either account for it.

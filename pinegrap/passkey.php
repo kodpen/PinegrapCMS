@@ -230,7 +230,7 @@ switch ($action) {
         // the site offers it): no account is known, the browser offers
         // whatever passkey it holds for the site, and the answer goes to
         // index.php.
-        if (isset($_POST['passwordless']) && ((string) $_POST['passwordless'] === '1')) {
+        if (isset($_POST['passwordless']) && ($_POST['passwordless'] === '1')) {
 
             if (pg_session_signed_in()) {
                 passkey_answer(array('ok' => false, 'error' => 'session', 'message' => lang('You are signed in already.')), 403);
