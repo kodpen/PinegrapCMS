@@ -85,16 +85,17 @@ function pg_settings_fold_row($row, $open)
 /**
  * The pane's rows as one list, the row of pg_settings_fold_pick() open.
  *
- * @param array $rows as pg_settings_fold_row() takes them, in reading order
+ * @param array       $rows as pg_settings_fold_row() takes them, in reading order
+ * @param string|null $open the key of the row to open, '' for none; null picks it
  * @return string HTML, '' for no rows
  */
-function pg_settings_fold($rows)
+function pg_settings_fold($rows, $open = null)
 {
     if (empty($rows)) {
         return '';
     }
 
-    $open = pg_settings_fold_pick($rows);
+    $open = ($open === null) ? pg_settings_fold_pick($rows) : (string) $open;
     $html = '';
 
     foreach ($rows as $row) {
@@ -103,5 +104,48 @@ function pg_settings_fold($rows)
 
     return '
     <div class="pg-set-fold" data-pg-folds>' . $html . '
+    </div>';
+}
+
+/**
+ * The pane's rows in groups, each a list of its own under its label. One row
+ * is open over all the groups (pg_settings_fold_pick() of every row), and
+ * opening another folds it (pgSettingsFoldOpen()). A group with no row draws
+ * nothing. The label is no heading element: pg_settings_card_labels() would
+ * take one for a label of the card before it.
+ *
+ * @param array $groups list of key, label, rows (as pg_settings_fold() takes them)
+ * @return string HTML, '' for no rows
+ */
+function pg_settings_fold_groups($groups)
+{
+    $rows = array();
+
+    foreach ((array) $groups as $group) {
+        $rows = array_merge($rows, array_values($group['rows']));
+    }
+
+    if (empty($rows)) {
+        return '';
+    }
+
+    $open = pg_settings_fold_pick($rows);
+    $html = '';
+
+    foreach ($groups as $group) {
+        if (empty($group['rows'])) {
+            continue;
+        }
+
+        $id = 'pg-fold-group-' . preg_replace('/[^a-z0-9-]/', '', strtolower((string) $group['key']));
+
+        $html .= '
+    <div class="pg-set-fold-group" role="group" aria-labelledby="' . $id . '">
+        <div class="pg-group-label" id="' . $id . '">' . h($group['label']) . '</div>' . pg_settings_fold($group['rows'], $open) . '
+    </div>';
+    }
+
+    return '
+    <div class="pg-set-fold-groups">' . $html . '
     </div>';
 }

@@ -135,7 +135,7 @@ function test_workspace_assist_site_card_today_and_fold()
 	pg_assert_same('Off', $off['pill'][0]);
 	pg_assert_same('2 open', ws_assistants_fold_assist(ws_assist_site_defaults(), array('jobs' => 1, 'open' => 2))['pill'][0]);
 	pg_assert_same(null, ws_assistants_fold_assist(ws_assist_site_defaults(), array('jobs' => 1, 'open' => 0))['pill']);
-	pg_assert_same('ws-assist', array_slice(ws_assistants_fold_order(), -1)[0], 'the last row');
+	pg_assert_true(in_array('ws-assist', array_column(ws_assistants_fold_groups(), 'rows', 'key')['ws-runs'], true), 'its row stands with what runs by itself');
 }
 
 function test_workspace_assist_site_card_html()
