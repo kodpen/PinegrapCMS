@@ -1236,7 +1236,7 @@
 - workspace-agent-preamble.md: The site preamble an MCP agent (switch ws_mcp_servers.agent_preamble, 11.0.111, off by default) and an outside app (GET /workspace/messages/{id}/preamble) get, and what stays out
 - workspace-agent-replies.md: Replies over the API (parent_id on workspace.messages.create, parent_id on the message object) and "no answer needed" on Claude's answer route (no_answer): what each takes and refuses
 - workspace-agent-settings-hunt.md: First bug hunt of the Agents card: revoked application kept on its agent, Delete closes open requests, model summary bytes; what read clean
-- workspace-agent-settings.md: Workspace agents card in Site Settings (Assistants and agents): rows, drawers, field and button names, form by kind, what a save keeps, check and write [decision: decisions-made-panel-9.md]
+- workspace-agent-settings.md: The agents in Site Settings › Assistants and agents: rows, drawers, field and button names, form by kind, what a save keeps, check and write [decision: decisions-made-panel-9.md]
 - workspace-ai-allowance-asked-again.md: The hold of a spent daily Pinegrap AI allowance is asked again before midnight: who asks, the floor of five minutes, when it is lifted, and which screens say why a question waits (#21783)
 - workspace-ai-allowance-left.md: read_ai_allowance and GET /workspace/ai-allowance (parity PP21): how much of the day's AI tokens is left; the answers, who is offered it, when the gateway is asked, the times in the site's clock [decision: here]
 - workspace-ai-allowance-refusal.md: What a Pinegrap AI request does when the gateway refuses a call for the licence's allowance (429 quota_exceeded): each reason, the hold, the translated sentence, the answer already written (#17155)
