@@ -1,6 +1,6 @@
 ---
 name: order-largest-total
-description: The largest order the shop accepts (PG_ORDER_AMOUNT_MAX, 10,000,000,000.00), how the figure was reckoned, why it is asked of the live columns, which places follow it and which amounts keep a lower limit because their column is 32-bit
+description: The largest order the shop accepts (PG_ORDER_AMOUNT_MAX, 10,000,000,000.00), its reckoning, why the live columns are asked, which places follow it, which amounts keep a lower limit
 ---
 
 ## What is the largest order?
@@ -22,7 +22,7 @@ description: The largest order the shop accepts (PG_ORDER_AMOUNT_MAX, 10,000,000
 ## Which amounts keep a lower limit?
 - A product's price, compare-at price and extra shipping cost, a variant's and a market's price: 21,474,836.47 a unit (`PG_PRODUCT_PRICE_MAX`), refused with words. A larger line is made with the quantity.
 - A gift card and store credit: 42,949,672.95 a card (INT UNSIGNED). A refund to store credit above it is refused with words and undone whole; several cards pay a larger order.
-- Offers' fixed amounts, shipping base rates and rates, a booking service's price: their own forms refuse more.
+- An offer's fixed amount and a booking service's price: 21,474,836.47, their forms refuse more. Shipping rates and a container's cost: 42,949,672.95 (INT UNSIGNED); the shipping methods list refuses more, the full shipping form and the container form do not and the column keeps its top.
 - `customer_rhythm.avg_order` (INT UNSIGNED): a customer whose average order is more has it kept at the top; the API answers `average_order` null then.
 
 ## What of the payment provider?
