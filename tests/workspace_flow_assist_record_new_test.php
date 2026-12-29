@@ -331,6 +331,19 @@ function test_workspace_flow_assist_record_new_refused_proposal_is_not_kept()
 	pg_assert_contains('ws_assist_rn_refusal(', pg_test_function_source('ws_assist_rn_ready'));
 }
 
+// One past the limit of changes is told as that, and the run says why it stopped.
+function test_workspace_flow_assist_record_new_past_the_limit_says_so()
+{
+	$over = ws_assist_rn_over(array('changes_max' => 1), array('page:update:4' => array('type' => 'page', 'action' => 'update')));
+	pg_assert_same(true, $over['over']);
+	pg_assert_contains('its limit of 1 changes', $over['error']);
+	pg_assert_same(false, strpos($over['error'], 'propose_record'), 'other values would not pass either');
+	pg_assert_contains('its limit of 0 changes', ws_assist_rn_over(array('changes_max' => 0), array())['error']);
+
+	$run = pg_test_function_source('ws_assist_rn_tool_run');
+	pg_assert_contains("'stopped', array('why' => 'changes')", $run);
+}
+
 function test_workspace_flow_assist_record_new_product_drawer_pictures()
 {
 	$data = array(

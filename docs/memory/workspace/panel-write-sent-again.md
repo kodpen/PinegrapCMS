@@ -19,6 +19,7 @@ description: A Workspace write whose answer was lost is sent again as the same w
 ## What does the server do?
 - `pg_panel_sent_once()` (`includes/panel/sent_once.php`), called after the form token's check. The slot is a SHA-256 of the person, the action and the key.
 - Only the actions in `pg_panel_sent_once_actions()` (the ones that make a record); the script's `ACTIONS` is the same list but for `design_save` ([[designer-save-lost-answer]]), held together by a test. A new action that makes a record goes into both.
+- A note, an item and hours on a task, a channel, an approval and a record made in the Workspace joined in #23198: hours written on a bad line stood twice in the month and on the invoice draft.
 - The answer lies 15 minutes in `api_idempotency` as `app_id` 0 with `request_hash` 'panel', as a Data table's site add does ([[data-site-add-key]]). `status_code` 0 is a write still running: the second request waits up to 20 s for it, then is refused with `still_running`.
 - A refusal or a fatal error keeps nothing, so the write is tried again. A store that fails never refuses a write.
 

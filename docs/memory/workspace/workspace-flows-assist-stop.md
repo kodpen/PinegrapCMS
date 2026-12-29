@@ -9,6 +9,7 @@ description: How a job of the flow box "Complete with an assistant" stops: the c
 
 ## What does Site Settings' "Stop all" do?
 - Stops every queued, running and waiting job at once: `ws_assist_site_stop_all()` (`workspace-flows-assist-site-card.md`). A running job as Stop above; a queued or waiting one through `ws_assist_job_end_with_run($job, 'person', $by)`, outcome `partial`, log `stopped` why `person` with `by`.
+- A run of the Site keeper that a ceiling cut is not gone on with (`site-keeper-carry-refused.md`).
 
 ## What happens to a job when its run ends?
 - Cancel ends the run's jobs: `ws_assist_jobs_end_with_run()` from `ws_flow_run_cancel()` and `ws_flow_runs_cancel_ids()` (a deleted flow). The hourly look does the same for a run that ended otherwise (`ws_assist_recheck()`).

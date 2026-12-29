@@ -67,7 +67,7 @@ function pg_cash_rounding_of($ids) { return array(); }
 // No deposit is marked here.
 function erp_overdue_column_exists($table = '', $column = '') { return $column !== 'held_deposit'; }
 function erp_lock_refusal($date) { return ''; }
-function erp_invoice_returned_total($id) { return $GLOBALS['status'] === 'cancelled' ? 0 : 10000; }
+function erp_invoice_returned_total($id) { return $GLOBALS['status'] === 'cancelled' ? 0 : ($GLOBALS['order']['returned'] ?? 10000); }
 function erp_invoice_returns($id) { return ($GLOBALS['status'] === 'cancelled') ? array() : array(array('id' => 6, 'full_number' => 'R-6')); }
 function erp_store_credit_posted($id) { return array('amount' => 0, 'base' => 0); }
 require_once $pg_dir . '/includes/fn/order_currency.php';
@@ -87,6 +87,7 @@ $flow = file_get_contents($pg_dir . '/includes/erp/order_flow.php');
 preg_match_all('/^function (\w+)\(.*?^\}/ms', $flow, $all);
 foreach ($all[0] as $i => $body) {
 	if ($all[1][$i] === 'erp_order_flow_can_cash') { $body = 'function erp_order_flow_can_cash() { return true; }'; }
+	if ($all[1][$i] === 'erp_order_flow_refund_uncovered') { $body = 'function erp_order_flow_refund_uncovered() { return $GLOBALS["order"]["uncovered"]; }'; }
 	eval($body);
 }
 $steps = erp_order_flow_reverse_steps($order, array('id' => 5, 'order_id' => 9, 'account_id' => 3, 'full_number' => 'A-5', 'issue_date' => '2026-11-05', 'status' => $status,
@@ -144,4 +145,18 @@ function test_erp_order_refund_of_the_rest_opens_with_the_method_still_owed()
 	erp_order_refund_method_test_check(array('transfer', 7000), $receipts, 'the cash went back', array(), 'cancelled', array(array('cash', 3000)));
 	erp_order_refund_method_test_check(array('cash', 2000), $receipts, 'in two payments', array(), 'cancelled', array(array('transfer', 7000), array('cash', 1000)));
 	erp_order_refund_method_test_check(array('transfer', 6000), array(array('transfer', 10000, 'invoice')), 'part of it handed back in cash', array(), 'paid', array(array('cash', 4000)));
+}
+
+// A refund a cent over the return invoice of the same pieces asked for a
+// second one, and the money step waited for it.
+function test_erp_order_refund_covered_by_its_pieces_goes_on_to_the_money()
+{
+	$receipts = array(array('transfer', 10000, 'order'));
+
+	erp_order_refund_method_test_check(array('transfer', 6000), $receipts, 'no piece is without its return invoice', array('status' => 'complete', 'returned' => 6000, 'refunded_amount' => 6001, 'uncovered' => 0), 'paid');
+	$run = erp_order_refund_method_test_run($receipts, array('status' => 'complete', 'returned' => 6000, 'refunded_amount' => 6500, 'uncovered' => 500), 'paid');
+
+	if ($run !== null) {
+		pg_assert_contains('add_erp_return.php?invoice_id=5', json_encode($run, JSON_UNESCAPED_SLASHES), 'a real extra amount is told');
+	}
 }

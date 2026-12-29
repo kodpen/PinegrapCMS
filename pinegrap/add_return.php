@@ -267,7 +267,8 @@ if ($order_id <= 0) {
                                     <td class="text-break" style="min-width:6.5rem">' . h((string) $line['name']) . ((($line['code'] !== '') && ($line['code'] !== $line['name'])) ? '<div class="small fg-secondary">' . h((string) $line['code']) . '</div>' : '')
                                         . pg_return_sent_html($line, 'small fg-secondary') . pg_return_pieces_form_html($line, pg_return_pieces_kept($line, $liveform), true) . '</td>
                                     <td class="text-end">' . (int) $line['quantity'] . '</td>
-                                    <td class="text-end">' . (((int) $line['held'] > 0) ? (int) $line['held'] : '<span class="fg-secondary">0</span>') . '</td>
+                                    <td class="text-end">' . (((int) $line['held'] > 0) ? (int) $line['held'] : '<span class="fg-secondary">0</span>')
+                                        . (!empty($line['withdrawn']) ? '<div class="small fg-secondary text-wrap">' . h(lang('Already withdrawn')) . '</div>' : '') . '</td>
                                     <td style="width:8rem">' . $output_box . '</td>
                                 </tr>' . (($output_exchange !== '') ? '
                                 <tr>

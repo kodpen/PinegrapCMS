@@ -134,7 +134,7 @@ foreach ($kept as $country) {
 		$place = implode(', ', array_filter(array(before($p, $country), $label), 'strlen'));
 		$old = array('account' => $p + array('locality' => $place), 'ship_to' => $p + array('locality' => $place));
 		$now = array('account' => $p + array('address_lines' => erp_template_text_rows(erp_address_lines($p, $country))));
-		$note = array('ship_to_country' => $country, 'order_id' => 0, 'ship_to_address' => $p['address'], 'ship_to_district' => $p['district'], 'ship_to_city' => $p['city'], 'ship_to_state' => $p['state']);
+		$note = array('ship_to_country' => $country, 'order_id' => 0, 'account_title' => 'A', 'ship_to_address' => $p['address'], 'ship_to_district' => $p['district'], 'ship_to_city' => $p['city'], 'ship_to_state' => $p['state']);
 		$old['ship_to']['locality'] = implode(', ', array_filter(array(before(array('postcode' => '') + $p, $country), $label), 'strlen'));
 		$now['ship_to'] = array('address_lines' => erp_template_text_rows(erp_waybill_ship_to_lines($note)));
 		$s = array('address_1' => $p['address'], 'address_2' => $change ? '' : 'Floor 2', 'city' => $p['city'], 'state' => $p['state'], 'zip_code' => $p['postcode'], 'country' => $country);
@@ -172,6 +172,7 @@ echo json_encode(array(
 	'split' => array(erp_waybill_street_postcode('Váci utca 1, 1051', array('', '1051')), erp_waybill_street_postcode('Road 11051', array('1051')), erp_waybill_street_postcode('1051', array('1051'))),
 	'HU' => erp_waybill_ship_to_lines(array('ship_to_country' => 'HU', 'ship_to_address' => 'Váci utca 1 1051', 'ship_to_city' => 'Budapest', 'ship_to_state' => '') + $note),
 	'JP' => erp_waybill_ship_to_lines(array('ship_to_country' => 'JP', 'ship_to_address' => '丸の内1-1 100-0001', 'ship_to_city' => '千代田区', 'ship_to_state' => '東京都') + $note),
+	'US' => erp_waybill_ship_to_lines(array('ship_to_country' => 'US', 'ship_to_address' => '55 Sample St 10001-2345', 'ship_to_city' => 'New York', 'ship_to_state' => 'NY', 'account_postcode' => '10001-2345') + $note),
 	'DE' => erp_waybill_ship_to_lines(array('ship_to_country' => 'DE', 'ship_to_address' => 'Weg 1 10115', 'ship_to_city' => 'Berlin', 'ship_to_state' => '') + $note),
 ));
 PHP
@@ -186,6 +187,7 @@ PHP
 		'split' => array(array('Váci utca 1', '1051'), array('Road 11051', ''), array('1051', '')),
 		'HU' => array('Budapest', 'Váci utca 1', '1051', 'Hungary'),
 		'JP' => array('〒100-0001', '東京都', '千代田区', '丸の内1-1', 'Japan'),
+		'US' => array('55 Sample St', 'New York, NY 10001-2345, United States'),
 		'DE' => array('Weg 1 10115', 'Berlin, Germany'),
 	), $run);
 }

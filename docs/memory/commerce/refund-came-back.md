@@ -14,6 +14,11 @@ module: order_refund_attempts
 - Goods, tickets, points and a return invoice already written stay as the refund left them: the customer is still owed the money. The alert names the invoice.
 - An automatic payout of the ERP till is not taken back: staff correct it.
 
+## What do the return and the buyer read?
+- View Return says the money came back to the store and did not reach the customer (`pg_refund_attempt_return_came_back()`). The buyer's order reads the return as before its refund ("goods received"), as it does while the service has not confirmed one (`pg_return_refund_unconfirmed()`); both read "Money refunded" before (#23113).
+- After "Send It Again" the return's reference is the refund that reached the customer.
+- The badge on View Return and the Returns list still says "Money refunded".
+
 ## What does "Send It Again" do?
 - A new attempt of the same sum. When it is paid the same row gets its sum back (`pg_refund_attempt_book_again()`), so nothing is given back twice and the day does not move.
 - Not offered once the refund was given another way, or for a cancellation's void, which has no row.

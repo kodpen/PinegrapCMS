@@ -1022,6 +1022,12 @@ if (!$_POST) {
                         }
                     }
 
+                    // A text the file holds with other line ends alone is the
+                    // stored one.
+                    $row = pg_products_import_line_ends_row($row, array_flip($column_names), function ($text_columns) use ($product_id) {
+                        return db_item("SELECT " . implode(', ', $text_columns) . " FROM products WHERE id = '" . (int) $product_id . "'");
+                    });
+
                     // From here to pg_product_run_commit() the row is written
                     // whole or not at all.
                     pg_product_run_write($run, $product_id);

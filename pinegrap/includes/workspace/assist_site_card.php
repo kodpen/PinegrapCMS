@@ -122,7 +122,7 @@ function ws_assist_site_card_html($v)
     $open = ($v['in_dialog'] ?? false) ? 'data-pgdrawer="open"' : 'data-bs-toggle="drawer"';
     $today = (array) $v['today'];
     $stop = '<button type="submit" name="ws_assist_stop_all" value="1" form="' . $form . '" class="pg-button pg-button-danger pg-button-sm"'
-        . (($admin && ((int) ($today['open'] ?? 0) > 0)) ? '' : ' disabled')
+        . (($admin && ((int) ($today['open'] ?? 0) + (int) ($today['carries'] ?? 0) > 0)) ? '' : ' disabled')
         . ' onclick="return confirm(' . h(json_encode(lang('Stop every assistant job of the flows now? What is done stays: changes applied are kept and proposals keep waiting on their cards.'))) . ');">'
         . '<i class="bi bi-stop-circle" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Stop all')) . '</span></button>';
 

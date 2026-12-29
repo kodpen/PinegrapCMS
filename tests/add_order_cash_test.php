@@ -88,3 +88,56 @@ function test_add_order_cash_quantity_arrow_step()
 
 	pg_assert_same(array(3, 5, 8, 0, 0), $steps);
 }
+
+// A cart whose total is 0 (a free visit under guarantee) has nothing to take
+// or to record: the parts of the payment card that show by the way of paying
+// told the seller to take a payment and that the invoice stays open.
+function test_add_order_cash_nothing_to_pay_shows_no_money_part()
+{
+	$seen = add_order_cash_test_run(array('nothingToPay', 'methodIn', 'isHiddenByMethod', 'applyWhen'), '(function () {
+		function node(name, value) {
+			return { hidden: false, getAttribute: function (n) { return n === name ? value : null; }, closest: function () { return this; } };
+		}
+		var note = node("data-sale-when", "cash"), due = node("data-sale-when", "later"), till = node("data-sale-when-not", "later split");
+		global.root = { querySelectorAll: function (q) { return q === "[data-sale-when]" ? [note, due] : [till]; } };
+		return [[3000, 1, "cash"], [0, 1, "cash"], [0, 1, "later"], [0, 0, "cash"], [3000, 2, "later"]].map(function (c) {
+			global.state = { total: c[0], count: c[1], method: c[2] };
+			applyWhen();
+			return [note.hidden, due.hidden, till.hidden, isHiddenByMethod(till)];
+		});
+	})()');
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, true, false, false), $seen[0], 'an amount in cash: the note and the till');
+	pg_assert_same(array(true, true, true, true), $seen[1], 'a total of 0: nothing about money');
+	pg_assert_same(array(true, true, true, true), $seen[2], 'a total of 0 collected later: nothing is owed');
+	pg_assert_same(array(false, true, false, false), $seen[3], 'an empty cart keeps the parts of the way of paying');
+	pg_assert_same(array(true, false, true, true), $seen[4], 'the parts come back with an amount');
+}
+
+// What was typed or chosen while the cart still had an amount is not sent
+// for a cart of 0: a split without an amount is refused by the server, and
+// cash received would be told as change due.
+function test_add_order_cash_nothing_to_pay_sends_no_payment()
+{
+	$sent = add_order_cash_test_run(array('nothingToPay', 'paymentSent'), '[
+		paymentSent({ total: 0, count: 1, method: "split" }, 5000, [{ amount: 5 }]),
+		paymentSent({ total: 0, count: 1, method: "cash" }, 5000, []),
+		paymentSent({ total: 0, count: 1, method: "later" }, 0, []),
+		paymentSent({ total: 3000, count: 1, method: "cash" }, 5000, []),
+		paymentSent({ total: 3000, count: 1, method: "split" }, 0, [{ amount: 5 }])
+	]');
+
+	if ($sent === null) {
+		return;
+	}
+
+	pg_assert_same(array('method' => 'cash', 'received' => 0, 'parts' => ''), $sent[0]);
+	pg_assert_same(array('method' => 'cash', 'received' => 0, 'parts' => ''), $sent[1]);
+	pg_assert_same(array('method' => 'later', 'received' => 0, 'parts' => ''), $sent[2]);
+	pg_assert_same(array('method' => 'cash', 'received' => 5000, 'parts' => ''), $sent[3]);
+	pg_assert_same(array('method' => 'split', 'received' => 0, 'parts' => '[{"amount":5}]'), $sent[4]);
+}

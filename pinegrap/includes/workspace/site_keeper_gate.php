@@ -244,6 +244,75 @@ function ws_keeper_not_done($duty, $type, $action, $fields, $inside = true, $typ
 }
 
 /**
+ * The line of ws_keeper_held_apart() in words: what held the change, and of a
+ * page's words the page and why. Pure but for lang().
+ *
+ * @param array $values why, names, page, reason
+ * @return array text, detail
+ */
+function ws_keeper_held_said($values)
+{
+    $said = array(
+        'right'      => lang('Not done: the right to this kind of change is missing'),
+        'gone'       => lang('Not done: the record is not there'),
+        'template'   => lang('Not done: a template page of the permission is never changed'),
+        'page_words' => lang('Not done: the words of the page were not changed'),
+    );
+    $detail = array();
+
+    if ((string) $values['why'] === 'page_words') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_mend.php');
+        $detail = array((string) ($values['page'] ?? ''), ws_keeper_mend_said((string) ($values['reason'] ?? '')));
+    } elseif ((string) $values['why'] === 'right') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
+        $detail = array_map('ws_keeper_named', array_map('strval', (array) ($values['names'] ?? array())));
+    }
+
+    return array('text' => $said[(string) $values['why']], 'detail' => array_values(array_filter($detail, 'strlen')));
+}
+
+/**
+ * What holds a change that the permission allows, where it is no setting of
+ * the site: the record is not there, the permission's own template page, a
+ * page whose words are left alone, or a right the one who acts does not have.
+ *
+ * @param array      $job
+ * @param array|null $duty
+ * @param string     $type
+ * @param int        $id
+ * @param array      $told ws_keeper_not_done()
+ * @return array the line's values
+ */
+function ws_keeper_held_apart($job, $duty, $type, $id, $told)
+{
+    $actor = ws_ai_viewer((int) ($job['actor_id'] ?? 0));
+    $tag = ws_assist_gate_tag((string) $type, ws_change_types(), ws_record_kinds());
+
+    if (!$actor) {
+        return $told;
+    }
+
+    if (((int) $id > 0) && ($tag !== '') && (ws_assist_record_ref($actor, $tag, (int) $id) === null)) {
+        return array('why' => 'gone') + $told;
+    }
+
+    if (ws_assist_never_has(array_map(function ($page_id) {
+        return array('type' => 'page', 'id' => (int) $page_id);
+    }, (array) ($duty['templates'] ?? array())), $type, $id)) {
+        return array('why' => 'template') + $told;
+    }
+
+    if (((string) $type === 'page_text') && ws_keeper_job_is($job)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_words.php');
+
+        return ws_keeper_words_never($id) ? ws_keeper_words_told($id, 'never') : $told;
+    }
+
+    return ws_change_allowed($actor, (string) $type, (int) $id) ? $told : array('why' => 'right', 'names' => array((string) $type));
+}
+
+/**
  * Keeps in the job's log what was not done and why, each once a job.
  *
  * @param array    $job
@@ -270,6 +339,11 @@ function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
     if (($told['why'] === 'site') && $duty && ((string) $action !== 'read')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_lesson.php');
         $told['why'] = ws_keeper_paused($duty['key'], $type, $action) ? 'undone' : $told['why'];
+    }
+
+    // Nor what no setting of the site holds back, by its own name.
+    if (($told['why'] === 'site') && ((string) $action !== 'read')) {
+        $told = ws_keeper_held_apart($job, $duty, $type, (int) $record_id, $told);
     }
 
     // Allowed by its words, and behind one of the lines all the same.

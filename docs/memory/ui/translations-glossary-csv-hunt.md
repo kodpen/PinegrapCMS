@@ -19,3 +19,6 @@ description: Bug hunt of the Translations screen's Glossary tab and its CSV impo
 ## What was left?
 - Google's keep protection (`pg_tr_keep_patterns()`) misses a kept term with `&` or `&nbsp;` in inline markup: issue #17068.
 - A UTF-16 file (Excel "Unicode Text") was refused as having no hash column; fixed by issue #17099 (`translations-screen-csv-import.md`).
+
+## What happens to a translation handed back for a text changed meanwhile?
+- The old wording keeps its `translation_strings` row with no use. The CSV import, `POST /translations` and its state endpoint count it as stale and write nothing (`pg_tr_strings_by_hash($hashes, true)`, #23143); before, it was counted as written and showed on no page.

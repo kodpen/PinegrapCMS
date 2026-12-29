@@ -7,7 +7,7 @@ description: Tried on a sandbox: what the box "Complete with an assistant" does 
 - What the steps of `plans/site-keeper.md` rest on, tried on a sandbox: `job.php` from the command line, a stand-in in place of the provider. (confirmed 1, 2026-12-27)
 
 ## Does a scheduled job run and end with nobody signed in?
-- Yes. One tick writes the run (`ws_flow_anchor_start()`), the next runs the box (`ws_assist_job_start()`); the requests are carried on as that process ends (`assistant-requests-carried-on.md`).
+- Yes. One tick writes the run (`ws_flow_anchor_start()`), the next runs the box (`ws_assist_job_start()`), the Site keeper's box in the same tick; the requests are carried on in that tick (`assistant-requests-carried-on.md`).
 - It needs a living owner: once the flow's owner lost their role or their account was disabled, every start was refused while the flow still read live.
 - A flow has one start box (`two_triggers`): a rhythm and an event need two flows, or another way to start one.
 

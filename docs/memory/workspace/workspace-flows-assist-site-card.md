@@ -17,7 +17,7 @@ description: Site Settings card "Assistant jobs in flows" (AB11): its rows and p
 - `ws_assist_site_input($post, $stored)` (pure) lays the posted values over the stored ones: a number that is not digits, a choice not offered or a list not posted keeps what is stored; then `ws_assist_site_normalize()`. `ws_assist_site_card_save()` writes only when it differs and logs it.
 
 ## What does "Stop all" do?
-- `ws_assist_stop_all` (value 1, inline `confirm()`, disabled while no job is open), run after the pane's save: `ws_assist_site_stop_all($by)`. Queued jobs first, then waiting, then running, so an ending job starts no queued one.
+- `ws_assist_stop_all` (value 1, inline `confirm()`, disabled while no job is open and no cut run of the Site keeper waits to go on, `site-keeper-carry-refused.md`), run after the pane's save: `ws_assist_site_stop_all($by)`. Queued jobs first, then waiting, then running, so an ending job starts no queued one.
 - Running: stopped as the card's Stop does. Queued or waiting: `ws_assist_job_end_with_run($job, 'person', $by)` ends it now, outcome `partial`, its box leaving by "Left unfinished". Applied changes and pending proposals stay.
 
 ## What is the outside filter?

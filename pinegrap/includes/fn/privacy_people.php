@@ -166,6 +166,29 @@ function pg_privacy_people_choice(array $people, $ticked, $address_only)
 }
 
 /**
+ * The names of the people of a shared address who are not meant, folded.
+ * Pure.
+ *
+ * @param array $found  pg_privacy_export_find(): people, meant, choose
+ * @return string[]  none when the address is not shared
+ */
+function pg_privacy_people_other_names(array $found)
+{
+    $names = array();
+
+    foreach ($found['people']['people'] ?? array() as $key => $person) {
+        $name = pg_privacy_name_fold($person['name']);
+
+        // A username is no name a record carries.
+        if ((((string) $key)[0] === 'n') && !in_array($name, $found['meant']['names'] ?? array(), true)) {
+            $names[] = $name;
+        }
+    }
+
+    return $names;
+}
+
+/**
  * Whether a record found by a shared address is about the people meant: by
  * its contact or account; one of somebody else is not, whatever it says;
  * then by the name it carries; one without a name only with its own tick.
@@ -223,7 +246,8 @@ function pg_privacy_address_owners()
     return array(
         // A counter sale keeps the cashier in user_id.
         'orders'                => array('email' => 'billing_email_address', 'contact' => 'contact_id', 'user' => pg_schema_has('orders', 'type') ? "IF(type = 'local', 0, user_id)" : 'user_id', 'name' => array('billing_first_name', 'billing_last_name')),
-        'bookings'              => array('email' => 'email', 'user' => 'user_id', 'name' => array('name')),
+        // A parent's account books for each child: the name says who comes.
+        'bookings'              => array('email' => 'email', 'user' => 'user_id', 'name' => array('name'), 'name_first' => true),
         'order_withdrawals'     => array('email' => 'email', 'user' => 'user_id', 'name' => array('name')),
         'waiting_tickets'       => array('email' => 'email', 'contact' => 'contact_id', 'name' => array('name')),
         'erp_accounts'          => array('email' => 'email', 'contact' => 'contact_id', 'name' => array('title')),

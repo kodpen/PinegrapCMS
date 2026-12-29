@@ -83,3 +83,20 @@ function test_mail_link_hostname_workspace_scheduled_actions_use_the_setting()
 	pg_assert_same(array(), pg_test_mail_link_request_host_lines('includes/workspace/scheduled.php'));
 	pg_assert_same(2, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php'), 'URL_SCHEME . HOSTNAME_SETTING . (defined(\'PATH\') ? PATH : \'/\')'), 'the web check address and the webhook site');
 }
+
+// A reader keeps the title it first read of a feed: the page's own feed, a
+// drilled catalog group's, a page's several lists' and a classic page's are
+// named by the site's address, at whichever name the page was asked.
+function test_mail_link_hostname_feed_titles_name_the_setting()
+{
+	$page = file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+
+	pg_assert_same(0, preg_match_all('/\bh\(HOSTNAME\)/', $page), 'a feed title on the host of the request');
+	pg_assert_same(5, substr_count($page, 'h(HOSTNAME_SETTING)'), 'the feed titles');
+
+	// The feed document itself: its links and pictures.
+	$feed = array_filter(file(PG_FUNCTIONS_DIR . '/get_page.php'), function ($line) {
+		return preg_match('/(rss|channel_link|output_link|image_link|view_page_link)/i', $line) && preg_match('/\bHOSTNAME\b/', $line) && (stripos($line, 'Location:') === false);
+	});
+	pg_assert_same(array(), array_values($feed), 'an address of the feed on the host of the request');
+}

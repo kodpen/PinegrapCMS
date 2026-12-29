@@ -1,11 +1,11 @@
 ---
 name: address-warnings-by-country
-description: The words a server warning uses for an address's city and state box: those of pg_address_labels() for the country sent with the form (İlçe and İl for Turkey), at every door that takes an address
+description: The words a server warning uses for an address's city, state and postcode box: those of pg_address_labels() for the country sent with the form, at every door that takes an address
 module: shipping
 ---
 
 ## Which word does a warning use for the city and the state box?
-- The label's word: `pg_address_labels()` for the country that was sent with the form (`address-labels-by-country.md`). Turkey: "İlçe gerekli." and "İl gerekli."; any other country, or none sent: "Şehir gerekli." and "Eyalet / İl gerekli."
+- The label's word: `pg_address_labels()` for the country that was sent with the form (`address-labels-by-country.md`). Turkey: "İlçe gerekli." and "İl gerekli."; any other country, or none sent: "Şehir gerekli." and "Eyalet / İl gerekli." The United Kingdom: "Postcode is required.", elsewhere "Zip Code" (#23193).
 - Left empty: `pg_address_required_error($slot, $country)` (`includes/fn/shipping.php`) gives the whole sentence, in the page's language. A door never writes a sentence of its own.
 - Too long: `pg_address_liveform_lengths()` (`includes/fn/address_lengths.php`) reads the country control beside the box (`billing_country`, `business_country`, `shipping_<id>_country`) and hands it to `pg_address_text_field($name, $country)`.
 - Symptom it fixed (#21904, issue #21903): a box labelled İlçe was called "Şehir" by the server, one labelled İl "Eyalet/İl".

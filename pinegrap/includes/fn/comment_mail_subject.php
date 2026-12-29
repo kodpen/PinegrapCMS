@@ -176,3 +176,64 @@ function pg_comment_mail_item_name($page_id, $item_type, $item_id)
 
     return pg_comment_mail_line(pg_comments_recent_title($view['cfg'], $rows, '', '', ''));
 }
+
+/**
+ * What the staff's e-mail about a comment is about: the thread's name and,
+ * for a record, its reference code. Several requests of one day share a name
+ * (the service asked for), so the code is what tells them apart.
+ *
+ * @param int    $page_id
+ * @param string $item_type comments.item_type
+ * @param int    $item_id
+ * @return array{0: string, 1: string} name, reference code
+ */
+function pg_comment_admin_mail_thread($page_id, $item_type, $item_id)
+{
+    $item_type = is_string($item_type) ? $item_type : '';
+    $code = ($item_type === 'submitted_form')
+        ? (string) db_value("SELECT reference_code FROM forms WHERE id = '" . (int) $item_id . "'")
+        : '';
+
+    return array(pg_comment_mail_item_name($page_id, $item_type, $item_id), $code);
+}
+
+/**
+ * The subject of that e-mail when the page gives none: the sentence, then the
+ * record's code, else the thread's name. A record's name stays out of it: it
+ * may tell of a private matter, and a locked phone shows the subject. Pure
+ * but for the translation.
+ *
+ * @param string $sentence translated
+ * @param array  $thread   as pg_comment_admin_mail_thread() gives it
+ * @return string
+ */
+function pg_comment_admin_mail_subject($sentence, array $thread)
+{
+    $mark = ($thread[1] !== '') ? $thread[1] : $thread[0];
+
+    if ($mark === '') {
+        return $sentence;
+    }
+
+    return pg_comment_mail_line(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(rtrim($sentence, " .:"), $mark))));
+}
+
+/**
+ * The line of that e-mail's text that names the thread, with the empty line
+ * after it, or '' for a thread without a name. Pure but for the translation.
+ *
+ * @param array $thread as pg_comment_admin_mail_thread() gives it
+ * @return string
+ */
+function pg_comment_admin_mail_about(array $thread)
+{
+    list($name, $code) = $thread;
+
+    if (($name !== '') && ($code !== '') && ($name !== $code)) {
+        $name = lang(array('string' => '{var:1} ({var:2})', 'vars' => array($name, $code)));
+    } elseif ($name === '') {
+        $name = $code;
+    }
+
+    return ($name === '') ? '' : lang(array('string' => 'About: {var:1}', 'vars' => $name)) . "\n\n";
+}
