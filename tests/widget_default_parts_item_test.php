@@ -258,7 +258,6 @@ function test_widget_parts_item_rows()
 	pg_assert_true(empty($items[2]['has_form_data']) && empty($items[2]['has_gift_card']), 'a plain item is not');
 
 	// A piece given back says so before its answers.
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
 	$items[0]['units_back'] = array('quantity' => 2, 'units' => array(2));
 	$back = pg_sw_list_order_item_parts_rows($items, array(5 => _pitem_fields()), array(11 => _pitem_data()), array(), '_pitem_money', '_pitem_date');
 	pg_assert_contains(lang('Returned'), $back['order.item_form_fields'][11002][0]['__field_info_html']);

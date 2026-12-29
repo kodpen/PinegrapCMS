@@ -667,6 +667,9 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
         $by_q[max(1, (int)$r['quantity_number'])][] = $r;
     }
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+    if (!empty($item['units_back'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+    }
     $count   = pg_product_form_pieces($item['form_quantity_type'] ?? '', $item['qty'] ?? 1, max(array_keys($by_q)));
     $name    = isset($item['form_name']) ? (string)$item['form_name'] : '';
 
