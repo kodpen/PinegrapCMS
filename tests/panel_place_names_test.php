@@ -123,3 +123,14 @@ function test_panel_place_names_shop_lists()
 
 	pg_assert_same(array(), panel_place_names_test_holders(array('Commerce › ', 'E-Commerce >')));
 }
+
+// After an update that owes steps the reader is sent to Repair Software,
+// which is one of the system tools.
+function test_panel_place_names_repair_software()
+{
+	panel_place_names_test_texts(array(
+		array('includes/install/run.php', 'Run the update again: in the control panel open Site Settings › System tools › Repair Software and choose "Run the database upgrade steps again". The next update runs them too.', 'Site Ayarları › Sistem Araçları › Yazılımı Onar'),
+	));
+
+	pg_assert_same(array(), panel_place_names_test_holders(array('Settings, Jobs')));
+}

@@ -155,7 +155,7 @@ function pg_install_ui_undone($undone)
         . '<div class="flex-grow-1 text-break"><b>' . h(pg_install_end_title('', $undone)) . '</b>'
         . '<div class="small mt-1">' . h(lang('The site works, but these steps could not do their work:')) . '</div>'
         . '<ul class="small my-1 ps-6"><li>' . implode('</li><li>', array_map('h', $undone)) . '</li></ul>'
-        . '<div class="small">' . h(lang('Run the update again: in the control panel open Settings, Jobs, Repair Software and choose "Run the database upgrade steps again". The next update runs them too.')) . '</div>'
+        . '<div class="small">' . h(lang('Run the update again: in the control panel open Site Settings › System tools › Repair Software and choose "Run the database upgrade steps again". The next update runs them too.')) . '</div>'
         . '</div></div>';
 }
 
