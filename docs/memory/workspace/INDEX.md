@@ -336,7 +336,7 @@
 - assistant-replaced-card-told.md: What an assistant is told of the older card its proposal replaces: closes by itself as "Replaced", rows counted over the whole answer, a refused call leaves it, a chain replaces nothing
 - assistant-report-order-and-cut.md: read_report's products_sold (best sellers by units or revenue, from orders), order (what a list is ranked by), and the sentences that tell a cut list and uninvoiced orders
 - assistant-request-person-words.md: A request is judged by the words the person wrote, without the line the Assistant column writes behind them (ws_talk_person_words()); which rules read it so, the report screen's own tool group
-- assistant-requests-carried-on.md: Who goes on with a job's request nobody's screen carries: job.php at the end of every tick; its budget, waiting is no failure, time at work, one carrier, measured times [decision: here]
+- assistant-requests-carried-on.md: Who goes on with a job's request nobody's screen carries: job.php in every tick, before the job it hands out; its budget, waiting is no failure, time at work, one carrier, measured times [decision: here]
 - assistant-result-cards.md: The video's and the document's cards in a talk (AC7): write_document, what the work file keeps, Open, Send to channel, Draw again, Save as note
 - assistant-return-refund-moved.md: A return refund an assistant proposed is refused at Apply when the order was refunded meanwhile (#18117): from_refunded, refunded_was, the other store kinds checked
 - assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button [decision: decisions-made-product-271.md]
@@ -1090,6 +1090,7 @@
 - site-keeper-upkeep.md: How the Site keeper's notebook is kept clean (site_keeper_upkeep.php) and what it learns from an Undo (site_keeper_lesson.php): which lines go, removed lines, the kind of change paused after two Undos [decision: decisions-made-product-433.md]
 - site-keeper-waiting.md: The Site keeper's proposals that wait for a person (site_keeper_waiting.php): they hold no run up, one card a record and field, at most 20 a duty, what a run that read from outside does not propose [decision: here]
 - site-keeper-wakes.md: The Site keeper's wakes (site_keeper_wakes.php): a duty's second and third wake as hidden scheduled actions, the one start by event kept, the alert when it falls silent, when its mails go [decision: here]
+- site-keeper-whose-words.md: Which titles and names a Site keeper's run is given (site_keeper_whose_words.php): a record known to be another hand's by number and figures in lists, and a run that opens it waits [decision: here]
 - slash-commands-hunt.md: Bug hunt of the Workspace slash commands (commands.php, command_registry.php, api_commands.php): what was fixed, what read clean, what was left
 - source-picture.md: "A job takes a picture from a page it read: the tick at a listed source, the guards, the source line written by code, what Undo takes" [decision: here]
 - speed-census-record-button.md: The Workspace button costs a record's screen 29 queries, half the CPU and 360 KB; what can wait until its drawer opens; the customer card's journey asks the folder right once a form
@@ -1125,6 +1126,7 @@
 - task-page-hunt.md: Bug hunt of the Workspace task page and New task form (#15288): the five faults fixed, the two left (a reminder blocks clearing the due date, the Due picker's foot below its scroll), what read clean
 - task-reminders-hunt.md: Bug hunt of Workspace task reminders (reminders.php, PR #13614): the three faults it fixed and what read clean
 - task-repeat-kept-day.md: Repeating task on the 29th, 30th or 31st: a new end date or "every N" set while the newest copy is on a short month's last day keeps the day of the month (#22544) [decision: decisions-made-product-418.md]
+- task-repeat-moved-end.md: Repeating task with a last day, moved with "This and the following copies": the last day moves too, so as many copies follow as before (#23186)
 - task-repeat-next-copy-takes.md: Repeating task: the next copy is made from the newest one, so a change made for one visit goes on to the later ones; the task page says so under its chips and in the repeat box (#22800) [decision: decisions-made-product-439.md]
 - task-repeat-what-goes-along.md: What the next copy of a repeating Workspace task takes from the newest one: people, text, labels, the description's files; a file only a note names stays with its copy (#22788)
 - task-run-read-scope.md: What a request on a task gives the assistant it is addressed to: the task block and the brief by one function, ws_task_run_given(), without tasks:read, while the request is open (#12500) [decision: here]
