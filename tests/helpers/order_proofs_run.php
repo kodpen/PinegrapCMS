@@ -83,12 +83,18 @@ require_once(__DIR__ . '/function_text.php');
 	'includes/fn/order_list.php' => array('pg_order_line_refunded_sql', 'pg_order_line_returned_sql'),
 	'includes/fn/units_to_send.php' => array('pg_shipment_left_shop_sql'),
 	'includes/fn/order_follow_counts.php' => array('pg_order_gave_sql'),
+	'includes/fn/privacy_export.php' => array('_pg_privacy_export_in'),
 ), 'PgOrderProofs');
+
+function e($value) { return str_replace("'", "''", (string) $value); }
 
 // Asked for with function_exists(), which reads the global name.
 eval('function pg_booking_deposit_ready() { return true; }');
 
 eval('namespace PgOrderProofs; ' . preg_replace('/^<\?php/', '', str_replace("\r\n", "\n", preg_replace('/^\s*require_once\(.*(order_list|units_to_send|order_follow_counts)\.php.*$/m', '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php')))));
+
+// The erase screen's reader, without its own loading of the module above.
+eval('namespace PgOrderProofs; ' . preg_replace('/^\s*require_once\(.*$/m', '', \pg_test_function_text('includes/fn/privacy_public_addresses.php', 'pg_privacy_coming_proofs')));
 
 // Product 1 is marked, 2 is not, 3 is an unmarked set of which 1 is a part.
 // Order 10 holds one of each of 1 and 2, 11 only the unmarked one, 12 is
@@ -334,6 +340,21 @@ $told = pg_order_proof_send(311, 1, '', 7, $now);
 $sent_stamp = $stamp();
 pg_order_proof_answer($told['proof']['id'], 'approved', 'Ada', '', 0, $now);
 $result['stamp'] = array($before, $sent_stamp, $stamp());
+
+// The same stories, each with a proof the buyer has not answered: whether the
+// erase screen names it, beside whether the proof's page takes an answer.
+$story_id = 30;
+
+foreach (array_keys($stories) as $word) {
+	$story_id++;
+	db::$con->exec("UPDATE order_item_proofs SET status = 'replaced' WHERE order_id = " . $story_id);
+	db::$con->exec("INSERT INTO order_item_proofs (order_id, order_item_id, version, file_id, status) VALUES (" . $story_id . ", " . $story_id . "1, 9, 1, 'sent')");
+	$told = pg_privacy_coming_proofs(array((int) ($story_id . '1')));
+	$result['erase screen'][$word] = array($told ? $told[0]['text'] . ' ' . $told[0]['count'] : '', pg_order_proof_line_closed(pg_order_proof_line($story_id . '1')) === '');
+}
+
+db::$con->exec("UPDATE orders SET status = 'cancelled' WHERE id = 31");
+$result['erase screen of others'] = array(pg_privacy_coming_proofs(array(311)), pg_privacy_coming_proofs(array()), pg_privacy_coming_proofs(array(321, 331)));
 
 db::$ready = false;
 pg_order_proof_mark_lines(17);
