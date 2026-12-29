@@ -3180,8 +3180,12 @@ if (!$_POST) {
         return pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $cents, $order_amount($cents / 100));
     };
     $output_tax_rows = '';
+    // No tax row in a shop that charges none, unless this order held tax.
+    $order_tax_rows = pg_order_view_period_tax_shown(pg_tax_switched_on(), (int) $head_order['tax'])
+        ? pg_tax_rows(pg_order_tax_lines($id, $head_order['tax'], ($status == 'incomplete') ? $head_order['discount'] : null), lang('Tax'), $order_tax_text($head_order['tax']), $order_tax_text)
+        : array();
 
-    foreach (pg_tax_rows(pg_order_tax_lines($id, $head_order['tax'], ($status == 'incomplete') ? $head_order['discount'] : null), lang('Tax'), $order_tax_text($head_order['tax']), $order_tax_text) as $tax_row) {
+    foreach ($order_tax_rows as $tax_row) {
         $output_tax_rows .= '<div><dt>' . $tax_row['label_html'] . '</dt><dd>' . $tax_row['amount'] . '</dd></div>';
     }
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_offer_code.php');
