@@ -16,7 +16,7 @@ module: accounting_sync_xero
 - Payment, ERP off: on `paid_at` once the sale is sent (else waits), gift cards' and service's parts apart (`accounting-sync-gift-cards.md`). ERP on: one Payment per settlement of the receipt (`accounting-sync-erp-receipt.md`); an order's refund: `accounting-sync-refund-payout.md`.
 - Payment account: bank for `Offline Payment`, ERP `cash` and `transfer`; clearing for the rest (cards, payment services).
 - Refund, ERP off (`order_refunds`): once the sale is sent (else waits), an Inclusive credit note, one line per tax rate of the sale, the refund shared by what each rate came to, then paid out from the payment account. Store credit and gift card refunds (type with `credit` or `gift_card`) are not paid out: credit stays on the contact. Exchanged goods: `accounting-sync-exchange.md`.
-- Refund, ERP on: the return invoice as a credit note; its payout is not sent (#23141). It is not allocated to its invoice.
+- Refund, ERP on: the return invoice as a credit note, not allocated to its invoice; its payout is that note's payment (`accounting-sync-refund-payout.md`).
 - A cancelled ERP invoice or return is VOIDED, a receipt's payments DELETED; never sent: none.
 
 ## How are contacts and items found?
