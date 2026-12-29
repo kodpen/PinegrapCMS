@@ -984,6 +984,63 @@ setTimeout(function () { console.log(JSON.stringify({ tagged: tagged, drawn: dra
 	pg_assert_same(array("My words\n<#file:11>", 'A <#file:11>', '<#file:11>'), array($result['saved'], $result['there'], $result['held']), 'the words saved next carry its tag once, and so does the task Cancel goes back to');
 }
 
+// "Add a file" on a task takes several files at once and sends them one after
+// another; one that fails leaves the others going.
+function test_workspace_task_read_adds_several_files()
+{
+	$result = workspace_task_read_test_node(workspace_task_read_test_function('chooseFile') . workspace_task_read_test_function('uploadFile') . workspace_task_read_test_function('stillShown') . workspace_task_read_test_function('writing') . '
+var said = [], sent = [], waiting = [], input = null, refreshed = 0;
+var window = { PGWsTaskCover: { tag: function (h, id, ids) { said.push("tag " + id + ":" + ids[0]); return Promise.resolve(true); } } };
+function refresh() { refreshed++; }
+function redraw() {}
+function lateFile() {}
+var h = {
+	el: function () { input = { listeners: {}, files: [], addEventListener: function (name, then) { this.listeners[name] = then; }, remove: function () {}, click: function () {} }; return input; },
+	t: function (key) { return key; },
+	boot: function () { return { upload: { max: 1048576 } }; },
+	toast: function (text) { said.push(text); },
+	fail: function (error) { said.push(error.message); },
+	uploadCard: function () { return { progress: function () {}, remove: function () {} }; },
+	apiUpload: function (action, fields, file) {
+		var out = {};
+		out.done = new Promise(function (resolve, reject) { waiting.push({ resolve: resolve, reject: reject }); });
+		sent.push(file.name);
+		return out;
+	}
+};
+var drawer = { task: { id: 7 }, node: { querySelector: function () { return null; } }, changed: function () {} };
+var tick = function () { return new Promise(function (done) { setTimeout(done, 5); }); };
+chooseFile({ h: h, task: { id: 7, number: "T-7", channel: { id: 1 } }, drawer: drawer, body: { appendChild: function () {} } });
+input.files = [{ name: "a.jpg", size: 1 }, { name: "big.jpg", size: 9999999 }, { name: "b.jpg", size: 1 }, { name: "c.jpg", size: 1 }];
+input.listeners.change();
+tick().then(function () {
+	said.push("on its way " + sent.length);
+	waiting[0].resolve({ file_id: 11 });
+	return tick();
+}).then(function () {
+	waiting[1] && waiting[1].reject(new Error("b lost"));
+	return tick();
+}).then(function () {
+	waiting[2] && waiting[2].resolve({ file_id: 13 });
+	return tick();
+}).then(function () {
+	console.log(JSON.stringify({ multiple: input.multiple === true, sent: sent, tags: said.filter(function (x) { return x.indexOf("tag ") === 0; }), lost: said.indexOf("b.jpg: b lost") !== -1, first: said.indexOf("on its way 1") !== -1, big: said.some(function (x) { return x.indexOf("big.jpg") === 0; }) }));
+});
+');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(true, $result['multiple'], 'the chooser takes several files');
+	pg_assert_same(array('a.jpg', 'b.jpg', 'c.jpg'), $result['sent'], 'every file picked is sent, the one too large left out');
+	pg_assert_same(true, $result['first'], 'one is on its way at a time');
+	pg_assert_same(true, $result['big'], 'the one too large is named');
+	pg_assert_same(true, $result['lost'], 'a failed one is named');
+	pg_assert_same(array('tag 7:11', 'tag 7:13'), $result['tags'], 'the others are put on the task');
+}
+
 // A file's tag taken out of the description takes the file off "Files": the
 // form's own list of records held it, and a file has no other way off.
 function test_workspace_task_read_description_lets_a_file_go()
