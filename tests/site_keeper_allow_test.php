@@ -171,7 +171,7 @@ function ws_site_keeper_channel_assistant_refusal($assistant, $id) { return ($id
 function ws_keeper_propose($viewer, $plan, $now) { say('propose', array($plan['report_to'], $plan['report_channel'], count($plan['duties']))); return array('ok' => true, 'error' => '', 'mark' => 'm2'); }
 function ws_model_agent_id_of($key) { return 0; }
 function ws_keeper_lists($viewer, $assistant, $model) { return array(); }
-function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial, $on) { say('allow', array($mark, $off, $trial, $on)); return $GLOBALS['answer']; }
+function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial, $on, $whole) { $GLOBALS['whole'][] = $whole; say('allow', array($mark, $off, $trial, $on)); return $GLOBALS['answer']; }
 function ws_keeper_setup_card_html($title, $help, $body, $foot) { return $body; }
 function ws_keeper_page_chosen($viewer, $plan, $sent, $off) { return array('plan' => (($sent === 'one') ? array('page' => 7) : array()) + $plan, 'off' => $off, 'error' => ($sent === 'bad') ? 'no such page' : ''); }
 PHP
@@ -192,6 +192,7 @@ echo json_encode(array(
 	'chosen'  => $run(array('pages' => 'one') + $good, $fine),
 	'moved'   => $run(array('report_to' => 'a@example.test, c@example.test', 'channel_id' => 6) + $good, array('ok' => false, 'error' => 'later')),
 	'stopped' => $run($good, array('stopped' => array('a1' => 'why')) + $fine),
+	'whole'   => array_map(function ($more) use ($run, $good, $fine) { $GLOBALS['whole'] = array(); $run($more + $good, $fine); return $GLOBALS['whole']; }, array(array(), array('alone' => false), array('alone' => 'false'), array('alone' => 1), array('alone' => true))),
 ));
 PHP
 	);
@@ -213,6 +214,9 @@ PHP
 	pg_assert_same(array('mark' => 'm2', 'error' => 'later'), $ran['moved'][0], 'and the page goes on with the mark that is good now');
 	pg_assert_same(array('propose', 'allow'), array_column($ran['chosen'][1], 0), 'a page to copy is under the mark before it is allowed');
 	pg_assert_contains('why', $ran['stopped'][0]['ok']['html'], 'a duty that does not start is not told as started');
+	pg_assert_same(array(array(false), array(false), array(false), array(false), array(true)), $ran['whole'], 'a step opened while the keeper only proposed is no yes to the work by itself');
+	pg_assert_contains("(WS_SITE_KEEPER_ALONE ? ' data-alone' : '')", pg_test_function_source('ws_keeper_allow_html'), 'it stands beside the sentence it follows');
+	pg_assert_contains("alone: plan.hasAttribute('data-alone')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/site_keeper.js'));
 }
 
 // Said once, where such an assistant is given a duty that publishes.
@@ -237,4 +241,57 @@ function test_site_keeper_allow_a_withheld_right_to_publish_stands_open()
 	list($open, $fold) = explode('<details', $html, 2) + array('', '');
 	pg_assert_contains(h(ws_keeper_note_text($notes[0])), $open);
 	pg_assert_same(array(false, true), array(strpos($fold, h(ws_keeper_note_text($notes[0]))) !== false, strpos($fold, h(ws_keeper_note_text($notes[2]))) !== false), 'said once; the rest stays folded');
+}
+
+// The site looks at the addresses itself, so the two ends of a day are said.
+function test_site_keeper_allow_says_what_following_the_news_costs()
+{
+	$says = function ($more) {
+		return ws_keeper_allow_duty_html(array('id' => 1), array('tokens_run' => 57000, 'tokens_day' => 2736000) + site_keeper_allow_test_duty($more), 'W');
+	};
+	$line = h(lang(array('string' => 'A wake that finds nothing new costs nothing. One that does costs about {var:1} tokens, so a day costs up to {var:2} if every wake finds something.', 'vars' => array(pg_format_number(57000, 0), pg_format_number(2736000, 0)))));
+
+	pg_assert_contains($line, $says(array('ready' => WS_KEEPER_NEWS)));
+	pg_assert_same(false, strpos($says(array('ready' => 'blog')), $line), 'every other duty spends at each wake');
+	pg_assert_contains(h(lang('Its share of the day, in percent')), $says(array('fits' => false)), 'the setting that raises the day is named as it stands there');
+}
+
+// While the keeper does nothing by itself no line of the card promises that
+// it does, and every right it holds is still named, as one it proposes with.
+function test_site_keeper_allow_card_while_it_only_proposes()
+{
+	$duty = array('after_web' => true, 'at_night' => true) + site_keeper_allow_test_full();
+	$card = ws_keeper_allow_duty_html(array('id' => 1, 'role' => 0), $duty, 'Writer', null, true);
+
+	foreach (array('What I do by myself', 'I change them at once, without asking you. Off: I propose and you decide.', 'How many I publish by myself in a day',
+		'May change the site, answer and publish after reading from outside', 'What I also do after reading from outside') as $promise) {
+		pg_assert_same(false, strpos($card, h(lang($promise))), $promise);
+	}
+
+	pg_assert_same(false, strpos($card, 'data-off="areas"'));
+
+	foreach (array('products', 'page_new', 'comments', 'publish', 'product.update.price', 'product.delete') as $name) {
+		pg_assert_contains(h(ws_keeper_named($name)), $card, $name . ' is named');
+	}
+
+	pg_assert_same(4, substr_count($card, 'data-touch="'), 'what it leaves alone is still theirs to say');
+	pg_assert_same('propose', ws_keeper_duty_proposing($duty)['areas']['products']);
+	pg_assert_same('read', ws_keeper_duty_proposing($duty)['areas']['files']);
+	pg_assert_contains('$rehearsed[$duty[\'key\']] ?? null, !WS_SITE_KEEPER_ALONE)', pg_test_function_source('ws_keeper_allow_html'));
+}
+
+function test_site_keeper_allow_new_rights_while_it_only_proposes()
+{
+	$asks = array(
+		array('duty' => 'A', 'code' => 'level', 'about' => 'products', 'to' => 'apply'),
+		array('duty' => 'A', 'code' => 'publish', 'about' => '', 'to' => ''),
+		array('duty' => 'A', 'code' => 'after_web', 'about' => '', 'to' => ''),
+		array('duty' => 'A', 'code' => 'at_night', 'about' => '', 'to' => ''),
+		array('duty' => 'A', 'code' => 'tier3', 'about' => 'product.delete', 'to' => ''),
+		array('duty' => 'A', 'code' => 'duty', 'about' => '', 'to' => ''),
+	);
+
+	pg_assert_same($asks, ws_keeper_asks_shown($asks, false));
+	pg_assert_same(array(array('products', 'propose'), array('publish', 'propose'), array('product.delete', 'propose'), array('', '')),
+		array_map(function ($item) { return array($item['about'], $item['to']); }, ws_keeper_asks_shown($asks, true)));
 }

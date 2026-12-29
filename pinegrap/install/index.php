@@ -3680,6 +3680,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				pg_upgrade_add_line(end, pg_upgrade_to, answer.undone ? "warning" : "ok");
 				pg_install_stream_done(end);
 				var count = "' . escape_javascript(lang('{var:1} versions were applied')) . '".replace("{var:1}", pg_upgrade_applied);
+				if (pg_upgrade_applied === 1) { count = "' . escape_javascript(lang('1 version was applied')) . '"; }
 				if (pg_upgrade_applied === 0) { count = "' . escape_javascript(lang('the versions were applied by the other run')) . '"; }
 				var success = (answer.undone || pg_upgrade_success_html).replace("{from}", $("<span>").text(pg_upgrade_from).html()).replace("{to}", $("<span>").text(pg_upgrade_to).html()).replace("{count}", count);
 				if (answer.design_key) {
@@ -4914,7 +4915,7 @@ else {
 
 			print '
 			<div id="pg_stream_result">
-				' . str_replace(array('{from}', '{to}', '{count}'), array(h($database_version), h($software_version), h(lang(array('string' => '{var:1} versions were applied', 'vars' => $upgrade_applied_count)))), pg_install_ui_upgrade_done($upgrade_result['undone'], $install_told_shown)) . '
+				' . str_replace(array('{from}', '{to}', '{count}'), array(h($database_version), h($software_version), h(pg_install_ui_versions_count($upgrade_applied_count, true))), pg_install_ui_upgrade_done($upgrade_result['undone'], $install_told_shown)) . '
 				' . $output_install_owed_apply . '
 			</div>
 			<script>pg_install_stream_complete();</script>' . get_footer();

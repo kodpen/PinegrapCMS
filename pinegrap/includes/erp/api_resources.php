@@ -3868,7 +3868,12 @@ function erp_api_stock_effect($row)
     return 'waiting';
 }
 
-function erp_api_stock_move_present($row)
+/**
+ * @param array $row
+ * @param int   $make_id  the make it belongs to, 0 for a document's movement
+ * @return array
+ */
+function erp_api_stock_move_present($row, $make_id = 0)
 {
     $effect = erp_api_stock_effect($row);
 
@@ -3890,6 +3895,7 @@ function erp_api_stock_move_present($row)
         'invoice_number' => (string) ($row['full_number'] ?? ''),
         'invoice_direction' => (string) ($row['document_direction'] ?? ''),
         'invoice_doc_type' => (string) ($row['document_type'] ?? ''),
+        'make_id' => (int) $make_id,
         'reverses_id' => (int) $row['reverses_id'],
         'created_at' => api_time($row['created_at']),
     );
@@ -3916,6 +3922,7 @@ function erp_api_stock_move_schema()
         'invoice_number' => 'string',
         'invoice_direction' => 'string',
         'invoice_doc_type' => 'string',
+        'make_id' => 'integer',
         'reverses_id' => 'integer',
         'created_at' => 'datetime?',
     );
@@ -3957,10 +3964,15 @@ function erp_api_stock_moves($params)
         LEFT JOIN erp_invoices i ON i.id = m.invoice_id",
         $where, '', 'm.id', $params, "FROM erp_stock_moves m");
 
+    // An invoice line can have the number of a make's item.
+    $of_make = function ($row) {
+        return in_array((string) $row['kind'], array('make_out', 'make_in', 'make_undo'), true);
+    };
+    $makes = erp_makes_of_items(array_column(array_filter($page['rows'], $of_make), 'line_id'));
     $out = array();
 
     foreach ($page['rows'] as $row) {
-        $out[] = erp_api_stock_move_present($row);
+        $out[] = erp_api_stock_move_present($row, $of_make($row) ? ($makes[(int) $row['line_id']]['id'] ?? 0) : 0);
     }
 
     api_ok_list($out, $page['limit'], $page['next_cursor'], $page['total']);

@@ -15,4 +15,4 @@ description: A stored code an event or a record read hands to a flow (an order's
 ## What must a new event value do?
 - `tests/workspace_flow_trigger_values_test.php` asks it of every text value: names, words, days and links are on the test's own list, all else needs a list of codes. A list the site keeps itself (subscription statuses, consent sources) is compared with the names there.
 
-Related: docs/memory/workspace/workspace-flows-trigger-values.md
+Related: docs/memory/workspace/workspace-flows-trigger-values.md, [[workspace-flows-row-cell-written]]

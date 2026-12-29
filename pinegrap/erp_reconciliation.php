@@ -68,15 +68,23 @@ if ($_POST) {
 
     if (($_POST['erp_action'] ?? '') === 'send') {
         $to = trim((string) ($_POST['to'] ?? ''));
-        $result = erp_reconciliation_send($account_id, $options, $to, (int) $user['id']);
+        // Sent once more after the first answer was lost: one letter.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+        $result = pg_form_saved_once_answer('erp_reconciliation', function () use ($account_id, $account, $options, $to, $user) {
+            $result = erp_reconciliation_send($account_id, $options, $to, (int) $user['id']);
+
+            if ($result['success']) {
+                log_activity(lang(array('string' => 'erp reconciliation letter for account ({var:1}) was e-mailed to {var:2}', 'vars' => array($account['title'], $to))), $_SESSION['sessionusername']);
+            }
+
+            return $result;
+        });
 
         if (!$result['success']) {
             $liveform->mark_error($result['field'], h($result['error']));
             $liveform->assign_field_value('to', $to);
             go($self_url);
         }
-
-        log_activity(lang(array('string' => 'erp reconciliation letter for account ({var:1}) was e-mailed to {var:2}', 'vars' => array($account['title'], $to))), $_SESSION['sessionusername']);
 
         $liveform->add_notice(lang(array('string' => 'The reconciliation letter was e-mailed to {var:1}.', 'vars' => h($to))));
     }
@@ -180,7 +188,7 @@ if (!(defined('USER_ERP_READONLY') && USER_ERP_READONLY)) {
                                 <input type="hidden" name="erp_action" value="contact_address" />
                             </form>' : '') . '
                             <form name="form" method="post" action="erp_reconciliation.php">
-                                ' . get_token_field() . '
+                                ' . get_token_field() . pg_form_saved_once_field() . '
                                 <input type="hidden" name="id" value="' . $account_id . '" />
                                 <input type="hidden" name="as_of" value="' . h($options['as_of']) . '" />
                                 <input type="hidden" name="from" value="' . h($options['from']) . '" />

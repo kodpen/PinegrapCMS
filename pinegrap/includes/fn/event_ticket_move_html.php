@@ -193,7 +193,9 @@ function pg_event_ticket_move_dates_html(array $line, array $user, $from, $limit
         $series = $many ? lang(array('string' => 'Every date until {var:1}', 'vars' => array(date($date_format, end($date['windows'])[0])))) : '';
         $spots = ($date['spots'] === null) ? '' : lang(array('string' => '{var:1} left', 'vars' => array(pg_format_number($date['spots'], 0))));
         $words = array('full' => lang(array('string' => 'Full (no places left)', 'if_known' => true)) ?? lang('Full'), 'kind' => lang('Sold out for this kind'), 'few' => lang('Not enough left'));
-        $spots = ($date['full'] === '') ? $spots : $words[$date['full']] . (($date['full'] === 'few') ? ' · ' . $spots : '');
+        // Too few: what is left of this kind, which may be less than the places.
+        $spots = ($date['full'] === '') ? $spots : $words[$date['full']]
+            . ((($date['full'] === 'few') && ($date['pieces'] !== null)) ? ' · ' . lang(array('string' => '{var:1} left', 'vars' => array(pg_format_number($date['pieces'], 0)))) : '');
         $html .= '<li class="pg-list-row pg-dc-row"><input type="radio" class="radio" name="pg_ticket_move_to" id="pg_tm_' . $i . '" value="' . $date['event_id'] . '-' . $date['number'] . '" data-tm-date' . (($date['full'] === '') ? '' : ' disabled') . '>'
             . '<label class="pg-list-row-main" for="pg_tm_' . $i . '"><span class="pg-list-row-title">' . h($hours) . '</span><span class="pg-list-row-text">'
             . h(implode(' · ', array_filter(array(pg_calendar_event_notice_line($event['name']), $series, trim(strip_tags((string) $event['location']))), 'strlen'))) . '</span></label>'

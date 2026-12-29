@@ -357,6 +357,7 @@ function ws_ai_parity_writes()
             'customers.subscriptions.skip'   => 'propose_change:subscription',
             'customers.subscriptions.unskip' => 'propose_change:subscription',
             'customers.subscriptions.cancel' => 'propose_change:subscription',
+            'customers.subscriptions.change' => 'propose_change:subscription',
             'customers.subscriptions.address' => 'owed:a customer\'s subscription delivered to another address',
         ),
         'offers' => array(
@@ -452,6 +453,8 @@ function ws_ai_parity_writes()
             'erp.cheques.create'            => 'owed:a cheque or a note recorded, or its next step taken',
             'erp.cheques.step'              => 'owed:a cheque or a note recorded, or its next step taken',
             'erp.stock.minimums'            => 'owed:minimum stock set',
+            'erp.makes.create'              => 'propose_change:erp_make',
+            'erp.makes.cancel'              => 'propose_change:erp_make',
             'erp.stock_counts.create'       => 'owed:a stock count started, counted, applied or cancelled',
             'erp.stock_counts.items'        => 'owed:a stock count started, counted, applied or cancelled',
             'erp.stock_counts.apply'        => 'owed:a stock count started, counted, applied or cancelled',

@@ -370,6 +370,10 @@ if (!$_POST) {
         // series starts with the first instance left.
         $waiting_messages = pg_calendar_event_messages_waiting($liveform->get_field_value('id'));
 
+        // So do the door's entries of a series, which are kept by date number.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_checkins_moved.php');
+        $entered_days = pg_event_checkins_before($liveform->get_field_value('id'));
+
         // A removed instance is stored by its number in the series: when the
         // instances move to other days, the numbers would remove other days,
         // so they are cleared. A new clock time keeps them.
@@ -496,6 +500,7 @@ if (!$_POST) {
 
         pg_calendar_event_form_kinds_save($liveform, $liveform->get_field_value('id'), $kinds_before) or output_error('Query failed.');
         pg_calendar_event_messages_follow($liveform->get_field_value('id'), $waiting_messages);
+        pg_event_checkins_follow($liveform->get_field_value('id'), $entered_days);
         
         foreach ($calendars as $calendar) {
             if (validate_calendar_access($calendar['id']) == true) {

@@ -651,6 +651,25 @@ function pg_member_register($form, $opts = array())
     return ($after_link ? pg_sign_up_request($form, $opts, $email) : pg_member_register_write($form, $opts, $email)) + $out;
 }
 
+// The field another sign-up took since the form was checked, 'email' or
+// 'username', with its message on the form; '' when both are free. Asked
+// inside the lock of pg_member_register_write().
+function pg_member_sign_up_taken($form, $email, $has_username)
+{
+    if ($has_username && !pg_member_username_free($form)) {
+        return 'username';
+    }
+
+    if (pg_link_request_address_known($email)) {
+        $form->mark_error('email', lang('The email address you entered is already in use. Please enter a different email address.'));
+        $form->mark_error('email_verify');
+
+        return 'email';
+    }
+
+    return '';
+}
+
 // The writes of a sign-up whose form is checked: the contact, the account,
 // the answers, the sign-in and the staff mail. Reads first_name, last_name,
 // username, password, password_hint, opt_in, opt_in_sms and remember_me from
@@ -662,6 +681,19 @@ function pg_member_register_write($form, array $opts, $email)
 {
     $out = array('ok' => false, 'user_id' => 0, 'contact_id' => 0);
     $has_username = ((string) $form->get_field_value('username') !== '');
+
+    // One sign-up at a time from here to the account's row: two at one moment
+    // both passed the form's checks and opened two accounts for one address.
+    // GET_LOCK names belong to the whole database server.
+    $lock = "CONCAT('pg_sign_up_', MD5(DATABASE()))";
+    db_value("SELECT GET_LOCK(" . $lock . ", 10)");
+    $taken = pg_member_sign_up_taken($form, $email, $has_username);
+
+    if ($taken !== '') {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+
+        return array('taken' => $taken) + $out;
+    }
 
     // Read after validation: the checks may have blanked fields.
     $password      = (string) $form->get_field_value('password');
@@ -731,6 +763,7 @@ function pg_member_register_write($form, array $opts, $email)
         $create['home'] = $start_page_id;
     }
     $new_user_id = (int) create_member_user($create);
+    db_value("SELECT RELEASE_LOCK(" . $lock . ")");
 
     if ($proven) {
         pg_user_email_verified_stamp($new_user_id);

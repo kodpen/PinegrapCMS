@@ -15,6 +15,7 @@ description: The step "Permission" of the Site keeper (site_keeper_allow.php): w
 
 ## What is always in the open?
 - "It never touches these, whatever is allowed" (`ws_keeper_never_topics()`), and, while `WS_SITE_KEEPER_ALONE` is false, that for now every change waits on a card.
+- "Follow the news" says both ends of its day: a wake that finds nothing costs nothing, one that does a run, and the day if every wake does (`ws_keeper_allow_news_html()`). A duty that does not fit the day names the setting that raises it, "Its share of the day, in percent".
 
 - A duty that does not fit into the keeper's share of the day (`fits`, laid against `ws_keeper_allowance()` at "Continue") says that it will not run every time.
 
@@ -33,4 +34,4 @@ description: The step "Permission" of the Site keeper (site_keeper_allow.php): w
 
 Tests: `tests/site_keeper_allow_test.php`, `tests/site_keeper_permission_test.php`.
 
-Related: docs/memory/workspace/keeper-setup-screen.md, docs/memory/workspace/site-keeper-permission-kept.md, docs/memory/workspace/site-keeper-gate.md
+Related (docs/memory/workspace/): keeper-permission-while-proposing.md, keeper-setup-screen.md, site-keeper-permission-kept.md, site-keeper-gate.md

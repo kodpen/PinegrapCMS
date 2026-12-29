@@ -4221,6 +4221,7 @@ function ws_flow_js_strings()
         'fl_row_deleted'      => lang('A row is deleted'),
         'fl_row_column'       => lang('Column'),
         'fl_row_any_column'   => lang('Any column'),
+        'fl_row_written'      => ws_js_template('{var:1}, as the table writes it', 1),
         'fl_row_column_help'  => lang('A change starts the flow only when it writes this column.'),
         'fl_row_none'         => lang('No table chosen'),
         'fl_kind_row_add'     => lang('Add a row to a table'),

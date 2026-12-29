@@ -9,7 +9,8 @@
  * Recycle Bin (their names are parked there, so they can be restored),
  * gives the template's pages their own names instead of the "-2" ones they
  * opened with, and makes the template's home page the site's home page.
- * The second is what Publish did before. Nothing is deleted for good.
+ * The second is what Publish did before. Nothing is deleted for good. The
+ * sheet asks; the save does it, once nothing can refuse it any more.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -319,6 +320,8 @@ function pg_design_template_site_clashes($names, $written = array())
  */
 function pg_design_template_opened_met($tpl, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
+
     return function ($requirement) use ($tpl, $user) {
         return pg_design_template_requirement_met($tpl, $requirement, $user);
     };
@@ -450,29 +453,132 @@ function pg_design_template_replace_relink_rows($tpl, $ids, $map)
 }
 
 /**
- * "Make this the site's design", just before the save: the earlier pages of
- * the same name go to the Recycle Bin (pg_recycle_page(): their names are
- * parked, a restore brings them back), then the plan for the tabs and the
- * template's rows relinked. A page that may not be moved stays, and its tab
- * keeps the numbered name.
+ * The posted tabs a save writes for the first time, under the names its
+ * pages carry now (pg_design_template_first_save_names() may have moved one
+ * on). A tab the save does not hold replaces nothing. Pure.
+ *
+ * @param array $tabs  pg_design_template_replace_tabs()
+ * @param array $pages the save's page list
+ * @return array
+ */
+function pg_design_template_replace_saved_tabs($tabs, $pages)
+{
+    $new = array();
+
+    foreach ((array) $pages as $p) {
+        if (is_array($p) && isset($p['key']) && empty($p['page_id'])) {
+            $new[(string) $p['key']] = trim((string) (isset($p['page_name']) ? $p['page_name'] : ''));
+        }
+    }
+
+    $out = array();
+
+    foreach ((array) $tabs as $t) {
+        if (isset($new[$t['tab']])) {
+            $out[] = array('tab' => $t['tab'], 'key' => $t['key'], 'name' => $new[$t['tab']]);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The save's pages with the home tab as the site's home page, on the site,
+ * and no other new page as one. Set before the save checks its pages, so
+ * that they are checked in the state they are written in. Pure.
+ *
+ * @param array  $pages the save's page list
+ * @param string $home  the home tab's key, '' for none
+ * @return array $pages
+ */
+function pg_design_template_replace_home_pages($pages, $home)
+{
+    if ((string) $home === '') {
+        return $pages;
+    }
+
+    foreach ($pages as $i => $p) {
+        if (!is_array($p) || !empty($p['page_id'])) {
+            continue;
+        }
+
+        $is_home = isset($p['key']) && (string) $p['key'] === (string) $home;
+        $pages[$i]['page_home'] = $is_home ? 1 : 0;
+
+        if ($is_home) {
+            $pages[$i]['page_draft'] = 0;
+        }
+    }
+
+    return $pages;
+}
+
+/**
+ * The save's pages under the names of the plan, with the links of every
+ * page (its tree, its settings, its form) following. Pure.
+ *
+ * @param array $pages the save's page list
+ * @param array $plan  pg_design_template_replace_plan()
+ * @return array $pages
+ */
+function pg_design_template_replace_name_pages($pages, $plan)
+{
+    foreach ($pages as $i => $p) {
+        if (!is_array($p)) {
+            continue;
+        }
+
+        foreach ($plan['map'] ? $p : array() as $field => $value) {
+            if ($field !== 'page_name' && $field !== 'key') {
+                $pages[$i][$field] = pg_design_template_relink($value, $plan['map']);
+            }
+        }
+
+        if (empty($p['page_id']) && isset($p['key'], $plan['names'][(string) $p['key']])) {
+            $pages[$i]['page_name'] = $plan['names'][(string) $p['key']];
+        }
+    }
+
+    return $pages;
+}
+
+/**
+ * The tab that becomes the site's home page, '' for none.
  *
  * @param array $tpl
  * @param array $user
- * @param array $tabs    the never-saved tabs (tab, key, name)
- * @param int[] $row_ids the template's rows the editor opened
- * @return array names, home, map (pg_design_template_replace_plan()),
- *               binned (page names), kept (messages of those not moved),
- *               items (for the sheet's result)
+ * @param array $tabs pg_design_template_replace_saved_tabs()
+ * @return string
  */
-function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
+function pg_design_template_replace_home($tpl, $user, $tabs)
 {
-    $out = array('names' => array(), 'home' => '', 'map' => array(), 'binned' => array(), 'kept' => array(), 'items' => array());
+    $plan = pg_design_template_replace_plan($tabs, pg_design_template_page_names($tpl, pg_design_template_opened_met($tpl, $user)),
+        function () { return false; }, 'strval');
 
-    if (!is_array($tpl) || !pg_design_template_publish_may($user)) {
-        return $out;
-    }
+    return $plan['home'];
+}
 
+/**
+ * "Make this the site's design", in the save that writes the design for the
+ * first time: the earlier pages of the same name go to the Recycle Bin
+ * (pg_recycle_page(): their names are parked, a restore brings them back),
+ * then the plan for the tabs, and the template's rows relinked. A page that
+ * may not be moved stays, and its tab keeps the numbered name. Called once
+ * nothing can refuse the save any more, right before its pages are written.
+ *
+ * @param array $tpl
+ * @param array $user
+ * @param array $tabs    pg_design_template_replace_saved_tabs()
+ * @param int[] $row_ids the template's rows the editor opened
+ * @param array $pages   the save's page list: a name one of them carries is
+ *                       not given to another
+ * @return array names, home, map (pg_design_template_replace_plan()), and
+ *               notes, warnings (pg_design_template_replace_messages())
+ */
+function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids, $pages = array())
+{
     require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+    $binned = array();
     $refused = array();
     $names = pg_design_template_page_names($tpl, pg_design_template_opened_met($tpl, $user));
     $written = pg_design_template_written_names($tpl, $names);
@@ -484,10 +590,17 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
         $r = pg_recycle_page((int) $row['page_id'], $user);
 
         if ($r['status'] === 'binned') {
-            $out['binned'][] = (string) $row['page_name'];
+            $binned[] = (string) $row['page_name'];
         } elseif ($r['message'] !== '') {
-            $out['kept'][] = (string) $r['message'];
-            $refused[] = array('name' => (string) $row['page_name'], 'message' => (string) $r['message']);
+            $refused[] = array('name' => (string) $row['page_name'], 'message' => (string) $r['message'], 'key' => (string) $row['key']);
+        }
+    }
+
+    $held = array();
+
+    foreach ((array) $pages as $p) {
+        if (is_array($p) && isset($p['page_name'])) {
+            $held[mb_strtolower(trim((string) $p['page_name']), 'UTF-8')] = true;
         }
     }
 
@@ -495,55 +608,64 @@ function pg_design_template_replace_run($tpl, $user, $tabs, $row_ids)
     $plan = pg_design_template_replace_plan(
         $tabs,
         $names,
-        function ($name) {
-            return (bool) check_name_availability(array('name' => $name));
+        function ($name) use ($held) {
+            return !isset($held[mb_strtolower((string) $name, 'UTF-8')]) && check_name_availability(array('name' => $name));
         },
         function ($name) use ($base) {
             return $base . encode_url_path($name);
         },
         $written
     );
-    $out['names'] = $plan['names'];
-    $out['home'] = $plan['home'];
-    $out['map'] = $plan['map'];
     pg_design_template_replace_relink_rows($tpl, $row_ids, $plan['map']);
 
-    $out['items'] = pg_design_template_replace_items($out['binned'], $refused);
+    foreach ($refused as $i => $r) {
+        foreach ($tabs as $t) {
+            if ($t['key'] === $r['key']) {
+                $refused[$i]['saved'] = isset($plan['names'][$t['tab']]) ? $plan['names'][$t['tab']] : $t['name'];
+            }
+        }
+    }
 
-    if ($out['binned']) {
+    if ($binned) {
         log_activity(lang(array(
             'string' => 'publishing the design template "{var:1}" as the site\'s design moved to the Recycle Bin: {var:2}',
-            'vars'   => array(isset($tpl['name']) ? (string) $tpl['name'] : '', implode(', ', $out['binned'])))),
+            'vars'   => array(isset($tpl['name']) ? (string) $tpl['name'] : '', implode(', ', $binned)))),
             isset($user['username']) ? (string) $user['username'] : '');
     }
 
-    return $out;
+    return $plan + pg_design_template_replace_messages($binned, $refused);
 }
 
 /**
- * The result lines of "Make this the site's design": one a page moved to the
- * Recycle Bin, then one a page that could not be moved, with the reason (its
- * tab keeps the numbered name), drawn as a warning. Pure but for lang().
+ * What "Make this the site's design" did, for the save's notes and warnings:
+ * the pages moved to the Recycle Bin (the first five by name), then one line a page that could not be
+ * moved, with the reason and the name its new page is saved under. Pure but
+ * for lang().
  *
  * @param string[] $binned  the names moved
- * @param array    $refused list of array('name', 'message')
- * @return array items as pg_design_template_publish_preview()
+ * @param array    $refused list of array('name', 'message', 'saved')
+ * @return array notes, warnings: lists of texts
  */
-function pg_design_template_replace_items($binned, $refused)
+function pg_design_template_replace_messages($binned, $refused)
 {
-    $items = array();
+    $out = array('notes' => array(), 'warnings' => array());
 
-    foreach ((array) $binned as $name) {
-        $items[] = array('setup' => 'replace', 'key' => 'bin:' . $name, 'icon' => 'bi-trash',
-            'label' => (string) $name, 'line' => lang('Moved to the Recycle Bin'));
+    if ($binned) {
+        // A whole site's names would not fit a message: the first five, the
+        // Site Log and the Recycle Bin hold them all.
+        $more = count($binned) - 5;
+        $list = implode(', ', array_slice($binned, 0, 5)) . ($more > 0
+            ? ' ' . lang(array('string' => 'and {var:1} more', 'vars' => array($more))) : '');
+        $out['notes'][] = lang(array('string' => 'Moved to the Recycle Bin: {var:1}', 'vars' => array($list)));
     }
 
     foreach ((array) $refused as $r) {
-        $items[] = array('setup' => 'replace', 'key' => 'kept:' . $r['name'], 'icon' => 'bi-exclamation-triangle',
-            'label' => (string) $r['name'], 'line' => (string) $r['message'], 'tone' => 'warning');
+        $out['warnings'][] = lang(array(
+            'string' => 'The earlier page "{var:1}" stayed on the site: {var:2} The new page was saved as "{var:3}".',
+            'vars'   => array($r['name'], $r['message'], isset($r['saved']) ? $r['saved'] : '')));
     }
 
-    return $items;
+    return $out;
 }
 
 /**

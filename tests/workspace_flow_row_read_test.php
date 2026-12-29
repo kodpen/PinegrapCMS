@@ -175,7 +175,7 @@ function test_workspace_flow_row_read_runs_as_the_owner()
 
 	$run = workspace_flow_row_read_test_source('ws_step_run');
 
-	pg_assert_contains('$done = ws_step_row_get_do($owner, $action);', $run);
+	pg_assert_contains('$done = ws_step_row_get_do($owner, $action, ws_flow_row_written_reads($graph));', $run);
 	pg_assert_contains("ws_step_row_wait(\$step, (int) (\$node['config']['table_id'] ?? 0), \$check['error'])", $run, 'a paused table makes the box wait');
 	pg_assert_contains('$said = ws_step_row_get_text($action);', workspace_flow_row_read_test_source('ws_flow_box_try'), 'a box tried says what it would read');
 

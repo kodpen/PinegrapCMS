@@ -5482,6 +5482,8 @@ function ws_command_row($viewer, $channel, $text, $options)
             'saved'   => true,
             'created' => true,
             'record'  => array('type' => 'wtable_row', 'id' => (int) $result['row_id'], 'name' => (string) $table['name'], 'table_id' => $table_id),
+            // A figure its column rounded: what was kept.
+            'rounded' => ws_wtable_screen_rounded_text($columns, $typed),
         );
     }
 

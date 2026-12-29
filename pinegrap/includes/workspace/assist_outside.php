@@ -964,9 +964,11 @@ function ws_assist_outside_run($job, &$state, $args)
             ws_assist_outside_whole($job);
         }
 
-        $answer = $follows ? ws_keeper_source_read($job, $duty, $read) : ws_assist_outside_data('web', $read['url'], $read['text'], $read['cut']);
+        $pictures = function () use ($job, $read) {
+            return ws_source_pictures_told($job, $read);
+        };
 
-        return isset($answer['error']) ? $answer : $answer + ws_source_pictures_told($job, $read);
+        return $follows ? ws_keeper_source_read($job, $duty, $read, null, $pictures) : ws_assist_outside_data('web', $read['url'], $read['text'], $read['cut']) + $pictures();
     }
 
     if ($duty) {

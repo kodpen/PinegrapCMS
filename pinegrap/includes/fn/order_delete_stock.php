@@ -57,7 +57,7 @@ function pg_order_delete_stock_offer(array $rows, array $units)
     foreach ($rows as $row) {
         $held = pg_order_stock_put_back_preview(array($row));
         $offer['held'] += $held;
-        $offer['here'] += pg_stock_put_back_parts(pg_order_stock_put_back_preview(array(array('settled' => 0) + $row)), $row['each'], $offer['sent'][$row['item']] ?? 0, $row['settled'] ?? 0)['here'];
+        $offer['here'] += pg_stock_put_back_parts(pg_order_stock_put_back_preview(array(array('settled' => 0) + $row)), $row['each'], $offer['sent'][$row['item']] ?? 0, $row['settled'] ?? 0, $row['loose'] ?? 0)['here'];
     }
 
     return $offer;

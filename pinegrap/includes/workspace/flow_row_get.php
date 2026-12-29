@@ -87,14 +87,16 @@ function ws_step_row_get_check($viewer, $config)
 /**
  * What a box that reads a row gives, from the row read: its id, found 1,
  * and each column's cell as {{node.*}} fills it in; for no row, no id,
- * found 0 and every cell empty. Pure.
+ * found 0 and every cell empty. Pure but for the site's formats.
  *
  * @param array      $columns column id => column (ws_wtable_columns())
  * @param array|null $cells   column id => value of the row read, null for none
  * @param int        $row_id
- * @return array row_id, found, cell_<column id>
+ * @param int[]      $written the columns whose value is given as the table writes it too, where they have one
+ * @param array      $targets column id => the column a lookup or rollup shows
+ * @return array row_id, found, cell_<column id>, cell_<column id>_text
  */
-function ws_step_row_get_data($columns, $cells, $row_id)
+function ws_step_row_get_data($columns, $cells, $row_id, $written = array(), $targets = array())
 {
     $found = is_array($cells);
     $out = array('row_id' => $found ? (int) $row_id : 0, 'found' => $found ? 1 : 0);
@@ -104,10 +106,37 @@ function ws_step_row_get_data($columns, $cells, $row_id)
 
         if ($id > 0) {
             $out['cell_' . $id] = $found ? ws_flow_row_cell_text($cells[(string) $id] ?? ($cells[$id] ?? null)) : '';
+
+            if (in_array($id, array_map('intval', (array) $written), true)
+                && (ws_flow_row_written_type($column['type'] ?? '') || ws_wtable_joined_type($column['type'] ?? ''))) {
+                $out['cell_' . $id . '_text'] = $found ? ws_flow_row_cell_written($column, $cells[(string) $id] ?? ($cells[$id] ?? null), $targets[(string) $id] ?? null) : '';
+            }
         }
     }
 
     return $out;
+}
+
+/**
+ * ws_step_row_get_data() with every written value, so that a try offers
+ * them all, while the box's result keeps it whole (WS_FLOW_RESULT_BYTES,
+ * past which ws_flow_result_pack() drops the longest value); else with
+ * those the flow reads alone. Pure but for the site's formats.
+ *
+ * @param array      $columns
+ * @param array|null $cells
+ * @param int        $row_id
+ * @param int[]      $reads   ws_flow_row_written_reads()
+ * @param array      $targets
+ * @return array
+ */
+function ws_step_row_get_fit($columns, $cells, $row_id, $reads, $targets = array())
+{
+    $data = ws_step_row_get_data($columns, $cells, $row_id, array_column((array) $columns, 'id'), $targets);
+    $json = (string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+    // Room beside them for the box's own sentence.
+    return (strlen($json) + 1024 <= WS_FLOW_RESULT_BYTES) ? $data : ws_step_row_get_data($columns, $cells, $row_id, $reads, $targets);
 }
 
 /**
@@ -121,9 +150,10 @@ function ws_step_row_get_data($columns, $cells, $row_id)
  *
  * @param array $owner  the flow's owner, checked
  * @param array $action ws_step_row_get_check(), filled
+ * @param int[] $reads  the columns whose written value the flow reads (ws_flow_row_written_reads())
  * @return array ok, text, row_id, data
  */
-function ws_step_row_get_do($owner, $action)
+function ws_step_row_get_do($owner, $action, $reads = array())
 {
     $table = ws_wtable((int) $action['table_id']);
     $name = $table ? (string) $table['name'] : (string) $action['table_name'];
@@ -145,7 +175,7 @@ function ws_step_row_get_do($owner, $action)
     // Its joined columns, with the owner's rights.
     $read = $read ? (ws_wtable_joined_fill($owner, $columns, array($read))[0] ?? $read) : null;
     $cells = $read ? (array) ws_wtable_row_present($read)['cells'] : null;
-    $data = ws_step_row_get_data($columns, $cells, $read ? (int) $read['id'] : 0);
+    $data = ws_step_row_get_fit($columns, $cells, $read ? (int) $read['id'] : 0, $reads, $read ? ws_wtable_joined_targets($owner, $columns) : array());
 
     return array(
         'ok'     => true,

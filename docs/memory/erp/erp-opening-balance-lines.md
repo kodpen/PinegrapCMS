@@ -31,8 +31,8 @@ module: erp_opening_lines, erp_opening_lines_form
 - Xero and QuickBooks are sent a receipt's allocations to invoices only.
 
 ## What does not read them yet?
-- The reminders, the reconciliation letter, the cash forecast and the account import. An opening in one amount cannot be split into lines yet.
+- The reminders (`erp-opening-lines-overdue.md`), the cash forecast and the account import. An opening in one amount cannot be split into lines yet.
 
 Tests: `tests/erp_opening_lines_test.php`, `tests/erp_settlement_change_day_test.php`.
 
-Related: docs/memory/erp/erp-opening-balance-correction.md, docs/memory/erp/erp-settlement-change-day.md, docs/memory/erp/erp-aging-and-due-date.md
+Related: docs/memory/erp/erp-opening-lines-overdue.md, docs/memory/erp/erp-opening-balance-correction.md, docs/memory/erp/erp-settlement-change-day.md, docs/memory/erp/erp-aging-and-due-date.md

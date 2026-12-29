@@ -57,6 +57,9 @@ $card = function ($label, $figure, $note, $icon, $url, $figure_class = '', $tint
     return pg_report_view_figure($label, $figure, $icon, $tint, $note) + array('url' => $url, 'class' => $figure_class);
 };
 
+// The invoice list does not show a line of an opening balance.
+$overdue_url = pg_erp_overdue_list_url();
+
 $output_cards = array(
     $card(lang('Receivables'), erp_money_out($receivables['total_base']),
         erp_openings_card_note(lang(array('string' => '{var:1} open document(s)', 'vars' => $receivables['count'])), $receivables_opened),
@@ -66,7 +69,7 @@ $output_cards = array(
         'bi-arrow-up-right-circle', 'erp_aging.php?direction=purchase', '', 'rose'),
     $card(lang('Overdue receivables'), erp_money_out($receivables['overdue_base']),
         lang(array('string' => '{var:1} document(s) past due', 'vars' => $receivables['overdue_count'])),
-        'bi-exclamation-circle', 'erp_invoices.php?filter=overdue&direction=sales',
+        'bi-exclamation-circle', $overdue_url,
         ($receivables['overdue_count'] > 0) ? 'fg-danger' : '', 'amber'),
     $card(lang('Due within 7 days'), erp_money_out($receivables['due_soon_base']),
         lang(array('string' => '{var:1} document(s) fall due', 'vars' => $receivables['due_soon_count'])),
@@ -244,7 +247,9 @@ foreach (erp_aging_labelled($receivables['top']) as $account) {
                         <tr>
                             <th scope="row" class="text-wrap text-break"><a href="edit_erp_account.php?id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h($account['label']) . '</a>' . $held . '</th>
                             <td class="text-end text-nowrap fg-secondary" data-sort="' . (int) $account['oldest_days'] . '">' . h(lang(array('string' => '{var:1} day{suffix:1}', 'vars' => (int) $account['oldest_days'], 'suffix' => ((int) $account['oldest_days'] == 1) ? '' : 's'))) . '</td>
-                            <td class="text-end text-nowrap" data-sort="' . (int) $account['total'] . '"><a href="erp_invoices.php?filter=overdue&amp;direction=sales&amp;account_id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a></td>
+                            <td class="text-end text-nowrap" data-sort="' . (int) $account['total'] . '">' . (empty($account['lines'])
+                                ? '<a href="erp_invoices.php?filter=overdue&amp;direction=sales&amp;account_id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a>'
+                                : h(erp_money_out((int) $account['total']))) . '</td>
                         </tr>';
 }
 if ($output_top === '') {
@@ -502,7 +507,7 @@ echo pg_page_shell(array(
         </div>
         <div class="col-12 ' . ($can_see_cash ? 'lg:col-6 xl:col-4' : 'lg:col-6') . '">
             <section class="pg-card pg-report-frame h-100 mb-0">
-                ' . $frame_head(lang('Top overdue accounts'), 'erp_invoices.php?filter=overdue&amp;direction=sales', lang('Overdue')) . '
+                ' . $frame_head(lang('Top overdue accounts'), h($overdue_url), lang('Overdue')) . '
                 <div class="pg-report-frame-body">
                     <table class="pg-report-table" data-pg-sort>
                         <thead>

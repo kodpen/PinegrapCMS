@@ -17,6 +17,7 @@ description: The Workspace windows that make something (block windows, "Add a ta
 ## How does each window know it changed?
 - A block window calls `win.guard(reader)` once drawn: the reader returns what the window would hand over, and `modal()` adds the "Title" field's value where the window has the field (`win.titleField`, set by `titled()`: Checklist, Code block, or any window without the head).
 - The table and Calculation keep the title in the head's name; a rename runs `win.changed()` (`block-windows-frame.md`). The state is read when the window opens and again on each close; it asks only while they differ, so text typed and then removed is not a change.
+- A pasted table (`pasteTable()`, `options.fresh`) is in no text yet, so it is unsaved from the start (`win.guard(reader, true)`): its main button is on and a close asks (#23292). A blank grid is not.
 - The table's reader is `tableOut()`, the same text its main button writes (rows, columns, order, alignment, formulas). The checklist's counts every item, empty ones too, so an added, moved or ticked empty item is a change.
 - "Add a table": the choice, Name, "Start with" and the samples box, read after `pick()`.
 - "Write a note" under the document head: the Edit window's rule, unsaved from the first change on (a key in the box, a tool's block, a rename), asked with `cn_close_unsaved` (`write-note-window.md`). Without the head's script: a title or a text written, asked with `window_close_unsaved`.

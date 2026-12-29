@@ -855,7 +855,7 @@ function test_page_cache_ws_change_dirties()
 	// started change no translation yet, and a page's texts mark the pages when
 	// they are written. The maintenance page is asked for before a stored page
 	// is served.
-	$clean = array('maintenance_page', 'stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'channel', 'user', 'task', 'task_note', 'task_file', 'note',
+	$clean = array('maintenance_page', 'stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'erp_make', 'channel', 'user', 'task', 'task_note', 'task_file', 'note',
 		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card',
 		'table_row', 'flow_state', 'keeper_rhythm', 'plan_item', 'memory', 'mail_reply', 'mail_state', 'folder',
 		'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote', 'subscription',

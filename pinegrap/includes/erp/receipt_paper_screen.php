@@ -50,7 +50,11 @@ function erp_receipt_mail_posted(array $receipt, $user)
             unset($draft['to']);
         }
     } else {
-        $sent = erp_receipt_mail_send($id, $draft['to'], $draft['subject'], $draft['message'], (int) $user['id']);
+        // Sent once more after the first answer was lost: one e-mail.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+        $sent = pg_form_saved_once_answer('erp_receipt_mail', function () use ($id, $draft, $user) {
+            return erp_receipt_mail_send($id, $draft['to'], $draft['subject'], $draft['message'], (int) $user['id']);
+        });
         $result = array('success' => $sent['success'], 'text' => $sent['success'] ? lang('The paper was e-mailed.') : $sent['error'], 'field' => $sent['field']);
         $draft = $sent['success'] ? null : $draft;
     }
@@ -137,9 +141,10 @@ function erp_receipt_mail_card(array $paper, $user, $readonly, $hidden, array $l
         // a box presses the first one: a hidden plain submit takes that place.
         $address = pg_erp_account_address_html(pg_erp_account_address((int) $paper['receipt']['account_id']), pg_erp_account_address_may_use($user));
         $address = ($address === '') ? '' : '<div class="col-12"><button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>' . $address . '</div>';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
         $output_form = '
                     <form name="mail_form" action="erp_receipt.php" method="post" class="row g-3" data-erp-send-once>
-                        ' . $hidden . '
+                        ' . $hidden . pg_form_saved_once_field() . '
                         <input type="hidden" name="erp_action" value="mail" />
                         ' . $address . '
                         <div class="col-12 md:col-6">

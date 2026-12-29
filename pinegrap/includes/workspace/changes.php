@@ -1215,6 +1215,9 @@ function ws_change_types()
         $types += ws_ai_store_kinds();
     }
 
+    // Goods made from others, entered and undone (change_erp_make.php).
+    $types += ws_erp_make_kinds();
+
     // A menu item, a short link, a folder (ai_content_kinds.php).
     if (function_exists('ws_ai_content_kinds')) {
         $types += ws_ai_content_kinds();
@@ -3227,6 +3230,11 @@ function ws_change_record_name($type, $row, $kind = null)
         return ws_order_ref_label($row);
     }
 
+    // A make goes by its number, which no column holds.
+    if (($type === 'erp_make') && !empty($row['id']) && ws_erp_make_load()) {
+        return erp_make_number($row['id']);
+    }
+
     return mb_substr(implode(' ', $parts), 0, 120);
 }
 
@@ -3287,7 +3295,7 @@ function ws_change_viewer_from_row($row)
  */
 function ws_change_erp_types()
 {
-    return array('erp_account', 'erp_quote', 'erp_invoice');
+    return array('erp_account', 'erp_quote', 'erp_invoice', 'erp_make');
 }
 
 /**
@@ -3960,6 +3968,9 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 
         case 'erp_invoice':
             return ws_erp_invoice_check($action, $record, (array) $values, $viewer);
+
+        case 'erp_make':
+            return ws_erp_make_refusal($action, $record, (array) $values);
 
         case 'erp_quote':
             return ($action === 'create') ? ws_change_erp_quote_refusal($values) : ws_change_erp_quote_move_refusal($action, $record, (array) $values);
@@ -5571,7 +5582,7 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     // A base rate's tiers as money, a setting's zone or country by its name.
-    $setting = function_exists('ws_ai_setting_show') ? ws_ai_setting_show($type, $name, $value, $record_id) : null;
+    $setting = ($type === 'erp_make') ? ws_erp_make_show($name, $value) : (function_exists('ws_ai_setting_show') ? ws_ai_setting_show($type, $name, $value, $record_id) : null);
 
     if ($setting !== null) {
         return $setting;
@@ -10915,6 +10926,11 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
 
     $waiting_messages = (isset($set['start_time']) || isset($set['end_time']) || isset($set['all_day'])) ? pg_calendar_event_messages_waiting($id) : array();
 
+    // So do the door's entries of a series, which are kept by date number.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_checkins_moved.php');
+
+    $entered_days = pg_event_checkins_before($id);
+
     // The new times and the cancelled dates they clear are written together.
     $clears = ws_change_calendar_event_clears_dates($record, $values);
 
@@ -10963,6 +10979,7 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
     }
 
     pg_calendar_event_messages_follow($id, $waiting_messages);
+    pg_event_checkins_follow($id, $entered_days);
 
     // Those who may publish read in the bell that it waits, or no longer.
     pg_calendar_event_waits_saved($id, ws_change_event_saver($viewer));

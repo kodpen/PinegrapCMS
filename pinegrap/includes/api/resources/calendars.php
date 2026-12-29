@@ -1313,6 +1313,11 @@ function api_calendar_events_update($params) {
 
 		$waiting_messages = $moved ? pg_calendar_event_messages_waiting($id) : array();
 
+		// So do the door's entries of a series, which are kept by date number.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_checkins_moved.php');
+
+		$entered_days = pg_event_checkins_before($id);
+
 		$columns = array();
 
 		foreach ($set as $column => $value) {
@@ -1347,6 +1352,8 @@ function api_calendar_events_update($params) {
 	if (!empty($set)) {
 
 		pg_calendar_event_messages_follow($id, $waiting_messages);
+
+		pg_event_checkins_follow($id, $entered_days);
 
 	}
 

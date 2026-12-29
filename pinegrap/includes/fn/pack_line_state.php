@@ -532,6 +532,44 @@ function pg_pack_slip_parcel(array $items, array $states, array $pack, array $pa
 }
 
 /**
+ * A set's contents in the parcel a packing slip is for: the parts in this box,
+ * and those the slip names as still to come. A part that is neither went with
+ * another parcel. Pure.
+ *
+ * @param array $contents pg_pick_bundle_contents() of the line
+ * @param array $parts    units of each part in this parcel, by its place
+ * @param array $texts    what the slip says under each part, by its place
+ * @return array the contents that stand on the slip, by their place
+ */
+function pg_pack_slip_contents(array $contents, array $parts, array $texts)
+{
+    $out = array();
+
+    foreach ($contents as $index => $content) {
+        $content['units'] = (int) ($parts[$index] ?? 0);
+
+        if (($content['units'] > 0) || (($texts[$index] ?? '') !== '')) {
+            $out[$index] = $content;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The quantity a packing slip prints for a line. A parcel that holds parts of
+ * a set and no whole one prints a dash: its contents tell what is in it. Pure.
+ *
+ * @param int   $quantity whole units of the line in this parcel
+ * @param array $contents pg_pack_slip_contents(); empty for a line of its own
+ * @return string
+ */
+function pg_pack_slip_quantity($quantity, array $contents)
+{
+    return (((int) $quantity === 0) && array_sum(array_column($contents, 'units')) > 0) ? '–' : pg_format_number($quantity, 0);
+}
+
+/**
  * pg_pack_slip_parcel() of a stored address, and what the slip says under its
  * lines.
  *

@@ -1691,7 +1691,7 @@ function pg_event_tickets_order_mail($order_id, $order_number, $email_address, $
                 'order_number' => $order_number,
                 'count'        => (int) $count,
                 'url'          => $url,
-                'lines'        => pg_event_ticket_order_lines($order_id),
+                'lines'        => pg_event_ticket_order_lines($order_id, true),
             )),
         );
     }, true);
