@@ -16,6 +16,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_item_lists.php');
 
 function new_item_lists_test_run()
@@ -98,4 +99,52 @@ function test_new_product_comes_first_only_by_being_new()
 	pg_assert_same(0, $row['max'], 'a list that starts further down');
 	pg_assert_true($row['groups'], 'a list draws groups unless it is told not to');
 	pg_assert_same('"a", "b", "c" +2', pg_new_item_page_names(array('a', 'b', 'c', 'd', 'e')));
+}
+
+// The drawer opens the product it made and draws that product's own lines;
+// what the shop's lists do with a new one is known to the create alone, which
+// hands it on as an edit hands on its warnings.
+function test_new_product_made_in_the_workspace_drawer_is_told()
+{
+	$source = function ($file) {
+		return (string) pg_test_read_source(PG_FUNCTIONS_DIR . $file);
+	};
+	$save = pg_test_function_source('ws_quick_create_save');
+
+	pg_assert_contains("pg_new_item_text(\$id)", $save, 'the create asks the lists once the product is there');
+	pg_assert_contains("'warnings' => (\$taken !== '') ? array(\$taken) : array()", $save, 'and answers the sentence');
+	pg_assert_contains("'warnings'    => \$created['warnings'],", $source('/includes/workspace/actions.php'), 'the drawer is sent it');
+
+	$js = $source('/assets/js/workspace.js');
+	$functions = '';
+
+	foreach (array('openRecordNew', 'quickEditSaid') as $name) {
+		pg_assert_same(1, preg_match('/\n    function ' . $name . '\(.*?\n    }\n/s', $js, $found), $name . ' is in the script');
+		$functions .= $found[0];
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgnewitem');
+	file_put_contents($file, 'var opened = [], finish = null;'
+		. 'var node = function () { return { classList: { add: function () {} }, appendChild: function () {}, querySelector: node }; };'
+		. 'var offcanvas = node, clear = node, skeleton = node, el = node, showOffcanvas = node, t = String;'
+		. 'var api = function () { return { then: function (then) { then({}); return { catch: function () {} }; } }; };'
+		. 'var quickCreateSection = function (type, data, options, done) { finish = done; };'
+		. 'var openRecord = function (type, id, label, options) { opened.push([type, id, label, options.said]); };'
+		. $functions
+		. 'openRecordNew("product", {}); finish({ id: 7, name: "PLAN", warnings: ["Shown in place of X."] });'
+		. 'openRecordNew("contact", {}); finish({ id: 8, name: "Ada", warnings: [] });'
+		. 'console.log(JSON.stringify(opened));');
+	$out = array();
+	$code = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	if ($code === 127) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('product', 7, 'PLAN', array(array('text' => 'Shown in place of X.'))),
+		array('contact', 8, 'Ada', array()),
+	), json_decode(implode("\n", $out), true), 'the drawer of the new record opens with it: ' . implode("\n", $out));
 }
