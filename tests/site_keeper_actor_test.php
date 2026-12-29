@@ -68,8 +68,9 @@ function pg_schema_has($table) { return $table !== 'audit_log'; }
 function pg_config_text_save($name, $value) { $GLOBALS['out']['written']++; return true; }
 function db_value($sql) { return (strpos($sql, 'FROM config_text') !== false) ? $GLOBALS['kept'] : ((strpos($sql, 'MAX(user_id)') !== false) ? '3' : '1'); }
 function db($sql) { $GLOBALS['out']['written']++; return true; }
-function db_q($sql) { $GLOBALS['out']['sql'][] = $sql; return (strpos($sql, 'information_schema') !== false) ? 'columns' : null; }
-function mysqli_row($result) { static $rows = array(array('ws_flows', 'owner_id', 'int')); return array_shift($rows); }
+function db_q($sql) { $GLOBALS['out']['sql'][] = $sql; return (strpos($sql, 'information_schema') !== false) ? ((strpos($sql, 'information_schema.TABLES') !== false) ? 'tables' : 'columns') : null; }
+// The last column is a view's: only the tables' columns are asked.
+function mysqli_row($result) { static $rows = array('tables' => array(array('ws_flows')), 'columns' => array(array('ws_flows', 'owner_id', 'int'), array('flows_view', 'owner_id', 'int'))); return array_shift($rows[$result]); }
 PHP
 		. str_replace('mysqli_fetch_row(', 'mysqli_row(', preg_replace('/^<\?php/', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/user_number.php'))) . "\n" . <<<'PHP'
 pg_user_number_found();
