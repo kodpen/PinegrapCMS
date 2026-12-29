@@ -426,7 +426,7 @@ function pg_booking_resource_rows($resource_ids, $from, $until, $service, $excep
     $after = isset($service['buffer_after']) ? (int) $service['buffer_after'] * 60 : 0;
 
     return (array) db_items(
-        "SELECT booking_resource_uses.resource_id, bookings.id AS booking_id, bookings.service_id, bookings.staff_id, bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until,
+        "SELECT booking_resource_uses.resource_id, bookings.id AS booking_id, bookings.service_id, bookings.staff_id, bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until, bookings.slot_at,
             COALESCE(booking_services.buffer_before, 0) AS buffer_before,
             COALESCE(booking_services.buffer_after, 0) AS buffer_after
         FROM booking_resource_uses

@@ -2454,6 +2454,7 @@
     "Send flowers": "Çiçek gönder",
     "Send for approval": "Onaya gönder",
     "Send for review": "İncelemeye gönder",
+    "Send free_rest only with the status done.": "free_rest yalnızca done durumuyla gönderilir.",
     "Send from 1 to {var:1} steps.": "1 ile {var:1} arasında adım gönderin.",
     "Send hashes or all, not both.": "hashes ya da all gönderin, ikisini birden değil.",
     "Send her your own old silver with your order and she will tell you what it can become.": "Siparişinizle birlikte kendi eski gümüşünüzü gönderin, size neye dönüşebileceğini söylesin.",
