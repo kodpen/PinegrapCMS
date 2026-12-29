@@ -168,6 +168,7 @@ function erp_order_flow_state($order_id)
             " . (erp_invoiced_outside_ready() ? 'erp_invoiced_outside' : '0 AS erp_invoiced_outside') . ",
             " . (pg_schema_has('orders', 'follows_kind') ? 'follows_kind' : "'' AS follows_kind") . ",
             payment_method, transaction_id, refunded_amount, refund_status, tax,
+            " . erp_order_flow_gift_refunded_sql(pg_schema_has('order_refunds', 'refund_type')) . " AS refunded_gift_card,
             billing_company, billing_first_name, billing_last_name, billing_address_1, billing_address_2,
             billing_city, billing_state, billing_zip_code, billing_country, billing_email_address, billing_phone_number
         FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
@@ -524,7 +525,7 @@ function erp_order_flow_state($order_id)
     // either has happened, the card adds the two steps that put the books
     // right - the document, then the money - each a click, prefilled.
     $cancelled = ((string) $order['status'] === 'cancelled');
-    $refunded = (int) ($order['refunded_amount'] ?? 0);
+    $refunded = erp_order_flow_refunded($order);
 
     if (($cancelled || ($refunded > 0)) && is_array($invoice_row) && ((string) $invoice_row['status'] !== 'draft')) {
         foreach (erp_order_flow_reverse_steps($order, $invoice_row, $account, $provider_label) as $key => $reverse_step) {
@@ -645,6 +646,33 @@ function erp_order_flow_invoice_row($order)
 }
 
 /**
+ * What returns gave back of the part a gift card or store credit paid, in
+ * minor units. orders.refunded_amount holds payment money alone.
+ *
+ * @param bool $ready order_refunds.refund_type exists
+ * @return string SQL expression over the orders row
+ */
+function erp_order_flow_gift_refunded_sql($ready)
+{
+    return $ready
+        ? "(SELECT COALESCE(SUM(order_refunds.amount_cents), 0) FROM order_refunds WHERE order_refunds.order_id = orders.id AND order_refunds.refund_type = 'return_gift_card')"
+        : '0';
+}
+
+/**
+ * Everything given back of an order: the payment money and the gift card
+ * part. The invoice carries both, so its return invoices are measured
+ * against both. Pure.
+ *
+ * @param array $order refunded_amount, refunded_gift_card
+ * @return int minor units
+ */
+function erp_order_flow_refunded($order)
+{
+    return max(0, (int) ($order['refunded_amount'] ?? 0)) + max(0, (int) ($order['refunded_gift_card'] ?? 0));
+}
+
+/**
  * Whether the returns raised against an invoice have taken all of it back.
  *
  * Measured in money: the returns that stand give back the invoice's total.
@@ -687,7 +715,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     $currency = strtoupper(trim((string) $invoice['currency']));
     $returned = erp_invoice_returned_total($invoice_id);
     $grand = (int) $invoice['grand_total'];
-    $refunded = (int) ($order['refunded_amount'] ?? 0);
+    $refunded = erp_order_flow_refunded($order);
     $steps = array();
 
     // ------------------------------------------------------ the document
@@ -848,7 +876,7 @@ function erp_order_flow_refund_uncovered($order_id, $refunded, $returned)
  * (erp_order_invoice_currency()): printed with the home currency's symbol, a
  * refund of 25.00 EUR read as 25.00 in the home currency.
  *
- * @param int    $refunded  orders.refunded_amount
+ * @param int    $refunded  erp_order_flow_refunded()
  * @param int    $returned  What the invoice's returns give back (erp_invoice_returned_total())
  * @param string $currency  The invoice's currency
  * @return string
