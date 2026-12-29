@@ -103,3 +103,23 @@ function test_panel_place_names_e_document_card()
 
 	pg_assert_same(array(), panel_place_names_test_holders(array('card of the commerce settings', 'e-Document card')));
 }
+
+// Currencies and zones are lists of the Shipping menu; the return period is
+// on the Store card. No menu is called Commerce.
+function test_panel_place_names_shop_lists()
+{
+	panel_place_names_test_texts(array(
+		array('includes/fn/base_move_door.php', 'This shop has orders or balances, so a change of the base currency is asked about first. In Shipping › All Currencies open the currency, switch Base on and save it there.', 'Nakliye › Tüm Para Birimleri'),
+		array('includes/settings/prep.php', 'Add the currencies you invoice in under Shipping › All Currencies first.', 'Nakliye › Tüm Para Birimleri'),
+		array('includes/fn/store_zones.php', 'A zone that names the buyer\'s state still comes first. To keep a zone to some states, choose them in the zone (Shipping › All Tax Zones, All Shipping Zones).', 'Nakliye › Tüm Vergi Bölgeleri, Tüm Nakliye Bölgeleri'),
+		array('includes/fn/system_status.php', 'The return period search engines are told, and who pays for sending goods back, have not been saved in their new place. So buyers still have 14 days and are told nothing of the cost. Check both in Site Settings › Ecommerce › Store and save: they count from then on.', 'Site Ayarları › E-Ticaret › Mağaza'),
+	));
+
+	$menu = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+
+	foreach (array('view_currencies.php', 'view_tax_zones.php', 'view_zones.php') as $screen) {
+		pg_assert_same(1, preg_match("~\\\$menu_items\\[15\\]\\['data-bs-content'\\] \\.= '<a href=[^\\n]*/" . preg_quote($screen, '~') . "~", $menu), $screen . ' is in the Shipping menu');
+	}
+
+	pg_assert_same(array(), panel_place_names_test_holders(array('Commerce › ', 'E-Commerce >')));
+}
