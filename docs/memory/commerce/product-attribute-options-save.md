@@ -33,7 +33,8 @@ stored options is inserted as a new option. A removed option loses its
 options you removed are on …"): they stay on sale and nobody can pick them in
 their set any more; the counts come from
 `pg_product_attribute_form_option_products()`. The API does not ask. The Site Log line names the new name, `old → new` when it changed
-(#5454).
+(#5454). Settings and options are one transaction: when the database refuses
+a statement nothing is changed and the screen says so (#23443).
 
 ## How does the list show long names?
 

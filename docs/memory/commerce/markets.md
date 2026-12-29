@@ -25,6 +25,7 @@ module: markets
 - A country another market holds: the error names it and its market, nothing is written (`pg_market_country_conflicts()`); it is taken out of the other market first.
 - A changed currency while products carry a fixed price in the market: `market-currency-change.md`.
 - Delete while an order names the market (`pg_market_order_count()`): it is switched off instead.
+- The database refuses the countries or the delete: the market keeps the countries it had and the drawer says so (`pg_store_links_write()`, `pg_market_delete()` in one statement; #23443). Before, the countries were gone and the screen said saved.
 
 ## What does a site without a market do?
 - Exactly what it did: the site reads only enabled markets (`market-site-prices.md`). The map and its rules: `markets-overview.md`.
