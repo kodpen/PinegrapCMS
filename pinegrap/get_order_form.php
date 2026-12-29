@@ -481,7 +481,7 @@ function get_order_form($properties) {
                     }
                     
                     // set label for option for product in pick list
-                    $label = h($product['short_description']) . (in_array((int) $product['id'], $amount['ids'], true) ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'plain_text') . ')');
+                    $label = h(pg_tr_data_text((string) $product['short_description'])) . (in_array((int) $product['id'], $amount['ids'], true) ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'plain_text') . ')');
                     
                     // if inventory is enabled for the product,
                     // and the product is out of stock,
@@ -495,7 +495,7 @@ function get_order_form($properties) {
                         && ($product['out_of_stock_message'] != '')
                         && ($product['out_of_stock_message'] != '<p></p>')
                     ) {
-                        $message = trim(convert_html_to_text($product['out_of_stock_message']));
+                        $message = (string) pg_tr_data_text(trim(convert_html_to_text($product['out_of_stock_message'])));
                         
                         // if the message is longer than 50 characters, then truncate it
                         if (mb_strlen($message) > 50) {
@@ -946,7 +946,7 @@ function get_order_form($properties) {
                 }
                 
                 // set label for option for product in pick list
-                $label = h($product['short_description']) . (in_array((int) $product['id'], $amount['ids'], true) ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'plain_text') . ')');
+                $label = h(pg_tr_data_text((string) $product['short_description'])) . (in_array((int) $product['id'], $amount['ids'], true) ? '' : ' (' . pg_product_price_output($product['id'], $product['price'], $discounted, $discounted_price, 'plain_text') . ')');
                 
                 // if inventory is enabled for the product,
                 // and the product is out of stock,
@@ -960,7 +960,7 @@ function get_order_form($properties) {
                     && ($product['out_of_stock_message'] != '')
                     && ($product['out_of_stock_message'] != '<p></p>')
                 ) {
-                    $message = trim(convert_html_to_text($product['out_of_stock_message']));
+                    $message = (string) pg_tr_data_text(trim(convert_html_to_text($product['out_of_stock_message'])));
                     
                     // if the message is longer than 50 characters, then truncate it
                     if (mb_strlen($message) > 50) {

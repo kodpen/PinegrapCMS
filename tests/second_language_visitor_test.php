@@ -148,3 +148,23 @@ function test_second_language_visitor_a_redirect_of_a_page_keeps_the_language()
 
 	pg_assert_same(1, count(second_language_visitor_lines('includes/fn/widgets.php', '$login_url = _pg_sw_page_base() . encode_url_path($login_page_name);')), 'the sign-in page the account widget names');
 }
+
+// A pick list joins the product's name with its price and its out-of-stock
+// words, so the page's own translation never meets either of them alone.
+function test_second_language_visitor_a_pick_list_offers_the_product_in_the_language()
+{
+	$places = array(
+		'get_catalog_detail.php'             => 2,
+		'get_order_form.php'                 => 2,
+		'get_express_order.php'              => 2,
+		'get_shopping_cart.php'              => 2,
+		'includes/fn/widgets_order_form.php' => 1,
+		'includes/fn/widgets_cart.php'       => 1);
+
+	foreach ($places as $file => $count) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same($count, preg_match_all("~(?:label|\\['description'\\]|text) = (?:\\(string\\) ?)?(?:h\\()?(?:pg_product_pair_name\\([^,]+, )?pg_tr_data_text\\([^\n]*short_description~", $source), $file . ': the name');
+		pg_assert_same($count, preg_match_all('~= \(string\) ?pg_tr_data_text\((?:trim\(convert_html_to_text|\$oos\))~', $source), $file . ': the out-of-stock words');
+	}
+}

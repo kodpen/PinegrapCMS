@@ -5730,7 +5730,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
 
         // Label: name - description (price), plus the out-of-stock line when
         // there is one. Same composition legacy used.
-        $text = pg_product_pair_name($r['name'], $r['short_description']);
+        $text = pg_product_pair_name($r['name'], pg_tr_data_text((string)$r['short_description']));
         if ($selection_type != 'donation' && function_exists('prepare_price_for_output')) {
             $has_disc = isset($discounted[$id]);
             $text .= ' (' . pg_product_price_output($id, $r['price'], $has_disc, $has_disc ? $discounted[$id] : '', 'plain_text') . ')';
@@ -5738,6 +5738,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
         if (($r['inventory'] == 1) && ($r['inventory_quantity'] == 0)
             && ((string)$r['out_of_stock_message'] !== '') && ((string)$r['out_of_stock_message'] !== '<p></p>')) {
             $oos = trim(function_exists('convert_html_to_text') ? convert_html_to_text($r['out_of_stock_message']) : strip_tags($r['out_of_stock_message']));
+            $oos = (string)pg_tr_data_text($oos);
             if (mb_strlen($oos) > 50) $oos = mb_substr($oos, 0, 50) . '...';
             $text .= ' - ' . $oos;
         }

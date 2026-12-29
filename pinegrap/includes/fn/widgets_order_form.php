@@ -783,11 +783,11 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
         $labels = array();
         $skus = array();
         foreach ($products as $p) {
-            $label = pg_product_store_name($p['short_description'], $p['name']);
+            $label = (string)pg_tr_data_text(pg_product_store_name($p['short_description'], $p['name']));
             if (!in_array((int)$p['id'], $amount['ids'], true)) {
                 $label .= ' (' . pg_product_price_output($p['id'], $p['price'], isset($discounted[$p['id']]), isset($discounted[$p['id']]) ? $discounted[$p['id']] : '', 'plain_text') . ')';
             }
-            $message = trim(convert_html_to_text((string)$p['out_of_stock_message']));
+            $message = (string)pg_tr_data_text(trim(convert_html_to_text((string)$p['out_of_stock_message'])));
             if (!$p['available'] && $message !== '') {
                 $label .= ' - ' . (mb_strlen($message) > 50 ? mb_substr($message, 0, 50) . '...' : $message);
             }
