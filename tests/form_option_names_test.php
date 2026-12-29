@@ -86,8 +86,7 @@ function test_option_names_every_writer_of_options_is_known()
 	foreach (array('includes/fn/custom_form.php' => 'pg_cf_write_field_options', 'includes/forms/field_form.php' => 'pg_field_form_save_options') as $file => $function) {
 		$text = $body($file, $function);
 		$call = strpos($text, 'pg_cf_save_option_names(');
-		$writes = strpos($text, ($function === 'pg_cf_write_field_options') ? 'DELETE FROM form_field_options' : 'pg_form_field_choices_replace(');
-		pg_assert_true(($call !== false) && ($call < $writes), $function . '() keeps the names before the options go');
+		pg_assert_true(($call !== false) && ($call < strpos($text, 'pg_form_field_choices_replace(')), $function . '() keeps the names before the options go');
 	}
 
 	pg_assert_contains('pg_cf_option_notes()', (string) file_get_contents($root . '/includes/designer_screen.php'), 'the designer says it');
