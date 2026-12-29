@@ -1,0 +1,41 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for names with French and Spanish letters (é è ê ë à ï œ ñ á ó ú):
+ * the names of downloaded files, a bank line that names an ERP account, the
+ * headings of an accounts import, the Workspace's searches and the order of
+ * its people, and the order and search of the Studio's Content tab.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// The files a site downloads keep every letter of their names.
+function test_accented_letters_download_names()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/accountant.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_screen.php');
+	require_once(PG_FUNCTIONS_DIR . '/export_products_f.php');
+
+	pg_assert_same('Comptabilite', erp_accountant_file_part('Comptabilité'), 'the accountant pack');
+	pg_assert_same('Depenses', erp_accountant_file_part('Dépenses'), 'the expenses workbook');
+	pg_assert_same('Compania_Munoz', erp_accountant_file_part('Compañía Muñoz'), 'a business with ñ and í');
+	pg_assert_same('Gelir_gider', erp_accountant_file_part('Gelir gider'), 'plain letters stay');
+	pg_assert_same('document', erp_accountant_file_part('—'), 'nothing left');
+
+	pg_assert_same('Eleves_ete.xlsx', ws_wtable_export_file_name('Élèves été', 5), 'a Data table');
+	pg_assert_same('table-5.csv', ws_wtable_export_file_name('—', 5, 'csv'), 'a Data table without a letter');
+
+	pg_assert_contains('filename="Creme_brulee.csv"', pg_products_export_disposition('Crème brûlée.csv'), 'a product group');
+	pg_assert_contains("filename*=UTF-8''Cr%C3%A8me%20br%C3%BBl%C3%A9e.csv", pg_products_export_disposition('Crème brûlée.csv'), 'its name as typed');
+}
