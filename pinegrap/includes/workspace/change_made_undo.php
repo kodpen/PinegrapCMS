@@ -116,14 +116,20 @@ function ws_made_undo_signs($type, $record)
 
     $add('user', $record['completed_by'] ?? 0, $record['completed_at'] ?? 0);
 
+    // Handed to an assistant or an application, which works on it from there.
+    if ((string) ($record['delegate'] ?? '') !== '') {
+        $add('user', $record['delegated_by'] ?? 0, $record['delegated_at'] ?? 0);
+    }
+
     // Each place a person works on a task at: its notes, time, checklist,
-    // people, links and steps.
+    // people, links, repeat and steps.
     foreach (array(
         'ws_task_notes'     => "SELECT sender_kind AS kind, sender_id AS who, created_at AS at FROM ws_task_notes WHERE task_id = '" . $id . "' AND deleted_at = 0",
         'ws_task_time'      => "SELECT 'user' AS kind, user_id AS who, created_at AS at FROM ws_task_time WHERE task_id = '" . $id . "'",
         'ws_task_checks'    => "SELECT 'user' AS kind, user_id AS who, updated_at AS at FROM ws_task_checks WHERE task_id = '" . $id . "'",
         'ws_task_assignees' => "SELECT 'user' AS kind, assigned_by AS who, assigned_at AS at FROM ws_task_assignees WHERE task_id = '" . $id . "'",
         'ws_task_links'     => "SELECT 'user' AS kind, created_by AS who, created_at AS at FROM ws_task_links WHERE task_id = '" . $id . "' OR blocked_by_task_id = '" . $id . "'",
+        'ws_task_recurrences' => "SELECT 'user' AS kind, created_by AS who, created_at AS at FROM ws_task_recurrences WHERE id = '" . (int) ($record['recurrence_id'] ?? 0) . "'",
     ) as $table => $sql) {
         foreach (pg_schema_has($table) ? (array) db_items($sql) : array() as $row) {
             $add($row['kind'], $row['who'], $row['at']);
