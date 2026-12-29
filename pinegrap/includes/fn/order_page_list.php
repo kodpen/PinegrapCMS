@@ -505,15 +505,98 @@ function pg_order_page_list_sort_default()
     return array('sort' => 'order_date', 'order' => 'desc');
 }
 
+/** A first and a last name as one text, as SQL; '' for none. */
+function pg_order_page_list_name_sql($first, $last)
+{
+    return 'TRIM(CONCAT(TRIM(COALESCE(' . $first . ", '')), ' ', TRIM(COALESCE(" . $last . ", ''))))";
+}
+
+/** The customer the order itself names, as SQL: the name, else the company; NULL for none. */
+function pg_order_page_list_order_name_sql()
+{
+    return 'COALESCE(NULLIF(' . pg_order_page_list_name_sql('orders.billing_first_name', 'orders.billing_last_name') . ", ''), NULLIF(TRIM(orders.billing_company), ''))";
+}
+
 /** The Customer cell's text as SQL (pg_order_list_customer_text()). */
 function pg_order_page_list_customer_sql()
 {
-    $name = function ($first, $last) {
-        return 'TRIM(CONCAT(TRIM(COALESCE(' . $first . ", '')), ' ', TRIM(COALESCE(" . $last . ", ''))))";
-    };
+    return 'COALESCE(' . pg_order_page_list_order_name_sql() . ', ' . pg_order_page_list_name_sql('contacts.first_name', 'contacts.last_name') . ')';
+}
 
-    return 'COALESCE(NULLIF(' . $name('orders.billing_first_name', 'orders.billing_last_name') . ", ''), NULLIF(TRIM(orders.billing_company), ''), "
-        . $name('contacts.first_name', 'contacts.last_name') . ')';
+/** The search columns that stand in other tables than the order's, looked up order by order. */
+function pg_order_page_list_search_looked_up()
+{
+    return array(
+        pg_name_search_column(pg_order_page_list_customer_sql()),
+        // The product the Products cell names: the first line's.
+        "(SELECT " . pg_order_line_name_sql('line', 'line_product') . " FROM order_items AS line LEFT JOIN products AS line_product ON line_product.id = line.product_id"
+            . ' WHERE line.order_id = orders.id' . pg_order_item_active_sql('line') . ' ORDER BY line.id LIMIT 1)',
+        pg_name_search_column('user.user_username'),
+        // The parcels' numbers, which a carrier's list and a customer's call
+        // name; the Action cell opens them.
+        '(SELECT GROUP_CONCAT(sent_parcel.number) FROM shipping_tracking_numbers AS sent_parcel WHERE sent_parcel.order_id = orders.id)',
+        'contacts.member_id',
+    );
+}
+
+/**
+ * The same cells as pg_order_page_list_search_looked_up(), and the same
+ * orders for a word, with each table read once: the matching contacts, users,
+ * lines and parcels first, then their orders. Its time does not follow the
+ * period, so it serves the long ones (pg_order_list_from_lines()).
+ *
+ * @return array pg_list_search_where() columns
+ */
+function pg_order_page_list_search_tables()
+{
+    $order_name = pg_order_page_list_order_name_sql();
+
+    // The product the Products cell names is the first line's, by
+    // pg_order_line_name_sql(): the stored title, else the product's name of
+    // today, else the line's code. One column for each, so a product's name is
+    // looked for among the products and not again for every line.
+    $active = pg_order_item_active_sql('line');
+    $first = 'NOT EXISTS (SELECT 1 FROM order_items AS earlier WHERE earlier.order_id = line.order_id AND earlier.id < line.id' . pg_order_item_active_sql('earlier') . ')';
+    $titled = pg_order_line_title_ready();
+    $untitled = $titled ? " AND NULLIF(line.product_title, '') IS NULL" : '';
+    $lines = array();
+
+    if ($titled) {
+        $lines[] = array(
+            'expr' => "NULLIF(line.product_title, '')",
+            'in' => 'orders.id IN (SELECT line.order_id FROM order_items AS line WHERE 1 = 1' . $active,
+            'and' => $first,
+        );
+    }
+
+    $lines[] = array(
+        'expr' => "NULLIF(line_product.short_description, '')",
+        // Grouped in a table of its own: joined straight into the IN, the
+        // database looks the line and its product up for every order.
+        'in' => 'orders.id IN (SELECT named.order_id FROM (SELECT line.order_id FROM products AS line_product INNER JOIN order_items AS line ON line.product_id = line_product.id WHERE 1 = 1' . $untitled . $active,
+        'and' => $first . ' GROUP BY line.order_id) AS named',
+    );
+    $lines[] = array(
+        'expr' => 'line.product_name',
+        'in' => 'orders.id IN (SELECT line.order_id FROM order_items AS line WHERE 1 = 1' . $untitled . $active,
+        'and' => "NOT EXISTS (SELECT 1 FROM products AS line_product WHERE line_product.id = line.product_id AND NULLIF(line_product.short_description, '') IS NOT NULL) AND " . $first,
+    );
+
+    return array_merge(array(
+        pg_name_search_column($order_name),
+        // The contact's name shows only on an order without a name of its own.
+        pg_name_search_column(pg_order_page_list_name_sql('search_contact.first_name', 'search_contact.last_name'),
+            '(' . $order_name . ') IS NULL AND orders.contact_id IN (SELECT search_contact.id FROM contacts AS search_contact WHERE 1 = 1'),
+        array(
+            'expr' => 'member.member_id',
+            'in' => 'orders.contact_id IN (SELECT member.id FROM contacts AS member WHERE 1 = 1',
+        ),
+        pg_name_search_column('search_user.user_username', 'orders.user_id IN (SELECT search_user.user_id FROM user AS search_user WHERE 1 = 1'),
+        array(
+            'expr' => 'sent_parcel.number',
+            'in' => 'orders.id IN (SELECT sent_parcel.order_id FROM (SELECT parcel.order_id, GROUP_CONCAT(parcel.number) AS number FROM shipping_tracking_numbers AS parcel GROUP BY parcel.order_id) AS sent_parcel WHERE 1 = 1',
+        ),
+    ), $lines);
 }
 
 /**
@@ -734,27 +817,59 @@ function pg_order_page_list_date_sql($start, $stop)
     return 'CONCAT(' . implode(', ', $parts) . ')';
 }
 
+/**
+ * Whether the Order Date cell may hold a search word: false when the word has
+ * more letters or more digits in a row than any date, whose day, month and
+ * year stand apart. LIKE compares letter by letter, so no spelling of a longer
+ * run matches; ss is counted as one, since the search also tries it as ß.
+ * Pure.
+ *
+ * @param string   $term
+ * @param string[] $months the short month names
+ * @return bool true when in doubt
+ */
+function pg_order_page_list_date_can_hold($term, array $months)
+{
+    $longest = max(4, max(array_map(function ($month) {
+        return mb_strlen((string) $month, 'UTF-8');
+    }, $months)));
+    $term = str_ireplace('ss', 's', (string) $term);
+
+    return preg_match('/[a-z]{' . ($longest + 1) . '}|[0-9]{' . ($longest + 1) . '}/i', $term) !== 1;
+}
+
 /** What the search reads: the cells as they are shown, hidden columns too. */
 function pg_order_page_list_search(array $filter)
 {
     $separators = pg_number_separators();
     $symbol = defined('BASE_CURRENCY_SYMBOL') ? html_entity_decode((string) BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
     $amount = 'FORMAT(' . pg_order_page_list_amount_sql() . ' / 100, 2)';
+    // The cells that stand in other tables: over a short period looked up for
+    // each of its few orders, over a long one found in their tables first.
+    // Asked with the first word, as most openings of the list search nothing.
+    $long = null;
+    $if_long = function ($answer) use (&$long, $filter) {
+        return function () use (&$long, $filter, $answer) {
+            if ($long === null) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_figures.php');
+                $long = pg_order_list_from_lines($filter);
+            }
+
+            return $long === $answer;
+        };
+    };
     $columns = array(
         'orders.order_number',
-        pg_name_search_column(pg_order_page_list_customer_sql()),
         pg_name_search_column('orders.billing_first_name'),
         pg_name_search_column('orders.billing_last_name'),
-        // The product the Products cell names: the first line's.
-        "(SELECT " . pg_order_line_name_sql('line', 'line_product') . " FROM order_items AS line LEFT JOIN products AS line_product ON line_product.id = line.product_id"
-            . ' WHERE line.order_id = orders.id' . pg_order_item_active_sql('line') . ' ORDER BY line.id LIMIT 1)',
-        pg_name_search_column('user.user_username'),
         'orders.tracking_code',
-        // The parcels' numbers, which a carrier's list and a customer's call
-        // name; the Action cell opens them.
-        '(SELECT GROUP_CONCAT(sent_parcel.number) FROM shipping_tracking_numbers AS sent_parcel WHERE sent_parcel.order_id = orders.id)',
-        'contacts.member_id',
-        pg_order_page_list_date_sql($filter['start'], $filter['stop']),
+        // Working the date out is the dearest part of the order's own cells.
+        array(
+            'expr' => pg_order_page_list_date_sql($filter['start'], $filter['stop']),
+            'can' => function ($term) {
+                return pg_order_page_list_date_can_hold($term, pg_short_month_names());
+            },
+        ),
         array(
             'expr' => ($separators['thousands'] === '') ? 'REPLACE(' . $amount . ", ',', '')" : $amount,
             'term' => function ($term) use ($separators, $symbol) {
@@ -762,6 +877,14 @@ function pg_order_page_list_search(array $filter)
             },
         ),
     );
+
+    foreach (pg_order_page_list_search_looked_up() as $column) {
+        $columns[] = (is_array($column) ? $column : array('expr' => $column)) + array('can' => $if_long(false));
+    }
+
+    foreach (pg_order_page_list_search_tables() as $column) {
+        $columns[] = $column + array('can' => $if_long(true));
+    }
 
     if (AFFILIATE_PROGRAM == true) {
         $columns[] = 'orders.affiliate_code';
