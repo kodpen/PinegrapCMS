@@ -18,3 +18,6 @@ description: Bug hunt of the calendar subscription address and the calendars it 
 
 ## How does a rule that ends on a day end?
 - `ws_personal_ical_until()` (#22477): a DATE in UNTIL for an event with a time counts to the end of that day, and an UNTIL without a zone is in the zone of the event's start. Before, the occurrence of the last day itself was missing.
+
+## In which time is an event with a rule written?
+- The site's clock time, no zone (`ws_ics_event()`, #23143); every other time is UTC. A rule counts its days from DTSTART: in UTC a yearly item at 00:30 in Istanbul repeated on the day before.

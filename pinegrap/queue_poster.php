@@ -47,7 +47,7 @@ echo '<!DOCTYPE html>
 <meta name="robots" content="noindex, nofollow">
 <title>' . h(lang('QR poster') . ' · ' . $poster_place['name']) . '</title>
 <style>
-@page { size: A4; margin: 15mm; }
+@page { size: ' . pg_paper_size() . '; margin: 15mm; }
 body { margin: 0; font-family: system-ui, sans-serif; color: #111; background: #fff; text-align: center; }
 .poster { max-width: 170mm; margin: 0 auto; padding: 10mm 4mm; }
 .poster-site { margin: 0; font-size: 14pt; color: #555; }

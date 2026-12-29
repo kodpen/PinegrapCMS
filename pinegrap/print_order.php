@@ -1700,18 +1700,20 @@ $output_print_payment =
 // screen reads, the receipts written against its invoice.
 if (((string) $order_type === 'local') && ($status != 'incomplete')) {
     list($counter_receipts, $counter_rounding) = pg_order_view_counter_receipts($order_invoice_id, $id);
+    $counter_returned = pg_order_erp_returned($id);
     $counter_payment = pg_order_view_counter_payment(array(
         'erp' => (bool) ERP_ENABLED,
         'rounding' => $counter_rounding,
         'receipts' => $counter_receipts,
         'total' => $total_cents,
+        'returned' => $counter_returned,
         'cancelled' => ($status == 'cancelled'),
         'paid_now' => $order_paid_at_till,
     ));
     $output_print_payment = pg_order_print_counter_payment(
         $counter_payment,
         $counter_receipts,
-        $total_cents - (int) $counter_payment['paid'] - pg_order_erp_returned($id),
+        $total_cents - (int) $counter_payment['paid'] - $counter_returned,
         function ($cents) use ($order_amount) {
             return $order_amount($cents / 100);
         }
@@ -1759,7 +1761,7 @@ output_header_secure(
 </script>
 <style>@layer custom {
 @media print {
-    @page { size: A4 portrait; margin: 8mm 12mm; }
+    @page { size: ' . pg_paper_size() . ' portrait; margin: 8mm 12mm; }
     /* An item row, the shipping card of a recipient and the totals never split
        between two sheets; the heading row of an item table repeats on each. */
     tr, .print-order-shipping-card, .print-order-totals { break-inside: avoid; }

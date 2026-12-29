@@ -13,6 +13,7 @@ module: booking_messages
 - The four built-in SMS texts (confirmed, reminder, moved or handed over, cancelled): `built_in` values of `pg_sms_message_text()`, read only while the event's own text is empty.
 - The subject of the confirmation mail Publish makes (`pg_booking_mail_subject()`), known by its wording in any shipped language. Its body greets the person already.
 - The title (SUMMARY) of the .ics, attached and downloaded; UID and SEQUENCE stay.
+- The booking's own page (`booking_manage.php`), in the Service row, and My Account's bookings (#23053): there each of a member's bookings names whom it is for once they are in more than one name, past ones too, whatever address they carry (`pg_booking_customer_persons()`). Before, a parent changed or cancelled the wrong child's lesson.
 - A new request tells the customer nothing; no WhatsApp template is sent for bookings; the staff's bell line names the customer already.
 
 ## What is "another booking ahead"?

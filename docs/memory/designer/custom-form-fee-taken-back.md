@@ -19,8 +19,10 @@ module: form_payments
 - An order deleted before #21309 left no such row: its record still reads by `forms.paid_at`.
 - The rule needs no check for `config_text`: its migration step comes before the fee columns.
 
-## Why does the rule call nothing else?
-- `get_file.php` reads it without `functions.php` (`includes/record_files.php`), so the total is written out in it, not taken from `pg_order_payment_settled_sql()`.
+## Which rule may `get_file.php` ask?
+- `pg_form_payment_ended_sql()` calls the refund rule and through it `ecommerce.php`, `card_charge.php` and `transfer_payment_known.php`; it runs only where `functions.php` is loaded.
+- `get_file.php` has none of them: `includes/record_files.php` asks `pg_form_payment_stands_sql()`, the same answer (paid, or not) written out with no call. Before #23170 a file on a page filtered by Paid ended in "Call to undefined function" (500).
+- Change both together: `tests/order_refund_state_test.php` runs them on the same records.
 
 ## What does it cost?
 - 20,000 records with a fee (sandbox, MariaDB): a page of 100 rows 0.8 to 0.9 ms; the Unpaid count 8 to 89 ms, as each fee's order is now asked; the Paid field over all unchanged, about 70 ms (confirmed 1, 2026-12-26).

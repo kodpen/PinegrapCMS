@@ -6,7 +6,7 @@ module: volunteer_certificate
 
 ## Where is it?
 - Rules and store: `includes/fn/volunteer_certificate.php`, pure parts tested in `tests/volunteer_certificate_test.php`. Page: root `volunteer_certificate.php`, in `waf_sensitive_scripts()`, no-store, noindex, no referrer, no frame, the volunteer page's throttle (`pg_volunteer_page_throttled()`). Built in step VS7 (`volunteer-shifts.md`).
-- Drawn in `certificate.php`'s look (`assets/css/certificate.css`, one A4 landscape page, "Print or save as PDF"); no PDF is made on the server (`commerce/course-certificate.md`).
+- Drawn in `certificate.php`'s look (`assets/css/certificate.css`, one landscape page, A4 or Letter by the country (`pg_paper_size()`), "Print or save as PDF"); no PDF is made on the server (`commerce/course-certificate.md`).
 
 ## Who opens a certificate?
 - `?p=<volunteer>&from=&to=`: only a profile this browser holds: a signed link opened here and still live (`pg_volunteer_session_ids()`, `core/volunteer-link-session.md`) or the signed-in member's own (`pg_volunteer_account_ids()`); a left volunteer gets the "link cannot be used" card.

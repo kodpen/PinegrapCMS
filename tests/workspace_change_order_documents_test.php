@@ -312,7 +312,9 @@ function erp_stock_fraction_warnings($id) { return array(); }
 function erp_returnable_lines($id) { return array(array('id' => 1, 'line_total' => 500, 'remaining_qty' => '2.000'), array('id' => 2, 'line_total' => -100, 'remaining_qty' => '1.000')); }
 function erp_invoice_return($data) { $GLOBALS['sent'][] = $data; return array('success' => true, 'invoice_id' => 12, 'full_number' => 'R1', 'error' => ''); }
 $sent = array();
-require $pg_dir . '/includes/erp/order_flow_returns.php';
+define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/includes/erp/order_flow.php';
+require_once $pg_dir . '/includes/erp/order_flow_returns.php';
 $state = array('order' => array('status' => 'complete', 'refunded_amount' => 300), 'invoice' => array('id' => 9, 'grand_total' => 400, 'currency' => 'TRY'), 'steps' => array('reverse' => array('goto' => array('url' => 'add_erp_return.php?id=9'))));
 $part = erp_order_flow_return_rest($state, 3);
 $state['order']['refunded_amount'] = 400;

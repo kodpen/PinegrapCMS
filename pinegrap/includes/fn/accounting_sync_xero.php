@@ -2049,7 +2049,8 @@ function pg_accounting_sync_xero_erp_document(array $context, array $row, $type)
 
 /**
  * A payment: an order's whole sale paid (ERP off), or an ERP receipt of an
- * invoice or a return; a cancelled receipt deletes the one sent.
+ * invoice or a return, or money paid back on an order; a cancelled receipt
+ * deletes the one sent.
  *
  * @param array $context
  * @param array $row
@@ -2114,6 +2115,19 @@ function pg_accounting_sync_xero_payment_row(array $context, array $row)
 
         $settlements[] = array('id' => $settled['id'], 'kind' => $kind, 'remote_id' => (string) $paired['remote_id'], 'paid' => '',
             'amount' => $settled['amount']);
+    }
+
+    // Money paid back on an order names no document: it pays the credit note.
+    if (($settlements === array()) && ($receipt['direction'] === 'out') && ((int) $receipt['order_id'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_payout.php');
+
+        $note = pg_accounting_sync_payout_note($context['target'], $receipt, 'xero_uuid_valid', 'Xero');
+
+        if ($note['remote_id'] === '') {
+            return $note['outcome'];
+        }
+
+        $settlements[] = array('id' => 0, 'kind' => 'CreditNote', 'remote_id' => $note['remote_id'], 'paid' => '', 'amount' => (int) $receipt['amount']);
     }
 
     if ($settlements === array()) {

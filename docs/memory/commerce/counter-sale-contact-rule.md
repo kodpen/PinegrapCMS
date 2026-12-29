@@ -11,6 +11,7 @@ module: local_order
 ## Which doors ask the contact rule?
 - `pg_local_order_customer($user, …)` answers every pick: `set_customer`, `set_separate`, the customer a new session takes back from the page (`local_sale_resume()`), `POST /orders`. Asks the contact rule.
 - The Customer box's search (`request=search_customers`). Asks the contact rule.
+- Two contacts of the box that read the same end with "Member ID: …" or `#` and the contact's number (`pg_local_order_customer_rows_told()`).
 - A customer already in the cart: `local_sale_check_customer()`, on the page, on `request=state` and before every action. Asks the contact rule.
 - A customer made on the spot is an account with no contact; Recent sales picks nobody. Recent sales and the Orders list follow the order right.
 - A new door calls `pg_local_order_customer()`; `pg_local_order_customer_read()` is for a contact already asked about.

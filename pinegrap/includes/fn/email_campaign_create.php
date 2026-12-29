@@ -461,6 +461,29 @@ function pg_email_campaign_nobody_to_send_to()
 }
 
 /**
+ * Why New Campaign makes no campaign when its pick took nobody: only a form
+ * with no group ticked and no campaign chosen asks for a recipient. Groups
+ * that are chosen may be empty now (one filled by rules), or everybody in
+ * them has opted out.
+ *
+ * @param array $picked pg_email_campaign_pick_recipients()
+ * @param int   $got_id the campaign chosen under People who got a campaign, 0 for none
+ * @return string plain text
+ */
+function pg_email_campaign_no_recipients_text($picked, $got_id)
+{
+    if (!empty($picked['included'])) {
+        return pg_email_campaign_nobody_to_send_to();
+    }
+
+    if ((int) $got_id > 0) {
+        return lang('Nobody who got the campaign chosen can be sent this one.');
+    }
+
+    return lang('Please select at least one recipient.');
+}
+
+/**
  * Makes the campaign pg_email_campaign_text_check() found right: picks its
  * recipients, then writes it paused.
  *

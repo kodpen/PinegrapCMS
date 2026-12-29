@@ -34,14 +34,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
  * @return array account_email, account_url, account_mine (bool),
  *               account_link_mailed (bool), account_told, waiting,
  *               no_renewal, members (order item id => HTML), contents
- *               (pg_bundle_order_contents()), bookings and events (order
- *               item id => plain text), return_url, withdrawal_url, messages
+ *               (pg_bundle_order_contents()), bookings, events and
+ *               preorders (order item id => plain text), return_url, withdrawal_url, messages
  *               (the products' own HTML)
  */
 function pg_order_view_told(array $order, $just_completed, $is_mail)
 {
     $order_id = (int) $order['id'];
-    $told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => array(), 'bookings' => array(), 'events' => pg_order_view_told_events($order_id), 'return_url' => '', 'messages' => array());
+    $told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => array(), 'bookings' => array(), 'events' => pg_order_view_told_events($order_id), 'preorders' => array(), 'return_url' => '', 'messages' => array());
 
     // The account is told on the receipt alone, and only for the order that
     // opened it: the session keeps the account of its last order.
@@ -62,6 +62,7 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
         $access = pg_order_access_receipt_messages($order_id);
         $told['messages'] = ((string) $order['status'] === 'incomplete') ? array() : pg_order_view_told_messages($order_id, $access);
         $told['waiting'] = pg_order_view_told_waiting($access);
+        $told['preorders'] = pg_order_view_told_preorders($order_id);
     }
 
     $notes = pg_order_receipt_notes($order_id);
@@ -180,6 +181,41 @@ function pg_order_view_told_events($order_id)
     }
 
     return $events;
+}
+
+/**
+ * What the lines that are sent later say of it (pg_preorder_order_labels()),
+ * each beside its product's name.
+ *
+ * @param int $order_id
+ * @return array order item id => plain text
+ */
+function pg_order_view_told_preorders($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/preorder.php');
+
+    $labels = pg_preorder_order_labels($order_id);
+    $preorders = array();
+
+    if (!$labels) {
+        return $preorders;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, order_items.product_name, " . pg_order_line_title_sql() . " AS title
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . (int) $order_id . "')" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id") as $line) {
+        if (isset($labels[(int) $line['id']])) {
+            $name = trim((string) $line['title']);
+            $preorders[(int) $line['id']] = (($name !== '') ? $name : (string) $line['product_name']) . ': ' . $labels[(int) $line['id']];
+        }
+    }
+
+    return $preorders;
 }
 
 /**
@@ -304,6 +340,10 @@ function pg_order_view_told_html(array $told, $tree_json)
 
     if (!empty($told['events']) && !$placed(array('__item_event_name', '__item_event_date'))) {
         $lines[] = implode('<br>', array_map('h', $told['events']));
+    }
+
+    if (!empty($told['preorders']) && !$placed(array('__item_preorder_label'))) {
+        $lines[] = implode('<br>', array_map('h', $told['preorders']));
     }
 
     if (($told['no_renewal'] !== '') && !$placed(array('__no_renewal_text', 'has_no_renewal'))) {

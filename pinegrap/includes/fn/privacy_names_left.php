@@ -70,6 +70,16 @@ function pg_privacy_names_left_kinds(array $scope)
         return ($account === '') ? '' : $column . ' IN (SELECT id FROM ' . $table . ' WHERE ' . $account . ')';
     };
 
+    // As the entry bookings of pg_privacy_erase_tables() finds them.
+    $own_bookings = _pg_privacy_export_any(array(
+        _pg_privacy_export_in('user_id', $scope['user_ids'] ?? array()),
+        _pg_privacy_export_in('email', $scope['emails'] ?? array()),
+        _pg_privacy_export_in('id', $scope['booking_ids'] ?? array()),
+    ));
+    $own_bookings = (($own_bookings !== '') && pg_schema_has('bookings', 'notes'))
+        ? array_diff(array_map('intval', db_values("SELECT id FROM bookings WHERE " . $own_bookings)), array_map('intval', $scope['other_booking_ids'] ?? array()))
+        : array();
+
     // An import that goes on leaves the person's rows out
     // (includes/fn/privacy_waiting_imports.php).
     $left_out = ($scope['plain_emails'] ?? array())
@@ -94,6 +104,11 @@ function pg_privacy_names_left_kinds(array $scope)
             'tied' => $account, 'where' => "doc_type NOT IN ('collection', 'payment', 'cancel')", 'ref' => 'account_id', 'url' => 'edit_erp_account.php?id=', 'area' => 'erp'),
         'expenses' => array('label' => lang('Expenses'), 'table' => 'erp_expenses', 'texts' => array('supplier', 'description', 'document_no', 'cancel_reason'),
             'tied' => '', 'ref' => 'id', 'url' => 'edit_erp_expense.php?id=', 'area' => 'erp'),
+        // Each expense it writes carries the same words again.
+        'repeating_expenses' => array('label' => lang('Repeating expenses'), 'table' => 'erp_expense_recurrences', 'texts' => array('supplier', 'description'),
+            'tied' => '', 'ref' => 'source_expense_id', 'url' => 'edit_erp_expense.php?id=', 'area' => 'erp'),
+        'makes' => array('label' => lang('Notes of make entries'), 'table' => 'erp_makes', 'texts' => array('note', 'cancel_reason'),
+            'tied' => '', 'ref' => 'id', 'url' => 'erp_make.php?id=', 'area' => 'erp'),
         'invoice_notes' => array('label' => lang('Notes of invoices'), 'table' => 'erp_invoices', 'texts' => array('notes'),
             'tied' => $account, 'ref' => 'id', 'url' => 'edit_erp_invoice.php?id=', 'area' => 'erp'),
         'invoice_lines' => array('label' => lang('Lines of invoices'), 'table' => 'erp_invoice_items', 'texts' => array('description'),
@@ -104,6 +119,8 @@ function pg_privacy_names_left_kinds(array $scope)
             'tied' => $account, 'ref' => 'id', 'url' => 'edit_erp_purchase_order.php?id=', 'area' => 'erp'),
         'waybills' => array('label' => lang('Notes of waybills'), 'table' => 'erp_waybills', 'texts' => array('notes'),
             'tied' => $account, 'ref' => 'id', 'url' => 'edit_erp_waybill.php?id=', 'area' => 'erp'),
+        'waybill_lines' => array('label' => lang('Lines of waybills'), 'table' => 'erp_waybill_items', 'texts' => array('description'),
+            'tied' => $of('waybill_id', 'erp_waybills'), 'ref' => 'waybill_id', 'url' => 'edit_erp_waybill.php?id=', 'area' => 'erp'),
         'cheques' => array('label' => lang('Cheques and notes'), 'table' => 'erp_cheques', 'texts' => array('drawer', 'notes'),
             'tied' => $account, 'ref' => 'id', 'url' => 'erp_cheque.php?id=', 'area' => 'erp'),
         'edocuments' => array('label' => lang('E-documents already sent'), 'table' => 'erp_invoices', 'texts' => array(), 'all' => true,
@@ -127,6 +144,11 @@ function pg_privacy_names_left_kinds(array $scope)
         'guest_comments' => array('label' => lang('Guest comments under this name; may be somebody else with this name'), 'table' => 'comments', 'texts' => array('name'), 'exact' => true,
             'tied' => '', 'where' => 'created_user_id = 0' . (pg_schema_has('comments', 'remote_actor') ? " AND remote_actor = ''" : ''),
             'ref' => 'id', 'url' => 'edit_comment.php?id=', 'area' => 'manager'),
+        // The person's own bookings lose their note, and their contact goes.
+        'booking_notes' => array('label' => lang('Notes of other people\'s bookings'), 'table' => 'bookings', 'texts' => array('notes'),
+            'tied' => '', 'skip' => $own_bookings, 'ref' => 'id', 'url' => 'edit_booking.php?id=', 'area' => 'manager'),
+        'contact_notes' => array('label' => lang('Notes of other contacts'), 'table' => 'contacts', 'texts' => array('description'),
+            'tied' => '', 'skip' => $scope['contact_ids'] ?? array(), 'ref' => 'id', 'url' => 'edit_contact.php?id=', 'area' => 'manager'),
         // A row stays whole where a second record lists it.
         'shared_rows' => array('label' => lang('Rows of the person\'s records that another record keeps'), 'table' => 'forms', 'texts' => array(), 'all' => true,
             'tied' => _pg_privacy_export_in('id', $scope['shared_row_ids'] ?? array()), 'ref' => 'id', 'url' => 'edit_submitted_form.php?id=', 'area' => 'manager'),

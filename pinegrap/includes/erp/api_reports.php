@@ -1124,11 +1124,14 @@ function erp_api_dashboard_for($owner, $params)
 
     $open_documents = erp_aging_invoices('', $today);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_openings.php');
+    // The open lines of the opening balances are read once for both directions.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_opening_lines.php');
+    $open_rows = erp_opening_lines_joined($open_documents, $today);
 
     $data = array(
         'as_of' => $today,
-        'receivables' => erp_aging_summary('sales', $today, $top, $open_documents),
-        'payables' => erp_aging_summary('purchase', $today, $top, $open_documents),
+        'receivables' => erp_aging_summary('sales', $today, $top, $open_rows),
+        'payables' => erp_aging_summary('purchase', $today, $top, $open_rows),
         'receivables_openings' => erp_openings_left('sales', $today, 0, $open_documents),
         'payables_openings' => erp_openings_left('purchase', $today, 0, $open_documents),
         'month' => erp_profit_report(date('Y-m-01'), date('Y-m-t'), array('orders' => !empty($params['orders']))),

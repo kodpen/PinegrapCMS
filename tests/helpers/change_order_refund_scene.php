@@ -60,6 +60,7 @@ function pg_payment_provider_name($order) { return "Stand-in"; }
 function pg_refund_attempt_open($id) { return null; }
 function pg_order_refund_waits($status) { return $status === "failed"; }
 function pg_order_cancel_refund_owed($order) { return array("payment" => $order["total"], "gift_card" => 0); }
+function pg_order_refund_way(array $order) { return empty($order["booking_deposit"]) ? (string) ($order["payment_method"] ?? "") : ""; }
 function pg_order_refund_instruction($method, $provider) { return "The payment was NOT refunded automatically. Refund it on the provider\'s own screen (" . $provider . ")."; }
 function pg_order_refund_refusal_text($provider, $words) { return "The answer of " . $provider . ": " . $words; }
 function ws_change_log($text) { log_activity($text); }

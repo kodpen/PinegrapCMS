@@ -2431,9 +2431,10 @@ Work through the queue:
           buys the shipping label of one address (address_id; where the order
           has several, ask the person which) and takes the store's right alone;
           the service may charge for it. paid (records the payment it waits for:
-          no field for the whole; for a part of it amount, minor units, and
-          cash_account_id as for an invoice's payment, with the ERP and cash
-          rights and an issued invoice, and the order goes on waiting) and
+          no field for the whole; for a part of it, the rest after one or a
+          named till amount, minor units, and cash_account_id as for an
+          invoice's payment, with the ERP and cash rights and an issued
+          invoice; after a part the order goes on waiting) and
           credit (what a cancelled order owes, as store credit; no field),
           refund (money back through the payment service, of an order
           not cancelled) amount or nothing for all that is left, which cancels

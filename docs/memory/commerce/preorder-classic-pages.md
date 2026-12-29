@@ -27,5 +27,6 @@ module: preorder
 
 ## Which mails say it?
 - The order receipt, as HTML and as plain text, to the customer and to the store. Payment, shipment and cart recovery e-mails do not name it.
+- A design's own receipt e-mail: while its layout does not bind `__item_preorder_label`, the block above the order says "Product: Pre-order, ships from …" (`pg_order_view_told_preorders()`, #23093); no design template binds it. Not for a cancelled order.
 
 Tests: `tests/preorder_classic_pages_test.php`.

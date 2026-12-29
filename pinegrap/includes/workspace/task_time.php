@@ -368,7 +368,8 @@ function ws_task_time_is_manager($viewer)
 }
 
 /**
- * One time row.
+ * One time row. One that is on an invoice carries invoice_hold
+ * (ws_task_time_hold()).
  *
  * @param int $id
  * @return array|null
@@ -377,7 +378,101 @@ function ws_task_time_entry($id)
 {
     $row = db_item("SELECT * FROM ws_task_time WHERE id = '" . (int) $id . "'");
 
-    return is_array($row) ? $row : null;
+    return is_array($row) ? ws_task_time_with_holds(array($row))[0] : null;
+}
+
+/**
+ * What the invoice a time row is on does with it. Pure.
+ *
+ * @param array      $row      ws_task_time row
+ * @param array|null $invoice  erp_invoices row (status)
+ * @param array      $lineless one invoice of ws_task_time_lineless_of()
+ * @return string draft, issued, gone (cancelled, or a deleted draft) or
+ *                unbilled (issued, the row's line taken off or given back)
+ */
+function ws_task_time_hold($row, $invoice, $lineless = array())
+{
+    $status = is_array($invoice) ? (string) $invoice['status'] : '';
+
+    if (($status === '') || ($status === 'cancelled')) {
+        return 'gone';
+    }
+
+    if ($status === 'draft') {
+        return 'draft';
+    }
+
+    return in_array((int) $row['user_id'], array_map('intval', $lineless[(int) $row['task_id']]['people'] ?? array()), true) ? 'unbilled' : 'issued';
+}
+
+/**
+ * Time rows of one task with invoice_hold on those that are on an invoice.
+ *
+ * @param array $rows ws_task_time rows
+ * @return array
+ */
+function ws_task_time_with_holds($rows)
+{
+    $ids = array_unique(array_filter(array_map('intval', array_column($rows, 'invoice_id'))));
+
+    if (empty($ids)) {
+        return $rows;
+    }
+
+    $invoices = array_column((array) db_items("SELECT id, status FROM erp_invoices WHERE id IN (" . implode(',', $ids) . ")"), null, 'id');
+    $issued = array_keys(array_filter($invoices, function ($invoice) {
+        return !ws_task_time_unlinkable($invoice);
+    }));
+    $lineless_of = empty($issued) ? array() : ws_task_time_lineless_of(
+        (int) db_value("SELECT channel_id FROM ws_tasks WHERE id = '" . (int) reset($rows)['task_id'] . "'"),
+        $issued
+    );
+
+    foreach ($rows as $key => $row) {
+        $id = (int) $row['invoice_id'];
+
+        if ($id > 0) {
+            $rows[$key]['invoice_hold'] = ws_task_time_hold($row, $invoices[$id] ?? null, $lineless_of[$id] ?? array());
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * Why time on an invoice cannot be changed or deleted, and what can be done
+ * instead: only an issued invoice that bills it keeps it for good. Pure.
+ *
+ * @param array $entry ws_task_time_entry()
+ * @return string
+ */
+function ws_task_time_hold_error($entry)
+{
+    $hold = (string) ($entry['invoice_hold'] ?? 'draft');
+
+    if ($hold === 'draft') {
+        return lang('This time is on an invoice draft. Undo the tie on the channel\'s Summary tab first.');
+    }
+
+    return ws_task_time_hold_note($hold);
+}
+
+/**
+ * ws_task_time_hold_error() for a list of time, where one sentence stands
+ * for every row held the same way. Pure.
+ *
+ * @param string $hold ws_task_time_hold()
+ * @return string
+ */
+function ws_task_time_hold_note($hold)
+{
+    if ($hold === 'issued') {
+        return lang('Time on an invoice that has been issued stays as it is. Write extra time as a new entry; take time off with a return invoice.');
+    }
+
+    return ($hold === 'draft')
+        ? lang('Time on an invoice draft can be corrected once staff, or whoever made the draft, undo its tie on the channel\'s Summary tab.')
+        : lang('Time on an invoice that does not bill it can be corrected once its tie is undone. Undo the tie on the channel\'s Summary tab first.');
 }
 
 /**
@@ -462,6 +557,7 @@ function ws_task_time_present($viewer, $row, $people = array())
         'note'       => (string) $row['note'],
         'billable'   => ((int) $row['billable'] === 1),
         'invoice_id' => (int) $row['invoice_id'],
+        'on_draft'   => (($row['invoice_hold'] ?? '') === 'draft'),
         'running'    => $running,
         'started_at' => (int) $row['started_at'],
         'can_delete' => $can_change,
@@ -496,9 +592,16 @@ function ws_task_time_detail($viewer, $task, $assignees)
 
     $people = ws_people($ids);
     $entries = array();
+    $held_notes = array();
+    $manager = ws_task_time_is_manager($viewer);
 
-    foreach ($rows as $row) {
+    foreach (ws_task_time_with_holds($rows) as $row) {
         $entries[] = ws_task_time_present($viewer, $row, $people);
+
+        // For who could change the row otherwise: why its pencil is missing.
+        if (!empty($row['invoice_hold']) && ($manager || ((int) $row['user_id'] === (int) $viewer['id']))) {
+            $held_notes[$row['invoice_hold']] = ws_task_time_hold_note($row['invoice_hold']);
+        }
     }
 
     // The whole task's time, as its card and the lists count it
@@ -506,12 +609,12 @@ function ws_task_time_detail($viewer, $task, $assignees)
     $total = (int) (ws_task_time_totals(array($task['id']))[(int) $task['id']] ?? 0);
 
     $running = ws_task_time_running($viewer['id']);
-    $manager = ws_task_time_is_manager($viewer);
     $can_log = ws_task_time_may_log($viewer, $task, $assignees);
     $here = $running ? array('here' => ((int) $running['task_id'] === (int) $task['id'])) : null;
 
     return array(
         'entries'     => $entries,
+        'held_notes'  => array_values(array_unique($held_notes)),
         'total'       => $total,
         'total_label' => ws_task_time_label($total),
         'estimate'    => (int) $task['estimate_minutes'],
@@ -1014,7 +1117,7 @@ function ws_task_time_delete_check($viewer, $entry)
     }
 
     if ((int) $entry['invoice_id'] > 0) {
-        return array('ok' => false, 'error' => lang('This time is on an invoice draft. Undo the tie on the channel\'s Summary tab first.'));
+        return array('ok' => false, 'error' => ws_task_time_hold_error($entry));
     }
 
     return array('ok' => true, 'error' => '');
@@ -1080,7 +1183,7 @@ function ws_task_time_update_check($viewer, $entry, $changes, $today = null)
     }
 
     if ((int) $entry['invoice_id'] > 0) {
-        return $fail(lang('This time is on an invoice draft. Undo the tie on the channel\'s Summary tab first.'), 'entry_id');
+        return $fail(ws_task_time_hold_error($entry), 'entry_id');
     }
 
     if (((int) $entry['minutes'] === 0) && ((int) $entry['started_at'] > 0)) {
@@ -1423,6 +1526,7 @@ function ws_task_time_channel($viewer, $user, $channel)
         }
 
         $can_unlink = ws_task_time_unlinkable($invoice);
+        $page = ws_task_time_invoice_page($invoice_id, $invoice);
         $maker_id = is_array($invoice) ? (int) $invoice['created_by'] : ($deleted_makers[$invoice_id] ?? 0);
         $state = ws_task_time_invoice_state($invoice, array_map(function ($task) {
             return $task['minutes'];
@@ -1438,8 +1542,7 @@ function ws_task_time_channel($viewer, $user, $channel)
             'entries'    => (int) $row['entries'],
             'minutes'    => (int) $row['minutes'],
             'time_label' => ws_task_time_label($row['minutes']),
-            'url'        => (is_array($invoice) && ((string) $invoice['status'] === 'draft') && !empty($viewer['erp']))
-                ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice_draft.php?id=' . (int) $row['invoice_id'] : '',
+            'url'        => (($page !== '') && !empty($viewer['erp'])) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $page : '',
             'can_unlink' => ws_task_time_may_unlink($viewer, $can_invoice, $maker_id) && ($can_unlink || !empty($lineless)),
         );
     }
@@ -1779,6 +1882,22 @@ function ws_task_time_invoice_state($invoice, $lineless = array(), $returned = a
 function ws_task_time_unlinkable($invoice)
 {
     return !is_array($invoice) || in_array((string) $invoice['status'], array('draft', 'cancelled'), true);
+}
+
+/**
+ * The panel page an invoice opens on. Pure.
+ *
+ * @param int        $invoice_id
+ * @param array|null $invoice erp_invoices row
+ * @return string '' for a deleted draft
+ */
+function ws_task_time_invoice_page($invoice_id, $invoice)
+{
+    if (!is_array($invoice)) {
+        return '';
+    }
+
+    return (((string) $invoice['status'] === 'draft') ? 'edit_erp_invoice_draft.php' : 'edit_erp_invoice.php') . '?id=' . (int) $invoice_id;
 }
 
 /**
@@ -2443,6 +2562,7 @@ function ws_task_time_js_strings()
         'tt_none'            => lang('No time written yet.'),
         'tt_delete_confirm'  => lang('Delete this time entry?'),
         'tt_on_invoice'      => lang('On an invoice'),
+        'tt_on_draft'        => lang('On an invoice draft'),
         'tt_not_billable'    => lang('Not billable'),
         'tt_throw_away'      => lang('Throw the entry away'),
         'tt_kept'            => lang('The timer ran much longer than a working day. Write how long was worked and the time is billable again.'),

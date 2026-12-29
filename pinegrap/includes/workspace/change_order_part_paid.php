@@ -9,10 +9,13 @@
  * (change_erp_payment.php), so there is one way of writing the money. The
  * order goes on waiting for the rest.
  *
+ * The rest after such a part, and a payment whose till the person named, are
+ * the same receipt: it pays the invoice in full, which marks the order as paid.
+ *
  * It follows the receipt's own rules: the ERP on, an issued invoice, a till
  * that takes the order's currency, and the right to the ERP and to cash and
- * bank beside the shop's. The whole of what is open is no part: that stays
- * Payment Received.
+ * bank beside the shop's. The whole payment at once with no till named asks
+ * for none of it: that stays Payment Received.
  *
  * Loaded with require_once by change_order_money.php and where a card is
  * drawn, told or applied.
@@ -28,9 +31,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * Whether what is asked for is a part of the payment an order waits for: a
- * card kept as one, or an amount below what is open. What gift cards were
- * short of is another payment, recorded whole. Pure.
+ * Whether what is asked for is recorded as a receipt on the order's invoice: a
+ * card kept as one, an amount below what is open, the rest after an earlier
+ * receipt, or a payment into a till that was named. What gift cards were short
+ * of is another payment, recorded whole. Pure.
  *
  * @param array|null $awaited ws_order_money_awaited()
  * @param array      $values  field => value
@@ -41,8 +45,30 @@ function ws_order_part_paid_asked($awaited, $values)
     $part = (string) ($values['part'] ?? '');
     $amount = (int) ($values['amount'] ?? 0);
 
-    return is_array($awaited) && ($awaited['part'] === 'payment')
-        && (($part === 'receipt') || (($part === '') && ($amount > 0) && ($amount < $awaited['amount'])));
+    if (!is_array($awaited) || ($awaited['part'] !== 'payment')) {
+        return false;
+    }
+
+    // A till that was named is kept whatever else is said of the payment.
+    if (in_array($part, array('receipt', 'receipt_rest'), true) || (((int) ($values['cash_account_id'] ?? 0) > 0) && in_array($part, array('', 'payment'), true))) {
+        return true;
+    }
+
+    return ($part === '') && ((($amount > 0) && ($amount < $awaited['amount']))
+        || (!empty($awaited['receipts']) && in_array($amount, array(0, (int) $awaited['amount']), true)));
+}
+
+/**
+ * The values of a receipt, the amount being all that is awaited where none was
+ * said. A card kept as a part names its own. Pure.
+ *
+ * @param array $awaited ws_order_money_awaited()
+ * @param array $values
+ * @return array
+ */
+function ws_order_part_paid_values($awaited, $values)
+{
+    return (((int) ($values['amount'] ?? 0) > 0) || (($values['part'] ?? '') === 'receipt')) ? $values : array('amount' => (int) $awaited['amount']) + $values;
 }
 
 /**
@@ -54,7 +80,7 @@ function ws_order_part_paid_asked($awaited, $values)
 function ws_order_part_paid_refused($viewer)
 {
     if (!defined('ERP_ENABLED') || !ERP_ENABLED || !pg_schema_has('orders', 'erp_invoice_id')) {
-        return lang('A part of a payment is recorded as a receipt of the ERP, which is off. Only the whole payment can be recorded, with no amount.');
+        return lang('A part of a payment, or a payment into a till that is named, is recorded as a receipt of the ERP, which is off. Only the whole payment can be recorded, with no amount and no till.');
     }
 
     if (empty($viewer['erp']) || empty($viewer['erp_cash'])) {
@@ -101,16 +127,20 @@ function ws_order_part_paid_invoice($order, $awaited)
  * @param array $awaited ws_order_money_awaited()
  * @param array $values
  * @return array why ('' for nothing), key (no_invoice: an earlier step of a
- *               chain ends it), invoice
+ *               chain ends it), invoice, closes (it pays the invoice in full,
+ *               which marks the order as paid)
  */
 function ws_order_part_paid_read($viewer, $order, $awaited, $values)
 {
     $refused = ws_order_part_paid_refused($viewer);
 
     if ($refused !== '') {
-        return array('why' => $refused, 'key' => '', 'invoice' => null);
+        return array('why' => $refused, 'key' => '', 'invoice' => null, 'closes' => false);
     }
 
+    $values = ws_order_part_paid_values($awaited, $values);
+    $part = (string) ($values['part'] ?? '');
+    $closes = false;
     $invoice = ws_order_part_paid_invoice($order, $awaited['amount']);
     $why = ($invoice['id'] > 0) ? ws_erp_payment_invoice_refusal($invoice) : '';
 
@@ -118,42 +148,56 @@ function ws_order_part_paid_read($viewer, $order, $awaited, $values)
         $laid = ws_erp_payment_laid($invoice, $values);
         $why = $laid['error'];
 
-        // The invoice would be paid in full and mark the order as paid.
-        if (($why === '') && ($laid['settles'] >= $laid['open'])) {
-            $why = lang('This amount closes the invoice of the order, so it is no part of the payment. Record the whole payment, with no amount, or the receipt on the invoice\'s own screen.');
+        if ($why === '') {
+            $agree = ((int) $laid['open'] === (int) $awaited['amount']);
+            $closes = $agree && ($laid['settles'] >= $laid['open']);
+
+            if (!$agree && (($laid['settles'] >= $laid['open']) || ((int) $values['amount'] >= (int) $awaited['amount']))) {
+                // Paying one of the two in full would leave the other wrong.
+                $why = lang(array('string' => 'The order waits for {var:1} and {var:2} is open on its invoice, so one receipt cannot close both. A person records it on the invoice\'s own screen.',
+                    'vars' => array(ws_order_money_out($order, $awaited['amount']), ws_erp_money_out((int) $laid['open'], erp_fx_money_currency($invoice)))));
+            } elseif ((($part === 'receipt') && $closes) || (($part === 'receipt_rest') && !$closes)) {
+                // Its card said the other of the two.
+                $why = ws_order_money_moved_text($order, $awaited['amount']);
+            }
         }
     }
 
     if ($invoice['id'] > 0) {
-        return array('why' => $why, 'key' => '', 'invoice' => $invoice);
+        return array('why' => $why, 'key' => '', 'invoice' => $invoice, 'closes' => $closes);
     }
 
-    $none = lang('This order has no invoice yet, and a part of its payment is recorded on its invoice. The invoice is issued first, or the whole payment is recorded, with no amount.');
+    $none = lang('This order has no invoice yet, and a part of its payment, or a payment into a till that is named, is recorded on its invoice. The invoice is issued first, or the whole payment is recorded, with no amount and no till.');
 
-    return array('why' => trim($why . ' ' . $none), 'key' => ($why === '') ? 'no_invoice' : '', 'invoice' => $invoice);
+    return array('why' => trim($why . ' ' . $none), 'key' => ($why === '') ? 'no_invoice' : '', 'invoice' => $invoice, 'closes' => $closes);
 }
 
 /**
- * The items of a part's card, every value as it will be stored.
+ * The items of a receipt's card, every value as it will be stored.
  *
- * @param array   $invoice ws_order_part_paid_invoice()
+ * @param array   $awaited ws_order_money_awaited()
+ * @param array   $read    ws_order_part_paid_read()
  * @param array[] $list    name, from, to
  * @return array[] as they came when the receipt is refused
  */
-function ws_order_part_paid_fill($invoice, $list)
+function ws_order_part_paid_fill($awaited, $read, $list)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+    $values = ws_order_part_paid_values($awaited, array_column($list, 'to', 'name'));
+    unset($values['part']);
+    $asked = array();
 
-    $list = array_values(array_filter($list, function ($item) {
-        return $item['name'] !== 'part';
-    }));
-    $filled = ws_erp_payment_fill($invoice, $list);
+    foreach ($values as $name => $value) {
+        $asked[] = array('name' => $name, 'from' => null, 'to' => $value);
+    }
 
-    return isset(array_column($filled, 'seen', 'name')['amount']) ? array_merge($filled, array(array('name' => 'part', 'from' => null, 'to' => 'receipt'))) : $list;
+    $filled = ws_erp_payment_fill($read['invoice'], $asked);
+
+    return isset(array_column($filled, 'seen', 'name')['amount']) ? array_merge($filled, array(array('name' => 'part', 'from' => null, 'to' => $read['closes'] ? 'receipt_rest' : 'receipt'))) : $list;
 }
 
 /**
- * Whether the items of a change are a part's. Pure.
+ * Whether the items of a change are such a receipt's. Pure.
  *
  * @param string  $type
  * @param string  $action
@@ -162,7 +206,7 @@ function ws_order_part_paid_fill($invoice, $list)
  */
 function ws_order_part_paid_is($type, $action, $fields)
 {
-    return ((string) $type === 'order') && (ws_order_document_word($action, $fields) === 'part_paid');
+    return ((string) $type === 'order') && ws_order_document_is_receipt($action, $fields);
 }
 
 /**
@@ -227,15 +271,22 @@ function ws_order_part_paid_rows($row, $fields)
 /**
  * What a person has to know before the press.
  *
+ * @param string $part receipt_rest for one that pays the invoice in full
+ * @param bool   $mail whether the buyer is e-mailed that the order is paid
  * @return string
  */
-function ws_order_part_paid_warning()
+function ws_order_part_paid_warning($part = 'receipt', $mail = false)
 {
+    if ($part === 'receipt_rest') {
+        return lang('This records the payment as a receipt on the invoice of the order, which it pays in full, and the order is marked as paid.')
+            . ($mail ? ' ' . lang('The buyer is told by e-mail.') : '') . ' ' . ws_order_document_way_back('rest_paid');
+    }
+
     return lang('This records a part of the payment: a receipt is written on the invoice of the order, and the order goes on waiting for the rest.') . ' ' . ws_order_document_way_back('part_paid');
 }
 
 /**
- * Records a part, against the open amount the card showed. The order is read
+ * Records the receipt, against the open amount the card showed. The order is read
  * again under the lock Payment Received writes under, so the two never record
  * one payment twice.
  *
@@ -258,10 +309,17 @@ function ws_order_part_paid_write($viewer, $order_id, $values, $seen)
         $done = ($read['why'] !== '') ? array('error' => $read['why'])
             : (empty($read['facts']['receipt']['invoice']) ? array('error' => lang('Invalid request.'))
             : ws_erp_payment_record($read['facts']['receipt']['invoice'], (int) $viewer['id'], $values, $seen, (int) $order_id));
+        $rest = (($values['part'] ?? '') === 'receipt_rest');
+
+        // The paid invoice marks an order of an offline payment by itself, and
+        // this finds nothing to do then; one of another method is marked here.
+        if ($rest && ($done['error'] === '')) {
+            pg_order_record_payment((int) $order_id, (int) $viewer['id'], 'payment');
+        }
     } finally {
         pg_order_cancel_unlock($order_id);
     }
 
     return ($done['error'] !== '') ? array('ok' => false, 'error' => $done['error'])
-        : array('ok' => true, 'error' => '', 'made' => $done['made'], 'told' => array_merge($done['told'], array(lang('The order goes on waiting for the rest of its payment.'))));
+        : array('ok' => true, 'error' => '', 'made' => $done['made'], 'told' => array_merge($done['told'], array($rest ? lang('The order is marked as paid.') : lang('The order goes on waiting for the rest of its payment.'))));
 }

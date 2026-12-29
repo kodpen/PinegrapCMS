@@ -300,7 +300,9 @@ function pg_sheet_float_text($value)
  * formula's result with 17 (117.99999999999999 for 118,
  * 2.9999999999999999E-2 for 0.03), which an importer took into the record.
  * A whole number, a number of 15 digits or fewer, and one that 15 digits
- * would only write in exponent form stay as the file writes them.
+ * would only write in exponent form stay as the file writes them. A small
+ * number in exponent form (Excel stores 0.012 as 1.2E-2 and 0.00004 as
+ * 4.0000000000000003E-5) is written out, as the importers read no exponent.
  *
  * @param string $text a number cell's value
  * @return string
@@ -318,12 +320,41 @@ function pg_sheet_number_text($text)
     $digits = ltrim($match[1] . rtrim($match[2], '0'), '0');
 
     if (strlen($digits) <= 15) {
-        return $text;
+        return pg_sheet_small_number_text($text);
     }
 
     $short = sprintf('%.15G', (float) $text);
 
-    return (!isset($match[3]) && (stripos($short, 'E') !== false)) ? $text : $short;
+    return (!isset($match[3]) && (stripos($short, 'E') !== false)) ? $text : pg_sheet_small_number_text($short);
+}
+
+/**
+ * A number with a negative exponent written out: 1.2E-2 as 0.012, 4E-5 as
+ * 0.00004. Any other text, and one that would need more than 45 decimals,
+ * stays as it is.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_sheet_small_number_text($text)
+{
+    if (!preg_match('/^\s*([+-]?)(\d*)\.?(\d*)[eE]-(\d{1,3})\s*$/', (string) $text, $match) || ($match[2] . $match[3] === '')) {
+        return (string) $text;
+    }
+
+    $places = (int) $match[4];
+
+    if ($places + strlen($match[3]) > 45) {
+        return (string) $text;
+    }
+
+    $digits = str_pad($match[2], $places + 1, '0', STR_PAD_LEFT);
+    $at = strlen($digits) - $places;
+    $whole = ltrim(substr($digits, 0, $at), '0');
+    $rest = rtrim(substr($digits, $at) . $match[3], '0');
+    $figure = (($whole === '') ? '0' : $whole) . (($rest === '') ? '' : '.' . $rest);
+
+    return ((($match[1] === '-') && ($figure !== '0')) ? '-' : '') . $figure;
 }
 
 /**

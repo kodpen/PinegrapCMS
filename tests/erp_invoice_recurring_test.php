@@ -58,6 +58,27 @@ function test_erp_invoice_recurring_first_default_never_in_the_past()
 	pg_assert_same('2027-01-01', erp_invoice_recurring_first_default('2026-11-30', '2026-12-31'), 'tomorrow across the year end');
 }
 
+// The proposal is one period after the invoice, for every period the card
+// offers: a quarterly delivery was proposed, and billed, after one month.
+function test_erp_invoice_recurring_first_default_follows_the_period()
+{
+	pg_assert_same('2027-01-28', erp_invoice_recurring_first_default('2026-12-28', '2026-12-28', '', 1), 'every month');
+	pg_assert_same('2027-03-28', erp_invoice_recurring_first_default('2026-12-28', '2026-12-28', '', 3), 'every three months');
+	pg_assert_same('2027-06-28', erp_invoice_recurring_first_default('2026-12-28', '2026-12-28', '', 6), 'every six months');
+	pg_assert_same('2027-12-28', erp_invoice_recurring_first_default('2026-12-28', '2026-12-28', '', 12), 'every year');
+	pg_assert_same('2027-02-28', erp_invoice_recurring_first_default('2026-11-30', '2026-12-28', '', 3), 'a shorter month: its last day');
+	pg_assert_same('2026-12-29', erp_invoice_recurring_first_default('2026-06-10', '2026-12-28', '', 3), 'the period has passed: tomorrow');
+}
+
+// The card carries the proposal of every period, and choosing a period moves
+// the date to its own.
+function test_erp_invoice_recurring_card_moves_the_date_with_the_period()
+{
+	$page = file_get_contents(dirname(__DIR__) . '/pinegrap/edit_erp_invoice.php');
+	pg_assert_same(true, strpos($page, 'data-recur-first="') !== false, 'each period carries its first date');
+	pg_assert_same(true, strpos($page, 'getAttribute("data-recur-first")') !== false, 'the script reads it');
+}
+
 // A first date before today is refused; today and later are accepted.
 function test_erp_invoice_recurring_first_in_past()
 {

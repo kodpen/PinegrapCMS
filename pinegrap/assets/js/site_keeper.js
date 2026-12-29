@@ -5,7 +5,7 @@
  * fills and removes the duties' boxes, asks for the list of assistants again
  * once a test ended, sends the duties to the keeper's assistant, and sends
  * what a person allows of its plan: the switches, never the plan. Once it
- * runs: its switch, its share, and a duty gone on with or removed.
+ * runs: its switch, its share, a duty started, told, gone on with or removed.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -197,6 +197,15 @@
             speak(root.querySelector('[data-ws-keeper-says]'), message, tone);
         }
 
+        // Beside the button that was pressed: the page's own line can be far
+        // above what is on the screen.
+        function answered(fold, message, tone) {
+            var place = fold.querySelector('[data-ws-keeper-run-says]');
+
+            speak(place, message, tone);
+            place.scrollIntoView({ block: 'nearest' });
+        }
+
         function read(fold, body, button) {
             var place = fold.querySelector('[data-ws-keeper-run-body]');
             var state;
@@ -206,6 +215,7 @@
 
             if (button) {
                 button.disabled = true;
+                speak(fold.querySelector('[data-ws-keeper-run-says]'), '', '');
             }
 
             window.pgTokenFetch(body).then(function (answer) {
@@ -228,15 +238,17 @@
                 }
 
                 if (button) {
-                    told(fine ? answer.data.said : ((answer && answer.message) || root.getAttribute('data-lost')), fine ? 'theme-success' : 'theme-danger');
-                    fold.querySelector('summary').focus();
+                    // Refused, the same button is pressed again; else it is gone.
+                    (fine ? fold.querySelector('summary') : button).focus({ preventScroll: true });
+                    answered(fold, fine ? answer.data.said : ((answer && answer.message) || root.getAttribute('data-lost')), fine ? 'theme-success' : 'theme-danger');
                 }
             }, function () {
                 fold.removeAttribute('data-reads');
 
                 if (button) {
                     button.disabled = false;
-                    told(root.getAttribute('data-lost'), 'theme-danger');
+                    button.focus({ preventScroll: true });
+                    answered(fold, root.getAttribute('data-lost'), 'theme-danger');
                 } else {
                     speak(place, root.getAttribute('data-lost'), 'theme-danger');
                 }
@@ -295,6 +307,7 @@
             var older = event.target.closest('[data-ws-keeper-runs]');
             var undo = event.target.closest('[data-assist-undo-run]');
             var why = event.target.closest('[data-ws-keeper-run-why]');
+            var judge = event.target.closest('[data-ws-keeper-run-judge]');
 
             if (older) {
                 more(older.getAttribute('data-ws-keeper-runs'), older.closest('[data-ws-keeper-older]'));
@@ -306,6 +319,8 @@
                 });
             } else if (why) {
                 read(why.closest('details'), { action: 'ws_site_keeper_run_why', value: why.closest('div').querySelector('input').value }, why);
+            } else if (judge) {
+                read(judge.closest('details'), { action: 'ws_site_keeper_run_judge', good: judge.getAttribute('data-ws-keeper-run-judge') === '1', value: judge.closest('.ws-keeper-judge').querySelector('input').value }, judge);
             }
         });
 
@@ -316,6 +331,21 @@
         }
     }
 
+    // The mark of one press: pressed again after a lost connection the same
+    // order finds the run it made, another order starts its own.
+    function once(control, body) {
+        var said = JSON.stringify(body);
+
+        if (control.getAttribute('data-said') !== said) {
+            control.setAttribute('data-said', said);
+            control.setAttribute('data-token', Array.prototype.map.call(window.crypto.getRandomValues(new Uint8Array(16)), function (one) {
+                return ('0' + one.toString(16)).slice(-2);
+            }).join(''));
+        }
+
+        return control.getAttribute('data-token');
+    }
+
     // A keeper at work: a press or the switch sends its act, a question first
     // where the control holds one; a refusal puts the switch back.
     function running() {
@@ -324,6 +354,11 @@
             var says = function (message, tone) {
                 if (control.type === 'checkbox') {
                     control.checked = !control.checked;
+                }
+
+                // Done: the next press is an order of its own.
+                if (tone === 'theme-success') {
+                    control.removeAttribute('data-said');
                 }
 
                 speak(root.querySelector('[data-ws-keeper-says]'), message, tone);
@@ -340,6 +375,11 @@
             (form ? form.querySelectorAll('[name]') : []).forEach(function (one) {
                 body[one.name] = one.value;
             });
+
+            if (control.hasAttribute('data-once')) {
+                // start_token, not token: pgTokenFetch() sends the CSRF token as token.
+                body.start_token = once(control, body);
+            }
 
             if (!control.hasAttribute('data-title')) {
                 send(control, says, body);

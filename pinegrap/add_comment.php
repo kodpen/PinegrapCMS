@@ -1040,6 +1040,9 @@ if (count($administrator_email_addresses) > 0) {
             $comments_administrator_email_subject = $question_subject;
         }
 
+        // What the comment is written on: its name and a record's code.
+        $thread = pg_comment_admin_mail_thread($page_id, $item_type, $item_id);
+
         $attachment_line = '';
     
         // if there is an attachment, then add line to e-mail content with link to attachment
@@ -1066,13 +1069,14 @@ if (count($administrator_email_addresses) > 0) {
         
             // else use the default subject
             } else {
-                $subject = lang(array('string'=>'A {var:1} has been added and published.','vars'=>$comment_label_lowercase));
+                $subject = pg_comment_admin_mail_subject(lang(array('string'=>'A {var:1} has been added and published.','vars'=>$comment_label_lowercase)), $thread);
             }
         
             // set body message
             $body .=
                 lang(array('string'=>'The following {var:1} has been added and published','vars'=>$comment_label_lowercase)) . ':' . "\n" .
                 "\n" .
+                pg_comment_admin_mail_about($thread) .
                 lang('Display Name') . ': ' . $name . $output_submitter_name . "\n" .
                 "\n" .
                 pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id)) .
@@ -1096,7 +1100,7 @@ if (count($administrator_email_addresses) > 0) {
         
             // else use the default subject
             } else {
-                $subject = lang(array('string'=>'A {var:1} has been added, but it has not been published yet.','vars'=>$comment_label_lowercase));
+                $subject = pg_comment_admin_mail_subject(lang(array('string'=>'A {var:1} has been added, but it has not been published yet.','vars'=>$comment_label_lowercase)), $thread);
 
             }
 
@@ -1141,6 +1145,7 @@ if (count($administrator_email_addresses) > 0) {
                 $output_schedule .
                 $output_dashes .
                 "\n" .
+                pg_comment_admin_mail_about($thread) .
                 lang('Display Name') . ': ' . $name . $output_submitter_name . "\n" .
                 "\n" .
                 pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id)) .
