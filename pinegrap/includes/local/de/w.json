@@ -2877,7 +2877,7 @@
     "Whether a recurring group starts (1 / empty)": "Ob eine wiederkehrende Gruppe beginnt (1 / leer)",
     "Whether an attribute filter is active (1/0)": "Ob ein Attributfilter aktiv ist (1/0)",
     "Whether an expense category takes its VAT back is set with the categories.": "Ob eine Ausgabenkategorie ihre MwSt. zurückerhält, wird bei den Kategorien festgelegt.",
-    "Whether backorder is allowed": "Ob Rückstandsbestellungen erlaubt sind",
+    "Whether backorder is allowed": "Ob Nachbestellung erlaubt ist",
     "Whether it answers": "Ob sie antwortet",
     "Whether it has variants (select type)": "Ob es Varianten hat (Auswahltyp)",
     "Whether it is a bundle (1/0)": "Ob es ein Bundle ist (1/0)",

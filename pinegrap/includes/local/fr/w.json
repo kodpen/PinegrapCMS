@@ -850,7 +850,7 @@
     "We received your visit request": "Nous avons reçu votre demande de visite",
     "We received your wholesale enquiry": "Nous avons reçu votre demande de vente en gros",
     "We received your withdrawal": "Nous avons reçu votre rétractation",
-    "We received your withdrawal from order #{var:1}": "Nous avons reçu votre rétractation pour la commande #{var:1}",
+    "We received your withdrawal from order #{var:1}": "Nous avons reçu votre rétractation pour la commande n° {var:1}",
     "We received your youth theatre place request": "Nous avons reçu votre demande de place au théâtre jeunesse",
     "We record for about two hours and keep less than one. The editing takes a day, the notes and the chapters another afternoon.": "Nous enregistrons environ deux heures et en gardons moins d’une. Le montage prend une journée, les notes et les chapitres un après-midi de plus.",
     "We recycle foils and colour tubes and refill our own bottles.": "Nous recyclons l’aluminium et les tubes de couleur et remplissons nos propres flacons.",
