@@ -14402,6 +14402,8 @@
     "This poster cannot be used. Ask the coordinator for a new one.": "Dieses Plakat kann nicht verwendet werden. Bitten Sie den Koordinator um ein neues.",
     "This prescription request could not be found, or it is not yours to see.": "Diese Rezeptanfrage wurde nicht gefunden, oder Sie dürfen sie nicht sehen.",
     "This presentation was changed after it was opened. Open it again to see the new version.": "Diese Präsentation wurde nach dem Öffnen geändert. Öffnen Sie sie erneut, um die neue Version zu sehen.",
+    "This print holds {var:1} of {var:2} rows.": "Dieser Ausdruck enthält {var:1} von {var:2} Zeilen.",
+    "This print holds {var:1} rows and the list goes on.": "Dieser Ausdruck enthält {var:1} Zeilen, die Liste geht weiter.",
     "This priority group is not one of the place's.": "Diese Prioritätsgruppe gehört nicht zu diesem Ort.",
     "This private viewing request could not be found, or it is not yours to see.": "Diese Anfrage für eine private Besichtigung wurde nicht gefunden, oder Sie dürfen sie nicht sehen.",
     "This problem is already closed.": "Dieses Problem ist bereits geschlossen.",
