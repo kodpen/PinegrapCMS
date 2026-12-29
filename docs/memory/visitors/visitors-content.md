@@ -9,6 +9,9 @@ description: The content section of visitors.php: most viewed pages with records
 - Landing pages, full width: visits, forms submitted, orders completed (only with `ECOMMERCE`), the earlier visits and the change; every name of the home page is one "Homepage" row; a record's address is named by its title (`pg_visitors_content_landing_records()`).
 - Nothing at all in the period: one empty line under the heading.
 
+## Which records are named?
+- A row that names a record (an article, a product) follows the one rule of the dashboard's "Content moves" card: "Which records are named?" in `ui/dashboard-v2-moves-card.md`. Totals count every record.
+
 ## Where do the figures come from?
 - Views: `visitor_content_hourly`, read by `pg_visitors_content_read()`. A page is one row per `page_id` (per recorded name when 0, a deleted page); an item one row per `item_id`, whichever page showed it; the pages read holds `item_type = 'form'` rows too. Labels and links: `pg_visitor_label_content_rows()`, as the dashboard's content widget, then `pg_visitor_record_rows()`. Added up by numbers, the names read for the rows shown (`visitors-large-site.md`).
 - The window is cut by hour (`pg_visitors_content_window()`): the earlier period of a period ending today stops at the same hour, as the totals do.
