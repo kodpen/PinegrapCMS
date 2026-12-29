@@ -176,7 +176,7 @@ function api_storefront_routes() {
 				array('name' => 'first_name',     'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'last_name',      'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'suffix',         'in' => 'body', 'type' => 'string', 'max_length' => 50),
-				array('name' => 'company',        'in' => 'body', 'type' => 'string', 'max_length' => 50),
+				array('name' => 'company',        'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => '50 characters on a site whose database update has not run yet.'),
 				array('name' => 'title',          'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'home_phone',     'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
 				array('name' => 'mobile_phone',   'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '4 to 15 digits with spaces, + - . / ( ) between them; an extension may follow after x, ext or #.'),
@@ -186,10 +186,10 @@ function api_storefront_routes() {
 				array('name' => 'address_2',      'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'city',           'in' => 'body', 'type' => 'string', 'max_length' => 50),
 				array('name' => 'state',          'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'The code or the name of a state. One the store does not list is refused where it lists the country\'s states.'),
-				array('name' => 'zip',            'in' => 'body', 'type' => 'string', 'max_length' => 10),
+				array('name' => 'zip',            'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => '10 characters on a site whose database update has not run yet.'),
 				array('name' => 'country',        'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'A country code of the store, as DE or TR.'),
 				array('name' => 'timezone',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'As Europe/Istanbul; empty for the site\'s own.'),
-				array('name' => 'tax_number',     'in' => 'body', 'type' => 'string', 'max_length' => 20),
+				array('name' => 'tax_number',     'in' => 'body', 'type' => 'string', 'max_length' => 32, 'description' => '20 characters on a site whose database update has not run yet.'),
 				array('name' => 'tax_office',     'in' => 'body', 'type' => 'string', 'max_length' => 100)
 			)
 		),
@@ -727,7 +727,7 @@ function api_storefront_checkout_params() {
 		'zip'        => array(50, 'Asked for where the country has one.'),
 		'phone'      => array(50, '4 to 15 digits with spaces, + - . / ( ) between them.'),
 		'po_number'  => array(50, 'The buyer\'s own purchase order number.'),
-		'tax_number' => array(20, 'For the invoice: VKN or TCKN in Turkey, the VAT number in the EU, where a confirmed one of another member state than the shop\'s means no VAT on what is delivered there.'),
+		'tax_number' => array(32, 'For the invoice, 20 characters on a site whose database update has not run yet: VKN or TCKN in Turkey, the VAT number in the EU, where a confirmed one of another member state than the shop\'s means no VAT on what is delivered there.'),
 		'tax_office' => array(100, 'Sent with tax_number: a new number clears the office.'),
 		'note'       => array(1000, 'The buyer\'s note to the shop, plain text.')
 	) as $name => $rule) {
@@ -739,5 +739,30 @@ function api_storefront_checkout_params() {
 	$params[] = array('name' => 'tax_exempt', 'in' => 'body', 'type' => 'bool', 'description' => 'The buyer\'s word that they are exempt from tax. It counts where the shop takes one; the answer\'s tax_exempt says so.');
 
 	return $params;
+
+}
+
+// The call a page builds a payment service's card fields with. The table has it
+// once such a service is named (api_storefront_pay_routes()).
+function api_storefront_pay_intent_routes() {
+
+	return array(
+		array(
+			'id'      => 'storefront.checkout.payment_intent',
+			'method'  => 'POST',
+			'path'    => '/storefront/checkout/payment-intent',
+			'file'    => 'api/resources/storefront_pay_fields.php',
+			'scope'   => 'storefront:checkout',
+			'handler' => 'api_storefront_checkout_payment_intent',
+			'cart_token' => true,
+			'mcp'     => false,
+			'returns' => api_storefront_pay_intent_shape(),
+			'summary' => 'What a page needs to take a card',
+			'description' => 'For a method whose kind is card_fields: what the page builds the payment service\'s own card fields with, and total, the amount the card is charged with its surcharge. client goes to Stripe\'s Payment Element as it is, else Stripe refuses the token made there. Nothing is charged or made at the service; call it again when the checkout has changed. No call of this API takes a card number. 409 checkout_incomplete, field naming the first of missing; 409 payment_method_unavailable: the shop takes no card this way, or nothing is due. Needs an Idempotency-Key, else 400 idempotency_key_required.',
+			'params'  => array(
+				array('name' => 'use_store_credit', 'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false leaves the customer\'s store credit unused. Send the confirm the same.')
+			)
+		)
+	);
 
 }

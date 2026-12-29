@@ -294,13 +294,16 @@ function pg_order_minimum_check($order_id, $liveform, $returned = false)
 }
 
 /**
- * Why an order of these amounts is refused: orders.subtotal and orders.total
- * are signed 32-bit integers in minor units, and the non-strict session keeps
- * their top figure for anything above it, so the order would be paid and
- * invoiced at another amount than the customer agreed to.
+ * Why an order of these amounts is refused. orders.subtotal and orders.total
+ * hold more, but the rows an order's payment and refund are written in are
+ * signed 32-bit integers in minor units (iyzipay_3ds_state.base_total_cents,
+ * order_refunds.amount_cents, order_items.price among them), and the
+ * non-strict session keeps their top figure for anything above it, so the
+ * order would be paid, refunded or invoiced at another amount than the
+ * customer agreed to.
  *
  * @param array $amounts minor units of the base currency
- * @return string  '' when the columns hold them
+ * @return string  '' when those columns hold them
  */
 function pg_order_total_refusal(array $amounts)
 {

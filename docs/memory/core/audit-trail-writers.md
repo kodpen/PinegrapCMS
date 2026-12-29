@@ -26,7 +26,7 @@ description: Which save paths write audit_log rows, how they read the row before
 
 ## What is not hooked yet?
 - `pg_catalog_bin_product()` (`includes/fn/ecommerce.php`): its callers and `ws_change_write()` write the `recycle` line; its own would double them.
-- Not attempted: designer publish (revisions keep it), imports, API webhooks, `edit_user.php` sign-in unlock, identity disconnect, two-step reset.
+- Not attempted: designer publish (revisions keep it), imports of contacts, API webhooks, `edit_user.php` sign-in unlock, identity disconnect, two-step reset.
 
 ## Personal data?
 - A deleted order or user keeps its row in `before_json` (card fields masked) till erasure.

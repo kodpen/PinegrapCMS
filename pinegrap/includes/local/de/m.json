@@ -682,6 +682,7 @@
     "Marketplace listing": "Marktplatzangebot",
     "Marketplace listings": "Marktplatzangebote",
     "Marketplace note": "Marktplatznotiz",
+    "Marketplace order {var:1} could not be read: {var:2}": "Die Marktplatzbestellung {var:1} konnte nicht gelesen werden: {var:2}",
     "Marketplace price rules": "Preisregeln für Marktplätze",
     "Marketplace prices": "Marktplatzpreise",
     "Marketplace products read: {var:1} ({var:2} products, {var:3} suggestions).": "Marktplatzprodukte gelesen: {var:1} ({var:2} Produkte, {var:3} Vorschläge).",

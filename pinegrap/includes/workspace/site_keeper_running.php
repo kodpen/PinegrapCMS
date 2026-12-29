@@ -427,6 +427,11 @@ function ws_keeper_running_action($action, $viewer, $request, $now)
             $done = ws_keeper_narrow($viewer, array('duties' => array($key => true)), $now);
             break;
 
+        case 'ws_site_keeper_emergency':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_emergency.php');
+            $done = ws_keeper_emergency_switch($viewer, $key, !empty($request['on']), $now);
+            break;
+
         case 'ws_site_keeper_right_remove':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_rights_screen.php');
             $done = ws_keeper_right_remove($viewer, $key, $now);

@@ -27,8 +27,8 @@ module: csv_row_read
 - Short Links: a target the add screen refuses is refused by the import too, and named by line.
 
 ## What was not tried on a sandbox?
-- Read by unit tests only: the products' .xlsx, Translations, data tables, Notes, iCalendar, design tokens, the designer library.
-- Not tried: designer packages (HTML, ZIP), backups, mind maps and flows, a board's JSON, Notes with attachments, tax-exempt files, orders against shipments and payments (`shipping_import.php` and `order_payments_file.php` still read with the backslash escape), "Correct existing records" and binned forms.
+- Read by unit tests only: the products' .xlsx, Translations.
+- The rest, tried since (packages, backups, notes with attachments, order files, corrections): `panel-files-round-trip-second-hunt.md`.
 
 Tests: `tests/panel_files_round_trip_test.php`.
 

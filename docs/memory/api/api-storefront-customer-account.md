@@ -19,7 +19,7 @@ module: member_profile
 - `state` is the sentence the website prints and its stage (`pg_order_customer_state_of()`), `note` is `pg_order_note()`, `withdrawal` is `pg_legal_withdrawal_of_order()`: `deadline`, `estimated`, `open`, or null.
 - `payment.amount_due`: what the customer still has to pay, 0 for nothing, null where the state of the payment is not known. An exchange order's is its difference alone, and its `payment.paid_at` is null until that is paid (`commerce/order-exchange-rest-told.md`).
 - Left out: contact and member ids, change dates, the payment provider, tax-number check results, stock and marketplace notes, carrier labels, a line's catalogue name, and a recipient whose address was never finished.
-- A shipment tells `estimated_arrival` until the parcel is delivered and `delivered_on` after it, by the website's own reading.
+- A shipment tells `estimated_arrival` until the parcel is delivered and `delivered_on` after it, by the website's own reading; null while goods are on back order (`commerce/back-order-no-estimate.md`).
 - `sku` is what the line stored as the product's name (the panel's code), `name` the title the website prints.
 - Money is integer minor units with `currency`, dates are ISO 8601 beside `_unix`, as in `Order`.
 

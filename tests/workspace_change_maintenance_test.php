@@ -104,6 +104,7 @@ function test_change_maintenance_on_and_undone()
 	pg_assert_same(array(true, '0/0/203.0.113.7', array('update config 0', 'update config 0'), 2, 0), $scenes['undo']);
 	pg_assert_same(array(false, '0/0/203.0.113.7'), $scenes['undo twice']);
 	pg_assert_same(array(false, '1/0/203.0.113.7'), $scenes['undo, a site member']);
+	pg_assert_same(array(true, '1/0/203.0.113.7', 'Maintenance mode was switched on by the Site keeper, as its emergency step says.', true, '0/0/203.0.113.7'), $scenes['by the keeper'], 'the log names it, and a person takes it back');
 	pg_assert_same(array('1/0/203.0.113.7', true, true), $scenes['an end ahead'], 'it does not open by itself; the end comes back');
 	pg_assert_same(array(true, '1/0/203.0.113.7', true, true), $scenes['ended, on']);
 }

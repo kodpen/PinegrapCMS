@@ -18,7 +18,7 @@ description: Plan visitors-by-record, its screens in words: the one row of contr
 ## What does Overview show?
 - "Needs attention": today's alerts as short rows in one card, a status pill first, a link to the record or the tab last; more than three stand behind "Show all". Rules and thresholds do not change.
 - Four figures in one row (Visitors, Page views, Conversion rate, Google clicks), each with its change.
-- The traffic chart, its measure chosen in its own head.
+- The traffic chart, its measure chosen in its own head: Visitors or Page views. The sheet's third measure, "New sessions", is not built (architect, 2026-12-29): `visitor_stats_hourly.new_visitors` is the Visitors figure itself, and a first visit would need a counter of its own.
 - Two cards with a link to their tab: Sources (the first five as bars) and Content moves (two rising, two falling).
 
 ## What does the Content tab show? (CI3)

@@ -911,6 +911,7 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'delegate_name'   => (string) ($brief['delegate_name'] ?? ''),
         'delegate_icon'   => (string) ($brief['delegate_icon'] ?? ''),
         'delegate_avatar' => (string) ($brief['delegate_avatar'] ?? ''),
+        'delegate_avatar_kind' => (string) ($brief['delegate_avatar_kind'] ?? ''),
         // Its labels as chips (labels.php), the team's first.
         'labels'          => array_values((array) ($brief['labels'] ?? array())),
         // Its channel's fields marked "On the card" (ws_task_field_lines()).

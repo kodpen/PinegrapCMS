@@ -1595,7 +1595,7 @@ function pg_common_region_component_finish($html, $email = false)
     if (stripos($html, 'data-pg-page-link=') !== false && function_exists('pg_page_link_expand')) {
         $html = pg_page_link_expand($html);
     }
-    if ((strpos($html, '<!--pg-pf:') !== false || strpos($html, '{pg-r') !== false) && function_exists('pg_page_facts_apply')) {
+    if ((strpos($html, '<!--pg-pf:') !== false || strpos($html, '{pg-r') !== false || strpos($html, 'data-pg-year') !== false) && function_exists('pg_page_facts_apply')) {
         $html = pg_page_facts_apply($html, $email);
     }
     if (strpos($html, '<!--pg-custom-php:') !== false) {
@@ -6493,6 +6493,11 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
         $props = pg_tr_lang_attr_props(pg_tr_props($props, $type));
     }
 
+    // A copyright line's year: the year of this drawing (page_facts.php).
+    if ($type === 'content' && isset($props['text']) && is_string($props['text']) && strpos($props['text'], 'data-pg-year') !== false) {
+        $props['text'] = pg_year_live($props['text']);
+    }
+
     // Outside a widget, a binding to a value of the page's record prints
     // that value, filled in on every request (page_facts.php).
     if (!pg_sw_finish_active() && !empty($props['_bindings'])) {
@@ -10266,9 +10271,15 @@ function pg_design_template_relink($value, $map)
 // (props._bindParams.href.page_id in a widget tree); Publish resolves it
 // there too (pg_sw_page_link_resolve_tabs()).
 // Walks props, _attrs and children.
+// {{year}} is the digits of the day, but in the copyright line of a content
+// node's text, where it is a marked year (pg_year_mark()).
 function _pg_tpl_fill($node, $vars)
 {
     if (is_array($node)) {
+        if (isset($node['type'], $node['props']['text'], $vars['year']) && $node['type'] === 'content' && is_string($node['props']['text'])
+            && in_array(isset($node['props']['contentType']) ? $node['props']['contentType'] : '', array('heading', 'link', 'paragraph', 'span', 'text'), true)) {
+            $node['props']['text'] = pg_year_mark($node['props']['text'], $vars['year']);
+        }
         foreach ($node as $k => $v) $node[$k] = _pg_tpl_fill($v, $vars);
         return $node;
     }

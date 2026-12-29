@@ -4231,6 +4231,7 @@ function erp_api_aging_account_present($account)
         'unallocated' => api_money($account['unallocated']),
         'held_deposit' => api_money($account['held_deposit']),
         'own_debt' => api_money($account['own_debt']),
+        'unexplained' => api_money($account['unexplained']),
         'buckets' => erp_api_aging_buckets_present($account['buckets']),
     );
 }
@@ -4253,6 +4254,7 @@ function erp_api_aging_report_present($direction, $as_of, $folded, $openings)
         'unallocated' => api_money($folded['totals']['unallocated']),
         'held_deposit' => api_money($folded['totals']['held_deposit']),
         'own_debt' => api_money($folded['totals']['own_debt']),
+        'unexplained' => api_money($folded['totals']['unexplained']),
         'openings' => api_money($openings['amount']),
         'openings_count' => count($openings['accounts']),
         'openings_by_account' => array_map(function ($account) {
@@ -4275,6 +4277,7 @@ function erp_api_aging_report_schema()
         'unallocated' => 'integer',
         'held_deposit' => 'integer',
         'own_debt' => 'integer',
+        'unexplained' => 'integer',
         'openings' => 'integer',
         'openings_count' => 'integer',
         'openings_by_account' => array(array('account_id' => 'integer', 'title' => 'string', 'amount' => 'integer')),
@@ -4288,6 +4291,7 @@ function erp_api_aging_report_schema()
             'unallocated' => 'integer',
             'held_deposit' => 'integer',
             'own_debt' => 'integer',
+            'unexplained' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );

@@ -32,5 +32,6 @@ description: Plan pinegrap-ai-research-writing (RW0-RW4), shut: Pinegrap AI reac
 - Screens and passes in words: `pinegrap-ai-research-writing-steps.md`.
 
 ## When?
-- Shut. Nothing is given out before 2026.11.0 is cut and before RW0 is answered; the architect marks the chain `free` then.
+- Shut until RW0 is answered: no step can be built without the platform's answers. No release holds it (owner 2026-12-29, `workflow/decisions-made-product-464.md`).
+- The plan's holder marks lines `free`; a line without the word waits. The architect marks the chain when the answers are in.
 - RW3 belongs with the keeper that works through agents of their own role (`site-keeper-coordinator-direction.md`): its three passes are the first such agents.

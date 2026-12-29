@@ -417,7 +417,7 @@ function ws_keeper_services_stay($was, $duty) { return array(); }
 function plan($key, $more = array()) { return $more + array('assistant' => 'ai', 'report_to' => array('o@example.com'), 'report_channel' => 5, 'duties' => array(array('key' => $key, 'can' => false, 'areas' => array(), 'tier3' => array(), 'alone' => array(), 'reads' => array(), 'web' => array(), 'publish' => false, 'report' => 'summary', 'after_web' => false, 'at_night' => false, 'outside_texts' => false, 'notes' => array(), 'web_search' => false, 'mcp' => array(), 'services' => array(), 'wakes' => array()))); }
 function keys_allowed() { $plan = ws_keeper_permission(ws_site_keeper())['allowed']; return $plan ? array_column($plan['duties'], 'key') : null; }
 PHP
-	. "\n" . $source('site_keeper.php') . "\n" . $source('site_keeper_permission.php')
+	. "\n" . $source('site_keeper.php') . "\n" . $source('site_keeper_permission.php') . "\n" . $source('site_keeper_emergency.php')
 	. "\n" . '$out = array(); ws_site_keeper_create($admin, "ai", 1000);' . "\n" . $script . "\n" . 'echo json_encode($out);');
 
 	if ($ran !== null) {
@@ -439,7 +439,9 @@ function test_site_keeper_permission_asks_who_runs_and_where_it_reports_again()
 		$channel_lost = ""; $not_in = "not in it"; $out["not_in"] = ws_keeper_allow($admin, $first["mark"], array(), array(), 2002);
 		$not_in = ""; $out["then"] = ws_keeper_allow($admin, $first["mark"], array(), array(), 2003)["ok"];
 		$second = ws_keeper_propose($admin, plan("b", array("report_channel" => 0)), 2100);
-		$out["none"] = ws_keeper_allow($admin, $second["mark"], array(), array(), 2101);');
+		$out["none"] = ws_keeper_allow($admin, $second["mark"], array(), array(), 2101);
+		$third = ws_keeper_propose($admin, plan("b", array("report_to" => array())), 2200);
+		$out["no address"] = ws_keeper_allow($admin, $third["mark"], array(), array(), 2201, true, array("emergency:integrity"))["error"];');
 
 	if ($out === null) {
 		return;
@@ -451,6 +453,7 @@ function test_site_keeper_permission_asks_who_runs_and_where_it_reports_again()
 	pg_assert_same(array(null, 0), $out['nothing']);
 	pg_assert_same(true, $out['then']);
 	pg_assert_same(array('ok' => false, 'error' => 'no channel'), $out['none']);
+	pg_assert_same('An emergency step needs a report address and a report channel. Give both, then turn it on.', $out['no address'], 'said, not left out in silence');
 }
 
 function test_site_keeper_permission_is_written_once_and_whole()

@@ -16,5 +16,5 @@ include('init.php');
 $user = validate_user();
 validate_visitors_access($user);
 
-header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/visitors.php?' . http_build_query(pg_visitor_insight_overview_query($_GET)) . '#ai', true, 301);
+header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/' . pg_visitors_section_url('ai', http_build_query(pg_visitor_insight_overview_query($_GET))), true, 301);
 exit();

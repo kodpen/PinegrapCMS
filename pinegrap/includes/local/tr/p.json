@@ -397,6 +397,7 @@
     "Paid on {var:2}, waits for the sender's sign-in: the form was sent without signing in, and {var:1} already has an account. The link in the e-mail to that address gives what the form gives. You can also give it by hand once you know that the account is the sender's.": "{var:2} tarihinde ödendi, gönderenin oturum açmasını bekliyor: form oturum açılmadan gönderildi ve {var:1} adresinin zaten bir hesabı var. O adrese giden e-postadaki bağlantı, formun sağladıklarını verir. Hesabın gönderene ait olduğundan eminseniz elle de verebilirsiniz.",
     "Paid orders wait for their tickets": "Ödenmiş siparişler biletlerini bekliyor",
     "Paid orders wait for their tickets: the key they are made with cannot be read. Put the earlier ENCRYPTION_KEY back into config.php, or turn Tickets off and on in Site Settings › Features. They are then made and mailed.": "Ödenmiş siparişler biletlerini bekliyor: biletlerin anahtarı okunamıyor. Eski ENCRYPTION_KEY değerini config.php dosyasına geri koyun ya da Site Ayarları › Özellikler altında Biletler’i kapatıp açın. Biletler ardından üretilip gönderilir.",
+    "Paid orders without a receipt yet": "Tahsilatı henüz girilmemiş ödenmiş siparişler",
     "Paid per delivery and charged again each time until you stop it under My Account; we agree the address and the day with you after the order.": "Teslimat başına ödenir ve siz Hesabım bölümünden durdurana kadar her seferinde yeniden tahsil edilir; adresi ve günü siparişten sonra sizinle kararlaştırırız.",
     "Paid tracking code mark": "Ücretli izleme kodu işareti",
     "Paid with": "Ödeme aracı",
@@ -2826,6 +2827,7 @@
     "Power at every table": "Her masada priz",
     "Power at the table": "Masada priz",
     "Power, blackout and the lighting grid": "Elektrik, karartma ve ışık ızgarası",
+    "Powered by Google Translate": "Google Translate tarafından desteklenmektedir",
     "Practical Test": "Direksiyon Sınavı",
     "Practical advice for a better site.": "Daha iyi bir site için pratik öneriler.",
     "Practical online courses in web development, data and design. Watch the first lesson of any course free, then learn at your own pace.": "Web geliştirme, veri ve tasarımda uygulamalı online kurslar. Her kursun ilk dersini ücretsiz izleyin, sonra kendi hızınızda öğrenin.",
@@ -4175,6 +4177,7 @@
     "Put aside": "Kenara ayrıldı",
     "Put aside. It is listed under \"Put aside\" and can be brought back.": "Kenara ayrıldı. \"Kenara ayrıldı\" sekmesinde durur ve geri alınabilir.",
     "Put back": "Geri alındı",
+    "Put back into stock": "Stoğa geri koy",
     "Put back on the list": "Listeye geri al",
     "Put back the canvas as it was before this edit? The edit stays among the versions.": "Tuval bu düzenlemeden önceki haline geri getirilsin mi? Düzenleme sürümler arasında kalır.",
     "Put back the page as it was before this edit? The edit stays among the versions.": "Sayfa bu düzenlemeden önceki hâline döndürülsün mü? Düzenleme sürümler arasında kalır.",
@@ -4716,6 +4719,7 @@
     "purchase_order_line is only taken on a purchase invoice draft made from a purchase order.": "purchase_order_line yalnızca satın alma siparişinden oluşturulmuş alış faturası taslağında kabul edilir.",
     "purchase_order_replacement is only taken beside purchase_order_line.": "purchase_order_replacement yalnızca purchase_order_line ile birlikte kabul edilir.",
     "put {var:1} on the site": "{var:1} sayfasını sitede yayınladı",
+    "put_stock_back goes only with lines.": "put_stock_back yalnızca lines ile birlikte gönderilir.",
     "puts the draft it made on the site; not after reading words from outside, nor for an outside assistant or web search": "yaptığı taslağı siteye koyar; dışarıdan söz okuduysa, dış asistansa ya da web araması açıksa koymaz",
     "puts the draft on the site": "taslağı siteye koyar"
 }

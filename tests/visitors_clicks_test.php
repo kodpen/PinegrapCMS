@@ -233,7 +233,7 @@ function test_visitors_clicks_request_and_figures()
 	$url = pg_visitors_clicks_url(visitors_clicks_test_period(), 12, 'mobile');
 	pg_assert_contains('p=30d', $url, 'the period kept');
 	pg_assert_contains('clicks_device=mobile&clicks_page=12#clicks', $url);
-	pg_assert_same('visitors.php?p=30d#clicks', pg_visitors_clicks_url(visitors_clicks_test_period(), 0, ''));
+	pg_assert_same('visitors.php?tab=experience&p=30d#clicks', pg_visitors_clicks_url(visitors_clicks_test_period(), 0, ''));
 
 	pg_assert_same(pg_visitors_percent(60, 0), pg_visitors_clicks_tenth(6));
 	pg_assert_same('', pg_visitors_clicks_tenth(null));

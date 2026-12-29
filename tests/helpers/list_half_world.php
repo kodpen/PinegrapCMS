@@ -24,7 +24,15 @@ class test_mysql_words
 
 	function __construct($pdo) { $this->pdo = $pdo; }
 
-	function __call($name, $values) { return $this->pdo->$name(...$values); }
+	function __call($name, $values)
+	{
+		// The SQLite driver's own class came with PHP 8.4; before it PDO has the function under another name.
+		if (($name === 'createFunction') && !method_exists($this->pdo, $name)) {
+			$name = 'sqliteCreateFunction';
+		}
+
+		return $this->pdo->$name(...$values);
+	}
 
 	function prepare($sql)
 	{

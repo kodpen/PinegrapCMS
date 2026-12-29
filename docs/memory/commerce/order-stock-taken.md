@@ -23,7 +23,7 @@ module: stock_sales
 
 ## What does a cancel record? (step 11.0.299, owner poll 23)
 - `order_items.stock_returned`, `order_item_components.stock_returned`: INT UNSIGNED NULL, step `upgrade_2026_11_0_stock_returned()`. Each put-back write (`pg_stock_put_back_record()`) lowers `stock_taken` (NULL counts as the quantity, so a tracked line with no figure gives each unit once and keeps what stays out) and adds the units to `stock_returned`. Before the step only `stock_taken` is lowered.
-- `pg_order_stock_take_again($order_id, $source)`: for rows with `stock_returned` above 0, takes them at the order's location as far as the stock holds, raises `stock_taken` by it, sets `stock_returned` NULL; answers `taken` and `short`. It reads the stored component rows, never `pg_bundle_take_stock()` (that inserts new rows).
+- `pg_order_stock_take_again($order_id, $source)`: for rows with `stock_returned` above 0, takes them at the order's location as far as the stock holds, raises `stock_taken` by it, leaves in `stock_returned` only units refunded before sending (`order-refund-stock.md`), else NULL; answers `taken` and `short`. It reads the stored component rows, never `pg_bundle_take_stock()` (that inserts new rows).
 - Who calls them, the default and the screens (the cancelled order's row sums `stock_returned`): `order-cancel-stock.md`.
 - Not changed: a customer return's restock. The oversold warning reads these columns (`order-oversold-warning.md`).
 

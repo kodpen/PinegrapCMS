@@ -40,7 +40,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 - `calendar-event-*`: 9 files.
 - `command-palette-*`: 8 files; start at `command-palette.md`.
 - `contact-list-*`: 7 files.
-- `dashboard-v2-*`: 67 files; start at `dashboard-v2-overview.md`.
+- `dashboard-v2-*`: 68 files; start at `dashboard-v2-overview.md`.
 - `design-file-*`: 6 files.
 - `email-campaign-*`: 13 files; start at `email-campaign-overview.md`.
 - `form-list-*`: 7 files.

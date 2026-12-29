@@ -29,6 +29,7 @@ description: Which reads leave the Site keeper's right "Publishes after reading 
 
 ## What closes it?
 - An article's text, a comment, a form entry, an order, a mail, a picture, a file, a search of all kinds, another form's posts, web search, an MCP server. They set `outside_else` of the job's config.
+- A ticked service closes it for the whole duty, called or not (`site-keeper-services.md`).
 - The list and the articles set `outside_words` with `outside_own`: no other right acts on those words, this one still does.
 
 Tests: `tests/site_keeper_after_web_test.php` (the duty's own order of calls, and each closing read), `tests/site_keeper_site_text_test.php`.

@@ -332,7 +332,7 @@ function pg_tree_search_plain_text($tree, array $components = array())
             // entity in it is shown as typed.
             // A sentence's {var:N} is a place, not words.
             $line = ($text['format'] === 'inline')
-                ? html_entity_decode(strip_tags(str_replace('<', ' <', $text['value'])), ENT_QUOTES | ENT_HTML5, 'UTF-8')
+                ? html_entity_decode(strip_tags(str_replace('<', ' <', pg_year_live($text['value'], false))), ENT_QUOTES | ENT_HTML5, 'UTF-8')
                 : implode(' ', pg_tree_search_runs($text['value'], $text['format']));
             $line = trim((string) preg_replace('/\s+/u', ' ', $line));
             if ($line !== '' && $line !== null) {

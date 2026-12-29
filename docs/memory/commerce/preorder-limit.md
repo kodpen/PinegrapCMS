@@ -17,13 +17,13 @@ module: preorder
 
 ## When does `order_items.access_from` say "handed over"?
 - `pg_preorder_line_opened_sql()` answers it, never `IS NOT NULL` alone (PR #20350). An order not paid keeps its place after its day too: the column holds a mark while access or a gift card waits for the payment (`access-opens-when-paid.md`).
-- A line with an address whose product gives no access gets the day too when the product is out (`pg_preorder_access_none_close()`): there only sending counts. A counter sale has no address and leaves the count.
+- A line with an address whose product gives no access gets the day too when the product is out (`pg_preorder_access_none_close()`): there only sending counts. A counter line leaves once handed over.
 - Symptom: a full pre-order moved on after its day showed "Pre-ordered so far: 0" with unpaid orders or unsent parcels, and sold their pieces again.
 - Left: a printed book that opens a file leaves the count when the file opened, sent or not.
 
 ## Who asks how many are left?
 - `pg_preorder_left_now($product_id, $order_id)`: limit less sold less what other checkouts are paying for; null is no limit.
-- Add to cart, order form and product page: `pg_preorder_add_refusal()`. Cart and checkout: `pg_preorder_cart_check()` in `check_inventory()` cuts or removes the line with a notice. Counter sale: none, it refuses a running pre-order (`counter-sale-preorder.md`). API and MCP orders: `pg_preorder_line_errors()`. A bundle draws on its own limit and on its products'.
+- Add to cart, order form and product page: `pg_preorder_add_refusal()`. Cart and checkout: `pg_preorder_cart_check()` in `check_inventory()` cuts or removes the line with a notice. Counter sale, API and MCP orders: `pg_preorder_line_errors()`. A bundle draws on its own limit and on its products'.
 - A unit box larger than what is left: "Only N can still be pre-ordered; please lower the quantity."
 - A product another one requires is not added once full: the cart says it is not available.
 - When full: the note "The pre-order is full" in place of the date, and the product feeds say `out_of_stock`; the old catalog RSS still in stock.

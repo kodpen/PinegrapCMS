@@ -555,6 +555,8 @@ function pg_oss_report_read($from, $to)
             $items[(int) $item['order_id']][] = $item;
         }
 
+        $held = pg_order_line_discounts(array_column($batch, 'id'));
+
         foreach ($batch as $order) {
             $day = date('Y-m-d', (int) $order['order_date']);
             $lines = array();
@@ -576,6 +578,7 @@ function pg_oss_report_read($from, $to)
 
             if ($lines) {
                 $order['day'] = $day;
+                $lines = pg_order_discount_own_lines($lines, $held[(int) $order['id']] ?? array());
                 list($order, $lines) = pg_oss_order_in_base($order, $lines, $base);
                 $report = pg_oss_report_add($report, $order, $lines);
             }

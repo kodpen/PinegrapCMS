@@ -5,8 +5,8 @@ module: visitor_insights
 ---
 
 ## Where is it?
-- `pg_visitor_ai_section($window, $user)` in `includes/fn/visitor_insights.php`; `includes/visitors/ai.php` (`pg_visitors_section_ai()`) puts it in `visitors.php#ai` with the overview's period as the window (V17, #6475). Nothing is drawn until `pg_ai_visibility_ready()`; the flyout anchor follows the same check. The figures are `visitors/ai-visibility-figures.md`.
-- `visitor_ai.php` only answers a 301 to `visitors.php?p=…#ai`, its `p` kept (30 days when absent). Panel search "AI Visibility" opens the anchor.
+- `pg_visitor_ai_section($window, $user)` in `includes/fn/visitor_insights.php`; `includes/visitors/ai.php` (`pg_visitors_section_ai()`) puts it in the Search tab (`visitors.php?tab=search#ai`) with the overview's period as the window (V17, #6475). Nothing is drawn until `pg_ai_visibility_ready()`; the tab follows the same check. The figures are `visitors/ai-visibility-figures.md`.
+- `visitor_ai.php` only answers a 301 to `visitors.php?tab=search&p=…#ai`, its `p` kept (30 days when absent). Panel search "AI Visibility" opens the anchor.
 
 ## What does it show?
 - Tiles: verified AI fetches and how many bots fetched (`pg_ai_fetch_summary()`, unverified claims kept apart), visits from AI assistants with page views, forms submitted, and with `ECOMMERCE` orders completed with the order total (minor units / 100 through `prepare_amount()`).

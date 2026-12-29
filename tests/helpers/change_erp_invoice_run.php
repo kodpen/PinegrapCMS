@@ -205,6 +205,7 @@ function erp_account_refresh_balance($id) { return true; }
 function erp_event_receipt($id, $event, $invoice_id) { did($event); }
 function erp_zero_price_refusal($lines, $currency, $direction) { return in_array(0, array_column($lines, 'unit_price'), true) ? 'A line at 0?' : ''; }
 function erp_credit_refusal($account, $amount) { return $GLOBALS['site']['credit']; }
+function erp_credit_adding($invoice, $total, $total_base) { return $total_base; }
 function erp_mail_ready() { return true; }
 function erp_mail_auto_on() { return $GLOBALS['site']['auto']; }
 function erp_reconciliation_sender() { return 'shop@example.test'; }

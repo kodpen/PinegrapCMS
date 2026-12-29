@@ -36,4 +36,4 @@ module: form_saved_once, form_reply, auth, volunteer_programmes, feedback_sends
 ## What was left?
 - Issues: a cart quote (#23313), a batch of key codes (#23314), a forwarded message, "Remind me" and a new flow (#23315), a booking service, a volunteer programme and its shifts, a queue place and a stock count (#23316).
 - Harmless twice: the accountant pack, a campaign's test mail.
-- Not seen to fail: `stock_notify.php` looks for a waiting row and then inserts without a lock; two requests at one moment could leave two rows and two mails.
+- A stock notice asked for twice at one moment was stored and mailed twice; mended by a turn (`data/two-at-the-same-moment-hunt.md`).

@@ -28,7 +28,7 @@ description: Every API route called on a filled sandbox and its answer held agai
 ## What did the second half add? (2026-12-29, #23503)
 - The sandbox was filled until about 160 more lists had rows; all but a few of the 727 writes were called. No 5xx, no PHP warning.
 - Mended: a page copy in a release bundle asked for a signed-in panel; creates that hand back an existing record declare 200 too; nullable canvas, lead and option parts; two rehearsals of Claude's picture and page design that said yes where the call refuses.
-- Found and left: #23512; whether a customer's private note is answered: #23498, point 3.
+- Found and left: #23512. A customer's private note stays write-only (`api-customers-hunt.md`).
 
 ## What was not reached?
 - What needs an outside service (carrier labels, e-documents, native push, SMS sender, a real MCP server), a running agent job, or Claude itself.

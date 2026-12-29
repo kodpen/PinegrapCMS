@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_handover.php');
 
 /**
  * The read of the lines that may hold units: active lines of complete or
@@ -36,7 +37,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
  *                           order_items
  * @param array $sql         ready: pg_pick_payment_ready_sql(); active:
  *                           pg_order_item_active_sql(); left:
- *                           pg_shipment_left_shop_sql('parcel'); columns:
+ *                           pg_shipment_left_shop_sql('parcel'); counter:
+ *                           pg_counter_line_waits_sql(); columns:
  *                           more of them on orders and order_items, begun
  *                           with a comma
  * @param bool  $line_taken  order_items has stock_taken
@@ -59,7 +61,7 @@ function pg_stock_count_held_sql(array $product_ids, $since, array $sql, $line_t
     $order = "order_items.order_id, order_items.id AS order_item_id,
             CASE WHEN " . $sql['ready'] . " THEN 0 ELSE 1 END AS paying" . ($sql['columns'] ?? '');
     $where = "orders.status IN ('complete', 'exported')
-            AND orders.type <> 'local'
+            AND (orders.type <> 'local' OR " . ($sql['counter'] ?? '1 = 0') . ")
             AND " . (is_int($since) ? 'orders.order_date >= ' . $since : $since) . $sql['active'] . "
             AND ((" . $typed . " AND order_items.shipped_quantity < order_items.quantity)
                 OR (NOT " . $typed . " AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers AS parcel
@@ -166,6 +168,7 @@ function pg_stock_count_held_read(array $product_ids, array $more = array())
         'ready' => pg_pick_payment_ready_sql(),
         'active' => pg_order_item_active_sql(),
         'left' => pg_shipment_left_shop_sql('parcel'),
+        'counter' => pg_counter_line_waits_sql(),
     ) + $more, pg_schema_has('order_items', 'stock_taken'),
         pg_schema_has('order_item_components'), pg_schema_has('order_item_components', 'stock_taken'));
 

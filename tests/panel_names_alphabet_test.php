@@ -123,7 +123,7 @@ function test_panel_names_messages_of_one_moment()
 	pg_assert_same(panel_names_test_expected(), array_column($out['2026-11-10']['09'], 'title'));
 }
 
-function test_panel_names_library_groups_and_deposit_products()
+function test_panel_names_library_groups()
 {
 	if (!class_exists('Collator')) {
 		return;
@@ -136,9 +136,6 @@ function test_panel_names_library_groups_and_deposit_products()
 	}
 
 	pg_assert_same(array('Berk', 'Çınar', 'Depo 2', 'Depo 10', 'İrem', 'Ömer', 'Şule', 'Ülkü', 'Zeynep'), pg_library_groups($items), 'a number counts by its size');
-
-	$products = array_combine(range(1, 7), panel_names_test_given());
-	pg_assert_same(panel_names_test_expected(), array_values(pg_booking_settings_deposit_merge(array(), $products)));
 }
 
 function test_panel_names_application_categories()

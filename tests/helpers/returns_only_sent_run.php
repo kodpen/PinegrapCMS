@@ -56,9 +56,11 @@ function lang($text)
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
 function pg_schema_has($table, $column = '') { return ($table !== 'order_withdrawals') && !in_array($column, array('gives_tickets', 'fit_quantity'), true); }
 function pg_event_tickets_ready() { return false; }
-function pg_order_item_preorder_ready() { return false; }
+function pg_order_item_preorder_ready() { return true; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
 function pg_shipment_rows_ready() { return true; }
+function pg_preorder_line_moved_sql() { return '(1 = 0)'; }
+function pg_return_undelivered_line($row, $shipping_on) { return pg_return_counter_goods($row, $shipping_on); }
 function pg_shipment_statuses() { return array('created', 'in_transit', 'delivered', 'returned'); }
 function pg_return_pieces_lines($lines) { return $lines; }
 function pg_return_staff_lines($order_id, $ship_to_id = null) { return pg_return_order_lines($order_id, (int) $ship_to_id, true); }
@@ -101,7 +103,7 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 
-$modules = array('order_follow_counts', 'order_line_title', 'order_line_apart', 'withdrawals', 'returns', 'return_exempt', 'return_pieces', 'units_to_send', 'store_credit_points', 'return_sent', 'return_exchange');
+$modules = array('order_follow_counts', 'order_line_title', 'order_line_apart', 'withdrawals', 'returns', 'return_exempt', 'return_pieces', 'units_to_send', 'store_credit_points', 'return_sent', 'return_exchange', 'counter_handover');
 
 foreach ($modules as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
@@ -126,7 +128,7 @@ function shop(array $sent = array(), array $parcels = array(), $days = 3, $refun
 		"CREATE TABLE products (id INT, short_description TEXT, gift_card INT DEFAULT 0, shippable INT DEFAULT 1, selection_type TEXT DEFAULT '', membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, recurring INT DEFAULT 0, withdrawal_exempt TEXT DEFAULT '')",
 		"CREATE TABLE gift_cards (id INT, order_item_id INT)",
 		"CREATE TABLE calendar_events (id INT, reservations INT)",
-		"CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT, price INT DEFAULT 100, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, saved_for_later INT DEFAULT 0, calendar_event_id INT DEFAULT 0)",
+		"CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT, price INT DEFAULT 100, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, saved_for_later INT DEFAULT 0, calendar_event_id INT DEFAULT 0, preorder_date TEXT)",
 		"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, created_at INT DEFAULT 0, shipped_at INT DEFAULT 0, delivered_at INT DEFAULT 0)",
 		"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT, created_at INT)",
 		"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT, exchange_product_id INT NOT NULL DEFAULT 0)",
@@ -251,6 +253,21 @@ $lids('donation');
 $out['exempt_donation'] = ask(array(11 => 1))[1];
 db::$con->exec("UPDATE products SET withdrawal_exempt = 'purchase' WHERE id = 1");
 $out['exempt_purchase'] = ask(array(11 => 1));
+
+// Sold at the counter: a pre-order of 60 of which 36 were handed over, and 4
+// lids taken along.
+$counter = function ($handed) {
+	shop();
+	db::$con->exec("UPDATE orders SET type = 'local'");
+	db::$con->exec('UPDATE order_items SET ship_to_id = 0');
+	db::$con->exec("UPDATE order_items SET preorder_date = '2027-01-10', show_shipped_quantity = 1, shipped_quantity = " . $handed . ' WHERE id = 11');
+};
+$counter(36);
+$out['counter'] = array(left(), left(true));
+$counter(0);
+$out['counter_none'] = array(left(), left(true));
+$counter(60);
+$out['counter_all'] = array(left(), left(true));
 
 shop(array(), array(9 => 'T1'), 3, 'lines:11=24', 3000);
 db::$asked = array();

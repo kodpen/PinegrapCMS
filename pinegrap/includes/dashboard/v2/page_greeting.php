@@ -265,6 +265,13 @@ function pg_dashboard_v2_greeting($user)
         }
     }
 
+    // The Site keeper's strip is an administrator's: for the others not even
+    // its file is loaded.
+    if ((int) ($user['role'] ?? 3) === 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/keeper_strip.php');
+        $output .= pg_dashboard_v2_keeper_strip($user, $now);
+    }
+
     return '
         <section class="card pg-dash-card pg-dash-greeting" aria-labelledby="pg_dash_greeting_title">' . $output . '
         </section>';

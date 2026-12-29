@@ -17,6 +17,6 @@ module: widgets_account
 
 ## What was left?
 - E-mail Preferences and the address book read the session username the same way: issue #13983.
-- `business_zip_code` is varchar(10) while every profile form allows 50; the non-strict session cuts a longer code silently.
+- `business_zip_code`: every form refuses what the column does not hold, 50 now (`commerce/address-text-lengths.md`).
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/core/account-profile-default-screen.md

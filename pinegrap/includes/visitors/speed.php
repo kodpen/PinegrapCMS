@@ -73,7 +73,7 @@ function pg_visitors_section_speed(array $period, array $user)
     $order = pg_visitors_speed_choice($_GET, 'speed_order', $orders, 'lcp');
 
     // The filters keep the period and each other, and come back to the section.
-    $keep = array('p', 'from', 'to', 'compare', 'speed_device', 'speed_order');
+    $keep = array('tab', 'p', 'from', 'to', 'compare', 'speed_device', 'speed_order');
     $aside = '<div class="pg-visitors-speed-filters">'
         . pg_filter_select('speed_device', $devices, $device, array('label' => lang('Device'), 'icon' => 'phone', 'action' => 'visitors.php#speed', 'keep' => $keep, 'id' => 'pg_visitors_speed_device'))
         . pg_filter_select('speed_order', $orders, $order, array('label' => lang('Sort by'), 'icon' => 'sort-down', 'action' => 'visitors.php#speed', 'keep' => $keep, 'id' => 'pg_visitors_speed_order'))

@@ -30,6 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_row_read.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payments_bulk.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_import.php');
 
@@ -136,7 +138,7 @@ function pg_order_payments_file_csv_rows($handle)
         $separator = pg_order_payments_file_separator($head);
     }
 
-    while (($cells = fgetcsv($handle, 0, $separator, '"', '\\')) !== false) {
+    while (($cells = pg_csv_row_read($handle, $separator)) !== false) {
         yield $line => array_map('strval', (array) $cells);
         $line += pg_csv_row_lines($cells);
     }
@@ -163,7 +165,8 @@ function pg_order_payments_file_separator(array $lines)
         $widths = array();
 
         foreach ($lines as $line) {
-            $cells = str_getcsv($line, $separator, '"', '\\');
+            // NUL for no escape: a backslash before a quote means nothing.
+            $cells = str_getcsv($line, $separator, '"', "\0");
 
             if (count($cells) > 1) {
                 $widths[] = count($cells);

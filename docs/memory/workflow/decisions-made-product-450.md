@@ -13,9 +13,10 @@ description: Decisions made, product part 450 (2026-12-28): the problem report s
 - What a report holds and never holds, the 90 days and the one place of the choice after installation stay as decided (`problem-report.md`, `problem-report-question.md`). The start file's "off by default" line is corrected by the change that builds this.
 
 ## Does the credit limit count orders that wait for their invoice? (architect, 2026-12-28, #22929)
-- Not in 2026.11.0. The refusal stays on what the customer owes (`erp-credit-owed.md`). The draft's warning names the orders waiting for their invoice and their sum, and the help line says the limit counts what is owed.
-- Whether an invoice typed in the ERP counts the waiting orders against the limit is product behaviour: the owner is asked after the release is cut.
+- An invoice typed in the ERP is refused on what the customer owes alone (`erp-credit-owed.md`). The draft's warning names the orders waiting for their invoice and their sum, and the help line says the limit counts what is owed.
+- Whether such an invoice should count the waiting orders was product behaviour and went to the owner. Owner (2026-12-29, poll 648): the warning is enough (`decisions-made-product-465.md`).
 
-## How does a marketplace order's line get its share of a discount? (architect, 2026-12-28, #22926)
-- Nothing changes in 2026.11.0: every reader that shares an order's discount over its lines goes on as it does (`order-discount-donation-callers.md`).
-- The next version starts with one function that gives a line its own share, asked by every reader, first without a column. A reader that works the share out by itself is then a fault.
+## How does a marketplace order's line get its share of a discount? (architect, 2026-12-28 and 2026-12-29, #22926)
+- One function gives a line its own share of the order's discount and every reader asks it, without a column (`order-discount-donation-callers.md`). A reader that works the share out by itself is a fault, named in the PR that leaves it.
+- It lands in the version open then, 2026.11.0 if labelled in time. An order without line amounts comes out to the cent as before.
+- The architect's "nothing changes in 2026.11.0" of 2026-12-28 was its own deferral and fell on 2026-12-29: only the owner puts work after a release (`decisions-made-product-464.md`).

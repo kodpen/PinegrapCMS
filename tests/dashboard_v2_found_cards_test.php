@@ -168,7 +168,7 @@ function test_dashboard_v2_found_cards_reads()
 
 	$search = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/sitesearch.php');
 	pg_assert_contains('pg_site_search_figures($window[\'from\'], $window[\'to\'], PG_DASHBOARD_V2_SITESEARCH_ROWS)', $search, 'five terms of each list');
-	pg_assert_contains("#site_search", $search, 'the foot opens the section');
+	pg_assert_contains("pg_visitors_section_url('site_search'", $search, 'the foot opens the section');
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_visitors.js');
 	pg_assert_contains('pgDash.renderers.sitesearch', $script);

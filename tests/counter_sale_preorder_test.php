@@ -2,9 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * A pre-order whose day is still to come is not sold at the counter
- * (pg_preorder_counter_refusal()): neither added, raised nor completed. One
- * whose day has come, or that has none, sells as before.
+ * A pre-order whose day is still to come is sold at the counter like any
+ * other product; its line waits for the hand-over (pg_counter_line_wait()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -101,7 +100,7 @@ require $pg_dir . '/includes/fn/preorder.php';
 require $pg_dir . '/includes/local_sale.php';
 
 $_SESSION['ecommerce']['local_sale_order_id'] = 50;
-$out = array('soon' => $soon, 'later' => $later);
+$out = array();
 
 foreach (array_keys($GLOBALS['shop']) as $id) {
 	$out['refusal'][$id] = local_sale_product_refusal(shop_product($id));
@@ -110,29 +109,11 @@ foreach (array_keys($GLOBALS['shop']) as $id) {
 	$out['complete'][$id] = pg_local_order_line_errors(array($line), array())[900 + $id] ?? '';
 }
 
-$out['ticket with its date'] = local_sale_product_refusal(array('id' => 901, 'product_id' => 1, 'calendar_event_id' => 3) + shop_product(1));
-
-$added = local_sale_add_item('', 1, '1');
-$out['add'] = array($added['ok'], $added['message'], count($GLOBALS['writes']));
-
-foreach (array('raise' => 3, 'lower' => 1, 'remove' => 0) as $step => $quantity) {
+foreach (array('raise' => 3, 'lower' => 1) as $step => $quantity) {
 	$GLOBALS['writes'] = array();
-
-	// Removing asks the order's history, which is not read here.
-	try {
-		$set = local_sale_set_qty(1, (string) $quantity);
-	} catch (Throwable $e) {
-		$set = array('ok' => true, 'message' => '');
-	}
-
-	$out[$step] = array($set['ok'], ($step === 'remove') ? '' : $set['message'], count($GLOBALS['writes']));
+	$set = local_sale_set_qty(1, (string) $quantity);
+	$out[$step] = array($set['ok'], $set['message'], count($GLOBALS['writes']));
 }
-
-$set = local_sale_set_qty(3, '3');
-$out['raise after its day'] = $set['ok'];
-
-$GLOBALS['ready'] = false;
-$out['before the upgrade'] = local_sale_product_refusal(shop_product(1));
 
 echo json_encode($out);
 PHP;
@@ -163,52 +144,36 @@ function counter_sale_preorder_test_result()
 	return $run;
 }
 
-function counter_sale_preorder_test_text($day)
-{
-	return 'This is a pre-order that ships from ' . $day . ': it cannot be sold at the counter until that day. It can be ordered on the site.';
-}
-
-function test_counter_preorder_is_refused_until_its_day()
+function test_counter_preorder_is_sold()
 {
 	if (($run = counter_sale_preorder_test_result()) === null) {
 		return;
 	}
 
-	$soon = counter_sale_preorder_test_text($run['soon']);
+	$names = array(1 => 'its day is to come', 2 => 'its day is today', 3 => 'its day has passed', 4 => 'no pre-order', 5 => 'its stock is in', 6 => 'a bundle with a pre-order inside');
 
 	foreach (array('refusal' => 'added', 'complete' => 'completed') as $key => $when) {
-		pg_assert_same($soon, $run[$key][1], 'its day is to come, ' . $when);
-		pg_assert_same('', $run[$key][2], 'its day is today, ' . $when);
-		pg_assert_same('', $run[$key][3], 'its day has passed, ' . $when);
-		pg_assert_same('', $run[$key][4], 'no pre-order, ' . $when);
-		pg_assert_same('', $run[$key][5], 'its stock is in, ' . $when);
-		pg_assert_same(counter_sale_preorder_test_text($run['later']), $run[$key][6], 'a bundle with a pre-order inside, ' . $when);
+		foreach ($names as $id => $name) {
+			pg_assert_same('', $run[$key][$id], $name . ', ' . $when);
+		}
 	}
 
-	pg_assert_same($soon, $run['ticket with its date']);
-	pg_assert_same('', $run['before the upgrade']);
+	pg_assert_same(array(true, '', 1), $run['raise']);
+	pg_assert_same(array(true, '', 1), $run['lower']);
 }
 
-function test_counter_preorder_does_not_reach_the_cart()
+// The sale of a pre-order writes that its goods wait, and only the counter's.
+function test_counter_preorder_line_is_marked()
 {
-	if (($run = counter_sale_preorder_test_result()) === null) {
-		return;
-	}
-
-	$soon = counter_sale_preorder_test_text($run['soon']);
-
-	pg_assert_same(array(false, 'Product 1: ' . $soon, 0), $run['add']);
-	pg_assert_same(array(false, $soon, 0), $run['raise'], 'a line the cart held before');
-	pg_assert_same(array(true, '', 1), $run['lower'], 'is still lowered');
-	pg_assert_same(array(true, '', 1), $run['remove'], 'and removed');
-	pg_assert_same(true, $run['raise after its day']);
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+	$at = strpos($source, 'pg_counter_line_wait(');
+	pg_assert_true($at !== false);
+	pg_assert_true(strpos($source, 'pg_preorder_line_store(') < $at, 'the line has its day by then');
 }
 
-// Every road asks the one refusal.
-function test_counter_preorder_every_road_asks()
+// Every road asks the one refusal of the counter.
+function test_counter_every_road_asks()
 {
-	pg_assert_contains('pg_preorder_counter_refusal(', pg_test_function_source('local_sale_product_refusal'));
-
 	foreach (array('pg_counter_event_refusal' => 'counter_sale_event', 'pg_counter_list_read' => 'counter_sale_list', 'pg_counter_required_refusal' => 'counter_sale_required', 'pg_local_order_line_errors' => 'local_order') as $function => $module) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
 		pg_assert_contains('local_sale_product_refusal(', pg_test_function_source($function), $function);

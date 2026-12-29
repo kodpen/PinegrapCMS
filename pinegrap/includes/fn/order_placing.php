@@ -118,17 +118,40 @@ function pg_order_placing_acceptance($order_id, array $accepted, $address)
  */
 function pg_order_placing_complete($order_id, array $totals, $method, $acceptance, $address)
 {
+    if (!pg_order_placing_figures($order_id, $totals, $method, '', $acceptance, $address, '')) {
+        return array('status' => 'nothing');
+    }
+
+    return pg_order_complete_from_payment((int) $order_id, '', array(), '');
+}
+
+/**
+ * Writes what an open order is completed from.
+ *
+ * @param int    $order_id
+ * @param array  $totals         subtotal, discount, tax, shipping,
+ *                               gift_card_discount, total, surcharge where a
+ *                               card has one
+ * @param string $method
+ * @param string $driver         the payment service asked, '' for none
+ * @param string $acceptance     pg_order_placing_acceptance()
+ * @param string $address        the buyer's, '' when not known
+ * @param string $transaction_id the payment the order holds, '' for none
+ * @return bool false when there is no such order
+ */
+function pg_order_placing_figures($order_id, array $totals, $method, $driver, $acceptance, $address, $transaction_id)
+{
     $order_id = (int) $order_id;
 
     // A receipt and an account by the page's settings belong to a page.
-    $query = pg_order_payment_started_query($order_id, array('unpaid' => true, 'total' => $totals['total']),
-        array('payment_method' => (string) $method, 'payment_driver' => '', 'surcharge' => 0, 'checkout_page_id' => 0, 'legal_acceptance' => (string) $acceptance) + $totals,
+    $query = pg_order_payment_started_query($order_id, array('unpaid' => true, 'transaction_id' => (string) $transaction_id, 'total' => $totals['total']),
+        array('payment_method' => (string) $method, 'payment_driver' => (string) $driver, 'checkout_page_id' => 0, 'legal_acceptance' => (string) $acceptance) + $totals + array('surcharge' => 0),
         array_values(array_filter(array('checkout_page_id', 'legal_acceptance', 'payment_driver'), function ($column) {
             return pg_schema_has('orders', $column);
         })));
 
     if ($query === null) {
-        return array('status' => 'nothing');
+        return false;
     }
 
     db_q($query['sql'], $query['params']) or output_error('Query failed.');
@@ -142,5 +165,5 @@ function pg_order_placing_complete($order_id, array $totals, $method, $acceptanc
         pg_order_discount_donation_since();
     }
 
-    return pg_order_complete_from_payment($order_id, '', array(), '');
+    return true;
 }

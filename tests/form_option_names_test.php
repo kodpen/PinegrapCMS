@@ -265,6 +265,7 @@ function _test_option_run($rules, $calls)
 		function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
 		function db_value($sql) { return db($sql)->fetchColumn(); }
 		function pg_schema_has($table, $column = "") { return $table === "form_fields"; }
+		function pg_schema_text_length($table, $column, $before, $wide) { return $before; }
 		function output_error($text) { throw new Exception($text); }
 		function pg_email_one_spelling($address) { return (string) $address; }
 		function check_edit_access($folder) { return false; }

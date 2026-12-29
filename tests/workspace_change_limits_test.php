@@ -254,6 +254,11 @@ function test_workspace_change_limits_text_fields_fit_their_columns()
 			continue;
 		}
 
+		// A length helper asks the site's own column (pg_schema_text_length()).
+		if (($limit instanceof PgTestSourceExpression) && preg_match('/^(pg_\w+_length)\(\)$/', $limit->code, $helper) && function_exists($helper[1])) {
+			$limit = $helper[1]();
+		}
+
 		if (!pg_assert_true(is_int($limit) && ($limit > 0), $label . ': the limit is a number written out')) {
 			continue;
 		}

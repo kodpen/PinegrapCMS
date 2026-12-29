@@ -27,7 +27,7 @@ description: Bug hunt of a bookshop with the ERP (2026-12-29, #23389): price-bou
 
 ## What was left?
 - A book on back order still reads "Estimated shipping" today: needs a decision, #23406.
-- A book sold at the counter before it is in is in no waiting list, and nobody is told when it comes: the cause is #23006.
+- A book sold at the counter on back order, without a pre-order day, counts as handed over; a pre-order waits (`counter-sale-preorder.md`).
 - A gift card in the order takes a share of the shipping's VAT, #23376; a unit refunded before the parcel is asked for again, #23110.
 - A back order older than 90 days no longer counts as waiting, as everywhere (`PG_PICK_WAITING_DAYS`); its withdrawal date is then the sale's own again.
 - Store credit given for used books writes nothing in the ERP; the purchase from a private person is entered there by hand.

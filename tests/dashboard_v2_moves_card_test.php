@@ -133,6 +133,6 @@ function test_dashboard_v2_moves_link_opens_the_content_section()
 {
 	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/moves.php');
 
-	pg_assert_same('content_section', pg_visitors_anchor('content'));
-	pg_assert_contains("'/visitors.php?p=30d#' . pg_visitors_anchor('content')", $card);
+	pg_assert_same('visitors.php?tab=content&p=30d#content_section', pg_visitors_section_url('content', 'p=30d'));
+	pg_assert_contains("pg_visitors_section_url('content', 'p=30d')", $card);
 }

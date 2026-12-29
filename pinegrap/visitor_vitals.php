@@ -16,5 +16,5 @@ include('init.php');
 $user = validate_user();
 validate_visitors_access($user);
 
-header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/visitors.php?' . http_build_query(pg_visitor_insight_overview_query($_GET, array('device' => 'speed_device', 'order' => 'speed_order'))) . '#speed', true, 301);
+header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/' . pg_visitors_section_url('speed', http_build_query(pg_visitor_insight_overview_query($_GET, array('device' => 'speed_device', 'order' => 'speed_order')))), true, 301);
 exit();

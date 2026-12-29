@@ -774,6 +774,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     </tr>';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_stock.php');
     $refund_uncovered = 0;
     if ($source['source'] === 'invoice') {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_cover.php');
@@ -804,6 +805,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                             <div class="small fg-emphasis-danger d-none" id="payment_refund_refused" role="alert"></div>
                             <div class="small fg-emphasis-warning d-none" id="payment_refund_capped">' . lang('The lines come to more than is left on the card (part was paid another way); the card refund stops at what is left.') . '</div>
                             <ul class="list-unstyled small fg-secondary mt-3 mb-0 d-none text-break" id="payment_refund_back" aria-live="polite"></ul>
+                            ' . pg_order_refund_stock_switch_html() . '
                             <p class="form-text fg-secondary mt-3">' . (($source['source'] === 'invoice')
                                 ? lang(array('string' => 'After the refund, the return invoice against {var:1} opens with the same lines filled in; check it and save.', 'vars' => h($source['invoice_number'])))
                                 : lang('The order has no invoice yet. Once it is invoiced, issue a return invoice for these lines from the order\'s document card.')) . '</p>
@@ -866,6 +868,21 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     });
                                     back.classList.toggle("d-none", !texts.length);
                                 };
+                                // The units that have not left: their switch, with what
+                                // happens either way; none, no switch.
+                                var stock = document.getElementById("payment_refund_stock");
+                                var stockSwitch = document.getElementById("payment_refund_stock_switch");
+                                var stockTexts = null;
+                                var stockSays = function () {
+                                    document.getElementById("payment_refund_stock_line").textContent = stockTexts ? (stockSwitch.checked ? stockTexts.on : stockTexts.off) : "";
+                                };
+                                var stocks = function (texts) {
+                                    stockTexts = (texts && texts.units > 0) ? texts : null;
+                                    stock.classList.toggle("d-none", !stockTexts);
+                                    stock.querySelector("[name=put_stock_back_shown]").disabled = !stockTexts;
+                                    stockSays();
+                                };
+                                stockSwitch.addEventListener("change", stockSays);
                                 var show = function (total, amounts, counts) {
                                     refused.classList.add("d-none");
                                     Object.keys(counts).forEach(function (id) {
@@ -884,7 +901,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     Object.keys(counts).forEach(function (id) {
                                         if (counts[id] > 0) { quantities[id] = counts[id]; }
                                     });
-                                    if (!Object.keys(quantities).length) { takes([]); }
+                                    if (!Object.keys(quantities).length) { takes([]); stocks(null); }
                                     if (!Object.keys(quantities).length || !window.fetch) { return; }
                                     window.pgTokenFetch({action: "erp_refund_preview", order_id: orderId, quantities: quantities, recordable: button("record") ? 1 : 0}).then(function (answer) {
                                         if ((number !== asked) || !answer) { return; }
@@ -896,12 +913,14 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                             refused.classList.remove("d-none");
                                             document.getElementById("payment_refund_capped").classList.add("d-none");
                                             takes([]);
+                                            stocks(null);
                                             hold(true);
                                             return;
                                         }
                                         if ((answer.status !== "success") || !answer.data) { return; }
                                         show(parseInt(answer.data.amount, 10) || 0, answer.data.lines || {}, counts);
                                         takes(answer.data.back || []);
+                                        stocks(answer.data.stock);
                                         if (answer.data.refusal) {
                                             refused.textContent = answer.data.refusal;
                                             refused.classList.remove("d-none");

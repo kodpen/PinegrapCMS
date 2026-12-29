@@ -21,7 +21,7 @@ description: Record changes an application proposes as cards (proposals.php, api
 - Retry-After and the message give the seconds until the oldest counted proposal leaves the hour (`ws_proposal_retry_after()`, `ws_proposal_wait()`): over MCP only the message reaches the model. A lock not had in 5 s answers 429 with 5 s.
 
 ## Who applies, and why not the application?
-- The person, on the card or from their team devices session: apply and dismiss are no tools, and over REST `ws_api_proposal_decision_gate()` refuses every OAuth connection and key on a change an application proposed. Before it a connection could apply its own card with workspace:write and a read scope only.
+- The person, on the card or from their team devices session: apply and dismiss are no tools, and over REST `ws_api_proposal_decision_gate()` refuses every OAuth connection and key on a change an application or the Site keeper proposed, whatever its kind.
 
 ## What is written, and why does no queue take it?
 - A `ws_ai_requests` row: agent the key, status `answered`, message_id 0, requested_by the owner; in a channel a message as the application mentioning the owner (reply_message_id), on a task note_reply and the bell. Then `ws_changes_store()`.

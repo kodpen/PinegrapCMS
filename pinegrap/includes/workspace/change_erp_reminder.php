@@ -101,7 +101,7 @@ function ws_erp_reminder_read($account_id, $names_orders = false)
 
     $candidates = erp_overdue_notify_candidates($now, $id, true);
     $rows = $candidates['new'];
-    $out['documents'] = erp_overdue_money_owed(erp_overdue_unpaid_documents($rows, erp_overdue_orders($rows)));
+    $out['documents'] = erp_overdue_asked_of_customer($rows, erp_overdue_orders($rows));
 
     if (!$out['documents']) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/reminder_reasons.php');

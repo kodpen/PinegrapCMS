@@ -190,12 +190,14 @@ if (!$_POST) {
                 : lang(array('string' => 'Credit limit {var:1}, {var:2} left', 'vars' => array(erp_money_out($credit_state['limit']), erp_money_out($credit_state['available'])))))
             . '</div>';
 
-        // The balance above has the deposit taken off, so it is not the debt
-        // the limit weighs: both are said side by side.
-        if ($credit_state['deposit'] > 0) {
+        // The balance above has the deposit taken off and holds the invoices
+        // of paid orders until their receipt is recorded, so it is not the
+        // debt the limit weighs: the figures are said side by side.
+        if (($credit_state['deposit'] > 0) || ($credit_state['paid'] > 0)) {
             $output_credit .= '<dl class="pg-kv mt-3 mb-0" id="erp_account_credit_weighed">
                             <dt>' . lang('Owed, as the limit counts it') . '</dt><dd>' . h(erp_money_out($credit_state['owed'])) . '</dd>
-                            <dt>' . lang('Deposit held') . '</dt><dd>' . h(erp_money_out($credit_state['deposit'])) . '</dd>
+                            ' . (($credit_state['deposit'] > 0) ? '<dt>' . lang('Deposit held') . '</dt><dd>' . h(erp_money_out($credit_state['deposit'])) . '</dd>' : '') . '
+                            ' . (($credit_state['paid'] > 0) ? '<dt>' . lang('Paid orders without a receipt yet') . '</dt><dd>' . h(erp_money_out($credit_state['paid'])) . '</dd>' : '') . '
                         </dl>';
         }
     }

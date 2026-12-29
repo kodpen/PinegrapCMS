@@ -530,12 +530,12 @@
         return dot;
     }
 
-    // An agent's icon in the @ menu with its state mark in the corner.
+    // An agent's face in the @ menu with its state mark in the corner.
     function pickerAgentFace(item) {
         var node = el('span', 'ws-picker-agent');
         var dot = agentStateDot(item.state, item.stateWords);
 
-        node.appendChild(icon(item.icon || 'bi-robot'));
+        node.appendChild((item.face && item.face.avatar) ? avatar(item.face) : icon(item.icon || 'bi-robot'));
 
         if (dot) {
             node.appendChild(dot);
@@ -5741,11 +5741,26 @@
         return (agent && agent.id) ? agent : null;
     }
 
+    // An agent's tag shows its face in its icon's place, by what the server
+    // wrote on it (ws_chip_html()).
+    function chipFace(chip) {
+        var src = chip.getAttribute('data-ws-face');
+        var sign = src ? chip.querySelector('.bi') : null;
+
+        if (sign) {
+            var kind = chip.getAttribute('data-ws-face-kind');
+
+            sign.parentNode.replaceChild(avatar((kind === 'ai') ? { avatar: src, ai: true } : { avatar: src, avatar_kind: kind }), sign);
+        }
+    }
+
     // Tags inside a message, and the head of a lone tag's card: open the
     // record, see where else it came up. channel: the channel the text is
     // read in, when there is one; an agent's tag then opens its card.
     function chipMenus(container, channel) {
         Array.prototype.forEach.call(container.querySelectorAll('.ws-chip[data-ws-ref], .ws-tag-card-head[data-ws-ref]'), function (chip) {
+            chipFace(chip);
+
             // Another message pointed at opens it in a card (messageRefHook()).
             if (chip.classList.contains('ws-chip-message')) {
                 messageRefHook(chip);
@@ -6552,9 +6567,21 @@
             img.loading = 'lazy';
             face.appendChild(img);
 
-            // Pinegrap AI's picture is shown as it is, never as a circle.
-            if (data.ai) {
-                face.classList.add('ws-agent-face', 'ws-agent-face-ai');
+            // An agent is a hexagon, never a circle: a picture of its own is
+            // cut to it, a mark is one already; Pinegrap AI's picture is
+            // shown as it is.
+            if (data.ai || (kind === 'agent') || (kind === 'mark')) {
+                face.classList.add('ws-agent-face', 'ws-agent-face-' + (data.ai ? 'ai' : ((kind === 'agent') ? 'picture' : 'mark')));
+            }
+
+            // One that cannot be loaded gives way to the hexagon of an agent
+            // without a picture.
+            if ((kind === 'agent') && BOOT && BOOT.agent_face) {
+                img.addEventListener('error', function () {
+                    img.src = BOOT.agent_face.avatar;
+                    face.classList.remove('ws-agent-face-picture');
+                    face.classList.add('ws-agent-face-mark');
+                }, { once: true });
             }
         } else {
             if (kind === 'user') {
@@ -6712,6 +6739,7 @@
                 assistant: !!agent.assistant,
                 active: !!agent.active,
                 kind: agent.kind || '',
+                face: agent.face || null,
                 // Its card's state and the words Channel info's agents block
                 // draws before the activity read lands.
                 state: agent.state || '',
@@ -6812,29 +6840,20 @@
         return !!agent && !!ai && ((agent.key === 'ai') || (!!ai.app_id && (parseInt(agent.app_id, 10) === ai.app_id)));
     }
 
-    // An agent's face: a rounded square in its tone with the agent mark, so
-    // it is never taken for a person's round face. Pinegrap AI has its own
-    // picture, shown as it is (no tone, no clipping), the moving one where
-    // it stands once on a screen (moving), the still one where it repeats.
+    // An agent's face, a hexagon (avatar()): the one the server names for it
+    // (ws_agent_face()), or the site's own two assistants'. Pinegrap AI's is
+    // the moving one where it stands once on a screen (moving), the still
+    // one where it repeats.
     function agentFace(agent, moving) {
-        if (isPinegrapAi(agent) && BOOT.ai.avatar) {
-            var own = el('span', 'avatar ws-agent-face ws-agent-face-ai');
-            var img = el('img', 'avatar-img');
-
-            img.src = (moving && BOOT.ai.picture) ? BOOT.ai.picture : BOOT.ai.avatar;
-            img.alt = '';
-            own.appendChild(img);
-            own.setAttribute('aria-hidden', 'true');
-
-            return own;
+        if (agent.face && agent.face.avatar) {
+            return avatar(agent.face);
         }
 
-        var face = el('span', 'avatar avatar-subtle ws-agent-face ' + AVATAR_THEMES[((parseInt(agent.tone, 10) || 0) % 8 + 8) % 8]);
+        if (isPinegrapAi(agent) && BOOT.ai.avatar) {
+            return avatar({ avatar: (moving && BOOT.ai.picture) ? BOOT.ai.picture : BOOT.ai.avatar, ai: true });
+        }
 
-        face.appendChild(icon(agent.assistant ? 'bi-stars' : 'bi-robot'));
-        face.setAttribute('aria-hidden', 'true');
-
-        return face;
+        return avatar(((agent.key === 'claude') && BOOT.claude) ? BOOT.claude : BOOT.agent_face);
     }
 
     // ── The agent card (agent_card.php, ws_agent_card) ──
@@ -7084,19 +7103,9 @@
         clear(node);
 
         var head = el('div', 'ws-agent-card-head');
-        var face = agentFace({ tone: agent.id, assistant: agent.assistant, key: agent.key, app_id: agent.app_id }, true);
+        var face = agentFace({ key: agent.key, app_id: agent.app_id, face: data.face || agent.face }, true);
 
         face.classList.add('ws-agent-card-face');
-
-        if (data.avatar && !face.classList.contains('ws-agent-face-ai')) {
-            clear(face);
-            var img = el('img', 'avatar-img');
-
-            img.src = data.avatar;
-            img.alt = '';
-            face.appendChild(img);
-        }
-
         head.appendChild(face);
 
         var who = el('div', 'ws-agent-card-who');
@@ -29923,7 +29932,7 @@
                     label.htmlFor = input.id;
                     help.id = input.id + '-help';
                     input.setAttribute('aria-describedby', help.id);
-                    line.appendChild(agentFace({ key: row.assistant, tone: (row.assistant === 'claude') ? 3 : 1, assistant: true }, false));
+                    line.appendChild(agentFace({ key: row.assistant, face: row.face }, false));
                     words.appendChild(label);
                     words.appendChild(help);
                     line.appendChild(words);
@@ -31746,14 +31755,14 @@
                 var noteAssistants = function () {
                     if (BOOT.claude && (!needle || foldText('claude').indexOf(needle) === 0)) {
                         items.push(BOOT.claude.token
-                            ? { house: 'claude', label: 'Claude', meta: t('claude_meta'), icon: 'bi-stars', token: BOOT.claude.token, shown: '@Claude' }
-                            : { house: 'claude', label: 'Claude', meta: t('claude_not_ready'), icon: 'bi-stars', insert: '@Claude ' });
+                            ? { house: 'claude', face: BOOT.claude, label: 'Claude', meta: t('claude_meta'), icon: 'bi-stars', token: BOOT.claude.token, shown: '@Claude' }
+                            : { house: 'claude', face: BOOT.claude, label: 'Claude', meta: t('claude_not_ready'), icon: 'bi-stars', insert: '@Claude ' });
                     }
 
                     if (BOOT.ai && (!needle || foldText('ai').indexOf(needle) === 0 || foldText('pinegrap').indexOf(needle) === 0)) {
                         items.push(BOOT.ai.token
-                            ? { house: 'ai', label: BOOT.ai.name, meta: BOOT.ai.handle, icon: 'bi-cpu', token: BOOT.ai.token, shown: BOOT.ai.handle }
-                            : { house: 'ai', label: BOOT.ai.name, meta: t('ai_not_ready'), icon: 'bi-cpu', insert: BOOT.ai.handle + ' ' });
+                            ? { house: 'ai', face: { avatar: BOOT.ai.avatar, ai: true }, label: BOOT.ai.name, meta: BOOT.ai.handle, icon: 'bi-cpu', token: BOOT.ai.token, shown: BOOT.ai.handle }
+                            : { house: 'ai', face: { avatar: BOOT.ai.avatar, ai: true }, label: BOOT.ai.name, meta: t('ai_not_ready'), icon: 'bi-cpu', insert: BOOT.ai.handle + ' ' });
                     }
                 };
 
@@ -31762,7 +31771,7 @@
                 var noteModels = function () {
                     (BOOT.models || []).forEach(function (model) {
                         if (!needle || foldText(model.handle.slice(1)).indexOf(needle) === 0 || foldText(model.name).indexOf(needle) !== -1) {
-                            items.push({ label: model.name, meta: model.handle, avatar: model.avatar, icon: 'bi-cpu', token: model.token, shown: model.handle });
+                            items.push({ label: model.name, meta: model.handle, face: model.face, icon: 'bi-cpu', token: model.token, shown: model.handle });
                         }
                     });
                 };
@@ -31774,7 +31783,7 @@
                 var mcpAliases = function () {
                     (BOOT.mcp || []).forEach(function (server) {
                         if (!needle || foldText(server.alias).indexOf(needle) === 0 || foldText(server.name).indexOf(needle) !== -1) {
-                            items.push({ label: '@' + server.alias, meta: (server.name ? server.name + ' · ' : '') + t(server.agent ? 'mcp_meta_agent' : 'mcp_meta'), avatar: server.avatar || '', face: { avatar: server.avatar || '', initials: server.initials, tone: server.tone, name: server.alias }, icon: server.icon || 'bi-plug', insert: '@' + server.alias + ' ' });
+                            items.push({ label: '@' + server.alias, meta: (server.name ? server.name + ' · ' : '') + t(server.agent ? 'mcp_meta_agent' : 'mcp_meta'), avatar: server.avatar || '', face: { avatar: server.avatar || '', avatar_kind: server.avatar_kind, initials: server.initials, tone: server.tone, name: server.alias }, icon: server.icon || 'bi-plug', insert: '@' + server.alias + ' ' });
                         }
                     });
                 };
@@ -31800,18 +31809,18 @@
                 // set it up or open the channel to it.
                 if (BOOT.claude && self.channel && (!needle || foldText('claude').indexOf(needle) === 0)) {
                     if (BOOT.claude.token && self.channel.claude && self.channel.claude.available) {
-                        items.push({ house: 'claude', label: 'Claude', meta: t('claude_meta'), icon: 'bi-stars', token: BOOT.claude.token, shown: '@Claude' });
+                        items.push({ house: 'claude', face: BOOT.claude, label: 'Claude', meta: t('claude_meta'), icon: 'bi-stars', token: BOOT.claude.token, shown: '@Claude' });
                     } else {
-                        items.push({ house: 'claude', label: 'Claude', meta: BOOT.claude.ready ? t('claude_closed_here') : t('claude_not_ready'), icon: 'bi-stars', insert: '@Claude ' });
+                        items.push({ house: 'claude', face: BOOT.claude, label: 'Claude', meta: BOOT.claude.ready ? t('claude_closed_here') : t('claude_not_ready'), icon: 'bi-stars', insert: '@Claude ' });
                     }
                 }
 
                 // Pinegrap AI the same way, with @ai.
                 if (BOOT.ai && self.channel && (!needle || foldText('ai').indexOf(needle) === 0 || foldText('pinegrap').indexOf(needle) === 0)) {
                     if (BOOT.ai.token && self.channel.ai && self.channel.ai.available) {
-                        items.push({ house: 'ai', label: BOOT.ai.name, meta: BOOT.ai.handle, icon: 'bi-cpu', token: BOOT.ai.token, shown: BOOT.ai.handle });
+                        items.push({ house: 'ai', face: { avatar: BOOT.ai.avatar, ai: true }, label: BOOT.ai.name, meta: BOOT.ai.handle, icon: 'bi-cpu', token: BOOT.ai.token, shown: BOOT.ai.handle });
                     } else {
-                        items.push({ house: 'ai', label: BOOT.ai.name, meta: BOOT.ai.ready ? t('ai_closed_here') : t('ai_not_ready'), icon: 'bi-cpu', insert: BOOT.ai.handle + ' ' });
+                        items.push({ house: 'ai', face: { avatar: BOOT.ai.avatar, ai: true }, label: BOOT.ai.name, meta: BOOT.ai.ready ? t('ai_closed_here') : t('ai_not_ready'), icon: 'bi-cpu', insert: BOOT.ai.handle + ' ' });
                     }
                 }
 
@@ -31832,7 +31841,7 @@
                         if (!needle || foldText(app.shown.slice(1)).indexOf(needle) === 0 || foldText(app.meta).indexOf(needle) === 0) {
                             // A registry agent's state dot and usage mark
                             // (ws_agent_picker_entries()).
-                            items.push({ label: app.label, meta: app.meta, role: app.role || '', icon: app.icon, token: app.token, shown: app.shown, state: app.state || '', stateWords: app.state_words || '', usage: app.usage_high ? { words: app.usage_words, title: app.usage_title } : null });
+                            items.push({ label: app.label, meta: app.meta, role: app.role || '', icon: app.icon, face: app.face || null, token: app.token, shown: app.shown, state: app.state || '', stateWords: app.state_words || '', usage: app.usage_high ? { words: app.usage_words, title: app.usage_title } : null });
                         }
                     });
                 }
@@ -32002,7 +32011,7 @@
 
             var found = setup.match(data, query, items.map(function (item) { return item.house || item.token || ''; }));
             var rows = found.map(function (row) {
-                return { label: row.label, icon: row.item.icon, setup: row, usage: { words: data.words.mark, title: setup.title(row, data.words) } };
+                return { label: row.label, icon: row.item.icon, face: row.item.face, setup: row, usage: { words: data.words.mark, title: setup.title(row, data.words) } };
             });
 
             items = items.filter(function (item) {
@@ -32297,7 +32306,7 @@
                     row.appendChild(el('span', 'ws-picker-emoji', item.glyph));
                 } else if (item.avatar) {
                     row.appendChild(avatar(item.face || { avatar: item.avatar, name: item.label }));
-                } else if (item.state) {
+                } else if (item.state || item.face) {
                     row.appendChild(pickerAgentFace(item));
                 } else {
                     row.appendChild(badgedIcon(item.icon || 'bi-dot', item.badge || ''));

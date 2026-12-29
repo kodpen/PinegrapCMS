@@ -35,7 +35,7 @@ function test_panel_menu_anchor_is_a_whole_pointer_target()
 	$rules = panel_menu_anchor_kbd_rules('a.pg-menu-anchor');
 
 	pg_assert_true($rules !== '', 'the section link has a rule');
-	pg_assert_true(preg_match('/min-height:\s*1\.5rem/', $rules) === 1, 'a section link is at least 1.5rem high');
+	pg_assert_true(preg_match('/min-height:\s*27px/', $rules) === 1, 'a tab line is 27px high');
 	pg_assert_true(preg_match('/font-size:\s*0?\.8125rem/', $rules) === 1, 'its text stays smaller than an entry\'s');
 }
 

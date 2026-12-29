@@ -16,6 +16,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+if (!defined('SOFTWARE_DIRECTORY')) {
+	define('SOFTWARE_DIRECTORY', 'pinegrap');
+}
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }

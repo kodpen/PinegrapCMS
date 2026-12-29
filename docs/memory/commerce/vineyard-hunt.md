@@ -24,7 +24,6 @@ module: order_view
 - The age question: an empty box or date is refused, the answers are on the receipt and in the e-mail.
 
 ## What is left?
-- A pre-order sold at the counter still counts as handed over (units to send, stock waiting, the buyer's cancellation): issue #23006, needs a decision.
 - The "Order Shipped" e-mail says the order has been shipped while pre-ordered units wait: `preorder-classic-pages.md`.
 - Not walked: "Fewer pieces" of a visit, the withdrawal from a pre-order.
 

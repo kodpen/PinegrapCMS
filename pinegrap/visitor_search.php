@@ -16,5 +16,5 @@ include('init.php');
 $user = validate_user();
 validate_visitors_access($user);
 
-header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/visitors.php?' . http_build_query(pg_site_search_overview_query($_GET['days'] ?? 30)) . '#site_search', true, 301);
+header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/' . pg_visitors_section_url('site_search', http_build_query(pg_site_search_overview_query($_GET['days'] ?? 30))), true, 301);
 exit();

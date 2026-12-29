@@ -17,8 +17,8 @@ description: Designer custom_form: how a node inside reaches the form settings (
 - 100 characters together, the column's length. A longer list is not saved and the stored one stays (`pg_cf_notify_email_columns()`); the panel says so under the box (`#sd-cf-notify-long`) and the save warns. Before #20220 the box took 255 and the column cut the list inside an address: the third colleague got nothing.
 
 ## When does the editor warn that a form notifies nobody?
-- Silent = empty `notify_email` AND `confirm_email` off (`_cfSettingsSilent()`).
-- In the panel: under "Notification email" (`#sd-cf-silent-warn`, toggled while the address is typed; the auto-reply switch redraws the panel) and on top of the panel of a node inside the form (`_cfSilentNote()`).
+- Silent = empty `notify_email` AND `confirm_email` off AND no choice of a field with an address (`_cfSettingsSilent()`).
+- In the panel: under "Notification email" (`#sd-cf-silent-warn`, toggled while the address, or a choice's, is typed; the auto-reply switch redraws the panel) and on top of the panel of a node inside the form (`_cfSilentNote()`).
 - After a save/publish: one non-blocking warning toast per page per editor session (`_cfSilentWarned`), read from the settings the server returns in `forms[]` (`_pgTabsAfterSave`), only for pages written in that save that still carry their own form widget.
 - **Never blocks:** some forms are meant to be quiet (a poll, a sign-up whose records are only read in the panel).
 
