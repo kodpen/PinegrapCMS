@@ -271,8 +271,9 @@ function test_erp_order_flow_refund_marked_by_hand_is_no_card_refund()
 	pg_assert_same(true, erp_order_flow_paid_by_card(array('transaction_id' => 'pi_1', 'payment_method' => '')));
 	pg_assert_same(true, erp_order_flow_paid_by_card(array('transaction_id' => '', 'payment_method' => 'Credit/Debit Card')));
 
-	$source = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/erp/order_flow.php');
-	pg_assert_contains("(erp_order_flow_paid_by_card(\$order)\n                ? lang('The card payment has already been refunded", str_replace("\r", '', $source));
+	pg_assert_same('', erp_order_flow_refund_marked(array('refund_status' => 'manual_required')), 'a refund that waits');
+	pg_assert_same(lang('On the order the refund is marked as processed.'), erp_order_flow_refund_marked(array('refund_status' => 'refunded', 'payment_method' => '')), 'by hand');
+	pg_assert_same(lang('The card payment has already been refunded through the payment provider.'), erp_order_flow_refund_marked(array('refund_status' => 'refunded', 'transaction_id' => 'pi_1')), 'by card');
 }
 
 // The figure travels with its currency, and the payment form takes both.
