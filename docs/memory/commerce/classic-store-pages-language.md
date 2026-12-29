@@ -21,5 +21,5 @@ description: Classic store pages and checkout steps print every visitor text thr
 
 ## And the starter content's own layouts?
 - `data/backups/english_default/layouts/` holds copies of the older markup for its cart, express order, order preview, donation, quote and receipt pages; a change to a built-in layout does not reach them. The "(1 of 2)" of a line's forms and gift cards goes through `lang(' of ')` there too, and a required radio button or check box of a product form has its star (#23371).
-- A layout a running site holds is its own and is not changed. Test: `tests/product_form_layout_test.php` reads every starter layout.
+- A layout a running site holds is its own and is not changed. Test: `tests/starter_product_form_layout_test.php` reads every starter layout.
 - Still English there: "Page 1 of 3" of the starter's list layouts, and other fixed words.
