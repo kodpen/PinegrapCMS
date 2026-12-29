@@ -3124,7 +3124,7 @@ function ws_api_claude_canvas_error_text($error, $request_id)
  */
 function ws_api_claude_canvas_schema()
 {
-    return array('message_id' => 'integer', 'version' => 'integer', 'note' => 'string', 'canvas' => 'object', 'look' => 'string', 'warnings' => 'string[]') + ws_api_canvas_words_returns();
+    return array('message_id' => 'integer', 'version' => 'integer', 'note' => 'string', 'canvas' => 'object?', 'look' => 'string', 'warnings' => 'string[]') + ws_api_canvas_words_returns();
 }
 
 /**

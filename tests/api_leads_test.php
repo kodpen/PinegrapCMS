@@ -130,6 +130,8 @@ function test_api_leads_journey_entries()
 
 	pg_assert_same(129900, $order['amount']);
 	pg_assert_same(null, $order['pages']);
+	pg_assert_true(!empty(api_openapi_type_spec(api_lead_journey_entry_schema()['pages'])['nullable']), 'declared: an entry that is no visit has null');
+	pg_assert_same(array_keys($visit['pages'][0]), array_keys(api_lead_journey_page_schema()), 'a page as it is answered');
 	pg_assert_false(isset($order['url']), 'no panel address');
 
 	$course = api_lead_journey_entry_present(array('kind' => 'course', 'id' => 0, 'course_id' => 7, 'at' => 1800000000, 'name' => 'Basics', 'complete' => true));

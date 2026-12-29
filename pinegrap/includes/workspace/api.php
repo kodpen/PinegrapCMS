@@ -503,6 +503,8 @@ function ws_openapi_objects()
         'WorkspaceChannelGroupAccessChange' => 'ws_api_channel_group_access_change_schema',
         'WorkspaceDecisionChange'   => 'ws_api_decision_change_schema',
         'WorkspaceDecisionFile'     => 'ws_api_decision_file_schema',
+        'WorkspaceCanvasKey'        => 'ws_api_canvas_key_schema',
+        'WorkspaceCanvasClip'       => 'ws_api_canvas_clip_schema',
         'WorkspaceNoteSource'       => 'ws_api_note_source_schema',
         'WorkspaceFlow'             => 'ws_api_flow_schema',
         'WorkspaceFlowVersion'      => 'ws_api_flow_version_schema',
