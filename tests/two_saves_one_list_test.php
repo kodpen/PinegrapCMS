@@ -141,3 +141,47 @@ PHP
 		pg_assert_same(array('waited', array('13')), $answers, 'the browse fields of the later save');
 	}
 }
+
+function test_two_requests_to_be_told_of_stock()
+{
+	$answers = two_saves_one_list_test_run(<<<'PHP'
+function pg_email_address_sql($column, $address) { return $column . " = '" . e($address) . "'"; }
+function pg_email_address_pasted($address) { return $address; }
+function validate_email_address($address) { return strpos($address, '@') !== false; }
+function pg_catalog_product_closed($id) { return false; }
+function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
+function get_calendar_event($id, $recurrence) { return array('id' => $id); }
+// No row is null, as the product's own db_value() says it.
+function test_value($sql) { $value = db_value($sql); return ($value === false) ? null : $value; }
+foreach (array('pg_stock_notify_turn', 'pg_stock_notify_email', 'pg_stock_notify_waiting_where', 'pg_stock_notify_request_status', 'pg_stock_notify_event_request_status', 'pg_stock_notify_product_out', 'pg_stock_notify_status_ok', 'pg_stock_notify_request', 'pg_stock_notify_event_request') as $name) {
+	if (strpos(test_list_rows_source('includes/fn/stock_notify.php'), 'function ' . $name . '(') !== false) {
+		eval(str_replace(array('db_value(', "require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');"), array('test_value(', ''), test_function('includes/fn/stock_notify.php', $name)));
+	}
+}
+define('PG_STOCK_NOTIFY_PENDING_LIMIT', 20);
+function pg_stock_notify_ready() { return true; }
+function pg_stock_notify_event_on() { return true; }
+function pg_stock_notify_event_state($event, $now) { return 'full'; }
+function pg_stock_notify_event_date($event, $recurrence) { return 5; }
+function pg_stock_notify_product_only_sql() { return ''; }
+function pg_stock_notify_push_watch($secret, $id) {}
+$pdo->exec("CREATE TABLE products (id INT, enabled INT, inventory INT, inventory_quantity INT, backorder INT)");
+$pdo->exec("INSERT INTO products VALUES (3, 1, 1, 0, 0)");
+$pdo->exec("CREATE TABLE stock_notify (id INTEGER PRIMARY KEY, product_id INT DEFAULT 0, calendar_event_id INT DEFAULT 0, recurrence_number INT DEFAULT 0, email_address TEXT, user_id INT, phone TEXT, created_at INT, sent_at INT)");
+$said = array();
+$product = function () use (&$said) { $said[] = pg_stock_notify_request(3, 'a@example.com', 0); };
+$event = function () use (&$said) { $said[] = pg_stock_notify_event_request(4, 5, 'a@example.com', 0); };
+$out = array('product' => array(test_at_once('/^INSERT/', $product, $product), $said, db_value('SELECT COUNT(*) FROM stock_notify WHERE product_id = 3')));
+$said = array();
+$out['event'] = array(test_at_once('/^INSERT/', $event, $event), $said, db_value('SELECT COUNT(*) FROM stock_notify WHERE calendar_event_id = 4'));
+echo json_encode($out);
+PHP
+	);
+
+	if ($answers === null) {
+		return;
+	}
+
+	pg_assert_same(array('waited', array('added', 'already'), '1'), $answers['product'] ?? null, 'a product: one request, one mail');
+	pg_assert_same(array('waited', array('added', 'already'), '1'), $answers['event'] ?? null, 'the date of an event');
+}
