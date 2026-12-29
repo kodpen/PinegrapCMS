@@ -2466,7 +2466,7 @@ if (!$table) {
         $calendar_rows = $query_on ? $query_rows : ws_wtable_rows($id, $columns);
 
         $calendar_days = ws_wtable_calendar_days($calendar_month, date('Y-m-d'));
-        $placed = ws_wtable_calendar_place($columns, $calendar_rows, $calendar_id, $calendar_days);
+        $placed = ws_wtable_calendar_place($columns, $calendar_rows, $calendar_id, $calendar_days, (int) $screen_query['sort'] > 0);
         $calendar_base = $table_url . $query_qs . $calendar_qs;
         $grid = ws_wtable_calendar_grid_html($calendar_days, $placed,
             ($row_form !== '') ? $calendar_base . '&row=' : '', ($row_form !== '') ? $calendar_base . '&new=' : '');

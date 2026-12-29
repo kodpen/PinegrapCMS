@@ -108,17 +108,19 @@ function ws_wtable_calendar_days($month, $today, $first_day = null)
 }
 
 /**
- * The rows on the grid's days by the date column, each day's in the order
- * the rows came (the table's, or the query bar's sort). A row whose cell
- * holds no date is counted; one dated outside the grid is left out.
+ * The rows on the grid's days by the date column, each day's by the hour
+ * (those without one first, the same hour in the table's order), or in the
+ * order the rows came when the person sorted them. A row whose cell holds
+ * no date is counted; one dated outside the grid is left out.
  *
  * @param array   $columns   column id => column
  * @param array   $rows      ws_wtable_rows(), in order
  * @param int     $column_id the date column
  * @param array[] $days      ws_wtable_calendar_days()
+ * @param bool    $sorted    the query bar sorts the rows
  * @return array days (date => list of chips: id, title, time, revision), undated
  */
-function ws_wtable_calendar_place($columns, $rows, $column_id, $days)
+function ws_wtable_calendar_place($columns, $rows, $column_id, $days, $sorted = false)
 {
     $shown = array_flip(array_column($days, 'date'));
     $out = array('days' => array(), 'undated' => 0);
@@ -144,6 +146,15 @@ function ws_wtable_calendar_place($columns, $rows, $column_id, $days)
             'time'     => isset($parts[4]) ? $parts[4] : '',
             'revision' => (int) $row['revision'],
         );
+    }
+
+    if (!$sorted) {
+        foreach ($out['days'] as $date => $chips) {
+            // The place last: a sort before PHP 8 does not keep equal ones.
+            $places = array_keys($chips);
+            array_multisort(array_column($chips, 'time'), SORT_ASC, SORT_STRING, $places, SORT_ASC, SORT_NUMERIC, $chips);
+            $out['days'][$date] = $chips;
+        }
     }
 
     return $out;
