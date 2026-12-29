@@ -254,6 +254,7 @@
 - api-storefront-customer-token.md: The storefront:* scopes and the shopper's customer token (SF2): sign-in, sign-up, refresh, sign-out, password reset, who the shopper is, limits by account and address, what stays out of every log
 - api-storefront-idempotency-key.md: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; how a retried confirm is answered [decision: here]
 - api-storefront-overview.md: Start here for the storefront API (/storefront/*): what a call may do, whose data it opens, the rules every step keeps, and which file tells the rest
+- api-storefront-payment-page.md: A storefront API order paid on PayPal's or iyzico's own page: what its start sends, what its return asks and decides, what is owed before it is offered
 - api-storefront-payment-services.md: Paying at Stripe (built, not offered) or PayTR (not built) over the storefront API: when a service may be turned on, what the drivers give, what a round in test mode has to show [decision: here]
 - api-storefront-return-hosts.md: Return addresses after a payment on Application Access: the hosts an application may send a shopper back to, where the list is kept, how an address is compared, what a test key may do [decision: here]
 - api-submission-for-the-customer.md: contact_id of POST /forms/{id}/submissions and of an assistant's new submission: the customer it is made for, as the box "For the customer"; refusals, scope, what follows, a merged contact [decision: here]

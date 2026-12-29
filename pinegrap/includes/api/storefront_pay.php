@@ -37,11 +37,21 @@ function api_storefront_pay_takes_cards($services) {
 
 }
 
+// The named services that are paid at on a page of their own.
+function api_storefront_pay_pages($services) {
+
+	return array_values(array_intersect(array('paypal', 'pay_with_iyzico'), $services));
+
+}
+
 // The storefront routes with what a card needs: the call the page builds its
 // fields with, and the confirm's token, return address and further answers.
 function api_storefront_pay_routes($routes, $services) {
 
-	if (!api_storefront_pay_takes_cards($services)) {
+	$cards = api_storefront_pay_takes_cards($services);
+	$pages = api_storefront_pay_pages($services) !== array();
+
+	if (!$cards && !$pages) {
 
 		return $routes;
 
@@ -53,8 +63,14 @@ function api_storefront_pay_routes($routes, $services) {
 
 		if ($route['id'] === 'storefront.checkout.confirm') {
 
-			$out = array_merge($out, api_storefront_pay_intent_routes());
-			$route = api_storefront_pay_confirm_route($route);
+			if ($cards) {
+
+				$out = array_merge($out, api_storefront_pay_intent_routes());
+				$route = api_storefront_pay_confirm_route($route);
+
+			}
+
+			$route = $pages ? api_storefront_pay_page_route($route, $cards) : $route;
 
 		}
 
@@ -87,15 +103,28 @@ function api_storefront_pay_intent_shape() {
 
 }
 
+function api_storefront_pay_return_param() {
+
+	return array('name' => 'return_url', 'in' => 'body', 'type' => 'string', 'max_length' => 1000, 'description' => 'Where the shopper goes on after the bank\'s or the payment service\'s page: an https address on a host written for the application under Return addresses after a payment. Left out, they see a page of the site.');
+
+}
+
+// The answer that sends the shopper away.
+function api_storefront_pay_away() {
+
+	return array('202' => array(
+		'description' => 'The bank asks the shopper, or the payment is made on the service\'s own page: send the browser to next_action.url. The order is not placed yet. Once the shopper is back, GET /storefront/checkout says how it went: 410 cart_closed with order_number, the order is placed; 409 cart_being_paid, not settled yet, ask again; 200, nothing was paid and the checkout is open.',
+		'returns'     => array('id' => 'integer', 'payment_status' => 'string', 'next_action' => array('type' => 'string', 'url' => 'string'))
+	));
+
+}
+
 function api_storefront_pay_confirm_route($route) {
 
 	$route['params'][] = array('name' => 'payment_token', 'in' => 'body', 'type' => 'string', 'max_length' => 257, 'description' => 'For a method whose kind is card_fields: the ConfirmationToken (ctoken_...) Stripe gave the page.');
-	$route['params'][] = array('name' => 'return_url', 'in' => 'body', 'type' => 'string', 'max_length' => 1000, 'description' => 'Where the shopper goes on after the bank\'s page: an https address on a host written for the application under Return addresses after a payment. Left out, they see a page of the site.');
+	$route['params'][] = api_storefront_pay_return_param();
 
-	$route['also_succeeds'] = array('202' => array(
-		'description' => 'The bank asks the shopper: send the browser to next_action.url. The order is not placed yet. Once the shopper is back, GET /storefront/checkout says how it went: 410 cart_closed with order_number, the order is placed; 409 cart_being_paid, not settled yet, ask again; 200, nothing was paid and the checkout is open.',
-		'returns'     => array('id' => 'integer', 'payment_status' => 'string', 'next_action' => array('type' => 'string', 'url' => 'string'))
-	));
+	$route['also_succeeds'] = api_storefront_pay_away();
 	$route['also_answers'] = array('402' => 'payment_declined: the card was refused and nothing was taken; the message is for the shopper. The checkout stays open for another try with a new token and a new Idempotency-Key.');
 
 	$route['description'] = str_replace(
@@ -124,9 +153,43 @@ function api_storefront_pay_confirm_route($route) {
 
 }
 
+// The confirm with what a service's own page adds to it.
+function api_storefront_pay_page_route($route, $cards) {
+
+	if (!$cards) {
+
+		$route['params'][] = api_storefront_pay_return_param();
+		$route['also_succeeds'] = api_storefront_pay_away();
+		$route['also_answers'] = array('402' => 'payment_declined: the payment service did not start the payment and nothing was taken; the message is for the shopper. The checkout stays open.');
+		$route['description'] = str_replace('the method is not offered, or goes through a payment service, which this API does not start yet.', 'the method is not offered, or only the website takes it.', $route['description']);
+
+	}
+
+	$route['details'] .= ' A method whose kind is redirect is paid on the service\'s own page: the answer is always 202, and the order is placed when the shopper comes back from next_action.url.';
+
+	foreach ($route['params'] as $index => $param) {
+
+		if ($param['name'] === 'method') {
+
+			$route['params'][$index]['description'] = 'method of a payment method whose kind is offline, redirect' . ($cards ? ' or card_fields' : '') . '. Not needed when payment_required is false.';
+
+		}
+
+	}
+
+	return $route;
+
+}
+
 // The error catalogue without the codes only a payment at a service answers.
 function api_storefront_pay_codes($catalogue, $services) {
 
-	return api_storefront_pay_takes_cards($services) ? $catalogue : array_diff_key($catalogue, array('idempotency_key_required' => 1, 'payment_declined' => 1));
+	if (api_storefront_pay_takes_cards($services)) {
+
+		return $catalogue;
+
+	}
+
+	return array_diff_key($catalogue, array('idempotency_key_required' => 1) + ((api_storefront_pay_pages($services) === array()) ? array('payment_declined' => 1) : array()));
 
 }

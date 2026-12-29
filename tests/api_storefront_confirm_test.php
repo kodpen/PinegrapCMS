@@ -116,6 +116,33 @@ function test_storefront_confirm_a_retry_is_told_by_the_token_of_the_ordered_car
 	pg_assert_same(array('storefront.checkout.confirm'), $marked, 'no other call opens a closed cart');
 }
 
+function test_storefront_confirm_on_a_services_own_page()
+{
+	$page = _storefront_confirm_run()['page'];
+	$away = '202 {"id":1,"payment_status":"shopper_needed","next_action":{"type":"redirect","url":"https:\/\/service.example\/pay"}}';
+
+	foreach (array(
+		'started'       => $away,
+		'no address'    => $away,
+		'no key'        => $away,
+		'other host'    => '422 return_url',
+		'paid before'   => '201 1001 paid PayPal Checkout',
+		'not started'   => '402 payment_declined total 100',
+		'unclear'       => '409 payment_unclear total 100',
+		'other total'   => '409 total_changed total total 100',
+		'nothing due'   => '201 1001 nothing_due -',
+		'other service' => '409 payment_method_unavailable method',
+		'none named'    => '409 payment_method_unavailable method',
+		'rehearsed'     => 'rehearsed placed',
+	) as $case => $answer) {
+		pg_assert_same($answer, $page[$case][0], $case);
+		pg_assert_same(in_array($case, array('started', 'no address', 'no key', 'paid before', 'not started', 'unclear'), true) ? 1 : 0, count(preg_grep('/^started/', $page[$case][1])), $case . ': started');
+	}
+
+	pg_assert_same(array('sealed', 'started 100 paypal PayPal Checkout 5.6.7.8 to https://shop.example/done?x=1'), array_slice($page['started'][1], -2));
+	pg_assert_same(array(), preg_grep('/^placed/', $page['started'][1]), 'nothing is placed yet');
+}
+
 function test_storefront_confirm_what_the_order_is_written_with()
 {
 	$settled = array('payment_method' => '', 'payment_driver' => '', 'subtotal' => 100, 'discount' => 10, 'tax' => 5, 'shipping' => 5, 'gift_card_discount' => 100, 'surcharge' => 0, 'checkout_page_id' => 0, 'legal_acceptance' => '{}');

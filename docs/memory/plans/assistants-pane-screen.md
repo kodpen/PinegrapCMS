@@ -22,5 +22,7 @@ description: Plan assistants-pane, the screen in words: the pane's five groups a
 ## What is the Add window?
 - Title "What do you want to add?"; four starting cards, each an icon, a name, one line and what it needs. [Starting-point window; Choice cards]
 - "A model on your own key"; "Claude", which reads "Added" when it is; "An agent that connects from outside"; "An MCP server". Pinegrap AI is built in and has no card.
-- After a card the same three steps: "Who" (name, @name, duty), "Connection" (the key or the address; a trip to Connections returns here with nothing lost), "Try" (one button; the assistant shows in no channel before it passes). [Numbered steps drawer]
+- After a card the same three steps: "Who" (name, @name, duty), "Connection", "Try" (one button). [Numbered steps drawer]
+- "Connection": the key of a service that has a page on Connections is entered there, and the trip returns here with nothing lost. A typed address (Azure OpenAI, Alibaba Cloud) is a field of the step, and so are a custom address and its key: they stay on the assistant (`api/ai-connections.md`).
+- "Try" is no gate (architect, 2026-12-29): a new assistant is in no channel until somebody adds it, and the step says so in one line, with the place where it is added. A record of a passed try would need a store, shut out the assistants of today and prove nothing of the next day.
 - Foot: Cancel quiet; the step's own button is the filled one inside the window.

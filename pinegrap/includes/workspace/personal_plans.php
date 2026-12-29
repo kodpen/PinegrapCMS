@@ -487,9 +487,12 @@ function ws_personal_plan_days($plan)
  * @param array $viewer
  * @param array $data    ws_personal_plan_clean()'s input
  * @param int   $plan_id 0 for a new plan
+ * @param array|null $series the series row the plan goes on from, whose day
+ *                       of the month it keeps (ws_personal_plan_kept_day());
+ *                       the plan's own row when null
  * @return array ok + plan, or error
  */
-function ws_personal_plan_save($viewer, $data, $plan_id = 0)
+function ws_personal_plan_save($viewer, $data, $plan_id = 0, $series = null)
 {
     $user_id = (int) $viewer['id'];
 
@@ -528,7 +531,7 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
 
     if (ws_personal_plan_repeat_ready()) {
         $sent = array_key_exists('repeat', $data) ? $data : ($plan ? ws_personal_plan_repeat_present($plan) : array());
-        $rule = ws_personal_plan_repeat_clean($clean, $sent);
+        $rule = ws_personal_plan_repeat_clean($clean, $sent, ws_personal_plan_repeat_day_ready() ? ($series ?: $plan) : null);
 
         if (isset($rule['error'])) {
             return $rule;
@@ -570,7 +573,11 @@ function ws_personal_plan_save($viewer, $data, $plan_id = 0)
         starts_at = '" . $clean['starts_at'] . "', ends_at = '" . $clean['ends_at'] . "', all_day = '" . $clean['all_day'] . "',
         remind_at = '" . $clean['remind_at'] . "', visibility = '" . e($clean['visibility']) . "', updated_at = '" . $now . "'";
 
-    foreach (array('repeat_frequency', 'repeat_interval', 'repeat_until', 'repeat_count', 'remind_minutes') as $column) {
+    if (isset($rule['repeat_day']) && !ws_personal_plan_repeat_day_ready()) {
+        unset($rule['repeat_day']);
+    }
+
+    foreach (array('repeat_frequency', 'repeat_interval', 'repeat_until', 'repeat_count', 'repeat_day', 'remind_minutes') as $column) {
         $values .= isset($rule[$column]) ? ", " . $column . " = '" . e((string) $rule[$column]) . "'" : '';
     }
 
@@ -707,11 +714,14 @@ function ws_personal_plan_moved($plan, $days, $hour = -1)
  * April still. Pure.
  *
  * @param array $plan ws_personal_plan_present(): start, repeat, repeat_every,
- *                    repeat_until
+ *                    repeat_until, repeat_day
  * @param int   $days whole days on (less than 0: back)
+ * @param int   $day  the day of the month the moved series keeps, 0 when its
+ *                    new first day says it; one not moved to another day
+ *                    keeps its own
  * @return string Y-m-d
  */
-function ws_personal_plan_moved_until($plan, $days)
+function ws_personal_plan_moved_until($plan, $days, $day = 0)
 {
     $first = (string) $plan['start'];
     $every = max(1, (int) ($plan['repeat_every'] ?? 1));
@@ -724,9 +734,11 @@ function ws_personal_plan_moved_until($plan, $days)
         return $shift($plan['repeat_until']);
     }
 
-    for ($k = 0; pg_repeat_date($first, (string) $plan['repeat'], $every, $k + 1) <= $plan['repeat_until']; $k++);
+    $kept = (int) ($plan['repeat_day'] ?? 0);
 
-    return pg_repeat_date($shift($first), (string) $plan['repeat'], $every, $k);
+    for ($k = 0; ws_personal_plan_repeat_day($first, (string) $plan['repeat'], $every, $k + 1, $kept) <= $plan['repeat_until']; $k++);
+
+    return ws_personal_plan_repeat_day($shift($first), (string) $plan['repeat'], $every, $k, ((int) $days === 0) ? $kept : (int) $day);
 }
 
 /**
@@ -740,9 +752,11 @@ function ws_personal_plan_moved_until($plan, $days)
  * @param int    $hour    the new hour of its start, -1 to keep it
  * @param string $mode    one | following for a time of a repeating plan,
  *                        '' for the whole plan
+ * @param int    $repeat_day Undo of a move of the whole plan: the day of the
+ *                        month it kept before (undo.repeat_day), or 0
  * @return array ok + plan + undo (the move back), or error
  */
-function ws_personal_plan_move($viewer, $plan_id, $day, $days, $hour, $mode)
+function ws_personal_plan_move($viewer, $plan_id, $day, $days, $hour, $mode, $repeat_day = 0)
 {
     $user_id = (int) $viewer['id'];
     $row = ws_personal_plan($user_id, (int) $plan_id);
@@ -765,8 +779,16 @@ function ws_personal_plan_move($viewer, $plan_id, $day, $days, $hour, $mode)
         return array('error' => lang('Invalid request.'));
     }
 
+    // Moved back by Undo, the series is on its old first day with the day of
+    // the month it kept there.
+    $series = null;
+
+    if (((int) $repeat_day > 0) && ($mode === '') && ws_personal_plan_repeat_ready() && ws_personal_plan_repeats($row) && ws_personal_plan_repeat_day_ready()) {
+        $series = array_merge($row, array('starts_at' => (int) strtotime($moved['start'] . ' 12:00:00'), 'repeat_day' => (int) $repeat_day));
+    }
+
     if (($plan['repeat_until'] ?? '') !== '') {
-        $moved['repeat_until'] = ws_personal_plan_moved_until($plan, $days);
+        $moved['repeat_until'] = ws_personal_plan_moved_until($plan, $days, $series ? ws_personal_plan_kept_day($series) : 0);
     }
 
     $saved = ws_personal_plan_save($viewer, array_merge($plan, $moved, array(
@@ -774,7 +796,7 @@ function ws_personal_plan_move($viewer, $plan_id, $day, $days, $hour, $mode)
         'time_day'   => $time ? (string) $time['time_day'] : '',
         'all_day'    => $plan['all_day'] ? 1 : 0,
         'people'     => ($plan['visibility'] === 'people') ? $plan['people'] : array(),
-    )), (int) $row['id']);
+    )), (int) $row['id'], $series);
 
     if (isset($saved['error'])) {
         return $saved;
@@ -787,6 +809,11 @@ function ws_personal_plan_move($viewer, $plan_id, $day, $days, $hour, $mode)
         'days'    => -(int) $days,
         'hour'    => (($hour >= 0) && !$plan['all_day']) ? (int) substr($plan['start_time'], 0, 2) : -1,
     );
+
+    // On another first day the series lost the day of the month it kept.
+    if (((int) $days !== 0) && ($mode !== 'one') && !empty($plan['repeat_day'])) {
+        $undo['repeat_day'] = (int) $plan['repeat_day'];
+    }
 
     return array('ok' => true, 'plan' => $saved['plan'], 'undo' => $undo);
 }

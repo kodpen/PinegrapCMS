@@ -1234,6 +1234,7 @@ description: Generated from the module field of the memory files: each includes/
 - `store_lookups`: [[api-store-lookups]], [[cake-shop-new-year-hunt]], [[checkout-arrival-date-offered]], [[florist-week-hunt]], [[orders-without-ship-date]], [[shipping-report-no-date]]
 - `store_regions`: [[api-store-country-state-writes]], [[currencies-countries-hunt]]
 - `store_zones`: [[api-store-zone-writes]], [[no-tax-outside-the-tax-area]], [[saved-but-not-written-hunt]], [[shop-opened-on-old-site-hunt]], [[zone-whole-country]]
+- `storefront_payment`: [[api-storefront-payment-page]]
 - `style_list_edit`: [[list-table-quick-edit-styles]]
 - `style_usage`: [[style-copy-delete-binned-pages]], [[style-usage-counts]]
 - `sub_fold`: [[sub-fold-row]]
