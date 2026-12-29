@@ -28,7 +28,7 @@ function test_site_keeper_person_starts_a_duty_once_a_press()
 	}
 
 	$out = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php"; require $pg_dir . "/includes/fn/site_keeper_number.php";' . "\n" . <<<'PHP'
-$pdo = pg_test_sqlite(); $acts = true; $works = false; $stands = ''; $asked = array();
+$pdo = pg_test_sqlite(); $acts = true; $works = false; $stands = ''; $asked = array(); $locked = false; $status = 'active';
 $pdo->exec("CREATE TABLE ws_flow_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER, start_key TEXT, context TEXT)");
 $pdo->exec("CREATE TABLE ws_scheduled_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, action_id INTEGER, by_hand INTEGER, detail TEXT)");
 function lang($text) { return is_array($text) ? str_replace('{var:1}', (string) $text['vars'], $text['string']) : $text; }
@@ -38,13 +38,14 @@ function ws_site_keeper_may($viewer) { return is_array($viewer) && ($viewer['rol
 function ws_site_keeper_viewer() { return $GLOBALS['acts'] ? array('id' => PG_SITE_KEEPER_ID) : null; }
 function ws_site_keeper_live_flows() { return array('a' => array('id' => 8)); }
 function ws_site_keeper_works($id, $now) { return $GLOBALS['works']; }
-function ws_flow_anchor($id) { return array('id' => 1); }
+function ws_flow_anchor($id) { return array('id' => 1, 'status' => $GLOBALS['status']); }
 function ws_flow_start_token_valid($token) { return is_string($token) && ($token !== ''); }
 function ws_flow_start_key($token) { return 'manual:' . sha1($token); }
 function ws_flow_run($id) { $row = $GLOBALS['pdo']->query("SELECT * FROM ws_flow_runs WHERE id = " . (int) $id)->fetch(PDO::FETCH_ASSOC); return $row ?: null; }
 function ws_flow_run_context($run) { return json_decode($run['context'], true); }
 function ws_scheduled_execute($id, $by_hand, $context) {
 	$GLOBALS['asked'][] = array($by_hand, $context['by_user'], $context['told']);
+	if ($GLOBALS['locked']) { return ''; }
 	if ($GLOBALS['stands'] !== '') { $GLOBALS['pdo']->prepare("INSERT INTO ws_scheduled_runs (action_id, by_hand, detail) VALUES (1, 1, ?)")->execute(array(json_encode(array(array('text' => $GLOBALS['stands']))))); return 'skipped'; }
 	$GLOBALS['pdo']->prepare("INSERT INTO ws_flow_runs (flow_id, start_key, context) VALUES (8, ?, ?)")->execute(array($context['start_key'], json_encode(array_filter(array('by_hand' => $context['by_user'], 'told' => $context['told'])))));
 	return 'ran';
@@ -56,11 +57,13 @@ $out = array('manager' => $ask('', '', array('id' => 6, 'role' => 1)), 'other du
 $acts = false; $out['paused'] = $ask(); $acts = true;
 $works = true; $out['works'] = $ask(); $works = false;
 $stands = 'The allowance is used up.'; $out['stands'] = $ask(); $stands = '';
+$locked = true; $out['another press at the same moment'] = $ask(); $status = 'done'; $out['ended'] = $ask(); $locked = false; $status = 'active';
 $out['press'] = array($ask('', 't1'), $ask('', 't1'), $ask(' Look at order 501 ', 't2'), $ask('', ''), $ask('', ''));
 $works = true; $out['press again while it works'] = $ask('', 't2'); $works = false;
-$out['asked'] = array_slice($asked, 1, 2);
+$out['asked'] = array_slice($asked, 3, 2);
 $pdo->exec("INSERT INTO ws_flow_runs (flow_id, start_key, context) VALUES (8, 'at:1:5', '{\"trigger\":\"schedule\"}')");
 foreach (array(1, 2, 5, 99) as $id) { $job = array('actor_id' => PG_SITE_KEEPER_ID, 'run_id' => $id); $out['of'][] = array(ws_keeper_asked_by($job), ws_keeper_order_of($job), ws_keeper_person_mark(ws_keeper_asked_by($job))); }
+foreach (array(1, 2, 5) as $id) { $out['told apart'][] = ws_keeper_order_said(array('actor_id' => PG_SITE_KEEPER_ID, 'run_id' => $id, 'created_at' => mktime(8, 30, 0, 3, 11, 2026))); }
 $out['a person\'s flow'] = ws_keeper_asked_by(array('actor_id' => 5, 'run_id' => 1));
 echo json_encode($out);
 PHP
@@ -70,9 +73,12 @@ PHP
 	pg_assert_same(array(
 		'manager' => 'Only an administrator sets up or changes the Site keeper.', 'other duty' => 'This duty is paused or no longer allowed.', 'a list' => 'Write it in at most 2000 characters.', 'long' => 'Write it in at most 2000 characters.',
 		'paused' => 'The Site keeper is paused or not allowed anything yet.', 'works' => 'This duty is at work already. Try again when it has ended.', 'stands' => 'The allowance is used up.',
+		'another press at the same moment' => 'This duty is at work already. Try again when it has ended.', 'ended' => 'The run could not be started.',
 		'press' => array(1, 1, 2, 3, 4), 'press again while it works' => 2,
 		'asked' => array(array(true, 5, ''), array(true, 5, 'Look at order 501')),
-		'of' => array(array(5, '', 'person:5'), array(5, 'Look at order 501', 'person:5'), array(0, '', ''), array(0, '', '')), 'a person\'s flow' => 0,
+		'of' => array(array(5, '', 'person:5'), array(5, 'Look at order 501', 'person:5'), array(0, '', ''), array(0, '', '')),
+		'told apart' => array('', "\n\n" . 'A person with the right to direct you asked for this now, on 2026-03-11, in the place of your duty\'s own text. It opens nothing the duty is not allowed.', ''),
+		'a person\'s flow' => 0,
 	), $out);
 }
 
@@ -104,6 +110,11 @@ function test_site_keeper_person_order_is_the_jobs_instruction()
 
 	$start = pg_test_function_source('ws_assist_job_start');
 	pg_assert_true(strpos($start, 'ws_keeper_box_told($action,') < strpos($start, 'ws_step_assist_normalize($action)'), 'before the settings are read');
+
+	foreach (array('assist_jobs', 'assist_claude') as $file) {
+		pg_assert_contains('ws_keeper_order_said($job) . ws_keeper_wake_brief($job,', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'), $file . ' tells the run of the order');
+	}
+
 	pg_assert_contains('ws_keeper_person_mark(ws_keeper_asked_by($job))', pg_test_function_source('ws_assist_request_mark'));
 
 	foreach (array('ws_assist_request_add', 'ws_assist_second_request') as $name) {

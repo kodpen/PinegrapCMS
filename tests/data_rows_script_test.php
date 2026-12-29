@@ -101,7 +101,9 @@ function test_data_rows_script_refusal_as_the_endpoint_answered()
 	$out = data_rows_script_test_node('done([P.refusal(422, {ok: false, error: "invalid", message: "Too long.", column: "4"}, null),'
 		. ' P.refusal(409, {ok: false, error: "changed_meanwhile", message: "Changed.", revision: 6}, null),'
 		. ' P.refusal(429, {ok: false, error: "rate", message: "Wait."}, "300"),'
-		. ' P.refusal(502, null, null), P.refusal(0, null, null)]);');
+		. ' P.refusal(502, null, null), P.refusal(0, null, null),'
+		// The site firewall's own answer: its code beside the sentence.
+		. ' P.refusal(403, {status: "error", code: "firewall_refused", error: "Blocked.", message: "Blocked."}, null)]);');
 
 	if ($out === null) {
 		return;
@@ -112,6 +114,7 @@ function test_data_rows_script_refusal_as_the_endpoint_answered()
 	pg_assert_same(300, $out[2]['retryAfter'], 'Retry-After on a rate refusal');
 	pg_assert_same(array('code' => 'failed', 'message' => '', 'status' => 502), $out[3], 'an answer that is not JSON fails with no message of the script\'s own');
 	pg_assert_same('network', $out[4]['code'], 'no answer at all is a network failure');
+	pg_assert_same(array('code' => 'firewall_refused', 'message' => 'Blocked.', 'status' => 403), $out[5], 'a refusal of the site firewall');
 }
 
 function test_data_rows_script_bodies_carry_only_what_the_endpoint_reads()

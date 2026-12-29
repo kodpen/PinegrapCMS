@@ -18,7 +18,8 @@ module: new_item_lists
 ## Where does it stand?
 - `includes/fn/new_item_lists.php`: `pg_new_variant_set_text()` and `pg_new_product_text()` before the item is there, `pg_new_item_text()` after.
 - The panel: the warning after Create Product (a product or a set) and after Add Product Group with a variant set.
-- The Workspace: the card of a new product or set, of several, and the drawer after a person made a product, in the line that speaks of the picture (`product_picture_line.php`).
+- The Workspace: the card of a new product or set, of several, and `/product`, in the line that speaks of the picture (`product_picture_line.php`).
+- The drawer after a person made a product: a line of its own over the fields. `ws_quick_create_save()` answers it as `warnings`, `openRecordNew()` hands it to the new record's drawer as `said`; it is gone when the drawer is drawn again. Until the fix of #23180 the drawer said "Created." and the picture's line alone.
 - The Site API and the import answer as before: nobody stands in front of them.
 - Off sale, nothing is said, neither then nor when it is put on sale later.
 

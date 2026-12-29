@@ -170,3 +170,25 @@ function test_erp_stock_sale_short_is_said_where_an_invoice_is_issued()
 
 	pg_assert_contains('erp_stock_draft_short_warnings($invoice)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice_draft.php'), 'the draft says it before it is issued');
 }
+
+function test_erp_stock_shortage_of_a_make_undone_names_the_next_make()
+{
+	$rows = array(5 => array('name' => 'Bar', 'asked' => 94, 'taken' => 64));
+	$texts = erp_stock_shortage_texts($rows, '', 'erp_stock_counts.php', true);
+
+	pg_assert_same(2, count($texts));
+	pg_assert_same(erp_stock_shortage_texts($rows, '', 'erp_stock_counts.php')[0], $texts[0], 'the pieces missing are said in the same words');
+	pg_assert_contains(h(lang('If you enter this make again, the stock will be too high by the missing pieces. Correct it with a stock count.')), $texts[1]);
+	pg_assert_contains('href="erp_stock_counts.php"', $texts[1]);
+}
+
+function test_erp_make_undone_says_which_made_goods_were_gone()
+{
+	$source = function ($file) {
+		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	};
+
+	$undo = substr($source('includes/erp/makes.php'), strpos($source('includes/erp/makes.php'), 'function erp_make_undo('));
+	pg_assert_contains("\$undone['short'] = erp_stock_shortage_rows(", $undo, 'the undo answers what the stock did not give');
+	pg_assert_contains("erp_stock_shortage_texts(\$undone['short'], \$place, 'erp_stock_counts.php', true)", $source('erp_make.php'), 'and the screen says it');
+}

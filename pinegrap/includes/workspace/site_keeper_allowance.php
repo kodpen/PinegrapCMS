@@ -530,11 +530,36 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
         }
     }
 
-    if ($values && $log && !isset(ws_keeper_job_cut($job['id'])['looked'])) {
+    if ($values && $log && !isset(ws_keeper_job_cut($job['id'])['looked']) && !ws_keeper_ended_first($job, $values)) {
         ws_assist_log((int) $job['id'], 'stopped', $values + ws_keeper_stood($job, $changes));
     }
 
     return (string) ($values['why'] ?? '');
+}
+
+/**
+ * Did the run give its answer before its tokens, or the day's, were found
+ * used up? It came to its own end then and is no run that was cut: what it
+ * did not write yet still waits for a person, and the next one begins anew.
+ *
+ * @param array $job    ws_assist_jobs
+ * @param array $values why it stops (ws_keeper_job_stop())
+ * @return bool
+ */
+function ws_keeper_ended_first($job, $values)
+{
+    if (!in_array((string) $values['why'], array('ceiling', 'share'), true) || isset($values['of']) || ((string) ($job['mode'] ?? '') === 'list')) {
+        return false;
+    }
+
+    foreach ((array) db_items("SELECT assist_job_id, note_text, status FROM ws_ai_requests
+        WHERE assist_job_id = '" . (int) $job['id'] . "' AND message_id = 0 ORDER BY id DESC") as $row) {
+        if (!ws_assist_second_is($row)) {
+            return ((string) $row['status'] === 'answered');
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -706,7 +731,9 @@ function ws_keeper_cut_failed($job_id)
 
 /**
  * A run of a duty ended (ws_flow_run_end()): the third failed one in a row
- * pauses that duty alone, and those who answer for the keeper hear of it.
+ * pauses that duty alone, and those who answer for the keeper hear of it. A
+ * run for a person's order, or for a wake such a run set, says nothing of
+ * the duty's own work: it neither adds to the row nor ends it.
  *
  * @param array  $run   ws_flow_runs
  * @param string $state done | failed
@@ -738,8 +765,11 @@ function ws_keeper_run_ended($run, $state, $now)
         return;
     }
 
-    $marks = ws_keeper_stops_change($keeper['id'], function ($stops) use ($key, $failed, $now) {
-        return ws_keeper_stops_after($stops, $key, $failed, $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+    $ordered = ws_keeper_for_order((int) $run['id']);
+
+    $marks = ws_keeper_stops_change($keeper['id'], function ($stops) use ($key, $failed, $ordered, $now) {
+        return $ordered ? $stops : ws_keeper_stops_after($stops, $key, $failed, $now);
     });
 
     if (!$marks || isset($marks['before']['paused'][$key]) || !isset($marks['after']['paused'][$key])) {

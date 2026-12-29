@@ -117,6 +117,25 @@ function test_workspace_wtable_calendar_place()
 	pg_assert_same(5, $placed['undated']);
 }
 
+// A day reads by the hour: 9:00 before 9:30 and 10:00 after both, whatever
+// row was typed first; a chosen sort keeps its own order.
+function test_workspace_wtable_calendar_day_by_the_hour()
+{
+	$columns = ws_wtable_calendar_test_columns();
+	$days = ws_wtable_calendar_days('2026-02', '2026-02-10', 1);
+	$rows = array();
+
+	foreach (array('10:00', '09:30', '09:00', '09:30') as $n => $time) {
+		$rows[] = ws_wtable_calendar_test_row(20 + $n, $n + 1, array('3' => '2026-02-11 ' . $time));
+	}
+
+	$rows[] = ws_wtable_calendar_test_row(24, 5, array('3' => '2026-02-11'));
+
+	pg_assert_same(array(24, 22, 21, 23, 20), array_column(ws_wtable_calendar_place($columns, $rows, 3, $days)['days']['2026-02-11'], 'id'),
+		'no hour first, the same hour in row order');
+	pg_assert_same(array(20, 21, 22, 23, 24), array_column(ws_wtable_calendar_place($columns, $rows, 3, $days, true)['days']['2026-02-11'], 'id'), 'sorted by the person');
+}
+
 function test_workspace_wtable_calendar_grid_html()
 {
 	$days = ws_wtable_calendar_days('2026-02', '2026-02-10', 1);

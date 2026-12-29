@@ -10,7 +10,7 @@ module: order_follow_names
 
 ## Which orders may a buyer be told of?
 - Only their own, by `pg_order_rights_user_id()` (a counter sale belongs to the contact's account, not to the cashier). Another account's order is neither linked nor numbered; its return card says "Exchanged." alone.
-- A cancelled follower is not named: it replaced nothing. The reason staff gave for sending goods again stays with staff.
+- A cancelled follower is named to nobody, staff included: it replaced nothing. The reason staff gave for sending goods again stays with staff.
 - A site without an order page gets the plain number.
 
 ## What does an exchanged return say to the buyer?
@@ -22,7 +22,7 @@ module: order_follow_names
 ## When has an exchanged return no refund date?
 - When its exchange order stands and took all the return is worth (`pg_return_exchange_settled()`), goods still on the way included: no "Refund due by", no red date in the Returns list, no reminder.
 - The date stays while money is left to give back and for a return that only wishes an exchange.
-- It comes back once the exchange order is cancelled: the return stays `refunded` in the table, but `pg_return_exchange_owes()` says it owes its worth. The buyer reads "goods received" with the date, the Returns list counts it as Open with "Money still owed", the reminders ring, the API gives its refund date. Before, the buyer read "Money refunded" for money that never went back, and no list named it (PR 22439).
+- It comes back once the exchange order is cancelled: the return stays `refunded` in the table, but `pg_return_exchange_owes()` says it owes its worth. The buyer reads "goods received" with the date, the Returns list counts it as Open with "Money still owed", the reminders ring, the API gives its refund date.
 
 ## Why is the answer read for all rows at once?
 - `pg_return_exchange_rows()` (through `pg_return_rows_exchanged()`) reads the exchange orders and the lines in five queries for the whole list and asks `pg_return_refund_estimate()`. A refund plan a row cost about 10 to 14 queries: the Returns list with 62 exchanged returns 665 queries, now 68; an order page with 20 of them 467, now 212 (209 before the feature). (confirmed 2, 2026-12-27)

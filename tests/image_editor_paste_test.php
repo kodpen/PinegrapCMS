@@ -114,7 +114,7 @@ function test_image_editor_paste_handler()
 	$body = substr($layers, $start, strpos($layers, 'Editor.prototype.toSelect') - $start);
 
 	pg_assert_contains('M.pasteChoice(', $body, 'the pure choice decides');
-	pg_assert_contains('.importFile(f)', $body, 'each file goes through Import');
+	pg_assert_contains('this.dropFiles(files, null)', $body, 'each file goes through Import as a dropped one');
 	pg_assert_contains('isContentEditable', $body, 'an edited text keeps its paste');
 	pg_assert_false(strpos($body, 'addPicture(') !== false, 'no pictures-only path left');
 
@@ -124,7 +124,7 @@ function test_image_editor_paste_handler()
 
 	pg_assert_contains('M.importKind(', $body, 'Import reads the same kind');
 	pg_assert_contains('soundImport', $body, 'a sound file becomes a sound');
-	pg_assert_contains("t('importRefused')", $body, 'a refused file is said');
+	pg_assert_contains("importSays(f, 'importRefused')", $body, 'a refused file is said');
 	pg_assert_contains('Promise.resolve(this.addPicture(f))', $body, 'a picture that cannot be opened is said, a frame or slot taking it too');
 }
 

@@ -36,6 +36,12 @@ class books_stand_in
 	// The status the next reading is refused with, -1 for no answer.
 	public $read_refused = 0;
 
+	// The bodies of the payments and of QuickBooks' expenses, in their order.
+	public $sent = array();
+
+	// A QuickBooks company's accounts receivable: id => currency.
+	public $receivable = array('84' => 'USD');
+
 	private $answers = array();
 	private $last_id = 100;
 
@@ -60,6 +66,22 @@ class books_stand_in
 		}
 
 		return $money;
+	}
+
+	/** What was paid of each live document: its total => the payments' sum. */
+	public function paid()
+	{
+		$paid = array();
+
+		foreach ($this->records as $id => $record) {
+			if ($record['live'] && in_array($record['type'], array('CreditNotes', 'CreditMemo'), true)) {
+				$paid[] = array($record['total'], array_sum(array_map(function ($other) use ($id) {
+					return ($other['live'] && ($other['of'] === (string) $id)) ? ($other['linked'] ?? $other['total']) : 0;
+				}, $this->records)));
+			}
+		}
+
+		return $paid;
 	}
 
 	/** What the lines of the live documents came to on an account, tax left out for QuickBooks. */
@@ -151,6 +173,20 @@ class books_stand_in
 				: array('error' => '') + $this->answer(array('Fault' => array('Error' => array(array('Message' => 'Object Not Found', 'code' => '610')))), 400);
 		}
 
+		if (in_array($path[0], array('creditmemo', 'payment', 'purchase'), true)) {
+			$record = $this->records[$path[1]];
+			$entity = $record['type'];
+
+			return $record['live'] ? $this->answer(array($entity => array('Id' => $path[1], 'SyncToken' => '3', 'CustomerRef' => array('value' => '7'), 'CurrencyRef' => array('value' => 'USD'))))
+				: $this->answer(array('Fault' => array('Error' => array(array('Message' => 'Object Not Found', 'code' => '610')))), 400);
+		}
+
+		if (strpos((string) ($query['query'] ?? ''), 'from Account') !== false) {
+			return $this->answer(array('QueryResponse' => array('Account' => array_map(function ($id, $currency) {
+				return array('Id' => (string) $id, 'AccountType' => 'Accounts Receivable', 'CurrencyRef' => array('value' => $currency));
+			}, array_keys($this->receivable), $this->receivable))));
+		}
+
 		if (($path[0] === 'item') && isset($this->items[$path[1] ?? ''])) {
 			return $this->answer(array('Item' => array('Id' => $path[1], 'SyncToken' => '0', 'Name' => $this->items[$path[1]]['name'],
 				'IncomeAccountRef' => array('value' => $this->items[$path[1]]['account']))));
@@ -180,6 +216,13 @@ class books_stand_in
 		return $id;
 	}
 
+	private function numbered(array $record)
+	{
+		$this->records[(string) ++$this->last_id] = $record + array('live' => true, 'of' => '', 'account' => '', 'lines' => array(), 'tax' => 0);
+
+		return $this->last_id;
+	}
+
 	private function xero(array $path, array $body)
 	{
 		if (isset($path[1])) {
@@ -196,6 +239,10 @@ class books_stand_in
 		}
 
 		$body = $body[$path[0]][0];
+
+		if ($path[0] === 'Payments') {
+			$this->sent[] = $body;
+		}
 
 		if (($path[0] === 'Contacts') || ($path[0] === 'Items')) {
 			return $this->answer(array($path[0] => array(array((($path[0] === 'Items') ? 'ItemID' : 'ContactID') => $this->keep(array('type' => 'other', 'list' => $path[0], 'fields' => $body, 'side' => 0, 'total' => 0))))));
@@ -238,6 +285,43 @@ class books_stand_in
 
 	private function quickbooks($entity, array $body, array $query)
 	{
+		if (($query['include'] ?? '') === 'void') {
+			$this->records[$body['Id']]['live'] = false;
+
+			return $this->answer(array('Payment' => array('Id' => $body['Id'], 'SyncToken' => '4')));
+		}
+
+		if (($entity === 'purchase') && !isset($query['operation'])) {
+			$this->sent[] = $body;
+
+			return $this->answer(array('Purchase' => array('Id' => (string) $this->numbered(array('type' => 'Purchase', 'side' => -1, 'total' => (int) round($body['Line'][0]['Amount'] * 100),
+				'account' => $body['AccountRef']['value'])), 'SyncToken' => '0')));
+		}
+
+		if (($entity === 'payment') && !isset($query['operation'])) {
+			$this->sent[] = $body;
+			$linked = array('CreditMemo' => 0, 'Expense' => 0);
+			$of = '';
+
+			foreach ($body['Line'] as $line) {
+				$to = $line['LinkedTxn'][0];
+				$linked[$to['TxnType']] += (int) round($line['Amount'] * 100);
+				$of = ($to['TxnType'] === 'CreditMemo') ? $to['TxnId'] : $of;
+
+				if (!$this->records[$to['TxnId']]['live']) {
+					return $this->answer(array('Fault' => array('Error' => array(array('Message' => 'Object Not Found', 'code' => '610')))), 400);
+				}
+			}
+
+			$free = $this->records[$of]['total'] - array_sum(array_map(function ($other) use ($of) { return ($other['live'] && ($other['of'] === $of)) ? $other['linked'] : 0; }, $this->records));
+
+			if (($linked['CreditMemo'] !== $linked['Expense']) || ($linked['CreditMemo'] > $free)) {
+				return $this->answer(array('Fault' => array('Error' => array(array('Message' => 'cannot be linked', 'code' => '6000')))), 400);
+			}
+
+			return $this->answer(array('Payment' => array('Id' => (string) $this->numbered(array('type' => 'Payment', 'side' => 0, 'total' => 0, 'linked' => $linked['CreditMemo'], 'of' => $of)), 'SyncToken' => '0')));
+		}
+
 		if (($query['operation'] ?? '') === 'delete') {
 			if (!$this->records[$body['Id']]['live'] || ($body['SyncToken'] !== '3')) {
 				return $this->answer(array('Fault' => array('Error' => array(array('Message' => 'Stale object', 'code' => '5010')))), 400);
@@ -245,7 +329,7 @@ class books_stand_in
 
 			$this->records[$body['Id']]['live'] = false;
 
-			return $this->answer(array('RefundReceipt' => array('Id' => $body['Id'])));
+			return $this->answer(array($this->records[$body['Id']]['type'] => array('Id' => $body['Id'])));
 		}
 
 		$names = array('customer' => 'Customer', 'item' => 'Item', 'salesreceipt' => 'SalesReceipt', 'refundreceipt' => 'RefundReceipt',

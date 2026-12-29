@@ -335,7 +335,7 @@ if ($preset_refusal !== '') {
                         </div>
                         <div class="form-text" id="held_deposit_help">' . ($is_collection
                             ? lang('It pays no invoice and stops no reminder until you give it back or set it against a document.')
-                            : lang('The supplier will give it back: it pays none of their invoices until you say so.')) . '</div>' : '';
+                            : lang('The account will give it back: it pays none of its invoices until you say so.')) . '</div>' : '';
 
     echo
     pg_page_shell([

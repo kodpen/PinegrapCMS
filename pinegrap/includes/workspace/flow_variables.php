@@ -491,14 +491,16 @@ function ws_flow_variables_declare($flow_id, $graph)
 
 /**
  * Sets a flow's variable to a value of its kind, as a run's box or a
- * person's correction does. A text's private mark is written with it.
+ * correction does. A text's private mark is written with it, or left as it
+ * stands in the row at the moment of the write.
  *
  * @param int    $flow_id
  * @param string $name
  * @param mixed  $value
  * @param int    $by  the person, 0 for a run
  * @param int    $run the run, 0 for a person
- * @param bool   $private the text comes from private material
+ * @param bool|null $private the text comes from private material; null leaves
+ *                        the mark as it stands
  * @return array ok, error, row (as stored after the write)
  */
 function ws_flow_variable_set($flow_id, $name, $value, $by = 0, $run = 0, $private = false)
@@ -516,7 +518,8 @@ function ws_flow_variable_set($flow_id, $name, $value, $by = 0, $run = 0, $priva
         return array('ok' => false, 'error' => 'bad_value', 'row' => $row);
     }
 
-    $written = db_q("UPDATE ws_flow_variables SET " . (($kind === 'number') ? 'num_value' : 'num_value = ' . ($private ? 1 : 0) . ', text_value') . " = ?, changed_at = ?, changed_by = ?, changed_run = ? WHERE flow_id = ? AND name = ? AND kind = ?",
+    $mark = ($private === null) ? '' : 'num_value = ' . ($private ? 1 : 0) . ', ';
+    $written = db_q("UPDATE ws_flow_variables SET " . (($kind === 'number') ? 'num_value' : $mark . 'text_value') . " = ?, changed_at = ?, changed_by = ?, changed_run = ? WHERE flow_id = ? AND name = ? AND kind = ?",
         array($value, time(), (int) $by, (int) $run, (int) $flow_id, (string) $name, $kind));
 
     return $written ? array('ok' => true, 'error' => '', 'row' => ws_flow_variable_row($flow_id, $name)) : array('ok' => false, 'error' => 'not_written', 'row' => $row);
@@ -612,16 +615,20 @@ function ws_flow_variable_correct_check($viewer, $flow, $name, $value)
 }
 
 /**
- * A person's correction of a flow's variable, with a line in the Site Log
- * naming the value before and after.
+ * A correction of a flow's variable, with a line in the Site Log naming the
+ * value before and after. Only the person's own correction clears a text's
+ * private mark: an application or a connection leaves it as it stands. The
+ * line names the variable alone where the text was marked or still is.
  *
  * @param array  $viewer
  * @param array  $flow
  * @param string $name
  * @param mixed  $value
+ * @param bool   $by_person the person themself corrects it, on the canvas or
+ *                          from their own devices (ws_api_flow_by_person())
  * @return array ok, error, status, field, variable (ws_flow_variable_present())
  */
-function ws_flow_variable_correct($viewer, $flow, $name, $value)
+function ws_flow_variable_correct($viewer, $flow, $name, $value, $by_person)
 {
     $check = ws_flow_variable_correct_check($viewer, $flow, $name, $value);
 
@@ -630,13 +637,17 @@ function ws_flow_variable_correct($viewer, $flow, $name, $value)
     }
 
     $before = ws_flow_variable_present($check['row'])['value'];
-    $result = ws_flow_variable_set($flow['id'], $name, $check['value'], (int) $viewer['id'], 0);
+    $result = ws_flow_variable_set($flow['id'], $name, $check['value'], (int) $viewer['id'], 0, $by_person ? false : null);
 
     if (!$result['ok']) {
         return ws_flow_refusal(lang('The variable could not be changed.')) + array('variable' => null);
     }
 
-    log_activity(lang(array('string' => 'workspace flow ({var:1}): the variable {var:2} was changed from "{var:3}" to "{var:4}"', 'vars' => array($flow['name'], $name, $before, $check['value']))), (string) ($_SESSION['sessionusername'] ?? ''));
+    // Read after the write too: a run may have marked the text in between.
+    $line = (ws_flow_variable_private($check['row']) || ws_flow_variable_private($result['row']))
+        ? lang(array('string' => 'workspace flow ({var:1}): the variable {var:2} was changed', 'vars' => array($flow['name'], $name)))
+        : lang(array('string' => 'workspace flow ({var:1}): the variable {var:2} was changed from "{var:3}" to "{var:4}"', 'vars' => array($flow['name'], $name, $before, $check['value'])));
+    log_activity($line, (string) ($_SESSION['sessionusername'] ?? ''));
 
     return array('ok' => true, 'error' => '', 'status' => 200, 'field' => '', 'variable' => ws_flow_variable_present($result['row']));
 }

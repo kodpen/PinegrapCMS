@@ -44,6 +44,8 @@ function pg_schema_has($table, $column = null) { return true; }
 function pg_privacy_ws_load() { return true; }
 // As _pg_privacy_own_notes_here(), on a site that has notes.
 function _pg_privacy_own_notes_here($user_ids) { return \pg_privacy_own_notes_where($user_ids); }
+// As _pg_privacy_own_tables_here(), on a site that has Data tables.
+function _pg_privacy_own_tables_here($user_ids) { return \pg_privacy_own_tables_where($user_ids, array('group'), array('site_view')); }
 function ws_enabled() { return empty($GLOBALS['in']['off']); }
 function ws_assist_log($job, $kind, $values, $item) { db::$told[] = $kind . ':' . $job . ':' . json_encode($values) . ':' . $item; }
 function ws_assist_card_touch($job) { db::$told[] = 'card:' . $job; }
@@ -81,7 +83,7 @@ $source = str_replace("\r\n", "\n", (string) file_get_contents(dirname(dirname(_
 preg_match_all('/^define\(.*$/m', $source, $constants);
 eval(implode("\n", $constants[0]));
 
-foreach (array('pg_privacy_ws_mark', 'pg_privacy_ws_records', '_pg_privacy_ws_records_where', 'pg_privacy_ws_log_lines', 'pg_privacy_ws_item_title', '_pg_privacy_ws_pieces', '_pg_privacy_erase_apply_ws_assist_items', '_pg_privacy_erase_apply_ws_assist_jobs', '_pg_privacy_ws_message_emptied', 'pg_privacy_ws_fields_emptied', 'pg_privacy_ws_new_is_persons', '_pg_privacy_ws_new_ids', 'pg_privacy_ws_left', '_pg_privacy_ws_notes_or_board', 'pg_privacy_ws_bulk_words_stay', 'pg_privacy_ws_error_without', 'pg_privacy_ws_bulk_emptied', 'pg_privacy_ws_scope', '_pg_privacy_erase_apply_ws_ai_changes', '_pg_privacy_ws_change_write', 'pg_privacy_ws_decision_without', '_pg_privacy_ws_decisions_write', '_pg_privacy_ws_message_write') as $name) {
+foreach (array('pg_privacy_ws_mark', 'pg_privacy_ws_records', '_pg_privacy_ws_records_where', 'pg_privacy_ws_log_lines', 'pg_privacy_ws_item_title', '_pg_privacy_ws_pieces', '_pg_privacy_erase_apply_ws_assist_items', '_pg_privacy_erase_apply_ws_assist_jobs', '_pg_privacy_ws_message_emptied', 'pg_privacy_ws_fields_emptied', 'pg_privacy_ws_new_is_persons', '_pg_privacy_ws_new_ids', 'pg_privacy_ws_left', '_pg_privacy_ws_notes_or_board', '_pg_privacy_ws_typed_rows', 'pg_privacy_ws_bulk_words_stay', 'pg_privacy_ws_error_without', 'pg_privacy_ws_bulk_emptied', 'pg_privacy_ws_scope', '_pg_privacy_erase_apply_ws_ai_changes', '_pg_privacy_ws_change_write', 'pg_privacy_ws_decision_without', '_pg_privacy_ws_decisions_write', '_pg_privacy_ws_message_write') as $name) {
 	preg_match('/^function ' . $name . '\(.*?^\}$/ms', $source, $match);
 	eval('namespace ' . __NAMESPACE__ . '; ' . $match[0]);
 }
@@ -99,7 +101,11 @@ db::$pdo->exec('CREATE TABLE ws_message_forwards (message_id INTEGER, source_mes
 
 db::$pdo->exec('CREATE TABLE ws_notes (id INTEGER, user_id INTEGER, owner_channel_id INTEGER DEFAULT 0)');
 db::$pdo->exec('CREATE TABLE ws_note_shares (note_id INTEGER, user_id INTEGER, channel_id INTEGER)');
-db::$pdo->exec('CREATE TABLE ws_channels (id INTEGER)');
+db::$pdo->exec('CREATE TABLE ws_channels (id INTEGER, kind)');
+db::$pdo->exec('CREATE TABLE ws_wtables (id INTEGER, user_id INTEGER, channel_id INTEGER DEFAULT 0, site_view INTEGER DEFAULT 0)');
+db::$pdo->exec('CREATE TABLE ws_wtable_shares (table_id INTEGER, target_type, target_id INTEGER)');
+db::$pdo->exec('CREATE TABLE ws_wtable_rows (id INTEGER, table_id INTEGER)');
+db::$pdo->exec('CREATE TABLE ws_wtable_row_bin (id INTEGER, table_id INTEGER)');
 db::$pdo->exec('CREATE TABLE user (user_id INTEGER)');
 db::$pdo->exec('CREATE TABLE ws_tasks (id INTEGER, channel_id INTEGER)');
 db::$pdo->exec('CREATE TABLE ws_mail_conversations (id INTEGER)');
@@ -131,7 +137,7 @@ foreach ($in['names'] ?? array() as $row) {
 	put('contacts', $row);
 }
 
-foreach (array('ws_notes', 'ws_tasks', 'ws_mail_conversations', 'ws_flow_runs', 'ws_thread_copies', 'ws_message_forwards', 'ws_assist_jobs', 'ws_ai_requests') as $table) {
+foreach (array('ws_notes', 'ws_wtables', 'ws_wtable_rows', 'ws_wtable_row_bin', 'ws_tasks', 'ws_mail_conversations', 'ws_flow_runs', 'ws_thread_copies', 'ws_message_forwards', 'ws_assist_jobs', 'ws_ai_requests') as $table) {
 	foreach ($in[$table] ?? array() as $row) {
 		put($table, $row);
 	}

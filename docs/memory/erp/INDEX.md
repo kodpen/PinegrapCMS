@@ -5,6 +5,7 @@
 - account-form-hunt.md: Bug hunt of the Create Account and Edit Account screens (2026-12-18, PR #16175): the five faults fixed, what read clean, what was left
 - accounting-settings-rows-hunt.md: Bug hunt of Site Settings › Accounting folded rows (2026-12-06, #13898): the four faults fixed and what read clean
 - allotment-society-hunt.md: Bug hunt of an allotment society's year: 120 plots in a data table, their yearly invoices, the bank statement, late fee, key deposit, a holder who leaves and is erased
+- apartment-block-hunt.md: Bug hunt of an apartment block's year as manager, owner and tenant (2026-12-28, #23098): dues, two flats of one owner, papers for residents, tickets, common room; fixed, clean, left
 - bank-account-without-iban.md: A bank account without an IBAN on Open a Till and Edit Till: account number, bank code by country, SWIFT code; what is refused and who reads them [decision: here]
 - bank-currency-month-hunt.md: Bug hunt of one month of a lira firm with a euro and a dollar bank account (2026-12-28, #22990): statement to ledger, rate differences, locked month; what was fixed, read clean, left
 - building-firm-progress-hunt.md: Bug hunt (2026-12-25, #20678) of a building firm that renovates a school kitchen and invoices by progress, with withholding, a held-back part and a late payer: fixed, clean, left [decision: decisions-made-product-373.md]
@@ -391,6 +392,7 @@
 - erp-recurring-invoice-source-cancelled.md: A repeating invoice whose source invoice is cancelled is stopped by the next run, with the reason shown, instead of copying the cancelled invoice on
 - erp-recurring-invoice-tax-rate.md: Which tax rate a repeating invoice's line takes: the product's rate of the day when it started at the product's rate, else the stored one; the mark, the unread product, the list's warning and total
 - erp-recurring-returns-hunt.md: Bug hunt of ERP repeating invoices and expenses and of return documents (2026-12-17): a restarted invoice repeat billed a written period again; what read clean and what was left
+- erp-refund-cover-by-pieces.md: View Order's "Return or cancellation" step goes by the refunded pieces: a cent between refund and return invoice, what the return form opens with, the refund after a cancelled exchange
 - erp-repeat-and-signature-notices.md: Bell notices of a repeating invoice (erp_invoice_repeat) or expense (erp_expense_repeat) that ended, waits or was left out, a quote signed by link (erp_quote_signed); a repeat's days to pay
 - erp-return-documents.md: ERP return (credit) documents: series naming, full vs partial return arithmetic, currency and date of a return, line VAT rate, returned_qty and parent_line_id.
 - erp-return-quantities-and-currency.md: An ERP return's currency, rate and date, and how returned quantities are tracked on the parent (returned_qty, parent_line_id 4.50, the product-match fallback, withholding and second tax caps).
@@ -491,6 +493,7 @@
 - farmers-cooperative-hunt.md: Bug hunt of a farmers' cooperative (2026-12-25, #20539): growers' deliveries, the monthly statement after 12 per cent, a debt taken off, two growers of one name, a member who left, a corrected price
 - fiscal-year-hunt.md: "Bug hunt of the day a firm's fiscal year starts: the periods and the document numbers that follow it, what was fixed, what read clean, what is left"
 - funeral-home-hunt.md: Bug hunt of a funeral director's year (2026-12, #20572): nothing asks a disabled account to come back (review, cart, credit, survey, reorder, "not ordered" flow); what read clean, what was left
+- garden-landscaper-hunt.md: Bug hunt of a garden landscaper with two crews (2026-12-29), from the request with photos to the care contract, the seams between site, calendar, quote, job, money, contracts and shop; one fault fixed
 - importer-quarter-hunt.md: Bug hunt of a firm that buys abroad in foreign money and sells at home, a quarter long (2026-12-25, PR #20438): what was fixed, what read clean, how costs beside the goods are entered, what was left [decision: decisions-made-product-354.md]
 - interior-designer-hunt.md: Bug hunt of one flat furnished by an interior designer (2026-12-28, #22996), from the enquiry to the last invoice: approval e-mail, furniture order late and changed; what was fixed, read clean, left
 - kitchen-made-to-order-hunt.md: Bug hunt (2026-12-24, #20195) of a kitchen made to order, from the enquiry and the visit to the quote, the first payment, the delivery in two parts and the last payment: fixed, clean, left

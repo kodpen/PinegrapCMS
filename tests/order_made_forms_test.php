@@ -110,6 +110,8 @@ $out['none'] = pg_order_made_forms_order(7, $manager);
 $GLOBALS['order'] = array('id' => '40', 'order_number' => '1009');
 $out['manager'] = pg_order_made_forms_order(7, $manager);
 $out['shop'] = pg_order_made_forms_order(7, $shop) !== '';
+$GLOBALS['order']['answered'] = '9';
+$out['answered'] = substr(pg_order_made_forms_order(7, $manager), strlen($out['manager']));
 $before = count($GLOBALS['asked']);
 $out['no shop right'] = pg_order_made_forms_order(7, $forms);
 $out['not asked'] = count($GLOBALS['asked']) - $before;
@@ -121,6 +123,7 @@ PHP
 			'none' => '',
 			'manager' => '<a class="pg-link-secondary" href="view_order.php?id=40">Order #1009</a>',
 			'shop' => true,
+			'answered' => '<div class="small fg-secondary">The order keeps its own copy of these answers: correct it there as well.</div>',
 			'no shop right' => '',
 			'not asked' => 0,
 		), $run);

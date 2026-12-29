@@ -1194,3 +1194,20 @@ function test_order_completion_reservation_spots_never_below_zero()
 	pg_assert_contains('IF(number_of_remaining_spots > 3, number_of_remaining_spots - 3, 0)', pg_reservation_spots_plan(7, 0, array(1), 'take', 3, 10, null)['sql'][0], 'the take stops at 0');
 	pg_assert_contains("VALUES ('7', '0', '0')", pg_reservation_spots_plan(7, 0, array(), 'take', 3, 1, null)['sql'][0], 'a first reservation never stores below 0');
 }
+
+function test_order_completion_unanswered_product_questions_are_empty()
+{
+	$names = array('first_name', 'size');
+	$blank = pg_order_product_forms_unanswered(array(), $names);
+
+	pg_assert_same('', pg_order_line_fill('^^first_name^^', array(), $blank[pg_order_product_form_number(1, $blank)]), 'a counter sale asks no product form: empty, never the token');
+	pg_assert_same('', pg_order_line_fill('^^size^^', array(), $blank[pg_order_product_form_number(3, $blank)]), 'each unit of the line');
+	pg_assert_same(array(''), pg_order_line_fill_field_values('^^size^^', array(), $blank[1], array('type' => 'check box', 'multiple' => '0')), 'a choice field');
+
+	$answered = array(1 => array(array('name' => 'first_name', 'data' => 'Ada', 'type' => 'text box')));
+	$forms = pg_order_product_forms_unanswered($answered, $names);
+
+	pg_assert_same('Ada, ', pg_order_line_fill('^^first_name^^, ^^size^^', array(), $forms[1]), 'an answer stays, a question without one is empty');
+	pg_assert_same($answered, pg_order_product_forms_unanswered($answered, array()), 'a product without a form');
+	pg_assert_same('^^other^^', pg_order_line_fill('^^other^^', array(), $forms[1]), 'a name no field has is left to be seen');
+}

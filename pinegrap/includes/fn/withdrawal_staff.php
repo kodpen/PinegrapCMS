@@ -248,7 +248,9 @@ function pg_withdrawals_money_due(array $statements)
  *               ids of the returns opened from it), deliveries (ship_to_id =>
  *               name, sent (bool: goods left for it), lines (order line id =>
  *               name, quantity: the pieces a return can take now), stated
- *               (the pieces of it no return took yet)), waits_for_payment
+ *               (the pieces of it no return took yet), unsent (order line id
+ *               => those of them that never left, though other goods of the
+ *               address did)), waits_for_payment
  *               (pieces sent to no address, of an order that is not paid),
  *               cancel (bool: nothing left the shop and nothing of the order
  *               stands beside the statement), refuse (bool)
@@ -292,10 +294,15 @@ function pg_withdrawal_standing(array $statement)
         }
 
         $lines = array();
+        $unsent = array();
 
         foreach (($goods_left || ($ship_to_id === 0)) ? pg_return_staff_lines($order_id, $ship_to_id, $statement['id']) : array() as $id => $line) {
             if ($line['returnable'] > 0) {
                 $lines[$id] = array('name' => $line['name'], 'quantity' => $line['returnable']);
+            }
+
+            if ($line['unsent'] > 0) {
+                $unsent[$id] = $line['unsent'];
             }
         }
 
@@ -304,6 +311,7 @@ function pg_withdrawal_standing(array $statement)
             'sent'   => $goods_left,
             'lines'  => $lines,
             'stated' => $stated,
+            'unsent' => $unsent,
         );
     }
 
@@ -317,6 +325,24 @@ function pg_withdrawal_standing(array $statement)
     }
 
     return $standing;
+}
+
+/**
+ * Whether the money of a statement that waits for an answer may wait for the
+ * goods: not where none of them left the shop. Pure.
+ *
+ * @param array $standing pg_withdrawal_standing()
+ * @return bool
+ */
+function pg_withdrawal_goods_awaited(array $standing)
+{
+    foreach ($standing['deliveries'] as $ship_to_id => $delivery) {
+        if (($ship_to_id > 0) && $delivery['sent'] && ($delivery['lines'] || !$delivery['unsent'])) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /* ---------------------------------------------------------------------------
@@ -412,7 +438,7 @@ function pg_withdrawal_answer($id, $status, $note, $user_id, callable $problem)
 
 /**
  * Opens a return of one delivery from a statement: every piece the statement
- * names of it that can come back, approved, with the buyer mailed how to send
+ * names of it that was sent and can come back, approved, with the buyer mailed how to send
  * the goods. What was sent to no address is recorded as received at once, as
  * staff's own record of it is. Once every piece of the statement stands in a
  * return the statement is handled.

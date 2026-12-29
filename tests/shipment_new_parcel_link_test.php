@@ -98,6 +98,7 @@ function pg_shipment_view($row, $method, $default) {
 	return array('number' => $row['number'], 'carrier_name' => 'Carrier ' . $row['number'], 'url' => 'https://example.com/' . $row['number']);
 }
 function pg_shipment_recipient_names($ids) { return ''; }
+function pg_shipment_still_to_come($ids) { return ''; }
 function pg_announce($event, $payload) { $GLOBALS['told'][] = $payload; }
 mp_order_apply_tracking(3, array('tracking' => array('number' => 'AB2')));
 mp_order_apply_tracking(3, array('tracking' => array('number' => 'AB1')));
