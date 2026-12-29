@@ -343,6 +343,7 @@ function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FET
 function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 function pg_config_text($name) { return $GLOBALS['rows'][$name] ?? ''; }
+function ws_keeper_text_now($name) { return pg_config_text($name); }
 function pg_config_text_claim($name, $was, $value) { if (($GLOBALS['rows'][$name] ?? '') !== $was) { return false; } $GLOBALS['rows'][$name] = $value; return true; }
 function ws_link_preview_url_allowed($url) { return strpos($url, 'inside.example') === false; }
 function ws_link_preview_redirect_target($to, $from) { return $to; }
@@ -356,7 +357,7 @@ function ws_keeper_plan_duty($plan, $key) { return ($plan['key'] === $key) ? $pl
 function ws_site_keeper_duty_of($graph) { return $graph['key']; }
 define('WS_KEEPER_NEWS', 'news');
 preg_match('/^function ws_site_keeper_works\(.*?^}/ms', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_wakes.php'), $works); eval($works[0]);
-eval(preg_replace('/^<\?php|^\s*require_once\([^;]*site_keeper_(?:wakes|plan|permission)\.php[^;]*;$/m', '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_news.php')));
+eval(preg_replace('/^<\?php|^\s*require_once\([^;]*site_keeper_(?:wakes|plan|permission|allowance)\.php[^;]*;$/m', '', (string) file_get_contents($pg_dir . '/includes/workspace/site_keeper_news.php')));
 $a = 'https://a.example/news'; $b = 'https://b.example/feed';
 $duty = array('key' => 'a', 'ready' => 'news', 'web' => array($a, $b));
 $page = function ($lines) { return array('body' => '<html><body><script>var t = ' . count($lines) . ';</script><p>' . implode('</p><p>', $lines) . '</p></body></html>'); };

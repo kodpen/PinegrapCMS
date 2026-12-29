@@ -170,7 +170,8 @@ function ws_keeper_news_named_by($duty, $url)
         return '';
     }
 
-    $sources = ws_keeper_news_kept(pg_config_text(WS_KEEPER_NEWS_ROW . $duty['key']))['sources'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $sources = ws_keeper_news_kept(ws_keeper_text_now(WS_KEEPER_NEWS_ROW . $duty['key']))['sources'];
     // One the feed names as http may be read over https, never the other way round.
     $marks = array(ws_keeper_news_address_mark($url));
 
@@ -476,6 +477,7 @@ function ws_keeper_news_waits($flow_id, $graph, $fill, $now)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
     $key = ws_site_keeper_duty_of($graph);
     $duty = ($key !== '') ? ws_keeper_plan_duty(ws_keeper_permission(ws_site_keeper())['allowed'], $key) : null;
 
@@ -488,7 +490,8 @@ function ws_keeper_news_waits($flow_id, $graph, $fill, $now)
     }
 
     $name = WS_KEEPER_NEWS_ROW . $key;
-    $stored = pg_config_text($name);
+    // The look and the run it starts may share one request: neither reads the row as it was before.
+    $stored = ws_keeper_text_now($name);
     $kept = ws_keeper_news_kept($stored);
     list($before, $given, $told, $said) = ws_keeper_news_run($flow_id, $kept['began'], $now);
 

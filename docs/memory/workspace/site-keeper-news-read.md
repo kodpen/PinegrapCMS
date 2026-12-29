@@ -5,7 +5,7 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 
 ## Why are reader and writer apart?
 - Architect (2026-12-28): a call without tools turns each source into fixed fields, the site checks that the quote stands in the source, and the run with tools sees only the fields. A trick can falsify a fact, never give an order.
-- `site_keeper_news_read.php`. The answer of `read_outside_source` is for this duty the checked fields (`ws_keeper_source_read()`), never the text, a feed's title too. Ten matters at most, within `WS_KEEPER_SOURCE_ROOM`: the longest loses its last fact first, `cut` says so.
+- `site_keeper_news_read.php`. The answer of `read_outside_source` is for this duty the checked fields (`ws_keeper_source_read()`), never the text, a feed's title too. Ten matters at most; how much fits: `site-keeper-news-waiting.md`.
 
 ## What does the site check?
 - `ws_keeper_source_checked()`: a fact stays only when its quote stands in its part of the source (small letters, one space, one kind of quotation mark), has 8 to 300 characters and holds every figure of the fact. A title with a figure the source lacks is emptied; a time has to stand in the text.
@@ -19,7 +19,7 @@ description: Site keeper, how the duty that follows sources reads one: a call wi
 - The run keeps the mark of words from outside all the same (`job-outside-words-mark.md`).
 
 ## What if the reading call fails?
-- The address goes into `news_unread` of the job's config; its news comes again at the next wake, the other sources' does not. An application agent has no such call.
+- Its news waits for the next wake, the other sources' does not. An application agent has no such call.
 - Its tokens count on the run's request, so on the keeper's share.
 
 ## Which articles of a feed may a run open?

@@ -230,8 +230,8 @@ function ws_keeper_visitor_text($text)
 /**
  * A text the site put together and bounded itself, covered as a visitor's is
  * but on its whole length: a line that still reads as a secret goes alone,
- * and a paragraph only where its lines together make one. The lines that
- * open and close a data block (pg_ai_data_block()) stay as they are. Pure.
+ * and a paragraph only where its lines together make one. A data block
+ * (pg_ai_data_block()) is framed anew after that. Pure.
  *
  * @param string $text
  * @return string
@@ -240,7 +240,7 @@ function ws_keeper_bounded_text($text)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/memory_secrets.php');
 
-    list($open, $body, $close) = ws_keeper_block_parts($text);
+    list($open, $body) = ws_keeper_block_parts($text);
     $covered = function ($part) {
         return (ws_memory_secret_kind($part) !== '') ? WS_KEEPER_COVERED : $part;
     };
@@ -248,7 +248,10 @@ function ws_keeper_bounded_text($text)
         return $covered(ws_keeper_contacts_covered($line));
     }, explode("\n", $body));
 
-    return $open . implode("\n\n", array_map($covered, explode("\n\n", implode("\n", $lines)))) . $close;
+    $text = implode("\n\n", array_map($covered, explode("\n\n", implode("\n", $lines))));
+
+    // Covering takes letters out, so the frame is made last.
+    return ($open !== '') ? pg_ai_data_block(substr($open, 3, -4), $text) : pg_ai_data_unframed($text);
 }
 
 /**
