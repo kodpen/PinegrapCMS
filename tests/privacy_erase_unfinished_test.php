@@ -247,6 +247,8 @@ function test_privacy_erase_scope_keeps_the_ids()
 	pg_assert_same(array(4, 6, 3), $again['order_ids']);
 	$again_accounts = pg_privacy_erase_scope_kept(array('tokens' => array(), 'account_ids' => array(6, 7), 'left_account_ids' => array(5)), pg_privacy_erase_work(array('ids' => array('account_ids' => array(5), 'left_account_ids' => array(6)))));
 	pg_assert_same(array(array(7, 5), array(6)), array($again_accounts['account_ids'], $again_accounts['left_account_ids']), 'nor does an account left out change sides');
+	$older = pg_privacy_erase_scope_kept(array('tokens' => array(), 'account_ids' => array(6), 'left_account_ids' => array(5, 7)), pg_privacy_erase_work(array('ids' => array('account_ids' => array(5)))));
+	pg_assert_same(array(array(6, 5), array(7)), array($older['account_ids'], $older['left_account_ids']), 'one begun before the accounts left out were kept: none is on both sides');
 	pg_assert_same(array(11, 9), $again['gone_form_ids'], 'a submission that stays is not deleted by the next run');
 	pg_assert_same(array(10), $again['kept_form_ids']);
 	pg_assert_same(array('t1'), $again['tokens']);

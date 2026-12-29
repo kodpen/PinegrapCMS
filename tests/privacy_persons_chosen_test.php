@@ -129,3 +129,44 @@ function test_privacy_persons_chosen_the_copy_and_the_erasure_read_one_function(
 	pg_assert_same(0, substr_count($scope, 'FROM erp_accounts'), 'and no read beside it');
 	pg_assert_same(array('id' => 'account_ids'), pg_privacy_erase_tables()['erp_accounts']['find'], 'the erasure writes those alone');
 }
+
+// Accounts left out may be the only thing found: neither the screens nor the
+// prepared answer then say that nothing is kept.
+function test_privacy_persons_chosen_only_accounts_left_out()
+{
+	$nothing = lang('The site keeps nothing for this person.');
+
+	pg_assert_contains($nothing, pg_privacy_accounts_none_html(0), 'nothing at all');
+	pg_assert_contains(h(pg_privacy_accounts_left_text(4)), pg_privacy_accounts_none_html(4), 'the number');
+	pg_assert_same(false, strpos(pg_privacy_accounts_none_html(4), $nothing), 'and not "nothing"');
+
+	foreach (array('information' => lang('We keep no personal data about you.'), 'erasure' => 'there was nothing to erase') as $kind => $none) {
+		pg_assert_contains($none, pg_privacy_request_answer_text($kind, '', 'Site', array()), $kind . ': nothing at all');
+		$text = pg_privacy_request_answer_text($kind, '', 'Site', array(), 4);
+		pg_assert_same(false, strpos($text, $none), $kind . ': not "nothing"');
+		pg_assert_contains('We found no record that we can tell is yours', $text, $kind);
+		pg_assert_contains('another name or a company name', $text, $kind . ': how to go on');
+		pg_assert_same(0, preg_match('/\d|account/i', $text), $kind . ': no number and no word of an account');
+		pg_assert_same($text, pg_privacy_request_answer_text($kind, '', 'Site', array(), 1), $kind . ': the same for any number');
+	}
+
+	// Something is found and accounts are left out: the list is not the whole.
+	foreach (array('information' => array('found' => array('Orders' => 3)), 'erasure' => array('deleted' => array('Contact' => 3))) as $kind => $lists) {
+		$whole = pg_privacy_request_answer_text($kind, '', 'Site', $lists);
+		$part = pg_privacy_request_answer_text($kind, '', 'Site', $lists, 4);
+		pg_assert_same(false, strpos($whole, 'another name'), $kind . ': none left out');
+		pg_assert_contains('another name or a company name', $part, $kind . ': some left out');
+		pg_assert_same(false, strpos($part, '4'), $kind . ': no number of them');
+		pg_assert_same(false, strpos($part, 'We found no record'), $kind . ': records were found');
+	}
+
+	pg_assert_same(lang('No record of this person'), pg_privacy_request_gather_line(array('status' => 'not_found', 'lists' => array())), 'the gather line: nothing at all');
+	pg_assert_same(lang('Nothing was found that is surely this person\'s.'), pg_privacy_request_gather_line(array('status' => 'not_found', 'lists' => array(), 'accounts_left' => 4)), 'the gather line: some left out');
+
+	$box = pg_test_function_source('pg_privacy_request_answer_box');
+	pg_assert_contains("(int) (\$gathered['accounts_left'] ?? 0)", $box, 'the box hands the number over');
+
+	foreach (array('privacy_export.php', 'privacy_erase.php') as $screen) {
+		pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen), 'pg_privacy_accounts_none_html('), $screen);
+	}
+}

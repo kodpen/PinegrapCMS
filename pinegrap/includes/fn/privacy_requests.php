@@ -1205,7 +1205,7 @@ function pg_privacy_request_gather_line($gathered)
     }
 
     if ($records === 0) {
-        return lang('No record of this person');
+        return !empty($gathered['accounts_left']) ? lang('Nothing was found that is surely this person\'s.') : lang('No record of this person');
     }
 
     if ($sections === 1) {
@@ -1281,9 +1281,13 @@ function pg_privacy_request_link_links(array $rows, $now)
  * @param string $name   the person's name, '' for none
  * @param string $site
  * @param array  $lists  pg_privacy_request_gather_lists()
+ * @param int    $left   ERP accounts left out (pg_privacy_person_accounts()):
+ *                       with one, the text does not say that nothing is kept
+ *                       and asks for another name; never their number, which
+ *                       is for staff: they may be somebody else's
  * @return string
  */
-function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
+function pg_privacy_request_answer_text($kind, $name, $site, array $lists, $left = 0)
 {
     $lines = function ($list) {
         $out = array();
@@ -1300,6 +1304,7 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
     $kept = (array) ($lists['kept'] ?? array());
     $shared = (array) ($lists['shared'] ?? array());
     $answered = (array) ($lists['answered'] ?? array());
+    $again = ((int) $left > 0) ? lang('If you have used another name or a company name with us, please write it to us and we will look again.') : '';
     $parts = array(($name !== '') ? lang(array('string' => 'Hello {var:1},', 'vars' => array($name))) : lang('Hello,'));
 
     switch ($kind) {
@@ -1308,14 +1313,21 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
                 $parts[] = lang('You asked which personal data we keep about you. We keep these records:');
                 $parts[] = $lines($found);
                 $parts[] = lang('We keep them for the purposes and periods in our privacy notice. A copy of the records themselves is linked at the end of this e-mail.');
+
+                if ($again !== '') {
+                    $parts[] = $again;
+                }
             } else {
-                $parts[] = lang('You asked which personal data we keep about you.') . ' ' . lang('We keep no personal data about you.');
+                $parts[] = lang('You asked which personal data we keep about you.') . ' '
+                    . (($again !== '') ? lang('We found no record that we can tell is yours.') . ' ' . $again : lang('We keep no personal data about you.'));
             }
             break;
 
         case 'erasure':
             if (!$deleted && !$kept && !$shared && !$answered) {
-                $parts[] = lang('You asked us to erase your personal data. We keep no personal data about you, so there was nothing to erase.');
+                $parts[] = ($again !== '')
+                    ? lang('You asked us to erase your personal data.') . ' ' . lang('We found no record that we can tell is yours, so nothing was erased.') . ' ' . $again
+                    : lang('You asked us to erase your personal data. We keep no personal data about you, so there was nothing to erase.');
                 break;
             }
 
@@ -1333,6 +1345,10 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
 
             if ($answered) {
                 $parts[] = lang('What you wrote on a public page and other people answered keeps its place with their answers; your name, texts and files in it have been removed.');
+            }
+
+            if ($again !== '') {
+                $parts[] = $again;
             }
             break;
 
@@ -1553,7 +1569,7 @@ function pg_privacy_request_answer_box(array $request, $gathered, $draft, $langu
             $lists = pg_privacy_request_gather_lists($gathered['mode'], $gathered['raw'], (int) ($gathered['own'] ?? 0));
         }
 
-        return pg_privacy_request_answer_text((string) $request['kind'], (string) $request['name'], pg_privacy_request_site(), $lists);
+        return pg_privacy_request_answer_text((string) $request['kind'], (string) $request['name'], pg_privacy_request_site(), $lists, (int) ($gathered['accounts_left'] ?? 0));
     });
     $text = ((string) $draft !== '') ? (string) $draft : $made;
 

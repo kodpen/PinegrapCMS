@@ -552,6 +552,12 @@ function pg_privacy_erase_scope_kept(array $scope, $work)
         $scope[$key] = array_values(array_unique(array_merge(array_map('intval', $now), array_map('intval', $ids))));
     }
 
+    // An erasure begun before the accounts left out were kept knows only
+    // those it takes.
+    if (!empty($scope['left_account_ids'])) {
+        $scope['left_account_ids'] = array_values(array_diff($scope['left_account_ids'], $scope['account_ids'] ?? array()));
+    }
+
     $scope['tokens'] = array_values(array_unique(array_merge($scope['tokens'], $work->tokens)));
 
     return $scope;

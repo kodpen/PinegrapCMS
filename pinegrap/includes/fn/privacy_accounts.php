@@ -173,6 +173,23 @@ function pg_privacy_accounts_loose(array $accounts, array $found, array $scope)
 }
 
 /**
+ * The notice of a screen that found nothing to copy or erase: the accounts
+ * left out where there are some, as they may be the person's. Pure but for
+ * lang().
+ *
+ * @param int $count  accounts left out
+ * @return string  markup
+ */
+function pg_privacy_accounts_none_html($count)
+{
+    $left = pg_privacy_accounts_left_text($count);
+
+    return ($left !== '')
+        ? '<div class="alert theme-warning">' . h(lang('Nothing was found that is surely this person\'s.') . ' ' . $left) . '</div>'
+        : '<div class="alert theme-info">' . h(lang('The site keeps nothing for this person.')) . '</div>';
+}
+
+/**
  * The sentence for the accounts left out; '' for none. Pure but for lang().
  *
  * @param int $count

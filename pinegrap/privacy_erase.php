@@ -208,8 +208,8 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
 
 } elseif (is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'not_found')) {
 
-    $privacy_erase_body = '
-            <div class="alert theme-info">' . h(lang('The site keeps nothing for this person.')) . '</div>';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_accounts.php');
+    $privacy_erase_body = pg_privacy_accounts_none_html(count($privacy_erase_result['scope']['left_account_ids'] ?? array()));
 
 } elseif (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'], array('ok', 'unticked'), true)) {
 

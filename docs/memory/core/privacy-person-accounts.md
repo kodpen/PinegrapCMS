@@ -19,8 +19,13 @@ module: privacy_accounts
 
 ## What happens to the rest?
 - `account_ids` are taken, `left_account_ids` are left. The order itself stays in the copy, and the erasure still replaces the person's fields on it.
-- An erasure finished later keeps the side each account had the first time (`pg_privacy_erase_scope_kept()`).
+- An erasure finished later keeps the side each account had the first time (`pg_privacy_erase_scope_kept()`); one already taken is not counted as left.
 - `pg_privacy_accounts_left_text()` gives the number its own sentence on Personal data export, Personal data erasure and the request's Answer tab. It is for staff: the person's file does not carry it.
+
+## What is said when accounts left out are all that was found?
+- Never that nothing is kept. The two screens and the request's Gather line say "Nothing was found that is surely this person's." (`pg_privacy_accounts_none_html()`, `pg_privacy_request_gather_line()`).
+- The prepared answer (`pg_privacy_request_answer_text()`) says that no record was found that can be told to be theirs, and asks for another name or a company name they used. Where records were found and accounts left out, only that last sentence is added.
+- The answer never carries the number or a detail of those accounts: they may be somebody else's.
 
 ## How is it held?
 - `tests/privacy_persons_chosen_test.php`: the rule on made-up people, and that the copy and the erasure read the one function.
