@@ -1511,6 +1511,7 @@
 - system-status-gauge-hunt.md: Bug hunt of the System Status gauge and chips (health_gauge.php, widget 2, the new dashboard's card): the one link gate for reader and host, what read clean, the grey-cost follow-up
 - system-status-gauge-layers.md: System Status gauge (widget 2) as five stacked SVGs: paint order, which layer animates, will-change, the off-screen pause and its redraw guard, reduced motion [decision: decisions-made-product-150.md]
 - system-status-hunt.md: Bug hunt of the System Status gauge, its chips and the checks behind them (2026-12-17): SSL read in a scheduled run, switched-off jobs read Off, what read clean, what was left [decision: here]
+- system-status-links-exist.md: Every link System Status, the bell and the operations alerts write names a panel file that exists; a settings card is linked through pg_settings_link(), never through the retired settings.php (#23321)
 - system-styles-hunt.md: Bug hunt of the System Styles screens (add, edit, list, View Source) and their save and delete (2026-12-18): a name cut by the column, Delete of a classic style, what read clean, what is left
 - table-empty-row.md: The sentence of an empty table that scrolls sideways on a phone: pg_table_empty_row() keeps it in the middle of the visible part and wraps it; which lists use it, which still write their own row
 - tablet-hunt.md: What the hunt over the panel and the site on a tablet (768 to 1180 px, upright and turned) fixed, what read clean, and what was left
