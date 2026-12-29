@@ -229,3 +229,20 @@ PHP
 	_test_list_kept_assert($answers[1] ?? $answers, array('8 13', '9 11', '9 12'), 'the browse fields');
 	pg_assert_same(array(array('11 3 descending ', '12 2  Y')), $answers['columns'] ?? null, 'with what was chosen for each');
 }
+
+function test_list_kept_cutoffs_of_an_arrival_date()
+{
+	$answer = _test_list_kept_run(<<<'PHP'
+eval(test_function('includes/fn/store_lookups.php', 'pg_store_arrival_date_cutoffs_save'));
+$pdo->exec('CREATE TABLE shipping_cutoffs (id INTEGER PRIMARY KEY AUTOINCREMENT, arrival_date_id INT, shipping_method_id INT, date_and_time TEXT)');
+$start = function () { db('DELETE FROM shipping_cutoffs'); db("INSERT INTO shipping_cutoffs (arrival_date_id, shipping_method_id, date_and_time) VALUES (2, 1, 'a'), (2, 3, 'b'), (5, 1, 'c')"); };
+echo json_encode(test_kept('shipping_cutoffs', 1, $start,
+	function () { return pg_store_arrival_date_cutoffs_save(2, array(array(1, 'x'), array(2, 'y'))); },
+	function () { return db_values("SELECT arrival_date_id || ' ' || shipping_method_id || ' ' || date_and_time FROM shipping_cutoffs ORDER BY id"); }));
+PHP
+	);
+
+	if ($answer !== null) {
+		_test_list_kept_assert($answer, array('5 1 c', '2 1 x', '2 2 y'), 'the cut-offs');
+	}
+}
