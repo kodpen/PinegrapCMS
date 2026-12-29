@@ -2144,6 +2144,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // ── Phase 2 config: drill-down + frontend sort/filter ─────────────────
     // Group click behaviour:
     //   none       → groups not navigable; widget always lists products of $product_group_id
+    //   variant_sets → as none, and a variant set of the group (a 'select' group) is one more
+    //                item of the list, before the products; other groups are not drawn
     //   drill_down → ?cat=N URL param activates a child group in-place (alt groups + their products)
     //   page       → group click redirects to a dedicated catalog page (group_nav_page_id)
     // Default is 'drill_down', NOT 'none' — a catalog that lists only products
@@ -2154,7 +2156,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // 'none' remains available as an explicit opt-out for single-group product
     // strips (e.g. a "featured products" band on a landing page).
     $group_navigation = isset($cfg['group_navigation']) ? (string)$cfg['group_navigation'] : 'drill_down';
-    if (!in_array($group_navigation, array('none', 'drill_down', 'page'), true)) $group_navigation = 'drill_down';
+    if (!in_array($group_navigation, array('none', 'variant_sets', 'drill_down', 'page'), true)) $group_navigation = 'drill_down';
+    // Groups are not navigable there: but for the sets' cards it is 'none'.
+    $_pg_sets_only = ($group_navigation === 'variant_sets');
+    if ($_pg_sets_only) $group_navigation = 'none';
     $group_nav_page_id = isset($cfg['group_nav_page_id']) ? (int)$cfg['group_nav_page_id'] : 0;
 
     $sort_control_enabled = !empty($cfg['sort_control_enabled']);
@@ -2705,6 +2710,78 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $no_products = true;
     }
 
+    // ── The groups drawn as cards ─────────────────────────────────────────
+    // Read before the count: a variant set of a 'variant_sets' list is an item
+    // of the list, counted with its products. Their cards are built below.
+    $children = array();
+    $_pg_subtree = array();
+    $_pg_pp_rows = array();
+    // A list of the whole shop shows a set's variants one by one, and no set.
+    if (($_pg_sets_only ? $active_group_id > 0 : $group_navigation !== 'none') && $loop_template_group !== '') {
+        // At ROOT (no active group) → show TOP-LEVEL groups (parent_id = 0).
+        // When DRILLED INTO a parent → show that parent's direct children.
+        // Both cases use the same loop_template so the designer's card
+        // design renders categories at the homepage and sub-categories
+        // after a drill click.
+        $_pg_parent_filter = $active_group_id > 0
+            ? (int)$active_group_id
+            : 0;
+
+        $_pg_group_columns = 'id, name, address_name, image_name, short_description, display_type, sort_order,
+                        full_description, details, keywords, featured, new_date';
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+        $_pg_open_groups = pg_catalog_open_below_sql($_pg_parent_filter)['groups'];
+        if ($_pg_sets_only) $_pg_open_groups = "product_groups.display_type = 'select'" . (($_pg_open_groups !== '') ? ' AND ' . $_pg_open_groups : '');
+
+        // Search-aware group filter: while the visitor searches, only the
+        // groups whose own name, description or address matches are shown.
+        // The product list already spans the whole subtree during a search
+        // (see $_pg_narrowing_active), so a group card that was only there
+        // because some product under it matched repeated those products
+        // behind a click and quoted the whole group's price range, not the
+        // matching items' — it read as a result that did not match.
+        if ($search_active) {
+            $_q_sql = pg_catalog_listing_search_sql($search_query, array('product_groups.name', 'product_groups.short_description', 'product_groups.address_name'), pg_list_search_connection_charset());
+            $_pg_shown_groups = $_pg_search_shown[pg_list_search_phrase($search_query)]['groups'] ?? array();
+            if ($_pg_shown_groups) $_q_sql = '(' . $_q_sql . ' OR product_groups.id IN (' . implode(',', $_pg_shown_groups) . '))';
+            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_q_sql . (($_pg_open_groups !== '') ? ' AND ' . $_pg_open_groups : '')));
+            // The groups too: the name that carries the text first.
+            if ($children && $_pg_best_first) {
+                $_pg_groups_by_id = array_column($children, null, 'id');
+                $children = array();
+                foreach (pg_shop_search_ids($_pg_groups_by_id, $search_query) as $_pg_gid) $children[] = $_pg_groups_by_id[$_pg_gid];
+            }
+        } else {
+            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_pg_open_groups));
+        }
+        // No picture whose file was deleted, asked once for the groups.
+        $children = pg_shop_rows_pictures($children, '');
+        // The products under every card, read once for all of them: which
+        // cards a filter keeps, and their price ranges. Subtree expansion is
+        // shared with the RSS/JSON-LD feed — see _pg_catalog_group_subtree_ids()
+        // for why it walks the table in PHP instead of a recursive SQL CTE.
+        $_pg_subtree = $children ? _pg_catalog_group_subtree_ids(array_column($children, 'id')) : array();
+        $_pg_pp_rows = $_pg_subtree ? db_items(pg_catalog_card_products_sql($_pg_subtree, $extra_conditions)) : array();
+        $_pg_pp_rows = is_array($_pg_pp_rows) ? $_pg_pp_rows : array();
+        if ($_pg_choice) $_pg_pp_rows = pg_catalog_choice_group_rows($_pg_choice, $children, $_pg_pp_rows);
+        if ($children && $extra_conditions !== '') {
+            // A filter is on (price, stock, attributes): a card stays when a
+            // product somewhere under it meets all of them, so it never leads
+            // to a list that is empty under the same filter.
+            $_pg_kept = array_flip(pg_catalog_groups_with_match($_pg_subtree, $_pg_pp_rows));
+            $children = array_values(array_filter($children, function ($cg) use ($_pg_kept) {
+                return isset($_pg_kept[(int)$cg['id']]);
+            }));
+        }
+    }
+    $_pg_set_count = $_pg_sets_only ? count($children) : 0;
+    // While a filter reads the groups below too, the variants of a set that
+    // has its card are left to it.
+    if ($_pg_set_count > 0 && $_pg_narrowing_active) {
+        $group_join .= ' AND xref.product_group NOT IN (' . implode(',', array_map('intval', array_column($children, 'id'))) . ')';
+    }
+
     // ── Count total matching rows ─────────────────────────────────────────
     $total_records = 0;
     $_pg_best_ids = array();
@@ -2737,8 +2814,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                    $search_where"
             );
         }
-        // The pages run through the products after the offset.
-        $total_records = max(0, $total_records - $offset_records);
+        // The pages run through the items after the offset.
+        $total_records = max(0, $total_records + $_pg_set_count - $offset_records);
         if ($total_records === 0) {
             $no_products = true;
         }
@@ -2762,6 +2839,14 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $remaining = $max_results - $offset;
         if ($remaining < $page_limit) $page_limit = max(0, $remaining);
     }
+    // The sets stand before the products: this page's part of them, and the
+    // products that fill the rest of it.
+    $_pg_product_from = $offset_records + $offset;
+    if ($_pg_set_count > 0) {
+        $children         = array_slice($children, $_pg_product_from, $page_limit);
+        $page_limit      -= count($children);
+        $_pg_product_from = max(0, $_pg_product_from - $_pg_set_count);
+    }
     // ^^__page_number^^, ^^__page_count^^, the previous / next page links and
     // the flags has_prev_page, has_next_page, has_more_pages, as a form list
     // gives them (pg_sw_list_paging()).
@@ -2774,7 +2859,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // when product_group_id > 0; otherwise resolved per-product below.
     $_pg_gallery = array();
     $products = array();  // initialized empty for the $no_products fall-through
-    if (!$no_products) {
+    if (!$no_products && $page_limit > 0) {
         $xref_select = '';
         if ($active_group_id > 0) {
             $xref_select = ", xref.sort_order AS xref_sort_order,
@@ -2786,10 +2871,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $preorder_today = pg_preorder_today();
         $_pg_page_where = $search_where;
         $_pg_page_order = "$order_by_sql
-             LIMIT $page_limit OFFSET " . ($offset_records + $offset);
+             LIMIT $page_limit OFFSET $_pg_product_from";
         if ($_pg_best_first) {
-            $_pg_page_ids   = implode(',', array_slice($_pg_best_ids, $offset_records + $offset, $page_limit));
-            $_pg_page_where = " AND products.id IN ($_pg_page_ids) ";
+            $_pg_page_ids   = implode(',', array_slice($_pg_best_ids, $_pg_product_from, $page_limit));
+            $_pg_page_where = " AND products.id IN (" . (($_pg_page_ids !== '') ? $_pg_page_ids : '0') . ") ";
             $_pg_page_order = "FIELD(products.id, $_pg_page_ids)";
         }
         $products = db_items(
@@ -3573,64 +3658,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     $child_groups_html = '';
     $_pg_group_count = 0;
     $has_children = 0;
-    if ($group_navigation !== 'none' && $loop_template_group !== '') {
-        // At ROOT (no active group) → show TOP-LEVEL groups (parent_id = 0).
-        // When DRILLED INTO a parent → show that parent's direct children.
-        // Both cases use the same loop_template so the designer's card
-        // design renders categories at the homepage and sub-categories
-        // after a drill click.
-        $_pg_parent_filter = $active_group_id > 0
-            ? (int)$active_group_id
-            : 0;
-
-        $_pg_group_columns = 'id, name, address_name, image_name, short_description, display_type, sort_order,
-                        full_description, details, keywords, featured, new_date';
-
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
-        $_pg_open_groups = pg_catalog_open_below_sql($_pg_parent_filter)['groups'];
-
-        // Search-aware group filter: while the visitor searches, only the
-        // groups whose own name, description or address matches are shown.
-        // The product list already spans the whole subtree during a search
-        // (see $_pg_narrowing_active), so a group card that was only there
-        // because some product under it matched repeated those products
-        // behind a click and quoted the whole group's price range, not the
-        // matching items' — it read as a result that did not match.
-        if ($search_active) {
-            $_q_sql = pg_catalog_listing_search_sql($search_query, array('product_groups.name', 'product_groups.short_description', 'product_groups.address_name'), pg_list_search_connection_charset());
-            $_pg_shown_groups = $_pg_search_shown[pg_list_search_phrase($search_query)]['groups'] ?? array();
-            if ($_pg_shown_groups) $_q_sql = '(' . $_q_sql . ' OR product_groups.id IN (' . implode(',', $_pg_shown_groups) . '))';
-            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_q_sql . (($_pg_open_groups !== '') ? ' AND ' . $_pg_open_groups : '')));
-            // The groups too: the name that carries the text first.
-            if ($children && $_pg_best_first) {
-                $_pg_groups_by_id = array_column($children, null, 'id');
-                $children = array();
-                foreach (pg_shop_search_ids($_pg_groups_by_id, $search_query) as $_pg_gid) $children[] = $_pg_groups_by_id[$_pg_gid];
-            }
-        } else {
-            $children = db_items(pg_catalog_child_groups_sql($_pg_parent_filter, $_pg_group_columns, $_pg_open_groups));
-        }
-        // No picture whose file was deleted, asked once for the groups.
-        $children = pg_shop_rows_pictures($children, '');
-        // The products under every card, read once for all of them: which
-        // cards a filter keeps, and their price ranges. Subtree expansion is
-        // shared with the RSS/JSON-LD feed — see _pg_catalog_group_subtree_ids()
-        // for why it walks the table in PHP instead of a recursive SQL CTE.
-        $_pg_subtree = $children ? _pg_catalog_group_subtree_ids(array_column($children, 'id')) : array();
-        $_pg_pp_rows = $_pg_subtree ? db_items(pg_catalog_card_products_sql($_pg_subtree, $extra_conditions)) : array();
-        $_pg_pp_rows = is_array($_pg_pp_rows) ? $_pg_pp_rows : array();
-        if ($_pg_choice) $_pg_pp_rows = pg_catalog_choice_group_rows($_pg_choice, $children, $_pg_pp_rows);
-        if ($children && $extra_conditions !== '') {
-            // A filter is on (price, stock, attributes): a card stays when a
-            // product somewhere under it meets all of them, so it never leads
-            // to a list that is empty under the same filter.
-            $_pg_kept = array_flip(pg_catalog_groups_with_match($_pg_subtree, $_pg_pp_rows));
-            $children = array_values(array_filter($children, function ($cg) use ($_pg_kept) {
-                return isset($_pg_kept[(int)$cg['id']]);
-            }));
-        }
+    if ($loop_template_group !== '') {
         if ($children && count($children) > 0) {
-            $has_children = 1;
+            $has_children = $_pg_sets_only ? 0 : 1;
             // Price range per child group.
             //
             // Three things a naive `MIN(price)/MAX(price) over direct xrefs`
@@ -4096,7 +4126,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // a parent that holds only sub-groups) — those groups already fill the
     // grid and an "empty" message would be misleading.
     $_loop_block = $loop_output;
-    $_pg_result_count = ($no_products ? 0 : $total_records) + $_pg_group_count;
+    // A variant set of a 'variant_sets' list is in the count already.
+    $_pg_result_count = $_pg_set_count ? $total_records : ($no_products ? 0 : $total_records) + $_pg_group_count;
     $_pg_listing_flags = pg_catalog_listing_flags($_pg_result_count, $search_active, $_pg_currencies);
     if ($no_products && $_loop_block === '' && $child_groups_html === '') {
         $_loop_block = $empty_html;

@@ -36,7 +36,8 @@ define('PG_NEW_ITEM_PAGES_NAMED', 3);
  *
  * @param array[]|null $given rows to take in place of the site's, for a test
  * @return array[] page_id, page (its name), group (0 for the whole shop),
- *                 groups (whether it draws product groups), max (0 for no
+ *                 groups (whether it draws product groups), sets (whether it
+ *                 draws the variant sets of its group alone), max (0 for no
  *                 limit), field and dir (its order), then (whether a second
  *                 order field is set)
  */
@@ -130,7 +131,8 @@ function pg_new_item_list_row($page, $cfg)
         'page_id' => (int) $page['page_id'],
         'page'    => (string) $page['page_name'],
         'group'   => max(0, (int) ($cfg['product_group_id'] ?? 0)),
-        'groups'  => ($cfg['group_navigation'] ?? 'drill_down') !== 'none',
+        'groups'  => !in_array($cfg['group_navigation'] ?? 'drill_down', array('none', 'variant_sets'), true),
+        'sets'    => ($cfg['group_navigation'] ?? '') === 'variant_sets',
         // A list that starts further down does not show the first product.
         'max'     => ((int) ($cfg['offset'] ?? 0) > 0) ? 0 : max(0, (int) ($cfg['max_results'] ?? 0)),
         'field'   => (string) ($cfg['order_by_field'] ?? 'sort_order'),
@@ -187,7 +189,7 @@ function pg_new_item_group_path($group_id)
 /**
  * The pages whose list shows the products of a set's parent group and not the
  * set, when no list of the site leads to it. Empty when a list draws the
- * groups on the way to it, when a list of the whole shop shows its variants
+ * groups on the way to it or the sets of the parent group, when a list of the whole shop shows its variants
  * one by one, or when no list shows the parent group at all. Pure.
  *
  * @param array[] $lists pg_new_item_shop_lists()
@@ -204,6 +206,10 @@ function pg_new_item_set_unlisted_on(array $lists, array $path)
         }
 
         if ($path && ($list['group'] === $path[0])) {
+            if (!empty($list['sets'])) {
+                return array();
+            }
+
             $pages[$list['page_id']] = $list['page'];
         }
     }
