@@ -623,7 +623,7 @@ function ws_assist_record_sentence($line, $context)
  * "Source not read" with its reason. With "fell" it says how many entries
  * waited there and were never read. Pure but for lang().
  *
- * @param array $values source, name, bytes, cut, refused, fell
+ * @param array $values source, name, bytes, cut, refused, fell, more
  * @return array text, detail
  */
 function ws_assist_record_source_read($values)
@@ -656,7 +656,7 @@ function ws_assist_record_source_read($values)
     $fell = (int) ($values['fell'] ?? 0);
 
     if ($fell > 0) {
-        return array('text' => lang('News left unread'), 'detail' => array($name, lang(array('string' => '{var:1} waiting article{suffix:1} left the source or were too many', 'vars' => $fell, 'suffix' => ($fell === 1) ? '' : 's'))));
+        return array('text' => lang('News left unread'), 'detail' => array($name, ws_assist_record_unread_words($fell, !empty($values['more']))));
     }
 
     $bytes = (int) ($values['bytes'] ?? 0);
@@ -670,6 +670,19 @@ function ws_assist_record_source_read($values)
     $detail[] = lang('untrusted data');
 
     return array('text' => lang('Source read'), 'detail' => $detail);
+}
+
+/**
+ * How many entries of a feed were never read. Pure but for lang().
+ *
+ * @param int  $fell
+ * @param bool $more still more of them may stand there than were counted
+ * @return string
+ */
+function ws_assist_record_unread_words($fell, $more)
+{
+    return $more ? lang(array('string' => 'More than {var:1} waiting articles left the source or were too many', 'vars' => (int) $fell))
+        : lang(array('string' => '{var:1} waiting article{suffix:1} left the source or were too many', 'vars' => (int) $fell, 'suffix' => ((int) $fell === 1) ? '' : 's'));
 }
 
 /**

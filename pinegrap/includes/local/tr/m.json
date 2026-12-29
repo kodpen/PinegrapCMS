@@ -1995,6 +1995,7 @@
     "More than {var:1} other submitted forms name one of them in a Reference field: they are not deleted, but they no longer show that name.": "{var:1} adetten fazla başka gönderilen form, bir Referans alanında bunlardan birini gösteriyor: o formlar silinmez, ama o adı artık göstermez.",
     "More than {var:1} repeating events can be on in this window. Name a calendar or a search.": "Bu aralıkta {var:1} taneden fazla tekrarlanan etkinlik olabilir. Bir takvim veya arama belirtin.",
     "More than {var:1} times": "{var:1} kereden fazla",
+    "More than {var:1} waiting articles left the source or were too many": "Bekleyen {var:1} yazıdan fazlası kaynaktan kalktı veya sıraya sığmadı",
     "More things": "Daha fazla nesne",
     "More tools": "Diğer araçlar",
     "More topics in this board": "Bu panodaki diğer konular",
