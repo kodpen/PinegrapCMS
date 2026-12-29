@@ -143,3 +143,13 @@ function test_stock_moves_hunt_refused_transfer_focuses_the_marked_field()
 		pg_assert_true(strpos($screen, 'id="' . $field . '" name="' . $field . '"\' . $stock_autofocus(\'' . $field . '\')') !== false, $field . ' can take the focus');
 	}
 }
+
+// "Change" is a button's verb in the language files; the column that shows
+// how many pieces a move added or took is headed by a noun.
+function test_stock_moves_hunt_quantity_column_is_headed_by_a_noun()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/stock_moves.php');
+
+	pg_assert_same(0, substr_count($source, "lang('Change')"), 'the verb of the buttons');
+	pg_assert_same(2, substr_count($source, "lang('Quantity change')"), 'the list and the product card');
+}
