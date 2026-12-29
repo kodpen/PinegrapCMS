@@ -566,12 +566,15 @@ function ws_wtable_grid_text_rows($value, $per_line = 56, $max = 30)
  *
  * @param array $drawer action, title, icon, form (hidden fields and fields,
  *                      HTML), submit (the button's text), delete (HTML, or
- *                      empty on a new row)
+ *                      empty on a new row), refused (why the last save was
+ *                      refused, said above the fields: the page's notice
+ *                      stands behind the drawer)
  * @return string HTML
  */
 function ws_wtable_grid_row_drawer($drawer)
 {
     $new = ((string) $drawer['delete'] === '');
+    $refused = (string) ($drawer['refused'] ?? '');
 
     return '
     <dialog class="drawer drawer-end ws-wt-drawer" id="ws-wt-row-form" aria-labelledby="ws-wt-row-form-title"' . ($new ? ' data-ws-wt-new="1"' : '') . '>
@@ -581,7 +584,7 @@ function ws_wtable_grid_row_drawer($drawer)
                 <h5 class="drawer-title flex-grow-1 mb-0" id="ws-wt-row-form-title">' . h((string) $drawer['title']) . '</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
-            <div class="drawer-body">' . $drawer['form'] . '</div>
+            <div class="drawer-body">' . (($refused !== '') ? '<div class="alert theme-danger small mb-3" role="alert">' . h($refused) . '</div>' : '') . $drawer['form'] . '</div>
             <div class="drawer-footer d-flex align-items-center gap-3">'
                 . ($new ? '<span class="flex-grow-1"></span>' : '<span class="me-auto">' . $drawer['delete'] . '</span>')
                 . '<button type="submit" class="pg-button pg-button-fill pg-button-sm">' . h((string) $drawer['submit']) . '</button>
