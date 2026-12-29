@@ -7686,6 +7686,7 @@
     "Also invoice marketplace orders (Trendyol, n11)": "Pazaryeri siparişlerini de faturala (Trendyol, n11)",
     "Also measures the visitors who refuse cookies, without cookies": "Çerezleri reddeden ziyaretçileri de çerezsiz ölçer",
     "Also on": "Ayrıca sergide",
+    "Also owes {var:1} that no invoice explains": "Ayrıca hiçbir faturanın açıklamadığı {var:1} borcu var",
     "Also quiet on the days I do not work": "Çalışmadığım günlerde de sessiz",
     "Also refuse a request whose country is not known": "Ülkesi bilinmeyen isteği de reddet",
     "Also send e-mail to custom form conditional administrators": "Ayrıca özel form yetkili yöneticilere e-posta gönder",

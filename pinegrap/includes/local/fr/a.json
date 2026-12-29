@@ -7683,6 +7683,7 @@
     "Also invoice marketplace orders (Trendyol, n11)": "Facturer aussi les commandes de marketplace (Trendyol, n11)",
     "Also measures the visitors who refuse cookies, without cookies": "Mesure aussi, sans cookies, les visiteurs qui refusent les cookies",
     "Also on": "Aussi à voir",
+    "Also owes {var:1} that no invoice explains": "Doit aussi {var:1} qu’aucune facture n’explique",
     "Also quiet on the days I do not work": "Silence aussi les jours où je ne travaille pas",
     "Also refuse a request whose country is not known": "Refuser aussi une requête dont le pays est inconnu",
     "Also send e-mail to custom form conditional administrators": "Envoyer aussi un e-mail aux administrateurs conditionnels du formulaire personnalisé",

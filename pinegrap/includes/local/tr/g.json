@@ -811,6 +811,7 @@
     "Goods lost this month": "Bu ay kaybedilen mallar",
     "Goods made and used": "Üretilen ve kullanılan ürünler",
     "Goods not received in full yet": "Malın tamamı henüz gelmedi",
+    "Goods of this invoice's order not sent yet: {var:1}. A return written here corrects the invoice alone: they would still be picked and sent. To give them back, record the return on the order; its return invoice follows from there.": "Bu faturanın siparişinde henüz gönderilmemiş ürün: {var:1}. Burada yazılan iade yalnızca faturayı düzeltir: ürünler yine toplanır ve gönderilir. Onları iade almak için iadeyi siparişte kaydedin; iade faturası oradan gelir.",
     "Goods of your order #{var:1} are sent to you again": "#{var:1} numaralı siparişinizdeki ürünler size yeniden gönderiliyor",
     "Goods received": "Teslim alınanlar",
     "Goods received back": "Ürünler geri alındı",
