@@ -78,7 +78,7 @@ function ws_keeper_runs_rows_html($runs, $names, $open = 0)
         $html .= '<details class="pg-sub-fold" data-ws-keeper-run="' . (int) $run['id'] . '"' . (((int) $run['id'] === $open) ? ' open' : '') . '><summary class="pg-sub-fold-head"><span class="pg-sub-fold-name">' . h($names[$key] ?? lang('A duty that is no longer there')) . '</span>'
             . '<span class="pg-sub-fold-state pg-tabular">' . h(ws_keeper_run_time((int) $run['started_at'] ?: (int) $run['created_at'])) . '</span>'
             . '<span data-ws-keeper-run-state class="pg-pill pg-tone-' . h($pill['tone']) . '">' . h($pill['label']) . '</span><i class="bi bi-chevron-down pg-sub-fold-chevron" aria-hidden="true"></i></summary>'
-            . '<div class="pg-sub-fold-body" data-ws-keeper-run-body aria-live="polite"><p class="pg-text-2 mb-0">' . h(lang('Loading…')) . '</p></div></details>';
+            . '<div class="pg-sub-fold-body" data-ws-keeper-run-body aria-live="polite"><p class="pg-text-2 mb-0">' . h(lang('Loading…')) . '</p></div><div role="status" data-ws-keeper-run-says></div></details>';
     }
 
     if (count($runs) > WS_KEEPER_RUNS_SHOWN) {

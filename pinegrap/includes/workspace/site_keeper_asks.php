@@ -162,14 +162,15 @@ function ws_keeper_beat_html($to, $on)
  *
  * @param string $action
  * @param array  $viewer
- * @param array  $request key, order, token; wait, until, deputy; on
+ * @param array  $request key, order, start_token (`token` of a panel request
+ *                        is the CSRF token); wait, until, deputy; on
  * @param int    $now
  * @return array ws_action_ok() or ws_action_error()
  */
 function ws_keeper_asks_action($action, $viewer, $request, $now)
 {
     if ($action === 'ws_site_keeper_seen') {
-        $done = ws_keeper_seen_save($viewer, $request['wait'] ?? '', $request['until'] ?? '', $request['deputy'] ?? '', $now);
+        $done = ws_keeper_seen_save($viewer, $request['wait'] ?? '', $request['until'] ?? null, $request['deputy'] ?? '', $now);
     } elseif ($action === 'ws_site_keeper_beat') {
         $done = pg_keeper_beat_save($viewer, !empty($request['on']));
     } else {
@@ -180,7 +181,7 @@ function ws_keeper_asks_action($action, $viewer, $request, $now)
             return ws_action_error(lang('Write what it should do.'));
         }
 
-        $done = ws_keeper_run_for($viewer, is_string($request['key'] ?? null) ? $request['key'] : '', $order, $request['token'] ?? '', $now);
+        $done = ws_keeper_run_for($viewer, is_string($request['key'] ?? null) ? $request['key'] : '', $order, $request['start_token'] ?? '', $now);
     }
 
     if (!$done['ok']) {

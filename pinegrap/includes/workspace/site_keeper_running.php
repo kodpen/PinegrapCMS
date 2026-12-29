@@ -79,7 +79,7 @@ function ws_keeper_running_html($viewer, $keeper, $now, $run = 0)
             'day'       => ws_keeper_day_said($allowance, $keeper['assistant']),
             'people'    => ($keeper['assistant'] === 'ai') ? ws_keeper_people_left($keeper['share'], (int) (ws_assist_site_settings()['ai_share'] ?? 0)) : null,
         ))
-        . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), $week, $stops, $offered, $ahead, $now, $on)
+        . ws_keeper_duties_html($viewer, $permission['allowed'], ws_keeper_last_runs(), $week, $stops, $offered, $ahead, $now, $on ? array_keys(ws_site_keeper_live_flows()) : array())
         . ws_keeper_week_card($viewer, $keeper, $now)
         . (ws_site_keeper_wakes_ready() ? ws_keeper_wakes_html($waiting, $now) : '')
         . ws_keeper_runs_html(ws_keeper_runs($keeper, '', 0), ws_keeper_report_duties($keeper), ws_keeper_run_of($keeper, $run))
@@ -234,10 +234,10 @@ function ws_keeper_band_html($band)
  * @param bool    $offered whether duties can be changed here
  * @param array   $ahead   ws_keeper_wakes_ahead()
  * @param int     $now
- * @param bool    $on      whether the keeper is at work, so a person can start a duty
+ * @param array   $live    the keys of the duties a person can start: with a live flow, while the keeper is at work
  * @return string HTML
  */
-function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $ahead, $now, $on = false)
+function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $ahead, $now, $live = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asks.php');
     $rows = '';
@@ -245,6 +245,7 @@ function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $
 
     foreach ($plan['duties'] as $duty) {
         $paused = ws_keeper_paused_by($stops, $duty['key']);
+        $on = in_array((string) $duty['key'], array_map('strval', $live), true);
         $rows .= ws_keeper_duty_row_html($viewer, $duty, $last[$duty['key']] ?? null, $week[$duty['key']] ?? null, $paused, $ahead[$duty['key']] ?? 0, $now, $on);
 
         if ($on && $duty['can'] && ($paused === '')) {
@@ -267,7 +268,7 @@ function ws_keeper_duties_html($viewer, $plan, $last, $week, $stops, $offered, $
  * @param string     $paused ws_keeper_paused_by()
  * @param int        $next   its next wake at a time of its own, 0 for none
  * @param int        $now
- * @param bool       $on     whether the keeper is at work
+ * @param bool       $on     whether a person can start it
  * @return string HTML
  */
 function ws_keeper_duty_row_html($viewer, $duty, $last, $week, $paused, $next, $now, $on = false)

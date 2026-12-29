@@ -26,14 +26,15 @@ function test_site_keeper_asks_start_a_duty_only_while_the_keeper_works()
 {
 	$duty = array('key' => 'a1', 'text' => 'Look', 'name' => '<i>Watch</i>', 'can' => true, 'wakes' => array(array('type' => 'at', 'repeat' => 'hourly', 'every' => 1)));
 	$plan = array('duties' => array(ws_keeper_duty($duty), ws_keeper_duty(array('key' => 'b2', 'can' => false, 'cannot' => array('No')) + $duty)));
-	$html = function ($on, $stops = array('paused' => array())) use ($plan) {
-		$html = ws_keeper_duties_html(array('id' => 1), $plan, array(), array(), $stops, true, array(), 10000, $on);
+	$html = function ($live, $stops = array('paused' => array())) use ($plan) {
+		$html = ws_keeper_duties_html(array('id' => 1), $plan, array(), array(), $stops, true, array(), 10000, $live);
 
 		return array(substr_count($html, 'ws_site_keeper_run_now'), substr_count($html, 'ws_site_keeper_tell'), substr_count($html, '<option value="a1">&lt;i&gt;Watch'));
 	};
 
-	pg_assert_same(array(1, 1, 1), $html(true), 'the duty that can be done, once');
-	pg_assert_same(array(0, 0, 0), $html(false), 'a paused keeper starts nothing');
+	pg_assert_same(array(1, 1, 1), $html(array('a1', 'b2')), 'the duty that can be done, once');
+	pg_assert_same(array(0, 0, 0), $html(array('b2')), 'a duty with no live flow is not offered: its start is refused');
+	pg_assert_same(array(0, 0, 0), $html(array()), 'a paused keeper starts nothing');
 	pg_assert_same('', ws_keeper_tell_html(array()));
 	pg_assert_contains('maxlength="' . WS_KEEPER_ORDER_MAX . '"', ws_keeper_tell_html(array('a1' => 'Watch')));
 }
@@ -92,8 +93,8 @@ PHP
 	. "\n" . preg_replace('/^<\?php|^\s*require_once\([^;]*\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_asks.php')) . "\n" . <<<'PHP'
 $answer = array('ok' => true, 'error' => '');
 $out = array();
-foreach (array(array('run_now', array('key' => 'a', 'order' => 'not sent', 'token' => 't')), array('tell', array('key' => 'a', 'order' => 'Look at it', 'token' => 'u')), array('tell', array('key' => 'a', 'order' => ' ')),
-	array('tell', array('key' => 'a', 'order' => array('x'))), array('run_now', array('key' => array('a'))), array('seen', array('wait' => '60', 'until' => '', 'deputy' => 'x')), array('beat', array('on' => true)), array('beat', array())) as $one) {
+foreach (array(array('run_now', array('key' => 'a', 'order' => 'not sent', 'token' => 'the panel\'s', 'start_token' => 't')), array('tell', array('key' => 'a', 'order' => 'Look at it', 'start_token' => 'u')), array('tell', array('key' => 'a', 'order' => ' ')),
+	array('tell', array('key' => 'a', 'order' => array('x'))), array('run_now', array('key' => array('a'))), array('seen', array('wait' => '60', 'until' => '', 'deputy' => 'x')), array('seen', array('wait' => '60')), array('beat', array('on' => true)), array('beat', array())) as $one) {
 	$out[] = ws_keeper_asks_action('ws_site_keeper_' . $one[0], array(), $one[1], 5);
 }
 $answer = array('ok' => false, 'error' => 'no'); $out[] = ws_keeper_asks_action('ws_site_keeper_run_now', array(), array('key' => 'a'), 5);
@@ -106,6 +107,24 @@ PHP
 	}
 
 	$page = 'site_keeper.php';
-	pg_assert_same(array('said', 'said', 'Write what it should do.', 'Write what it should do.', 'said', $page, $page, $page, 'no'), $ran[0] ?? $ran);
-	pg_assert_same(array(array('run', 'a', '', 't'), array('run', 'a', 'Look at it', 'u'), array('run', '', '', ''), array('seen', '60', '', 'x'), array('beat', true), array('beat', false), array('run', 'a', '', '')), $ran[1] ?? null);
+	pg_assert_same(array('said', 'said', 'Write what it should do.', 'Write what it should do.', 'said', $page, $page, $page, $page, 'no'), $ran[0] ?? $ran);
+	pg_assert_same(array(array('run', 'a', '', 't'), array('run', 'a', 'Look at it', 'u'), array('run', '', '', ''), array('seen', '60', '', 'x'), array('seen', '60', null, ''), array('beat', true), array('beat', false), array('run', 'a', '', '')), $ran[1] ?? null);
+}
+
+// `token` of a panel request is the CSRF token: pgTokenFetch() writes over it,
+// so a mark sent under that name never arrives.
+function test_site_keeper_asks_one_press_has_a_mark_that_arrives()
+{
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/site_keeper.js');
+
+	pg_assert_contains('body.start_token = once(control, body);', $script);
+	pg_assert_same(false, strpos($script, 'body.token'));
+}
+
+// What an act on a run answered stands in that run, not above the page.
+function test_site_keeper_asks_answer_beside_the_run()
+{
+	$row = ws_keeper_runs_rows_html(array(array('id' => 7, 'node_id' => 'd_a1', 'run_id' => 3, 'status' => 'done', 'outcome' => 'done', 'started_at' => 9, 'created_at' => 9, 'finished_at' => 10, 'log' => '', 'undone' => 0, 'pending' => 0, 'proposed' => 0, 'applied' => 0)), array('a1' => 'Watch'));
+
+	pg_assert_true(strpos($row, 'data-ws-keeper-run-body') < strpos($row, '<div role="status" data-ws-keeper-run-says></div></details>'));
 }

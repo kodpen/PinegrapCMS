@@ -259,7 +259,8 @@ function ws_keeper_seen_mark($viewer, $mark)
  *
  * @param array|null $viewer
  * @param mixed      $wait   minutes
- * @param mixed      $until  YYYY-MM-DD, the last day of it, '' for nobody away
+ * @param mixed      $until  YYYY-MM-DD, the last day of it, '' for nobody away,
+ *                           null to leave who is away as it is
  * @param mixed      $deputy one of the report addresses
  * @param int        $now
  * @return array ok, error, field
@@ -282,7 +283,7 @@ function ws_keeper_seen_save($viewer, $wait, $until, $deputy, $now)
 
     $away = array('until' => 0, 'deputy' => '');
 
-    if ((string) (is_scalar($until) ? $until : 'x') !== '') {
+    if (($until !== null) && ((string) (is_scalar($until) ? $until : 'x') !== '')) {
         $day = (is_string($until) && preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $until, $part) && checkdate((int) $part[2], (int) $part[3], (int) $part[1]))
             ? (int) mktime(0, 0, 0, (int) $part[2], (int) $part[3] + 1, (int) $part[1]) : 0;
 
@@ -297,8 +298,8 @@ function ws_keeper_seen_save($viewer, $wait, $until, $deputy, $now)
         $away = array('until' => $day, 'deputy' => $deputy);
     }
 
-    $written = $keeper ? ws_keeper_seen_change($keeper['id'], function ($row) use ($wait, $away) {
-        return array('wait' => (int) $wait, 'away' => $away) + $row;
+    $written = $keeper ? ws_keeper_seen_change($keeper['id'], function ($row) use ($wait, $until, $away) {
+        return array('wait' => (int) $wait, 'away' => ($until === null) ? $row['away'] : $away) + $row;
     }) : null;
 
     return $written ? array('ok' => true, 'error' => '', 'field' => '') : $refuse(lang('The Site keeper could not be saved. Try again.'));

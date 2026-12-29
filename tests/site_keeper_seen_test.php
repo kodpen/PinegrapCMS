@@ -106,6 +106,7 @@ function test_site_keeper_seen_puts_a_deputy_first()
 $save = function ($wait, $until = '', $deputy = '', $viewer = null) { $done = ws_keeper_seen_save($viewer ?: $GLOBALS['admin'], $wait, $until, $deputy, $GLOBALS['now']); return $done['ok'] ? 'ok' : ($done['field'] ?: 'may not'); };
 $out['refused'] = array($save(120, '', '', $manager), $save(14), $save('x'), $save(120, '2026-03-09', 'b@shop'), $save(120, '2026-02-30', 'b@shop'), $save(120, '2026-03-12', 'z@shop'), $save(120, array(1)));
 $out['ok'] = $save(60, '2026-03-12', 'c@shop');
+$out['only the minutes'] = array($save(60, null), ws_keeper_seen_read(pg_config_text(WS_KEEPER_SEEN_ROW), 3)['away']['deputy']);
 $send(); $look(60); $out['away'] = $to();
 $now = mktime(23, 59, 0, 3, 12, 2026); $send(); $out['the last day'] = $to(); $now += 60; $send(); $out['back'] = $to();
 $out['kept'] = array($save(30), $left() > 0, ws_keeper_seen_read(pg_config_text(WS_KEEPER_SEEN_ROW), 3)['away']['until']);
@@ -116,6 +117,7 @@ PHP
 
 	pg_assert_same(array('may not', 'wait', 'wait', 'until', 'until', 'deputy', 'until'), $out['refused']);
 	pg_assert_same('ok', $out['ok']);
+	pg_assert_same(array('ok', 'c@shop'), $out['only the minutes'], 'no day sent, as with one address left: who is away stays');
 	pg_assert_same(array(array('c@shop', 'a@shop'), array('c@shop'), array('a@shop')), array($out['away'], $out['the last day'], $out['back']));
 	pg_assert_same(array('ok', true, 0), $out['kept'], 'the mails that wait stay');
 	pg_assert_same(array(array('a@shop'), 0), array($out['no longer an address'], $out['another keeper']));

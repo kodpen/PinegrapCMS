@@ -197,6 +197,15 @@
             speak(root.querySelector('[data-ws-keeper-says]'), message, tone);
         }
 
+        // Beside the button that was pressed: the page's own line can be far
+        // above what is on the screen.
+        function answered(fold, message, tone) {
+            var place = fold.querySelector('[data-ws-keeper-run-says]');
+
+            speak(place, message, tone);
+            place.scrollIntoView({ block: 'nearest' });
+        }
+
         function read(fold, body, button) {
             var place = fold.querySelector('[data-ws-keeper-run-body]');
             var state;
@@ -206,6 +215,7 @@
 
             if (button) {
                 button.disabled = true;
+                speak(fold.querySelector('[data-ws-keeper-run-says]'), '', '');
             }
 
             window.pgTokenFetch(body).then(function (answer) {
@@ -228,15 +238,17 @@
                 }
 
                 if (button) {
-                    told(fine ? answer.data.said : ((answer && answer.message) || root.getAttribute('data-lost')), fine ? 'theme-success' : 'theme-danger');
-                    fold.querySelector('summary').focus();
+                    // Refused, the same button is pressed again; else it is gone.
+                    (fine ? fold.querySelector('summary') : button).focus({ preventScroll: true });
+                    answered(fold, fine ? answer.data.said : ((answer && answer.message) || root.getAttribute('data-lost')), fine ? 'theme-success' : 'theme-danger');
                 }
             }, function () {
                 fold.removeAttribute('data-reads');
 
                 if (button) {
                     button.disabled = false;
-                    told(root.getAttribute('data-lost'), 'theme-danger');
+                    button.focus({ preventScroll: true });
+                    answered(fold, root.getAttribute('data-lost'), 'theme-danger');
                 } else {
                     speak(place, root.getAttribute('data-lost'), 'theme-danger');
                 }
@@ -365,7 +377,8 @@
             });
 
             if (control.hasAttribute('data-once')) {
-                body.token = once(control, body);
+                // start_token, not token: pgTokenFetch() sends the CSRF token as token.
+                body.start_token = once(control, body);
             }
 
             if (!control.hasAttribute('data-title')) {

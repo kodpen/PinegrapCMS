@@ -49231,6 +49231,10 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+[data-ws-keeper-run-says]:not(:empty) {
+  padding: 0 12px 12px;
+  scroll-margin-block: 16px;
+}
 .ws-keeper-run-words {
   font-size: var(--pg-text-2);
   overflow-wrap: anywhere;
