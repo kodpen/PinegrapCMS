@@ -977,7 +977,8 @@ function api_webhook_event_payloads_site() {
 			'fields' => array(
 				'id'                => array('integer', 'The calendar event (GET /calendars/events/{id}/reservations).'),
 				'recurrence_number' => array('integer', 'The repeat reserved, 0 for the event as a whole.'),
-				'quantity'          => array('integer', 'How many spots.'),
+				'quantity'          => array('integer', 'How many tickets the line has.'),
+				'places'            => array('integer', 'The places they take: a group ticket for ten is one ticket and ten places.'),
 				'order_item_id'     => array('integer', 'The order line that reserved them.'),
 				'order_id'          => array('integer', 'The order.'),
 				'order_number'      => array('integer', 'The order\'s number.'),
@@ -985,7 +986,7 @@ function api_webhook_event_payloads_site() {
 				'start_at'          => array('string?', 'The reserved repeat\'s start (UTC), null when not known.'),
 				'end_at'            => array('string?', 'Its end (UTC): the last second of its last day for an all-day event, its start for one without an end; null when not known.')
 			),
-			'sample' => array('id' => 77, 'recurrence_number' => 0, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => 100318, 'contact_id' => 884, 'start_at' => '2026-11-22T17:00:00Z', 'end_at' => '2026-11-22T19:00:00Z')
+			'sample' => array('id' => 77, 'recurrence_number' => 0, 'quantity' => 2, 'places' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => 100318, 'contact_id' => 884, 'start_at' => '2026-11-22T17:00:00Z', 'end_at' => '2026-11-22T19:00:00Z')
 		),
 
 		'calendar_event.reservation_moved' => array(
@@ -993,6 +994,7 @@ function api_webhook_event_payloads_site() {
 				'id'                => array('integer', 'The calendar event the reservation is on now.'),
 				'recurrence_number' => array('integer', 'The date\'s number, 0 for the event\'s own date or a whole series.'),
 				'quantity'          => array('integer', 'How many tickets the line has now, refunded ones left out.'),
+				'places'            => array('integer', 'The places they take.'),
 				'order_item_id'     => array('integer', 'The order line.'),
 				'order_id'          => array('integer', 'The order.'),
 				'order_number'      => array('string', 'The order\'s number.'),
@@ -1002,7 +1004,7 @@ function api_webhook_event_payloads_site() {
 				'from_id'                => array('integer', 'The calendar event it was on.'),
 				'from_recurrence_number' => array('integer', 'The date\'s number it was on.')
 			),
-			'sample' => array('id' => 77, 'recurrence_number' => 3, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => '100318', 'contact_id' => 884, 'start_at' => '2026-11-22T10:00:00Z', 'end_at' => '2026-11-22T10:30:00Z', 'from_id' => 77, 'from_recurrence_number' => 1)
+			'sample' => array('id' => 77, 'recurrence_number' => 3, 'quantity' => 2, 'places' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => '100318', 'contact_id' => 884, 'start_at' => '2026-11-22T10:00:00Z', 'end_at' => '2026-11-22T10:30:00Z', 'from_id' => 77, 'from_recurrence_number' => 1)
 		),
 
 		'calendar_event.reservation_reduced' => array(
@@ -1010,6 +1012,7 @@ function api_webhook_event_payloads_site() {
 				'id'                => array('integer', 'The calendar event.'),
 				'recurrence_number' => array('integer', 'The date\'s number, 0 for the event\'s own date or a whole series.'),
 				'quantity'          => array('integer', 'How many tickets the line has now, refunded ones left out.'),
+				'places'            => array('integer', 'The places they take.'),
 				'order_item_id'     => array('integer', 'The order line.'),
 				'order_id'          => array('integer', 'The order.'),
 				'order_number'      => array('string', 'The order\'s number.'),
@@ -1020,7 +1023,7 @@ function api_webhook_event_payloads_site() {
 				'total'             => array('integer', 'The order\'s total now, in hundredths of its currency.'),
 				'total_was'         => array('integer', 'Its total before.')
 			),
-			'sample' => array('id' => 77, 'recurrence_number' => 3, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => '100318', 'contact_id' => 884, 'start_at' => '2026-11-22T10:00:00Z', 'end_at' => '2026-11-22T10:30:00Z', 'quantity_was' => 5, 'total' => 4100, 'total_was' => 9500)
+			'sample' => array('id' => 77, 'recurrence_number' => 3, 'quantity' => 2, 'places' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => '100318', 'contact_id' => 884, 'start_at' => '2026-11-22T10:00:00Z', 'end_at' => '2026-11-22T10:30:00Z', 'quantity_was' => 5, 'total' => 4100, 'total_was' => 9500)
 		),
 
 		'calendar_day.closed' => array(

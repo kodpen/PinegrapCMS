@@ -1,6 +1,6 @@
 ---
 name: api-calendar-locations-reservations
-description: /calendars/locations CRUD (fn/calendar_writes.php, role 3 refused), GET /calendars/events/{id}/reservations, the calendar_event.reserved webhook
+description: /calendars/locations CRUD (fn/calendar_writes.php, role 3 refused), GET /calendars/events/{id}/reservations, the calendar_event.reserved webhook, quantity against places
 module: calendar_writes
 ---
 
@@ -17,7 +17,11 @@ module: calendar_writes
 - The event follows the calendar row rule (`api_calendar_event_visible_or_fail()`, 404 outside the assigned calendars). `customer` (contact_id, name, e-mail) is null unless the owner may open orders (role < 3 or `manage_ecommerce`) **and** the key holds `orders:read` (`api_calendar_reservation_customer_shown()`): `calendars:read` alone does not open order data. Before the scope check (PR #7197) an administrator's key with only `calendars:read` received every buyer's name and e-mail.
 
 ## When is calendar_event.reserved announced?
-- From `pg_order_complete_line_reservation()` (`includes/fn/order_completion.php`), after the reservations check and the spot count, so every path that completes an order announces it once per line. Payload `pg_order_reservation_event()`: id (the event's), recurrence_number, quantity, order_item_id, order_id, order_number, contact_id.
+- From `pg_order_complete_line_reservation()` (`includes/fn/order_completion.php`), after the reservations check and the spot count, so every path that completes an order announces it once per line. Payload `pg_order_reservation_event()`: id (the event's), recurrence_number, quantity, places, order_item_id, order_id, order_number, contact_id, start_at, end_at.
+
+## What is the difference between quantity and places?
+- `quantity` is the line's tickets, `places` what they take (`calendar_event_products.places`): a school group of ten is 1 and 10, a kind that takes no place 1 and 0. In the reservations list, `calendar_event.reserved`, `.reservation_moved` and `.reservation_reduced` (PR #23160). The list counts only what is still held: a refunded ticket takes no place there, `quantity` stays the line's.
+- The Workspace templates "Prepare for a big group" and "Confirm a reserved seat, let me know" read `trigger.places`. They read `trigger.quantity` before, so a school group never started the first one; a flow made from them earlier keeps its `trigger.quantity` until it is edited.
 
 ## Tests?
 - `tests/api_calendar_locations_test.php`.

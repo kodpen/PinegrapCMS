@@ -3012,15 +3012,17 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     $take = null;
+    $line['piece_places'] = pg_event_ticket_piece_places($calendar_event_id, $line['product_id'] ?? 0);
 
     // The places are taken under the date's lock, never below 0: the date
     // may have sold out while the order waited for its payment. The line
     // keeps the places it got (pg_reservation_spots_write()). A piece takes
     // the places of its kind.
     if ($line['limit_reservations'] == 1) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
-        $places = (int) $quantity * pg_event_ticket_piece_places($calendar_event_id, $line['product_id'] ?? 0);
+        $places = (int) $quantity * $line['piece_places'];
         pg_reservation_spots_write($calendar_event_id, $recurrence_number, 'take', $places, (int) $line['number_of_initial_spots'], $had, (int) ($line['order_item_id'] ?? 0));
 
         if ($had !== null) {
@@ -3044,12 +3046,13 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
 
 /**
  * What calendar_event.reserved carries for an order line that reserved an
- * event: the event's id as id, the repeat, the spots taken, the order and
+ * event: the event's id as id, the repeat, the pieces and the places they
+ * take (a group ticket is one piece and several places), the order and
  * start_at and end_at, the reserved repeat's start and end (ISO UTC, null
  * when unknown). Pure but for the site's zone the two are written in.
  *
  * @param array  $line       calendar_event_id, recurrence_number, quantity,
- *                           order_item_id
+ *                           order_item_id, piece_places (1 when left out)
  * @param int    $contact_id
  * @param array  $order      order_id, order_number
  * @param string $start      the repeat's start, Y-m-d H:i:s in the site's
@@ -3066,6 +3069,7 @@ function pg_order_reservation_event(array $line, $contact_id, array $order, $sta
         'id'                => (int) $line['calendar_event_id'],
         'recurrence_number' => (int) ($line['recurrence_number'] ?? 0),
         'quantity'          => (int) ($line['quantity'] ?? 0),
+        'places'            => (int) ($line['quantity'] ?? 0) * max(0, (int) ($line['piece_places'] ?? 1)),
         'order_item_id'     => (int) ($line['order_item_id'] ?? 0),
         'order_id'          => (int) ($order['order_id'] ?? 0),
         'order_number'      => (int) ($order['order_number'] ?? 0),

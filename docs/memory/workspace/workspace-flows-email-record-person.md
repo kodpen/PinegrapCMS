@@ -13,7 +13,7 @@ description: Flow e-mail box to the person of the run's record (B8): recipient r
 - `ws_flow_mail_person()`: the record read with the owner's rights (`ws_step_record_get_read()`; a mail by `ws_can_read_channel()` on its channel), then the address: `orders.billing_email_address`, `get_submitter_email_address()`, `bookings.email`, `contacts.email_address`, `ws_mail_conversations.customer_email`.
 
 ## An order with two ticket kinds for one date?
-- Each line starts a run; the first writes, the others say why not (`ws_flow_reservation_told_line()`, #22889). A text with `trigger.quantity` goes for each line.
+- Each line starts a run; the first writes, the others say why not (`ws_flow_reservation_told_line()`, #22889). A text with `trigger.quantity` or `trigger.places` goes for each line.
 
 ## An order a marketplace sold?
 - Nothing is sent to its buyer, whom the marketplace tells (the address is its relay): `orders.type` `marketplace`, read by `ws_flow_marketplace_buyer()`, which the e-mail, SMS and WhatsApp boxes share; the run and Try say `ws_flow_marketplace_buyer_line()` (#17817). A typed address is written to.

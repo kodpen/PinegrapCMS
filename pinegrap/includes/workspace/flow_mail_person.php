@@ -230,7 +230,7 @@ function ws_flow_box_tells_places($graph, $node_id)
 
         $asked[$id] = true;
 
-        if (preg_match('/\{\{trigger\.quantity[|}]|\^\^quantity\^\^/', $nodes[$id]) === 1) {
+        if (preg_match('/\{\{trigger\.(?:quantity|places)[|}]|\^\^quantity\^\^/', $nodes[$id]) === 1) {
             return true;
         }
 
