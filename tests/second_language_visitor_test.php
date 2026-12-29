@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
-foreach (array('product_form_pieces', 'bundle_piece_limit', 'customer_quantity_limit', 'cart_product_changes') as $module) {
+foreach (array('product_form_pieces', 'bundle_piece_limit', 'customer_quantity_limit', 'cart_product_changes', 'order_access_sale') as $module) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
 }
 
@@ -43,6 +43,9 @@ function pg_format_number($number) { return (string) $number; }
 	foreach (array_merge(array('pg_product_store_name', 'pg_product_pair_name'), $functions) as $function) {
 		$code .= pg_test_function_source($function) . "\n";
 	}
+
+	// The modules stand in the script already.
+	$code = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR .*$/m', '', $code);
 
 	return pg_test_php_run($code . '$out = array();' . "\n" . $script . "\n" . 'echo json_encode($out);');
 }
@@ -82,4 +85,46 @@ $out["customer"] = pg_customer_quantity_left(array("maximum_quantity" => 3, "max
 	pg_assert_same('de:Mug:', substr($run['pieces'] ?? json_encode($run), 0, 7));
 	pg_assert_contains('de:SET-1: each piece of de:Mug in it', $run['set']);
 	pg_assert_contains('At most 3 of de:Mug for one customer', $run['customer']);
+}
+
+function test_second_language_visitor_a_cart_notice_names_the_product_in_the_language()
+{
+	$run = second_language_visitor_run(array('pg_required_product_notice', 'pg_required_product_error', 'pg_cart_gone_line_notices', 'pg_cart_unshipped_line_notices', 'pg_cart_price_change_sentences', 'pg_order_access_quantity_html'), '
+function pg_base_move_sale_held() { return false; }
+function pg_cart_ended_notices() { return array(); }
+function pg_line_quantity_refusal_take() { return ""; }
+function pg_order_display_begin() { return null; }
+function pg_order_display_end() {}
+function prepare_price_for_output($price) { return (string) $price; }
+$mug = array("name" => "MUG-1", "short_description" => "Mug");
+$out["required"] = pg_required_product_notice($mug, array("name" => "LID-1", "short_description" => ""));
+$out["error"] = pg_required_product_error("Mug");
+$_SESSION["ecommerce"] = array("gone_lines" => array(5 => array("Mug" => true)), "unshipped_lines" => array(5 => array("Mug" => true)));
+$out["gone"] = implode("", pg_cart_gone_line_notices(5));
+$out["unshipped"] = implode("", pg_cart_unshipped_line_notices(5));
+$out["price"] = implode("", pg_cart_price_change_sentences(5, array(array("name" => "Mug", "from" => 1, "to" => 2))));
+$out["access"] = pg_order_access_quantity_html(array(array("name" => "Mug", "quantity" => 2, "days" => 30, "kind" => "access")));');
+
+	pg_assert_same('de:Mug requires de:LID-1, so de:LID-1 has been added to your order.', $run['required'] ?? json_encode($run));
+	pg_assert_contains('Sorry, de:Mug cannot be ordered now', $run['error']);
+	pg_assert_contains('We are sorry, de:Mug has been removed', $run['gone']);
+	pg_assert_contains('We have updated your order: de:Mug is no longer shipped', $run['unshipped']);
+	pg_assert_contains('The price of de:Mug has changed', $run['price']);
+	pg_assert_contains('de:Mug: 2', $run['access']);
+
+	// The checks that look a cart through name a line "SKU - Product Name":
+	// the name in it is the translated one.
+	foreach (array('includes/fn/ecommerce.php' => 3, 'includes/fn/order_checks.php' => 1) as $file => $count) {
+		$lines = array_filter(second_language_visitor_lines($file, '$product_description .= '), function ($line) {
+			return strpos($line, "['short_description']") !== false;
+		});
+
+		pg_assert_same($count, count($lines), $file);
+
+		foreach ($lines as $line) {
+			pg_assert_contains('pg_tr_data_text(', $line, $file);
+		}
+	}
+
+	pg_assert_contains("pg_tr_data_text((string) \$row['short_description'])", pg_test_function_source('pg_bundle_check_inventory'), 'a bundle');
 }

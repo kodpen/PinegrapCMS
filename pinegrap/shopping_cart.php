@@ -1049,7 +1049,7 @@ foreach (pg_cart_free_lines_alone($_SESSION['ecommerce']['order_id'] ?? '') as $
     if (pg_stock_pickup_free_lines_alone($free_line['ship_to_id'], false)) {
         continue;
     }
-    $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_line['short_description'] != '' ? $free_line['short_description'] : $free_line['product_name'])))));
+    $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h(pg_tr_data_text($free_line['short_description'] != '' ? $free_line['short_description'] : $free_line['product_name']))))));
     break;
 }
 

@@ -1248,7 +1248,7 @@ function pg_return_check_lines($requested, $lines)
     foreach ($requested as $id => $quantity) {
 
         $not_whole = isset($lines[(int) $id]['name'])
-            ? lang(array('string' => '{var:1}: enter the number of items to return as a whole number.', 'vars' => array((string) $lines[(int) $id]['name'])))
+            ? lang(array('string' => '{var:1}: enter the number of items to return as a whole number.', 'vars' => array((string) pg_tr_data_text((string) $lines[(int) $id]['name']))))
             : lang('Enter the number of items to return as a whole number.');
 
         if (is_int($quantity)) {
@@ -1277,7 +1277,7 @@ function pg_return_check_lines($requested, $lines)
             return $refuse(lang('An item is not part of this delivery.'));
         }
 
-        $name = isset($lines[$id]['name']) ? (string) $lines[$id]['name'] : '#' . $id;
+        $name = isset($lines[$id]['name']) ? (string) pg_tr_data_text((string) $lines[$id]['name']) : '#' . $id;
 
         if (!empty($lines[$id]['gift_card'])) {
             return $refuse(lang(array(

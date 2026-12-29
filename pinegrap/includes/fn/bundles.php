@@ -1550,7 +1550,7 @@ function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids)
             continue;
         }
 
-        $description = trim(implode(' - ', array_filter(array((string) $row['name'], (string) $row['short_description']), 'strlen')));
+        $description = trim(implode(' - ', array_filter(array((string) $row['name'], (string) pg_tr_data_text((string) $row['short_description'])), 'strlen')));
 
         if ($description === '') {
             $description = lang('an item');

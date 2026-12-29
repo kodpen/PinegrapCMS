@@ -51,6 +51,7 @@ function lang($text) {
 function pg_schema_has($table, $column) { return true; }
 function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later = 0)'; }
 function pg_product_store_name($title, $code) { return ($title !== '') ? $title : $code; }
+function pg_tr_data_text($text) { return $text; }
 function pg_stock_notify_event_page_name($event_id) { return ($event_id === 3) ? '' : 'event'; }
 function pg_stock_notify_event_url($base, $page, $event_id, $occurrence) { return ($page === '') ? '' : $base . $page . '?id=' . $event_id . '&recurrence_number=' . $occurrence; }
 function pg_bundles_ready() { return true; }

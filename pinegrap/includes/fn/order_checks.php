@@ -64,7 +64,7 @@ function pg_order_lines_check($order_id, array $products, $liveform, $returned =
                     $product_description .= ' - ';
                 }
 
-                $product_description .= $product['short_description'];
+                $product_description .= pg_tr_data_text($product['short_description']);
             }
 
             // if the description is blank, then set default description
@@ -172,7 +172,7 @@ function pg_order_lines_check($order_id, array $products, $liveform, $returned =
         if (pg_stock_pickup_free_lines_alone($free_line['ship_to_id'])) {
             continue;
         }
-        $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_line['short_description'] != '' ? $free_line['short_description'] : $free_line['product_name'])))));
+        $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h(pg_tr_data_text($free_line['short_description'] != '' ? $free_line['short_description'] : $free_line['product_name']))))));
         break;
     }
 

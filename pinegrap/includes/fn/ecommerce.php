@@ -12608,14 +12608,14 @@ function check_quantity($liveform)
             if ($product_description != '') {
                 $product_description .= ' - ';
             }
-            $product_description .= $order_item['short_description'];
+            $product_description .= pg_tr_data_text($order_item['short_description']);
         }
         if ($product_description == '') {
             $product_description = lang('an item');
         }
         $vars = array(pg_format_number($limit['quantity'], 0), h($product_description));
         if ($one_is_enough) {
-            $liveform->add_notice(pg_order_access_one_is_enough_html(($order_item['short_description'] != '') ? $order_item['short_description'] : $product_description));
+            $liveform->add_notice(pg_order_access_one_is_enough_html(($order_item['short_description'] != '') ? pg_tr_data_text($order_item['short_description']) : $product_description));
         } elseif ($limit['kind'] === 'fixed') {
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a quantity of {var:1} for {var:2}, so we have updated the quantity for you.', 'vars' => $vars)));
         } elseif ($limit['kind'] === 'minimum') {
@@ -12837,7 +12837,7 @@ function check_inventory($liveform)
                 if ($product_description != '') {
                     $product_description .= ' - ';
                 }
-                $product_description .= $product['short_description'];
+                $product_description .= pg_tr_data_text($product['short_description']);
             }
             // if the description is blank, then set default description
             if ($product_description == '') {
@@ -12971,7 +12971,7 @@ function check_reservations($liveform)
                 if ($product_description != '') {
                     $product_description .= ' - ';
                 }
-                $product_description .= $reservation_order_item['short_description'];
+                $product_description .= pg_tr_data_text($reservation_order_item['short_description']);
             }
             // if the description is blank, then set default description
             if ($product_description == '') {

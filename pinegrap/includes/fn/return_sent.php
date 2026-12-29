@@ -176,12 +176,12 @@ function pg_return_none_text(array $line)
 function pg_return_sent_refusal(array $line)
 {
     if ((int) $line['sent'] === 0) {
-        return lang(array('string' => '{var:1} has not been sent yet, so it cannot be returned.', 'vars' => array((string) $line['name'])));
+        return lang(array('string' => '{var:1} has not been sent yet, so it cannot be returned.', 'vars' => array((string) pg_tr_data_text((string) $line['name']))));
     }
 
     return lang(array(
         'string' => '{var:1}: at most {var:2} can be returned. So far {var:3} of {var:4} were sent.',
-        'vars'   => array((string) $line['name'], (int) $line['returnable'], (int) $line['sent'], (int) $line['quantity'])));
+        'vars'   => array((string) pg_tr_data_text((string) $line['name']), (int) $line['returnable'], (int) $line['sent'], (int) $line['quantity'])));
 }
 
 /**
