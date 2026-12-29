@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks_count.php');
 
 function page_clicks_test_source($relative)
 {
@@ -46,13 +47,105 @@ function test_page_clicks_signature_takes_yesterday_and_refuses_older()
 	pg_assert_same('', pg_page_clicks_sign(7, $key, 'today'), 'a day in another shape');
 	pg_assert_true(pg_vitals_sign(7, $key, '2026-11-16') !== $today, 'the speed beacon\'s signature is another one');
 
-	pg_assert_same(7, pg_page_clicks_verify('7', $today, $key, $now), 'today\'s signature');
-	pg_assert_same(7, pg_page_clicks_verify('7', $yesterday, $key, $now), 'yesterday\'s: a page drawn before midnight or kept by the cache');
-	pg_assert_same(0, pg_page_clicks_verify('7', $older, $key, $now), 'an older one is refused');
-	pg_assert_same(0, pg_page_clicks_verify('8', $today, $key, $now), 'another page\'s signature');
-	pg_assert_same(0, pg_page_clicks_verify('7', '', $key, $now), 'no signature');
-	pg_assert_same(0, pg_page_clicks_verify(array('7'), $today, $key, $now), 'an array in place of the page');
-	pg_assert_same(0, pg_page_clicks_verify('7x', $today, $key, $now), 'a page id that is no number');
+	pg_assert_same(array('page_id' => 7, 'item' => array('type' => '', 'id' => 0)), pg_page_clicks_verify('7', $today, $key, $now), 'today\'s signature');
+	pg_assert_same(7, pg_page_clicks_verify('7', $yesterday, $key, $now)['page_id'], 'yesterday\'s: a page drawn before midnight or kept by the cache');
+	pg_assert_same(0, pg_page_clicks_verify('7', $older, $key, $now)['page_id'], 'an older one is refused');
+	pg_assert_same(0, pg_page_clicks_verify('8', $today, $key, $now)['page_id'], 'another page\'s signature');
+	pg_assert_same(0, pg_page_clicks_verify('7', '', $key, $now)['page_id'], 'no signature');
+	pg_assert_same(0, pg_page_clicks_verify(array('7'), $today, $key, $now)['page_id'], 'an array in place of the page');
+	pg_assert_same(0, pg_page_clicks_verify('7x', $today, $key, $now)['page_id'], 'a page id that is no number');
+}
+
+// The record is signed with the page: it cannot be added, changed or taken
+// off by whoever sends the beacon, and a tag without one is read as before.
+function test_page_clicks_signature_holds_the_record()
+{
+	$key = 'test-key';
+	$now = strtotime('2026-11-16 10:00:00');
+	$record = array('type' => 'product', 'id' => 55);
+	$signed = pg_page_clicks_sign(7, $key, '2026-11-16', $record);
+	$plain = pg_page_clicks_sign(7, $key, '2026-11-16');
+
+	pg_assert_same('7.product.55', pg_page_clicks_subject(7, $record), 'the page and its record');
+	pg_assert_same('7', pg_page_clicks_subject(7, array('type' => '', 'id' => 0)), 'a page without one');
+	pg_assert_same(array('page_id' => 7, 'item' => $record), pg_page_clicks_verify('7.product.55', $signed, $key, $now), 'the record this site signed');
+	pg_assert_same(array('page_id' => 7, 'item' => $record), pg_page_clicks_verify('7.product.55', pg_page_clicks_sign(7, $key, '2026-11-15', $record), $key, $now), 'yesterday\'s too');
+
+	$page = array('type' => '', 'id' => 0);
+
+	foreach (array('7.product.56', '7.product_group.55', '7.form.55', '8.product.55', '7', '7.product.55.1', '7.product.', '7.contact.55', "7.product.55\n", '7.product.0') as $other) {
+		pg_assert_same(array('page_id' => 0, 'item' => $page), pg_page_clicks_verify($other, $signed, $key, $now), json_encode($other) . ' with another\'s signature');
+	}
+
+	pg_assert_same(0, pg_page_clicks_verify('7.product.55', $plain, $key, $now)['page_id'], 'a record put onto a page\'s signature');
+	pg_assert_same($plain, pg_page_clicks_sign(7, $key, '2026-11-16', array('type' => 'contact', 'id' => 3)), 'a type the counter does not keep is no record');
+	pg_assert_same(0, pg_page_clicks_verify('7.contact.3', $plain, $key, $now)['page_id'], 'nor is it a page without one');
+	pg_assert_contains('data-p="7.product.55" data-s="sig"', pg_page_clicks_beacon_tag('/s.js', '/page_view.php', 7, 'sig', false, $record), 'the tag says it');
+}
+
+// A record's rows stand beside the page's, whose keys and rows stay as they
+// were before records were counted.
+function test_page_clicks_rows_of_a_record_beside_the_page_s()
+{
+	$beacon = array('device' => 'mobile', 'tenth' => 7, 'elements' => array(array('nav', 'link', '/about', 'About')));
+	$page = pg_page_clicks_rows('2026-11-16', 12, $beacon);
+	$form = pg_page_clicks_rows('2026-11-16', 12, $beacon, array('type' => 'form', 'id' => 55));
+	$product = pg_page_clicks_rows('2026-11-16', 12, $beacon, array('type' => 'product', 'id' => 55));
+
+	pg_assert_same(sha1("2026-11-16\n12\nmobile\nview\n0\n\n\n\n"), $page[0]['id'], 'a page\'s key is the one it had');
+	pg_assert_same(9, count(array_unique(array_merge(array_column($page, 'id'), array_column($form, 'id'), array_column($product, 'id')))), 'no two share a row');
+
+	foreach ($page as $i => $row) {
+		pg_assert_same(array('', 0), array($row['item_type'], $row['item_id']), 'a page\'s own row names no record');
+		pg_assert_same(array('form', 55, 12), array($form[$i]['item_type'], $form[$i]['item_id'], $form[$i]['page_id']), 'a record\'s keeps its page too');
+		pg_assert_same($row['kind'], $form[$i]['kind'], 'the same rows');
+	}
+
+	$other = pg_page_clicks_other_row('2026-11-16', 12, 'mobile', array('type' => 'form', 'id' => 55));
+	pg_assert_same(array('other', 'form', 55), array($other['kind'], $other['item_type'], $other['item_id']), 'a record has its own "other" row');
+}
+
+// Every read of a page's figures leaves the rows of records out: each SELECT
+// that sums the table names the condition, but for the counters by key.
+function test_page_clicks_readers_leave_the_records_out()
+{
+	$reads = 0;
+
+	foreach (array('includes/fn/page_clicks.php', 'includes/fn/page_trouble.php', 'includes/workspace/page_mending.php') as $file) {
+		$source = page_clicks_test_source($file);
+
+		foreach (explode(';', $source) as $statement) {
+			if (!preg_match('/SELECT .*FROM page_click_daily/s', $statement) || (strpos($statement, 'SUM(') === false) || (strpos($statement, 'id IN (?, ?, ?)') !== false)) {
+				continue;
+			}
+
+			$reads++;
+
+			if (strpos($statement, 'pg_page_clicks_own_sql(') === false) {
+				// The WHERE was put together before, in the same function.
+				$before = substr($source, 0, (int) strpos($source, $statement));
+				$before = substr($before, (int) strrpos($before, "\nfunction "));
+				pg_assert_contains('pg_page_clicks_own_sql(', $before, $file . ': ' . trim(substr($statement, 0, 120)));
+			}
+		}
+	}
+
+	pg_assert_same(9, $reads, 'the reads of the table');
+	pg_assert_same('', pg_page_clicks_own_sql(), 'no condition before the step: the column is not there');
+
+	// Another file that reads the table by itself has to be looked at here.
+	$files = array();
+
+	foreach (array('includes', 'includes/fn', 'includes/visitors', 'includes/api/resources', 'includes/panel', 'includes/workspace', '') as $folder) {
+		foreach ((array) glob(PG_FUNCTIONS_DIR . '/' . $folder . '/*.php') as $file) {
+			if (preg_match('/(FROM|JOIN|UPDATE|INTO) page_click_daily/', (string) file_get_contents($file))) {
+				$files[] = basename($file);
+			}
+		}
+	}
+
+	sort($files);
+	pg_assert_same(array('page_clicks.php', 'page_clicks_count.php', 'page_mending.php', 'page_trouble.php'), $files);
 }
 
 function test_page_clicks_beacon_refusals_drop_the_whole_beacon()
@@ -192,6 +285,9 @@ function test_page_clicks_bound_other_row()
 	pg_assert_same('other', pg_page_clicks_route(200, false), 'the 201st goes to "other"');
 	pg_assert_same('element', pg_page_clicks_route(250, true), 'an element already counted keeps counting');
 
+	pg_assert_same(40, PG_PAGE_CLICKS_RECORD_ELEMENTS, 'a record\'s bound');
+	pg_assert_same('other', pg_page_clicks_route(40, false, PG_PAGE_CLICKS_RECORD_ELEMENTS), 'the 41st of a record');
+
 	$other = pg_page_clicks_other_row('2026-11-16', 12, 'desktop');
 	pg_assert_same('other', $other['kind'], 'the "other" row');
 	pg_assert_same(array('', '', '', ''), array($other['area'], $other['role'], $other['url'], $other['label']), 'it keeps no text');
@@ -205,6 +301,11 @@ function test_page_clicks_upsert_sql()
 	pg_assert_contains('INSERT INTO page_click_daily', $sql, 'the table');
 	pg_assert_contains('ON DUPLICATE KEY UPDATE hits = hits + 1', $sql, 'a repeat raises the counter');
 	pg_assert_same(10, substr_count($sql, '?'), 'every value bound');
+	pg_assert_true(strpos($sql, 'item_') === false, 'a page\'s row is written before the columns are there');
+
+	$record = pg_page_clicks_upsert_sql(true);
+	pg_assert_same(12, substr_count($record, '?'), 'a record\'s row binds its type and number too');
+	pg_assert_contains('label, item_type, item_id, hits', $record);
 }
 
 function test_page_clicks_reach_and_shares()

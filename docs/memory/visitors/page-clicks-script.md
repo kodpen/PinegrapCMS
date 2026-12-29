@@ -5,7 +5,7 @@ module: page_clicks
 ---
 
 ## Which pages carry it?
-- `get_page.php` calls `pg_clicks_beacon_inject()` right after `pg_vitals_beacon_inject()`, before the page cache, so the stored copy counts too. The tag is `pg_page_clicks_beacon_tag()`: `pg_clicks.min.js` deferred, `data-u` (page_view.php), `data-p`, `data-s` (`pg_page_clicks_sign()`, today), `data-w` where a heading's words may be sent (`page-trouble-counts.md`).
+- `get_page.php` calls `pg_clicks_beacon_inject()` right after `pg_vitals_beacon_inject()`, before the page cache, so the stored copy counts too. The tag is `pg_page_clicks_beacon_tag()`: `pg_clicks.min.js` deferred, `data-u` (page_view.php), `data-p` (page id, and the record on a record's page: `7.product.55`), `data-s` (`pg_page_clicks_sign()` over it, today), `data-w` where a heading's words may be sent (`page-trouble-counts.md`).
 - Only when `pg_page_clicks_beacon_wanted()` (C11): the switch on (`pg_page_clicks_switch_on()`, `page-clicks-switch.md`), an HTML page, `$access_control_type` public, not signed in (`USER_LOGGED_IN`, C4), no panel bar, not the File Manager preview, not a background render, not staff. Also `pg_page_clicks_ready()`, `ENCRYPTION_KEY` and a `</body>`.
 
 ## How does it name a click?
