@@ -75,6 +75,8 @@ function test_new_product_that_takes_the_place_in_a_list_of_one_is_told()
 	pg_assert_same('', $run['product_many'], 'a longer list shows both');
 	pg_assert_same('', $run['product_draft']);
 	pg_assert_contains('in place of "P-4" ("week")', $run['product_placed'], 'one product by the placement\'s own setting; the code of a product without a name');
+	pg_assert_same('A list of one product shows the new product in place of "Big box" ("offer", "offer-up"): a new product stands first in its group. The order is changed on the screen of the product group "G90".', $run['product_no_dir'], 'a list without a direction, nobody numbered the group: said once for both lists');
+	pg_assert_same('', $run['product_top'], 'the product of the highest number keeps its place');
 	pg_assert_contains('in place of "New plan"', $run['card_product'], 'the card, before the product is there');
 	pg_assert_contains('in place of "New plan"', $run['card_products'], 'and the card of several');
 	pg_assert_true(strpos($run['card_update'], 'in place of') === false, 'a product that is there keeps its place');
@@ -89,7 +91,8 @@ function test_new_product_comes_first_only_by_being_new()
 	pg_assert_same(1, $count(array()));
 	pg_assert_same(1, $count(array('field' => 'created_at', 'dir' => 'DESC')));
 	pg_assert_same(0, $count(array('field' => 'created_at')));
-	pg_assert_same(0, $count(array('dir' => 'DESC')), 'the last by its number');
+	pg_assert_same(1, $count(array('dir' => 'DESC')), 'from the highest number down: the numbers decide');
+	pg_assert_same(0, $count(array('dir' => 'DESC', 'then' => true)));
 	pg_assert_same(0, $count(array('then' => true)), 'a second order may put another first');
 	pg_assert_same(0, $count(array('field' => 'price')), 'a list of the lowest price');
 	pg_assert_same(0, $count(array('max' => 2)));
