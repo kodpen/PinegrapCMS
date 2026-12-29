@@ -5344,7 +5344,7 @@ function get_system_status_checks()
             'Tax Zone',
             'Tax zones are drawn by state, but the shop\'s own state is not set, so the rate of the oldest zone stands for the shop\'s own. Choose the state in the organization\'s address.',
             lang('Missing'),
-            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings.php#organization_state',
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_settings_link('general', 'pgset-organization'),
             array()
         );
     }
