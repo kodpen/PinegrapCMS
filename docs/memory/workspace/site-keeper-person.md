@@ -19,7 +19,7 @@ description: What a person asks of the Site keeper (site_keeper_person.php): "Ru
 
 ## Does an order count as a failure of the duty?
 - No, and it is no success either: a failed order adds nothing to the three failures in a row that pause a duty, and one that went well does not end their row (`ws_keeper_run_ended()`). It says nothing of the duty's own work. "Run now" does that work, so it counts. Symptom before: three failed orders paused the duty, and one good order hid a duty that kept failing.
-- A single wake the order's run set (`set_wake`) belongs to the order, and so does the next one it sets (`ws_keeper_for_order()`).
+- A single wake the order's run set (`set_wake`) belongs to the order, and so does the next one it sets (`ws_keeper_for_order()`). It is asked by the run and not by its job: a run may fail before it has one ("Assistant jobs" turned off).
 - A failed order is still told at once where the duty tells at once, and one the assistant did not answer still counts for the outage (`site-keeper-silent.md`).
 
 Tests: `tests/site_keeper_person_test.php`, `tests/assistant_use_by_person_test.php`.

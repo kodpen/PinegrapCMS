@@ -741,7 +741,7 @@ function ws_keeper_run_ended($run, $state, $now)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
-    $ordered = ws_keeper_for_order(ws_assist_job($job_id));
+    $ordered = ws_keeper_for_order((int) $run['id']);
 
     $marks = ws_keeper_stops_change($keeper['id'], function ($stops) use ($key, $failed, $ordered, $now) {
         return $ordered ? $stops : ws_keeper_stops_after($stops, $key, $failed, $now);

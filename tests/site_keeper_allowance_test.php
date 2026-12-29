@@ -439,6 +439,10 @@ function test_site_keeper_allowance_an_order_is_no_run_of_the_duty()
 			ws_keeper_run_ended(array("id" => $id, "flow_id" => 1, "key" => "a"), $state, $noon); return ws_keeper_stops(3)["stops"]["failed"]["a"] ?? 0; };
 		$out["orders"] = array($run(70, "failed"), $run(71, "failed"), $run(72, "failed"), count($paused));
 		$out["between"] = array($run(1, "failed"), $run(2, "failed"), $run(73, "done"), $run(74, "failed"), count($paused));
+		// Ended before they had a job: orders, and the run of wake 8 that order 70 set.
+		db_q("INSERT INTO ws_flow_runs VALUES (30, \'wake:8\')"); db_q("INSERT INTO ws_site_keeper_wakes (id, job_id) VALUES (8, 1)");
+		foreach (array(75, 76, 77, 30) as $id) { ws_keeper_run_ended(array("id" => $id, "flow_id" => 1, "key" => "a"), "failed", $noon); }
+		$out["no job"] = array(ws_keeper_stops(3)["stops"]["failed"]["a"], count($paused));
 		// Wake 5 was set by run 73 with an order, wake 6 by the run of wake 5, wake 7 by run 1 of the duty.
 		$of = function ($id) { return (int) db_value("SELECT id FROM ws_assist_jobs WHERE run_id = " . $id); };
 		foreach (array(array(20, 5, 73), array(21, 6, 20), array(22, 7, 1)) as $wake) {
@@ -453,7 +457,7 @@ function test_site_keeper_allowance_an_order_is_no_run_of_the_duty()
 		return;
 	}
 
-	pg_assert_same(array('orders' => array(0, 0, 0, 0), 'between' => array(1, 2, 2, 2, 0),
+	pg_assert_same(array('orders' => array(0, 0, 0, 0), 'between' => array(1, 2, 2, 2, 0), 'no job' => array(2, 0),
 		'wakes' => array(array(2, 0), array(2, 0), array(0, 1)), 'run now' => 1, 'run now went well' => 0), $out);
 }
 
